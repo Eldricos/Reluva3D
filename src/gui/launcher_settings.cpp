@@ -99,9 +99,10 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Pixels",
                      "How the picture's pixels look when it's scaled by an uneven amount. Sharp keeps each as wide "
                      "as the next; Nearest leaves some a column wider, and shrinks a picture drawn larger than the "
-                     "window without smoothing it; Smoothed blurs them.",
+                     "window without smoothing it; Smoothed blurs them; Prescaled enlarges them by a whole multiple, "
+                     "then smooths only the rest, for renderers whose Sharp is Nearest.",
                      true,
-                     {{"sharp", "Sharp"}, {"nearest", "Nearest"}, {"smooth", "Smoothed"}}});
+                     {{"sharp", "Sharp"}, {"nearest", "Nearest"}, {"smooth", "Smoothed"}, {"prescaled", "Prescaled"}}});
         // The post stage's: on the GPU renderer alone, so said where it isn't.
         v.push_back({settings::kShaderScaling,
                      "Pixels On the GPU",
@@ -112,8 +113,8 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      {{"0", "Off"}, {"1", "On"}}});
         v.push_back({settings::kScanlines,
                      "Scanlines",
-                     "Dark gaps between the picture's lines, each line's beam wider where it's brighter, as on a "
-                     "tube. Shown where a line is two or more window pixels high. Needs a Vulkan or Metal GPU.",
+                     "Dark gaps between the picture's lines, as on a tube; with a Vulkan or Metal GPU, each line's "
+                     "beam wider where it's brighter. Shown where a line is two or more window pixels high.",
                      true,
                      {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"75", "Strong"}, {"100", "Full"}}});
         v.push_back({settings::kBrightness,
@@ -128,6 +129,17 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Metal GPU.",
                      true,
                      {{"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}}});
+        v.push_back({settings::kMask,
+                     "Mask",
+                     "Red, green and blue stripes a window pixel wide over the picture, as a tube's aperture grille; "
+                     "it darkens the picture.",
+                     true,
+                     {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"75", "Strong"}}});
+        v.push_back({settings::kVignette,
+                     "Vignette",
+                     "The picture's corners darkened, as a tube's were.",
+                     true,
+                     {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
         v.push_back({settings::kVsync,
                      "Vertical Sync",
                      "Wait for the display's refresh: no tearing.",

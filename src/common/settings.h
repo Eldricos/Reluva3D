@@ -241,10 +241,12 @@ constexpr const char *kAspect = "aspect";                  // "square" (default)
 constexpr const char *kOverscan = "overscan";              // "0" (default) to "10": percent cut off each edge
 constexpr const char *kZoom = "zoom";                      // "100" (default) to "400": percent
 constexpr const char *kShaderScaling = "shader_scaling";   // "1": Pixels in the GPU post stage
-constexpr const char *kScanlines = "scanlines";            // "0" (default) to "100": percent
-constexpr const char *kBrightness = "brightness";          // "100" (default), "50" to "200": percent
-constexpr const char *kContrast = "contrast";              // "100" (default), "50" to "200": percent
-constexpr const char *kPixels = "pixels";                  // "sharp" (default), "nearest", "smooth"
+constexpr const char *kScanlines = "scanlines";   // "0" (default) to "100": percent (the post stage's, else blended)
+constexpr const char *kBrightness = "brightness"; // "100" (default), "50" to "200": percent
+constexpr const char *kContrast = "contrast";     // "100" (default), "50" to "200": percent
+constexpr const char *kPixels = "pixels";         // "sharp" (default), "nearest", "smooth", "prescaled"
+constexpr const char *kMask = "mask";             // "0" (default) to "100": percent
+constexpr const char *kVignette = "vignette";     // "0" (default) to "100": percent
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.
 constexpr const char *kOldSmooth = "smooth";
 constexpr const char *kVsync = "vsync";                          // "0": don't wait for the display (default "1")

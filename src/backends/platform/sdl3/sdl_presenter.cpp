@@ -35,10 +35,17 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
     const float byY = float(texture->h) / float(_height);
     const SDL_FRect source{l.source.x * byX, l.source.y * byY, l.source.w * byX, l.source.h * byY};
     const SDL_FRect dest{l.dest.x, l.dest.y, l.dest.w, l.dest.h};
-    if (_post && SdlPost::wanted(_options))
+    // The post stage, where there is one, does Prescaled as Sharp, and its
+    // own scanlines.
+    const bool post = _post && SdlPost::wanted(_options);
+    if (post)
         _post->draw(renderer, texture, source, dest, _options);
+    else if (_basic && _options.pixels == DisplayOptions::Pixels::kPrescaled)
+        _basic->drawPrescaled(texture, source, dest);
     else
         SDL_RenderTexture(renderer, texture, &source, &dest);
+    if (_basic)
+        _basic->drawOver(dest, float(l.source.y), float(l.source.h), _options, !_post);
 }
 
 void SdlPresenter::mapEvent(SDL_Renderer *renderer, SDL_Event &event) const {

@@ -95,6 +95,36 @@ game's own gamma ramp, which a 3D game sets, is part of its frame
 (`SdlGpuRenderer`'s brightness pass), not of this stage. Screenshots are
 taken from the window and so hold the stage's picture.
 
+### The basic tier
+
+| Setting | What it does |
+|---|---|
+| `pixels=prescaled` | the picture by the nearest pixel to the largest whole multiple that fits, across and down, then smoothed the rest of the way |
+| `scanlines` | where there's no post stage: each line's lower half darkened by that percent |
+| `mask` | 0 to 100: red, green and blue stripes a window pixel wide, each letting its own colour through and the others by 100 less that percent |
+| `vignette` | 0 to 100: the picture darkened from 0.6 of the way to its edge, by the square of how far past, to that percent less light in the corners |
+
+These need only render targets and blending, so any SDL renderer draws
+them (`SdlBasicLook`): the software one, OpenGL, and the GPU one. They're
+modulated over the picture where it lands, after the post stage where
+there is one.
+
+- **Prescaled** is the usual "sharp bilinear" for a renderer whose Sharp is
+  only Nearest: SDL's software renderer takes its sharp mode as nearest.
+  The blur is at most one window pixel at each edge. Where the post stage
+  runs, it does Prescaled as Sharp, by area, which is the same thing
+  without the extra picture.
+- **Scanlines** here have no beam: a line's lower half is darker, by
+  nearest sampling of a two-row pattern, so at an odd number of window
+  pixels a line the halves are a pixel apart. They show from two window
+  pixels a line. The post stage, where there is one, draws its own
+  instead.
+- **The mask** is drawn at the window's pixels, not the picture's, as a
+  tube's grille was finer than its picture. It takes away light: at 100,
+  two thirds of a white picture's.
+- The vignette's numbers, and the mask's stripes being one window pixel
+  each, are Reluva's choice *(guessed)*.
+
 ### Shortcuts and the toast
 
 Reluva's own keys in a game are one table (`src/common/shortcuts.h`):
@@ -166,6 +196,11 @@ there. A 3D frame rendered larger than the picture is cut alike.
   texture coordinate at 1, the texture as sampler 0 and uniforms in slot
   0, is from SDL's headers and its renderer *(from the code)*. On Metal
   it's *(inferred)*, as no Mac has run the stage.
+  `common.unit.sdl_presenter`'s "basic look" case draws the tier on SDL's
+  software renderer and reads it back: Prescaled at 2.5 against smoothing
+  all the way, the scanlines' halves and none at one window pixel a line,
+  the mask's stripes, and the vignette's middle and corners.
+  `reluva-render-check` runs its overlay cases with Prescaled too.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

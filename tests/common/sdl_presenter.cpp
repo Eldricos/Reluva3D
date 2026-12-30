@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <vector>
 
 using namespace reluva;
 
@@ -190,6 +191,91 @@ void testPost() {
     SDL_DestroyTexture(picture);
 }
 
+// The basic tier (sdl_basic_look.h), as any renderer draws it.
+void testBasicLook() {
+    Target t;
+    SdlBasicLook basic(t.renderer);
+    auto rgb = [&](int x, int y) {
+        uint8_t r = 0;
+        uint8_t g = 0;
+        uint8_t b = 0;
+        uint8_t a = 0;
+        SDL_ReadSurfacePixel(t.surface.get(), x, y, &r, &g, &b, &a);
+        return std::array<int, 3>{r, g, b};
+    };
+    auto solid = [&](std::initializer_list<uint8_t> greys, int w, int h) {
+        SDL_Texture *tex = SDL_CreateTexture(t.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
+        std::vector<uint8_t> rgba;
+        for (uint8_t g : greys)
+            rgba.insert(rgba.end(), {g, g, g, 255});
+        SDL_UpdateTexture(tex, nullptr, rgba.data(), w * 4);
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+        return tex;
+    };
+    auto clear = [&] {
+        SDL_SetRenderDrawColor(t.renderer, 0, 0, 0, 255);
+        SDL_RenderClear(t.renderer);
+    };
+    int across = 0;
+    int down = 0;
+    SdlBasicLook::multiples({0, 0, 2, 1}, {0, 0, 5, 7.5f}, across, down);
+    CHECK(across == 2 && down == 7);
+    SdlBasicLook::multiples({0, 0, 320, 200}, {0, 0, 200, 100}, across, down);
+    CHECK(across == 1 && down == 1);
+    // Prescaled at 2.5: the nearest to 4 across, so only the middle pixel
+    // is blended; smoothing all the way blurs its neighbours too.
+    SDL_Texture *edge = solid({0, 255}, 2, 1);
+    clear();
+    basic.drawPrescaled(edge, {0, 0, 2, 1}, {0, 0, 5, 4});
+    SDL_FlushRenderer(t.renderer);
+    CHECK(rgb(0, 2)[0] < 8 && rgb(1, 2)[0] < 8 && std::abs(rgb(2, 2)[0] - 128) <= 16 && rgb(3, 2)[0] > 247);
+    CHECK(rgb(4, 2)[0] > 247);
+    clear();
+    SDL_SetTextureScaleMode(edge, SDL_SCALEMODE_LINEAR);
+    const SDL_FRect five{0, 0, 5, 4};
+    SDL_RenderTexture(t.renderer, edge, nullptr, &five);
+    SDL_FlushRenderer(t.renderer);
+    CHECK(rgb(1, 2)[0] >= 8);
+    SDL_DestroyTexture(edge);
+    // Through the presenter: blended scanlines, each line's lower half at
+    // 1 - scanlines, on a picture of 4x2 lines 25 window pixels high.
+    SDL_Texture *white = solid({255, 255, 255, 255, 255, 255, 255, 255}, 4, 2);
+    SdlPresenter p;
+    p.setPicture(4, 2);
+    p.setBasicLook(&basic);
+    DisplayOptions o;
+    o.scanlines = 50;
+    p.setOptions(o);
+    t.draw(p, white);
+    CHECK(rgb(50, 30)[0] == 255 && std::abs(rgb(50, 45)[0] - 128) <= 1 && rgb(50, 55)[0] == 255);
+    CHECK(std::abs(rgb(50, 70)[0] - 128) <= 1 && rgb(50, 10)[0] == 0);
+    // Under two window pixels a line, none.
+    clear();
+    const SDL_FRect small{0, 0, 4, 3};
+    SDL_RenderTexture(t.renderer, white, nullptr, &small);
+    basic.drawOver({0, 0, 4, 3}, 0, 2, o, true);
+    SDL_FlushRenderer(t.renderer);
+    CHECK(rgb(1, 1)[0] == 255 && rgb(1, 2)[0] == 255);
+    // The mask's stripes, a window pixel each, from the picture's left.
+    o.scanlines = 0;
+    o.mask = 100;
+    p.setOptions(o);
+    t.draw(p, white);
+    CHECK((rgb(0, 50) == std::array<int, 3>{255, 0, 0}) && (rgb(1, 50) == std::array<int, 3>{0, 255, 0}));
+    CHECK((rgb(2, 50) == std::array<int, 3>{0, 0, 255}) && (rgb(3, 50) == std::array<int, 3>{255, 0, 0}));
+    // The vignette: the middle as it is, the corners darkest.
+    o.mask = 0;
+    o.vignette = 100;
+    p.setOptions(o);
+    t.draw(p, white);
+    CHECK(rgb(50, 50)[0] == 255 && rgb(1, 26)[0] < 100 && rgb(98, 73)[0] < 100 && rgb(50, 26)[0] > rgb(1, 26)[0]);
+    // None asked: the picture as it is.
+    p.setOptions(DisplayOptions{});
+    t.draw(p, white);
+    CHECK(rgb(1, 26)[0] == 255 && rgb(50, 45)[0] == 255);
+    SDL_DestroyTexture(white);
+}
+
 void testWindowSize() {
     SdlPresenter p;
     p.setPicture(320, 200);
@@ -216,4 +302,5 @@ static const test::Suite kSuite("common.unit.sdl_presenter",
                                  {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                                  {"toast", [](const std::filesystem::path &) { testToast(); }},
                                  {"post", [](const std::filesystem::path &) { testPost(); }},
+                                 {"basic look", [](const std::filesystem::path &) { testBasicLook(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});

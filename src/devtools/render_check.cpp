@@ -880,9 +880,11 @@ int main(int argc, char **argv) {
             std::error_code ec;
             std::filesystem::create_directories(outDir, ec);
         }
-        const std::pair<DisplayOptions::Pixels, const char *> modes[] = {{DisplayOptions::Pixels::kSharp, "sharp"},
-                                                                         {DisplayOptions::Pixels::kNearest, "nearest"},
-                                                                         {DisplayOptions::Pixels::kSmooth, "smooth"}};
+        const std::pair<DisplayOptions::Pixels, const char *> modes[] = {
+            {DisplayOptions::Pixels::kSharp, "sharp"},
+            {DisplayOptions::Pixels::kNearest, "nearest"},
+            {DisplayOptions::Pixels::kSmooth, "smooth"},
+            {DisplayOptions::Pixels::kPrescaled, "prescaled"}};
         for (const auto &[pixels, mode] : modes) {
             DisplayOptions options;
             options.pixels = pixels;

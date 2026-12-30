@@ -53,11 +53,11 @@ bool SdlPost::wanted(const DisplayOptions &options) {
 
 SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, float scaleX, float scaleY) {
     using Pixels = DisplayOptions::Pixels;
-    // The stage stands in for SDL's sharp, so does it by area; Smoothed
-    // is in linear light only when asked, else the sampler's.
-    const float scaling = options.pixels == Pixels::kSharp                             ? 1.0f
-                          : options.pixels == Pixels::kSmooth && options.shaderScaling ? 2.0f
-                                                                                       : 0.0f;
+    // The stage stands in for SDL's sharp and for Prescaled, so does them
+    // by area; Smoothed is in linear light only when asked, else the
+    // sampler's.
+    const bool sharp = options.pixels == Pixels::kSharp || options.pixels == Pixels::kPrescaled;
+    const float scaling = sharp ? 1.0f : options.pixels == Pixels::kSmooth && options.shaderScaling ? 2.0f : 0.0f;
     return {{scaleX, scaleY, 0, 0},
             {scaling, float(options.scanlines) / 100.0f, float(options.brightness) / 100.0f,
              float(options.contrast) / 100.0f}};

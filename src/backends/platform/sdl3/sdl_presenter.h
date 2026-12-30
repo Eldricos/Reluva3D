@@ -5,6 +5,7 @@
 
 #include "common/picture_layout.h"
 #include "common/system.h"
+#include "backends/platform/sdl3/sdl_basic_look.h"
 #include "backends/platform/sdl3/sdl_post.h"
 
 #include <SDL3/SDL.h>
@@ -26,6 +27,8 @@ public:
     void setOptions(const DisplayOptions &options) { _options = options; }
     /** The GPU post stage to draw through when the options want it; null: none. */
     void setPost(SdlPost *post) { _post = post; }
+    /** The basic tier to draw with (Prescaled, and what's blended over); null: none. */
+    void setBasicLook(SdlBasicLook *basic) { _basic = basic; }
     /** System::setDisplayAspect's. */
     void setGameAspect(float aspect) { _gameAspect = aspect > 0 ? aspect : 0; }
     bool active() const { return _width > 0 && _height > 0; }
@@ -55,6 +58,7 @@ private:
     float _gameAspect = 0;
     DisplayOptions _options;
     SdlPost *_post = nullptr;
+    SdlBasicLook *_basic = nullptr;
 };
 
 } // namespace reluva

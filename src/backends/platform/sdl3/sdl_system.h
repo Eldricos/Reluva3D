@@ -357,6 +357,7 @@ private:
     DisplayOptions _display; // the game's; the launcher's are the defaults
     SdlPresenter _presenter;
     std::unique_ptr<SdlPost> _post; // on the GPU renderer alone
+    std::unique_ptr<SdlBasicLook> _basic;
     // the window's size before a game resized it
     int _launcherW = 0;
     int _launcherH = 0;

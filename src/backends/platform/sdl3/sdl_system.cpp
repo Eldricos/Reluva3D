@@ -120,6 +120,7 @@ MouseButton translateButton(uint8_t b) {
 SDL_ScaleMode scaleMode(DisplayOptions::Pixels pixels) {
     switch (pixels) {
     case DisplayOptions::Pixels::kNearest:
+    case DisplayOptions::Pixels::kPrescaled: // the prescale's; the presenter smooths the rest
         return SDL_SCALEMODE_NEAREST;
     case DisplayOptions::Pixels::kSmooth:
         return SDL_SCALEMODE_LINEAR;
@@ -144,7 +145,9 @@ SdlSystem::~SdlSystem() {
     if (_joystick)
         SDL_CloseJoystick(_joystick);
     _presenter.setPost(nullptr);
-    _post.reset(); // its render state is the renderer's
+    _presenter.setBasicLook(nullptr);
+    _post.reset(); // its render state and textures are the renderer's
+    _basic.reset();
     if (_renderer)
         SDL_DestroyRenderer(_renderer);
     if (_gpu)
@@ -188,7 +191,9 @@ Error SdlSystem::init() {
     SDL_SetRenderVSync(_renderer, 1);
     if (_gpu)
         _post = SdlPost::create(_renderer, _gpu);
+    _basic = std::make_unique<SdlBasicLook>(_renderer);
     _presenter.setPost(_post.get());
+    _presenter.setBasicLook(_basic.get());
 
     SDL_Log("Video driver: %s, renderer: %s%s%s%s%s", SDL_GetCurrentVideoDriver(), SDL_GetRendererName(_renderer),
             _gpu ? ", GPU driver: " : "", _gpu ? SDL_GetGPUDeviceDriver(_gpu) : "", _gpu ? ", device: " : "",
@@ -295,6 +300,7 @@ void SdlSystem::resetForLauncher() {
     _display = DisplayOptions{};
     _presenter = SdlPresenter{};
     _presenter.setPost(_post.get());
+    _presenter.setBasicLook(_basic.get());
     _shortcuts = shortcuts::Table{};
     _toast = shortcuts::Toast{};
     _toastOnScreen = false;
@@ -485,6 +491,7 @@ bool SdlSystem::runShortcut(shortcuts::Action action) {
         using Pixels = DisplayOptions::Pixels;
         const Pixels next = _display.pixels == Pixels::kSharp     ? Pixels::kNearest
                             : _display.pixels == Pixels::kNearest ? Pixels::kSmooth
+                            : _display.pixels == Pixels::kSmooth  ? Pixels::kPrescaled
                                                                   : Pixels::kSharp;
         _display.pixels = next;
         if (_gameTexture)
@@ -495,7 +502,8 @@ bool SdlSystem::runShortcut(shortcuts::Action action) {
         refreshCursor();
         _toast.show(next == Pixels::kSharp     ? "Pixels: Sharp"
                     : next == Pixels::kNearest ? "Pixels: Nearest"
-                                               : "Pixels: Smoothed",
+                    : next == Pixels::kSmooth  ? "Pixels: Smoothed"
+                                               : "Pixels: Prescaled",
                     now);
         presentAgain();
         return true;

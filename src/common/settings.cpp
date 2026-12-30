@@ -723,9 +723,14 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
     if (const std::string *v = find(s, kContrast))
         d.contrast = std::clamp(std::atoi(v->c_str()), 50, 200);
     if (const std::string *v = find(s, kPixels))
-        d.pixels = *v == "nearest"  ? DisplayOptions::Pixels::kNearest
-                   : *v == "smooth" ? DisplayOptions::Pixels::kSmooth
-                                    : DisplayOptions::Pixels::kSharp;
+        d.pixels = *v == "nearest"     ? DisplayOptions::Pixels::kNearest
+                   : *v == "smooth"    ? DisplayOptions::Pixels::kSmooth
+                   : *v == "prescaled" ? DisplayOptions::Pixels::kPrescaled
+                                       : DisplayOptions::Pixels::kSharp;
+    if (const std::string *v = find(s, kMask))
+        d.mask = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kVignette))
+        d.vignette = std::clamp(std::atoi(v->c_str()), 0, 100);
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);
     d.titleLanguage = flag(s, kTitleLanguage, d.titleLanguage);
     d.titleVersion = flag(s, kTitleVersion, d.titleVersion);

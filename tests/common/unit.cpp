@@ -236,6 +236,9 @@ static void testConfig(const std::filesystem::path &tmp) {
     CHECK(settings::display({{settings::kBrightness, "20"}}).brightness == 50);
     CHECK(settings::display({{settings::kContrast, "130"}}).contrast == 130);
     CHECK(settings::display({}).brightness == 100 && settings::display({}).contrast == 100);
+    CHECK(settings::display({{settings::kPixels, "prescaled"}}).pixels == DisplayOptions::Pixels::kPrescaled);
+    CHECK(settings::display({{settings::kMask, "40"}}).mask == 40 && settings::display({}).mask == 0);
+    CHECK(settings::display({{settings::kVignette, "300"}}).vignette == 100 && settings::display({}).vignette == 0);
     CHECK(settings::display({{settings::kPixels, "nearest"}}).pixels == DisplayOptions::Pixels::kNearest);
     CHECK(settings::display({{settings::kPixels, "smooth"}}).pixels == DisplayOptions::Pixels::kSmooth);
     CHECK(settings::display({{settings::kPixels, "1"}}).pixels == DisplayOptions::Pixels::kSharp);
