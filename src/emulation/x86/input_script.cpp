@@ -117,11 +117,13 @@ Error InputScript::parse(std::string_view text, InputScript &out) {
         } else if (verb == "key") {
             s.kind = Step::Kind::kKey;
             s.seconds = kHold;
+            s.name = first;
             const uint32_t code = keyNamed(first);
             ok = ok && code && windowsKey(code, s.virtualKey, s.scanCode) &&
                  (second.empty() || seconds(second, s.seconds));
         } else if (verb == "hold" || verb == "release") {
             s.kind = verb == "hold" ? Step::Kind::kHold : Step::Kind::kRelease;
+            s.name = first;
             const uint32_t code = keyNamed(first);
             ok = ok && second.empty() && code && windowsKey(code, s.virtualKey, s.scanCode);
         } else if (verb == "move" || verb == "click") {
@@ -165,6 +167,10 @@ void InputScript::toScreen(Win32Process &process, int x, int y, int &sx, int &sy
 
 bool InputScript::advance(Win32Process &process, Step &s, uint64_t nowMs) {
     const auto held = [&] { return nowMs >= _began + uint64_t(s.seconds * 1000 + 0.5); };
+    const auto told = [&](const std::string &input) {
+        if (onInput)
+            onInput(input);
+    };
     switch (s.kind) {
     case Step::Kind::kSize:
         _width = int(s.count);
@@ -187,15 +193,18 @@ bool InputScript::advance(Win32Process &process, Step &s, uint64_t nowMs) {
     case Step::Kind::kKey:
         if (!_pressed) {
             process.key(s.virtualKey, s.scanCode, true);
+            told("key " + s.name + " down");
             _pressed = true;
         }
         if (!held())
             return false;
         process.key(s.virtualKey, s.scanCode, false);
+        told("key " + s.name + " up");
         return true;
     case Step::Kind::kHold:
     case Step::Kind::kRelease:
         process.key(s.virtualKey, s.scanCode, s.kind == Step::Kind::kHold);
+        told("key " + s.name + (s.kind == Step::Kind::kHold ? " down" : " up"));
         return true;
     case Step::Kind::kMove:
     case Step::Kind::kClick: {
@@ -204,14 +213,17 @@ bool InputScript::advance(Win32Process &process, Step &s, uint64_t nowMs) {
             int y = 0;
             toScreen(process, s.x, s.y, x, y);
             process.mouseMoveTo(x, y);
+            told("move " + std::to_string(s.x) + "," + std::to_string(s.y));
             if (s.kind == Step::Kind::kMove)
                 return true;
             process.mouseButton(0, true);
+            told("button down");
             _pressed = true;
         }
         if (!held())
             return false;
         process.mouseButton(0, false);
+        told("button up");
         return true;
     }
     case Step::Kind::kMark:

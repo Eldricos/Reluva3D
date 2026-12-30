@@ -457,7 +457,10 @@ slice, and while every thread waits), and the input goes in through
 `mouseMoveTo`, `mouseButton` and `key`, as a player's would, so to the
 window those post to; `window` names the one whose client area the
 points are in (the main window unless told). `onStep` is told of each
-step as it's done, at the program's time. Waiting for a file or a number
+step as it's done, at the program's time, and `onInput` of each input
+as it's given, in the script's words and points (`key f down`, `move
+800,600`, `button down`), so that a run can record where its input
+fell for another to give the same. Waiting for a file or a number
 of frames, not for a time, lets a script run the same by any clock: the
 moment a movie starts, say, differs between the host's clock and an
 instruction clock.

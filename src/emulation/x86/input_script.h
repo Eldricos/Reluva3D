@@ -67,6 +67,13 @@ public:
     /** Told of each step as it's done: when, by the program's clock, and the step as written. */
     std::function<void(uint64_t ms, const std::string &step)> onStep;
     /**
+     * Told of each input as it's given, in the script's words and its
+     * points (before `size` stretches them): `key f down`, `key f up`,
+     * `move 800,600`, `button down`, `button up`. A run's record of what
+     * it was given and when, for another to give the same.
+     */
+    std::function<void(const std::string &input)> onInput;
+    /**
      * The window whose client area the script's points are in, and which
      * the size stretches over; unset, the program's first window still
      * there (Win32Process::mainWindow).
@@ -92,7 +99,7 @@ private:
         double seconds = 0;
         uint64_t count = 0; // kFrames; kSize's width
         uint64_t height = 0;
-        std::string name; // kFile's, lower case
+        std::string name; // kFile's, lower case; a key's, as written
         uint32_t virtualKey = 0;
         uint32_t scanCode = 0;
         int x = 0;

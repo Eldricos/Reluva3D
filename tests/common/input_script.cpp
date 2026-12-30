@@ -140,21 +140,25 @@ void testPlay() {
 }
 
 // A key held through a click: down before the button, up after it, with
-// no time of its own.
+// no time of its own; and each input told as it's given.
 void testHold() {
     Program p;
     const uint32_t game = p.window(0, 0, 320, 200);
     while (p.next()[1]) {}
     x86::InputScript script;
-    CHECK(!x86::InputScript::parse("hold f; click 10,10 0.5; release f", script));
+    CHECK(!x86::InputScript::parse("size 640x400; hold f; click 10,10 0.5; release f", script));
+    std::vector<std::string> inputs;
+    script.onInput = [&](const std::string &input) { inputs.push_back(input); };
     script.tick(p.process, 0);
     auto m = p.next();
     CHECK(m[0] == game && m[1] == 0x100 && m[2] == 'F'); // WM_KEYDOWN
-    CHECK(p.next()[1] == 0x200 && p.next()[1] == 0x201 && p.next()[1] == 0 && script.taken() == 1);
+    CHECK(p.next()[1] == 0x200 && p.next()[1] == 0x201 && p.next()[1] == 0 && script.taken() == 2);
     script.tick(p.process, 500);
     CHECK(p.next()[1] == 0x202);
     m = p.next();
-    CHECK(m[1] == 0x101 && m[2] == 'F' && script.taken() == 3); // WM_KEYUP
+    CHECK(m[1] == 0x101 && m[2] == 'F' && script.taken() == 4); // WM_KEYUP
+    // Told in the script's own points, not the window's.
+    CHECK((inputs == std::vector<std::string>{"key f down", "move 10,10", "button down", "button up", "key f up"}));
 }
 
 } // namespace
