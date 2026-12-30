@@ -31,6 +31,7 @@ reluva_add_engine_viewers(surfacethunder
     ACCESSOR surfacethunderMetaViewer
     SOURCES
         pages/viewer.cpp
+        pages/movie_page.cpp
         pages/picture_page.cpp
         pages/sound_page.cpp
         pages/text_page.cpp)

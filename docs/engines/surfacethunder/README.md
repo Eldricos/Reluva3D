@@ -22,7 +22,7 @@ and its data viewer shows what they hold: its pictures
 ([formats/mgp.md](formats/mgp.md)), sprites ([formats/mgs.md](formats/mgs.md)),
 fonts ([formats/mgfont.md](formats/mgfont.md)), text
 ([formats/mgtext.md](formats/mgtext.md)), sounds and music
-([formats/mgsnd.md](formats/mgsnd.md)). Started, it
+([formats/mgsnd.md](formats/mgsnd.md)), and its movies. Started, it
 plays the game's own program in the x86 emulator, in its software
 renderer: the intro, the menus, Classic Battleship against the
 computer and over the network, each played to its end, and Arcade's

@@ -29,7 +29,7 @@ and `sluggle.exe`.
 | `Sounds.mgf` | 84 | `.mgSnd` sounds ([mgsnd.md](mgsnd.md)) |
 | `Sprites.mgf` | 75 | `.mgs` sprites ([mgs.md](mgs.md)) |
 | `ai.mgf` | 381 | `.gle` and `.slg` state machines |
-| `MOVIES.MGF` | 6 | Bink movies (`.bik`) |
+| `MOVIES.MGF` | 6 | Bink movies (`.bik`), revisions 'f' and 'i' ([bink.md](../../../common/video/bink.md)) |
 | `MUSIC.MGF` | 12 | `.mgMusic` music ([mgsnd.md](mgsnd.md)) |
 
 ## Layout

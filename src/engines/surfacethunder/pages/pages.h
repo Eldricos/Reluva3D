@@ -83,6 +83,7 @@ std::unique_ptr<Page> makeFontPage(const ViewerData &data);
 std::unique_ptr<Page> makeTextPage(const ViewerData &data);
 std::unique_ptr<Page> makeSoundPage(const ViewerData &data);
 std::unique_ptr<Page> makeMusicPage(const ViewerData &data);
+std::unique_ptr<Page> makeMoviePage(const ViewerData &data);
 ///@}
 
 /** Fills a rectangle of an RGBA32 surface, clipped to it. */
