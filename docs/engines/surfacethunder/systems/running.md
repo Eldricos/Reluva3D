@@ -1920,17 +1920,23 @@ here.
 - **Third:** six air units for three zeppelins because each zeppelin,
   class 6 and downed by an air rocket, is counted twice.
 - **Fourth:** `CrateInvincible` acts at once and lasts 10 s of game
-  clock, about 303 frames; the 390 seen would need a second crate
-  *(guessed)*. The eight ships can only be from its `Destroyer2` and 21
-  `PTBoat1`s, so the destroyer and seven PT boats unless ships made
-  during play were sunk *(inferred)*; structures 1 is the
-  `EnemyRadar`, a class 8 static.
+  clock: a run of the recorded route, read every 10 frames, had its bit
+  set from frame 3610 to 3900, 300 frames at 33 ms. The health held to
+  3990 only because nothing hit the ship after. The eight ships were
+  PT boats 33 and 31 and the `Destroyer2` 26 in the western channel, by
+  frame 2120, and PT boats 4, 5, 42, 6 and 39 in the radar's basin, at
+  4020 to 4160; structures 1 is the `EnemyRadar`, at 4130.
 - **Fifth:** `Timer90secs`, the map's own script, starts a 90 s
   countdown (`GTIME 90000`), and `GTLESS 1000` answers 1 with under 1 s
   of it left, when `TimeGatelimit1` shuts the gate. The results' time
   is the whole clock from the mission's start, which takes in the sail
   from the gate to the whirlpool and what came before the countdown, so
   1:34 is no fault. Its `CrateHalfHealth`s add 3000; they take nothing.
+  The two battleships, shown when the gate shuts, run `StickWptFire`:
+  each sails its own square of four waypoints north of the gate, about
+  10 by 12 (group 25 round (14 to 24, 50 to 62), group 26 round (28 to
+  37, 49 to 62)), and fires its guns and missiles (`Missile.npf`, range
+  15) at an enemy within its search radius, 25.
 - **Sixth:** no key brings the sub up: the keys file's "Sub Surface"
   names nothing the program has, so the sub stays at the shallow depth
   and its air only falls. The crate the battleship passed by was a
@@ -1962,9 +1968,11 @@ here.
   *(inferred)*. The crate 0.23 from its middle was 1.1 or more from all
   four of the points that take crates, until it moved. Group 2000 is the
   three `CrateSubCall`s at (54.1, -79.4), (54.4, -83.9) and (50.6,
-  -79.1), beside `TempGate3`. The sub, under water or not, is held off
-  ground like any ship; the pocket's ground to the north was not
-  read.
+  -79.1), beside `TempGate3`. The sub is held off ground like any ship,
+  and by the same level: [[+0xcc]+4] read -0.05 for `Submarine0` as for
+  `Battleship0` and every other ship in a run's memory, cut to 0 for
+  the test (0x424008). So under water or not it goes only where the
+  battleship could, and the pocket's shallows are ground to both.
 - **Eleventh:** a raft is taken by colliding, about 1.0 from the
   battleship's centre line *(inferred)*, which fits the 1.06 missed.
   The turbo doubles the top speed and sets the throttle to it every
@@ -1975,38 +1983,61 @@ here.
   within 8. A dolphin's top speed (kind 12's sixth number) is 7000, the
   iceberg's 200. The tower 4.0 ahead fell to the front guns' lines,
   4.39 and 3.80 ahead at 7.6 off *(inferred)*. The 3000 lost coming
-  back from the sub wasn't found: the hand-over copies the sub's
-  health.
+  back from the sub is the sub's own torpedo: in a run of the recorded
+  route the sub fired one at frame 4164 (owner the sub, entry 42, under
+  water at -0.4), its air ran out at 4166, and in that frame the
+  battleship took the sub's 27462 (0x4027d6) and then lost 3000 in the
+  damage routine (0x427ce3), the torpedo's damage, shot in hand. Why the
+  side check (0x432120) let it through isn't traced: taking the sub away
+  (0x4270e0) clears only its live bit. That the second time, at 7480,
+  was the same is *(inferred)*.
 - **Thirteenth:** its two `Destroyer2`s carry their own mine weapon,
   range 50, every 700 ms, 5000 a mine. `SEC FIRE` drops one where the
   destroyer is while it has fewer than 32 out; each lasts 60 s. The one
   ship sunk is the `Destroyer2` object 54 or a `Destroyer1` made during
-  play, both gone in the dumps *(inferred)*.
+  play, both gone in the dumps; a run of the recorded route, the
+  counter read every 10 frames, settled it: object 54, at frame 14300,
+  at (-45, -96.1). Its five turrets fell at 8770 to 14600.
 - **Fourteenth:** the air rockets come only from a `CrateAirRockets`;
   the one at (21.96, 49.96) was taken, and group 24's three near the
   start may have been. A rocket bursts about 3.8 ahead and hurts a flyer
   whose middle is within its half-length plus 1: 10.1 for the
   `GiantZepplin`, so 14 away at 18° is at the edge *(inferred)*. Its
   one air unit is that zeppelin, class 8, counted once; eight turrets
-  were seen sunk; the five ships were from those made in its pockets
-  *(inferred)*.
+  were seen sunk. The five ships, by the counter in a run of the
+  recorded route: PT boats 87 and 98 from the north-east pocket (frames
+  1920, 2200), a `Destroyer1`, 89, at (14.8, -46) (3410), and the
+  `Destroyer3`s 91 and 80 by (-18, -52) (6530, 6570), all made during
+  play.
 - **Fifteenth:** the 5000s are the mines of the `Destroyer2` object
   87, laid in its track for the ship 27 behind; a 10000 is two in one
   frame *(inferred)*. The napalm is side 3, which both sides' shots
   hurt, so any shot sets it off. Nineteen rafts: seven `LifeRaft`s and
-  two for each of six transports. Nine ships: the six transports and
-  three more *(inferred)*.
+  two for each of six transports. Nine ships, by the counter in a run
+  of the recorded route: the six `Transport1`s (39, 38, 41, 42, 18 and
+  17, at frames 1450 to 5910), the PT boat 97 at (-77.2, -24.8), and
+  at the napalm the `Destroyer2` 87 and a `Destroyer1`, 63 (4110,
+  4270).
 - **Sixteenth:** no structures because the base and both rechargers
   are statics of class 25, never counted, and the docks and shipyard,
   which would be, were never sunk. The turrets were two
-  `RegularTurret`s.
+  `RegularTurret`s. The 21 ships, by the counter in a run of the
+  recorded route: 17 PT boats and four `Destroyer1`s (75, 79, 76 and
+  35), all but the first, at frame 2310, sunk between 6490 and 9610
+  round the base's water, (-16 to 2, -5 to 1), most of them made during
+  play, their entries used again.
 - **Seventeenth:** the 99 mines (group 187, template 101, no script)
   stand in a line from z -36.4 to 33.4 at x -9.25 to -0.75, along the
   line of gates, and the seven crates shown with them all lie west of
   it: once the ship is through and east, they keep it from going back
   to those crates, by where they are *(inferred)*.
 - **Eighteenth:** the air rockets hurt only flyers, and there were
-  none; the flames reach 5, and the prison was 8 off.
+  none; the flames reach 5, and the prison was 8 off. No script in the
+  mission tests the rafts (none of its fourteen scripts has `MAX
+  RESCUE`), so the three left behind cost only the score: each raft
+  delivered adds `RescueValue`, 5000, to it (0x4036c0, from the tweaks'
+  `[rescue]`; one every `RescueRate`, 250 ms), as the fifth mission's
+  45000 for nine rafts shows.
 - **Nineteenth:** the transports are unarmed and only follow their
   waypoints (`Wptincrementglobal`): four along group 169, three along
   131, the same long way round the ship took, to the whirlpool, where
@@ -2404,16 +2435,11 @@ sound hasn't been listened to.
 
 ## Open questions
 
-- Which ships the fourth, thirteenth, fourteenth, fifteenth and
-  sixteenth missions' results counted: a run watching the ships'
-  counter, 0xc6f0e8, would say.
-- Why the fourth mission's invincibility lasted 390 frames, not 10 s.
-- What the fifth mission's battleships do, never fought.
-- What the 3000 a twelfth-mission battleship lost coming back from a
-  sub is.
-- What held the tenth mission's sub in the switch's pocket: the
-  ground north of (50, -78) wasn't read.
-- How many frames a second the sixteenth mission's turrets were drawn
-  at, by the game's clock, against a PC of its day.
-- What the eighteenth mission's three life rafts left behind count
-  for, the gate open without them.
+- What holds the runs to 33 ms of the game's clock a frame, 30 frames
+  a second, in every frame read in the sixteenth mission (828 of 979
+  samples, the rest 0 while paused): the game's clock is
+  `GetTickCount`'s, with 0xbb4180's bit 0x40 clear, so something waits;
+  and how many frames a second a PC of its day drew there, which can't
+  be had here.
+- Why the twelfth mission's sub's torpedo hit the battleship that took
+  its place, past the side check (0x432120).

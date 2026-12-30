@@ -257,8 +257,6 @@ None yet.
 - That 0xbb4340, which doubles or halves `CrateHalfHealth`'s 3000 and
   scales ships' most, is the difficulty
   ([arcade-play.md](systems/arcade-play.md#crates)).
-- That the fourth mission's 390 frames of invincibility were two
-  crates ([running.md](systems/running.md#what-the-missions-runs-left-answered)).
 
 ## Settled
 

@@ -65,6 +65,8 @@ Only side 2 is counted:
   (0xc6f11c) is made as the map loads (0x43d391 to 0x43d401): a life
   raft (class 9) adds 1, class 19 adds 5, a transport (class 5) 2 if
   it is side 2 or not a mission target.
+- Each raft delivered adds `RescueValue` (5000) to the score
+  (0xbb420c), one every `RescueRate` (250 ms) at a port (0x4036c0).
 - The time is the clock in ms when the results are made, written
   `%d:%02d`, or `%d:%02d:%02d` past an hour (0x41b9b3 to 0x41ba5a).
   The clock goes 33 ms a frame with 0xbb4180 bit 0x40, otherwise by
@@ -175,7 +177,10 @@ are from `ShipData.ini` (0x43dd90): large guns on 0 to 3, small on 4 to
 - **Flames** reach half their range, 5, within 10° of the bow
   (0x43336a). On a first-table object they start a fire (0x42b1a0),
   `FireDamage` (200) a second (0x430370); on a static they do 200 at
-  once (0x432346).
+  once (0x432346). A ship holds four fires at once and a static one
+  (+0x5c, set by the makers at 0x43dbd9 and 0x43d842); +0x60 counts
+  those burning, up as one starts (0x42b273) and down as it ends
+  (0x42910a).
 - The player has at most `MaxRapidAmount` (2) salvos in the air, 4
   with rapid fire (0x433680).
 
@@ -198,11 +203,17 @@ where it sank if that is free, else rings 2 apart, 36 headings each:
 free means no iceberg (class 12) within 4 and no ground there or 20°
 either side (0x402f10). Gates, piers and ships aren't tested.
 
-A collision with a gate sends the other object back to where it
+Two objects collide only if neither is under water (0xc8300) or one
+is fixed (0x4000000) (0x4252a0), and the contact damage of PT boats,
+icebergs and flames goes through the same test (0x424220): a sub under
+water is touched only by fixed things, such as ports. A collision
+with a gate sends the other object back to where it
 started the frame, its throttle zeroed (0x424a2d, 0x427e10); with an
 iceberg both are undone (0x424a09). Every moving object is turned off
 ground after its move (0x423fe0, 0x423e30), and only flyers are
-spared that, under water or not.
+spared that, under water or not. Ground is where the terrain's two
+heights (0x43a4e0, 0x43a370) are above the object's level, [[+0xcc]+4]
+made whole: -0.05, so 0, for every ship, the sub among them.
 
 ### The sub
 
@@ -238,7 +249,5 @@ The game's program plays its missions itself; Reluva runs it
 
 ## Open questions
 
-- What +0x60 and +0x5c, a fire's count and its limit, are, and whether
-  a flame ever hurts a ship 5 ahead.
-- Whether a sub under water is touched by a PT boat's, an iceberg's
-  or a flame's contact damage (0x402960, 0x402c20, 0x402a70).
+- Whether a flame on a ship 5 ahead does burn it, as the code says:
+  no run has put one there.
