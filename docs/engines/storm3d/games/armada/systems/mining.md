@@ -101,7 +101,28 @@ the point, by the move's rule for a ship within 400 of where it's sent
 south round it *(confirmed)*. Leaving its way so, Reluva's keeps within
 10 of the program's track. Where the program's slowed to 29 going round
 the station, Reluva's keeps on at 50: about half a second
-*(confirmed)*. Why the program's slows there is open. From its
+*(confirmed)*. It slows on turning back: watched each frame (its
+steering's +0x494, and the way 0x42dd10 is handed), the program's
+steered 60 degrees south of the way it wanted at warp from 96.9
+seconds, its heading swinging round to about −2.65; at 97.3, by
+(8878, 9037), it turned back to that way yawed 15 degrees, then to the
+way itself, each over 45 degrees from its heading, so at impulse until
+its heading came within 45 of them at 97.9 *(confirmed)*. Reluva's
+turns back at the same point, but with its heading at −2.56, inside
+45, so at warp: its heading swings slower *(confirmed)*. Its way's
+corners are at 38.5, not at the freighter's height, and its
+avoidance measures from the units' positions (+0x12c, 0x423dc0), not
+their models' middles: Reluva's corners are at the ship's own height,
+so its freighter stays at 10 until it leaves its way, and passes 19
+under the battleship standing south of the station where the
+program's passes 3 under *(confirmed)*. Both as the program's, for
+the freighter's avoidance alone and for every planned corner,
+Assimilation's freighter climbed at once and swung where the
+program's did, but still at warp, and the missions played further
+from the program's: A Line in the Sand's score 216 from 137, Call to
+Power's 25 from 22, Assimilation's 26 from 24 (open). Passing the
+station, Reluva's also dives, to 1, where the program's dips to 29
+(open). From its
 line-up point both take about 4.7 seconds to unloading, the program's
 all but stopping, 5 to 10 a second, in its curve in *(confirmed)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
