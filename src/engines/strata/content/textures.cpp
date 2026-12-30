@@ -9,16 +9,20 @@
 
 #include "common/fs.h"
 #include "common/maths.h"
+#include "common/text.h"
 #include "engines/strata/content/paint.h"
 #include "engines/strata/world/level.h"
 #include "image/image.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <system_error>
+#include <tuple>
 
 namespace reluva::strata {
 
@@ -255,11 +259,10 @@ Pic marble() {
     return p;
 }
 
-Pic tiles(Ramp ramp, float base, int size, Ramp grout, float groutShade, uint32_t seed) {
-    Pic p(64, 64);
-    for (int y = 0; y < 64; ++y)
-        for (int x = 0; x < 64; ++x) {
-            const float n = paint::fbm(float(x), float(y), 16, 4, 2, seed);
+void tilesOn(Pic &p, Ramp ramp, float base, int size, Ramp grout, float groutShade, uint32_t seed) {
+    for (int y = 0; y < p.h; ++y)
+        for (int x = 0; x < p.w; ++x) {
+            const float n = paint::fbm(float(x), float(y), 16, p.w / 16, 2, seed);
             float s = base + (n - 0.5f) * 1.2f;
             if (x % size == 0 || y % size == 0) {
                 p.at(x, y) = paint::shade(grout, groutShade, x, y);
@@ -269,6 +272,11 @@ Pic tiles(Ramp ramp, float base, int size, Ramp grout, float groutShade, uint32_
                 s += 0.8f;
             p.at(x, y) = paint::shade(ramp, s, x, y);
         }
+}
+
+Pic tiles(Ramp ramp, float base, int size, Ramp grout, float groutShade, uint32_t seed) {
+    Pic p(64, 64);
+    tilesOn(p, ramp, base, size, grout, groutShade, seed);
     return p;
 }
 
@@ -528,15 +536,20 @@ Pic diamondPlate() {
     return p;
 }
 
-Pic carpet(Ramp ramp) {
-    Pic p(64, 64);
-    for (int y = 0; y < 64; ++y)
-        for (int x = 0; x < 64; ++x) {
-            float s = 6 + paint::hash(x, y, 17) * 2.5f + (paint::fbm(float(x), float(y), 8, 8, 2, 19) - 0.5f) * 2;
+void carpetOn(Pic &p, Ramp ramp, float base, uint32_t seed) {
+    for (int y = 0; y < p.h; ++y)
+        for (int x = 0; x < p.w; ++x) {
+            float s = base + paint::hash(x, y, seed) * 2.5f +
+                      (paint::fbm(float(x), float(y), 8, p.w / 8, 2, seed + 2) - 0.5f) * 2;
             if ((x / 4 + y / 4) % 8 == 0 && x % 4 == 1 && y % 4 == 1)
-                s = 10;
+                s = base + 4;
             p.at(x, y) = paint::shade(ramp, s, x, y);
         }
+}
+
+Pic carpet(Ramp ramp) {
+    Pic p(64, 64);
+    carpetOn(p, ramp, 6, 17);
     return p;
 }
 
@@ -810,29 +823,290 @@ void TextureSet::loadFolder(const std::filesystem::path &dir, std::vector<std::s
                 files.push_back(entry.path());
         }
     std::stable_sort(files.begin(), files.end());
-    for (const auto &file : files) {
+    std::map<std::string, std::filesystem::path> byStem;
+    for (const auto &file : files)
+        byStem.emplace(upper(file.stem().string()), file);
+
+    // A picture in the palette, `w` x `h` (0: its own sides, made powers of two if they aren't).
+    const auto read = [&](const std::filesystem::path &file, int w, int h, Pic &out) {
         std::ifstream in(file, std::ios::binary);
         std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         image::Image img;
         if (Error e = image::decode(data, img)) {
             warnings.push_back(file.filename().string() + ": " + e.message);
-            continue;
+            return false;
         }
         if (img.w > 4096 || img.h > 4096) {
             warnings.push_back(file.filename().string() + ": larger than 4096 pixels a side");
-            continue;
+            return false;
         }
-        const int w = powerOfTwo(img.w) ? img.w : nearestPowerOfTwo(img.w);
-        const int h = powerOfTwo(img.h) ? img.h : nearestPowerOfTwo(img.h);
-        Pic p(w, h);
+        if (w == 0) {
+            w = powerOfTwo(img.w) ? img.w : nearestPowerOfTwo(img.w);
+            h = powerOfTwo(img.h) ? img.h : nearestPowerOfTwo(img.h);
+        }
+        out = Pic(w, h);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const uint8_t *px = img.pixel(x * img.w / w, y * img.h / h);
-                p.at(x, y) = px[3] < 128 ? kTransparent : _palette.quantize({px[0], px[1], px[2]});
+                out.at(x, y) = px[3] < 128 ? kTransparent : _palette.quantize({px[0], px[1], px[2]});
             }
-        Texture t = make(upper(file.stem().string()), {std::move(p)});
+        return true;
+    };
+
+    // NAME_1, NAME_2 and on, with no gap, are the frames of NAME when there are two at least; their files are
+    // no textures of their own.
+    std::map<std::string, std::vector<std::filesystem::path>> animations;
+    for (const auto &[stem, file] : byStem) {
+        const size_t bar = stem.rfind('_');
+        if (bar == std::string::npos || bar == 0 || stem.substr(bar + 1) != "1")
+            continue;
+        const std::string name = stem.substr(0, bar);
+        std::vector<std::filesystem::path> frames;
+        for (int n = 1; n <= kMaxTextureFrames; ++n) {
+            const auto it = byStem.find(name + "_" + std::to_string(n));
+            if (it == byStem.end())
+                break;
+            frames.push_back(it->second);
+        }
+        if (frames.size() >= 2)
+            animations[name] = std::move(frames);
+    }
+    std::set<std::filesystem::path> framed;
+    for (const auto &[name, frames] : animations)
+        framed.insert(frames.begin(), frames.end());
+
+    const auto addPicture = [&](const std::string &name, std::vector<Pic> pics) {
+        Texture t = make(name, pics);
         t.builtIn = false;
+        const int w = pics[0].w;
+        const int h = pics[0].h;
         add(std::move(t), h > 64 && w >= 512 ? TextureUse::kSky : TextureUse::kWall);
+    };
+    for (const auto &file : files) {
+        const std::string stem = upper(file.stem().string());
+        if (framed.count(file) || byStem[stem] != file)
+            continue;
+        Pic p(1, 1);
+        if (read(file, 0, 0, p))
+            addPicture(stem, {std::move(p)});
+    }
+    for (const auto &[name, frames] : animations) {
+        std::vector<Pic> pics;
+        for (const auto &file : frames) {
+            Pic p(1, 1);
+            // Every frame the first's size: the renderer masks by one width and height.
+            if (read(file, pics.empty() ? 0 : pics[0].w, pics.empty() ? 0 : pics[0].h, p))
+                pics.push_back(std::move(p));
+        }
+        if (!pics.empty())
+            addPicture(name, std::move(pics));
+    }
+}
+
+namespace {
+
+constexpr std::array<const char *, kRamps> kRampNames = {"gray",  "brown", "tan",  "red",  "orange", "yellow",
+                                                         "green", "olive", "teal", "blue", "navy",   "purple",
+                                                         "pink",  "flesh", "rust", "glow"};
+
+// One [NAME] of textures.ini, as read so far.
+struct PaintSpec {
+    std::string name;
+    int line = 0;
+    std::string paint;
+    Ramp ramp = kGray;
+    int second = -1; // a ramp, or the painter's own
+    float shade = 8;
+    int cellW = 0; // 0: the painter's own
+    int cellH = 0;
+    float rust = 0;
+    uint32_t seed = 1;
+    int size = 64;
+    int frames = 1;
+    int ticks = 0; // 0: as it is
+    int use = -1;  // a TextureUse, or as it is
+};
+
+Pic painted(const PaintSpec &s, uint32_t seed) {
+    Pic p(s.size, s.size);
+    const auto second = [&](Ramp own) { return s.second < 0 ? own : Ramp(s.second); };
+    const auto cell = [&](int w, int h) { return std::pair{s.cellW ? s.cellW : w, s.cellH ? s.cellH : h}; };
+    if (s.paint == "bricks") {
+        const auto [w, h] = cell(32, 16);
+        bricks(p, s.ramp, w, h, second(kTan), s.shade, seed);
+    } else if (s.paint == "blocks") {
+        const auto [w, h] = cell(32, 32);
+        blocks(p, s.ramp, w, h, s.shade, seed);
+    } else if (s.paint == "plates") {
+        const auto [w, h] = cell(32, 32);
+        plates(p, s.ramp, w, h, s.shade, seed);
+    } else if (s.paint == "tiles") {
+        tilesOn(p, s.ramp, s.shade, cell(16, 16).first, second(kGray), 6, seed);
+    } else if (s.paint == "carpet") {
+        carpetOn(p, s.ramp, s.shade, seed);
+    } else {
+        noiseFill(p, s.ramp, s.shade, 4, float(cell(16, 16).first), seed);
+    }
+    if (s.rust > 0)
+        rust(p, s.rust, seed + 1);
+    return p;
+}
+
+} // namespace
+
+void TextureSet::loadSettings(const std::filesystem::path &file, std::vector<std::string> &warnings) {
+    std::ifstream in(file);
+    if (!in)
+        return;
+    std::vector<PaintSpec> specs;
+    std::string line;
+    const auto warn = [&](int number, const std::string &what) {
+        warnings.push_back(std::string(kTexturesFile) + " line " + std::to_string(number) + ": " + what);
+    };
+    for (int number = 1; std::getline(in, line); ++number) {
+        const std::string t = text::trim(line);
+        if (t.empty() || t[0] == '#' || t[0] == ';')
+            continue;
+        if (t.front() == '[') {
+            if (t.back() != ']' || t.size() < 3) {
+                warn(number, "not a [NAME]");
+                specs.push_back({});
+                continue;
+            }
+            specs.push_back({upper(text::trim(t.substr(1, t.size() - 2))), number});
+            continue;
+        }
+        const size_t eq = t.find('=');
+        if (specs.empty() || eq == std::string::npos) {
+            warn(number, specs.empty() ? "before any [NAME]" : "not key=value");
+            continue;
+        }
+        PaintSpec &s = specs.back();
+        if (s.name.empty())
+            continue;
+        const std::string key = text::toLower(text::trim(t.substr(0, eq)));
+        const std::string value = text::toLower(text::trim(t.substr(eq + 1)));
+        const auto inRange = [&](float lo, float hi, float &out) {
+            char *end = nullptr;
+            const float v = std::strtof(value.c_str(), &end);
+            if (value.empty() || *end != '\0' || !(v >= lo && v <= hi)) {
+                warn(number, "[" + s.name + "] " + key + ": " + value + " isn't a number from " +
+                                 std::to_string(int(lo)) + " to " + std::to_string(int(hi)));
+                return false;
+            }
+            out = v;
+            return true;
+        };
+        const auto whole = [&](int lo, int hi, int &out) {
+            float v = 0;
+            if (!inRange(float(lo), float(hi), v))
+                return false;
+            if (v != std::floor(v)) {
+                warn(number, "[" + s.name + "] " + key + ": " + value + " isn't a whole number");
+                return false;
+            }
+            out = int(v);
+            return true;
+        };
+        const auto ramp = [&](int &out) {
+            for (int r = 0; r < kGlow; ++r)
+                if (value == kRampNames[size_t(r)]) {
+                    out = r;
+                    return;
+                }
+            warn(number, "[" + s.name + "] " + key + ": no ramp is named " + value);
+        };
+        if (key == "paint") {
+            if (value == "bricks" || value == "blocks" || value == "noise" || value == "plates" || value == "tiles" ||
+                value == "carpet")
+                s.paint = value;
+            else
+                warn(number, "[" + s.name + "] paint: " + value +
+                                 " isn't one of bricks, blocks, noise, plates, "
+                                 "tiles or carpet");
+        } else if (key == "ramp") {
+            int r = s.ramp;
+            ramp(r);
+            s.ramp = Ramp(r);
+        } else if (key == "second") {
+            ramp(s.second);
+        } else if (key == "shade") {
+            inRange(0, 15, s.shade);
+        } else if (key == "cell") {
+            const size_t x = value.find('x');
+            const std::string w = value.substr(0, x);
+            const std::string h = x == std::string::npos ? w : value.substr(x + 1);
+            char *ew = nullptr;
+            char *eh = nullptr;
+            const long cw = std::strtol(w.c_str(), &ew, 10);
+            const long ch = std::strtol(h.c_str(), &eh, 10);
+            if (w.empty() || h.empty() || *ew != '\0' || *eh != '\0' || cw < 4 || ch < 4 || cw > 1024 || ch > 1024)
+                warn(number, "[" + s.name + "] cell: " + value + " isn't a width, or widthxheight, from 4 to 1024");
+            else
+                std::tie(s.cellW, s.cellH) = std::pair{int(cw), int(ch)};
+        } else if (key == "rust") {
+            inRange(0, 1, s.rust);
+        } else if (key == "seed") {
+            int seed = 0;
+            if (whole(0, 1000000, seed))
+                s.seed = uint32_t(seed);
+        } else if (key == "size") {
+            int size = 0;
+            if (whole(16, 1024, size)) {
+                if (powerOfTwo(size))
+                    s.size = size;
+                else
+                    warn(number, "[" + s.name + "] size: " + value + " isn't a power of two");
+            }
+        } else if (key == "frames") {
+            whole(1, kMaxTextureFrames, s.frames);
+        } else if (key == "ticks") {
+            whole(1, 600, s.ticks);
+        } else if (key == "use") {
+            if (value == "wall")
+                s.use = int(TextureUse::kWall);
+            else if (value == "flat")
+                s.use = int(TextureUse::kFlat);
+            else if (value == "sky")
+                s.use = int(TextureUse::kSky);
+            else
+                warn(number, "[" + s.name + "] use: " + value + " isn't wall, flat or sky");
+        } else {
+            warn(number, "[" + s.name + "] no setting is named " + key);
+        }
+    }
+
+    for (PaintSpec &s : specs) {
+        if (s.name.empty())
+            continue;
+        if (s.paint.empty()) {
+            const int at = find(s.name);
+            if (at == kNone || at == _sky) {
+                warn(s.line, "[" + s.name + "] no texture is named " + s.name + ", and it has no paint");
+                continue;
+            }
+            if (s.ticks)
+                _textures[size_t(at)].frameTicks = s.ticks;
+            if (s.use >= 0)
+                _uses[size_t(at)] = TextureUse(s.use);
+            continue;
+        }
+        if (s.name == kSkyTexture) {
+            warn(s.line, std::string("[") + kSkyTexture + "] marks the sky, and can't be painted");
+            continue;
+        }
+        // A cell past the picture's side would leave no edge to draw: brought to it.
+        s.cellW = std::min(s.cellW, s.size);
+        s.cellH = std::min(s.cellH, s.size);
+        std::vector<Pic> frames;
+        for (int f = 0; f < s.frames; ++f)
+            frames.push_back(painted(s, s.seed + uint32_t(f) * 101));
+        Texture t = make(s.name, frames, s.ticks ? s.ticks : 8);
+        t.builtIn = false;
+        const int at = find(s.name);
+        add(std::move(t), s.use >= 0 ? TextureUse(s.use) : TextureUse::kWall);
+        if (at != kNone && s.use >= 0)
+            _uses[size_t(at)] = TextureUse(s.use);
     }
 }
 

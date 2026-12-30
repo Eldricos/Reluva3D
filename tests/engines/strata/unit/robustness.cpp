@@ -31,6 +31,11 @@ using namespace reluva::strata;
 
 namespace {
 
+// Whether a warning starts with `start`.
+bool warned(const std::vector<std::string> &warnings, const std::string &start) {
+    return std::any_of(warnings.begin(), warnings.end(), [&](const std::string &w) { return w.rfind(start, 0) == 0; });
+}
+
 void write(const std::filesystem::path &file, const std::string &text) {
     std::ofstream(file, std::ios::binary) << text;
 }
@@ -198,8 +203,8 @@ void writePicture(const std::filesystem::path &file, int w, int h, uint8_t r, ui
 
 // A project's picture named as a built-in texture takes its place, at its number, so maps naming it show the
 // picture; sides that aren't powers of two are brought to them. An animated built-in (WATER) replaced by one
-// picture stands still: a project can't give its own textures frames (KNOWN_DIFFERENCES.md). A picture that isn't
-// one, or is too big, is left out with a warning and the built-in kept.
+// picture stands still, as its one picture. A picture that isn't one, or is too big, is left out with a warning and
+// the built-in kept.
 void testTexturesReplaced(const std::filesystem::path &tmp) {
     Palette palette;
     TextureSet textures(palette);
@@ -224,6 +229,79 @@ void testTexturesReplaced(const std::filesystem::path &tmp) {
     CHECK(textures.size() == count + 1 && textures.find("NEWONE") == count);
     CHECK(textures.find("BRICK") != kNone && textures[textures.find("BRICK")].builtIn);
     CHECK(textures.find("HUGE") == kNone);
+}
+
+// textures.ini paints textures as Strata paints its own, the same each time, and sets the speed and use of those
+// there are; NAME_1, NAME_2 and on in textures/ are one animated texture, each frame the first's size, a gap ending
+// them, and one alone a texture of its own name. What textures.ini can't use is warned of by its line.
+void testProjectTextures(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "textures";
+    std::filesystem::create_directories(dir);
+    writePicture(dir / "GLOW_1.png", 32, 32, 250, 10, 10);
+    writePicture(dir / "glow_2.png", 64, 64, 10, 250, 10);
+    writePicture(dir / "GLOW_3.png", 32, 32, 10, 10, 250);
+    writePicture(dir / "GLOW_5.png", 32, 32, 250, 250, 250);
+    writePicture(dir / "LONE_1.png", 32, 32, 250, 250, 10);
+    writePicture(dir / "SKYWIDE.png", 512, 128, 100, 100, 200);
+    write(
+        tmp / kTexturesFile,
+        "# Painted by Strata\n[GLOW]\nticks=5\n[SKYWIDE]\nuse=wall\n[CRATE]\nuse=flat\n[LAVA_ROCK]\npaint=noise\nramp=orange\nshade=9\nframes=4\nticks=12\nuse=flat\nsize=128\n[rustwall]\npaint=bricks\nramp=brown\nsecond=gray\ncell=16x8\nrust=0.4\nseed=12\n[TECH]\npaint=plates\nramp=teal\n[BAD]\npaint=wood\n[NOPE]\nuse=wall\n[SKY]\npaint=noise\n[ODD]\npaint=tiles\nsize=100\nramp=mauve\nglitter=1\nshade=20\nnonsense line\n");
+    const auto load = [&](TextureSet &textures, std::vector<std::string> &warnings) {
+        textures.loadFolder(dir, warnings);
+        textures.loadSettings(tmp / kTexturesFile, warnings);
+    };
+    Palette palette;
+    TextureSet textures(palette);
+    const int tech = textures.find("TECH");
+    std::vector<std::string> warnings;
+    load(textures, warnings);
+
+    const int glow = textures.find("GLOW");
+    CHECK(glow != kNone);
+    const Texture &g = textures[glow];
+    CHECK(g.frames.size() == 3 && g.width == 32 && g.height == 32 && g.frameTicks == 5 && !g.builtIn);
+    CHECK(g.pixels(0)[0] == palette.quantize({250, 10, 10}) && g.pixels(5)[0] == palette.quantize({10, 250, 10}));
+    CHECK(g.pixels(10)[0] == palette.quantize({10, 10, 250}) && g.pixels(15) == g.pixels(0));
+    CHECK(textures.find("GLOW_1") == kNone && textures.find("GLOW_3") == kNone);
+    CHECK(textures.find("GLOW_5") != kNone && textures.find("LONE_1") != kNone && textures.find("LONE") == kNone);
+    CHECK(textures.use(textures.find("SKYWIDE")) == TextureUse::kWall);
+    CHECK(textures.use(textures.find("CRATE")) == TextureUse::kFlat);
+
+    const int lava = textures.find("LAVA_ROCK");
+    CHECK(lava != kNone && textures.use(lava) == TextureUse::kFlat);
+    const Texture &l = textures[lava];
+    CHECK(l.frames.size() == 4 && l.width == 128 && l.height == 128 && l.frameTicks == 12 && !l.masked);
+    CHECK(l.frames[0] != l.frames[1]);
+    CHECK(std::all_of(l.frames[2].begin(), l.frames[2].end(), [](uint8_t i) { return i / 16 == kOrange; }));
+    const Texture &r = textures[textures.find("RUSTWALL")];
+    CHECK(r.width == 64 && r.frames.size() == 1 && textures.use(textures.find("RUSTWALL")) == TextureUse::kWall);
+    for (Ramp ramp : {kBrown, kGray, kRust})
+        if (std::none_of(r.frames[0].begin(), r.frames[0].end(), [&](uint8_t i) { return i / 16 == ramp; }))
+            test::fail("the rusty bricks have no colour of ramp " + std::to_string(int(ramp)));
+    CHECK(textures.find("TECH") == tech && !textures[tech].builtIn);
+    CHECK(textures[tech].frames[0][100] / 16 == kTeal);
+    CHECK(textures.find("ODD") != kNone && textures[textures.find("ODD")].width == 64);
+
+    Palette again;
+    TextureSet same(again);
+    std::vector<std::string> ignored;
+    load(same, ignored);
+    CHECK(same[same.find("RUSTWALL")].frames == r.frames && same[same.find("LAVA_ROCK")].frames == l.frames);
+
+    CHECK(warnings.size() == 9);
+    for (const std::string &w : {
+             std::string("textures.ini line 27: [BAD] paint: wood"),
+             std::string("textures.ini line 26: [BAD] no texture is named BAD"),
+             std::string("textures.ini line 28: [NOPE] no texture is named NOPE"),
+             std::string("textures.ini line 30: [SKY] marks the sky"),
+             std::string("textures.ini line 34: [ODD] size: 100 isn't a power of two"),
+             std::string("textures.ini line 35: [ODD] ramp: no ramp is named mauve"),
+             std::string("textures.ini line 36: [ODD] no setting is named glitter"),
+             std::string("textures.ini line 37: [ODD] shade: 20 isn't a number from 0 to 15"),
+             std::string("textures.ini line 38: not key=value"),
+         })
+        if (!warned(warnings, w))
+            test::fail("no warning " + w);
 }
 
 // A project's picture named as a built-in sprite frame, in any case, takes its place, standing on its bottom row's
@@ -284,6 +362,7 @@ static const reluva::test::Suite
                {"oversized maps", [](const std::filesystem::path &tmp) { testOversizedMaps(tmp); }},
                {"damaged things.ini", [](const std::filesystem::path &tmp) { testDamagedThingsIni(tmp); }},
                {"textures replaced", [](const std::filesystem::path &tmp) { testTexturesReplaced(tmp); }},
+               {"project textures", [](const std::filesystem::path &tmp) { testProjectTextures(tmp); }},
                {"sprites replaced", [](const std::filesystem::path &tmp) { testSpritesReplaced(tmp); }},
                {"music the same", [](const std::filesystem::path &tmp) { testMusicSame(tmp); }},
            });

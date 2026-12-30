@@ -44,10 +44,45 @@ name, in capitals. Its sides are made powers of two, as the renderer
 wraps textures by masks, and a picture 512 or more wide and more than 64
 high is a sky. Pixels less than half opaque are see-through, for grates.
 Up to 4096 pixels a side. A picture in place of a built-in texture keeps
-its number, so maps naming it show the picture; in place of a moving one
-(`WATER`, `SLIME`, `LAVA`) it stands still, as a project's texture is one
-picture. One that can't be read, or is over 4096 pixels a side, is left
-out with a warning, and the built-in stays.
+its number, so maps naming it show the picture; one picture in place of
+a moving one (`WATER`, `SLIME`, `LAVA`) stands still. One that can't be
+read, or is over 4096 pixels a side, is left out with a warning, and the
+built-in stays.
+
+Pictures named `NAME_1`, `NAME_2` and on are the frames of one moving
+texture, `NAME`, when there are two at least: from 1, up to the first
+number missing, 64 at most, each a frame of 8 ticks unless `textures.ini`
+says otherwise. Every frame is brought to the first's size. Their files
+aren't textures of their own, so a map names `NAME`; a numbered picture
+with no frame after it, or past a gap, is a texture by its own name.
+
+#### textures.ini
+
+A project's `textures.ini` paints textures with the rules Strata paints
+its own with, so a project needs no pictures for them, and sets how
+fast and what for a texture there is. It is sections of `key=value`
+lines, each `[NAME]` a texture; blank lines and those starting `#` or
+`;` are skipped.
+
+| Key | What |
+|---|---|
+| `paint=` | `bricks` (courses with mortar), `blocks` (stone blocks), `plates` (riveted metal), `tiles` (with grout), `carpet` or `noise` (a mottled fill): a texture painted, new or in place of one there is (keeping its number). Without it, the section sets only `ticks` and `use` of a texture there is |
+| `ramp=` | Its colours: one of the palette's ramps, `gray`, `brown`, `tan`, `red`, `orange`, `yellow`, `green`, `olive`, `teal`, `blue`, `navy`, `purple`, `pink`, `flesh` or `rust`; gray when not given |
+| `second=` | The mortar's (`bricks`) or grout's (`tiles`) ramp; tan and gray when not given |
+| `shade=` | How light, 0 to 15 in its ramp; 8 when not given |
+| `cell=` | A brick's, block's or plate's width and height, `32x16`, or a tile's or the noise's size, `16`; 4 to 1024, no bigger than the texture |
+| `rust=` | 0 to 1: how much of it is rusted over |
+| `seed=` | 0 to 1,000,000: which of the painter's pictures; 1 when not given |
+| `size=` | Its sides, a power of two from 16 to 1024; 64 when not given |
+| `frames=` | 1 to 64: painted again, by another seed, for each frame, as a moving texture |
+| `ticks=` | 1 to 600: the ticks each of its frames shows |
+| `use=` | `wall`, `flat` or `sky`: what the editor lists it under, when the size isn't the right guess |
+
+A painted texture is the same every time it's painted, on any system.
+It is painted after `textures/` is read, so one named as a picture
+replaces it. A line it can't use is left out with a warning naming its
+line, and a section with neither a `paint` nor a texture by its name, or
+one painting `SKY` (which only marks the sky), is left out.
 
 ### Sprites
 

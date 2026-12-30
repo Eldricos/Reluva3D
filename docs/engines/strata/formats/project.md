@@ -14,7 +14,8 @@ launcher's **Add Game** finds a project by its `strata.ini`.
 | `strata.ini` | The game's title and episodes (below) |
 | `maps/` | The maps, one `.smap` file each ([smap.md](smap.md)) |
 | `prefabs/` | The editor's prefabs: a few sectors each, in `.smap` files, to insert in maps ([smap.md](smap.md#prefabs)) |
-| `textures/` | PNG, TGA or BMP pictures for walls, floors and ceilings, named by their file's name ([content.md](../systems/content.md#textures)) |
+| `textures/` | PNG, TGA or BMP pictures for walls, floors and ceilings, named by their file's name; `NAME_1`, `NAME_2` and on the frames of a moving one ([content.md](../systems/content.md#textures)) |
+| `textures.ini` | Textures Strata paints, and how fast and what for a texture is ([content.md](../systems/content.md#texturesini)) |
 | `sprites/` | Pictures in place of the built-in monsters', items' and weapons' frames, by the frame's name |
 | `sounds/` | WAV, OGG, FLAC, MP3 or VOC sounds in place of the built-in ones, by the sound's name, and new ones for `things.ini` to name; `captions.txt` names their captions ([content.md](../systems/content.md#sounds)) |
 | `demos/` | Demos the title plays when left alone, recorded in the game ([recordings.md](recordings.md)) |

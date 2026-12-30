@@ -38,6 +38,10 @@ struct Texture {
 
 /** The name of the texture that makes a ceiling the sky, whatever the map's sky is. */
 constexpr const char *kSkyTexture = "SKY";
+/** A project's file of textures painted by Strata, and its textures' settings. */
+constexpr const char *kTexturesFile = "textures.ini";
+/** The most frames an animated texture has. */
+constexpr int kMaxTextureFrames = 64;
 
 /** What a texture is mostly for, for sorting them in the editor. */
 enum class TextureUse { kWall, kFlat, kSky };
@@ -55,11 +59,18 @@ public:
     /**
      * Adds (or replaces built-in textures with) every PNG, TGA or BMP in
      * `dir`, each named after its file, its colours brought to the
-     * palette. A picture whose sides aren't powers of two is resized to
+     * palette; NAME_1, NAME_2 and on are the frames of one texture,
+     * NAME. A picture whose sides aren't powers of two is resized to
      * the nearest that are. Pictures that can't be read are left out,
      * each with a line in `warnings`.
      */
     void loadFolder(const std::filesystem::path &dir, std::vector<std::string> &warnings);
+    /**
+     * Reads a project's textures.ini: textures painted as Strata paints
+     * its own, by settings, and the speed and use of those there are.
+     * What it can't use gets a line in `warnings`, naming its line.
+     */
+    void loadSettings(const std::filesystem::path &file, std::vector<std::string> &warnings);
 
     /** The index of a texture by name, in any case; kNone if there's none. */
     int find(std::string_view name) const;

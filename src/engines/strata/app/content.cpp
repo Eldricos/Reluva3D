@@ -8,6 +8,7 @@ namespace reluva::strata {
 void Content::load(const Project &p) {
     project = p;
     textures.loadFolder(p.folder(kTexturesFolder), warnings);
+    textures.loadSettings(p.dir / kTexturesFile, warnings);
     sprites.loadFolder(p.folder(kSpritesFolder), warnings);
     sounds.loadFolder(p.folder(kSoundsFolder), warnings);
     const std::filesystem::path thingsFile = p.dir / kThingsFile;

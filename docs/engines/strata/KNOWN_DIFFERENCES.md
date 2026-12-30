@@ -39,8 +39,10 @@ What games of the kind had that Strata doesn't:
   it too. One of a map changed since isn't played.
 - **A scrolling floor carries nothing:** its texture moves, as drawn, but
   what stands on it stays put.
-- **A project's textures don't move:** each is one picture, so one in
-  place of `WATER`, `SLIME` or `LAVA` stands still.
+- **A project's moving textures are frames, not rules:** numbered
+  pictures (`NAME_1`, `NAME_2`…) or a painted texture's `frames=` in
+  `textures.ini` step from one frame to the next; nothing scrolls or
+  warps a wall's texture as it's drawn.
 - **No sloped floors, and no rooms over rooms.** A place on a map is in
   one sector, with one floor and one ceiling.
 - **No swimming:** water and slime are floors that can hurt.
