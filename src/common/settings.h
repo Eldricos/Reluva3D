@@ -257,6 +257,9 @@ constexpr const char *kCurvature = "curvature";     // "0" (default) to "100": p
 constexpr const char *kCorners = "corners";         // "0" (default) to "100": percent
 constexpr const char *kBloom = "bloom";             // "0" (default) to "100": percent
 constexpr const char *kHalation = "halation";       // "0" (default) to "100": percent
+constexpr const char *kComposite = "composite";     // "0" (default) to "100": percent
+constexpr const char *kPersistence = "persistence"; // "0" (default) to "100": percent
+constexpr const char *kInterlace = "interlace";     // "0" (default), "1"
 constexpr const char *kScreenshotSource =
     "screenshot_source"; // "shown" (default): the window; "game": the game's picture
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.

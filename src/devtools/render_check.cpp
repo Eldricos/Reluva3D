@@ -732,18 +732,23 @@ struct PostTarget {
     }
     // `greys` is the picture, w x h; drawn `scaleX` x `scaleY` times its size.
     std::vector<int> draw(const std::vector<uint8_t> &greys, int w, int h, float scaleX, float scaleY,
-                          const DisplayOptions &options, int &outW, int linesPerRow = 1) const {
-        SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
+                          const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true) const {
         std::vector<uint8_t> rgba;
         for (uint8_t g : greys)
             rgba.insert(rgba.end(), {g, g, g, 255});
+        return drawRgba(rgba, w, h, scaleX, scaleY, options, outW, linesPerRow, fresh);
+    }
+    // As draw, from RGBA bytes.
+    std::vector<int> drawRgba(const std::vector<uint8_t> &rgba, int w, int h, float scaleX, float scaleY,
+                              const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true) const {
+        SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
         SDL_UpdateTexture(t, nullptr, rgba.data(), w * 4);
         SDL_SetRenderTarget(renderer, target);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         const SDL_FRect source{0, 0, float(w), float(h)};
         const SDL_FRect dest{0, 0, float(w) * scaleX, float(h) * scaleY};
-        post->draw(renderer, t, source, dest, options, {1, linesPerRow});
+        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh});
         SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(t);
@@ -933,6 +938,67 @@ bool checkPost() {
             ok = false;
         }
         c.halation = 0;
+    }
+    // The source pass. Composite: a red bar's colour spreads across, a
+    // white bar's brightness doesn't; neither moves far.
+    {
+        DisplayOptions s;
+        s.pixels = DisplayOptions::Pixels::kNearest;
+        s.composite = 100;
+        std::vector<uint8_t> bars(16 * 8 * 4, 0);
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 16; ++x) {
+                uint8_t *p = &bars[size_t(y * 16 + x) * 4];
+                p[3] = 255;
+                if (x >= 2 && x < 5)
+                    p[0] = 255;
+                if (x >= 10 && x < 13)
+                    p[0] = p[1] = p[2] = 255;
+            }
+        const auto at = [&](int x) { return t.colours[size_t(16 * w + x)]; };
+        t.drawRgba(bars, 16, 8, 4, 4, s, w);
+        // Picture pixel 6 is one right of the red bar; 9 one left of the white.
+        if (at(26)[0] < 20 || at(38)[1] > 1 || at(38)[0] > 1 || at(62)[0] > 1) {
+            std::printf("  post composite: next to red %d, next to white %d,%d, far %d\n", at(26)[0], at(38)[0],
+                        at(38)[1], at(62)[0]);
+            ok = false;
+        }
+        // Persistence: white, then black frames, each keeping 0.9 of the
+        // last's light; a frame drawn again doesn't step.
+        s.composite = 0;
+        s.persistence = 100;
+        const std::vector<uint8_t> white(16 * 8, 255);
+        const std::vector<uint8_t> black(16 * 8, 0);
+        const auto kept = [](double light) {
+            return int(std::floor(
+                255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * maths::pow(light, 1 / 2.4) - 0.055) + 0.5));
+        };
+        t.draw(white, 16, 8, 4, 4, s, w);
+        t.draw(black, 16, 8, 4, 4, s, w);
+        near("persistence", at(30)[1], kept(0.9), 2);
+        t.draw(black, 16, 8, 4, 4, s, w, 1, false);
+        near("persistence again", at(30)[1], kept(0.9), 2);
+        t.draw(black, 16, 8, 4, 4, s, w);
+        near("persistence after two", at(30)[1], kept(0.81), 2);
+        // Interlace: after white, a black frame's field is black, the other
+        // field's lines half the white's light; the next frame the other way.
+        s.persistence = 0;
+        s.interlace = true;
+        const auto line = [&](int row) { return t.colours[size_t((row * 4 + 2) * w + 30)][1]; };
+        t.draw(white, 16, 8, 4, 4, s, w);
+        t.draw(white, 16, 8, 4, 4, s, w);
+        t.draw(black, 16, 8, 4, 4, s, w);
+        const bool evenNow = line(0) == 0;
+        if (line(0) + line(1) == 0 || std::abs(std::max(line(0), line(1)) - kept(0.5)) > 2 ||
+            (line(2) == 0) != evenNow) {
+            std::printf("  post interlace: %d, %d, %d\n", line(0), line(1), line(2));
+            ok = false;
+        }
+        t.draw(black, 16, 8, 4, 4, s, w);
+        if ((line(0) == 0) == evenNow) {
+            std::printf("  post interlace field: %d, %d\n", line(0), line(1));
+            ok = false;
+        }
     }
     // The mouse through the same warp: a point the player sees near a
     // corner is the picture's point the tube shows there.

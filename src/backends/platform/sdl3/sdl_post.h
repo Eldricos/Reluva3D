@@ -32,6 +32,7 @@ public:
     struct Picture {
         float texelsPerPixel = 1; ///< the texture's texels a picture pixel (a 3D frame's render scale)
         int linesPerRow = 1;      ///< the tube's lines a picture line (crt::linesPerRow)
+        bool fresh = true;        ///< a new frame's, so the source pass steps; else its last result again
     };
     /** The shader's uniforms. */
     struct Uniforms {
@@ -48,6 +49,19 @@ public:
         float stride[4];
         float bounds[4];
     };
+    /** The source pass's uniforms. */
+    struct SourceUniforms {
+        float frame[4];
+        float from[4];
+        float pixel[4];
+    };
+    /** Whether the options want the source pass: what's done to the picture before it's drawn. */
+    static bool sources(const DisplayOptions &options) {
+        return options.composite > 0 || options.persistence > 0 || options.interlace;
+    }
+    /** For the options and a frame's field (0, 1), passing `source` (texels) of a texture w x h. */
+    static SourceUniforms sourceUniforms(const DisplayOptions &options, int field, const SDL_FRect &source, float w,
+                                         float h, float texelsPerPixel);
     /** Whether the options want the glow, which takes the stage two passes more. */
     static bool glows(const DisplayOptions &options) { return options.bloom > 0 || options.halation > 0; }
     /**
@@ -70,6 +84,16 @@ private:
     SdlPost() = default;
     SDL_GPUShader *shader(const unsigned char *spirv, size_t spirvSize, const char *msl, int samplers) const;
     SDL_GPURenderState *postState(SDL_Renderer *renderer, SDL_Texture *glow) const;
+    /** The picture's draw through the post shader, the source pass done. */
+    void drawPicture(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
+                     const DisplayOptions &options, const Picture &picture);
+    SDL_GPURenderState *samplerState(SDL_Renderer *renderer, SDL_GPUShader *shader, SDL_Texture *bound) const;
+    /**
+     * The source pass's result for `source` of `texture`, stepped on a fresh
+     * frame, as a texture the picture's size; null where it can't be made.
+     */
+    SDL_Texture *drawSource(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source,
+                            const DisplayOptions &options, const Picture &picture);
     /** Blurs `source` of `texture` into _glowB; false where the textures can't be made. */
     bool drawGlow(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, float texelsPerPixel);
 
@@ -86,6 +110,13 @@ private:
     SDL_Texture *_glowB = nullptr; // then down: the glow
     int _glowW = 0;
     int _glowH = 0;
+    SDL_GPUShader *_sourceShader = nullptr;
+    SDL_Texture *_kept[2] = {};             // the source pass's results, each the other's last
+    SDL_GPURenderState *_keptState[2] = {}; // drawing into _kept[i], from _kept[1 - i]
+    int _keptW = 0;
+    int _keptH = 0;
+    int _newest = 0; // which of _kept is the last result
+    int _field = 0;
 };
 
 } // namespace reluva

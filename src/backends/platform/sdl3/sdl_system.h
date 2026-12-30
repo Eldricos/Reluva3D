@@ -188,6 +188,7 @@ public:
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
+    void setFrameLooked(bool looked) override { _presenter.setFrameLooked(looked); }
     void setDisplayAspect(float aspect) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }

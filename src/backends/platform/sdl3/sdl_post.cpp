@@ -29,19 +29,90 @@ SDL_GPUShader *SdlPost::shader(const unsigned char *spirv, size_t spirvSize, con
     return SDL_CreateGPUShader(_device, &info);
 }
 
-SDL_GPURenderState *SdlPost::postState(SDL_Renderer *renderer, SDL_Texture *glow) const {
+SDL_GPURenderState *SdlPost::samplerState(SDL_Renderer *renderer, SDL_GPUShader *shader, SDL_Texture *bound) const {
     SDL_GPUTextureSamplerBinding binding{};
     binding.texture = static_cast<SDL_GPUTexture *>(
-        SDL_GetPointerProperty(SDL_GetTextureProperties(glow), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
+        SDL_GetPointerProperty(SDL_GetTextureProperties(bound), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
     binding.sampler = _sampler;
     if (!binding.texture)
         return nullptr;
-    // SDL binds a state's samplers after the texture drawn's, so the glow's is 1.
+    // SDL binds a state's samplers after the texture drawn's, so this is 1.
     SDL_GPURenderStateCreateInfo state{};
-    state.fragment_shader = _shader;
+    state.fragment_shader = shader;
     state.num_sampler_bindings = 1;
     state.sampler_bindings = &binding;
     return SDL_CreateGPURenderState(renderer, &state);
+}
+
+SDL_GPURenderState *SdlPost::postState(SDL_Renderer *renderer, SDL_Texture *glow) const {
+    return samplerState(renderer, _shader, glow);
+}
+
+SdlPost::SourceUniforms SdlPost::sourceUniforms(const DisplayOptions &options, int field, const SDL_FRect &source,
+                                                float w, float h, float texelsPerPixel) {
+    const float pixels = texelsPerPixel > 0 ? texelsPerPixel : 1;
+    // At 100, nine tenths of last frame's light kept a frame (guessed: a
+    // slow phosphor's look at 60 frames a second).
+    return {{float(options.composite) / 100.0f, float(options.persistence) / 100.0f * 0.9f,
+             options.interlace ? 1.0f : 0.0f, float(field)},
+            {source.x / w, source.y / h, source.w / w, source.h / h},
+            {pixels / w, pixels / h, std::max(1.0f, std::floor(source.h / pixels + 0.5f)), 0}};
+}
+
+SDL_Texture *SdlPost::drawSource(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source,
+                                 const DisplayOptions &options, const Picture &picture) {
+    const int w = std::max(1, int(std::ceil(source.w)));
+    const int h = std::max(1, int(std::ceil(source.h)));
+    SDL_Texture *const target = SDL_GetRenderTarget(renderer);
+    if (!_kept[0] || w != _keptW || h != _keptH) {
+        for (int i = 0; i < 2; ++i) {
+            if (_keptState[i])
+                SDL_DestroyGPURenderState(_keptState[i]);
+            _keptState[i] = nullptr;
+            if (_kept[i])
+                SDL_DestroyTexture(_kept[i]);
+            _kept[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, w, h);
+            if (!_kept[i])
+                continue;
+            SDL_SetTextureBlendMode(_kept[i], SDL_BLENDMODE_NONE);
+            // A new size starts from black, nothing to fade from.
+            SDL_SetRenderTarget(renderer, _kept[i]);
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+        }
+        SDL_SetRenderTarget(renderer, target);
+        for (int i = 0; i < 2; ++i)
+            if (_kept[0] && _kept[1])
+                _keptState[i] = samplerState(renderer, _sourceShader, _kept[1 - i]);
+        _keptW = _keptState[0] && _keptState[1] ? w : 0;
+        _keptH = _keptW ? h : 0;
+        if (!_keptW)
+            return nullptr;
+    } else if (!picture.fresh) {
+        return _kept[_newest];
+    }
+    _field = 1 - _field;
+    const int into = 1 - _newest;
+    const SourceUniforms u =
+        sourceUniforms(options, _field, source, float(texture->w), float(texture->h), picture.texelsPerPixel);
+    SDL_SetGPURenderStateFragmentUniforms(_keptState[into], 0, &u, sizeof(u));
+    SDL_BlendMode blend = SDL_BLENDMODE_NONE;
+    SDL_GetTextureBlendMode(texture, &blend);
+    SDL_ScaleMode scale = SDL_SCALEMODE_LINEAR;
+    SDL_GetTextureScaleMode(texture, &scale);
+    // The result's texels fall on the picture's own, so linear changes
+    // none of them; the composite's taps between them it blends.
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    SDL_SetRenderTarget(renderer, _kept[into]);
+    SDL_SetGPURenderState(renderer, _keptState[into]);
+    SDL_RenderTexture(renderer, texture, &source, nullptr);
+    SDL_SetGPURenderState(renderer, nullptr);
+    SDL_SetRenderTarget(renderer, target);
+    SDL_SetTextureBlendMode(texture, blend);
+    SDL_SetTextureScaleMode(texture, scale);
+    _newest = into;
+    return _kept[into];
 }
 
 std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *device) {
@@ -53,6 +124,8 @@ std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *
         post->shader(shaders::kPostFragmentSpirv, sizeof(shaders::kPostFragmentSpirv), shaders::kPostFragmentMsl, 2);
     post->_blurShader =
         post->shader(shaders::kBlurFragmentSpirv, sizeof(shaders::kBlurFragmentSpirv), shaders::kBlurFragmentMsl, 1);
+    post->_sourceShader = post->shader(shaders::kSourceFragmentSpirv, sizeof(shaders::kSourceFragmentSpirv),
+                                       shaders::kSourceFragmentMsl, 2);
     SDL_GPUSamplerCreateInfo sampler{};
     sampler.min_filter = SDL_GPU_FILTER_LINEAR;
     sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
@@ -66,7 +139,7 @@ std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *
         const uint32_t black = 0;
         SDL_UpdateTexture(post->_black, nullptr, &black, 4);
     }
-    if (post->_shader && post->_blurShader && post->_sampler && post->_black) {
+    if (post->_shader && post->_blurShader && post->_sourceShader && post->_sampler && post->_black) {
         post->_state = post->postState(renderer, post->_black);
         SDL_GPURenderStateCreateInfo blur{};
         blur.fragment_shader = post->_blurShader;
@@ -81,16 +154,18 @@ std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *
 }
 
 SdlPost::~SdlPost() {
-    for (SDL_GPURenderState *s : {_state, _glowState, _across, _down})
+    for (SDL_GPURenderState *s : {_state, _glowState, _across, _down, _keptState[0], _keptState[1]})
         if (s)
             SDL_DestroyGPURenderState(s);
-    for (SDL_Texture *t : {_black, _glowA, _glowB})
+    for (SDL_Texture *t : {_black, _glowA, _glowB, _kept[0], _kept[1]})
         if (t)
             SDL_DestroyTexture(t);
     if (_sampler)
         SDL_ReleaseGPUSampler(_device, _sampler);
     if (_blurShader)
         SDL_ReleaseGPUShader(_device, _blurShader);
+    if (_sourceShader)
+        SDL_ReleaseGPUShader(_device, _sourceShader);
     if (_shader)
         SDL_ReleaseGPUShader(_device, _shader);
 }
@@ -158,7 +233,7 @@ bool SdlPost::drawGlow(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_F
 bool SdlPost::wanted(const DisplayOptions &options) {
     return options.shaderScaling || options.scanlines > 0 || options.brightness != 100 || options.contrast != 100 ||
            options.mask > 0 || options.vignette > 0 || options.convergence > 0 || options.curvature > 0 ||
-           options.corners > 0 || glows(options);
+           options.corners > 0 || glows(options) || sources(options);
 }
 
 SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRect &source, const SDL_FRect &dest,
@@ -189,6 +264,19 @@ SDL_ScaleMode SdlPost::sampling(const DisplayOptions &options) {
 
 void SdlPost::draw(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
                    const DisplayOptions &options, const Picture &picture) {
+    // The source pass's result stands in for the picture from here; where
+    // it can't be made, the picture's drawn without it.
+    SDL_FRect from = source;
+    if (sources(options))
+        if (SDL_Texture *kept = drawSource(renderer, texture, source, options, picture)) {
+            texture = kept;
+            from = {0, 0, float(kept->w), float(kept->h)};
+        }
+    drawPicture(renderer, texture, from, dest, options, picture);
+}
+
+void SdlPost::drawPicture(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
+                          const DisplayOptions &options, const Picture &picture) {
     Uniforms u = uniforms(options, source, dest, picture, float(texture->w), float(texture->h));
     // Where the glow can't be made, the picture's drawn without it.
     SDL_GPURenderState *const state =

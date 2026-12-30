@@ -753,6 +753,11 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.bloom = std::clamp(std::atoi(v->c_str()), 0, 100);
     if (const std::string *v = find(s, kHalation))
         d.halation = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kComposite))
+        d.composite = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kPersistence))
+        d.persistence = std::clamp(std::atoi(v->c_str()), 0, 100);
+    d.interlace = flag(s, kInterlace, false);
     if (const std::string *v = find(s, kScreenshotSource))
         d.screenshotGame = *v == "game";
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);

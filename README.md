@@ -315,13 +315,16 @@ changes. The settings every engine has:
 | Rounded corners | square to round | square |
 | Bloom | none to strong: bright parts glowing out | none |
 | Halation | none to strong: a warm haze of all the light | none |
+| Composite colour | none to strong: colour smeared as a television's signal | none |
+| Persistence | none to long: each frame fading over the next | none |
+| Interlace | off, on: every other line a frame | off |
 | Vignette | none, light, medium, strong: the corners darkened | none |
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |
 
 Pixels On the GPU, Brightness, Contrast, Convergence, Curvature, Rounded
-Corners, Bloom and Halation need a Vulkan or Metal GPU; without one they
-do nothing.
+Corners, Bloom, Halation, Composite Colour, Persistence and Interlace need
+a Vulkan or Metal GPU; without one they do nothing.
 
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
 `[engine:<engine>]`, a game's in its own section. An older Reluva's

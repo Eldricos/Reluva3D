@@ -86,6 +86,9 @@ struct DisplayOptions {
     int corners = 0;             // the tube's corners rounded, percent, 0 to 100 (the post stage's)
     int bloom = 0;               // bright parts' glow, percent, 0 to 100 (the post stage's)
     int halation = 0;            // the tube glass's wide glow, percent, 0 to 100 (the post stage's)
+    int composite = 0;           // colour blurred as a composite signal's, percent, 0 to 100 (the post stage's)
+    int persistence = 0;         // the phosphors' afterglow, percent, 0 to 100 (the post stage's)
+    bool interlace = false;      // a field of lines a frame, the others last frame's (the post stage's)
     int vignette = 0;            // the corners darkened, percent, 0 to 100
     bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
     Pixels pixels = Pixels::kSharp;
@@ -267,6 +270,13 @@ public:
      * window ignore it.
      */
     virtual void setDisplayOptions(const DisplayOptions &options) { (void)options; }
+    /**
+     * Whether the frames from now on come with their renderer's own look
+     * already (a Glide card's video filter, say), so the presenter adds
+     * none of the renderer looks of its own over them. The looks of the
+     * tube are the player's either way.
+     */
+    virtual void setFrameLooked(bool looked) { (void)looked; }
 
     /** Change the paused display policy at any point, e.g. black for a timed puzzle.
      * The backend defaults to dimmed and resets the policy between games.

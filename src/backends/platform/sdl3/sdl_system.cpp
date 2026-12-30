@@ -539,6 +539,7 @@ void SdlSystem::drawToast() {
 }
 
 void SdlSystem::presentAgain() {
+    _presenter.markRedraw();
     if (_renderer3d) {
         _renderer3d->presentLastFrame();
         return;
@@ -661,6 +662,7 @@ void SdlSystem::drawFocusOverlay() {
 }
 
 void SdlSystem::presentPausedFrame() {
+    _presenter.markRedraw();
     if (_renderer3d) {
         _renderer3d->presentLastFrame();
         return;

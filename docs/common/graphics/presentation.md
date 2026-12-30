@@ -137,6 +137,9 @@ there is one.
 | `corners` | 0 to 100: the picture's corners rounded, to a fifth of its height across at 100; the post stage's |
 | `bloom` | 0 to 100: the bright parts' glow; the post stage's |
 | `halation` | 0 to 100: a wide, warm glow of all the picture's light; the post stage's |
+| `composite` | 0 to 100: colour blurred across as a composite signal's, brightness kept; the post stage's |
+| `persistence` | 0 to 100: each frame's light fading over the next, up to 0.9 of it kept a frame; the post stage's |
+| `interlace` | `1`: a field of lines each frame, the others last frame's; the post stage's |
 
 The rules both tiers share are in `src/common/crt.h`, and the post
 stage's shader has them again:
@@ -195,6 +198,35 @@ stage's shader has them again:
   is the post shader's sampler 1; without a glow it's a black texel.
   Each pass has its own render state, as SDL pushes a state's uniforms
   when it draws its batch, not when the draw is asked for.
+- **The source pass.** Where `composite`, `persistence` or `interlace` is
+  set, the post stage first draws the picture through `source.frag` into
+  a texture of the picture's size, and then draws that in the picture's
+  place, with every look above.
+  - *Composite* turns the values into NTSC's YIQ (the FCC's coefficients
+    *(published)*), keeps Y and averages I and Q across thirteen taps, a
+    sigma of up to two picture pixels, and turns them back. The values,
+    not the light, as the signal carried them. A television's chroma had
+    less bandwidth than its luma; the width here is to the eye
+    *(guessed)*.
+  - *Persistence* keeps each result as the next frame's last, and the new
+    frame's light is at least the last's times a factor, 0.9 at 100
+    *(guessed)*.
+  - *Interlace* draws one field's lines a frame, the field turning each
+    frame; the other lines are the last result's, times the persistence's
+    factor, or a half without it *(guessed)*. A progressive picture shown
+    so flickers and combs where it moves, as a television's did with a
+    picture that wasn't sent interlaced.
+  
+  The passes step with the game's frames, not with presents: a picture
+  presented again (a pause, a toast) shows the last result as it was.
+  They take a frame's first texture only, the game's own picture, not
+  what's drawn over it.
+- **Frames already looked.** The source pass is also where renderer
+  looks go (the plan's C9: a Voodoo card's look for frames that weren't
+  drawn through one). `System::setFrameLooked(true)` says the frames from
+  now on have their renderer's look already, as the Glide card's video
+  filter gives, so none is added twice; the tube's looks are the
+  player's either way. It lasts until the game ends.
 - **The presets** fill the settings in before any set on their own are
   read, at whichever level they're set, so `crt_preset=arcade` with
   `scanlines=10` is the arcade's look with lighter lines. The values are
@@ -315,7 +347,10 @@ there. A 3D frame rendered larger than the picture is cut alike.
   case draws each mask, a pixel's convergence, double-scanned lines, the
   vignette, curvature and rounded corners against the same rules, a
   bar's bloom the same either side and fading, halation warmer than it's
-  blue and none without either, and
+  blue and none without either; a red bar's colour spread by the
+  composite where a white one's brightness isn't; persistence's light
+  kept 0.9 a frame and not stepped by a frame drawn again; interlace's
+  fields, the other half the light, turning each frame; and
   maps a mouse point and a cursor through the warp.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;

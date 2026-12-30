@@ -42,7 +42,10 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
     // own scanlines.
     const bool post = _post && SdlPost::wanted(_options);
     if (post)
-        _post->draw(renderer, texture, source, dest, _options, {byY, crt::linesPerRow(_options, _height)});
+        // The passes that step with frames take only a new frame's first
+        // texture: the game's picture, not what's drawn over it.
+        _post->draw(renderer, texture, source, dest, _options,
+                    {byY, crt::linesPerRow(_options, _height), !_redraw && _drawn.size() == 1});
     else if (_basic && _options.pixels == DisplayOptions::Pixels::kPrescaled)
         _basic->drawPrescaled(texture, source, dest);
     else

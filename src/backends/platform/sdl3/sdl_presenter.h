@@ -52,7 +52,15 @@ public:
      */
     SDL_Surface *readPicture(SDL_Renderer *renderer) const;
     /** The frame's presented: draw() starts the next one's picture. */
-    void endFrame() { _drawn.clear(); }
+    void endFrame() {
+        _drawn.clear();
+        _redraw = false;
+    }
+    /** This frame's picture is the last one's again (a pause, a toast), so passes that step with frames don't. */
+    void markRedraw() { _redraw = true; }
+    /** System::setFrameLooked's. */
+    void setFrameLooked(bool looked) { _looked = looked; }
+    bool frameLooked() const { return _looked; }
     /**
      * A point in the window, render output pixels, moved to where the
      * tube's curvature shows it (`toTube`), or back (crt::warp, unwarp);
@@ -77,6 +85,8 @@ private:
     SdlPost *_post = nullptr;
     SdlBasicLook *_basic = nullptr;
     mutable std::vector<SDL_Texture *> _drawn; // this frame's, for readPicture
+    bool _redraw = false;
+    bool _looked = false;
 };
 
 } // namespace reluva

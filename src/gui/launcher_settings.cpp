@@ -174,6 +174,24 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Metal GPU.",
                      true,
                      {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
+        v.push_back({settings::kComposite,
+                     "Composite Colour",
+                     "Colour smeared across the picture as a television's composite signal carried it, the "
+                     "brightness kept sharp. Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
+        v.push_back({settings::kPersistence,
+                     "Persistence",
+                     "Each frame's light fading over the next few, as a slow phosphor's did. Needs a Vulkan or Metal "
+                     "GPU.",
+                     true,
+                     {{"0", "None"}, {"25", "Short"}, {"50", "Medium"}, {"100", "Long"}}});
+        v.push_back({settings::kInterlace,
+                     "Interlace",
+                     "Every other line drawn each frame, the rest kept from the last, as a television's fields "
+                     "were. Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"0", "Off"}, {"1", "On"}}});
         v.push_back({settings::kDoubleScan,
                      "Double Scan",
                      "Each of the picture's lines shown as two of the tube's, as VGA showed its 200-line modes; "

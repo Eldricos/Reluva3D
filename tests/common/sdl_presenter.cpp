@@ -199,6 +199,28 @@ void testPost() {
     o.bloom = 0;
     o.halation = 0;
     CHECK(!SdlPost::glows(o));
+    // The source pass: a 3D frame at twice the picture's size, from the
+    // middle of its texture.
+    o.composite = 50;
+    o.persistence = 100;
+    o.interlace = true;
+    CHECK(SdlPost::sources(o) && SdlPost::wanted(o));
+    const SdlPost::SourceUniforms su = SdlPost::sourceUniforms(o, 1, {64, 0, 640, 400}, 1024, 512, 2);
+    CHECK(su.frame[0] == 0.5f && su.frame[1] == 0.9f && su.frame[2] == 1 && su.frame[3] == 1);
+    CHECK(su.from[0] == 0.0625f && su.from[2] == 0.625f && su.from[3] == 400.0f / 512);
+    CHECK(su.pixel[0] == 2.0f / 1024 && su.pixel[2] == 200);
+    const DisplayOptions read =
+        settings::display({{settings::kComposite, "30"}, {settings::kPersistence, "120"}, {settings::kInterlace, "1"}});
+    CHECK(read.composite == 30 && read.persistence == 100 && read.interlace);
+    o.composite = 0;
+    o.persistence = 0;
+    o.interlace = false;
+    CHECK(!SdlPost::sources(o));
+    // A frame already looked is the game's to say, until it says not.
+    SdlPresenter presenter;
+    CHECK(!presenter.frameLooked());
+    presenter.setFrameLooked(true);
+    CHECK(presenter.frameLooked());
     CHECK(SdlPost::sampling(o) == SDL_SCALEMODE_LINEAR);
     // Smoothed in linear light only when asked; Nearest by the nearest sampler.
     o.pixels = DisplayOptions::Pixels::kSmooth;
