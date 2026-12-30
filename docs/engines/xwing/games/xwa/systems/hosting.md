@@ -132,8 +132,9 @@ weren't compared. So Reluva leaves the wait as it is.
   game is flown: [controls.md](controls.md).
 - **`reluva-tool xwing play`** plays by that engine for some seconds,
   from a script of keys, clicks and mouse movement, keeping pictures and
-  sound; `-pause` pauses it, `-net` gives it the network, and `-forces`
-  a controller that says what forces it's asked for.
+  sound; `-pause` pauses it, `-net` gives it the network (`-poor` makes
+  it a poor one), and `-forces` a controller that says what forces it's
+  asked for.
 - **`reluva-tool xwing host`** runs it for some seconds with keys and
   clicks at set times, keeping pictures (`-frames`), the sound (`-wav`)
   and the files it opened (`-files`). `-pad` connects a controller at

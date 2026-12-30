@@ -10,6 +10,7 @@
 #include "backends/networking/sockets/socket_net.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/headless_system.h"
+#include "common/random.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/engine.h"
@@ -25,8 +26,11 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <random>
 #include <string>
 #include <thread>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -109,6 +113,48 @@ public:
     }
 };
 
+// How poor a connection is made to be: what arrives is lost so many times
+// in a hundred, and comes `delay` ms late and up to `jitter` more, so not
+// always in the order it was sent.
+struct PoorNetwork {
+    double lossPercent = 0;
+    int delay = 0;
+    int jitter = 0;
+    bool any() const { return lossPercent > 0 || delay > 0 || jitter > 0; }
+};
+
+// A socket on a poor connection. Only what's received is held back: with
+// every copy of the game played so, each way is as poor.
+class PoorSocket : public reluva::net::UdpSocket {
+public:
+    PoorSocket(std::unique_ptr<UdpSocket> to, const PoorNetwork &poor)
+        : _to(std::move(to)), _poor(poor), _random(std::random_device{}()) {}
+    uint16_t port() const override { return _to->port(); }
+    bool send(const reluva::net::Address &to, const std::vector<uint8_t> &data) override { return _to->send(to, data); }
+    bool receive(reluva::net::Address &from, std::vector<uint8_t> &data) override {
+        const auto now = std::chrono::steady_clock::now();
+        while (_to->receive(from, data)) {
+            const float lot = reluva::random::unit(_random);
+            if (double(lot) * 100 < _poor.lossPercent)
+                continue;
+            const int late = _poor.delay + reluva::random::between(_random, 0, _poor.jitter);
+            _held.emplace(now + std::chrono::milliseconds(late), std::make_pair(from, std::move(data)));
+        }
+        if (_held.empty() || _held.begin()->first > now)
+            return false;
+        std::tie(from, data) = std::move(_held.begin()->second);
+        _held.erase(_held.begin());
+        return true;
+    }
+
+private:
+    std::unique_ptr<UdpSocket> _to;
+    PoorNetwork _poor;
+    std::mt19937 _random;
+    // By when each is to arrive.
+    std::multimap<std::chrono::steady_clock::time_point, std::pair<reluva::net::Address, std::vector<uint8_t>>> _held;
+};
+
 // The window, the mouse, the keyboard and the loudspeakers, by the clock of
 // this machine: the game runs by it.
 class ScriptedSystem : public reluva::HeadlessSystem {
@@ -122,6 +168,7 @@ public:
     bool controller = false;
     bool forces = false; // the controller takes forces, and says which
     bool network = false;
+    PoorNetwork poor;
     bool gpu = false; // the 3D drawn by a window's renderer, if there's one
     reluva::audio::Sound heard;
 
@@ -130,6 +177,8 @@ public:
     reluva::Error openUdp(uint16_t port, std::unique_ptr<reluva::net::UdpSocket> &out) override {
         std::string error = "no network asked for";
         out = network ? reluva::net::openSystemUdp(port, error) : nullptr;
+        if (out && poor.any())
+            out = std::make_unique<PoorSocket>(std::move(out), poor);
         return out ? reluva::Error::success() : reluva::Error::fail(error);
     }
     bool resolveHost(const std::string &host, uint32_t &ip) override {
@@ -278,7 +327,7 @@ int cmdPlay(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool xwing play <install> [-seconds N] [-keys \"s:key,...\"] [-set "
-            "key=value] [-pad] [-forces] [-net] [-gpu] [-pause at seconds] [-frames N folder] [-wav file] [-write folder]\n");
+            "key=value] [-pad] [-forces] [-net] [-poor percent ms ms] [-gpu] [-pause at seconds] [-frames N folder] [-wav file] [-write folder]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -295,6 +344,10 @@ int cmdPlay(int argc, char **argv) {
             sys.controller = sys.forces = true;
         } else if (a == "-net") {
             sys.network = true;
+        } else if (a == "-poor" && i + 3 < argc) {
+            sys.poor.lossPercent = std::atof(argv[++i]);
+            sys.poor.delay = std::max(0, std::atoi(argv[++i]));
+            sys.poor.jitter = std::max(0, std::atoi(argv[++i]));
         } else if (a == "-gpu") {
             sys.gpu = true;
             settings["drawing"] = "gpu";
@@ -350,7 +403,7 @@ const Commands kCommands(
     "xwing",
     {
         {"play",
-         "<install> [-seconds N] [-keys \"s:key,...\"] [-set key=value] [-pad] [-forces] [-net] [-gpu] [-pause at seconds] "
+         "<install> [-seconds N] [-keys \"s:key,...\"] [-set key=value] [-pad] [-forces] [-net] [-poor percent ms ms] [-gpu] [-pause at seconds] "
          "[-frames N folder] "
          "[-wav file] [-write folder]",
          "play the game by the engine itself, from a script of input", cmdPlay},
