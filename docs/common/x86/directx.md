@@ -179,7 +179,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
     (`directx/force_effects.h`): constant, ramp and periodic forces, and
     springs and dampers, not custom ones. An effect's parameters can't be
     read back (`GetParameters` answers `DIERR_UNSUPPORTED`).
-    `DirectInput::force` is what they add up to, across and forward, for
+    `DirectInput::force` is what they add up to, across and forward, a
+    spring's or damper's condition for each axis or one for both, for
     `System::setGamepadForce`. Its axes and buttons can't be read by it: a
     program reads them through WINMM ([joystick.md](joystick.md)) or from
     the controllers below.

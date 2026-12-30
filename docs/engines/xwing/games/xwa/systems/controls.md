@@ -74,7 +74,7 @@ effects on both axes (`0x433780`) *(from the code)*:
 
 | Effect | What it is |
 |---|---|
-| 0 | A spring to the centre, as strong as `ff_center` |
+| 0 | A spring to the centre, there all through the flight |
 | 1, 5 | A push from ahead, 150 and 40 ms long |
 | 2 | A push from any side, 150 ms: its direction and strength given each time (`0x435010`) |
 | 4 | A push from any side, a second or longer, dying away (`0x435750`) |
@@ -83,7 +83,13 @@ effects on both axes (`0x433780`) *(from the code)*:
 | 6 | A shake that grows for two seconds and goes on |
 | 7 | A shake that dies away in a second |
 
-`ff_strength` is the gain of them all.
+`ff_strength` is the gain of them all, and `ff_center` the spring's
+strength, each of eight steps. The spring starts at its strongest whatever
+the pilot's file says of `ff_center` (0 for a new pilot): each flight
+starts it from the program's own number (`0x5a031c`, read at `0x43367f`),
+which only a change in the options sets (`0x4f5aa5`, `0x50382a`)
+*(from the code)*; two scripted flights, with 5 and 10 in the file, asked
+for the same.
 
 ## In Reluva
 
@@ -93,11 +99,13 @@ whatever is plugged in later. What moves it:
 | From | Steer | Fire, roll | The rest |
 |---|---|---|---|
 | Controller | Left stick; right stick's X is the rudder | A or the right trigger; B or the left trigger | X, Y, the shoulders, Back, Start and the sticks' clicks are buttons 3 to 10; the D-pad is the hat |
+| Flight stick | The stick; its twist is the rudder | The first two buttons | Buttons 3 to 10 are its own; its hat is the hat |
 | Mouse | Moved; the stick goes back to its middle once the mouse rests | Left button; right button | - |
 | Arrow keys | Held | - | - |
 
 - **The throttle axis is never moved.** A controller's triggers spring
-  back, which would put the ship at half throttle each time.
+  back, which would put the ship at half throttle each time. A flight
+  stick's own throttle does nothing either.
 - **The mouse steers** where there's no controller, or always or never
   (*Fly with the Mouse*, `mousestick` in `reluva.ini`: `auto`, `always`,
   `never`). Where it doesn't, it's the game's, for its mouse look
@@ -115,9 +123,17 @@ whatever is plugged in later. What moves it:
 
 A controller that can be given forces is the joystick the game finds for
 them; its own options turn them on, and for a new pilot it does so itself
-if there was one. A pad's rumble gives the pushes and shakes, whichever
-way they come from, and not the spring. In flight only: they stop in the
-game's screens and while paused.
+if there was one. In flight only: they stop in the game's screens and
+while paused.
+
+- **A force feedback stick** is given them all, both ways: the spring to
+  the centre, and the pushes and shakes from where they come. While the
+  game asks for no spring, as in its screens, the stick's own centring
+  holds it, so that it's never limp. *Vibration* in the controller's
+  profile is the strength of the game's forces, the spring too.
+- **A pad's rumble** gives the pushes and shakes, whichever way they come
+  from, and not the spring: its motors only shake, and can't pull a stick
+  back.
 
 ### Changing the controls
 
@@ -157,13 +173,16 @@ Reluva's own.
   `xwing.unit.flight_controls`; and by `reluva-tool
   xwing play` and in Reluva's window with a mouse and keyboard, each of
   steering, firing and rolling seen in the pictures. The forces: by the
-  code, `common.unit.windows` (`force feedback`), and what a scripted
-  flight asked for (`-forces`). No controller was
-  used by hand, only its unit test and one at rest.
+  code, `common.unit.windows` (`force feedback`), what a scripted
+  flight asked for (`-forces`), and what SDL is told of them,
+  `common.unit.sdl_controller` (`flight stick`, `stick forces`). No
+  controller was used by hand, only its unit tests and one at rest, and
+  no force feedback stick was there to try.
 
 ## Open questions
 
 - Whether steering by mouse feels right: nobody has flown with it by
   hand.
 - What each force is for, beyond what's above, and how the forces feel:
-  no controller was used by hand.
+  no controller was used by hand. Whether a force feedback stick's spring
+  pulls as hard as the game meant isn't known.

@@ -128,6 +128,13 @@ SdlSystem::~SdlSystem() {
 }
 
 Error SdlSystem::init() {
+    // Force feedback sticks SDL doesn't know as flight sticks, by the ids in
+    // linux-usb.org's list: Microsoft's SideWinder Force Feedback 2; Logitech's
+    // WingMan Force, Force 3D and Strike Force 3D, and Force 3D Pro; Saitek's
+    // Cyborg 3D Force and Cyborg Evo Force. SDL's environment variable of the
+    // same name, if set, wins, for others.
+    SDL_SetHint(SDL_HINT_JOYSTICK_FLIGHTSTICK_DEVICES, "0x045e/0x001b,0x046d/0xc281,0x046d/0xc283,0x046d/0xc285,"
+                                                       "0x046d/0xc286,0x06a3/0xff12,0x06a3/0xffb5");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         return Error::fail(std::string("SDL_Init failed: ") + SDL_GetError());
     // No sound card shouldn't stop anyone playing; startAudio() reports it.

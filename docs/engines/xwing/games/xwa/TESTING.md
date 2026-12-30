@@ -74,6 +74,10 @@ original or a recording of it. What to look for, in Reluva's window:
    and by its name; both fly it to its end.
 7. A pad with rumble, *Force Feedback* on in the game's options: being
    hit, firing and going into hyperspace are felt, and stop when paused.
+8. A force feedback stick: it steers, its twist is the rudder and its
+   trigger fires; it pulls back to its middle, in the game's screens too,
+   and in flight less with the game's centring turned down; pushes come
+   from where the hits do.
 
 ### Starting at a later mission
 

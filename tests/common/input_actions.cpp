@@ -1635,11 +1635,29 @@ void testCalibration() {
     CHECK(near(scaled.damper, 0) && near(scaled.vibration, .4f) && near(scaled.springCentre, .3f));
     const auto padForce = settings::calibrateForce(all, individual, false);
     CHECK(near(padForce.constant, .5f) && near(padForce.vibration, 1));
+    // A stick's spring and damper are kept both ways, by the vibration's
+    // strength; a wheel has none along Y.
+    CHECK(near(padForce.spring, 1) && near(padForce.damper, 1) && near(padForce.springCentre, .3f));
+    GamepadForce stick;
+    stick.spring = stick.springY = stick.damperY = 1;
+    stick.springCentreY = .4f;
+    stick.constantY = .2f;
+    stick.autoCentre = true;
+    const auto half = settings::calibrateForce(
+        stick, settings::controllerProfile({{"vibration", "0.5"}, {"invert_left_y", "1"}}), false);
+    CHECK(near(half.spring, .5f) && near(half.springY, .5f) && near(half.damperY, .5f) && half.autoCentre);
+    CHECK(near(half.springSaturation, .5f) && near(half.springSaturationY, .5f));
+    CHECK(near(half.springCentreY, -.4f) && near(half.constantY, -.1f));
+    CHECK(!settings::calibrateForce(stick, settings::controllerProfile({{"vibration", "0"}}), false).autoCentre);
+    const auto turned = settings::calibrateForce(stick, individual, true);
+    CHECK(turned.springY == 0 && turned.damperY == 0 && turned.springCentreY == 0);
+    auto motors = settings::fallbackRumble(half, false, false);
+    CHECK(near(motors.first, .1f) && motors.second == 0); // the push, not the spring
     GamepadForce fallback;
     fallback.constant = -.6f;
     fallback.vibration = .7f;
     fallback.vibrationPeriodMs = 40;
-    auto motors = settings::fallbackRumble(fallback, false, false);
+    motors = settings::fallbackRumble(fallback, false, false);
     CHECK(near(motors.first, .6f) && near(motors.second, .7f));
     motors = settings::fallbackRumble(fallback, true, false);
     CHECK(near(motors.first, 0) && near(motors.second, .7f));

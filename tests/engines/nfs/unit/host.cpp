@@ -366,13 +366,13 @@ void testForceEffects() {
     CHECK(std::fabs(f.vibration - 0.24f) < 1e-4f && f.vibrationPeriodMs == 83 && !f.vibrationSquare);
     CHECK(std::fabs(f.spring - 0.56f) < 1e-4f && std::fabs(f.springCentre - 0.1f) < 1e-4f &&
           std::fabs(f.springSaturation - 0.95f) < 1e-4f);
-    CHECK(f.constant == 0 && f.damper == 0);
+    CHECK(f.constant == 0 && f.damper == 0 && f.springY == 0);
     // SetParameters with only the type-specific part keeps the rest.
     memory[0x204] = 2000;
     memory[0x208] = 2000;
     memory[0x108] = 1;
     spring.set(read32, 0x100, 0x100);
-    CHECK(spring.durationUs == DiEffect::kInfinite && spring.positiveCoefficient == 2000);
+    CHECK(spring.durationUs == DiEffect::kInfinite && spring.conditionX.positiveCoefficient == 2000);
 }
 
 // NFS II SE's program on the host's Windows: its keys go to a keyboard

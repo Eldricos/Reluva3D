@@ -64,8 +64,8 @@ connected or else a racing wheel).
   its `OEMName` and `OEMData`.
 - **No forces:** WINMM's joysticks have none, so a program reading them
   gives the controllers none. Each controller can be given forces apart
-  (`System::setGamepadForce(index, ...)`: a wheel's motor through SDL's
-  haptics, a pad's rumble), for an engine with force feedback of its own.
+  (`System::setGamepadForce(index, ...)`: a wheel's or stick's motors
+  through SDL's haptics, a pad's rumble), for an engine with force feedback of its own.
 
 ## Sources and checks
 

@@ -339,10 +339,10 @@ axis zero. Manual axis reassignment invalidates its previous calibration.
 The wizard measures logical travel, not hardware rotation range.
 
 Stage 3 auxiliary discovery: the live hardware monitor includes raw SDL
-joysticks in addition to gamepads and wheels, including button-only devices.
+joysticks in addition to gamepads, wheels and flight sticks, including button-only devices.
 Other joysticks are marked auxiliary and cannot start wheel calibration.
 Primary player selection, identification and automatic assignment still use
-only gamepads and wheels. Auxiliary runtime assignments and calibration are
+only gamepads, wheels and flight sticks. Auxiliary runtime assignments and calibration are
 not yet available.
 
 Auxiliary assignment keys are `pedal_device`, `shifter_device` and their
@@ -550,6 +550,20 @@ inspect reported haptic/rumble capabilities and effect capacity without creating
 or running effects. Capability snapshots are not proof that a driver can start
 an effect successfully.
 
+A flight stick is a player's controller, chosen after gamepads and wheels:
+the joysticks SDL knows as flight sticks, and the force feedback ones listed in
+`SdlSystem::init`. Others can be named by their USB ids in the environment
+variable `SDL_JOYSTICK_FLIGHTSTICK_DEVICES`, which replaces that list and adds
+to SDL's own. It is read as a gamepad: the stick as the left stick, its twist
+(the first other axis found near its middle) as the right stick's X, its hat as
+the D-pad, and its buttons in the order an emulated joystick numbers a
+gamepad's. Its throttle is only in `GamepadState::physicalAxes`. With haptics it
+is given spring and damper as well as pushes, along both axes, scaled by the
+profile's vibration strength; inverting left Y inverts them too. While the
+forces hold no spring its own centring holds it, so it is never limp, and where
+it has no spring effect its own centring stands in for one. No such stick has
+been tried.
+
 An explicit launcher diagnostic pulse uses a separate device handle, requires
 focus and neutral calibrated controls, and respects profile vibration gains.
 It uses a finite 250 ms duration and at most 10% command amplitude, with cleanup
@@ -562,7 +576,7 @@ Runtime haptic failures are reported once per opened device and effect category.
 Non-wheel gamepads with rumble can substitute motor output for unsupported or
 failed constant and periodic channels, without doubling successfully delivered
 haptic effects. Spring and damper are not translated into rumble, and wheels
-never use the gamepad fallback. Motor routing and clipping have regression
+and flight sticks never use the gamepad fallback. Motor routing and clipping have regression
 assertions; actual driver delivery still requires hardware verification.
 
 NFS refreshes unchanged force commands at 250 ms intervals to allow recovery

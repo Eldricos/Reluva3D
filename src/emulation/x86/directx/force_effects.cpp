@@ -102,17 +102,27 @@ void DiEffect::set(const std::function<uint32_t(uint32_t)> &read32, uint32_t at,
     case kDamper:
     case kInertia:
     case kFriction: { // DICONDITION, one for each axis or one for all
-        const uint32_t c = p + (bytes >= 24 * uint32_t(std::max(xAxis, 0) + 1) ? 24 * uint32_t(std::max(xAxis, 0)) : 0);
-        offset = int32_t(read32(c));
-        positiveCoefficient = int32_t(read32(c + 4));
-        negativeCoefficient = int32_t(read32(c + 8));
-        positiveSaturation = read32(c + 12);
-        negativeSaturation = read32(c + 16);
+        auto read = [&](int axis) {
+            const uint32_t own = 24 * uint32_t(std::max(axis, 0));
+            const uint32_t c = p + (bytes >= own + 24 ? own : 0);
+            return Condition{int32_t(read32(c)), int32_t(read32(c + 4)), int32_t(read32(c + 8)), read32(c + 12),
+                             read32(c + 16)};
+        };
+        conditionX = read(xAxis);
+        conditionY = read(yAxis);
         break;
     }
     case kCustom:
         break;
     }
+}
+
+float DiEffect::Condition::stiffness() const {
+    return float((std::abs(positiveCoefficient) + std::abs(negativeCoefficient)) / 2.0 / kMax);
+}
+
+float DiEffect::Condition::saturation() const {
+    return float(std::min<uint32_t>(std::max(positiveSaturation, negativeSaturation), 10000) / kMax);
 }
 
 float DiEffect::alongX() const {
@@ -158,6 +168,7 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
     GamepadForce f;
     float strongestVibration = 0;
     float strongestSpring = 0;
+    float strongestSpringY = 0;
     for (const DiEffect *e : effects) {
         if (!e || !e->active(nowMs))
             continue;
@@ -211,26 +222,30 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
             break;
         }
         case DiEffect::kSpring: {
-            if (e->xAxis < 0)
-                break;
-            const float stiffness =
-                float((std::abs(e->positiveCoefficient) + std::abs(e->negativeCoefficient)) / 2.0 / kMax * g);
-            f.spring += stiffness;
-            if (stiffness > strongestSpring) {
-                strongestSpring = stiffness;
-                f.springCentre = float(std::clamp(e->offset / kMax, -1.0, 1.0));
-                f.springSaturation =
-                    float(std::min<uint32_t>(std::max(e->positiveSaturation, e->negativeSaturation), 10000) / kMax);
-            }
+            auto add = [&](const DiEffect::Condition &c, float &spring, float &centre, float &saturation,
+                           float &strongest) {
+                const float stiffness = float(c.stiffness() * g);
+                spring += stiffness;
+                if (stiffness > strongest) {
+                    strongest = stiffness;
+                    centre = float(std::clamp(c.offset / kMax, -1.0, 1.0));
+                    saturation = c.saturation();
+                }
+            };
+            if (e->xAxis >= 0)
+                add(e->conditionX, f.spring, f.springCentre, f.springSaturation, strongestSpring);
+            if (e->yAxis >= 0)
+                add(e->conditionY, f.springY, f.springCentreY, f.springSaturationY, strongestSpringY);
             break;
         }
         case DiEffect::kDamper:
         case DiEffect::kInertia:
         case DiEffect::kFriction:
-            // All taken as a damper: each resists the wheel's turning.
+            // All taken as a damper: each resists being moved.
             if (e->xAxis >= 0)
-                f.damper +=
-                    float((std::abs(e->positiveCoefficient) + std::abs(e->negativeCoefficient)) / 2.0 / kMax * g);
+                f.damper += float(e->conditionX.stiffness() * g);
+            if (e->yAxis >= 0)
+                f.damperY += float(e->conditionY.stiffness() * g);
             break;
         case DiEffect::kCustom:
             break;
@@ -240,12 +255,16 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
     f.constantY = std::clamp(f.constantY, -1.0f, 1.0f);
     f.spring = std::min(f.spring, 1.0f);
     f.damper = std::min(f.damper, 1.0f);
+    f.springY = std::min(f.springY, 1.0f);
+    f.damperY = std::min(f.damperY, 1.0f);
     f.vibration = std::min(f.vibration, 1.0f);
     f.vibrationY = std::min(f.vibrationY, 1.0f);
     if (f.vibration <= 0 && f.vibrationY <= 0)
         f.vibrationPeriodMs = 0, f.vibrationSquare = false;
     if (f.spring <= 0)
         f.springCentre = 0, f.springSaturation = 1;
+    if (f.springY <= 0)
+        f.springCentreY = 0, f.springSaturationY = 1;
     return f;
 }
 

@@ -71,11 +71,20 @@ struct DiEffect {
     // Periodic: magnitude (in `magnitude`), offset and period.
     int32_t offset = 0;
     uint32_t periodUs = 0;
-    // Condition, X's: offset (in `offset`), coefficients, saturation.
-    int32_t positiveCoefficient = 0;
-    int32_t negativeCoefficient = 0;
-    uint32_t positiveSaturation = 10000;
-    uint32_t negativeSaturation = 10000;
+    /** A spring or damper's DICONDITION: its centre, and each side's stiffness and most force. */
+    struct Condition {
+        int32_t offset = 0;
+        int32_t positiveCoefficient = 0;
+        int32_t negativeCoefficient = 0;
+        uint32_t positiveSaturation = 10000;
+        uint32_t negativeSaturation = 10000;
+        /** The two sides' coefficients' mean, 0..1. */
+        float stiffness() const;
+        /** The greater side's saturation, 0..1. */
+        float saturation() const;
+    };
+    Condition conditionX;
+    Condition conditionY;
 
     // Playing since startedMs, for `iterations` times its duration.
     bool playing = false;

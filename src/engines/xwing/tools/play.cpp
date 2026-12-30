@@ -257,9 +257,10 @@ public:
     }
     void setGamepadForce(const reluva::GamepadForce &f) override {
         if (forces)
-            std::printf("%.2f s: push %.2f across, %.2f forward; shake %.2f and %.2f, %u ms; centring %.2f%s\n", now(),
-                        double(f.constant), double(f.constantY), double(f.vibration), double(f.vibrationY),
-                        f.vibrationPeriodMs, double(f.spring), f.autoCentre ? ", its own on" : "");
+            std::printf(
+                "%.2f s: push %.2f across, %.2f forward; shake %.2f and %.2f, %u ms; centring %.2f and %.2f%s\n", now(),
+                double(f.constant), double(f.constantY), double(f.vibration), double(f.vibrationY), f.vibrationPeriodMs,
+                double(f.spring), double(f.springY), f.autoCentre ? ", its own on" : "");
     }
 
     reluva::Error startAudio(AudioCallback callback) override {

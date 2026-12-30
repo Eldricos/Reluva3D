@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Game controllers for SdlSystem: the first pad connected (SDL's gamepads),
-// or else the first racing wheel (a joystick SDL knows as one), and the
-// forces they're to give: a wheel's motor through SDL's haptics, a pad's
-// rumble otherwise; and a second, another pad or else a wheel, for a second
-// player's joystick, its pedals found as they rest, with forces of its own.
+// or else the first racing wheel or flight stick (a joystick SDL knows as
+// one), and the forces they're to give: a wheel's or stick's motors through
+// SDL's haptics, a pad's rumble otherwise; and a second for a second player's
+// joystick, with forces of its own.
 
 #include "backends/platform/sdl3/sdl_controller.h"
 #include "common/input_actions.h"
@@ -18,8 +18,12 @@ namespace reluva {
 
 namespace {
 
-// An effect of `type` lasting until changed, on X (the wheel), from +X as
-// a positive level: DirectInput's way (GamepadForce), which SDL shares.
+int16_t level(float v) {
+    return int16_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767));
+}
+
+} // namespace
+
 SDL_HapticEffect effectOf(uint16_t type) {
     SDL_HapticEffect e{};
     e.type = type;
@@ -39,9 +43,49 @@ SDL_HapticEffect effectOf(uint16_t type) {
     return e;
 }
 
-int16_t level(float v) {
-    return int16_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767));
+SDL_HapticEffect pushOf(uint16_t type, float x, float y) {
+    SDL_HapticEffect e = effectOf(type);
+    const bool constant = type == SDL_HAPTIC_CONSTANT;
+    int16_t &strength = constant ? e.constant.level : e.periodic.magnitude;
+    if (y == 0) {
+        strength = level(x);
+        return e;
+    }
+    strength = level(std::sqrt(x * x + y * y));
+    int32_t *direction = constant ? e.constant.direction.dir : e.periodic.direction.dir;
+    direction[0] = int32_t(std::lround(x * 10000));
+    direction[1] = int32_t(std::lround(y * 10000));
+    return e;
 }
+
+SDL_HapticEffect conditionOf(const GamepadForce &force, bool spring, bool twoAxes) {
+    SDL_HapticEffect e = effectOf(spring ? SDL_HAPTIC_SPRING : SDL_HAPTIC_DAMPER);
+    auto &c = e.condition;
+    auto set = [&](int axis, float strength, float saturation, float centre) {
+        c.right_coeff[axis] = c.left_coeff[axis] = level(strength);
+        c.right_sat[axis] = c.left_sat[axis] = uint16_t(std::lround(std::clamp(saturation, 0.0f, 1.0f) * 65535));
+        c.center[axis] = level(centre);
+    };
+    if (spring) {
+        set(0, force.spring, force.springSaturation, force.springCentre);
+        if (twoAxes)
+            set(1, force.springY, force.springSaturationY, force.springCentreY);
+    } else {
+        set(0, force.damper, 1, 0);
+        if (twoAxes)
+            set(1, force.damperY, 1, 0);
+    }
+    return e;
+}
+
+int stickCentring(const GamepadForce &force, bool springs) {
+    const float spring = std::max(force.spring, force.springY);
+    if (force.autoCentre || spring <= 0)
+        return 100;
+    return springs ? 0 : int(std::lround(100 * std::min(spring, 1.0f)));
+}
+
+namespace {
 
 // Release unused slots and discard failed effects rather than retaining stale force.
 void discard(SDL_Haptic *haptic, int &id) {
@@ -97,6 +141,57 @@ void readPad(SDL_Gamepad *pad, GamepadState &out) {
         out.name = name;
 }
 
+// The pad's buttons a stick's are read as, in order: as an emulated stick
+// numbers a pad's (x86::Joysticks::stateOf), so that a game made for a stick
+// finds its buttons under their own numbers. The guide button isn't one of
+// those, and comes last.
+constexpr GamepadButton kStickButtons[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
+                                           kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
+                                           kPadLeftStick,    kPadRightStick,    kPadGuide};
+
+// The axis a stick twists on: the first past X and Y that's near its middle,
+// where a twist rests and a throttle seldom does; -1 if there's none now.
+int twistAxis(SDL_Joystick *j) {
+    for (int i = 2; i < SDL_GetNumJoystickAxes(j); ++i)
+        if (std::abs(int(SDL_GetJoystickAxis(j, i))) < 4915) // 15%, as for arming
+            return i;
+    return -1;
+}
+
+void readHat(SDL_Joystick *j, GamepadState &out) {
+    if (SDL_GetNumJoystickHats(j) <= 0)
+        return;
+    const uint8_t hat = SDL_GetJoystickHat(j, 0);
+    if (hat & SDL_HAT_UP)
+        out.buttons |= 1u << kPadUp;
+    if (hat & SDL_HAT_DOWN)
+        out.buttons |= 1u << kPadDown;
+    if (hat & SDL_HAT_LEFT)
+        out.buttons |= 1u << kPadLeft;
+    if (hat & SDL_HAT_RIGHT)
+        out.buttons |= 1u << kPadRight;
+}
+
+// A flight stick as a pad: the stick as its left one, the twist as its right
+// one's X, and the hat as its d-pad. Its throttle is only in physicalAxes.
+void readStick(SDL_Joystick *j, int &twist, GamepadState &out) {
+    auto axis = [&](int i) {
+        return i < SDL_GetNumJoystickAxes(j) ? std::max(-1.0f, SDL_GetJoystickAxis(j, i) / 32767.0f) : 0.0f;
+    };
+    out.axes[0] = axis(0);
+    out.axes[1] = axis(1);
+    if (twist < 0)
+        twist = twistAxis(j);
+    if (twist >= 0)
+        out.axes[2] = axis(twist);
+    for (int i = 0; i < std::min(SDL_GetNumJoystickButtons(j), int(std::size(kStickButtons))); ++i)
+        if (SDL_GetJoystickButton(j, i))
+            out.buttons |= 1u << kStickButtons[i];
+    readHat(j, out);
+    if (const char *name = SDL_GetJoystickName(j))
+        out.name = name;
+}
+
 // SDL instance IDs change on reconnect. Prefer GUID plus name and an ordinal
 // for identical models; do not silently assign the same device to two players.
 struct DeviceChoice {
@@ -105,6 +200,7 @@ struct DeviceChoice {
     std::string label;
     bool pad;
     bool primary;
+    bool stick;
 };
 
 std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
@@ -117,7 +213,9 @@ std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
     if (auto *ids = SDL_GetJoysticks(&count)) {
         for (int i = 0; i < count; ++i) {
             const bool pad = SDL_IsGamepad(ids[i]);
-            const bool primary = pad || SDL_GetJoystickTypeForID(ids[i]) == SDL_JOYSTICK_TYPE_WHEEL;
+            const auto type = SDL_GetJoystickTypeForID(ids[i]);
+            const bool stick = type == SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+            const bool primary = pad || stick || type == SDL_JOYSTICK_TYPE_WHEEL;
             // Enumerate all devices before filtering so the same instance has
             // the same identity in the launcher, monitor and runtime.
             char guid[33]{};
@@ -168,7 +266,7 @@ std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
             const auto ordinal = known->second.second;
             result.push_back({ids[i], prefix + std::to_string(ordinal),
                               label + " (" + std::to_string(ordinal + 1) + ")" + (primary ? "" : " [auxiliary]"), pad,
-                              primary});
+                              primary, stick});
         }
         // Disconnected instance IDs are no longer needed.
         for (auto it = identities.begin(); it != identities.end();) {
@@ -182,7 +280,9 @@ std::vector<DeviceChoice> devices(bool includeAuxiliary = false) {
     if (!includeAuxiliary)
         result.erase(std::remove_if(result.begin(), result.end(), [](const auto &d) { return !d.primary; }),
                      result.end());
-    std::stable_sort(result.begin(), result.end(), [](const auto &a, const auto &b) { return a.pad && !b.pad; });
+    // Pads, then wheels, then sticks.
+    auto rank = [](const DeviceChoice &d) { return d.pad ? 0 : d.stick ? 2 : 1; };
+    std::stable_sort(result.begin(), result.end(), [&](const auto &a, const auto &b) { return rank(a) < rank(b); });
     return result;
 }
 
@@ -223,6 +323,22 @@ SdlSystem::primaryBindingAliases(const std::string &device, int player, const se
         if (d.key != device)
             continue;
         const bool wheel = SDL_GetJoystickTypeForID(d.id) == SDL_JOYSTICK_TYPE_WHEEL;
+        if (d.stick && !d.pad) {
+            auto *j = SDL_OpenJoystick(d.id);
+            if (!j)
+                break;
+            for (int i = 0; i < std::min(SDL_GetNumJoystickButtons(j), int(std::size(kStickButtons))); ++i)
+                aliases.emplace_back(pad + names[kStickButtons[i]], rawButton + std::to_string(i));
+            const int from[] = {0, 1, twistAxis(j)};
+            for (int i = 0; i < 3; ++i) {
+                const float end = i == 1 && p.invertLeftY ? -1.0f : 1.0f;
+                if (from[i] >= 0 && from[i] < SDL_GetNumJoystickAxes(j))
+                    input::addAxisAliases(aliases, axis + std::to_string(i), rawAxis + std::to_string(from[i]), -1, 1,
+                                          -end, end);
+            }
+            SDL_CloseJoystick(j);
+            break;
+        }
         const bool rawWheel = !d.pad || (wheel && (p.acceleratorCalibrated || p.brakeCalibrated || p.clutchCalibrated ||
                                                    p.combinedPedals || p.acceleratorAxis >= 0 || p.brakeAxis >= 0));
         if (rawWheel) {
@@ -570,16 +686,16 @@ bool SdlSystem::previewController(const std::string &device, const settings::Con
         if (d.pad)
             preview.gamepad = SDL_OpenGamepad(d.id);
         else
-            preview.wheel = SDL_OpenJoystick(d.id);
+            preview.raw = SDL_OpenJoystick(d.id);
         if (!preview.connected()) {
             if (preview.gamepad)
                 SDL_CloseGamepad(preview.gamepad);
-            if (preview.wheel)
-                SDL_CloseJoystick(preview.wheel);
+            if (preview.raw)
+                SDL_CloseJoystick(preview.raw);
             history = {};
             return false;
         }
-        preview.isWheel = preview.wheel || SDL_GetJoystickType(preview.joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
+        preview.findKind();
         preview.accelerator = profile.acceleratorAxis;
         preview.brake = profile.brakeAxis;
         out.wheel = preview.isWheel;
@@ -609,8 +725,8 @@ bool SdlSystem::previewController(const std::string &device, const settings::Con
         const bool connected = preview.connected();
         if (preview.gamepad)
             SDL_CloseGamepad(preview.gamepad);
-        if (preview.wheel)
-            SDL_CloseJoystick(preview.wheel);
+        if (preview.raw)
+            SDL_CloseJoystick(preview.raw);
         if (!connected) {
             out = {};
             history = {};
@@ -675,12 +791,12 @@ std::string SdlSystem::startForceTest(const std::string &device, const settings:
         if (d.pad)
             test->gamepad = SDL_OpenGamepad(d.id);
         else
-            test->wheel = SDL_OpenJoystick(d.id);
+            test->raw = SDL_OpenJoystick(d.id);
         if (!test->connected()) {
             closeDevices(*test);
             return "Controller unavailable.";
         }
-        test->isWheel = test->wheel || SDL_GetJoystickType(test->joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
+        test->findKind();
         test->accelerator = profile.acceleratorAxis;
         test->brake = profile.brakeAxis;
         GamepadState sample;
@@ -962,6 +1078,11 @@ bool SdlSystem::readAuxiliary(int player, GamepadState &out) {
     return connected;
 }
 
+void SdlSystem::Controller::findKind() {
+    isStick = SDL_GetJoystickType(joystick()) == SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+    isWheel = !isStick && (raw || SDL_GetJoystickType(joystick()) == SDL_JOYSTICK_TYPE_WHEEL);
+}
+
 void SdlSystem::readState(Controller &c, GamepadState &out, const settings::ControllerProfile &p) {
     if (auto *physical = c.joystick()) {
         for (int i = 0; i < std::min(32, SDL_GetNumJoystickAxes(physical)); ++i)
@@ -972,6 +1093,10 @@ void SdlSystem::readState(Controller &c, GamepadState &out, const settings::Cont
     }
     if (c.gamepad && !c.isWheel) {
         readPad(c.gamepad, out);
+        return;
+    }
+    if (c.isStick) {
+        readStick(c.raw, c.pedalAxis[0], out);
         return;
     }
     if (c.gamepad && !p.acceleratorCalibrated && !p.brakeCalibrated && !p.clutchCalibrated && !p.combinedPedals &&
@@ -1035,17 +1160,7 @@ void SdlSystem::readState(Controller &c, GamepadState &out, const settings::Cont
     for (int i = 0; i < std::min(SDL_GetNumJoystickButtons(j), int(kPadUp)); ++i)
         if (SDL_GetJoystickButton(j, i))
             out.buttons |= 1u << i;
-    if (SDL_GetNumJoystickHats(j) > 0) {
-        const uint8_t hat = SDL_GetJoystickHat(j, 0);
-        if (hat & SDL_HAT_UP)
-            out.buttons |= 1u << kPadUp;
-        if (hat & SDL_HAT_DOWN)
-            out.buttons |= 1u << kPadDown;
-        if (hat & SDL_HAT_LEFT)
-            out.buttons |= 1u << kPadLeft;
-        if (hat & SDL_HAT_RIGHT)
-            out.buttons |= 1u << kPadRight;
-    }
+    readHat(j, out);
     if (const char *name = SDL_GetJoystickName(j))
         out.name = name;
 }
@@ -1090,13 +1205,13 @@ void SdlSystem::setWheelPedals(int accelerator, int brake) {
 bool SdlSystem::ensurePrimaryController() {
     if (!_controller)
         _controller = std::make_unique<Controller>();
-    if ((_controller->gamepad || _controller->wheel) && !_controller->connected()) {
+    if ((_controller->gamepad || _controller->raw) && !_controller->connected()) {
         // Losing player one's device must not tear down a healthy player two.
         invalidateNormalizedEvents(0);
         closePrimary();
     }
     Controller &c = *_controller;
-    if (!c.gamepad && !c.wheel) {
+    if (!c.gamepad && !c.raw) {
         auto choices = devices();
         const auto &preferred = _lastAutomaticDevice[0];
         if (!preferred.empty())
@@ -1126,8 +1241,8 @@ bool SdlSystem::ensurePrimaryController() {
             if (d.pad)
                 c.gamepad = SDL_OpenGamepad(d.id);
             else
-                c.wheel = SDL_OpenJoystick(d.id);
-            if (c.gamepad || c.wheel) {
+                c.raw = SDL_OpenJoystick(d.id);
+            if (c.gamepad || c.raw) {
                 if (_controllerDevice[0].empty() || _controllerDevice[0] == "auto")
                     _lastAutomaticDevice[0] = d.key;
                 c.deviceKey = d.key;
@@ -1135,15 +1250,12 @@ bool SdlSystem::ensurePrimaryController() {
                 break;
             }
         }
-        if (!c.gamepad && !c.wheel)
+        if (!c.gamepad && !c.raw)
             return false;
-        SDL_Joystick *j = c.joystick();
-        c.isWheel = c.wheel || SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+        c.findKind();
         openForces(c);
         c.autoCentreGain = static_cast<int>(
             std::lround(100 * _controllerProfile[0].wheelAutoCentre * _controllerProfile[0].wheelForce));
-        if (c.haptic && (c.features & SDL_HAPTIC_AUTOCENTER))
-            SDL_SetHapticAutocenter(c.haptic, 0);
     }
     return true;
 }
@@ -1265,8 +1377,8 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
             if (d.pad)
                 second->gamepad = SDL_OpenGamepad(d.id);
             else
-                second->wheel = SDL_OpenJoystick(d.id);
-            if (second->gamepad || second->wheel) {
+                second->raw = SDL_OpenJoystick(d.id);
+            if (second->gamepad || second->raw) {
                 if (_controllerDevice[1].empty() || _controllerDevice[1] == "auto")
                     _lastAutomaticDevice[1] = d.key;
                 second->deviceKey = d.key;
@@ -1274,19 +1386,17 @@ bool SdlSystem::readGamepad(int index, GamepadState &out) {
                 break;
             }
         }
-        if (!second->gamepad && !second->wheel) {
+        if (!second->gamepad && !second->raw) {
             const bool connected = readAuxiliary(1, out);
             filterControllerSample(1, out);
             return connected;
         }
-        second->isWheel = second->wheel || SDL_GetJoystickType(second->joystick()) == SDL_JOYSTICK_TYPE_WHEEL;
+        second->findKind();
         second->accelerator = _secondAccelerator;
         second->brake = _secondBrake;
         openForces(*second);
         second->autoCentreGain = static_cast<int>(
             std::lround(100 * _controllerProfile[1].wheelAutoCentre * _controllerProfile[1].wheelForce));
-        if (second->haptic && (second->features & SDL_HAPTIC_AUTOCENTER))
-            SDL_SetHapticAutocenter(second->haptic, 0);
         _second = std::move(second);
     }
     if (_second->inputArmed)
@@ -1357,7 +1467,7 @@ void SdlSystem::retryHapticOpen(Controller &c) {
     if (!neutral)
         forceWarning(c.forceWarnings, 256, c.deviceKey, "stop all haptics failed");
     if (c.features & SDL_HAPTIC_AUTOCENTER) {
-        const bool centred = SDL_SetHapticAutocenter(c.haptic, 0);
+        const bool centred = SDL_SetHapticAutocenter(c.haptic, c.isStick ? stickCentring({}, false) : 0);
         if (!centred)
             forceWarning(c.forceWarnings, 512, c.deviceKey, "stop automatic centring failed");
         neutral &= centred;
@@ -1369,7 +1479,8 @@ void SdlSystem::retryHapticOpen(Controller &c) {
         c.hapticOpenRetry.result(now, false);
         return;
     }
-    c.appliedAutoCentre = 0;
+    c.appliedAutoCentre = c.isStick ? stickCentring({}, false) : 0;
+    c.twoAxes = !c.isWheel && SDL_GetNumHapticAxes(c.haptic) >= 2;
     c.autoCentre = false;
     if ((c.features & SDL_HAPTIC_GAIN) && !SDL_SetHapticGain(c.haptic, 100))
         forceWarning(c.forceWarnings, 128, c.deviceKey, "hardware gain update failed");
@@ -1414,7 +1525,8 @@ void SdlSystem::stopForces(Controller &c) {
                 SDL_DestroyHapticEffect(c.haptic, *id);
             *id = -1;
         }
-        if ((c.features & SDL_HAPTIC_AUTOCENTER) && !SDL_SetHapticAutocenter(c.haptic, 0)) {
+        if ((c.features & SDL_HAPTIC_AUTOCENTER) &&
+            !SDL_SetHapticAutocenter(c.haptic, c.isStick ? stickCentring({}, false) : 0)) {
             forceWarning(c.forceWarnings, 512, c.deviceKey, "stop automatic centring failed");
             stopped = false;
         }
@@ -1470,8 +1582,8 @@ void SdlSystem::closeDevices(Controller &c) {
         SDL_RumbleGamepad(c.gamepad, 0, 0, 0);
         SDL_CloseGamepad(c.gamepad);
     }
-    if (c.wheel)
-        SDL_CloseJoystick(c.wheel);
+    if (c.raw)
+        SDL_CloseJoystick(c.raw);
 }
 
 void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
@@ -1506,7 +1618,9 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
     bool constantDelivered = false;
     bool periodicDelivered = false;
     if (c.haptic) {
-        const int centre = f.autoCentre ? c.autoCentreGain : 0;
+        const int centre = c.isStick      ? stickCentring(f, (c.features & SDL_HAPTIC_SPRING) != 0)
+                           : f.autoCentre ? c.autoCentreGain
+                                          : 0;
         if ((c.features & SDL_HAPTIC_AUTOCENTER) && centre != c.appliedAutoCentre &&
             c.forceRetry[5].ready(now, centre != 0)) {
             const bool ok = SDL_SetHapticAutocenter(c.haptic, centre);
@@ -1520,8 +1634,7 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             observe(5, centre != 0);
         c.autoCentre = f.autoCentre;
         if (c.features & SDL_HAPTIC_CONSTANT) {
-            SDL_HapticEffect e = effectOf(SDL_HAPTIC_CONSTANT);
-            e.constant.level = level(f.constant);
+            const SDL_HapticEffect e = pushOf(SDL_HAPTIC_CONSTANT, f.constant, c.twoAxes ? f.constantY : 0);
             constantDelivered = deliver(0, c.constant, e, e.constant.level != 0);
             if (!constantDelivered)
                 forceWarning(c.forceWarnings, 1, c.deviceKey, "constant effect failed");
@@ -1530,15 +1643,10 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
             const uint32_t type = isSpring ? SDL_HAPTIC_SPRING : SDL_HAPTIC_DAMPER;
             if (!(c.features & type))
                 continue;
-            SDL_HapticEffect e = effectOf(uint16_t(type));
-            const int16_t k = level(isSpring ? f.spring : f.damper);
-            const uint16_t saturation =
-                uint16_t(std::lround(std::clamp(isSpring ? f.springSaturation : 1.0f, 0.0f, 1.0f) * 65535));
-            e.condition.right_coeff[0] = e.condition.left_coeff[0] = k;
-            e.condition.right_sat[0] = e.condition.left_sat[0] = saturation;
-            if (isSpring)
-                e.condition.center[0] = level(f.springCentre);
-            if (!deliver(isSpring ? 1 : 2, isSpring ? c.spring : c.damper, e, k != 0 && saturation != 0))
+            const SDL_HapticEffect e = conditionOf(f, isSpring, c.twoAxes);
+            const auto &k = e.condition;
+            const bool active = (k.right_coeff[0] && k.right_sat[0]) || (k.right_coeff[1] && k.right_sat[1]);
+            if (!deliver(isSpring ? 1 : 2, isSpring ? c.spring : c.damper, e, active))
                 forceWarning(c.forceWarnings, isSpring ? 2 : 4, c.deviceKey,
                              isSpring ? "spring effect failed" : "damper effect failed");
         }
@@ -1549,15 +1657,15 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
         if (!(c.features & wave) && f.vibrationSquare && (c.features & SDL_HAPTIC_SINE))
             wave = SDL_HAPTIC_SINE;
         const bool square = wave == SDL_HAPTIC_SQUARE;
-        if (!(c.features & wave) || f.vibration == 0) {
+        const float vibrationY = c.twoAxes ? f.vibrationY : 0;
+        if (!(c.features & wave) || (f.vibration == 0 && vibrationY == 0)) {
             discard(c.haptic, c.periodic);
             c.forceRetry[3].reset();
         } else {
             if (c.periodic >= 0 && c.periodicSquare != square)
                 discard(c.haptic, c.periodic);
             c.periodicSquare = square;
-            SDL_HapticEffect e = effectOf(uint16_t(wave));
-            e.periodic.magnitude = level(f.vibration);
+            SDL_HapticEffect e = pushOf(uint16_t(wave), f.vibration, vibrationY);
             e.periodic.period = uint16_t(std::clamp<uint32_t>(f.vibrationPeriodMs, 1, 65535));
             periodicDelivered = deliver(3, c.periodic, e, e.periodic.magnitude != 0);
             if (!periodicDelivered)
@@ -1581,7 +1689,12 @@ void SdlSystem::applyForce(Controller &c, const GamepadForce &f) {
     if (c.rumble && !c.isWheel) {
         // Only translate force channels that were not delivered by haptics.
         // Never translate centring or resistance into vibration.
-        const auto motors = settings::fallbackRumble(f, constantDelivered, periodicDelivered);
+        GamepadForce left = f;
+        if (c.twoAxes && constantDelivered)
+            left.constantY = 0;
+        if (c.twoAxes && periodicDelivered)
+            left.vibrationY = 0;
+        const auto motors = settings::fallbackRumble(left, constantDelivered, periodicDelivered);
         const auto low = uint16_t(std::lround(motors.first * 65535));
         const auto high = uint16_t(std::lround(motors.second * 65535));
         const bool active = low != 0 || high != 0;

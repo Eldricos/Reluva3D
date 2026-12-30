@@ -4404,6 +4404,27 @@ static void testForceFeedback() {
     CHECK(call(push, 7, {1, 0}) == 0 && call(push, 2, {}) == 0);            // released as it plays
     CHECK(directInput.force() == GamepadForce{});
 
+    // A spring on X and Y: one condition for both, then one for each.
+    const uint32_t condition = mem(48);
+    const int32_t conditions[] = {0, 6000, 6000, 10000, 10000, 0, 2000, 3000, 3000, 5000, 5000, 0};
+    for (uint32_t i = 0; i < 12; ++i)
+        cpu.write32(condition + 4 * i, uint32_t(conditions[i]));
+    cpu.write32(effect + 44, 24);
+    cpu.write32(effect + 48, condition);
+    CHECK(call(device, 18, {guid("{13541c27-8e33-11d0-9ad0-00a0c9a06e35}"), effect, out, 0}) == 0);
+    const uint32_t spring = cpu.read32(out);
+    CHECK(call(spring, 7, {1, 0}) == 0);
+    f = directInput.force(); // by the effect's gain, 0.8, and the device's, 0.5
+    CHECK(std::fabs(f.spring - 0.24f) < 1e-3f && std::fabs(f.springY - 0.24f) < 1e-3f && f.springCentreY == 0);
+    cpu.write32(effect + 44, 48);
+    CHECK(call(spring, 6, {effect, 0x100}) == 0);
+    f = directInput.force();
+    CHECK(std::fabs(f.spring - 0.24f) < 1e-3f && std::fabs(f.springY - 0.12f) < 1e-3f);
+    CHECK(std::fabs(f.springCentreY - 0.2f) < 1e-3f && std::fabs(f.springSaturationY - 0.5f) < 1e-3f);
+    CHECK(f.springCentre == 0 && f.springSaturation == 1 && f.constant == 0 && f.constantY == 0);
+    CHECK(call(spring, 8, {}) == 0 && call(spring, 2, {}) == 0);
+    CHECK(directInput.force() == GamepadForce{});
+
     // The kinds of condition there are: spring, damper, inertia, friction.
     int kinds = 0;
     const uint32_t eachKind = cpu.addNative("test!EnumEffects", [&](x86::Cpu &c) {

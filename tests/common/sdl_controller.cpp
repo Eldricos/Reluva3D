@@ -6,8 +6,10 @@
 // the forces a game asks for, and a second controller beside the first,
 // with forces of its own. No window or real controller is needed.
 
+#include "backends/platform/sdl3/sdl_controller.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/adventure_pointer.h"
+#include "emulation/x86/joystick.h"
 #include "engines/botf/interface_input.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/netimmerse/pointer_input.h"
@@ -564,6 +566,97 @@ void testWheel() {
     }
     SDL_CloseJoystick(j);
     SDL_DetachVirtualJoystick(id);
+}
+
+// A virtual flight stick: read as a pad's left stick, its twist found past a
+// throttle resting at an end, its buttons numbered as an emulated stick's.
+void testFlightStick() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+    desc.naxes = 4;
+    desc.nbuttons = 12;
+    desc.nhats = 1;
+    desc.name = "Test Stick";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    SDL_Joystick *j = SDL_OpenJoystick(id);
+    CHECK(j != nullptr);
+    SDL_SetJoystickVirtualAxis(j, 2, 32767); // the throttle, shut
+    SDL_UpdateJoysticks();
+    {
+        GamepadState s;
+        CHECK(sys.readGamepad(s));
+        CHECK(!s.wheel && s.name == "Test Stick" && !s.forceFeedback);
+        CHECK(sys.readGamepad(s) && s.inputReady && s.axes[2] == 0);
+        SDL_SetJoystickVirtualAxis(j, 0, -32768);
+        SDL_SetJoystickVirtualAxis(j, 1, 32767);
+        SDL_SetJoystickVirtualAxis(j, 3, 32767);
+        SDL_SetJoystickVirtualButton(j, 0, true);
+        SDL_SetJoystickVirtualButton(j, 4, true);
+        SDL_SetJoystickVirtualButton(j, 6, true);
+        SDL_SetJoystickVirtualHat(j, 0, SDL_HAT_LEFTUP);
+        SDL_UpdateJoysticks();
+        CHECK(sys.readGamepad(s));
+        CHECK(near(s.axes[0], -1) && near(s.axes[1], 1) && near(s.axes[2], 1) && s.axes[3] == 0);
+        CHECK(s.axes[4] == 0 && s.axes[5] == 0);
+        CHECK(s.buttons == (1u << kPadSouth | 1u << kPadLeftShoulder | 1u << kPadBack | 1u << kPadUp | 1u << kPadLeft));
+        CHECK(x86::Joysticks::stateOf(s).buttons == (1u | 1u << 4 | 1u << 6));
+        std::string device;
+        for (const auto &[key, name] : SdlSystem::controllerDevices())
+            if (name.starts_with("Test Stick"))
+                device = key;
+        CHECK(!device.empty());
+        settings::ControllerProfile profile;
+        profile.invertLeftY = true;
+        const auto aliases = SdlSystem::primaryBindingAliases(device, 0, profile, {});
+        CHECK(input::bindingsConflict("pad:GamepadL1", "physical:4", aliases));
+        CHECK(input::bindingsConflict("axis:0+", "physicalaxis:0+", aliases));
+        CHECK(input::bindingsConflict("axis:1+", "physicalaxis:1-", aliases));
+        CHECK(!input::bindingsConflict("axis:1+", "physicalaxis:1+", aliases));
+        // Without motors, forces do nothing.
+        GamepadForce f;
+        f.spring = f.springY = 1;
+        sys.setGamepadForce(f);
+    }
+    SDL_CloseJoystick(j);
+    SDL_DetachVirtualJoystick(id);
+}
+
+// What SDL's haptics are told: pushes come from the way they add up to, a
+// spring has a part for each axis, and a stick is never left limp.
+void testStickForces() {
+    SDL_HapticEffect e = pushOf(SDL_HAPTIC_CONSTANT, -0.5f, 0);
+    CHECK(e.constant.direction.dir[0] == 1 && e.constant.direction.dir[1] == 0 && e.constant.level == -16384);
+    e = pushOf(SDL_HAPTIC_CONSTANT, 0.3f, -0.4f);
+    CHECK(e.constant.direction.type == SDL_HAPTIC_CARTESIAN && e.constant.direction.dir[0] == 3000);
+    CHECK(e.constant.direction.dir[1] == -4000 && std::abs(e.constant.level - 16384) <= 1);
+    e = pushOf(SDL_HAPTIC_SINE, 0, 0.5f);
+    CHECK(e.periodic.direction.dir[0] == 0 && e.periodic.direction.dir[1] == 5000 && e.periodic.magnitude == 16384);
+    GamepadForce f;
+    f.spring = 0.5f;
+    f.springY = 1;
+    f.springCentreY = -1;
+    f.springSaturationY = 0;
+    e = conditionOf(f, true, true);
+    CHECK(e.type == SDL_HAPTIC_SPRING && e.condition.right_coeff[0] == 16384 && e.condition.left_coeff[0] == 16384);
+    CHECK(e.condition.right_sat[0] == 65535 && e.condition.center[0] == 0);
+    CHECK(e.condition.right_coeff[1] == 32767 && e.condition.right_sat[1] == 0 && e.condition.center[1] == -32767);
+    e = conditionOf(f, true, false);
+    CHECK(e.condition.right_coeff[0] == 16384 && e.condition.right_coeff[1] == 0);
+    f.damperY = 0.5f;
+    e = conditionOf(f, false, true);
+    CHECK(e.type == SDL_HAPTIC_DAMPER && e.condition.right_coeff[0] == 0 && e.condition.right_coeff[1] == 16384);
+    CHECK(e.condition.right_sat[1] == 65535);
+
+    CHECK(stickCentring({}, true) == 100 && stickCentring({}, false) == 100);
+    f.springY = 0.25f;
+    CHECK(stickCentring(f, true) == 0);
+    CHECK(stickCentring(f, false) == 50);
+    f.autoCentre = true;
+    CHECK(stickCentring(f, true) == 100);
 }
 
 // A virtual pad that can rumble: pushes on the heavy motor, quick
@@ -2073,6 +2166,8 @@ static const reluva::test::Suite kSuite(
         {"normalized reassignment", [](const std::filesystem::path &) { testNormalizedReassignment(); }},
         {"normalized event snapshot", [](const std::filesystem::path &) { testEventSampleSnapshot(); }},
         {"directional SDL mappings", [](const std::filesystem::path &) { testDirectionalMappings(); }},
+        {"flight stick", [](const std::filesystem::path &) { testFlightStick(); }},
+        {"stick forces", [](const std::filesystem::path &) { testStickForces(); }},
         {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
         {"second", [](const std::filesystem::path &) { testSecond(); }},
         {"rumble stop recovery", [](const std::filesystem::path &) { testRumbleStopRecovery(); }},

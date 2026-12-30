@@ -305,16 +305,33 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
     force.vibrationY = bounded(force.vibrationY, 0, 1);
     force.springCentre = bounded(force.springCentre, -1, 1);
     force.springSaturation = bounded(force.springSaturation, 0, 1);
+    force.springY = bounded(force.springY, 0, 1);
+    force.springCentreY = bounded(force.springCentreY, -1, 1);
+    force.springSaturationY = bounded(force.springSaturationY, 0, 1);
+    force.damperY = bounded(force.damperY, 0, 1);
     const float gain = bounded(wheel ? p.wheelForce : p.vibration, 0, 1);
     if (!wheel) {
         force.constant *= gain;
         force.vibration *= gain;
         force.constantY *= gain;
         force.vibrationY *= gain;
-        force.spring = force.damper = 0;
-        force.autoCentre = false;
+        // A force feedback stick's: a pad has no motor for them.
+        force.spring *= gain;
+        force.springSaturation *= gain;
+        force.springY *= gain;
+        force.springSaturationY *= gain;
+        force.damper *= gain;
+        force.damperY *= gain;
+        if (p.invertLeftY) {
+            force.constantY = -force.constantY;
+            force.springCentreY = -force.springCentreY;
+        }
+        if (gain == 0)
+            force.autoCentre = false;
     } else {
-        force.constantY = force.vibrationY = 0;
+        force.constantY = force.vibrationY = force.springY = force.damperY = 0;
+        force.springCentreY = 0;
+        force.springSaturationY = 1;
         force.constant *= gain * bounded(p.wheelConstantGain, 0, 1);
         const float springGain = gain * bounded(p.wheelSpringGain, 0, 1);
         force.spring *= springGain;
@@ -337,7 +354,7 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
 
 std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered) {
     const bool quick = force.vibrationPeriodMs > 0 && force.vibrationPeriodMs < 50;
-    // Haptics give what's along X alone. A push at an angle is as strong as its two parts together.
+    // `delivered` covers what's along X alone. A push at an angle is as strong as its two parts together.
     auto both = [](float x, float y, bool delivered) {
         x = delivered || !std::isfinite(x) ? 0 : x;
         y = std::isfinite(y) ? y : 0;
