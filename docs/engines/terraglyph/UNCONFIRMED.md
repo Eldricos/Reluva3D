@@ -18,9 +18,9 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 - A flag on the drawbridge takes no click for about a second as it
   turns; to settle, by the room's click handling in the code
   ([systems/running.md](systems/running.md#how-far-it-gets)).
-- In three of five early runs, the drawbridge's first click on its
-  first flag was lost, and in none of eight since; to settle, by a run
-  logged from the room's start that loses it
+- A drawbridge's flag takes no click while the gang say what the flags
+  are for, as the room begins, unless Escape has skipped their lines;
+  to settle, by the room's click handling in the code
   ([systems/running.md](systems/running.md#open-questions)).
 
 ## Inferred
@@ -43,8 +43,9 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   ([formats/sounds.md](formats/sounds.md#the-entries)).
 
 - The game acts on the left mouse button, Escape and the letters of a
-  typed name, and no other button or key (the arrow keys its films'
-  loop polls aside), so those are the controls Game Controls lists;
+  typed name, and no other button or key (Space, which skips a film as
+  Escape does, and the arrow keys its films' loop polls aside), so
+  those are the controls Game Controls lists;
   to settle, by its input handling in the code
   ([systems/running.md](systems/running.md#in-the-launcher)).
 

@@ -72,10 +72,16 @@ In order (the frames with no input):
    clock (0x4049af). With the poles' flags made the same as the
    castle's, the drawbridge comes down. A flag takes no click while
    it's turning, about a second: a second click a second after the
-   first did nothing, one two seconds after turned it. Clicked once,
-   0.2 s to 11 s after the room came, in eight new games, the first
-   flag always turned *(seen, not traced)*. This and what follows were
-   checked against a published walkthrough *(published)*.
+   first did nothing, one two seconds after turned it. Nor does it
+   take any until the gang have said what the flags are for ("If we
+   match the flags down here to those up there..."), from 5 s to 20 s
+   after the room came, and the pointer isn't shown till then: in new
+   games with the opening film watched through, a click 1 s, 3 s, 7 s
+   or 12 s after the room came did nothing, and one at 19 s, 29 s or
+   42 s turned the flag. Escape skips the lines: in eight new games
+   that pressed it as the room came, a click 0.2 s to 11 s later
+   always turned the flag *(seen, not traced)*. This and what follows
+   were checked against a published walkthrough *(published)*.
 8. The fallen door is the way on (`OBJ_P01_TO_P04`, to
    `ROOM_P04_Town`). Clicked, it writes `[Exits]` to the save and has
    the gang say a line, that they won't go *(inferred)*, and the
@@ -346,9 +352,11 @@ through the game is the same for all of them.
   bottle for each beat or 6 for none: in the phrase's first eight
   beats the wizard lights those bottles on their beats, and in its
   last eight Scooby must click the same bottles on the same beats
-  (0x41cd72). The bottles are numbered red 0, green 1, blue 2, brown 3,
-  pink 4 and yellow 5, as the names spoken for them say; on screen,
-  left to right, they're brown, blue, red, green, pink and yellow. The
+  (0x41cd72). The bottles are numbered red 0, green 1, blue 2, pink
+  3, yellow 4 and brown 5, by where the room keeps each (+0xf8 to
+  +0x10c, filled by colour at 0x41cfe2 to 0x41d2a2) and the names
+  spoken for them (0x41cf30); on screen, left to right, they're brown,
+  blue, red, green, pink and yellow. The
   rows grow from three bottles to six. A phrase played right says
   "correct" and adds a Scooby Snack; one wrong breaks a glass, and
   after 5 less the level's mistakes (0x41c838), or when the music
@@ -365,7 +373,11 @@ through the game is the same for all of them.
   first phrase's empty beats, so the flag starts set; the flag set
   again as the first row was played right; then a wrong click in each
   of the next five phrases. Again one snack, 7 to 8: none was lost,
-  the script's clicks were judged wrong.
+  the script's clicks were judged wrong. It had the last three
+  bottles in the wrong order, and every click on one of them was
+  taken for a wrong one. With the order put right, it played every
+  row right, no click was wrong, and a snack was paid for each row:
+  13 of them, the snacks from 7 to 19 by the end of the music.
 - **Snacks owed** (from the code): a room can want Scooby Snacks
   eaten in it before something opens. Each snack eaten counts
   (0x40b610, 0x40b68e, with `EAT_SNACK`) against the room's need
@@ -420,11 +432,13 @@ through the game is the same for all of them.
   Guest Book, and *Play* go straight to `StartRoom`, with no choice of
   how hard and no opening film.
 
-- **Skipping** (from the code, and played): a film is skipped by any
-  of two of the input manager's keys (5 and 4) and two of its buttons
-  (0 and 1) (0x437245), Escape among them, as it skips once allowed;
-  but only when its room allows it (0x42ed30), which the room decides
-  as the film starts (0x42ea90):
+- **Skipping** (from the code, and played): a film is skipped by
+  Escape or Space, the input manager's keys 5 and 4, or by either of
+  its buttons 0 and 1 (0x437245). Its keys are a table of Windows' key
+  codes (0x4702c4, read by 0x43f840): Up, Down, Left, Right, Space,
+  Escape, then F1 to F4. With the registry kept, Space skipped all
+  three logo films. A film is skipped only when its room allows it
+  (0x42ed30), which the room decides as the film starts (0x42ea90):
   - films 26 to 28, the three before the title, and film 0, only once
     `FBFTitleMovies` is `Yes` in the registry: the program writes it as
     the title is shown (0x426534), so on the first run they play
@@ -677,14 +691,6 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 
 ## Open questions
 
-- Why the wizard's game judged the script's clicks wrong from its
-  second phrase on: the wrong bottles, or the right ones a beat late.
-  The game finds a beat's bottle in its chart by the beat's bits
-  (0x41c759 to 0x41c785), which may not be the row of eight a phrase
-  the script reads.
-- Why, in three of five earlier runs, the drawbridge's first click on
-  its first flag was lost, when none was in eight runs since. Those
-  runs had watched the opening film through, and had the pointer moved
-  there first.
-- Which key each of the input manager's keys 4 and 5 is: Escape is
-  one of them, as it skips a film, and the other wasn't found.
+- What in the code holds back the drawbridge's clicks while the gang
+  speak: the room's or the lines', and whether every room with lines
+  at its start does the same.
