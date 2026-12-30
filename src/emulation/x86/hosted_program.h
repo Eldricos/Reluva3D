@@ -76,6 +76,7 @@ public:
         std::shared_ptr<const DirectX::Scene> scene;
         int scale = 1;               // DirectX::Frame's: fine is scale times the size each way
         std::vector<uint32_t> fine;  // 0xAARRGGBB
+        std::vector<uint8_t> drawn;  // DirectX::Frame's: 1 a pixel the GPU drew
         std::vector<uint16_t> gamma; // the ramp left to the host; empty: none
     };
 

@@ -138,6 +138,12 @@ public:
         int scale = 1;
         std::vector<uint32_t> fine;
         /**
+         * With markDrawn, on the GPU: a byte a pixel of `pixels`, 1 where
+         * the GPU drew it, 0 where the processor did (a locked surface, a
+         * copy from one the processor drew); else empty.
+         */
+        std::vector<uint8_t> drawn;
+        /**
          * With presentDetail, the gamma ramp the program set (red's 256,
          * green's, blue's), left for the host to apply; empty where it's
          * the identity, or where the frame has it applied.
@@ -237,6 +243,12 @@ public:
      * picture finer than the game's and applies the ramp on the GPU.
      */
     bool presentDetail = false;
+    /**
+     * Whether frames say which pixels the GPU drew (Frame::drawn), so a
+     * host can smooth the 3D's edges and leave the processor's 2D sharp.
+     * With kGpu only; it keeps the GPU's pixels with each copy of them.
+     */
+    bool markDrawn = false;
     /**
      * A game's own anti-aliasing requests, answered with supersampling on
      * the GPU (kGpu): 0 refuses them, as a card without it did; 2 to 4,

@@ -360,6 +360,35 @@ bool SdlSystem::setGammaRamp(const uint16_t *ramp) {
     return true;
 }
 
+bool SdlSystem::setFrameMask(const std::vector<uint8_t> &mask, int width, int height) {
+    const bool smoothing = _graphics.edgeSmoothing && _post && _gameTexture && !mask.empty() &&
+                           mask.size() == size_t(width) * size_t(height);
+    if (!smoothing) {
+        _presenter.setSmoothable(nullptr);
+        return false;
+    }
+    if (!_maskTexture || _maskTexture->w != width || _maskTexture->h != height) {
+        if (_maskTexture)
+            SDL_DestroyTexture(_maskTexture);
+        _maskTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
+        _mask.clear();
+        if (!_maskTexture) {
+            _presenter.setSmoothable(nullptr);
+            return false;
+        }
+    }
+    // Sent only when it changes: a HUD seldom does.
+    if (mask != _mask) {
+        std::vector<uint32_t> words(mask.size());
+        for (size_t i = 0; i < mask.size(); ++i)
+            words[i] = mask[i] ? packRgba(255, 255, 255, 255) : packRgba(0, 0, 0, 255);
+        SDL_UpdateTexture(_maskTexture, nullptr, words.data(), width * 4);
+        _mask = mask;
+    }
+    _presenter.setSmoothable(_maskTexture);
+    return true;
+}
+
 Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     return initPicture(width, height, width, height, format);
 }
@@ -461,6 +490,11 @@ void SdlSystem::setPalette(const Color *colors, int start, int count) {
 
 void SdlSystem::releaseGameTexture() {
     _indexed.reset();
+    _presenter.setSmoothable(nullptr);
+    if (_maskTexture)
+        SDL_DestroyTexture(_maskTexture);
+    _maskTexture = nullptr;
+    _mask.clear();
     if (_gameTexture)
         SDL_DestroyTexture(_gameTexture);
     _gameTexture = nullptr;

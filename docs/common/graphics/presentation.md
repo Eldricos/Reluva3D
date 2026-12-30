@@ -274,6 +274,11 @@ stage's shader has them again:
   is the post shader's sampler 1; without a glow it's a black texel.
   Each pass has its own render state, as SDL pushes a state's uniforms
   when it draws its batch, not when the draw is asked for.
+- **Edge smoothing.** A hosted game's frames given with a mark of the
+  3D's pixels (`System::setFrameMask`) are first smoothed where the mark
+  lets, by the 3D renderer's three passes, into a texture of the frame's
+  size, which every look below then takes
+  ([graphics-options.md](graphics-options.md#how-it-works)).
 - **The source pass.** Where `composite`, `persistence` or `interlace` is
   set, the post stage first draws the picture through `source.frag` into
   a texture of the picture's size, and then draws that in the picture's

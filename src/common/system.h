@@ -177,6 +177,20 @@ public:
      * @return Whether it's applied; false: the caller applies it to its frames.
      */
     virtual bool setGammaRamp(const uint16_t *ramp) { return ramp == nullptr; }
+    /**
+     * Which pixels of the 2D frames shown from now on edge smoothing may
+     * change (GraphicsOptions::edgeSmoothing): a byte a pixel of the
+     * picture (its logical size), non-zero where it may, so what the
+     * processor drew over the 3D stays sharp. Empty: none smoothed.
+     * @return Whether the frames are smoothed: false with edge smoothing
+     *         off, or where the backend has no way to (no GPU post stage).
+     */
+    virtual bool setFrameMask(const std::vector<uint8_t> &mask, int width, int height) {
+        (void)mask;
+        (void)width;
+        (void)height;
+        return false;
+    }
     /** The window's title. */
     virtual void setWindowTitle(const std::string &title) = 0;
     /**

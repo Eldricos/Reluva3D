@@ -54,6 +54,7 @@ Error Player::work() {
     game.directX().supersampling = _supersampling;
     // The samples shown, not only their mean; then the ramp is the window's.
     game.directX().presentDetail = _supersampling > 1;
+    game.directX().markDrawn = _marking;
     for (const auto &[name, value] : _settings)
         game.setSetting(name, value);
     const x86::HostedProgram::Hosting hosting =

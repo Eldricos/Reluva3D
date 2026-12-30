@@ -1184,6 +1184,7 @@ void DirectX::State::takePicture(const uint32_t *pixels, int width, int height) 
     frame.scene.reset();
     frame.scale = 1;
     frame.fine.clear();
+    frame.drawn.clear();
     frame.gamma.clear();
     frame.pixels.resize(size_t(width) * size_t(height));
     for (size_t i = 0; i < frame.pixels.size(); ++i)
@@ -1236,7 +1237,8 @@ void DirectX::State::presentShown() {
     }
     frame.scale = 1;
     frame.fine.clear();
-    if (owner.presentDetail && gpu && !scenes.count(p->d.memory))
+    frame.drawn.clear();
+    if ((owner.presentDetail || owner.markDrawn) && gpu && !scenes.count(p->d.memory))
         fineFrame(*p, x0, y0, w, h, convert);
     // The scene drawn into this buffer, if one was kept: shown through
     // where the buffer still has the colour it was covered with.
@@ -1265,11 +1267,21 @@ void DirectX::State::presentShown() {
         owner.presented(frame);
 }
 
-// The window's part of the primary's samples, if the GPU has any.
+// The window's part of the primary's samples, if the GPU has any, and
+// which of its pixels the GPU drew.
 void DirectX::State::fineFrame(const dx::Surface &p, int x0, int y0, int w, int h, const dx::ArgbConverter &convert) {
     std::vector<uint32_t> samples;
-    const int k = gpu->picture(p, samples);
-    if (k == 1)
+    std::vector<uint8_t> drawn;
+    const int k = gpu->picture(p, samples, owner.markDrawn ? &drawn : nullptr);
+    if (owner.markDrawn) {
+        // Outside the primary, the window's black: no one's.
+        frame.drawn.assign(size_t(w) * size_t(h), 0);
+        for (int y = std::max(0, -y0); y < std::min(h, p.d.height - y0); ++y)
+            for (int x = std::max(0, -x0); x < std::min(w, p.d.width - x0); ++x)
+                frame.drawn[size_t(y) * size_t(w) + size_t(x)] =
+                    drawn[size_t(y0 + y) * size_t(p.d.width) + size_t(x0 + x)];
+    }
+    if (k == 1 || !owner.presentDetail)
         return;
     const size_t across = size_t(p.d.width) * size_t(k);
     frame.scale = k;

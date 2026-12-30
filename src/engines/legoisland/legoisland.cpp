@@ -58,6 +58,7 @@ private:
         player.setJoystick(settings.joystick);
         player.setGpu(settings.gpu);
         player.setSupersampling(settings.supersampling);
+        player.setMarking(settings.edgeSmoothing && settings.gpu);
         player.setMachine(settings.machine);
         for (const auto &[name, value] : settings.registry)
             player.setSetting(name, value);
@@ -132,6 +133,8 @@ private:
                         }
                     }
                 }
+                // An empty mark (on the processor) smooths nothing.
+                _sys.setFrameMask(frame.drawn, width, height);
                 _sys.updateScreen(_screen);
             }
             if (const std::string out = player.takeOutput(); !out.empty())
@@ -179,10 +182,12 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
-    // Its 3D, drawn on the GPU by the compute rasterizer, can be supersampled.
+    // Its 3D, drawn on the GPU by the compute rasterizer, can be
+    // supersampled, and its edges smoothed where the GPU drew them.
     GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const override {
         GraphicsCapabilities c;
         c.supersampling = true;
+        c.edgeSmoothing = true;
         return c;
     }
 

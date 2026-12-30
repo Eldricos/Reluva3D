@@ -1291,11 +1291,11 @@ bool SdlGpuRenderer::makeSmoothing() {
         _smoothVertex = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kSmoothVertexSpirv,
                                sizeof(shaders::kSmoothVertexSpirv), shaders::kSmoothVertexMsl, 0, 0);
         _smoothShaders[0] = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kEdgesFragmentSpirv,
-                                   sizeof(shaders::kEdgesFragmentSpirv), shaders::kEdgesFragmentMsl, 1, 0);
+                                   sizeof(shaders::kEdgesFragmentSpirv), shaders::kEdgesFragmentMsl, 2, 0);
         _smoothShaders[1] = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kWeightsFragmentSpirv,
                                    sizeof(shaders::kWeightsFragmentSpirv), shaders::kWeightsFragmentMsl, 1, 0);
         _smoothShaders[2] = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kSmoothFragmentSpirv,
-                                   sizeof(shaders::kSmoothFragmentSpirv), shaders::kSmoothFragmentMsl, 2, 1);
+                                   sizeof(shaders::kSmoothFragmentSpirv), shaders::kSmoothFragmentMsl, 3, 1);
         for (int i = 0; i < 3 && _smoothVertex; ++i) {
             if (!_smoothShaders[i])
                 break;
@@ -1341,12 +1341,15 @@ bool SdlGpuRenderer::smoothEdges() {
         return false;
     // Read by whole pixels, so the nearest texel, clamped (clamp | nearest).
     SDL_GPUSampler *nearest = _samplers[1 | 4];
+    // Every pixel may be smoothed: the 2D is the overlay, drawn after.
+    SDL_GPUTexture *everywhere = _textures[_white].texture;
     struct Pass {
         SDL_GPUTexture *into;
-        SDL_GPUTexture *from[2];
+        SDL_GPUTexture *from[3];
     };
-    const Pass passes[3] = {
-        {_edges, {_color, nullptr}}, {_weights, {_edges, nullptr}}, {_gammaFrame, {_color, _weights}}};
+    const Pass passes[3] = {{_edges, {_color, everywhere, nullptr}},
+                            {_weights, {_edges, nullptr, nullptr}},
+                            {_gammaFrame, {_color, _weights, everywhere}}};
     for (int i = 0; i < 3; ++i) {
         SDL_GPUColorTargetInfo color{};
         color.texture = passes[i].into;
@@ -1356,8 +1359,11 @@ bool SdlGpuRenderer::smoothEdges() {
         if (!pass)
             return false;
         SDL_BindGPUGraphicsPipeline(pass, _smoothPipelines[i]);
-        SDL_GPUTextureSamplerBinding bound[2] = {{passes[i].from[0], nearest}, {passes[i].from[1], nearest}};
-        SDL_BindGPUFragmentSamplers(pass, 0, bound, passes[i].from[1] ? 2 : 1);
+        SDL_GPUTextureSamplerBinding bound[3] = {};
+        uint32_t count = 0;
+        while (count < 3 && passes[i].from[count])
+            bound[count] = {passes[i].from[count], nearest}, ++count;
+        SDL_BindGPUFragmentSamplers(pass, 0, bound, count);
         if (i == 2) {
             const float params[4] = {1.0f / _gamma, 0, 0, 0};
             SDL_PushGPUFragmentUniformData(_cmd, 0, params, sizeof(params));

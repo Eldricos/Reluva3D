@@ -34,6 +34,11 @@ public:
         int linesPerRow = 1;         ///< the tube's lines a picture line (crt::linesPerRow)
         bool fresh = true;           ///< a new frame's, so the source pass steps; else its last result again
         const float *ramp = nullptr; ///< a gamma ramp (SdlPresenter::setRamp's 768 values); null: none
+        /**
+         * Edge smoothing's mask, at the picture's size: red 1 where a pixel
+         * may be smoothed (System::setFrameMask); null: no smoothing.
+         */
+        SDL_Texture *smoothable = nullptr;
     };
     /** The shader's uniforms. */
     struct Uniforms {
@@ -93,13 +98,21 @@ private:
     /** The picture's draw through the post shader, the source pass done. */
     void drawPicture(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
                      const DisplayOptions &options, const Picture &picture);
-    SDL_GPURenderState *samplerState(SDL_Renderer *renderer, SDL_GPUShader *shader, SDL_Texture *bound) const;
+    // A state of `shader` binding `bound`, and `also` if given, after the texture drawn.
+    SDL_GPURenderState *samplerState(SDL_Renderer *renderer, SDL_GPUShader *shader, SDL_Texture *bound,
+                                     SDL_Texture *also = nullptr) const;
     /**
      * The source pass's result for `source` of `texture`, stepped on a fresh
      * frame, as a texture the picture's size; null where it can't be made.
      */
     SDL_Texture *drawSource(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source,
                             const DisplayOptions &options, const Picture &picture);
+    /**
+     * The whole of `texture` with its edges smoothed (the passes of
+     * SdlGpuRenderer's, shaders/smooth.h), where `smoothable` lets; done
+     * again on a fresh frame. Null where it can't be made.
+     */
+    SDL_Texture *smoothEdges(SDL_Renderer *renderer, SDL_Texture *texture, SDL_Texture *smoothable, bool fresh);
     /** Blurs `source` of `texture` into _glowB; false where the textures can't be made. */
     bool drawGlow(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, float texelsPerPixel);
 
@@ -123,6 +136,13 @@ private:
     int _keptH = 0;
     int _newest = 0; // which of _kept is the last result
     int _field = 0;
+    // Edge smoothing's passes (edges, weights, the blend), their results,
+    // and the mask the edges' state was made with.
+    SDL_GPUShader *_smoothShaders[3] = {};
+    SDL_Texture *_smoothed[3] = {};
+    SDL_GPURenderState *_smoothStates[3] = {};
+    SDL_PropertiesID _smoothMask = 0; // the mask's, as a texture's address may be a later one's
+    bool _smoothedOnce = false;       // _smoothed[2] holds a frame's result
 };
 
 } // namespace reluva

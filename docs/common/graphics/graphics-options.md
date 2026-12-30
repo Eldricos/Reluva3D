@@ -10,7 +10,8 @@ settings and in the global ones. Only games that draw through the renderer
 have it: an engine says which with `MetaEngine::graphicsCapabilities`
 (`src/engines/engine.h`). The global page offers the rows any game takes.
 LEGO Island, whose own program draws through the hosted Direct3D, has a
-page too, with one row: supersampling on the GPU's compute rasterizer.
+page too, with two rows: supersampling on the GPU's compute rasterizer,
+and edge smoothing where that rasterizer drew.
 The windows engine's games, drawn by the hosted Direct3D and OpenGL on
 the processor, have two: *Texture Filtering* and *Texture Detail*, which
 those rasterizers do themselves
@@ -26,7 +27,7 @@ anisotropic filtering, so no row for it.
 | `texture_filtering` | ``, `trilinear` | Mipmapped textures blended between their levels as well as between texels. A texture the game draws by the nearest texel keeps that, and its nearest level |
 | `anisotropy` | ``, `off`, `2`, `4`, `8`, `16` | Mipmapped textures sampled along a slant, up to this many samples, for every texture; `off`, for none, even where the game asks |
 | `lod_bias` | `-2` to `2`; the launcher offers -1, -0.5, 0, 0.5 and 1 | Mipmapped textures' level moved: below 0 a larger one (sharper, and it may shimmer), above 0 a smaller (softer) |
-| `edge_smoothing` | `` (off), `morphological` | The 3D's edges smoothed after the frame is drawn, by the shapes their steps make, before the 2D over it: also edges inside textures and the alpha test's, which multisampling misses. Edges along a row or column and boxes stay sharp; so do steps more than 32 pixels long |
+| `edge_smoothing` | `` (off), `morphological` | The 3D's edges smoothed after the frame is drawn, by the shapes their steps make, before the 2D over it: also edges inside textures and the alpha test's, which multisampling misses. Edges along a row or column and boxes stay sharp; so do steps more than 32 pixels long. For LEGO Island, where its GPU rasterizer drew, the processor's 2D left as it is |
 | `supersampling` | `` or `off` (none), `2`, `3`, `4` | Hosted Direct3D drawn on the GPU (LEGO Island): each pixel drawn as this many samples each way, the pixel their mean. Edges and textures are smoothed, at as many times the GPU's work; a surface over 2²³ samples takes fewer |
 
 Every unset key, and an empty one, leaves the game's drawing as it was; so
@@ -101,6 +102,21 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   The passes' shaders, pipelines and two frame-sized targets are made at
   the first smoothed frame; the targets again with the frame's. A HUD the
   game draws in 3D, not as the overlay, is smoothed with the rest.
+- **Edge smoothing of a hosted game's frames**
+  (`GraphicsCapabilities::edgeSmoothing`, LEGO Island's): its 2D frames
+  come with a mark of which pixels its GPU rasterizer drew
+  ([directx.md](../x86/directx.md#drawing-on-the-gpu)), given to
+  `System::setFrameMask` before each. SDL's post stage
+  ([presentation.md](presentation.md#the-gpu-post-stage)) then runs the
+  same three passes over the frame, at its full size if it's
+  supersampled, before anything else it does, with the mark at the
+  picture's size beside them: no edge between two of the processor's
+  pixels, and none of them changed, so the HUD, text and 2D backdrops
+  stay as drawn; an edge between one and the 3D is smoothed on the 3D's
+  side. The mark is sent to the GPU only when it changes. Without a post
+  stage (another renderer), or with the 3D drawn on the processor, there
+  is no mark and nothing is smoothed. Screenshots of the game's picture
+  are before the stage, so without it.
 - **Supersampling** is the compute rasterizer's, not the renderer's: the
   engine reads the key and sets `DirectX::supersampling`
   ([directx.md](../x86/directx.md#drawing-on-the-gpu)). What the game
@@ -145,15 +161,19 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   forced off where the game asks for 4. With edge smoothing, the same
   triangle has 453 pixels between its colour and the clear one; a box
   none; and a frame brightened at a gamma of 2 the same red as the
-  brightness pass gives. All passed on Mesa's software
+  brightness pass gives. The post stage's check draws the same steps on
+  both halves of a 2D picture with the right half marked the
+  processor's, the mark at half the picture's size: the left's are
+  smoothed, the right's pixels all as they were; marked the 3D's
+  everywhere, 38 of the right's change, and it fails. All passed on Mesa's software
   Vulkan device (lavapipe); not run on Metal.
 - `common.unit.direct3d`'s *supersampling on the gpu* checks the
   supersampled pixels ([directx.md](../x86/directx.md#sources-and-checks)).
 - `common.unit.graphics_options` checks the keys read, the steps, the
   bias's range and edge smoothing's one value. `gui.unit.key_register` checks that each game has the page
-  if and only if it draws through the renderer (and supersampling for
-  LEGO Island alone, and the two texture rows alone for the windows
-  engine's games), that each row's first
+  if and only if it draws through the renderer (and supersampling and
+  edge smoothing on its own for LEGO Island alone, and the two texture
+  rows alone for the windows engine's games), that each row's first
   choice reads as the game's own, and that each key a shared row uses has
   the same values wherever it's used (the [key
   register](../../expansion-plan.md#shared-rules)).
@@ -163,4 +183,5 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
 
 - `age` (`mm2`), `awe`, `idtech3`, `nfs` (`nfs3`), `sith` and `unreal`,
   through the SDL backend's GPU renderer.
-- `legoisland`, `supersampling` alone, through the hosted Direct3D.
+- `legoisland`, `supersampling` and `edge_smoothing`, through the hosted
+  Direct3D.

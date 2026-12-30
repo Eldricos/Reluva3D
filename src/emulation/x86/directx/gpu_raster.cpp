@@ -445,8 +445,23 @@ bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
     w[depth ? kPClearDepth : kPClearColor] = value;
     w[kPKeyLow] = 0xffffffffu;
     addArea(w, x0, y0, x1, y1);
+    // A colour fill is how many games clear the 3D's background: the 3D's.
+    if (!depth)
+        mark(*r, x0, y0, x1, y1, 0);
     _prims.insert(_prims.end(), w.begin(), w.end());
     return true;
+}
+
+void GpuRaster::mark(Resident &r, int x0, int y0, int x1, int y1, uint8_t v) const {
+    if (!_marking || (r.flat.empty() && v == 0))
+        return;
+    r.flat.resize(size_t(r.width) * size_t(r.height), 0);
+    x0 = std::max(x0, 0);
+    y0 = std::max(y0, 0);
+    x1 = std::min(x1, r.width - 1);
+    y1 = std::min(y1, r.height - 1);
+    for (int y = y0; y <= y1 && x0 <= x1; ++y)
+        std::fill_n(r.flat.begin() + std::ptrdiff_t(size_t(y) * size_t(r.width) + size_t(x0)), x1 - x0 + 1, v);
 }
 
 // A clear's or a copy's rectangle, in the surface's pixels: its spans, the
@@ -492,11 +507,21 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
     w[kPClearColor] = uint32_t(_spans.size()); // its pixels, after its spans: the surface's own
     const uint8_t *mem = src.s->cpu.memory().data() + src.d.memory;
     const uint32_t bytes = src.d.format.bytes();
+    // The processor's pixels, unless they're the GPU's own, copied with
+    // what the GPU drew of them.
+    const Resident *from2d = _marking ? find(&src) : nullptr;
+    if (_marking)
+        t->flat.resize(size_t(t->width) * size_t(t->height), 0);
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             uint32_t v = 0;
             std::memcpy(&v, mem + uint32_t((y + dy) * src.d.pitch) + uint32_t(x + dx) * bytes, bytes);
             _spans.push_back(v);
+            if (_marking && (!keyed || v < keyLow || v > keyHigh))
+                t->flat[size_t(y) * size_t(t->width) + size_t(x)] =
+                    !from2d                ? 1
+                    : from2d->flat.empty() ? 0
+                                           : from2d->flat[size_t(y + dy) * size_t(from2d->width) + size_t(x + dx)];
         }
     _prims.insert(_prims.end(), w.begin(), w.end());
     return true;
@@ -514,7 +539,7 @@ uint32_t wordAt(const uint8_t *row, int x, uint32_t bytes) {
 
 void GpuRaster::copied(const Surface &dst, const Surface &src, const Rect &from, const Rect &to) {
     const Resident *r = find(&src);
-    if (find(&dst) || !r || r->scale == 1 || !r->sent || r->depth || from.width() != to.width() ||
+    if (find(&dst) || !r || (r->scale == 1 && !_marking) || !r->sent || r->depth || from.width() != to.width() ||
         from.height() != to.height() || dst.d.format.bytes() != r->bytes)
         return;
     const int k = r->scale;
@@ -528,7 +553,10 @@ void GpuRaster::copied(const Surface &dst, const Surface &src, const Rect &from,
         sh.bytes = r->bytes, sh.scale = k;
         sh.values.assign(size_t(sh.width) * size_t(sh.height), 0);
         sh.has.assign(sh.values.size(), 0);
-        sh.big.assign(sh.values.size() * size_t(k * k), 0);
+        sh.flat.assign(_marking ? sh.values.size() : 0, 0);
+        // At one sample a pixel, the values are all there is.
+        if (k > 1)
+            sh.big.assign(sh.values.size() * size_t(k * k), 0);
     }
     const int dx = from.left - to.left;
     const int dy = from.top - to.top;
@@ -548,17 +576,21 @@ void GpuRaster::copied(const Surface &dst, const Surface &src, const Rect &from,
                 continue;
             sh.values[i] = value;
             sh.has[i] = 1;
-            for (int j = 0; j < k; ++j)
+            if (!sh.flat.empty())
+                sh.flat[i] = r->flat.empty() ? 0 : r->flat[size_t(y + dy) * size_t(r->width) + size_t(x + dx)];
+            for (int j = 0; j < k && k > 1; ++j)
                 std::copy_n(r->big.begin() + std::ptrdiff_t(size_t((y + dy) * k + j) * srcBig + size_t((x + dx) * k)),
                             k, sh.big.begin() + std::ptrdiff_t(size_t(y * k + j) * dstBig + size_t(x * k)));
         }
     }
 }
 
-int GpuRaster::picture(const Surface &s, std::vector<uint32_t> &out) {
+int GpuRaster::picture(const Surface &s, std::vector<uint32_t> &out, std::vector<uint8_t> *drawn) {
     const int k = scaleFor(_supersampling, s.d.width, s.d.height);
     const uint32_t bytes = s.d.format.bytes();
-    if (k == 1 || (bytes != 2 && bytes != 4))
+    if (drawn)
+        drawn->assign(size_t(s.d.width) * size_t(s.d.height), 0);
+    if ((k == 1 && !drawn) || (bytes != 2 && bytes != 4))
         return 1;
     const uint8_t *at = s.s->cpu.memory().data() + s.d.memory;
     // Its own samples, if the GPU keeps it at this scale; else those copied there.
@@ -570,8 +602,10 @@ int GpuRaster::picture(const Surface &s, std::vector<uint32_t> &out) {
                               it->second.pitch == s.d.pitch && it->second.bytes == bytes && it->second.scale == k
                           ? &it->second
                           : nullptr;
+
     const size_t bigWidth = size_t(s.d.width) * size_t(k);
-    out.assign(bigWidth * size_t(s.d.height) * size_t(k), 0);
+    if (k > 1)
+        out.assign(bigWidth * size_t(s.d.height) * size_t(k), 0);
     for (int y = 0; y < s.d.height; ++y) {
         const uint8_t *row = at + uint32_t(y * s.d.pitch);
         for (int x = 0; x < s.d.width; ++x) {
@@ -580,7 +614,11 @@ int GpuRaster::picture(const Surface &s, std::vector<uint32_t> &out) {
             const std::vector<uint32_t> *from = r && r->shadow[i] == value                   ? &r->big
                                                 : sh && sh->has[i] && sh->values[i] == value ? &sh->big
                                                                                              : nullptr;
-            for (int j = 0; j < k; ++j) {
+            // What the GPU drew of the processor's pixels is the processor's.
+            const std::vector<uint8_t> *flat = !from ? nullptr : r && from == &r->big ? &r->flat : &sh->flat;
+            if (drawn)
+                (*drawn)[i] = from && (flat->empty() || !(*flat)[i]) ? 1 : 0;
+            for (int j = 0; j < k && k > 1; ++j) {
                 const size_t o = size_t(y * k + j) * bigWidth + size_t(x * k);
                 if (from)
                     std::copy_n(from->begin() + std::ptrdiff_t(o), k, out.begin() + std::ptrdiff_t(o));
@@ -624,6 +662,8 @@ bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_
         const int y1 = std::min(a.bottom, t->height) - 1;
         if (x0 > x1 || y0 > y1)
             continue;
+        if (target)
+            mark(*t, x0, y0, x1, y1, 0);
         std::vector<uint32_t> w(kPrimWords, 0);
         w[kPClear] = (target ? 1u : 0u) | (depth ? 2u : 0u);
         w[kPClearColor] = color;
@@ -794,6 +834,8 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a0,
     double area = double(b.x - a.x) * (c.y - a.y) - double(c.x - a.x) * (b.y - a.y);
     if (area == 0)
         return;
+    // The 3D's from here: its box, what it covers not known on the processor.
+    mark(*_target, x0 / k, y0 / k, x1 / k, y1 / k, 0);
     const ClipVertex *v[3] = {&a, &b, &c};
     const double sign = area > 0 ? 1 : -1;
     area *= sign;

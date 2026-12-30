@@ -34,6 +34,11 @@ public:
      * only where there's one.
      */
     void setRamp(std::vector<float> ramp) { _ramp = std::move(ramp); }
+    /**
+     * Edge smoothing's mask for the game's picture (SdlPost::Picture's);
+     * null: none, and no smoothing. It takes the post stage too.
+     */
+    void setSmoothable(SDL_Texture *mask) { _smoothable = mask; }
     /** The basic tier to draw with (Prescaled, and what's blended over); null: none. */
     void setBasicLook(SdlBasicLook *basic) { _basic = basic; }
     /**
@@ -102,6 +107,7 @@ private:
     DisplayOptions _options;
     SdlPost *_post = nullptr;
     std::vector<float> _ramp;
+    SDL_Texture *_smoothable = nullptr;
     SdlBasicLook *_basic = nullptr;
     mutable std::vector<SDL_Texture *> _drawn; // this frame's, for readPicture
     bool _redraw = false;

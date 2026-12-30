@@ -169,6 +169,7 @@ public:
     Error initGraphicsScaled(int width, int height, int logicalWidth, int logicalHeight, PixelFormat format) override;
     /** In the post stage, so only where there's one (SDL's GPU renderer). */
     bool setGammaRamp(const uint16_t *ramp) override;
+    bool setFrameMask(const std::vector<uint8_t> &mask, int width, int height) override;
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
     void setWindowTitle(const std::string &title) override;
@@ -351,6 +352,8 @@ private:
     bool _frameAsWindow = false; // the 3D frame follows the picture's size in the window
     void fitFrameToWindow();
     SDL_Texture *_gameTexture = nullptr;
+    SDL_Texture *_maskTexture = nullptr; // setFrameMask's, red 255 where it may be smoothed
+    std::vector<uint8_t> _mask;          // as last uploaded
     int _gameW = 0;
     int _gameH = 0;
     PixelFormat _gameFormat = PixelFormat::kCLUT8;

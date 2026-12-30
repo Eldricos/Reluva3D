@@ -96,6 +96,9 @@ void testGraphicsPage() {
             // Supersampled where hosted Direct3D draws on the GPU's compute rasterizer.
             if (caps.supersampling != (engineId == "legoisland"))
                 test::fail(game + ": its supersampling isn't as expected");
+            // Edge smoothing without multisampling where it knows what the GPU drew.
+            if (caps.edgeSmoothing != (engineId == "legoisland"))
+                test::fail(game + ": its edge smoothing isn't as expected");
             // Drawn finer by default where the game's own row had it so.
             const bool finer = game == "sith/jk" || game == "sith/mots" || game == "nfs/nfs3";
             if (caps.defaultRenderScale != (finer ? 2 : 1))
@@ -106,6 +109,12 @@ void testGraphicsPage() {
     CHECK(launcher_parts::graphicsSettings({true, true}).size() == 5);
     CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 6);
     CHECK(launcher_parts::graphicsSettings({true, true, true, 1, true}).size() == 7);
+    // LEGO Island's: supersampling, and edge smoothing on its own.
+    GraphicsCapabilities hosted;
+    hosted.supersampling = hosted.edgeSmoothing = true;
+    const auto hostedRows = launcher_parts::graphicsSettings(hosted);
+    CHECK(hostedRows.size() == 2 && hostedRows[0].key == settings::kEdgeSmoothing &&
+          hostedRows[1].key == settings::kSupersampling);
     GraphicsCapabilities detailOnly;
     detailOnly.textureDetail = true;
     const auto detailRows = launcher_parts::graphicsSettings(detailOnly);

@@ -219,7 +219,8 @@ int cmdRun(int argc, char **argv) {
         gfx::setComputeFactory(makeSdlCompute);
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     }
-    game.directX().supersampling = played.supersampling; // -set supersampling=2
+    game.directX().supersampling = played.supersampling;    // -set supersampling=2
+    game.directX().markDrawn = played.edgeSmoothing && gpu; // -set edge_smoothing=morphological
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);
     for (const auto &[name, value] : played.registry) {
@@ -240,7 +241,8 @@ int cmdRun(int argc, char **argv) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
     };
     uint64_t frames = 0;
-    // -shots: every `every`th frame shown, as frame_NNNNN.tga.
+    // -shots: every `every`th frame shown, as frame_NNNNN.tga; marked,
+    // which of its pixels the GPU drew too, white, as drawn_NNNNN.tga.
     if (!shotsDir.empty()) {
         std::error_code ec;
         std::filesystem::create_directories(shotsDir, ec);
@@ -323,6 +325,12 @@ int cmdRun(int argc, char **argv) {
         }
         char name[32];
         std::snprintf(name, sizeof name, "frame_%05llu.tga", static_cast<unsigned long long>(frames));
+        writeFile(std::filesystem::path(shotsDir) / name, image::encodeTga(picture));
+        if (f.drawn.size() != f.pixels.size())
+            return;
+        for (size_t i = 0; i < f.drawn.size(); ++i)
+            std::fill_n(picture.rgba.begin() + std::ptrdiff_t(i * 4), 3, f.drawn[i] ? 255 : 0);
+        std::snprintf(name, sizeof name, "drawn_%05llu.tga", static_cast<unsigned long long>(frames));
         writeFile(std::filesystem::path(shotsDir) / name, image::encodeTga(picture));
     };
 

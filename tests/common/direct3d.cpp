@@ -686,6 +686,69 @@ void testDetailFrames() {
     gfx::setComputeFactory(nullptr);
 }
 
+// Which pixels the GPU drew (DirectX::markDrawn), at one sample a pixel
+// and at two each way: a triangle's and a clear's are; a copy of the
+// processor's pixels onto the target isn't, though the GPU did the
+// copying, until a triangle is drawn over it; nor is what the copy onto
+// the primary left out.
+void testDrawnMark() {
+    gfx::setComputeFactory(makeSdlCompute);
+    for (const int k : {1, 2}) {
+        Harness h(x86::DirectX::DrawThreads::kGpu);
+        h.dx.supersampling = k;
+        h.dx.presentDetail = k > 1;
+        h.dx.markDrawn = true;
+        h.process.screenWidth = h.process.screenHeight = 48, h.process.screenBits = 32;
+        h.clearDesc();
+        h.cpu.write32(h.desc + 4, 0x1);     // CAPS
+        h.cpu.write32(h.desc + 104, 0x200); // PRIMARYSURFACE
+        CHECK(h.call(h.dd, 6, {h.desc, h.out, 0}) == 0);
+        const uint32_t primary = h.cpu.read32(h.out);
+        // The processor's picture: green, in system memory.
+        const uint32_t art = h.surface(h.dd, 0x40 | 0x800, {0x40, 32, 0xff0000, 0xff00, 0xff}); // SYSTEMMEMORY
+        h.clearDesc();
+        CHECK(h.call(art, 25, {0, h.desc, 1, 0}) == 0); // Lock
+        const uint32_t at = h.cpu.read32(h.desc + 36);
+        const uint32_t pitch = h.cpu.read32(h.desc + 16);
+        for (uint32_t y = 0; y < kSize; ++y)
+            for (uint32_t x = 0; x < kSize; ++x)
+                h.cpu.write32(at + y * pitch + x * 4, 0x00ff00u);
+        CHECK(h.call(art, 32, {0}) == 0); // Unlock
+        h.clear(3, 0xff000000u, 1.0f, 0);
+        h.triangle({{0, 0}, {10, 0}, {0, 10}}, 0.5f, 0xffffffffu);
+        if (h.dx.drawThreads != x86::DirectX::DrawThreads::kGpu) {
+            std::printf("direct3d drawn mark: no GPU here, so not tested\n");
+            gfx::setComputeFactory(nullptr);
+            return;
+        }
+        const uint32_t rect = h.block(16);
+        const auto blt = [&](uint32_t dst, uint32_t src, uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1) {
+            h.cpu.write32(rect, x0), h.cpu.write32(rect + 4, y0);
+            h.cpu.write32(rect + 8, x1), h.cpu.write32(rect + 12, y1);
+            CHECK(h.call(dst, 5, {rect, src, rect, 0, 0}) == 0); // Blt, the same place on both
+        };
+        blt(h.target, art, 20, 20, 28, 28);
+        blt(primary, h.target, 0, 0, kSize, kSize); // the primary shows it
+        const auto drawn = [&](int x, int y) {
+            const x86::DirectX::Frame &f = h.dx.frame();
+            return f.drawn.size() == size_t(48 * 48) ? int(f.drawn[size_t(y * 48 + x)]) : -1;
+        };
+        CHECK(drawn(2, 2) == 1);   // the triangle's
+        CHECK(drawn(15, 5) == 1);  // the clear's
+        CHECK(drawn(24, 24) == 0); // the processor's, copied by the GPU
+        CHECK(drawn(40, 40) == 0); // never the GPU's
+        // A triangle over the copy: the 3D's again.
+        h.triangle({{18, 18}, {30, 18}, {18, 30}}, 0.5f, 0xffff0000u);
+        blt(primary, h.target, 0, 0, kSize, kSize);
+        CHECK(drawn(21, 21) == 1 && drawn(15, 5) == 1);
+        // Without markDrawn, nothing said.
+        h.dx.markDrawn = false;
+        blt(primary, h.target, 0, 0, kSize, kSize);
+        CHECK(h.dx.frame().drawn.empty());
+    }
+    gfx::setComputeFactory(nullptr);
+}
+
 // The game's own full-scene anti-aliasing (DirectX::antialiasing):
 // offered in the triangles' raster caps, and D3DRENDERSTATE_ANTIALIAS
 // drawn supersampled; refused, neither.
@@ -808,6 +871,7 @@ const test::Suite
                {"offered", [](const std::filesystem::path &) { testOffered(); }},
                {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
                {"supersampling on the gpu", [](const std::filesystem::path &) { testSupersampling(); }},
+               {"drawn mark", [](const std::filesystem::path &) { testDrawnMark(); }},
                {"frames at their detail", [](const std::filesystem::path &) { testDetailFrames(); }},
                {"the game's anti-aliasing", [](const std::filesystem::path &) { testGameAntialiasing(); }},
                {"flips on the gpu", [](const std::filesystem::path &) { testFlips(); }},

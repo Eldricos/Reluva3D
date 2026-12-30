@@ -6,6 +6,7 @@
 #include "common/crt.h"
 
 #include "backends/graphics/sdl3/sdl_shader.h"
+#include "backends/graphics/sdl3/shaders/smooth.h"
 #include "backends/platform/sdl3/shaders/post.h"
 
 #include <algorithm>
@@ -29,18 +30,24 @@ SDL_GPUShader *SdlPost::shader(const unsigned char *spirv, size_t spirvSize, con
     return SDL_CreateGPUShader(_device, &info);
 }
 
-SDL_GPURenderState *SdlPost::samplerState(SDL_Renderer *renderer, SDL_GPUShader *shader, SDL_Texture *bound) const {
-    SDL_GPUTextureSamplerBinding binding{};
-    binding.texture = static_cast<SDL_GPUTexture *>(
-        SDL_GetPointerProperty(SDL_GetTextureProperties(bound), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
-    binding.sampler = _sampler;
-    if (!binding.texture)
-        return nullptr;
-    // SDL binds a state's samplers after the texture drawn's, so this is 1.
+SDL_GPURenderState *SdlPost::samplerState(SDL_Renderer *renderer, SDL_GPUShader *shader, SDL_Texture *bound,
+                                          SDL_Texture *also) const {
+    SDL_GPUTextureSamplerBinding bindings[2] = {};
+    int count = 0;
+    for (SDL_Texture *t : {bound, also}) {
+        if (!t)
+            continue;
+        bindings[count].texture = static_cast<SDL_GPUTexture *>(
+            SDL_GetPointerProperty(SDL_GetTextureProperties(t), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
+        bindings[count].sampler = _sampler;
+        if (!bindings[count++].texture)
+            return nullptr;
+    }
+    // SDL binds a state's samplers after the texture drawn's, so these are 1 on.
     SDL_GPURenderStateCreateInfo state{};
     state.fragment_shader = shader;
-    state.num_sampler_bindings = 1;
-    state.sampler_bindings = &binding;
+    state.num_sampler_bindings = count;
+    state.sampler_bindings = bindings;
     return SDL_CreateGPURenderState(renderer, &state);
 }
 
@@ -115,6 +122,63 @@ SDL_Texture *SdlPost::drawSource(SDL_Renderer *renderer, SDL_Texture *texture, c
     return _kept[into];
 }
 
+SDL_Texture *SdlPost::smoothEdges(SDL_Renderer *renderer, SDL_Texture *texture, SDL_Texture *smoothable, bool fresh) {
+    if (!_smoothShaders[0] || !_smoothShaders[1] || !_smoothShaders[2])
+        return nullptr;
+    if (!_smoothed[0] || _smoothed[0]->w != texture->w || _smoothed[0]->h != texture->h) {
+        for (int i = 0; i < 3; ++i) {
+            if (_smoothStates[i])
+                SDL_DestroyGPURenderState(_smoothStates[i]);
+            _smoothStates[i] = nullptr;
+            if (_smoothed[i])
+                SDL_DestroyTexture(_smoothed[i]);
+            _smoothed[i] =
+                SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, texture->w, texture->h);
+            if (!_smoothed[i])
+                return nullptr;
+            SDL_SetTextureBlendMode(_smoothed[i], SDL_BLENDMODE_NONE);
+        }
+        _smoothMask = 0;
+        _smoothedOnce = false;
+    }
+    if (!fresh && _smoothedOnce)
+        return _smoothed[2];
+    if (_smoothMask != SDL_GetTextureProperties(smoothable) || !_smoothStates[0]) {
+        for (int i = 0; i < 3; ++i)
+            if (_smoothStates[i])
+                SDL_DestroyGPURenderState(_smoothStates[i]);
+        // The edges read the mask, the blend the weights and the mask, after the texture drawn.
+        _smoothStates[0] = samplerState(renderer, _smoothShaders[0], smoothable);
+        SDL_GPURenderStateCreateInfo weights{};
+        weights.fragment_shader = _smoothShaders[1];
+        _smoothStates[1] = SDL_CreateGPURenderState(renderer, &weights);
+        _smoothStates[2] = samplerState(renderer, _smoothShaders[2], _smoothed[1], smoothable);
+        _smoothMask =
+            _smoothStates[0] && _smoothStates[1] && _smoothStates[2] ? SDL_GetTextureProperties(smoothable) : 0;
+        if (!_smoothMask)
+            return nullptr;
+        // The blend's brightness curve is the stage's, so none of its own.
+        const float params[4] = {1, 0, 0, 0};
+        for (SDL_GPURenderState *s : _smoothStates)
+            SDL_SetGPURenderStateFragmentUniforms(s, 0, params, sizeof(params));
+    }
+    SDL_Texture *const target = SDL_GetRenderTarget(renderer);
+    SDL_BlendMode blend = SDL_BLENDMODE_NONE;
+    SDL_GetTextureBlendMode(texture, &blend);
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    SDL_Texture *const from[3] = {texture, _smoothed[0], texture};
+    for (int i = 0; i < 3; ++i) {
+        SDL_SetRenderTarget(renderer, _smoothed[i]);
+        SDL_SetGPURenderState(renderer, _smoothStates[i]);
+        SDL_RenderTexture(renderer, from[i], nullptr, nullptr);
+        SDL_SetGPURenderState(renderer, nullptr);
+    }
+    SDL_SetRenderTarget(renderer, target);
+    SDL_SetTextureBlendMode(texture, blend);
+    _smoothedOnce = true;
+    return _smoothed[2];
+}
+
 std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *device) {
     if (!renderer || !device)
         return nullptr;
@@ -126,6 +190,12 @@ std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *
         post->shader(shaders::kBlurFragmentSpirv, sizeof(shaders::kBlurFragmentSpirv), shaders::kBlurFragmentMsl, 1);
     post->_sourceShader = post->shader(shaders::kSourceFragmentSpirv, sizeof(shaders::kSourceFragmentSpirv),
                                        shaders::kSourceFragmentMsl, 2);
+    post->_smoothShaders[0] =
+        post->shader(shaders::kEdgesFragmentSpirv, sizeof(shaders::kEdgesFragmentSpirv), shaders::kEdgesFragmentMsl, 2);
+    post->_smoothShaders[1] = post->shader(shaders::kWeightsFragmentSpirv, sizeof(shaders::kWeightsFragmentSpirv),
+                                           shaders::kWeightsFragmentMsl, 1);
+    post->_smoothShaders[2] = post->shader(shaders::kSmoothFragmentSpirv, sizeof(shaders::kSmoothFragmentSpirv),
+                                           shaders::kSmoothFragmentMsl, 3);
     SDL_GPUSamplerCreateInfo sampler{};
     sampler.min_filter = SDL_GPU_FILTER_LINEAR;
     sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
@@ -154,12 +224,16 @@ std::unique_ptr<SdlPost> SdlPost::create(SDL_Renderer *renderer, SDL_GPUDevice *
 }
 
 SdlPost::~SdlPost() {
-    for (SDL_GPURenderState *s : {_state, _glowState, _across, _down, _keptState[0], _keptState[1]})
+    for (SDL_GPURenderState *s : {_state, _glowState, _across, _down, _keptState[0], _keptState[1], _smoothStates[0],
+                                  _smoothStates[1], _smoothStates[2]})
         if (s)
             SDL_DestroyGPURenderState(s);
-    for (SDL_Texture *t : {_black, _glowA, _glowB, _kept[0], _kept[1]})
+    for (SDL_Texture *t : {_black, _glowA, _glowB, _kept[0], _kept[1], _smoothed[0], _smoothed[1], _smoothed[2]})
         if (t)
             SDL_DestroyTexture(t);
+    for (SDL_GPUShader *s : _smoothShaders)
+        if (s)
+            SDL_ReleaseGPUShader(_device, s);
     if (_sampler)
         SDL_ReleaseGPUSampler(_device, _sampler);
     if (_blurShader)
@@ -269,6 +343,9 @@ void SdlPost::draw(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect
     // The source pass's result stands in for the picture from here; where
     // it can't be made, the picture's drawn without it.
     SDL_FRect from = source;
+    if (picture.smoothable)
+        if (SDL_Texture *smoothed = smoothEdges(renderer, texture, picture.smoothable, picture.fresh))
+            texture = smoothed;
     if (sources(options))
         if (SDL_Texture *kept = drawSource(renderer, texture, source, options, picture)) {
             texture = kept;

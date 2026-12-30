@@ -40,13 +40,14 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
     const SDL_FRect dest{l.dest.x, l.dest.y, l.dest.w, l.dest.h};
     // The post stage, where there is one, does Prescaled as Sharp, and its
     // own scanlines.
-    const bool post = _post && (SdlPost::wanted(_options) || !_ramp.empty());
+    const bool post = _post && (SdlPost::wanted(_options) || !_ramp.empty() || _smoothable);
     if (post)
         // The passes that step with frames take only a new frame's first
-        // texture: the game's picture, not what's drawn over it.
+        // texture: the game's picture, not what's drawn over it; nor is
+        // that smoothed.
         _post->draw(renderer, texture, source, dest, _options,
                     {byY, crt::linesPerRow(_options, _height), !_redraw && _drawn.size() == 1,
-                     _ramp.empty() ? nullptr : _ramp.data()});
+                     _ramp.empty() ? nullptr : _ramp.data(), _drawn.size() == 1 ? _smoothable : nullptr});
     else if (_basic && _options.pixels == DisplayOptions::Pixels::kPrescaled)
         _basic->drawPrescaled(texture, source, dest);
     else

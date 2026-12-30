@@ -115,14 +115,21 @@ public:
      */
     void copied(const Surface &dst, const Surface &src, const Rect &from, const Rect &to);
     /**
+     * Whether copied() keeps what the GPU drew without supersampling too,
+     * so picture() can tell which pixels it drew at any scale.
+     */
+    void setMarking(bool on) { _marking = on; }
+    /**
      * `s`'s pixels at the supersampling's detail, after sync(&s): K times
      * its size each way, a word a sample in its format, into `out`. Where
      * its memory is still what the GPU's samples (its own, or those
      * copied() there) resolved to, those samples; elsewhere, each pixel a
      * block of its own value, as the processor drew it.
+     * @param drawn If given, a byte a pixel of `s`: 1 where it's the GPU's,
+     *        0 the processor's. Without setMarking, only with supersampling.
      * @return K; 1, with `out` left as it was, without supersampling.
      */
-    int picture(const Surface &s, std::vector<uint32_t> &out);
+    int picture(const Surface &s, std::vector<uint32_t> &out, std::vector<uint8_t> *drawn = nullptr);
     /** The surfaces' bytes sent and brought back so far. */
     DirectX::GpuTraffic traffic() const { return _traffic; }
 
@@ -153,6 +160,10 @@ private:
         std::vector<uint32_t> big;    // scaled, its copy's words as last sent or brought back
         int bigWidth() const { return width * scale; }
         std::vector<uint8_t> drawn; // a byte a row: 1 if the GPU drew in it since the last sync
+        // With marking, a byte a pixel (empty: all 0): 1 where the last to
+        // put it there was a copy of the processor's pixels (blit()), so
+        // the GPU drew it but the processor made it.
+        std::vector<uint8_t> flat;
     };
     // Samples copied onto memory the GPU doesn't keep (the primary, a
     // blt's), with each pixel's value as copied (copied()).
@@ -164,7 +175,8 @@ private:
         int scale = 1;
         std::vector<uint32_t> values; // a word a pixel
         std::vector<uint8_t> has;     // whether it has samples
-        std::vector<uint32_t> big;    // its samples
+        std::vector<uint32_t> big;    // its samples; empty at one a pixel
+        std::vector<uint8_t> flat;    // with marking, Resident::flat as copied
     };
     const TextureSlot &textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Draw &d);
@@ -182,6 +194,8 @@ private:
     // Batches go into these: a new pair flushes what's waiting first.
     void use(Resident *target, Resident *depth);
     void addArea(std::vector<uint32_t> &w, int x0, int y0, int x1, int y1);
+    // With marking, Resident::flat set to `v` over pixels x0..x1, y0..y1.
+    void mark(Resident &r, int x0, int y0, int x1, int y1, uint8_t v) const;
     Error send(Resident &r);
     Error bringBack(Resident &r);
     Error bringBackRows(Resident &r, int top, int rows, bool into);
@@ -214,6 +228,7 @@ private:
     DirectX::GpuTraffic _traffic;
     std::map<const uint8_t *, Shown> _shown; // by its memory
     int _supersampling = 1;
+    bool _marking = false;
 };
 
 } // namespace reluva::x86::dx

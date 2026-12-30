@@ -154,9 +154,13 @@ struct GraphicsCapabilities {
     int defaultRenderScale = 1;  ///< what an unset renderscale draws at
     bool supersampling = false;  ///< supersampling
     bool textureDetail = false;  ///< texture_filtering and lod_bias alone, for a rasterizer without anisotropy
+    /** edge_smoothing without multisampling: a hosted game's frames, smoothed where the GPU drew them */
+    bool edgeSmoothing = false;
 
     /** Whether the page has anything to show. */
-    bool any() const { return multisampling || textureQuality || renderScale || supersampling || textureDetail; }
+    bool any() const {
+        return multisampling || textureQuality || renderScale || supersampling || textureDetail || edgeSmoothing;
+    }
 };
 
 /** A document that came with a game: its manual, a tutorial, a readme. */

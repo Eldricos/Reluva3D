@@ -1252,8 +1252,10 @@ void Device::finishDraws() {
 
 GpuRaster *Device::gpu() const {
     GpuRaster *g = s->owner.drawThreads == DirectX::DrawThreads::kGpu ? s->gpuRaster() : nullptr;
-    if (g)
+    if (g) {
         g->setSupersampling(std::max(s->owner.supersampling, askedSamples()));
+        g->setMarking(s->owner.markDrawn);
+    }
     return g;
 }
 

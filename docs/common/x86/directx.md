@@ -662,6 +662,22 @@ does too.
   wrote since, a block of its own value. Its gamma ramp
   (`IDirectDrawGammaControl`) then isn't applied to the frame but goes
   with it (`Frame::gamma`), for the host to apply as it shows it.
+- **What the GPU drew** (`DirectX::markDrawn`, which LEGO Island sets
+  with *Edge Smoothing*). A frame then says, a byte a pixel
+  (`Frame::drawn`), which pixels are the 3D's, so a host can smooth their
+  edges and leave the 2D sharp (System::setFrameMask,
+  [graphics-options.md](../graphics/graphics-options.md#how-it-works)).
+  A pixel is the 3D's where its memory is still what the GPU left there
+  (as for the samples above, so the copies onto the primary are kept at
+  1x too), unless the GPU only copied it there from the processor's
+  pixels: a blt copy from a surface the GPU doesn't keep marks the pixels
+  it writes (those its colour key lets through) the processor's, one from
+  a surface it keeps passes on that surface's marks, and a triangle, a
+  clear or a colour fill marks them the 3D's again. A triangle marks its
+  box, as the processor doesn't know which of its pixels the GPU drew:
+  around a character standing on a 2D backdrop, a few of the backdrop's
+  pixels count as the 3D's. A colour fill is how games clear the 3D's
+  background, so it counts with the 3D.
 - **The game's own anti-aliasing** (`DirectX::antialiasing`: 0, the
   default, refuses it as before; 2 to 4, the most samples each way). It is
   answered with supersampling, the larger of it and `supersampling` taken.
@@ -859,6 +875,21 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   edges smoothed (about 21,000 pixels differing from 1x a frame), its
   program running as at 1x, at about 2.5 times the time *(seen, not
   traced)*.
+- **What the GPU drew** is Reluva's own design. `common.unit.direct3d`'s
+  *drawn mark*, at 1x and 2x, clears a target, draws a triangle, blits a
+  system-memory surface onto part of it and the target onto the primary:
+  the triangle's and the clear's pixels are the 3D's, the copy's and
+  those past the target's the processor's; a triangle over the copy makes
+  them the 3D's again; without `markDrawn` the frame has no marks. With a
+  copy from the processor's pixels marked as the 3D's, it fails at both.
+  LEGO Island with `reluva-tool legoisland run -gpu -set
+  edge_smoothing=morphological -shots`, which writes each frame's marks
+  beside it: in the Information Center the bitmap behind is the
+  processor's and the Infomaniac and the other figures the 3D's, in boxes
+  about them; on the island, every pixel the 3D's *(seen, not traced)*.
+  In the launcher's window there, the backdrop's pixels were the same
+  as with the marks all made the processor's, and 7,393 of them changed
+  with the marks all made the 3D's *(seen, not traced)*.
 - **Frames at their detail** are Reluva's own design.
   `common.unit.direct3d`'s *frames at their detail* draws the same edge at
   2x onto a target, blits it onto the primary, and reads the frame: the

@@ -1031,7 +1031,7 @@ struct PostTarget {
     // As draw, from RGBA bytes.
     std::vector<int> drawRgba(const std::vector<uint8_t> &rgba, int w, int h, float scaleX, float scaleY,
                               const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true,
-                              const float *ramp = nullptr) const {
+                              const float *ramp = nullptr, SDL_Texture *smoothable = nullptr) const {
         SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
         SDL_UpdateTexture(t, nullptr, rgba.data(), w * 4);
         SDL_SetRenderTarget(renderer, target);
@@ -1039,7 +1039,7 @@ struct PostTarget {
         SDL_RenderClear(renderer);
         const SDL_FRect source{0, 0, float(w), float(h)};
         const SDL_FRect dest{0, 0, float(w) * scaleX, float(h) * scaleY};
-        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh, ramp});
+        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh, ramp, smoothable});
         SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(t);
@@ -1340,6 +1340,44 @@ bool checkPost() {
             ok = false;
         }
         SDL_SetRenderTarget(t.renderer, nullptr);
+    }
+    // Edge smoothing with a mask (System::setFrameMask): the same steps,
+    // white over black, on each half of a 64x32 picture, the right half
+    // kept, as the processor's 2D. The mask is the picture's at half its
+    // size, as a supersampled frame's is. The left's steps are smoothed;
+    // the right's pixels are all as they were.
+    {
+        std::vector<uint8_t> rgba;
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 64; ++x) {
+                const uint8_t v = 2 * y > (x % 32) + 8 ? 255 : 0;
+                rgba.insert(rgba.end(), {v, v, v, 255});
+            }
+        SDL_Texture *mask = SDL_CreateTexture(t.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 32, 16);
+        std::vector<uint32_t> words(32 * 16);
+        for (size_t i = 0; i < words.size(); ++i)
+            words[i] = i % 32 < 16 ? 0xffffffffu : 0xff000000u;
+        if (mask)
+            SDL_UpdateTexture(mask, nullptr, words.data(), 32 * 4);
+        DisplayOptions none;
+        none.pixels = DisplayOptions::Pixels::kNearest;
+        const std::vector<int> px = t.drawRgba(rgba, 64, 32, 1, 1, none, w, 1, true, nullptr, mask);
+        int smoothed = 0;
+        int changed = 0;
+        for (int y = 0; px.size() >= size_t(64 * 32) && y < 32; ++y)
+            for (int x = 0; x < 64; ++x) {
+                const int v = px[size_t(y * w + x)];
+                if (x < 32)
+                    smoothed += v > 8 && v < 247;
+                else
+                    changed += v != rgba[size_t(y * 64 + x) * 4];
+            }
+        if (!mask || smoothed < 10 || changed != 0) {
+            std::printf("  post edge smoothing: %d smoothed, %d kept pixels changed\n", smoothed, changed);
+            ok = false;
+        }
+        if (mask)
+            SDL_DestroyTexture(mask);
     }
     // The launcher's look preview through the stage: the testbed's pattern
     // bent, its corners the tube's black, its middle lit.
