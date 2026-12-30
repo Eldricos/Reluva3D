@@ -1,6 +1,6 @@
 # Battleship: Surface Thunder: mission grids (`.geo`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the English 1.0 release's ten `.geo` files in `Maps.mgf` · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/surfacethunder/formats/map.cpp` · **Checked on:** the English 1.0 release's 32 `.geo` files in `Maps.mgf`, the missions' and `ClassicHW` and `ClassicSW` · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -9,28 +9,29 @@ Each Arcade mission has a `.geo` file in `Maps.mgf`
 mission, "All Ahead Full"), beside its `.gmb` map. It is the mission's
 ground: a grid of 64 by 64 tiles, each naming one of the terrain's
 models (deep, medium or shallow water, grass, trees, and the cliffs and
-shores between them). Reluva doesn't read it yet; it was decoded to
-steer the run command's ship
-([running.md](../systems/running.md#arcades-second-mission)).
+shores between them). It was decoded first to steer the run command's
+ship ([running.md](../systems/running.md#arcades-second-mission)). The
+loader is at 0x43ffc0.
 
 ## Layout
 
 All numbers little-endian; offsets from the file's start. Every file
-is 33,820 bytes.
+is 33,820 bytes: the loader reads the 0x41c bytes of the header, then
+keeps as many as its first word says.
 
 ### The header
 
 | Offset | Size | What |
 |---|---|---|
 | 0x00 | 4 | The file's size, 0x841c |
-| 0x04 | 4 | 0xff5432dd in every file, a magic number *(inferred)* |
+| 0x04 | 4 | 0xff5432dd, checked (0x440001) |
 | 0x08 | 4 | 0 |
-| 0x0c | 4 | 256 |
+| 0x0c | 4 | 256, checked as 16 bits (0x44000b) |
 | 0x10 | 2 | The grid's width, 64 |
 | 0x12 | 2 | Its height, 64 |
 | 0x14 | 24 | Six floats: 0, -3, -2, -1, 0, 1, in every file; depths *(guessed)* |
 | 0x2c | 1004 | Zero |
-| 0x418 | 4 | Where the tiles start, 0x41c |
+| 0x418 | 4 | Where the tiles start, 0x41c: the loader reads width × height of them from there (0x440046) |
 
 ### The tiles
 
@@ -70,21 +71,26 @@ and at +0x118 the shape of its edge: 0 none, 1 a corner, 2 straight,
 
 ## In Reluva
 
-Nothing reads the format yet.
+`parseGrid` (`src/engines/surfacethunder/formats/map.h`) reads a grid's
+tiles. The data viewer's *Maps* page draws it under its mission's map
+([gmb.md](gmb.md)), each tile coloured by its kind.
 
 ## Sources and checks
 
-- **Where the facts come from:** the ten files side by side (each the
+- **Where the facts come from:** the program's loader at 0x43ffc0; the
+  files side by side (each the
   same size and header, the tiles filling the rest exactly); the
   terrain table's names and numbers, read from `Battleship2.exe`; and
   the second mission's objects, read from the game's memory as it ran,
   against the grid.
 - **How it was checked:** a course planned over the second mission's
   water tiles steered the ship through the mission without running
-  aground.
+  aground; every grid read and drawn under its map, the map's ships in
+  its water; the game-files test's `readers` step; the unit test
+  `surfacethunder.unit.map`.
 
 ## Open questions
 
 - What the header's floats and the tiles' -3.0 are; how a tile's
   turn is counted, and which way.
-- Which code reads the file, and the terrain table.
+- Which code reads the terrain table.

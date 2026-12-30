@@ -8,6 +8,7 @@
 #include "common/bytes.h"
 #include "common/fs.h"
 #include "devtools/tool.h"
+#include "engines/surfacethunder/formats/map.h"
 #include "engines/surfacethunder/formats/model.h"
 #include "engines/surfacethunder/formats/picture.h"
 #include "engines/surfacethunder/formats/sound.h"
@@ -116,6 +117,27 @@ std::string decode(const std::string &name, const std::vector<uint8_t> &bytes, b
                     describePicture(m.texture, hash);
             what = std::to_string(model.objects.size()) + " objects, " + std::to_string(faces) + " faces, " +
                    std::to_string(model.materials.size()) + " materials";
+        }
+    } else if (lower.ends_with(".gmb")) {
+        st::MapFile map;
+        if (!(err = st::parseMap(bytes, map))) {
+            for (const st::MapFile::Record &r : map.records) {
+                hash.add(&r.kind, sizeof(r.kind));
+                hash.add(r.data.data(), r.data.size());
+            }
+            what = std::to_string(map.records.size()) + " records, " +
+                   (map.templates.empty() ? std::to_string(map.placements.size()) + " placed"
+                                          : std::to_string(map.templates.size()) + " templates");
+        }
+    } else if (lower.ends_with(".geo")) {
+        st::Grid grid;
+        if (!(err = st::parseGrid(bytes, grid))) {
+            for (const st::Grid::Tile &t : grid.tiles) {
+                hash.add(&t.kind, 1);
+                hash.add(&t.turn, 1);
+                hash.add(&t.height, sizeof(t.height));
+            }
+            what = std::to_string(grid.w) + " x " + std::to_string(grid.h) + " tiles";
         }
     } else if (lower.ends_with(".mgs")) {
         st::Sprite sprite;

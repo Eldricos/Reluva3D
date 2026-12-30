@@ -44,7 +44,7 @@ bool parseKey(const std::string &arg, uint32_t &out) {
 int cmdPage(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool surfacethunder page <install> <page> [keys...] <out.png>\n"
-                             "  pages: pictures, sprites, fonts, text, sounds, music, movies, models\n"
+                             "  pages: pictures, sprites, fonts, text, sounds, music, movies, models, maps\n"
                              "  keys: left right up down pgup pgdn home end, or a character\n");
         return 2;
     }

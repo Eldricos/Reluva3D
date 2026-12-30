@@ -72,6 +72,7 @@ std::vector<std::unique_ptr<Page>> makePages(const ViewerData &data) {
     pages.push_back(makeMusicPage(data));
     pages.push_back(makeMoviePage(data));
     pages.push_back(makeModelPage(data));
+    pages.push_back(makeMapPage(data));
     return pages;
 }
 
