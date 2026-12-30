@@ -3914,10 +3914,11 @@ import, which the record was made from; with the import it matches.
 SimAnt's two were run again after this round's patch (below), and
 `translation-play`'s record written again with it.
 
-Then the other 170 game-files steps. 128 matched; 12 weren't run, as
-their media isn't here (New Worlds' eight, Elite Force's expansion,
-LEGO Island's `act2` and `act3`, which need saves, and Yahtzee's
-installer). The 30 others:
+Then the other 170 game-files steps. 128 matched; 12 weren't run: New
+Worlds' eight and LEGO Island's `act2` and `act3`, whose files and
+saves weren't here, and Elite Force's `expansion` and Yahtzee's
+installer, whose files were but weren't named to the steps (T52). The
+30 others:
 
 - *Orient Express's and And Then There Were None's `import`*: the CD
   folders, whose names are in the record, were named otherwise in the
@@ -4235,7 +4236,7 @@ and the saves LEGO Island's tests use. Each game's records change
 only where the run says what the game does, and the cause of each
 change is recorded, as T44 and T51 did.
 
-52. **T52, audit**: the folder's copies measured with the current
+52. **T52, audit**: done (2026-12-30). The folder's copies measured with the current
     build against what the steps read, and checked again by a second
     reader: the CD images' tracks (Jedi Knight's two, Mysteries of the
     Sith's, The Crystal Key's two) and Elite Force's `VEF.iso`, its
@@ -4246,13 +4247,15 @@ change is recorded, as T44 and T51 did.
     Federation and New Worlds, as T45 did for the four engines: the
     files each release installs, for its `officialFiles` and the
     layout a mod's files go in; where each reads its words, how many,
-    in which code page; each font's letters and room.
-53. **T53, the steps that waited for files**: Elite Force's
-    `expansion`, LEGO Island's `act2` and `act3` from the saves,
-    Ultimate Yahtzee's installer, and New Worlds' eight; Jedi Knight's
-    and Mysteries of the Sith's `release` and Yahtzee's disc `import`
-    with the music the images hold; NFS II SE's `survey` with this
-    copy. Each passes, or its record is written again with the cause.
+    in which code page; each font's letters and room. Done:
+    [T52](#t52-the-audit-2026-12-30).
+53. **T53, the steps that waited for files**: the game-files settings
+    name every copy T52 used, so each rerun has them; LEGO Island's
+    `act2` and `act3` from the saves, checked against main's build;
+    Jedi Knight's and Mysteries of the Sith's `release` with the music
+    their images hold; NFS II SE's `survey`, whose record is a whole
+    Windows install's. Each passes, or its record is written again with
+    the cause. Yahtzee's disc `import` waits for an image of its disc.
 54. **T54, And Then There Were None's route**: `route-search` run to
     its end with no time limit, and `route` and `endings` written from
     the route it finds, or what keeps the route on file from the
@@ -4279,6 +4282,101 @@ hardware; words in pictures and films, and new recordings of spoken
 lines; right-to-left and two-byte scripts; the parts of games the
 engines don't play yet, such as Birth of the Federation past a new
 game's start and New Worlds' multiplayer.
+
+#### T52: the audit (2026-12-30)
+
+Measured with the owner's folder and the current build. The surveys of
+Birth of the Federation and New Worlds were measured again by a second
+reader with scripts of its own, who confirmed 18 of 20 claims and
+corrected two, below.
+
+**The steps that waited for files**
+
+- *Elite Force's `expansion`*: its files were here all along, in the
+  Expansion Pack's install and in an import that keeps it in
+  `expansion/`; T51 named only the 1.2 install to the steps. Against
+  each, `release` and `expansion` pass as recorded
+  (`1.2-expansion-pack-expansion-code-only` and `1.2-expansion-pack`).
+- *Yahtzee's installer*: the disc's `SETUP` folder holds the six
+  archives the step reads; named to it (`RELUVA_YAHTZEE_SETUP`), it
+  passes.
+- *LEGO Island's `act2` and `act3`*: `Act2.zip` and `Act3.zip` hold
+  `G0.GS`, `History.gsi` and `Players.gsi`, the same files the records
+  were made from (their hashes in the records). Both acts run to the
+  frame the step stops at, every frame, save and instruction count as
+  recorded; only the state hash differs, as in LEGO Island's five steps
+  T51 found main's build gives the same.
+- *New Worlds' eight*: all pass as recorded with the folder's install.
+- *The CDs' music*: `reluva-tool cue-rip` reads Jedi Knight's images'
+  7 and 11 audio tracks and Mysteries of the Sith's 13, the counts
+  their `release` records hold. The Crystal Key's two images and Elite
+  Force's `VEF.iso` hold only data. The folder has no image of Ultimate
+  Yahtzee's disc, so its music (tracks 2 to 7) is still missing and its
+  disc `import` can't pass here.
+- *NFS II SE's `survey`*: the folder's install holds the same 871 files
+  as this copy and two more, `patch.7z.001` and `.002`, an archive of a
+  patch rather than the game's files. The record's 1809 is a whole
+  Windows install's, with the `patch.exe` that the CD's setup copies
+  from `UTILITY\patch.bin` (`4ff6933a3`); neither copy has it, so both
+  give 1808.
+- *And Then There Were None's route*: the record keeps the route's hash
+  and "all passed". The route the steps read is from a search of
+  2026-12-24, an older build's. A search with the current build was
+  started with no time limit, for T54.
+
+**Birth of the Federation** (English retail: the install's 49 files,
+155 MB; the disc's 446, 603 MB)
+
+- **Files:** 47 of the install's files are the release's byte for byte
+  (35 from `data1.cab`, 12 from the disc); `Stbof.ini` and `Uninst.isu`
+  are written by the installer. The 12 empty files, saves among them,
+  are the cab's own. `Stbof.ini` has no `Version`, so the main menu
+  shows none.
+- **Where a mod's files go:** `stbof.res` is a zip of 6,013 members, the
+  game's pictures, fonts, layouts and tables; the engine reads them by
+  name, and finds only whole files in the folders (`GameFiles::find`).
+  A mod's member needs the engine to look for it before the archive.
+- **Words:** `lexicon.dic`'s 1,460 entries (about 10,900 words) and the
+  22 `.tdb` tables' 3,394 strings (about 47,500) are most of them; the
+  descriptions, names and credits bring about 85,000 words in all. The
+  English has no byte past 0x7F; the German release's text is
+  Windows-1252 (0x91 and 0x92 among its bytes). The screens Reluva
+  plays show 47 lexicon entries (the second reader's count: one of the
+  43 named numbers is used by no screen, with 270 to 274).
+- **Fonts:** 21 `.fnt` files, each 120 glyphs in a fixed order: ASCII
+  and 26 others (`äâàêèéïîöôüñÇçÄÖÜß®©™…—¿¡–`). They lack 56 of
+  Windows-1252's 74 letters past ASCII, and every Cyrillic and Greek
+  one; the 28-point sets of four races have no lower case.
+- **The program:** `Trek.icd` is encrypted behind SafeDisc's loader and
+  Reluva runs none of it, so code patches don't apply.
+
+**New Worlds** (the install's 658 files, 281 MB; the disc's 33, 696 MB)
+
+- **Files:** the engine reads the 24 `.cat` archives in the folder's
+  root, `STNW.exe` (as data: its dialogs, 36 pictures and text),
+  `kapla.rse`, `level.dat`, the sounds by name and the disc's movies.
+  It finds the archives' members by name and by number (the archive's
+  number in the top byte), so a mod's member needs an overlay in the
+  archive reader that keeps both; sounds and movies are loose files.
+- **Words:** 47 string tables (UTF-16) hold 909 strings, about 8,300
+  words (the second reader's count: a second copy of `frend.stb` in
+  `glblgui.cat` had been counted too). Past ASCII only é once and the
+  curly quotes seven times. The tables the engine shows hold 850
+  strings, about 7,800 words; the mission lists' 32 entries are in
+  `kapla.rse`. Reluva's own lines in its mission scripts, 559
+  different, are its English, in the repository.
+- **Voices:** the three races' 372 briefing clips, about 1.76 hours;
+  their words are very likely the tables' pages (inferred: the program's
+  records pair a clip with a string).
+- **Fonts:** 12 `.fif` fonts; the engine draws with three. `fe8pt` and
+  `fe5pt` have Latin-1 but for 127 to 160, lacking 9 of Windows-1252's
+  letters and all but one Cyrillic and Greek; `fepnttle` has ASCII
+  only, no `@`.
+- **The program:** Reluva runs none of `STNW.exe`'s code.
+
+Corrected here: New Worlds' reason for taking no mods said it starts no
+game; it now gives T52's (the archives' members found by number). Its
+`gamedata.cmake` no longer says it has no records.
 
 ### Decisions
 
