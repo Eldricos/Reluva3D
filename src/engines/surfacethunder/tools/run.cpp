@@ -236,8 +236,10 @@ int cmdRun(int argc, char **argv) {
     std::vector<int> fireCells; // as last read, printed when they change
     // The button goes up by the clock, as -key's keys do: the winning shot
     // waits for every input to be up (0x411954) and draws no frame till then.
-    uint64_t firePressAt = 0; // a frame
-    uint64_t fireLetGoAt = 0; // in nowMs()
+    uint64_t firePressAt = 0;   // a frame
+    uint64_t fireWaitUntil = 0; // a frame: none pressed before it, the last one's shot under way
+    int fireSteady = 0;         // frames the cell meant has been under the cursor, on this copy's turn
+    uint64_t fireLetGoAt = 0;   // in nowMs()
     int fireX = 0;
     int fireY = 0;
     uint64_t aimPressed[4] = {}; // the frame each of A, D, W and S went down, 0 while up
@@ -609,8 +611,6 @@ int cmdRun(int argc, char **argv) {
         return std::pair<int, int>{int(std::lround(left + (right - left) * (c + 0.5) / 10)), int(std::lround(y))};
     };
     auto fire = [&](const FireSpan &span) {
-        if ((frames - span.from) % 30 != 0)
-            return;
         std::vector<bool> hit;
         const std::vector<int> cells = fleetCells(span.slot, &hit);
         if (cells != fireCells) {
@@ -620,18 +620,37 @@ int cmdRun(int argc, char **argv) {
                 std::printf(" %d", cell);
             std::printf(", frame %llu\n", static_cast<unsigned long long>(frames));
         }
+        if (frames < fireWaitUntil)
+            return;
         // The first not hit yet, so a run hits the same cells whenever the
-        // turns come: a click out of the player's turn does nothing.
+        // turns come.
         const auto next = std::find(hit.begin(), hit.end(), false);
         if (next == hit.end())
             return;
         const int cell = cells[size_t(next - hit.begin())];
         const auto [x, y] = upperCell(span.turned ? 99 - cell : cell);
-        clicks.push_back({frames + 1, x, y, MouseAct::kMove});
-        clicks.push_back({frames + 6, x, y, MouseAct::kPress});
-        firePressAt = frames + 6;
-        fireX = x;
-        fireY = y;
+        if (x != fireX || y != fireY) {
+            clicks.push_back({frames + 1, x, y, MouseAct::kMove});
+            fireX = x;
+            fireY = y;
+            fireSteady = 0;
+            return;
+        }
+        // Pressed on this copy's turn (0xc70024 its slot), waiting for a shot
+        // (0xc70048 1), once the cell under the cursor (0xc70000 its column,
+        // 0xc70004 its row from the bottom) has been the one meant for five
+        // frames: the view swings onto the grid as each turn starts, and a
+        // press while it moves fires at another cell.
+        const uint32_t mine = 0xc70060 + cpu.read32(0xc6fd4c) * 0xdc4;
+        const bool ready = cpu.read32(0xc70024) == mine && cpu.read32(0xc70048) == 1 &&
+                           int(cpu.read32(0xc70000)) == cell % 10 && int(cpu.read32(0xc70004)) == 9 - cell / 10;
+        fireSteady = ready ? fireSteady + 1 : 0;
+        if (fireSteady < 5)
+            return;
+        clicks.push_back({frames + 1, x, y, MouseAct::kPress});
+        firePressAt = frames + 1;
+        fireWaitUntil = frames + 30;
+        fireSteady = 0;
     };
     auto aim = [&](bool ships, bool buildings) {
         static constexpr float kTurn[4] = {90, -90, 0, 180};

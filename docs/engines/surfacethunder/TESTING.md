@@ -65,7 +65,7 @@ run, so every run starts alike, and runs on a fixed clock (`run
 | `arcade19` | Arcade's nineteenth mission, "Bombs Away", from the main menu with the save `arcade18`'s route leaves (the first eighteen played again first): its transports left to the turrets, up the start's column with each turret in turn 8 off the side, the health crates, the north channel along x 51.6, round the top and down the east channel, stopped beside the gate tower until it falls and its Dalthazar opens, stopped by the rocket until it falls and Gate1 opens, one ship lost there, the next through Gate1 to the whirlpool, the course and guns ended short of it; its results ("SUCCESSFUL MISSION", 2:55, ships 7, turrets 12, structures 1), to frame 6400 |
 | `arcade20` | Arcade's twentieth mission, "THE MOTHER LODE", from the main menu with the save `arcade19`'s route leaves (the first nineteen played again first): the main area's eleven docks, a stop held 6.5 off dock 103's bow and backed out, which opens the basin's gates; stopped beside each of the five gate towers until it falls and its gate opens; through each gate to its teleporter and the far area beyond: dock 8, shipyard 53 by the invincibility crates, the sub pen, shipyard 22 from 6.5 off its bow and backed onto its return pad, dock 54, three ships lost on the way; the course ended at a place reached before the win; its results ("SUCCESSFUL MISSION", 13:54, ships 67, turrets 53, structures 22), to frame 26300 |
 | `arcadeall` | A new officer, then mission select's hidden band across its top double-clicked with Ctrl, Alt and Shift held: the list then shows all twenty missions, "I." to "XX. THE MOTHER LODE", to frame 720 |
-| `network` | Two copies at once over this machine's network: "host" hosts Classic on TCP/IP, "join" joins it by a `localhost` entry on its TCP/IP screen, the host starts a game for two, both place their fleets at random and fire at the other's ships, every shot a hit, to a win, 17 hits to 16; the fleets at the end, the same on both copies; each copy ends 300 frames after a fleet is sunk |
+| `network` | Two copies at once over this machine's network: "host" hosts Classic on TCP/IP, "join" joins it by a `localhost` entry on its TCP/IP screen, the host starts a game for two, both place their fleets at random and fire at the other's ships, every shot a hit, to "host wins!", 17 hits to 16; the fleets at the end, the same on both copies; each copy ends 300 frames after a fleet is sunk |
 
 Each run's record holds a checksum of its output, a frame every 100 to
 500 and every file in its save folder. The records, in
@@ -94,7 +94,7 @@ OK until the host is hosting, the host before starting the game until
 the joiner has joined, and the joiner before placing its fleet until
 the host has started the game. Its record keeps no frames, only the
 players each copy made and how many cells were hit in each fleet at
-the end, whichever side fired first (the host, mostly). It
+the end. It
 passed beside two other steps and two busy loops, on four cores. It
 needs UDP port 47624 free on the machine, and no firewall between the
 machine and itself; ctest runs it alone of anything taking that port

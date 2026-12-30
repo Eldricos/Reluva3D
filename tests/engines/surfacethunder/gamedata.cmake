@@ -1833,12 +1833,13 @@ endif()
 # the host hosts as "host" and starts a game for two once "join" has
 # joined by an entry for localhost on its TCP/IP screen; each places its
 # fleet at random and fires at the other's ships (-fire-fleet), the
-# joiner's grid drawn turned, every shot a hit: who fires first wins, 17
-# hits to 16. The copies run side by side, at speeds that vary, so each
-# holds where it needs the other (-hold, on what the other has printed)
-# and ends once a fleet is sunk (-until-sunk). The record keeps only what
-# doesn't vary: the players made and the fleets at the end (-fleets),
-# and none of the frames.
+# joiner's grid drawn turned, every shot a hit (-fire-fleet presses on
+# its copy's turn, once the view has settled on the grid): the host fires
+# first, as the game has it, and wins, 17 hits to 16. The copies run side
+# by side, at speeds that vary, so each holds where it needs the other
+# (-hold, on what the other has printed) and ends once a fleet is sunk
+# (-until-sunk). The record keeps only what doesn't vary: the players
+# made and the fleets at the end (-fleets), and none of the frames.
 if(STEP STREQUAL "network")
     set(dir "${OUTPUT}/${STEP}")
     # The host holds before starting the game until the joiner has joined.
@@ -1867,8 +1868,7 @@ if(STEP STREQUAL "network")
                 -net -fleets -save "${dir}/join" -output "${dir}/join.txt" ${join}
         RESULTS_VARIABLE results OUTPUT_VARIABLE out ERROR_VARIABLE out TIMEOUT 7200)
     # Each copy's players made, kept; its fleets at the end, the same on
-    # both: one sunk (17 cells hit) and the other one short of it (16),
-    # whichever fired first.
+    # both: the joiner's sunk (17 cells hit), the host's one short (16).
     set(fleets "")
     foreach(side host join)
         file(READ "${dir}/${side}.txt" text)
@@ -1892,10 +1892,9 @@ if(STEP STREQUAL "network")
             message(FATAL_ERROR "The copies' fleets differ:\nhost: ${fleets}\njoin: ${seen}")
         endif()
     endforeach()
-    list(TRANSFORM fleets REPLACE ".*\\(([0-9]+)\\)$" "\\1")
-    list(SORT fleets COMPARE NATURAL)
-    list(JOIN fleets " and " fleets)
-    string(APPEND record "fleets: ${fleets} cells hit, the same on both copies\n")
+    list(TRANSFORM fleets REPLACE "^[^\"]*\"([^\"]*)\".*\\(([0-9]+)\\)$" "\\1's \\2")
+    list(JOIN fleets ", " fleets)
+    string(APPEND record "cells hit: ${fleets}, the same on both copies\n")
 endif()
 
 gamedata_end("${release}" "${slug}")

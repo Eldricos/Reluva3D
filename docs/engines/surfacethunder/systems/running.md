@@ -1961,11 +1961,32 @@ two copies host and join a session, start a game and play it to a win.
   frame 3903, three frames after its placing ended; the joiner's at its
   frame 4303. The joiner's copy of the host's fleet, dumped, was the
   host's own, record for record.
-- **Who fires first:** in the runs where both copies fire at every
-  turn, the host fired first and won, 17 hits to 16, but in the two runs
-  with the machine loaded with other runs the joiner fired first and
-  won. The host had placed its fleet first in each. What decides it
-  wasn't worked out.
+- **Turns:** placing and firing go by turns, kept on each copy: the
+  slot whose turn it is at 0xc70024 (0xc70060 for slot 0, then 0xdc4
+  apart), its number at 0xc6fef0, and the phase at 0xc70048: 0 placing,
+  1 waiting for a shot, 2 a shot under way (set at 0x40bd29). A turn
+  ends at 0x40b910: on the copy whose player's turn it was, it sends a
+  4-byte message of type 0x35, and on every copy it passes the turn to
+  the next slot, back to slot 0 after the last. A copy that receives
+  0x35 while placing ends that turn too (0x410e89); during the battle
+  each copy ends a turn some 20 to 40 frames after a shot begins, when
+  its flight is done *(inferred)*. When placing
+  comes back round to slot 0 the phase becomes 1 (0x40ba0c) and the
+  battle begins on slot 0's turn: the host always fires first. Seen
+  with the stores to those words watched on both copies: the host's
+  fleet placed, the turn passed to the joiner on both; the joiner's
+  placed, the battle begun with the host's turn on both, and the turns
+  went host, joiner, host from there.
+- **The view swings each turn:** as a turn starts the view swings onto
+  the grid to be fired at, settled within about 40 frames. The cell under the
+  cursor is kept at 0xc70000 (its column) and 0xc70004 (its row from
+  the bottom), written each frame at 0x40c9c7 (-1 off the grid), and a
+  press fires at it. A press in the swing fires at whatever cell is
+  under the cursor then: with the machine loaded, `-fire-fleet` once
+  pressed ten frames into the battle, the cell read went from column
+  1 to column 0 under a still cursor, and the host's first shot
+  missed, which let the joiner win 17 hits to 16 in two runs; pictures
+  every 5 frames showed the grid turned and still turning.
 - **Shots on the network:** a shot is a 40-byte message of type 0x34:
   its column and its row counted from the bottom, the address of the
   slot fired at, then 1 for a miss or 2 for a hit, each followed by a
@@ -2124,8 +2145,10 @@ each of its threads was doing.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
 - `-fire-fleet <from>,<to>,<slot>[,1]`: between those frames, the upper
   grid clicked at the ships of a player's slot (0 to 3), read from its
-  fleet's records each time, every 30 frames the first cell not hit
-  yet, so the same cells are hit whenever the turns come; the
+  fleet's records each time, the first cell not hit yet, so the same
+  cells are hit whenever the turns come: the cursor moved there, and
+  pressed only on its copy's turn once the cell under the cursor has
+  been that one for five frames (above), at most every 30 frames; the
   cells read printed when they change, numbered as the host's screen
   draws them: for a network game, whose fleets each copy places by its
   own clock. A fourth field of 1 (`<from>,<to>,<slot>,1`) clicks the
