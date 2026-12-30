@@ -9,14 +9,15 @@
 // pushes and pops, jumps, calls and returns, LEA, MOVZX/MOVSX, shifts,
 // SETcc, the x87 unit's commonest) have handlers of their own; the rest,
 // and those with prefixes other than FS, run from their bytes as the
-// interpreter runs them (Cpu::execute): those that can't go elsewhere (the
-// other x87 ones, NOT, NEG, MUL, DIV, REP string operations) without
-// ending their block. RDTSC, which reads the count, ends its own. A block
+// interpreter runs them (Cpu::execute), without ending their block unless
+// they may go elsewhere or change what the block takes as fixed
+// (goesStraightOn). A block
 // keeps its instructions' bytes and is remade when they've changed,
 // however they were written (a program's loader copying code with a
 // native memcpy, say).
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/disasm.h"
 #include "emulation/x86/jit.h"
 
 #include <algorithm>
@@ -1196,6 +1197,67 @@ void Cpu::rebuild(Block &b, uint32_t at) {
 
 // Makes the entry for the instruction at `at`: a handler of its own if it's
 // one of those that have one, else one that runs it from its bytes.
+
+namespace {
+
+// Whether an instruction run from its bytes can have its block go on after
+// it: it doesn't go elsewhere, change a segment register, read the count,
+// or touch what decides when an interrupt comes (IF, the ports), and its
+// length is known. Prefixes are the interpreter's to heed.
+bool goesStraightOn(const uint8_t *p) {
+    size_t i = 0;
+    while (i < 15 && (p[i] == 0x26 || p[i] == 0x2e || p[i] == 0x36 || p[i] == 0x3e || p[i] == 0x64 || p[i] == 0x65 ||
+                      p[i] == 0x66 || p[i] == 0x67 || p[i] == 0xf0 || p[i] == 0xf2 || p[i] == 0xf3))
+        ++i;
+    const uint8_t op = p[i];
+    if (op == 0x0f) {
+        const uint8_t two = p[i + 1];
+        // CMOVcc, BT and its kin, SHLD and SHRD, BSF and BSR, BSWAP, XADD,
+        // CMPXCHG and CMPXCHG8B, CPUID, IMUL, MOVZX and MOVSX, SETcc.
+        return (two >= 0x40 && two <= 0x4f) || (two >= 0x90 && two <= 0x9f) || (two >= 0xc8 && two <= 0xcf) ||
+               two == 0xa2 || two == 0xa3 || two == 0xa4 || two == 0xa5 || two == 0xab || two == 0xac || two == 0xad ||
+               two == 0xaf || two == 0xb0 || two == 0xb1 || two == 0xb3 || two == 0xb6 || two == 0xb7 || two == 0xba ||
+               two == 0xbb || two == 0xbc || two == 0xbd || two == 0xbe || two == 0xbf || two == 0xc0 || two == 0xc1 ||
+               two == 0xc7;
+    }
+    switch (op) {
+    case 0x07: // POP ES, SS, DS
+    case 0x17:
+    case 0x1f:
+    case 0x8e: // MOV Sreg
+    case 0xc4: // LES, LDS
+    case 0xc5:
+    case 0x9a: // CALL far
+    case 0x9d: // POPF
+    case 0xc2: // RET
+    case 0xc3:
+    case 0xca:
+    case 0xcb:
+    case 0xcc: // INT3, INT, INTO, IRET
+    case 0xcd:
+    case 0xce:
+    case 0xcf:
+    case 0xea: // JMP far
+    case 0xf4: // HLT
+    case 0xfa: // CLI, STI
+    case 0xfb:
+    case 0x6c: // INS, OUTS
+    case 0x6d:
+    case 0x6e:
+    case 0x6f:
+        return false;
+    default:
+        break;
+    }
+    if ((op >= 0x70 && op <= 0x7f) || (op >= 0xe0 && op <= 0xef)) // Jcc, LOOP, JCXZ, IN, OUT, CALL, JMP
+        return false;
+    if (op == 0xff) // CALL and JMP, near and far, through r/m
+        return ((p[i + 1] >> 3) & 7) < 2 || ((p[i + 1] >> 3) & 7) == 6;
+    return true;
+}
+
+} // namespace
+
 void Cpu::decode(Cached &e, uint32_t at) {
     using O = CachedOps;
     using Handler = Cached::Handler;
@@ -1257,11 +1319,27 @@ void Cpu::decode(Cached &e, uint32_t at) {
         e.run = &O::legacy;
         e.length = uint8_t(i);
     };
+    // From its bytes, each time: its block going on after it where that's
+    // safe (goesStraightOn), its length the disassembler's; else ending it.
+    auto fromBytes = [&] {
+        e = Cached{};
+        e.run = &O::legacy;
+        e.ends = true;
+        if (!goesStraightOn(p))
+            return;
+        const Instruction d = disassemble(p, 16, at);
+        if (!d.valid || d.size <= 0 || d.size > 15 || d.hasTarget)
+            return;
+        e.length = uint8_t(d.size);
+        e.ends = false;
+    };
     const bool simd = op == 0x0f && Cpu::simdOpcode(p[i]);
     if (rep && !simd) {
         if (op >= 0xa4 && op <= 0xaf) // REP string operations
             straight();
-        return; // else from the bytes
+        else
+            fromBytes();
+        return;
     }
     switch (op) { // other prefixes: from the bytes
     case 0x26:
@@ -1275,6 +1353,7 @@ void Cpu::decode(Cached &e, uint32_t at) {
     case 0xf0:
     case 0xf2:
     case 0xf3:
+        fromBytes();
         return;
     default:
         break;
@@ -1762,10 +1841,8 @@ void Cpu::decode(Cached &e, uint32_t at) {
         straight();
         return;
     }
-    if (!run || (o16 && !sized)) { // from its bytes, each time, and the block ends with it
-        e = Cached{};
-        e.run = &O::legacy;
-        e.ends = true;
+    if (!run || (o16 && !sized)) {
+        fromBytes();
         return;
     }
     e.run = run;

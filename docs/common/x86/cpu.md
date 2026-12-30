@@ -304,11 +304,24 @@ arithmetic on floats natively, which brings the JIT's to about 0.20 s
 ([jit.md](jit.md#what-reluva-supports)).
 
 They also cover the FS and operand-size (66) prefixes. Everything else
-runs from its bytes as before (`Cpu::execute`). Those that can't go
-elsewhere and whose length is plain (the other x87 instructions, NOT,
-NEG, MUL, DIV and IDIV, REP string operations) do so without ending their
-block. RDTSC ends its block, as it reads the instruction count
-(`Cpu::timeStamp`, unless a host counts by the clock: [windows.md](windows.md#the-processor)).
+runs from its bytes as before (`Cpu::execute`), most of it without
+ending its block: the other x87 instructions, NOT, NEG, MUL, DIV and
+IDIV, REP string operations, and, their length the disassembler's
+([disasm.md](disasm.md)), the 0F instructions with no handler of their
+own (CMOVcc, BT and its kin, SHLD and SHRD, BSF and BSR, BSWAP, XADD,
+CMPXCHG and CMPXCHG8B, CPUID) and those with other prefixes (CS, DS, ES,
+SS and GS overrides, 67, LOCK, a REP on something else), which the
+interpreter heeds each time. Their block ends with them where the
+instruction may go elsewhere (jumps, calls, returns, `INT n`, `IRET`,
+far ones), change a segment register (`MOV` and `POP` to one, `LDS`,
+`LES`), read the instruction count (RDTSC: `Cpu::timeStamp`, unless a
+host counts by the clock: [windows.md](windows.md#the-processor)), or
+touch what decides when the DOS machine's interrupts come (`CLI`, `STI`,
+`POPF`, `HLT`, `IN`, `OUT`, `INS`, `OUTS`), and for the rest of the 0F
+map and anything the disassembler doesn't know *(from the code)*. A
+prefix's segment needs no base of zero for this: the instruction is run
+from its bytes, and a block whose segment bases aren't zero is
+interpreted in any case ([DOS programs](#dos-programs)).
 
 The processor's memory is one block from the system, `Cpu::Memory`: a
 `std::vector` with `PageAllocator`, which takes it from `mmap` or

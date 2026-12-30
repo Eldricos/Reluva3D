@@ -96,29 +96,33 @@ void testPaths() {
 // Instructions the cache runs from their bytes, by opcode: those ending
 // their block and those it goes on after, with the JIT and without.
 void testFromBytes() {
-    // mov eax, 0x12345678; bswap eax; neg eax; neg eax; fld1; fsqrt; fstp st(0);
-    // mov esi, 0x3000; mov edi, 0x3100; mov ecx, 4; rep movsb; ret
-    const std::vector<uint8_t> code = {0xb8, 0x78, 0x56, 0x34, 0x12, 0x0f, 0xc8, 0xf7, 0xd8, 0xf7, 0xd8, 0xd9,
-                                       0xe8, 0xd9, 0xfa, 0xdd, 0xd8, 0xbe, 0,    0x30, 0,    0,    0xbf, 0,
+    // mov eax, 0x12345678; bswap eax; pushfd; popfd; neg eax; neg eax; fld1;
+    // fsqrt; fstp st(0); mov esi, 0x3000; mov edi, 0x3100; mov ecx, 4;
+    // rep movsb; ret
+    const std::vector<uint8_t> code = {0xb8, 0x78, 0x56, 0x34, 0x12, 0x0f, 0xc8, 0x9c, 0x9d, 0xf7, 0xd8, 0xf7, 0xd8,
+                                       0xd9, 0xe8, 0xd9, 0xfa, 0xdd, 0xd8, 0xbe, 0,    0x30, 0,    0,    0xbf, 0,
                                        0x31, 0,    0,    0xb9, 4,    0,    0,    0,    0xf3, 0xa4, 0xc3};
     for (Path path : {Path::kLooped, Path::kJitted}) {
         Machine m(path);
         for (int i = 0; i < 3; ++i) // the third time through native code, where there's a JIT
             CHECK(m.run(code) == 0x78563412);
         const auto c = m.cpu.counts();
-        CHECK(c.executed == 3 * 12);
-        CHECK(c.fromBytes == 3 * 5 && c.fromBytesEnding == 3);
+        CHECK(c.executed == 3 * 14);
+        CHECK(c.fromBytes == 3 * 7 && c.fromBytesEnding == 3);
         const auto *bswap = opcode(c, "0f c8");
+        const auto *popf = opcode(c, "9d");
         const auto *neg = opcode(c, "f7 /3");
         const auto *fsqrt = opcode(c, "d9 fa");
         const auto *rep = opcode(c, "f3 a4");
-        CHECK(bswap && bswap->runs == 3 && bswap->ending == 3);
+        // BSWAP's block goes on after it; POPFD's ends, as it may set IF.
+        CHECK(bswap && bswap->runs == 3 && bswap->ending == 0);
+        CHECK(popf && popf->runs == 3 && popf->ending == 3);
         CHECK(neg && neg->runs == 6 && neg->ending == 0);
         CHECK(fsqrt && fsqrt->runs == 3 && fsqrt->ending == 0);
         CHECK(rep && rep->runs == 3 && rep->ending == 0);
         // The most run first, then by their bytes.
-        CHECK(c.opcodes.size() == 4 && c.opcodes[0].bytes == "f7 /3" && c.opcodes[1].bytes == "d9 fa");
-        // Made once: BSWAP's and the rest's.
+        CHECK(c.opcodes.size() == 6 && c.opcodes[0].bytes == "f7 /3");
+        // Made once: POPFD's and the rest's.
         CHECK(c.blocksByFromBytes == 1 && c.blocksByJump == 1);
         if (path == Path::kJitted && x86::Jit::supported())
             CHECK(c.jitted > 0 && c.blocksCompiled == 2);
