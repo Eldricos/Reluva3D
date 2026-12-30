@@ -134,6 +134,7 @@ public:
         std::vector<std::string> items;
         bool destroyed = false;
         bool open = false;
+        bool locked = false;
     };
     /** A module as it was left: its own objects, the module's and its GIT's, in load()'s order. */
     struct ModuleState {
@@ -148,6 +149,14 @@ public:
     void restoreModule(const ModuleState &state);
     /** Marks a door opened, as the area opens it. */
     void setOpen(ObjectId door);
+    /** A change scripts made to a door, for the area to show. */
+    struct DoorChange {
+        enum class Kind { kOpen, kClose, kLock, kUnlock };
+        ObjectId door = kInvalidObject;
+        Kind kind = Kind::kOpen;
+    };
+    /** The doors' changes since last asked, in the order made; cleared. */
+    std::vector<DoorChange> takeDoorChanges() { return std::exchange(_doorChanges, {}); }
     /** What the game keeps from one module to the next. */
     struct Kept {
         std::map<std::string, int32_t> globals; ///< By name in lower case
@@ -292,6 +301,7 @@ private:
     BlueprintReader _blueprints;
     std::vector<std::string> _inventory;
     std::map<int, std::string> _equipped;
+    std::vector<DoorChange> _doorChanges;
     std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
     std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
     std::vector<std::pair<int, ObjectId>> _party;             // besides the player

@@ -236,6 +236,10 @@ public:
     bool openDoor(int door, bool evenLocked = false);
     /** Shows a door already open, its opening not played: one its module was left with open. */
     void setOpened(int door);
+    /** Closes an open door, as a script does; false if it isn't open. */
+    bool closeDoor(int door);
+    /** Locks or unlocks a door. */
+    void setLocked(int door, bool locked);
     /**
      * Has a placeable go to rest in `animation`, a name of animations.2da's
      * placeable rows such as "open" or "close", playing the change between
@@ -326,6 +330,8 @@ private:
         std::vector<Obstacle> opened;
         int opening = -1;
         int openedPose = -1;
+        int closing = -1;
+        int closedPose = -1;
         float time = 0;
     };
     std::vector<DoorState> _doorStates;

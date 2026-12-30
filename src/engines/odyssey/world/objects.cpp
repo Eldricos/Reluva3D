@@ -52,6 +52,10 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.hasInventory = from.getInt("HasInventory") != 0;
     if (from.find("Useable"))
         out.useable = from.getInt("Useable") != 0;
+    if (from.find("Locked"))
+        out.locked = from.getInt("Locked") != 0;
+    if (from.find("OpenState"))
+        out.openState = from.getInt("OpenState") != 0;
     if (from.find("ItemList")) {
         out.items.clear();
         for (const GFFStruct &item : from.getList("ItemList"))

@@ -92,8 +92,17 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
   (`GivePlotXP`, not written yet).
 - `AreaPlay::openDoor` opens every door of a tag, locked or not, with
   its sound and `OnOpen`, as a plot's conversation or fight would; the
-  render tool's `open:<tag>` step calls it. The world's own door isn't
-  marked open or unlocked yet.
+  render tool's `open:<tag>` step calls it, and the world's door is
+  marked open.
+- The world keeps each door's `Locked`, and starts it open by its
+  `OpenState`, as the area does. `SetLocked` locks or unlocks it, and
+  `GetLocked` gives it; `ActionOpenDoor` and `ActionCloseDoor`, queued
+  on whoever, open or close it when their turn comes, at once rather
+  than walking to it first *(guessed)*. The area takes each change as
+  it's made: a locked door won't open to a click, and a closing one
+  plays `closing1`, then holds `closed`, as their names say
+  *(inferred)*.
+  A door's lock is kept with its module as it's left.
 - A door to another module, once open, ends the area: the game shows
   that module's loading screen, then plays it with the player at the
   waypoint tagged `LinkedTo`, else the door, on the ground there, facing
@@ -109,7 +118,10 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
 
 - **Sources:** `swkotor.exe` read as a file (0x57e9bf, 0x67fd83); the
   game's files above.
-- **How it was checked:** the game-files test's `enter` step runs to the
+- **How it was checked:** `odyssey.unit.scripts`' "world doors" case
+  unlocks a door locked and open by `SetLocked` and closes it by its
+  queued `ActionCloseDoor`, each change given once. The game-files
+  test's `enter` step runs to the
   bunk room's door, clicks it and runs through; drawn with
   `reluva-tool odyssey mainmenu ... key hold:d:400 click:520,260 ms:2500`
   and looked at, the door opened and Trask beyond it, then the player run

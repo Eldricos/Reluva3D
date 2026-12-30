@@ -227,9 +227,13 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
     if (returning)
         _world->restoreModule(kept->second);
     _world->start(returning);
-    for (size_t i = 0; returning && i < _doorIds.size(); ++i)
-        if (const GameObject *o = _world->find(_doorIds[i]); o && o->open)
-            _area->setOpened(int(i));
+    for (size_t i = 0; _area && i < _doorIds.size(); ++i)
+        if (const GameObject *o = _world->find(_doorIds[i])) {
+            if (returning && o->open)
+                _area->setOpened(int(i));
+            _area->setLocked(int(i), o->info.locked);
+        }
+    _world->takeDoorChanges();
     if (_area)
         spawnFollowers();
 }
@@ -579,6 +583,7 @@ void AreaPlay::update(float seconds) {
                 _tutorialsWaiting.push_back(row);
         showTutorials();
         removeDestroyed();
+        showDoorChanges();
     }
     follow(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
@@ -885,6 +890,23 @@ bool AreaPlay::openMenu(MenuPage page) {
     }
     _menu = std::move(menu);
     return true;
+}
+
+// The world's door, by its index among the area's, as they're matched.
+void AreaPlay::showDoorChanges() {
+    using Kind = World::DoorChange::Kind;
+    for (const World::DoorChange &change : _world->takeDoorChanges()) {
+        const auto at = std::find(_doorIds.begin(), _doorIds.end(), change.door);
+        if (at == _doorIds.end())
+            continue;
+        const int door = int(at - _doorIds.begin());
+        if (change.kind == Kind::kOpen)
+            _area->openDoor(door, true);
+        else if (change.kind == Kind::kClose)
+            _area->closeDoor(door);
+        else
+            _area->setLocked(door, change.kind == Kind::kLock);
+    }
 }
 
 EquipmentView AreaPlay::equipmentView() const {

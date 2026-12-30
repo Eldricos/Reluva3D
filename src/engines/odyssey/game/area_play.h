@@ -199,6 +199,7 @@ private:
     std::vector<int> _down; // the controls' key codes held
     gfx::Vec3 _feet{};
     void equip();
+    void showDoorChanges();
     void dress();
     int _playerAppearance = -1;           // appearance.2da's row
     std::vector<Area::Placed> _player{1}; // drawn with the area's creatures; then the followers

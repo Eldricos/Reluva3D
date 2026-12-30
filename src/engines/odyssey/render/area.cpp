@@ -502,6 +502,8 @@ void Area::loadObjects() {
         state.opened = obstacles(modelName + "1", kDWKType, placed->place);
         state.opening = placed->model->findAnimation("opening1");
         state.openedPose = placed->model->findAnimation("opened1");
+        state.closing = placed->model->findAnimation("closing1");
+        state.closedPose = placed->model->findAnimation("closed");
         if (door.open) {
             _placed.back().animation = state.openedPose;
             _placed.back().animationTime = 0;
@@ -780,6 +782,24 @@ bool Area::openDoor(int door, bool evenLocked) {
     return true;
 }
 
+bool Area::closeDoor(int door) {
+    if (door < 0 || size_t(door) >= _doors.size() || !_doors[size_t(door)].open)
+        return false;
+    Door &d = _doors[size_t(door)];
+    DoorState &s = _doorStates[size_t(door)];
+    d.open = false;
+    s.time = 0;
+    Placed &p = _placed[d.placed];
+    p.animation = s.closing >= 0 ? s.closing : s.closedPose;
+    p.animationTime = 0;
+    return true;
+}
+
+void Area::setLocked(int door, bool locked) {
+    if (door >= 0 && size_t(door) < _doors.size())
+        _doors[size_t(door)].locked = locked;
+}
+
 bool Area::readPathPoints(GFF &out) {
     return readGFF(_area, resourceTypeOf("pth"), out);
 }
@@ -870,19 +890,22 @@ std::string Area::placeableRest(int placeable) const {
     return _placeableStates[size_t(placeable)].rest;
 }
 
-// A door plays `opening1` once, then holds `opened1` (inferred: by their
-// names; `opened1` is a pose of no length).
+// A door plays `opening1` once, then holds `opened1`, and closing plays
+// `closing1`, then holds `closed` (inferred: by their names; `opened1`
+// and `closed` are poses of no length).
 void Area::update(float seconds) {
     for (size_t i = 0; i < _doors.size(); ++i) {
         DoorState &s = _doorStates[i];
         Placed &p = _placed[_doors[i].placed];
-        if (!_doors[i].open || s.opening < 0 || p.animation != s.opening)
+        const int playing = _doors[i].open ? s.opening : s.closing;
+        const int after = _doors[i].open ? s.openedPose : s.closedPose;
+        if (playing < 0 || p.animation != playing)
             continue;
         s.time += seconds;
-        const float length = p.model->animations()[size_t(s.opening)].animation->length;
+        const float length = p.model->animations()[size_t(playing)].animation->length;
         if (s.time >= length) {
-            p.animation = s.openedPose >= 0 ? s.openedPose : s.opening;
-            p.animationTime = s.openedPose >= 0 ? 0 : length;
+            p.animation = after >= 0 ? after : playing;
+            p.animationTime = after >= 0 ? 0 : length;
         } else {
             p.animationTime = s.time;
         }

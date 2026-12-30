@@ -892,6 +892,56 @@ void testTutorialRoutines() {
     CHECK(!world.tutorialsEnabled() && !world.kept().tutorialsEnabled);
 }
 
+// A door locked and open in its template: unlocked by SetLocked, and
+// closed by its queued ActionCloseDoor once the world goes on, each given
+// to the area once; closing a shut door gives nothing.
+void testDoorRoutines() {
+    NWScript routines;
+    CHECK(!routines.parse("void SetLocked(object oTarget, int bLocked);\n"
+                          "int GetLocked(object oTarget);\n"
+                          "void ActionCloseDoor(object oDoor);\n"));
+    Code c;
+    constInt(c, 0);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 0, 2);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 2, 1);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF git("GIT ");
+    git.root().addList("Door List").emplace_back(8).addResRef("TemplateResRef", "end_door02");
+    GFF utd("UTD ");
+    utd.root().addString("Tag", "end_door02");
+    utd.root().addByte("Locked", 1);
+    utd.root().addByte("OpenState", 1);
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), git, [&](const std::string &, uint16_t, GFF &out) {
+        out = utd;
+        return true;
+    }));
+    world.load(objects);
+    world.addPlayer({0, 0, 0}, {1, 0, 0});
+    const WorldObject *door = objects.findTag("end_door02");
+    CHECK(door && door->locked && door->openState);
+    const ObjectId id = door ? door->id : kInvalidObject;
+    CHECK(world.find(id) && world.find(id)->open && world.find(id)->info.locked);
+    CHECK(world.runScript("unlock", id));
+    using Kind = World::DoorChange::Kind;
+    std::vector<World::DoorChange> changes = world.takeDoorChanges();
+    CHECK(changes.size() == 1 && changes[0].door == id && changes[0].kind == Kind::kUnlock);
+    CHECK(!world.find(id)->info.locked);
+    world.advance(0.5f);
+    changes = world.takeDoorChanges();
+    CHECK(changes.size() == 1 && changes[0].kind == Kind::kClose && !world.find(id)->open);
+    CHECK(world.runScript("unlock", id));
+    world.advance(0.5f);
+    CHECK(world.takeDoorChanges().empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -911,6 +961,7 @@ static const reluva::test::Suite
                {"world party", [](const std::filesystem::path &) { testParty(); }},
                {"world containers and equipment", [](const std::filesystem::path &) { testContainer(); }},
                {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
+               {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
                {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
                {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},
            });

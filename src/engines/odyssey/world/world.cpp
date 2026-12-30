@@ -76,9 +76,11 @@ void World::load(const ModuleObjects &objects) {
     _party.clear();
     _partySelection.reset();
     _tutorials.clear();
+    _doorChanges.clear();
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
+        o->open = w.openState;
         _objects.push_back(std::move(o));
     }
     _own = _objects.size();
@@ -209,6 +211,7 @@ World::ModuleState World::moduleState() const {
         k.items = o.info.items;
         k.destroyed = o.destroyed;
         k.open = o.open;
+        k.locked = o.info.locked;
     }
     return state;
 }
@@ -222,6 +225,7 @@ void World::restoreModule(const ModuleState &state) {
         o.info.items = k.items;
         o.destroyed = k.destroyed;
         o.open = k.open;
+        o.info.locked = k.locked;
     }
 }
 
@@ -424,10 +428,11 @@ void World::settle() {
     _log.push_back("still busy after " + std::to_string(kSettleRounds) + " rounds");
 }
 
-// ActionDoCommand's code runs at once; any other action, not written yet,
-// is counted and taken a tick: so a script that queues an animation and
-// then itself again, as the welding droids' do, goes round once a tick
-// rather than for ever.
+// ActionDoCommand's code runs at once, and a door's opening and closing
+// are given to the area at once (guessed: as the doer stands by it); any
+// other action, not written yet, is counted and taken a tick: so a script
+// that queues an animation and then itself again, as the welding droids'
+// do, goes round once a tick rather than for ever.
 void World::runFirstAction(GameObject &o) {
     QueuedAction a = std::move(o.actions.front());
     o.actions.pop_front();
@@ -437,6 +442,16 @@ void World::runFirstAction(GameObject &o) {
         return;
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
+    const bool opens = r && r->name == "ActionOpenDoor";
+    if (opens || (r && r->name == "ActionCloseDoor")) {
+        const ObjectId id = a.arguments.empty() ? kInvalidObject : ObjectId(a.arguments[0].value.integer);
+        if (GameObject *door = find(id); door && door->info.kind == ObjectKind::kDoor && door->open != opens) {
+            door->open = opens;
+            _doorChanges.push_back({id, opens ? DoorChange::Kind::kOpen : DoorChange::Kind::kClose});
+            _log.push_back(std::string("door: ") + door->info.tag + (opens ? " opened" : " closed"));
+        }
+        return;
+    }
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
 }

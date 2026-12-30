@@ -96,7 +96,8 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   started so too, with the player where the IFO puts them, and time
   passes for it as the game runs; the player's place follows them as
   they move, crossing triggers ([triggers.md](triggers.md)). A door
-  opened runs its `OnOpen` ([doors.md](doors.md)).
+  opened runs its `OnOpen` ([doors.md](doors.md)), and the doors'
+  locks, opening and closing by scripts show in the area.
 - `reluva-tool odyssey startup <game folder> <module> [seconds]` starts a
   module that way, lets the seconds pass, and lists each script run,
   each fault, and each routine not written with its count. The Endar

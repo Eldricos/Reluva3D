@@ -366,7 +366,9 @@ area to begin with.
    ([moving.md](systems/moving.md#path-points)); the map, opened from the
    interface, with its notes, and the inventory
    ([menus.md](systems/menus.md)); the equipment, the footlocker's
-   clothing put on and worn ([equipment.md](systems/equipment.md)); the
+   clothing put on and worn ([equipment.md](systems/equipment.md)); doors
+   locked, unlocked, opened and closed by scripts
+   ([doors.md](systems/doors.md)); the
    placeables' rests, and a container's lid lifting as it's used
    ([placeables.md](systems/placeables.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions

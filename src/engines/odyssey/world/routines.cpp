@@ -447,6 +447,21 @@ struct Routines {
         if (GameObject *o = object(w, c, 1))
             o->commandable = c.intArgument(0) != 0;
     }
+    // Locks: a door's or placeable's, shown by the area for a door.
+    static void setLocked(World &w, ScriptCall &c) {
+        GameObject *o = object(w, c, 0);
+        const bool lock = c.intArgument(1) != 0;
+        if (!o || o->info.locked == lock)
+            return;
+        o->info.locked = lock;
+        if (o->info.kind == ObjectKind::kDoor)
+            w._doorChanges.push_back(
+                {o->info.id, lock ? World::DoorChange::Kind::kLock : World::DoorChange::Kind::kUnlock});
+    }
+    static void getLocked(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->info.locked);
+    }
     static void getCommandable(World &w, ScriptCall &c) {
         const GameObject *o = object(w, c, 0);
         c.returnInt(o && o->commandable);
@@ -589,6 +604,8 @@ struct Routines {
         {"SetGlobalNumber", setGlobalNumber},
         {"GetLocalBoolean", getLocalBoolean},
         {"SetLocalBoolean", setLocalBoolean},
+        {"SetLocked", setLocked},
+        {"GetLocked", getLocked},
         {"GetLocalNumber", getLocalNumber},
         {"SetLocalNumber", setLocalNumber},
     };

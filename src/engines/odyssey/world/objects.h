@@ -66,6 +66,9 @@ struct WorldObject {
     /** A placeable's HasInventory and Useable. */
     bool hasInventory = false;
     bool useable = false;
+    /** A door's or placeable's Locked, and a door's OpenState set. */
+    bool locked = false;
+    bool openState = false;
     /** A trigger's or encounter's outline, from its position. */
     std::vector<std::array<float, 3>> geometry;
 
