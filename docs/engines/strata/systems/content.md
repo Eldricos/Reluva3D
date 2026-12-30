@@ -43,7 +43,11 @@ A project's PNG, TGA or BMP in `textures/` is a texture by its file's
 name, in capitals. Its sides are made powers of two, as the renderer
 wraps textures by masks, and a picture 512 or more wide and more than 64
 high is a sky. Pixels less than half opaque are see-through, for grates.
-Up to 4096 pixels a side.
+Up to 4096 pixels a side. A picture in place of a built-in texture keeps
+its number, so maps naming it show the picture; in place of a moving one
+(`WATER`, `SLIME`, `LAVA`) it stands still, as a project's texture is one
+picture. One that can't be read, or is over 4096 pixels a side, is left
+out with a warning, and the built-in stays.
 
 ### Sprites
 

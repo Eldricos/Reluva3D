@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# reluva-tool's Strata commands that draw pictures (plan, sprites and tour),
-# run on the demo as ctest runs this script (cmake -P), as registered in
-# src/engines/strata/CMakeLists.txt: what each writes, the size of its
-# pictures, and what each refuses. The tests binary doesn't hold the tool's
+# reluva-tool's Strata commands (new, render, check, plan, sprites and
+# tour), run on the demo as ctest runs this script (cmake -P), as
+# registered in src/engines/strata/CMakeLists.txt: what each writes, the
+# size of its pictures, and what each refuses, by its exit code: 0 done, 1
+# what it was given was wrong or failed (no such map, a check's errors), 2
+# its arguments wrong. The tests binary doesn't hold the tool's
 # commands, so they're run as the tool. render's arguments are read by
 # readRenderArguments, which strata.unit.maps tests.
 #
@@ -92,3 +94,37 @@ foreach(name 1-title 2-skill 3-start 4-walk 5-automap 6-menu 7-firing 8-editor 9
     want("${name}.png's height" ${h} 800)
 endforeach()
 run(2 tour project)
+
+# new: the demo project, or one room; nothing without a folder.
+run(2 new)
+run(0 new empty empty)
+if(NOT EXISTS "${OUT}/empty/strata.ini" OR NOT EXISTS "${OUT}/empty/maps/map01.smap")
+    message(FATAL_ERROR "new empty didn't make a project")
+endif()
+
+# render: the map from its player start at 640 by 400, or from a place given at a size given.
+run(0 render demo map01 render.png)
+png_size("${OUT}/render.png" w h)
+want("render.png's width" ${w} 640)
+want("render.png's height" ${h} 400)
+run(0 render demo map01 small.png 0 0 41 0 0 64 40)
+png_size("${OUT}/small.png" w h)
+want("small.png's width" ${w} 64)
+want("small.png's height" ${h} 40)
+run(2 render demo map01)
+run(2 render demo map01 bad.png 0 0 41 0 5)
+run(2 render demo map01 bad.png 0 0 41 0 0 0 40)
+run(1 render demo nomap bad.png)
+run(1 render nowhere map01 bad.png)
+if(EXISTS "${OUT}/bad.png")
+    message(FATAL_ERROR "render wrote a picture it refused")
+endif()
+
+# check: the demo, and the projects new made, have no errors; one whose map is damaged, or that isn't there, has.
+run(0 check demo)
+run(0 check project)
+run(0 check empty)
+run(2 check)
+run(1 check nowhere)
+file(WRITE "${OUT}/empty/maps/map01.smap" "strata-map 1\nvertex 0\n")
+run(1 check empty)

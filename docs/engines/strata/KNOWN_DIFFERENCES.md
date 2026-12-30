@@ -38,6 +38,8 @@ What games of the kind had that Strata doesn't:
   from its own seeded state, so recordings could be added; the saved
   game test shows a loaded world goes on as the one saved
   ([TESTING.md](TESTING.md#unit-tests)).
+- **A project's textures don't move:** each is one picture, so one in
+  place of `WATER`, `SLIME` or `LAVA` stands still.
 - **No sloped floors, and no rooms over rooms.** A place on a map is in
   one sector, with one floor and one ceiling.
 - **No swimming:** water and slime are floors that can hurt.
