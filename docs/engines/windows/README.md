@@ -35,7 +35,10 @@ game as on Windows. Losing the window's focus pauses the program, and
 closing the window asks first. *Game Options* has the machine the game
 is told it runs on: its processor, clock, release of Windows and memory
 ([processor profiles](../../common/x86/cpu-profiles.md)). With none
-chosen, it gets its record's release of Windows.
+chosen, it gets its record's release of Windows. *Graphics* has
+*Texture Filtering* and *Texture Detail* (`texture_filtering`,
+`lod_bias`), for the game's mipmapped Direct3D and OpenGL textures
+([directx.md](../../common/x86/directx.md#texture-detail)).
 
 ## How it runs
 
@@ -82,7 +85,8 @@ writes. `-memory` gives the program's memory in MB and `-natives` the
 room for native functions, as a record's `memoryMb` and `natives` do.
 `-own-functions` runs the program's own functions where the record
 names some to [replace](../../common/x86/replaced-functions.md), to
-compare. With `RELUVA_COUNT=1` the run ends with the
+compare. `-set key=value,...` gives the player's settings it takes: the
+Graphics page's `texture_filtering` and `lod_bias`. With `RELUVA_COUNT=1` the run ends with the
 [counts](../../common/x86/cpu.md#counting-where-the-instructions-go),
 their samples naming the stretches of code it runs most: where to look
 for one to replace.

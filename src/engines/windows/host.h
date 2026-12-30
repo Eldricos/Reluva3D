@@ -4,11 +4,13 @@
 #pragma once
 
 #include "common/types.h"
+#include "emulation/x86/directx/directx.h"
 #include "emulation/x86/hosted_program.h"
 #include "engines/hosted_machine.h"
 #include "engines/windows/records.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
 
 namespace reluva::audio {
@@ -35,6 +37,7 @@ struct HostSetup {
     uint32_t exitListCall = 0;                               // GameRecord's
     std::vector<x86::FunctionReplacement> replacedFunctions; // GameRecord's; none, for a developer's comparison
     HostedMachine machine;                                   // what the player's settings ask of it
+    x86::DirectX::TextureDetail textures;                    // the Graphics page's, the same
     audio::Mixer *mixer = nullptr;                           // where its sound goes; none, unheard
 };
 
@@ -46,6 +49,9 @@ HostSetup setupFor(const GameRecord &record, std::filesystem::path game, std::fi
  * HostedProgram::start's body, on the program's thread.
  */
 Error runHosted(x86::HostedProgram &runner, const HostSetup &setup);
+
+/** The Graphics page's texture rows among `settings`, for DirectX::textureDetail. */
+x86::DirectX::TextureDetail textureDetail(const std::map<std::string, std::string> &settings);
 
 /** The runner's options a game's program is played with. */
 x86::HostedProgram::Options runnerOptions();

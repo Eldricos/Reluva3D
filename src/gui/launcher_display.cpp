@@ -53,7 +53,7 @@ std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilit
                         "at 2x2, 16 at 4x4. Large pictures take fewer.",
                         true,
                         {{"", "Off"}, {"2", "2x2"}, {"3", "3x3"}, {"4", "4x4"}}});
-    if (!capabilities.textureQuality)
+    if (!capabilities.textureQuality && !capabilities.textureDetail)
         return rows;
     rows.push_back({settings::kTextureFiltering,
                     "Texture Filtering",
@@ -62,12 +62,13 @@ std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilit
                     "sharp stay sharp.",
                     true,
                     {{"", "As the Game"}, {"trilinear", "Trilinear"}}});
-    rows.push_back({settings::kAnisotropy,
-                    "Anisotropic Filtering",
-                    "The 3D's mipmapped textures kept sharp when seen at a slant, up to this many samples; Off "
-                    "for none, even where the game asks.",
-                    true,
-                    {{"", "As the Game"}, {"off", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}, {"16", "16x"}}});
+    if (capabilities.textureQuality)
+        rows.push_back({settings::kAnisotropy,
+                        "Anisotropic Filtering",
+                        "The 3D's mipmapped textures kept sharp when seen at a slant, up to this many samples; Off "
+                        "for none, even where the game asks.",
+                        true,
+                        {{"", "As the Game"}, {"off", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}, {"16", "16x"}}});
     rows.push_back({settings::kLodBias,
                     "Texture Detail",
                     "The 3D's mipmapped textures drawn from a larger size than the game's (sharper, and they may "

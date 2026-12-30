@@ -132,6 +132,7 @@ private:
     struct TextureSlot {
         std::vector<uint64_t> versions;
         std::vector<std::array<uint32_t, 4>> levels; // base, key base, width, height
+        uint32_t table = 0;                          // where their count is, then those four words of each
     };
     // A block of memory kept on the GPU, a surface's pixels: where it is
     // and its layout, its copy there, and its words as the two last agreed

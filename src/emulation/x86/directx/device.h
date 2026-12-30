@@ -297,11 +297,16 @@ struct Draw {
     struct Raster {
         float lod[8]{}; // the mip level each stage samples
         Sampler samplers[8];
+        // With DirectX::TextureDetail::trilinear, the next smaller level,
+        // and how much of it is blended in (out of 256; 0 none).
+        Sampler coarser[8];
+        int blend[8]{};
         int band = 0;
         int bands = 1;
     };
 
     PixelConfig cfg;
+    DirectX::TextureDetail detail;
     int stages = 0; // texture stages in use
     const DecodedTexture *bound[8]{};
     std::shared_ptr<const PixelProgram> program; // in place of the texture stages

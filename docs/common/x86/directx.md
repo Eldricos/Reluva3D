@@ -700,6 +700,44 @@ Deviations from the software rasterizer:
   reads it, so the process's memory (and a fixed-clock run's state hash)
   differs from the software rasterizer's, with the same frames.
 
+### Texture detail
+
+`DirectX::textureDetail` is the player's say over mipmapped textures,
+for Direct3D and OpenGL alike: each draw takes it as it's made
+(`Draw::detail`). At its defaults (no bias, no trilinear) every texture
+is drawn as before. The windows engine sets it from the Graphics page's
+*Texture Filtering* and *Texture Detail*
+([graphics-options.md](../graphics/graphics-options.md)).
+
+- **The bias** is added to a mipmapped texture's level (one with a mip
+  filter and more than one level) before the level is chosen, by the
+  game's own rule (POINT the level below, LINEAR the nearest). Whether
+  it's magnified or minified, and so which filter, is still the unbiased
+  level's. A texture without levels is never moved. The game's own
+  `MIPMAPLODBIAS` and `SetLOD` are still taken and not done.
+- **Trilinear** blends the two levels about the biased one, by how far
+  between them it is, as 8-bit weights like bilinear's; the colour key
+  is the nearer level's. It's for a mipmapped texture the game smooths
+  (a linear MINFILTER): one drawn by the nearest texel keeps its nearest
+  level, as on [the Graphics page's renderer](../graphics/graphics-options.md).
+  Not for cube textures. Past the smallest level, the smallest alone.
+- **Where the level comes from.** On the processor, one for a triangle,
+  as without it (`Draw::lodOf`), so a large triangle in perspective has
+  one blend all over it. On the GPU (`kGpu`), with trilinear, each pixel
+  takes its own: the rates of its coordinates across x and y, from their
+  planes over 1/w's (d(u) = (dU − u dq) / q), make the texels it covers
+  by the same measure as a triangle's, the area, and its level half
+  their log2. So a floor going into the distance goes through its
+  levels smoothly from near to far. A texture's levels are in texture
+  memory with a table of them (their count, then each one's place and
+  size), which the pixel reads. Each triangle's sampler words carry its
+  filter, the table and the bias; without trilinear, the triangle's own
+  level as before.
+- The measure is the area's, as for a triangle, not the longer of the
+  two directions as graphics cards' is: at a slant it takes a finer
+  level, sharper and more given to shimmer. Reluva's choice, kept
+  so that a flat-on triangle gets the same level both ways.
+
 ### Scenes for the GPU
 
 An engine whose game allows it can have Direct3D's triangles kept for
@@ -844,6 +882,24 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   refused, the back buffer's and a render target's types in `GetDesc`,
   an edge smoothed until MULTISAMPLEANTIALIAS goes off, and FLIP refused.
   With either request ignored, the tests fail.
+- **Texture detail** is Reluva's own, after the Graphics page's rows
+  for the renderer. `common.unit.direct3d8`'s *texture detail*, on one
+  thread and with the GPU: a texture of 4 levels at half its size draws
+  its second; a bias of 1 the third, of -1 the first; trilinear with
+  0.5 half of the second and the third (0x007f7f), with -0.25 three
+  quarters of the first's way to the second; a nearest-texel one and
+  one without a mip filter don't move. A floor whose far edge is four
+  times as far (its 1/w a quarter, so it's a quarter as wide) goes from
+  level 0 at the top through 1 to 2 with the GPU, each pixel its own;
+  on the processor one triangle is one colour from its top to near its
+  bottom. `common.unit.opengl`'s *textures* draw OpenGL's
+  `LINEAR_MIPMAP_NEAREST` with a bias and trilinear alike. With the
+  processor's blend or the GPU's own levels left out, they fail.
+  The UT2003 demo, played to its match with `-set
+  texture_filtering=trilinear`, set up 68.6 million texture stages, 95%
+  of them mipmapped and smoothed, and blended 58% *(seen, not traced)*;
+  its scenes, kept by the host's time, can't be compared with a run
+  without it pixel for pixel.
 - **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
   `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
   and Microsoft's published references: Direct3D 8's in Windows CE .NET

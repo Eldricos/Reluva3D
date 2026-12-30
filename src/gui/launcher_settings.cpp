@@ -1111,6 +1111,7 @@ void Launcher::drawSettingsWindow() {
                         const GraphicsCapabilities c = e->graphicsCapabilities(gameId);
                         graphicsFor.multisampling = graphicsFor.multisampling || c.multisampling;
                         graphicsFor.textureQuality = graphicsFor.textureQuality || c.textureQuality;
+                        graphicsFor.textureDetail = graphicsFor.textureDetail || c.textureDetail;
                     }
         const auto graphics = launcher_parts::graphicsSettings(graphicsFor);
         if (!graphics.empty() && beginPage("Graphics")) {

@@ -153,9 +153,10 @@ struct GraphicsCapabilities {
     bool renderScale = false;    ///< renderscale
     int defaultRenderScale = 1;  ///< what an unset renderscale draws at
     bool supersampling = false;  ///< supersampling
+    bool textureDetail = false;  ///< texture_filtering and lod_bias alone, for a rasterizer without anisotropy
 
     /** Whether the page has anything to show. */
-    bool any() const { return multisampling || textureQuality || renderScale || supersampling; }
+    bool any() const { return multisampling || textureQuality || renderScale || supersampling || textureDetail; }
 };
 
 /** A document that came with a game: its manual, a tutorial, a readme. */

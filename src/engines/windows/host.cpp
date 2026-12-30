@@ -8,6 +8,7 @@
 #include "engines/windows/host.h"
 
 #include "audio/mixer.h"
+#include "common/settings.h"
 #include "common/text.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/cpu.h"
@@ -81,6 +82,11 @@ Error guardExit(x86::Win32Process &process, x86::Cpu &cpu, uint32_t at) {
 }
 
 } // namespace
+
+x86::DirectX::TextureDetail textureDetail(const std::map<std::string, std::string> &settings) {
+    const GraphicsOptions g = settings::graphics(settings);
+    return {g.lodBias, g.trilinear};
+}
 
 x86::HostedProgram::Options runnerOptions() {
     x86::HostedProgram::Options o;
@@ -223,6 +229,7 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     if (setup.parts & kDirectShow)
         pc.directShowMixer = setup.mixer;
     x86::MediaLibraries media(process, pc);
+    media.directX().textureDetail = setup.textures;
     if (setup.parts & kPalettized)
         media.directX().offerPalettized();
     // Without a network: WSAStartup says there's none.

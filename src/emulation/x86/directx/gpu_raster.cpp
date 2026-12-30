@@ -64,9 +64,9 @@ enum PrimWord : uint32_t {
     kPRows = 2,
     kPSpans = 3,
     kPSampler = 4,
-    kSamplerWords = 5,
-    kPFlat = 44,
-    kPPlanes = 52,
+    kSamplerWords = 7, // a level's four words, its filter, the texture's levels' table and the level bias
+    kPFlat = kPSampler + 8 * kSamplerWords,
+    kPPlanes = kPFlat + 8,
     kValues = 26,                     // z, 1/w, 8 colours, two coordinates for each of 8 stages
     kPClear = kPPlanes + 3 * kValues, // a clear: what it fills (1 the target, 2 depth)
     kPClearColor,
@@ -664,6 +664,10 @@ const GpuRaster::TextureSlot &GpuRaster::textureSlot(const DecodedTexture &t) {
                 _texWords[keyBase + i / 32] |= 1u << (i % 32);
         slot.levels.push_back({base, keyBase, uint32_t(l.width), uint32_t(l.height)});
     }
+    slot.table = uint32_t(_texWords.size());
+    _texWords.push_back(uint32_t(slot.levels.size()));
+    for (const auto &l : slot.levels)
+        _texWords.insert(_texWords.end(), l.begin(), l.end());
     return slot;
 }
 
@@ -881,10 +885,14 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a0,
         const double texels = std::fabs(du1 * dv2 - du2 * dv1);
         if (texels > 0)
             lod = float(0.5 * maths::log2(texels / area));
+        // As Draw::prepareSamplers chooses, but for trilinear: each
+        // pixel's level, there, from the texture's table.
         const Draw::StageConfig &sc = d.cfg.stage[st];
+        const bool mipmapped = sc.mipFilter >= 2 && t->levels.size() > 1;
+        const float biased = mipmapped ? lod + d.detail.lodBias : lod;
         size_t level = 0;
-        if (sc.mipFilter >= 2 && lod > 0)
-            level = std::min(t->levels.size() - 1, size_t(sc.mipFilter == 3 ? std::lround(lod) : int(lod)));
+        if (sc.mipFilter >= 2 && biased > 0)
+            level = std::min(t->levels.size() - 1, size_t(sc.mipFilter == 3 ? std::lround(biased) : int(biased)));
         const TextureSlot &slot = textureSlot(*t);
         const auto &l = slot.levels[level];
         const uint32_t at = kPSampler + uint32_t(st) * kSamplerWords;
@@ -893,6 +901,11 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a0,
         w[at + 2] = l[2];
         w[at + 3] = l[3];
         w[at + 4] = (lod > 0 ? sc.minFilter : sc.magFilter) >= 2;
+        if (d.detail.trilinear && mipmapped && sc.minFilter >= 2) {
+            w[at + 4] |= 2u | (sc.magFilter >= 2 ? 4u : 0u);
+            w[at + 5] = slot.table;
+            w[at + 6] = bitsOf(d.detail.lodBias);
+        }
     }
     for (int k = 0; k < 8; ++k)
         w[kPFlat + uint32_t(k)] = bitsOf(attr[0][k] / a.w); // the first vertex's colours

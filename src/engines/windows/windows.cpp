@@ -33,6 +33,7 @@ public:
                                " aren't the release Reluva knows. Use Verify Game Files to see which.");
         HostSetup setup = setupFor(*record, _target.path, _target.savePath);
         setup.machine = hostedMachine(_target.settings);
+        setup.textures = textureDetail(_target.settings);
         // Without an audio device nothing is heard; the game still plays.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -167,6 +168,13 @@ public:
 
     // The machine the program is told of, as every engine hosting one offers.
     std::vector<GameOption> engineOptions() const override { return hostedMachineOptions(TimeStampCount::kByClock); }
+
+    // Direct3D's and OpenGL's mipmapped textures, on the processor's rasterizer.
+    GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const override {
+        GraphicsCapabilities c;
+        c.textureDetail = true;
+        return c;
+    }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;

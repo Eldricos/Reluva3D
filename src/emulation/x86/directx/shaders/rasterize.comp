@@ -51,16 +51,18 @@ const int cColorOp = 0, cColorArg1 = 1, cColorArg2 = 2, cAlphaOp = 3, cAlphaArg1
 const int cAddressU = 6, cAddressV = 7, cBorder = 8, cBump = 9, cLuminanceScale = 13, cLuminanceOffset = 14;
 const int cColorArg0 = 15, cAlphaArg0 = 16, cConstant = 17, cColorScale = 21, cAlphaScale = 22;
 // A triangle's words (gpu_raster.cpp, PrimWord).
-const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pSampler = 4, pSamplerWords = 5, pFlat = 44, pPlanes = 52;
+const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pSampler = 4, pSamplerWords = 7, pFlat = 60, pPlanes = 68;
 // A clear or a blit instead of a triangle: what it does (1 fills the target,
 // 2 the depth buffer, 4 copies its pixels), the target's value and depth's
 // (and, at pKeyLow, which of the depth's bits it fills);
 // a blit's pixels (in the batch, the rows of its rectangle), whether it's
 // keyed, its key's range and its width.
-const int pClear = 130, pClearColor = 131, pClearDepth = 132, pKeyLow = 133, pKeyHigh = 134, pBlitWidth = 135;
+const int pClear = 146, pClearColor = 147, pClearDepth = 148, pKeyLow = 149, pKeyHigh = 150, pBlitWidth = 151;
 const int kValues = 26; // z, 1/w, then 8 colours and two coordinates for each of 8 stages
-// Within a stage's sampler words.
-const int mBase = 0, mKeyBase = 1, mWidth = 2, mHeight = 3, mLinear = 4;
+// Within a stage's sampler words: the triangle's level, its filter (1
+// linear; 2 each pixel's own levels, blended, from the table, 4 linear
+// where it's magnified), the texture's levels' table and the level bias.
+const int mBase = 0, mKeyBase = 1, mWidth = 2, mHeight = 3, mLinear = 4, mTable = 5, mBias = 6;
 
 const uint kTarget565 = 1u, kTarget888 = 2u;
 
@@ -141,19 +143,33 @@ int address(int i, int size, uint mode, inout bool border) {
     return clamp(i, 0, size - 1);
 }
 
-uint texel(int st, int x, int y, inout bool keyed) {
-    int w = int(slot(st, mWidth));
-    int h = int(slot(st, mHeight));
+// A level's place: its texels, its keys, its width and height.
+struct Level {
+    uint base;
+    uint keyBase;
+    int w;
+    int h;
+};
+
+Level triangleLevel(int st) {
+    return Level(slot(st, mBase), slot(st, mKeyBase), int(slot(st, mWidth)), int(slot(st, mHeight)));
+}
+
+Level tableLevel(int st, int i) {
+    uint at = slot(st, mTable) + 1u + uint(i) * 4u;
+    return Level(texmem[at], texmem[at + 1u], int(texmem[at + 2u]), int(texmem[at + 3u]));
+}
+
+uint texel(int st, Level l, int x, int y, inout bool keyed) {
     bool border = false;
-    x = address(x, w, stage(st, cAddressU), border);
-    y = address(y, h, stage(st, cAddressV), border);
+    x = address(x, l.w, stage(st, cAddressU), border);
+    y = address(y, l.h, stage(st, cAddressV), border);
     if (border)
         return stage(st, cBorder);
-    uint at = uint(y * w + x);
-    uint keyAt = slot(st, mKeyBase);
-    if ((texmem[keyAt + (at >> 5)] >> (at & 31u) & 1u) != 0u)
+    uint at = uint(y * l.w + x);
+    if ((texmem[l.keyBase + (at >> 5)] >> (at & 31u) & 1u) != 0u)
         keyed = true;
-    return texmem[slot(st, mBase) + at];
+    return texmem[l.base + at];
 }
 
 // Two channels at a time, weights out of 256, as the software one mixes them.
@@ -163,14 +179,12 @@ uint mixTexels(uint p, uint q, int w) {
     return rb | ag;
 }
 
-uint sampleStage(int st, float u, float v, out bool keyed) {
+uint sampleLevel(int st, Level l, bool linear, float u, float v, out bool keyed) {
     keyed = false;
-    if (slot(st, mWidth) == 0u)
-        return 0xffffffffu;
-    float fx = u * float(slot(st, mWidth));
-    float fy = v * float(slot(st, mHeight));
-    if (slot(st, mLinear) == 0u)
-        return texel(st, int(floor(fx)), int(floor(fy)), keyed);
+    float fx = u * float(l.w);
+    float fy = v * float(l.h);
+    if (!linear)
+        return texel(st, l, int(floor(fx)), int(floor(fy)), keyed);
     float gx = fx - 0.5;
     float gy = fy - 0.5;
     int ix = int(floor(gx));
@@ -178,12 +192,42 @@ uint sampleStage(int st, float u, float v, out bool keyed) {
     int ax = int((gx - float(ix)) * 256.0);
     int ay = int((gy - float(iy)) * 256.0);
     bool k00 = false, k10 = false, k01 = false, k11 = false;
-    uint t00 = texel(st, ix, iy, k00);
-    uint t10 = texel(st, ix + 1, iy, k10);
-    uint t01 = texel(st, ix, iy + 1, k01);
-    uint t11 = texel(st, ix + 1, iy + 1, k11);
+    uint t00 = texel(st, l, ix, iy, k00);
+    uint t10 = texel(st, l, ix + 1, iy, k10);
+    uint t01 = texel(st, l, ix, iy + 1, k01);
+    uint t11 = texel(st, l, ix + 1, iy + 1, k11);
     keyed = ax < 128 ? (ay < 128 ? k00 : k01) : (ay < 128 ? k10 : k11); // the nearest texel's key
     return mixTexels(mixTexels(t00, t10, ax), mixTexels(t01, t11, ax), ay);
+}
+
+// Trilinear (DirectX::TextureDetail): the level this pixel's own
+// coordinates give, by the texels it covers as Draw::lodOf counts a
+// triangle's, biased; the two levels about it blended.
+uint sampleBlended(int st, float lod, float u, float v, out bool keyed) {
+    int count = int(texmem[slot(st, mTable)]);
+    float biased = lod + uintBitsToFloat(slot(st, mBias));
+    bool linear = lod > 0.0 || (slot(st, mLinear) & 4u) != 0u;
+    if (!(biased > 0.0)) // not a number, too: the largest
+        return sampleLevel(st, tableLevel(st, 0), linear, u, v, keyed);
+    int i = int(floor(biased));
+    if (i + 1 >= count)
+        return sampleLevel(st, tableLevel(st, count - 1), linear, u, v, keyed);
+    int w = int((biased - float(i)) * 256.0);
+    bool nearKeyed;
+    bool farKeyed;
+    uint p = sampleLevel(st, tableLevel(st, i), linear, u, v, nearKeyed);
+    uint q = sampleLevel(st, tableLevel(st, i + 1), linear, u, v, farKeyed);
+    keyed = w < 128 ? nearKeyed : farKeyed;
+    return mixTexels(p, q, w);
+}
+
+uint sampleStage(int st, float u, float v, float lod, out bool keyed) {
+    keyed = false;
+    if (slot(st, mWidth) == 0u)
+        return 0xffffffffu;
+    if ((slot(st, mLinear) & 2u) != 0u)
+        return sampleBlended(st, lod, u, v, keyed);
+    return sampleLevel(st, triangleLevel(st), (slot(st, mLinear) & 1u) != 0u, u, v, keyed);
 }
 
 // A texture stage's argument (D3DTA): its source, complemented or its alpha
@@ -345,8 +389,23 @@ void main() {
         float dim = 1.0;
         for (int st = 0; st < stages; ++st) {
             bool k;
-            vec4 tex = unpackArgb(sampleStage(st, plane(10 + 2 * st, fx, fy) * inv + moved.x,
-                                                    plane(11 + 2 * st, fx, fy) * inv + moved.y, k));
+            float u = plane(10 + 2 * st, fx, fy) * inv;
+            float v = plane(11 + 2 * st, fx, fy) * inv;
+            float lod = 0.0;
+            if ((slot(st, mLinear) & 2u) != 0u) {
+                // The coordinates' rates across x and y, from their planes
+                // over 1/w's: d(U/q) = (dU - u dq) / q.
+                float qx = PF(pPlanes + 1);
+                float qy = PF(pPlanes + kValues + 1);
+                float dudx = (PF(pPlanes + 10 + 2 * st) - u * qx) * inv;
+                float dudy = (PF(pPlanes + kValues + 10 + 2 * st) - u * qy) * inv;
+                float dvdx = (PF(pPlanes + 11 + 2 * st) - v * qx) * inv;
+                float dvdy = (PF(pPlanes + kValues + 11 + 2 * st) - v * qy) * inv;
+                Level top = tableLevel(st, 0);
+                float texels = abs(dudx * dvdy - dudy * dvdx) * float(top.w) * float(top.h);
+                lod = texels > 0.0 ? 0.5 * log2(texels) : 0.0;
+            }
+            vec4 tex = unpackArgb(sampleStage(st, u + moved.x, v + moved.y, lod, k));
             tex.rgb *= dim;
             moved = vec2(0.0);
             dim = 1.0;

@@ -116,7 +116,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool windows run <game folder> [seconds] [picture.ppm] [-program X.EXE] "
             "[-parts name,...] [-windows id] [-cpu id] [-writes folder] [-memory MB] [-natives n] [-own-functions] [-trace file] [-every seconds] "
-            "[-keys seconds:name,...] [-clicks seconds:x:y[:r],...]\n");
+            "[-keys seconds:name,...] [-clicks seconds:x:y[:r],...] [-set key=value,...]\n");
         return 2;
     }
     const std::filesystem::path game = argv[2];
@@ -133,6 +133,7 @@ int cmdRun(int argc, char **argv) {
     bool ownFunctions = false; // the program's own, none replaced
     std::filesystem::path traceFile;
     std::vector<Timed> inputs;
+    std::map<std::string, std::string> settings; // the player's: the Graphics page's are taken
     int positional = 0;
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];
@@ -157,7 +158,13 @@ int cmdRun(int argc, char **argv) {
             ownFunctions = true;
         else if (a == "-every" && more)
             every = std::atof(argv[++i]);
-        else if ((a == "-keys" || a == "-clicks") && more) {
+        else if (a == "-set" && more) {
+            std::stringstream pairs(argv[++i]);
+            for (std::string pair; std::getline(pairs, pair, ',');) {
+                const size_t eq = pair.find('=');
+                settings[pair.substr(0, eq)] = eq == std::string::npos ? "" : pair.substr(eq + 1);
+            }
+        } else if ((a == "-keys" || a == "-clicks") && more) {
             if (!parseTimes(argv[++i], a == "-clicks", inputs)) {
                 std::fprintf(stderr, "%s: can't read %s\n", a.c_str(), argv[i]);
                 return 2;
@@ -200,6 +207,7 @@ int cmdRun(int argc, char **argv) {
     }
     if (ownFunctions)
         setup.replacedFunctions.clear();
+    setup.textures = windows::textureDetail(settings);
     if (!version.empty())
         setup.windowsVersion = version;
     if (!cpu.empty()) {

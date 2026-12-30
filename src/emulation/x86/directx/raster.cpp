@@ -1296,6 +1296,7 @@ void Device::finishDrawsThrough(uint64_t count) {
 Draw Device::current() const {
     Draw d;
     d.cfg = _cfg;
+    d.detail = s->owner.textureDetail;
     d.stages = _stages;
     std::copy(std::begin(_bound), std::end(_bound), d.bound);
     d.program = _pixelProgram;
@@ -1328,7 +1329,8 @@ void Device::drawBatch() {
 void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles) {
     if (triangles.empty())
         return;
-    double area = 0; // roughly, by bounding boxes
+    draw.detail = s->owner.textureDetail; // OpenGL's draws too, made by its context
+    double area = 0;                      // roughly, by bounding boxes
     for (const auto &t : triangles) {
         const auto [x0, x1] = std::minmax({t[0].x, t[1].x, t[2].x});
         const auto [y0, y1] = std::minmax({t[0].y, t[1].y, t[2].y});
@@ -1798,7 +1800,7 @@ __m128i mix16(__m128i p, __m128i q, __m128i w) {
 // sample.
 bool Draw::sample4(const Raster &r, int stage, __m128 u, __m128 v, __m128i &out) const {
     const Sampler &sm = r.samplers[stage];
-    if (!sm.argb || !sm.wrapPow2)
+    if (!sm.argb || !sm.wrapPow2 || r.blend[stage])
         return false;
     const __m128 fx = _mm_mul_ps(u, _mm_set1_ps(sm.fw));
     const __m128 fy = _mm_mul_ps(v, _mm_set1_ps(sm.fh));
@@ -2179,6 +2181,7 @@ const DecodedTexture *Device::texture(int stage) {
 void Draw::prepareSamplers(Raster &r) const {
     for (int st = 0; st < stages; ++st) {
         Sampler &sm = r.samplers[st];
+        r.blend[st] = 0;
         const DecodedTexture *t = bound[st];
         if (!t || t->levels.empty()) {
             sm.argb = nullptr;
@@ -2186,19 +2189,39 @@ void Draw::prepareSamplers(Raster &r) const {
         }
         const StageConfig &sc = cfg.stage[st];
         const float l = r.lod[st];
+        const size_t levels = t->levels.size() / t->faces;
+        // The bias moves only a texture with levels to move between; the
+        // filter is still the one the unbiased level gives.
+        const bool mipmapped = sc.mipFilter >= 2 && levels > 1;
+        const float biased = mipmapped ? l + detail.lodBias : l;
+        const bool linear = (l > 0 ? sc.minFilter : sc.magFilter) >= 2;
         size_t level = 0;
-        if (sc.mipFilter >= 2 && l > 0)
-            level = std::min(t->levels.size() / t->faces - 1, size_t(sc.mipFilter == 3 ? std::lround(l) : int(l)));
-        const DecodedTexture::Level &tex = t->levels[level];
-        sm.argb = tex.argb.data();
-        sm.keyed = tex.keyed.data();
-        sm.width = tex.width, sm.height = tex.height;
-        sm.fw = float(tex.width), sm.fh = float(tex.height);
-        sm.linear = (l > 0 ? sc.minFilter : sc.magFilter) >= 2;
-        sm.addressU = sc.addressU, sm.addressV = sc.addressV, sm.border = sc.border;
-        auto pow2 = [](int n) { return n > 0 && (n & (n - 1)) == 0; };
-        sm.wrapPow2 = sc.addressU <= 1 && sc.addressV <= 1 && pow2(tex.width) && pow2(tex.height);
-        sm.clampBoth = sc.addressU == 3 && sc.addressV == 3;
+        if (sc.mipFilter >= 2 && biased > 0)
+            level = std::min(levels - 1, size_t(sc.mipFilter == 3 ? std::lround(biased) : int(biased)));
+        // Trilinear: the level below the biased one and the next, blended
+        // by how far between them it is; one drawn by the nearest texel
+        // keeps its nearest level, as Renderer3D's does.
+        const bool blended = detail.trilinear && mipmapped && sc.minFilter >= 2 && t->faces == 1 && biased > 0 &&
+                             size_t(biased) + 1 < levels;
+        if (blended) {
+            level = size_t(biased);
+            r.blend[st] = int((biased - float(level)) * 256);
+        }
+        auto fill = [&](Sampler &into, size_t at) {
+            const DecodedTexture::Level &tex = t->levels[at];
+            into.argb = tex.argb.data();
+            into.keyed = tex.keyed.data();
+            into.width = tex.width, into.height = tex.height;
+            into.fw = float(tex.width), into.fh = float(tex.height);
+            into.linear = linear;
+            into.addressU = sc.addressU, into.addressV = sc.addressV, into.border = sc.border;
+            auto pow2 = [](int n) { return n > 0 && (n & (n - 1)) == 0; };
+            into.wrapPow2 = sc.addressU <= 1 && sc.addressV <= 1 && pow2(tex.width) && pow2(tex.height);
+            into.clampBoth = sc.addressU == 3 && sc.addressV == 3;
+        };
+        fill(sm, level);
+        if (r.blend[st])
+            fill(r.coarser[st], level + 1);
         if (t->faces > 1) {
             sm.level = level;
             sm.wrapPow2 = false, sm.clampBoth = true;
@@ -2207,7 +2230,18 @@ void Draw::prepareSamplers(Raster &r) const {
 }
 
 RELUVA_PIXEL_STEP uint32_t Draw::sample(const Raster &r, int stage, float u, float v, bool *keyed) const {
-    return sampleFrom(r.samplers[stage], u, v, keyed);
+    const int w = r.blend[stage];
+    if (!w)
+        return sampleFrom(r.samplers[stage], u, v, keyed);
+    bool nearKeyed = false;
+    bool farKeyed = false;
+    const uint32_t p = sampleFrom(r.samplers[stage], u, v, keyed ? &nearKeyed : nullptr);
+    const uint32_t q = sampleFrom(r.coarser[stage], u, v, keyed ? &farKeyed : nullptr);
+    if (keyed) // the nearer level's key, as a texel's is the nearest texel's
+        *keyed = w < 128 ? nearKeyed : farKeyed;
+    const uint32_t rb = ((p & 0xff00ff) * uint32_t(256 - w) + (q & 0xff00ff) * uint32_t(w)) >> 8 & 0xff00ff;
+    const uint32_t ag = ((p >> 8 & 0xff00ff) * uint32_t(256 - w) + (q >> 8 & 0xff00ff) * uint32_t(w)) & 0xff00ff00;
+    return rb | ag;
 }
 
 uint32_t Draw::sampleCube(const Raster &r, int stage, float x, float y, float z) const {

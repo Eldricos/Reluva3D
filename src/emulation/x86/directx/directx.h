@@ -247,6 +247,18 @@ public:
      * request is taken and nothing is smoothed.
      */
     int antialiasing = 0;
+    /**
+     * The player's say over mipmapped textures (the Graphics page's
+     * Texture Filtering and Texture Detail), for Direct3D and OpenGL
+     * alike; at its defaults, each is drawn as the game asks.
+     */
+    struct TextureDetail {
+        float lodBias = 0;      ///< added to a mipmapped texture's level: below 0 sharper, above softer
+        bool trilinear = false; ///< smoothed textures blended between their two nearest levels
+        bool operator==(const TextureDetail &) const = default;
+    };
+    /** Kept by each draw as it's made (dx::Draw::detail). */
+    TextureDetail textureDetail;
     // Frames shown a flip late: at a flip the frame before is shown, its
     // drawing finished by then, and this one's drawing goes on while the
     // program works out the next. The program needn't wait for the drawing

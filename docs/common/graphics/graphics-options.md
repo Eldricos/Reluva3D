@@ -11,6 +11,11 @@ have it: an engine says which with `MetaEngine::graphicsCapabilities`
 (`src/engines/engine.h`). The global page offers the rows any game takes.
 LEGO Island, whose own program draws through the hosted Direct3D, has a
 page too, with one row: supersampling on the GPU's compute rasterizer.
+The windows engine's games, drawn by the hosted Direct3D and OpenGL on
+the processor, have two: *Texture Filtering* and *Texture Detail*, which
+those rasterizers do themselves
+([directx.md](../x86/directx.md#texture-detail)); they have no
+anisotropic filtering, so no row for it.
 
 ## What Reluva supports
 
@@ -68,6 +73,10 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   argument of its texture reads, from a fragment uniform. A sampler's own
   bias would do it on Vulkan, but Metal's samplers have none *(published)*.
   A texture without mipmaps has one level, which no bias moves.
+- **On the hosted rasterizers** (`GraphicsCapabilities::textureDetail`):
+  the windows engine reads the two keys into `DirectX::textureDetail`,
+  which Direct3D's and OpenGL's draws take
+  ([directx.md](../x86/directx.md#texture-detail)).
 - **Supersampling** is the compute rasterizer's, not the renderer's: the
   engine reads the key and sets `DirectX::supersampling`
   ([directx.md](../x86/directx.md#drawing-on-the-gpu)). What the game
@@ -109,7 +118,8 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
 - `common.unit.graphics_options` checks the keys read, the steps and the
   bias's range. `gui.unit.key_register` checks that each game has the page
   if and only if it draws through the renderer (and supersampling for
-  LEGO Island alone), that each row's first
+  LEGO Island alone, and the two texture rows alone for the windows
+  engine's games), that each row's first
   choice reads as the game's own, and that each key a shared row uses has
   the same values wherever it's used (the [key
   register](../../expansion-plan.md#shared-rules)).

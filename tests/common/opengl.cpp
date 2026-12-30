@@ -416,6 +416,16 @@ void testTextures(Threads threads) {
         p.quad(0, 0, float(8 >> level), float(8 >> level));
         CHECK(p.pixel(0, 0) == (colors[level] & 0xffffff));
     }
+    // The player's say (DirectX::TextureDetail), smoothed: at half its
+    // size, the level moved one on, then blended halfway to it.
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kLinearMipmapNearest);
+    p.media.directX().textureDetail = {1, false};
+    p.quad(0, 0, 4, 4);
+    CHECK(p.pixel(1, 1) == 0x0000ff);
+    p.media.directX().textureDetail = {0.5f, true};
+    p.quad(0, 0, 4, 4);
+    CHECK(p.pixel(1, 1) == 0x007f7f);
+    p.media.directX().textureDetail = {};
     // Two units, one texture times the other.
     p.clear();
     p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kNearest);

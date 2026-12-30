@@ -477,6 +477,85 @@ void testMipmaps(Threads threads) {
     }
 }
 
+// The player's say over them (DirectX::TextureDetail): the level moved,
+// two levels blended, and on the GPU each pixel's own.
+void testTextureDetail(Threads threads) {
+    Harness h(threads);
+    h.stage(1, 2);
+    const uint32_t colors[] = {0xff0000u, 0x00ff00u, 0x0000ffu, 0xffffffu, 0x808080u, 0x404040u, 0x202020u};
+    const auto mipmapped = [&](uint32_t size, uint32_t levels) {
+        const uint32_t t = h.made(kCreateTexture, {size, size, levels, 0, kX8R8G8B8, 1});
+        for (uint32_t level = 0; level < levels; ++level) {
+            CHECK(h.call(t, 16, {level, h.out, 0, 0}) == 0);
+            const uint32_t pitch = h.cpu.read32(h.out);
+            const uint32_t at = h.cpu.read32(h.out + 4);
+            for (uint32_t y = 0; y < size >> level; ++y)
+                for (uint32_t x = 0; x < size >> level; ++x)
+                    h.cpu.write32(at + y * pitch + 4 * x, colors[level]);
+            CHECK(h.call(t, 17, {level}) == 0);
+        }
+        return t;
+    };
+    CHECK(h.on(kSetTexture, {0, mipmapped(8, 4)}) == 0);
+    h.stage(17, 2); // MINFILTER: LINEAR
+    h.stage(18, 1); // MIPFILTER: POINT
+    // At half its size: the second level, 1 exactly.
+    const auto at = [&](float bias, bool trilinear) {
+        h.dx.textureDetail = {bias, trilinear};
+        h.clear(0);
+        h.quad(-0.5f, -0.5f, 3.5f, 3.5f, 0xffffffffu);
+        return h.drawn(1, 1);
+    };
+    CHECK(at(0, false) == 0x00ff00u);
+    CHECK(at(1, false) == 0x0000ffu && at(-1, false) == 0xff0000u && at(0.5f, false) == 0x00ff00u);
+    // Halfway between the second and the third: half of each.
+    CHECK(at(0.5f, true) == 0x007f7fu && at(0, true) == 0x00ff00u);
+    CHECK(at(-0.25f, true) == 0x3fbf00u);
+    // By the nearest texel, the nearest level still.
+    h.stage(17, 1);
+    CHECK(at(0.5f, true) == 0x00ff00u);
+    h.stage(17, 2);
+    // Without levels, nothing moves.
+    h.stage(18, 0);
+    CHECK(at(1, true) == 0xff0000u);
+    h.stage(18, 1);
+    // A floor going away, its far edge four times as far as its near one
+    // and so a quarter as wide: 1/q^3 times the texels a pixel, q its 1/w,
+    // from level 0 at the top to 3 at the bottom. On the GPU each pixel
+    // takes its own level; on the processor, each triangle one.
+    CHECK(h.on(kSetTexture, {0, mipmapped(64, 7)}) == 0);
+    const auto floor = [&](bool trilinear) {
+        h.dx.textureDetail = {0, trilinear};
+        h.clear(0);
+        std::vector<uint32_t> v;
+        for (const auto &[u, t] : {std::pair{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}}) {
+            const float rhw = t ? 0.25f : 1.0f;
+            for (const uint32_t w : {bits(16 + (u * 32 - 16) * rhw - 0.5f), bits(t * 32 - 0.5f), bits(0.5f), bits(rhw),
+                                     0xffffffffu, bits(u), bits(t)})
+                v.push_back(w);
+        }
+        const uint32_t where = h.words(v);
+        CHECK(h.on(kSetVertexShader, {0x4 | 0x40 | 0x100}) == 0);
+        CHECK(h.on(kDrawPrimitiveUP, {5, 2, where, 28}) == 0);
+        h.process.memory().free(where);
+        return std::array{h.drawn(16, 0), h.drawn(16, 15), h.drawn(16, 25)};
+    };
+    const auto most = [](uint32_t c) { // which channel is the largest: 2 red, 1 green, 0 blue
+        const int r = int(c >> 16 & 255);
+        const int g = int(c >> 8 & 255);
+        const int b = int(c & 255);
+        return r >= g && r >= b ? 2 : g >= b ? 1 : 0;
+    };
+    const auto drawnFloor = floor(true);
+    if (h.dx.drawThreads == Threads::kGpu)
+        CHECK(most(drawnFloor[0]) == 2 && most(drawnFloor[1]) == 1 && most(drawnFloor[2]) == 0);
+    else
+        CHECK(drawnFloor[0] == drawnFloor[1]); // one triangle, from its top to near its bottom
+    const auto plain = floor(false);
+    CHECK(plain[0] == plain[1]);
+    h.dx.textureDetail = {};
+}
+
 // Vertex and index buffers, by an FVF and by a layout from two streams.
 void testBuffers(Threads threads) {
     Harness h(threads);
@@ -1700,6 +1779,7 @@ const test::Suite kSuite("common.unit.direct3d8",
                              {"references", onBoth<testReferences>},
                              {"textures", onBoth<testTextures>},
                              {"mipmaps", onBoth<testMipmaps>},
+                             {"texture detail", onBoth<testTextureDetail>},
                              {"buffers", onBoth<testBuffers>},
                              {"output", onBoth<testOutput>},
                              {"stages", onBoth<testStages>},

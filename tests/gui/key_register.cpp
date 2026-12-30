@@ -89,6 +89,10 @@ void testGraphicsPage() {
             const bool expected = drawn.count(game) != 0;
             if (caps.multisampling != expected || caps.textureQuality != expected || caps.renderScale != expected)
                 test::fail(game + ": its Graphics page isn't as expected");
+            // The texture rows without anisotropy where hosted Direct3D and
+            // OpenGL draw on the processor's rasterizer.
+            if (caps.textureDetail != (engineId == "windows"))
+                test::fail(game + ": its texture rows aren't as expected");
             // Supersampled where hosted Direct3D draws on the GPU's compute rasterizer.
             if (caps.supersampling != (engineId == "legoisland"))
                 test::fail(game + ": its supersampling isn't as expected");
@@ -102,6 +106,11 @@ void testGraphicsPage() {
     CHECK(launcher_parts::graphicsSettings({true, true}).size() == 4);
     CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 5);
     CHECK(launcher_parts::graphicsSettings({true, true, true, 1, true}).size() == 6);
+    GraphicsCapabilities detailOnly;
+    detailOnly.textureDetail = true;
+    const auto detailRows = launcher_parts::graphicsSettings(detailOnly);
+    CHECK(detailRows.size() == 2 && detailRows[0].key == settings::kTextureFiltering &&
+          detailRows[1].key == settings::kLodBias);
     // Each row's first choice is as the game: what an unset key reads as.
     for (const GameOption &row : launcher_parts::graphicsSettings({true, true, true, 1, true}))
         CHECK(settings::graphics({{row.key, row.choices.front().first}}) == GraphicsOptions{});

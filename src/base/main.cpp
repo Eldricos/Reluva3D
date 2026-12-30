@@ -202,9 +202,10 @@ int main(int argc, char **argv) {
         GraphicsOptions graphics = settings::graphics(target->settings);
         if (!drawing.multisampling)
             graphics.samples = 0;
-        if (!drawing.textureQuality) {
-            graphics.trilinear = false;
+        if (!drawing.textureQuality)
             graphics.anisotropy = 0;
+        if (!drawing.textureQuality && !drawing.textureDetail) {
+            graphics.trilinear = false;
             graphics.lodBias = 0;
         }
         if (!drawing.renderScale)
