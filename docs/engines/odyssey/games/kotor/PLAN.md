@@ -361,7 +361,9 @@ area to begin with.
    footlocker used, its items listed with their icons and taken
    ([items.md](systems/items.md)); the tutorial windows asked for in
    play ([tutorials.md](systems/tutorials.md)); each module left kept
-   as `modulesave.2da` says ([modules.md](systems/modules.md)).
+   as `modulesave.2da` says ([modules.md](systems/modules.md)); runs
+   planned by the area's path points, and the floor clicked run to
+   ([moving.md](systems/moving.md#path-points)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

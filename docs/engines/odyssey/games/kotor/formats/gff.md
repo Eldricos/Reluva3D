@@ -197,7 +197,7 @@ than one string, and every string's ID is 0, English *(published)*.
 | `DLG ` | 1,167 | 32, 1,135 | Conversations: entries, replies, where they start, cameras, voices |
 | `JRL ` | 4 | `_newbif.bif` 1 (`global`), `modules/*_s.rim` 3 (`module`) | The journal's quests and their entries |
 | `FAC ` | 20 | `modules/*_s.rim`, all `repute` | Factions and how each regards the others |
-| `PTH ` | 132 | `modules/*_s.rim` | Paths: points and the connections between them |
+| `PTH ` | 132 | `modules/*_s.rim` | Paths: points and the connections between them ([moving.md](../systems/moving.md#path-points)) |
 | `GUI ` | 84 | `gui.bif` | The menus' layouts, some in a version for each screen size (`mainmenu8x6` to `mainmenu16x12`) |
 | `ITP ` | 16 | `templates.bif` | Palettes of blueprints, the toolset's *(published)* |
 | `BIC ` | 1 | `templates.bif`, `temp_char` | A character |

@@ -379,10 +379,11 @@ int cmdMenus(int argc, char **argv) {
 // over it, as the window would show them.
 int cmdMainMenu(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
-                     "[move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | options | "
-                     "run:<script>[@<tag>] | open:<tag> | use:<tag> | go:<module>[@<tag>] | ms:<n> | bare]...\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
+            "[move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | options | "
+            "run:<script>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...\n");
         return 2;
     }
     const std::filesystem::path root = argv[2];
@@ -554,6 +555,15 @@ int cmdMainMenu(int argc, char **argv) {
             std::printf("run: %s, %s\n", what.c_str(), play.runScript(script, self) ? "ran" : "not run");
         } else if (step.rfind("use:", 0) == 0) {
             std::printf("use: %s, %s\n", step.c_str() + 4, play.useTagged(step.substr(4)) ? "found" : "none");
+        } else if (step.rfind("walk:", 0) == 0) {
+            float x = 0;
+            float y = 0;
+            const bool read = std::sscanf(step.c_str() + 5, "%f,%f", &x, &y) == 2;
+            const bool going = read && play.walkTo(x, y);
+            std::printf("walk: %s, %s", step.c_str() + 5, going ? "by" : "no floor");
+            for (const odyssey::PathPoints::Place &p : play.route())
+                std::printf(" %.2f %.2f", p[0], p[1]);
+            std::printf("\n");
         } else if (step.rfind("go:", 0) == 0) {
             const std::string where = step.substr(3);
             const size_t at = where.find('@');
@@ -689,13 +699,14 @@ const Commands kCommands(
     {
         {"mainmenu",
          "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | "
-         "options | run:<script>[@<tag>] | open:<tag> | use:<tag> | go:<module>[@<tag>] | ms:<n> | bare]...",
+         "options | run:<script>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...",
          "draw the main menu in a window's renderer (under a display, or xvfb-run), "
          "the pointer moved, clicks given, text typed and time let pass as the steps say, and write the frame; "
          "New Game clicked opens character creation, and its character is printed once made; "
          "a key after Play plays the first module, a key held the time given; "
          "options opens the Options menu, bare leaves the menu's layout off; in play, run runs a script, "
-         "open opens doors and use uses a placeable by tag, and go goes to a module, arriving at the tag",
+         "open opens doors and use uses a placeable by tag, walk runs the player to a place by the path points, "
+         "and go goes to a module, arriving at the tag",
          cmdMainMenu},
         {"menus", "<game folder> [-hash]",
          "read every menu's layout, look for each picture and font it names, and "

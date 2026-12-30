@@ -764,6 +764,10 @@ bool Area::openDoor(int door, bool evenLocked) {
     return true;
 }
 
+bool Area::readPathPoints(GFF &out) {
+    return readGFF(_area, resourceTypeOf("pth"), out);
+}
+
 void Area::setOpened(int door) {
     if (door < 0 || size_t(door) >= _doors.size())
         return;

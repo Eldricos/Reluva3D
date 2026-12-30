@@ -13,6 +13,7 @@
 #include "engines/odyssey/game/tutorial_windows.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/party_screen.h"
+#include "engines/odyssey/game/paths.h"
 #include "engines/odyssey/render/area.h"
 #include "engines/odyssey/render/area_view.h"
 #include "engines/odyssey/render/scene.h"
@@ -110,6 +111,10 @@ public:
      * @return How many it opened.
      */
     int openDoor(const std::string &tag);
+    /** Runs the player to (x, y) on the floor, as a click there would; false if there's no floor there. */
+    bool walkTo(float x, float y);
+    /** The places the player's run still has to pass, its end last; empty when not running. */
+    const std::vector<PathPoints::Place> &route() const { return _route; }
     /**
      * Runs a script as the object tagged `self`, or the player if empty;
      * false if there's no world, no such object or no such script. For the
@@ -162,6 +167,9 @@ private:
     std::string talkText(const GFFLocString &s) const;
     bool memberTemplate(int npc, GFF &out) const;
     void head(int door, int used);
+    void runTo(const std::array<float, 3> &goal);
+    bool clearWay(const PathPoints::Place &from, const PathPoints::Place &to) const;
+    std::optional<std::array<float, 3>> floorAt(const gfx::Vec3 &origin, const gfx::Vec3 &ray) const;
     ObjectId placeableId(int placeable) const;
     void use(int placeable);
     ContainerItem itemRow(const std::string &resref) const;
@@ -196,10 +204,13 @@ private:
     float _runDistance = 0;                                // metres the run animation goes a loop
     int _rest = -1;                                        // the player's animations: at rest, and running
     int _run = -1;
-    int _door = -1;               // the door clicked, run to and opened
-    int _used = -1;               // the placeable clicked, run to and used
-    std::array<float, 3> _goal{}; // where the player runs to use it
-    float _goalLeft = 0;          // seconds left to get there
+    int _door = -1;                        // the door clicked, run to and opened
+    int _used = -1;                        // the placeable clicked, run to and used
+    std::array<float, 3> _goal{};          // where the player runs to use it, or to stand
+    float _goalLeft = 0;                   // seconds left to get there
+    bool _going = false;                   // running to _goal, by _route
+    std::vector<PathPoints::Place> _route; // the places still to run through, _goal's last
+    PathPoints _paths;
     float _yaw = 0;
     float _time = 0;
     CameraPlace _camera;

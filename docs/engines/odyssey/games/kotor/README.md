@@ -85,7 +85,7 @@ the four CDs' files gives the install, file for file
 | [systems/sounds.md](systems/sounds.md) | An area's sounds: its music, its ambient loop, and the sounds its GIT places |
 | [systems/triggers.md](systems/triggers.md) | Triggers: outlines whose scripts run as a creature crosses them |
 | [systems/doors.md](systems/doors.md) | Doors: clicked, run to and opened, their animations and walkmeshes |
-| [systems/moving.md](systems/moving.md) | Moving in an area: the move rates, and the player kept on the walkmesh |
+| [systems/moving.md](systems/moving.md) | Moving in an area: the move rates, the path points, and the player kept on the walkmesh |
 | [systems/camera.md](systems/camera.md) | The camera in an area: the camera styles, and where it stands behind the player |
 | [systems/party.md](systems/party.md) | The party: who can join, the members chosen, and their following the player |
 | [systems/interface.md](systems/interface.md) | The main interface: its layout by the window, the party's portraits, the menus' buttons and the actions |

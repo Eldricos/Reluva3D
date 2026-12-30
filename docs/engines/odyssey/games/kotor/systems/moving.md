@@ -1,6 +1,6 @@
 # Knights of the Old Republic: moving in an area
 
-> **Status:** partial · **Code:** `src/engines/odyssey/game/area_play.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `creaturespeed.2da`, `appearance.2da`, `surfacemat.2da` and `end_m01aa` · **Confidence:** the move rates from the code; how the player moves guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/game/area_play.h`, `src/engines/odyssey/game/paths.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `creaturespeed.2da`, `appearance.2da`, `surfacemat.2da`, `end_m01aa` and its `m01aa.pth` · **Confidence:** the move rates and the path points' reading from the code; how the player moves, and the way planned, guessed
 
 ## Overview
 
@@ -39,6 +39,24 @@ middle, and `dor_lda010`'s, across the doorway *(inferred)*.
   where the door leaves each way open, a metre either side, by what
   they cover *(inferred)*.
 
+### Path points
+
+Each area has a PTH, a GFF named as the area (`m01aa.pth`, type 3003),
+in the module's `_s.rim` *(confirmed)*. Its root has two lists:
+`Path_Points`, each a struct of `X` and `Y` (FLOATs), `Conections` and
+`First_Conection` (DWORDs); and `Path_Conections`, each a struct of
+one DWORD, `Destination`, a point's index. A point's joins are its
+`Conections` entries from `First_Conection` *(confirmed)*. 0x5081a0
+reads them into the area as it loads, the points at +0x23c and their
+count at +0x238, the joins' destinations at +0x244 and their count at
++0x240 *(from the code)*.
+
+`end_m01aa` has 77 points and 164 joins, and `end_m01ab` 26 and 54; in
+both, the points' runs of joins follow one another in order, and every
+join goes both ways *(confirmed)*. So they're a graph of places on the
+floor, each joined to those it can be run to straight *(inferred)*.
+How the program plans a way over them isn't traced.
+
 ### The ground
 
 A walkmesh face can be walked on if its material's row of
@@ -65,6 +83,21 @@ on over where the floor would be.
   taken as a point *(guessed)*. A door's walkmesh is its model's name and
   `0` closed and `1` open *(inferred)*; doors open as
   [doors.md](doors.md) says.
+- `PathPoints` (`game/paths.h`) reads an area's PTH. A run to a place
+  goes straight if the way is clear; else from the path point nearest
+  by the joins of those in clear sight, the shortest way along the
+  joins, to the one in clear sight of the place for the least way in
+  all; with no way by the points, straight at it *(guessed)*. A way is
+  clear if every quarter metre of it is on a walkable face and no step
+  ends in a door or a placeable, as the player's steps are tested
+  (Reluva's own test). Each place on the way is passed within a
+  quarter metre.
+- A click on the floor runs the player there: where the click's ray
+  first comes down to a walkable face, by steps of a tenth of a metre
+  for 60 metres, walls not looked at *(guessed)*. Running to a door or
+  a placeable goes the same way. A movement key ends the run.
+- The render tool's `walk:<x>,<y>` runs the player to that place as a
+  click there would, and prints the places on the way.
 - `reach` (`game/reach.h`) finds every place the player could run to
   from a module's entry, by steps of half a metre along x and y each
   tested as the player's are, and the rooms they stand in by the room
@@ -87,7 +120,14 @@ on over where the floor would be.
   Spire's modules: with their doors as placed the player stays in the
   first room of each, 472 and 1,530 places; with every door opened all
   14 rooms of `end_m01aa` and all 5 of `end_m01ab` are reached, 7,267
-  and 2,995 places. Not yet set beside the game.
+  and 2,995 places. `odyssey.unit.areas`' "path points" case reads a
+  small PTH, drops a join to no point, and plans round a wall by the
+  shorter of two ways, straight where it's clear, by one point
+  unjoined, and none where there's no way. `reluva-tool odyssey mainmenu
+  ... key walk:18.89,27.75 ms:6000`, at 800 by 600, runs the player
+  from the first room's entry across it by the path point at (18.88,
+  21.36), round the bunks, to (18.88, 27.51); `click:250,480` runs them
+  to the floor clicked. Not yet set beside the game.
 
 ## Open questions
 
@@ -97,3 +137,5 @@ on over where the floor would be.
 - What Move Backwards does: backing away or turning round.
 - How the program meets a door's and a placeable's walkmesh, and how
   wide it takes a creature to be.
+- How the program plans a way over the path points, and finds the
+  floor a click is on.

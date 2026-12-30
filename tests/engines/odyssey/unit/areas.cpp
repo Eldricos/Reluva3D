@@ -12,6 +12,7 @@
 #include "engines/odyssey/formats/vis.h"
 #include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_play.h"
+#include "engines/odyssey/game/paths.h"
 
 #include "tests/support/test.h"
 
@@ -262,6 +263,65 @@ void testAreaMap() {
     CHECK(!q.read(flat));
 }
 
+// A wall across x = 1.5 for |y| < 1.5, from (0, 0) to (3, 0): round it by
+// the points above, joined, not those below, which are farther.
+void testPathPoints() {
+    const std::vector<std::array<float, 2>> places{{0, 2}, {3, 2}, {0, -3}, {3, -3}};
+    const std::vector<std::vector<uint32_t>> joins{{1}, {0, 9}, {3}, {2}};
+    // Each list filled before the next is added, which may move it.
+    GFFStruct root(0xffffffffu);
+    std::vector<GFFStruct> &points = root.addList("Path_Points");
+    uint32_t first = 0;
+    for (size_t i = 0; i < places.size(); ++i) {
+        GFFStruct &p = points.emplace_back(2);
+        p.addDword("Conections", uint32_t(joins[i].size()));
+        p.addDword("First_Conection", first);
+        p.addFloat("X", places[i][0]);
+        p.addFloat("Y", places[i][1]);
+        first += uint32_t(joins[i].size());
+    }
+    std::vector<GFFStruct> &list = root.addList("Path_Conections");
+    for (const std::vector<uint32_t> &to : joins)
+        for (const uint32_t j : to)
+            list.emplace_back(3).addDword("Destination", j);
+    PathPoints paths;
+    paths.read(root);
+    // The join to point 9, which isn't, is left out.
+    CHECK(paths.points().size() == 4 && paths.next(1) == std::vector<uint32_t>{0});
+    const auto clear = [](const PathPoints::Place &a, const PathPoints::Place &b) {
+        if ((a[0] - 1.5f) * (b[0] - 1.5f) > 0 || a[0] == b[0])
+            return true;
+        const float y = a[1] + (b[1] - a[1]) * (1.5f - a[0]) / (b[0] - a[0]);
+        return std::fabs(y) >= 1.5f;
+    };
+    const std::vector<PathPoints::Place> way = paths.plan({0, 0}, {3, 0}, clear);
+    CHECK(way == std::vector<PathPoints::Place>({{0, 2}, {3, 2}, {3, 0}}));
+    // Straight where it's clear.
+    CHECK(paths.plan({0, 0}, {1, 1}, clear) == std::vector<PathPoints::Place>({{1, 1}}));
+    // By one point unjoined, below, which sees both ends.
+    PathPoints apart;
+    GFFStruct bare(0xffffffffu);
+    std::vector<GFFStruct> &lone = bare.addList("Path_Points");
+    for (const auto &p : places) {
+        GFFStruct &q = lone.emplace_back(2);
+        q.addFloat("X", p[0]);
+        q.addFloat("Y", p[1]);
+    }
+    apart.read(bare);
+    CHECK(apart.plan({0, 0}, {3, 0}, clear) == std::vector<PathPoints::Place>({{0, -3}, {3, 0}}));
+    // No way by the upper two alone, unjoined: each sees one end only.
+    PathPoints upper;
+    GFFStruct two(0xffffffffu);
+    std::vector<GFFStruct> &pair = two.addList("Path_Points");
+    for (size_t i = 0; i < 2; ++i) {
+        GFFStruct &q = pair.emplace_back(2);
+        q.addFloat("X", places[i][0]);
+        q.addFloat("Y", places[i][1]);
+    }
+    upper.read(two);
+    CHECK(upper.plan({0, 0}, {3, 0}, clear).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -272,4 +332,5 @@ static const reluva::test::Suite
                                      {"visibility", [](const std::filesystem::path &) { testVisibility(); }},
                                      {"follow camera", [](const std::filesystem::path &) { testFollowCamera(); }},
                                      {"area map", [](const std::filesystem::path &) { testAreaMap(); }},
+                                     {"path points", [](const std::filesystem::path &) { testPathPoints(); }},
                                  });

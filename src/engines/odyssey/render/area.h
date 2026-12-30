@@ -225,6 +225,8 @@ public:
     /** Lets `seconds` pass for the doors opening. */
     void update(float seconds);
 
+    /** Reads the area's path points, its PTH; false if it has none that reads. */
+    bool readPathPoints(GFF &out);
     /** A cell of a table, read through the search once; empty for `****` or none. */
     std::string cell(const std::string &tableName, int64_t row, const char *column);
 

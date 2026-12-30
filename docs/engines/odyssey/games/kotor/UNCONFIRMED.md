@@ -402,6 +402,9 @@ rest.
   its load script nor its spawns, its doors shown open, and a group
   dropped before the module entered is found
   ([modules.md](systems/modules.md#in-reluva)).
+- **Paths:** the way planned over the path points, the floor a click
+  is on, and when a way counts as clear
+  ([moving.md](systems/moving.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each
   interval from the end of the sound before and the variations at

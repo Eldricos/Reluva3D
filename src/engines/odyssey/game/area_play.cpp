@@ -100,6 +100,12 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     _runDistance = 0;
     _rest = _run = -1;
     _door = -1;
+    _used = -1;
+    _going = false;
+    _route.clear();
+    _paths = PathPoints();
+    if (GFF pth; _area->readPathPoints(pth))
+        _paths.read(pth.root());
     if (look.portrait >= 0) {
         const std::string row = _area->cell("portraits", look.portrait, kotor::appearanceColumn(look.classRow));
         if (!row.empty()) {
@@ -579,7 +585,87 @@ void AreaPlay::click(int x, int y) {
     const gfx::Vec3 ray{f[0] + right[0] * across + up[0] * down, f[1] + right[1] * across + up[1] * down,
                         f[2] + right[2] * across + up[2] * down};
     const int door = _area->doorAt(_camera.eye, ray);
-    head(door, door < 0 ? _area->placeableAt(_camera.eye, ray) : -1);
+    const int used = door < 0 ? _area->placeableAt(_camera.eye, ray) : -1;
+    if (door >= 0 || used >= 0) {
+        head(door, used);
+    } else if (const std::optional<std::array<float, 3>> floor = floorAt(_camera.eye, ray)) {
+        _door = -1;
+        _used = -1;
+        runTo(*floor);
+    }
+}
+
+// Where the ray first comes down to a walkable face, by steps of a tenth
+// of a metre for 60 metres; walls aren't looked at (guessed: how the
+// program finds the place clicked isn't traced).
+std::optional<std::array<float, 3>> AreaPlay::floorAt(const gfx::Vec3 &origin, const gfx::Vec3 &ray) const {
+    const float r = std::sqrt(ray[0] * ray[0] + ray[1] * ray[1] + ray[2] * ray[2]);
+    if (r == 0 || ray[2] >= 0)
+        return std::nullopt;
+    for (float t = 0; t < 60; t += 0.1f) {
+        const float x = origin[0] + ray[0] / r * t;
+        const float y = origin[1] + ray[1] / r * t;
+        const float z = origin[2] + ray[2] / r * t;
+        if (const std::optional<float> ground = _area->groundAt(x, y, z); ground && *ground >= z - 0.1f)
+            return std::array<float, 3>{x, y, *ground};
+    }
+    return std::nullopt;
+}
+
+bool AreaPlay::walkTo(float x, float y) {
+    if (!_area)
+        return false;
+    const std::optional<float> ground = _area->groundAt(x, y, _feet[2]);
+    if (!ground)
+        return false;
+    _door = -1;
+    _used = -1;
+    runTo({x, y, *ground});
+    return true;
+}
+
+// Run straight where the way's clear, else by the area's path points; with
+// no way by them, straight at it as before (guessed: the program's planning
+// isn't traced, only its reading the points, 0x5081a0).
+void AreaPlay::runTo(const std::array<float, 3> &goal) {
+    _goal = goal;
+    _route = _paths.plan({_feet[0], _feet[1]}, {goal[0], goal[1]},
+                         [this](const PathPoints::Place &a, const PathPoints::Place &b) { return clearWay(a, b); });
+    if (_route.empty())
+        _route = {{goal[0], goal[1]}};
+    float length = 0;
+    PathPoints::Place at{_feet[0], _feet[1]};
+    for (const PathPoints::Place &p : _route) {
+        length += std::sqrt((p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1]));
+        at = p;
+    }
+    // Given up on after as long as the run would take twice over (guessed).
+    _goalLeft = 2 * length / std::max(0.1f, _runRate) + 0.5f;
+    _going = true;
+}
+
+// Whether the player could run straight from one place to the other: each
+// quarter metre on a walkable face, from the height they stand at, and no
+// step into a door or placeable (Reluva's own test).
+bool AreaPlay::clearWay(const PathPoints::Place &from, const PathPoints::Place &to) const {
+    std::optional<float> z = _area->groundAt(from[0], from[1], _feet[2]);
+    if (!z)
+        return false;
+    const float x = to[0] - from[0];
+    const float y = to[1] - from[1];
+    const int steps = std::max(1, int(std::ceil(std::sqrt(x * x + y * y) / 0.25f)));
+    std::array<float, 3> at{from[0], from[1], *z};
+    for (int i = 1; i <= steps; ++i) {
+        const float f = float(i) / float(steps);
+        const std::optional<float> ground = _area->groundAt(from[0] + x * f, from[1] + y * f, at[2]);
+        if (!ground)
+            return false;
+        const std::array<float, 3> next{from[0] + x * f, from[1] + y * f, *ground};
+        if (_area->blocked(at, next))
+            return false;
+        at = next;
+    }
+    return true;
 }
 
 // To the use point on the player's side of a door or a placeable.
@@ -593,9 +679,7 @@ void AreaPlay::head(int door, int used) {
         door >= 0 ? _area->doors()[size_t(door)].uses : _area->placeables()[size_t(used)].uses;
     _door = door;
     _used = used;
-    _goal = away(uses[0]) <= away(uses[1]) ? uses[0] : uses[1];
-    // Given up on after as long as the run would take twice over (guessed).
-    _goalLeft = 2 * std::sqrt(away(_goal)) / std::max(0.1f, _runRate) + 0.5f;
+    runTo(away(uses[0]) <= away(uses[1]) ? uses[0] : uses[1]);
 }
 
 const std::vector<std::string> &AreaPlay::inventory() const {
@@ -626,19 +710,31 @@ void AreaPlay::walk(float seconds) {
     if (ahead != 0 || across != 0) {
         _door = -1;
         _used = -1;
+        _going = false;
         step(maths::cos(_yaw) * ahead + maths::sin(_yaw) * across, maths::sin(_yaw) * ahead - maths::cos(_yaw) * across,
              seconds);
         return;
     }
-    if (_door >= 0 || _used >= 0) {
-        const float x = _goal[0] - _feet[0];
-        const float y = _goal[1] - _feet[1];
+    if (_going) {
+        // Each place but the last is passed once within a quarter metre.
+        const auto near = [&](const PathPoints::Place &p) {
+            return (p[0] - _feet[0]) * (p[0] - _feet[0]) + (p[1] - _feet[1]) * (p[1] - _feet[1]) <= 0.0625f;
+        };
+        while (_route.size() > 1 && near(_route[0]))
+            _route.erase(_route.begin());
+        const PathPoints::Place next = _route.empty() ? PathPoints::Place{_goal[0], _goal[1]} : _route[0];
+        const float x = next[0] - _feet[0];
+        const float y = next[1] - _feet[1];
         const float away = std::sqrt(x * x + y * y);
         _goalLeft -= seconds;
-        if (away > 0.25f && _goalLeft > 0) {
+        if ((away > 0.25f || _route.size() > 1) && _goalLeft > 0) {
             step(x, y, std::min(seconds, away / std::max(0.1f, _runRate)));
             return;
         }
+        _going = false;
+        _route.clear();
+    }
+    if (_door >= 0 || _used >= 0) {
         // Turned to what they use as they use it.
         const std::array<float, 3> &at =
             _door >= 0 ? _area->doors()[size_t(_door)].position : _area->placeables()[size_t(_used)].position;
