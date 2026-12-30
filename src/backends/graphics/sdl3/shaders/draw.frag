@@ -31,6 +31,9 @@ layout(set = 3, binding = 0) uniform Fragment {
     vec4 lightPos[16]; // xyz, w: radius
     vec4 lightColor[16];
     vec4 linearFogColor; // rgb: what the linear fog mixes towards (DrawCall::fogColor)
+    // x: the player's level bias. Here rather than in the sampler, as
+    // Metal's samplers have none; it moves only textures with mipmaps.
+    vec4 texturing;
 };
 
 vec3 dynamicLight() {
@@ -103,7 +106,7 @@ void main() {
     }
     if (params.y > 2.5) {
         // The texture times the dynamic lights' light, alpha tested.
-        vec4 t = texture(tex, inUv);
+        vec4 t = texture(tex, inUv, texturing.x);
         int test = int(params.x + 0.5);
         if ((test == 1 && t.a <= 0.0) || (test == 2 && t.a >= 0.5) || (test == 3 && t.a < 0.5))
             discard;
@@ -124,7 +127,7 @@ void main() {
         outColor = vec4(inColor.rgb, sqrt(clamp(inFog.x * inFog.y, 0.0, 1.0)));
         return;
     }
-    vec4 c = texture(tex, inUv) * inColor;
+    vec4 c = texture(tex, inUv, texturing.x) * inColor;
     c.rgb = min(c.rgb + inSpecular, vec3(1.0));
     int test = int(params.x + 0.5);
     if ((test == 1 && c.a <= 0.0) || (test == 2 && c.a >= 0.5) || (test == 3 && c.a < 0.5) ||

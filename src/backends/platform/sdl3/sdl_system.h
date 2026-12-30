@@ -199,6 +199,7 @@ public:
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
+    void setGraphicsOptions(const GraphicsOptions &options) override { _graphics = options; }
     void setFrameLooked(bool looked) override { _presenter.setFrameLooked(looked); }
     void setDisplayAspect(float aspect) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
@@ -339,6 +340,7 @@ private:
     SDL_Renderer *_renderer = nullptr;
     SDL_GPUDevice *_gpu = nullptr; // set when _renderer runs on SDL's GPU API, which 3D needs
     std::unique_ptr<SdlGpuRenderer> _renderer3d;
+    GraphicsOptions _graphics; // given to each renderer init3D() makes
     SDL_Texture *_gameTexture = nullptr;
     int _gameW = 0;
     int _gameH = 0;

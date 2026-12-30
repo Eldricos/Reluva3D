@@ -143,6 +143,18 @@ struct GameplayCapabilities {
     std::string pauseRestriction;  ///< Why manual pause isn't offered, where it isn't.
 };
 
+/**
+ * Which of the Graphics page's settings (GraphicsOptions) a game's drawing
+ * takes: those of an engine drawing through gfx::Renderer3D.
+ */
+struct GraphicsCapabilities {
+    bool multisampling = false;  ///< antialiasing
+    bool textureQuality = false; ///< texture_filtering, anisotropy and lod_bias
+
+    /** Whether the page has anything to show. */
+    bool any() const { return multisampling || textureQuality; }
+};
+
 /** A document that came with a game: its manual, a tutorial, a readme. */
 struct GameDocument {
     std::string file;   ///< Relative to the install, '/' between folders, found in any case.
@@ -263,6 +275,8 @@ public:
         return {};
     }
     /** Enumerate valid native saves without modifying them. */
+    /** The Graphics page's settings the game's drawing takes; none by default. */
+    virtual GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const { return {}; }
     virtual std::vector<SavedGameInfo> savedGames(const GameTarget &target) const {
         (void)target;
         return {};

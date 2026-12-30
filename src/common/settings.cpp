@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <initializer_list>
 #include <cmath>
 
 namespace reluva::settings {
@@ -699,6 +700,30 @@ std::map<std::string, std::string> withDisplayProfile(std::map<std::string, std:
             s[key] = it->second;
     }
     return s;
+}
+
+GraphicsOptions graphics(const std::map<std::string, std::string> &s) {
+    GraphicsOptions g;
+    // A count of samples or of anisotropy: the most of the steps at or below it.
+    const auto steps = [](const std::string &v, std::initializer_list<int> counts) {
+        if (v == "off")
+            return 1;
+        const int n = std::atoi(v.c_str());
+        int best = 0;
+        for (int c : counts)
+            if (c <= n)
+                best = c;
+        return best;
+    };
+    if (const std::string *v = find(s, kAntialiasing))
+        g.samples = steps(*v, {2, 4, 8});
+    if (const std::string *v = find(s, kTextureFiltering))
+        g.trilinear = *v == "trilinear";
+    if (const std::string *v = find(s, kAnisotropy))
+        g.anisotropy = steps(*v, {2, 4, 8, 16});
+    if (const std::string *v = find(s, kLodBias))
+        g.lodBias = std::clamp(static_cast<float>(std::atof(v->c_str())), -2.0f, 2.0f);
+    return g;
 }
 
 DisplayOptions display(const std::map<std::string, std::string> &s) {

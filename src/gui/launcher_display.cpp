@@ -27,6 +27,43 @@ bool launcher_parts::profileNameFree(const std::string &name, const std::vector<
            std::find(existing.begin(), existing.end(), name) == existing.end();
 }
 
+std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilities &capabilities) {
+    std::vector<GameOption> rows;
+    if (capabilities.multisampling)
+        rows.push_back({settings::kAntialiasing,
+                        "Anti-aliasing",
+                        "The edges of the 3D's polygons smoothed by multisampling, as many samples a pixel as the "
+                        "graphics card has, at most these. As the Game: as many as its own settings ask for.",
+                        true,
+                        {{"", "As the Game"}, {"off", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}}});
+    if (!capabilities.textureQuality)
+        return rows;
+    rows.push_back({settings::kTextureFiltering,
+                    "Texture Filtering",
+                    "Trilinear: the 3D's mipmapped textures blended between their sizes as well as between "
+                    "texels, so no line shows where one size gives way to the next. Textures the game draws "
+                    "sharp stay sharp.",
+                    true,
+                    {{"", "As the Game"}, {"trilinear", "Trilinear"}}});
+    rows.push_back({settings::kAnisotropy,
+                    "Anisotropic Filtering",
+                    "The 3D's mipmapped textures kept sharp when seen at a slant, up to this many samples; Off "
+                    "for none, even where the game asks.",
+                    true,
+                    {{"", "As the Game"}, {"off", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}, {"16", "16x"}}});
+    rows.push_back({settings::kLodBias,
+                    "Texture Detail",
+                    "The 3D's mipmapped textures drawn from a larger size than the game's (sharper, and they may "
+                    "shimmer) or a smaller one (softer).",
+                    true,
+                    {{"0", "As the Game"},
+                     {"-0.5", "Slightly Sharper"},
+                     {"-1", "Sharper"},
+                     {"0.5", "Slightly Softer"},
+                     {"1", "Softer"}}});
+    return rows;
+}
+
 std::vector<GameOption> launcher_parts::displayProfileRows() {
     std::vector<GameOption> rows;
     const auto &keys = settings::lookKeys();

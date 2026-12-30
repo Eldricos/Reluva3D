@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/system.h"
 #include "graphics/gfx3d.h"
 
 #include <SDL3/SDL.h>
@@ -87,6 +88,12 @@ public:
     void setMirrored(bool mirrored) override { _mirrored = mirrored; }
     void setGamma(float gamma) override { _gamma = gamma > 0.05f ? gamma : 1.0f; }
     int setMultisampling(int samples) override;
+    /**
+     * The player's Graphics page: multisampling in place of what the game
+     * asks, and mipmapped textures' filtering, anisotropy and level bias.
+     * After init(); the defaults leave each as the game asks.
+     */
+    void setGraphicsOptions(const GraphicsOptions &options);
     void setView(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye) override {
         _viewProj = viewProj;
         _eye = eye;
@@ -217,6 +224,13 @@ private:
     SDL_GPUShader *_vertexShader = nullptr;
     SDL_GPUShader *_fragmentShader = nullptr;
     SDL_GPUSampler *_samplers[32] = {}; // by clamp | mipmaps << 1 | nearest << 2 | mipNearest << 3 | anisotropic << 4
+    float _maxAnisotropy = 0;           // what _samplers were made with
+    GraphicsOptions _player;
+    int _askedSamples = 1; // the game's setMultisampling, for when the player's is as the game
+    bool makeSamplers(float maxAnisotropy);
+    int chooseSamples(int samples);
+    // A texture's sampler as the player's settings have it.
+    uint32_t playerSampler(uint32_t sampler) const;
     std::unordered_map<uint32_t, SDL_GPUGraphicsPipeline *> _pipelines; // by packed DrawState and pass
     std::unordered_map<gfx::TextureId, Texture> _textures;
     std::unordered_map<gfx::MeshId, Mesh> _meshes;

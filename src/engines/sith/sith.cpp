@@ -195,11 +195,13 @@ private:
         int scale = 2;
         if (const auto s = _target.settings.find("renderscale"); s != _target.settings.end())
             scale = std::clamp(std::atoi(s->second.c_str()), 1, 4);
-        // `antialiasing` (off, 2 or 4): the GPU's samples a pixel, as many
-        // of them as the device has.
+        // `antialiasing` (the Graphics page's: off, 2, 4 or 8): the GPU's
+        // samples a pixel, as many of them as the device has; 4 where it's
+        // as the game, empty or unset.
         int samples = 4;
-        if (const auto a = _target.settings.find("antialiasing"); a != _target.settings.end())
-            samples = a->second == "off" ? 1 : std::clamp(std::atoi(a->second.c_str()), 1, 4);
+        if (const auto a = _target.settings.find(settings::kAntialiasing);
+            a != _target.settings.end() && !a->second.empty())
+            samples = a->second == "off" ? 1 : std::clamp(std::atoi(a->second.c_str()), 1, 8);
         // `widescreen` (16:9, 16:10 or 21:9): the game played that wide at
         // its 480 lines, its view widened to fill it.
         int wide = 0;
@@ -516,12 +518,6 @@ public:
                        "as they are.";
         size.choices = {
             {"2", "2x (1280x960)"}, {"1", "1x (640x480)"}, {"3", "3x (1920x1440)"}, {"4", "4x (2560x1920)"}};
-        GameOption smoothing;
-        smoothing.key = "antialiasing";
-        smoothing.label = "Anti-aliasing";
-        smoothing.tooltip = "With the 3D on the graphics card, the edges of its polygons smoothed by "
-                            "multisampling, as far as the card can.";
-        smoothing.choices = {{"4", "4x"}, {"2", "2x"}, {"off", "Off"}};
         GameOption rate;
         rate.key = "framerate";
         rate.label = "Frame Rate";
@@ -551,11 +547,18 @@ public:
                           "focus, as a game on the network can't wait. Off: no multiplayer, and Pause/Break or "
                           "leaving the window pauses it.";
         network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
-        std::vector<GameOption> options = {joystick, drawing, size, smoothing, rate, widescreen, levels, network};
+        std::vector<GameOption> options = {joystick, drawing, size, rate, widescreen, levels, network};
         // GameProcess leaves RDTSC counting the instructions run.
         for (GameOption &machine : hostedMachineOptions(TimeStampCount::kByInstructions))
             options.push_back(std::move(machine));
         return options;
+    }
+
+    GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
+        // Drawn through gfx::Renderer3D: its 3D On the Graphics Card.
+        if (gameId == "jk" || gameId == "mots")
+            return {true, true};
+        return {};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

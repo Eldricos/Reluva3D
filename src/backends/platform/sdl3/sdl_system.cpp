@@ -211,6 +211,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     r->setScaleMode(SdlPresenter::scaleMode(_display.pixels));
     if (Error err = r->init(width, height))
         return err;
+    r->setGraphicsOptions(_graphics);
     _framePacer.reset();
     _renderer3d = std::move(r);
     _renderer3d->setDrawPicture([this](SDL_Texture *t) { _presenter.draw(_renderer, t); });
@@ -292,6 +293,7 @@ void SdlSystem::resetForLauncher() {
     if (!(_display == DisplayOptions{}))
         SDL_SetRenderVSync(_renderer, 1);
     _display = DisplayOptions{};
+    _graphics = GraphicsOptions{};
     _presenter = SdlPresenter{};
     _presenter.setPost(_post.get());
     _presenter.setBasicLook(_basic.get());

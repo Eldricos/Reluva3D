@@ -323,6 +323,16 @@ constexpr const char *kGlideLodBias = "glide_lod_bias";             // added to 
 constexpr const char *kGlideDither = "glide_dither";                // "game" (default), "off", "2x2", "4x4"
 constexpr const char *kGlideGamma = "glide_gamma";                  // "game" (default), or the gamma, above 0 to 20
 
+// The Graphics page's keys (GraphicsOptions), for engines on gfx::Renderer3D.
+// antialiasing is Jedi Knight's, which reads it with atoi, so its values stay.
+constexpr const char *kAntialiasing = "antialiasing";          // "" (as the game), "off", "2", "4", "8"
+constexpr const char *kTextureFiltering = "texture_filtering"; // "" (as the game), "trilinear"
+constexpr const char *kAnisotropy = "anisotropy";              // "" (as the game), "off", "2", "4", "8", "16"
+constexpr const char *kLodBias = "lod_bias";                   // "0" (default), -2 to 2
+
+/** The graphics settings in `settings`, each one unset as the game asks. */
+GraphicsOptions graphics(const std::map<std::string, std::string> &settings);
+
 /** The display settings in `settings`, each one unset at its default. A flag is on for any value but "0". */
 DisplayOptions display(const std::map<std::string, std::string> &settings);
 

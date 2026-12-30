@@ -59,6 +59,8 @@ bool requirementOff(const GameOption::Requirement &requirement, const std::strin
 bool profileNameFree(const std::string &name, const std::vector<std::string> &existing);
 /** The display profile editor's rows: settings::lookKeys()' shared rows, in their order, each percentage a slider. */
 std::vector<GameOption> displayProfileRows();
+/** The Graphics page's rows for what the games at a level take (GraphicsOptions); none for none. */
+std::vector<GameOption> graphicsSettings(const GraphicsCapabilities &capabilities);
 /** Which controller settings a level of the settings offers. */
 struct ControllerScope {
     int players = 1;      ///< 1 or 2

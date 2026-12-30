@@ -69,7 +69,9 @@ Laid out as `src/common/` is, a page per component:
   [GDI's shapes](common/graphics/shapes.md),
   [Windows' system palette](common/graphics/system-palette.md),
   [WinG's halftones](common/graphics/halftone.md); and [how a game's
-  picture is presented](common/graphics/presentation.md) in the window.
+  picture is presented](common/graphics/presentation.md) in the window,
+  with [the Graphics page](common/graphics/graphics-options.md)'s
+  anti-aliasing and texture filtering for 3D games.
 - **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
   [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
   on [an FM chip](common/audio/fm.md) or a

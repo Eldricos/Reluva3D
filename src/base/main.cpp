@@ -197,6 +197,17 @@ int main(int argc, char **argv) {
             }
         }
         system.setDisplayOptions(display);
+        // The Graphics page's settings, those the game's drawing takes; the rest as the game asks.
+        const GraphicsCapabilities drawing = meta->graphicsCapabilities(target->gameId);
+        GraphicsOptions graphics = settings::graphics(target->settings);
+        if (!drawing.multisampling)
+            graphics.samples = 0;
+        if (!drawing.textureQuality) {
+            graphics.trilinear = false;
+            graphics.anisotropy = 0;
+            graphics.lodBias = 0;
+        }
+        system.setGraphicsOptions(graphics);
         // Settings the launcher doesn't offer for this game (a second player's,
         // pedals for a game without driving) are left out, as if unset.
         auto offered = target->settings;

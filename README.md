@@ -335,6 +335,15 @@ live on the testbed's moving pattern as a game would show them. A game, an
 engine or every game can then have a *Display Profile*, which is the whole
 of its look in place of the page's own rows.
 
+**Graphics**, a page for the games drawn in 3D on the graphics card
+(Midtown Madness 2, the Agatha Christie games, Elite Force, Need for Speed
+III, Jedi Knight and Mysteries of the Sith on the card, and The Fallen),
+draws them with the player's own anti-aliasing (as the game, off, 2x, 4x,
+8x), texture filtering (trilinear), anisotropic filtering (off to 16x) and
+texture detail (sharper or softer), whatever the game's own settings ask;
+each as the game by default
+([the Graphics page](docs/common/graphics/graphics-options.md)).
+
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
 `[engine:<engine>]`, a game's in its own section. An older Reluva's
 `smooth` key becomes `pixels` (`smooth=1` is `pixels=smooth`) the first

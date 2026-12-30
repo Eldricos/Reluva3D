@@ -110,6 +110,20 @@ struct DisplayOptions {
     bool operator==(const DisplayOptions &) const = default;
 };
 
+/**
+ * The player's say over a 3D renderer's drawing (the Graphics page,
+ * docs/common/graphics/graphics-options.md), for engines drawing through
+ * gfx::Renderer3D; at these defaults, each is as the game asks.
+ */
+struct GraphicsOptions {
+    int samples = 0;        // multisampling: 0 as the game, 1 none, else up to this many a pixel (2, 4, 8)
+    bool trilinear = false; // mipmapped textures filtered between texels and between levels
+    int anisotropy = 0;     // 0 as the game, 1 none, else mipmapped textures' anisotropy up to this (2 to 16)
+    float lodBias = 0;      // added to every mipmapped texture's level: below 0 sharper, above softer (-2 to 2)
+
+    bool operator==(const GraphicsOptions &) const = default;
+};
+
 /** How the engine's last frame is presented during automatic focus pause. */
 enum class FocusPauseScreen { kNormal, kDimmed, kBlack };
 
@@ -278,6 +292,8 @@ public:
      * window ignore it.
      */
     virtual void setDisplayOptions(const DisplayOptions &options) { (void)options; }
+    /** The player's graphics settings, for the 3D renderers init3D() makes from now on. */
+    virtual void setGraphicsOptions(const GraphicsOptions &options) { (void)options; }
     /**
      * Whether the frames from now on come with their renderer's own look
      * already (a Glide card's video filter, say), so the presenter adds

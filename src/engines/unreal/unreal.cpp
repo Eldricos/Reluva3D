@@ -244,6 +244,13 @@ public:
         return verifyFiles(dir, checks);
     }
 
+    GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
+        // Drawn through gfx::Renderer3D: its levels (render/level_view.cpp).
+        if (gameId == "ds9fallen")
+            return {true, true};
+        return {};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "ds9fallen";

@@ -327,6 +327,13 @@ public:
         return false;
     }
 
+    GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
+        // Drawn through gfx::Renderer3D: its menus and levels (client/).
+        if (gameId == "stvef")
+            return {true, true};
+        return {};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "stvef";

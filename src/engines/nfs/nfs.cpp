@@ -529,6 +529,13 @@ public:
         };
     }
 
+    GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
+        // Drawn through gfx::Renderer3D: NFS III's races through THRASH (ui/play_page.cpp); NFS II SE draws on Glide.
+        if (gameId == "nfs3")
+            return {true, true};
+        return {};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "nfs2se" || gameId == "nfs3";

@@ -132,6 +132,11 @@ public:
         return verifyFiles(dir, checks);
     }
 
+    GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const override {
+        // Drawn through gfx::Renderer3D: its scenes (game/scene_page.cpp).
+        return {true, true};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "motoe" || gameId == "attwn";

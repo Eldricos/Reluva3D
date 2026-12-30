@@ -913,6 +913,12 @@ void Launcher::drawGameSettingsWindow() {
                 drawDisplayProfileSetting(_gameSettingsTarget, engineId);
                 endPage();
             }
+            const auto graphics = launcher_parts::graphicsSettings(
+                meta ? meta->graphicsCapabilities(_config.get(_gameSettingsTarget, "gameid")) : GraphicsCapabilities{});
+            if (!graphics.empty() && beginPage("Graphics")) {
+                drawSettings(_gameSettingsTarget, engineId, graphics);
+                endPage();
+            }
             if (beginPage("Controllers")) {
                 drawControllerSettings(_gameSettingsTarget, engineId, &capabilities);
                 endPage();
@@ -1094,6 +1100,22 @@ void Launcher::drawSettingsWindow() {
             settingsFor();
             drawSettings(section, engineId, sharedSettings());
             drawDisplayProfileSetting(section, engineId);
+            endPage();
+        }
+        // For every game, what any engine's games take; for one engine's, what its games do.
+        GraphicsCapabilities graphicsFor;
+        for (const MetaEngine *e : allEngines())
+            if (!engine || e == engine)
+                for (const auto &[gameEngine, gameId] : metadata::games())
+                    if (gameEngine == e->id()) {
+                        const GraphicsCapabilities c = e->graphicsCapabilities(gameId);
+                        graphicsFor.multisampling = graphicsFor.multisampling || c.multisampling;
+                        graphicsFor.textureQuality = graphicsFor.textureQuality || c.textureQuality;
+                    }
+        const auto graphics = launcher_parts::graphicsSettings(graphicsFor);
+        if (!graphics.empty() && beginPage("Graphics")) {
+            settingsFor();
+            drawSettings(section, engineId, graphics);
             endPage();
         }
         if (beginPage("Controllers")) {

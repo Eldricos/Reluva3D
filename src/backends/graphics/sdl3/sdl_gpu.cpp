@@ -64,6 +64,7 @@ struct FragmentUniforms {
     float lightPos[gfx::kMaxDynamicLights][4]; // xyz, radius
     float lightColor[gfx::kMaxDynamicLights][4];
     float linearFogColor[4];
+    float texturing[4]; // x: the player's level bias, for mipmapped textures
 };
 
 SDL_GPUBlendFactor blendFactor(gfx::Blend b) {
@@ -159,17 +160,77 @@ SdlGpuRenderer::~SdlGpuRenderer() {
 }
 
 int SdlGpuRenderer::setMultisampling(int samples) {
+    _askedSamples = samples;
+    return chooseSamples(_player.samples > 0 ? _player.samples : samples);
+}
+
+int SdlGpuRenderer::chooseSamples(int samples) {
     // The most the device has for both the frame's format and the depth's.
     _wantSamples = SDL_GPU_SAMPLECOUNT_1;
-    for (SDL_GPUSampleCount c : {SDL_GPU_SAMPLECOUNT_4, SDL_GPU_SAMPLECOUNT_2}) {
-        const int n = c == SDL_GPU_SAMPLECOUNT_4 ? 4 : 2;
+    int chosen = 1;
+    for (auto [c, n] : {std::pair{SDL_GPU_SAMPLECOUNT_8, 8}, std::pair{SDL_GPU_SAMPLECOUNT_4, 4},
+                        std::pair{SDL_GPU_SAMPLECOUNT_2, 2}}) {
         if (n <= samples && SDL_GPUTextureSupportsSampleCount(_device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, c) &&
             SDL_GPUTextureSupportsSampleCount(_device, _depthFormat, c)) {
             _wantSamples = c;
+            chosen = n;
             break;
         }
     }
-    return _wantSamples == SDL_GPU_SAMPLECOUNT_4 ? 4 : _wantSamples == SDL_GPU_SAMPLECOUNT_2 ? 2 : 1;
+    return chosen;
+}
+
+bool SdlGpuRenderer::makeSamplers(float maxAnisotropy) {
+    // Released once the GPU is done with those it's drawing with.
+    for (SDL_GPUSampler *&old : _samplers)
+        if (old) {
+            SDL_ReleaseGPUSampler(_device, old);
+            old = nullptr;
+        }
+    _maxAnisotropy = maxAnisotropy;
+    for (int i = 0; i < 32; ++i) {
+        const bool clamp = i & 1;
+        const bool mipmaps = i & 2;
+        const bool nearest = i & 4;
+        const bool mipNearest = i & 8;
+        const bool anisotropic = i & 16;
+        SDL_GPUSamplerCreateInfo info{};
+        info.min_filter = info.mag_filter = nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+        info.mipmap_mode = nearest || mipNearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+        info.address_mode_u = info.address_mode_v = info.address_mode_w =
+            clamp ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+        info.max_lod = mipmaps ? 1000.0f : 0.0f;
+        // Sharper textures seen at a slant; every Vulkan and Metal device
+        // SDL takes has it.
+        info.enable_anisotropy = anisotropic && mipmaps;
+        info.max_anisotropy = maxAnisotropy;
+        _samplers[i] = SDL_CreateGPUSampler(_device, &info);
+        if (!_samplers[i])
+            return false;
+    }
+    return true;
+}
+
+void SdlGpuRenderer::setGraphicsOptions(const GraphicsOptions &options) {
+    _player = options;
+    const float anisotropy = options.anisotropy > 1 ? float(options.anisotropy) : 16.0f;
+    if (anisotropy != _maxAnisotropy && !makeSamplers(anisotropy))
+        SDL_Log("Graphics: the samplers couldn't be remade: %s", SDL_GetError());
+    chooseSamples(options.samples > 0 ? options.samples : _askedSamples);
+}
+
+uint32_t SdlGpuRenderer::playerSampler(uint32_t sampler) const {
+    if (!(sampler & 2)) // without mipmaps: the 2D, kept as the game draws it
+        return sampler;
+    // Trilinear: blended between levels; a texture drawn with nearest
+    // texels keeps them, and with them its nearest level.
+    if (_player.trilinear)
+        sampler &= ~8u;
+    if (_player.anisotropy == 1)
+        sampler &= ~16u;
+    else if (_player.anisotropy > 1)
+        sampler |= 16u;
+    return sampler;
 }
 
 bool SdlGpuRenderer::makeMultisampleTargets() {
@@ -276,26 +337,8 @@ Error SdlGpuRenderer::init(int width, int height) {
     if (!_vertexShader || !_fragmentShader)
         return sdlError("Cannot create the 3D shaders");
 
-    for (int i = 0; i < 32; ++i) {
-        const bool clamp = i & 1;
-        const bool mipmaps = i & 2;
-        const bool nearest = i & 4;
-        const bool mipNearest = i & 8;
-        const bool anisotropic = i & 16;
-        SDL_GPUSamplerCreateInfo info{};
-        info.min_filter = info.mag_filter = nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
-        info.mipmap_mode = nearest || mipNearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
-        info.address_mode_u = info.address_mode_v = info.address_mode_w =
-            clamp ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
-        info.max_lod = mipmaps ? 1000.0f : 0.0f;
-        // Sharper textures seen at a slant; every Vulkan and Metal device
-        // SDL takes has it.
-        info.enable_anisotropy = anisotropic && mipmaps;
-        info.max_anisotropy = 16.0f;
-        _samplers[i] = SDL_CreateGPUSampler(_device, &info);
-        if (!_samplers[i])
-            return sdlError("Cannot create a sampler");
-    }
+    if (!makeSamplers(16.0f))
+        return sdlError("Cannot create a sampler");
 
     // The frame and its depth buffer.
     SDL_GPUTextureCreateInfo ci{};
@@ -997,7 +1040,7 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     auto tex = _textures.find(call.texture);
     if (tex == _textures.end())
         tex = _textures.find(_white);
-    SDL_GPUTextureSamplerBinding binding{tex->second.texture, _samplers[tex->second.sampler]};
+    SDL_GPUTextureSamplerBinding binding{tex->second.texture, _samplers[playerSampler(tex->second.sampler)]};
     SDL_BindGPUFragmentSamplers(_pass, 0, &binding, 1);
 
     VertexUniforms vu{};
@@ -1084,6 +1127,7 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     std::copy(call.tableFogColor.begin(), call.tableFogColor.end(), fu.fog);
     fu.fog[3] = call.vertexFog ? -1.0f : call.tableFog;
     std::copy(call.fogColor.begin(), call.fogColor.end(), fu.linearFogColor);
+    fu.texturing[0] = _player.lodBias;
     if (call.texture == _frameTexture) {
         fu.params[1] = 2; // the brightness pass
         fu.params[2] = 1.0f / _gamma;

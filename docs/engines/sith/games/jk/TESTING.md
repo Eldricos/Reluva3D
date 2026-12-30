@@ -123,9 +123,9 @@ graphics card:
 - With the game's *Enable 3D Acceleration* off in *Setup*, it's on when
   the game starts, and the 3D is drawn on the card.
 
-- The launcher shows *3D Drawing*, *Picture Size*, *Anti-aliasing* and
-  *Frame Rate* for the game, and keeps what's chosen when Reluva is
-  started again.
+- The launcher shows *3D Drawing*, *Picture Size* and *Frame Rate* for
+  the game, *Anti-aliasing* and the texture rows on its Graphics page,
+  and keeps what's chosen when Reluva is started again.
 - Nar Shaddaa looks as in software, at 1x; the gauges, text and the
   automap (Tab) lie over the 3D; the menus look as before.
 - At 2x to 4x the 3D is finer and the picture the same; the menus'

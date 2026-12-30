@@ -288,8 +288,9 @@ Windows does when it fails, and dialog boxes are made but not drawn
     pixels, and are divided back down, so the pointer lands where it
     points and the view turns as fast as at 1 times.
 
-    Its polygons' edges can be smoothed (*Anti-aliasing*, 2 or 4 samples
-    a pixel, as many as the card has): the renderer's multisampling, set
+    Its polygons' edges can be smoothed (*Anti-aliasing* on the Graphics
+    page, 2, 4 or 8 samples a pixel, as many as the card has; 4 unset):
+    the renderer's multisampling, set
     each time its frame is made. Only the edges of polygons are smoothed;
     the holes of textures with a transparent colour (grates, railings),
     left out by the alpha test, keep their steps.

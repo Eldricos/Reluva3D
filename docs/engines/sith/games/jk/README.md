@@ -157,8 +157,10 @@ there with it on is kept. Software is the default, and what's
 used when there's no graphics card Reluva can draw with. On the graphics
 card, *Picture Size* draws the 3D at 1 to 4 times the game's 640x480
 (2 times by default): the same picture, finer; the menus and gauges are
-enlarged as they are. *Anti-aliasing* (4 samples a pixel by default, 2,
-or off) smooths the edges of its polygons.
+enlarged as they are. *Anti-aliasing*, on the [Graphics
+page](../../../../common/graphics/graphics-options.md) with its texture
+filtering, smooths the edges of its polygons (4 samples a pixel as the
+game; 2, 8 or off).
 
 *Frame Rate* is as the game had it by default: 60 frames a second, its
 world moved only every other one, as it was made to. 60, 75, 85 or 100

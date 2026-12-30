@@ -663,6 +663,126 @@ bool checkComposed(SdlSystem &system, SdlGpuRenderer &r, const char *mode) {
 
 // screenshot_source=game's picture: the frame and a see-through overlay as
 // one, at the frame's size, as the check blends them, whatever the window.
+// The player's Graphics page (GraphicsOptions) on the GPU renderer. A
+// checker of single texels, black and white, drawn a texel a pixel: its
+// first level is the checker, the levels below it its average, grey. So a
+// level bias greys it, and between levels, at a bias of 0.4, the nearest
+// level stays black and white where trilinear blends 40% of the grey in.
+// And multisampling, forced on and off whatever the game asks.
+bool checkGraphics(SdlSystem &system, SdlGpuRenderer &r) {
+    bool ok = true;
+    std::vector<Rgba> checker(64 * 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x)
+            checker[size_t(y * 64 + x)] = (x + y) % 2 ? kWhite : kBlack;
+    // The frame drawn by `draw`, its reds.
+    const auto frame = [&](const GraphicsOptions &g, int askedSamples, auto draw) {
+        r.setGraphicsOptions(g);
+        r.setMultisampling(askedSamples);
+        std::vector<uint8_t> rgba;
+        {
+            Scene s(r);
+            r.captureNextFrame();
+            r.beginFrame(pixelProjection(), {0, 0, -1}, kClear);
+            draw(s);
+            r.endFrame(nullptr);
+        }
+        r.takeCapture(rgba);
+        Event ev;
+        while (system.pollEvent(ev)) {}
+        std::vector<int> reds;
+        for (size_t i = 0; i + 3 < rgba.size(); i += 4)
+            reds.push_back(rgba[i]);
+        return reds;
+    };
+    // The darkest and lightest red inside the checker.
+    const auto range = [&](const GraphicsOptions &g, bool mipNearest) {
+        const std::vector<int> reds = frame(g, 1, [&](Scene &s) {
+            gfx::TextureParams p;
+            p.mipNearest = mipNearest;
+            gfx::DrawCall c = Scene::call(s.quad(0, 0, 64, 64, 0.5f, kWhite));
+            c.texture = s.texture(64, 64, checker, p);
+            c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+            r.draw(c);
+        });
+        std::pair<int, int> out{255, 0};
+        for (int y = 8; reds.size() == size_t(kWidth) * kHeight && y < 56; ++y)
+            for (int x = 8; x < 56; ++x) {
+                out.first = std::min(out.first, reds[size_t(y * kWidth + x)]);
+                out.second = std::max(out.second, reds[size_t(y * kWidth + x)]);
+            }
+        return out;
+    };
+    const auto check = [&](const char *what, std::pair<int, int> got, int lowFrom, int lowTo, int highFrom,
+                           int highTo) {
+        const bool good = got.first >= lowFrom && got.first <= lowTo && got.second >= highFrom && got.second <= highTo;
+        std::printf("  %s  %-48s darkest %d, lightest %d\n", good ? "ok  " : "FAIL", what, got.first, got.second);
+        ok = ok && good;
+    };
+    GraphicsOptions g;
+    check("graphics: the checker as the game draws it", range(g, true), 0, 8, 247, 255);
+    g.lodBias = 2;
+    check("graphics: level bias 2, its average", range(g, true), 100, 155, 100, 155);
+    g.lodBias = 0.4f;
+    check("graphics: bias 0.4, the nearest level", range(g, true), 0, 8, 247, 255);
+    g.trilinear = true;
+    check("graphics: bias 0.4, trilinear", range(g, true), 30, 80, 175, 225);
+
+    // Anisotropy: stripes a texel wide squeezed 16 times as much one way as
+    // the other. Without it, their level is the 16-texel one, grey; with
+    // it the stripes stay. `asked` is what the game asks.
+    std::vector<Rgba> stripes(64 * 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x)
+            stripes[size_t(y * 64 + x)] = x % 2 ? kWhite : kBlack;
+    const auto squeezed = [&](const GraphicsOptions &opts, bool asked) {
+        const std::vector<int> reds = frame(opts, 1, [&](Scene &s) {
+            gfx::TextureParams p;
+            p.anisotropic = asked;
+            gfx::DrawCall c = Scene::call(s.quad(0, 0, 64, 4, 0.5f, {kWhite, kWhite, kWhite, kWhite}, 0, 0, 1, 1));
+            c.texture = s.texture(64, 64, stripes, p);
+            c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+            r.draw(c);
+        });
+        std::pair<int, int> out{255, 0};
+        for (int x = 8; reds.size() == size_t(kWidth) * kHeight && x < 56; ++x) {
+            out.first = std::min(out.first, reds[size_t(2 * kWidth + x)]);
+            out.second = std::max(out.second, reds[size_t(2 * kWidth + x)]);
+        }
+        return out;
+    };
+    GraphicsOptions aniso;
+    check("graphics: squeezed stripes as the game draws them", squeezed(aniso, false), 100, 155, 100, 155);
+    aniso.anisotropy = 16;
+    check("graphics: anisotropy 16 forced on", squeezed(aniso, false), 0, 40, 215, 255);
+    aniso.anisotropy = 1;
+    check("graphics: anisotropy forced off, the game's ignored", squeezed(aniso, true), 100, 155, 100, 155);
+
+    // A triangle's slanting edges: how many pixels are neither it nor the clear colour.
+    const auto edge = [&](const GraphicsOptions &opts, int asked) {
+        const std::vector<int> reds = frame(opts, asked, [&](Scene &s) {
+            r.draw(Scene::call(s.triangle({10, 10, 0.5f}, {150, 40, 0.5f}, {40, 150, 0.5f}, kWhite), 3));
+        });
+        int between = 0;
+        for (int v : reds)
+            between += v > kClear.r + 8 && v < 247;
+        return between;
+    };
+    GraphicsOptions forced;
+    forced.samples = 4;
+    const int none = edge(GraphicsOptions{}, 1);
+    const int on = edge(forced, 1);
+    forced.samples = 1;
+    const int off = edge(forced, 4);
+    const bool msaa = none == 0 && on > 50 && off == 0;
+    std::printf("  %s  %-48s %d, %d forced on, %d forced off\n", msaa ? "ok  " : "FAIL",
+                "graphics: multisampling's edge pixels", none, on, off);
+    ok = ok && msaa;
+    r.setGraphicsOptions({});
+    r.setMultisampling(1);
+    return ok;
+}
+
 bool checkGamePicture(SdlSystem &system, SdlGpuRenderer &r) {
     r.captureNextFrame();
     int w = 0;
@@ -1267,6 +1387,9 @@ int main(int argc, char **argv) {
             ok = checkOverlays(system, *gpu, mode, outDir) && ok;
             ok = checkComposed(system, *gpu, mode) && ok;
             ok = checkGamePicture(system, *gpu) && ok;
+            // Drawing alone, the same in every mode the frame is shown with.
+            if (pixels == modes[0].first)
+                ok = checkGraphics(system, *gpu) && ok;
         }
         ok = checkPost() && ok;
         ok = checkPalette() && ok;

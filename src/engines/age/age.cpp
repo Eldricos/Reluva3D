@@ -342,6 +342,13 @@ public:
         return verifyFiles(dir, checks);
     }
 
+    GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
+        // Drawn through gfx::Renderer3D: its races (game/race_screen.cpp).
+        if (gameId == "mm2")
+            return {true, true};
+        return {};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "mm2";
