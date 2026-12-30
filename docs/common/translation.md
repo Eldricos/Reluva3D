@@ -3889,7 +3889,7 @@ round at once, as T43 was.
     which is Win16 (NE), not PE: T45 says what the patcher needs for
     it; its menus, dialogs and strings read and written as T30 does for
     PE resources, and its help file's text; its typed text in the
-    pack's code page.
+    pack's code page. Done: [T50](#t50-simant-2026-12-30).
 51. **T51, acceptance with the real games**: each round seen on screen
     with the made-up packs in each script, with shots; each engine's
     `content`, `translation` and `translation-play` steps, and every
@@ -3899,6 +3899,40 @@ Not in this phase: words in pictures and films, and new recordings of
 spoken lines; right-to-left and two-byte scripts; Birth of the
 Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
 cause T44 found (it can come in any round that touches Yahtzee).
+
+#### T50: SimAnt (2026-12-30)
+
+- **Mods:** `SIMANTW.EXE`, a 16-bit Windows program, reads its files
+  from its folder, which reads the profile's layers over the game's
+  copy. A mod's patches to it are addressed by segment and offset, kept
+  inside their segment, and applied as it loads once the player has
+  agreed. Its release files, layout and choices come with it, with a
+  `content` step ([content.md](../engines/simant/systems/content.md)).
+- **Text:** the `SHARED` database's lists, texts and menus, read and
+  written as the program reads them, a packed record packed again as
+  literals; the program's 49 words in its data segment, written in
+  place in the English's bytes; its two dialogs, Windows 3 templates,
+  written at the file's end with their resource entry moved; and its
+  help's words, as the other games' helps. That is 2,409 lines.
+- **Letters:** every word is in the pack's code page. The game's four
+  Mac fonts are written with the pack's letters to `0xFF`, each a
+  letter of their own, built, or made from `font.ttf`, else a copy of
+  the missing glyph, since the program draws a missing glyph past 255
+  wrongly. What Windows draws is drawn in Reluva's font past ASCII, with
+  letters from `font.ttf`. The check tells the letters that can't be
+  drawn for each.
+- **Typed:** the file dialogs' name is typed in the pack's code page,
+  but the program asks for a file with `_` for a letter past ASCII
+  (*seen, not traced*).
+- **Checked:** unit tests; the `translation` step exports a pack,
+  checks it and the English; the `translation-play` step plays the
+  tutorial and saves with a made-up pack and with the English, whose
+  shots are the game's, and types `zéq` into Save As; made-up packs in
+  Latin, Central European, Cyrillic and Greek letters seen by hand
+  ([translation.md](../engines/simant/systems/translation.md)). Not
+  covered: "Click here to continue" and the window titles in the
+  `WINGANT` and `MWINNT` window records, whose layout isn't known, and
+  words in pictures.
 
 #### T49: Scooby-Doo! Jinx at the Sphinx (2026-12-29)
 

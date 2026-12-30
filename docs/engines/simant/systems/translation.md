@@ -1,6 +1,6 @@
 # SimAnt: translations
 
-> **Status:** partial · **Code:** `src/engines/simant/translation.cpp`, `src/engines/simant/database.cpp` (SHARED read and written), `src/common/resource_text.cpp` (the dialogs), `src/common/ne.cpp` (a resource moved), `src/engines/simant/host.cpp` (the program run), `src/emulation/x86/win16_input.cpp` (typed text) · **Checked against:** the English 1.34 install, with the steps below · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/simant/translation.cpp`, `src/engines/simant/database.cpp` (SHARED read and written), `src/engines/simant/fonts.cpp` (its fonts read and written), `src/common/resource_text.cpp` (the dialogs), `src/common/ne.cpp` (a resource moved), `src/engines/simant/host.cpp` (the program run), `src/emulation/x86/win16_input.cpp` (typed text) · **Checked against:** the English 1.34 install, with the steps below · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -12,10 +12,8 @@ data segment and its two dialogs. Its help has words of its own too.
 Reluva writes each where the game reads it, so the game shows the pack's
 words with no change to its code.
 
-Not covered yet (T50c): the game's fonts stop at `ÿ`, so a letter past
-it is drawn as `?`. The program saves and opens a file whose name has a
-letter past ASCII with `_` for it.
-Not covered at all: "Click here to continue" and the window titles in
+Not covered: the program saves and opens a file whose name has a letter
+past ASCII with `_` for it; "Click here to continue" and the window titles in
 the `WINGANT` and `MWINNT` window records, whose layout isn't known; and
 words in pictures.
 
@@ -62,13 +60,36 @@ In `SHARED` (*confirmed* on screen with a made-up pack):
   strings.
 
 The lists and texts are Mac Roman, drawn by the game itself with its
-own fonts `FONT1` to `FONT4` (Mac `FONT` resources). The menus are
-Windows', drawn by it in its code page. `FONT1`, `FONT2` and `FONT4` end
-at `0xFF`, `FONT3` at `0xD8` (`ÿ` in Mac Roman). The game's width
-measure (`7:acc6` to `7:ad2d`) reads a letter's width from the font's
-table without a check, so a byte past a font's last letter reads past
-its table: a made-up pack's `Ÿ` (`0xD9`) stopped the program with a read
-past its data at `00c7:ad13`.
+own fonts `FONT1` to `FONT4`. The menus are Windows', drawn by it in its
+code page. Which of the four draws which words isn't known.
+
+### The fonts
+
+Each is a Mac `FONT` resource as a file, big-endian: a 26-byte header
+(type, first and last letter, widest advance, kern, the descent
+negated, image width, height, offset to the width table, ascent, descent, leading, and
+the image's row in 16-bit words), the image of every letter side by
+side, one bit to a pixel, the high bit first; then each letter's start
+in the image, and its offset and advance, `0xFFFF` for none. Each table
+has one entry for each letter, one for the missing glyph, and one to
+end it. The four start at `0`; `FONT1`, `FONT2` and `FONT4` end at
+`0xFF`, `FONT3` at `0xD8` (`ÿ` in Mac Roman). All four are
+proportional, and all but `FONT3` have a table of each letter's rows
+after, which the program doesn't read. `FONT4`'s widest advance in the
+header is 11 where a letter's is 12.
+
+The program's loader (`7:aa4c`) swaps the header's words, refuses a
+font taller than its limit, then reads the image, the starts and the
+offsets and advances, and keeps the place of the offsets and advances
+in the font's record (`+0x22`), `1` there for a proportional one (`+0x26`) and the
+missing glyph's index (`+0x28`). Its width measure (`7:acc6` to
+`7:ad2d`) takes each byte's entry with no check of the font's last, so
+a byte past it reads past the table: a made-up pack's `Ÿ` (`0xD9`)
+stopped the program with a read past its data at `00c7:ad13`. The
+measure reads the missing glyph's index as a word, but the drawing
+loop as a byte (`7:af4f`): in a font to `0xFF`, the missing glyph is
+256, drawn as glyph 0, whose `0xFFFF` gives it an advance of 255, and
+the line is drawn garbled.
 
 The program's own words are in its data segment, 10, each ended by a 0:
 the messages Windows shows in a box (`Do you want to save the current
@@ -117,14 +138,24 @@ The real game gives 2,409 lines: 769 in `shared.tsv`, 60 in
   pointed there; the old one stays, unused. The host runs this program
   in place of the release's, and a mod's patches are still checked
   against the release's.
-- **Code pages:** the lists, texts and ribbon messages in Mac Roman for
-  a pack in Windows-1252, a letter past `ÿ` as `?`; the menus, the
-  program's other words and the dialogs in the pack's code page.
+- **Code pages:** every word in the pack's code page. An English line
+  the pack doesn't translate is changed to it from the game's: Mac
+  Roman for the lists, texts and ribbon messages, Windows-1252 for the
+  menus.
+- **The fonts:** with a pack, the four are written with its letters in
+  the same folder: each to `0xFF`, a byte drawing its code page's
+  letter. A letter the font has is its own, as it is; one it hasn't is
+  built from its own letters, or made from the pack's `font.ttf`
+  ([translation.md](../../../common/translation.md)); else the byte
+  draws a copy of the missing glyph, never `0xFFFF`, as the drawing
+  loop draws that wrongly. With no `font.ttf`, Cyrillic and Greek are
+  boxes.
 - **The help:** its words to the viewer, as the other games' are.
 - **What's drawn with Windows' fonts:** the dialogs, the menus and the
   message boxes' bytes are the pack's code page's letters
   (`Win16Gdi::codePage`). Windows' own fonts have Windows-1252's, so
-  with another code page a letter past ASCII is drawn in Reluva's font.
+  with another code page a letter past ASCII is drawn in Reluva's font,
+  with letters made from the pack's `font.ttf` where it has none.
 
 ### Typed text
 
@@ -145,7 +176,9 @@ name it can't spell isn't listed.
 
 `reluva-tool translation-check` tells a list's string past 255 bytes,
 a program line longer than the English's bytes, one whose `%`s differ,
-the letters past the fonts' last, and the help's lines that don't fit.
+the help's lines that don't fit, and the letters that can't be drawn:
+for the game's words, by "the game's fonts", a letter all four must
+draw; for the rest, by "Windows' fonts", Reluva's.
 The dialogs' controls aren't widened: a longer word is cut where the
 control ends.
 
@@ -154,8 +187,12 @@ control ends.
 - **Unit tests:** `simant.unit.database` reads and writes the records,
   a packed one among them, and the lists', texts' and menus' words;
   `simant.unit.translation` checks the lines a pack reads, what fill
-  writes (Mac Roman, a written `\n`, a CR, `?` past `ÿ`), the check, and
-  a pack written as a layer; `common.unit.windows_resources` (*win3
+  writes (Mac Roman, a written `\n`, a CR, an untranslated line in a
+  pack's code page), the check and its two fonts, and a pack written as
+  a layer with the fonts to `0xFF`; `simant.unit.fonts` writes a font
+  back as it was read, makes a code page's letters from it, and writes
+  one for a code page, a letter built and a byte with none drawing the
+  missing glyph; `common.unit.windows_resources` (*win3
   dialog text*) and `common.unit.windows_formats` (*16-bit
   executables*) check a Windows 3 dialog's words and a resource moved.
 - **With the game's files:** the `translation` step exports a pack in
@@ -170,4 +207,9 @@ control ends.
   Windows-1251's `Ж`, not Windows-1252's `Æ`.
 - **The format:** worked out from `SIMANTW.EXE` 1.34 in a disassembler
   at the addresses above, and checked by reading every record of the
-  four databases.
+  four databases. Each of the four fonts is written back byte for byte
+  as it was read (checked once with the real files, not a step).
+- **On screen:** the tutorial's first bubble, menus and title with
+  made-up packs in Latin, Central European, Cyrillic and Greek letters,
+  the last two with DejaVu Sans as `font.ttf`, by hand: each letter its
+  font has or makes is drawn, and the bubble's lines are whole.
