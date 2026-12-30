@@ -155,6 +155,41 @@ void testToast() {
     SDL_DestroyTexture(plain);
 }
 
+// What the post stage is told; its pixels are the render check's, which has a GPU.
+void testPost() {
+    DisplayOptions o;
+    CHECK(!SdlPost::wanted(o));
+    for (auto set : {+[](DisplayOptions &d) { d.shaderScaling = true; }, +[](DisplayOptions &d) { d.scanlines = 1; },
+                     +[](DisplayOptions &d) { d.brightness = 120; }, +[](DisplayOptions &d) { d.contrast = 90; }}) {
+        DisplayOptions d;
+        set(d);
+        CHECK(SdlPost::wanted(d));
+    }
+    o.scanlines = 50;
+    o.brightness = 150;
+    o.contrast = 80;
+    SdlPost::Uniforms u = SdlPost::uniforms(o, 3, 2.5f);
+    CHECK(u.scale[0] == 3 && u.scale[1] == 2.5f && u.look[0] == 1 && u.look[1] == 0.5f);
+    CHECK(u.look[2] == 1.5f && u.look[3] == 0.8f);
+    CHECK(SdlPost::sampling(o) == SDL_SCALEMODE_LINEAR);
+    // Smoothed in linear light only when asked; Nearest by the nearest sampler.
+    o.pixels = DisplayOptions::Pixels::kSmooth;
+    CHECK(SdlPost::uniforms(o, 1, 1).look[0] == 0);
+    o.shaderScaling = true;
+    CHECK(SdlPost::uniforms(o, 1, 1).look[0] == 2);
+    o.pixels = DisplayOptions::Pixels::kNearest;
+    CHECK(SdlPost::uniforms(o, 1, 1).look[0] == 0 && SdlPost::sampling(o) == SDL_SCALEMODE_NEAREST);
+    // With no stage (this renderer can't take one), the picture as it is.
+    Target t;
+    SdlPresenter p;
+    p.setPicture(4, 2);
+    p.setOptions(o);
+    SDL_Texture *picture = t.picture(1);
+    t.draw(p, picture);
+    CHECK(t.red(10, 30) == 0 && t.red(90, 70) == 7);
+    SDL_DestroyTexture(picture);
+}
+
 void testWindowSize() {
     SdlPresenter p;
     p.setPicture(320, 200);
@@ -180,4 +215,5 @@ static const test::Suite kSuite("common.unit.sdl_presenter",
                                 {{"drawing", [](const std::filesystem::path &) { testDrawing(); }},
                                  {"mouse", [](const std::filesystem::path &) { testMouse(); }},
                                  {"toast", [](const std::filesystem::path &) { testToast(); }},
+                                 {"post", [](const std::filesystem::path &) { testPost(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});

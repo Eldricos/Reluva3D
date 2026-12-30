@@ -575,6 +575,9 @@ renderer and compares them with the reference frames there:
   and overlay are one picture before they're scaled. This needs no
   reference frames: the picture's part of the window is read back before
   it's presented.
+- **The post stage.** Last, the picture drawn through the GPU post stage
+  on an offscreen renderer, its pixels against the same sums done on the
+  CPU ([presentation.md](common/graphics/presentation.md#the-gpu-post-stage)).
 - **In CI** it runs on Linux (Vulkan, on Mesa's software driver), and on
   macOS (Metal) when that job is started by hand.
 - **On Linux without a display,** run it under `xvfb-run`.
@@ -594,7 +597,9 @@ renderer and compares them with the reference frames there:
   which are committed: the 3D renderer's (`draw.vert`, `draw.frag` into
   `src/backends/graphics/sdl3/shaders/compiled.h`) and the Glide and
   Direct3D compute rasterizers' (`rasterize.comp` into `glide_kernels.h`
-  and `dx_kernels.h`). Building Reluva doesn't need the tools. After
+  and `dx_kernels.h`), and the post stage's (`post.frag` into
+  `src/backends/platform/sdl3/shaders/post.h`). Building Reluva doesn't
+  need the tools. After
   changing a shader, run `python3 tools/shaders.py`, which builds every
   header in its list (or `python3 tools/shaders.py <file>` for one).
   - **The tools are pinned:** glslang 15.1.0 and spirv-cross 2021.01.15,

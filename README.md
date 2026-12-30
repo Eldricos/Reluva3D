@@ -302,8 +302,15 @@ changes. The settings every engine has:
 | Overscan | none, 2% to 10% cut off each edge | none |
 | Zoom | none, 110% to 200% about the centre | none |
 | Pixels | sharp, nearest, smoothed: 2D and 3D pictures alike | sharp |
+| Pixels On the GPU | off; on: sharp by each pixel's area, smoothed as light | off |
+| Scanlines | none, light, medium, strong, full: each line's beam wider where it's brighter | none |
+| Brightness | 75% to 200%, worked out on the light | 100% |
+| Contrast | 75% to 150%, about middle grey, black kept black | 100% |
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |
+
+Pixels On the GPU, Scanlines, Brightness and Contrast need a Vulkan or
+Metal GPU; without one they do nothing.
 
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
 `[engine:<engine>]`, a game's in its own section. An older Reluva's

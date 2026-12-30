@@ -714,6 +714,14 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.overscan = std::clamp(std::atoi(v->c_str()), 0, 10);
     if (const std::string *v = find(s, kZoom))
         d.zoom = std::clamp(std::atoi(v->c_str()), 100, 400);
+    if (const std::string *v = find(s, kShaderScaling))
+        d.shaderScaling = *v == "1";
+    if (const std::string *v = find(s, kScanlines))
+        d.scanlines = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kBrightness))
+        d.brightness = std::clamp(std::atoi(v->c_str()), 50, 200);
+    if (const std::string *v = find(s, kContrast))
+        d.contrast = std::clamp(std::atoi(v->c_str()), 50, 200);
     if (const std::string *v = find(s, kPixels))
         d.pixels = *v == "nearest"  ? DisplayOptions::Pixels::kNearest
                    : *v == "smooth" ? DisplayOptions::Pixels::kSmooth

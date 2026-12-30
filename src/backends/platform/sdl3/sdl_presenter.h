@@ -5,6 +5,7 @@
 
 #include "common/picture_layout.h"
 #include "common/system.h"
+#include "backends/platform/sdl3/sdl_post.h"
 
 #include <SDL3/SDL.h>
 
@@ -23,6 +24,8 @@ public:
     /** The game's picture, width x height; 0 x 0: none. */
     void setPicture(int width, int height);
     void setOptions(const DisplayOptions &options) { _options = options; }
+    /** The GPU post stage to draw through when the options want it; null: none. */
+    void setPost(SdlPost *post) { _post = post; }
     /** System::setDisplayAspect's. */
     void setGameAspect(float aspect) { _gameAspect = aspect > 0 ? aspect : 0; }
     bool active() const { return _width > 0 && _height > 0; }
@@ -51,6 +54,7 @@ private:
     int _height = 0;
     float _gameAspect = 0;
     DisplayOptions _options;
+    SdlPost *_post = nullptr;
 };
 
 } // namespace reluva

@@ -49,6 +49,52 @@ made (no render target), the two are shown one over the other.
 **Not supported:** a picture that changes its shape between frames isn't
 followed until the engine calls `initGraphics` or `init3D` again.
 
+### The GPU post stage
+
+| Setting | What it does |
+|---|---|
+| `shader_scaling` | `1`: *Pixels* done by the stage: Sharp by each window pixel's area, Smoothed as light |
+| `scanlines` | 0 to 100: how dark the gaps between the picture's lines are, in percent |
+| `brightness` | 50 to 200: percent of the picture's light |
+| `contrast` | 50 to 200: percent, about middle grey |
+
+With any of them set from its default, and on SDL's GPU renderer, the
+picture is drawn into the window through a fragment shader of Reluva's
+(`src/backends/platform/sdl3/shaders/post.frag`, `SdlPost`) in place of
+SDL's own. The presenter is the only place that draws the picture, so 2D
+pictures, 3D frames with their overlays, and the paused frame all go
+through it. The stage takes each value as sRGB's curve encodes it, works
+on the light, and encodes it again:
+
+- **Sharp** is the share of each picture pixel a window pixel covers. A
+  window pixel holding an edge between two picture pixels is blended in
+  proportion. The linear sampler gives the blend, read at the place that
+  makes it so. It's the same as SDL's own sharp mode at a whole scale,
+  and very close to it at any other. Shrinking, it's plain linear.
+- **Smoothed**, with `shader_scaling`, blends the four nearest pixels as
+  light. An edge between bright and dark doesn't darken in the middle as
+  it does when the values are blended. Without it, the sampler blends the
+  values, as SDL does.
+- **Nearest** is the sampler's.
+- **Scanlines** draw each picture line as a beam, brightest at its middle,
+  a bell curve across it. The curve is wider where the line is brighter,
+  from 0.16 of a line to 0.34 *(guessed)*, as a tube's spot grew with its
+  current. It's made brighter at its middle so a line's light stays about
+  what it was, up to twice. Each line is its middle's colour all the way
+  down. They show only where a line is two or more window pixels high,
+  fading in from one to two, as fewer can't draw a beam.
+- **Contrast** raises the light to a power, about middle grey (0.214 of
+  the light, 0.5 as a value), so black stays black and middle grey stays
+  as it is. **Brightness** multiplies the light, as turning a set's knob
+  up gave more of it. The numbers are Reluva's choice *(guessed)*.
+
+The stage runs only on SDL's GPU renderer (Vulkan, or Metal on macOS).
+With the software or another renderer, and where the shader can't be made,
+these settings do nothing and the picture is drawn as without them. The
+game's own gamma ramp, which a 3D game sets, is part of its frame
+(`SdlGpuRenderer`'s brightness pass), not of this stage. Screenshots are
+taken from the window and so hold the stage's picture.
+
 ### Shortcuts and the toast
 
 Reluva's own keys in a game are one table (`src/common/shortcuts.h`):
@@ -108,6 +154,18 @@ there. A 3D frame rendered larger than the picture is cut alike.
   on the GPU: overlays smaller and larger than the frame, and a
   see-through one against the check's own blend
   ([DEVELOPMENT.md](../../DEVELOPMENT.md#3d-rendering-and-shaders)).
+  `reluva-render-check`'s post case draws through the stage on an
+  offscreen GPU renderer and compares its pixels with the same sums done
+  on the CPU: the values unchanged at the defaults, brightness, contrast,
+  scanlines (a bright line's gaps shallower than a dark one's, and none at
+  one window pixel a line), area scaling at a whole scale and at 2.5, and
+  the blend as light against the sampler's. `common.unit.sdl_presenter`'s
+  "post" case checks what it's told, and the picture drawn as it is with
+  no stage. sRGB's curve is IEC 61966-2-1's *(published)*. That SDL's GPU
+  renderer gives a fragment shader its colour at location 0 and its
+  texture coordinate at 1, the texture as sampler 0 and uniforms in slot
+  0, is from SDL's headers and its renderer *(from the code)*. On Metal
+  it's *(inferred)*, as no Mac has run the stage.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

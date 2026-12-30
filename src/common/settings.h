@@ -240,6 +240,10 @@ constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multipl
 constexpr const char *kAspect = "aspect";                  // "square" (default), "auto", "4:3"
 constexpr const char *kOverscan = "overscan";              // "0" (default) to "10": percent cut off each edge
 constexpr const char *kZoom = "zoom";                      // "100" (default) to "400": percent
+constexpr const char *kShaderScaling = "shader_scaling";   // "1": Pixels in the GPU post stage
+constexpr const char *kScanlines = "scanlines";            // "0" (default) to "100": percent
+constexpr const char *kBrightness = "brightness";          // "100" (default), "50" to "200": percent
+constexpr const char *kContrast = "contrast";              // "100" (default), "50" to "200": percent
 constexpr const char *kPixels = "pixels";                  // "sharp" (default), "nearest", "smooth"
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.
 constexpr const char *kOldSmooth = "smooth";

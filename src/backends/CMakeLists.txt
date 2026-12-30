@@ -16,6 +16,7 @@ endif()
 # addresses through the sockets backend.
 add_library(reluva_backend_sdl3 STATIC
     platform/sdl3/sdl_presenter.cpp
+    platform/sdl3/sdl_post.cpp
     platform/sdl3/sdl_system.cpp
     platform/sdl3/sdl_controller.cpp
     graphics/sdl3/sdl_gpu.cpp

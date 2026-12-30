@@ -62,6 +62,12 @@ struct DisplayOptions {
     Aspect aspect = Aspect::kSquare;
     int overscan = 0; // percent of the picture cut off at each edge, 0 to 10
     int zoom = 100;   // percent of the fitted size, 100 to 400, about the centre
+    // The GPU post stage's (docs/common/graphics/presentation.md), with a
+    // GPU renderer alone; at these defaults it isn't used.
+    bool shaderScaling = false; // Sharp by each pixel's area, Smoothed in linear light
+    int scanlines = 0;          // percent, 0 to 100
+    int brightness = 100;       // percent of the light, 50 to 200
+    int contrast = 100;         // percent, 50 to 200
     Pixels pixels = Pixels::kSharp;
     bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
     bool titleLanguage = false;

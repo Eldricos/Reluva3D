@@ -16,7 +16,8 @@
 // Last, overlays smaller and larger than the frame, which the renderer
 // brings to its size, must show in the window as one it's given at the
 // frame's size. (Exactly twice would sample on texels' edges, which GPUs
-// round either way.)
+// round either way.) And the post stage (sdl_post.h), on an offscreen
+// renderer of its own: its pixels against the sums done here.
 //
 //   reluva-render-check <reference folder> [--out <folder>] [--update]
 //
@@ -24,7 +25,9 @@
 // --update writes them into the reference folder instead of comparing.
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
+#include "backends/platform/sdl3/sdl_post.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/maths.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
 
@@ -654,6 +657,146 @@ bool checkComposed(SdlSystem &system, SdlGpuRenderer &r, const char *mode) {
 
 } // namespace
 
+namespace {
+
+// sRGB's curve both ways, as post.frag has it.
+double toLinear(double c) {
+    return c <= 0.04045 ? c / 12.92 : double(maths::pow((c + 0.055) / 1.055, 2.4));
+}
+
+int toValue(double light) {
+    light = std::clamp(light, 0.0, 1.0);
+    const double c = light <= 0.0031308 ? light * 12.92 : 1.055 * double(maths::pow(light, 1.0 / 2.4)) - 0.055;
+    return int(std::floor(c * 255 + 0.5));
+}
+
+// One grey picture through the post stage into a target, read back.
+struct PostTarget {
+    SDL_Renderer *renderer = SDL_CreateGPURenderer(nullptr, nullptr);
+    SDL_Texture *target = nullptr;
+    std::unique_ptr<SdlPost> post;
+    PostTarget() {
+        if (!renderer)
+            return;
+        target = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 64, 32);
+        post = SdlPost::create(renderer, SDL_GetGPURendererDevice(renderer));
+    }
+    PostTarget(const PostTarget &) = delete;
+    PostTarget &operator=(const PostTarget &) = delete;
+    ~PostTarget() {
+        post.reset();
+        if (target)
+            SDL_DestroyTexture(target);
+        if (renderer)
+            SDL_DestroyRenderer(renderer);
+    }
+    // `greys` is the picture, w x h; drawn `scaleX` x `scaleY` times its size.
+    std::vector<int> draw(const std::vector<uint8_t> &greys, int w, int h, float scaleX, float scaleY,
+                          const DisplayOptions &options, int &outW) const {
+        SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
+        std::vector<uint8_t> rgba;
+        for (uint8_t g : greys)
+            rgba.insert(rgba.end(), {g, g, g, 255});
+        SDL_UpdateTexture(t, nullptr, rgba.data(), w * 4);
+        SDL_SetRenderTarget(renderer, target);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        const SDL_FRect source{0, 0, float(w), float(h)};
+        const SDL_FRect dest{0, 0, float(w) * scaleX, float(h) * scaleY};
+        post->draw(renderer, t, source, dest, options);
+        SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr);
+        SDL_SetRenderTarget(renderer, nullptr);
+        SDL_DestroyTexture(t);
+        std::vector<int> reds;
+        outW = s ? s->w : 0;
+        for (int y = 0; s && y < s->h; ++y)
+            for (int x = 0; x < s->w; ++x) {
+                uint8_t r = 0;
+                uint8_t g = 0;
+                uint8_t b = 0;
+                uint8_t a = 0;
+                SDL_ReadSurfacePixel(s, x, y, &r, &g, &b, &a);
+                reds.push_back(r);
+            }
+        SDL_DestroySurface(s);
+        return reds;
+    }
+};
+
+bool checkPost() {
+    PostTarget t;
+    if (!t.post) {
+        std::fprintf(stderr, "post: no post stage: %s\n", SDL_GetError());
+        return false;
+    }
+    bool ok = true;
+    int w = 0;
+    auto near = [&](const char *what, int got, int want, int within) {
+        if (std::abs(got - want) > within) {
+            std::printf("  post %s: %d, not %d\n", what, got, want);
+            ok = false;
+        }
+    };
+    const std::vector<uint8_t> greys{0, 64, 128, 255};
+    DisplayOptions o;
+    o.shaderScaling = true;
+    o.pixels = DisplayOptions::Pixels::kNearest;
+    // Unchanged through linear light and back.
+    std::vector<int> px = t.draw(greys, 4, 1, 8, 8, o, w);
+    for (int i = 0; i < 4; ++i)
+        near("identity", px[size_t(4 * w + 4 + 8 * i)], greys[size_t(i)], 1);
+    // Twice the light; black stays black.
+    o.brightness = 200;
+    px = t.draw(greys, 4, 1, 8, 8, o, w);
+    for (int i = 0; i < 4; ++i)
+        near("brightness", px[size_t(4 * w + 4 + 8 * i)], toValue(2 * toLinear(greys[size_t(i)] / 255.0)), 2);
+    // Contrast about middle grey: black kept, 128 about kept, darks darker.
+    o.brightness = 100;
+    o.contrast = 150;
+    px = t.draw(greys, 4, 1, 8, 8, o, w);
+    near("contrast black", px[size_t(4 * w + 4)], 0, 1);
+    near("contrast grey", px[size_t(4 * w + 20)], 128, 3);
+    near("contrast dark", px[size_t(4 * w + 12)],
+         toValue(0.214 * double(maths::pow(toLinear(64 / 255.0) / 0.214, 1.5))), 2);
+    // Scanlines: two lines, bright over dark, 8 window pixels each.
+    o.contrast = 100;
+    o.scanlines = 100;
+    px = t.draw({255, 64}, 1, 2, 8, 8, o, w);
+    const double brightEdge = px[0];
+    const double brightMiddle = px[size_t(4 * w)];
+    const double darkEdge = px[size_t(8 * w)];
+    const double darkMiddle = px[size_t(12 * w)];
+    if (!(brightMiddle > brightEdge && darkMiddle > darkEdge &&
+          brightEdge / brightMiddle > 2 * (darkEdge / darkMiddle))) {
+        std::printf("  post scanlines: bright %g/%g, dark %g/%g\n", brightEdge, brightMiddle, darkEdge, darkMiddle);
+        ok = false;
+    }
+    // One window pixel a line: none.
+    px = t.draw({128, 128, 128, 128}, 2, 2, 1, 1, o, w);
+    near("no scanlines", px[size_t(w)], 128, 1);
+    // By area: a whole scale stays hard; at 2.5 the middle pixel is half each.
+    o.scanlines = 0;
+    o.pixels = DisplayOptions::Pixels::kSharp;
+    px = t.draw({0, 255}, 2, 1, 3, 4, o, w);
+    for (int x = 0; x < 6; ++x)
+        near("area whole", px[size_t(w + x)], x < 3 ? 0 : 255, 1);
+    px = t.draw({0, 255}, 2, 1, 2.5f, 4, o, w);
+    near("area left", px[size_t(w + 1)], 0, 1);
+    near("area middle", px[size_t(w + 2)], 128, 3);
+    near("area right", px[size_t(w + 3)], 255, 1);
+    // Smoothed as light, against the sampler's own blend of the values.
+    o.pixels = DisplayOptions::Pixels::kSmooth;
+    px = t.draw({0, 255}, 2, 1, 4, 4, o, w);
+    near("light blend", px[size_t(w + 3)], toValue(0.375), 2);
+    o.shaderScaling = false;
+    px = t.draw({0, 255}, 2, 1, 4, 4, o, w);
+    near("value blend", px[size_t(w + 3)], 96, 2);
+    std::printf("post: %s\n", ok ? "ok" : "failed");
+    return ok;
+}
+
+} // namespace
+
 int main(int argc, char **argv) {
     std::filesystem::path refDir;
     std::filesystem::path outDir;
@@ -756,6 +899,7 @@ int main(int argc, char **argv) {
             ok = checkOverlays(system, *gpu, mode, outDir) && ok;
             ok = checkComposed(system, *gpu, mode) && ok;
         }
+        ok = checkPost() && ok;
     }
     std::printf(update ? "References written.\n" : ok ? "All checks passed.\n" : "Some checks failed.\n");
     return ok || update ? 0 : 1;

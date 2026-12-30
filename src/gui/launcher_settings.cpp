@@ -102,6 +102,32 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "window without smoothing it; Smoothed blurs them.",
                      true,
                      {{"sharp", "Sharp"}, {"nearest", "Nearest"}, {"smooth", "Smoothed"}}});
+        // The post stage's: on the GPU renderer alone, so said where it isn't.
+        v.push_back({settings::kShaderScaling,
+                     "Pixels On the GPU",
+                     "Sharp weighs each window pixel by how much of each picture pixel it covers; Smoothed "
+                     "blends them as light, so edges between bright and dark don't darken. Needs a Vulkan or "
+                     "Metal GPU; elsewhere, as Off.",
+                     true,
+                     {{"0", "Off"}, {"1", "On"}}});
+        v.push_back({settings::kScanlines,
+                     "Scanlines",
+                     "Dark gaps between the picture's lines, each line's beam wider where it's brighter, as on a "
+                     "tube. Shown where a line is two or more window pixels high. Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"75", "Strong"}, {"100", "Full"}}});
+        v.push_back({settings::kBrightness,
+                     "Brightness",
+                     "More or less light, worked out as light so colours keep their shade. Needs a Vulkan or "
+                     "Metal GPU.",
+                     true,
+                     {{"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {"200", "200%"}}});
+        v.push_back({settings::kContrast,
+                     "Contrast",
+                     "Lights lighter and darks darker about middle grey, black kept black. Needs a Vulkan or "
+                     "Metal GPU.",
+                     true,
+                     {{"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}}});
         v.push_back({settings::kVsync,
                      "Vertical Sync",
                      "Wait for the display's refresh: no tearing.",

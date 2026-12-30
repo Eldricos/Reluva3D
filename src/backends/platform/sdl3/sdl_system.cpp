@@ -143,6 +143,8 @@ SdlSystem::~SdlSystem() {
         SDL_DestroyTexture(_gameTexture);
     if (_joystick)
         SDL_CloseJoystick(_joystick);
+    _presenter.setPost(nullptr);
+    _post.reset(); // its render state is the renderer's
     if (_renderer)
         SDL_DestroyRenderer(_renderer);
     if (_gpu)
@@ -184,6 +186,9 @@ Error SdlSystem::init() {
     if (!_renderer)
         return Error::fail(std::string("SDL_CreateRenderer failed: ") + SDL_GetError());
     SDL_SetRenderVSync(_renderer, 1);
+    if (_gpu)
+        _post = SdlPost::create(_renderer, _gpu);
+    _presenter.setPost(_post.get());
 
     SDL_Log("Video driver: %s, renderer: %s%s%s%s%s", SDL_GetCurrentVideoDriver(), SDL_GetRendererName(_renderer),
             _gpu ? ", GPU driver: " : "", _gpu ? SDL_GetGPUDeviceDriver(_gpu) : "", _gpu ? ", device: " : "",
@@ -289,6 +294,7 @@ void SdlSystem::resetForLauncher() {
         SDL_SetRenderVSync(_renderer, 1);
     _display = DisplayOptions{};
     _presenter = SdlPresenter{};
+    _presenter.setPost(_post.get());
     _shortcuts = shortcuts::Table{};
     _toast = shortcuts::Toast{};
     _toastOnScreen = false;

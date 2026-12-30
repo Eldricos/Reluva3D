@@ -230,6 +230,12 @@ static void testConfig(const std::filesystem::path &tmp) {
     CHECK(settings::display({{settings::kOverscan, "40"}}).overscan == 10);
     CHECK(settings::display({{settings::kZoom, "150"}}).zoom == 150);
     CHECK(settings::display({{settings::kZoom, "20"}}).zoom == 100);
+    CHECK(!settings::display({}).shaderScaling && settings::display({{settings::kShaderScaling, "1"}}).shaderScaling);
+    CHECK(settings::display({{settings::kScanlines, "60"}}).scanlines == 60);
+    CHECK(settings::display({{settings::kScanlines, "250"}}).scanlines == 100);
+    CHECK(settings::display({{settings::kBrightness, "20"}}).brightness == 50);
+    CHECK(settings::display({{settings::kContrast, "130"}}).contrast == 130);
+    CHECK(settings::display({}).brightness == 100 && settings::display({}).contrast == 100);
     CHECK(settings::display({{settings::kPixels, "nearest"}}).pixels == DisplayOptions::Pixels::kNearest);
     CHECK(settings::display({{settings::kPixels, "smooth"}}).pixels == DisplayOptions::Pixels::kSmooth);
     CHECK(settings::display({{settings::kPixels, "1"}}).pixels == DisplayOptions::Pixels::kSharp);

@@ -35,7 +35,10 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
     const float byY = float(texture->h) / float(_height);
     const SDL_FRect source{l.source.x * byX, l.source.y * byY, l.source.w * byX, l.source.h * byY};
     const SDL_FRect dest{l.dest.x, l.dest.y, l.dest.w, l.dest.h};
-    SDL_RenderTexture(renderer, texture, &source, &dest);
+    if (_post && SdlPost::wanted(_options))
+        _post->draw(renderer, texture, source, dest, _options);
+    else
+        SDL_RenderTexture(renderer, texture, &source, &dest);
 }
 
 void SdlPresenter::mapEvent(SDL_Renderer *renderer, SDL_Event &event) const {
