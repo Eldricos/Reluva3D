@@ -929,7 +929,17 @@ float AreaPlay::animationLength(ObjectId object, int number) {
     return -1;
 }
 
+// A creature a script turned stands where the area put it, facing the
+// world's way, as the area faces them at first.
 void AreaPlay::showAnimations() {
+    for (const ObjectId turned : _world->takeTurned())
+        for (const Area::Creature &c : _area->creatures()) {
+            const auto at = std::find_if(_creatureIds.begin(), _creatureIds.end(),
+                                         [&](const auto &id) { return id.first == turned && id.second == c.placed; });
+            if (const GameObject *o = _world->find(turned); o && at != _creatureIds.end())
+                _area->placedAt(c.placed).place = placement(
+                    c.position, maths::atan2(o->info.orientation[1], o->info.orientation[0]) - 3.14159265f / 2);
+        }
     for (const World::AnimationPlay &play : _world->takeAnimations()) {
         if (const char *name = placeableAnimation(play.number)) {
             for (size_t i = 0; i < _area->placeables().size(); ++i)

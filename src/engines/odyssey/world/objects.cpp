@@ -52,11 +52,28 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.hasInventory = from.getInt("HasInventory") != 0;
     if (from.find("Useable"))
         out.useable = from.getInt("Useable") != 0;
+    if (from.find("Race"))
+        out.race = int(from.getInt("Race"));
+    if (from.find("SubraceIndex"))
+        out.subrace = int(from.getInt("SubraceIndex"));
+    if (from.find("FactionID"))
+        out.faction = int(from.getInt("FactionID"));
+    if (from.find("Faction"))
+        out.faction = int(from.getInt("Faction"));
+    if (from.find("ClassList") || from.find("SpecAbilityList"))
+        out.spells.clear();
     if (from.find("ClassList")) {
         out.classes.clear();
-        for (const GFFStruct &c : from.getList("ClassList"))
+        for (const GFFStruct &c : from.getList("ClassList")) {
             out.classes.emplace_back(c.getInt("Class"), c.getInt("ClassLevel"));
+            if (c.find("KnownList0"))
+                for (const GFFStruct &k : c.getList("KnownList0"))
+                    out.spells.push_back(int(k.getInt("Spell")));
+        }
     }
+    if (from.find("SpecAbilityList"))
+        for (const GFFStruct &a : from.getList("SpecAbilityList"))
+            out.spells.push_back(int(a.getInt("Spell")));
     if (from.find("SkillList")) {
         out.skills.clear();
         for (const GFFStruct &s : from.getList("SkillList"))

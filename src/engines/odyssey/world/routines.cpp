@@ -496,6 +496,76 @@ struct Routines {
     // Useable as any rank is (guessed: untrained use isn't traced).
     static void getHasSkill(World &w, ScriptCall &c) { c.returnInt(skillRank(w, c) > 0); }
 
+    // A creature's race and faction, as its template gives them. None is
+    // spawned by an encounter yet.
+    static void getRacialType(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->info.kind == ObjectKind::kCreature ? o->info.race : 8);
+    }
+    static void getSubRace(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->info.kind == ObjectKind::kCreature ? o->info.subrace : 0);
+    }
+    static void getStandardFaction(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o ? o->info.faction : -1);
+    }
+    static void changeToStandardFaction(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0); o && o->info.kind == ObjectKind::kCreature && o->info.id != w._player)
+            o->info.faction = c.intArgument(1);
+    }
+    static void getIsEncounterCreature(World &, ScriptCall &c) { c.returnInt(0); }
+    // How many of the spell it has, its Force powers and abilities
+    // together (guessed: the comment says only whether).
+    static void getHasSpell(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 1);
+        c.returnInt(o ? int32_t(std::count(o->info.spells.begin(), o->info.spells.end(), c.intArgument(0))) : 0);
+    }
+    // Turned at once, about the up axis only (guessed); the area shows it.
+    static void setFacingPoint(World &w, ScriptCall &c) {
+        GameObject *o = w.find(c.self);
+        const std::array<float, 3> at = c.vectorArgument(0);
+        if (!o || o->info.kind != ObjectKind::kCreature)
+            return;
+        const float dx = at[0] - o->info.position[0];
+        const float dy = at[1] - o->info.position[1];
+        const float length = std::sqrt(dx * dx + dy * dy);
+        if (length <= 0)
+            return;
+        o->info.orientation = {dx / length, dy / length, 0};
+        if (std::find(w._turned.begin(), w._turned.end(), o->info.id) == w._turned.end())
+            w._turned.push_back(o->info.id);
+    }
+    // Kept for what's to hear them: nothing is said aloud yet.
+    static void setListening(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0))
+            o->listening = c.intArgument(1) != 0;
+    }
+    static void getIsListening(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->listening);
+    }
+    static void setListenPattern(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0))
+            o->listenPatterns[c.intArgument(2)] = c.stringArgument(1);
+    }
+    // Kept for when creatures are hurt and die: none is yet.
+    static void setMinOneHP(World &w, ScriptCall &c) {
+        if (GameObject *o = object(w, c, 0))
+            o->minOneHP = c.intArgument(1) != 0;
+    }
+    static void getMinOneHP(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->minOneHP);
+    }
+    static void setIsDestroyable(World &w, ScriptCall &c) {
+        if (GameObject *o = w.find(c.self)) {
+            o->destroyable = c.intArgument(0) != 0;
+            o->raiseable = c.intArgument(1) != 0;
+            o->selectableWhenDead = c.intArgument(2) != 0;
+        }
+    }
+
     // Items: each an object where it's held, the party's the player's.
     // One whose UTI can't be read isn't made, as the comment's error says
     // (guessed); a stack is one item.
@@ -711,6 +781,19 @@ struct Routines {
         {"SetLocalBoolean", setLocalBoolean},
         {"SetLocked", setLocked},
         {"GetClassByPosition", getClassByPosition},
+        {"GetRacialType", getRacialType},
+        {"GetSubRace", getSubRace},
+        {"GetStandardFaction", getStandardFaction},
+        {"ChangeToStandardFaction", changeToStandardFaction},
+        {"GetIsEncounterCreature", getIsEncounterCreature},
+        {"GetHasSpell", getHasSpell},
+        {"SetFacingPoint", setFacingPoint},
+        {"SetListening", setListening},
+        {"GetIsListening", getIsListening},
+        {"SetListenPattern", setListenPattern},
+        {"SetMinOneHP", setMinOneHP},
+        {"GetMinOneHP", getMinOneHP},
+        {"SetIsDestroyable", setIsDestroyable},
         {"GetLevelByClass", getLevelByClass},
         {"GetHitDice", getHitDice},
         {"GetSkillRank", getSkillRank},

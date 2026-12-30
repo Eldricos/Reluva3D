@@ -68,6 +68,14 @@ struct GameObject {
     bool destroyed = false;
     /** A door's: opened. */
     bool open = false;
+    /** SetListening's and SetListenPattern's: each pattern by its number. */
+    bool listening = false;
+    std::map<int32_t, std::string> listenPatterns;
+    /** SetMinOneHP's, and SetIsDestroyable's three. */
+    bool minOneHP = false;
+    bool destroyable = true;
+    bool raiseable = true;
+    bool selectableWhenDead = false;
     /** An item's: who holds it, and the INVENTORY_SLOT_ it's worn in; -1 for carried. */
     ObjectId holder = kInvalidObject;
     int slot = -1;
@@ -174,6 +182,8 @@ public:
     std::vector<AnimationPlay> takeAnimations() { return std::exchange(_animations, {}); }
     /** Where an animation's length comes from; without one, each lasts no time. */
     void setAnimationLength(AnimationLength length) { _animationLength = std::move(length); }
+    /** The objects a script has turned since last asked, in order, each once; cleared. */
+    std::vector<ObjectId> takeTurned() { return std::exchange(_turned, {}); }
     /** The doors' changes since last asked, in the order made; cleared. */
     std::vector<DoorChange> takeDoorChanges() { return std::exchange(_doorChanges, {}); }
     /** What the game keeps from one module to the next. */
@@ -333,6 +343,7 @@ private:
     std::vector<DoorChange> _doorChanges;
     bool _wornChanged = false;
     std::vector<AnimationPlay> _animations;
+    std::vector<ObjectId> _turned;
     AnimationLength _animationLength;
     std::map<std::string, std::string> _itemTags;             // by resref, as the UTI gives
     std::map<ObjectId, size_t> _nextItem;                     // GetNextItemInInventory's, by holder

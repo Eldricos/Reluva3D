@@ -79,6 +79,7 @@ void World::load(const ModuleObjects &objects) {
     _tutorials.clear();
     _doorChanges.clear();
     _nextItem.clear();
+    _turned.clear();
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
@@ -102,10 +103,14 @@ ObjectId World::addPlayer(const std::array<float, 3> &position, const std::array
 }
 
 // Level 1 as the game starts (inferred: the first level-up comes with
-// the Endar Spire's first experience).
+// the Endar Spire's first experience); human, RACIAL_TYPE_HUMAN, as every
+// portrait character creation offers is; of repute.2da's first faction,
+// labelled Player.
 void World::describePlayer(int classRow, std::vector<int> skills) {
     if (GameObject *p = find(_player)) {
         p->info.classes = {{classRow, 1}};
+        p->info.race = 6;
+        p->info.faction = 0;
         p->info.skills = std::move(skills);
     }
 }

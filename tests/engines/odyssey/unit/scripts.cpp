@@ -978,6 +978,100 @@ void testItemRoutines() {
     CHECK(world.takeWornChanged() && !world.takeWornChanged());
 }
 
+// A Sith apprentice from its template: its race, faction and Force
+// powers kept as numbers, changed to another faction, listening and kept
+// at one hit point; turned to a point due north of it, once.
+void testCreatureRoutines() {
+    NWScript routines;
+    CHECK(!routines.parse("int GetRacialType(object oCreature);\n"
+                          "int GetStandardFaction(object oObject);\n"
+                          "int GetHasSpell(int nSpell, object oCreature);\n"
+                          "void ChangeToStandardFaction(object oCreatureToChange, int nStandardFaction);\n"
+                          "void SetFacingPoint(vector vTarget);\n"
+                          "void SetLocalNumber(object oObject, int nIndex, int nValue);\n"
+                          "void SetListening(object oObject, int bValue);\n"
+                          "void SetMinOneHP(object oObject, int nMinOneHP);\n"
+                          "void SetListenPattern(object oObject, string sPattern, int nNumber);\n"));
+    Code c;
+    const auto self = [&c] { c.op(NCSOp::kConst, ncs_type::kObject).u32(0); };
+    const auto keep = [&](int index) {
+        constInt(c, index);
+        self();
+        action(c, 5, 3);
+    };
+    self();
+    action(c, 0, 1);
+    keep(0);
+    self();
+    action(c, 1, 1);
+    keep(1);
+    self();
+    constInt(c, 43);
+    action(c, 2, 2);
+    keep(2);
+    constInt(c, 2);
+    self();
+    action(c, 3, 2);
+    self();
+    action(c, 1, 1);
+    keep(3);
+    constFloat(c, 10);
+    constFloat(c, 15);
+    constFloat(c, 0);
+    action(c, 4, 1);
+    constFloat(c, 10);
+    constFloat(c, 15);
+    constFloat(c, 0);
+    action(c, 4, 1);
+    constInt(c, 1);
+    self();
+    action(c, 6, 2);
+    constInt(c, 1);
+    self();
+    action(c, 7, 2);
+    constInt(c, 3);
+    constString(c, "GEN_*");
+    self();
+    action(c, 8, 3);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF git("GIT ");
+    GFFStruct &placed = git.root().addList("Creature List").emplace_back(4);
+    placed.addResRef("TemplateResRef", "n_sithappren001");
+    placed.addFloat("XPosition", 10);
+    placed.addFloat("YPosition", 5);
+    GFF utc("UTC ");
+    utc.root().addString("Tag", "sith");
+    utc.root().addByte("Race", 6);
+    utc.root().addWord("FactionID", 1);
+    GFFStruct &cls = utc.root().addList("ClassList").emplace_back(2);
+    cls.addInt("Class", 3);
+    cls.addShort("ClassLevel", 4);
+    std::vector<GFFStruct> &known = cls.addList("KnownList0");
+    known.emplace_back(3).addWord("Spell", 16);
+    known.emplace_back(3).addWord("Spell", 43);
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), git, [&](const std::string &, uint16_t, GFF &out) {
+        out = utc;
+        return true;
+    }));
+    world.load(objects);
+    world.addPlayer({0, 0, 0}, {1, 0, 0});
+    const WorldObject *sith = objects.findTag("sith");
+    CHECK(sith && sith->race == 6 && sith->faction == 1 && sith->spells == std::vector<int>({16, 43}));
+    const ObjectId id = sith ? sith->id : kInvalidObject;
+    CHECK(world.runScript("look", id));
+    const GameObject *o = world.find(id);
+    CHECK(o && o->numbers.at(0) == 6 && o->numbers.at(1) == 1 && o->numbers.at(2) == 1 && o->numbers.at(3) == 2);
+    CHECK(o->info.orientation[0] == 0 && o->info.orientation[1] == 1);
+    CHECK(world.takeTurned() == std::vector<ObjectId>({id}) && world.takeTurned().empty());
+    CHECK(o->listening && o->minOneHP && o->listenPatterns.at(3) == "GEN_*");
+}
+
 // The program's names for the scripts' numbers, and a creature whose
 // animations last 2 seconds: a fire-and-forget one at twice its speed
 // keeps it busy a second, a loop for 3 seconds three, and a loop for -1
@@ -1083,26 +1177,27 @@ void testDoorRoutines() {
 
 } // namespace
 
-static const reluva::test::Suite
-    kSuite("odyssey.unit.scripts",
-           {
-               {"ncs", [](const std::filesystem::path &) { testParse(); }},
-               {"ncs disassembly", [](const std::filesystem::path &) { testDisassemble(); }},
-               {"ncs rejects", [](const std::filesystem::path &) { testRejects(); }},
-               {"nwscript.nss", [](const std::filesystem::path &) { testNWScript(); }},
-               {"machine arithmetic", [](const std::filesystem::path &) { testArithmetic(); }},
-               {"machine stack and calls", [](const std::filesystem::path &) { testStackAndCalls(); }},
-               {"machine arguments", [](const std::filesystem::path &) { testArguments(); }},
-               {"machine held code", [](const std::filesystem::path &) { testHeld(); }},
-               {"machine faults", [](const std::filesystem::path &) { testFaults(); }},
-               {"world", [](const std::filesystem::path &) { testWorld(); }},
-               {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
-               {"world party", [](const std::filesystem::path &) { testParty(); }},
-               {"world containers and equipment", [](const std::filesystem::path &) { testContainer(); }},
-               {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
-               {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
-               {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
-               {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
-               {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
-               {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},
-           });
+static const reluva::test::Suite kSuite(
+    "odyssey.unit.scripts",
+    {
+        {"ncs", [](const std::filesystem::path &) { testParse(); }},
+        {"ncs disassembly", [](const std::filesystem::path &) { testDisassemble(); }},
+        {"ncs rejects", [](const std::filesystem::path &) { testRejects(); }},
+        {"nwscript.nss", [](const std::filesystem::path &) { testNWScript(); }},
+        {"machine arithmetic", [](const std::filesystem::path &) { testArithmetic(); }},
+        {"machine stack and calls", [](const std::filesystem::path &) { testStackAndCalls(); }},
+        {"machine arguments", [](const std::filesystem::path &) { testArguments(); }},
+        {"machine held code", [](const std::filesystem::path &) { testHeld(); }},
+        {"machine faults", [](const std::filesystem::path &) { testFaults(); }},
+        {"world", [](const std::filesystem::path &) { testWorld(); }},
+        {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
+        {"world party", [](const std::filesystem::path &) { testParty(); }},
+        {"world containers and equipment", [](const std::filesystem::path &) { testContainer(); }},
+        {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
+        {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
+        {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
+        {"world creatures' races, factions and powers", [](const std::filesystem::path &) { testCreatureRoutines(); }},
+        {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
+        {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
+        {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},
+    });

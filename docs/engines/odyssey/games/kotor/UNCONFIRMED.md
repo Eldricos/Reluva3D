@@ -409,6 +409,9 @@ rest.
   container's screen shown as its lid lifts, and the doors and
   placeables going on behind the screens
   ([placeables.md](systems/placeables.md#in-reluva)).
+- **Creatures to scripts:** the player human and of faction 0;
+  `GetHasSpell` a count; `SetFacingPoint` at once
+  ([routines.md](systems/routines.md#the-routines-written)).
 - **Scripts' animations:** how long a loop for 0 seconds plays; the
   humanoid's or the other name by what the model has; number 0's names
   ([animations.md](systems/animations.md)).

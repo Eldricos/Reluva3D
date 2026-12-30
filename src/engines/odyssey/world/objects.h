@@ -71,6 +71,13 @@ struct WorldObject {
     std::vector<std::pair<int, int>> classes;
     /** A creature's SkillList: its rank in each skill, by the scripts' SKILL_ number. */
     std::vector<int> skills;
+    /** A creature's Race and SubraceIndex, as RACIAL_TYPE_ and SUBRACE_ numbers; the race 8, invalid, for no creature. */
+    int race = 8;
+    int subrace = 0;
+    /** A creature's FactionID, or a door's or placeable's Faction: repute.2da's row; -1 for none. */
+    int faction = -1;
+    /** A creature's Force powers and abilities: each Spell of its classes' KnownList0 and its SpecAbilityList. */
+    std::vector<int> spells;
     /** A creature's Equip_ItemList: each item's resref by its INVENTORY_SLOT_ number. */
     std::map<int, std::string> equipped;
     /** A door's or placeable's Locked, and a door's OpenState set. */

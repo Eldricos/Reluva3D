@@ -63,11 +63,13 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-112 routines are written. They cover printing, numbers and strings, the
+125 routines are written. They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
 distance, events, held code and actions, the variables, the party
 ([party.md](party.md)), doors' locks ([doors.md](doors.md)), items
-([items.md](items.md#in-reluva)), and creatures' classes and skills. Where a
+([items.md](items.md#in-reluva)), creatures' classes, skills, races,
+factions and Force powers, their facing, and what they listen for and
+how they die, kept for later. Where a
 comment doesn't settle something, Reluva's choice is marked guessed in
 `routines.cpp`:
 
@@ -81,7 +83,20 @@ comment doesn't settle something, Reluva's choice is marked guessed in
 - the player at level 1 in the class character creation gave, with
   its skills; any other creature with its template's `ClassList` and
   `SkillList`. `GetHitDice` is the levels added up, as the hit dice
-  are one a level *(inferred)*.
+  are one a level *(inferred)*;
+- the player human (`RACIAL_TYPE_HUMAN`, 6), as every portrait
+  character creation offers is, and of faction 0, `repute.2da`'s
+  `Player` *(inferred)*; any other creature of its template's `Race`,
+  `SubraceIndex` and `FactionID`, a door or placeable of its `Faction`;
+- `GetHasSpell` how many of the Force power or ability the creature
+  has, from its classes' `KnownList0` and its `SpecAbilityList`, where
+  the comment says only whether;
+- `SetFacingPoint` turning the creature at once about the up axis, the
+  area turning its model; `GetIsEncounterCreature` false, as no
+  encounter spawns one yet;
+- `SetListening`, `SetListenPattern`, `SetMinOneHP` and
+  `SetIsDestroyable` kept on the object, for when something is said
+  aloud and creatures are hurt.
 
 No script is ever in a conversation. `GetExitingObject` gives the
 creature a trigger's `ScriptOnExit` is run for, as `GetEnteringObject`
@@ -108,23 +123,20 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   module that way, lets the seconds pass, and lists each script run,
   each fault, and each routine not written with its count. The Endar
   Spire, `end_m01aa`, with 3 seconds: 336 runs, none stopped, 1,601 calls
-  to 43 routines, 343 of them to the 18 not written. Those are
+  to 43 routines, 39 of them to the 8 not written. Those are
   `ActionMoveToObject`, `ActionStartConversation`,
-  `ApplyEffectToObject`, `EffectAssuredHit`, `GetHasSpell`,
-  `GetIsEncounterCreature`, `GetRacialType`, `GetStandardFaction`,
-  `GetSubRace`, `PlayMovie`, `SetFacingPoint`, `SetGlobalFadeIn`,
-  `SetGlobalFadeOut`, `SetIsDestroyable`, `SetListenPattern`,
-  `SetListening`, `SetMinOneHP` and `SetReturnStrref`. The area's
+  `ApplyEffectToObject`, `EffectAssuredHit`, `PlayMovie`,
+  `SetGlobalFadeIn`, `SetGlobalFadeOut` and `SetReturnStrref`. The area's
   `OnEnter` starts the opening: the film, the fades and Trask's
   conversation.
-- Every one of the 117 modules started the same way, in turn: 14,465
-  runs, none stopped, none looping and no global missing; 313,590 calls,
-  29,555 of them to 66 routines not written. Since a creature's loop
+- Every one of the 117 modules started the same way, in turn: 14,405
+  runs, none stopped, none looping and no global missing; 313,454 calls,
+  11,058 of them to 56 routines not written. Since a creature's loop
   plays for the seconds its script asks ([animations.md](animations.md)),
   those that queue a loop and then themselves again, as Dantooine's
   kath hounds do, run less often in the 3 seconds.
 - `reluva-tool odyssey scripts` counts the routines the install's scripts
-  call: 465 of the 772, 91 of them written.
+  call: 465 of the 772, 103 of them written.
 - `odyssey.unit.scripts` starts a module built in the test: a spawn
   script setting a local boolean, sending itself an event, holding code
   for a second and queuing two animations; its user-defined script; and
