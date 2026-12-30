@@ -7,5 +7,5 @@ check: letters its font can't draw: 0
 check: letters drawn in Arial, as their font lacks them (not a problem): 279
 check: too long for where it's drawn: 0
 check: translation check: 0 problem(s)
-play: 5be470a8638dd0e8 | lines said: 1398, 1398 of them the translation's
-played: 2103 of 2103 actions; act 01a, scene mainmenu01.ac1; the credits were reached
+play: 64abc87bdc427c67 | lines said: 1386, 1386 of them the translation's
+played: 2009 of 2009 actions; act 01a, scene mainmenu01.ac1; the credits were reached

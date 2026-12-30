@@ -4259,7 +4259,8 @@ change is recorded, as T44 and T51 did.
 54. **T54, And Then There Were None's route**: `route-search` run to
     its end with no time limit, and `route` and `endings` written from
     the route it finds, or what keeps the route on file from the
-    record's found and recorded.
+    record's found and recorded. Done:
+    [T54](#t54-and-then-there-were-nones-route-2026-12-30).
 55. **T55, Yahtzee's `battle-computer`**: the check tells the
     computer's own notices from the one it closes by their text, as it
     knows the computer's scoring prompt (the cause T44 found); the
@@ -4402,6 +4403,41 @@ With the copies T52 named, each step that had waited for files was run.
   in the install, the survey gives the record's 1809 files and its
   hash: the record is a whole install's, as `4ff6933a3` said, and is
   unchanged.
+
+#### T54: And Then There Were None's route (2026-12-30)
+
+The search was run on from where T52's stopped, the start of act 10B
+after 1950 actions, and three faults in it were found and fixed
+(`awe game-run -solve`; [acts.md](../engines/awe/games/motoe/systems/acts.md)).
+
+- *A dead end climbed to again*: at a dead end it kept the last state
+  tried, not the root's story, so from the root before it climbed to
+  the same root, nine times over. It now keeps the root's.
+- *A run going on from a root it couldn't leave*: the way kept for the
+  next run was the deepest root, which has no roots before it to go
+  back to. It is now kept only at an act's start.
+- *The ending skipped, and never reached*: the projector's script reads
+  the screen's tag in code, not in a condition, so the projector tried
+  with the screen up was remembered as changing nothing, and skipped
+  with it down. The machines now tell the watcher the tags they read.
+  And the screen let down takes a story tag away: that state scored
+  lower and had nothing new to its scene, so it waited behind all the
+  rest. For a game with its own inventory, a tag taken away is no step
+  back and a story new to its scene is new there.
+
+With these the search reached the credits from act 10B's start in
+under ten minutes: 2009 actions, kept as the build's route (the
+step's way: each run goes on from the act the last stopped in, and
+the acts before 10B are those T52's run found). `route` passes all
+four ways, `endings` reaches the credits with each coda (2009 and
+2010 actions), and `route-search`, `route`, `endings` and
+`translation-play` (1386 lines said, all the pack's) are written
+again. The records had followed different routes before: the first
+three a route of 2162 actions, `translation-play` the 2103 of the
+route on file, each from another build's search. The rest of the
+game's steps pass as recorded. The machine was restarted during the
+search; the way to act 10B's start, kept in scratch, was what the
+search went on from.
 
 ### Decisions
 
