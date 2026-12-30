@@ -28,14 +28,8 @@ void Player::start() {
     _program.start([this] { return work(); });
 }
 
-bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
-    x86::HostedProgram::Frame f;
-    if (!_program.frame(f))
-        return false;
-    pixels = std::move(f.pixels);
-    width = f.width;
-    height = f.height;
-    return true;
+bool Player::frame(x86::HostedProgram::Frame &out) {
+    return _program.frame(out);
 }
 
 FramePacer::Clock::time_point FramePacer::next(Clock::time_point now) {
@@ -58,6 +52,8 @@ Error Player::work() {
     if (_gpu)
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     game.directX().supersampling = _supersampling;
+    // The samples shown, not only their mean; then the ramp is the window's.
+    game.directX().presentDetail = _supersampling > 1;
     for (const auto &[name, value] : _settings)
         game.setSetting(name, value);
     const x86::HostedProgram::Hosting hosting =

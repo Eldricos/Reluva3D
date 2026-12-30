@@ -166,6 +166,9 @@ public:
 
     // System's.
     Error initGraphics(int width, int height, PixelFormat format) override;
+    Error initGraphicsScaled(int width, int height, int logicalWidth, int logicalHeight, PixelFormat format) override;
+    /** In the post stage, so only where there's one (SDL's GPU renderer). */
+    bool setGammaRamp(const uint16_t *ramp) override;
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
     void setWindowTitle(const std::string &title) override;
@@ -237,6 +240,8 @@ private:
     // The game's picture, width x height, shown as _display says: scaled
     // into the window (and the window sized, if asked).
     void applyPresentation(int width, int height);
+    // initGraphics()'s, the frames width x height for a picture logicalWidth x logicalHeight.
+    Error initPicture(int width, int height, int logicalWidth, int logicalHeight, PixelFormat format);
     // The game's cursor (setMouseCursor) made again for how the picture is
     // scaled now: as the system's pointer, or drawn by us (software).
     void refreshCursor();

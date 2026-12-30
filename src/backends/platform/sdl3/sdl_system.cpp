@@ -339,7 +339,32 @@ void SdlSystem::resetForLauncher() {
     SDL_SetWindowTitle(_window, "Reluva");
 }
 
+Error SdlSystem::initGraphicsScaled(int width, int height, int logicalWidth, int logicalHeight, PixelFormat format) {
+    if (format != PixelFormat::kRGBA32 || logicalWidth <= 0 || logicalHeight <= 0 || width < logicalWidth ||
+        height < logicalHeight)
+        return Error::fail("Scaled 2D frames need RGBA32, at least the picture's size");
+    return initPicture(width, height, logicalWidth, logicalHeight, format);
+}
+
+bool SdlSystem::setGammaRamp(const uint16_t *ramp) {
+    if (!ramp) {
+        _presenter.setRamp({});
+        return true;
+    }
+    if (!_post)
+        return false;
+    std::vector<float> values(768);
+    for (size_t i = 0; i < values.size(); ++i)
+        values[i] = float(ramp[i]) / 65535.0f;
+    _presenter.setRamp(std::move(values));
+    return true;
+}
+
 Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
+    return initPicture(width, height, width, height, format);
+}
+
+Error SdlSystem::initPicture(int width, int height, int logicalWidth, int logicalHeight, PixelFormat format) {
     _framePacer.reset();
     release3D();
     releaseGameTexture();
@@ -370,7 +395,7 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     for (int i = 0; i < 256; ++i)
         _palette[i] = packRgba(0, 0, 0, 255);
 
-    applyPresentation(width, height);
+    applyPresentation(logicalWidth, logicalHeight);
     return Error::success();
 }
 

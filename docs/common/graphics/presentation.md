@@ -92,8 +92,31 @@ The stage runs only on SDL's GPU renderer (Vulkan, or Metal on macOS).
 With the software or another renderer, and where the shader can't be made,
 these settings do nothing and the picture is drawn as without them. The
 game's own gamma ramp, which a 3D game sets, is part of its frame
-(`SdlGpuRenderer`'s brightness pass), not of this stage. Screenshots of
+(`SdlGpuRenderer`'s brightness pass), not of this stage, except for 2D
+frames given with `System::setGammaRamp` (below). Screenshots of
 the window hold the stage's picture; those of the game's picture don't.
+
+### Frames finer than the picture
+
+`System::initGraphicsScaled(width, height, logicalWidth, logicalHeight)`
+is `init3DScaled`'s for 2D frames: `updateScreen` takes RGBA32 frames of
+width x height for a picture of the logical size, shown as that picture
+(the window's multiples, its shape and the mouse in its pixels), the
+frame cut from in proportion. A hosted Direct3D game supersampled on the
+GPU shows its samples through it
+([directx.md](../x86/directx.md#drawing-on-the-gpu)). On SDL's GPU
+renderer and the others alike; where a backend has none, it fails, and
+the game's frames are shown at its own size.
+
+`System::setGammaRamp` gives the 2D frames a ramp of 256 values a channel
+(DirectDraw's, 0 to 65535), which the post stage applies to the
+picture's values before anything else it does, as a card's DAC put it
+between them and the screen. Between two entries it's in proportion. It
+takes the stage, so where there's none (another renderer) the call says
+so, and the game applies the ramp to its frames itself, as before. Where
+the sampler blends two pixels (Smoothed, or Sharp at an edge), the ramp is
+of their blend, which differs from the blend of their ramps only where the
+ramp bends. Screenshots of the game's picture are before it.
 
 ### The palette on the GPU
 
@@ -480,7 +503,15 @@ logical one.
 - The render check draws a frame of 320x240 for a 160x120 picture
   (`init3DScaled`) with the window at twice: the window is 320x240, and
   the mouse at its centre is at 80,60. With the frame's size laid out in
-  its place, they were 640x480 and 160,120, and the check failed.
+  its place, they were 640x480 and 160,120, and the check failed. It does
+  the same with `initGraphicsScaled`, with the same results.
+- The gamma ramp is the one `IDirectDrawGammaControl` takes, as DirectX's
+  SDK documents it. The render check draws four greys through the stage
+  with a ramp that turns red over and halves green: each comes out as the
+  ramp says, within a step. With the ramp as 256 vec4s, 4,224 bytes of
+  uniforms, its last entry read as 0 on lavapipe; at 192, 3,200 bytes, it
+  passes, and the stage's uniforms are kept within 4 KiB
+  *(seen, not traced)*.
 - **Confidence:** published unless marked.
 
 ## Used by

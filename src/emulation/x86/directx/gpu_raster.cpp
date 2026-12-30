@@ -502,6 +502,96 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
     return true;
 }
 
+namespace {
+
+uint32_t wordAt(const uint8_t *row, int x, uint32_t bytes) {
+    return bytes == 2 ? uint32_t(row[2 * x]) | uint32_t(row[2 * x + 1]) << 8
+                      : uint32_t(row[4 * x]) | uint32_t(row[4 * x + 1]) << 8 | uint32_t(row[4 * x + 2]) << 16 |
+                            uint32_t(row[4 * x + 3]) << 24;
+}
+
+} // namespace
+
+void GpuRaster::copied(const Surface &dst, const Surface &src, const Rect &from, const Rect &to) {
+    const Resident *r = find(&src);
+    if (find(&dst) || !r || r->scale == 1 || !r->sent || r->depth || from.width() != to.width() ||
+        from.height() != to.height() || dst.d.format.bytes() != r->bytes)
+        return;
+    const int k = r->scale;
+    uint8_t *base = dst.s->cpu.memory().data();
+    const uint8_t *at = base + dst.d.memory;
+    Shown &sh = _shown[at];
+    if (sh.width != dst.d.width || sh.height != dst.d.height || sh.pitch != dst.d.pitch || sh.bytes != r->bytes ||
+        sh.scale != k) {
+        sh = Shown{};
+        sh.width = dst.d.width, sh.height = dst.d.height, sh.pitch = dst.d.pitch;
+        sh.bytes = r->bytes, sh.scale = k;
+        sh.values.assign(size_t(sh.width) * size_t(sh.height), 0);
+        sh.has.assign(sh.values.size(), 0);
+        sh.big.assign(sh.values.size() * size_t(k * k), 0);
+    }
+    const int dx = from.left - to.left;
+    const int dy = from.top - to.top;
+    const int x0 = std::max({to.left, 0, -dx});
+    const int x1 = std::min({to.right, sh.width, r->width - dx});
+    const int y0 = std::max({to.top, 0, -dy});
+    const int y1 = std::min({to.bottom, sh.height, r->height - dy});
+    const size_t srcBig = size_t(r->bigWidth());
+    const size_t dstBig = size_t(sh.width) * size_t(k);
+    for (int y = y0; y < y1; ++y) {
+        const uint8_t *row = at + uint32_t(y * sh.pitch);
+        for (int x = x0; x < x1; ++x) {
+            const size_t i = size_t(y) * size_t(sh.width) + size_t(x);
+            const uint32_t value = r->shadow[size_t(y + dy) * size_t(r->width) + size_t(x + dx)];
+            // Left out (keyed, clipped): what was there stays.
+            if (wordAt(row, x, sh.bytes) != value)
+                continue;
+            sh.values[i] = value;
+            sh.has[i] = 1;
+            for (int j = 0; j < k; ++j)
+                std::copy_n(r->big.begin() + std::ptrdiff_t(size_t((y + dy) * k + j) * srcBig + size_t((x + dx) * k)),
+                            k, sh.big.begin() + std::ptrdiff_t(size_t(y * k + j) * dstBig + size_t(x * k)));
+        }
+    }
+}
+
+int GpuRaster::picture(const Surface &s, std::vector<uint32_t> &out) {
+    const int k = scaleFor(_supersampling, s.d.width, s.d.height);
+    const uint32_t bytes = s.d.format.bytes();
+    if (k == 1 || (bytes != 2 && bytes != 4))
+        return 1;
+    const uint8_t *at = s.s->cpu.memory().data() + s.d.memory;
+    // Its own samples, if the GPU keeps it at this scale; else those copied there.
+    const Resident *r = find(&s);
+    if (r && (r->scale != k || !r->sent || r->depth))
+        r = nullptr;
+    const auto it = _shown.find(at);
+    const Shown *sh = it != _shown.end() && it->second.width == s.d.width && it->second.height == s.d.height &&
+                              it->second.pitch == s.d.pitch && it->second.bytes == bytes && it->second.scale == k
+                          ? &it->second
+                          : nullptr;
+    const size_t bigWidth = size_t(s.d.width) * size_t(k);
+    out.assign(bigWidth * size_t(s.d.height) * size_t(k), 0);
+    for (int y = 0; y < s.d.height; ++y) {
+        const uint8_t *row = at + uint32_t(y * s.d.pitch);
+        for (int x = 0; x < s.d.width; ++x) {
+            const size_t i = size_t(y) * size_t(s.d.width) + size_t(x);
+            const uint32_t value = wordAt(row, x, bytes);
+            const std::vector<uint32_t> *from = r && r->shadow[i] == value                   ? &r->big
+                                                : sh && sh->has[i] && sh->values[i] == value ? &sh->big
+                                                                                             : nullptr;
+            for (int j = 0; j < k; ++j) {
+                const size_t o = size_t(y * k + j) * bigWidth + size_t(x * k);
+                if (from)
+                    std::copy_n(from->begin() + std::ptrdiff_t(o), k, out.begin() + std::ptrdiff_t(o));
+                else
+                    std::fill_n(out.begin() + std::ptrdiff_t(o), k, value);
+            }
+        }
+    }
+    return k;
+}
+
 Error GpuRaster::sync() {
     Error e = flush();
     for (auto &r : _resident)

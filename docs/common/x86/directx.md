@@ -650,6 +650,18 @@ does too.
   pixels around it keep their samples. A surface takes the most K at or
   under the setting whose copy has no more than 2²³ samples (8M: 4 at
   640x480, 3 at 1024x768), and its depth buffer the target's.
+- **Frames at their detail** (`DirectX::presentDetail`, which LEGO Island
+  sets with supersampling). Where the processor copies a supersampled
+  surface unstretched onto memory the GPU doesn't keep (a back buffer
+  onto the primary, as a game windowed blits its frame), the samples of
+  each pixel copied go with it (`GpuRaster::copied`), with the value the
+  pixel had. A frame shown then carries, beside its pixels, the
+  primary's samples (`Frame::fine`, K times its size each way): a pixel
+  whose memory is still the value its samples were copied or resolved
+  with is its samples, and any other, one the program or the processor
+  wrote since, a block of its own value. Its gamma ramp
+  (`IDirectDrawGammaControl`) then isn't applied to the frame but goes
+  with it (`Frame::gamma`), for the host to apply as it shows it.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel
@@ -661,8 +673,11 @@ Deviations from the software rasterizer:
   buffers, a little off for deeper ones.
 - **Supersampled,** edges and fine textures are smoothed where the software
   one draws each pixel whole; what the processor draws over them is in
-  whole pixels, and a copy from a surface the GPU keeps takes the source's
-  resolved pixels, not its samples.
+  whole pixels, and a copy onto a surface the GPU keeps takes the source's
+  resolved pixels, not its samples. A copy onto the primary, or another
+  surface the GPU doesn't keep, takes its samples only when shown at
+  detail, and only unstretched and in the same format. A pixel written
+  over with the very value its samples resolved to keeps them.
 - **The depth buffer's memory** isn't what the GPU drew until something
   reads it, so the process's memory (and a fixed-clock run's state hash)
   differs from the software rasterizer's, with the same frames.
@@ -788,6 +803,17 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   edges smoothed (about 21,000 pixels differing from 1x a frame), its
   program running as at 1x, at about 2.5 times the time *(seen, not
   traced)*.
+- **Frames at their detail** are Reluva's own design.
+  `common.unit.direct3d`'s *frames at their detail* draws the same edge at
+  2x onto a target, blits it onto the primary, and reads the frame: the
+  edge pixel's left samples white, its right ones black, its pixel their
+  mean, a pixel past the copy a block of its own; a gamma ramp set goes
+  with the frame and isn't on its pixels. A pixel the program then writes
+  on the primary is a block of its value. Without `presentDetail` the
+  frame has no samples and the ramp on its pixels, as before. With
+  `copied` doing nothing, it fails. LEGO Island in its window at 2x on
+  lavapipe showed its Information Center's minifigure with finer edges
+  than at 1x *(seen, not traced)*.
 - **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
   `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
   and Microsoft's published references: Direct3D 8's in Windows CE .NET

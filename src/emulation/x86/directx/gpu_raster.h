@@ -108,6 +108,21 @@ public:
     static int scaleFor(int k, int width, int height);
     /** The most samples a copy on the GPU has, so it fits there with its depth buffer. */
     static constexpr uint64_t kMostSamples = uint64_t(1) << 23;
+    /**
+     * After the processor copied `src`'s `from` onto `to` in `dst`, both
+     * synced: where `src` is supersampled, the samples of each pixel copied
+     * are kept with `dst`'s memory, for picture(). Unstretched copies only.
+     */
+    void copied(const Surface &dst, const Surface &src, const Rect &from, const Rect &to);
+    /**
+     * `s`'s pixels at the supersampling's detail, after sync(&s): K times
+     * its size each way, a word a sample in its format, into `out`. Where
+     * its memory is still what the GPU's samples (its own, or those
+     * copied() there) resolved to, those samples; elsewhere, each pixel a
+     * block of its own value, as the processor drew it.
+     * @return K; 1, with `out` left as it was, without supersampling.
+     */
+    int picture(const Surface &s, std::vector<uint32_t> &out);
     /** The surfaces' bytes sent and brought back so far. */
     DirectX::GpuTraffic traffic() const { return _traffic; }
 
@@ -137,6 +152,18 @@ private:
         std::vector<uint32_t> big;    // scaled, its copy's words as last sent or brought back
         int bigWidth() const { return width * scale; }
         std::vector<uint8_t> drawn; // a byte a row: 1 if the GPU drew in it since the last sync
+    };
+    // Samples copied onto memory the GPU doesn't keep (the primary, a
+    // blt's), with each pixel's value as copied (copied()).
+    struct Shown {
+        int width = 0;
+        int height = 0;
+        int pitch = 0;
+        uint32_t bytes = 0;
+        int scale = 1;
+        std::vector<uint32_t> values; // a word a pixel
+        std::vector<uint8_t> has;     // whether it has samples
+        std::vector<uint32_t> big;    // its samples
     };
     const TextureSlot &textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Draw &d);
@@ -184,6 +211,7 @@ private:
     uint32_t _texUploaded = 0; // words already on the GPU
     std::map<const DecodedTexture *, TextureSlot> _textures;
     DirectX::GpuTraffic _traffic;
+    std::map<const uint8_t *, Shown> _shown; // by its memory
     int _supersampling = 1;
 };
 

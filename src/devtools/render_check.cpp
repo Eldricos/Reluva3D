@@ -783,16 +783,19 @@ bool checkGraphics(SdlSystem &system, SdlGpuRenderer &r) {
     return ok;
 }
 
-// A frame drawn at twice a 160x120 picture's size (init3DScaled), shown
-// as that picture: the window twice the picture's size, 320x240, not
-// twice the frame's; and the mouse at its centre at the picture's centre.
-bool checkScaled(SdlSystem &system) {
+// A frame drawn at twice a 160x120 picture's size (init3DScaled, or with
+// `twoD` initGraphicsScaled), shown as that picture: the window twice the
+// picture's size, 320x240, not twice the frame's; and the mouse at its
+// centre at the picture's centre.
+bool checkScaled(SdlSystem &system, bool twoD) {
     DisplayOptions options;
     options.windowScale = 2;
     system.setDisplayOptions(options);
     gfx::Renderer3D *r = nullptr;
-    if (Error err = system.init3DScaled(320, 240, 160, 120, r)) {
-        std::printf("  FAIL  %-48s %s\n", "scaled: init3DScaled", err.message.c_str());
+    if (Error err = twoD ? system.initGraphicsScaled(320, 240, 160, 120, PixelFormat::kRGBA32)
+                         : system.init3DScaled(320, 240, 160, 120, r)) {
+        std::printf("  FAIL  %-48s %s\n", twoD ? "scaled: initGraphicsScaled" : "scaled: init3DScaled",
+                    err.message.c_str());
         return false;
     }
     SDL_SyncWindow(system.window());
@@ -815,8 +818,9 @@ bool checkScaled(SdlSystem &system) {
             my = ev.mouseY;
         }
     const bool ok = w == 320 && h == 240 && mx == 80 && my == 60;
-    std::printf("  %s  %-48s window %dx%d, mouse %d,%d\n", ok ? "ok  " : "FAIL", "scaled: shown as the logical picture",
-                w, h, mx, my);
+    std::printf("  %s  %-48s window %dx%d, mouse %d,%d\n", ok ? "ok  " : "FAIL",
+                twoD ? "scaled 2D: shown as the logical picture" : "scaled: shown as the logical picture", w, h, mx,
+                my);
     system.setDisplayOptions({});
     return ok;
 }
@@ -995,15 +999,17 @@ struct PostTarget {
     }
     // `greys` is the picture, w x h; drawn `scaleX` x `scaleY` times its size.
     std::vector<int> draw(const std::vector<uint8_t> &greys, int w, int h, float scaleX, float scaleY,
-                          const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true) const {
+                          const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true,
+                          const float *ramp = nullptr) const {
         std::vector<uint8_t> rgba;
         for (uint8_t g : greys)
             rgba.insert(rgba.end(), {g, g, g, 255});
-        return drawRgba(rgba, w, h, scaleX, scaleY, options, outW, linesPerRow, fresh);
+        return drawRgba(rgba, w, h, scaleX, scaleY, options, outW, linesPerRow, fresh, ramp);
     }
     // As draw, from RGBA bytes.
     std::vector<int> drawRgba(const std::vector<uint8_t> &rgba, int w, int h, float scaleX, float scaleY,
-                              const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true) const {
+                              const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true,
+                              const float *ramp = nullptr) const {
         SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
         SDL_UpdateTexture(t, nullptr, rgba.data(), w * 4);
         SDL_SetRenderTarget(renderer, target);
@@ -1011,7 +1017,7 @@ struct PostTarget {
         SDL_RenderClear(renderer);
         const SDL_FRect source{0, 0, float(w), float(h)};
         const SDL_FRect dest{0, 0, float(w) * scaleX, float(h) * scaleY};
-        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh});
+        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh, ramp});
         SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(t);
@@ -1055,6 +1061,25 @@ bool checkPost() {
     std::vector<int> px = t.draw(greys, 4, 1, 8, 8, o, w);
     for (int i = 0; i < 4; ++i)
         near("identity", px[size_t(4 * w + 4 + 8 * i)], greys[size_t(i)], 1);
+    // A gamma ramp, with nothing else: red turned over, green halved, blue kept.
+    {
+        std::vector<float> ramp(768);
+        for (int v = 0; v < 256; ++v) {
+            ramp[size_t(v)] = float(255 - v) / 255.0f;
+            ramp[size_t(256 + v)] = float(v) / 510.0f;
+            ramp[size_t(512 + v)] = float(v) / 255.0f;
+        }
+        DisplayOptions none;
+        none.pixels = DisplayOptions::Pixels::kNearest;
+        t.draw(greys, 4, 1, 8, 8, none, w, 1, true, ramp.data());
+        for (int i = 0; i < 4; ++i) {
+            const std::array<int, 3> &got = t.colours[size_t(4 * w + 4 + 8 * i)];
+            const int g = greys[size_t(i)];
+            near("ramp red", got[0], 255 - g, 1);
+            near("ramp green", got[1], (g + 1) / 2, 1);
+            near("ramp blue", got[2], g, 1);
+        }
+    }
     // Twice the light; black stays black.
     o.brightness = 200;
     px = t.draw(greys, 4, 1, 8, 8, o, w);
@@ -1530,7 +1555,8 @@ int main(int argc, char **argv) {
             if (pixels == modes[0].first)
                 ok = checkGraphics(system, *gpu) && ok;
         }
-        ok = checkScaled(system) && ok;
+        ok = checkScaled(system, false) && ok;
+        ok = checkScaled(system, true) && ok;
         ok = checkRenderScale(system) && ok;
         ok = checkPost() && ok;
         ok = checkPalette() && ok;

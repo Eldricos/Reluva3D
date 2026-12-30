@@ -750,6 +750,8 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
                          size_t(cx1 - cx0) * bytes);
         }
         touched();
+        if (s->gpu)
+            s->gpu->copied(*this, src, {cx0 + dx, cy0 + dy, cx1 + dx, cy1 + dy}, {cx0, cy0, cx1, cy1});
         return;
     }
     const uint32_t *pal = src.paletteArgb();
@@ -768,6 +770,11 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         }
     }
     touched();
+    if (s->gpu && sx == 1 && sy == 1 && src.d.format == d.format && x0 < x1 && y0 < y1)
+        s->gpu->copied(
+            *this, src,
+            {x0 + from.left - to.left, y0 + from.top - to.top, x1 + from.left - to.left, y1 + from.top - to.top},
+            {x0, y0, x1, y1});
 }
 
 uint32_t Surface::bltClipped(Cpu &c, const Rect &to) {
@@ -1175,6 +1182,9 @@ void DirectX::State::takePicture(const uint32_t *pixels, int width, int height) 
     frame.width = width, frame.height = height;
     frame.x = frame.y = 0;
     frame.scene.reset();
+    frame.scale = 1;
+    frame.fine.clear();
+    frame.gamma.clear();
     frame.pixels.resize(size_t(width) * size_t(height));
     for (size_t i = 0; i < frame.pixels.size(); ++i)
         frame.pixels[i] = 0xff000000u | (pixels[i] & 0xffffff);
@@ -1224,6 +1234,10 @@ void DirectX::State::presentShown() {
             continue;
         convert.row(cpu.memory().data() + at, to - from, frame.pixels.data() + size_t(y) * size_t(w) + size_t(from));
     }
+    frame.scale = 1;
+    frame.fine.clear();
+    if (owner.presentDetail && gpu && !scenes.count(p->d.memory))
+        fineFrame(*p, x0, y0, w, h, convert);
     // The scene drawn into this buffer, if one was kept: shown through
     // where the buffer still has the colour it was covered with.
     frame.scene.reset();
@@ -1251,7 +1265,35 @@ void DirectX::State::presentShown() {
         owner.presented(frame);
 }
 
+// The window's part of the primary's samples, if the GPU has any.
+void DirectX::State::fineFrame(const dx::Surface &p, int x0, int y0, int w, int h, const dx::ArgbConverter &convert) {
+    std::vector<uint32_t> samples;
+    const int k = gpu->picture(p, samples);
+    if (k == 1)
+        return;
+    const size_t across = size_t(p.d.width) * size_t(k);
+    frame.scale = k;
+    frame.fine.assign(size_t(w) * size_t(h) * size_t(k * k), 0xff000000u);
+    for (int y = 0; y < h * k; ++y) {
+        const int sy = y0 * k + y;
+        if (sy < 0 || sy >= p.d.height * k)
+            continue;
+        for (int x = 0; x < w * k; ++x) {
+            const int sx = x0 * k + x;
+            if (sx >= 0 && sx < p.d.width * k)
+                frame.fine[size_t(y) * size_t(w * k) + size_t(x)] =
+                    0xff000000u | (convert(samples[size_t(sy) * across + size_t(sx)]) & 0xffffffu);
+        }
+    }
+}
+
 void DirectX::State::applyGamma() {
+    frame.gamma.clear();
+    if (owner.presentDetail) {
+        if (gamma != identityGamma())
+            frame.gamma.assign(gamma.begin(), gamma.end());
+        return;
+    }
     if (gamma != identityGamma())
         for (uint32_t &px : frame.pixels)
             px = (px & 0xff000000u) | uint32_t(gamma[(px >> 16) & 0xff] >> 8) << 16 |

@@ -75,14 +75,24 @@ private:
         _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
         int width = 640;
         int height = 480;
-        auto screen = [&] {
-            _sys.initGraphics(width, height, PixelFormat::kRGBA32);
-            _screen.create(width, height, PixelFormat::kRGBA32);
+        int scale = 1; // the samples shown a pixel each way; 1 where the system can't show them
+        int asked = 1; // the frames' scale, which `scale` is where the system can
+        auto screen = [&](int wanted) {
+            asked = wanted;
+            scale = wanted > 1 && !_sys.initGraphicsScaled(width * wanted, height * wanted, width, height,
+                                                           PixelFormat::kRGBA32)
+                        ? wanted
+                        : 1;
+            if (scale == 1)
+                _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+            _screen.create(width * scale, height * scale, PixelFormat::kRGBA32);
         };
-        screen();
+        screen(1);
         _sys.setWindowTitle("Reluva - " + _target.description);
         _sys.updateScreen(_screen); // black while it loads
-        std::vector<uint32_t> pixels;
+        x86::HostedProgram::Frame frame;
+        std::vector<uint16_t> ramp; // the system's now
+        bool rampByUs = false;      // applied here, the system having said no
         while (true) {
             Event ev;
             while (_sys.pollEvent(ev)) {
@@ -93,23 +103,33 @@ private:
                 }
                 player.input(ev);
             }
-            int w = 0;
-            int h = 0;
-            if (player.frame(pixels, w, h)) {
-                if (w != width || h != height) {
-                    width = w;
-                    height = h;
-                    screen();
+            if (player.frame(frame)) {
+                const int wanted = frame.fine.empty() ? 1 : frame.scale;
+                if (frame.width != width || frame.height != height || wanted != asked) {
+                    width = frame.width;
+                    height = frame.height;
+                    screen(wanted);
                 }
+                if (frame.gamma != ramp) {
+                    ramp = frame.gamma;
+                    rampByUs = !_sys.setGammaRamp(ramp.empty() ? nullptr : ramp.data());
+                }
+                const std::vector<uint32_t> &pixels = scale > 1 ? frame.fine : frame.pixels;
+                const int across = width * scale;
                 // 0xAARRGGBB to R, G, B, A in memory.
-                for (int y = 0; y < height; ++y) {
+                for (int y = 0; y < height * scale; ++y) {
                     uint8_t *row = _screen.row(y);
-                    for (int x = 0; x < width; ++x, row += 4) {
-                        const uint32_t v = pixels[size_t(y) * size_t(width) + size_t(x)];
+                    for (int x = 0; x < across; ++x, row += 4) {
+                        const uint32_t v = pixels[size_t(y) * size_t(across) + size_t(x)];
                         row[0] = uint8_t(v >> 16);
                         row[1] = uint8_t(v >> 8);
                         row[2] = uint8_t(v);
                         row[3] = 255;
+                        if (rampByUs) {
+                            row[0] = uint8_t(ramp[row[0]] >> 8);
+                            row[1] = uint8_t(ramp[256 + row[1]] >> 8);
+                            row[2] = uint8_t(ramp[512 + row[2]] >> 8);
+                        }
                     }
                 }
                 _sys.updateScreen(_screen);

@@ -30,9 +30,10 @@ public:
     static bool wanted(const DisplayOptions &options);
     /** What the picture is to the stage, beyond the options. */
     struct Picture {
-        float texelsPerPixel = 1; ///< the texture's texels a picture pixel (a 3D frame's render scale)
-        int linesPerRow = 1;      ///< the tube's lines a picture line (crt::linesPerRow)
-        bool fresh = true;        ///< a new frame's, so the source pass steps; else its last result again
+        float texelsPerPixel = 1;    ///< the texture's texels a picture pixel (a 3D frame's render scale)
+        int linesPerRow = 1;         ///< the tube's lines a picture line (crt::linesPerRow)
+        bool fresh = true;           ///< a new frame's, so the source pass steps; else its last result again
+        const float *ramp = nullptr; ///< a gamma ramp (SdlPresenter::setRamp's 768 values); null: none
     };
     /** The shader's uniforms. */
     struct Uniforms {
@@ -43,7 +44,12 @@ public:
         float from[4];
         float shape[4];
         float shine[4];
+        float gamma[4];  ///< x: 1 where ramp is applied
+        float ramp[768]; ///< red's 256 values out, green's, blue's
     };
+    // SDL's GPU renderer gave the shader no more than the first 4 KiB of
+    // them on lavapipe: past that, they read as 0 (seen, not traced).
+    static_assert(sizeof(Uniforms) <= 4096);
     /** The blur shader's uniforms, for one way of the glow's blur. */
     struct BlurUniforms {
         float stride[4];

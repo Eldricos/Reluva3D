@@ -71,7 +71,9 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
 - **Supersampling** is the compute rasterizer's, not the renderer's: the
   engine reads the key and sets `DirectX::supersampling`
   ([directx.md](../x86/directx.md#drawing-on-the-gpu)). What the game
-  shows and reads back is its own size; the samples stay on the GPU.
+  reads back is its own size. Its window shows the samples, through
+  `System::initGraphicsScaled`
+  ([presentation.md](presentation.md#frames-finer-than-the-picture)).
 - `antialiasing` was Jedi Knight's own key (`off`, `2` or `4`, read with
   `atoi`); the page's row keeps those values, so a stored one means what
   it did. Unset or empty, Jedi Knight asks for 4 as before.

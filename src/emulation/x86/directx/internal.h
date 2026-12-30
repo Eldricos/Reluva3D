@@ -681,8 +681,11 @@ struct DirectX::State {
     void presentWindow(uint32_t window, const uint32_t *pixels, int width, int height);
     // The frame made of pixels 0x00rrggbb with nothing of DirectDraw's.
     void takePicture(const uint32_t *pixels, int width, int height);
-    // The gamma ramp (IDirectDrawGammaControl's) on the frame.
+    // The gamma ramp (IDirectDrawGammaControl's) on the frame; with
+    // presentDetail, with it, for the host.
     void applyGamma();
+    // With presentDetail, Frame::fine: the part (x0, y0, w, h) of p's samples.
+    void fineFrame(const dx::Surface &p, int x0, int y0, int w, int h, const dx::ArgbConverter &convert);
     ///@}
     /**
      * With DirectX::presentLate: shows the frame before, once the draws

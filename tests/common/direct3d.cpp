@@ -620,6 +620,72 @@ void testFlips() {
 // Supersampled on the GPU: a pixel an edge crosses is its samples' mean, a
 // depth read back is its middle sample's, and what the program writes
 // itself is kept as it wrote it while the samples around it stay.
+// Frames at their detail (DirectX::presentDetail): the target's samples
+// copied to the primary and shown, the gamma ramp left with the frame.
+void testDetailFrames() {
+    gfx::setComputeFactory(makeSdlCompute);
+    Harness h(x86::DirectX::DrawThreads::kGpu);
+    h.dx.supersampling = 2;
+    h.dx.presentDetail = true;
+    h.process.screenWidth = h.process.screenHeight = 48, h.process.screenBits = 32;
+    h.clearDesc();
+    h.cpu.write32(h.desc + 4, 0x1);     // CAPS
+    h.cpu.write32(h.desc + 104, 0x200); // PRIMARYSURFACE
+    CHECK(h.call(h.dd, 6, {h.desc, h.out, 0}) == 0);
+    const uint32_t primary = h.cpu.read32(h.out);
+    // IDirectDrawGammaControl's SetGammaRamp: red turned over, the rest kept.
+    CHECK(h.call(primary, 0, {h.guid("{69c11c3e-b46b-11d1-ad7a-00c04fc29b4e}"), h.out}) == 0);
+    const uint32_t gamma = h.cpu.read32(h.out);
+    const uint32_t ramp = h.block(1536);
+    for (uint32_t i = 0; i < 256; ++i) {
+        h.cpu.write16(ramp + 2 * i, uint16_t((255 - i) * 257));
+        h.cpu.write16(ramp + 512 + 2 * i, uint16_t(i * 257));
+        h.cpu.write16(ramp + 1024 + 2 * i, uint16_t(i * 257));
+    }
+    CHECK(h.call(gamma, 4, {0, ramp}) == 0);
+    // A white edge down x = 10.25, as testSupersampling's: pixel 10's left
+    // samples in, its right ones out.
+    h.clear(3, 0xff000000u, 1.0f, 0);
+    h.triangle({{-1, -1}, {10.25f, -1}, {-1, 40}}, 0.5f, 0xffffffffu);
+    h.triangle({{10.25f, -1}, {10.25f, 40}, {-1, 40}}, 0.5f, 0xffffffffu);
+    if (h.dx.drawThreads != x86::DirectX::DrawThreads::kGpu) {
+        std::printf("direct3d detail frames: no GPU here, so not tested\n");
+        gfx::setComputeFactory(nullptr);
+        return;
+    }
+    const uint32_t rect = h.block(16);
+    h.cpu.write32(rect + 8, kSize), h.cpu.write32(rect + 12, kSize);
+    CHECK(h.call(primary, 5, {rect, h.target, 0, 0, 0}) == 0); // Blt onto the primary, which shows it
+    const auto sample = [&](int x, int y) {
+        const x86::DirectX::Frame &f = h.dx.frame();
+        return f.fine[size_t(y) * size_t(f.width * f.scale) + size_t(x)];
+    };
+    {
+        const x86::DirectX::Frame &f = h.dx.frame();
+        CHECK(f.width == 48 && f.scale == 2 && f.fine.size() == size_t(96 * 96));
+        CHECK(sample(19, 10) == 0xffffffffu && sample(20, 11) == 0xffffffffu && sample(21, 10) == 0xff000000u);
+        // The pixels are the samples' mean, the ramp not on them but with them.
+        CHECK(f.pixels[5 * 48 + 10] == 0xff808080u && f.pixels[5 * 48 + 9] == 0xffffffffu);
+        CHECK(f.gamma.size() == 768 && f.gamma[0] == 0xffff && f.gamma[256] == 0);
+        // Past the copy, each pixel a block of its own value.
+        CHECK(sample(80, 10) == 0xff000000u && sample(81, 11) == 0xff000000u);
+    }
+    // A pixel the program writes on the primary is a block of its value.
+    h.clearDesc();
+    CHECK(h.call(primary, 25, {0, h.desc, 1, 0}) == 0); // Lock
+    const uint32_t at = h.cpu.read32(h.desc + 36);
+    const uint32_t pitch = h.cpu.read32(h.desc + 16);
+    h.cpu.write32(at + 5 * pitch + 10 * 4, 0x123456u);
+    CHECK(h.call(primary, 32, {0}) == 0); // Unlock, which shows it
+    CHECK(sample(20, 10) == 0xff123456u && sample(21, 11) == 0xff123456u && sample(19, 10) == 0xffffffffu);
+    // Without presentDetail, the frame as before: the ramp on its pixels.
+    h.dx.presentDetail = false;
+    CHECK(h.call(primary, 5, {rect, h.target, 0, 0, 0}) == 0);
+    const x86::DirectX::Frame &f = h.dx.frame();
+    CHECK(f.scale == 1 && f.fine.empty() && f.gamma.empty() && f.pixels[5 * 48 + 9] == 0xff00ffffu);
+    gfx::setComputeFactory(nullptr);
+}
+
 void testSupersampling() {
     // At most 2^23 samples: a large surface takes fewer.
     CHECK(x86::dx::GpuRaster::scaleFor(4, 640, 480) == 4 && x86::dx::GpuRaster::scaleFor(4, 1024, 768) == 3 &&
@@ -708,6 +774,7 @@ const test::Suite kSuite("common.unit.direct3d",
                              {"offered", [](const std::filesystem::path &) { testOffered(); }},
                              {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
                              {"supersampling on the gpu", [](const std::filesystem::path &) { testSupersampling(); }},
+                             {"frames at their detail", [](const std::filesystem::path &) { testDetailFrames(); }},
                              {"flips on the gpu", [](const std::filesystem::path &) { testFlips(); }},
                              {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
                              {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},

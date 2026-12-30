@@ -130,6 +130,19 @@ public:
         int x = 0;
         int y = 0;
         std::vector<uint32_t> pixels;
+        /**
+         * With presentDetail and supersampling, the primary's samples
+         * (fine, `scale` times width x height, 0xffrrggbb); else scale
+         * is 1 and fine empty.
+         */
+        int scale = 1;
+        std::vector<uint32_t> fine;
+        /**
+         * With presentDetail, the gamma ramp the program set (red's 256,
+         * green's, blue's), left for the host to apply; empty where it's
+         * the identity, or where the frame has it applied.
+         */
+        std::vector<uint16_t> gamma;
         uint64_t number = 0; // counts the frames shown
         // With sceneCapture kInstead: the scene drawn in this frame, to be
         // drawn under `pixels`, whose alpha is then 0 where it shows.
@@ -218,6 +231,12 @@ public:
      * surface takes fewer (dx::GpuRaster::kMostSamples).
      */
     int supersampling = 1;
+    /**
+     * Whether frames carry the primary's samples (Frame::fine) and leave
+     * the gamma ramp to the host (Frame::gamma), for a host that shows a
+     * picture finer than the game's and applies the ramp on the GPU.
+     */
+    bool presentDetail = false;
     // Frames shown a flip late: at a flip the frame before is shown, its
     // drawing finished by then, and this one's drawing goes on while the
     // program works out the next. The program needn't wait for the drawing

@@ -47,8 +47,12 @@ None yet.
   the 3D drawn on the GPU with 2x2, 3x3 or 4x4 samples a pixel, each pixel
   their mean, so edges are smoothed; the game still draws and reads its
   640x480 ([directx.md](../../common/x86/directx.md#drawing-on-the-gpu)).
-  Its 2D and what its program draws on the processor stay whole pixels. On
-  the processor it does nothing.
+  The window shows the samples themselves, a picture twice to four times
+  as fine, where SDL's GPU renderer is there, and the game's gamma ramp,
+  if it sets one, is applied as the picture is drawn into the window; on
+  another renderer it shows the game's 640x480. Its 2D and what its
+  program draws on the processor stay whole pixels. On the processor it
+  does nothing.
 - **Each frame is shown a frame late,** when the program gives the next,
   so its drawing goes on while the program works that one out: the
   island's frames are 40 to 54% quicker for it, for a frame's delay

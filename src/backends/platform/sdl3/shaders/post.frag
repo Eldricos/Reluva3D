@@ -26,7 +26,26 @@ layout(set = 3, binding = 0) uniform Post {
     vec4 from;  // the texture's part drawn there, as texture coordinates: x, y, width, height
     vec4 shape; // x: crt::warp's bulge; y: the corners' radius, window pixels
     vec4 shine; // x: bloom (0-1), y: halation (0-1)
+    vec4 gamma; // x: 1 where the ramp is applied
+    vec4 ramp[192]; // the game's gamma ramp, red's 256 values out, green's, blue's, four a vec4
 };
+
+float rampAt(int n) {
+    return ramp[n >> 2][n & 3];
+}
+
+// The game's gamma ramp on a picture's values, as a card's DAC put it
+// between them and the screen; between its entries, in proportion.
+vec3 ramped(vec3 v) {
+    if (gamma.x == 0.0)
+        return v;
+    vec3 p = clamp(v, 0.0, 1.0) * 255.0;
+    ivec3 i = ivec3(floor(p));
+    ivec3 j = min(i + 1, ivec3(255));
+    vec3 f = p - vec3(i);
+    return vec3(mix(rampAt(i.r), rampAt(j.r), f.r), mix(rampAt(256 + i.g), rampAt(256 + j.g), f.g),
+                mix(rampAt(512 + i.b), rampAt(512 + j.b), f.b));
+}
 
 // sRGB's curve (IEC 61966-2-1), as the picture's values are taken to be.
 vec3 toLinear(vec3 c) {
@@ -69,10 +88,10 @@ vec3 linearLight(vec2 t, ivec2 size) {
     ivec2 i = ivec2(floor(p));
     vec2 f = p - vec2(i);
     ivec2 hi = size - 1;
-    vec3 a = toLinear(texelFetch(picture, clamp(i, ivec2(0), hi), 0).rgb);
-    vec3 b = toLinear(texelFetch(picture, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).rgb);
-    vec3 c = toLinear(texelFetch(picture, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).rgb);
-    vec3 d = toLinear(texelFetch(picture, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).rgb);
+    vec3 a = toLinear(ramped(texelFetch(picture, clamp(i, ivec2(0), hi), 0).rgb));
+    vec3 b = toLinear(ramped(texelFetch(picture, clamp(i + ivec2(1, 0), ivec2(0), hi), 0).rgb));
+    vec3 c = toLinear(ramped(texelFetch(picture, clamp(i + ivec2(0, 1), ivec2(0), hi), 0).rgb));
+    vec3 d = toLinear(ramped(texelFetch(picture, clamp(i + ivec2(1, 1), ivec2(0), hi), 0).rgb));
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
@@ -81,7 +100,10 @@ vec4 sampleLight(vec2 at, vec2 size, ivec2 isize) {
     if (look.x == 2.0)
         return vec4(linearLight(at, isize), 1.0);
     vec4 c = texture(picture, look.x == 1.0 ? areaUv(at, size) : at / size);
-    return vec4(toLinear(c.rgb), c.a);
+    // The sampler's blend comes first: between two pixels, the ramp of
+    // their blend, which differs from the blend of their ramps only where
+    // the ramp bends.
+    return vec4(toLinear(ramped(c.rgb)), c.a);
 }
 
 void main() {

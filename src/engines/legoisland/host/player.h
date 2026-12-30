@@ -78,10 +78,11 @@ public:
      */
     void input(const Event &event) { _program.input(event); }
     /**
-     * The newest frame shown, as 0xAARRGGBB.
-     * @return False, leaving the arguments alone, if none was shown since the last asked for.
+     * The newest frame shown; with supersampling, its samples too, and the
+     * gamma ramp left to the window (DirectX::presentDetail).
+     * @return False, leaving `out` alone, if none was shown since the last asked for.
      */
-    bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
+    bool frame(x86::HostedProgram::Frame &out);
     /** How many frames the game has shown so far. */
     uint64_t framesShown() { return _program.framesShown(); }
     /**

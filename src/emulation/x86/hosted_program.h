@@ -74,6 +74,9 @@ public:
         int x = 0; // where it is on the screen (DirectX::Frame's)
         int y = 0;
         std::shared_ptr<const DirectX::Scene> scene;
+        int scale = 1;               // DirectX::Frame's: fine is scale times the size each way
+        std::vector<uint32_t> fine;  // 0xAARRGGBB
+        std::vector<uint16_t> gamma; // the ramp left to the host; empty: none
     };
 
     /**

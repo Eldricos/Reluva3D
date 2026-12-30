@@ -153,6 +153,29 @@ public:
     virtual void setPalette(const Color *colors, int start, int count) = 0;
     /** Copies the surface to the screen and presents it. */
     virtual void updateScreen(const Surface &surface) = 0;
+    /**
+     * As initGraphics(), with kRGBA32 frames of width x height pixels for
+     * a picture the game has as logicalWidth x logicalHeight: drawn finer
+     * (init3DScaled's, for 2D frames). The picture is shown as one of the
+     * logical size, and the mouse comes in its pixels. Fails where the
+     * backend can't, with nothing changed: the caller shows its frames at
+     * their logical size then.
+     */
+    virtual Error initGraphicsScaled(int width, int height, int logicalWidth, int logicalHeight, PixelFormat format) {
+        (void)width;
+        (void)height;
+        (void)logicalWidth;
+        (void)logicalHeight;
+        (void)format;
+        return Error::fail("Scaled 2D frames are not available");
+    }
+    /**
+     * A gamma ramp for the 2D frames shown from now on (red's 256 values,
+     * green's, blue's, 0-65535, as DirectDraw's), applied as they're
+     * presented; nullptr: none.
+     * @return Whether it's applied; false: the caller applies it to its frames.
+     */
+    virtual bool setGammaRamp(const uint16_t *ramp) { return ramp == nullptr; }
     /** The window's title. */
     virtual void setWindowTitle(const std::string &title) = 0;
     /**

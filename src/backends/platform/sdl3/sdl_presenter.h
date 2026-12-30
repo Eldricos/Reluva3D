@@ -28,6 +28,12 @@ public:
     void setOptions(const DisplayOptions &options) { _options = options; }
     /** The GPU post stage to draw through when the options want it; null: none. */
     void setPost(SdlPost *post) { _post = post; }
+    /**
+     * A gamma ramp (768 values 0-1: red's, green's, blue's) the post stage
+     * applies to the picture; empty: none. It takes the post stage, so
+     * only where there's one.
+     */
+    void setRamp(std::vector<float> ramp) { _ramp = std::move(ramp); }
     /** The basic tier to draw with (Prescaled, and what's blended over); null: none. */
     void setBasicLook(SdlBasicLook *basic) { _basic = basic; }
     /**
@@ -95,6 +101,7 @@ private:
     float _gameAspect = 0;
     DisplayOptions _options;
     SdlPost *_post = nullptr;
+    std::vector<float> _ramp;
     SdlBasicLook *_basic = nullptr;
     mutable std::vector<SDL_Texture *> _drawn; // this frame's, for readPicture
     bool _redraw = false;

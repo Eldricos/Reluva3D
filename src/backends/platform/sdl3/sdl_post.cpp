@@ -255,7 +255,9 @@ SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRe
             {source.x / textureW, source.y / textureH, source.w / textureW, source.h / textureH},
             // At 100, corners a fifth of the picture's height across (guessed).
             {crt::bulge(options.curvature), float(options.corners) / 100.0f * 0.2f * dest.h, 0, 0},
-            {float(options.bloom) / 100.0f, float(options.halation) / 100.0f, 0, 0}};
+            {float(options.bloom) / 100.0f, float(options.halation) / 100.0f, 0, 0},
+            {0, 0, 0, 0},
+            {}};
 }
 
 SDL_ScaleMode SdlPost::sampling(const DisplayOptions &options) {
@@ -283,6 +285,10 @@ void SdlPost::drawPicture(SDL_Renderer *renderer, SDL_Texture *texture, const SD
         glows(options) && drawGlow(renderer, texture, source, picture.texelsPerPixel) ? _glowState : _state;
     if (state == _state)
         u.shine[0] = u.shine[1] = 0;
+    if (picture.ramp) {
+        u.gamma[0] = 1;
+        std::copy_n(picture.ramp, 768, u.ramp);
+    }
     SDL_SetGPURenderStateFragmentUniforms(state, 0, &u, sizeof(u));
     // A draw keeps the scale mode it was queued with, so it can go back.
     SDL_ScaleMode previous = SDL_SCALEMODE_LINEAR;
