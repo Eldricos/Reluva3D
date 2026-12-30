@@ -43,12 +43,21 @@ public:
         : _sys(system), _options(options), _folders(options.game, options.saves, options.content.layers),
           _gdi(_process, options.width, options.height), _controls(options.settings) {
         _help.setWords(options.helpWords);
+        if (options.codePage) {
+            _gdi.codePage = *options.codePage;
+            _user.typedCodePage = options.codePage;
+        }
     }
 
     Error run() {
         if (Error e = load())
             return e;
+        // With a translation, letters come typed, by the player's own layout.
+        if (_user.typedCodePage)
+            _sys.setTextInput(true);
         const Error e = _process.run();
+        if (_user.typedCodePage)
+            _sys.setTextInput(false);
         _sys.setMouseCursor(nullptr);
         _sys.setMouseCursorVisible(true);
         return _left ? Error::success() : e;
@@ -91,12 +100,12 @@ public:
 private:
     void connect() {
         _process.mapPath = [this](const std::string &path, bool forWriting) {
-            auto found = _folders.find(path, forWriting);
+            auto found = _folders.find(hostName(path), forWriting);
             if (found && !forWriting && _options.opened)
                 _options.opened(*found);
             return found;
         };
-        _process.listedFolders = [this](const std::string &path) { return _folders.list(path); };
+        _process.listedFolders = [this](const std::string &path) { return _folders.list(hostName(path)); };
         _started = _sys.getMillis();
         _user.clock = [this] { return uint32_t(_sys.getMillis() - _started); };
         _user.pump = [this](bool wait, int milliseconds) { pump(wait, milliseconds); };
@@ -118,6 +127,12 @@ private:
         _controls.button = [this](int button, bool down) { _user.mouseButton(button, down); };
         if (_options.mixer)
             _multimedia = std::make_unique<x86::Win16Multimedia>(_process, _user, *_options.mixer, _options.makeSynth);
+    }
+
+    // A path the program names, in UTF-8: a name typed with a translation
+    // is in its code page.
+    std::string hostName(const std::string &path) const {
+        return _options.codePage ? text::codePageToUtf8(path, *_options.codePage) : path;
     }
 
     // Called whenever the program asks for a message or the time, which may
@@ -165,6 +180,9 @@ private:
             return;
         case EventType::kFocusLost:
             _controls.release();
+            return;
+        case EventType::kTextInput:
+            _user.typed(event.text);
             return;
         case EventType::kMouseMove:
         case EventType::kMouseDown:
@@ -227,6 +245,8 @@ private:
         _sys.setMouseCursor(nullptr);
         _sys.setMouseCursorVisible(true);
         _pointer = _help.read(_sys, game, _pointer, [this](const Event &event) { return leave(event); });
+        if (_user.typedCodePage)
+            _sys.setTextInput(true); // the help's viewer turns it off
         if (const Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8)) {
             _cpu.abort(e.message);
             return false;

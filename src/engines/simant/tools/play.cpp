@@ -74,6 +74,7 @@ public:
         : _steps(steps.begin(), steps.end()), _frames(std::move(frames)) {}
 
     bool failed() const { return _failed; }
+    void setTextInput(bool on) override { _textInput = on; }
 
     Error initGraphics(int width, int height, PixelFormat format) override {
         _picture = {width, height, std::vector<uint8_t>(size_t(width) * size_t(height) * 4, 255)};
@@ -177,6 +178,11 @@ private:
             button(e, step.command == "press", a.empty() ? "left" : a[0]);
         } else if (step.command == "pad" && holdPad(a)) {
             return;
+        } else if (step.command == "type" && !a.empty()) {
+            std::string words = a[0];
+            for (size_t i = 1; i < a.size(); ++i)
+                words += " " + a[i];
+            typed(words);
         } else if ((step.command == "key" || step.command == "down" || step.command == "up") && a.size() == 1 &&
                    parseKey(a[0], e)) {
             keys(e, step.command != "up", step.command != "down");
@@ -209,6 +215,20 @@ private:
     }
 
     // As a keyboard gives a chord: Shift, Ctrl and Alt with keys of their own.
+    // Text typed, a letter to an event, as SDL gives it.
+    void typed(const std::string &utf8) {
+        for (size_t i = 0; i < utf8.size();) {
+            size_t n = 1;
+            while (i + n < utf8.size() && (uint8_t(utf8[i + n]) & 0xc0) == 0x80)
+                ++n;
+            Event t;
+            t.type = EventType::kTextInput;
+            utf8.copy(t.text, std::min(n, sizeof t.text - 1), i);
+            _events.push_back(t);
+            i += n;
+        }
+    }
+
     void keys(const Event &e, bool down, bool up) {
         const std::pair<uint16_t, uint32_t> kModifiers[] = {
             {keymod::kCtrl, key::kLCtrl}, {keymod::kShift, key::kLShift}, {keymod::kAlt, key::kLAlt}};
@@ -225,6 +245,10 @@ private:
             modifiers();
             _events.push_back(e);
             _events.back().type = EventType::kKeyDown;
+            // While text is typed, a letter's key types it too, as SDL has it.
+            const bool letter = (e.key >= 'a' && e.key <= 'z') || (e.key >= '0' && e.key <= '9') || e.key == ' ';
+            if (_textInput && letter && !(e.mods & (keymod::kCtrl | keymod::kAlt)))
+                typed(std::string(1, e.mods & keymod::kShift && e.key >= 'a' ? char(e.key - 'a' + 'A') : char(e.key)));
         }
         if (up) {
             _events.push_back(e);
@@ -253,6 +277,7 @@ private:
     int _loudest = 0;
     mutable uint64_t _looks = 0;
     bool _failed = false;
+    bool _textInput = false;
 };
 
 int cmdPlay(int argc, char **argv) {
@@ -307,7 +332,7 @@ const reluva::tool::Commands
     kCommands("simant",
               {{"play", "<game folder> <save folder> <script> [--frames <folder>] [<setting>=<value>...]",
                 "play the game from a script (lines of a time in ms, then move or click <x> <y>, press, let, key, "
-                "down or up <key>, pad <buttons held>, shot <name>, sound, quit)",
+                "down or up <key>, type <text>, pad <buttons held>, shot <name>, sound, quit)",
                 cmdPlay}});
 
 } // namespace

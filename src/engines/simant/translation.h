@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,18 +45,25 @@ std::unique_ptr<Archive> textFiles(const std::filesystem::path &release, std::ve
 Error releaseFiles(const std::filesystem::path &release, const std::vector<std::filesystem::path> &over,
                    std::unique_ptr<Archive> &out);
 
+/** What a translation gives the game besides its files (translateFiles). */
+struct Translated {
+    std::vector<uint8_t> program; ///< with its words and dialogs; empty where they're the release's
+    std::map<std::string, std::string, std::less<>> help; ///< the help's words, for its viewer
+    /// The code page of the program's Windows text and of what's typed
+    /// (packCodePage); unset without a translation.
+    std::optional<text::CodePage> codePage;
+};
+
 /**
  * The session's translation, or else the pack in `packFolder` (where not
  * empty), over the release with `content`'s layers (lowest first):
  * SHARED.NDX and SHARED.DAT with the pack's words written into `folder`,
- * emptied first, which is put over the layers; the program with its words
- * and dialogs in `program`, or nothing where they are the release's; the
- * help's words in `help`, for its viewer. Without a translation nothing
- * is done; what it shows, and what it can't, is told in `log`.
+ * emptied first, which is put over the layers, and the rest in `out`.
+ * Without a translation nothing is done; what it shows, and what it
+ * can't, is told in `log`.
  */
 Error translateFiles(const std::filesystem::path &release, std::vector<ContentFolderLayer> &layers,
                      const ContentSession *session, const std::filesystem::path &packFolder,
-                     const std::filesystem::path &folder, std::vector<uint8_t> &program,
-                     std::map<std::string, std::string, std::less<>> &help, std::vector<std::string> *log = nullptr);
+                     const std::filesystem::path &folder, Translated &out, std::vector<std::string> *log = nullptr);
 
 } // namespace reluva::simant

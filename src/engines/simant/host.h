@@ -5,11 +5,13 @@
 
 #include "audio/midi_player.h"
 #include "common/content_folders.h"
+#include "common/text.h"
 #include "common/types.h"
 
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace reluva {
@@ -33,6 +35,9 @@ struct HostOptions {
     /// rewrites its words and dialogs; empty for the release's own. A mod's
     /// patches are still checked against the release's.
     std::vector<uint8_t> program;
+    /// A translation's code page, for the program's Windows text and what's
+    /// typed into it (Translated::codePage); unset without one.
+    std::optional<text::CodePage> codePage;
     /** Told of each file the program opens to read, as a path in `game` or a layer; may be null. */
     std::function<void(const std::filesystem::path &file)> opened;
     audio::Mixer *mixer = nullptr;          ///< Null for a computer with no sound card.

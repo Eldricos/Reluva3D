@@ -160,12 +160,12 @@ void testTranslateFiles(const stdfs::path &tmp) {
     write(pack / "shared.tsv", "file\tkey\tcolumn\tenglish\ttranslation\nshared.dat\tlist 100 1\t\tYard\tJardin\n");
 
     std::vector<ContentFolderLayer> layers;
-    std::map<std::string, std::string, std::less<>> help;
-    Bytes program;
+    Translated translated;
     const auto folder = tmp / "translation";
-    CHECK(!translateFiles(game, layers, nullptr, pack, folder, program, help));
+    CHECK(!translateFiles(game, layers, nullptr, pack, folder, translated));
     CHECK(layers.size() == 1 && layers[0].folder == folder);
-    CHECK(program.empty() && help.empty());
+    CHECK(translated.program.empty() && translated.help.empty());
+    CHECK(translated.codePage == text::CodePage::kWindows1252);
     std::vector<DatabaseRecord> written;
     CHECK(!readDatabase(read(folder / "SHARED.NDX"), read(folder / "SHARED.DAT"), written));
     CHECK(written.size() == 3 && written[0].data == list({"Jardin", "", "Tip\\nTwo"}));
@@ -176,13 +176,13 @@ void testTranslateFiles(const stdfs::path &tmp) {
     // A pack that changes nothing adds no layer.
     write(pack / "shared.tsv", "file\tkey\tcolumn\tenglish\ttranslation\nshared.dat\tlist 100 1\t\tYard\tYard\n");
     std::vector<ContentFolderLayer> same;
-    CHECK(!translateFiles(game, same, nullptr, pack, folder, program, help));
-    CHECK(same.empty() && program.empty());
+    CHECK(!translateFiles(game, same, nullptr, pack, folder, translated));
+    CHECK(same.empty() && translated.program.empty() && translated.codePage);
 
     // Without a pack, nothing: no folder, no layer.
     std::vector<ContentFolderLayer> none;
-    CHECK(!translateFiles(game, none, nullptr, {}, tmp / "unused", program, help));
-    CHECK(none.empty() && !stdfs::exists(tmp / "unused"));
+    CHECK(!translateFiles(game, none, nullptr, {}, tmp / "unused", translated));
+    CHECK(none.empty() && !stdfs::exists(tmp / "unused") && !translated.codePage);
 }
 
 const reluva::test::Suite kSuite("simant.unit.translation", {

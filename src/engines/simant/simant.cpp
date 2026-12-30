@@ -119,10 +119,13 @@ public:
                                           : _target.savePath / ".reluva-cache") /
                 "translation";
             std::vector<std::string> told;
+            Translated translated;
             if (Error e = translateFiles(_target.path, options.content.layers, _target.content.get(),
-                                         pack == _target.settings.end() ? "" : pack->second, folder, options.program,
-                                         options.helpWords, &told))
+                                         pack == _target.settings.end() ? "" : pack->second, folder, translated, &told))
                 return e;
+            options.program = std::move(translated.program);
+            options.helpWords = std::move(translated.help);
+            options.codePage = translated.codePage;
             for (const std::string &line : told)
                 log::warning("%s", line.c_str());
         }

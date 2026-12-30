@@ -443,6 +443,12 @@ public:
         return Error::success();
     }
 
+    // A letter past ASCII typed in a file's name the program makes '_' (seen, not traced).
+    std::vector<std::string> typing() const override {
+        return {"the file dialogs' names: typed in the pack's code page, but the program saves and opens a letter "
+                "past ASCII as '_'; the help's search: any letter of it"};
+    }
+
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         std::vector<TranslationOverflow> out;
@@ -543,23 +549,24 @@ Error releaseFiles(const stdfs::path &release, const std::vector<stdfs::path> &o
 }
 
 Error translateFiles(const stdfs::path &release, std::vector<ContentFolderLayer> &layers, const ContentSession *session,
-                     const stdfs::path &packFolder, const stdfs::path &folder, std::vector<uint8_t> &program,
-                     std::map<std::string, std::string, std::less<>> &help, std::vector<std::string> *log) {
-    help.clear();
-    program.clear();
+                     const stdfs::path &packFolder, const stdfs::path &folder, Translated &out,
+                     std::vector<std::string> *log) {
+    out = {};
     std::unique_ptr<Archive> translated = textFiles(release, layers);
     const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
     if (session) {
-        if (Error e = applyTranslation(translationAdapter(), *session, translated, log))
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
             return e;
     } else if (!packFolder.empty()) {
         if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
-                                             translated, log))
+                                             translated, log, &lettering))
             return e;
     }
     // A profile with no translation: the files as they are.
     if (translated.get() == untranslated)
         return Error::success();
+    out.codePage = lettering.adapter ? lettering.adapter->packCodePage() : text::CodePage::kWindows1252;
     std::error_code ec;
     stdfs::remove_all(folder, ec);
     stdfs::create_directories(folder, ec);
@@ -579,11 +586,11 @@ Error translateFiles(const stdfs::path &release, std::vector<ContentFolderLayer>
         layers.push_back({folder, {}});
     }
     if (!translated->read(kProgramFile, bytes) && !game->read(kProgramFile, original) && original != bytes)
-        program = std::move(bytes);
+        out.program = std::move(bytes);
     if (!translated->read(kHelpTextFile, bytes)) {
         const std::string_view words(reinterpret_cast<const char *>(bytes.data()), bytes.size());
         if (helpTranslated(words))
-            help = readHelpWords(words);
+            out.help = readHelpWords(words);
     }
     return Error::success();
 }
