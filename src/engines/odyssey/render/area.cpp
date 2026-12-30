@@ -205,6 +205,7 @@ void Area::release() {
     _waypoints.clear();
     _creatures.clear();
     _doorStates.clear();
+    _placeableStates.clear();
     if (_renderer)
         for (const WalkmeshMesh &g : _grass)
             _renderer->destroyMesh(g.mesh);
@@ -535,10 +536,16 @@ void Area::loadObjects() {
                 pl.tag = p.getString("Tag");
             pl.position = {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")};
             pl.useable = utp.root().getInt("Useable") != 0;
+            // `Open` set wins over AnimationState (0x585ec7 to 0x585f0b).
+            PlaceableState state;
+            state.rest =
+                utp.root().getInt("Open") != 0 ? "open" : placeableRestAnimation(utp.root().getInt("AnimationState"));
+            _placeableStates.push_back(std::move(state));
             std::vector<Obstacle> more = obstacles(modelName, kPWKType, placed->place, &pl.uses);
             _placeableFaces.emplace_back(_obstacles.size(), more.size());
             _obstacles.insert(_obstacles.end(), more.begin(), more.end());
             _placeables.push_back(std::move(pl));
+            restPlaceable(_placeables.size() - 1);
         }
     }
     for (const GFFStruct &c : root.getList("Creature List")) {
@@ -794,6 +801,75 @@ void Area::setOpened(int door) {
     }
 }
 
+std::string placeableRestAnimation(int64_t animationState) {
+    static const char *const kRests[] = {"default", "open", "close", "dead", "on", "off"};
+    return animationState >= 0 && animationState < 6 ? kRests[animationState] : "default";
+}
+
+// The program weighs the change out of `from` first and into `to` last,
+// so into `to` wins; going on and off are each other's reverse.
+std::string placeableChangeAnimation(const std::string &from, const std::string &to) {
+    if (from == to)
+        return {};
+    std::string change;
+    if (from == "open")
+        change = "open2close";
+    else if (from == "off")
+        change = "off2on";
+    else if (from == "on")
+        change = "on2off";
+    if (to == "open")
+        change = "close2open";
+    else if (to == "off")
+        change = "on2off";
+    else if (to == "on")
+        change = "off2on";
+    else if (to == "dead")
+        change = "die";
+    return change;
+}
+
+// A rest its model lacks falls back to "default", then to its rest pose.
+void Area::restPlaceable(size_t placeable) {
+    PlaceableState &s = _placeableStates[placeable];
+    Placed &p = _placed[_placeables[placeable].placed];
+    if (!p.model)
+        return;
+    int rest = p.model->findAnimation(s.rest);
+    if (rest < 0)
+        rest = p.model->findAnimation("default");
+    s.change = -1;
+    p.animation = rest;
+    p.animationTime = -1;
+}
+
+bool Area::playPlaceable(int placeable, const std::string &animation) {
+    if (placeable < 0 || size_t(placeable) >= _placeables.size())
+        return false;
+    PlaceableState &s = _placeableStates[size_t(placeable)];
+    if (s.rest == animation)
+        return true;
+    const std::string change = placeableChangeAnimation(s.rest, animation);
+    s.rest = animation;
+    Placed &p = _placed[_placeables[size_t(placeable)].placed];
+    const int played = p.model && !change.empty() ? p.model->findAnimation(change) : -1;
+    if (played < 0) {
+        restPlaceable(size_t(placeable));
+        return true;
+    }
+    s.change = played;
+    s.time = 0;
+    p.animation = played;
+    p.animationTime = 0;
+    return true;
+}
+
+std::string Area::placeableRest(int placeable) const {
+    if (placeable < 0 || size_t(placeable) >= _placeableStates.size())
+        return {};
+    return _placeableStates[size_t(placeable)].rest;
+}
+
 // A door plays `opening1` once, then holds `opened1` (inferred: by their
 // names; `opened1` is a pose of no length).
 void Area::update(float seconds) {
@@ -810,6 +886,17 @@ void Area::update(float seconds) {
         } else {
             p.animationTime = s.time;
         }
+    }
+    for (size_t i = 0; i < _placeableStates.size(); ++i) {
+        PlaceableState &s = _placeableStates[i];
+        Placed &p = _placed[_placeables[i].placed];
+        if (s.change < 0 || !p.model || p.animation != s.change)
+            continue;
+        s.time += seconds;
+        if (s.time >= p.model->animations()[size_t(s.change)].animation->length)
+            restPlaceable(i);
+        else
+            p.animationTime = s.time;
     }
 }
 

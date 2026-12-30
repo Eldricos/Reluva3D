@@ -364,7 +364,9 @@ area to begin with.
    as `modulesave.2da` says ([modules.md](systems/modules.md)); runs
    planned by the area's path points, and the floor clicked run to
    ([moving.md](systems/moving.md#path-points)); the map, opened from the
-   interface, with its notes ([menus.md](systems/menus.md)).
+   interface, with its notes ([menus.md](systems/menus.md)); the
+   placeables' rests, and a container's lid lifting as it's used
+   ([placeables.md](systems/placeables.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

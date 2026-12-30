@@ -480,6 +480,7 @@ void AreaPlay::close() {
     _container.reset();
     _menu.reset();
     _containerId = kInvalidObject;
+    _containerPlaceable = -1;
     _tutorials.reset();
     _tutorialsWaiting.clear();
     _partyExit.clear();
@@ -550,13 +551,14 @@ void AreaPlay::event(const Event &ev) {
 void AreaPlay::update(float seconds) {
     if (!_area)
         return;
-    // The area stands still behind the party selection, a container and a
-    // tutorial window (guessed).
+    // The creatures stand still behind the party selection, a container, the
+    // menus and a tutorial window, but a container's opening goes on behind
+    // its screen (guessed).
+    _area->update(seconds);
     if (_partyScreen || _container || _menu || (_tutorials && _tutorials->isOpen()))
         return;
     _time += seconds;
     walk(seconds);
-    _area->update(seconds);
     if (_world) {
         _world->moveTo(_world->player(), _feet);
         _world->advance(seconds);
@@ -917,6 +919,9 @@ void AreaPlay::use(int placeable) {
         return;
     }
     _world->runScript(o->info.script("OnOpen"), o->info.id, _world->player());
+    // Opened before its screen shows (0x5871b0).
+    _area->playPlaceable(placeable, "open");
+    _containerPlaceable = placeable;
     if (!_painter || !_resources)
         return;
     std::vector<ContainerItem> items;
@@ -959,6 +964,9 @@ ContainerItem AreaPlay::itemRow(const std::string &resref) const {
 // either way it runs OnClosed (guessed).
 void AreaPlay::closeContainer(bool take) {
     _container.reset();
+    // The screen shut closes it (0x4face0).
+    _area->playPlaceable(_containerPlaceable, "close");
+    _containerPlaceable = -1;
     if (!_world)
         return;
     if (take)

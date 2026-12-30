@@ -114,8 +114,8 @@ The box is fitted to its message (0x61d960), from the layout's sizes:
   another is up waits until it closes *(guessed)*. The rows shown, and
   the switch, go on from one module to the next with the party
   ([party.md](party.md#in-reluva)). While one is up it takes every
-  event, and the area stands still *(guessed)*; its button, or Escape,
-  shows the next message or closes it. The render tool prints
+  event, and the area's creatures stand still *(guessed)*; its button,
+  or Escape, shows the next message or closes it. The render tool prints
   `tutorial: row <row>, message <index>` while one is up.
 - **What's guessed:** the icon's box, 32 square, 8 from the panel's top
   and centred; the flag of the feat step taken as set; the message's

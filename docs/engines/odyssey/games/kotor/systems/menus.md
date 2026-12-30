@@ -74,8 +74,9 @@ Access" *(confirmed)*.
   order, the first shown at first; `BTN_UP` shows the one before and
   `BTN_DOWN` the one after, round *(guessed)*. `LBL_Area` shows the
   area's name.
-- Close, or Escape, closes the menus. While they're open the area
-  stands still *(guessed)*.
+- Close, or Escape, closes the menus. While they're open the area's
+  creatures stand still, though its doors and placeables go on
+  *(guessed)*.
 - The render tool prints `map: <area>, <n> notes: <text> at <x> <y>,
   ...; shown <index>` while the map is open.
 - Not yet: the other menus, the tabs going to them, Party Selection

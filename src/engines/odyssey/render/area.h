@@ -36,6 +36,18 @@ namespace reluva::odyssey {
 std::vector<std::string> modulesIn(const std::filesystem::path &root);
 
 /**
+ * The animation a placeable rests in by its `AnimationState`, as the
+ * program reads it (0x585f03): 0 "default", 1 "open", 2 "close",
+ * 3 "dead", 4 "on", 5 "off"; any other "default".
+ */
+std::string placeableRestAnimation(int64_t animationState);
+/**
+ * The animation a placeable plays going from resting in `from` to resting
+ * in `to`, by the program's rules (0x63790f): empty for none.
+ */
+std::string placeableChangeAnimation(const std::string &from, const std::string &to);
+
+/**
  * A module's area, its models made in a renderer. The module stays loaded
  * in the search until the caller unloads it; the renderer and the texture
  * cache must outlive what load() makes.
@@ -224,7 +236,15 @@ public:
     bool openDoor(int door, bool evenLocked = false);
     /** Shows a door already open, its opening not played: one its module was left with open. */
     void setOpened(int door);
-    /** Lets `seconds` pass for the doors opening. */
+    /**
+     * Has a placeable go to rest in `animation`, a name of animations.2da's
+     * placeable rows such as "open" or "close", playing the change between
+     * first where its model has one; false if it has no such placeable.
+     */
+    bool playPlaceable(int placeable, const std::string &animation);
+    /** The animation a placeable rests in, or is going to rest in: "default", "open" and so on. */
+    std::string placeableRest(int placeable) const;
+    /** Lets `seconds` pass for the doors opening and the placeables changing. */
     void update(float seconds);
 
     /** Reads the area's path points, its PTH; false if it has none that reads. */
@@ -309,6 +329,13 @@ private:
         float time = 0;
     };
     std::vector<DoorState> _doorStates;
+    struct PlaceableState {
+        std::string rest = "default";
+        int change = -1; // its animation while changing to `rest`, or -1
+        float time = 0;
+    };
+    std::vector<PlaceableState> _placeableStates; // by placeable
+    void restPlaceable(size_t placeable);
     std::vector<Obstacle> obstacles(const std::string &name, uint16_t type, const std::array<float, 16> &place,
                                     std::array<std::array<float, 3>, 2> *uses = nullptr);
     Visibility _visibility;

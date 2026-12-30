@@ -395,7 +395,7 @@ rest.
   `OnClosed` as it closes; the screen's rows, icon and name, and its
   label the container's name ([items.md](systems/items.md#in-reluva)).
 - **Tutorial windows in play:** one asked for while another is up
-  waiting, the area standing still behind one, and
+  waiting, the area's creatures standing still behind one, and
   `SetTutorialWindowsEnabled` holding every one back
   ([tutorials.md](systems/tutorials.md#in-reluva)).
 - **Modules kept:** what a module keeps, coming back running neither
@@ -405,9 +405,13 @@ rest.
 - **Paths:** the way planned over the path points, the floor a click
   is on, and when a way counts as clear
   ([moving.md](systems/moving.md#in-reluva)).
+- **A placeable's changes:** each played at once and in full, the
+  container's screen shown as its lid lifts, and the doors and
+  placeables going on behind the screens
+  ([placeables.md](systems/placeables.md#in-reluva)).
 - **The map:** what opens it, how the map, its notes and the leader are
-  drawn, going through the notes, and the area standing still behind
-  the menus ([menus.md](systems/menus.md#in-reluva)).
+  drawn, going through the notes, and the area's creatures standing
+  still behind the menus ([menus.md](systems/menus.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each
   interval from the end of the sound before and the variations at

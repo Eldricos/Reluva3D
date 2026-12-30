@@ -322,15 +322,37 @@ void testPathPoints() {
     CHECK(upper.plan({0, 0}, {3, 0}, clear).empty());
 }
 
+void testPlaceableAnimations() {
+    CHECK(placeableRestAnimation(0) == "default");
+    CHECK(placeableRestAnimation(1) == "open");
+    CHECK(placeableRestAnimation(2) == "close");
+    CHECK(placeableRestAnimation(5) == "off");
+    CHECK(placeableRestAnimation(6) == "default");
+    CHECK(placeableRestAnimation(-1) == "default");
+    CHECK(placeableChangeAnimation("close", "open") == "close2open");
+    CHECK(placeableChangeAnimation("default", "open") == "close2open");
+    CHECK(placeableChangeAnimation("open", "close") == "open2close");
+    CHECK(placeableChangeAnimation("on", "off") == "on2off");
+    CHECK(placeableChangeAnimation("off", "on") == "off2on");
+    CHECK(placeableChangeAnimation("on", "default") == "on2off");
+    // Into `to` wins over out of `from`.
+    CHECK(placeableChangeAnimation("open", "off") == "on2off");
+    CHECK(placeableChangeAnimation("open", "dead") == "die");
+    CHECK(placeableChangeAnimation("default", "close").empty());
+    CHECK(placeableChangeAnimation("open", "open").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("odyssey.unit.areas", {
-                                     {"walkmesh", [](const std::filesystem::path &) { testWalkmesh(); }},
-                                     {"walkmesh rejects", [](const std::filesystem::path &) { testWalkmeshRejects(); }},
-                                     {"layout", [](const std::filesystem::path &) { testLayout(); }},
-                                     {"visibility", [](const std::filesystem::path &) { testVisibility(); }},
-                                     {"follow camera", [](const std::filesystem::path &) { testFollowCamera(); }},
-                                     {"area map", [](const std::filesystem::path &) { testAreaMap(); }},
-                                     {"path points", [](const std::filesystem::path &) { testPathPoints(); }},
-                                 });
+    kSuite("odyssey.unit.areas",
+           {
+               {"walkmesh", [](const std::filesystem::path &) { testWalkmesh(); }},
+               {"walkmesh rejects", [](const std::filesystem::path &) { testWalkmeshRejects(); }},
+               {"layout", [](const std::filesystem::path &) { testLayout(); }},
+               {"visibility", [](const std::filesystem::path &) { testVisibility(); }},
+               {"follow camera", [](const std::filesystem::path &) { testFollowCamera(); }},
+               {"area map", [](const std::filesystem::path &) { testAreaMap(); }},
+               {"path points", [](const std::filesystem::path &) { testPathPoints(); }},
+               {"placeable animations", [](const std::filesystem::path &) { testPlaceableAnimations(); }},
+           });

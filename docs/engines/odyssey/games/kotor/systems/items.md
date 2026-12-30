@@ -74,6 +74,9 @@ isn't traced.
 
 ## In Reluva
 
+- Used, a container's lid lifts, and it shuts with the screen
+  ([placeables.md](placeables.md)).
+
 - The world keeps each placeable's `HasInventory`, `Useable` and
   items, and the party's items, which go on to the next module with
   the party ([party.md](party.md#in-reluva)).
@@ -83,8 +86,8 @@ isn't traced.
   ([doors.md](doors.md#in-reluva)) *(guessed)*. The render tool's
   `use:<tag>` does the same for the placeable tagged.
 - Used, one with an inventory runs its `OnOpen` and opens the screen
-  over the area, which stands still behind it; any other runs its
-  `OnUsed` *(guessed)*.
+  over the area, whose creatures stand still behind it; any other runs
+  its `OnUsed` *(guessed)*.
 - The screen's label shows the container's name, in place of the
   layout's string *(guessed)*. Each row is the proto item's box, one
   under the other by its height, with the item's icon in a square at

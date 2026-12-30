@@ -654,6 +654,11 @@ int cmdMainMenu(int argc, char **argv) {
                 rows += ", " + item.name + " (" + item.icon + ")";
             std::printf("container: %s, %zu items%s\n", box->title().c_str(), box->items().size(), rows.c_str());
         }
+        if (const odyssey::Area *area = play.area())
+            for (size_t i = 0; i < area->placeables().size(); ++i)
+                if (area->placeableRest(int(i)) == "open")
+                    std::printf("placeable: %s, %s\n", area->placeables()[i].tag.c_str(),
+                                area->placeableRest(int(i)).c_str());
         std::string had;
         for (const std::string &item : play.inventory())
             had += " " + item;

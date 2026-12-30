@@ -245,6 +245,7 @@ private:
     bool _tutorialPopups = true;
     std::vector<bool> _tutorialsShown; // as the last module left them, until the windows open
     ObjectId _containerId = kInvalidObject;
+    int _containerPlaceable = -1; // its index in the area's placeables
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 
