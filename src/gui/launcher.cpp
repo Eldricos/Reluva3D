@@ -889,6 +889,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawLogViewer();
     drawSystemInformation();
     drawControllerProfiles();
+    drawDisplayProfiles();
     drawAssignedInputMonitor();
     drawInputBindings();
     if (_updateNotice) {

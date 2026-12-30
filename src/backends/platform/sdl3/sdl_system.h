@@ -4,6 +4,7 @@
 #pragma once
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
+#include "backends/platform/sdl3/sdl_look_preview.h"
 #include "backends/platform/sdl3/sdl_presenter.h"
 
 #include "common/system.h"
@@ -47,6 +48,15 @@ public:
     ///@{
     SDL_Window *window() const { return _window; }
     SDL_Renderer *renderer() const { return _renderer; }
+    /**
+     * The launcher's preview of a display look: the testbed's pattern at
+     * `ms` milliseconds as a w x h window would show it with `options`.
+     * The texture is the system's, good until the next call; null without
+     * a renderer.
+     */
+    SDL_Texture *drawLookPreview(const DisplayOptions &options, uint64_t ms, int w, int h);
+    /** Whether looks that need the GPU post stage can be shown. */
+    bool hasPostStage() const { return _post != nullptr; }
     /** Where the game's picture is in the window now (for tools reading the window back). */
     PictureLayout pictureLayout() const { return _presenter.layout(_renderer); }
     /**
@@ -369,6 +379,7 @@ private:
     SdlPresenter _presenter;
     std::unique_ptr<SdlPost> _post; // on the GPU renderer alone
     std::unique_ptr<SdlBasicLook> _basic;
+    std::unique_ptr<SdlLookPreview> _lookPreview; // the launcher's, made when it's first asked for
     // the window's size before a game resized it
     int _launcherW = 0;
     int _launcherH = 0;

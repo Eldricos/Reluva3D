@@ -51,6 +51,14 @@ std::string sliderText(const GameOption::Slider &slider, int value);
  * @param value the other setting as the row's level has it; null where no level sets it.
  */
 bool requirementOff(const GameOption::Requirement &requirement, const std::string *value);
+/**
+ * Whether `name` can be a new profile's, controller or display, beside
+ * `existing`: letters, digits, spaces, hyphens and underscores, neither
+ * "default" nor "none", and not one of them.
+ */
+bool profileNameFree(const std::string &name, const std::vector<std::string> &existing);
+/** The display profile editor's rows: settings::lookKeys()' shared rows, in their order, each percentage a slider. */
+std::vector<GameOption> displayProfileRows();
 /** Which controller settings a level of the settings offers. */
 struct ControllerScope {
     int players = 1;      ///< 1 or 2

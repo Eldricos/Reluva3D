@@ -683,6 +683,24 @@ GearSelection GearSelector::update(const TransmissionProfile &profile, const Aux
     return next;
 }
 
+const std::vector<const char *> &lookKeys() {
+    static const std::vector<const char *> kKeys{kPixels,     kShaderScaling, kBrightness, kContrast, kScanlines,
+                                                 kMask,       kVignette,      kCrtPreset,  kMaskType, kConvergence,
+                                                 kDoubleScan, kCurvature,     kCorners,    kBloom,    kHalation,
+                                                 kComposite,  kPersistence,   kInterlace};
+    return kKeys;
+}
+
+std::map<std::string, std::string> withDisplayProfile(std::map<std::string, std::string> s,
+                                                      const std::map<std::string, std::string> &profile) {
+    for (const char *key : lookKeys()) {
+        s.erase(key);
+        if (const auto it = profile.find(key); it != profile.end())
+            s[key] = it->second;
+    }
+    return s;
+}
+
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
     if (const std::string *v = find(s, kCrtPreset))

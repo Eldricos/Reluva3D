@@ -87,6 +87,18 @@ SDL_Surface *SdlPresenter::readPicture(SDL_Renderer *renderer) const {
     return out;
 }
 
+SDL_ScaleMode SdlPresenter::scaleMode(DisplayOptions::Pixels pixels) {
+    switch (pixels) {
+    case DisplayOptions::Pixels::kNearest:
+    case DisplayOptions::Pixels::kPrescaled: // the prescale's; the presenter smooths the rest
+        return SDL_SCALEMODE_NEAREST;
+    case DisplayOptions::Pixels::kSmooth:
+        return SDL_SCALEMODE_LINEAR;
+    default:
+        return SDL_SCALEMODE_PIXELART;
+    }
+}
+
 void SdlPresenter::bend(SDL_Renderer *renderer, float &x, float &y, bool toTube) const {
     if (!_post || !SdlPost::wanted(_options) || !SdlPost::warps(_options) || !active())
         return;

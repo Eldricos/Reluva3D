@@ -414,6 +414,9 @@ private:
     void drawOptionList(bool advanced);
     void drawGameSettingsWindow();
     void drawControllerProfiles();
+    // The display profiles' window (launcher_display.cpp), and a page's row choosing one.
+    void drawDisplayProfiles();
+    void drawDisplayProfileSetting(const std::string &section, const std::string &engineId);
     void drawAssignedInputMonitor();
     void drawInputBindings();
     /** How one of the launcher's own windows is sized. */
@@ -474,6 +477,9 @@ private:
     std::string _shifterCaptureIdentity[2];
     int _shifterCaptureFrame[2] = {-1, -1};
     char _newProfileName[80]{};
+    bool _displayProfilesOpen = false;
+    std::string _editingDisplayProfile;
+    char _newDisplayProfileName[80]{};
     bool _inputBindingsOpen = false;
     std::vector<std::string> _windows;      // the launcher's own windows open, oldest first
     std::vector<std::string> _windowsDrawn; // those begun this frame

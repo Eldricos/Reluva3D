@@ -115,23 +115,17 @@ MouseButton translateButton(uint8_t b) {
     }
 }
 
-// PIXELART rather than nearest for sharp: the same at a whole scale, but at
-// one that isn't, each pixel as wide as the next, its edges blended.
-SDL_ScaleMode scaleMode(DisplayOptions::Pixels pixels) {
-    switch (pixels) {
-    case DisplayOptions::Pixels::kNearest:
-    case DisplayOptions::Pixels::kPrescaled: // the prescale's; the presenter smooths the rest
-        return SDL_SCALEMODE_NEAREST;
-    case DisplayOptions::Pixels::kSmooth:
-        return SDL_SCALEMODE_LINEAR;
-    default:
-        return SDL_SCALEMODE_PIXELART;
-    }
-}
-
 } // namespace
 
 SdlSystem::SdlSystem() = default;
+
+SDL_Texture *SdlSystem::drawLookPreview(const DisplayOptions &options, uint64_t ms, int w, int h) {
+    if (!_renderer)
+        return nullptr;
+    if (!_lookPreview)
+        _lookPreview = std::make_unique<SdlLookPreview>(_renderer, _post.get(), _basic.get());
+    return _lookPreview->draw(options, ms, w, h);
+}
 
 SdlSystem::~SdlSystem() {
     stopForceTest();
@@ -146,6 +140,7 @@ SdlSystem::~SdlSystem() {
         SDL_CloseJoystick(_joystick);
     _presenter.setPost(nullptr);
     _presenter.setBasicLook(nullptr);
+    _lookPreview.reset();
     _post.reset(); // its render state and textures are the renderer's
     _basic.reset();
     if (_renderer)
@@ -216,7 +211,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     }
     _gameW = _gameH = 0;
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
-    r->setScaleMode(scaleMode(_display.pixels));
+    r->setScaleMode(SdlPresenter::scaleMode(_display.pixels));
     if (Error err = r->init(width, height))
         return err;
     _framePacer.reset();
@@ -327,7 +322,7 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     _gameTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!_gameTexture)
         return Error::fail(std::string("SDL_CreateTexture failed: ") + SDL_GetError());
-    SDL_SetTextureScaleMode(_gameTexture, scaleMode(_display.pixels));
+    SDL_SetTextureScaleMode(_gameTexture, SdlPresenter::scaleMode(_display.pixels));
 
     _gameW = width;
     _gameH = height;
@@ -497,9 +492,9 @@ bool SdlSystem::runShortcut(shortcuts::Action action) {
                                                                   : Pixels::kSharp;
         _display.pixels = next;
         if (_gameTexture)
-            SDL_SetTextureScaleMode(_gameTexture, scaleMode(next));
+            SDL_SetTextureScaleMode(_gameTexture, SdlPresenter::scaleMode(next));
         if (_renderer3d)
-            _renderer3d->setScaleMode(scaleMode(next));
+            _renderer3d->setScaleMode(SdlPresenter::scaleMode(next));
         _sdlCursorScaleX = _sdlCursorScaleY = 0; // made again, smoothed or not
         refreshCursor();
         _toast.show(next == Pixels::kSharp     ? "Pixels: Sharp"
@@ -1346,7 +1341,7 @@ void SdlSystem::refreshCursor() {
         }
     }
     if (_cursorTexture)
-        SDL_SetTextureScaleMode(_cursorTexture, scaleMode(_display.pixels));
+        SDL_SetTextureScaleMode(_cursorTexture, SdlPresenter::scaleMode(_display.pixels));
     _softwareCursor = true;
     if (!_mouseInside)
         _mouseInside = SDL_GetMouseFocus() == _window;

@@ -324,6 +324,21 @@ constexpr const char *kGlideGamma = "glide_gamma";                  // "game" (d
 /** The display settings in `settings`, each one unset at its default. A flag is on for any value but "0". */
 DisplayOptions display(const std::map<std::string, std::string> &settings);
 
+// A display profile: the picture's look kept under a name, as controller
+// profiles are, in the section "display-profile:" and its name; the names
+// are a list in the global section's kDisplayProfiles.
+constexpr const char *kDisplayProfile = "display_profile"; // "none" (default) or a profile's name
+constexpr const char *kDisplayProfiles = "display_profiles";
+/** The keys a display profile holds: how the picture's filtered and the tube's looks, not its size or place. */
+const std::vector<const char *> &lookKeys();
+/**
+ * A game's settings with a display profile's look in place of its own:
+ * each of lookKeys() the profile's where it sets one, else unset, so the
+ * profile shows as it was made whatever the game's page has.
+ */
+std::map<std::string, std::string> withDisplayProfile(std::map<std::string, std::string> settings,
+                                                      const std::map<std::string, std::string> &profile);
+
 /**
  * Moves the keys an older Reluva kept to the ones that replaced them, in
  * every section that has one: kOldSmooth to kPixels. A section that has

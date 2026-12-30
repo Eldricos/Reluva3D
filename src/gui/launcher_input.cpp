@@ -32,11 +32,7 @@ void Launcher::drawControllerProfiles() {
         ImGui::InputText("New Profile", _newProfileName, sizeof(_newProfileName));
         if (ImGui::Button("Create Profile")) {
             const std::string name = _newProfileName;
-            const bool valid =
-                !name.empty() && name != "default" &&
-                name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") ==
-                    std::string::npos;
-            if (!valid || std::find(names.begin(), names.end(), name) != names.end())
+            if (!profileNameFree(name, names))
                 _status = "Choose a unique profile name using letters, numbers, spaces, hyphens or underscores.";
             else {
                 names.push_back(name);

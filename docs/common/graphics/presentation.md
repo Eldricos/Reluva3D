@@ -242,6 +242,33 @@ stage's shader has them again:
 With the post stage there, the mask and vignette are drawn in it, by the
 same rules. Without it, the basic tier tiles the mask's pattern.
 
+### Display profiles
+
+A display profile keeps a look under a name, as a controller profile
+keeps a controller's calibration. Its keys are `settings::lookKeys()`:
+the picture's filtering (`pixels`, `shader_scaling`, `brightness`,
+`contrast`) and the tube's looks (`crt_preset` and every setting of the
+CRT model above), not its size, fit or place. They're kept in the
+section `[engine:display-profile:<name>]` of `reluva.ini`, the names a
+list in `[reluva]`'s `display_profiles`.
+
+`display_profile`, at any level, names the one a game uses (`none`, the
+default, is none). When a game starts with one, its look keys are taken
+from the profile alone, `settings::withDisplayProfile`: those the page's
+own rows set are set aside, and those the profile doesn't set are at
+Reluva's defaults. So a profile shows in every game as it was made. The
+rest of the game's display settings are its own.
+
+The launcher's *Display Profiles* window (`gui/launcher_display.cpp`)
+makes, edits and deletes them. Each look row is the shared page's, a
+percentage as a slider, and the rest as their lists. The window shows the
+look live on the testbed's picture (`common/test_pattern.h`: its plasma,
+moving by its palette as the testbed's does). It is drawn 640 x 480 by
+`SdlLookPreview`, through the same presenter, post stage and basic tier
+as a game's picture, so what the preview shows is what a game's window
+of that size would. Without the post stage, the window says so: only the
+basic tier's looks are shown, as in games.
+
 ### Screenshots
 
 `screenshot_source` says what a screenshot holds:
@@ -352,6 +379,16 @@ there. A 3D frame rendered larger than the picture is cut alike.
   kept 0.9 a frame and not stepped by a frame drawn again; interlace's
   fields, the other half the light, turning each frame; and
   maps a mouse point and a cursor through the warp.
+  `common.unit.display_profiles` checks that a profile's look replaces
+  a game's whole and leaves the rest, that each look key is one the
+  display settings read, and that the pattern is its indices through its
+  palette. `gui.unit.display_profiles` checks the editor's rows (each look
+  key once, percentages as sliders, brightness and contrast 50 to 200),
+  that each shared look row's first choice is its default, and the names
+  a profile may have. `common.unit.sdl_presenter`'s "look preview" case
+  draws the preview on the software renderer, with the basic tier's
+  scanlines where there's room for them; `reluva-render-check`'s post case
+  draws it bent through the GPU stage.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

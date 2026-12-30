@@ -8,6 +8,7 @@
 //
 //   reluva-tests common.unit.sdl_presenter
 
+#include "backends/platform/sdl3/sdl_look_preview.h"
 #include "backends/platform/sdl3/sdl_presenter.h"
 #include "common/settings.h"
 #include "tests/support/test.h"
@@ -386,6 +387,53 @@ void testWindowSize() {
 
 } // namespace
 
+// The launcher's look preview: the testbed's pattern, filling its texture
+// as a window would, with the basic tier's scanlines where they're asked.
+void testLookPreview() {
+    Target t;
+    SdlBasicLook basic(t.renderer);
+    SdlLookPreview preview(t.renderer, nullptr, &basic);
+    const auto rows = [&](SDL_Texture *tex) {
+        SDL_SetRenderTarget(t.renderer, tex);
+        SDL_Surface *s = SDL_RenderReadPixels(t.renderer, nullptr);
+        SDL_SetRenderTarget(t.renderer, nullptr);
+        std::vector<int> sums;
+        for (int y = 0; s && y < s->h; ++y) {
+            int sum = 0;
+            for (int x = 0; x < s->w; ++x) {
+                uint8_t r = 0;
+                uint8_t g = 0;
+                uint8_t b = 0;
+                uint8_t a = 0;
+                SDL_ReadSurfacePixel(s, x, y, &r, &g, &b, &a);
+                sum += r + g + b;
+            }
+            sums.push_back(sum);
+        }
+        SDL_DestroySurface(s);
+        return sums;
+    };
+    DisplayOptions o;
+    SDL_Texture *plain = preview.draw(o, 0, 64, 40);
+    CHECK(plain && plain->w == 64 && plain->h == 40);
+    const std::vector<int> flat = rows(plain);
+    o.scanlines = 100;
+    SDL_Texture *lined = preview.draw(o, 0, 64, 40);
+    CHECK(lined == plain);
+    const std::vector<int> lines = rows(lined);
+    // 200 lines in 40 rows: too close for a line's gap, so none drawn;
+    // square at 640 x 400, two rows a line, the second darker.
+    CHECK(flat.size() == 40 && lines == flat);
+    o.aspect = DisplayOptions::Aspect::kSquare;
+    SDL_Texture *big = preview.draw(o, 0, 640, 400);
+    CHECK(big && big->w == 640);
+    const std::vector<int> two = rows(big);
+    o.scanlines = 0;
+    const std::vector<int> none = rows(preview.draw(o, 0, 640, 400));
+    CHECK(two.size() == 400 && none.size() == 400 && two[101] < none[101] && two[100] == none[100]);
+    CHECK(!preview.draw(o, 0, 0, 10));
+}
+
 static const test::Suite kSuite("common.unit.sdl_presenter",
                                 {{"drawing", [](const std::filesystem::path &) { testDrawing(); }},
                                  {"mouse", [](const std::filesystem::path &) { testMouse(); }},
@@ -393,4 +441,5 @@ static const test::Suite kSuite("common.unit.sdl_presenter",
                                  {"post", [](const std::filesystem::path &) { testPost(); }},
                                  {"basic look", [](const std::filesystem::path &) { testBasicLook(); }},
                                  {"read picture", [](const std::filesystem::path &) { testReadPicture(); }},
+                                 {"look preview", [](const std::filesystem::path &) { testLookPreview(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});

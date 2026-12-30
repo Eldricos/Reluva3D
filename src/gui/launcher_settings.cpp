@@ -122,13 +122,13 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "More or less light, worked out as light so colours keep their shade. Needs a Vulkan or "
                      "Metal GPU.",
                      true,
-                     {{"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {"200", "200%"}}});
+                     {{"100", "100%"}, {"75", "75%"}, {"125", "125%"}, {"150", "150%"}, {"200", "200%"}}});
         v.push_back({settings::kContrast,
                      "Contrast",
                      "Lights lighter and darks darker about middle grey, black kept black. Needs a Vulkan or "
                      "Metal GPU.",
                      true,
-                     {{"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}}});
+                     {{"100", "100%"}, {"75", "75%"}, {"125", "125%"}, {"150", "150%"}}});
         v.push_back({settings::kCrtPreset,
                      "CRT Preset",
                      "A tube's look to start from: its mask, scanlines, vignette and convergence. Any of them set "
@@ -891,6 +891,7 @@ void Launcher::drawGameSettingsWindow() {
             }
             if (beginPage("Display and Sound")) {
                 drawSettings(_gameSettingsTarget, engineId, sharedSettings());
+                drawDisplayProfileSetting(_gameSettingsTarget, engineId);
                 endPage();
             }
             if (beginPage("Controllers")) {
@@ -1073,6 +1074,7 @@ void Launcher::drawSettingsWindow() {
         if (beginPage("Display and Sound")) {
             settingsFor();
             drawSettings(section, engineId, sharedSettings());
+            drawDisplayProfileSetting(section, engineId);
             endPage();
         }
         if (beginPage("Controllers")) {

@@ -30,6 +30,12 @@ public:
     void setPost(SdlPost *post) { _post = post; }
     /** The basic tier to draw with (Prescaled, and what's blended over); null: none. */
     void setBasicLook(SdlBasicLook *basic) { _basic = basic; }
+    /**
+     * The sampler the game's texture has for Pixels: PIXELART rather than
+     * nearest for sharp, the same at a whole scale, but at one that isn't,
+     * each pixel as wide as the next, its edges blended.
+     */
+    static SDL_ScaleMode scaleMode(DisplayOptions::Pixels pixels);
     /** System::setDisplayAspect's. */
     void setGameAspect(float aspect) { _gameAspect = aspect > 0 ? aspect : 0; }
     bool active() const { return _width > 0 && _height > 0; }

@@ -326,6 +326,13 @@ Pixels On the GPU, Brightness, Contrast, Convergence, Curvature, Rounded
 Corners, Bloom, Halation, Composite Colour, Persistence and Interlace need
 a Vulkan or Metal GPU; without one they do nothing.
 
+**Display profiles** keep a look under a name. *Manage Display
+Profiles...*, under the display settings, makes and edits them: its
+sliders and lists are the picture's filtering and the tube's looks, shown
+live on the testbed's moving pattern as a game would show them. A game, an
+engine or every game can then have a *Display Profile*, which is the whole
+of its look in place of the page's own rows.
+
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
 `[engine:<engine>]`, a game's in its own section. An older Reluva's
 `smooth` key becomes `pixels` (`smooth=1` is `pixels=smooth`) the first

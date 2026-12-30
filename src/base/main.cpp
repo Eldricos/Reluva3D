@@ -135,7 +135,13 @@ int main(int argc, char **argv) {
         target->savePath = dataDir() / "games" / target->target;
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
-        auto display = settings::display(target->settings);
+        // A display profile, where one's chosen, is the whole of its look.
+        const auto chosen = target->settings.find(settings::kDisplayProfile);
+        auto display = settings::display(
+            chosen == target->settings.end() || chosen->second.empty() || chosen->second == "none"
+                ? target->settings
+                : settings::withDisplayProfile(
+                      target->settings, config.values(Config::engineSection("display-profile:" + chosen->second))));
         const auto capabilities = meta->gameplayCapabilities(target->gameId);
         display.manualPause = display.manualPause && capabilities.manualPause;
         display.fpsLimit = supportedFps(display.fpsLimit, capabilities.minimumSafeFps, capabilities.maximumSafeFps);

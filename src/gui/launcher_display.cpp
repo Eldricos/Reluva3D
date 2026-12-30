@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Display profiles (common/settings.h): a picture's look kept under a
+// name, edited with its preview as controller profiles are.
+
+#include "gui/launcher.h"
+#include "gui/launcher_parts.h"
+
+#include "common/settings.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <imgui.h>
+#include <set>
+
+namespace reluva {
+
+using namespace launcher_parts;
+
+bool launcher_parts::profileNameFree(const std::string &name, const std::vector<std::string> &existing) {
+    return !name.empty() && name != "default" && name != "none" &&
+           name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") ==
+               std::string::npos &&
+           std::find(existing.begin(), existing.end(), name) == existing.end();
+}
+
+std::vector<GameOption> launcher_parts::displayProfileRows() {
+    std::vector<GameOption> rows;
+    const auto &keys = settings::lookKeys();
+    const std::set<std::string> tens{settings::kBrightness, settings::kContrast};
+    const std::set<std::string> fixed{settings::kPixels,   settings::kShaderScaling, settings::kCrtPreset,
+                                      settings::kMaskType, settings::kDoubleScan,    settings::kInterlace};
+    // The shared rows', in their order, a percentage's as a slider.
+    for (const GameOption &o : sharedSettings()) {
+        if (std::find_if(keys.begin(), keys.end(), [&](const char *k) { return o.key == k; }) == keys.end())
+            continue;
+        GameOption row = o;
+        if (!fixed.count(o.key)) {
+            GameOption::Slider s;
+            s.lowest = tens.count(o.key) ? 50 : 0;
+            s.highest = tens.count(o.key) ? 200 : 100;
+            s.defaultValue = tens.count(o.key) ? 100 : 0;
+            s.unit = "%";
+            row.slider = s;
+            row.choices.clear();
+        }
+        row.advanced = false;
+        rows.push_back(row);
+    }
+    return rows;
+}
+
+void Launcher::drawDisplayProfileSetting(const std::string &section, const std::string &engineId) {
+    GameOption profile{settings::kDisplayProfile,
+                       "Display Profile",
+                       "A look kept under a name, in place of this page's own: its filtering, scanlines, mask, "
+                       "curvature, glow and the rest.",
+                       true,
+                       {{"none", "None"}}};
+    for (const auto &name : decodeCollections(_config.get(Config::kGlobalSection, settings::kDisplayProfiles)))
+        profile.choices.emplace_back(name, name);
+    drawSetting(section, engineId, profile);
+    if (ImGui::Button("Manage Display Profiles..."))
+        _displayProfilesOpen = true;
+}
+
+void Launcher::drawDisplayProfiles() {
+    if (!_displayProfilesOpen)
+        return;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    if (beginWindow("Display Profiles", &_displayProfilesOpen, WindowSize::kFit, 700 * scale)) {
+        auto names = decodeCollections(_config.get(Config::kGlobalSection, settings::kDisplayProfiles));
+        ImGui::InputText("New Profile", _newDisplayProfileName, sizeof(_newDisplayProfileName));
+        if (ImGui::Button("Create Profile")) {
+            const std::string name = _newDisplayProfileName;
+            if (!profileNameFree(name, names))
+                _status = "Choose a unique profile name using letters, numbers, spaces, hyphens or underscores.";
+            else {
+                names.push_back(name);
+                _editingDisplayProfile = name;
+                _config.set(Config::kGlobalSection, settings::kDisplayProfiles, encodeCollections(names));
+                // A section holds a key, so the profile's kept while it has none of its own yet.
+                _config.set(Config::engineSection("display-profile:" + name), settings::kScanlines, "0");
+                if (Error err = _config.save())
+                    _status = err.message;
+                _newDisplayProfileName[0] = 0;
+            }
+        }
+        if (ImGui::BeginCombo("Edit Profile",
+                              _editingDisplayProfile.empty() ? "Select a profile" : _editingDisplayProfile.c_str())) {
+            for (const auto &name : names)
+                if (ImGui::Selectable(name.c_str(), _editingDisplayProfile == name))
+                    _editingDisplayProfile = name;
+            ImGui::EndCombo();
+        }
+        if (std::find(names.begin(), names.end(), _editingDisplayProfile) != names.end()) {
+            const auto section = Config::engineSection("display-profile:" + _editingDisplayProfile);
+            const auto values = _config.values(section);
+            // The look as a game with this profile has it, on the testbed's
+            // picture, 4:3 at twice its width, moving as the testbed's does.
+            const DisplayOptions look = settings::display(settings::withDisplayProfile({}, values));
+            if (SDL_Texture *preview = _sys.drawLookPreview(look, SDL_GetTicks(), 640, 480))
+                ImGui::Image((ImTextureID)(intptr_t)preview, ImVec2(640, 480));
+            if (!_sys.hasPostStage())
+                ImGui::TextWrapped("Without a Vulkan or Metal GPU, only scanlines, the mask and the vignette are "
+                                   "shown, here and in games.");
+            bool changed = false;
+            for (const GameOption &row : displayProfileRows()) {
+                const auto stored = values.find(row.key);
+                if (row.slider) {
+                    int v = sliderValue(*row.slider, stored == values.end() ? "" : stored->second);
+                    if (ImGui::SliderInt(row.label.c_str(), &v, row.slider->lowest, row.slider->highest, "%d%%")) {
+                        _config.set(section, row.key, std::to_string(v));
+                        changed = true;
+                    }
+                } else {
+                    const std::string current = stored == values.end() ? row.choices.front().first : stored->second;
+                    const auto shown = std::find_if(row.choices.begin(), row.choices.end(),
+                                                    [&](const auto &c) { return c.first == current; });
+                    if (ImGui::BeginCombo(row.label.c_str(),
+                                          shown == row.choices.end() ? current.c_str() : shown->second.c_str())) {
+                        for (const auto &[value, text] : row.choices)
+                            if (ImGui::Selectable(text.c_str(), value == current)) {
+                                _config.set(section, row.key, value);
+                                changed = true;
+                            }
+                        ImGui::EndCombo();
+                    }
+                }
+                if (ImGui::IsItemHovered() && !row.tooltip.empty())
+                    ImGui::SetTooltip("%s", row.tooltip.c_str());
+            }
+            if (changed)
+                if (Error err = _config.save())
+                    _status = err.message;
+            if (ImGui::Button("Delete Profile..."))
+                ImGui::OpenPopup("Delete Display Profile?");
+            if (ImGui::BeginPopupModal("Delete Display Profile?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("Games with this profile will show their own display settings.");
+                if (ImGui::Button("Delete")) {
+                    names.erase(std::remove(names.begin(), names.end(), _editingDisplayProfile), names.end());
+                    _config.removeSection(section);
+                    _config.set(Config::kGlobalSection, settings::kDisplayProfiles, encodeCollections(names));
+                    _editingDisplayProfile.clear();
+                    if (Error err = _config.save())
+                        _status = err.message;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel"))
+                    ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+        }
+    }
+    ImGui::End();
+}
+
+} // namespace reluva

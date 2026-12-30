@@ -9,6 +9,7 @@
 
 #include "common/maths.h"
 #include "common/save_replace.h"
+#include "common/test_pattern.h"
 #include "engines/testbed/diagnostics.h"
 #include "graphics/cursor.h"
 #include "engines/engine.h"
@@ -364,30 +365,11 @@ private:
     }
 
     void drawFrame(uint64_t t) {
-        // Static plasma pattern in indices 0-254; animation comes purely from
-        // palette cycling, the way many games of the era did it.
-        if (_plasma.pixels.empty()) {
-            _plasma.create(kWidth, kHeight, PixelFormat::kCLUT8);
-            for (int y = 0; y < kHeight; ++y) {
-                uint8_t *row = _plasma.row(y);
-                for (int x = 0; x < kWidth; ++x) {
-                    double v = maths::sin(x / 16.0) + maths::sin(y / 8.0) + maths::sin((x + y) / 16.0) +
-                               maths::sin(maths::hypot(x - 160, y - 100) / 8.0);
-                    row[x] = static_cast<uint8_t>((v + 4) / 8 * 254);
-                }
-            }
-        }
+        if (_plasma.pixels.empty())
+            test_pattern::indices(_plasma);
         _screen.pixels = _plasma.pixels;
-
         Color pal[256];
-        const double shift = t / 1000.0;
-        for (int i = 0; i < 255; ++i) {
-            double a = i / 254.0 * 2 * kPi + shift;
-            pal[i].r = static_cast<uint8_t>(127 + 127 * maths::sin(a));
-            pal[i].g = static_cast<uint8_t>(127 + 127 * maths::sin(a + 2 * kPi / 3));
-            pal[i].b = static_cast<uint8_t>(127 + 127 * maths::sin(a + 4 * kPi / 3));
-        }
-        pal[255] = {255, 255, 255};
+        test_pattern::palette(t, pal);
         _sys.setPalette(pal, 0, 256);
 
         // Crosshair at the mouse in colour 255, to verify coordinate mapping.

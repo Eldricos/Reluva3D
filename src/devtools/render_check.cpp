@@ -25,6 +25,7 @@
 // --update writes them into the reference folder instead of comparing.
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
+#include "backends/platform/sdl3/sdl_look_preview.h"
 #include "backends/platform/sdl3/sdl_post.h"
 #include "backends/platform/sdl3/sdl_presenter.h"
 #include "common/crt.h"
@@ -1030,6 +1031,30 @@ bool checkPost() {
             ok = false;
         }
         SDL_SetRenderTarget(t.renderer, nullptr);
+    }
+    // The launcher's look preview through the stage: the testbed's pattern
+    // bent, its corners the tube's black, its middle lit.
+    {
+        SdlLookPreview preview(t.renderer, t.post.get(), nullptr);
+        DisplayOptions look;
+        look.curvature = 100;
+        SDL_Texture *tex = preview.draw(look, 500, 64, 48);
+        SDL_SetRenderTarget(t.renderer, tex);
+        SDL_Surface *s = tex ? SDL_RenderReadPixels(t.renderer, nullptr) : nullptr;
+        SDL_SetRenderTarget(t.renderer, nullptr);
+        std::array<uint8_t, 3> corner{};
+        std::array<uint8_t, 3> middle{};
+        uint8_t a = 0;
+        if (s) {
+            SDL_ReadSurfacePixel(s, 0, 0, &corner[0], &corner[1], &corner[2], &a);
+            SDL_ReadSurfacePixel(s, 32, 24, &middle[0], &middle[1], &middle[2], &a);
+        }
+        if (!s || corner[0] + corner[1] + corner[2] != 0 || middle[0] + middle[1] + middle[2] < 30) {
+            std::printf("  post preview: corner %d, middle %d\n", corner[0] + corner[1] + corner[2],
+                        middle[0] + middle[1] + middle[2]);
+            ok = false;
+        }
+        SDL_DestroySurface(s);
     }
     std::printf("post: %s\n", ok ? "ok" : "failed");
     return ok;
