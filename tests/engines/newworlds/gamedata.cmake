@@ -37,9 +37,9 @@
 # tests/engines/newworlds/data/gamedata/<release>/<step>.txt; the play and
 # game steps' records also have each mission's result or each point's
 # hash, to show where a run first differs. The step passes when its record
-# is the same as the committed one. There are no records yet: the first
-# run with the game's files says "No record"; check its output, then keep
-# it with RELUVA_GAMEDATA_UPDATE=1. The game step's hashes hold for one
+# is the same as the committed one. A release with no records yet says
+# "No record"; check its output, then keep it with
+# RELUVA_GAMEDATA_UPDATE=1. The game step's hashes hold for one
 # compiler and build type (floating point in the drawing).
 #
 # Environment: RELUVA_NEWWORLDS, the game's folder; and those of the shared

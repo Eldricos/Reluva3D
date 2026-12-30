@@ -301,7 +301,8 @@ class NewWorldsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "newworlds"; }
     std::string contentNotYet() const override {
-        return "it doesn't start a game yet, so what it reads hasn't been audited";
+        return "the game finds its archives' members by number as well as by name, so a mod's file can't stand "
+               "in for one yet";
     }
     const char *name() const override { return "New Worlds"; }
 
