@@ -19,15 +19,18 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   turns; to settle, by the room's click handling in the code
   ([systems/running.md](systems/running.md#how-far-it-gets)).
 - A drawbridge's flag takes no click while the gang say what the flags
-  are for, as the room begins, unless Escape has skipped their lines;
+  are for, as the room begins, unless Escape has skipped their lines,
+  and the original's pointer appears as they end, in a longplay;
   to settle, by the room's click handling in the code
   ([systems/running.md](systems/running.md#open-questions)).
 
 ## Inferred
 
 - A room's objects are drawn in the order of their 136th byte, lower
-  behind; to settle, by the code that draws a room
-  ([formats/art.md](formats/art.md#a-rooms-block)).
+  behind, in the rooms where a longplay of the original shows the same,
+  and the byte isn't the whole of the order, as two rooms show; to
+  settle, by the code that draws a room
+  ([formats/art.md](formats/art.md#in-reluva)).
 
 - `object.ini`'s 14 sections whose objects the art file doesn't have are
   never used; to settle, by the running game
@@ -73,4 +76,5 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 it belongs to says so, an item can go. -->
 | Date | Item | How |
 |---|---|---|
+| December 2026 | A room's objects drawn by their 136th byte, lower behind | Corrected: the original, in a longplay, draws the dining room's table over the gang and the wizard's bottles over his table, the other way round ([formats/art.md](formats/art.md#in-reluva)) |
 | December 2026 | The second number in each `.dat` file is its sounds' count | Each file's table read, and the code that reads it (0x43d2d0) ([formats/sounds.md](formats/sounds.md#the-header)) |

@@ -80,7 +80,10 @@ In order (the frames with no input):
    or 12 s after the room came did nothing, and one at 19 s, 29 s or
    42 s turned the flag. Escape skips the lines: in eight new games
    that pressed it as the room came, a click 0.2 s to 11 s later
-   always turned the flag *(seen, not traced)*. This and what follows
+   always turned the flag *(seen, not traced)*. The original does the
+   same, in a longplay of it: its pointer appears as the lines end,
+   17.5 s after the room came, and the player's first flag turns a
+   moment later *(confirmed)*. This and what follows
    were checked against a published walkthrough *(published)*.
 8. The fallen door is the way on (`OBJ_P01_TO_P04`, to
    `ROOM_P04_Town`). Clicked, it writes `[Exits]` to the save and has
@@ -136,22 +139,22 @@ In order (the frames with no input):
     knight carrying off a lady in a pointed hat. The big mirror leads
     back to the gallery.
 13. Back in the hall of doors, the jester, clicked, says his poem to
-    Fred and Daphne and joins the suspects (`Suspect3=JESTER`). The
-    poem is a film, `BK.057`, or `BK.054` when he's met in the royal
-    gallery (0x412b18, 0x41083f): sung, it thanks the gang, and tells
-    them that while the Black Knight moves the throne, "one way down is
-    by the silver man" *(inferred: the films' sound put through speech
-    recognition)*. Only
-    then does the red ball lie on the gallery's floor: the gallery
-    shows it while it hasn't been found and the jester is among the
-    five suspects (0x416b1c, by the names at 0x40a930). Clicked, it
-    is found (`RedBallFound=Yes`, 0x41653d), and the jester turns up
-    in the gallery; the ball isn't in the toolbar, and
-    `RedBallTaken` is `Yes` by the next save: the jester takes it. He
-    takes each ball found as the gang next meet him (0x412b80), and
-    there are a blue and a yellow one too: the blue is handled by the
-    princess's bedroom (`ROOM_P29_Princess_Bedroom`), the yellow by the
-    hedge maze's rooms.
+    Fred and Daphne and joins the suspects (`Suspect3=JESTER`). The poem
+    is a film, `BK.057`, or `BK.054` when he's met in the royal gallery
+    (0x412b18, 0x41083f); in a longplay, met as the blue ball is found
+    below the balcony (step 16), the original plays `BK.057`
+    *(confirmed)*. Sung, it thanks the gang, and tells them that while
+    the Black Knight moves the throne, "one way down is by the silver
+    man", as speech recognition heard the films' sound *(inferred)*.
+    Only then does the red ball lie on the gallery's floor: the gallery
+    shows it while it hasn't been found and the jester is among the five
+    suspects (0x416b1c, by the names at 0x40a930). Clicked, it is found
+    (`RedBallFound=Yes`, 0x41653d), and the jester turns up in the
+    gallery; the ball isn't in the toolbar, and `RedBallTaken` is `Yes`
+    by the next save: the jester takes it. He takes each ball found as
+    the gang next meet him (0x412b80), and there are a blue and a yellow
+    one too: the blue is handled by the princess's bedroom
+    (`ROOM_P29_Princess_Bedroom`), the yellow by the hedge maze's rooms.
 14. In the town, the round house with pink shutters is the gardener's
     house (`ROOM_P05_Gardeners_House`). The crest above its barred gate
     shows a lion, a bush, a stag and a dragon. Clicked in the order the
@@ -377,7 +380,10 @@ through the game is the same for all of them.
   bottles in the wrong order, and every click on one of them was
   taken for a wrong one. With the order put right, it played every
   row right, no click was wrong, and a snack was paid for each row:
-  13 of them, the snacks from 7 to 19 by the end of the music.
+  13 of them, the snacks from 7 to 19 by the end of the music. In a
+  longplay where the player lost the game, the original broke one
+  glass a phrase, 11 to 12 s apart, and ended it as the fifth went,
+  with no snack paid *(confirmed)*.
 - **Snacks owed** (from the code): a room can want Scooby Snacks
   eaten in it before something opens. Each snack eaten counts
   (0x40b610, 0x40b68e, with `EAT_SNACK`) against the room's need
@@ -505,23 +511,27 @@ through the game is the same for all of them.
   by cross-correlation matches at 0.94 to 0.99, the music's left and
   right at the same place, so not swapped. A 5¼ s line of Shaggy's,
   followed a quarter-second at a time, stays on the file's samples
-  exactly, with no sample slipped or repeated as the stream refills
-  its ring. The loudest moments, in the Guest Book, clip at most 9
-  samples in a second: those are the game's own levels *(inferred)*.
-  Shaggy's line at *Play* is played at its full volume (found at 0.996
-  of the file's samples), and by itself reaches 30,417 of 32,767; the
-  music under it, at 0.28, takes 18 samples of the second past the
-  top. Reluva adds the buffers and saturates, as DirectSound's own
-  mixer does, with the volume in hundredths of a decibel as it
-  documents. The films' sound, from Bink's library, isn't in the
-  `.dat` files and wasn't checked against anything. 25 s of the
-  recording from the Guest Book, its music and voices, was listened
-  to, and sounded right *(confirmed)*. What's said past the Guest
-  Book, from a save at the drawbridge on into the town, was put
-  through speech recognition, as were the lines the run read, each by
-  itself: the same words, in the order the lines were read, Shaggy's
-  at *Play* ("Like, groovy, hip, outta sight..."), then, in the town,
-  Fred's, Daphne's and Velma's (`Town.110_1_FRED` to `_3_VELMA`)
+  exactly, with no sample slipped or repeated as the stream refills its
+  ring. The loudest moments, in the Guest Book, clip at most 9 samples
+  in a second: those are the game's own levels *(inferred)*. Shaggy's
+  line at *Play* is played at its full volume (found at 0.996 of the
+  file's samples), and by itself reaches 30,417 of 32,767; the music
+  under it, at 0.28, takes 18 samples of the second past the top. Reluva
+  adds the buffers and saturates, as DirectSound's own mixer does, with
+  the volume in hundredths of a decibel as it documents. The balance of
+  voice and music is the original's: over the drawbridge's opening
+  lines, the words stand 24.0 dB over the music between them in a
+  longplay of the original, and 25.8 dB in Reluva, as near as the
+  video's compression allows *(confirmed)*. The video can't show the
+  clipping, its level being the recorder's. The films' sound, from
+  Bink's library, isn't in the `.dat` files and wasn't checked against
+  anything. 25 s of the recording from the Guest Book, its music and
+  voices, was listened to, and sounded right *(confirmed)*. What's said
+  past the Guest Book, from a save at the drawbridge on into the town,
+  was put through speech recognition, as were the lines the run read,
+  each by itself: the same words, in the order the lines were read,
+  Shaggy's at *Play* ("Like, groovy, hip, outta sight..."), then, in the
+  town, Fred's, Daphne's and Velma's (`Town.110_1_FRED` to `_3_VELMA`)
   *(inferred)*. Any line's words can be had the same way, from
   `VOICE.DAT` by `dat-sound` ([sounds.md](../formats/sounds.md)).
 
@@ -671,6 +681,11 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     the well and the yellow ball; the rope, the ruby, the throne, the
     gargoyle's fire, the treasury, the final clue, Ewan accused, and
     the credits: the game played to its end;
+  - against the original: a longplay of the English CD on Windows,
+    from the opening film to the credits, published on YouTube (video
+    `lOh_45DBjPo`), with its frames compared with Reluva's runs and
+    rooms, its sound with Reluva's recordings, and the films it plays
+    with the CD's;
   - for the questions answered since: the program's calls logged by
     `play`'s `-input` file (`log some`, and `at` for an address), with
     a stand-in's arguments printed by a change to the tool made for the

@@ -137,7 +137,7 @@ Each placed object is 0x94 bytes:
 | 128 | 4 | 0 |
 | 132 | 2 | x |
 | 134 | 2 | y |
-| 136 | 4 | 1 to 437: the order they're drawn in, lower behind *(inferred)* |
+| 136 | 4 | 1 to 437: in most rooms the order they're drawn in, lower behind, but not in all ([In Reluva](#in-reluva)) *(inferred)* |
 | 140 | 8 | 0 |
 
 The background follows them. It's 640 by 480; the two that scroll,
@@ -159,7 +159,15 @@ The data viewer draws a room as the game first shows it: its background,
 then each object it places, lower 136th bytes first. Each shows the
 first step of its animation, its picture's offset from the object's
 point. Drawn so, the drawbridge has the gang in front of the gate and
-the flags, standing where the game's own screen has them. The flags
+the flags, standing where the game's own screen has them, and the town,
+the souvenir shop, the royal gallery and the wizard's bedroom are
+layered as the original draws them in a longplay of it *(confirmed)*.
+Two rooms aren't: in the dining room the original draws the table
+(`OBJ_P12_DINING_ROOM_OVERLAY`, 21) over the gang (297 to 330) and
+Maria (167), and in the wizard's game the bottles (`OBJ_WFR_BOTTLES`,
+202) over the table (`OBJ_WFR_TABLE`, 208), and the viewer draws each
+pair the other way round. Reluva's hosted game draws both as the
+original does. The flags
 differ: the game shows them as the puzzle has left them. The viewer
 plays the animations at ten steps a second, a rate of Reluva's own, as
 the file gives no times.
@@ -178,10 +186,13 @@ the file gives no times.
 - **How it was checked:** `art-check` draws all 53 backgrounds and all
   5,757 frames of the 433 objects. Each frame's pixels end where its
   inner outline starts. The 59 with none end at the outer one or at the
-  frame's end, and two runs go past their frame's last pixel. Each room's 8th byte holds its own
-  number; the backgrounds, and the knight's frames in the Knights of the
-  Snack Table, looked right. `terraglyph.unit.art` checks the reader on
-  a file built in the test.
+  frame's end, and two runs go past their frame's last pixel. Each
+  room's 8th byte holds its own number; the backgrounds, and the
+  knight's frames in the Knights of the Snack Table, looked right.
+  `terraglyph.unit.art` checks the reader on a file built in the test.
+  Six rooms, drawn from the file by their 136th bytes, were compared
+  with the same rooms in a longplay of the original on Windows,
+  published on YouTube (video `lOh_45DBjPo`).
 
 ## Open questions
 
@@ -189,3 +200,6 @@ the file gives no times.
 - How long each step of an animation lasts.
 - The outlines' layout in full, and what the program does with them.
 - Whether the hit areas are where an object can be clicked.
+- What else decides the order a room's objects are drawn in, where the
+  136th byte's order isn't the original's: the dining room's table and
+  the wizard's bottles.
