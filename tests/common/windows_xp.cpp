@@ -391,6 +391,67 @@ void testWindows() {
     CHECK(h.call(kUser, "LoadImageA", {0, 101, 0, 0, 0, 0}) == 0);
 }
 
+// GetQueueStatus, and the clipboard, which is always empty.
+void testQueueAndClipboard() {
+    Harness h;
+    h.process.provideXpCalls();
+    constexpr uint32_t kPosted = 0x08; // QS_POSTMESSAGE
+    constexpr uint32_t kKeys = 0x01;   // QS_KEY
+    const uint32_t self = h.call(kKernel, "GetCurrentThreadId", {});
+    CHECK(h.call(kUser, "GetQueueStatus", {0x1ff}) == 0);
+    CHECK(h.call(kUser, "PostThreadMessageA", {self, 0x400, 1, 2}) == 1);
+    // New the first time it's asked, then only there; a kind not asked for isn't told.
+    CHECK(h.call(kUser, "GetQueueStatus", {kKeys}) == 0);
+    CHECK(h.call(kUser, "GetQueueStatus", {kPosted}) == (kPosted << 16));
+    CHECK(h.call(kUser, "PostThreadMessageA", {self, 0x401, 3, 4}) == 1);
+    CHECK(h.call(kUser, "GetQueueStatus", {kPosted | kKeys}) == (kPosted << 16 | kPosted));
+    CHECK(h.call(kUser, "GetQueueStatus", {kPosted}) == (kPosted << 16));
+    const uint32_t message = h.block(28);
+    for (int i = 0; i < 2; ++i)
+        CHECK(h.call(kUser, "PeekMessageA", {message, 0, 0, 0, 1}) == 1);
+    CHECK(h.call(kUser, "GetQueueStatus", {kPosted}) == 0);
+
+    const uint32_t kText = 1; // CF_TEXT
+    CHECK(h.call(kUser, "GetClipboardData", {kText}) == 0 && h.process.lastError() == 1418);
+    CHECK(h.call(kUser, "CloseClipboard", {}) == 0 && h.process.lastError() == 1418);
+    h.process.setLastError(0);
+    CHECK(h.call(kUser, "OpenClipboard", {0}) == 1);
+    CHECK(h.call(kUser, "GetClipboardData", {kText}) == 0 && h.process.lastError() == 0);
+    CHECK(h.call(kUser, "CloseClipboard", {}) == 1);
+    CHECK(h.call(kUser, "CloseClipboard", {}) == 0);
+}
+
+// FatalAppExitA ends the run with its message, which the engine is told,
+// on the processor's turns and with host threads.
+void testFatalExit() {
+    {
+        Harness h;
+        std::string said;
+        h.process.output = [&](const std::string &text) { said += text; };
+        h.process.provideXpCalls();
+        uint32_t r = 0;
+        const Error e = h.cpu.call(h.process.provided(kKernel, "FatalAppExitA"), {0, h.text("runtime error R6025")}, r);
+        CHECK(e && e.message.find("runtime error R6025") != std::string::npos);
+        CHECK(said.find("runtime error R6025") != std::string::npos);
+    }
+    Harness h;
+    h.process.useHostThreads();
+    h.process.provideXpCalls();
+    bool after = false;
+    h.process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &c) {
+        uint32_t r = 0;
+        // It doesn't come back.
+        (void)c.call(h.process.provided(kKernel, "FatalAppExitA"), {0, h.text("out of memory")}, r);
+        after = true;
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = h.process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    const Error e = h.process.run(exe, exitCode);
+    CHECK(e && e.message.find("out of memory") != std::string::npos && !after);
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -530,6 +591,8 @@ const test::Suite
                {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
                {"registry", [](const std::filesystem::path &) { testRegistry(); }},
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"queue and clipboard", [](const std::filesystem::path &) { testQueueAndClipboard(); }},
+               {"fatal exit", [](const std::filesystem::path &) { testFatalExit(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

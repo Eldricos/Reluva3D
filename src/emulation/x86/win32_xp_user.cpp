@@ -29,6 +29,8 @@ constexpr uint32_t kErrorNotSupported = 50;
 constexpr uint32_t kErrorInvalidParameter = 87;
 constexpr uint32_t kErrorClassMissing = 1411;    // ERROR_CLASS_DOES_NOT_EXIST
 constexpr uint32_t kErrorClassHasWindows = 1412; // ERROR_CLASS_HAS_WINDOWS
+constexpr uint32_t kErrorAccessDenied = 5;
+constexpr uint32_t kErrorClipboardNotOpen = 1418;
 constexpr uint32_t kWsChild = 0x40000000;
 constexpr uint32_t kMaxFormatted = 1024; // wsprintf's most characters, its NUL among them
 
@@ -255,6 +257,32 @@ constexpr ModeLayout kWideMode = {188, 72, 168};
 void Win32Process::addXpUserCalls() {
     const auto yes = [](Cpu &) { return 1u; };
     const char *u = kUser;
+
+    addMissing(u, "GetQueueStatus", 1, [this](Cpu &c) { return queueStatus(runningThreadId(), c.arg(0)); });
+
+    // The clipboard, always empty: no host's is reached. One thread has it
+    // open at a time; another's OpenClipboard fails until it's closed.
+    addMissing(u, "OpenClipboard", 1, [this](Cpu &) {
+        if (_clipboardOwner && _clipboardOwner != runningThreadId()) {
+            _lastError = kErrorAccessDenied;
+            return 0u;
+        }
+        _clipboardOwner = runningThreadId();
+        return 1u;
+    });
+    addMissing(u, "GetClipboardData", 1, [this](Cpu &) {
+        if (_clipboardOwner != runningThreadId())
+            _lastError = kErrorClipboardNotOpen;
+        return 0u;
+    });
+    addMissing(u, "CloseClipboard", 0, [this](Cpu &) {
+        if (_clipboardOwner != runningThreadId()) {
+            _lastError = kErrorClipboardNotOpen;
+            return 0u;
+        }
+        _clipboardOwner = 0;
+        return 1u;
+    });
 
     // Messages have the same numbers in both forms. Their text goes about
     // the process as Windows-1252: SendMessageW turns WM_SETTEXT's and

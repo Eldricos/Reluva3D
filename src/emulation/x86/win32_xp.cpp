@@ -330,6 +330,19 @@ void Win32Process::addXpProcessCalls() {
     addWide("USER32.dll", "LoadString", "--on");
     addWide(k, "CreateProcess", "ss-----s--");
     addMissing(k, "IsDebuggerPresent", 0, no);
+    // FatalAppExitA(action, message): a C runtime's last word. The message
+    // is passed on and the process ends, the run failing with it.
+    addMissing(k, "FatalAppExitA", 2, [this](Cpu &c) {
+        const std::string message = "the program ended with a fatal error: " + c.string(c.arg(1));
+        if (output)
+            output(message + "\n");
+        if (_hostThreads) {
+            _failure = message;
+            _exiting = true;
+        }
+        c.abort(message);
+        return 0u;
+    });
     // The processor is as CPUID gives it (cpu.cpp): with CMPXCHG8B and
     // RDTSC, MMX if reported, and no SSE.
     addMissing(k, "IsProcessorFeaturePresent", 1, [](Cpu &c) {

@@ -551,27 +551,49 @@ bool Win32Process::messageQueued(uint32_t thread) const {
     return std::any_of(_messages.begin(), _messages.end(), [thread](const Message &m) { return m.thread == thread; });
 }
 
+namespace {
+
+// The QS_ bit of a message's kind: QS_KEY, QS_MOUSEMOVE, QS_MOUSEBUTTON,
+// QS_TIMER, QS_PAINT, or QS_POSTMESSAGE and QS_ALLPOSTMESSAGE.
+uint32_t queueKind(uint32_t message) {
+    if (message == kWmTimer)
+        return 0x10;
+    if (message == kWmPaint)
+        return 0x20;
+    if (message >= 0x100 && message <= 0x109)
+        return 0x01;
+    if (message == 0x200)
+        return 0x02;
+    if (message >= 0x201 && message <= 0x20e)
+        return 0x04;
+    return 0x08 | 0x100;
+}
+
+} // namespace
+
 bool Win32Process::newMessageQueued(uint32_t thread, uint32_t wakeMask) const {
-    // QS_KEY, QS_MOUSEMOVE, QS_MOUSEBUTTON, QS_POSTMESSAGE, QS_TIMER, QS_PAINT,
-    // QS_ALLPOSTMESSAGE; QS_SENDMESSAGE for one sent from another thread.
+    // QS_SENDMESSAGE for one sent from another thread.
     if ((wakeMask & 0x40) && sentMessageWaiting(thread))
         return true;
-    const auto kind = [](uint32_t message) -> uint32_t {
-        if (message == kWmTimer)
-            return 0x10;
-        if (message == kWmPaint)
-            return 0x20;
-        if (message >= 0x100 && message <= 0x109)
-            return 0x01;
-        if (message == 0x200)
-            return 0x02;
-        if (message >= 0x201 && message <= 0x20e)
-            return 0x04;
-        return 0x08 | 0x100;
-    };
     return std::any_of(_messages.begin(), _messages.end(), [&](const Message &m) {
-        return m.thread == thread && !m.seen && (kind(m.message) & wakeMask) != 0;
+        return m.thread == thread && !m.seen && (queueKind(m.message) & wakeMask) != 0;
     });
+}
+
+uint32_t Win32Process::queueStatus(uint32_t thread, uint32_t flags) {
+    askMessageSources();
+    uint32_t queued = 0;
+    uint32_t fresh = 0;
+    for (Message &m : _messages)
+        if (m.thread == thread) {
+            queued |= queueKind(m.message);
+            if (!m.seen)
+                fresh |= queueKind(m.message);
+            m.seen = true;
+        }
+    if (sentMessageWaiting(thread))
+        queued |= 0x40, fresh |= 0x40;
+    return (queued & flags) << 16 | (fresh & flags);
 }
 
 bool Win32Process::windowPaintPending() const {

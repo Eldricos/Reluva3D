@@ -1134,6 +1134,12 @@ private:
     // Whether a thread has a message of a kind in the wake mask (QS_* bits)
     // that no GetMessage or PeekMessage has seen yet.
     bool newMessageQueued(uint32_t thread, uint32_t wakeMask) const;
+    // GetQueueStatus's answer for a thread: the kinds (QS_* bits, of
+    // `flags`) queued in the high word, those not yet seen in the low; all
+    // its messages are then seen.
+    uint32_t queueStatus(uint32_t thread, uint32_t flags);
+    // The thread that has the clipboard open (OpenClipboard); 0 if none.
+    uint32_t _clipboardOwner = 0;
     // A message one thread sent to a window of another's, waiting for that
     // thread to take it in a GetMessage, PeekMessage or WaitMessage.
     struct SentMessage {

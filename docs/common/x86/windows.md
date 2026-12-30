@@ -459,6 +459,8 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `CPUID` says: no SSE), `GetSystemTimeAsFileTime`. `FlsAlloc` isn't
   there, as Windows XP hasn't got it (it came with Vista); a runtime asks
   for it by name and uses `TlsAlloc` instead, which needs host threads.
+- **A C runtime's fatal error:** `FatalAppExitA` passes its message to
+  `output` and ends the process, the run failing with the message.
 - **The system:** `GetVersionExW` and `VerifyVersionInfo` (Windows XP
   with no service pack), `GlobalMemoryStatusEx`, affinity masks for the
   one processor, a priority class that's only kept, English (United
@@ -475,6 +477,16 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `SendMessageW`; a window procedure of the program's sees it, and the
   names in `WM_CREATE`'s structure, as code page 1252. No other message's
   text is turned (a list box's strings, say).
+- **The queue:** `GetQueueStatus` gives the kinds of message the thread
+  has queued, and those no `GetMessage`, `PeekMessage` or
+  `GetQueueStatus` has seen yet, which it then marks seen, as
+  `MsgWaitForMultipleObjects` goes by. A window timer that's due isn't
+  counted until a `GetMessage` or `PeekMessage` looks.
+- **The clipboard** is always empty: no host's clipboard is reached.
+  `OpenClipboard` opens it for one thread at a time (another's fails with
+  `ERROR_ACCESS_DENIED` until it's closed), `GetClipboardData` gives
+  nothing, and both it and `CloseClipboard` fail with
+  `ERROR_CLIPBOARD_NOT_OPEN` for a thread that hasn't it open.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
@@ -495,7 +507,7 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
   there's no input method.
 
-Not there yet: raw input, the clipboard, waitable timers and timer
+Not there yet: raw input, the clipboard's contents, waitable timers and timer
 queues, completion ports, the lists of processes, files' version
 information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
 running a file by the shell (`ShellExecute`), and XInput.
@@ -618,7 +630,9 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
+  modes and monitor; the keyboard; and paths. Also the queue's status as
+  messages come and are seen, the empty clipboard opened and closed, and
+  `FatalAppExitA` ending a run, with host threads and without. No program has run on it
   yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
