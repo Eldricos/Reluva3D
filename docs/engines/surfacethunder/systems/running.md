@@ -507,9 +507,12 @@ counted part water). What follows was seen in those runs
   *(inferred)*.
 - The exit's gate (object 15 at (70, 74), `GateObject`) opened as the
   radar fell, and the whirlpool (object 2) behind it took the ship. The
-  steering must be let go there: held, the game went on at about a
-  frame a minute and showed nothing new in 20 minutes. Let go, the
-  results came: "SUCCESSFUL MISSION", time 1:57, ships 8, air units 0,
+  steering must be let go there: held, the frames stopped eight after
+  the ship was taken, and the game sat in the loop at 0x41b90d, which
+  reads the devices (0x446fd0) and asks for the first action held
+  (0x446e20) until there is none: 2.5 million times round in 58
+  billion instructions, seen with a probe of the blocks it ran. Let go,
+  the results came: "SUCCESSFUL MISSION", time 1:57, ships 8, air units 0,
   turrets 2, structures 1, life rafts "0 out of 0"; the score was 15000
   and two ships were left of three.
 - The game-files test's `arcade4` step plays it
@@ -872,8 +875,11 @@ in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are
   after 100 to 200 frames, the last with none left. Come back in a
   gate's gap, it stuck there with the throttle at 0. Come back with
   the run command still holding a turning key, it took no Up until
-  that key was let go *(inferred)*: the game may wait for every key to
-  be let go, as after a mission.
+  that key was let go. That isn't the game's rule for every comeback:
+  in the fourth mission, sunk at about frame 2150 and back at 2319,
+  the throttle (+0x19c) rose from the frame Up was pressed, with Left
+  held from before the sinking, and with Up itself held from before
+  the comeback.
 - Held against the gate at (-6, 38) heading west, at (-3, 35.9), the
   ship took no damage for 600 frames, where at (1.46, 44.76), by the
   other tower, it lost about 35 a frame. From there it hit the southern tower, 3.15 ahead
@@ -1442,7 +1448,7 @@ save the fifteenth left. What follows was seen in those runs
   effect maker (0x435700) adds one at that call by chance, with an end
   in the game's clock, now plus a life (+0x14). The clock, 0xbb4188, is
   milliseconds: each frame adds the time since the last, by
-  `timeGetTime`, up to 100 (0x4254cb), or a fixed 33 where bit 0x40 of
+  `GetTickCount`, up to 100 (0x4254cb), or a fixed 33 where bit 0x40 of
   0xbb4180 is set (0x4254b0). So the flames alive at once are about the
   flames started a frame times the frames in a flame's life: a PC
   drawing as many frames a second as the run did would run over the
@@ -2269,10 +2275,6 @@ sound hasn't been listened to.
   shot down with them, such as their bombs.
 - Whether the fourth mission's `CrateInvincible`, too, acts at once,
   as the seventh's did; and what the results' eight ships are.
-- Why the game, with the steering held after the whirlpool takes the
-  ship, slows to about a frame a minute rather than waiting as after
-  the first three: nearly every call it makes then is the C library's
-  per-thread data (0x468c39), as `rand()` (0x46644d) uses.
 - What the fifth mission's exit timer (`GTLESS`, setting 1000) counts,
   and why the results give 1:34 for a mission won inside its 90
   seconds; what its battleships do, never fought; and whether its
@@ -2290,7 +2292,7 @@ sound hasn't been listened to.
   crate seen taken; and what its `CrateArmor` does after: raise the
   most for good, or for a while.
 - Why the ninth mission's ship, come back from a sinking, took no Up
-  until every key was let go, and why it stuck when it came back in a
+  until its turning key was let go, where the fourth's took it, and why it stuck when it came back in a
   gate's gap; what its `CrateHalfHealth` halves; and what sets byte
   +0xd4's bit 0x4, which `ANYMSN` counts.
 - What decides where the battleship comes back when the tenth
