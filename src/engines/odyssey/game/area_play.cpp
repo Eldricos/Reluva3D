@@ -74,6 +74,7 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     _runRate = number(_area->cell("creaturespeed", 0, "runrate"), 5.4f);
     _runDistance = 0;
     _rest = _run = -1;
+    _door = -1;
     if (look.portrait >= 0) {
         const std::string row = _area->cell("portraits", look.portrait, kotor::appearanceColumn(look.classRow));
         if (!row.empty()) {
@@ -106,6 +107,10 @@ bool AreaPlay::held(const char *action) const {
 }
 
 void AreaPlay::event(const Event &ev) {
+    if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
+        click(ev.mouseX, ev.mouseY);
+        return;
+    }
     const int code = ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp ? kotor::eventKey(ev.key) : -1;
     if (code < 0)
         return;
@@ -120,6 +125,7 @@ void AreaPlay::update(float seconds) {
         return;
     _time += seconds;
     walk(seconds);
+    _area->update(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
@@ -127,26 +133,85 @@ void AreaPlay::update(float seconds) {
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
 }
 
+// The ray from the eye through the pixel, by the view's angle; a closed
+// door it meets is run to, to the use point on the player's side, and
+// opened there (guessed: the program's clicking isn't traced).
+void AreaPlay::click(int x, int y) {
+    if (!_area || _width <= 0 || _height <= 0)
+        return;
+    const gfx::Vec3 &f = _camera.forward;
+    gfx::Vec3 right{f[1], -f[0], 0};
+    const float r = std::sqrt(right[0] * right[0] + right[1] * right[1]);
+    if (r == 0)
+        return;
+    right = {right[0] / r, right[1] / r, 0};
+    const gfx::Vec3 up{right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2],
+                       right[0] * f[1] - right[1] * f[0]};
+    const float half = maths::tan(_area->cameraStyle().viewAngle * kRadiansPerDegree / 2);
+    const float across = (2.0f * (float(x) + 0.5f) / float(_width) - 1) * half * float(_width) / float(_height);
+    const float down = (1 - 2.0f * (float(y) + 0.5f) / float(_height)) * half;
+    const gfx::Vec3 ray{f[0] + right[0] * across + up[0] * down, f[1] + right[1] * across + up[1] * down,
+                        f[2] + right[2] * across + up[2] * down};
+    const int door = _area->doorAt(_camera.eye, ray);
+    if (door < 0)
+        return;
+    const Area::Door &d = _area->doors()[size_t(door)];
+    const auto away = [&](const std::array<float, 3> &p) {
+        return (p[0] - _feet[0]) * (p[0] - _feet[0]) + (p[1] - _feet[1]) * (p[1] - _feet[1]);
+    };
+    _door = door;
+    _goal = away(d.uses[0]) <= away(d.uses[1]) ? d.uses[0] : d.uses[1];
+    // Given up on after as long as the run would take twice over (guessed).
+    _goalLeft = 2 * std::sqrt(away(_goal)) / std::max(0.1f, _runRate) + 0.5f;
+}
+
 // Move Forward and Backwards run along the camera's way, Move Left and
-// Right across it, the player turned to the way they go, at the run rate,
-// kept on the walkmesh and off doors and placeables: a step onto no
-// walkable face, or into an obstacle, is tried along x and y alone, else
-// not taken (guessed: the program's moving isn't traced).
+// Right across it, the player turned to the way they go, at the run rate;
+// with none held, toward a door clicked, opening it once there or once
+// they can get no nearer, within a quarter of a metre (guessed).
 void AreaPlay::walk(float seconds) {
     Area::Placed &p = _player[0];
     const float ahead = float(int(held("forward")) - int(held("backward")));
     const float across = float(int(held("right")) - int(held("left")));
-    if (ahead == 0 && across == 0) {
-        if (p.animation != _rest) {
-            p.animation = _rest;
-            p.animationTime = 0;
-        }
-        p.animationTime += seconds;
+    if (ahead != 0 || across != 0) {
+        _door = -1;
+        step(maths::cos(_yaw) * ahead + maths::sin(_yaw) * across, maths::sin(_yaw) * ahead - maths::cos(_yaw) * across,
+             seconds);
         return;
     }
-    const float x = maths::cos(_yaw) * ahead + maths::sin(_yaw) * across;
-    const float y = maths::sin(_yaw) * ahead - maths::cos(_yaw) * across;
+    if (_door >= 0) {
+        const float x = _goal[0] - _feet[0];
+        const float y = _goal[1] - _feet[1];
+        const float away = std::sqrt(x * x + y * y);
+        _goalLeft -= seconds;
+        if (away > 0.25f && _goalLeft > 0) {
+            step(x, y, std::min(seconds, away / std::max(0.1f, _runRate)));
+            return;
+        }
+        // Turned to the door as it opens.
+        const std::array<float, 3> &at = _area->doors()[size_t(_door)].position;
+        if (at[0] != _feet[0] || at[1] != _feet[1])
+            _facing = maths::atan2(at[1] - _feet[1], at[0] - _feet[0]);
+        _area->openDoor(_door);
+        _door = -1;
+        placePlayer();
+    }
+    if (p.animation != _rest) {
+        p.animation = _rest;
+        p.animationTime = 0;
+    }
+    p.animationTime += seconds;
+}
+
+// A run of `seconds` the way (x, y), kept on the walkmesh and off doors
+// and placeables: a step onto no walkable face, or into an obstacle, is
+// tried along x and y alone, else not taken (guessed: the program's
+// moving isn't traced).
+void AreaPlay::step(float x, float y, float seconds) {
+    Area::Placed &p = _player[0];
     const float length = std::sqrt(x * x + y * y);
+    if (length == 0)
+        return;
     const float step = _runRate * seconds / length;
     _facing = maths::atan2(y, x);
     const std::array<std::array<float, 2>, 3> tries{{{x * step, y * step}, {x * step, 0}, {0, y * step}}};

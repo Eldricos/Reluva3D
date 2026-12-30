@@ -63,17 +63,17 @@ on over where the floor would be.
   walkmesh face, seen from above, or crosses one of its edges, within
   half a metre below its faces and two metres above them; the player is
   taken as a point *(guessed)*. A door's walkmesh is its model's name and
-  `0`, or `1` if the door's `OpenState` is set *(inferred)*. Doors don't
-  open yet.
+  `0` closed and `1` open *(inferred)*; doors open as
+  [doors.md](doors.md) says.
 
 ## Sources and checks
 
 - **Sources:** `swkotor.exe` read as a file (0x5a5100); the game's files
   above.
 - **How it was checked:** the game-files test's `enter` step runs the
-  player forward a second and a half, then right into the bunk room's
-  closed door, which stops them at x 20.55 where without the door they
-  reach 31.62; runs in the Endar Spire's first
+  player right into the bunk room's closed door, which stops them at x
+  20.55 where without the door they reach 31.62, then opens the door and
+  runs through it ([doors.md](doors.md)); runs in the Endar Spire's first
   room drawn with `reluva-tool odyssey mainmenu ... key hold:w:<ms>` and
   looked at, the player stopped by the wall and kept off the beds and
   benches. Not yet set beside the game.

@@ -156,6 +156,27 @@ public:
      */
     bool blocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const;
 
+    /** A door of the GIT, as placed. */
+    struct Door {
+        size_t placed = 0; ///< its index in placed()
+        std::string tag;
+        bool locked = false;
+        bool open = false;
+        std::array<float, 3> position{};
+        /** Where a creature stands to use it, one each side, by its closed walkmesh. */
+        std::array<std::array<float, 3>, 2> uses{};
+    };
+    const std::vector<Door> &doors() const { return _doors; }
+    /**
+     * The nearest closed door whose closed walkmesh a ray from `origin`
+     * along `direction` meets; -1 for none.
+     */
+    int doorAt(const std::array<float, 3> &origin, const std::array<float, 3> &direction) const;
+    /** Opens a closed door that isn't locked; false if it can't be opened. */
+    bool openDoor(int door);
+    /** Lets `seconds` pass for the doors opening. */
+    void update(float seconds);
+
     /** A cell of a table, read through the search once; empty for `****` or none. */
     std::string cell(const std::string &tableName, int64_t row, const char *column);
 
@@ -219,8 +240,19 @@ private:
         float bottom;
         float top;
     };
-    std::vector<Obstacle> _obstacles;
-    void addObstacle(const std::string &name, uint16_t type, const std::array<float, 16> &place);
+    std::vector<Obstacle> _obstacles; // the placeables'
+    std::vector<Door> _doors;
+    // Each door's walkmesh closed and opened, and how far into opening it is.
+    struct DoorState {
+        std::vector<Obstacle> shut;
+        std::vector<Obstacle> opened;
+        int opening = -1;
+        int openedPose = -1;
+        float time = 0;
+    };
+    std::vector<DoorState> _doorStates;
+    std::vector<Obstacle> obstacles(const std::string &name, uint16_t type, const std::array<float, 16> &place,
+                                    std::array<std::array<float, 3>, 2> *uses = nullptr);
     Visibility _visibility;
 };
 

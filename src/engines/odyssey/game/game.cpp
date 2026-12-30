@@ -209,7 +209,6 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                         s.resources.unloadModule();
                     } else {
                         playing = true;
-                        s.sys.setMouseCursorVisible(false);
                         if (s.mixer && music != audio::kNoSound)
                             s.mixer->stop(music);
                     }

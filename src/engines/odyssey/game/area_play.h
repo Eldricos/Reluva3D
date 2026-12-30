@@ -76,6 +76,8 @@ public:
 private:
     bool held(const char *action) const;
     void walk(float seconds);
+    void step(float x, float y, float seconds);
+    void click(int x, int y);
     void placePlayer();
 
     std::unique_ptr<TextureCache> _textures;
@@ -93,6 +95,9 @@ private:
     float _runDistance = 0;               // metres the run animation goes a loop
     int _rest = -1;                       // the player's animations: at rest, and running
     int _run = -1;
+    int _door = -1;               // the door clicked, run to and opened
+    std::array<float, 3> _goal{}; // where the player runs to use it
+    float _goalLeft = 0;          // seconds left to get there
     float _yaw = 0;
     float _time = 0;
     CameraPlace _camera;

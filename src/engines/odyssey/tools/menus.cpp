@@ -515,8 +515,10 @@ int cmdMainMenu(int argc, char **argv) {
             send(ev);
         } else if (step.rfind("ms:", 0) == 0) {
             seconds += float(std::atoi(step.c_str() + 3)) / 1000.0f;
+            // Played a 20th of a second a step, as the held keys are.
             if (playing)
-                play.update(float(std::atoi(step.c_str() + 3)) / 1000.0f);
+                for (int ms = std::atoi(step.c_str() + 3); ms > 0; ms -= 50)
+                    play.update(float(std::min(ms, 50)) / 1000.0f);
         } else {
             std::fprintf(stderr, "%s isn't a step\n", step.c_str());
             return 2;
@@ -573,6 +575,11 @@ int cmdMainMenu(int argc, char **argv) {
         const odyssey::CameraPlace &c = play.camera();
         std::printf("camera: at %.2f %.2f %.2f, looking %.2f %.2f %.2f\n", c.eye[0], c.eye[1], c.eye[2], c.forward[0],
                     c.forward[1], c.forward[2]);
+        const gfx::Vec3 &f = play.feet();
+        std::printf("player: at %.2f %.2f %.2f\n", f[0], f[1], f[2]);
+        for (const odyssey::Area::Door &d : play.area()->doors())
+            if (d.open)
+                std::printf("open: %s\n", d.tag.c_str());
     }
     if (created == odyssey::CreationResult::kDone) {
         const odyssey::NewCharacter &c = creation.character();

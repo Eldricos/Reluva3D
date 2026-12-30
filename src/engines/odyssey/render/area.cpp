@@ -197,6 +197,8 @@ void Area::release() {
     _ground.clear();
     _walkable.clear();
     _obstacles.clear();
+    _doors.clear();
+    _doorStates.clear();
     if (_renderer)
         for (const WalkmeshMesh &g : _grass)
             _renderer->destroyMesh(g.mesh);
@@ -464,14 +466,32 @@ void Area::loadObjects() {
         if (!readGFF(d.getString("TemplateResRef"), resourceTypeOf("utd"), utd))
             continue;
         const std::string modelName = cell("genericdoors", utd.root().getInt("GenericType", -1), "modelname");
+        const std::array<float, 3> position{d.getFloat("X"), d.getFloat("Y"), d.getFloat("Z")};
+        const Placed *placed = place(modelName, position, d.getFloat("Bearing"));
+        if (!placed)
+            continue;
         // A door's walkmeshes are its model's name and 0, 1 or 2, the
         // first a wall across the doorway and the others thin walls where
-        // each way open leaves the door (bwm.md): so 0 for a closed door
-        // (inferred).
-        const std::string open = d.getInt("OpenState", utd.root().getInt("OpenState", 0)) ? "1" : "0";
-        if (const Placed *placed =
-                place(modelName, {d.getFloat("X"), d.getFloat("Y"), d.getFloat("Z")}, d.getFloat("Bearing")))
-            addObstacle(modelName + open, kDWKType, placed->place);
+        // each way open leaves the door (bwm.md): so 0 for a closed door,
+        // and 1 opened, the way `opening1` swings it (inferred).
+        Door door;
+        door.placed = _placed.size() - 1;
+        door.tag = d.getString("Tag");
+        door.locked = utd.root().getInt("Locked", 0) != 0;
+        door.open = d.getInt("OpenState", utd.root().getInt("OpenState", 0)) != 0;
+        door.position = position;
+        DoorState state;
+        door.uses = {position, position};
+        state.shut = obstacles(modelName + "0", kDWKType, placed->place, &door.uses);
+        state.opened = obstacles(modelName + "1", kDWKType, placed->place);
+        state.opening = placed->model->findAnimation("opening1");
+        state.openedPose = placed->model->findAnimation("opened1");
+        if (door.open) {
+            _placed.back().animation = state.openedPose;
+            _placed.back().animationTime = 0;
+        }
+        _doors.push_back(door);
+        _doorStates.push_back(std::move(state));
     }
     for (const GFFStruct &p : root.getList("Placeable List")) {
         GFF utp;
@@ -479,8 +499,10 @@ void Area::loadObjects() {
             continue;
         const std::string modelName = cell("placeables", utp.root().getInt("Appearance", -1), "modelname");
         if (const Placed *placed =
-                place(modelName, {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")}, p.getFloat("Bearing")))
-            addObstacle(modelName, kPWKType, placed->place);
+                place(modelName, {p.getFloat("X"), p.getFloat("Y"), p.getFloat("Z")}, p.getFloat("Bearing"))) {
+            std::vector<Obstacle> more = obstacles(modelName, kPWKType, placed->place);
+            _obstacles.insert(_obstacles.end(), more.begin(), more.end());
+        }
     }
     for (const GFFStruct &c : root.getList("Creature List")) {
         GFF utc;
@@ -564,41 +586,147 @@ Area::Placed *Area::place(const std::string &modelName, const std::array<float, 
 }
 
 // A walkmesh of a door or a placeable is in the object's own coordinates,
-// as its model is (inferred: a footlocker's lies about its middle, a
-// door's across the doorway). Its faces are obstacles whatever their
-// material, all 7, nonwalk, in those read.
-void Area::addObstacle(const std::string &name, uint16_t type, const std::array<float, 16> &place) {
+// as its model is, moved by its fifth point (inferred: a footlocker's lies
+// about its middle, a door's across the doorway, and a sliding door's
+// opened walls only beside the doorway once moved). Its faces are
+// obstacles whatever their material, all 7, nonwalk, in those read.
+std::vector<Area::Obstacle> Area::obstacles(const std::string &name, uint16_t type, const std::array<float, 16> &place,
+                                            std::array<std::array<float, 3>, 2> *uses) {
+    std::vector<Obstacle> out;
     std::vector<uint8_t> bytes;
     Walkmesh w;
     if (name.empty() || _resources.read(fs::toLower(name), type, bytes) || w.load(bytes))
-        return;
+        return out;
+    const auto placedAt = [&](const std::array<float, 3> &v) {
+        std::array<float, 3> r{};
+        for (size_t k = 0; k < 3; ++k)
+            r[k] = place[k] * v[0] + place[4 + k] * v[1] + place[8 + k] * v[2] + place[12 + k];
+        return r;
+    };
+    // The third and fourth points, the first and second moved by the
+    // fifth, one each side of the door (bwm.md).
+    if (uses)
+        *uses = {placedAt(w.points[2]), placedAt(w.points[3])};
+    for (auto &v : w.vertices)
+        for (size_t k = 0; k < 3; ++k)
+            v[k] += w.points[4][k];
     for (const auto &face : w.faces) {
         Obstacle o{};
         o.bottom = 1e30f;
         o.top = -1e30f;
         for (size_t i = 0; i < 3; ++i) {
-            const auto &v = w.vertices[face[i]];
-            for (size_t k = 0; k < 3; ++k)
-                o.corners[i][k] = place[k] * v[0] + place[4 + k] * v[1] + place[8 + k] * v[2] + place[12 + k];
+            o.corners[i] = placedAt(w.vertices[face[i]]);
             o.bottom = std::min(o.bottom, o.corners[i][2]);
             o.top = std::max(o.top, o.corners[i][2]);
         }
-        _obstacles.push_back(o);
+        out.push_back(o);
+    }
+    return out;
+}
+
+namespace {
+
+// How far along the ray it meets the triangle; < 0 if it doesn't.
+float hit(const std::array<float, 3> &o, const std::array<float, 3> &d, const std::array<std::array<float, 3>, 3> &t) {
+    const auto sub = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return std::array<float, 3>{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    };
+    const auto cross = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return std::array<float, 3>{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    };
+    const auto dot = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    };
+    const std::array<float, 3> e1 = sub(t[1], t[0]);
+    const std::array<float, 3> e2 = sub(t[2], t[0]);
+    const std::array<float, 3> p = cross(d, e2);
+    const float det = dot(e1, p);
+    if (std::fabs(det) < 1e-9f)
+        return -1;
+    const std::array<float, 3> s = sub(o, t[0]);
+    const float u = dot(s, p) / det;
+    if (u < 0 || u > 1)
+        return -1;
+    const std::array<float, 3> q = cross(s, e1);
+    const float v = dot(d, q) / det;
+    if (v < 0 || u + v > 1)
+        return -1;
+    return dot(e2, q) / det;
+}
+
+} // namespace
+
+// Picked by the closed walkmesh, the wall across the doorway, rather than
+// the model's meshes (guessed: how the program picks isn't traced).
+int Area::doorAt(const std::array<float, 3> &origin, const std::array<float, 3> &direction) const {
+    int best = -1;
+    float nearest = 0;
+    for (size_t i = 0; i < _doors.size(); ++i) {
+        if (_doors[i].open)
+            continue;
+        for (const Obstacle &o : _doorStates[i].shut) {
+            const float t = hit(origin, direction, o.corners);
+            if (t > 0 && (best < 0 || t < nearest)) {
+                best = int(i);
+                nearest = t;
+            }
+        }
+    }
+    return best;
+}
+
+bool Area::openDoor(int door) {
+    if (door < 0 || size_t(door) >= _doors.size() || _doors[size_t(door)].open || _doors[size_t(door)].locked)
+        return false;
+    Door &d = _doors[size_t(door)];
+    DoorState &s = _doorStates[size_t(door)];
+    d.open = true;
+    s.time = 0;
+    Placed &p = _placed[d.placed];
+    p.animation = s.opening >= 0 ? s.opening : s.openedPose;
+    p.animationTime = 0;
+    return true;
+}
+
+// A door plays `opening1` once, then holds `opened1` (inferred: by their
+// names; `opened1` is a pose of no length).
+void Area::update(float seconds) {
+    for (size_t i = 0; i < _doors.size(); ++i) {
+        DoorState &s = _doorStates[i];
+        Placed &p = _placed[_doors[i].placed];
+        if (!_doors[i].open || s.opening < 0 || p.animation != s.opening)
+            continue;
+        s.time += seconds;
+        const float length = p.model->animations()[size_t(s.opening)].animation->length;
+        if (s.time >= length) {
+            p.animation = s.openedPose >= 0 ? s.openedPose : s.opening;
+            p.animationTime = s.openedPose >= 0 ? 0 : length;
+        } else {
+            p.animationTime = s.time;
+        }
     }
 }
 
 // A placeable's walkmesh lies flat on the floor, so it's met from the
 // floor to two metres up (guessed); the creature is taken as a point.
 bool Area::blocked(const std::array<float, 3> &from, const std::array<float, 3> &to) const {
-    for (const Obstacle &o : _obstacles) {
-        if (to[2] + 0.5f < o.bottom || to[2] > o.top + 2.0f)
-            continue;
-        if (over(o.corners, to))
-            return true;
-        for (size_t i = 0; i < 3; ++i)
-            if (crosses(from, to, o.corners[i], o.corners[(i + 1) % 3]))
+    const auto meets = [&](const std::vector<Obstacle> &list) {
+        for (const Obstacle &o : list) {
+            if (to[2] + 0.5f < o.bottom || to[2] > o.top + 2.0f)
+                continue;
+            if (over(o.corners, to))
                 return true;
-    }
+            for (size_t i = 0; i < 3; ++i)
+                if (crosses(from, to, o.corners[i], o.corners[(i + 1) % 3]))
+                    return true;
+        }
+        return false;
+    };
+    if (meets(_obstacles))
+        return true;
+    for (size_t i = 0; i < _doors.size(); ++i)
+        if (meets(_doors[i].open ? _doorStates[i].opened : _doorStates[i].shut))
+            return true;
     return false;
 }
 
