@@ -27,7 +27,10 @@ machine, from one folder an import made
   puts there.
 - **The registry** holds what setup writes under
   `HKEY_LOCAL_MACHINE\SOFTWARE\Hasbro Interactive\BattleShip SURFACE THUNDER\Setup`:
-  `Path` (`C:\`), `LanguageID` (`English`) and `Version` (`1.0`).
+  `Path` (`C:\`), `LanguageID` (`English`) and `Version` (`1.0`). The
+  program reads none of it, only the processor's speed, which isn't
+  there: it measures it, as 1000 MHz
+  ([game-files.md](game-files.md#what-it-writes-and-the-registry)).
 - **Threads:** the program's and Bink's each run on a thread of their
   own (`Win32Process::useHostThreads`).
 - **Sound:** DirectSound. WINMM's wave output answers as a machine with
@@ -70,14 +73,33 @@ Seen in the stand-ins' log (`-log`) of the 1.0 release:
    and four short scenes whose states `ValidateDevice` is asked about.
    Then it lets that object go, and writes `DisplaySettings.ini` to the
    save folder: `[Renderer] Type = 2`, `RendererID = 1`, `[VideoMode]`
-   640×480 at 16 bits, full screen. It tries the device at every start,
-   but a file already there is kept, and it draws with the renderer that
-   names: `Type = 1` is its own software renderer, drawing through
-   DirectDraw alone. *(inferred)*:
-   that 2 is Direct3D and the ID the device's place in the list (1 the
-   HAL, the second), from what it draws with each; not yet traced in
-   the code. Without `IDirect3D3` the program writes `Type = 1`,
-   `RendererID = 0`.
+   640×480 at 16 bits, full screen. Without `IDirect3D3` it writes
+   `Type = 1`, `RendererID = 0`. How it comes to those, from the code:
+   - The renderers are a list (0x456a70, its count at 0x496b00, entries
+     of 0x48 bytes): first the game's own software renderer, of kind 1
+     (0x45c560), drawing through DirectDraw alone; then each Direct3D
+     device found, of kind 2 (0x4610ad), marked unusable (+0x3c) when
+     its test fails.
+   - The test (0x4621d0) makes the device and draws scenes, each a
+     `BeginScene`, a set of 15 states, `ValidateDevice` and `EndScene`
+     (0x462d30). Each set that validates is kept, eight in all, at
+     0x6e2180 to 0x6e2360: the states it then draws with *(inferred)*.
+     One that doesn't is tried again changed: the first, refused with
+     `D3DERR_UNSUPPORTEDCOLOROPERATION` (0x88760819), with 4 for its 5,
+     modulate for modulate-twice *(inferred)*. If one can't be made to
+     validate, the device is marked.
+   - `DisplaySettings.ini` is read at 0x41e930: `RendererID` is the
+     renderer's place in the list and `Type` its kind. With no file,
+     `RendererID` 1, `Type` 2, 640×480 at 16 bits, not windowed,
+     `DetailLevel` 3. An ID past the list's end gives the first usable
+     renderer of `Type`'s kind, else the software renderer and `Type` 1
+     (0x41e790); otherwise `Type` isn't checked against the renderer.
+     The video mode must be one the renderer lists (0x41e7d0), else
+     another is taken (0x41e840). What it settles on is written back
+     (0x41ea70, from 0x41e759), so a file already there is kept as it
+     is when it's valid. That's why a machine without Direct3D gets
+     `Type = 1`, `RendererID = 0`: its list has the software renderer
+     alone.
 4. `CoCreateInstance` of DirectPlay's lobby (`IDirectPlayLobby3A`).
 5. Its flipping chain, walked with `EnumAttachedSurfaces`, then the
    intro: Bink plays the Meyer/Glass logo and the opening movie from
@@ -190,8 +212,10 @@ Classic has no saving in this release. `classic.kef` binds F6 to "Save
 Classic Game", but the program registers no such action: Classic's
 actions, with their default keys, are Camera Mode, Rotate Ship, Fire /
 Place Ship, Enter Chat Text, Display Chat Window, Pause Menu and Quit
-Game (0x414e03 to 0x414eb3), and F6 changes nothing on the board. The
-saved games' folder, `SavedGames\*.sav`, is among Arcade's strings.
+Game (0x414e03 to 0x414eb3), and F6 changes nothing on the board.
+Nor does Arcade save: its list of `SavedGames\*.sav` is reached only by
+a choice the pause menu never gives
+([game-files.md](game-files.md#what-it-writes-and-the-registry)).
 
 The pause screen waits, before it is drawn, until every key is let go,
 reading the keys with `GetAsyncKeyState` and neither drawing nor
@@ -2268,8 +2292,6 @@ sound hasn't been listened to.
 
 ## Open questions
 
-- What `DisplaySettings.ini`'s renderer types and IDs are, read in the
-  code; and what the four test scenes at start decide.
 - Why the third mission's results count six air units for three
   zeppelins downed: each zeppelin counted twice, or something else
   shot down with them, such as their bombs.

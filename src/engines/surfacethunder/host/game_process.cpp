@@ -18,6 +18,7 @@ namespace {
 constexpr const char *kProgram = "Battleship2.exe";
 constexpr const char *kBink = "binkw32.dll";
 // What setup writes, by its cabinet's registry set (systems/game-files.md).
+// The program reads none of it, only the processor's speed (0x450c50).
 constexpr const char *kRegistryKey =
     "HKEY_LOCAL_MACHINE\\SOFTWARE\\Hasbro Interactive\\BattleShip SURFACE THUNDER\\Setup";
 

@@ -61,7 +61,33 @@ Direct3D's (`ClassicSW.geo`, `ClassicHW.geo`).
 It finds the CD by looking for `Resource\Movies.Mgf` on each drive's root
 (`%c:\Resource\Movies.Mgf`, with `GetDriveTypeA` imported), and says it
 can't be run from a network drive *(from the code)*: read from its strings, not traced.
-`-novideo` on its command line skips the intro, as its readme says.
+`-novideo` on its command line skips the intro, as its readme says:
+the first argument, matched whole (0x4391e7).
+
+### What it writes, and the registry
+
+- It writes its officers' files (`<name>.buc`) and `DisplaySettings.ini`
+  beside the program, in the game's folder, as seen in its runs. It
+  makes no folder: `CreateDirectoryA` isn't among its imports, nor any
+  other way to make one.
+- Neither `SavedGame\` (setup's) nor `SavedGames\` (its own strings')
+  is used: 1.0 neither saves nor loads a game. `SavedGames\*.sav` is
+  listed (0x425800, through `_findfirst` at 0x414ec0) only where the
+  pause menu (0x416b10) gives 6 (0x4383f7), and it gives only 3, 4 or 5
+  (0x416d2b, 0x416ce9, 0x416cf0). The name picked there goes to
+  0x44e9a0, which only returns, and which is also given the error codes
+  of failed DirectDraw and Direct3D calls: a log left empty in the
+  release *(inferred)*.
+- The only registry key it opens is
+  `HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0`,
+  for its `~MHz`, else `~Mhz`, else `~mhz` (0x450c50): the processor's
+  speed, kept at 0xb377a4. Setup's key is never read. Without the value
+  it times the processor's time stamp counter (`rdtsc`) against
+  `QueryPerformanceCounter`, its thread at priority 15 (0x450ef0).
+- The speed picks the movies' size (0x412080): below 285 MHz
+  `<name>LD.bik`, the screen set to 320×240 while it plays; else
+  `<name>HD.bik` at 640×480. Both sizes of `Intro` and `MGILogo` are in
+  `MOVIES.MGF`.
 
 ### Telling the release apart
 
@@ -80,23 +106,27 @@ other is taken by those two files' names as an unknown release.
   copied as they are, and *Add CD or installed game...* adds the CD's
   archives. An install and a copy of the CD side by side in one folder
   are found together, the install's files taken over the cabinet's.
-  `SavedGame\` isn't made: an import copies only files.
+  `SavedGame\` isn't made: an import copies only files, and the game
+  doesn't use it.
+- **The processor's speed:** the registry has setup's values but no
+  `~MHz`, and Reluva's time stamp counter runs at 1 GHz by the
+  process's clock, so the game finds 1000 MHz and plays the HD movies:
+  `IntroHD.bik` is the one asked for in the run command's `-lookups`.
 - `reluva-tool import <CD or install> <dest>` does the same.
 
 ## Sources and checks
 
 - **Where the facts come from:** the English 1.0 CD's files and an
   install made from it; `Battleship2.exe`'s headers, import table,
-  strings and GUIDs, read with a PE reader; the readme.
+  strings and GUIDs, read with a PE reader; the readme; its code, read
+  disassembled, at the addresses given.
 - **How it was checked:** an import from the CD gives all 15 installed
   files byte for byte (their MD5s compared) and the CD's two archives;
   the unit tests (`surfacethunder.unit.detection`) import a made-up CD
-  and install.
+  and install. The files it writes and the movie it asks for were seen
+  in the run command's runs (`-save`, `-lookups`), and the speed it
+  found, 1000, read from 0xb377a4 with `-dump`.
 
 ## Open questions
 
-- Does the game itself make `SavedGame\`, or need setup's? Its strings
-  name `SavedGames\` (with an s), a different folder.
-- Which registry values does it read? Setup writes
-  `SOFTWARE\Hasbro Interactive\BattleShip SURFACE THUNDER\Setup`'s `Path`,
-  `LanguageID` and `Version` (by its cabinet's registry set).
+None open.

@@ -182,3 +182,4 @@ machine and itself; ctest runs it alone of anything taking that port
 | December 2026 | English 1.0 | Linux | The `classic`, `software` and `arcade` steps run with the run command's `-lookups`, each the same as its record: what files the game asks its archives for |
 | December 2026 | English 1.0 | Linux | The fourth mission played from the save before it, with the steering held as the whirlpool takes the ship, stopped 3 billion instructions on with `-limit-from`: the game in its wait for every action to be let go (0x41b90d), drawing nothing |
 | December 2026 | English 1.0 | Linux | The fourth mission's ship sunk and come back, Up pressed after the comeback with Left held, and Up held across it: the throttle rose at once both times |
+| December 2026 | English 1.0 | Linux | The processor's speed the game finds (0xb377a4, read with `-dump`), with `-fixed-clock` and without: 1000 MHz both times, so it plays `IntroHD.bik` |

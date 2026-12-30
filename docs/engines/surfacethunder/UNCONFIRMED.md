@@ -9,9 +9,10 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 - 1.0 has no saving in Classic: the program registers no action for
   `classic.kef`'s "Save Classic Game" (F6), and F6 does nothing on the
-  board; `SavedGames\*.sav` is among Arcade's strings. Arcade's saving,
-  once it runs, or a later patch's notes, would settle it
-  ([running.md](systems/running.md#how-far-it-gets)).
+  board. Nor in Arcade: its saved games' list is reached only by a
+  choice the pause menu never gives. A later patch's notes would
+  settle whether one was meant
+  ([game-files.md](systems/game-files.md#what-it-writes-and-the-registry)).
 
 ## Seen running, not traced in the code
 
@@ -19,13 +20,6 @@ None yet.
 
 ## Inferred
 
-- `DisplaySettings.ini`'s renderer type 1 is the game's software
-  renderer and 2 Direct3D, `RendererID` the device's place in Direct3D's
-  list: the program writes 2 and 1 (the HAL, listed second) when
-  DirectDraw gives it `IDirect3D3`, 1 and 0 when it doesn't, and draws
-  through DirectDraw alone with type 1, through Direct3D 6 with 2. The
-  code that reads them would settle it
-  ([running.md](systems/running.md#what-the-program-does-at-start)).
 - `classic.kef` and `ultimate.kef` are the keys of Classic and Arcade,
   read by the game: by their text, the controls' names and keys
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
