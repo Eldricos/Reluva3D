@@ -5,9 +5,9 @@
 
 #include "emulation/x86/cpu.h"
 
-#include <array>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace reluva::pc {
 
@@ -45,7 +45,9 @@ public:
     void out(uint16_t port, uint32_t value, int size) override;
 
 private:
-    std::array<PortDevice *, 0x10000> _devices{};
+    // On the heap: 512 KB in place put half a Windows thread's stack under
+    // every machine made in a function.
+    std::vector<PortDevice *> _devices = std::vector<PortDevice *>(0x10000);
 };
 
 } // namespace reluva::pc
