@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/picture_layout.h"
+#include "common/system.h"
+
+#include <SDL3/SDL.h>
+
+namespace reluva {
+
+/**
+ * Draws a game's picture into the window where its layout says
+ * (picture_layout.h), and maps the mouse back into the picture: every
+ * place a game's picture is shown goes through it, 2D and 3D alike.
+ * With no picture (the launcher), it changes nothing.
+ */
+class SdlPresenter {
+public:
+    /** The game's picture, width x height; 0 x 0: none. */
+    void setPicture(int width, int height);
+    void setOptions(const DisplayOptions &options) { _options = options; }
+    /** System::setDisplayAspect's. */
+    void setGameAspect(float aspect) { _gameAspect = aspect > 0 ? aspect : 0; }
+    bool active() const { return _width > 0 && _height > 0; }
+    int width() const { return _width; }
+    int height() const { return _height; }
+
+    /** Where the picture goes in the renderer's output now. */
+    PictureLayout layout(SDL_Renderer *renderer) const;
+    /**
+     * Draws `texture`, a picture of the game's or a multiple of it (the
+     * 3D frame at a render scale), where the layout says.
+     */
+    void draw(SDL_Renderer *renderer, SDL_Texture *texture) const;
+    /** A mouse event's position, in the renderer's output pixels, into the picture's; its movement too. */
+    void mapEvent(SDL_Renderer *renderer, SDL_Event &event) const;
+    /** The window's size for window_scale's `scale`. */
+    void windowSize(int scale, int &width, int &height) const;
+
+private:
+    int _width = 0;
+    int _height = 0;
+    float _gameAspect = 0;
+    DisplayOptions _options;
+};
+
+} // namespace reluva

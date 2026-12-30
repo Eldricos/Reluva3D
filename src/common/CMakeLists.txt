@@ -38,6 +38,7 @@ add_library(reluva_common STATIC
     pe.cpp
     portmap.cpp
     riff.cpp
+    picture_layout.cpp
     settings.cpp
     setup_factory.cpp
     stb_image.cpp

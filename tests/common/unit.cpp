@@ -211,13 +211,25 @@ static void testConfig(const std::filesystem::path &tmp) {
     // As the frontend and engines read them: unset is Reluva's default.
     CHECK(settings::display({}) == DisplayOptions{});
     const DisplayOptions d = settings::display(c.settingsFor("foo"));
-    CHECK(!d.fullscreen && d.windowScale == DisplayOptions::kAutoScale && !d.integerScaling &&
-          d.pixels == DisplayOptions::Pixels::kSharp && d.fit == DisplayOptions::Fit::kLetterbox && !d.vsync);
+    CHECK(!d.fullscreen && d.windowScale == DisplayOptions::kAutoScale &&
+          d.integerScaling == DisplayOptions::Whole::kOff && d.pixels == DisplayOptions::Pixels::kSharp &&
+          d.fit == DisplayOptions::Fit::kLetterbox && !d.vsync);
     CHECK(settings::display({{settings::kWindowScale, "2"}, {settings::kIntegerScaling, "1"}}).windowScale == 2);
     CHECK(settings::display({{settings::kWindowScale, "8"}}).windowScale == 8);
     CHECK(settings::display({{settings::kFit, "stretch"}}).fit == DisplayOptions::Fit::kStretch);
     CHECK(settings::display({{settings::kFit, "fill"}}).fit == DisplayOptions::Fit::kFill);
     CHECK(settings::display({{settings::kFit, "zoom"}}).fit == DisplayOptions::Fit::kLetterbox);
+    CHECK(settings::display({{settings::kIntegerScaling, "1"}}).integerScaling == DisplayOptions::Whole::kBoth);
+    CHECK(settings::display({{settings::kIntegerScaling, "vertical"}}).integerScaling ==
+          DisplayOptions::Whole::kVertical);
+    CHECK(settings::display({{settings::kIntegerScaling, "0"}}).integerScaling == DisplayOptions::Whole::kOff);
+    CHECK(settings::display({{settings::kAspect, "auto"}}).aspect == DisplayOptions::Aspect::kAuto);
+    CHECK(settings::display({{settings::kAspect, "4:3"}}).aspect == DisplayOptions::Aspect::k4x3);
+    CHECK(settings::display({{settings::kAspect, "wide"}}).aspect == DisplayOptions::Aspect::kSquare);
+    CHECK(settings::display({{settings::kOverscan, "4"}}).overscan == 4);
+    CHECK(settings::display({{settings::kOverscan, "40"}}).overscan == 10);
+    CHECK(settings::display({{settings::kZoom, "150"}}).zoom == 150);
+    CHECK(settings::display({{settings::kZoom, "20"}}).zoom == 100);
     CHECK(settings::display({{settings::kPixels, "nearest"}}).pixels == DisplayOptions::Pixels::kNearest);
     CHECK(settings::display({{settings::kPixels, "smooth"}}).pixels == DisplayOptions::Pixels::kSmooth);
     CHECK(settings::display({{settings::kPixels, "1"}}).pixels == DisplayOptions::Pixels::kSharp);

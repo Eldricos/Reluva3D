@@ -235,7 +235,11 @@ constexpr const char *kFullscreen = "fullscreen";          // "1": start in full
 constexpr const char *kWindowScale = "window_scale";       // "" (default): leave the window as it is;
                                                            // "auto": 2x where it fits, else 1x; "1".."8"
 constexpr const char *kFit = "fit";                        // "letterbox" (default), "stretch", "fill"
-constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multiples only, with borders
+constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multiples only, with borders;
+                                                           // "vertical": whole multiples down only
+constexpr const char *kAspect = "aspect";                  // "square" (default), "auto", "4:3"
+constexpr const char *kOverscan = "overscan";              // "0" (default) to "10": percent cut off each edge
+constexpr const char *kZoom = "zoom";                      // "100" (default) to "400": percent
 constexpr const char *kPixels = "pixels";                  // "sharp" (default), "nearest", "smooth"
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.
 constexpr const char *kOldSmooth = "smooth";

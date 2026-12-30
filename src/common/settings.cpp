@@ -702,7 +702,18 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.fit = *v == "stretch" ? DisplayOptions::Fit::kStretch
                 : *v == "fill"  ? DisplayOptions::Fit::kFill
                                 : DisplayOptions::Fit::kLetterbox;
-    d.integerScaling = flag(s, kIntegerScaling, d.integerScaling);
+    if (const std::string *v = find(s, kIntegerScaling))
+        d.integerScaling = *v == "vertical"                  ? DisplayOptions::Whole::kVertical
+                           : flag(s, kIntegerScaling, false) ? DisplayOptions::Whole::kBoth
+                                                             : DisplayOptions::Whole::kOff;
+    if (const std::string *v = find(s, kAspect))
+        d.aspect = *v == "auto"  ? DisplayOptions::Aspect::kAuto
+                   : *v == "4:3" ? DisplayOptions::Aspect::k4x3
+                                 : DisplayOptions::Aspect::kSquare;
+    if (const std::string *v = find(s, kOverscan))
+        d.overscan = std::clamp(std::atoi(v->c_str()), 0, 10);
+    if (const std::string *v = find(s, kZoom))
+        d.zoom = std::clamp(std::atoi(v->c_str()), 100, 400);
     if (const std::string *v = find(s, kPixels))
         d.pixels = *v == "nearest"  ? DisplayOptions::Pixels::kNearest
                    : *v == "smooth" ? DisplayOptions::Pixels::kSmooth

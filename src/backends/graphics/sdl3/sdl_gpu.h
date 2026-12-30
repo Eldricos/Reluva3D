@@ -43,6 +43,8 @@ public:
      * presented (in the frame's coordinates): the backend's software cursor.
      */
     void setBeforePresent(std::function<void()> fn) { _beforePresent = std::move(fn); }
+    /** Draws the frame, or the overlay over it, into the window; unset, each fills it. */
+    void setDrawPicture(std::function<void(SDL_Texture *)> fn) { _drawPicture = std::move(fn); }
 
     // Re-present the last completed frame without advancing GPU simulation.
     void presentLastFrame();
@@ -191,6 +193,7 @@ private:
     SDL_Texture *_overlayFrame = nullptr;
     SDL_ScaleMode _scaleMode = SDL_SCALEMODE_PIXELART;
     std::function<void()> _beforePresent;
+    std::function<void(SDL_Texture *)> _drawPicture;
     bool _lastBrightened = false;
     SDL_Texture *_lastOverlay = nullptr; // shown over the last frame, if any
     bool _hasPresentedFrame = false;

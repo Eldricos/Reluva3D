@@ -60,15 +60,19 @@ Cursor fromSurface(const Surface &surface, const Color *palette, int transparent
 }
 
 Cursor scaled(const Cursor &c, float factor, bool smooth) {
-    if (c.empty() || !(factor > 0))
+    return scaled(c, factor, factor, smooth);
+}
+
+Cursor scaled(const Cursor &c, float across, float down, bool smooth) {
+    if (c.empty() || !(across > 0) || !(down > 0))
         return c;
     Cursor out;
-    out.w = std::max(1, int(std::lround(float(c.w) * factor)));
-    out.h = std::max(1, int(std::lround(float(c.h) * factor)));
+    out.w = std::max(1, int(std::lround(float(c.w) * across)));
+    out.h = std::max(1, int(std::lround(float(c.h) * down)));
     if (out.w == c.w && out.h == c.h)
         return c;
-    out.hotX = std::clamp(int(std::lround(float(c.hotX) * factor)), 0, out.w - 1);
-    out.hotY = std::clamp(int(std::lround(float(c.hotY) * factor)), 0, out.h - 1);
+    out.hotX = std::clamp(int(std::lround(float(c.hotX) * across)), 0, out.w - 1);
+    out.hotY = std::clamp(int(std::lround(float(c.hotY) * down)), 0, out.h - 1);
     out.rgba.assign(size_t(out.w) * size_t(out.h) * 4, 0);
     const float sx = float(c.w) / float(out.w);
     const float sy = float(c.h) / float(out.h);

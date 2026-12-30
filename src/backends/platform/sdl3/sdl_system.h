@@ -4,6 +4,7 @@
 #pragma once
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
+#include "backends/platform/sdl3/sdl_presenter.h"
 
 #include "common/system.h"
 #include "common/settings.h"
@@ -172,6 +173,7 @@ public:
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
+    void setDisplayAspect(float aspect) override;
     void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
     void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
     void setFrameLimitAllowed(bool allowed) override {
@@ -308,8 +310,10 @@ private:
 
     std::optional<Cursor> _cursor;    // the game's, as it gave it
     SDL_Cursor *_sdlCursor = nullptr; // it as the system's pointer
-    float _sdlCursorScale = 0;        // the scale _sdlCursor was made at
-    bool _softwareCursor = false;     // drawn by us instead (_cursorTexture)
+    // the scales _sdlCursor was made at, across and down
+    float _sdlCursorScaleX = 0;
+    float _sdlCursorScaleY = 0;
+    bool _softwareCursor = false; // drawn by us instead (_cursorTexture)
     SDL_Texture *_cursorTexture = nullptr;
     bool _cursorVisible = true; // setMouseCursorVisible
     bool _mouseInside = false;  // the mouse is over the window
@@ -339,6 +343,7 @@ private:
     unsigned _titleFps = 0;
     bool _fpsReady = false;
     DisplayOptions _display; // the game's; the launcher's are the defaults
+    SdlPresenter _presenter;
     // the window's size before a game resized it
     int _launcherW = 0;
     int _launcherH = 0;

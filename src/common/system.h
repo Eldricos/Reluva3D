@@ -31,6 +31,18 @@ struct DisplayOptions {
         kStretch,   ///< the whole window, its shape not kept
         kFill       ///< the whole window, its shape kept, its edges cut off
     };
+    /** Whole multiples of the picture's pixels, with borders (over fit). */
+    enum class Whole {
+        kOff,     ///< any size
+        kBoth,    ///< a whole multiple across and down, the nearest to its shape
+        kVertical ///< a whole multiple down, across any to keep its shape
+    };
+    /** The shape it's shown at. */
+    enum class Aspect {
+        kSquare, ///< square pixels
+        kAuto,   ///< as the game says (System::setDisplayAspect), else 4:3 for the modes a tube showed so, else square
+        k4x3     ///< 4:3, whatever its size
+    };
     /** How its pixels are drawn when it's scaled. */
     enum class Pixels {
         kSharp,   ///< each as wide as the next at any scale, their edges blended
@@ -46,7 +58,10 @@ struct DisplayOptions {
     int windowScale = 0;                       // the window as a multiple of the game's size; 0: as it is;
                                                // kAutoScale: 2 where it fits, else 1
     Fit fit = Fit::kLetterbox;
-    bool integerScaling = false; // whole multiples only, with borders
+    Whole integerScaling = Whole::kOff;
+    Aspect aspect = Aspect::kSquare;
+    int overscan = 0; // percent of the picture cut off at each edge, 0 to 10
+    int zoom = 100;   // percent of the fitted size, 100 to 400, about the centre
     Pixels pixels = Pixels::kSharp;
     bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
     bool titleLanguage = false;
@@ -86,6 +101,13 @@ public:
     virtual void updateScreen(const Surface &surface) = 0;
     /** The window's title. */
     virtual void setWindowTitle(const std::string &title) = 0;
+    /**
+     * The shape the game's picture was made to be seen at, across over
+     * down (4/3.0f for a 4:3 screen); 0: none said. The player's aspect
+     * setting uses it when it's auto. Kept until it's said again or the
+     * game ends.
+     */
+    virtual void setDisplayAspect(float aspect) { (void)aspect; }
 
     // 3D graphics (optional).
 

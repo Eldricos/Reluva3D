@@ -1244,9 +1244,15 @@ void SdlGpuRenderer::presentLastFrame() {
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
     if (_hasPresentedFrame) {
-        SDL_RenderTexture(_renderer, _lastBrightened ? _gammaView : _colorView, nullptr, nullptr);
+        auto draw = [this](SDL_Texture *t) {
+            if (_drawPicture)
+                _drawPicture(t);
+            else
+                SDL_RenderTexture(_renderer, t, nullptr, nullptr);
+        };
+        draw(_lastBrightened ? _gammaView : _colorView);
         if (_lastOverlay)
-            SDL_RenderTexture(_renderer, _lastOverlay, nullptr, nullptr);
+            draw(_lastOverlay);
     }
     if (_beforePresent)
         _beforePresent();

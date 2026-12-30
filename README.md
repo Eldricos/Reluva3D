@@ -297,7 +297,10 @@ changes. The settings every engine has:
 | Start in | a window, full screen | a window |
 | Window size | as it is, 2x where it fits, 1x to 8x the game's picture | as it is |
 | Fit | letterbox, stretch (its shape not kept), fill (its edges cut off) | letterbox |
-| Scaling | any size, whole multiples only (over Fit) | any size |
+| Scaling | any size, whole multiples only (over Fit), whole multiples down only | any size |
+| Aspect | square pixels; auto (4:3 for the modes a 4:3 monitor filled, such as 320x200, or the game's own); 4:3 | square pixels |
+| Overscan | none, 2% to 10% cut off each edge | none |
+| Zoom | none, 110% to 200% about the centre | none |
 | Pixels | sharp, nearest, smoothed: 2D and 3D pictures alike | sharp |
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |

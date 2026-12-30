@@ -72,7 +72,29 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Whole multiples keep every pixel sharp, with black borders.\n"
                      "They only show where the picture is scaled by an uneven amount (most full screens).",
                      true,
-                     {{"0", "Any Size"}, {"1", "Whole Multiples Only"}}});
+                     {{"0", "Any Size"}, {"1", "Whole Multiples Only"}, {"vertical", "Whole Multiples Down Only"}}});
+        v.push_back({settings::kAspect,
+                     "Aspect",
+                     "The picture's shape. Auto shows the modes a 4:3 monitor filled (320x200, 640x350, 640x400 "
+                     "and the like) at 4:3, as they were seen, and others with square pixels; 4:3 shows any "
+                     "picture at 4:3.",
+                     true,
+                     {{"square", "Square Pixels"}, {"auto", "Auto"}, {"4:3", "4:3"}}});
+        v.push_back({settings::kOverscan,
+                     "Overscan",
+                     "Cut off the picture's edges, as a monitor's bezel hid them.",
+                     true,
+                     {{"0", "None"},
+                      {"2", "2% Each Edge"},
+                      {"4", "4% Each Edge"},
+                      {"6", "6% Each Edge"},
+                      {"8", "8% Each Edge"},
+                      {"10", "10% Each Edge"}}});
+        v.push_back({settings::kZoom,
+                     "Zoom",
+                     "Enlarge the picture about its centre, its edges cut off.",
+                     true,
+                     {{"100", "None"}, {"110", "110%"}, {"125", "125%"}, {"150", "150%"}, {"200", "200%"}}});
         v.push_back({settings::kPixels,
                      "Pixels",
                      "How the picture's pixels look when it's scaled by an uneven amount. Sharp keeps each as wide "

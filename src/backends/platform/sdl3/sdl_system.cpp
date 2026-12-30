@@ -197,6 +197,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         return err;
     _framePacer.reset();
     _renderer3d = std::move(r);
+    _renderer3d->setDrawPicture([this](SDL_Texture *t) { _presenter.draw(_renderer, t); });
     _renderer3d->setBeforePresent([this] {
         if (_focusPaused)
             drawFocusOverlay();
@@ -272,6 +273,7 @@ void SdlSystem::resetForLauncher() {
     if (!(_display == DisplayOptions{}))
         SDL_SetRenderVSync(_renderer, 1);
     _display = DisplayOptions{};
+    _presenter = SdlPresenter{};
     if (_launcherW > 0) {
         SDL_SetWindowSize(_window, _launcherW, _launcherH);
         _launcherW = _launcherH = 0;
@@ -308,45 +310,48 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
 }
 
 void SdlSystem::applyPresentation(int width, int height) {
-    // The window as a multiple of the game's size, when asked and it fits
-    // on the screen (not in full screen, nor when the player maximised it).
+    _presenter.setPicture(width, height);
+    _presenter.setOptions(_display);
+    // The window as a multiple of the game's size, at its shape, when asked
+    // and it fits on the screen (not in full screen, nor when the player
+    // maximised it).
     const Uint64 flags = SDL_GetWindowFlags(_window);
     if (_display.windowScale != 0 && !(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) {
         SDL_Rect usable{};
         if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(_window), &usable)) {
-            int scale = _display.windowScale;
-            if (scale == DisplayOptions::kAutoScale)
-                scale = 2 * width <= usable.w && 2 * height <= usable.h ? 2 : 1;
-            while (scale > 1 && (scale * width > usable.w || scale * height > usable.h))
-                --scale;
+            int scale = _display.windowScale == DisplayOptions::kAutoScale ? 2 : _display.windowScale;
+            int wantW = 0;
+            int wantH = 0;
+            _presenter.windowSize(scale, wantW, wantH);
+            while (scale > 1 && (wantW > usable.w || wantH > usable.h))
+                _presenter.windowSize(--scale, wantW, wantH);
             int w = 0;
             int h = 0;
             SDL_GetWindowSize(_window, &w, &h);
-            if (w != scale * width || h != scale * height) {
+            if (wantW > 0 && (w != wantW || h != wantH)) {
                 if (_launcherW == 0) {
                     _launcherW = w;
                     _launcherH = h;
                 }
-                SDL_SetWindowSize(_window, scale * width, scale * height);
+                SDL_SetWindowSize(_window, wantW, wantH);
                 SDL_SyncWindow(_window);
             }
         }
     }
-    // Scale the frame into the window as the player chose, and map mouse
-    // coordinates back into its pixels.
-    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_LETTERBOX;
-    if (_display.integerScaling)
-        mode = SDL_LOGICAL_PRESENTATION_INTEGER_SCALE;
-    else if (_display.fit == DisplayOptions::Fit::kStretch)
-        mode = SDL_LOGICAL_PRESENTATION_STRETCH;
-    else if (_display.fit == DisplayOptions::Fit::kFill)
-        mode = SDL_LOGICAL_PRESENTATION_OVERSCAN;
-    SDL_SetRenderLogicalPresentation(_renderer, width, height, mode);
+    // The presenter scales the picture and maps the mouse, not SDL.
+    SDL_SetRenderLogicalPresentation(_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     refreshCursor();
+}
+
+void SdlSystem::setDisplayAspect(float aspect) {
+    _presenter.setGameAspect(aspect);
+    if (_presenter.active())
+        applyPresentation(_presenter.width(), _presenter.height());
 }
 
 void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
+    _presenter.setOptions(options);
     _framePacer.reset();
     refreshMouseConfinement();
     if (_renderer)
@@ -380,7 +385,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
 
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
-    SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+    _presenter.draw(_renderer, _gameTexture);
     drawSoftwareCursor();
     captureRequestedFrame();
     recordPresentedFrame();
@@ -543,7 +548,7 @@ void SdlSystem::presentPausedFrame() {
     SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
     SDL_RenderClear(_renderer);
     if (_gameTexture && _focusScreen != FocusPauseScreen::kBlack)
-        SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+        _presenter.draw(_renderer, _gameTexture);
     drawFocusOverlay();
     SDL_RenderPresent(_renderer);
 }
@@ -854,8 +859,10 @@ bool SdlSystem::pollEvent(Event &out) {
             if (window && window != _window)
                 continue;
         }
-        if (_renderer)
+        if (_renderer) {
             SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
+            _presenter.mapEvent(_renderer, ev);
+        }
         out = Event{};
         // FocusLost is a release boundary for engines. Do not forward
         // gameplay input queued while unfocused, even without auto-pause.
@@ -935,7 +942,7 @@ bool SdlSystem::pollEvent(Event &out) {
                 SDL_GetTicks() - _lastPresent >= 8) {
                 SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
                 SDL_RenderClear(_renderer);
-                SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+                _presenter.draw(_renderer, _gameTexture);
                 drawSoftwareCursor();
                 SDL_RenderPresent(_renderer);
                 _lastPresent = SDL_GetTicks();
@@ -1128,7 +1135,7 @@ void SdlSystem::setMouseCursor(const Cursor *cursor) {
         return; // games often set the same one again
     _cursor = *cursor;
     // A new picture: made again, whatever the scale.
-    _sdlCursorScale = 0;
+    _sdlCursorScaleX = _sdlCursorScaleY = 0;
     if (_cursorTexture) {
         SDL_DestroyTexture(_cursorTexture);
         _cursorTexture = nullptr;
@@ -1142,7 +1149,7 @@ void SdlSystem::releaseCursor() {
         SDL_DestroyCursor(_sdlCursor);
         _sdlCursor = nullptr;
     }
-    _sdlCursorScale = 0;
+    _sdlCursorScaleX = _sdlCursorScaleY = 0;
     if (_cursorTexture) {
         SDL_DestroyTexture(_cursorTexture);
         _cursorTexture = nullptr;
@@ -1156,33 +1163,27 @@ void SdlSystem::refreshCursor() {
     // How many of the window's pixels a game pixel takes now, and how many
     // of its points (the system's pointer is sized in points; a second
     // picture gives it the pixels on high-density screens).
-    int lw = 0;
-    int lh = 0;
-    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-    SDL_GetRenderLogicalPresentation(_renderer, &lw, &lh, &mode);
-    float pixelScale = 1;
-    SDL_FRect rect{};
-    if (lw > 0 && SDL_GetRenderLogicalPresentationRect(_renderer, &rect) && rect.w > 0)
-        pixelScale = rect.w / float(lw);
+    const PictureLayout layout = _presenter.layout(_renderer);
+    const float scaleX = layout.scaleX();
+    const float scaleY = layout.scaleY();
     float density = SDL_GetWindowPixelDensity(_window);
     if (!(density > 0))
         density = 1;
-    const float pointScale = pixelScale / density;
 
     // RELUVA_SOFTWARE_CURSOR=1 draws it ourselves, to try that path.
     const char *forced = SDL_getenv("RELUVA_SOFTWARE_CURSOR");
     const bool software = forced && *forced && std::strcmp(forced, "0") != 0;
     if (!software) {
-        if (_sdlCursor && _sdlCursorScale == pixelScale)
+        if (_sdlCursor && _sdlCursorScaleX == scaleX && _sdlCursorScaleY == scaleY)
             return;
         const bool smooth = _display.pixels == DisplayOptions::Pixels::kSmooth;
-        const Cursor points = cursor::scaled(*_cursor, pointScale, smooth);
+        const Cursor points = cursor::scaled(*_cursor, scaleX / density, scaleY / density, smooth);
         SDL_Surface *surface = SDL_CreateSurfaceFrom(points.w, points.h, SDL_PIXELFORMAT_RGBA32,
                                                      const_cast<uint8_t *>(points.rgba.data()), points.w * 4);
         Cursor pixels;
         SDL_Surface *dense = nullptr;
         if (surface && density != 1) {
-            pixels = cursor::scaled(*_cursor, pixelScale, smooth);
+            pixels = cursor::scaled(*_cursor, scaleX, scaleY, smooth);
             dense = SDL_CreateSurfaceFrom(pixels.w, pixels.h, SDL_PIXELFORMAT_RGBA32, pixels.rgba.data(), pixels.w * 4);
             if (dense)
                 SDL_AddSurfaceAlternateImage(surface, dense);
@@ -1197,7 +1198,8 @@ void SdlSystem::refreshCursor() {
             if (_sdlCursor)
                 SDL_DestroyCursor(_sdlCursor);
             _sdlCursor = made;
-            _sdlCursorScale = pixelScale;
+            _sdlCursorScaleX = scaleX;
+            _sdlCursorScaleY = scaleY;
             if (_cursorTexture) {
                 SDL_DestroyTexture(_cursorTexture);
                 _cursorTexture = nullptr;
@@ -1213,7 +1215,7 @@ void SdlSystem::refreshCursor() {
         SDL_SetCursor(SDL_GetDefaultCursor());
         SDL_DestroyCursor(_sdlCursor);
         _sdlCursor = nullptr;
-        _sdlCursorScale = 0;
+        _sdlCursorScaleX = _sdlCursorScaleY = 0;
     }
     if (!_cursorTexture) {
         _cursorTexture =
@@ -1234,8 +1236,12 @@ void SdlSystem::refreshCursor() {
 void SdlSystem::drawSoftwareCursor() {
     if (!_softwareCursor || !_cursorTexture || !_cursor || !_cursorVisible || !_mouseInside || _relativeMouse)
         return;
-    const SDL_FRect dst{std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY),
-                        float(_cursor->w), float(_cursor->h)};
+    // On the picture's whole pixels, scaled with it.
+    const PictureLayout layout = _presenter.layout(_renderer);
+    float x = 0;
+    float y = 0;
+    layout.toWindow(std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY), x, y);
+    const SDL_FRect dst{x, y, float(_cursor->w) * layout.scaleX(), float(_cursor->h) * layout.scaleY()};
     SDL_RenderTexture(_renderer, _cursorTexture, nullptr, &dst);
 }
 
