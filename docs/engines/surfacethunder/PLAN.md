@@ -19,13 +19,21 @@ Each phase ends with something that runs, is tested and is committed.
    game, so it runs with no CD ([systems/game-files.md](systems/game-files.md)).
    The shared cabinet reader learnt InstallShield 5's layout for it
    ([installshield.md](../../common/installshield.md#version-5)).
-3. **Readers and the data viewer** (started): the `MGFs` archives every
-   data file is kept in and `reluva-tool` commands to list and take them
-   apart are done ([formats/mgf.md](formats/mgf.md)). Pages in
-   `formats/` for each kind of file, and viewer pages for its pictures,
-   sounds, music, text and movies, wait until after the spike: the
-   hosted game reads its own files, so they're for checking and
-   modding, not for running it.
+3. **Readers and the data viewer** (mostly done): the `MGFs` archives
+   every data file is kept in and `reluva-tool` commands to list and
+   take them apart ([formats/mgf.md](formats/mgf.md)); readers and
+   pages for the pictures and their compression
+   ([formats/mgp.md](formats/mgp.md)), the sprites
+   ([formats/mgs.md](formats/mgs.md)), the fonts
+   ([formats/mgfont.md](formats/mgfont.md)), the text
+   ([formats/mgtext.md](formats/mgtext.md)) and the sounds and music
+   ([formats/mgsnd.md](formats/mgsnd.md)); and a data viewer with pages
+   for those and for the movies and the files kept as text. The
+   game-files test's `readers` step reads every such file. Left: the
+   `.npf` models, the `.gmb` maps, the `.mgTile` terrain, what the
+   `.m2d` files hold, and the two `.slg` scripts, which are laid out
+   unlike the `.gle` ones. The hosted game reads its own files, so
+   these are for checking and modding, not for running it.
 4. **A hosted spike** (the gate passed, December 2026): `Battleship2.exe`
    and the game's own `binkw32.dll` run in the x86 interpreter, in the
    game's own software render mode, which needs DirectDraw but not
