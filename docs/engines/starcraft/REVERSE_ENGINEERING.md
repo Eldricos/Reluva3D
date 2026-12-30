@@ -52,6 +52,8 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool starcraft files` | Lists a folder's files and their sizes |
 | `reluva-tool starcraft play` | Plays the game with no window, from a script of keys and clicks, and saves its pictures and sound; `-set` gives it a setting, such as a binding |
+| `reluva-tool starcraft check` | Reads every file in the archives, with a checksum of each |
+| `reluva-tool starcraft check-play` | Plays the game along a set route, the same every time, for [the game-files test](TESTING.md#the-game-files-test) |
 | `reluva-tool starcraft list` | Lists the archives' named files, or one archive's or map's |
 | `reluva-tool starcraft extract` | Copies a file out of an archive |
 | `reluva-tool starcraft picture` | Writes a `.pcx`, or a `.grp`'s frames, as a PNG |

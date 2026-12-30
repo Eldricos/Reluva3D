@@ -1,0 +1,8 @@
+controls: 93f7052c6e24af8d
+at: main menu
+at: new player
+at: campaigns
+at: first mission, keys are commands
+at: Enter, which isn't a message now, keys are commands
+at: lost
+at: Enter in the box

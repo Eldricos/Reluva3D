@@ -1,0 +1,8 @@
+protoss: afcd5c1368a46d30
+at: main menu
+at: new player
+at: campaigns
+at: Protoss 1, keys are commands
+at: Protoss 1 won
+at: Protoss 1's scores
+at: Protoss 2, keys are commands

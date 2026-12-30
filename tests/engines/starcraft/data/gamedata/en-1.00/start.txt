@@ -1,0 +1,13 @@
+start: 6319ea83fb49d8ad
+at: main menu
+at: new player
+at: campaigns
+at: campaign's text
+at: first mission, keys are commands
+at: ten seconds later, keys are commands
+at: game menu
+at: after the menu, keys are commands
+at: saving
+at: saved, keys are commands
+at: loading
+at: loaded, keys are commands

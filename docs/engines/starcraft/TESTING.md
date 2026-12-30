@@ -25,13 +25,50 @@ against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-Not yet.
+```sh
+RELUVA_STARCRAFT=/path/to/starcraft ctest --test-dir build -j4 -R '^starcraft\.gamedata' --output-on-failure
+```
+
+The folder is one the launcher's import made, with the CDs' files in it.
+Without the variable, the launcher's entry for the game is used. Each step
+takes a minute or so, `expansion` three.
+
+| Step | What it runs |
+|---|---|
+| `release` | What the game is (`reluva-tool detect`) |
+| `files` | Every named file in the archives read, a language at a time, and by Reluva's reader where its kind has one; every tile of the five tilesets drawn (`starcraft check`) |
+| `start` | A new player, the Terran campaign's text and its first mission: ten seconds of it, the game's menu, a save, and the save loaded |
+| `terran`, `zerg`, `protoss` | Each campaign's first mission won with the game's own cheat, its scores, and the second mission begun |
+| `expansion` | The same for Brood War's three; without Brood War, that it isn't installed |
+| `controls` | *Send Message* moved off Enter: Enter does nothing in play, and closes the box that tells of a defeat |
+| `network` | Two copies in a game by the local network; cut off for eight seconds, both wait and their keys are the box's; then they go on |
+
+The steps after `files` are the routes of `reluva-tool starcraft
+check-play`. The game's clock follows the instructions it runs, its date is
+fixed, and it's held at each step of the route, so every run is the same and
+a slow or busy machine changes nothing. The two copies take turns, joined in
+memory, with no network used.
+
+The install isn't written to. The game runs from a folder of links to its
+files, without the maps, players and saves in it, so those don't change the
+result; and the files with data from the CD key aren't read by `files`.
+
+A route's record has a checksum of all it printed, with one of the picture
+at each place, and the names of the places. If the places are the same and
+the checksum isn't, the game went the same way and looked different: compare
+`build/gamedata/starcraft/<step>/pictures` with `pictures.previous`. A change
+to the emulator's count of instructions moves the clock, and so changes the
+pictures too, with nothing broken. The pictures are the game's own, and stay
+out of the repository.
+
+The records, in `tests/engines/starcraft/data/gamedata/<release>/`, were made
+on Linux: `en-1.05` and `en-1.00`, and with Brood War `broodwar-en-1.05` and
+`broodwar-en-1.04`.
 
 ### What the automated checks don't cover
 
-That the releases are recognised, and that they run: both need the game's
-own files (`reluva-tool detect <game folder>`, `reluva-tool starcraft
-play`).
+Sound: the routes play without it. A real network, a controller, and the
+launcher's window. A mission played to its end without a cheat.
 
 ## A playthrough by hand
 

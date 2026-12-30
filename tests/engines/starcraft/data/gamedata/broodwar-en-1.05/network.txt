@@ -1,0 +1,11 @@
+network: 27e16eb672946570
+at: game made, the host
+at: game made, the guest
+at: joined, the host
+at: joined, the guest
+at: playing, the host, keys are commands
+at: playing, the guest, keys are commands
+at: cut off, the host
+at: cut off, the guest
+at: together again, the host, keys are commands
+at: together again, the guest, keys are commands

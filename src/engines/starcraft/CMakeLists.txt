@@ -20,9 +20,11 @@ reluva_add_engine(starcraft
 # Its reluva-tool commands (reluva-tool help starcraft lists them).
 reluva_add_engine_tools(starcraft
     SOURCES
+        tools/check.cpp
         tools/data.cpp
         tools/files.cpp
-        tools/play.cpp)
+        tools/play.cpp
+        tools/stepped_game.cpp)
 
 # Its tests (tests/engines/starcraft/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -38,10 +40,11 @@ reluva_add_engine_tests(starcraft
     TOPICS
         unit.controls unit.detection unit.formats unit.host engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(starcraft
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files
+# (tests/engines/starcraft/gamedata.cmake): RELUVA_STARCRAFT=<the game's
+# folder> ctest -L gamedata. See docs/DEVELOPMENT.md (Engine tests).
+reluva_add_gamedata_test(starcraft
+    GAME starcraft
+    ENV RELUVA_STARCRAFT
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files start terran zerg protoss expansion controls network)

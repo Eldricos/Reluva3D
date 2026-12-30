@@ -1,0 +1,8 @@
+terran: c8268044f1f7ea97
+at: main menu
+at: new player
+at: campaigns
+at: Terran 1, keys are commands
+at: Terran 1 won
+at: Terran 1's scores
+at: Terran 2, keys are commands

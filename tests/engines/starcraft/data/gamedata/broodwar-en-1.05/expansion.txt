@@ -1,0 +1,22 @@
+expansion: 46f393fd65df56a2
+at: main menu
+at: new player
+at: campaigns
+at: Brood War protoss 1, keys are commands
+at: Brood War protoss 1 won
+at: Brood War protoss 1's scores
+at: Brood War protoss 2, keys are commands
+at: main menu
+at: new player
+at: campaigns
+at: Brood War terran 1, keys are commands
+at: Brood War terran 1 won
+at: Brood War terran 1's scores
+at: Brood War terran 2, keys are commands
+at: main menu
+at: new player
+at: campaigns
+at: Brood War zerg 1, keys are commands
+at: Brood War zerg 1 won
+at: Brood War zerg 1's scores
+at: Brood War zerg 2, keys are commands

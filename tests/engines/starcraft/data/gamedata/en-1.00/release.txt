@@ -1,0 +1,1 @@
+release: StarCraft (English, 1.00) (en, windows)
