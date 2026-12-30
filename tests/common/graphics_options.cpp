@@ -73,11 +73,19 @@ void testSupersampling() {
     CHECK(k("9") == 4);
 }
 
+void testEdgeSmoothing() {
+    CHECK(!settings::graphics({}).edgeSmoothing);
+    CHECK(settings::graphics({{settings::kEdgeSmoothing, "morphological"}}).edgeSmoothing);
+    CHECK(!settings::graphics({{settings::kEdgeSmoothing, ""}}).edgeSmoothing);
+    CHECK(!settings::graphics({{settings::kEdgeSmoothing, "smaa"}}).edgeSmoothing);
+}
+
 static const test::Suite kSuite("common.unit.graphics_options",
                                 {{"unset", [](const std::filesystem::path &) { testUnset(); }},
                                  {"samples", [](const std::filesystem::path &) { testSamples(); }},
                                  {"textures", [](const std::filesystem::path &) { testTextures(); }},
                                  {"render scale", [](const std::filesystem::path &) { testRenderScale(); }},
-                                 {"supersampling", [](const std::filesystem::path &) { testSupersampling(); }}});
+                                 {"supersampling", [](const std::filesystem::path &) { testSupersampling(); }},
+                                 {"edge smoothing", [](const std::filesystem::path &) { testEdgeSmoothing(); }}});
 
 } // namespace

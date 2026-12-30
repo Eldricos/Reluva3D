@@ -4,6 +4,7 @@
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/graphics/sdl3/sdl_shader.h"
 #include "backends/graphics/sdl3/shaders/compiled.h"
+#include "backends/graphics/sdl3/shaders/smooth.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -139,6 +140,17 @@ SdlGpuRenderer::~SdlGpuRenderer() {
         SDL_ReleaseGPUShader(_device, _vertexShader);
     if (_fragmentShader)
         SDL_ReleaseGPUShader(_device, _fragmentShader);
+    for (SDL_GPUGraphicsPipeline *p : _smoothPipelines)
+        if (p)
+            SDL_ReleaseGPUGraphicsPipeline(_device, p);
+    for (SDL_GPUShader *s : _smoothShaders)
+        if (s)
+            SDL_ReleaseGPUShader(_device, s);
+    if (_smoothVertex)
+        SDL_ReleaseGPUShader(_device, _smoothVertex);
+    for (SDL_GPUTexture *t : {_edges, _weights})
+        if (t)
+            SDL_ReleaseGPUTexture(_device, t);
     if (_overlay)
         SDL_DestroyTexture(_overlay);
     if (_picture)
@@ -313,7 +325,7 @@ void SdlGpuRenderer::setScaleMode(SDL_ScaleMode mode) {
 // _frameW x _frameH, and the renderer's views of them. Those of an
 // earlier size are released once the GPU is done with them.
 bool SdlGpuRenderer::makeFrameTargets() {
-    for (SDL_GPUTexture **t : {&_color, &_depth, &_gammaFrame})
+    for (SDL_GPUTexture **t : {&_color, &_depth, &_gammaFrame, &_edges, &_weights})
         if (*t) {
             SDL_ReleaseGPUTexture(_device, *t);
             *t = nullptr;
@@ -1256,6 +1268,106 @@ void SdlGpuRenderer::capture(SDL_GPUTexture *frame) {
     SDL_ReleaseGPUTransferBuffer(_device, buffer);
 }
 
+bool SdlGpuRenderer::makeSmoothing() {
+    if (_smoothingFailed)
+        return false;
+    if (!_smoothPipelines[2]) {
+        const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(_device);
+        auto shader = [&](SDL_GPUShaderStage stage, const uint8_t *spirv, size_t spirvSize, const char *msl,
+                          uint32_t samplers, uint32_t uniforms) -> SDL_GPUShader * {
+            const GpuShaderCode code = gpuShaderCode(formats, spirv, spirvSize, msl);
+            if (code.format == SDL_GPU_SHADERFORMAT_INVALID)
+                return nullptr;
+            SDL_GPUShaderCreateInfo info{};
+            info.stage = stage;
+            info.num_samplers = samplers;
+            info.num_uniform_buffers = uniforms;
+            info.format = code.format;
+            info.code = code.code;
+            info.code_size = code.size;
+            info.entrypoint = code.entrypoint;
+            return SDL_CreateGPUShader(_device, &info);
+        };
+        _smoothVertex = shader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kSmoothVertexSpirv,
+                               sizeof(shaders::kSmoothVertexSpirv), shaders::kSmoothVertexMsl, 0, 0);
+        _smoothShaders[0] = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kEdgesFragmentSpirv,
+                                   sizeof(shaders::kEdgesFragmentSpirv), shaders::kEdgesFragmentMsl, 1, 0);
+        _smoothShaders[1] = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kWeightsFragmentSpirv,
+                                   sizeof(shaders::kWeightsFragmentSpirv), shaders::kWeightsFragmentMsl, 1, 0);
+        _smoothShaders[2] = shader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kSmoothFragmentSpirv,
+                                   sizeof(shaders::kSmoothFragmentSpirv), shaders::kSmoothFragmentMsl, 2, 1);
+        for (int i = 0; i < 3 && _smoothVertex; ++i) {
+            if (!_smoothShaders[i])
+                break;
+            SDL_GPUColorTargetDescription target{};
+            target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            SDL_GPUGraphicsPipelineCreateInfo info{};
+            info.vertex_shader = _smoothVertex;
+            info.fragment_shader = _smoothShaders[i];
+            info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+            info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+            info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+            info.target_info.color_target_descriptions = &target;
+            info.target_info.num_color_targets = 1;
+            _smoothPipelines[i] = SDL_CreateGPUGraphicsPipeline(_device, &info);
+        }
+        if (!_smoothPipelines[2]) {
+            SDL_Log("Graphics: edge smoothing couldn't be made: %s", SDL_GetError());
+            _smoothingFailed = true;
+            return false;
+        }
+    }
+    if (!_edges || !_weights) {
+        SDL_GPUTextureCreateInfo ci{};
+        ci.type = SDL_GPU_TEXTURETYPE_2D;
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ci.width = uint32_t(_frameW);
+        ci.height = uint32_t(_frameH);
+        ci.layer_count_or_depth = 1;
+        ci.num_levels = 1;
+        for (SDL_GPUTexture **t : {&_edges, &_weights})
+            if (!*t)
+                *t = SDL_CreateGPUTexture(_device, &ci);
+        if (!_edges || !_weights)
+            return false;
+    }
+    return true;
+}
+
+bool SdlGpuRenderer::smoothEdges() {
+    if (!makeSmoothing())
+        return false;
+    // Read by whole pixels, so the nearest texel, clamped (clamp | nearest).
+    SDL_GPUSampler *nearest = _samplers[1 | 4];
+    struct Pass {
+        SDL_GPUTexture *into;
+        SDL_GPUTexture *from[2];
+    };
+    const Pass passes[3] = {
+        {_edges, {_color, nullptr}}, {_weights, {_edges, nullptr}}, {_gammaFrame, {_color, _weights}}};
+    for (int i = 0; i < 3; ++i) {
+        SDL_GPUColorTargetInfo color{};
+        color.texture = passes[i].into;
+        color.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        color.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(_cmd, &color, 1, nullptr);
+        if (!pass)
+            return false;
+        SDL_BindGPUGraphicsPipeline(pass, _smoothPipelines[i]);
+        SDL_GPUTextureSamplerBinding bound[2] = {{passes[i].from[0], nearest}, {passes[i].from[1], nearest}};
+        SDL_BindGPUFragmentSamplers(pass, 0, bound, passes[i].from[1] ? 2 : 1);
+        if (i == 2) {
+            const float params[4] = {1.0f / _gamma, 0, 0, 0};
+            SDL_PushGPUFragmentUniformData(_cmd, 0, params, sizeof(params));
+        }
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        SDL_EndGPURenderPass(pass);
+    }
+    return true;
+}
+
 void SdlGpuRenderer::endFrame(const Surface *overlay) {
     flush();
     _stencilMode = StencilMode::kNone; // the brightness pass draws everything
@@ -1264,8 +1376,11 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
         SDL_EndGPURenderPass(_pass);
         _pass = nullptr;
     }
+    // Edge smoothing, before the overlay goes over the frame: the frame
+    // through it, and the brightness curve with it, into the second one.
+    const bool smoothed = _cmd && _player.edgeSmoothing && smoothEdges();
     // Brightness: the frame drawn into the second one through its curve.
-    const bool brighten = _cmd && _gamma != 1;
+    const bool brighten = _cmd && !smoothed && _gamma != 1;
     if (brighten) {
         SDL_GPUColorTargetInfo color{};
         color.texture = _gammaFrame;
@@ -1294,7 +1409,7 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
     }
     // Submitted before the renderer's own commands, which then sample it.
     if (_cmd && _captureWanted)
-        capture(brighten ? _gammaFrame : _color); // waits for it
+        capture(brighten || smoothed ? _gammaFrame : _color); // waits for it
     else if (_cmd) {
         SDL_GPUFence *&fence = _frameFences[_frameIndex % kFramesInFlight];
         waitAndRelease(_device, fence); // (none: beginFrame took it)
@@ -1303,11 +1418,11 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
     ++_frameIndex;
     _cmd = nullptr;
     _captureWanted = false;
-    _lastBrightened = brighten;
+    _lastBrightened = brighten || smoothed;
     _lastOverlay = overlay && overlay->w > 0 && overlay->h > 0 && overlay->format == PixelFormat::kRGBA32
                        ? showOverlay(*overlay)
                        : nullptr;
-    _lastComposed = _lastOverlay && compose(brighten ? _gammaView : _colorView, _lastOverlay);
+    _lastComposed = _lastOverlay && compose(_lastBrightened ? _gammaView : _colorView, _lastOverlay);
     _hasPresentedFrame = true;
     presentLastFrame();
     if (_afterPresent)

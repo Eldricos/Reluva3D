@@ -45,6 +45,14 @@ std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilit
                         "graphics card has, at most these. As the Game: as many as its own settings ask for.",
                         true,
                         {{"", "As the Game"}, {"off", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}}});
+    if (capabilities.multisampling)
+        rows.push_back({settings::kEdgeSmoothing,
+                        "Edge Smoothing",
+                        "The edges of the 3D's polygons smoothed after the picture is drawn, by the shapes their "
+                        "steps make, before the 2D over it: cheaper than anti-aliasing, and it reaches edges inside "
+                        "textures too. Straight edges and boxes stay sharp.",
+                        true,
+                        {{"", "Off"}, {"morphological", "Morphological"}}});
     if (capabilities.supersampling)
         rows.push_back({settings::kSupersampling,
                         "Supersampling",

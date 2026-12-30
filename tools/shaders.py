@@ -65,6 +65,9 @@ COMPUTE_BUFFERS = ("constant Params&", "const device Batch&", "const device TexM
 HEADERS = (
     Header("src/backends/graphics/sdl3/shaders/compiled.h", "reluva::shaders",
            (("draw.vert", "kDrawVertex"), ("draw.frag", "kDrawFragment"))),
+    Header("src/backends/graphics/sdl3/shaders/smooth.h", "reluva::shaders",
+           (("smooth.vert", "kSmoothVertex"), ("edges.frag", "kEdgesFragment"), ("weights.frag", "kWeightsFragment"),
+            ("smooth.frag", "kSmoothFragment"))),
     Header("src/backends/platform/sdl3/shaders/post.h", "reluva::shaders", (("post.frag", "kPostFragment"), ("blur.frag", "kBlurFragment"), ("source.frag", "kSourceFragment"))),
     Header("src/graphics/glide/shaders/glide_kernels.h", "reluva::glide::shaders",
            (("rasterize.comp", "kRasterize"),), COMPUTE_BUFFERS),

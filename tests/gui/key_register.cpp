@@ -102,10 +102,10 @@ void testGraphicsPage() {
                 test::fail(game + ": its default render scale isn't as its own row had it");
         }
     CHECK(launcher_parts::graphicsSettings({}).empty());
-    CHECK(launcher_parts::graphicsSettings({true, false}).size() == 1);
-    CHECK(launcher_parts::graphicsSettings({true, true}).size() == 4);
-    CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 5);
-    CHECK(launcher_parts::graphicsSettings({true, true, true, 1, true}).size() == 6);
+    CHECK(launcher_parts::graphicsSettings({true, false}).size() == 2);
+    CHECK(launcher_parts::graphicsSettings({true, true}).size() == 5);
+    CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 6);
+    CHECK(launcher_parts::graphicsSettings({true, true, true, 1, true}).size() == 7);
     GraphicsCapabilities detailOnly;
     detailOnly.textureDetail = true;
     const auto detailRows = launcher_parts::graphicsSettings(detailOnly);

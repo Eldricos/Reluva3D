@@ -200,8 +200,10 @@ int main(int argc, char **argv) {
         // The Graphics page's settings, those the game's drawing takes; the rest as the game asks.
         const GraphicsCapabilities drawing = meta->graphicsCapabilities(target->gameId);
         GraphicsOptions graphics = settings::graphics(target->settings);
-        if (!drawing.multisampling)
+        if (!drawing.multisampling) {
             graphics.samples = 0;
+            graphics.edgeSmoothing = false;
+        }
         if (!drawing.textureQuality)
             graphics.anisotropy = 0;
         if (!drawing.textureQuality && !drawing.textureDetail) {

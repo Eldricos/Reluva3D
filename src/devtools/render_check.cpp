@@ -778,6 +778,28 @@ bool checkGraphics(SdlSystem &system, SdlGpuRenderer &r) {
     std::printf("  %s  %-48s %d, %d forced on, %d forced off\n", msaa ? "ok  " : "FAIL",
                 "graphics: multisampling's edge pixels", none, on, off);
     ok = ok && msaa;
+    // Edge smoothing: the same triangle's steps smoothed after it's drawn,
+    // and a box left square, as its sides cross each edge the same way at
+    // both ends.
+    GraphicsOptions smoothing;
+    smoothing.edgeSmoothing = true;
+    const int smoothed = edge(smoothing, 1);
+    const std::vector<int> box =
+        frame(smoothing, 1, [&](Scene &s) { r.draw(Scene::call(s.quad(20, 20, 100, 90, 0.5f, kWhite))); });
+    int boxBetween = 0;
+    for (int v : box)
+        boxBetween += v > kClear.r + 8 && v < 247;
+    // And the brightness curve with it: the clear colour's red, 16, through
+    // a gamma of 2 is 64 (255 * (16 / 255) ^ 0.5).
+    r.setGamma(2);
+    const std::vector<int> bright = frame(smoothing, 1, [](Scene &) {});
+    r.setGamma(1);
+    const int brightRed = bright.empty() ? -1 : bright.front();
+    const bool morphological = smoothed > 50 && boxBetween == 0 && !box.empty() && std::abs(brightRed - 64) <= 1;
+    std::printf("  %s  %-48s %d at the triangle's edges, %d at the box's, %d brightened\n",
+                morphological ? "ok  " : "FAIL", "graphics: edge smoothing's edge pixels", smoothed, boxBetween,
+                brightRed);
+    ok = ok && morphological;
     r.setGraphicsOptions({});
     r.setMultisampling(1);
     return ok;

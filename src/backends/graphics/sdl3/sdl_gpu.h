@@ -192,6 +192,11 @@ private:
     int _wantFrameH = 0;
     bool makeFrameTargets();
     void shrinkCapture(const uint8_t *frame);
+    // Edge smoothing (GraphicsOptions::edgeSmoothing): the frame into
+    // _gammaFrame through its three passes and the brightness curve.
+    // False, with nothing drawn, if its shaders or targets can't be made.
+    bool smoothEdges();
+    bool makeSmoothing();
     SDL_GPUTextureFormat _depthFormat = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     bool _hasStencil = false;
     StencilMode _stencilMode = StencilMode::kNone;
@@ -242,7 +247,16 @@ private:
     SDL_GPUShader *_vertexShader = nullptr;
     SDL_GPUShader *_fragmentShader = nullptr;
     SDL_GPUSampler *_samplers[32] = {}; // by clamp | mipmaps << 1 | nearest << 2 | mipNearest << 3 | anisotropic << 4
-    float _maxAnisotropy = 0;           // what _samplers were made with
+    // Edge smoothing's: each pass's shader and pipeline (edges, weights,
+    // the blend), and the frame's edges and weights, made at its first
+    // frame; the targets made again at a new frame size.
+    SDL_GPUShader *_smoothVertex = nullptr;
+    SDL_GPUShader *_smoothShaders[3] = {};
+    SDL_GPUGraphicsPipeline *_smoothPipelines[3] = {};
+    SDL_GPUTexture *_edges = nullptr;
+    SDL_GPUTexture *_weights = nullptr;
+    bool _smoothingFailed = false; // tried, and not made: not tried again
+    float _maxAnisotropy = 0;      // what _samplers were made with
     GraphicsOptions _player;
     int _askedSamples = 1; // the game's setMultisampling, for when the player's is as the game
     bool makeSamplers(float maxAnisotropy);

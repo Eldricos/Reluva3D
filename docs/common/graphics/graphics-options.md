@@ -26,6 +26,7 @@ anisotropic filtering, so no row for it.
 | `texture_filtering` | ``, `trilinear` | Mipmapped textures blended between their levels as well as between texels. A texture the game draws by the nearest texel keeps that, and its nearest level |
 | `anisotropy` | ``, `off`, `2`, `4`, `8`, `16` | Mipmapped textures sampled along a slant, up to this many samples, for every texture; `off`, for none, even where the game asks |
 | `lod_bias` | `-2` to `2`; the launcher offers -1, -0.5, 0, 0.5 and 1 | Mipmapped textures' level moved: below 0 a larger one (sharper, and it may shimmer), above 0 a smaller (softer) |
+| `edge_smoothing` | `` (off), `morphological` | The 3D's edges smoothed after the frame is drawn, by the shapes their steps make, before the 2D over it: also edges inside textures and the alpha test's, which multisampling misses. Edges along a row or column and boxes stay sharp; so do steps more than 32 pixels long |
 | `supersampling` | `` or `off` (none), `2`, `3`, `4` | Hosted Direct3D drawn on the GPU (LEGO Island): each pixel drawn as this many samples each way, the pixel their mean. Edges and textures are smoothed, at as many times the GPU's work; a surface over 2²³ samples takes fewer |
 
 Every unset key, and an empty one, leaves the game's drawing as it was; so
@@ -77,6 +78,29 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   the windows engine reads the two keys into `DirectX::textureDetail`,
   which Direct3D's and OpenGL's draws take
   ([directx.md](../x86/directx.md#texture-detail)).
+- **Edge smoothing:** at the end of the frame, before the 2D overlay is
+  put over it, three passes over the frame, each of one triangle covering
+  it (`smooth.vert`), reading whole pixels:
+  - `edges.frag` marks an edge between a pixel and the one to its left,
+    or above, where their brightness differs by more than a tenth, unless
+    a difference beside it is more than twice as large: the local
+    contrast of the SMAA paper *(published)*.
+  - `weights.frag` follows each edge along its row or column, up to 32
+    pixels each way, to its ends, and looks at each end for an edge
+    crossing it, on one side, the other, or neither: the paper's L, Z and
+    U shapes *(published)*. The edge's true line is taken to run from
+    half a pixel up a crossing edge to the line's middle, and each pixel
+    takes, of the one across the edge, the area between that line and
+    the edge. A U, an end with no crossing and an end not found leave
+    their half, or the whole line, sharp: Reluva's own choices, which
+    keep boxes and text square.
+  - `smooth.frag` mixes each pixel with its four neighbours by those
+    areas, at most the whole pixel, and puts it through the brightness
+    curve, into the frame the brightness pass draws. Captures, the
+    overlay and the window then take that frame.
+  The passes' shaders, pipelines and two frame-sized targets are made at
+  the first smoothed frame; the targets again with the frame's. A HUD the
+  game draws in 3D, not as the overlay, is smoothed with the rest.
 - **Supersampling** is the compute rasterizer's, not the renderer's: the
   engine reads the key and sets `DirectX::supersampling`
   ([directx.md](../x86/directx.md#drawing-on-the-gpu)). What the game
@@ -94,7 +118,14 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   `SDL_GPUTextureSupportsSampleCount` and the sample counts; Apple's Metal
   documentation, whose `MTLSamplerDescriptor` has no level bias
   *(published)*; GLSL's `texture` with a bias argument, in fragment shaders
-  *(published)*. Which games take the page is from each engine's code: the
+  *(published)*. Edge smoothing follows the text of Reshetov's paper,
+  "Morphological Antialiasing" (High Performance Graphics, 2009): edges
+  found between pixels, their shapes from the edges crossing their ends,
+  and each pixel's blend from the area under the line rebuilt; and of
+  Jimenez, Echevarria, Sousa and Gutierrez's "SMAA: Enhanced Subpixel
+  Morphological Antialiasing" (Eurographics, 2012) for the local
+  contrast test *(published)*. No code from either was used; the passes,
+  the reach and the choices for the ends are Reluva's own. Which games take the page is from each engine's code: the
   ones whose drawing goes through `init3D` *(from the code)*.
 - The render check draws a 320x320 game through the system at a render
   scale of 2: the frame is 640x640; a viewport on the right half lands on
@@ -111,12 +142,15 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   forced to 16, and go grey with it forced off where the game asked for
   it. A triangle has no edge pixels between its colour and the clear one
   until multisampling is forced on, whatever the game asks, and none again
-  forced off where the game asks for 4. All passed on Mesa's software
+  forced off where the game asks for 4. With edge smoothing, the same
+  triangle has 453 pixels between its colour and the clear one; a box
+  none; and a frame brightened at a gamma of 2 the same red as the
+  brightness pass gives. All passed on Mesa's software
   Vulkan device (lavapipe); not run on Metal.
 - `common.unit.direct3d`'s *supersampling on the gpu* checks the
   supersampled pixels ([directx.md](../x86/directx.md#sources-and-checks)).
-- `common.unit.graphics_options` checks the keys read, the steps and the
-  bias's range. `gui.unit.key_register` checks that each game has the page
+- `common.unit.graphics_options` checks the keys read, the steps, the
+  bias's range and edge smoothing's one value. `gui.unit.key_register` checks that each game has the page
   if and only if it draws through the renderer (and supersampling for
   LEGO Island alone, and the two texture rows alone for the windows
   engine's games), that each row's first
