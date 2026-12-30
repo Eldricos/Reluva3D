@@ -8,6 +8,7 @@
 //
 //   reluva-tests common.unit.sdl_presenter
 
+#include "backends/platform/sdl3/sdl_indexed_picture.h"
 #include "backends/platform/sdl3/sdl_look_preview.h"
 #include "backends/platform/sdl3/sdl_presenter.h"
 #include "common/settings.h"
@@ -434,6 +435,86 @@ void testLookPreview() {
     CHECK(!preview.draw(o, 0, 0, 10));
 }
 
+// A palette's colours: each of red, green and blue a different sum of the index.
+Color shade(int i) {
+    return {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), static_cast<uint8_t>((i * 7) & 255)};
+}
+
+void testIndexedPicture() {
+    Target t;
+    // SDL's software renderer draws 8-bit textures itself, by its blitter
+    // on the processor; the system uses this on the GPU renderer alone,
+    // but here the colours can be read back without a GPU.
+    CHECK(SdlIndexedPicture::native(t.renderer));
+    SdlIndexedPicture indexed(t.renderer, 16, 16);
+    CHECK(indexed.ok());
+    Surface frame;
+    frame.create(16, 16, PixelFormat::kCLUT8);
+    for (int i = 0; i < 256; ++i)
+        frame.pixels[static_cast<size_t>(i)] = static_cast<uint8_t>(i);
+    SDL_Texture *picture = SDL_CreateTexture(t.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 16, 16);
+    SDL_Texture *other = SDL_CreateTexture(t.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 4, 4);
+    const auto colours = [&] {
+        SDL_SetRenderTarget(t.renderer, picture);
+        SDL_Surface *s = SDL_RenderReadPixels(t.renderer, nullptr);
+        SDL_SetRenderTarget(t.renderer, nullptr);
+        std::vector<Color> c;
+        for (int i = 0; s && i < 256; ++i) {
+            uint8_t a = 0;
+            Color p;
+            SDL_ReadSurfacePixel(s, i % 16, i / 16, &p.r, &p.g, &p.b, &a);
+            c.push_back(p);
+        }
+        SDL_DestroySurface(s);
+        return c;
+    };
+    const auto same = [](const Color &a, const Color &b) { return a.r == b.r && a.g == b.g && a.b == b.b; };
+
+    // Before a palette, black, as the processor's expansion leaves it.
+    CHECK(indexed.draw(frame, picture));
+    std::vector<Color> c = colours();
+    CHECK(c.size() == 256 && same(c[200], Color{}));
+
+    std::vector<Color> palette;
+    for (int i = 0; i < 256; ++i)
+        palette.push_back(shade(i));
+    indexed.setColors(palette.data(), 0, 256);
+    // The target the renderer had is put back.
+    SDL_SetRenderTarget(t.renderer, other);
+    CHECK(indexed.draw(frame, picture));
+    CHECK(SDL_GetRenderTarget(t.renderer) == other);
+    SDL_SetRenderTarget(t.renderer, nullptr);
+    c = colours();
+    bool all = c.size() == 256;
+    for (int i = 0; all && i < 256; ++i)
+        all = same(c[static_cast<size_t>(i)], shade(i));
+    CHECK(all);
+
+    // A change to part of the palette is seen at the next draw; entries past 255 are ignored.
+    const Color white[3] = {{255, 255, 255}, {255, 255, 255}, {255, 255, 255}};
+    indexed.setColors(white, 5, 1);
+    indexed.setColors(white, 254, 3);
+    CHECK(indexed.draw(frame, picture));
+    c = colours();
+    CHECK(c.size() == 256 && same(c[5], white[0]) && same(c[4], shade(4)) && same(c[6], shade(6)) &&
+          same(c[255], white[0]));
+
+    // A frame of another size or format isn't drawn.
+    Surface wide;
+    wide.create(32, 16, PixelFormat::kCLUT8);
+    CHECK(!indexed.draw(wide, picture));
+    Surface rgba;
+    rgba.create(16, 16, PixelFormat::kRGBA32);
+    CHECK(!indexed.draw(rgba, picture));
+    CHECK(!indexed.draw(frame, nullptr));
+    SDL_DestroyTexture(other);
+    SDL_DestroyTexture(picture);
+
+    // The setting, off unless asked for.
+    CHECK(!settings::display({}).paletteOnGpu);
+    CHECK(settings::display({{settings::kPaletteOnGpu, "1"}}).paletteOnGpu);
+}
+
 static const test::Suite kSuite("common.unit.sdl_presenter",
                                 {{"drawing", [](const std::filesystem::path &) { testDrawing(); }},
                                  {"mouse", [](const std::filesystem::path &) { testMouse(); }},
@@ -442,4 +523,5 @@ static const test::Suite kSuite("common.unit.sdl_presenter",
                                  {"basic look", [](const std::filesystem::path &) { testBasicLook(); }},
                                  {"read picture", [](const std::filesystem::path &) { testReadPicture(); }},
                                  {"look preview", [](const std::filesystem::path &) { testLookPreview(); }},
+                                 {"indexed picture", [](const std::filesystem::path &) { testIndexedPicture(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});

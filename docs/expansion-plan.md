@@ -129,7 +129,7 @@ can't do falls back and says so.
 | A10 | Glow: bloom and halation. Done ([presentation.md](common/graphics/presentation.md#the-crt-model)): `bloom` and `halation`, a blurred copy of the picture added in the post stage | M | A6 |
 | A11 | Passes on the source picture: composite colour bleed, phosphor persistence, interlace; and the slot renderer looks go in ([C9](#c-choosing-the-graphics-api-and-the-voodoo-look)), told by one `System` call that a frame is already "looked". Done ([presentation.md](common/graphics/presentation.md#the-crt-model)): `composite`, `persistence` and `interlace` in a source pass before the post stage, stepping with the game's frames; `System::setFrameLooked`, which C9's look will heed | M | A6 |
 | A12 | Display filter profiles edited with sliders, as controller profiles are, with a live preview on the testbed's 320x200 pattern. Done ([presentation.md](common/graphics/presentation.md#display-profiles)): `display_profile`, the *Display Profiles* window, and `SdlLookPreview` drawing `common/test_pattern.h` through the presenter | M | A9, G1 |
-| A13 | 8-bit frames expanded through their palette on the GPU rather than the processor | S | A6 |
+| A13 | 8-bit frames expanded through their palette on the GPU rather than the processor. Done ([presentation.md](common/graphics/presentation.md#the-palette-on-the-gpu)): `palette_on_gpu` and `SdlIndexedPicture` | S | A6 |
 | A14 | Black-frame insertion on 120 Hz and faster displays (experimental), the presenter's presents pacing the game | M | A3, G4 |
 
 Settings, every game, layered as today: `fit`, `integer_scaling` (with a

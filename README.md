@@ -303,6 +303,7 @@ changes. The settings every engine has:
 | Zoom | none, 110% to 200% about the centre | none |
 | Pixels | sharp, nearest, smoothed, prescaled (a whole multiple, then smoothed the rest): 2D and 3D pictures alike | sharp |
 | Pixels On the GPU | off; on: sharp by each pixel's area, smoothed as light | off |
+| Palette On the GPU | off; on: an 8-bit game's colours looked up by the GPU, the same picture | off |
 | Scanlines | none, light, medium, strong, full; with a Vulkan or Metal GPU, each line's beam wider where it's brighter | none |
 | Brightness | 75% to 200%, worked out on the light | 100% |
 | Contrast | 75% to 150%, about middle grey, black kept black | 100% |
@@ -322,8 +323,8 @@ changes. The settings every engine has:
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |
 
-Pixels On the GPU, Brightness, Contrast, Convergence, Curvature, Rounded
-Corners, Bloom, Halation, Composite Colour, Persistence and Interlace need
+Pixels On the GPU, Palette On the GPU, Brightness, Contrast, Convergence,
+Curvature, Rounded Corners, Bloom, Halation, Composite Colour, Persistence and Interlace need
 a Vulkan or Metal GPU; without one they do nothing.
 
 **Display profiles** keep a look under a name. *Manage Display

@@ -17,7 +17,9 @@
 // brings to its size, must show in the window as one it's given at the
 // frame's size. (Exactly twice would sample on texels' edges, which GPUs
 // round either way.) And the post stage (sdl_post.h), on an offscreen
-// renderer of its own: its pixels against the sums done here.
+// renderer of its own: its pixels against the sums done here; and an
+// 8-bit frame's palette looked up by the GPU (sdl_indexed_picture.h),
+// against the same lookup done here.
 //
 //   reluva-render-check <reference folder> [--out <folder>] [--update]
 //
@@ -25,6 +27,7 @@
 // --update writes them into the reference folder instead of comparing.
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
+#include "backends/platform/sdl3/sdl_indexed_picture.h"
 #include "backends/platform/sdl3/sdl_look_preview.h"
 #include "backends/platform/sdl3/sdl_post.h"
 #include "backends/platform/sdl3/sdl_presenter.h"
@@ -1060,6 +1063,104 @@ bool checkPost() {
     return ok;
 }
 
+// The GPU's palette lookup gives each index its colour exactly, sees a
+// change to the palette, and makes the same picture through the post
+// stage as the processor's expansion.
+bool checkPalette() {
+    PostTarget t;
+    if (!t.post) {
+        std::fprintf(stderr, "palette: no post stage: %s\n", SDL_GetError());
+        return false;
+    }
+    bool ok = SdlIndexedPicture::native(t.renderer);
+    if (!ok)
+        std::printf("  palette: the GPU renderer doesn't take 8-bit textures\n");
+    // Each colour's red, green and blue unlike its neighbours' and each other's.
+    std::array<Color, 256> palette{};
+    for (int i = 0; i < 256; ++i)
+        palette[static_cast<size_t>(i)] = {static_cast<uint8_t>(i), static_cast<uint8_t>((i * 37) & 255),
+                                           static_cast<uint8_t>(255 - ((i * 11) & 255))};
+    Surface frame;
+    frame.create(16, 16, PixelFormat::kCLUT8);
+    for (int i = 0; i < 256; ++i)
+        frame.pixels[static_cast<size_t>(i)] = static_cast<uint8_t>((i * 7) & 255);
+    const auto expanded = [&] {
+        std::vector<uint8_t> rgba;
+        for (uint8_t i : frame.pixels)
+            rgba.insert(rgba.end(), {palette[i].r, palette[i].g, palette[i].b, 255});
+        return rgba;
+    };
+    SdlIndexedPicture indexed(t.renderer, 16, 16);
+    SDL_Texture *picture = SDL_CreateTexture(t.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 16, 16);
+    SDL_SetTextureScaleMode(picture, SDL_SCALEMODE_NEAREST);
+    const auto lookedUp = [&](const char *what) {
+        if (!indexed.draw(frame, picture)) {
+            std::printf("  palette %s: not drawn: %s\n", what, SDL_GetError());
+            ok = false;
+            return;
+        }
+        SDL_SetRenderTarget(t.renderer, picture);
+        SDL_Surface *s = SDL_RenderReadPixels(t.renderer, nullptr);
+        SDL_SetRenderTarget(t.renderer, nullptr);
+        const std::vector<uint8_t> want = expanded();
+        int wrong = 0;
+        for (int i = 0; s && i < 256; ++i) {
+            std::array<uint8_t, 4> got{};
+            SDL_ReadSurfacePixel(s, i % 16, i / 16, &got[0], &got[1], &got[2], &got[3]);
+            if (std::memcmp(got.data(), want.data() + i * 4, 3) != 0)
+                ++wrong;
+        }
+        if (!s || wrong) {
+            std::printf("  palette %s: %d of 256 pixels not their colour\n", what, wrong);
+            ok = false;
+        }
+        SDL_DestroySurface(s);
+    };
+    indexed.setColors(palette.data(), 0, 256);
+    lookedUp("lookup");
+    palette[7] = {255, 255, 255};
+    palette[200] = {1, 2, 3};
+    indexed.setColors(&palette[7], 7, 1);
+    indexed.setColors(&palette[200], 200, 1);
+    lookedUp("change");
+
+    // Through the post stage, with a look, beside the processor's expansion.
+    DisplayOptions look;
+    look.scanlines = 50;
+    look.brightness = 150;
+    int w = 0;
+    const std::vector<int> cpu = t.drawRgba(expanded(), 16, 16, 2, 2, look, w);
+    const std::vector<std::array<int, 3>> cpuColours = t.colours;
+    SDL_SetRenderTarget(t.renderer, t.target);
+    SDL_SetRenderDrawColor(t.renderer, 0, 0, 0, 255);
+    SDL_RenderClear(t.renderer);
+    const SDL_FRect source{0, 0, 16, 16};
+    const SDL_FRect dest{0, 0, 32, 32};
+    t.post->draw(t.renderer, picture, source, dest, look, {1, 1, true});
+    SDL_Surface *s = SDL_RenderReadPixels(t.renderer, nullptr);
+    SDL_SetRenderTarget(t.renderer, nullptr);
+    int differ = 0;
+    for (int y = 0; s && y < s->h; ++y)
+        for (int x = 0; x < s->w; ++x) {
+            uint8_t r = 0;
+            uint8_t g = 0;
+            uint8_t b = 0;
+            uint8_t a = 0;
+            SDL_ReadSurfacePixel(s, x, y, &r, &g, &b, &a);
+            const std::array<int, 3> &c = cpuColours[static_cast<size_t>(y * s->w + x)];
+            if (c[0] != r || c[1] != g || c[2] != b)
+                ++differ;
+        }
+    if (!s || cpu.empty() || differ) {
+        std::printf("  palette post: %d pixels unlike the processor's\n", differ);
+        ok = false;
+    }
+    SDL_DestroySurface(s);
+    SDL_DestroyTexture(picture);
+    std::printf("palette: %s\n", ok ? "ok" : "failed");
+    return ok;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -1168,6 +1269,7 @@ int main(int argc, char **argv) {
             ok = checkGamePicture(system, *gpu) && ok;
         }
         ok = checkPost() && ok;
+        ok = checkPalette() && ok;
     }
     std::printf(update ? "References written.\n" : ok ? "All checks passed.\n" : "Some checks failed.\n");
     return ok || update ? 0 : 1;

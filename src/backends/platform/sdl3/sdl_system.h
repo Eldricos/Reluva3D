@@ -4,6 +4,7 @@
 #pragma once
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
+#include "backends/platform/sdl3/sdl_indexed_picture.h"
 #include "backends/platform/sdl3/sdl_look_preview.h"
 #include "backends/platform/sdl3/sdl_presenter.h"
 
@@ -337,8 +338,11 @@ private:
     int _gameW = 0;
     int _gameH = 0;
     PixelFormat _gameFormat = PixelFormat::kCLUT8;
-    uint32_t _palette[256] = {};          // RGBA32, byte order R,G,B,A
-    std::vector<uint32_t> _convertBuffer; // CLUT8 -> RGBA32 staging
+    uint32_t _palette[256] = {};                 // RGBA32, byte order R,G,B,A
+    std::vector<uint32_t> _convertBuffer;        // CLUT8 -> RGBA32 staging
+    std::unique_ptr<SdlIndexedPicture> _indexed; // with palette_on_gpu, what fills _gameTexture
+    bool _indexedFailed = false;
+    void releaseGameTexture();
     bool _quitRequested = false;
 
     std::optional<Cursor> _cursor;    // the game's, as it gave it

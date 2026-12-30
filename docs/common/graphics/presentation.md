@@ -95,6 +95,29 @@ game's own gamma ramp, which a 3D game sets, is part of its frame
 (`SdlGpuRenderer`'s brightness pass), not of this stage. Screenshots of
 the window hold the stage's picture; those of the game's picture don't.
 
+### The palette on the GPU
+
+An 8-bit game gives Reluva its frame's indices and, apart, its palette.
+By default the processor looks each pixel's colour up and uploads the
+32-bit picture. With `palette_on_gpu` (*Palette On the GPU*), on SDL's
+GPU renderer, `SdlIndexedPicture` uploads the indices as they are, an
+8-bit texture with an SDL palette, a quarter of the bytes, and draws it
+once, a texel a pixel, into the RGBA picture, a render target; SDL's
+renderer looks the colours up in its shader. Everything after reads that
+picture as it did the uploaded one, so the picture is the same.
+
+- A palette change is seen at the game's next frame, as with the
+  processor's lookup; until a palette is set, every index is black.
+- 8-bit textures are sampled nearest by SDL's GPU renderer whatever the
+  texture's mode *(from the code)*, so at a texel a pixel the colours
+  are exact; Pixels then filters the RGBA picture as it does any.
+- Elsewhere (no GPU renderer, a frame that isn't 8-bit, or a texture SDL
+  won't make) the processor does it, and the log says so. The setting
+  is read when the game sets its mode, so a change takes effect at the
+  next one.
+- If the device loses render targets' contents, the picture is wrong
+  until the game's next frame redraws it *(inferred)*.
+
 ### The basic tier
 
 | Setting | What it does |
@@ -389,6 +412,17 @@ there. A 3D frame rendered larger than the picture is cut alike.
   draws the preview on the software renderer, with the basic tier's
   scanlines where there's room for them; `reluva-render-check`'s post case
   draws it bent through the GPU stage.
+  `common.unit.sdl_presenter`'s "indexed picture" case draws an 8-bit
+  frame through its palette on the software renderer, which takes such
+  textures by its blitter: black before a palette, each index its colour,
+  a changed entry seen at the next draw, entries past 255 ignored, the
+  renderer's target put back, and frames of another size or format
+  refused. `reluva-render-check`'s palette case does it on the GPU: each
+  of 256 indices its colour exactly, a change seen, and the picture
+  through the post stage, with scanlines and brightness, the same pixel
+  for pixel as one expanded on the processor. Both fail when the palette
+  isn't passed on. That SDL 3.4 takes 8-bit textures with a palette is
+  its documentation of `SDL_SetTexturePalette` *(published)*.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

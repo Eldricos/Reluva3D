@@ -738,6 +738,7 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.zoom = std::clamp(std::atoi(v->c_str()), 100, 400);
     if (const std::string *v = find(s, kShaderScaling))
         d.shaderScaling = *v == "1";
+    d.paletteOnGpu = flag(s, kPaletteOnGpu, false);
     if (const std::string *v = find(s, kScanlines))
         d.scanlines = std::clamp(std::atoi(v->c_str()), 0, 100);
     if (const std::string *v = find(s, kBrightness))

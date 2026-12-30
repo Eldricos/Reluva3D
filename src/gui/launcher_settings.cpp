@@ -111,6 +111,12 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Metal GPU; elsewhere, as Off.",
                      true,
                      {{"0", "Off"}, {"1", "On"}}});
+        v.push_back({settings::kPaletteOnGpu,
+                     "Palette On the GPU",
+                     "An 8-bit game's colours looked up by the GPU rather than the processor: the same picture, "
+                     "less work for the processor. Needs a Vulkan or Metal GPU; elsewhere, as Off.",
+                     true,
+                     {{"0", "Off"}, {"1", "On"}}});
         v.push_back({settings::kScanlines,
                      "Scanlines",
                      "Dark gaps between the picture's lines, as on a tube; with a Vulkan or Metal GPU, each line's "

@@ -134,8 +134,7 @@ SdlSystem::~SdlSystem() {
     stopAudio();
     release3D();
     releaseCursor();
-    if (_gameTexture)
-        SDL_DestroyTexture(_gameTexture);
+    releaseGameTexture();
     if (_joystick)
         SDL_CloseJoystick(_joystick);
     _presenter.setPost(nullptr);
@@ -205,10 +204,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     release3D();
     if (!_gpu)
         return Error::fail("3D rendering needs a GPU with Vulkan or Metal support");
-    if (_gameTexture) {
-        SDL_DestroyTexture(_gameTexture);
-        _gameTexture = nullptr;
-    }
+    releaseGameTexture();
     _gameW = _gameH = 0;
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
     r->setScaleMode(SdlPresenter::scaleMode(_display.pixels));
@@ -305,10 +301,7 @@ void SdlSystem::resetForLauncher() {
         _launcherW = _launcherH = 0;
     }
     release3D();
-    if (_gameTexture) {
-        SDL_DestroyTexture(_gameTexture);
-        _gameTexture = nullptr;
-    }
+    releaseGameTexture();
     _gameW = _gameH = 0;
     SDL_SetRenderLogicalPresentation(_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_SetWindowTitle(_window, "Reluva");
@@ -317,9 +310,23 @@ void SdlSystem::resetForLauncher() {
 Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     _framePacer.reset();
     release3D();
-    if (_gameTexture)
-        SDL_DestroyTexture(_gameTexture);
-    _gameTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
+    releaseGameTexture();
+    _indexedFailed = false;
+    // On the GPU renderer, which looks 8-bit textures' colours up in its
+    // shader, the frame is expanded into the picture by it, which is then
+    // a render target; anywhere else, or if that can't be made, the
+    // processor does it.
+    if (format == PixelFormat::kCLUT8 && _display.paletteOnGpu && _gpu && SdlIndexedPicture::native(_renderer)) {
+        _gameTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+        if (_gameTexture)
+            _indexed = std::make_unique<SdlIndexedPicture>(_renderer, width, height);
+        if (!_indexed || !_indexed->ok()) {
+            SDL_Log("Palette on the GPU unavailable, the processor's instead: %s", SDL_GetError());
+            releaseGameTexture();
+        }
+    }
+    if (!_gameTexture)
+        _gameTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!_gameTexture)
         return Error::fail(std::string("SDL_CreateTexture failed: ") + SDL_GetError());
     SDL_SetTextureScaleMode(_gameTexture, SdlPresenter::scaleMode(_display.pixels));
@@ -327,7 +334,7 @@ Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
     _gameW = width;
     _gameH = height;
     _gameFormat = format;
-    _convertBuffer.assign(static_cast<size_t>(width) * height, 0);
+    _convertBuffer.assign(_indexed ? 0 : static_cast<size_t>(width) * height, 0);
     for (int i = 0; i < 256; ++i)
         _palette[i] = packRgba(0, 0, 0, 255);
 
@@ -391,13 +398,28 @@ void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
 void SdlSystem::setPalette(const Color *colors, int start, int count) {
     for (int i = 0; i < count && start + i < 256; ++i)
         _palette[start + i] = packRgba(colors[i].r, colors[i].g, colors[i].b, 255);
+    if (_indexed)
+        _indexed->setColors(colors, start, count);
+}
+
+void SdlSystem::releaseGameTexture() {
+    _indexed.reset();
+    if (_gameTexture)
+        SDL_DestroyTexture(_gameTexture);
+    _gameTexture = nullptr;
 }
 
 void SdlSystem::updateScreen(const Surface &surface) {
     if (!_gameTexture || surface.w != _gameW || surface.h != _gameH || surface.format != _gameFormat)
         return;
 
-    if (surface.format == PixelFormat::kCLUT8) {
+    if (_indexed) {
+        // A refusal leaves the last frame showing; it would be the same each frame, so it's said once.
+        if (!_indexed->draw(surface, _gameTexture) && !_indexedFailed) {
+            SDL_Log("Palette on the GPU failed: %s", SDL_GetError());
+            _indexedFailed = true;
+        }
+    } else if (surface.format == PixelFormat::kCLUT8) {
         for (int y = 0; y < surface.h; ++y) {
             const uint8_t *src = surface.row(y);
             uint32_t *dst = _convertBuffer.data() + static_cast<size_t>(y) * _gameW;
