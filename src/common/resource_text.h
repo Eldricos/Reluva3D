@@ -43,6 +43,23 @@ Error writeDialogText(const std::vector<uint8_t> &dialog, const std::vector<std:
                       std::vector<uint8_t> &out);
 
 /**
+ * A Windows 3 dialog template's text (an NE program's), as readDialogText
+ * gives a PE one's: its caption, then each item's title, in order, as the
+ * template's bytes, in the program's code page; a title given as a number
+ * is empty. Fails for a template cut short.
+ */
+Error readWin3DialogText(const std::vector<uint8_t> &dialog, std::vector<std::string> &out);
+
+/**
+ * The Windows 3 dialog with its caption and titles replaced by `text`, in
+ * readWin3DialogText's order and code page; a title given as a number is
+ * kept, its place left empty. Fails if the counts differ, for a number's
+ * place with text, or for a text with a 0 byte.
+ */
+Error writeWin3DialogText(const std::vector<uint8_t> &dialog, const std::vector<std::string> &text,
+                          std::vector<uint8_t> &out);
+
+/**
  * Where a dialog template's window and controls are, in dialog units,
  * and what each control is.
  */

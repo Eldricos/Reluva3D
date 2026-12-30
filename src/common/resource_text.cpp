@@ -5,6 +5,8 @@
 
 #include "common/text.h"
 
+#include <optional>
+
 namespace reluva {
 
 namespace {
@@ -348,6 +350,135 @@ Error writeDialogText(const std::vector<uint8_t> &dialog, const std::vector<std:
                 putText(out, value);
         }
         align = piece.alignAfter;
+    }
+    if (next != text.size())
+        return Error::fail("The dialog has " + std::to_string(next) + " texts, not " + std::to_string(text.size()));
+    return Error::success();
+}
+
+namespace {
+
+// A Windows 3 template in pieces: the bytes between its texts, and each
+// text (a 0-ended string; a number is 0xff and a word, kept in the bytes).
+struct Win3Piece {
+    std::vector<uint8_t> bytes;
+    std::optional<std::string> text;
+    bool number = false;
+};
+
+Error readWin3Dialog(const std::vector<uint8_t> &dialog, std::vector<Win3Piece> &out) {
+    constexpr uint8_t kIsNumber = 0xff;
+    constexpr uint8_t kClassNumber = 0x80;
+    constexpr size_t kStyleCountPlace = 13;
+    constexpr size_t kPlaceIdStyle = 14;
+    out.assign(1, {});
+    size_t at = 0;
+    bool failed = false;
+    const auto copy = [&](size_t bytes) {
+        if (at + bytes > dialog.size()) {
+            failed = true;
+            return;
+        }
+        out.back().bytes.insert(out.back().bytes.end(), dialog.begin() + std::ptrdiff_t(at),
+                                dialog.begin() + std::ptrdiff_t(at + bytes));
+        at += bytes;
+    };
+    // A 0-ended string kept as bytes, for a menu's or class's name.
+    const auto skipString = [&] {
+        const size_t end = at;
+        size_t i = end;
+        while (i < dialog.size() && dialog[i] != 0)
+            ++i;
+        copy(i - end + 1);
+    };
+    const auto text = [&](bool canBeNumber) {
+        if (canBeNumber && at < dialog.size() && dialog[at] == kIsNumber) {
+            copy(3);
+            out.back().number = true;
+            out.emplace_back();
+            return;
+        }
+        size_t end = at;
+        while (end < dialog.size() && dialog[end] != 0)
+            ++end;
+        if (end >= dialog.size()) {
+            failed = true;
+            return;
+        }
+        out.back().text = std::string(dialog.begin() + std::ptrdiff_t(at), dialog.begin() + std::ptrdiff_t(end));
+        at = end + 1;
+        out.emplace_back();
+    };
+    if (dialog.size() < kStyleCountPlace)
+        return Error::fail("The dialog is cut short");
+    const uint32_t style = uint32_t(dialog[0] | dialog[1] << 8 | dialog[2] << 16) | uint32_t(dialog[3]) << 24;
+    const size_t count = dialog[4];
+    copy(kStyleCountPlace);
+    // Its menu, by name or number, and its class.
+    if (at < dialog.size() && dialog[at] == kIsNumber)
+        copy(3);
+    else
+        skipString();
+    skipString();
+    text(false);
+    if (style & kDialogSetFont) {
+        copy(2);
+        skipString();
+    }
+    for (size_t i = 0; i < count && !failed; ++i) {
+        copy(kPlaceIdStyle);
+        if (at < dialog.size() && dialog[at] >= kClassNumber)
+            copy(1);
+        else
+            skipString();
+        text(true);
+        if (at >= dialog.size()) {
+            failed = true;
+            break;
+        }
+        copy(size_t(dialog[at]) + 1);
+    }
+    if (failed)
+        return Error::fail("The dialog is cut short");
+    copy(dialog.size() - at);
+    return Error::success();
+}
+
+} // namespace
+
+Error readWin3DialogText(const std::vector<uint8_t> &dialog, std::vector<std::string> &out) {
+    std::vector<Win3Piece> pieces;
+    if (Error e = readWin3Dialog(dialog, pieces))
+        return e;
+    out.clear();
+    for (const Win3Piece &piece : pieces)
+        if (piece.text || piece.number)
+            out.push_back(piece.text.value_or(""));
+    return Error::success();
+}
+
+Error writeWin3DialogText(const std::vector<uint8_t> &dialog, const std::vector<std::string> &text,
+                          std::vector<uint8_t> &out) {
+    std::vector<Win3Piece> pieces;
+    if (Error e = readWin3Dialog(dialog, pieces))
+        return e;
+    size_t next = 0;
+    out.clear();
+    for (const Win3Piece &piece : pieces) {
+        out.insert(out.end(), piece.bytes.begin(), piece.bytes.end());
+        if (!piece.text && !piece.number)
+            continue;
+        if (next >= text.size())
+            return Error::fail("The dialog has more texts than " + std::to_string(text.size()));
+        const std::string &value = text[next++];
+        if (piece.number && !value.empty())
+            return Error::fail("Text " + std::to_string(next - 1) + " of the dialog is a number");
+        if (value.find('\0') != std::string::npos)
+            return Error::fail("Text " + std::to_string(next - 1) + " of the dialog has a 0 byte");
+        if (piece.text) {
+            out.insert(out.end(), value.begin(), value.end());
+            out.push_back(0);
+        }
     }
     if (next != text.size())
         return Error::fail("The dialog has " + std::to_string(next) + " texts, not " + std::to_string(text.size()));

@@ -35,6 +35,7 @@ enum class CodePage {
     kWindows1251, ///< Windows' Cyrillic code page
     kWindows1253, ///< Windows' Greek code page
     kWindows1250, ///< Windows' Central European code page
+    kMacRoman,    ///< the Macintosh's Western one, as games ported from it keep their text
     kUnicode,     ///< none: a game that draws by code point, given UTF-8
 };
 

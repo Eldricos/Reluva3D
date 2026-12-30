@@ -151,6 +151,7 @@ Error parseNe(const std::vector<uint8_t> &file, NeImage &out) {
     const uint16_t resourceShift = r.u16(table);
     if (!r.fits(table, 2) || resourceShift > 15)
         return Error::fail("The executable's resource table can't be read");
+    out.resourceShift = resourceShift;
     auto idOf = [&](uint16_t v) {
         NeImage::Id id;
         if (v & kIsNumber)
@@ -171,6 +172,7 @@ Error parseNe(const std::vector<uint8_t> &file, NeImage &out) {
             resource.id = idOf(r.u16(at + 6));
             resource.offset = uint32_t(r.u16(at)) << resourceShift;
             resource.size = uint32_t(r.u16(at + 2)) << resourceShift;
+            resource.entry = uint32_t(at);
             if (r.fits(resource.offset, resource.size))
                 out.resources.push_back(std::move(resource));
         }
@@ -270,6 +272,22 @@ Error readNeRelocations(const std::vector<uint8_t> &file, const NeImage &image, 
         }
         out.push_back(std::move(n));
     }
+    return Error::success();
+}
+
+Error replaceNeResource(std::vector<uint8_t> &file, const NeImage &image, const NeImage::Resource &resource,
+                        std::span<const uint8_t> data) {
+    const size_t unit = size_t(1) << image.resourceShift;
+    const size_t start = (file.size() + unit - 1) / unit * unit;
+    const size_t units = (data.size() + unit - 1) / unit;
+    constexpr size_t kMostUnits = 0xffff;
+    if (start / unit > kMostUnits || units > kMostUnits || resource.entry + 4 > file.size())
+        return Error::fail("The executable's resource can't be moved past where its table reaches");
+    file.resize(start, 0);
+    file.insert(file.end(), data.begin(), data.end());
+    file.resize(start + units * unit, 0);
+    writeLE16(file.data() + resource.entry, uint16_t(start / unit));
+    writeLE16(file.data() + resource.entry + 2, uint16_t(units));
     return Error::success();
 }
 

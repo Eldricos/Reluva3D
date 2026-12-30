@@ -538,6 +538,37 @@ void testDialogText() {
     CHECK(readDialogText(std::vector<uint8_t>(ex.begin(), ex.begin() + 40), text));
 }
 
+// A Windows 3 template (an NE program's, T50): 8-bit text in its code
+// page, a class by its number or name, an icon's title by number.
+void testWin3DialogText() {
+    const auto string = [](std::vector<uint8_t> &out, std::string_view text) {
+        out.insert(out.end(), text.begin(), text.end());
+        out.push_back(0);
+    };
+    std::vector<uint8_t> dialog = {0x80, 0, 0xc8, 0, 2, 10, 0, 10, 0, 150, 0, 110, 0, 0, 0};
+    string(dialog, "Open Hill");
+    const std::vector<uint8_t> place = {5, 0, 5, 0, 60, 0, 10, 0, 0x90, 1, 0, 0, 2, 0x50};
+    dialog.insert(dialog.end(), place.begin(), place.end());
+    dialog.push_back(0x82); // STATIC
+    string(dialog, "File &Name");
+    dialog.push_back(0);
+    dialog.insert(dialog.end(), place.begin(), place.end());
+    string(dialog, "MYCLASS");
+    dialog.insert(dialog.end(), {0xff, 7, 0}); // icon 7
+    dialog.insert(dialog.end(), {2, 0xaa, 0xbb});
+    std::vector<std::string> text;
+    CHECK(!readWin3DialogText(dialog, text) && (text == std::vector<std::string>{"Open Hill", "File &Name", ""}));
+    std::vector<uint8_t> out;
+    CHECK(!writeWin3DialogText(dialog, text, out) && out == dialog);
+    CHECK(!writeWin3DialogText(dialog, {"Ouvrir", "Nom du fichier \xe9", ""}, out));
+    CHECK(!readWin3DialogText(out, text) && (text == std::vector<std::string>{"Ouvrir", "Nom du fichier \xe9", ""}));
+    CHECK(std::equal(dialog.end() - 14, dialog.end(), out.end() - 14)); // the class, icon and data kept
+    CHECK(writeWin3DialogText(dialog, {"Ouvrir", "Nom", "Icon"}, out));
+    CHECK(writeWin3DialogText(dialog, {"Ouvrir", "Nom"}, out));
+    CHECK(writeWin3DialogText(dialog, {std::string("Ou\0vrir", 7), "Nom", ""}, out));
+    CHECK(readWin3DialogText(std::vector<uint8_t>(dialog.begin(), dialog.begin() + 30), text));
+}
+
 // A template's places and classes read and written (T41), as the
 // emulator lays the dialog out.
 void testDialogLayout() {
@@ -1067,6 +1098,7 @@ static const reluva::test::Suite
                {"resources written", [](const std::filesystem::path &) { testResourcesWritten(); }},
                {"menu text", [](const std::filesystem::path &) { testMenuText(); }},
                {"dialog text", [](const std::filesystem::path &) { testDialogText(); }},
+               {"win3 dialog text", [](const std::filesystem::path &) { testWin3DialogText(); }},
                {"dialog layout", [](const std::filesystem::path &) { testDialogLayout(); }},
                {"DLGINIT", [](const std::filesystem::path &) { testDialogInit(); }},
                {"mapped resources", [](const std::filesystem::path &) { testMappedResources(); }},

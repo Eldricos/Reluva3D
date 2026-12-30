@@ -78,8 +78,10 @@ struct NeImage {
         Id id;
         uint32_t offset = 0;
         uint32_t size = 0;
+        uint32_t entry = 0; ///< where its entry in the resource table is, in the file
     };
     std::vector<Resource> resources;
+    uint16_t resourceShift = 0; ///< resources' places and sizes are in units of 1 << this
 
     /** The first resource of a type and number, or null. */
     const Resource *find(uint16_t type, uint16_t id) const;
@@ -139,6 +141,15 @@ Error readNeRelocations(const std::vector<uint8_t> &file, const NeImage &image, 
                         std::vector<NeRelocation> &out);
 
 /** A resource's bytes, in `file`, which has to outlive them. */
+/**
+ * The file with `resource`'s data replaced by `data`: put at its end, on a
+ * unit of the resource table's, and its entry pointed there; the old data
+ * is left where it was, unused. Fails, leaving the file as it was, past
+ * where the table's units reach.
+ */
+Error replaceNeResource(std::vector<uint8_t> &file, const NeImage &image, const NeImage::Resource &resource,
+                        std::span<const uint8_t> data);
+
 std::span<const uint8_t> neResourceData(const std::vector<uint8_t> &file, const NeImage::Resource &resource);
 
 /** The string table resources, by string id, in UTF-8. Empty strings are left out. */

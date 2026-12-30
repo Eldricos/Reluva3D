@@ -155,6 +155,29 @@ void testNe() {
         }
     }
     CHECK(parseNe({'M', 'Z'}, ne) && ne.resources.empty());
+
+    // A resource moved to the end, in the table's units (T50); the rest kept.
+    NeImage image;
+    CHECK(!parseNe(file, image) && image.resources.size() == 2 && image.resourceShift == 4);
+    if (image.resources.size() == 2) {
+        std::vector<uint8_t> moved = file;
+        const std::vector<uint8_t> bigger(40, 7);
+        CHECK(!replaceNeResource(moved, image, image.resources[1], bigger));
+        CHECK(moved.size() % 16 == 0 && moved.size() >= file.size() + bigger.size());
+        NeImage after;
+        CHECK(!parseNe(moved, after) && after.resources.size() == 2);
+        if (after.resources.size() == 2) {
+            CHECK(after.resources[1].offset >= file.size() && after.resources[1].size == 48);
+            const auto data = neResourceData(moved, after.resources[1]);
+            CHECK(std::equal(bigger.begin(), bigger.end(), data.begin()));
+            CHECK(readNeStrings(moved, after) == strings);
+        }
+        // Past where a 16-bit count of units reaches, the file is left as it was.
+        std::vector<uint8_t> big = file;
+        big.resize(size_t(0x10000) * 16 + 1);
+        const std::vector<uint8_t> before = big;
+        CHECK(replaceNeResource(big, image, image.resources[1], bigger) && big == before);
+    }
 }
 
 // A 2 x 2 icon of 16 colours: red, white / black, black, its mask see-through

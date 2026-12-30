@@ -381,8 +381,8 @@ static void testTypedLetters() {
 // letter Windows gives it, and back; a letter of the other script none.
 static void testOtherCodePages() {
     using text::CodePage;
-    for (CodePage page :
-         {CodePage::kWindows1252, CodePage::kWindows1251, CodePage::kWindows1253, CodePage::kWindows1250}) {
+    for (CodePage page : {CodePage::kWindows1252, CodePage::kWindows1251, CodePage::kWindows1253,
+                          CodePage::kWindows1250, CodePage::kMacRoman}) {
         size_t assigned = 0;
         for (unsigned byte = 0; byte < 256; ++byte) {
             const uint32_t c = text::codePageCodePoint(page, uint8_t(byte));
@@ -391,10 +391,19 @@ static void testOtherCodePages() {
             assigned++;
             CHECK(text::codePageByte(page, c) == byte && text::codePageHas(page, c));
         }
-        // Unassigned: 1252's five, 1251's 0x98, 1253's seventeen, 1250's five.
-        const unsigned expected = page == CodePage::kWindows1251 ? 255u : page == CodePage::kWindows1253 ? 239u : 251u;
+        // Unassigned: 1252's five, 1251's 0x98, 1253's seventeen, 1250's five,
+        // Mac Roman's none.
+        const unsigned expected = page == CodePage::kWindows1251   ? 255u
+                                  : page == CodePage::kWindows1253 ? 239u
+                                  : page == CodePage::kMacRoman    ? 256u
+                                                                   : 251u;
         CHECK(assigned == expected);
     }
+    // Mac Roman (T50): SimAnt's words; the euro where the currency sign was.
+    CHECK(text::codePageCodePoint(CodePage::kMacRoman, 0x8e) == 0xe9); // é
+    CHECK(text::codePageCodePoint(CodePage::kMacRoman, 0xd8) == 0xff); // ÿ
+    CHECK(text::codePageCodePoint(CodePage::kMacRoman, 0xdb) == 0x20ac);
+    CHECK(text::codePageName(CodePage::kMacRoman) == "Mac Roman");
     CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xc0) == 0x410);  // А
     CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xff) == 0x44f);  // я
     CHECK(text::codePageCodePoint(CodePage::kWindows1251, 0xb9) == 0x2116); // №
