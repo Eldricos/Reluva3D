@@ -73,6 +73,7 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 | `nightfire.cpp` | The `MetaEngine` (name, detection table, the library's details, making an `Engine`) and the `Engine` |
 | `import.cpp` | Import Game: the install or CD 1, CD 2's movies, and what a copy without them lacks |
 | `formats/` | Reading the game's files: its archive, `bond/assets.007` |
+| `game_files.cpp` | The game's files as its engine finds them: `bond/`'s loose files over the archive's |
 | `metadata/` | What the launcher says of the game, each fact with its source |
 | `tools/` | `reluva-tool nightfire` commands (`reluva-tool help nightfire` lists them) |
 

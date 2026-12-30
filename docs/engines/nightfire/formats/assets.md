@@ -143,6 +143,15 @@ and inflated, when it's asked for, and must come to its size exactly
 with a sound Adler-32. Names are looked up as the game does, in any case
 and with either separator.
 
+**The game's files** as the engine finds them are `openGameFiles`
+(`src/engines/nightfire/game_files.cpp`): a search set with every loose
+file under `bond/` first, then the archive's, or the loose files alone
+when there's no archive. The loose ones are all of `bond/`, the archive
+and the game's DLLs among them, as the game's own search paths would
+find them, with nothing left out: in a retail 1.0 install none of its 93
+loose files has the name of one in the archive, so nothing the game asks
+the archive for is hidden by them *(confirmed)*.
+
 Opening it checks more than the game's reader is known to:
 
 - **The header** is 1, 3, and **the trailer** says 16 and holds the

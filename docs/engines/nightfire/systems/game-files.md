@@ -50,7 +50,8 @@ holds 125 files, 1,198,112,925 bytes:
 - **Loose files in `bond/` win over the archive:** engine.dll's file
   opener tries its search paths first, and the archive only when none
   of them has the file (0x43040a15–0x43040ab7). The archive's own
-  `movies` folder is empty, and it holds no music.
+  `movies` folder is empty, and it holds no music. Reluva finds them
+  the same way ([formats/assets.md](../formats/assets.md#in-reluva)).
 - **A player's own files** can live in `bond/` too: the readme's
   dedicated server guide keeps a server's settings and map list there.
 - **The readme** says the release is version 1.0. engine.dll says so too:

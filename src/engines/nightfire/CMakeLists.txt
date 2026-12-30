@@ -7,6 +7,7 @@ reluva_add_engine(nightfire
     ACCESSOR nightfireMetaEngine
     SOURCES
         formats/assets.cpp
+        game_files.cpp
         import.cpp
         nightfire.cpp)
 

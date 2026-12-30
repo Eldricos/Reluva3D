@@ -7,6 +7,7 @@
 // archives damaged in each way the reader checks.
 
 #include "engines/nightfire/formats/assets.h"
+#include "engines/nightfire/game_files.h"
 
 #include "tests/engines/nightfire/archive_writer.h"
 #include "tests/support/damage.h"
@@ -259,6 +260,38 @@ void testBounds(const std::filesystem::path &tmp) {
     }
 }
 
+// The game's files: bond/'s loose ones over the archive's, in any case.
+void testLooseFirst(const std::filesystem::path &tmp) {
+    const std::filesystem::path bond = tmp / "install" / "Bond";
+    reluva::test::writeFile(bond / "Assets.007", buildArchive(sampleTree()));
+    reluva::test::writeFile(bond / "maps" / "LIST.TXT", bytesOf("a loose list"));
+    reluva::test::writeFile(bond / "extra.cfg", bytesOf("a player's own"));
+    SearchSet files;
+    if (Error err = openGameFiles(tmp / "install", files))
+        return reluva::test::fail(err.message);
+    std::vector<uint8_t> out;
+    CHECK(!files.read("Maps\\List.txt", out) && out == bytesOf("a loose list"));
+    CHECK(!files.read("readme.txt", out) && out == bytesOf("not the game's"));
+    CHECK(!files.read("maps/deep/level.bsp", out) && out == bigFile());
+    CHECK(!files.read("EXTRA.CFG", out) && out == bytesOf("a player's own"));
+    const Archive *from = files.find("maps/list.txt");
+    CHECK(from && dynamic_cast<const DirectoryArchive *>(from));
+    CHECK(files.size() == 2 && files.list().size() == 5); // the archive itself among the loose files
+
+    // Without the archive, the loose files alone.
+    std::filesystem::remove(bond / "Assets.007");
+    CHECK(!openGameFiles(tmp / "install", files) && files.size() == 1 && files.has("extra.cfg"));
+
+    // A damaged archive, or no bond folder, fails, and leaves nothing.
+    std::vector<uint8_t> damaged = buildArchive(sampleTree());
+    damaged[4] = 2;
+    reluva::test::writeFile(bond / "assets.007", damaged);
+    Error err = openGameFiles(tmp / "install", files);
+    CHECK(err && err.message.find("its header is 1, 2") != std::string::npos && files.size() == 0);
+    err = openGameFiles(tmp, files);
+    CHECK(err && err.message.find("No bond folder") != std::string::npos && files.size() == 0);
+}
+
 // Damaged copies, refused or read as far as they go, never crash or hang.
 void testDamaged(const std::filesystem::path &tmp) {
     reluva::test::eachDamaged(buildArchive(sampleTree()), 300, [&](const std::vector<uint8_t> &bytes) {
@@ -284,5 +317,6 @@ static const reluva::test::Suite
                {"bad zlib stream", [](const std::filesystem::path &tmp) { testBadZlib(tmp); }},
                {"wrong unpacked size", [](const std::filesystem::path &tmp) { testWrongSize(tmp); }},
                {"directory bounds", [](const std::filesystem::path &tmp) { testBounds(tmp); }},
+               {"loose files first", [](const std::filesystem::path &tmp) { testLooseFirst(tmp); }},
                {"damaged copies", [](const std::filesystem::path &tmp) { testDamaged(tmp); }},
            });
