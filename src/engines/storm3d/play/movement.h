@@ -34,12 +34,22 @@ public:
         // impulseSpeed over its frontBackInertia, which every ship flies by
         // once it's moved (0x455ac0).
         float response = 20 / 7.5f;
-        // Its own file's impulseSpeed over its turnRadius, radians a second:
-        // its most turn at full bank while it flies by that file; 0 if it
-        // gives no turnRadius.
-        float ownTurn = 0;
-        // While set, it turns no faster than ownTurn: a freighter until it
-        // first docks (mining.md).
+        /** How a physics file turns a ship under way: by banking, its turn rate in step with its bank (0x456a50, 0x45706f). */
+        struct Bank {
+            float most = 0.6981f;  // maxRoll, radians
+            float top = 20 / 7.5f; // impulseSpeed over turnRadius: its turn, radians a second, at maxRoll
+            float still = 0.3f;    // velocCoeffStill: the share of its bank it can reach when stopped
+            float half = 14;       // velocWhenCoeffHalf times impulseSpeed: the speed it reaches half
+            float corner = 20;     // impulseSpeed: where its full command banks it to maxRoll
+            float angle = 1;       // sy_yawAngleCoeff: command per radian it's off the way it wants
+            float rate = 0.15f;    // sy_yawVelocCoeff: command taken off per radian a second it's turning
+        };
+        /** By fastphys.odf's, as every ship flies once it's moved (0x455ac0). */
+        Bank bank;
+        /** By its own file's, while `own` is set. */
+        Bank ownBank;
+        // While set, it turns by ownBank: a freighter until it first docks
+        // (mining.md).
         bool own = false;
     };
     /** A ship's physics from its definition, through its `physicsFile`; the defaults if it has none. */
@@ -51,6 +61,8 @@ public:
         float heading = 0; // radians from +z towards +x; 0 as the game makes its ships
         float speed = 0;   // units a second, along its heading
         float turning = 0; // radians a second its heading is turning, + towards +x
+        float bank = 0;    // radians, + turning it towards +x
+        float banking = 0; // radians a second its bank is changing
         std::optional<gfx::Vec3> goal;
         std::vector<gfx::Vec3> route;    // the points it passes on its way, first first
         float waiting = 0;               // seconds before it sets off

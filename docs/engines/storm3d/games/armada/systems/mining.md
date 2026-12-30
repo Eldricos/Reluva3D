@@ -107,9 +107,11 @@ steered 60 degrees south of the way it wanted at warp from 96.9
 seconds, its heading swinging round to about −2.65; at 97.3, by
 (8878, 9037), it turned back to that way yawed 15 degrees, then to the
 way itself, each over 45 degrees from its heading, so at impulse until
-its heading came within 45 of them at 97.9 *(confirmed)*. Reluva's
-turns back at the same point, but with its heading at −2.56, inside
-45, so at warp: its heading swings slower *(confirmed)*. Its way's
+its heading came within 45 of them at 97.9 *(confirmed)*. Reluva's,
+by its turn as fitted then, turned back at the same point with its
+heading at −2.56, inside 45, so at warp *(confirmed)*. Turning by the
+program's bank ([movement.md](movement.md)), it swings only to −2.28
+before turning back, and slows once, to 40, 60 further on (open). Its way's
 corners are at 38.5, not at the freighter's height, and its
 avoidance measures from the units' positions (+0x12c, 0x423dc0), not
 their models' middles: Reluva's corners are at the ship's own height,

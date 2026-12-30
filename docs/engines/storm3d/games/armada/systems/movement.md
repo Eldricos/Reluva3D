@@ -77,10 +77,11 @@ input's marks. Sent by a right click, it turned 31 degrees, flew on,
 then turned 81 more, and stopped:
 
 - **The turn** rose smoothly to 60 to 67 degrees a second and fell
-  smoothly to nothing, with no overshoot. A turn rate following three
-  times the heading's error, capped at 1.05 radians a second, with a lag
-  of 0.15 seconds, gives its heading within 1.2 degrees throughout; the
-  flat 0.72 radians a second before was 4.4 degrees off *(inferred)*.
+  smoothly to nothing, with no overshoot. The program's banked turn
+  (**Turning**, below) from a step of 81 degrees peaks at 110 to 130
+  degrees a second at 20 to 48 a second, so the point the construction
+  ship steered for must have swung round more slowly than a step
+  *(inferred)*.
 - **The braking:** speed against the distance left, on its way in,
   gives 13.2 to 14.6 units a second, every second: the 14 fitted before.
 - **The top speed** reached was 48.6, under the file's 50, the leg too
@@ -130,7 +131,23 @@ program's group move below has it.
   the circle of `turnRadius` to its side isn't turned for, but flown
   straight past, braking (0x452d4e, 0x457061, 0x42cf4a).
   `yawRotationRate` isn't read for it ("the docking rotation", its file
-  says).
+  says). Its yaw command is the radians it's off the way it wants times
+  `sy_yawAngleCoeff`, less the radians a second it's turning times
+  `sy_yawVelocCoeff`, held to ±1 (0x455e90); with the Game settings'
+  box 0x594 unticked (0x5ef760, 0x4934ff) the angle of its velocity
+  times `sy_velocAngleCoeff` stands in for its turn. The command drives
+  its bank as a spring, 25 to the radian, damped by 10 (0x456ac2),
+  pushed by a gain that banks it to `maxRoll` at full command at
+  `impulseSpeed`, scaled by its speed's share (0x456a50); its turn is
+  its bank's share of `maxRoll` times `impulseSpeed` over `turnRadius`
+  (0x45706f). By `fastphys.odf` the share of its bank is 0.3 stopped,
+  0.5 at 14 a second, and the most turn 2.67 radians a second *(from
+  the code)*. Watched each frame, Assimilation's Klingon freighter's
+  steering command (+0x494) put through these gave its facing (+0x64's
+  third row) within 0.02 radians over a second and a half of swerving
+  round a battleship, at up to 1.9 radians a second *(confirmed)*; the
+  spring's 25 and 10 were read from it (+0x6cc, +0x6c8), their source
+  not found.
 - **Speed** comes up to what it wants over `frontBackInertia` over
   `impulseSpeed` seconds (0x456780).
 - **Into a moon or an asteroid field's rock** (+0xbc 0x100000, 0x8000)
@@ -228,10 +245,7 @@ program's group move below has it.
   `pathLeadDistance`; its own constants come back only in cut scenes and
   the Director's Cut's manoeuvres. With them the construction ship is at
   47 a second after one second and 49.8 after two, as measured, worked
-  through by hand rather than run *(inferred)*. Its turn by them is far
-  faster than the 60 to 67 degrees a second filmed; the turn fitted to
-  the film stands in for the bank, the yaw servo and the way the point
-  it steers for swings *(inferred)*.
+  through by hand rather than run *(inferred)*.
 - **Game speed** (0x5442e0, 0x43daa0): the world steps `speed` thirds of
   each frame's time, the setting 1 to 6 (12 in a network game), 3 by
   default and forced to 3 at the start of a game outside the campaign;
@@ -660,9 +674,11 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   formation (the leader at 0.9 of its top speed, the others at its
   speed unless behind), the speed's
   approach `fastphys.odf`'s, a freighter's too (its own physics' until
-  its first docking is left out, [mining.md](mining.md#in-reluva)); but the turn and the braking as fitted to
-  the flights, and no turning circle; `yawRotationRate` for turning in
-  place. In a fight a ship closes at
+  its first docking is left out, [mining.md](mining.md#in-reluva)); the
+  turn by bank as the program's, by `fastphys.odf` or a freighter's
+  own file until it first docks, but by its turn, not its slide; the
+  braking as fitted to the flights, and no turning circle;
+  `yawRotationRate` for turning in place. In a fight a ship closes at
   impulse and, in reach, stops and turns to face its target.
 - **The Director's Cut** (`DirectorsCut`), on from the game settings in
   a campaign and the setup's toggle in a skirmish: the centres, their
@@ -761,8 +777,8 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   times: the way round the starbase, the turn and the stop match. The
   unit tests (`storm3d.unit.play`) check the straight flight's times and
   speeds, the way round, the click's point and a group's goals, a ship
-  pushed up or down kept within the floor and ceiling, the filmed turn's
-  peak rate and time, a freighter's 44-second rounds, and the Director's
+  pushed up or down kept within the floor and ceiling, the banked turn's
+  peak rate, time and overshoot, as the freighter's, a freighter's 44-second rounds, and the Director's
   Cut's chains, anchor point, pursuit and a path's step.
 
 ## Open questions
@@ -771,9 +787,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   between ways that cost the same; how a wormhole's own nodes are
   linked into it (0x40bc00); the fields its black holes' and wormholes'
   squares are sized by.
-- The program's banking, yaw servo and braking control by
-  `fastphys.odf`'s constants worked through, rather than the turn fitted
-  to one flight.
+- The program's braking control by `fastphys.odf`'s constants worked
+  through; where its bank's spring and damping (25, 10) come from; its
+  sideways slide, which the turn's command reads with box 0x594
+  unticked.
 - Part 8 with the Director's Cut (ships that turn only their turrets),
   and whether a fight's ship flies by its own physics file then.
 - When a ship passing under a move order takes up a target, against

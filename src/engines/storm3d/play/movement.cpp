@@ -25,10 +25,6 @@ constexpr float kRoundOut = 1.4f;
 // second, and comes to that rate over 0.15 seconds: fitted within 1.2
 // degrees to a construction ship's turns of 31 and 81 degrees, filmed a
 // frame at a time in the original (docs: movement.md).
-constexpr float kTurnGain = 3;
-constexpr float kMostTurn = 1.05f;
-constexpr float kTurnLag = 0.15f;
-
 float wrapAngle(float a) {
     const auto pi = std::numbers::pi_v<float>;
     while (a > pi)
@@ -38,10 +34,27 @@ float wrapAngle(float a) {
     return a;
 }
 
-// Turns `ship` towards `off` radians from its heading, under way.
-void turnUnderWay(Movement::Ship &ship, float off, float seconds, float most = kMostTurn) {
-    const float want = std::clamp(kTurnGain * off, -most, most);
-    ship.turning += (want - ship.turning) * std::min(1.0f, seconds / kTurnLag);
+// Turns `ship` towards `off` radians from its heading, under way, by
+// banking: its command, the radians it's off less what it's already
+// turning, held to ±1, drives its bank as a spring, its turn the bank's
+// share of maxRoll at `top` (0x455e90, 0x456ac2, 0x45706f). The spring's
+// 25 and its damping's 10 are as the program held them, their source not
+// found. With the Game settings' box 0x594 unticked (0x5ef760) the
+// program takes its sideways slide in place of its turn; Reluva's ships
+// don't slide.
+void turnUnderWay(Movement::Ship &ship, const Movement::Physics::Bank &bank, float off, float seconds) {
+    constexpr float kSpring = 25;
+    constexpr float kDamping = 10;
+    // The share of its command's bank it reaches at its speed, from
+    // `still` stopped to a half at `half` (0x456a50).
+    const float lift = 1 / (1 - bank.still);
+    const float per = (2 - lift) / bank.half;
+    auto reach = [&](float speed) { return 1 - 1 / (std::abs(speed) * per + lift); };
+    const float gain = kSpring * bank.most / reach(bank.corner);
+    const float command = std::clamp(bank.angle * off - bank.rate * ship.turning, -1.0f, 1.0f);
+    ship.banking += (gain * reach(ship.speed) * command - kDamping * ship.banking - kSpring * ship.bank) * seconds;
+    ship.bank += ship.banking * seconds;
+    ship.turning = bank.top / bank.most * ship.bank;
     ship.heading = wrapAngle(ship.heading + ship.turning * seconds);
 }
 
@@ -60,11 +73,25 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     p.turnFrom = float(physics.number("tooCloseToTurn", p.turnFrom));
     p.lead = float(physics.number("pathLeadDistance", p.lead));
     p.borg = physics.number("borgPhysics", 0) != 0;
-    if (const double radius = physics.number("turnRadius", 0); radius > 0)
-        p.ownTurn = float(physics.number("impulseSpeed", p.cornerSpeed) / radius);
+    auto bankOf = [](const Odf &file, Physics::Bank b) {
+        const auto pi = std::numbers::pi;
+        b.corner = float(file.number("impulseSpeed", b.corner));
+        b.most = float(file.number("maxRoll", b.most * 180 / pi) * pi / 180);
+        if (const double radius = file.number("turnRadius", 0); radius > 0)
+            b.top = float(b.corner / radius);
+        b.still = float(file.number("velocCoeffStill", b.still));
+        b.half = float(file.number("velocWhenCoeffHalf", b.half / b.corner) * b.corner);
+        b.angle = float(file.number("sy_yawAngleCoeff", b.angle));
+        b.rate = float(file.number("sy_yawVelocCoeff", b.rate));
+        return b;
+    };
     Odf fast;
-    if (!fast.load("fastphys.odf", loader) && fast.number("frontBackInertia") > 0)
-        p.response = float(fast.number("impulseSpeed", 20) / fast.number("frontBackInertia"));
+    if (!fast.load("fastphys.odf", loader)) {
+        if (fast.number("frontBackInertia") > 0)
+            p.response = float(fast.number("impulseSpeed", 20) / fast.number("frontBackInertia"));
+        p.bank = bankOf(fast, p.bank);
+    }
+    p.ownBank = bankOf(physics, p.bank);
     return p;
 }
 
@@ -246,7 +273,7 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
     // Its owner slides it out of its dock.
     if (ship.undocking) {
         ship.speed = 0;
-        ship.turning = 0;
+        ship.turning = ship.bank = ship.banking = 0;
         return;
     }
     if (ship.waiting > 0) {
@@ -291,7 +318,7 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
             // Within tooCloseToTurn of its end it no longer turns, but
             // brakes for it along its heading; it never backs:
             // maxReverseSpeed is only how hard it brakes (0x42cbdb, 0x456b6b).
-            ship.turning = 0;
+            ship.turning = ship.bank = ship.banking = 0;
             const float along = dx * std::sin(ship.heading) + dz * std::cos(ship.heading);
             if (along < kArrived)
                 ship.goal.reset();
@@ -309,8 +336,7 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
                 share = std::min(1.0, std::sqrt(double((*steer)[0]) * (*steer)[0] + double((*steer)[1]) * (*steer)[1] +
                                                 double((*steer)[2]) * (*steer)[2]));
             }
-            turnUnderWay(ship, aim, float(seconds),
-                         physics.own && physics.ownTurn > 0 ? std::min(kMostTurn, physics.ownTurn) : kMostTurn);
+            turnUnderWay(ship, physics.own ? physics.ownBank : physics.bank, aim, float(seconds));
             // Round others, at the share of its top speed the way chosen
             // gives: that way's length is the program's speed, which drops
             // the braking for its end that the way to it carries (0x42dd10).
@@ -331,7 +357,7 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
     // A cap lasts the way it was set for.
     if (!ship.goal) {
         ship.most = 0;
-        ship.turning = 0;
+        ship.turning = ship.bank = ship.banking = 0;
     }
     if (ship.most > 0)
         want = std::min(want, double(ship.most));

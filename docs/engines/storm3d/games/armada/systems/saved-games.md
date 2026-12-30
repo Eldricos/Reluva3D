@@ -919,6 +919,9 @@ fields, and there was no saved game of the program's to check one on.
   program's: the score is 24, one Borg cruiser of the player's lost
   in the Romulan raid at 301.6 and missing after, Call to Power's 22
   and A Line in the Sand's 137, still 6 before 422.8 *(confirmed)*.
+  Turning by the program's bank ([movement](movement.md)), the score is
+  20, Call to Power's 26 and A Line in the Sand's 185, still 6 before
+  422.8 *(confirmed)*.
   The rest is on the way to the station, a second a round: the
   program's rounding the moon wider, and slowing to 29 as it goes
   round its station ([mining](mining.md)) (open).

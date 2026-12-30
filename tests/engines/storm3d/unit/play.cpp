@@ -1362,31 +1362,34 @@ void testChase() {
     CHECK(point && std::fabs(300 - (*point)[2] - 250 * 0.95f) < 1e-2f);
 }
 
-// The original's construction ship turned 81 degrees under way in about
-// two seconds, at most about 67 degrees a second, and didn't overshoot.
+// The program's Klingon freighter in Assimilation, by fastphys.odf at 48
+// a second, turned back 1.1 radians at up to 1.9 radians a second and
+// came round within a second; the program's law for it overshoots by 6
+// degrees.
 void testTurnUnderWay() {
     using reluva::storm3d::Movement;
     Movement::Physics physics;
     Movement::Ship ship;
-    ship.speed = 40;
-    const float bearing = 81 * std::numbers::pi_v<float> / 180;
-    ship.goal = reluva::gfx::Vec3{2000 * std::sin(bearing), 0, 2000 * std::cos(bearing)};
+    ship.speed = 48;
+    const float bearing = 1.1f;
+    ship.goal = reluva::gfx::Vec3{4000 * std::sin(bearing), 0, 4000 * std::cos(bearing)};
     float most = 0;
     float settled = -1;
     float over = 0;
-    for (int i = 1; i <= 400; ++i) {
+    for (int i = 1; i <= 300; ++i) {
         const float before = ship.heading;
+        ship.speed = 48;
         Movement::step(ship, physics, 0.01);
         most = std::max(most, (ship.heading - before) / 0.01f);
         // Measured from the goal's bearing as seen from where it is now.
         const float off = std::atan2((*ship.goal)[0] - ship.at[0], (*ship.goal)[2] - ship.at[2]) - ship.heading;
         over = std::max(over, -off);
-        if (settled < 0 && std::abs(off) < 1 * std::numbers::pi_v<float> / 180)
+        if (settled < 0 && std::abs(off) < 2 * std::numbers::pi_v<float> / 180)
             settled = float(i) * 0.01f;
     }
-    CHECK(most > 0.95f && most < 1.1f);
-    CHECK(settled > 1.3f && settled < 2.4f);
-    CHECK(over < 2 * std::numbers::pi_v<float> / 180);
+    CHECK(most > 1.6f && most < 2.1f);
+    CHECK(settled > 0.6f && settled < 1.1f);
+    CHECK(over > 4 * std::numbers::pi_v<float> / 180 && over < 8 * std::numbers::pi_v<float> / 180);
 }
 
 // The Director's Cut's chains: A attacks B attacks C, which attacks
