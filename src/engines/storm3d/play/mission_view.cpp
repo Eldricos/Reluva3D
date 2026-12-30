@@ -5556,6 +5556,9 @@ void MissionView::draw(uint64_t millis) {
         // sizes freighters' ways by it, the rest by their turned box's half
         // side: by the sphere for all, A Line in the Sand, Dark Omens and A
         // Good Day to Die played further from the original *(inferred)*.
+        // It measures from the units' positions (+0x12c), not their models'
+        // middles (0x423dc0): Assimilation's Klingon freighter's way past a
+        // battleship 3 below it was blocked there by 1.4 *(confirmed)*.
         const bool hauls =
             std::any_of(_freighters.begin(), _freighters.end(), [i](const Freighter &f) { return f.unit == i; });
         for (size_t j = 0; j < everyone.size(); ++j) {
@@ -5568,15 +5571,17 @@ void MissionView::draw(uint64_t millis) {
             if (j != i && n.radius > 0 &&
                 (target == 0 || (handleOfUnit(j) != target && theirs != handleOfUnit(i) && theirs != target))) {
                 others.push_back(n);
-                if (hauls)
+                if (hauls) {
                     others.back().radius = _scene.units()[j].radius();
+                    others.back().middle = _scene.units()[j].at;
+                }
             }
         }
         const int avoidanceClass = i < _avoidanceClasses.size() ? _avoidanceClasses[i] : 5;
         if (!_avoiding)
             _ships[i].rounding = false;
         const gfx::Vec3 steer =
-            _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),
+            _avoiding ? Movement::avoid(_ships[i], hauls ? _ships[i].at : _scene.units()[i].middle(),
                                         hauls ? _scene.units()[i].radius() : ringHalfOf(_scene.units()[i]),
                                         avoidanceClass, want, others)
                       : want;

@@ -577,7 +577,9 @@ the corners and the goal (0x40a6e7), a corner at times twice. Rebuilt
 so from the leaves the program's first search passed, the band is the
 program's own in six plans read in its memory, and the corners are the
 way it kept, the ship's own, in seven plans read fourteen times
-*(confirmed)*. In Sto'Vo'Kor
+*(confirmed)*. Its corners are at the plane's height, 38.5, whatever
+the ship's: Assimilation's Klingon freighter, full at 8.3 by its moon,
+had its way's five there, and climbed to them *(confirmed)*. In Sto'Vo'Kor
 its Borg cruisers' way from their yard at (2425, 2394) to the mining
 station at (966, 459) is (2300, 2350), (2100, 2000), (2000, 2000)
 twice, (1500, 1150), (1300, 700), (1100, 500) and the station

@@ -107,22 +107,19 @@ steered 60 degrees south of the way it wanted at warp from 96.9
 seconds, its heading swinging round to about −2.65; at 97.3, by
 (8878, 9037), it turned back to that way yawed 15 degrees, then to the
 way itself, each over 45 degrees from its heading, so at impulse until
-its heading came within 45 of them at 97.9 *(confirmed)*. Reluva's,
-by its turn as fitted then, turned back at the same point with its
-heading at −2.56, inside 45, so at warp *(confirmed)*. Turning by the
-program's bank ([movement.md](movement.md)), it swings only to −2.28
-before turning back, and slows once, to 40, 60 further on (open). Its way's
-corners are at 38.5, not at the freighter's height, and its
-avoidance measures from the units' positions (+0x12c, 0x423dc0), not
-their models' middles: Reluva's corners are at the ship's own height,
-so its freighter stays at 10 until it leaves its way, and passes 19
-under the battleship standing south of the station where the
-program's passes 3 under *(confirmed)*. Both as the program's, for
-the freighter's avoidance alone and for every planned corner,
-Assimilation's freighter climbed at once and swung where the
-program's did, but still at warp, and the missions played further
-from the program's: A Line in the Sand's score 216 from 137, Call to
-Power's 25 from 22, Assimilation's 26 from 24 (open). Passing the
+its heading came within 45 of them at 97.9 *(confirmed)*. Its way's corners are at 38.5, not at the freighter's height, and
+its avoidance measures from the units' positions (+0x12c, 0x423dc0),
+not their models' middles *(confirmed)*. Its way yawed 15 degrees,
+taken at 96.0, passes 68.3 across from the battleship's position at
+(8912, 9058), inside the 69.8 it keeps clear (1.1 times the two
+spheres): 3 under the battleship, the way is blocked there, and the
+program's swerves south at 96.55 *(confirmed)*. Reluva's, its corners
+at the freighter's own height, flies at 20 there, 21 under, misses
+by 71.5 and keeps on 20 further. With its corners at 38.5, its
+avoidance from positions and the program's bank
+([movement.md](movement.md)), Reluva's swings to −2.66, as the
+program's −2.67, and slows to 36 by (8872, 9027), where the program's
+slows to 29 by (8867, 9027) *(confirmed)*. Passing the
 station, Reluva's also dives, to 1, where the program's dips to 29
 (open). From its
 line-up point both take about 4.7 seconds to unloading, the program's

@@ -770,8 +770,11 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
     if (!found)
         return std::nullopt;
     const std::vector<int> &leaves = *found;
+    // Its corners at the height ships fly at: Assimilation's Klingon
+    // freighter, full at 8.3 by its moon, had its way's five at 38.5
+    // *(confirmed)*.
     auto world = [&](std::pair<float, float> p) {
-        return gfx::Vec3{p.first + terrain.x0, from[1], p.second + terrain.z0};
+        return gfx::Vec3{p.first + terrain.x0, kPlane, p.second + terrain.z0};
     };
     // Through a wormhole, no banding (0x40a4e0): the leaves' middles, as
     // far as its mouth; the rest is planned again from the far side.

@@ -921,7 +921,11 @@ fields, and there was no saved game of the program's to check one on.
   and A Line in the Sand's 137, still 6 before 422.8 *(confirmed)*.
   Turning by the program's bank ([movement](movement.md)), the score is
   20, Call to Power's 26 and A Line in the Sand's 185, still 6 before
-  422.8 *(confirmed)*.
+  422.8 *(confirmed)*. With the freighter's way's corners at 38.5 and its
+  avoidance from positions ([mining](mining.md)), the score is 25, no
+  unit apart from 345.9 to 567.4 where one Borg cruiser was, Call to
+  Power's 30 and A Line in the Sand's 139, 5 before 422.8
+  *(confirmed)*.
   The rest is on the way to the station, a second a round: the
   program's rounding the moon wider, and slowing to 29 as it goes
   round its station ([mining](mining.md)) (open).
