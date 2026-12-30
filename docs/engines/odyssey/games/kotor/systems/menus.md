@@ -1,6 +1,6 @@
 # Knights of the Old Republic: the in-game menus
 
-> **Status:** partial · **Code:** `src/engines/odyssey/game/ingame_menu.h`, `src/engines/odyssey/game/main_interface.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `top.gui`, `map.gui`, `mipc28x6.gui`, `end_m01aa`'s GIT and `swpc_tex_gui.erf` · **Confidence:** the layouts confirmed, and their names from the code; how the map is drawn, and what opens it, guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/game/ingame_menu.h`, `src/engines/odyssey/game/item_list.h`, `src/engines/odyssey/game/main_interface.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `top.gui`, `map.gui`, `inventory.gui`, `mipc28x6.gui`, `end_m01aa`'s GIT, the items' UTIs and `swpc_tex_gui.erf` · **Confidence:** the layouts confirmed, and their names from the code; how the map and the inventory are drawn, and what opens them, guessed
 
 ## Overview
 
@@ -57,15 +57,40 @@ A waypoint has a map note when its `HasMapNote` is 1, shown when its
 `end_m01aa`'s 58 have one, "Quarters", "Bridge" and "Escape Pod
 Access" *(confirmed)*.
 
+### The inventory
+
+`inventory.gui` is a 640 by 480 panel, its controls in it *(confirmed)*:
+
+| Control | Kind | Box | Text |
+| --- | --- | --- | --- |
+| `LBL_INV` | label | (76, 87), 488 by 21 | 32171, "Party Inventory" |
+| `LB_ITEMS` | list | (55, 112), 269 by 294 | rows 245 by 50 from (75, 116) |
+| `LBL_CREDITS` | label | (327, 112), 135 by 25 | 5766, "Credits" |
+| `LBL_CREDITS_VALUE` | label | (482, 112), 85 by 25 | "9999999" |
+| `LBL_PORT` | label | (328, 144), 101 by 101 | |
+| `LBL_VIT`, `LBL_DEF` | labels | (510, 143) and (510, 191), 56 by 52 | |
+| `LB_DESCRIPTION` | list | (325, 252), 261 by 118 | rows 237 by 42 |
+| `BTN_QUESTITEMS` | button | (337, 374), 219 by 31 | 32182, "Quest Items" |
+| `BTN_CHANGE1`, `BTN_CHANGE2` | buttons | (107, 410) and (140, 410), 28 by 28 | |
+| `BTN_USEITEM` | button | (247, 410), 146 by 28 | 333, "Use Item" |
+| `BTN_EXIT` | button | (393, 410), 146 by 28 | 1582, "Close" |
+
+The program names the layout `"inventory"` and binds its controls at
+0x6ae6e5 to 0x6ae9b3. It writes the vitality as `"%d/%d"`, the current
+and the most, or as `"%d/ %d"` when that's too wide for its label, at
+0x6ae03b and 0x6ae09a *(from the code)*.
+
 ## In Reluva
 
 - `MainInterface::takeClicked()` gives the button pressed and let go
   on. `BTN_MAP`, and `BTN_MINIMAP` over the minimap, open the menus at
-  the map *(guessed)*; the other buttons open nothing yet.
+  the map, and `BTN_INV` at the inventory *(guessed)*; the other
+  buttons open nothing yet. In the menus, the map's tab and the
+  inventory's show theirs.
 - `InGameMenu` (`game/ingame_menu.h`) draws `map.gui`, then `top.gui`
   over its top, both moved as the party screen is (by half the
-  window's excess over 640 by 480) *(inferred)*. The map's tab is lit,
-  and any tab under the pointer *(guessed)*.
+  window's excess over 640 by 480) *(inferred)*. The open screen's tab
+  is lit, and any tab under the pointer *(guessed)*.
 - `LBL_Map` shows the area's map's left 440 by 256 pixels one to one,
   as the minimap does; each note's place a `whitetarget`, the note
   shown ringed by `lbl_mapcircle`, and the leader `mm_barrow` turned
@@ -74,12 +99,21 @@ Access" *(confirmed)*.
   order, the first shown at first; `BTN_UP` shows the one before and
   `BTN_DOWN` the one after, round *(guessed)*. `LBL_Area` shows the
   area's name.
+- The inventory lists the party's items as the container screen does,
+  each its icon and name, one under the other, the first selected;
+  a click on a row selects it. `LB_DESCRIPTION` shows the selected
+  one's `DescIdentified`, or its `Description` with none, and
+  `LBL_PORT` the leader's portrait *(guessed)*. The credits, vitality
+  and defence aren't kept yet, so their labels are left empty; Use
+  Item, Quest Items and the party's buttons do nothing yet.
 - Close, or Escape, closes the menus. While they're open the area's
   creatures stand still, though its doors and placeables go on
   *(guessed)*.
 - The render tool prints `map: <area>, <n> notes: <text> at <x> <y>,
-  ...; shown <index>` while the map is open.
-- Not yet: the other menus, the tabs going to them, Party Selection
+  ...; shown <index>` while the map is open, and `menu: inventory, <n>
+  items: <name>, ...; selected <index>` while the inventory is.
+- Not yet: the other menus, the tabs going to them, items stacked,
+  scrolling the lists, Party Selection
   and Return to Spaceport, the parts of the map not yet explored, a
   click on the map, the party's other members on it, the key that
   opens the map, and `SetMapPinEnabled`.
@@ -90,11 +124,15 @@ Access" *(confirmed)*.
   the 1.0 release's files above, read with `reluva-tool odyssey gff`.
 - **How it was checked:** `odyssey.unit.menus`' "map menu" case opens
   small layouts at 800 by 600 and goes round three notes by Up and
-  Down, a tab doing nothing, then closes by Close and by Escape.
+  Down, a tab doing nothing, goes to the inventory by its tab and
+  selects its second row, back to the map by its tab, then closes by
+  Close and by Escape.
   `reluva-tool odyssey mainmenu ... key ms:300 click:749,20`, at 800 by
   600, clicks the map's button in the first room and draws the map:
   "Endar Spire - Command Module", the leader's arrow in the quarters,
-  and the three notes, "Bridge" shown.
+  and the three notes, "Bridge" shown. With the footlocker's items
+  taken, `click:594,20` opens the inventory: its four items, the
+  medpac's description and the leader's portrait.
 
 ## Open questions
 
@@ -102,3 +140,5 @@ Access" *(confirmed)*.
   the notes, the leader and the rest of the party.
 - When Party Selection and Return to Spaceport show.
 - Whether the game stands still while the menus are open.
+- Whether the inventory stacks two of the same item, such as the
+  footlocker's two medpacs, in one row, and where it shows how many.

@@ -532,7 +532,9 @@ void AreaPlay::event(const Event &ev) {
         // The map's button and the minimap open the map (guessed: the
         // minimap's button isn't traced); the other menus aren't made yet.
         if (const std::string clicked = _interface->takeClicked(); clicked == "btn_map" || clicked == "btn_minimap")
-            openMap();
+            openMenu(MenuPage::kMap);
+        else if (clicked == "btn_inv")
+            openMenu(MenuPage::kInventory);
         return;
     }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -852,7 +854,7 @@ std::optional<std::array<float, 2>> AreaPlay::leaderOnMap(float &facing) const {
 }
 
 // The notes of the area's waypoints that have them, in the GIT's order.
-bool AreaPlay::openMap() {
+bool AreaPlay::openMenu(MenuPage page) {
     if (!_painter || !_resources || !_area)
         return false;
     MapView view;
@@ -862,9 +864,13 @@ bool AreaPlay::openMap() {
     for (const Area::Waypoint &w : _area->waypoints())
         if (!w.mapNote.empty() && _map && _map->pixel(w.position[0], w.position[1]))
             view.notes.push_back({w.mapNote, _map->place(w.position[0], w.position[1])});
+    InventoryView inventory;
+    inventory.portrait = _leaderPortrait;
+    for (const std::string &resref : this->inventory())
+        inventory.items.push_back(itemRow(resref));
     auto menu = std::make_unique<InGameMenu>();
-    if (Error err = menu->open(*_resources, *_painter, std::move(view), _width, _height)) {
-        log::warning("the map can't be shown: %s", err.message.c_str());
+    if (Error err = menu->open(*_resources, *_painter, std::move(view), std::move(inventory), page, _width, _height)) {
+        log::warning("the menus can't be shown: %s", err.message.c_str());
         return false;
     }
     _menu = std::move(menu);
@@ -952,6 +958,11 @@ ContainerItem AreaPlay::itemRow(const std::string &resref) const {
     const GFFStruct &u = uti.root();
     if (const std::string name = talkText(u.getLocString("LocalizedName")); !name.empty())
         item.name = name;
+    // Identified or not, the identified description first (guessed: the
+    // party's items here are all unidentified, but described in the game).
+    item.description = talkText(u.getLocString("DescIdentified"));
+    if (item.description.empty())
+        item.description = talkText(u.getLocString("Description"));
     const int64_t base = u.getInt("BaseItem", -1);
     item.icon = itemIcon(_area->cell("baseitems", base, "itemclass"),
                          int(number(_area->cell("baseitems", base, "modeltype"), 0)),

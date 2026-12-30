@@ -57,24 +57,9 @@ GUIExtent ContainerScreen::box() const {
     return placePanel(_layout.panel().extent, GUIPlacement::kCentred640, _width, _height);
 }
 
-// The proto item's box, one under the other from its own place by its
-// height and the list's padding (guessed: the list's drawing isn't traced).
-GUIExtent ContainerScreen::row(int index) const {
-    const GUIControl *list = _layout.find("lb_items");
-    if (!list || list->protoItem.empty())
-        return {};
-    const GUIExtent &e = list->protoItem[0].extent;
-    const GUIExtent p = box();
-    return {p.left + e.left, p.top + e.top + index * (e.height + list->padding), e.width, e.height};
-}
-
 int ContainerScreen::rowsShown() const {
     const GUIControl *list = _layout.find("lb_items");
-    if (!list || list->protoItem.empty())
-        return 0;
-    const GUIExtent &e = list->protoItem[0].extent;
-    const int room = list->extent.top + list->extent.height - e.top;
-    return e.height + list->padding > 0 ? std::max(0, (room + list->padding) / (e.height + list->padding)) : 0;
+    return list ? itemRowsShown(*list) : 0;
 }
 
 std::string ContainerScreen::buttonAt(int x, int y) const {
@@ -96,10 +81,9 @@ ContainerResult ContainerScreen::event(const Event &ev) {
         _hovered = buttonAt(ev.mouseX, ev.mouseY);
     } else if (ev.type == EventType::kMouseDown) {
         _pressed = buttonAt(ev.mouseX, ev.mouseY);
-        const int shown = std::min(rowsShown(), int(_items.size()));
-        for (int i = 0; i < shown; ++i)
-            if (inside(row(i), ev.mouseX, ev.mouseY))
-                _selected = i;
+        if (const GUIControl *list = _layout.find("lb_items"))
+            if (const int at = itemRowAt(*list, box(), int(_items.size()), ev.mouseX, ev.mouseY); at >= 0)
+                _selected = at;
     } else if (ev.type == EventType::kMouseUp) {
         const std::string at = buttonAt(ev.mouseX, ev.mouseY);
         const bool same = !at.empty() && at == _pressed;
@@ -112,35 +96,15 @@ ContainerResult ContainerScreen::event(const Event &ev) {
     return ContainerResult::kOpen;
 }
 
-// Each row its icon in a square at its left and its name beside it, in
-// the proto item's font and colour, the one selected drawn with its
-// highlight (guessed).
 void ContainerScreen::draw(Surface &overlay) const {
     std::map<std::string, GUIControlState> state;
     state["lbl_message"].text = _title;
-    const int shown = std::min(rowsShown(), int(_items.size()));
     state["scrollbar"].hidden = int(_items.size()) <= rowsShown();
     if (!_hovered.empty())
         state[_hovered].highlighted = true;
     _painter->draw(overlay, _layout, GUIPlacement::kCentred640, state);
-    const GUIControl *list = _layout.find("lb_items");
-    if (!list || list->protoItem.empty())
-        return;
-    GUIControl proto = list->protoItem[0];
-    for (int i = 0; i < shown; ++i) {
-        const GUIExtent r = row(i);
-        GUIControlState s;
-        s.highlighted = i == _selected;
-        proto.text.reset();
-        _painter->drawControl(overlay, proto, r.left - proto.extent.left, r.top - proto.extent.top, s);
-        const GUIPicture &icon = _painter->pictures().get(_items[size_t(i)].icon);
-        drawPicture(overlay, icon, 0, 0, 1, 1, r.left, r.top, r.height, r.height, {1, 1, 1}, 1.0f);
-        if (const std::optional<GUIText> &t = list->protoItem[0].text) {
-            const std::array<float, 3> color = t->color ? *t->color : std::array<float, 3>{1, 1, 1};
-            const GUIExtent words{r.left + r.height + 4, r.top, r.width - r.height - 4, r.height};
-            _painter->drawText(overlay, t->font, _items[size_t(i)].name, words, t->alignment, color, 1.0f, true);
-        }
-    }
+    if (const GUIControl *list = _layout.find("lb_items"))
+        drawItemRows(*_painter, overlay, *list, box(), _items, _selected);
 }
 
 } // namespace reluva::odyssey

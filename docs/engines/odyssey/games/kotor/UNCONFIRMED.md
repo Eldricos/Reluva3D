@@ -409,6 +409,9 @@ rest.
   container's screen shown as its lid lifts, and the doors and
   placeables going on behind the screens
   ([placeables.md](systems/placeables.md#in-reluva)).
+- **The inventory:** what opens it, the rows drawn as the container's,
+  the description shown, and the portrait
+  ([menus.md](systems/menus.md#in-reluva)).
 - **The map:** what opens it, how the map, its notes and the leader are
   drawn, going through the notes, and the area's creatures standing
   still behind the menus ([menus.md](systems/menus.md#in-reluva)).

@@ -9,6 +9,7 @@
 #include "common/events.h"
 #include "common/types.h"
 #include "engines/odyssey/formats/gui.h"
+#include "engines/odyssey/game/item_list.h"
 
 #include <string>
 #include <string_view>
@@ -29,12 +30,6 @@ class GUIPainter;
  */
 std::string itemIcon(std::string_view itemClass, int modelType, bool genderSpecific, int modelVariation,
                      int textureVariation);
-
-/** A row of the container's list. */
-struct ContainerItem {
-    std::string name;
-    std::string icon; ///< Its picture's name
-};
 
 /** What became of the screen after an event. */
 enum class ContainerResult { kOpen, kTake, kClosed };
@@ -60,7 +55,6 @@ public:
 
 private:
     GUIExtent box() const;
-    GUIExtent row(int index) const;
     std::string buttonAt(int x, int y) const;
 
     GUIPainter *_painter = nullptr;

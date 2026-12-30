@@ -74,6 +74,8 @@ isn't traced.
 
 ## In Reluva
 
+- The party's items are listed in the inventory the same way
+  ([menus.md](menus.md#the-inventory)).
 - Used, a container's lid lifts, and it shuts with the screen
   ([placeables.md](placeables.md)).
 

@@ -147,8 +147,11 @@ public:
     const ContainerScreen *containerScreen() const { return _container.get(); }
     /** The in-game menus, while they're open; nullptr when not. */
     const InGameMenu *menu() const { return _menu.get(); }
-    /** Opens the in-game menus at the map, as the interface's map button does; false if they can't be. */
-    bool openMap();
+    /**
+     * Opens the in-game menus at `page`, as the interface's map and
+     * inventory buttons do; false if they can't be.
+     */
+    bool openMenu(MenuPage page);
     /** What the module leaves for the next: its globals, NPCs available and party; none with no world. */
     std::optional<World::Kept> kept() const;
     /** What the last module left, for the next open() to take; close() keeps it. */

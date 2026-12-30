@@ -749,13 +749,19 @@ GFF makeBare(const std::vector<std::tuple<const char *, int, GUIExtent>> &contro
 }
 
 // The map's menus: Up and Down go round the notes, Exit and Escape close,
-// and a tab does nothing yet.
+// the inventory's tab shows its items and the map's the map again, and
+// the other tabs do nothing yet.
 void testMapMenu(const std::filesystem::path &tmp) {
     const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
     writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
     writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
     std::vector<uint8_t> bytes;
-    CHECK(!makeBare({{"LBLH_MAP", 4, {443, 32, 64, 64}}, {"BTN_EQU", 6, {77, 43, 52, 40}}}, 86).write(bytes));
+    CHECK(!makeBare({{"LBLH_MAP", 4, {443, 32, 64, 64}},
+                     {"BTN_EQU", 6, {77, 43, 52, 40}},
+                     {"BTN_INV", 6, {141, 43, 52, 40}},
+                     {"BTN_MAP", 6, {446, 43, 52, 40}}},
+                    86)
+               .write(bytes));
     writeFile(tmp / "Override" / "top.gui", bytes);
     bytes.clear();
     CHECK(!makeBare({{"LBL_Map", 4, {95, 118, 440, 256}},
@@ -765,6 +771,22 @@ void testMapMenu(const std::filesystem::path &tmp) {
                      {"BTN_EXIT", 6, {393, 410, 146, 28}}})
                .write(bytes));
     writeFile(tmp / "Override" / "map.gui", bytes);
+    // The inventory's list, its rows 50 high from (75, 116), one under the other.
+    GFF inventory("GUI ");
+    GFFStruct &top = inventory.root();
+    top.addInt("CONTROLTYPE", 2);
+    addExtent(top, 0, 0, 640, 480);
+    GFFStruct &items = top.addList("CONTROLS").emplace_back(0);
+    items.addInt("CONTROLTYPE", 11);
+    items.addString("TAG", "LB_ITEMS");
+    addExtent(items, 55, 112, 269, 294);
+    GFFStruct &proto = items.addStruct("PROTOITEM", 0);
+    proto.addInt("CONTROLTYPE", 6);
+    proto.addString("TAG", "PROTOITEM");
+    addExtent(proto, 75, 116, 245, 50);
+    bytes.clear();
+    CHECK(!inventory.write(bytes));
+    writeFile(tmp / "Override" / "inventory.gui", bytes);
     kotor::Resources resources;
     if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
         CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
@@ -777,12 +799,15 @@ void testMapMenu(const std::filesystem::path &tmp) {
     view.areaName = "Command Module";
     view.leader = std::array<float, 2>{48, 82};
     view.notes = {{"Bridge", {406, 130}}, {"Escape Pod Access", {311, 156}}, {"Quarters", {48, 82}}};
+    InventoryView things;
+    things.items = {{"Medpac", "ii_medeqpmnt_002", "Heals."}, {"Short Sword", "iw_shortswrd_001", ""}};
     // At 800 x 600, everything 80 across and 60 down.
-    if (!(!menu.open(resources, painter, view, 800, 600))) {
-        CHECK(!menu.open(resources, painter, view, 800, 600));
+    if (!(!menu.open(resources, painter, view, things, MenuPage::kMap, 800, 600))) {
+        CHECK(!menu.open(resources, painter, view, things, MenuPage::kMap, 800, 600));
         return;
     }
     CHECK(menu.note() == 0 && menu.map().notes.size() == 3);
+    CHECK(menu.page() == MenuPage::kMap && menu.selected() == 0 && menu.inventory().items.size() == 2);
     auto click = [&](int x, int y) {
         Event ev;
         ev.mouseX = x;
@@ -801,6 +826,13 @@ void testMapMenu(const std::filesystem::path &tmp) {
     Surface overlay;
     overlay.create(800, 600, PixelFormat::kRGBA32);
     menu.draw(overlay);
+    // The inventory's tab, then its second row; Up does nothing there.
+    CHECK(click(80 + 160, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kInventory);
+    CHECK(click(80 + 200, 60 + 116 + 50 + 10) == MenuResult::kOpen && menu.selected() == 1);
+    CHECK(click(80 + 200, 60 + 116 + 2 * 50 + 10) == MenuResult::kOpen && menu.selected() == 1);
+    CHECK(click(80 + 80, 60 + 390) == MenuResult::kOpen && menu.note() == 0);
+    menu.draw(overlay);
+    CHECK(click(80 + 470, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMap);
     CHECK(click(80 + 400, 60 + 420) == MenuResult::kClosed);
     Event esc;
     esc.type = EventType::kKeyDown;
@@ -808,8 +840,8 @@ void testMapMenu(const std::filesystem::path &tmp) {
     CHECK(menu.event(esc) == MenuResult::kClosed);
     // With no notes, none is shown, and Up and Down do nothing.
     InGameMenu bare;
-    CHECK(!bare.open(resources, painter, MapView{}, 640, 480));
-    CHECK(bare.note() == -1);
+    CHECK(!bare.open(resources, painter, MapView{}, InventoryView{}, MenuPage::kInventory, 640, 480));
+    CHECK(bare.note() == -1 && bare.selected() == -1 && bare.page() == MenuPage::kInventory);
 }
 
 } // namespace

@@ -43,7 +43,8 @@ void drawAt(Surface &overlay, const GUIPicture &p, float x, float y, float radia
 
 } // namespace
 
-Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, MapView map, int width, int height) {
+Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, MapView map, InventoryView inventory,
+                       MenuPage page, int width, int height) {
     _painter = &painter;
     _width = width;
     _height = height;
@@ -51,8 +52,13 @@ Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, M
         return err;
     if (Error err = readLayout(resources, "map", _mapLayout))
         return err;
+    if (Error err = readLayout(resources, "inventory", _inventoryLayout))
+        return err;
+    _page = page;
     _map = std::move(map);
     _note = _map.notes.empty() ? -1 : 0;
+    _inventory = std::move(inventory);
+    _selected = _inventory.items.empty() ? -1 : 0;
     _hovered.clear();
     _pressed.clear();
     return Error::success();
@@ -70,6 +76,10 @@ std::string InGameMenu::buttonAt(const GUILayout &layout, int x, int y) const {
     return found;
 }
 
+const GUILayout &InGameMenu::pageLayout() const {
+    return _page == MenuPage::kInventory ? _inventoryLayout : _mapLayout;
+}
+
 GUIExtent InGameMenu::mapBox() const {
     const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
     const GUIControl *view = _mapLayout.find("lbl_map");
@@ -79,18 +89,25 @@ GUIExtent InGameMenu::mapBox() const {
 }
 
 // Up goes to the note before, Down the one after, round (guessed); the
-// other tabs, Party Selection and Return to Spaceport do nothing yet.
+// other tabs, Party Selection, Return to Spaceport and the inventory's
+// Use Item, Quest Items and party buttons do nothing yet.
 MenuResult InGameMenu::event(const Event &ev) {
     if (ev.type == EventType::kKeyDown && !ev.repeat && ev.key == key::kEscape)
         return MenuResult::kClosed;
     const auto at = [&] {
         const std::string tab = buttonAt(_top, ev.mouseX, ev.mouseY);
-        return tab.empty() ? buttonAt(_mapLayout, ev.mouseX, ev.mouseY) : "top:" + tab;
+        return tab.empty() ? buttonAt(pageLayout(), ev.mouseX, ev.mouseY) : "top:" + tab;
     };
     if (ev.type == EventType::kMouseMove) {
         _hovered = at();
     } else if (ev.type == EventType::kMouseDown) {
         _pressed = at();
+        const GUIControl *list = _inventoryLayout.find("lb_items");
+        if (_page == MenuPage::kInventory && list) {
+            const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
+            if (const int row = itemRowAt(*list, p, int(_inventory.items.size()), ev.mouseX, ev.mouseY); row >= 0)
+                _selected = row;
+        }
     } else if (ev.type == EventType::kMouseUp) {
         const std::string up = at();
         const bool same = !up.empty() && up == _pressed;
@@ -98,9 +115,13 @@ MenuResult InGameMenu::event(const Event &ev) {
         const int notes = int(_map.notes.size());
         if (same && up == "btn_exit")
             return MenuResult::kClosed;
-        if (same && up == "btn_up" && notes > 0)
+        if (same && up == "top:btn_map")
+            _page = MenuPage::kMap;
+        if (same && up == "top:btn_inv")
+            _page = MenuPage::kInventory;
+        if (same && _page == MenuPage::kMap && up == "btn_up" && notes > 0)
             _note = (_note + notes - 1) % notes;
-        if (same && up == "btn_down" && notes > 0)
+        if (same && _page == MenuPage::kMap && up == "btn_down" && notes > 0)
             _note = (_note + 1) % notes;
     }
     return MenuResult::kOpen;
@@ -110,7 +131,7 @@ MenuResult InGameMenu::event(const Event &ev) {
 // minimap shows them; each note a whitetarget, the one shown ringed by
 // lbl_mapcircle; the leader mm_barrow, turned the way they face (guessed:
 // the names are the map's, 0x690970, but its drawing isn't traced).
-void InGameMenu::draw(Surface &overlay) const {
+void InGameMenu::drawMap(Surface &overlay) const {
     std::map<std::string, GUIControlState> state;
     state["lbl_area"].text = _map.areaName.empty() ? " " : _map.areaName;
     state["lbl_mapnote"].text = _note >= 0 ? _map.notes[size_t(_note)].text : " ";
@@ -137,11 +158,50 @@ void InGameMenu::draw(Surface &overlay) const {
     if (_map.leader)
         drawAt(overlay, _painter->pictures().get("mm_barrow"), float(box.left) + (*_map.leader)[0],
                float(box.top) + (*_map.leader)[1], _map.facing);
+}
 
-    // The tabs' row, the map's tab lit as the one open, and a tab under the
-    // pointer lit too (guessed).
+// The party's items in LB_Items, the selected one's description in
+// LB_DESCRIPTION, and the leader's portrait in LBL_PORT (guessed: the
+// names are bound at 0x6ae6e5 to 0x6ae9b3, but their filling isn't
+// traced). The credits, vitality and defence aren't kept yet, so their
+// labels are left empty.
+void InGameMenu::drawInventory(Surface &overlay) const {
+    std::map<std::string, GUIControlState> state;
+    state["lbl_credits_value"].text = " ";
+    state["lbl_vit"].text = " ";
+    state["lbl_def"].text = " ";
+    if (!_inventory.portrait.empty())
+        state["lbl_port"].picture = _inventory.portrait;
+    if (!_hovered.empty() && _hovered.rfind("top:", 0) != 0)
+        state[_hovered].highlighted = true;
+    const GUIControl *list = _inventoryLayout.find("lb_items");
+    if (list)
+        state["scrollbar"].hidden = int(_inventory.items.size()) <= itemRowsShown(*list);
+    _painter->draw(overlay, _inventoryLayout, GUIPlacement::kCentred640, state);
+    const GUIExtent p = placePanel({0, 0, 640, 480}, GUIPlacement::kCentred640, _width, _height);
+    if (list)
+        drawItemRows(*_painter, overlay, *list, p, _inventory.items, _selected);
+    const GUIControl *about = _inventoryLayout.find("lb_description");
+    if (about && _selected >= 0 && !about->protoItem.empty() && about->protoItem[0].text) {
+        const GUIText &t = *about->protoItem[0].text;
+        const std::array<float, 3> color = t.color ? *t.color : std::array<float, 3>{1, 1, 1};
+        const GUIExtent &e = about->protoItem[0].extent;
+        const GUIExtent words{p.left + e.left, p.top + e.top, e.width,
+                              about->extent.top + about->extent.height - e.top};
+        _painter->drawText(overlay, t.font, _inventory.items[size_t(_selected)].description, words, t.alignment, color,
+                           1.0f, true);
+    }
+}
+
+void InGameMenu::draw(Surface &overlay) const {
+    if (_page == MenuPage::kInventory)
+        drawInventory(overlay);
+    else
+        drawMap(overlay);
+    // The tabs' row, the open one's tab lit, and a tab under the pointer
+    // lit too (guessed).
     std::map<std::string, GUIControlState> tabs;
-    tabs["lblh_map"].highlighted = true;
+    tabs[_page == MenuPage::kInventory ? "lblh_inv" : "lblh_map"].highlighted = true;
     if (_hovered.rfind("top:btn_", 0) == 0)
         tabs["lblh_" + _hovered.substr(8, 3)].highlighted = true;
     _painter->draw(overlay, _top, GUIPlacement::kCentred640, tabs);
