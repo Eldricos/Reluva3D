@@ -200,7 +200,7 @@ void SdlSystem::release3D() {
     _renderer3d.reset();
 }
 
-Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
+Error SdlSystem::init3DScaled(int width, int height, int logicalWidth, int logicalHeight, gfx::Renderer3D *&out) {
     out = nullptr;
     release3D();
     if (!_gpu)
@@ -227,7 +227,8 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         _presenter.endFrame();
     });
     _renderer3d->setAfterPresent([this] { presentBlackFrames(); });
-    applyPresentation(width, height);
+    // The presenter cuts a larger frame in proportion (SdlPresenter::draw).
+    applyPresentation(logicalWidth > 0 ? logicalWidth : width, logicalHeight > 0 ? logicalHeight : height);
     out = _renderer3d.get();
     return Error::success();
 }

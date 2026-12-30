@@ -216,7 +216,7 @@ private:
         auto screen = [&] {
             _scenes.setRenderer(nullptr);
             gfx::Renderer3D *renderer = nullptr;
-            if (wantGpu && !_sys.init3D(width * scale, height * scale, renderer) && renderer) {
+            if (wantGpu && !_sys.init3DScaled(width * scale, height * scale, width, height, renderer) && renderer) {
                 gpu = true;
                 renderer->setMultisampling(samples);
                 _scenes.setRenderer(renderer);
@@ -290,15 +290,6 @@ private:
                     return Error::success();
                 if (leaving)
                     continue;
-                // The mouse in the GPU's frame, larger than the game's, put
-                // back into the game's pixels; its movement too, which
-                // comes scaled the same way, so the view turns as fast.
-                if (gpu && scale > 1) {
-                    ev.mouseX /= scale;
-                    ev.mouseY /= scale;
-                    ev.moveX /= float(scale);
-                    ev.moveY /= float(scale);
-                }
                 if (frameX)
                     ev.mouseX = std::clamp(ev.mouseX - frameX, 0, width - 2 * frameX - 1);
                 mapping.event(ev);

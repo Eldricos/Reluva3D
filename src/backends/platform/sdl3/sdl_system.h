@@ -171,7 +171,10 @@ public:
     void setWindowTitle(const std::string &title) override;
     /** Frontend-owned title; engine title calls cannot overwrite it during gameplay. */
     void setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version);
-    Error init3D(int width, int height, gfx::Renderer3D *&out) override;
+    Error init3D(int width, int height, gfx::Renderer3D *&out) override {
+        return init3DScaled(width, height, width, height, out);
+    }
+    Error init3DScaled(int width, int height, int logicalWidth, int logicalHeight, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
     void setRawJoystickEvents(bool raw) override;
     bool normalizedJoystickEvents() const override { return !_rawJoystickEvents; }

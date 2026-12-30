@@ -467,7 +467,7 @@ void PlayPage::activate(System &sys) {
     const bool starting = !_host && _result.empty(); // started once; a failed start stays reported
     if ((starting || _gpu) && !_glide && drawsThrash()) {
         gfx::Renderer3D *renderer = nullptr;
-        if (!sys.init3D(640 * _renderScale, 480 * _renderScale, renderer) && renderer) {
+        if (!sys.init3DScaled(640 * _renderScale, 480 * _renderScale, 640, 480, renderer) && renderer) {
             _gpu = _gpu || starting;
             _gpuDraw.setRenderer(renderer);
         } else {

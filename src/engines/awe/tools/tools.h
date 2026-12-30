@@ -108,6 +108,11 @@ public:
         }
         return threeD->init3D(width, height, out);
     }
+    Error init3DScaled(int width, int height, int logicalWidth, int logicalHeight, gfx::Renderer3D *&out) override {
+        if (!threeD)
+            return init3D(width, height, out);
+        return threeD->init3DScaled(width, height, logicalWidth, logicalHeight, out);
+    }
 };
 
 /** reluva-tool awe path-check: the game's path between two cells beside Reluva's (path.cpp). */

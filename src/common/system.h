@@ -175,6 +175,18 @@ public:
         out = nullptr;
         return Error::fail("3D rendering is not available");
     }
+    /**
+     * As init3D(), with frames of width x height pixels for a picture the
+     * game has as logicalWidth x logicalHeight: drawn finer, at a scale.
+     * The picture is shown as one of the logical size (its shape, the
+     * window's multiples, overscan, the scanlines), and the mouse comes in
+     * its pixels. Without a backend of its own, the frames at their size.
+     */
+    virtual Error init3DScaled(int width, int height, int logicalWidth, int logicalHeight, gfx::Renderer3D *&out) {
+        (void)logicalWidth;
+        (void)logicalHeight;
+        return init3D(width, height, out);
+    }
 
     // Input, and the window.
 

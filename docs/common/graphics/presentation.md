@@ -379,6 +379,16 @@ left off: SDL converts the mouse's position to the output's pixels
 (`SDL_ConvertEventToRenderCoordinates`), and the presenter takes it from
 there. A 3D frame rendered larger than the picture is cut alike.
 
+A game drawing its 3D finer than its own size says both sizes
+(`System::init3DScaled`): the frame's pixels and the picture's, its
+logical size. Everything above goes by the logical size: the shape the
+`auto` table gives (a 640x480 game at twice is still 640x480, not
+1280x960), the window's multiples, whole multiples, overscan's pixels,
+the scanlines a row and the mouse, which comes in the picture's pixels,
+its movement too. Only the textures are larger, cut in proportion.
+`init3D` is the same with both sizes alike. Jedi Knight's and Need for
+Speed III's *Picture Size* use it.
+
 ## Sources and checks
 
 - **Where the facts come from:** IBM's documentation of the CGA, EGA and
@@ -466,6 +476,10 @@ there. A 3D frame rendered larger than the picture is cut alike.
   `common.unit.sdl_presenter`'s "toast" case draws it.
   `common.unit.files` ("config") checks the settings as read from
   `reluva.ini`.
+- The render check draws a frame of 320x240 for a 160x120 picture
+  (`init3DScaled`) with the window at twice: the window is 320x240, and
+  the mouse at its centre is at 80,60. With the frame's size laid out in
+  its place, they were 640x480 and 160,120, and the check failed.
 - **Confidence:** published unless marked.
 
 ## Used by

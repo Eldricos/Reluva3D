@@ -507,7 +507,7 @@ int cmdHost(int argc, char **argv) {
         window = std::make_unique<reluva::SdlSystem>();
         reluva::gfx::Renderer3D *renderer = nullptr;
         if (Error e = window->init(); !e)
-            e = window->init3D(640 * gpuScale, 480 * gpuScale, renderer);
+            e = window->init3DScaled(640 * gpuScale, 480 * gpuScale, 640, 480, renderer);
         if (!renderer) {
             std::fprintf(stderr, "-gpu: no GPU renderer\n");
             return 1;

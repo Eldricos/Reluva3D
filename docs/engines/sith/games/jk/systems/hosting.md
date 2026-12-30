@@ -284,8 +284,9 @@ Windows does when it fails, and dialog boxes are made but not drawn
     times the pixels while the picture is the same. The back buffer's 2D
     goes to the renderer at the game's size, and the renderer enlarges it
     to match on the GPU, each pixel to the nearest, as sharp as the game
-    drew it (`gfx::Renderer3D::endFrame`). The mouse's place and movement come in the larger frame's
-    pixels, and are divided back down, so the pointer lands where it
+    drew it (`gfx::Renderer3D::endFrame`). The system is told the game's
+    own size beside the frame's (`System::init3DScaled`), so the window,
+    its shape and the mouse go by 640x480: the pointer lands where it
     points and the view turns as fast as at 1 times.
 
     Its polygons' edges can be smoothed (*Anti-aliasing* on the Graphics

@@ -783,6 +783,44 @@ bool checkGraphics(SdlSystem &system, SdlGpuRenderer &r) {
     return ok;
 }
 
+// A frame drawn at twice a 160x120 picture's size (init3DScaled), shown
+// as that picture: the window twice the picture's size, 320x240, not
+// twice the frame's; and the mouse at its centre at the picture's centre.
+bool checkScaled(SdlSystem &system) {
+    DisplayOptions options;
+    options.windowScale = 2;
+    system.setDisplayOptions(options);
+    gfx::Renderer3D *r = nullptr;
+    if (Error err = system.init3DScaled(320, 240, 160, 120, r)) {
+        std::printf("  FAIL  %-48s %s\n", "scaled: init3DScaled", err.message.c_str());
+        return false;
+    }
+    SDL_SyncWindow(system.window());
+    int w = 0;
+    int h = 0;
+    SDL_GetWindowSize(system.window(), &w, &h);
+    Event ev;
+    while (system.pollEvent(ev)) {}
+    SDL_Event motion{};
+    motion.type = SDL_EVENT_MOUSE_MOTION;
+    motion.motion.windowID = SDL_GetWindowID(system.window());
+    motion.motion.x = float(w) / 2;
+    motion.motion.y = float(h) / 2;
+    SDL_PushEvent(&motion);
+    int mx = -1;
+    int my = -1;
+    while (system.pollEvent(ev))
+        if (ev.type == EventType::kMouseMove) {
+            mx = ev.mouseX;
+            my = ev.mouseY;
+        }
+    const bool ok = w == 320 && h == 240 && mx == 80 && my == 60;
+    std::printf("  %s  %-48s window %dx%d, mouse %d,%d\n", ok ? "ok  " : "FAIL", "scaled: shown as the logical picture",
+                w, h, mx, my);
+    system.setDisplayOptions({});
+    return ok;
+}
+
 bool checkGamePicture(SdlSystem &system, SdlGpuRenderer &r) {
     r.captureNextFrame();
     int w = 0;
@@ -1391,6 +1429,7 @@ int main(int argc, char **argv) {
             if (pixels == modes[0].first)
                 ok = checkGraphics(system, *gpu) && ok;
         }
+        ok = checkScaled(system) && ok;
         ok = checkPost() && ok;
         ok = checkPalette() && ok;
     }
