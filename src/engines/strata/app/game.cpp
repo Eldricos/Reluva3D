@@ -352,9 +352,12 @@ void Game::playSounds() {
         return;
     const Actor &p = _world->player();
     const std::vector<SoundEvent> events = _world->takeSounds();
+    if (events.empty())
+        return;
+    const Acoustics acoustics = listen(_world->level(), p.sector, p.pos, _content.textures.sky());
     if (_options.captions)
-        caption(hear(events, p.pos, p.angle));
-    _audio.play(_content.sounds, events, p.pos, p.angle);
+        caption(hear(events, p.pos, p.angle, &acoustics));
+    _audio.play(_content.sounds, events, p.pos, p.angle, &acoustics);
 }
 
 void Game::caption(const std::vector<Heard> &heard) {

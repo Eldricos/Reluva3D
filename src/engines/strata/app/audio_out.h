@@ -22,6 +22,7 @@ struct Heard {
     int volume = 0;    // 1 to audio::kMaxVolume
     int pan = 0;       // -audio::kMaxPan (left) to audio::kMaxPan
     float bearing = 0; // where it's from, radians from straight ahead, left positive: 0 for the player's own
+    float muffle = 0;  // 0 as made to 1 heard through a wall: Mixer::setMuffle()'s
     bool local = false;
     std::vector<int> criers; // the monsters it's the cry of: the next cry of any of them cuts it short
 };
@@ -32,12 +33,39 @@ constexpr float kMergeWithin = 128;
 constexpr size_t kMaxVoices = 24;
 
 /**
+ * How sound gets through a level to where the player listens, for a
+ * frame: by each sector, the shortest way to it through openings, and
+ * whether that way goes through a shut one or one blocking sound.
+ */
+struct Acoustics {
+    const Level *level = nullptr;
+    std::vector<float> way;      // to where the way enters the sector; past kSilentBeyond for none
+    std::vector<Vec2> entered;   // where it enters
+    std::vector<uint8_t> shut;   // whether it passes a shut opening or one blocking sound
+    audio::Mixer::Reverb reverb; // the listener's room's, on every effect
+};
+
+/** Past this, in map units of the way a sound goes, it isn't heard. */
+constexpr float kSilentBeyond = 1800;
+/** What a shut opening, or one blocking sound, adds to a way through it, in map units. */
+constexpr float kShutCost = 320;
+
+/**
+ * How sound gets to `listener`, in `sector` of `level` (kNone: as if
+ * there were no level); a ceiling of `sky` (TextureSet::sky()) is out of doors.
+ */
+Acoustics listen(const Level &level, int sector, Vec2 listener, int sky = kNone);
+
+/**
  * A frame's sound `events` as heard from `listener` facing `angle`
  * (radians): those too far off to hear left out, and one sound started
  * again within kMergeWithin of its first, or the player's own again,
- * merged into the first, louder, as if the two were one source.
+ * merged into the first, louder, as if the two were one source. With
+ * `acoustics`, a sound's distance is the way it goes, round walls and
+ * through doors, and one through a wall or a shut door is muffled.
  */
-std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, float angle);
+std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, float angle,
+                        const Acoustics *acoustics = nullptr);
 
 /**
  * The game's sound: effects placed by where they're made against where
@@ -53,8 +81,9 @@ public:
     /** The volumes, 0 to 100. */
     void setVolumes(int effects, int music);
 
-    /** Plays a frame's sounds, as hear() has them, kMaxVoices at most at once. */
-    void play(const SoundBank &bank, const std::vector<SoundEvent> &events, Vec2 listener, float angle);
+    /** Plays a frame's sounds, as hear() has them, kMaxVoices at most at once, in the listener's room's reverb. */
+    void play(const SoundBank &bank, const std::vector<SoundEvent> &events, Vec2 listener, float angle,
+              const Acoustics *acoustics = nullptr);
     /** The volumes of the effects playing, in the order started (for tests). */
     std::vector<int> voices() const;
     /** Plays a sound as if at the ear: the menus'. */
@@ -84,7 +113,7 @@ private:
         int volume;
         bool local;
     };
-    void startEffect(const SoundBank &bank, const Heard &h);
+    void startEffect(const SoundBank &bank, const Heard &h, const audio::Mixer::Reverb &reverb);
     std::vector<Voice> _playing;               // the effects started, some since ended
     std::map<int, audio::SoundHandle> _voices; // each monster's last cry, cut short by its next
     int _effects = 100;

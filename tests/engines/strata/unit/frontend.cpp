@@ -19,6 +19,7 @@
 #include "engines/strata/app/recording.h"
 #include "engines/strata/app/saves.h"
 #include "engines/strata/content/sounds.h"
+#include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/project.h"
@@ -202,6 +203,71 @@ void testBrightness(const std::filesystem::path &tmp) {
     CHECK(quarter);
     // A full tint covers the colours whatever the brightness.
     CHECK(shown(4, {10, 20, 30, 255}) == shown(0, {10, 20, 30, 255}));
+}
+
+// Sound through a level: in the listener's room, and straight through an opening, as without a level; round to a
+// room only the long way reaches, quieter and a little muffled; through a wall blocking sound or a shut door,
+// quieter and muffled; through only solid walls, quieter still and wholly muffled. A small low room has no echo, a
+// big high hall a long one, and out of doors a little.
+void testAcoustics(const std::filesystem::path &) {
+    Palette palette;
+    TextureSet textures{palette};
+    edit::SectorStyle style;
+    style.sector.ceilZ = 128;
+    style.sector.floorTex = textures.find("FLOOR_TILE");
+    style.sector.ceilTex = textures.find("CEIL_TILE");
+    style.wall = textures.find("TECH");
+    Level level;
+    std::string error;
+    // A and C open onto B, not onto each other; D touches none.
+    for (const auto &[from, to] : std::vector<std::pair<Vec2, Vec2>>{
+             {{0, 0}, {128, 128}}, {{128, 0}, {256, 384}}, {{0, 256}, {128, 384}}, {{512, 0}, {640, 128}}})
+        CHECK(edit::drawRectangle(level, from, to, style, error) != kNone);
+    level.rebuild();
+    const Vec2 ear{64, 64};
+    const auto heard = [&](Vec2 pos, const Acoustics *a) {
+        const auto h = hear({SoundEvent{Sound::kShotgun, pos, kNone, false, false}}, ear, 0, a);
+        return h.empty() ? Heard{} : h[0];
+    };
+    Acoustics a = listen(level, level.sectorAt(ear), ear);
+    for (Vec2 p : {Vec2{100, 100}, Vec2{192, 64}}) {
+        const Heard h = heard(p, &a);
+        CHECK(h.volume == heard(p, nullptr).volume && h.muffle == 0);
+    }
+    const Heard round = heard({64, 320}, &a);
+    CHECK(round.volume < heard({64, 320}, nullptr).volume && round.muffle > 0 && round.muffle <= 0.3f);
+    const Heard walled = heard({576, 64}, &a);
+    CHECK(walled.volume > 0 && walled.volume < heard({576, 64}, nullptr).volume && walled.muffle == 1);
+
+    const int ab = [&] {
+        for (size_t i = 0; i < level.walls.size(); ++i)
+            if (level.walls[i].twoSided() && level.start(level.walls[i]).y < 200)
+                return int(i);
+        return int(kNone);
+    }();
+    CHECK(ab != kNone);
+    level.walls[size_t(ab)].flags |= wallflag::kBlockSound;
+    a = listen(level, level.sectorAt(ear), ear);
+    const Heard blocked = heard({192, 64}, &a);
+    CHECK(blocked.volume < heard({192, 64}, nullptr).volume && blocked.muffle >= 0.7f);
+    level.walls[size_t(ab)].flags &= ~wallflag::kBlockSound;
+    Sector &c = level.sectors[size_t(level.sectorAt({64, 320}))];
+    c.ceilZ = c.floorZ;
+    a = listen(level, level.sectorAt(ear), ear);
+    const Heard door = heard({64, 320}, &a);
+    CHECK(door.volume < round.volume && door.muffle >= 0.7f);
+
+    CHECK(a.reverb.mix == 0);
+    Level hall;
+    style.sector.ceilZ = 512;
+    CHECK(edit::drawRectangle(hall, {0, 0}, {2048, 2048}, style, error) != kNone);
+    hall.rebuild();
+    const Acoustics big = listen(hall, 0, {1024, 1024});
+    CHECK(big.reverb.mix > 0.2f && big.reverb.seconds > 2);
+    const Acoustics outside = listen(hall, 0, {1024, 1024}, hall.sectors[0].ceilTex);
+    CHECK(outside.reverb.mix > 0 && outside.reverb.mix < 0.1f && outside.reverb.seconds < 1);
+    // No level: as without one.
+    CHECK(!listen(hall, kNone, {}).level && heard({192, 64}, nullptr).muffle == 0);
 }
 
 // A frame's sounds: one started again near its first, or the player's own again, merged into one louder but never
@@ -1090,6 +1156,7 @@ static const reluva::test::Suite
                {"record a demo", [](const std::filesystem::path &tmp) { testRecordDemo(tmp); }},
                {"attract mode", [](const std::filesystem::path &tmp) { testAttractMode(tmp); }},
                {"accessibility options", [](const std::filesystem::path &tmp) { testAccessibilityOptions(tmp); }},
+               {"acoustics", [](const std::filesystem::path &tmp) { testAcoustics(tmp); }},
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},

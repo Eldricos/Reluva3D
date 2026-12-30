@@ -11,6 +11,7 @@
 #include "common/settings.h"
 
 #include <algorithm>
+#include <queue>
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -20,7 +21,6 @@ namespace reluva::strata {
 namespace {
 
 constexpr float kFullVolumeWithin = 160; // map units
-constexpr float kSilentBeyond = 1800;
 
 std::vector<uint8_t> readFile(const std::filesystem::path &path) {
     std::ifstream in(path, std::ios::binary);
@@ -29,16 +29,96 @@ std::vector<uint8_t> readFile(const std::filesystem::path &path) {
 
 } // namespace
 
-std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, float angle) {
+Acoustics listen(const Level &level, int sector, Vec2 listener, int sky) {
+    Acoustics a;
+    if (sector == kNone || size_t(sector) >= level.sectors.size())
+        return a;
+    a.level = &level;
+    const size_t n = level.sectors.size();
+    a.way.assign(n, kSilentBeyond + 1);
+    a.entered.assign(n, listener);
+    a.shut.assign(n, 0);
+    // As a monster's hearing goes (World::noiseAlert), the nearest way first, by the middles of the openings
+    // passed; but a shut door or a wall blocking sound only costs more, and muffles, rather than stopping it.
+    std::vector<char> done(n, 0);
+    using Way = std::pair<float, int>;
+    std::priority_queue<Way, std::vector<Way>, std::greater<>> ways;
+    a.way[size_t(sector)] = 0;
+    ways.emplace(0.0f, sector);
+    while (!ways.empty()) {
+        const int s = ways.top().second;
+        ways.pop();
+        if (done[size_t(s)])
+            continue;
+        done[size_t(s)] = 1;
+        for (int wi : level.sectors[size_t(s)].walls) {
+            const Wall &w = level.walls[size_t(wi)];
+            if (!w.twoSided())
+                continue;
+            const int other = w.other(s);
+            if (other == s || done[size_t(other)])
+                continue;
+            const Sector &f = level.sectors[size_t(w.front)];
+            const Sector &b = level.sectors[size_t(w.back)];
+            const bool shut =
+                (w.flags & wallflag::kBlockSound) || std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ) <= 0;
+            const Vec2 mid = (level.start(w) + level.end(w)) * 0.5f;
+            const float d = a.way[size_t(s)] + length(mid - a.entered[size_t(s)]) + (shut ? kShutCost : 0);
+            if (d <= kSilentBeyond && d < a.way[size_t(other)]) {
+                a.way[size_t(other)] = d;
+                a.entered[size_t(other)] = mid;
+                a.shut[size_t(other)] = uint8_t(a.shut[size_t(s)] || shut);
+                ways.emplace(d, other);
+            }
+        }
+    }
+
+    // The room's echo, from its floor's size and its height: none in a small low room, a little out of doors.
+    const Sector &here = level.sectors[size_t(sector)];
+    Vec2 lo{1e9f, 1e9f};
+    Vec2 hi{-1e9f, -1e9f};
+    for (int wi : here.walls)
+        for (const Vec2 p : {level.start(level.walls[size_t(wi)]), level.end(level.walls[size_t(wi)])}) {
+            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)};
+            hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
+        }
+    const float size = here.walls.empty() ? 0 : std::sqrt((hi.x - lo.x) * (hi.y - lo.y));
+    const float height = here.ceilZ - here.floorZ;
+    if (sky != kNone && here.ceilTex == sky) {
+        a.reverb = {0.04f, 0.6f, 3000, 0.02f, 0.4f};
+    } else {
+        const float mix = std::clamp((size - 256) / 4096 + (height - 128) / 1024, 0.0f, 0.3f);
+        if (mix > 0.01f)
+            a.reverb = {mix, std::clamp(0.4f + size / 1024 + height / 512, 0.4f, 3.0f), 4000,
+                        std::clamp(size / 40000, 0.0f, 0.05f), 0.8f};
+    }
+    return a;
+}
+
+std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, float angle, const Acoustics *acoustics) {
     std::vector<Heard> heard;
     std::vector<Vec2> from; // where each of `heard` was first made
     for (const SoundEvent &e : events) {
         if (e.sound == Sound::kNone)
             continue;
-        Heard h{e.sound, audio::kMaxVolume, 0, 0, e.local, {}};
+        Heard h{e.sound, audio::kMaxVolume, 0, 0, 0, e.local, {}};
         if (!e.local) {
             const Vec2 rel = e.pos - listener;
-            const float d = length(rel);
+            float d = length(rel);
+            if (acoustics && acoustics->level) {
+                const Level &level = *acoustics->level;
+                const int s = level.sectorAt(e.pos);
+                if (s == kNone || acoustics->way[size_t(s)] > kSilentBeyond) {
+                    // No way through at all: only through solid walls, much quieter, and as muffled as can be.
+                    d = d * 2 + kShutCost;
+                    h.muffle = 1;
+                } else {
+                    const float way = acoustics->way[size_t(s)] + length(e.pos - acoustics->entered[size_t(s)]);
+                    // The longer the way round than straight, the more of it is round corners: muffled a little.
+                    h.muffle = std::clamp((way - d) / 1200, 0.0f, 0.3f) + (acoustics->shut[size_t(s)] ? 0.7f : 0);
+                    d = std::max(d, way);
+                }
+            }
             if (d >= kSilentBeyond)
                 continue;
             const float fall = std::clamp((d - kFullVolumeWithin) / (kSilentBeyond - kFullVolumeWithin), 0.0f, 1.0f);
@@ -67,6 +147,7 @@ std::vector<Heard> hear(const std::vector<SoundEvent> &events, Vec2 listener, fl
         // Two of one sound at once, near enough in step, sum their power, not their loudness: louder, but not
         // twice as loud, and a crowd's never past the top.
         Heard &first = heard[same];
+        first.muffle = std::min(first.muffle, h.muffle);
         const double v = maths::hypot(double(first.volume), double(h.volume));
         first.volume = std::min(audio::kMaxVolume, int(v));
         if (cry)
@@ -109,14 +190,16 @@ std::vector<int> AudioOut::voices() const {
     return volumes;
 }
 
-void AudioOut::play(const SoundBank &bank, const std::vector<SoundEvent> &events, Vec2 listener, float angle) {
+void AudioOut::play(const SoundBank &bank, const std::vector<SoundEvent> &events, Vec2 listener, float angle,
+                    const Acoustics *acoustics) {
     if (!_mixer)
         return;
-    for (const Heard &h : hear(events, listener, angle))
-        startEffect(bank, h);
+    const audio::Mixer::Reverb reverb = acoustics ? acoustics->reverb : audio::Mixer::Reverb{};
+    for (const Heard &h : hear(events, listener, angle, acoustics))
+        startEffect(bank, h, reverb);
 }
 
-void AudioOut::startEffect(const SoundBank &bank, const Heard &h) {
+void AudioOut::startEffect(const SoundBank &bank, const Heard &h, const audio::Mixer::Reverb &reverb) {
     std::erase_if(_playing, [&](const Voice &v) { return !_mixer->isPlaying(v.handle); });
     // The new sound's cry cutting its monster's last makes room before any other is cut.
     std::vector<audio::SoundHandle> cut;
@@ -146,6 +229,10 @@ void AudioOut::startEffect(const SoundBank &bank, const Heard &h) {
         _mixer->stop(old);
     std::erase_if(_playing, [&](const Voice &v) { return std::find(cut.begin(), cut.end(), v.handle) != cut.end(); });
     const audio::SoundHandle handle = _mixer->play(bank.get(h.sound), audio::SoundType::kEffects, h.volume, h.pan);
+    if (h.muffle > 0)
+        _mixer->setMuffle(handle, h.muffle);
+    if (reverb.mix > 0)
+        _mixer->setReverb(handle, reverb);
     _playing.push_back({handle, h.volume, h.local});
     for (int actor : h.criers)
         _voices[actor] = handle;

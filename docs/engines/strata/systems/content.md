@@ -85,7 +85,27 @@ it's a new one.
 
 A sound is heard from where it's made: quieter with distance, from
 160 units to silence at 1,800, and to the left or right by its
-direction. A monster's new cry (its sight, pain, death or idle sound,
+direction. The distance is the way the sound goes, not a straight line:
+each frame with sounds, the shortest ways from the player's sector to
+the others are found, as a monster's hearing is
+([gameplay.md](gameplay.md#monsters)), through the middles of the
+openings passed. A sound is as far as the longer of the straight line
+and its way, and muffled a little the longer the way is than the line
+(at most 0.3 of the mixer's muffle, at 1,200 units longer). Unlike a
+monster's hearing, a shut door (an opening with no height) or a wall
+marked `blocksound` doesn't stop the way: it adds 320 units, and a
+sound whose way passes one is muffled 0.7 more. A sound with no way at
+all, only through solid walls, is twice as far as the line plus 320,
+and wholly muffled. The player's own sounds are at the ear, and none of
+this changes them.
+
+Every effect also echoes as the room the player is in: none in a room
+whose floor is smaller than 256 units square and whose ceiling is 128
+high or less; the more the bigger and higher (a mix of up to 0.3, a
+tail of up to three seconds); and a little, with a short tail, under
+the sky. The numbers are Strata's own choice, by ear.
+
+A monster's new cry (its sight, pain, death or idle sound,
 marked as one where the world starts it) cuts off its last; its attack
 cuts off nothing, whatever sound a project gives it.
 
