@@ -23,7 +23,8 @@ and its data viewer shows what they hold: its pictures
 fonts ([formats/mgfont.md](formats/mgfont.md)), text
 ([formats/mgtext.md](formats/mgtext.md)), sounds and music
 ([formats/mgsnd.md](formats/mgsnd.md)), its movies, its 3D models ([formats/npf.md](formats/npf.md)) and its
-maps ([formats/gmb.md](formats/gmb.md)). Started, it
+maps ([formats/gmb.md](formats/gmb.md)) and its scripts
+([formats/gle.md](formats/gle.md)). Started, it
 plays the game's own program in the x86 emulator, in its software
 renderer: the intro, the menus, Classic Battleship against the
 computer and over the network, each played to its end, and Arcade's
@@ -51,7 +52,7 @@ pass UDP port 47624 on to it for players from outside.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in; [mgp.md](formats/mgp.md), the pictures and their compression; [mgs.md](formats/mgs.md), the sprites; [mgfont.md](formats/mgfont.md), the fonts; [mgtext.md](formats/mgtext.md), the text; [mgsnd.md](formats/mgsnd.md), the sounds and music; [npf.md](formats/npf.md), the 3D models; [gmb.md](formats/gmb.md), the missions' maps; [geo.md](formats/geo.md), the missions' grids; [mgtile.md](formats/mgtile.md), the terrain files the game doesn't read; [gle.md](formats/gle.md), the missions' scripts; [sai.md](formats/sai.md), the scripts' commands |
+| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in; [mgp.md](formats/mgp.md), the pictures and their compression; [mgs.md](formats/mgs.md), the sprites; [mgfont.md](formats/mgfont.md), the fonts; [mgtext.md](formats/mgtext.md), the text; [mgsnd.md](formats/mgsnd.md), the sounds and music; [npf.md](formats/npf.md), the 3D models; [gmb.md](formats/gmb.md), the missions' maps; [geo.md](formats/geo.md), the missions' grids; [mgtile.md](formats/mgtile.md), the terrain files the game doesn't read; [gle.md](formats/gle.md), the missions' scripts; [slg.md](formats/slg.md), two of them as their editor saved them; [sai.md](formats/sai.md), the scripts' commands |
 | `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them; [running.md](systems/running.md), running the game's own program |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -70,6 +71,7 @@ pass UDP port 47624 on to it for players from outside.
 | `formats/model.cpp` | Reading the `.npf` models |
 | `formats/picture.cpp` | Reading the `.mgp` pictures and the models' textures, and their compression |
 | `formats/sprite.cpp` | Reading the `.mgs` sprites and `.mgFont` fonts |
+| `formats/script.cpp` | Reading the `.gle` scripts and `.slg` layouts |
 | `formats/sound.cpp` | Reading the `.mgSnd` sounds and `.mgMusic` pieces |
 | `formats/text.cpp` | Reading the `.mgText` files |
 | `host/game_process.cpp` | The game's program in the x86 interpreter: its drives, registry and stand-ins |

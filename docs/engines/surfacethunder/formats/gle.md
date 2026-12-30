@@ -1,6 +1,6 @@
 # Battleship: Surface Thunder: mission scripts (`.gle`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the English 1.0 release's `ai.mgf`: its 379 `.gle` files laid out as below, the second mission's gate and reward scripts read in full · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/surfacethunder/formats/script.cpp` · **Checked on:** the English 1.0 release's `ai.mgf`: its 379 `.gle` files laid out as below, the second mission's gate and reward scripts read in full · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -9,9 +9,11 @@
 waypoints and the like. A mission's map (`.gmb`, in `Maps.mgf`) names
 the script each object runs, without the `.gle`. Each script is a
 graph of nodes, each a command with a number, leading to one node or
-another by what the command answers. Reluva doesn't read them yet;
-they were decoded to see when the second mission's gates open
-([running.md](../systems/running.md#arcades-second-mission)).
+another by what the command answers. They were first decoded to see
+when the second mission's gates open
+([running.md](../systems/running.md#arcades-second-mission)). The two
+`.slg` files are the editor's saves of two of them
+([slg.md](slg.md)).
 
 ## Layout
 
@@ -171,7 +173,9 @@ How the program uses them is in
 
 ## In Reluva
 
-Nothing reads the format yet.
+`parseScript` (`src/engines/surfacethunder/formats/script.h`) reads a
+script's nodes and labels. The data viewer's *Scripts* page lists them,
+node by node.
 
 ## Sources and checks
 
@@ -185,9 +189,10 @@ Nothing reads the format yet.
   the frame `OpenRightnow`'s `MAX RESCUE 5` came true, and its
   `Gateclose67` (`SEARCH`, then `GATE CLOSE`) shut it once the ship
   was through; the exit gate opened on the frame
-  `OverallMissoinReward`'s `MAX RESCUE 17` came true.
+  `OverallMissoinReward`'s `MAX RESCUE 17` came true. Every `.gle` read
+  to its last byte by the game-files test's `readers` step; the unit
+  test `surfacethunder.unit.script`.
 
 ## Open questions
 
-- The other commands, and the two `.slg` files, which aren't laid
-  out the same.
+- The other commands.

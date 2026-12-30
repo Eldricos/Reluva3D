@@ -28,15 +28,16 @@ Each phase ends with something that runs, is tested and is committed.
    ([formats/mgfont.md](formats/mgfont.md)), the text
    ([formats/mgtext.md](formats/mgtext.md)), the sounds and music
    ([formats/mgsnd.md](formats/mgsnd.md)), the 3D models
-   ([formats/npf.md](formats/npf.md)), and the maps and their ground
-   ([formats/gmb.md](formats/gmb.md), [formats/geo.md](formats/geo.md));
-   and a data viewer with pages for those and for the movies and the
-   files kept as text. The game-files test's `readers` step reads every
-   such file. The two `.mgTile` terrain files look unused by the program,
-   and aren't decoded ([formats/mgtile.md](formats/mgtile.md)). Left:
-   what the `.m2d` files hold, and the two `.slg` scripts, which are
-   laid out unlike the `.gle` ones. The hosted game reads its own files, so these are for checking
-   and modding, not for running it.
+   ([formats/npf.md](formats/npf.md)), the maps and their ground
+   ([formats/gmb.md](formats/gmb.md), [formats/geo.md](formats/geo.md)),
+   and the scripts ([formats/gle.md](formats/gle.md),
+   [formats/slg.md](formats/slg.md)); and a data viewer with pages for
+   those and for the movies and the files kept as text. The game-files
+   test's `readers` step reads every such file. The two `.mgTile`
+   terrain files look unused by the program, and aren't decoded
+   ([formats/mgtile.md](formats/mgtile.md)). Left: what the `.m2d`
+   files hold. The hosted game reads its own files, so these are for
+   checking and modding, not for running it.
 4. **A hosted spike** (the gate passed, December 2026): `Battleship2.exe`
    and the game's own `binkw32.dll` run in the x86 interpreter, in the
    game's own software render mode, which needs DirectDraw but not

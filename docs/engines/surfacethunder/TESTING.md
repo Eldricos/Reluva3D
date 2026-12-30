@@ -12,6 +12,7 @@ files):
 |---|---|
 | `surfacethunder.unit.mgf` | Reading made-up MGF archives, with and without padding, and refusing damaged ones |
 | `surfacethunder.unit.text` | Reading made-up `.mgText` files, and refusing damaged ones |
+| `surfacethunder.unit.script` | A made-up `.gle`'s nodes, with and without labels, and a `.slg`'s node with its place and tail; refusing ones cut short or with bytes over |
 | `surfacethunder.unit.sound` | Reading made-up `.mgSnd` sounds of 8 and 16 bits, mono and stereo, and refusing damaged ones |
 | `surfacethunder.unit.picture` | The pictures' compression, each kind of block and a copy past the ring's end; a row's padding, an alpha plane and rows stored as they are; a texture's byte a pixel by its palette; refusing damaged pictures |
 | `surfacethunder.unit.sprite` | A made-up sprite's rows, alpha and palette, with and without alpha; a font's glyphs; refusing damaged ones, and naming the older fonts' layout |
@@ -46,7 +47,7 @@ run, so every run starts alike, and runs on a fixed clock (`run
 |---|---|
 | `release` | What the game is (`detect`) |
 | `archives` | Every MGF archive's list of files (`mgf-list`) |
-| `readers` | Every file of a kind Reluva reads, read: what each decodes to, its size and a checksum, or why it isn't read (`decode`): 727 read, the three fonts in the older layout not |
+| `readers` | Every file of a kind Reluva reads, read: what each decodes to, its size and a checksum, or why it isn't read (`decode`): 1108 read, the three fonts in the older layout not |
 | `menus` | The intro skipped, the main menu, Classic against the computer: the ship-placement board, the fleet placed at random and the battle begun, in Direct3D 6, to frame 1200 |
 | `software` | The same with the game's own software renderer (`Type = 1`, device 0) |
 | `classic` | A game against the computer won: player 1 firing at each of the computer's 17 cells in turn, "Player 1 wins!" and the results, to frame 4600 |
@@ -174,4 +175,4 @@ machine and itself; ctest runs it alone of anything taking that port
 | December 2026 | English 1.0 | Linux | The game-files test's `arcade19` step: Arcade's nineteenth mission played to its results (the gate tower and the rocket destroyed), recorded, its last frame looked at, then run again with `arcade18` beside it, each the same as its record |
 | December 2026 | English 1.0 | Linux | The game-files test's `arcade20` step: Arcade's twentieth mission played to its results (all its docks, shipyards and sub pen destroyed), recorded, its last frame looked at, then run again with `arcade19` beside it, each the same as its record |
 | December 2026 | English 1.0 | Linux | The game-files test's `arcadeall` step: mission select's hidden way to open every mission, recorded, its last frame looked at (all twenty listed, none past them), then run again, the same as its record |
-| December 2026 | English 1.0 | Linux | The data viewer, by `reluva-tool surfacethunder page`: the pictures, sprites, fonts, text, sounds, music, movies, models and maps pages drawn and looked at, the movies stepped through frames, ships, aircraft, buildings and the sky among the models; the game-files test's `readers` step recorded and run again, the same as its record |
+| December 2026 | English 1.0 | Linux | The data viewer, by `reluva-tool surfacethunder page`: the pictures, sprites, fonts, text, sounds, music, movies, models, maps and scripts pages drawn and looked at, the movies stepped through frames, ships, aircraft, buildings and the sky among the models; the game-files test's `readers` step recorded and run again, the same as its record |

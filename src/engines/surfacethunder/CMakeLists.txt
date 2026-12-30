@@ -12,6 +12,7 @@ reluva_add_engine(surfacethunder
         formats/map.cpp
         formats/model.cpp
         formats/picture.cpp
+        formats/script.cpp
         formats/sound.cpp
         formats/sprite.cpp
         formats/text.cpp
@@ -37,6 +38,7 @@ reluva_add_engine_viewers(surfacethunder
         pages/model_page.cpp
         pages/movie_page.cpp
         pages/picture_page.cpp
+        pages/script_page.cpp
         pages/sound_page.cpp
         pages/text_page.cpp)
 
@@ -51,12 +53,13 @@ reluva_add_engine_tests(surfacethunder
         ${tests}/unit/map.cpp
         ${tests}/unit/model.cpp
         ${tests}/unit/picture.cpp
+        ${tests}/unit/script.cpp
         ${tests}/unit/sound.cpp
         ${tests}/unit/sprite.cpp
         ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.map unit.mgf unit.model unit.picture unit.sound unit.sprite unit.text engine)
+        unit.detection unit.map unit.mgf unit.model unit.picture unit.script unit.sound unit.sprite unit.text engine)
 
 # Its engine test with the game's own files (tests/engines/surfacethunder/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).

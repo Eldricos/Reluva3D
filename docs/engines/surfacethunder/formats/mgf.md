@@ -28,7 +28,7 @@ and `sluggle.exe`.
 | `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller ([mgp.md](mgp.md)) |
 | `Sounds.mgf` | 84 | `.mgSnd` sounds ([mgsnd.md](mgsnd.md)) |
 | `Sprites.mgf` | 75 | `.mgs` sprites ([mgs.md](mgs.md)) |
-| `ai.mgf` | 381 | `.gle` and `.slg` state machines |
+| `ai.mgf` | 381 | `.gle` scripts ([gle.md](gle.md)) and two `.slg`, their editor's saves ([slg.md](slg.md)) |
 | `MOVIES.MGF` | 6 | Bink movies (`.bik`), revisions 'f' and 'i' ([bink.md](../../../common/video/bink.md)) |
 | `MUSIC.MGF` | 12 | `.mgMusic` music ([mgsnd.md](mgsnd.md)) |
 

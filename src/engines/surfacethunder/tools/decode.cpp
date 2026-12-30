@@ -11,6 +11,7 @@
 #include "engines/surfacethunder/formats/map.h"
 #include "engines/surfacethunder/formats/model.h"
 #include "engines/surfacethunder/formats/picture.h"
+#include "engines/surfacethunder/formats/script.h"
 #include "engines/surfacethunder/formats/sound.h"
 #include "engines/surfacethunder/formats/sprite.h"
 #include "engines/surfacethunder/formats/text.h"
@@ -138,6 +139,19 @@ std::string decode(const std::string &name, const std::vector<uint8_t> &bytes, b
                 hash.add(&t.height, sizeof(t.height));
             }
             what = std::to_string(grid.w) + " x " + std::to_string(grid.h) + " tiles";
+        }
+    } else if (lower.ends_with(".gle") || lower.ends_with(".slg")) {
+        st::Script script;
+        if (!(err = lower.ends_with(".gle") ? st::parseScript(bytes, script) : st::parseScriptLayout(bytes, script))) {
+            for (const st::Script::Node &n : script.nodes) {
+                hash.add(n.command.data(), n.command.size());
+                const int32_t v[] = {n.argument, n.second, n.next[0], n.next[1], n.back};
+                hash.add(v, sizeof(v));
+            }
+            hash.add(script.labels.data(), script.labels.size() * sizeof(script.labels[0]));
+            what = std::to_string(script.nodes.size()) + " nodes";
+            if (!script.labels.empty())
+                what += ", " + std::to_string(script.labels.size()) + " labels";
         }
     } else if (lower.ends_with(".mgs")) {
         st::Sprite sprite;
