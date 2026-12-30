@@ -120,6 +120,10 @@ Error InputScript::parse(std::string_view text, InputScript &out) {
             const uint32_t code = keyNamed(first);
             ok = ok && code && windowsKey(code, s.virtualKey, s.scanCode) &&
                  (second.empty() || seconds(second, s.seconds));
+        } else if (verb == "hold" || verb == "release") {
+            s.kind = verb == "hold" ? Step::Kind::kHold : Step::Kind::kRelease;
+            const uint32_t code = keyNamed(first);
+            ok = ok && second.empty() && code && windowsKey(code, s.virtualKey, s.scanCode);
         } else if (verb == "move" || verb == "click") {
             s.kind = verb == "move" ? Step::Kind::kMove : Step::Kind::kClick;
             s.seconds = kHold;
@@ -188,6 +192,10 @@ bool InputScript::advance(Win32Process &process, Step &s, uint64_t nowMs) {
         if (!held())
             return false;
         process.key(s.virtualKey, s.scanCode, false);
+        return true;
+    case Step::Kind::kHold:
+    case Step::Kind::kRelease:
+        process.key(s.virtualKey, s.scanCode, s.kind == Step::Kind::kHold);
         return true;
     case Step::Kind::kMove:
     case Step::Kind::kClick: {

@@ -32,6 +32,8 @@ class Win32Process;
  *     file STL12S.dsl     a file whose path ends so (in any case) opened
  *                         since the last `file` step was done, or the start
  *     key esc [0.1]       pressed, held so long (a tenth of a second), let go
+ *     hold f              pressed, and left down through the steps after
+ *     release f           let go
  *     move 800,600        the pointer moved there
  *     click 800,600 [0.1] moved there, the left button pressed, held, let go
  *     mark menu           told of (taken), and nothing else
@@ -73,7 +75,19 @@ public:
 
 private:
     struct Step {
-        enum class Kind { kSize, kWait, kFrames, kFile, kKey, kMove, kClick, kMark, kStop } kind = Kind::kMark;
+        enum class Kind {
+            kSize,
+            kWait,
+            kFrames,
+            kFile,
+            kKey,
+            kHold,
+            kRelease,
+            kMove,
+            kClick,
+            kMark,
+            kStop
+        } kind = Kind::kMark;
         std::string text; // as written
         double seconds = 0;
         uint64_t count = 0; // kFrames; kSize's width

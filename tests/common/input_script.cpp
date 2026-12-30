@@ -68,11 +68,12 @@ void testParse() {
     x86::InputScript script;
     CHECK(!x86::InputScript::parse("size 1600x1200\n# a comment\nwait 2.5; frames 30\n"
                                    "file stl legal pc.bik\nkey esc; key f12 0.5; key a\n"
-                                   "move 10,20; click 800,560 0.2\nmark the menu\nstop\n",
+                                   "move 10,20; click 800,560 0.2\nhold f; release f\nmark the menu\nstop\n",
                                    script));
-    CHECK(script.steps() == 11 && script.taken() == 0 && !script.stopped());
-    for (const char *wrong : {"jump 3", "wait", "wait -1", "frames x", "size 1600", "key", "key escape", "click 800",
-                              "click 800,x", "file", "stop now", "key esc 1 2"}) {
+    CHECK(script.steps() == 13 && script.taken() == 0 && !script.stopped());
+    for (const char *wrong :
+         {"jump 3", "wait", "wait -1", "frames x", "size 1600", "key", "key escape", "click 800", "click 800,x", "file",
+          "stop now", "key esc 1 2", "hold", "hold f 0.5", "release escape"}) {
         x86::InputScript bad;
         if (!x86::InputScript::parse(wrong, bad))
             test::fail(std::string("read as a script: ") + wrong);
@@ -138,10 +139,29 @@ void testPlay() {
     CHECK(script.taken() == 9); // nothing after the stop
 }
 
+// A key held through a click: down before the button, up after it, with
+// no time of its own.
+void testHold() {
+    Program p;
+    const uint32_t game = p.window(0, 0, 320, 200);
+    while (p.next()[1]) {}
+    x86::InputScript script;
+    CHECK(!x86::InputScript::parse("hold f; click 10,10 0.5; release f", script));
+    script.tick(p.process, 0);
+    auto m = p.next();
+    CHECK(m[0] == game && m[1] == 0x100 && m[2] == 'F'); // WM_KEYDOWN
+    CHECK(p.next()[1] == 0x200 && p.next()[1] == 0x201 && p.next()[1] == 0 && script.taken() == 1);
+    script.tick(p.process, 500);
+    CHECK(p.next()[1] == 0x202);
+    m = p.next();
+    CHECK(m[1] == 0x101 && m[2] == 'F' && script.taken() == 3); // WM_KEYUP
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.input_script",
                                 {
                                     {"parse", [](const std::filesystem::path &) { testParse(); }},
+                                    {"hold", [](const std::filesystem::path &) { testHold(); }},
                                     {"play", [](const std::filesystem::path &) { testPlay(); }},
                                 });

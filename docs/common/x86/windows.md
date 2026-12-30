@@ -441,6 +441,8 @@ script, one step after another, each once the one before is done:
 | `frames 30` | the program has shown so many frames (`framePresented`, from its graphics) |
 | `file name` | a file whose path ends so (in any case; the rest of the line, spaces and all) has been opened (`fileOpened`) since the last `file` step was done, or the start |
 | `key esc [0.1]` | the key, pressed, has been held so long and let go |
+| `hold f` | at once: the key pressed, and left down through the steps after, for a click while it's held |
+| `release f` | at once: the key let go |
 | `move 800,600` | at once: the pointer moved there |
 | `click 800,600 [0.1]` | the pointer moved there and the left button pressed, held so long and let go |
 | `mark text` | at once, for the steps' log alone |
@@ -705,7 +707,8 @@ missing.
 - `tests/common/input_script.cpp` (`common.unit.input_script`): a
   script's steps read and wrong ones refused, and played into a window:
   a file opened before its step, frames, a key, a wait, a click scaled
-  from the script's size to the client area, the stop; and the windows
+  from the script's size to the client area, the stop, a key held
+  through a click by `hold` and `release`; and the windows
   listed in the order they were made. Each check was broken once to see
   it fail.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
