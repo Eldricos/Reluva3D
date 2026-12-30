@@ -32,9 +32,10 @@ Each phase ends with something that runs, is tested and is committed.
    ([formats/gmb.md](formats/gmb.md), [formats/geo.md](formats/geo.md));
    and a data viewer with pages for those and for the movies and the
    files kept as text. The game-files test's `readers` step reads every
-   such file. Left: the `.mgTile` terrain, what the `.m2d` files hold,
-   and the two `.slg` scripts, which are laid out unlike the `.gle`
-   ones. The hosted game reads its own files, so these are for checking
+   such file. The two `.mgTile` terrain files look unused by the program,
+   and aren't decoded ([formats/mgtile.md](formats/mgtile.md)). Left:
+   what the `.m2d` files hold, and the two `.slg` scripts, which are
+   laid out unlike the `.gle` ones. The hosted game reads its own files, so these are for checking
    and modding, not for running it.
 4. **A hosted spike** (the gate passed, December 2026): `Battleship2.exe`
    and the game's own `binkw32.dll` run in the x86 interpreter, in the
