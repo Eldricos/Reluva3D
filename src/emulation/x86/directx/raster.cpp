@@ -1253,8 +1253,14 @@ void Device::finishDraws() {
 GpuRaster *Device::gpu() const {
     GpuRaster *g = s->owner.drawThreads == DirectX::DrawThreads::kGpu ? s->gpuRaster() : nullptr;
     if (g)
-        g->setSupersampling(s->owner.supersampling);
+        g->setSupersampling(std::max(s->owner.supersampling, askedSamples()));
     return g;
+}
+
+// D3DRENDERSTATE_ANTIALIAS (2): SORTDEPENDENT (1) or SORTINDEPENDENT (2),
+// both answered alike, the scene's order not mattering to supersampling.
+int Device::askedSamples() const {
+    return s->owner.antialiasing > 1 && (renderStates[2] == 1 || renderStates[2] == 2) ? s->owner.antialiasing : 1;
 }
 
 DirectX::DrawThreads Device::drawMode() const {

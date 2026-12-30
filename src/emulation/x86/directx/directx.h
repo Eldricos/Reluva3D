@@ -237,6 +237,16 @@ public:
      * picture finer than the game's and applies the ramp on the GPU.
      */
     bool presentDetail = false;
+    /**
+     * A game's own anti-aliasing requests, answered with supersampling on
+     * the GPU (kGpu): 0 refuses them, as a card without it did; 2 to 4,
+     * the most samples each way given. Direct3D 5 to 7's full-scene
+     * anti-aliasing (D3DRENDERSTATE_ANTIALIAS) gets this many; Direct3D
+     * 8's multisample types up to its square are offered, each given the
+     * fewest each way that make its count. Drawn on the processor, a
+     * request is taken and nothing is smoothed.
+     */
+    int antialiasing = 0;
     // Frames shown a flip late: at a flip the frame before is shown, its
     // drawing finished by then, and this one's drawing goes on while the
     // program works out the next. The program needn't wait for the drawing

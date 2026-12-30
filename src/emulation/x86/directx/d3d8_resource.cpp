@@ -204,7 +204,8 @@ uint32_t levelsOf(const Surface &top) {
 // A D3DSURFACE_DESC.
 void writeDesc(Cpu &c, uint32_t p, const Surface &of) {
     const Resource8 &r = *of.resource;
-    const uint32_t v[8] = {r.format, 1, r.usage, r.pool, of.d.size(), 0, uint32_t(of.d.width), uint32_t(of.d.height)};
+    const uint32_t v[8] = {
+        r.format, 1, r.usage, r.pool, of.d.size(), of.multiSample, uint32_t(of.d.width), uint32_t(of.d.height)};
     for (uint32_t i = 0; i < 8; ++i)
         c.write32(p + 4 * i, v[i]);
 }

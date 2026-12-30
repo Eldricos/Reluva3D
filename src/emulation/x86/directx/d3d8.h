@@ -242,6 +242,7 @@ private:
     uint32_t updateTexture(const Surface *from, Surface *to);
     uint32_t getFrontBuffer(Surface *to);
     uint32_t setRenderTarget(Cpu &c);
+    int askedSamples() const override;
     std::optional<uint32_t> invokeResources(std::string_view m, Cpu &c);
     std::optional<uint32_t> invokeStates(std::string_view m, Cpu &c);
     std::optional<uint32_t> invokeBlocks(std::string_view m, Cpu &c);

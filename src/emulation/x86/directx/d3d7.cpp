@@ -60,12 +60,13 @@ const DeviceKind kDevices[] = {
 
 } // namespace
 
-void writePrimCaps(Cpu &c, uint32_t p) {
+void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing) {
     const uint32_t v[14] = {
         56,
-        0x2 | 0x10 | 0x20 | 0x40,                                           // misc: MASKZ, CULLNONE, CULLCW, CULLCCW
-        0x1 | 0x10 | 0x80 | 0x100 | 0x2000 | 0x10000 | 0x100000 | 0x200000, // raster: DITHER, ZTEST, fog, LOD bias
-        0xff,                                                               // Z compare: all
+        0x2 | 0x10 | 0x20 | 0x40, // misc: MASKZ, CULLNONE, CULLCW, CULLCCW
+        // raster: DITHER, ZTEST, fog, LOD bias; ANTIALIASSORTINDEPENDENT
+        0x1 | 0x10 | 0x80 | 0x100 | 0x2000 | 0x10000 | 0x100000 | 0x200000 | (antialiasing ? 0x800u : 0u),
+        0xff, // Z compare: all
         0x1fff,
         0x1fff,                                               // source and destination blends
         0xff,                                                 // alpha compare: all
@@ -74,8 +75,7 @@ void writePrimCaps(Cpu &c, uint32_t p) {
         0x0303033f,                    // filters: point, linear, mip
         0xff,                          // legacy texture blends
         0x1f,                          // addressing: wrap, mirror, clamp, border, per axis
-        0,
-        0};
+        0, 0};
     for (uint32_t i = 0; i < 14; ++i)
         c.write32(p + 4 * i, v[i]);
 }
@@ -89,13 +89,14 @@ uint32_t textureOpCaps(DirectX::Formats formats) {
     return formats == DirectX::Formats::kPlain ? 0xffff : 0xfeffff;
 }
 
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending) {
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending,
+                     bool antialiasing) {
     std::memset(c.memory().data() + p, 0, 236);
     const bool hardware = iid == kIidHalDevice;
     c.write32(p,
               0x1 | 0x10 | 0x40 | 0x100 | 0x200 | 0x400 | 0x800 | 0x1000 | 0x2000 | 0x8000 | (hardware ? 0x80000 : 0));
     writePrimCaps(c, p + 4);                   // lines
-    writePrimCaps(c, p + 60);                  // triangles
+    writePrimCaps(c, p + 60, antialiasing);    // triangles
     c.write32(p + 116, 0x400 | 0x100);         // render target depths: 16, 32
     c.write32(p + 120, 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32
     c.write32(p + 124, 1);
@@ -183,7 +184,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         for (const DeviceKind &k : kDevices) {
             if (k.hardware && emulationOnly)
                 continue;
-            writeDeviceDesc(c, desc, k.iid, s->owner.formats, s->owner.vertexBlending);
+            writeDeviceDesc(c, desc, k.iid, s->owner.formats, s->owner.vertexBlending, s->owner.antialiasing > 0);
             c.writeString(desc + 236, k.description, 128);
             c.writeString(desc + 236 + 128, k.name, 128);
             uint32_t keepGoing = 0;
@@ -392,7 +393,8 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     if (m == "GetCaps") {
         if (!c.valid(c.arg(1), 236))
             return kDDErrInvalidParams;
-        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.formats, s->owner.vertexBlending);
+        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.formats, s->owner.vertexBlending,
+                        s->owner.antialiasing > 0);
         return kDDOk;
     }
     if (m == "EnumTextureFormats") { // (callback(DDPIXELFORMAT*, context), context)

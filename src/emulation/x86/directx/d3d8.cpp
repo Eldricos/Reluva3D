@@ -35,6 +35,12 @@ bool isDepth(const PixelFormat &f) {
 }
 
 // The formats drawn into: 16 and 32 bits per pixel.
+// Direct3D 8's D3DMULTISAMPLE_TYPE n is n samples, 2 to 16.
+bool multiSampleOffered(const DirectX &owner, uint32_t type) {
+    return type == 0 || (owner.antialiasing > 1 && type >= 2 && type <= 16 &&
+                         type <= uint32_t(owner.antialiasing * owner.antialiasing));
+}
+
 bool isTarget(uint32_t format) {
     return format == kFmtA8R8G8B8 || format == kFmtX8R8G8B8 || format == kFmtR5G6B5 || format == 24 || format == 25;
 }
@@ -224,7 +230,7 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
         return depthAsked == isDepth(*f) && (!depthAsked || resource == 1) ? kDDOk : kD3DErrNotAvailable;
     }
     if (m == "CheckDeviceMultiSampleType") // (adapter, type, format, windowed, type)
-        return c.arg(5) == 0 ? kDDOk : kD3DErrNotAvailable;
+        return formatOf(c.arg(3)) && multiSampleOffered(s->owner, c.arg(5)) ? kDDOk : kD3DErrNotAvailable;
     if (m == "CheckDepthStencilMatch") { // (adapter, type, adapter format, target format, depth format)
         const std::optional<PixelFormat> f = formatOf(c.arg(5));
         return isTarget(c.arg(4)) && f && isDepth(*f) ? kDDOk : kD3DErrNotAvailable;
@@ -281,7 +287,9 @@ uint32_t Device8::makeChain(DirectX::State &s, uint32_t focusWindow, PresentPara
     const uint32_t window = p.window ? p.window : focusWindow;
     const bool copies = p.swapEffect == 3 || p.swapEffect == 4;
     p.count = std::max(p.count, 1u);
-    if (p.swapEffect < 1 || p.swapEffect > 4 || p.count > 3 || (copies && p.count != 1) || p.multiSample)
+    // Multisampled, only with DISCARD, as D3DPRESENT_PARAMETERS's page says.
+    if (p.swapEffect < 1 || p.swapEffect > 4 || p.count > 3 || (copies && p.count != 1) ||
+        (p.multiSample && (!multiSampleOffered(s.owner, p.multiSample) || p.swapEffect != 1)))
         return kD3DErrInvalidCall;
     if (p.windowed && (!p.width || !p.height)) {
         const auto area = s.process.clientArea(window);
@@ -320,6 +328,11 @@ uint32_t Device8::makeChain(DirectX::State &s, uint32_t focusWindow, PresentPara
         chain.back.push_back(make(int(p.width), int(p.height), *format, kCapsBackBuffer | kCaps3DDevice));
     if (depthFormat)
         chain.depth = make(int(p.width), int(p.height), *depthFormat, kCapsZBuffer);
+    for (const auto &b : chain.back)
+        if (b)
+            b->multiSample = p.multiSample;
+    if (chain.depth)
+        chain.depth->multiSample = p.multiSample;
     if (!chain.front || (depthFormat && !chain.depth) ||
         std::any_of(chain.back.begin(), chain.back.end(), [](const auto &b) { return !b; }))
         return kD3DErrOutOfVideoMemory;
@@ -365,6 +378,18 @@ void Device8::adopt(Chain chain) {
     target = _chain.back.front();
     depth = _chain.depth;
     setDefaults8();
+}
+
+// The target's samples, while MULTISAMPLEANTIALIAS (161) is on: the fewest
+// each way that make as many.
+int Device8::askedSamples() const {
+    const uint32_t n = target ? target->multiSample : 0;
+    if (n < 2 || !renderStates[161])
+        return 1;
+    int k = 2;
+    while (uint32_t(k * k) < n)
+        ++k;
+    return std::min(k, std::max(s->owner.antialiasing, 1));
 }
 
 void Device8::setDefaults8() {
@@ -564,7 +589,8 @@ uint32_t Device8::createSwapChain(Cpu &c) {
     p.count = std::max(p.count, 1u);
     // Shown on the desktop, which a full-screen device's front isn't.
     if (!p.windowed || !_chain.p.windowed || p.swapEffect < 1 || p.swapEffect > 4 || p.count > 3 ||
-        (copies && p.count != 1) || p.multiSample)
+        (copies && p.count != 1) ||
+        (p.multiSample && (!multiSampleOffered(s->owner, p.multiSample) || p.swapEffect != 1)))
         return kD3DErrInvalidCall;
     const uint32_t window = p.window ? p.window : focusWindow;
     if (!p.width || !p.height) {
@@ -587,6 +613,7 @@ uint32_t Device8::createSwapChain(Cpu &c) {
             surface8(p.width, p.height, p.format, kUsageRenderTarget, kPoolDefault, kCapsBackBuffer | kCaps3DDevice);
         if (!back)
             return kD3DErrOutOfVideoMemory;
+        back->multiSample = p.multiSample;
         made->chain.back.push_back(std::move(back));
     }
     p.write(c, c.arg(1));
@@ -800,7 +827,8 @@ std::optional<uint32_t> Device8::invokeResources(std::string_view m, Cpu &c) {
             return kD3DErrInvalidCall;
         c.write32(out, 0);
         const std::optional<PixelFormat> f = formatOf(format);
-        if (!f || (!image && c.arg(4)) || (color && !isTarget(format)) || (!color && !image && !isDepth(*f)))
+        if (!f || (!image && !multiSampleOffered(s->owner, c.arg(4))) || (color && !isTarget(format)) ||
+            (!color && !image && !isDepth(*f)))
             return kD3DErrInvalidCall;
         const uint32_t usage = image ? 0 : color ? kUsageRenderTarget : kUsageDepthStencil;
         const uint32_t caps = image ? kCapsOffscreenPlain : color ? kCaps3DDevice : kCapsZBuffer;
@@ -808,6 +836,7 @@ std::optional<uint32_t> Device8::invokeResources(std::string_view m, Cpu &c) {
             surface8(c.arg(1), c.arg(2), format, usage, image ? kPoolSystem : kPoolDefault, caps);
         if (!made)
             return kD3DErrInvalidCall;
+        made->multiSample = image ? 0 : c.arg(4);
         c.write32(out, s->com.pointer(made, s->interfaces.surface8));
         return kDDOk;
     }

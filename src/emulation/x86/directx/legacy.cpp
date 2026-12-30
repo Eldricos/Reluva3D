@@ -52,13 +52,13 @@ void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, DescKind ki
     c.write32(p + 12, 0x1 | 0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | (hardware ? 0x80000 : 0));
     c.write32(p + 16, 8); // D3DTRANSFORMCAPS: size, CLIP
     c.write32(p + 20, 1);
-    c.write32(p + 24, 1);               // clipping
-    c.write32(p + 28, 16);              // D3DLIGHTINGCAPS: size
-    c.write32(p + 32, 0x1 | 0x2 | 0x4); // point, spot, directional
-    c.write32(p + 36, 3 - model);       // D3DLIGHTINGMODEL_MONO 2 or RGB 1
-    c.write32(p + 40, 8);               // lights
-    writePrimCaps(c, p + 44);           // lines
-    writePrimCaps(c, p + 100);          // triangles
+    c.write32(p + 24, 1);                              // clipping
+    c.write32(p + 28, 16);                             // D3DLIGHTINGCAPS: size
+    c.write32(p + 32, 0x1 | 0x2 | 0x4);                // point, spot, directional
+    c.write32(p + 36, 3 - model);                      // D3DLIGHTINGMODEL_MONO 2 or RGB 1
+    c.write32(p + 40, 8);                              // lights
+    writePrimCaps(c, p + 44);                          // lines
+    writePrimCaps(c, p + 100, owner.antialiasing > 0); // triangles
     // Render target depths: 16, 32, and 8 in software, where it's offered.
     c.write32(p + 156, 0x400 | 0x100 | (!hardware && owner.rampDevice ? 0x800 : 0));
     c.write32(p + 160, 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32

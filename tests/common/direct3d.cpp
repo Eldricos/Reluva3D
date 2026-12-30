@@ -686,6 +686,39 @@ void testDetailFrames() {
     gfx::setComputeFactory(nullptr);
 }
 
+// The game's own full-scene anti-aliasing (DirectX::antialiasing):
+// offered in the triangles' raster caps, and D3DRENDERSTATE_ANTIALIAS
+// drawn supersampled; refused, neither.
+void testGameAntialiasing() {
+    gfx::setComputeFactory(makeSdlCompute);
+    for (const int offered : {0, 2}) {
+        Harness h(x86::DirectX::DrawThreads::kGpu);
+        h.dx.antialiasing = offered;
+        const uint32_t desc = h.block(236);
+        CHECK(h.call(h.device, 3, {desc}) == 0);                              // GetCaps
+        CHECK(((h.cpu.read32(desc + 60 + 8) & 0x800) != 0) == (offered > 0)); // ANTIALIASSORTINDEPENDENT
+        const auto edge = [&](uint32_t antialias) {
+            h.state(2, antialias); // ANTIALIAS
+            h.clear(3, 0xff000000u, 1.0f, 0);
+            h.triangle({{-1, -1}, {10.25f, -1}, {-1, 40}}, 0.5f, 0xffffffffu);
+            h.triangle({{10.25f, -1}, {10.25f, 40}, {-1, 40}}, 0.5f, 0xffffffffu);
+            return h.color(10, 5);
+        };
+        const uint32_t none = edge(0);
+        const uint32_t sortIndependent = edge(2);
+        const uint32_t sortDependent = edge(1);
+        if (h.dx.drawThreads != x86::DirectX::DrawThreads::kGpu) {
+            std::printf("direct3d game anti-aliasing: no GPU here, so not tested\n");
+            break;
+        }
+        // At 2x2 pixel 10's left samples are in: half white.
+        const uint32_t smoothed = offered ? 0x808080u : 0xffffffu;
+        CHECK(none == 0xffffffu && sortIndependent == smoothed && sortDependent == smoothed);
+        CHECK(edge(0) == 0xffffffu); // and off again
+    }
+    gfx::setComputeFactory(nullptr);
+}
+
 void testSupersampling() {
     // At most 2^23 samples: a large surface takes fewer.
     CHECK(x86::dx::GpuRaster::scaleFor(4, 640, 480) == 4 && x86::dx::GpuRaster::scaleFor(4, 1024, 768) == 3 &&
@@ -769,16 +802,18 @@ void testSupersampling() {
     gfx::setComputeFactory(nullptr);
 }
 
-const test::Suite kSuite("common.unit.direct3d",
-                         {
-                             {"offered", [](const std::filesystem::path &) { testOffered(); }},
-                             {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
-                             {"supersampling on the gpu", [](const std::filesystem::path &) { testSupersampling(); }},
-                             {"frames at their detail", [](const std::filesystem::path &) { testDetailFrames(); }},
-                             {"flips on the gpu", [](const std::filesystem::path &) { testFlips(); }},
-                             {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
-                             {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},
-                             {"vertex blending", [](const std::filesystem::path &) { testBlending(); }},
-                         });
+const test::Suite
+    kSuite("common.unit.direct3d",
+           {
+               {"offered", [](const std::filesystem::path &) { testOffered(); }},
+               {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
+               {"supersampling on the gpu", [](const std::filesystem::path &) { testSupersampling(); }},
+               {"frames at their detail", [](const std::filesystem::path &) { testDetailFrames(); }},
+               {"the game's anti-aliasing", [](const std::filesystem::path &) { testGameAntialiasing(); }},
+               {"flips on the gpu", [](const std::filesystem::path &) { testFlips(); }},
+               {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
+               {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},
+               {"vertex blending", [](const std::filesystem::path &) { testBlending(); }},
+           });
 
 } // namespace

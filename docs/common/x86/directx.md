@@ -662,6 +662,24 @@ does too.
   wrote since, a block of its own value. Its gamma ramp
   (`IDirectDrawGammaControl`) then isn't applied to the frame but goes
   with it (`Frame::gamma`), for the host to apply as it shows it.
+- **The game's own anti-aliasing** (`DirectX::antialiasing`: 0, the
+  default, refuses it as before; 2 to 4, the most samples each way). It is
+  answered with supersampling, the larger of it and `supersampling` taken.
+  Direct3D 5 to 7 devices then offer full-scene anti-aliasing
+  (`D3DPRASTERCAPS_ANTIALIASSORTINDEPENDENT` in the triangles' raster
+  caps), and while `D3DRENDERSTATE_ANTIALIAS` is SORTDEPENDENT or
+  SORTINDEPENDENT their draws get that many samples each way; the scene's
+  order doesn't matter to supersampling, so both are drawn alike.
+  Direct3D 8 offers the multisample types up to its square
+  (`CheckDeviceMultiSampleType`): a device, swap chain, render target or
+  depth buffer can be made with one, a chain only with DISCARD, and
+  `GetDesc` says it. While its target has one and
+  `D3DRS_MULTISAMPLEANTIALIAS` is on, the device's draws get the fewest
+  samples each way that make as many (2x2 for 2 to 4, 3x3 for 5 to 9).
+  A target with no type, or the state off, is drawn as before. Drawn on
+  the processor, a request is taken and nothing is smoothed. No engine
+  sets it: LEGO Island never asks (no ANTIALIAS state from its start to
+  its island), and the windows engine's games are drawn on the processor.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel
@@ -814,6 +832,18 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   `copied` doing nothing, it fails. LEGO Island in its window at 2x on
   lavapipe showed its Information Center's minifigure with finer edges
   than at 1x *(seen, not traced)*.
+- **The game's own anti-aliasing**: the caps bit, the render states and
+  their values, the multisample types, the DISCARD rule and
+  `D3DSURFACE_DESC`'s MultiSampleType are DirectX 7's and 8's SDK
+  headers and documentation *(published)*; answering them with
+  supersampling is Reluva's choice. `common.unit.direct3d`'s *the game's
+  anti-aliasing* reads the caps with it and without, and draws an edge at
+  ANTIALIAS NONE, SORTINDEPENDENT and SORTDEPENDENT: half grey at its
+  pixel with both on, whole without, and none with it refused.
+  `common.unit.direct3d8`'s *multisampling* checks the types offered and
+  refused, the back buffer's and a render target's types in `GetDesc`,
+  an edge smoothed until MULTISAMPLEANTIALIAS goes off, and FLIP refused.
+  With either request ignored, the tests fail.
 - **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
   `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
   and Microsoft's published references: Direct3D 8's in Windows CE .NET

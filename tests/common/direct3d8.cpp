@@ -57,6 +57,7 @@ enum Direct3D : uint32_t {
     kEnumAdapterModes = 7,
     kCheckDeviceType = 9,
     kCheckDeviceFormat = 10,
+    kCheckDeviceMultiSampleType = 11,
     kCheckDepthStencilMatch = 12,
     kGetDeviceCaps = 13,
     kCreateDevice = 15
@@ -71,6 +72,7 @@ enum Method : uint32_t {
     kCreateCubeTexture = 22,
     kCreateVertexBuffer = 23,
     kCreateIndexBuffer = 24,
+    kCreateRenderTarget = 25,
     kCreateDepthStencilSurface = 26,
     kCreateImageSurface = 27,
     kCopyRects = 28,
@@ -141,13 +143,14 @@ struct Harness {
     uint32_t device = 0;
     std::vector<uint32_t> shown; // the last frame
 
-    explicit Harness(Threads threads, uint32_t swapEffect = 1) {
+    explicit Harness(Threads threads, uint32_t swapEffect = 1, int antialiasing = 0, uint32_t multiSample = 0) {
         dx.drawThreads = threads;
+        dx.antialiasing = antialiasing;
         dx.modes = {{640, 480, 16}, {640, 480, 32}};
         dx.presented = [this](const x86::DirectX::Frame &frame) { shown = frame.pixels; };
         dx.provideDirect3D8();
         CHECK(!cpu.call(process.provided("D3D8.dll", "Direct3DCreate8"), {120}, d3d) && d3d);
-        present(kX8R8G8B8, swapEffect);
+        present(kX8R8G8B8, swapEffect, multiSample);
         CHECK(call(d3d, kCreateDevice, {0, 1, 0, 0x20, params, out}) == 0);
         device = cpu.read32(out);
         state(22, 1);  // CULLMODE: none
@@ -158,8 +161,8 @@ struct Harness {
         stage(6, 0);
     }
     // The D3DPRESENT_PARAMETERS of a full screen device with a D24S8 buffer.
-    void present(uint32_t format, uint32_t swapEffect) {
-        const uint32_t v[13] = {kWidth, kHeight, format, 0, 0, swapEffect, 0, 0, 1, kD24S8, 1, 0, 0};
+    void present(uint32_t format, uint32_t swapEffect, uint32_t multiSample = 0) {
+        const uint32_t v[13] = {kWidth, kHeight, format, 0, multiSample, swapEffect, 0, 0, 1, kD24S8, 1, 0, 0};
         for (uint32_t i = 0; i < 13; ++i)
             cpu.write32(params + 4 * i, v[i]);
     }
@@ -272,6 +275,46 @@ void testOffered() {
     h.cpu.write32(h.params, 641);
     CHECK(h.call(h.d3d, kCreateDevice, {0, 1, 0, 0x20, h.params, h.out}) == kInvalidCall);
     CHECK(h.cpu.read32(h.out) == 0);
+}
+
+// Multisample types (DirectX::antialiasing): none offered without it; with
+// it up to 2x2, types 2 to 4, drawn supersampled while
+// MULTISAMPLEANTIALIAS is on, and only with DISCARD.
+void testMultisampling() {
+    {
+        Harness h(Threads::kOne);
+        CHECK(h.call(h.d3d, kCheckDeviceMultiSampleType, {0, 1, kX8R8G8B8, 0, 0}) == 0);
+        CHECK(h.call(h.d3d, kCheckDeviceMultiSampleType, {0, 1, kX8R8G8B8, 0, 2}) == kNotAvailable);
+        CHECK(h.on(kCreateRenderTarget, {64, 64, kX8R8G8B8, 2, 0, h.out}) == kInvalidCall);
+    }
+    gfx::setComputeFactory(makeSdlCompute);
+    Harness h(Threads::kGpu, 1, 2, 4);
+    for (const uint32_t type : {2u, 3u, 4u})
+        CHECK(h.call(h.d3d, kCheckDeviceMultiSampleType, {0, 1, kX8R8G8B8, 0, type}) == 0);
+    CHECK(h.call(h.d3d, kCheckDeviceMultiSampleType, {0, 1, kX8R8G8B8, 0, 5}) == kNotAvailable);
+    const uint32_t back = h.made(kGetBackBuffer, {0, 0});
+    const uint32_t desc = h.block(32);
+    CHECK(h.call(back, 8, {desc}) == 0 && h.cpu.read32(desc + 20) == 4); // GetDesc: MultiSampleType
+    h.call(back, kRelease, {});
+    const uint32_t target = h.made(kCreateRenderTarget, {64, 64, kX8R8G8B8, 3, 0});
+    CHECK(h.call(target, 8, {desc}) == 0 && h.cpu.read32(desc + 20) == 3);
+    h.call(target, kRelease, {});
+    const auto edge = [&] {
+        h.clear(0);
+        h.quad(-1, -1, 10.25f, 40, 0xffffffffu);
+        return h.drawn(10, 5);
+    };
+    const uint32_t smoothed = edge();
+    h.state(161, 0); // MULTISAMPLEANTIALIAS
+    const uint32_t whole = edge();
+    if (h.dx.drawThreads == Threads::kGpu)
+        CHECK(smoothed == 0x808080u && whole == 0xffffffu);
+    else
+        std::printf("direct3d8 multisampling: no GPU here, so not drawn\n");
+    // Multisampled with FLIP: refused, as D3DPRESENT_PARAMETERS's page says.
+    h.present(kX8R8G8B8, 2, 4);
+    CHECK(h.call(h.d3d, kCreateDevice, {0, 1, 0, 0x20, h.params, h.out}) == kInvalidCall);
+    gfx::setComputeFactory(nullptr);
 }
 
 // The display's mode, frames shown, Reset, and the desktop's mode after.
@@ -1648,28 +1691,30 @@ void testWindowed(Threads threads) {
     CHECK(h.cpu.read32(h.params) == 40 && h.cpu.read32(h.params + 4) == 20);
 }
 
-const test::Suite kSuite("common.unit.direct3d8", {
-                                                      {"offered", [](const std::filesystem::path &) { testOffered(); }},
-                                                      {"present", onBoth<testPresent>},
-                                                      {"windowed", onBoth<testWindowed>},
-                                                      {"references", onBoth<testReferences>},
-                                                      {"textures", onBoth<testTextures>},
-                                                      {"mipmaps", onBoth<testMipmaps>},
-                                                      {"buffers", onBoth<testBuffers>},
-                                                      {"output", onBoth<testOutput>},
-                                                      {"stages", onBoth<testStages>},
-                                                      {"points", onBoth<testPoints>},
-                                                      {"targets", onBoth<testTargets>},
-                                                      {"states", onBoth<testStates>},
-                                                      {"vertex blending", onBoth<testBlending>},
-                                                      {"instructions", onBoth<testInstructions>},
-                                                      {"vertexshaders", onBoth<testVertexShaders>},
-                                                      {"shaderobjects", onBoth<testShaderObjects>},
-                                                      {"pixelarithmetic", onBoth<testPixelArithmetic>},
-                                                      {"pixeltextures", onBoth<testPixelTextures>},
-                                                      {"pixelversion14", onBoth<testPixelVersion14>},
-                                                      {"pixelshaders", onBoth<testPixelShaders>},
-                                                      {"cubes", onBoth<testCubes>},
-                                                  });
+const test::Suite kSuite("common.unit.direct3d8",
+                         {
+                             {"offered", [](const std::filesystem::path &) { testOffered(); }},
+                             {"present", onBoth<testPresent>},
+                             {"multisampling", [](const std::filesystem::path &) { testMultisampling(); }},
+                             {"windowed", onBoth<testWindowed>},
+                             {"references", onBoth<testReferences>},
+                             {"textures", onBoth<testTextures>},
+                             {"mipmaps", onBoth<testMipmaps>},
+                             {"buffers", onBoth<testBuffers>},
+                             {"output", onBoth<testOutput>},
+                             {"stages", onBoth<testStages>},
+                             {"points", onBoth<testPoints>},
+                             {"targets", onBoth<testTargets>},
+                             {"states", onBoth<testStates>},
+                             {"vertex blending", onBoth<testBlending>},
+                             {"instructions", onBoth<testInstructions>},
+                             {"vertexshaders", onBoth<testVertexShaders>},
+                             {"shaderobjects", onBoth<testShaderObjects>},
+                             {"pixelarithmetic", onBoth<testPixelArithmetic>},
+                             {"pixeltextures", onBoth<testPixelTextures>},
+                             {"pixelversion14", onBoth<testPixelVersion14>},
+                             {"pixelshaders", onBoth<testPixelShaders>},
+                             {"cubes", onBoth<testCubes>},
+                         });
 
 } // namespace

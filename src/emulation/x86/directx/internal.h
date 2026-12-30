@@ -284,6 +284,7 @@ public:
     std::vector<Surface *> chain;
     // A back buffer's chain's front buffer, whose memory a flip may have given it.
     std::weak_ptr<Surface> front;
+    uint32_t multiSample = 0; // Direct3D 8's D3DMULTISAMPLE_TYPE it was made with
     int locks = 0;
     uint32_t dc = 0; // GetDC's
     uint32_t priority = 0;

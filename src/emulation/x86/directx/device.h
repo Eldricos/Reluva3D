@@ -659,7 +659,10 @@ private:
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
     TriangleSetup setup() const;
-    GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
+    GpuRaster *gpu() const; // with DirectX::DrawThreads::kGpu, if there's a GPU
+    // The samples each way the game's anti-aliasing asks for now
+    // (DirectX::antialiasing); 1: none.
+    virtual int askedSamples() const;
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
     bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
     void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
@@ -728,7 +731,8 @@ struct VertexLayout {
  * for each, but the hardware one (kIidHalDevice) says it's hardware.
  * @param vertexBlending DirectX::vertexBlending: four world matrices blended, else none.
  */
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending);
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending,
+                     bool antialiasing);
 /** What a device says of its stencil and its texture operations (D3DSTENCILCAPS_, D3DTEXOPCAPS_). */
 ///@{
 uint32_t stencilCaps(DirectX::Formats formats);
@@ -736,7 +740,10 @@ uint32_t textureOpCaps(DirectX::Formats formats);
 ///@}
 /** SwapTextureHandles: the textures at two pointers take each other's D3DTEXTUREHANDLE. */
 void swapTextureHandles(DirectX::State &s, uint32_t first, uint32_t second);
-/** Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`. */
-void writePrimCaps(Cpu &c, uint32_t p);
+/**
+ * Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`.
+ * @param antialiasing Whether full-scene anti-aliasing is offered (DirectX::antialiasing).
+ */
+void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing = false);
 
 } // namespace reluva::x86::dx
