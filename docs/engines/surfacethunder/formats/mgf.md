@@ -22,12 +22,12 @@ and `sluggle.exe`.
 |---|---|---|
 | `Data.mgf` | 60 | `.ini` tuning (ships, weapons, power-ups, the 20 missions' `TDmsnNN-00.ini`), `.fem` menu screens (text, as INI sections), `supreme.sai`, the scripts' commands ([sai.md](sai.md)), `.txt` sound events |
 | `English.mgf` | 32 | `.mgText` text: the interface, the credits, 30 missions' ([mgtext.md](mgtext.md)) |
-| `Fonts.MGF` | 32 | `.mgFont` fonts (Impact, Tahoma, Century Gothic, at several sizes) |
-| `Maps.mgf` | 70 | `.gmb` maps, `.geo` grids, `.mgTile` terrain, `.m2d` |
+| `Fonts.MGF` | 32 | `.mgFont` fonts (Impact, Tahoma, Century Gothic, at several sizes) ([mgfont.md](mgfont.md)) |
+| `Maps.mgf` | 70 | `.gmb` maps, `.geo` grids, `.mgTile` terrain, `.m2d` ([mgp.md](mgp.md#the-m2d-files)) |
 | `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) |
-| `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller |
+| `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller ([mgp.md](mgp.md)) |
 | `Sounds.mgf` | 84 | `.mgSnd` sounds ([mgsnd.md](mgsnd.md)) |
-| `Sprites.mgf` | 75 | `.mgs` sprites |
+| `Sprites.mgf` | 75 | `.mgs` sprites ([mgs.md](mgs.md)) |
 | `ai.mgf` | 381 | `.gle` and `.slg` state machines |
 | `MOVIES.MGF` | 6 | Bink movies (`.bik`) |
 | `MUSIC.MGF` | 12 | `.mgMusic` music ([mgsnd.md](mgsnd.md)) |

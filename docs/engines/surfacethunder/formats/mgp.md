@@ -1,0 +1,107 @@
+# Battleship: Surface Thunder: pictures (`.mgp`) and their compression
+
+> **Status:** decoded · **Code:** `src/engines/surfacethunder/formats/picture.cpp` · **Checked on:** the English 1.0 release: `Pics.mgf`'s 7 `.mgp` and `Maps.mgf`'s 2 `.m2d`, every one read to its last byte and the pictures looked at · **Confidence:** from the code unless marked
+
+## Overview
+
+`Pics.mgf` ([mgf.md](mgf.md)) holds the menus' backgrounds as `.mgp`
+pictures: `SunsetBackground`, `WaterBackground` and
+`CreditsBackground`, 640 × 480, and four pictures of water at 320 × 240
+to 640 × 480 (`w%dx%d.mgp`, 0x480bec). Their pixels are 16 bits,
+RGB555, packed by the game's own compression, which the program calls
+`lz77` and checks for at the start (0x44f434). The loader is at
+0x44f3d0.
+
+`Maps.mgf`'s two `.m2d` files are lists of the same records; see
+[the `.m2d` files](#the-m2d-files).
+
+## Layout
+
+All numbers little-endian.
+
+### The header
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 4 | `lz77` |
+| 0x04 | 4 | Width, in pixels |
+| 0x08 | 4 | Height |
+| 0x0c | 4 | Bytes a pixel: 2 in every file |
+| 0x10 | 4 | Bytes a row: twice the width in every file |
+| 0x14 | 4 | 0x7c1f, magenta, in every file: a colour to leave out *(inferred)* |
+| 0x18 | 4 | Flags (below) |
+| 0x1c | 36 | 0 |
+
+The flags the loader looks at:
+
+| Bit | What |
+|---|---|
+| 0x1 | The rows are stored as they are, not compressed (0x44f5da); no file has it |
+| 0x4 | In every file; not looked at by the loader |
+| 0x8 | A 0x408-byte palette follows the header (0x44f4b4); no file has it |
+| 0x20000 | An alpha plane follows the pixels (0x44f6c7): only `CreditsBackground`, whose alpha is 255 throughout |
+
+### The pixels
+
+From 0x40, the rows top first, each as many bytes as the header says,
+compressed as one stream ([below](#the-compression)). A pixel is RGB555:
+red in bits 10 to 14, green 5 to 9, blue 0 to 4. With flag 0x20000 an
+alpha plane follows, a byte a pixel, w × h, compressed as a stream of
+its own: the loader reads it with the ring cleared again (0x44f709).
+
+### The compression
+
+The program reads the stream through 0x451570, which hands out bytes
+from a ring of 16 KB (at 0x5018a8); when the ring has none left to hand
+out it decodes one more block into it at the place it reads from next
+(0x4513a0). A block's first byte says what it is by its top two bits:
+
+| Bits | Block | What follows | Writes |
+|---|---|---|---|
+| `00` | A copy | 1 byte: with the first's low 6 bits, 14 bits of where in the ring; 1 byte of how many | That many bytes from that place in the ring, one by one |
+| `01` | A short run | 1 byte | The first's low 6 bits of that byte |
+| `10` | A long run | 1 byte, with the first's low 6 bits a 14-bit count; 1 byte | That many of that byte |
+| `11` | Literals | The first's low 6 bits of bytes | Those bytes |
+
+A copy is from a place in the ring, not a distance back. The ring is
+the program's own buffer, 0x4000 bytes with 0x100 more after it: what's
+written to the ring's first 256 bytes is copied after its end too, and
+what a block writes past its end is copied back to its start (0x451320).
+So a copy reaching past the ring's end reads the start's bytes as they
+were when last mirrored. Both streams start with the ring cleared and
+its place at 0.
+
+### The `.m2d` files
+
+`Equator3.m2d` and `Equator45.m2d`, which are byte for byte the same, are
+a 4-byte count (103) and then that many of the records above, one after
+another, each 8 × 4 with flags 0x3414 and a colour word of 0x8000. Their
+values (0x00e0, 0x0212, 0x4ef4) aren't pictures as RGB555 show them; what
+the program makes of them isn't known.
+
+## In Reluva
+
+`parsePicture` (`src/engines/surfacethunder/formats/picture.h`) reads a
+picture, or the next of an `.m2d`'s, and `pictureToImage` gives its
+colours as RGBA. The data viewer's *Pictures* page shows each `.mgp`;
+`.m2d` files have no page.
+
+```bash
+reluva-tool surfacethunder page <install> pictures <out.png>
+reluva-tool surfacethunder decode <install>
+```
+
+## Sources and checks
+
+- **Where the facts come from:** the program's loader at 0x44f3d0 and
+  its decompressor at 0x4513a0, 0x451570 and 0x451320; the files'
+  headers compared.
+- **How it was checked:** every `.mgp` and `.m2d` read to its last byte,
+  with nothing left over; the pictures drawn by the viewer and looked
+  at, the backgrounds as the menus show them; the game-files test's
+  `readers` step; the unit test `surfacethunder.unit.picture`.
+
+## Open questions
+
+- What the `.m2d` files' values are, and what reads them.
+- Whether the colour word at 0x14 is left out when a picture is drawn.

@@ -16,6 +16,8 @@
 # Each step runs reluva-tool's commands on the game:
 #   release   what the game is (detect)
 #   archives  every MGF archive's list of files (mgf-list)
+#   readers   every file of a kind Reluva reads, read: what each decodes
+#             to, or why it doesn't (decode)
 #   menus     the game run on a fixed clock: the intro skipped, the main
 #             menu, Classic Battleship against the computer to its
 #             ship-placement board, the fleet placed at random and the
@@ -164,6 +166,10 @@ if(STEP STREQUAL "archives")
         string(REPLACE "/" "." name "${name}")
         record_run("${name}" "files" surfacethunder mgf-list "${archive}")
     endforeach()
+endif()
+
+if(STEP STREQUAL "readers")
+    record_run(decode "files read" surfacethunder decode "${game_dir}")
 endif()
 
 # The settings the game writes for itself on its first run, given so

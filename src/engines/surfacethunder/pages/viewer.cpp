@@ -64,6 +64,9 @@ std::vector<FileRef> ViewerData::filesEnding(std::initializer_list<std::string_v
 
 std::vector<std::unique_ptr<Page>> makePages(const ViewerData &data) {
     std::vector<std::unique_ptr<Page>> pages;
+    pages.push_back(makePicturePage(data));
+    pages.push_back(makeSpritePage(data));
+    pages.push_back(makeFontPage(data));
     pages.push_back(makeTextPage(data));
     pages.push_back(makeSoundPage(data));
     pages.push_back(makeMusicPage(data));
