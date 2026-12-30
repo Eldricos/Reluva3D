@@ -303,15 +303,18 @@ struct Routines {
         c.returnInt(in);
     }
     // The creature given joins as NPC `nNPC`, in place of a new one made
-    // from its template (guessed).
+    // from its template (guessed), and the player's told; one chosen on the
+    // party screen or carried to the next module isn't announced (guessed).
     static void addPartyMember(World &w, ScriptCall &c) {
         const int32_t npc = c.intArgument(0);
         GameObject *o = w.find(c.objectArgument(1));
         bool ok = npc >= 0 && npc < World::kNPCs && o && o->info.kind == ObjectKind::kCreature;
         for (const auto &[n, id] : w._party)
             ok = ok && n != npc;
-        if (ok)
+        if (ok) {
             w._party.emplace_back(npc, o->info.id);
+            w._feedback.push_back({38, {}, o->info.id});
+        }
         c.returnInt(ok);
     }
     static void removePartyMember(World &w, ScriptCall &c) { c.returnInt(w.removePartyMember(c.intArgument(0))); }
@@ -341,6 +344,8 @@ struct Routines {
                 c.erase(std::find(c.begin(), c.end(), o->info.blueprint));
             }
             w._wornChanged = w._wornChanged || (o->slot >= 0 && o->holder == w._player);
+            if (o->holder == w._player)
+                w._feedback.push_back({51, o->info.blueprint});
         }
         o->destroyed = true;
     }
@@ -607,6 +612,8 @@ struct Routines {
             return;
         }
         items->push_back(resref);
+        if (target == w._player)
+            w._feedback.push_back({50, resref});
         w._log.push_back("items: " + resref + " made on " +
                          (target == w._player ? "the party" : w.find(target)->info.tag));
         c.returnObject(w.item(target, -1, resref));

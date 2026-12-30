@@ -57,6 +57,13 @@ Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, M
         return err;
     if (Error err = readLayout(resources, "equip", _equipmentLayout))
         return err;
+    // Without its layout the messages' tab shows an empty screen, as the
+    // other menus are kept to.
+    if (readLayout(resources, "messages", _messagesLayout))
+        _messagesLayout = GUILayout();
+    // The dialog first, as BTN_SHOW's own words, 42142 Show Feedback, say
+    // (inferred).
+    _showingFeedback = false;
     _page = page;
     _map = std::move(map);
     _note = _map.notes.empty() ? -1 : 0;
@@ -83,6 +90,8 @@ std::string InGameMenu::buttonAt(const GUILayout &layout, int x, int y) const {
 }
 
 const GUILayout &InGameMenu::pageLayout() const {
+    if (_page == MenuPage::kMessages)
+        return _messagesLayout;
     if (_page == MenuPage::kEquipment)
         return _equipmentLayout;
     return _page == MenuPage::kInventory ? _inventoryLayout : _mapLayout;
@@ -155,6 +164,10 @@ MenuResult InGameMenu::event(const Event &ev) {
             _page = MenuPage::kInventory;
         if (same && up == "top:btn_equ")
             _page = MenuPage::kEquipment;
+        if (same && up == "top:btn_msg")
+            _page = MenuPage::kMessages;
+        if (same && _page == MenuPage::kMessages && up == "btn_show")
+            _showingFeedback = !_showingFeedback;
         if (same && _page == MenuPage::kEquipment && up.rfind("btn_inv_", 0) == 0)
             if (const EquipmentSlot *s = equipmentSlot(up.substr(4))) {
                 _slot = s->slot;
@@ -271,8 +284,52 @@ void InGameMenu::drawEquipment(Surface &overlay) const {
         drawItemRows(*_painter, overlay, *list, p, rows, _fitSelected);
 }
 
+// The list shown takes what fits of the newest, each wrapped to the proto
+// item's width in its font, one under another from the list's top; the
+// other list hidden (guessed: the screen's filling isn't traced).
+void InGameMenu::drawMessages(Surface &overlay) const {
+    std::map<std::string, GUIControlState> state;
+    state[_showingFeedback ? "lb_dialog" : "lb_messages"].hidden = true;
+    state["scrollbar"].hidden = true;
+    const std::string &words = _showingFeedback ? _messages.showDialog : _messages.showFeedback;
+    if (!words.empty())
+        state["btn_show"].text = words;
+    if (!_hovered.empty() && _hovered.rfind("top:", 0) != 0)
+        state[_hovered].highlighted = true;
+    _painter->draw(overlay, _messagesLayout, GUIPlacement::kCentred640, state);
+    const GUIControl *list = _messagesLayout.find(_showingFeedback ? "lb_messages" : "lb_dialog");
+    if (!list || list->protoItem.empty() || !list->protoItem[0].text)
+        return;
+    const GUIControl &proto = list->protoItem[0];
+    const GUIText &t = *proto.text;
+    const std::array<float, 3> color = t.color ? *t.color : std::array<float, 3>{1, 1, 1};
+    const GUIExtent p = panel();
+    const int line = std::max(1, _painter->lineHeight(t.font));
+    const int bottom = list->extent.top + list->extent.height;
+    const std::vector<std::string> &lines = _showingFeedback ? _messages.feedback : _messages.dialog;
+    // From the newest back, as many as fit, then drawn oldest first.
+    std::vector<std::pair<const std::string *, int>> shown;
+    int height = 0;
+    for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
+        const int h = line * std::max(1, _painter->lineCount(t.font, *it, proto.extent.width));
+        if (proto.extent.top + height + h > bottom)
+            break;
+        height += h;
+        shown.emplace_back(&*it, h);
+    }
+    int top = proto.extent.top;
+    for (auto it = shown.rbegin(); it != shown.rend(); ++it) {
+        _painter->drawText(overlay, t.font, *it->first,
+                           {p.left + proto.extent.left, p.top + top, proto.extent.width, it->second}, t.alignment,
+                           color, 1.0f, true);
+        top += it->second;
+    }
+}
+
 void InGameMenu::draw(Surface &overlay) const {
-    if (_page == MenuPage::kEquipment)
+    if (_page == MenuPage::kMessages)
+        drawMessages(overlay);
+    else if (_page == MenuPage::kEquipment)
         drawEquipment(overlay);
     else if (_page == MenuPage::kInventory)
         drawInventory(overlay);
@@ -281,7 +338,8 @@ void InGameMenu::draw(Surface &overlay) const {
     // The tabs' row, the open one's tab lit, and a tab under the pointer
     // lit too (guessed).
     std::map<std::string, GUIControlState> tabs;
-    tabs[_page == MenuPage::kEquipment   ? "lblh_equ"
+    tabs[_page == MenuPage::kMessages    ? "lblh_msg"
+         : _page == MenuPage::kEquipment ? "lblh_equ"
          : _page == MenuPage::kInventory ? "lblh_inv"
                                          : "lblh_map"]
         .highlighted = true;

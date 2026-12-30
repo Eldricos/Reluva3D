@@ -750,8 +750,8 @@ GFF makeBare(const std::vector<std::tuple<const char *, int, GUIExtent>> &contro
 }
 
 // The map's menus: Up and Down go round the notes, Exit and Escape close,
-// the inventory's tab shows its items and the map's the map again, and
-// the other tabs do nothing yet.
+// the inventory's tab shows its items and the map's the map again, the
+// messages' tab its two lists in turn, and the other tabs do nothing yet.
 void testMapMenu(const std::filesystem::path &tmp) {
     const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
     writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
@@ -761,10 +761,17 @@ void testMapMenu(const std::filesystem::path &tmp) {
                      {"BTN_EQU", 6, {77, 43, 52, 40}},
                      {"BTN_INV", 6, {141, 43, 52, 40}},
                      {"BTN_EQU", 6, {13, 43, 52, 40}},
-                     {"BTN_MAP", 6, {446, 43, 52, 40}}},
+                     {"BTN_MAP", 6, {446, 43, 52, 40}},
+                     {"BTN_MSG", 6, {317, 43, 52, 40}}},
                     86)
                .write(bytes));
     writeFile(tmp / "Override" / "top.gui", bytes);
+    bytes.clear();
+    CHECK(!makeBare({{"LB_MESSAGES", 11, {48, 114, 544, 289}},
+                     {"LB_DIALOG", 11, {48, 114, 544, 289}},
+                     {"BTN_SHOW", 6, {113, 410, 279, 28}}})
+               .write(bytes));
+    writeFile(tmp / "Override" / "messages.gui", bytes);
     bytes.clear();
     CHECK(!makeBare({{"LBL_Map", 4, {95, 118, 440, 256}},
                      {"LBL_MapNote", 4, {90, 376, 460, 33}},
@@ -880,6 +887,12 @@ void testMapMenu(const std::filesystem::path &tmp) {
     worn.items.erase(worn.items.begin());
     menu.setEquipment(worn);
     CHECK(menu.slot() == 1 && menu.fitting().empty() && !menu.equipping());
+    menu.draw(overlay);
+    // The messages: what's been said first, then the feedback by Show.
+    menu.setMessages({{"Acquired Item: Medpac"}, {}, "Show Feedback", "Show Dialog"});
+    CHECK(click(80 + 340, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMessages);
+    CHECK(!menu.showingFeedback() && menu.messages().feedback.size() == 1);
+    CHECK(click(80 + 200, 60 + 420) == MenuResult::kOpen && menu.showingFeedback());
     menu.draw(overlay);
     CHECK(click(80 + 470, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMap);
     CHECK(click(80 + 400, 60 + 420) == MenuResult::kClosed);

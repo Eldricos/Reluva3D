@@ -95,6 +95,8 @@ public:
     void drawOverlay(Surface &overlay);
     /** The films the area's scripts asked for since last asked, for the caller to play, in order; cleared. */
     std::vector<std::string> takeFilms();
+    /** The feedback the player's been given since the game began, oldest first. */
+    const std::vector<std::string> &messages() const { return _messages; }
     /** The main interface; nullptr with no painter, or if its layout didn't read. */
     const MainInterface *mainInterface() const { return _interface.get(); }
     /** The party selection screen while it's open, the world waiting; else nullptr. */
@@ -208,6 +210,7 @@ private:
     gfx::Vec3 _feet{};
     void equip();
     void showDoorChanges();
+    void showFeedback();
     void showAnimations();
     void startWalks();
     void walkCreatures(float seconds);
@@ -250,10 +253,11 @@ private:
         float left = 0; // seconds until it gives up
     };
     std::map<ObjectId, Walker> _walkers;
-    float _facing = 0;      // the player's, radians anticlockwise from east
-    float _runRate = 0;     // metres a second
-    float _runDistance = 0; // metres the run animation goes a loop
-    int _rest = -1;         // the player's animations: at rest, and running
+    std::vector<std::string> _messages; // kept from one module to the next
+    float _facing = 0;                  // the player's, radians anticlockwise from east
+    float _runRate = 0;                 // metres a second
+    float _runDistance = 0;             // metres the run animation goes a loop
+    int _rest = -1;                     // the player's animations: at rest, and running
     int _run = -1;
     int _door = -1;                        // the door clicked, run to and opened
     int _used = -1;                        // the placeable clicked, run to and used

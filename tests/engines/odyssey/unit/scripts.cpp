@@ -741,6 +741,8 @@ void testParty() {
     CHECK(!world.takePartySelection());
     const ObjectId trask = world.addPartyMember(0);
     CHECK(trask != kInvalidObject && trask != player && world.addPartyMember(0) == trask);
+    // Chosen, as on the party screen, not announced as a script's is.
+    CHECK(world.takeFeedback().empty());
     CHECK(world.party().size() == 1 && world.party()[0].first == 0);
     const GameObject *o = world.find(trask);
     const std::array<float, 3> behind{10, 19, 0};
@@ -797,6 +799,9 @@ void testContainer() {
     CHECK(world.inventory().empty() && world.takeItems(locker) == 2 && world.takeItems(locker) == 0);
     CHECK(world.inventory() == std::vector<std::string>({"g_i_medeqpmnt01", "g_w_shortswrd01"}));
     CHECK(world.find(locker)->info.items.empty() && world.takeItems(kInvalidObject) == 0);
+    const std::vector<World::Feedback> told = world.takeFeedback();
+    CHECK(told.size() == 2 && told[0].kind == 50 && told[0].item == "g_i_medeqpmnt01" && told[1].kind == 50 &&
+          told[1].item == "g_w_shortswrd01" && world.takeFeedback().empty());
     World next(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
     next.restore(world.kept());
     CHECK(next.inventory().size() == 2);
@@ -973,6 +978,8 @@ void testItemRoutines() {
           p->numbers.at(4) == 1);
     CHECK(world.inventory() == std::vector<std::string>({"g_i_belt010"}) && world.equipped().empty());
     CHECK(!world.takeWornChanged());
+    const std::vector<World::Feedback> told = world.takeFeedback();
+    CHECK(told.size() == 1 && told[0].kind == 50 && told[0].item == "g_i_belt010");
     world.advance(0.5f);
     CHECK(world.inventory().empty() && world.equipped().at(10) == "g_i_belt010");
     CHECK(world.takeWornChanged() && !world.takeWornChanged());

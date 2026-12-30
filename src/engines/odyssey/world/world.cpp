@@ -84,6 +84,7 @@ void World::load(const ModuleObjects &objects) {
     _fade = {};
     _films.clear();
     _returnOffer = {};
+    _feedback.clear();
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
@@ -243,6 +244,8 @@ size_t World::takeItems(ObjectId container) {
         return 0;
     const size_t taken = c->info.items.size();
     _inventory.insert(_inventory.end(), c->info.items.begin(), c->info.items.end());
+    for (const std::string &item : c->info.items)
+        _feedback.push_back({50, item});
     c->info.items.clear();
     _log.push_back("items: " + std::to_string(taken) + " taken from " + c->info.tag);
     runScript(c->info.script("OnInvDisturbed"), container, _player);

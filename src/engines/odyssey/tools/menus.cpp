@@ -657,6 +657,11 @@ int cmdMainMenu(int argc, char **argv) {
             for (size_t i = 0; i < m->inventory().items.size(); ++i)
                 std::printf("%s %s", i == 0 ? ":" : ",", m->inventory().items[i].name.c_str());
             std::printf("; selected %d\n", m->selected());
+        } else if (m && m->page() == odyssey::MenuPage::kMessages) {
+            std::printf("menu: messages, %zu feedback", m->messages().feedback.size());
+            for (size_t i = 0; i < m->messages().feedback.size(); ++i)
+                std::printf("%s %s", i == 0 ? ":" : ",", m->messages().feedback[i].c_str());
+            std::printf("; showing %s\n", m->showingFeedback() ? "feedback" : "dialog");
         } else if (m && m->page() == odyssey::MenuPage::kMap) {
             std::printf("map: %s, %zu notes", m->map().areaName.c_str(), m->map().notes.size());
             for (size_t i = 0; i < m->map().notes.size(); ++i)

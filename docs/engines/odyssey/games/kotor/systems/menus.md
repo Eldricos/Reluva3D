@@ -1,6 +1,6 @@
 # Knights of the Old Republic: the in-game menus
 
-> **Status:** partial · **Code:** `src/engines/odyssey/game/ingame_menu.h`, `src/engines/odyssey/game/item_list.h`, `src/engines/odyssey/game/main_interface.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `top.gui`, `map.gui`, `inventory.gui`, `mipc28x6.gui`, `end_m01aa`'s GIT, the items' UTIs and `swpc_tex_gui.erf` · **Confidence:** the layouts confirmed, and their names from the code; how the map and the inventory are drawn, and what opens them, guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/game/ingame_menu.h`, `src/engines/odyssey/game/item_list.h`, `src/engines/odyssey/game/main_interface.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `top.gui`, `map.gui`, `inventory.gui`, `messages.gui`, `mipc28x6.gui`, `end_m01aa`'s GIT, the items' UTIs and `swpc_tex_gui.erf` · **Confidence:** the layouts confirmed, and their names from the code; how the map and the inventory are drawn, and what opens them, guessed
 
 ## Overview
 
@@ -9,7 +9,9 @@ menus: equipment, inventory, character, abilities, messages, journal,
 map and options. Each menu is a screen of its own under a row of eight
 tabs, one for each, so any of them can be gone to from another. The map
 shows the area's map with the leader on it and the area's map notes,
-which can be gone through one by one.
+which can be gone through one by one. The messages show what the game
+has told the player, an item gained, lost or a member joining, and what's
+been said.
 
 ## How it works
 
@@ -80,14 +82,38 @@ The program names the layout `"inventory"` and binds its controls at
 and the most, or as `"%d/ %d"` when that's too wide for its label, at
 0x6ae03b and 0x6ae09a *(from the code)*.
 
+### The messages
+
+`messages.gui` is a 640 by 480 panel *(confirmed)*:
+
+| Control | Kind | Box | Text |
+| --- | --- | --- | --- |
+| `LBL_MESSAGES` | label | (102, 87), 439 by 21 | 1563, "Messages" |
+| `LB_MESSAGES` | list | (48, 114), 544 by 289 | rows 518 by 40 from (69, 119), `fnt_d16x16` |
+| `LB_DIALOG` | list | the same box | rows 520 by 40 from (68, 118) |
+| `BTN_SHOW` | button | (113, 410), 279 by 28 | 42142, "Show Feedback" |
+| `BTN_EXIT` | button | (393, 410), 146 by 28 | 1582, "Close" |
+
+Both lists have their scroll bar on the left. 42143 is "Show Dialog"
+*(confirmed)*.
+
+### Feedback
+
+0x5f9010 writes each feedback message by its kind, 0 to 228, through a
+byte table at 0x5fe93c to the jumps at 0x5fe698. Kind 50 is 1449,
+"Acquired Item: <CUSTOM0>", kind 51 is 1450, "Lost Item: <CUSTOM0>", and
+kind 38 is 1425, "<CUSTOM0> has joined the party." *(from the code)*.
+When the program gives each isn't traced.
+
 ## In Reluva
 
 - `MainInterface::takeClicked()` gives the button pressed and let go
   on. `BTN_MAP`, and `BTN_MINIMAP` over the minimap, open the menus at
-  the map, `BTN_INV` at the inventory and `BTN_EQU` at the equipment
-  ([equipment.md](equipment.md)) *(guessed)*; the other buttons open
-  nothing yet. In the menus, the map's, the inventory's and the
-  equipment's tabs show theirs.
+  the map, `BTN_INV` at the inventory, `BTN_EQU` at the equipment
+  ([equipment.md](equipment.md)) and `BTN_MSG` at the messages
+  *(guessed)*; the other buttons open
+  nothing yet. In the menus, the map's, the inventory's, the
+  equipment's and the messages' tabs show theirs.
 - `InGameMenu` (`game/ingame_menu.h`) draws `map.gui`, then `top.gui`
   over its top, both moved as the party screen is (by half the
   window's excess over 640 by 480) *(inferred)*. The open screen's tab
@@ -107,13 +133,30 @@ and the most, or as `"%d/ %d"` when that's too wide for its label, at
   `LBL_PORT` the leader's portrait *(guessed)*. The credits, vitality
   and defence aren't kept yet, so their labels are left empty; Use
   Item, Quest Items and the party's buttons do nothing yet.
+- The world tells the area of an item the party gains, from a container
+  or a script's `CreateItemOnObject` on the player, of one a script
+  destroys that the player held, and of a member a script's
+  `AddPartyMember` adds; one chosen on the party screen or carried to
+  the next module isn't announced *(guessed)*. The area writes each as
+  its string, the item's or the member's name for `<CUSTOM0>`, and keeps
+  them from one module to the next.
+- `BTN_MSG`, on the interface or the tabs, opens the messages. They show
+  what's been said first, as `BTN_SHOW`'s own words offer the feedback
+  *(inferred)*; Show turns to the other list, its words turned to Show
+  Dialog. The list shows as many of the newest as fit, each wrapped to
+  its row's width, one under another from the top *(guessed)*. Nothing
+  is said yet, so that list is empty.
 - Close, or Escape, closes the menus. While they're open the area's
   creatures stand still, though its doors and placeables go on
   *(guessed)*.
+- The render tool prints `menu: messages, <n> feedback: <text>, ...;
+  showing feedback` or `dialog` while the messages are open.
 - The render tool prints `map: <area>, <n> notes: <text> at <x> <y>,
   ...; shown <index>` while the map is open, and `menu: inventory, <n>
   items: <name>, ...; selected <index>` while the inventory is.
-- Not yet: the other menus, the tabs going to them, items stacked,
+- Not yet: the character, abilities, journal and options menus, the tabs
+  going to them, the feedback shown over the area as it's given, the
+  feedback's other kinds, items stacked,
   scrolling the lists, Party Selection
   and Return to Spaceport, the parts of the map not yet explored, a
   click on the map, the party's other members on it, the key that
@@ -126,14 +169,19 @@ and the most, or as `"%d/ %d"` when that's too wide for its label, at
 - **How it was checked:** `odyssey.unit.menus`' "map menu" case opens
   small layouts at 800 by 600 and goes round three notes by Up and
   Down, a tab doing nothing, goes to the inventory by its tab and
-  selects its second row, back to the map by its tab, then closes by
-  Close and by Escape.
+  selects its second row, back to the map by its tab, to the messages
+  and their feedback, then closes by Close and by Escape.
+  `odyssey.unit.scripts`' "world containers and equipment" and "world
+  items, classes and skills" cases find the items gained told, and its
+  "world party" case a member chosen not.
   `reluva-tool odyssey mainmenu ... key ms:300 click:749,20`, at 800 by
   600, clicks the map's button in the first room and draws the map:
   "Endar Spire - Command Module", the leader's arrow in the quarters,
   and the three notes, "Bridge" shown. With the footlocker's items
   taken, `click:594,20` opens the inventory: its four items, the
-  medpac's description and the leader's portrait.
+  medpac's description and the leader's portrait; `click:687,20` opens
+  the messages, and `click:332,484` shows the six "Acquired Item" lines,
+  Show Dialog under them.
 
 ## Open questions
 

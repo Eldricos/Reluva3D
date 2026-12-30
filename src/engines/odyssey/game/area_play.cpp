@@ -558,6 +558,8 @@ void AreaPlay::event(const Event &ev) {
             openMenu(MenuPage::kInventory);
         else if (clicked == "btn_equ")
             openMenu(MenuPage::kEquipment);
+        else if (clicked == "btn_msg")
+            openMenu(MenuPage::kMessages);
         return;
     }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -594,6 +596,7 @@ void AreaPlay::update(float seconds) {
         showTutorials();
         removeDestroyed();
         showDoorChanges();
+        showFeedback();
         showAnimations();
         startWalks();
         if (_world->takeWornChanged())
@@ -885,6 +888,34 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         _tutorials->draw(overlay);
 }
 
+// Each feedback's string, its <CUSTOM0> the item's or the member's name:
+// 1449 for an item gained, 1450 lost, 1425 a member joined (0x5f9010's
+// cases for 50, 51 and 38).
+void AreaPlay::showFeedback() {
+    for (const World::Feedback &f : _world->takeFeedback()) {
+        const uint32_t strRef = f.kind == 50 ? 1449 : f.kind == 51 ? 1450 : f.kind == 38 ? 1425 : 0;
+        if (!strRef || !_talk || strRef >= _talk->size())
+            continue;
+        std::string name;
+        if (f.kind == 38) {
+            GFF utc;
+            std::vector<uint8_t> bytes;
+            const GameObject *member = _world->find(f.member);
+            if (member && _resources && !_resources->read(member->info.blueprint, resourceTypeOf("utc"), bytes) &&
+                !utc.read(bytes))
+                name = talkText(utc.root().getLocString("FirstName"));
+            if (name.empty() && member)
+                name = member->info.tag;
+        } else {
+            name = itemRow(f.item).name;
+        }
+        std::string text(_talk->entry(strRef).text);
+        if (const size_t at = text.find("<CUSTOM0>"); at != std::string::npos)
+            text.replace(at, 9, name);
+        _messages.push_back(std::move(text));
+    }
+}
+
 std::vector<std::string> AreaPlay::takeFilms() {
     return _world ? _world->takeFilms() : std::vector<std::string>{};
 }
@@ -922,6 +953,13 @@ bool AreaPlay::openMenu(MenuPage page) {
         log::warning("the menus can't be shown: %s", err.message.c_str());
         return false;
     }
+    MessagesView messages;
+    messages.feedback = _messages;
+    if (_talk && 42143 < _talk->size()) {
+        messages.showFeedback = std::string(_talk->entry(42142).text);
+        messages.showDialog = std::string(_talk->entry(42143).text);
+    }
+    menu->setMessages(std::move(messages));
     _menu = std::move(menu);
     return true;
 }

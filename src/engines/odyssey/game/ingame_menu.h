@@ -5,7 +5,8 @@
 
 // The menus opened from the main interface's buttons: top.gui's row of
 // tabs over the tab's own screen, of which the map's, map.gui, the
-// inventory's, inventory.gui, and the equipment's, equip.gui, are drawn
+// inventory's, inventory.gui, the equipment's, equip.gui, and the
+// messages', messages.gui, are drawn
 // (docs/engines/odyssey/games/kotor/systems/menus.md).
 
 #include "common/events.h"
@@ -55,11 +56,19 @@ struct EquipmentView {
     std::string portrait;              ///< The picture's name; empty for none
 };
 
+/** What the messages show: the feedback given, and what's been said; oldest first. */
+struct MessagesView {
+    std::vector<std::string> feedback;
+    std::vector<std::string> dialog;
+    std::string showFeedback; ///< BTN_SHOW's words while the dialog's shown
+    std::string showDialog;   ///< And while the feedback is
+};
+
 /** What became of the menus after an event: kEquip asks for equipping() to be put on. */
 enum class MenuResult { kOpen, kClosed, kEquip };
 
 /** The menus' screens drawn so far, by their tab. */
-enum class MenuPage { kMap, kInventory, kEquipment };
+enum class MenuPage { kMap, kInventory, kEquipment, kMessages };
 
 /** The in-game menus, 640 x 480, centred in the window. */
 class InGameMenu {
@@ -92,6 +101,11 @@ public:
     std::optional<std::pair<int, size_t>> equipping() const;
     /** Shows what's worn and had anew, after an item was put on, the slot kept chosen. */
     void setEquipment(EquipmentView equipment);
+    /** What the messages' screen shows; none until given. */
+    void setMessages(MessagesView messages) { _messages = std::move(messages); }
+    const MessagesView &messages() const { return _messages; }
+    /** Whether the messages' screen shows the feedback, else what's been said. */
+    bool showingFeedback() const { return _showingFeedback; }
 
 private:
     std::string buttonAt(const GUILayout &layout, int x, int y) const;
@@ -100,6 +114,7 @@ private:
     void drawMap(Surface &overlay) const;
     void drawInventory(Surface &overlay) const;
     void drawEquipment(Surface &overlay) const;
+    void drawMessages(Surface &overlay) const;
     GUIExtent panel() const;
 
     GUIPainter *_painter = nullptr;
@@ -107,6 +122,7 @@ private:
     GUILayout _mapLayout;
     GUILayout _inventoryLayout;
     GUILayout _equipmentLayout;
+    GUILayout _messagesLayout;
     MenuPage _page = MenuPage::kMap;
     MapView _map;
     int _note = -1;
@@ -115,6 +131,8 @@ private:
     EquipmentView _equipment;
     int _slot = -1;
     int _fitSelected = -1; // of fitting()
+    MessagesView _messages;
+    bool _showingFeedback = false;
     int _width = 0;
     int _height = 0;
     std::string _hovered;

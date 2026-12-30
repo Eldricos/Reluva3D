@@ -202,6 +202,17 @@ public:
     void setMovesShown(bool shown) { _movesShown = shown; }
     /** A creature's move is over: it's there, or it gave up. */
     void arrived(ObjectId creature);
+    /**
+     * What the program tells the player, by its feedback's kind (0x5f9010):
+     * 50 an item the party gained, 51 one it lost, 38 a member who joined.
+     */
+    struct Feedback {
+        int kind = 0;
+        std::string item;                 ///< The item's resref, for 50 and 51
+        ObjectId member = kInvalidObject; ///< For 38
+    };
+    /** The feedback since last asked, in order; cleared. */
+    std::vector<Feedback> takeFeedback() { return std::exchange(_feedback, {}); }
     /** How much of the screen a script's fade covers now, 0 to 1, and in what colour, 0 to 1 each. */
     struct Fade {
         float amount = 0;
@@ -392,6 +403,7 @@ private:
     };
     FadeOrder _fade;
     std::vector<std::string> _films;
+    std::vector<Feedback> _feedback;
     ReturnOffer _returnOffer;
     std::vector<MoveOrder> _moves;
     bool _movesShown = false;
