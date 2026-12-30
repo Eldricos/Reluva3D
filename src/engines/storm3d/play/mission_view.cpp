@@ -820,6 +820,12 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         // the dock (0x45778b, 0x4578bb): Assimilation's Klingon freighter
         // all but stopped at its line-up point each round, and was docked
         // 21 seconds after it left its moon, not 18 *(confirmed)*.
+        // Within 400 of where it's sent, the move leaves its way and steers
+        // straight there (0x427750): the Klingon freighter turned for its
+        // line-up point 399 out, past its station *(confirmed)*.
+        if (ship.goal && !ship.route.empty() &&
+            std::hypot((*ship.goal)[0] - ship.at[0], (*ship.goal)[1] - ship.at[1], (*ship.goal)[2] - ship.at[2]) <= 400)
+            ship.route.clear();
         if (!freighter.lined) {
             if ((!ship.goal || std::hypot(ship.at[0] - approach[0], ship.at[2] - approach[2]) <= 70) && !dockTaken) {
                 constexpr float kLineUp = 70.0f / 110.0f;

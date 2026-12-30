@@ -93,10 +93,15 @@ from unloaded to its first shot, against the program's 9.8 and 9.1
 before. Full, Reluva's is docked 20.0 seconds on, the program's 21.0,
 watched each 0.1 seconds in the second round *(confirmed)*. It is 18
 ahead 4 seconds out, going round the moon tighter: about 0.4 seconds.
-Coming in about 20 north of Reluva's way, the program's, 150 from the
-station, swung 20 degrees further south and back as it went round it,
-slowing to 28, where Reluva's straight way already passed 78 from the
-station's middle and it kept on at 50: about half a second. From its
+Its way home is the program's own: the same five corners as
+Reluva's plan, read in the program's memory (its process's +0xf8). But
+399 from its line-up point it left the way and steered straight for
+the point, by the move's rule for a ship within 400 of where it's sent
+(0x427750). So it came by the station 20 north of the way and swung
+south round it *(confirmed)*. Leaving its way so, Reluva's keeps within
+10 of the program's track. Where the program's slowed to 29 going round
+the station, Reluva's keeps on at 50: about half a second
+*(confirmed)*. Why the program's slows there is open. From its
 line-up point both take about 4.7 seconds to unloading, the program's
 all but stopping, 5 to 10 a second, in its curve in *(confirmed)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the

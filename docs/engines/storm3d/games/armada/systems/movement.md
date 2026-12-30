@@ -383,7 +383,10 @@ From the code *(from the code)*:
   station attacked is circled at twice its radius and 1.5 the ship's,
   at 0.6 (part 10). With the Director's Cut a ship leaves its way to
   fight 600 from its target (400 without), and plans afresh when the
-  target's moved 500 from the way's end (300) (0x427750).
+  target's moved 500 from the way's end (300) (0x427750). That move
+  is in every ship process's table (0x5bd824 and two more): Assimilation's
+  Klingon freighter, sent home to its line-up point, left its way
+  for the point 399 out *(confirmed)*.
 - **Pursuit** (0x42ba50), with no lead: a target ahead is flown straight
   at, nudged 0.75 up or down as the heights and its climb go; one
   behind, with the ship in front of it, is broken away from, aside at

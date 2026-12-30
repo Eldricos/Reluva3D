@@ -914,9 +914,14 @@ fields, and there was no saved game of the program's to check one on.
   within 132 of the moon in three dimensions, not 120 across the plane
   *(confirmed)*. With both as the program's, the score is 16, Call to
   Power's 24 and A Line in the Sand's 175, still 6 before 422.8
-  *(confirmed)*; the rest is on the way to the station, a second a
-  round: how the program's rounds the moon and the station on its way
-  in ([mining](mining.md)) (open).
+  *(confirmed)*. Leaving its way 400 from its line-up point, as the
+  program's move does ([mining](mining.md)), its track home is the
+  program's: the score is 24, one Borg cruiser of the player's lost
+  in the Romulan raid at 301.6 and missing after, Call to Power's 22
+  and A Line in the Sand's 137, still 6 before 422.8 *(confirmed)*.
+  The rest is on the way to the station, a second a round: the
+  program's rounding the moon wider, and slowing to 29 as it goes
+  round its station ([mining](mining.md)) (open).
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
