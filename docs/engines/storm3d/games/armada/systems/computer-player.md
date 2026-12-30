@@ -354,8 +354,12 @@ all (0x4142e0).
   past the yard's radius and its own, and a tenth more, from the yard's
   middle along its heading (0x54d6a3), then the yard orders it to its
   launch point, and taking that order clears 0x67c (0x4255a0)
-  *(from the code)*. A squad new while it's held is paired with
-  nothing, and gets only goals bare after. In Assimilation the
+  *(from the code)*. Joining a wormhole's queue sets 0x67c too
+  (0x54cba0), and it holds till the ship is out: read in the hosted
+  original's memory in Assimilation, the third Romulan wave's ships held
+  it while their command was 8 and not once out *(confirmed)*. A squad
+  new while it's held is paired with nothing, and gets only goals bare
+  after. In Assimilation the
   program's first Romulan wave of four, waiting at the wormhole's far
   mouth from about 204 seconds, took no goal till the attack at
   (9000, 9000) came at 228.3: the Klingon freighter leaving its station

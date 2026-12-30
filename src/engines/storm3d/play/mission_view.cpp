@@ -1294,7 +1294,8 @@ std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
     // unit's 0x67c, which 0x4109f0 refuses), till the yard's order to its
     // point clears it (0x4255a0): a squad formed then is paired with no
     // goal. In Call to Power the program's third destroyer was sent
-    // exploring on its way to that point.
+    // exploring on its way to that point. Joining a wormhole's queue sets
+    // 0x67c too (0x54cba0), and it holds till the ship is out.
     const std::vector<MapScene::Unit> &units = _scene.units();
     const BznMap &map = _scene.map();
     std::vector<Strategy::Ship> ships;
@@ -1303,8 +1304,8 @@ std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
             _classes[i] == "freighter" || c.explorers.count(i))
             continue;
         auto order = _scriptOrders.find(i);
-        const bool refused =
-            _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer) || held(i);
+        const bool refused = _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer) ||
+                             held(i) || inWormholeQueue(i);
         const double strength = double(_vitals[i].maxShields) * (i < _attackPowers.size() ? _attackPowers[i] : 0.5f);
         ships.push_back({i, units[i].middle()[0] - map.area[0], units[i].middle()[2] - map.area[4], strength, refused});
     }

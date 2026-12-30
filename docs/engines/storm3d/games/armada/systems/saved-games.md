@@ -925,7 +925,20 @@ fields, and there was no saved game of the program's to check one on.
   avoidance from positions ([mining](mining.md)), the score is 25, no
   unit apart from 345.9 to 567.4 where one Borg cruiser was, Call to
   Power's 30 and A Line in the Sand's 139, 5 before 422.8
-  *(confirmed)*.
+  *(confirmed)*. From 611.7 they part over the third Romulan wave, out
+  of the wormhole at (6240, 1060) by about 528 in both. Each of its
+  ships waits there till a goal comes it hasn't been paired with, and
+  which ships are out then, and where the Klingon freighter is, decide
+  which go for the Borg fleet. The program loaded from its own save at
+  478.8 sent a cruiser and the destroyer at it by 528.6, and left the
+  other cruiser and the special ship idle at the mouth, while its own
+  run sent the special ship and both cruisers, and left the destroyer.
+  Reluva sent the destroyer and an earlier wave's cruiser at 536.2,
+  then the other three *(confirmed)*. So that part isn't the same
+  even from one save in the program itself. Ships in a wormhole's
+  queue counted as held there ([computer
+  player](computer-player.md)), as the program does, the score is the
+  same 25 *(confirmed)*.
   The rest is on the way to the station, a second a round: the
   program's rounding the moon wider, and slowing to 29 as it goes
   round its station ([mining](mining.md)) (open).
