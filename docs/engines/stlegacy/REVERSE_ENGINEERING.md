@@ -303,6 +303,24 @@ extended. The facts themselves are on their pages, each with its source.
   code (0x61ef00, 0x57b9e0, 0x583b80, 0x5704c0) without finding where
   the node's comes from
   ([systems/native-game.md](systems/native-game.md#flight)).
+- **The warp, the radius and the keys** (phase 8's slice 3c): the
+  node's sphere found by the classes' RTTI (Craft, Planet, Starbase,
+  their vtables' radius method at +0x6c) and read whole from the
+  model's loader (0x4c83b0, 0x4c7ee0) down to its ellipsoid; the warp
+  followed through the AI (0x448940, 0x4a3930), the control (0x4b7810,
+  0x4b7c30, 0x4b7cc0, 0x4b76e0, 0x4bfce0), the inhibit (0x4ac4b7,
+  0x4abfb0) and the Warp system's step (0x634210, by its RTTI) with
+  temporary probes in the hosted trace (not kept) that dumped registers,
+  the stack and memory at chosen addresses and passes, while a scratch
+  copy of the native game printed the same craft's stage, timers and
+  speeds each pass, until both had each stage at the same pass. The
+  key map's reader (0x4cba30) read whole with its line reader and its
+  lookups, the channels' and the keyboard's names from their tables
+  (0x73be00, 0x73ec44), and the flight's channels followed to the game
+  window's widgets (0x544ba0, 0x548290, 0x5419f0) as far as the
+  interface's events they send
+  ([systems/native-game.md](systems/native-game.md#the-players-keys),
+  [formats/key-map.md](formats/key-map.md)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

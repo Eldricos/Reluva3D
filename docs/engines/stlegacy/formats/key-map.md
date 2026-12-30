@@ -74,6 +74,9 @@ like. The cursor keys are the grey ones (`GreyUpArrow`, `GreyHome`);
   for the keys Reluva has none for (F13 on, the Japanese keys and
   `Key110` and the like): those are never held. An input by number isn't
   taken, nor the mouse's.
+- `stlegacy::Game` reads `user.map`, else `input.map`, when it opens a
+  mission, and holds a channel while any of its blocks is held
+  ([native-game.md](../systems/native-game.md#the-players-keys)).
 - `reluva-tool stlegacy keys <game folder>` reads both files: their
   blocks, channels, inputs by device and the keyboard's names Reluva has
   no key for.

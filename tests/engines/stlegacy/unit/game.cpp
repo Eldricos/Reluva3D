@@ -15,6 +15,7 @@
 #include "engines/stlegacy/game_files.h"
 #include "engines/stlegacy/missions/interface_trace.h"
 
+#include "common/events.h"
 #include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
@@ -489,7 +490,9 @@ constexpr uint32_t kPlanetLike = 0x80000007u;
 
 // A made-up game for motion: makeObjectsGame's objects and a flyer, whose
 // model's box is x 4 to 5, y 5 and z 6 to 7 (a triangle turned on its
-// node), 50 long by its definition; the map's paths "way" and "spot".
+// node), 50 long by its definition, with a warp drive as its second
+// system; a starbase that keeps craft from warping near it; the map's
+// paths "way" and "spot".
 std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
     const std::filesystem::path game = makeGame(tmp);
     writeText(game / "odf" / "other" / "rock.odf", "classLabel = \"scrap\"\r\n");
@@ -497,7 +500,12 @@ std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
     writeText(game / "odf" / "ships" / "flyer.odf",
               "classLabel = \"Craft\"\r\nbaseName = \"hull\"\r\nrealLength = 50\r\n"
               "PhysicsFile = \"flyer_physics.odf\"\r\nenginesLevel = 30\r\nenginesMinLevel = 10\r\n"
-              "enginesMaxLevel = 50\r\n");
+              "enginesMaxLevel = 50\r\nshieldPad = 2\r\nweapon1 = \"flyer_gun.odf\"\r\n"
+              "weapon2 = \"flyer_warp.odf\"\r\n");
+    writeText(game / "odf" / "other" / "flyer_gun.odf", "classLabel = \"beam\"\r\n");
+    writeText(game / "odf" / "other" / "flyer_warp.odf", "classLabel = \"Warp\"\r\n");
+    writeText(game / "odf" / "stations" / "base.odf",
+              "classLabel = \"starbase\"\r\nwarpSuppressionRadiusMultiplier = 2\r\n");
     // Made-up figures: the loader's other spellings for the forward
     // acceleration and the turn rate (0x4c4000), and a bank angle in degrees.
     writeText(game / "odf" / "other" / "flyer_physics.odf",
@@ -508,6 +516,8 @@ std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
               "maxSpeedFractionForBank = 0.6\r\nforwardControlDistance = 100\r\n");
     writeText(game / "odf" / "other" / "planet_like.odf", "classLabel = \"planet\"\r\nradius = 10\r\n");
     writeText(game / "config.cfg", "cfg_minEnginePower = 0.25\r\ncfg_WARP_SPEED_MODIFIER = 5\r\n");
+    writeText(game / "input.map", "pitch_right {\r\n+ keyboard D\r\n- keyboard Control\r\n}\r\n"
+                                  "throttle_up {\r\n+ keyboard Equal\r\n}\r\nother {\r\n+ keyboard X\r\n}\r\n");
     writeText(game / "Data" / "myconfig.cfg", "cfg_WARP_SPEED_MODIFIER = 3\r\n");
     Bytes model = makeModel(2.06f, 0);
     Bytes from;
@@ -733,12 +743,15 @@ void testFlight(const std::filesystem::path &) {
     fly(t, f, d, s, 0.5f); // 0.125 s to 0.5, then 0.375 at it
     CHECK(near(f.omega[1], 0.5f) && near(t[6], maths::sin(0.21875f)));
     // At a quarter of its top speed the rate's share is 0.5 and the root
-    // of a quarter over that of 0.25: all of it.
+    // of a quarter over that of 0.25: all of it. Not making for a goal it
+    // is set to keep no speed: for the time 1.5 takes at the acceleration,
+    // 0.5, it slows at the deceleration, 6, overshooting to -1.5 and back
+    // where it began (0x4bea00).
     t = start;
     f.omega = {0, 0, 0};
     f.velocity = {0, 0, 1.5f};
     fly(t, f, d, s, 0.5f);
-    CHECK(near(f.omega[1], 1) && near(t[6], maths::sin(0.375f)) && near(t[11], 0.75f) && near(f.velocity[2], 1.5f));
+    CHECK(near(f.omega[1], 1) && near(t[6], maths::sin(0.375f)) && near(t[11], 0) && near(f.velocity[2], -1.5f));
     // A climb: nose up an eighth of a turn, at 3 a second², up to 0.5.
     t = start;
     f = FlightState();
@@ -779,6 +792,143 @@ void testFlight(const std::filesystem::path &) {
     f.goalDistance = 2;
     fly(t, f, d, s, 0.1f);
     CHECK(near(f.goalDistance, 0.236f) && near(f.velocity[2], 2.4f) && near(t[11], 0.27f));
+
+    // Flown by keys at half the throttle: keeping 3, half its top, it
+    // gets there at 3 a second² from rest, at 1.5 by half a second.
+    t = start;
+    f = FlightState();
+    DirectControl c;
+    c.throttle = 0.5f;
+    flyDirect(t, f, c, d, s, 0.5f);
+    CHECK(f.mode == 0 && !f.steering && near(f.keepSpeed, 3) && near(f.velocity[2], 1.5f) && near(t[11], 0.375f));
+    // Turned right, it steers for a point as far right as ahead.
+    c.turn = 1;
+    flyDirect(t, f, c, d, s, 0.1f);
+    CHECK(f.steering && near3(f.steer, 1000, 0, 1000) && f.omega[1] > 0);
+    // Steering for a point after clears the speed it kept.
+    steerFor(f, {0, 0, 0}, {0, 0, 10}, {0, 0, 10});
+    CHECK(f.keepSpeed == 0);
+}
+
+// A warp's speeds and distances, and its stages flown, worked out by hand
+// with made-up figures: the engines' speed by their level is 6.
+void testWarp(const std::filesystem::path &) {
+    EngineSettings s;
+    s.minSystemPerformance = 1;
+    s.performanceSlope = 0;
+    s.minPower = 1;
+    FlightDefinition d;
+    d.found = true;
+    d.minShipSpeed = 4;
+    d.maxShipSpeed = 8;
+    d.maxForwardAccel = 6;
+    d.maxBackwardAccel = 12;
+    d.enginesLevel = 30;
+    d.enginesMinLevel = 10;
+    d.enginesMaxLevel = 50;
+    Engines e;
+    // Ten times it and cfg_WARP_SPEED_MODIFIER, 2; warping to what is 1500
+    // over 2000 of that away; the mission's top speed over both but 0.
+    CHECK(near(engineLevelSpeed(d, e), 6) && near(warpSpeed(d, s, e), 120) && near(warpLimit(d, s, e), 90));
+    e.topSpeed = 50;
+    CHECK(near(engineLevelSpeed(d, e), 50) && near(warpSpeed(d, s, e), 50));
+    e.topSpeed = 0;
+    CHECK(near(engineLevelSpeed(d, e), 0) && near(warpSpeed(d, s, e), 120));
+    e.topSpeed = -1;
+    EngineSettings anywhere = s;
+    anywhere.minWarpSpeed = 0;
+    CHECK(near(warpLimit(d, anywhere, e), 1500));
+
+    // Dropping out from 120 to 6 with a sphere of 10: the ratio, 11.8, kept
+    // to 6; 6 / 114 x 10 x 5 x 2 and the speeds' mean, 63, a tenth of it
+    // squared. Asked for no speed, the mean alone; no faster at warp, never.
+    FlightState f;
+    f.desiredSpeed = 10000;
+    f.warp.radius = 10;
+    CHECK(near(warpStopDistance2(f, d, s), 46.598647f));
+    f.desiredSpeed = 0;
+    CHECK(near(warpStopDistance2(f, d, s), 36));
+    f.desiredSpeed = 10000;
+    f.engines.topSpeed = 6;
+    CHECK(warpStopDistance2(f, d, s) == -1);
+    f.engines.topSpeed = -1;
+
+    // Let warp but not inhibited, nor its engines under 0.6 of their best.
+    CHECK(canWarp(f, s));
+    f.warp.inhibited = true;
+    CHECK(!canWarp(f, s));
+    f.warp.inhibited = false;
+    EngineSettings weak = s;
+    weak.minSystemPerformance = 0.5f;
+    CHECK(!canWarp(f, weak));
+
+    // Started with a warp drive not yet engaged; stopped once engaged.
+    startWarp(f, d);
+    CHECK(f.engines.throttle == 1 && !f.warp.starting);
+    d.warpDrive = true;
+    f.warp.engaged = true;
+    startWarp(f, d);
+    CHECK(f.engines.throttle == 1 && !f.warp.starting);
+    f.warp.engaged = false;
+    startWarp(f, d);
+    CHECK(f.engines.throttle == 10 && f.warp.starting);
+    f.warp.asked = true;
+    stopWarp(f);
+    CHECK(f.engines.throttle == 10 && f.warp.asked);
+    f.warp.engaged = true;
+    stopWarp(f);
+    CHECK(f.engines.throttle == 1 && !f.warp.engaged && !f.warp.asked);
+
+    // Asked to warp, it starts facing the point within 0.999, not before.
+    const std::array<float, 12> start = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    f = FlightState();
+    askWarp(f, start, {10, 0, 100}, d, s);
+    CHECK(!f.warp.used && f.engines.throttle == 1);
+    askWarp(f, start, {1, 0, 100}, d, s);
+    CHECK(f.warp.used && f.warp.starting && f.engines.throttle == 10);
+    // At warp it keeps on far from its goal, and stops within the stop
+    // distance (here 36, asked for no speed).
+    f.warp.engaged = true;
+    f.warp.goal2 = 37;
+    f.warp.used = false;
+    askWarp(f, start, {1, 0, 100}, d, s);
+    CHECK(f.warp.used && f.engines.throttle == 10);
+    f.warp.goal2 = 35;
+    askWarp(f, start, {1, 0, 100}, d, s);
+    CHECK(!f.warp.used && !f.warp.asked && f.engines.throttle == 1 && !f.warp.engaged);
+
+    // The stages flown: asked and at warp, it charges from 3, braking for
+    // the time 3 takes at 3 a second², 1 s, at 6 (by 1.5 x 0.5 - 6 x 0.5² / 2).
+    f = FlightState();
+    f.desiredSpeed = 10000;
+    f.velocity = {0, 0, 3};
+    f.warp.asked = true;
+    f.warp.engaged = true;
+    f.engines.throttle = 10;
+    std::array<float, 12> t = start;
+    fly(t, f, d, s, 0.5f);
+    CHECK(f.warp.stage == Warp::kCharging && near(f.warp.startSpeed, 3) && f.warp.used && near(f.warp.timer, 0));
+    CHECK(near(t[11], 0.75f) && near(f.velocity[2], 0));
+    // Aligning after more than a second; jumping after half one more.
+    fly(t, f, d, s, 0.6f);
+    CHECK(f.warp.stage == Warp::kCharging);
+    fly(t, f, d, s, 0.6f);
+    CHECK(f.warp.stage == Warp::kAligning && near(f.warp.timer, 0));
+    t = start;
+    fly(t, f, d, s, 0.5f);
+    // Up to 120 at 30000 a second²: 0.24 in 0.004 s, then 120 x 0.496.
+    CHECK(f.warp.stage == Warp::kJumping && near(f.velocity[2], 120) && near(t[11], 59.76f));
+    fly(t, f, d, s, 1.1f);
+    CHECK(f.warp.stage == Warp::kJumping);
+    fly(t, f, d, s, 0.1f);
+    CHECK(f.warp.stage == Warp::kAtWarp);
+    // Within the stop distance it drops out at once to its top speed, 6,
+    // more than it charged at, the warp over.
+    f.warp.goal2 = 1;
+    t = start;
+    fly(t, f, d, s, 0.1f);
+    CHECK(f.warp.stage == Warp::kNone && near(f.velocity[2], 6) && f.engines.throttle == 1);
+    CHECK(!f.warp.used && !f.warp.asked && !f.warp.engaged && near(t[11], 0.6065f));
 }
 
 // The slots that move the objects, order them and film them, against the
@@ -811,6 +961,12 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(near(flyer->modelScale, scale) && near3(flyer->centre, 4.5f * scale, 5 * scale, 6.5f * scale));
     CHECK(near3(flyer->position(), 20 + 4.5f * scale, 5 * scale, 6.5f * scale));
     flyer->centre = {0, 0, 0};
+    // Its sphere: the ellipsoid through the box's corners, each half-axis
+    // 0.866 of the box's half (y, of none, left out), reaches its three
+    // points at 0.816 of them, sqrt(0.5) at the model's scale; and its pad.
+    CHECK(near(flyer->radius, std::sqrt(0.5f) * scale + 2) && near(flyer->flight.warp.radius, flyer->radius));
+    CHECK(flyer->flightDefinition.warpDrive && !w.find(int32_t(kA))->flightDefinition.warpDrive);
+    CHECK(w.find(int32_t(kBase))->warpSuppression == 2 && flyer->warpSuppression == 0);
 
     // +0x2b8: only a craft under the mission's orders, along a path found.
     ask(h, 0x2b8, {kFlyer, textIn(h, "way"), 0});
@@ -876,6 +1032,64 @@ void testOrders(const std::filesystem::path &tmp) {
     flyer->radius = 1; // and a fifth of its own
     CHECK(near3(w.clearOf(*flyer, {0, 0, 0}, {0, 0, 50}), 0, 0, 60 - 17.6f - 0.2f));
 
+    // Kept from warping within the planet's sphere twice over, 30, and
+    // its own, 1: checked when its timer runs out, each second.
+    GameObject *base = w.find(int32_t(kBase));
+    CHECK(base != nullptr);
+    if (!base)
+        return;
+    Warp &warp = flyer->flight.warp;
+    flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 29.5f};
+    warp.inhibitTimer = 0;
+    w.checkWarp(*flyer, 0.5f);
+    CHECK(warp.inhibited && near(warp.inhibitTimer, 1));
+    flyer->transform[11] = 28.5f;
+    w.checkWarp(*flyer, 0.5f);
+    CHECK(warp.inhibited);
+    w.checkWarp(*flyer, 0.5f);
+    CHECK(!warp.inhibited);
+    // And within the starbase's, of radius 2, twice over, and its own.
+    base->radius = 2;
+    flyer->transform[11] = 16.5f;
+    w.checkWarp(*flyer, 1);
+    CHECK(warp.inhibited);
+    flyer->transform[11] = 17.5f;
+    w.checkWarp(*flyer, 1);
+    CHECK(!warp.inhibited);
+    base->dead = true;
+    flyer->transform[11] = 16.5f;
+    w.checkWarp(*flyer, 1);
+    CHECK(!warp.inhibited);
+    base->dead = false;
+    // A craft that keeps none from warping doesn't, however near.
+    base->warpSuppression = 0;
+    flyer->transform[11] = 12.5f;
+    w.checkWarp(*flyer, 1);
+    CHECK(!warp.inhibited);
+    base->warpSuppression = 2;
+
+    // The player's keys, by the game's input.map: a key of no flight
+    // channel isn't taken; one is, and from then the player's ship is
+    // flown by them, each press a quarter more of the throttle.
+    const GameObject *player = g.player();
+    CHECK(player && player->id == int32_t(kA) && !player->direct);
+    CHECK(!g.setKey('x', true) && !g.setKey('x', false));
+    g.cycle(0.1f);
+    CHECK(!player->direct && g.keyPresses() == 0);
+    CHECK(g.setKey('=', true));
+    g.cycle(0.1f);
+    g.cycle(0.1f);
+    CHECK(player->direct && near(player->control.throttle, 0.25f) && g.keyPresses() == 1);
+    CHECK(g.setKey('=', false));
+    CHECK(g.setKey('d', true));
+    g.cycle(0.1f);
+    CHECK(player->control.turn == 1 && player->control.pitch == 0);
+    // With Control held its binding isn't held.
+    CHECK(!g.setKey(key::kRCtrl, true));
+    CHECK(!g.setKey('d', true));
+    g.cycle(0.1f);
+    CHECK(player->control.turn == 0 && g.keyPresses() == 2);
+
     // +0x44c: a team's value, given back; a team past the nine not answered.
     CHECK(ask(h, 0x44c, {8, 1, 1}) == 1 && ask(h, 0x44c, {2, 3, 7}) == 7);
     CHECK(h.counts().unanswered.count(0x44c) == 0);
@@ -940,5 +1154,6 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"a craft's motion", testMotion},
                                                                   {"the engines and the approach", testApproach},
                                                                   {"flight", testFlight},
+                                                                  {"the warp", testWarp},
                                                                   {"orders, places and shots", testOrders},
                                                               });

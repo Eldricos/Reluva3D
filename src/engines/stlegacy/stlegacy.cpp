@@ -57,7 +57,8 @@ public:
 
 private:
     // The campaign's first mission, its cycles run at their fixed length
-    // by the clock and drawn after each; Esc leaves.
+    // by the clock and drawn after each, the player's ship flown by the
+    // keys; Esc leaves.
     Error playNative() {
         GameFiles files;
         if (Error e = files.open(_target.path))
@@ -85,8 +86,12 @@ private:
                     return Error::success();
                 if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
                     return Error::success();
-                if (ev.type == EventType::kKeyDown)
+                // The player's ship takes the keys its key map binds; the
+                // camera the rest, and those with Control held.
+                if (ev.type == EventType::kKeyDown && !game.setKey(ev.key, true))
                     view.handleKey(ev.key);
+                if (ev.type == EventType::kKeyUp)
+                    game.setKey(ev.key, false);
             }
             const uint64_t now = _system.getMillis();
             owed = std::min<uint64_t>(owed + (now - last), uint64_t(Game::kCycleMs) * kCyclesPerFrame);
@@ -95,7 +100,9 @@ private:
                 game.cycle();
             view.draw(game, nullptr);
             _system.setWindowTitle("Reluva - " + _target.description + " - native game, cycle " +
-                                   std::to_string(game.cycles()) + " (A/D/W/S, +/-: camera; Esc: leave)");
+                                   std::to_string(game.cycles()) +
+                                   " (the ship by its keys, W/A/S/D and -/= as the game has them; the camera with "
+                                   "Control held; Esc: leave)");
         }
     }
 

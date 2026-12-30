@@ -4,6 +4,7 @@
 #include "engines/stlegacy/game/game.h"
 
 #include "common/detection.h"
+#include "common/text.h"
 #include "common/xml.h"
 #include "emulation/x86/cpu.h"
 #include "engines/stlegacy/detection.h"
@@ -66,6 +67,21 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
     _director = 0;
     _cycles = 0;
     _time = 0;
+    _bindings.clear();
+    _held.clear();
+    _wasHeld.clear();
+    _control = {};
+    _flown = false;
+    _presses = 0;
+    // A player's own key map over the game's (0x4cc010).
+    for (const char *name : {"user.map", "input.map"}) {
+        std::vector<uint8_t> bytes;
+        const std::optional<std::string> keys = files.findByName(name);
+        if (!keys || files.read(*keys, bytes))
+            continue;
+        _bindings = parseKeyMap(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size())).bindings;
+        break;
+    }
     _mission.reset();
     if (!_map.missionClass || _map.missionScript.empty() || _map.missionRules.empty())
         return Error::success();
@@ -111,6 +127,7 @@ void Game::cycle(float dt) {
     // The mission's pass comes before the world's (0x474af5, 0x474b47); the game time after both (0x474b7f).
     if (_mission)
         _mission->pass(dt);
+    applyKeys();
     _world.step(dt, _map.paths);
     // The cineractive director runs after the pass (0x474b69): its shot
     // moves on by its speed a game second, and is done once all its path
@@ -176,6 +193,119 @@ int Game::pathNamed(const std::string &name) const {
 GameObject *Game::orderable(int32_t id) {
     GameObject *o = _world.find(id);
     return o && !o->dead && o->craft() && o->scripted ? o : nullptr;
+}
+
+namespace {
+
+// The flight's channels: the input map's names (0x544ba0, 0x548290).
+enum FlightChannel : uint8_t {
+    kPitchUp,
+    kPitchDown,
+    kPitchLeft,
+    kPitchRight,
+    kThrottleUp,
+    kThrottleDown,
+    kThrottleUpPad,
+    kThrottleDownPad,
+    kFullStop,
+    kFlightChannels,
+};
+
+constexpr const char *kFlightChannelNames[kFlightChannels] = {
+    "pitch_up",        "pitch_down",        "pitch_left",
+    "pitch_right",     "throttle_up",       "throttle_down",
+    "throttle_up_pad", "throttle_down_pad", "throttle_toggle_fullstop"};
+
+// How much of the top speed a throttle key's press adds or takes: Reluva's own.
+constexpr float kThrottleStep = 0.25f;
+
+bool isFlightChannel(std::string_view channel) {
+    for (const char *name : kFlightChannelNames)
+        if (text::equalsIgnoreCase(channel, name))
+            return true;
+    return false;
+}
+
+} // namespace
+
+bool Game::held(const KeyBinding &b) const {
+    if (b.inputs.empty())
+        return false;
+    for (const KeyInput &in : b.inputs) {
+        bool down = false;
+        if (text::equalsIgnoreCase(in.device, "keyboard")) {
+            // The bare modifiers are either side's.
+            if (text::equalsIgnoreCase(in.input, "Shift"))
+                down = _held.count(key::kLShift) || _held.count(key::kRShift);
+            else if (text::equalsIgnoreCase(in.input, "Control"))
+                down = _held.count(key::kLCtrl) || _held.count(key::kRCtrl);
+            else if (text::equalsIgnoreCase(in.input, "Alt"))
+                down = _held.count(key::kLAlt) || _held.count(key::kRAlt);
+            else if (const uint32_t code = keyMapKey(in.input))
+                down = _held.count(code) > 0;
+        }
+        if (down != in.held)
+            return false;
+    }
+    return true;
+}
+
+bool Game::channelHeld(std::string_view channel) const {
+    for (const KeyBinding &b : _bindings)
+        if (text::equalsIgnoreCase(b.channel, channel) && held(b))
+            return true;
+    return false;
+}
+
+bool Game::setKey(uint32_t pressed, bool down) {
+    if (down)
+        _held.insert(pressed);
+    else
+        _held.erase(pressed);
+    for (const KeyBinding &b : _bindings) {
+        if (!isFlightChannel(b.channel))
+            continue;
+        for (const KeyInput &in : b.inputs)
+            if (in.held && text::equalsIgnoreCase(in.device, "keyboard") && keyMapKey(in.input) == pressed &&
+                (!down || held(b)))
+                return true;
+    }
+    return false;
+}
+
+void Game::applyKeys() {
+    std::vector<uint8_t> now(kFlightChannels);
+    for (size_t c = 0; c < kFlightChannels; ++c)
+        now[c] = channelHeld(kFlightChannelNames[c]);
+    _wasHeld.resize(kFlightChannels, 0);
+    const auto pressed = [&](FlightChannel c) {
+        const bool edge = now[c] && !_wasHeld[c];
+        _presses += edge;
+        return edge;
+    };
+    const bool up = pressed(kThrottleUp) | pressed(kThrottleUpPad);
+    const bool slower = pressed(kThrottleDown) | pressed(kThrottleDownPad);
+    const bool stop = pressed(kFullStop);
+    for (size_t c = kPitchUp; c <= kPitchRight; ++c)
+        pressed(FlightChannel(c));
+    _flown = _flown || std::find(now.begin(), now.end(), 1) != now.end();
+    _wasHeld.swap(now);
+    const std::vector<uint8_t> &on = _wasHeld;
+    if (!_flown)
+        return;
+    if (up)
+        _control.throttle = std::min(1.0f, _control.throttle + kThrottleStep);
+    if (slower)
+        _control.throttle = std::max(0.0f, _control.throttle - kThrottleStep);
+    if (stop)
+        _control.throttle = 0;
+    _control.turn = float(int(on[kPitchRight]) - int(on[kPitchLeft]));
+    _control.pitch = float(int(on[kPitchUp]) - int(on[kPitchDown]));
+    if (const GameObject *p = player())
+        if (GameObject *ship = _world.find(p->id)) {
+            ship->direct = true;
+            ship->control = _control;
+        }
 }
 
 const GameObject *Game::player() const {

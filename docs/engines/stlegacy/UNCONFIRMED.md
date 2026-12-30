@@ -89,18 +89,30 @@ What Reluva does that hasn't been checked against the running original.
   run, so are as their methods read
   ([systems/native-game.md](systems/native-game.md#answered-so-far)).
   Settled by a trace that reaches them.
-- **The flight's stand-ins** (slice 3b): a craft's radius is half its
-  model's box's diagonal at its scale, where the program's node sphere
-  (37.175 for STL12's shuttle against 25.33) comes from somewhere not
-  found; a planet's sphere is 1.5 times its `radius`, as all of STL12's
-  are; an order ends once the craft is stopped at its path's last point
-  (0x441897 not traced); the AI goes round no craft, starbase or moving
-  planet, and there is no warp. What the trace holds them to is the
-  shuttle's place within 0.5 at the passes compared, which the radius
-  keeps it from at passes 50 to 250
+- **The flight's stand-ins** (slices 3b and 3c): a planet's sphere is
+  1.5 times its `radius`, as all of STL12's are; an order ends once the
+  craft is stopped at its path's last point (0x441897 not traced); the
+  AI goes round no craft, starbase or moving planet; a stopped warp
+  gives no order (0x4a7d32 not followed); the warp system is always
+  ready (0x6344e0), no player's craft jumps at once (+0x24c), and the
+  inhibit's third list (0x7872ac) is left out, being empty in STL12.
+  What the trace holds them to is the shuttle's place within 0.5 at the
+  passes compared, which they keep through pass 400
   ([systems/native-game.md](systems/native-game.md#flight)). Settled by
-  finding what writes the node's sphere, and by a trace that reaches the
-  rest.
+  a trace that reaches each.
+- **The player's keys** (slice 3c) are Reluva's own: the flight's
+  channels held as input.map binds them, the ship steered a quarter turn
+  off its forward and its throttle a quarter a press. The program's keys
+  become its interface's events (0x544ef0, 0x547d70), whose effect on
+  the craft isn't traced
+  ([systems/native-game.md](systems/native-game.md#the-players-keys)).
+  Settled with the HUD (phase 8's slice 9), by a hosted trace with keys
+  pressed.
+- **The key map's errors**: a block with a bad line or more than 8 is
+  left out and the reading goes on after its `}`, where the program
+  reads on from the line after the bad one, or stops for an axis
+  ([formats/key-map.md](formats/key-map.md#layout)); the game's files
+  have none.
 - **The shot is a stand-in**: the shot's eye goes along its path by its
   length; how the director moves its eye isn't traced. What the trace
   holds it to is the shot's end at the program's pass

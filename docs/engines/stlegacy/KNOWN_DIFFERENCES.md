@@ -56,10 +56,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([systems/native-game.md](systems/native-game.md#not-as-the-game-does-it)):
   the campaign's first mission without the shell, the HUD, sound or
   saves; only the crafts the mission orders move, by the program's
-  flight but without its warp, going round only still planets, and
-  with a radius of their own that puts STL12's shuttle up to 1.25 units
-  from the program's; the player's ship has no keys; the asteroids, and
-  craft with no orders, don't drift as the program's do; six
+  flight and warp, going round only still planets, and without the
+  orders a stopped warp gives; the player's ship is flown by the keys
+  input.map binds to the flight's channels, but Reluva's own way, the
+  program's going through its interface's events, and the mouse and
+  `throttle_warp` do nothing; the asteroids, and craft with no orders,
+  don't drift as the program's do; six
   models' centres are up to a unit from the program's; every interface
   slot it doesn't answer yet gives 0, and with no sound the mission
   waits at its first speech; the camera follows a cinematic's shot

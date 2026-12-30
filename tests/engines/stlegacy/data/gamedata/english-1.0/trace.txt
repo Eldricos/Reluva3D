@@ -1,3 +1,3 @@
 hosted: 6fd005b648fbc100 | interface trace: 1014 passes, 14628 calls, 0 not told by their slot, 19148 lines, hash a260d236f5a337ae
-compare: 07e8ea3652d070a1 | compare: 1014 passes, 945 the same, 14628 calls hosted, 14647 native, 14582 compared, 14230 matching, 347 within 0.5 (0 another slot, 4 other arguments, 1 another answer), first divergence: pass 496, call 14, slot +0x4a8
-compare-objects: 07e8ea3652d070a1 | compare objects: 3470 hosted, 3510 native, 3470 in both, 3470 of the same state, 515 at the same place, 1176 within 0.5, the furthest 55.069 apart, 57 craft moved by the program, 29 of them within 0.5, the furthest 55.069 apart
+compare: 3c4843c9082dd3fe | compare: 1014 passes, 945 the same, 14628 calls hosted, 14647 native, 14582 compared, 14255 matching, 322 within 0.5 (0 another slot, 4 other arguments, 1 another answer), first divergence: pass 496, call 14, slot +0x4a8
+compare-objects: 3c4843c9082dd3fe | compare objects: 3470 hosted, 3510 native, 3470 in both, 3470 of the same state, 515 at the same place, 1182 within 0.5, the furthest 9.315 apart, 57 craft moved by the program, 35 of them within 0.5, the furthest 1.215 apart

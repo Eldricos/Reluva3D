@@ -204,9 +204,9 @@ vtable 0x6aff4c: 0x441400) and the smooth control (SmoothControl, vtable
 0x6c0b14, at craft+0x2e0: its update 0x4bfd80), with the figures of its
 engines (EngineSystem, vtable 0x6b83f4, at +0x1c8). Read from 1.0
 traced under the interpreter at STL12's shuttle pass by pass; flown
-natively from the same start, it keeps within 0.008 units of the
-program's node through pass 366 when its radius is the program's
-(below).
+natively from the same start, it keeps within 0.111 units of the
+program's node from pass 340 to 420, through the warp (0.065 at most
+from 366 to 404, 0.008 at pass 400).
 
 **The figures.** The craft's `PhysicsFile` definition, read as 0x4c4000
 reads it (each key's first `=` wins, 0x62cc40): `maxShipSpeed`,
@@ -286,44 +286,137 @@ the position is +0x78, not the centre's +0xe8):
 4. Each axis approached from its rate, at its alpha, under its rate.
 5. The speed (0x4c0635): its top for the speed asked (+0x18, the
    engines' top, 0x448940), braking at once (1e6) when over the most
-   its engines give; in mode 1 the goal's distance, brought nearer within
-   `forwardControlDistance` (d × (0.9 d / it + 0.1)), the top no more than
-   each turn's rate over its bend (a rate and a bend of other signs
-   stopping it), approached; a top of 89,128.96 or more leaves mode 1.
+   its engines give and not at warp (0x4c08e6); a top under 0.01 (the
+   double at 0x6aef20) leaves mode 1 (0x4c08f6). In mode 1 the goal's
+   distance, brought nearer within `forwardControlDistance` (d × (0.9 d /
+   it + 0.1)), the top no more than each turn's rate over its bend (a
+   rate and a bend of other signs stopping it), approached. Following no
+   point (mode 0) it goes to the speed it is set to keep (+0xfc, 0 but
+   when flown by keys or dropping out of warp) by 0x4bea00: for the time
+   the gap takes at the acceleration, at the acceleration up or the
+   deceleration down, piece by piece; within 0.001 it keeps it. At warp,
+   with a cruise speed, the approach is 0x4bead0's, which keeps that
+   speed until it has to brake for the goal.
 6. Moved along its forward by the distance, its velocity its forward
    times the speed; its axes turned by the three angles (0x59e130) and
    made square again (0x59eae0: up kept, right from it, forward last).
 
-At warp (the throttle over 1) it neither turns nor steers (0x4a5500),
-and the warp's stages (0x4b7cc0) are below.
+At warp (the throttle over 1) it neither turns nor steers (0x4a5500).
+
+**The radius.** A craft's sphere (its node's +0x50, the control's +8)
+is made with its model (0x4c83b0 and 0x4c7ee0): the half-axes of the
+smallest ellipsoid of the box's shape about the box's middle (each half
+the box's side times √3, 0x6c2780) are scaled to hold every point of the
+model, Σ((p - c) / a)² at most 1 over the axes of any length (0x4c84c2);
+the sphere is the biggest scaled half-axis, at the model's scale, plus
+the definition's `shieldPad` (0.5 unless given, 0x4c943c; read into
++0x168). STL12's shuttle's is 37.175133 and the civilian ship's 54.90023,
+both the program's to the float. A planet's is 1.5 times its `radius`
+*(inferred)*. The look ahead and the warp's stop distance use it.
+
+**The warp** (from 1.0 traced at STL12's shuttle, passes 340 to 460):
+
+1. *Asking.* An order along a path of type 0x2d asks for warp each pass
+   (0x448940 → 0x4a3930, the control's +0xc) while the path's end is
+   further than the craft's warp limit, or while it is at warp. The
+   limit (0x4a4770) is `cfgTOO_CLOSE_TO_WARP` (1500, 0x7395ec) times its
+   warp speed over `cfg_minWarpSpeed` (2000, 0x7395f0), or 1500 when that
+   is 0. The warp speed (0x4850a0) is the mission's top speed when over
+   0, else the engines' figure by their level times power, performance,
+   10 and `cfg_WARP_SPEED_MODIFIER`: 2,810.85 for the shuttle. The
+   asking is let go each pass by the warp system's step (0x634210) unless
+   its drive is engaged. The goal's distance squared is kept (+0x30,
+   0x4b7900), 0 once it is passed at warp.
+2. *Kept from it* (0x4ac4b7, each craft with engines): its timer
+   (+0x284) less the pass's time; once at or under 0, set to
+   `cfg_WARP_SUPRESSION_TIMER` (1 s, 0x739634) and the check made
+   (0x4abfb0): inhibited (+0x280) within its sphere and a planet's times
+   `cfg_PLANET_WARP_SUPPRESSION_RADIUS_MULTIPLIER` (2 unless config.cfg
+   says, as it does, 1.5; 0x73a968) of the planet's middle, or within its
+   own and another craft's sphere times that craft's
+   `warpSuppressionRadiusMultiplier` (+0x288, def+0x270, read at 0x4b17fe;
+   0 unless given: STL12's starbases and planets give 1), the distances
+   squared. A craft with +0x349 set is always inhibited; a third list
+   (0x7872ac) is looked through too, empty in STL12. The shuttle is
+   inhibited by newearth2 until the check of pass 365.
+3. *Starting* (0x4b7810, from the steering 0x4bf323): let warp (0x4a7820:
+   not inhibited, the engines' performance 0.6 or more, its warp system
+   ready, taken as always), not yet at warp, and facing the point it
+   steers for within 0.999 (0x4bfce0), it starts it (0x4a7940): with a
+   system of class Warp among its `weaponN` (found by tag 'WARP',
+   0x4a79ee) not yet engaged, the throttle goes to 10 and the drive
+   engages at the warp system's step. Not let warp, a warp under way
+   stops (0x4a7a40: the throttle back to 1, the drive off, the asking let
+   go). At warp it goes on while its goal is further than the stop
+   distance (0x4b76e0: from the speed it slows to, its engines' by level
+   no more than asked, s, and its warp speed, W: k = 0.6 W / (s + 0.1)
+   from 1.5 to 6, D = s / (W - s) × r × (k - 1) × 2 + (W + s) / 2, times
+   `cfg_warpStopDistanceModifier`, 0.1; -1, so no warp, when W ≤ s), else
+   stops.
+4. *Its stages* (0x4b7c30, 0x4b7cc0, the control's +0x1c, timed by +0x24):
+   used while asked, at warp, let warp and short of the stop distance.
+   From none, used, it charges (1: the speed it starts at kept, +0x20) for
+   over a second; aligns (2) for half a second; jumps (3) until 1.6 s from
+   then, at the warp speed with an acceleration of 30,000 (0x46ea6000);
+   is at warp (4). No longer used, it drops (5) for a pass: out at once
+   (1e6, 0x4c078d) to the more of the speed it started at and its top,
+   following no point, the warp stopped. Charging and aligning its top is
+   the speed asked, so it brakes as it no longer steers. A player's craft
+   whose +0x24c is 1 goes from charging to jumping at once (0x4b8230);
+   which those are isn't traced.
+
+In STL12 the shuttle is sent at pass 354, starts charging at 366, aligns
+at 392, jumps at 403 (2,810.85 a second), is at warp from 436 and drops
+out at 454, when the mission puts it at a path's point (`+0x3a4`); Reluva
+has each stage at the same pass. When it stops, the program also gives
+the craft its order again, or another (0x4a7d32 to 0x4a7f01: of types
+0x2e and 6, by `cfg_warpStoppedSecondCommandDistance`, 1000), which
+Reluva doesn't.
 
 **What isn't made yet:**
 
-- *The craft's radius.* The program's node sphere is 37.175 for STL12's
-  shuttle (its centre the model box's middle at the model's scale, as
-  [Where an object is](#where-an-object-is) has it) and 54.90 for the
-  civilian ship; the sphere 0x61ef00 makes of the model's points
-  (0x57b9e0: their box's middle and the furthest point) gives 24.9 and
-  41.1 at scale, and half the box's diagonal 25.33 and 43.54, which
-  Reluva uses. Where the program's comes from isn't found. It sets the
-  look ahead while the craft is slower than three radii: STL12's shuttle
-  is 0.5 to 1.25 units from the program's at passes 50 to 250, within
-  0.5 at 300 and 350.
-- *Warp.* At pass 354 STL12 sends the shuttle along a path of type 0x2d
-  to a point 11,889 away; over 1500 (0x4a4770) the AI asks for warp
-  (0x448940, 0x4a3930), and once its warp-inhibit timer (+0x280, +0x284,
-  a second, set near the object list's spheres by 0x4ac100) clears, at
-  pass 366, the control starts the warp's stages (0x4b7810, 0x4b7cc0):
-  no steering and a top of 0 until it stops (pass 402), then about 3,700
-  units a second from pass 404. Reluva flies on at its speed: by pass
-  400 it is 55 units from the program's.
+- *After the warp.* Put at a point and given an order at pass 454, the
+  shuttle starts again at 51.7 a second, as the program's; from 456 the
+  program's moves 0.2 to 0.3 a pass for four passes where Reluva's
+  speeds up at once, and Reluva's is 3.6 to 3.7 units off from pass 460.
+  Why isn't traced.
 - *What the AI goes round besides planets*: craft and starbases by their
   meshes (0x48b5b0), moving planets (over 5 a second, 0x438296), and the
-  search's radius (0x487ac0, three times the craft's).
+  search's radius (0x487ac0, three times the craft's). No craft of STL12
+  meets one before pass 400.
 - *A path's end* (0x441897): Reluva ends the order once stopped there.
-- *The player's ship.* The control's direct-control branch (craft+0x43c,
-  [0x73af48]) and the keys that drive it (`input.map`, then `user.map`,
-  read by the code that has the strings at 0x6c2bac on) aren't traced.
+- *Drift*: the asteroids' own motion, and the small moves (0.02 to 1.2
+  units) the program gives craft with no order, aren't traced; Reluva
+  keeps both still.
+
+#### The player's keys
+
+The program reads its key map (`user.map`, else `input.map`:
+[formats/key-map.md](../formats/key-map.md)) into its channels; the
+game window's widgets look up the flight's by name (0x544ba0, 0x548290)
+and turn them into the interface's events: the pitch keys into
+`PitchControlAlive` and `PitchControlDead` (0x544ef0), `throttle_warp`
+into `WarpKey` (0x5453fb), the throttle's keys into events of the
+throttle's widget (0x547d70); the camera's controller makes a way of
+them, right less left and down less up (0x5419f0). What the interface's
+events do to the craft, through its direct control (+0x43c: the smooth
+control then takes the craft's own transform, +0x2a8, at 0x4bfdc2, and
+[0x73af48], 1, keeps the bank), isn't traced.
+
+So the player's keys are **Reluva's own**: `Game::setKey` takes Reluva's
+keys; a flight channel is held while any of its blocks is; from the
+first held, the player's ship (the first craft of team 1) is flown by
+them (`flyDirect`): it steers for a point as far off its forward as
+ahead, right less left and up less down, through the smooth control as
+above in mode 0, keeping its throttle's share of its top speed; each
+press of `throttle_up` (or `_pad`) adds a quarter, `throttle_down` takes
+one, `throttle_toggle_fullstop` sets none. Its AI's orders are kept but
+not flown. The game window passes the keys a flight channel takes to
+the ship and the rest to the camera; with Control held, the game's
+bindings aren't held, so W/A/S/D and +/- are the camera's.
+`reluva-tool stlegacy play -keys <script>` presses and lets go keys by
+a script's lines, `cycle key down|up`, each key by its input.map name;
+tests/engines/stlegacy/data/runs/stl12-keys.txt is Reluva's, for STL12.
 
 #### Placing
 
@@ -741,14 +834,17 @@ draws one frame on SDL's offscreen driver.
 - **The cycle is fixed**, 20 ms, where the single player's is the frame's
   own time (above). A slow frame slows the game rather than lengthening
   a cycle.
-- **Only the crafts under orders move**, by the program's flight
-  ([Flight](#flight)) less the warp, the radius, the avoidance of
-  anything but still planets, and a path's end. Asteroids (team 0's
-  `scrap`) drift in the program by up to 9 units over STL12's first 350
-  passes, and some craft with no orders by up to 1.2, and stay here; the
-  rest of the world's part (0x4749a0, 0x5a4e00) is the later slices'.
-- **The player's ship isn't flown**: there are no keys yet
-  ([Flight](#flight)).
+- **Only the crafts under orders, or the player's keys, move**, by the
+  program's flight and warp ([Flight](#flight)) less the avoidance of
+  anything but still planets, a path's end, and the orders a stopped
+  warp gives. Asteroids (team 0's `scrap`) drift in the program by up to
+  9 units over STL12's first 350 passes, and some craft with no orders
+  by up to 1.2, and stay here; the rest of the world's part (0x4749a0,
+  0x5a4e00) is the later slices'.
+- **The player's keys are Reluva's own**: the program's go through its
+  interface's events, which Reluva doesn't have
+  ([The player's keys](#the-players-keys)). Neither the mouse nor
+  `throttle_warp` does anything yet.
 - **What isn't answered is 0**: a mission waiting on an answer waits.
 - **The cineractive director** has only `+0x4f4`'s shot and its end;
   the eye goes straight along the path by its length, which may not be
@@ -795,13 +891,29 @@ draws one frame on SDL's offscreen driver.
   a planet's sphere and a goal moved out of it, and the slots `+0x2b8`, `+0x2b4`,
   `+0x3e0`, `+0x3a4`, `+0x3a0`, `+0x3bc`, `+0x3b8`, `+0x44c`, `+0x4ac`,
   `+0x4d4`, `+0x4f4` and `+0x524`, the shot done the cycle its seconds
-  reach 1 and never with `+0x524(0)`.
+  reach 1 and never with `+0x524(0)`. Slice 3c's: following no point,
+  the speed reached by 0x4bea00's pieces; the warp's speed, limit and
+  stop distance, being let warp, starting and stopping it, facing the
+  point within 0.999, and its stages flown from charging to dropping
+  out, against values worked by hand; and in the made-up world the
+  model's sphere by its ellipsoid and `shieldPad`, a warp drive among its
+  systems, a starbase's `warpSuppressionRadiusMultiplier`, the check
+  near a planet and a starbase on its timer (a dead one, and one that
+  keeps none from warping, passed over); flown by keys, a point a
+  quarter turn off and the throttle's share kept; and the player's keys
+  by a made-up `input.map`, a key of no flight channel not taken, the
+  throttle's press counted once, a turn held, and Control letting go
+  of it.
+- `stlegacy.unit.data`'s key map: a file made up, as
+  [formats/key-map.md](../formats/key-map.md) says.
 - `stlegacy.engine`: the engine started with **Developer: Native Game**
   on the made-up install.
 - The game-files test's `native` step: STL12 for 3,000 cycles, its
   summary (objects made, calls by kind, what's left) in the record;
   and 300 cycles with every call logged, and with the trace written,
-  only their checksums kept.
+  only their checksums kept; and 800 cycles with the player's ship
+  flown by tests/engines/stlegacy/data/runs/stl12-keys.txt, where it ends
+  and the world's hash.
 - Its `trace` step: the hosted program's trace of STL12 (counts and a
   hash), and the native game compared with it: how many calls compared
   and matched, the first divergence's pass and slot, and how many of the
@@ -820,11 +932,13 @@ draws one frame on SDL's offscreen driver.
 
 ## Open questions
 
-- How the program picks the player's ship, and its camera's; the keys
-  that steer it and how `input.map` is read.
-- Where a craft's node sphere comes from ([Flight](#flight)); its warp's
-  stages; what it does at a path's end; what it goes round besides
-  planets; where a planet's 1.5 comes from.
+- How the program picks the player's ship, and its camera's; what the
+  interface's events for the flight's keys do to the craft, and its
+  direct control.
+- What a craft does at a path's end; what it goes round besides
+  planets; where a planet's 1.5 comes from; why the shuttle starts
+  slower than Reluva's after its warp; the orders a stopped warp gives;
+  which players' craft jump at once (+0x24c).
 - Which points the program's box of a model is of, for the six models
   whose centres differ.
 - How the director moves the eye along a shot's path, and turns it.

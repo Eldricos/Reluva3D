@@ -55,7 +55,7 @@ struct CraftOrder {
     Kind kind = Kind::kNone;
     /**
      * 5, or 0x2d with the mission's flag (0x408646): 0x2d lets the craft
-     * warp to a point over 1500 away (0x4489f1), which Reluva doesn't yet.
+     * warp to a path's end further than its warp limit (0x4489f1).
      */
     int32_t type = 0;
     size_t path = 0;  // in SolMap::paths
@@ -108,14 +108,29 @@ struct GameObject {
     bool flag1b6 = false;   // +0x1b6, a craft's: +0x3f4 sets it; what reads it isn't traced
 
     /**
-     * Its model's bounding radius (the node's sphere, +0x44's +0xc): half
-     * its box's diagonal, at its model's scale.
+     * Its model's bounding radius (the node's sphere, +0x44's +0xc): the
+     * biggest half-axis of the smallest ellipsoid of its box's shape about
+     * the box's middle that holds every point (0x4c83b0, 0x4c7ee0), at its
+     * model's scale, with its definition's `shieldPad` added (0.5 unless
+     * given, 0x4c943c); a planet's is its definition's (World::spawn).
      */
     float radius = 0;
+    /**
+     * How many times its radius, with a craft's own added, keeps another
+     * from warping (+0x288, 0x4acf60): its definition's
+     * `warpSuppressionRadiusMultiplier` (0x4b17fe), 0 unless given.
+     */
+    float warpSuppression = 0;
     // A craft's flight (World::step), from its definitions.
     FlightDefinition flightDefinition;
     FlightState flight;
     CraftOrder order;
+    /**
+     * Flown by the player's keys rather than its AI (+0x43c, which has
+     * the smooth control take the craft's own place, +0x2a8: 0x4bfdc2).
+     */
+    bool direct = false;
+    DirectControl control;
 
     /**
      * Whether it is a Craft, as the program's +0x18 bit 8 says (set by
@@ -211,7 +226,9 @@ public:
     /**
      * The crafts' part of the world's cycle (0x474880): each with an order
      * and a physics definition flies `dt` game seconds along it, as
-     * World::stepCraft says.
+     * World::stepCraft says, or by the player's keys when flown directly
+     * (flyDirect()); then each with a physics definition looks
+     * whether it may warp (World::checkWarp), and its warp drive engages.
      */
     void step(float dt, const std::vector<SolPath> &paths);
     /**
@@ -230,6 +247,15 @@ public:
      * and round moving planets, which Reluva doesn't.
      */
     std::array<float, 3> clearOf(const GameObject &o, const std::array<float, 3> &at, std::array<float, 3> goal) const;
+    /**
+     * A craft's check of whether it may warp, each cfg_WARP_SUPRESSION_TIMER
+     * (0x4ac4b7): not while within its radius and a planet's times
+     * cfg_PLANET_WARP_SUPPRESSION_RADIUS_MULTIPLIER of the planet's middle,
+     * nor its radius and another craft's times that one's warpSuppression
+     * (0x4abfb0). The program also looks through a third list (0x7872ac),
+     * empty in STL12, whose objects aren't known.
+     */
+    void checkWarp(GameObject &o, float dt) const;
     /** The engines' settings config.cfg gave, read by spawn(). */
     const EngineSettings &engineSettings() const { return _engineSettings; }
 

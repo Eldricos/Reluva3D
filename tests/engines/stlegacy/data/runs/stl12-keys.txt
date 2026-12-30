@@ -1,0 +1,25 @@
+# The player's ship in STL12 flown by keys, for `reluva-tool stlegacy play
+# -keys`: docs/engines/stlegacy/systems/native-game.md, The player's keys.
+# Each line is `cycle key down|up`, the key by its name in input.map,
+# pressed or let go before that cycle (from 1, of 20 ms).
+
+# The throttle up twice, to half the top speed.
+50 Equal down
+52 Equal up
+60 Equal down
+62 Equal up
+# A turn to the right, then a climb.
+100 D down
+200 D up
+250 W down
+300 W up
+# With Control held the keys aren't the ship's.
+400 Control down
+401 A down
+450 A up
+451 Control up
+# Up once more, then a full stop.
+500 Equal down
+502 Equal up
+600 Backspace down
+602 Backspace up

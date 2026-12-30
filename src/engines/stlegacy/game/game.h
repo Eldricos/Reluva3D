@@ -8,6 +8,7 @@
 // docs/engines/stlegacy/systems/native-game.md.
 
 #include "common/types.h"
+#include "engines/stlegacy/formats/key_map.h"
 #include "engines/stlegacy/formats/sol.h"
 #include "engines/stlegacy/game/mission_host.h"
 #include "engines/stlegacy/game/world.h"
@@ -19,7 +20,9 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::stlegacy {
@@ -121,6 +124,19 @@ public:
     /** Where the shot's camera is, and what it looks at; false when there's no shot. */
     bool shotView(std::array<float, 3> &eye, std::array<float, 3> &target) const;
 
+    /**
+     * A key of Reluva's pressed or let go. The key map the mission opened
+     * with (user.map, else input.map: 0x4cc010) says which of its channels
+     * each key drives; once one of the flight's is held, the player's ship
+     * is flown by them (World::step, flyDirect()): Reluva's own, as
+     * DirectControl says.
+     * @return Whether the key is one a flight channel is bound to, as it
+     *         is now with the other keys held.
+     */
+    bool setKey(uint32_t key, bool down);
+    /** The flight channels' presses taken since the mission opened. */
+    uint64_t keyPresses() const { return _presses; }
+
     /** The calls the native game answers itself, as the program's interface does. */
     bool answer(MissionHost &host, MissionCall &call) override;
 
@@ -143,6 +159,19 @@ private:
     std::map<std::pair<int32_t, int32_t>, uint32_t> _teamValues;
     // What +0x524 gives: a room standing for the director's object.
     uint32_t _director = 0;
+    // The key map's bindings, the keys held, and the flight channels as
+    // they were held at the last cycle, for their presses.
+    std::vector<KeyBinding> _bindings;
+    std::set<uint32_t> _held;
+    std::vector<uint8_t> _wasHeld;
+    DirectControl _control;
+    bool _flown = false;
+    uint64_t _presses = 0;
+
+    bool held(const KeyBinding &b) const;
+    bool channelHeld(std::string_view channel) const;
+    // The player's keys, before the world's step.
+    void applyKeys();
 
     uint32_t positionOf(MissionHost &host, const GameObject *o);
     // A path by its name, compared exactly (0x4060c0, strcmp); -1 for none.

@@ -73,8 +73,11 @@
 #            campaign's first mission, STL12, its map made into the world
 #            and its DLLs run against the native interface for 3,000 game
 #            cycles (a minute of the game), what was made and what the
-#            mission asked in counts; 300 cycles with every call; and 300
-#            with the interface's trace (play -interface), its hash only
+#            mission asked in counts; 300 cycles with every call; 300
+#            with the interface's trace (play -interface), its hash only;
+#            and 800 with the player's ship flown by scripted keys (play
+#            -keys, data/runs/stl12-keys.txt), where it ends and the
+#            world's hash
 #   trace    the hosted program's interface traced (stlegacy run
 #            -interface, the JIT off): STL12 begun as in run and played
 #            for 120 of its seconds (data/runs/stl12-trace.txt), the
@@ -200,6 +203,8 @@ elseif(STEP STREQUAL "native")
     record_run(stl12-trace "play: STL12" stlegacy play "${game_dir}" -cycles 300 -quiet
                -interface "${OUTPUT}/${STEP}/stl12-trace.interface.txt")
     record_file(stl12-trace-file "${OUTPUT}/${STEP}/stl12-trace.interface.txt")
+    record_run(stl12-keys "keys: " stlegacy play "${game_dir}" -cycles 800 -quiet -keys
+               "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-keys.txt")
 elseif(STEP STREQUAL "trace")
     set(save "${OUTPUT}/${STEP}/save")
     file(REMOVE_RECURSE "${save}")

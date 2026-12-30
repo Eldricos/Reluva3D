@@ -4,6 +4,7 @@
 #include "engines/stlegacy/game/flight.h"
 
 #include "common/maths.h"
+#include "common/text.h"
 #include "engines/stlegacy/formats/config.h"
 #include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/game_files.h"
@@ -253,6 +254,153 @@ float realOf(const OdfObject &o, std::string_view a, std::string_view b = {}) {
     return v ? odfReal(*v) : 0;
 }
 
+// How a craft's speed is taken to a set speed while it keeps to stop at
+// its goal (0x4bead0): as approach(), but with the set speed in place of
+// its rate's top, as warping (0x4c0aab). Its value and rate are kept as
+// floats between its pieces, as the program keeps them.
+void approachSpeed(float &value, float &rate, float goal, float cruise, float accel, float decel, float top, float slow,
+                   float near, float dt) {
+    double left = dt;
+    while (true) {
+        float speed = rate;
+        double e = double(value) - double(goal);
+        float up = accel;
+        float down = decel;
+        float set = cruise;
+        // Worked out as though going up when the set speed is the other way.
+        if (cruise < 0) {
+            speed = -speed;
+            e = -e;
+            up = -up;
+            down = -down;
+            set = -set;
+        }
+        const float gap = set - speed;
+        double t;
+        float applied;
+        if (std::fabs(double(gap)) < double(slow) && e > -double(near)) {
+            // At it: kept there for the rest of the time.
+            rate = cruise;
+            applied = 0;
+            t = left;
+        } else if (gap > 0 && std::fabs(double(gap)) > double(slow)) {
+            // Under it: brought to it at the acceleration, as given (0x4beb8f).
+            applied = accel;
+            t = double(gap) / double(accel);
+        } else {
+            const double v2 = double(speed) * double(speed);
+            const double s2 = double(set) * double(set);
+            const auto margin = float((v2 - s2) * -0.5 / double(decel) - e); // 0x6c0b90
+            const double q = (s2 + v2) * 0.5 - e * double(decel);
+            const auto inverse = float(1 / double(accel));
+            bool brake = q < 0;
+            if (!brake) {
+                const auto turn = float((std::sqrt(q) - double(speed)) * double(inverse));
+                brake = !(turn > 0) || !(double(margin) > double(near));
+                if (!brake) {
+                    if (double(top) - double(slow) > double(speed)) {
+                        t = (double(top) - double(speed)) * double(inverse);
+                        if (!(t < double(turn)))
+                            t = turn;
+                        applied = up;
+                    } else if (double(top) + double(slow) >= double(speed)) {
+                        t = double(margin) / double(speed);
+                        applied = 0;
+                    } else {
+                        t = (double(speed) - double(top)) / double(decel);
+                        applied = -down;
+                    }
+                }
+            }
+            if (brake) {
+                t = -(double(gap) / double(decel));
+                applied = -down;
+            }
+        }
+        if (!(t > 0))
+            return;
+        t = std::min(t, left);
+        value = float(double(applied) * t * t * 0.5 + t * double(rate) + double(value));
+        rate = float(t * double(applied) + double(rate));
+        left -= t;
+        if (!(left > 0))
+            return;
+    }
+}
+
+// How a craft not making for a goal takes its speed to a set one
+// (0x4bea00): at the acceleration up and the deceleration down, each
+// piece as long as the acceleration would take, as the program has it.
+void reachSpeed(float &value, float &rate, float cruise, float accel, float decel, float slow, float dt) {
+    double left = dt;
+    while (true) {
+        const float gap = cruise - rate;
+        if (std::fabs(double(gap)) < double(slow)) {
+            value = float(double(cruise) * left + double(value));
+            rate = cruise;
+            return;
+        }
+        double t = std::fabs(double(gap)) / double(accel);
+        const float applied = gap > 0 ? accel : -decel;
+        if (!(t > 0))
+            return;
+        t = std::min(t, left);
+        value = float(double(applied) * t * t * 0.5 + t * double(rate) + double(value));
+        rate = float(t * double(applied) + double(rate));
+        left -= t;
+        if (!(left > 0))
+            return;
+    }
+}
+
+// A warp's stage for this pass (0x4b7cc0), first whether it is still used
+// (0x4b7c30): at warp and asked, and short of where it drops out.
+void stepWarp(FlightState &f, const FlightDefinition &d, const EngineSettings &s, float dt) {
+    Warp &w = f.warp;
+    bool used = false;
+    if (w.asked && w.stage != Warp::kDropping && f.engines.throttle > 1) {
+        if (canWarp(f, s)) {
+            const float stop = warpStopDistance2(f, d, s);
+            if (w.goal2 < stop || !(stop >= 0))
+                stopWarp(f);
+            else
+                used = true;
+        } else {
+            stopWarp(f);
+        }
+    }
+    w.used = used;
+    if ((w.stage == Warp::kNone && !used) || (w.stage == Warp::kAtWarp && used))
+        return;
+    w.timer = float(double(w.timer) + double(dt));
+    if (w.stage == Warp::kNone || w.stage == Warp::kAtWarp) {
+        w.timer = 0;
+        w.stage = used ? Warp::kCharging : Warp::kDropping;
+        if (used)
+            w.startSpeed = float(length(vec(f.velocity)));
+    }
+    // A craft whose player's +0x24c is 1 goes from the first stage to the
+    // third at once (0x4b8230); which players those are isn't traced.
+    switch (w.stage) {
+    case Warp::kCharging:
+        if (w.timer > 1.0f) {
+            w.stage = Warp::kAligning;
+            w.timer = 0;
+        }
+        break;
+    case Warp::kAligning:
+        if (!(w.timer < 0.5f)) // 0x6bf4f0
+            w.stage = Warp::kJumping;
+        break;
+    case Warp::kJumping:
+        if (w.timer > 1.6f) // 0x6bf4e8
+            w.stage = Warp::kAtWarp;
+        break;
+    default:
+        break;
+    }
+}
+
 } // namespace
 
 float approach(float &value, float &rate, const Approach &a, float dt) {
@@ -326,6 +474,93 @@ float engineTopSpeed(const FlightDefinition &d, const EngineSettings &s, const E
     return float(std::min(double(asked), v));
 }
 
+float engineLevelSpeed(const FlightDefinition &d, const Engines &e) {
+    if (e.topSpeed >= 0)
+        return e.topSpeed;
+    return float(byLevel(d, d.minShipSpeed, d.maxShipSpeed));
+}
+
+float warpSpeed(const FlightDefinition &d, const EngineSettings &s, const Engines &e) {
+    if (e.topSpeed > 0)
+        return e.topSpeed;
+    const auto level = float(byLevel(d, d.minShipSpeed, d.maxShipSpeed));
+    return float(powerFactor(s, e) * performance(s, e) * double(level) * 10 * double(s.warpSpeedModifier)); // 0x6aaa30
+}
+
+float warpLimit(const FlightDefinition &d, const EngineSettings &s, const Engines &e) {
+    if (s.minWarpSpeed == 0)
+        return s.tooCloseToWarp;
+    return float(double(warpSpeed(d, s, e)) * (double(s.tooCloseToWarp) / double(s.minWarpSpeed)));
+}
+
+float warpStopDistance2(const FlightState &f, const FlightDefinition &d, const EngineSettings &s) {
+    // The speed it slows to: its engines' by their level, no more than the AI asks.
+    const float level = engineLevelSpeed(d, f.engines);
+    float slow = 0;
+    if (level > 0 || std::isnan(level))
+        slow = level < f.desiredSpeed ? level : f.desiredSpeed;
+    const float fast = warpSpeed(d, s, f.engines);
+    if (!(fast > slow))
+        return -1;
+    // The ratio of the two, a little under, from 1.5 to 6 (0x4b7751).
+    auto k = float(double(fast) * 0.6 / (double(slow) + 0.1));
+    if (!(k > 1.5f || std::isnan(k)))
+        k = 1.5f;
+    else if (!(k < 6))
+        k = 6;
+    const double stop = double(slow) / (double(fast) - double(slow)) * double(f.warp.radius) * (double(k) - 1) * 2 +
+                        (double(fast) + double(slow)) * 0.5;
+    const double scaled = stop * double(s.warpStopDistanceModifier);
+    return float(scaled * scaled);
+}
+
+bool canWarp(const FlightState &f, const EngineSettings &s) {
+    return !f.warp.inhibited && !(performance(s, f.engines) < 0.6f); // 0x6bc750
+}
+
+void askWarp(FlightState &f, const std::array<float, 12> &t, const std::array<float, 3> &point,
+             const FlightDefinition &d, const EngineSettings &s) {
+    Warp &w = f.warp;
+    if (!canWarp(f, s)) {
+        if (w.stage != Warp::kNone)
+            stopWarp(f);
+        return;
+    }
+    if (f.engines.throttle > 1) {
+        const float stop = warpStopDistance2(f, d, s);
+        if (w.goal2 < stop || !(stop >= 0)) {
+            w.asked = false;
+            w.used = false;
+            stopWarp(f);
+        } else {
+            w.used = true;
+        }
+        return;
+    }
+    const Vec way = normalised(minus(vec(point), row(t, 3)));
+    if (!(float(dot(way, row(t, 2))) < 0.999f)) { // 0x6c0af0
+        w.used = true;
+        startWarp(f, d);
+    }
+}
+
+void startWarp(FlightState &f, const FlightDefinition &d) {
+    if (!d.warpDrive || f.warp.engaged)
+        return;
+    f.warp.starting = true;
+    f.engines.throttle = 10; // 0x4a7a1f
+}
+
+void stopWarp(FlightState &f) {
+    // Only a warp drive at work is stopped (0x4a7b5e); what it does then
+    // to the craft's orders (0x4a7d32 on) isn't followed.
+    if (!(f.engines.throttle > 1) || !f.warp.engaged)
+        return;
+    f.warp.engaged = false;
+    f.warp.asked = false;
+    f.engines.throttle = 1;
+}
+
 FlightDefinition readFlightDefinition(const GameFiles &files, const OdfObject &craft) {
     FlightDefinition d;
     const std::string *levels = craft.table.find("enginesLevel");
@@ -334,6 +569,19 @@ FlightDefinition readFlightDefinition(const GameFiles &files, const OdfObject &c
         d.enginesMinLevel = odfInteger(*v);
     if (const std::string *v = craft.table.find("enginesMaxLevel"))
         d.enginesMaxLevel = odfInteger(*v);
+    for (int n = 1;; ++n) {
+        const std::string *v = craft.table.find("weapon" + std::to_string(n));
+        if (!v)
+            break;
+        const std::optional<std::string> system = odfQuoted(*v);
+        OdfObject o;
+        if (!system || files.readOdf(*system, o) || o.files.empty())
+            continue;
+        const std::string *label = o.table.find("classLabel");
+        const std::optional<std::string> name = label ? odfQuoted(*label) : std::nullopt;
+        if (name && text::toLower(*name) == "warp")
+            d.warpDrive = true;
+    }
     const std::string *physics = craft.table.find("PhysicsFile");
     const std::optional<std::string> name = physics ? odfQuoted(*physics) : std::nullopt;
     OdfObject p;
@@ -392,6 +640,11 @@ EngineSettings readEngineSettings(const GameFiles &files) {
         take("cfg_ACCEL_MULTIPLIER", s.accelMultiplier);
         take("cfg_angularAccelerationStopReduction", s.stopReduction);
         take("cfg_directControlTurnModifier", s.directControlTurnModifier);
+        take("cfgTOO_CLOSE_TO_WARP", s.tooCloseToWarp);
+        take("cfg_minWarpSpeed", s.minWarpSpeed);
+        take("cfg_WARP_SUPRESSION_TIMER", s.warpSuppressionTimer);
+        take("cfg_PLANET_WARP_SUPPRESSION_RADIUS_MULTIPLIER", s.planetWarpSuppression);
+        take("cfg_warpStopDistanceModifier", s.warpStopDistanceModifier);
     }
     return s;
 }
@@ -417,7 +670,20 @@ void steerFor(FlightState &f, const std::array<float, 3> &at, const std::array<f
     f.endDirection = f.steer;
     f.steering = true;
     f.mode = 1;
+    f.keepSpeed = 0;
     f.goalDistance = float(length(minus(vec(goal), vec(at))));
+}
+
+void flyDirect(std::array<float, 12> &t, FlightState &f, const DirectControl &c, const FlightDefinition &d,
+               const EngineSettings &s, float dt) {
+    const Vec way = plus(plus(row(t, 2), scaled(row(t, 0), c.turn)), scaled(row(t, 1), c.pitch));
+    f.steer = floats(scaled(way, 1000));
+    f.endDirection = f.steer;
+    f.steering = c.turn != 0 || c.pitch != 0;
+    f.mode = 0;
+    f.desiredSpeed = 10000;
+    f.keepSpeed = float(double(c.throttle) * double(engineTopSpeed(d, s, f.engines, 10000)));
+    fly(t, f, d, s, dt);
 }
 
 void fly(std::array<float, 12> &t, FlightState &f, const FlightDefinition &d, const EngineSettings &s, float dt) {
@@ -486,25 +752,64 @@ void fly(std::array<float, 12> &t, FlightState &f, const FlightDefinition &d, co
         }
     }
 
-    // Its speed (0x4c0635 on).
-    const double accel = engineAcceleration(d, s, e, d.minForwardAccel, d.maxForwardAccel);
-    const double decel = engineAcceleration(d, s, e, d.minBackwardAccel, d.maxBackwardAccel);
-    double top = engineTopSpeed(d, s, e, f.desiredSpeed);
+    // Its warp's stage (0x4c0642), then its speed (0x4c065c on): out of
+    // warp, the speed it is set to keep (+0xfc).
+    stepWarp(f, d, s, dt);
+    Warp &w = f.warp;
     Approach a;
-    a.acceleration = float(accel);
-    a.deceleration = float(decel);
+    a.acceleration = float(engineAcceleration(d, s, e, d.minForwardAccel, d.maxForwardAccel));
+    a.deceleration = float(engineAcceleration(d, s, e, d.minBackwardAccel, d.maxBackwardAccel));
+    float cruise = 0;
+    double top;
+    switch (w.stage) {
+    case Warp::kNone:
+        top = engineTopSpeed(d, s, e, f.desiredSpeed);
+        cruise = f.keepSpeed;
+        break;
+    case Warp::kJumping:
+    case Warp::kAtWarp:
+        cruise = warpSpeed(d, s, e);
+        top = cruise;
+        a.acceleration = a.deceleration = 30000; // 0x46ea6000
+        break;
+    case Warp::kDropping:
+        // Out at once at the speed it charged at, or its top if more, no
+        // longer making for its goal; the stretch undone, the warp is over.
+        cruise = std::max(w.startSpeed, engineTopSpeed(d, s, e, f.desiredSpeed));
+        top = cruise;
+        a.acceleration = a.deceleration = 1000000; // 0x4c078d
+        f.mode = 0;
+        w.stage = Warp::kNone;
+        stopWarp(f);
+        w.used = false;
+        w.asked = false;
+        break;
+    default:
+        // Charging, it asks no more than the AI, but turns no more: its
+        // turning's limit below takes it to stop.
+        top = f.desiredSpeed;
+        break;
+    }
     // Over the engines' most it is brought down at once (0x4c08e6).
     if (fullTopSpeed(d, s, e, 10000) < speed && !(e.throttle > 1))
         a.acceleration = a.deceleration = 1000000;
-    if (f.mode == 1 && top >= 89128.96)
+    // Asked to go no faster than this, it no longer makes for its goal (0x4c08f6).
+    if (f.mode == 1 && top < 0.01) {
         f.mode = 0;
+        cruise = 0;
+    }
     float moved = 0;
-    float newSpeed = float(speed);
+    auto newSpeed = float(speed);
     if (f.mode == 1) {
         if (std::fabs(f.goalDistance) < d.forwardControlDistance)
             f.goalDistance = float(f.goalDistance * (std::fabs(f.goalDistance) * 0.9 / d.forwardControlDistance + 0.1));
         if (f.goalDistance < 0)
             f.goalDistance = 0;
+    }
+    if (f.mode == 1 && cruise != 0) {
+        approachSpeed(moved, newSpeed, f.goalDistance, cruise, a.acceleration, a.deceleration, float(top), 0.001f,
+                      0.001f, dt);
+    } else if (f.mode == 1) {
         // No faster than its turning lets it follow the curve (0x4c09aa).
         if (f.steering) {
             const double byTurn = std::fabs(f.omega[1]) > 0 ? over(f.omega[1], curve.curvature[1]) : top;
@@ -518,7 +823,7 @@ void fly(std::array<float, 12> &t, FlightState &f, const FlightDefinition &d, co
         a.slow = a.near = 0.001f; // 0x3a83126f
         approach(moved, newSpeed, a, dt);
     } else {
-        moved = float(speed * dt);
+        reachSpeed(moved, newSpeed, cruise, a.acceleration, a.deceleration, 0.001f, dt);
     }
 
     // Moved along its forward as it was, and its axes turned (0x4c0e17 on).

@@ -33,13 +33,46 @@ constexpr ClassName kClasses[] = {
 constexpr float kRealLengthTimes = 112.31669616699219f; // 0x6d79b8
 constexpr float kRealLengthOver = 305;                  // 0x6d79b4
 
+// The shield's pad a definition without `shieldPad` has (0x4c943c).
+constexpr float kShieldPad = 0.5f;
+
 // A model's box about its points, in its own axes: its mesh nodes' points
 // placed by their nodes, every level of detail's.
 struct ModelBox {
     bool found = false;
     std::array<float, 3> lo = {0, 0, 0};
     std::array<float, 3> hi = {0, 0, 0};
+    /**
+     * The biggest of the box's half-extents times the square root of 3,
+     * the ellipsoid 0x4c83b0 starts from, made as small as still holds
+     * every point (0x4c7ee0): in the model's own units.
+     */
+    float reach = 0;
 };
+
+// How far out of the box's ellipsoid its furthest point is, squared
+// (0x4c7ee0): over each point, the sum of its offsets from the box's
+// middle over the ellipsoid's half-axes, squared. An axis of no extent
+// would be a division by 0 in the program: it is left out here.
+float ellipsoidReach(const ModelBox &box, const std::vector<std::array<float, 3>> &points) {
+    std::array<double, 3> middle;
+    std::array<double, 3> axis;
+    for (size_t k = 0; k < 3; ++k) {
+        middle[k] = (double(box.lo[k]) + double(box.hi[k])) * 0.5;
+        axis[k] = float((double(box.hi[k]) - double(box.lo[k])) * 1.7320507764816284 * 0.5); // 0x6c2780
+    }
+    double most = 0;
+    for (const std::array<float, 3> &p : points) {
+        double sum = 0;
+        for (size_t k = 0; k < 3; ++k)
+            if (axis[k] > 0) {
+                const double u = (double(p[k]) - middle[k]) / axis[k];
+                sum += u * u;
+            }
+        most = std::max(most, sum);
+    }
+    return float(std::max({axis[0], axis[1], axis[2]}) * std::sqrt(most));
+}
 
 ModelBox modelBox(const GameFiles &files, const std::string &name) {
     ModelBox box;
@@ -49,6 +82,7 @@ ModelBox modelBox(const GameFiles &files, const std::string &name) {
     if (!path || files.read(*path, bytes) || readM3d(bytes, model))
         return box;
     const std::vector<Xform> placed = placeNodes(model);
+    std::vector<std::array<float, 3>> all;
     for (size_t n = 0; n < model.nodes.size(); ++n) {
         const int mesh = model.nodes[n].mesh;
         if (mesh < 0 || size_t(mesh) >= model.meshes.size())
@@ -61,8 +95,11 @@ ModelBox modelBox(const GameFiles &files, const std::string &name) {
                 box.hi[k] = box.found ? std::max(box.hi[k], p[k]) : p[k];
             }
             box.found = true;
+            all.push_back(p);
         }
     }
+    if (box.found)
+        box.reach = ellipsoidReach(box, all);
     return box;
 }
 
@@ -87,15 +124,14 @@ void placeModel(const GameFiles &files, const OdfObject &def, GameObject &g, std
     } else if (const std::string *scale = def.table.find("scaleM3D")) {
         g.modelScale = odfReal(*scale);
     }
-    if (box.found) {
-        const float dx = box.hi[0] - box.lo[0];
-        const float dy = box.hi[1] - box.lo[1];
-        const float dz = box.hi[2] - box.lo[2];
-        g.radius = std::sqrt(dx * dx + dy * dy + dz * dz) * 0.5f * g.modelScale;
-    }
-    if (box.found)
-        for (size_t k = 0; k < 3; ++k)
-            g.centre[k] = (box.lo[k] + box.hi[k]) * 0.5f * g.modelScale;
+    if (!box.found)
+        return;
+    // The node's sphere is the ellipsoid's biggest half-axis with the
+    // shield's pad added (0x4c857b, 0x4c85cb).
+    const std::string *pad = def.table.find("shieldPad");
+    g.radius = box.reach * g.modelScale + (pad ? odfReal(*pad) : kShieldPad);
+    for (size_t k = 0; k < 3; ++k)
+        g.centre[k] = (box.lo[k] + box.hi[k]) * 0.5f * g.modelScale;
 }
 
 float length3(const std::array<float, 3> &v) {
@@ -191,6 +227,9 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
         if (g.type == ObjectClass::kPlanet)
             if (const std::string *r = def.table.find("radius"))
                 g.radius = odfReal(*r) * 1.5f;
+        if (const std::string *m = def.table.find("warpSuppressionRadiusMultiplier"))
+            g.warpSuppression = odfReal(*m);
+        g.flight.warp.radius = g.radius;
         // The id table takes an id once (0x485e70 keeps what 0x4859c0
         // gives back); what it gives a second object of the same id isn't
         // traced, so here that one has none.
@@ -296,9 +335,60 @@ const GameObject *World::findLabel(std::string_view label) const {
 }
 
 void World::step(float dt, const std::vector<SolPath> &paths) {
-    for (GameObject &o : _objects)
-        if (!o.dead && !o.removed && o.craft() && o.order.kind != CraftOrder::Kind::kNone && o.flightDefinition.found)
+    for (GameObject &o : _objects) {
+        if (o.dead || o.removed || !o.craft() || !o.flightDefinition.found)
+            continue;
+        if (o.direct)
+            flyDirect(o.transform, o.flight, o.control, o.flightDefinition, _engineSettings, dt);
+        else if (o.order.kind != CraftOrder::Kind::kNone)
             stepCraft(o, dt, paths);
+        checkWarp(o, dt);
+        // Its warp drive's own step, after the craft's (0x634210): asked
+        // to start it engages, keeping the AI asking; else, not engaged,
+        // the AI's asking is let go.
+        Warp &w = o.flight.warp;
+        if (w.starting) {
+            w.starting = false;
+            w.engaged = true;
+            w.asked = true;
+        } else if (!w.engaged) {
+            w.asked = false;
+        }
+    }
+}
+
+void World::checkWarp(GameObject &o, float dt) const {
+    Warp &w = o.flight.warp;
+    w.inhibitTimer = float(double(w.inhibitTimer) - double(dt));
+    if (w.inhibitTimer > 0)
+        return;
+    w.inhibitTimer = _engineSettings.warpSuppressionTimer;
+    const std::array<float, 3> at = o.position();
+    // Within the two spheres, compared squared as the program does (0x4ac041).
+    const auto within = [&](const GameObject &other, float reach) {
+        const std::array<float, 3> c = other.position();
+        const float dx = c[0] - at[0];
+        const float dy = c[1] - at[1];
+        const auto dz = float(double(c[2]) - double(at[2]));
+        const auto r = double(reach) + double(o.radius);
+        return r * r > double(dz) * double(dz) + double(dx * dx + dy * dy);
+    };
+    w.inhibited = false;
+    for (const GameObject &p : _objects)
+        if (!p.removed && p.type == ObjectClass::kPlanet &&
+            within(p, float(double(p.radius) * double(_engineSettings.planetWarpSuppression)))) {
+            w.inhibited = true;
+            return;
+        }
+    for (const GameObject &c : _objects) {
+        if (c.removed || c.dead || !c.craft() || &c == &o)
+            continue;
+        const auto reach = float(double(c.radius) * double(c.warpSuppression));
+        if (reach > 0 && within(c, reach)) {
+            w.inhibited = true;
+            return;
+        }
+    }
 }
 
 std::array<float, 3> World::clearOf(const GameObject &o, const std::array<float, 3> &at,
@@ -344,12 +434,27 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
     const float ahead = lookAhead(o.flight, o.radius);
     std::array<float, 3> point;
     std::array<float, 3> goal;
+    FlightState &f = o.flight;
+    const bool atWarp = f.engines.throttle > 1;
     if (o.order.kind == CraftOrder::Kind::kPath) {
         if (o.order.path >= paths.size() || paths[o.order.path].points.empty()) {
             o.order = {};
             return;
         }
         const std::vector<std::array<float, 3>> &points = paths[o.order.path].points;
+        // The AI asks to warp while the path's end is past the warp's
+        // limit, or it is at warp, for a warp order (0x4489f1).
+        const std::array<float, 3> here = o.position();
+        const std::array<float, 3> &end = points.back();
+        const double ex = float(end[0] - here[0]);
+        const double ey = float(end[1] - here[1]);
+        const double ez = float(end[2] - here[2]);
+        const double far2 = ex * ex + ey * ey + ez * ez;
+        const float far = far2 > 0 ? float(std::sqrt(far2)) : 0;
+        if (warpLimit(o.flightDefinition, _engineSettings, f.engines) < far || atWarp)
+            f.warp.asked = o.order.type == 0x2d;
+        else
+            f.warp.asked = false;
         o.order.point = std::min(o.order.point, points.size() - 1);
         // Within the look ahead of a point but the last, it makes for the
         // next, planning the way there anew (0x4414af, 0x441620).
@@ -375,9 +480,20 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
             return;
         point = goal = target->position();
     }
-    steerFor(o.flight, at, point, goal);
-    o.flight.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, o.flight.engines, 10000);
-    fly(o.transform, o.flight, o.flightDefinition, _engineSettings, dt);
+    f.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000);
+    if (f.warp.asked) {
+        // How far the goal is, squared; passed at warp, 0 (0x4b7900).
+        const std::array<float, 3> here = o.position();
+        const double gx = float(goal[0] - here[0]);
+        const double gy = float(goal[1] - here[1]);
+        const double gz = float(goal[2] - here[2]);
+        const auto d2 = float(gx * gx + gy * gy + gz * gz);
+        f.warp.goal2 = atWarp && d2 > f.warp.goal2 ? 0 : d2;
+    }
+    steerFor(f, at, point, goal);
+    if (f.warp.asked)
+        askWarp(f, o.transform, point, o.flightDefinition, _engineSettings);
+    fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
     // Stopped at a path's end, the order is done: what the program does
     // there (0x441897) isn't followed.
     if (o.order.kind == CraftOrder::Kind::kPath && o.flight.velocity == std::array<float, 3>{0, 0, 0}) {

@@ -8,7 +8,9 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/stream.h"
+#include "common/text.h"
 #include "devtools/tool.h"
+#include "engines/stlegacy/formats/key_map.h"
 #include "engines/stlegacy/game/game.h"
 #include "engines/stlegacy/game/game_view.h"
 #include "engines/stlegacy/missions/interface_trace.h"
@@ -17,6 +19,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -146,6 +151,47 @@ bool drawFrame(const GameFiles &files, const Game &game, const std::string &out)
     return true;
 }
 
+// A key the -keys script presses or lets go before a cycle, from 1.
+struct ScriptedKey {
+    uint64_t cycle = 0;
+    uint32_t key = 0;
+    bool down = true;
+};
+
+// The script's lines: `cycle key down` or `cycle key up`, the key by its
+// name in input.map; `#` starts a comment. False, saying where, on a
+// line that is none of these.
+bool readKeyScript(const std::string &path, std::vector<ScriptedKey> &out) {
+    std::vector<uint8_t> bytes;
+    if (!readFile(path, bytes)) {
+        std::fprintf(stderr, "Cannot read %s\n", path.c_str());
+        return false;
+    }
+    int number = 0;
+    for (const std::string &raw : text::split(std::string(bytes.begin(), bytes.end()), '\n')) {
+        ++number;
+        const std::string line = text::trim(raw.substr(0, raw.find('#')));
+        if (line.empty())
+            continue;
+        std::vector<std::string> w;
+        for (const std::string &word : text::split(line, ' '))
+            if (!word.empty())
+                w.push_back(text::trim(word));
+        ScriptedKey k;
+        if (w.size() == 3 && wholeNumber(w[0], k.cycle) && k.cycle > 0 && (k.key = keyMapKey(w[1])) &&
+            (w[2] == "down" || w[2] == "up")) {
+            k.down = w[2] == "down";
+            out.push_back(k);
+            continue;
+        }
+        std::fprintf(stderr, "%s:%d: not `cycle key down|up`\n", path.c_str(), number);
+        return false;
+    }
+    std::stable_sort(out.begin(), out.end(),
+                     [](const ScriptedKey &a, const ScriptedKey &b) { return a.cycle < b.cycle; });
+    return true;
+}
+
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         usage();
@@ -160,6 +206,7 @@ int cmdPlay(int argc, char **argv) {
     std::string png;
     std::string tracePath;
     std::string comparePath;
+    std::string keysPath;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -177,6 +224,8 @@ int cmdPlay(int argc, char **argv) {
             tracePath = argv[++a];
         } else if (arg == "-compare" && value) {
             comparePath = argv[++a];
+        } else if (arg == "-keys" && value) {
+            keysPath = argv[++a];
         } else if (a == 3 && arg[0] != '-') {
             mission = arg;
         } else {
@@ -184,6 +233,9 @@ int cmdPlay(int argc, char **argv) {
             return 2;
         }
     }
+    std::vector<ScriptedKey> keys;
+    if (!keysPath.empty() && !readKeyScript(keysPath, keys))
+        return 1;
     GameFiles files;
     if (Error e = files.open(argv[2])) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
@@ -246,7 +298,10 @@ int cmdPlay(int argc, char **argv) {
                     c.variables, c.rules, c.subscriptions, c.scripts, c.steps,
                     static_cast<unsigned long long>(c.faults));
     }
+    size_t nextKey = 0;
     for (uint64_t i = 0; i < cycles; ++i) {
+        for (; nextKey < keys.size() && keys[nextKey].cycle <= i + 1; ++nextKey)
+            game.setKey(keys[nextKey].key, keys[nextKey].down);
         if (comparePath.empty())
             game.cycle();
         else
@@ -282,6 +337,17 @@ int cmdPlay(int argc, char **argv) {
     }
     if (!comparePath.empty())
         printComparison(compareTraces(hosted, readTrace(traced)), quiet);
+    if (!keysPath.empty()) {
+        const GameObject *p = game.player();
+        const std::array<float, 3> at = p ? p->position() : std::array<float, 3>{0, 0, 0};
+        const std::array<float, 3> &v = p ? p->flight.velocity : at;
+        std::printf("keys: %zu of %zu pressed or let go, %llu presses of the flight's keys; the player's ship %#x "
+                    "%s, at %.3f %.3f %.3f, %.3f a second; world hash %016llx\n",
+                    nextKey, keys.size(), static_cast<unsigned long long>(game.keyPresses()), p ? unsigned(p->id) : 0u,
+                    p && p->direct ? "flown by them" : "not flown by them", double(at[0]), double(at[1]), double(at[2]),
+                    std::sqrt(double(v[0]) * v[0] + double(v[1]) * v[1] + double(v[2]) * v[2]),
+                    static_cast<unsigned long long>(worldHash(world)));
+    }
     if (!png.empty() && !drawFrame(files, game, png))
         return 1;
     return host && host->counts().faults ? 1 : 0;
@@ -292,7 +358,7 @@ const reluva::tool::Commands
               {
                   {"play",
                    "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
-                   "[-interface file] [-compare file]",
+                   "[-interface file] [-compare file] [-keys file]",
                    "the native game without a window: a mission's map (the campaign's first unless one is named, "
                    "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
                    "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
@@ -302,7 +368,8 @@ const reluva::tool::Commands
                    "the interface and each pass to that file, as stlegacy run -interface does; -compare reads such "
                    "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
                    "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
-                   "call by call",
+                   "call by call. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
+                   "key by its name in input.map, and says where the player's ship is at the end",
                    cmdPlay},
               });
 
