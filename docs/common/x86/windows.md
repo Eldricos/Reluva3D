@@ -1907,10 +1907,30 @@ and a window procedure sees narrow text whatever its class.
 - `GetWindowLongW` gives a procedure's own address whichever form asks,
   not the stand-in value Windows may give for the other form, which
   `CallWindowProc` turns all the same.
+- **Titles beyond code page 1252.** A window's text given by
+  `CreateWindowExW`, `SetWindowTextW` or `DefWindowProcW`'s `WM_SETTEXT`
+  is kept whole, in UTF-8, beside its 1252 form (`?` for what that
+  lacks), which the narrow calls and the rest of Reluva see; and
+  `GetWindowTextW`, `GetWindowTextLengthW` and `DefWindowProcW`'s
+  `WM_GETTEXT` and `WM_GETTEXTLENGTH` give it, counted in UTF-16 code
+  units with a surrogate pair never cut in half. It holds while the 1252
+  form is unchanged: once a narrow call sets other text, that is the
+  title. `Win32Process::windowTitle` gives it in UTF-8, for a host.
+  Text another procedure is sent, a control's included, is turned
+  through 1252 as above *(from the code)*.
+- **GDI's UTF-16 text.** `TextOutW`, `ExtTextOutW`,
+  `GetTextExtentPoint32W` and `GetTextExtentPointW` draw and measure
+  their text as given in the TrueType fonts
+  ([above](#windows-xps-calls-providexpcalls)), as far as their
+  characters go (Liberation Sans has Greek, which the test draws); the
+  bitmap font has 1252's only. `DrawTextW` stays the narrow one with its text in 1252, as its
+  lines are broken and drawn through `ExtTextOutA` *(from the code)*.
 
 The tests (`common.unit.unicode_windows`) make a window of each form and
 look at what a procedure of each is given, sent, posted, dispatched and
-called through `CallWindowProc`.
+called through `CallWindowProc`; keep titles in Greek, Japanese and a
+character beyond U+FFFF; and draw an omega by `TextOutW` and
+`ExtTextOutW`, unlike the `?` it is without the switch.
 
 ### Programs a program starts
 

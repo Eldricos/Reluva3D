@@ -677,12 +677,15 @@ other kind its handler called; Linux, and macOS with `MAP_JIT`'s write
 protection; tested under qemu and on CI's ARM64 Linux. The x87 unit
 and SIMD made there wait. E36: guest threads run in parallel
 (deferred: games of the time mostly use one). E37: Unicode windows and
-text (L). E37's windows done
+text (L). E37 done
 ([windows.md](common/x86/windows.md#unicode-windows)), behind
 `useUnicodeWindows()`: a window's form is its procedure's, and text and
 characters are turned between the forms as they're sent, posted,
-dispatched and called through `CallWindowProc`. Text beyond code page
-1252 waits.
+dispatched and called through `CallWindowProc`; a UTF-16 title is kept
+whole beside its code page 1252 form, and `TextOutW`, `ExtTextOutW` and
+`GetTextExtentPoint32W` draw and measure all of their text in the
+TrueType fonts. `DrawTextW`, and text in messages beyond the title's,
+stay in code page 1252.
 
 Settings: `cpu`, `cpu_mhz`, `windows_version`, `memory`; `program` and
 `arguments` for records; `program_faults` and `exact_simd` for developers.

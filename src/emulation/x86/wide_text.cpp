@@ -32,6 +32,72 @@ bool writeWide(Cpu &cpu, uint32_t address, std::string_view text, uint32_t size)
     return true;
 }
 
+std::string wideUtf8(const Cpu &cpu, uint32_t address, size_t max) {
+    std::vector<uint16_t> units;
+    for (uint32_t at = address; units.size() < max && cpu.valid(at, 2); at += 2) {
+        const uint16_t unit = cpu.read16(at);
+        if (!unit)
+            break;
+        units.push_back(unit);
+    }
+    return text::utf16leToUtf8(units.data(), units.size());
+}
+
+bool inWindows1252(std::string_view text) {
+    for (size_t i = 0; i < text.size();) {
+        const uint32_t cp = text::nextUtf8(text, i);
+        if (cp != '?' && text::toWindows1252(cp) == '?')
+            return false;
+    }
+    return true;
+}
+
+std::string toWindows1252(std::string_view text) {
+    std::string out;
+    for (size_t i = 0; i < text.size();)
+        out.push_back(char(text::toWindows1252(text::nextUtf8(text, i))));
+    return out;
+}
+
+namespace {
+
+// A code point's UTF-16: one unit, or a surrogate pair.
+int unitsOf(uint32_t cp, uint16_t (&out)[2]) {
+    if (cp < 0x10000) {
+        out[0] = uint16_t(cp);
+        return 1;
+    }
+    cp -= 0x10000;
+    out[0] = uint16_t(0xd800 | cp >> 10);
+    out[1] = uint16_t(0xdc00 | (cp & 0x3ff));
+    return 2;
+}
+
+} // namespace
+
+int writeWideUtf8(Cpu &cpu, uint32_t address, std::string_view text, uint32_t size) {
+    if (!size || !cpu.valid(address, 2))
+        return -1;
+    uint32_t n = 0;
+    for (size_t i = 0; i < text.size();) {
+        uint16_t units[2];
+        const int count = unitsOf(text::nextUtf8(text, i), units);
+        if (n + uint32_t(count) > size - 1 || !cpu.valid(address + 2 * n, 2 * uint32_t(count) + 2))
+            break;
+        for (int k = 0; k < count; ++k)
+            cpu.write16(address + 2 * n++, units[k]);
+    }
+    cpu.write16(address + 2 * n, 0);
+    return int(n);
+}
+
+size_t wideLength(std::string_view text) {
+    size_t n = 0;
+    for (size_t i = 0; i < text.size();)
+        n += text::nextUtf8(text, i) < 0x10000 ? 1 : 2;
+    return n;
+}
+
 std::string formatWideArguments(Win32Process &process, std::string format, uint32_t args, bool wide) {
     Cpu &c = process.cpu();
     Scratch scratch(process);

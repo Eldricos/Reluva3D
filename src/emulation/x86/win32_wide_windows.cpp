@@ -13,6 +13,7 @@
 #include "common/text.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 namespace reluva::x86 {
@@ -23,6 +24,7 @@ constexpr const char *kUser = "USER32.dll";
 constexpr uint32_t kWmCreate = 0x01;
 constexpr uint32_t kWmSetText = 0x0c;
 constexpr uint32_t kWmGetText = 0x0d;
+constexpr uint32_t kWmGetTextLength = 0x0e;
 constexpr uint32_t kWmNcCreate = 0x81;
 constexpr uint32_t kWmChar = 0x102;
 constexpr uint32_t kWmDeadChar = 0x103;
@@ -37,6 +39,12 @@ constexpr uint32_t kCreateClassAt = 40;
 // Below 0x10000 a "string" is an atom or a resource's number.
 bool isText(uint32_t address) {
     return address >= 0x10000;
+}
+
+// Whether a window's UTF-16 title is still its own: a narrow call since
+// would have changed `title`.
+bool wideHolds(const Win32Process::Window &win) {
+    return !win.wideTitle.empty() && toWindows1252(win.wideTitle) == win.title;
 }
 
 } // namespace
@@ -121,10 +129,25 @@ bool Win32Process::windowUnicode(uint32_t handle) const {
     return win && _wideProcedures.count(win->proc) != 0;
 }
 
+std::string Win32Process::windowTitle(uint32_t handle) const {
+    const Window *win = window(handle);
+    if (!win)
+        return {};
+    if (wideHolds(*win))
+        return win->wideTitle;
+    return text::windows1252ToUtf8(win->title);
+}
+
+void Win32Process::keepWideTitle(uint32_t handle, const std::string &text) {
+    if (auto it = _windows.find(handle); it != _windows.end())
+        it->second.wideTitle = inWindows1252(text) ? std::string() : text;
+}
+
 void Win32Process::addXpWideWindowCalls() {
     if (!_unicodeWindows)
         return;
     const char *u = kUser;
+    addXpWideTextCalls();
 
     // Messages: sent (addXpUserCalls' SendMessageW) and posted in the
     // caller's form, read in the reader's.
@@ -150,9 +173,20 @@ void Win32Process::addXpWideWindowCalls() {
     for (const char *name : {"DefWindowProc", "DefDlgProc"})
         if (provides(u, std::string(name) + "A"))
             addMissing(u, std::string(name) + "W", 4, [this, narrow = standIn(u, std::string(name) + "A")](Cpu &c) {
+                const uint32_t handle = c.arg(0);
+                const uint32_t message = c.arg(1);
+                // The text a UTF-16 call kept, which the narrow one hasn't.
+                const Window *win = window(handle);
+                const bool kept = win && wideHolds(*win);
+                if (kept && message == kWmGetText)
+                    return uint32_t(std::max(0, writeWideUtf8(c, c.arg(3), win->wideTitle, c.arg(2))));
+                if (kept && message == kWmGetTextLength)
+                    return uint32_t(wideLength(win->wideTitle));
                 uint32_t result = 0;
-                if (Error error = callProcedure(narrow, c.arg(0), c.arg(1), c.arg(2), c.arg(3), true, result))
+                if (Error error = callProcedure(narrow, handle, message, c.arg(2), c.arg(3), true, result))
                     c.abort(error.message);
+                if (message == kWmSetText && result)
+                    keepWideTitle(handle, c.arg(3) ? wideUtf8(c, c.arg(3)) : std::string());
                 return result;
             });
     addMissing(u, "CallWindowProcW", 5, [this](Cpu &c) {
@@ -180,7 +214,44 @@ void Win32Process::addXpWideWindowCalls() {
         for (const int i : {1, 2})
             if (isText(args[size_t(i)]))
                 args[size_t(i)] = scratch.text(wideString(c, args[size_t(i)]));
-        return callStandIn(kUser, "CreateWindowExA", args);
+        const uint32_t handle = callStandIn(kUser, "CreateWindowExA", args);
+        if (handle && isText(c.arg(2)))
+            keepWideTitle(handle, wideUtf8(c, c.arg(2)));
+        return handle;
+    });
+    // A window's text, all of it kept: set narrowed, as the rest of the
+    // process reads it, and the UTF-16 beside it.
+    addMissing(u, "SetWindowTextW", 2, [this](Cpu &c) {
+        Scratch scratch(*this);
+        const std::string text = c.arg(1) ? wideUtf8(c, c.arg(1)) : std::string();
+        const uint32_t done =
+            callStandIn(kUser, "SetWindowTextA", {c.arg(0), c.arg(1) ? scratch.text(toWindows1252(text)) : 0u});
+        if (done)
+            keepWideTitle(c.arg(0), text);
+        return done;
+    });
+    addMissing(u, "GetWindowTextW", 3, [this](Cpu &c) {
+        const uint32_t room = c.arg(2);
+        if (!room || !c.valid(c.arg(1), 2 * room))
+            return 0u;
+        // Room for all of it, to know it's the title kept; cut after.
+        const Window *win = window(c.arg(0));
+        const uint32_t whole = std::max(room, win ? uint32_t(std::min<size_t>(win->title.size(), 0x10000)) + 1 : 0u);
+        Scratch scratch(*this);
+        const uint32_t narrow = scratch.block(whole);
+        if (!narrow)
+            return 0u;
+        callStandIn(kUser, "GetWindowTextA", {c.arg(0), narrow, whole});
+        const std::string got = c.string(narrow, whole);
+        const bool kept = win && wideHolds(*win) && got == win->title;
+        return uint32_t(
+            std::max(0, writeWideUtf8(c, c.arg(1), kept ? win->wideTitle : text::windows1252ToUtf8(got), room)));
+    });
+    addMissing(u, "GetWindowTextLengthW", 1, [this](Cpu &c) {
+        const Window *win = window(c.arg(0));
+        if (win && wideHolds(*win))
+            return uint32_t(wideLength(win->wideTitle));
+        return callStandIn(kUser, "GetWindowTextLengthA", {c.arg(0)});
     });
     // Dialogs from a template by name, their DLGPROC taking UTF-16.
     for (const char *name :
@@ -196,6 +267,35 @@ void Win32Process::addXpWideWindowCalls() {
                     _wideProcedures.insert(c.arg(3));
                 return callStandIn(kUser, narrow, {c.arg(0), resource, c.arg(2), c.arg(3), c.arg(4)});
             });
+}
+
+// GDI's UTF-16 text drawn and measured as it is, in the TrueType fonts;
+// the bitmap font has code page 1252's.
+void Win32Process::addXpWideTextCalls() {
+    const char *g = "GDI32.dll";
+    constexpr std::array<int, 4> kAnywhere = {0, 0, 1 << 30, 1 << 30};
+    // TextOutW(dc, x, y, text, count)
+    addMissing(g, "TextOutW", 5, [this, kAnywhere](Cpu &c) {
+        drawGdiText(c, deviceContext(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)),
+                    wideUtf8(c, c.arg(3), std::min(c.arg(4), 4096u)), true, kAnywhere);
+        if (_era)
+            drawnOn(c.arg(0));
+        return 1u;
+    });
+    // ExtTextOutW(dc, x, y, options, RECT*, text, count, spacing)
+    addMissing(g, "ExtTextOutW", 8,
+               [this](Cpu &c) { return extTextOut(c, wideUtf8(c, c.arg(5), std::min(c.arg(6), 4096u)), true); });
+    // GetTextExtentPoint32W and GetTextExtentPointW(dc, text, count, SIZE*)
+    for (const char *name : {"GetTextExtentPoint32W", "GetTextExtentPointW"})
+        addMissing(g, name, 4, [this](Cpu &c) {
+            if (!c.valid(c.arg(3), 8))
+                return 0u;
+            const TextSize size =
+                textSize(deviceContext(c.arg(0)), wideUtf8(c, c.arg(1), std::min(c.arg(2), 4096u)), true);
+            c.write32(c.arg(3), uint32_t(size.width));
+            c.write32(c.arg(3) + 4, uint32_t(size.height));
+            return 1u;
+        });
 }
 
 } // namespace reluva::x86

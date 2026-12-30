@@ -84,16 +84,17 @@ struct Machine {
             return 16u;
         });
     }
-    uint32_t call(const char *name, const std::vector<uint32_t> &args) {
+    uint32_t call(const char *name, const std::vector<uint32_t> &args) { return callIn(kUser, name, args); }
+    uint32_t callIn(const char *dll, const char *name, const std::vector<uint32_t> &args) {
         uint32_t r = 0;
-        if (!process.provides(kUser, name) && process.importable(kUser, name)) {
+        if (!process.provides(dll, name) && process.importable(dll, name)) {
             test::TestPe pe;
-            pe.imports = {{kUser, {name}}};
+            pe.imports = {{dll, {name}}};
             const x86::Win32Process::Module *importer = nullptr;
             CHECK(!process.load("IMPORTS" + std::to_string(importers++) + ".dll", test::writePe(pe), importer));
         }
-        CHECK(process.provides(kUser, name));
-        CHECK(!cpu.call(process.provided(kUser, name), args, r));
+        CHECK(process.provides(dll, name));
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
         return r;
     }
     uint32_t block(uint32_t size) {
@@ -110,6 +111,12 @@ struct Machine {
     uint32_t wide(const std::string &s) {
         const uint32_t a = block(uint32_t(2 * s.size() + 2));
         x86::writeWide(cpu, a, s, uint32_t(s.size() + 1));
+        return a;
+    }
+    // UTF-8 text as UTF-16, beyond code page 1252.
+    uint32_t unicode(const std::string &utf8) {
+        const uint32_t a = block(uint32_t(2 * utf8.size() + 2));
+        x86::writeWideUtf8(cpu, a, utf8, uint32_t(utf8.size() + 1));
         return a;
     }
     // A class of each form: WNDCLASSA's procedure at 4 and name at 36,
@@ -243,6 +250,104 @@ void testProcedures() {
     CHECK(m.call("DefWindowProcA", {w, kWmGetText, 16, out}) == 4 && m.cpu.string(out) == "Caf\xe9");
 }
 
+// UTF-8 for text code page 1252 lacks.
+const std::string kAthens = "\xce\x91\xce\xb8\xce\xae\xce\xbd\xce\xb1 \xe2\x82\xac"; // Greek, and the euro
+const std::string kJapan = "\xe6\x97\xa5\xe6\x9c\xac";
+const std::string kOmega = "\xce\xa9";
+const std::string kClef = "\xf0\x9d\x84\x9e"; // U+1D11E: a surrogate pair
+
+// Titles: a UTF-16 call's kept whole beside its code page 1252 form, which
+// the narrow calls see, until a narrow call changes it.
+void testTitles() {
+    Machine m(true);
+    m.registerClasses();
+    const uint32_t w = m.create("CreateWindowExW", m.wide("NarrowClass"), m.unicode(kAthens));
+    CHECK(w != 0);
+    CHECK(m.process.window(w)->title == "????? \x80" && m.process.windowTitle(w) == kAthens);
+    const uint32_t out = m.block(64);
+    CHECK(m.call("GetWindowTextLengthW", {w}) == 7);
+    CHECK(m.call("GetWindowTextW", {w, out, 32}) == 7 && x86::wideUtf8(m.cpu, out) == kAthens);
+    CHECK(m.call("GetWindowTextA", {w, out, 32}) == 7 && m.cpu.string(out) == "????? \x80");
+    // Cut to the room, its NUL counted.
+    CHECK(m.call("GetWindowTextW", {w, out, 3}) == 2 && x86::wideUtf8(m.cpu, out) == "\xce\x91\xce\xb8");
+
+    CHECK(m.call("SetWindowTextA", {w, m.text("Plain")}) == 1);
+    CHECK(m.process.windowTitle(w) == "Plain" && m.call("GetWindowTextW", {w, out, 32}) == 5);
+    CHECK(m.call("SetWindowTextW", {w, m.unicode(kJapan)}) == 1);
+    CHECK(m.process.window(w)->title == "??" && m.process.windowTitle(w) == kJapan);
+    CHECK(m.call("GetWindowTextW", {w, out, 32}) == 2 && x86::wideUtf8(m.cpu, out) == kJapan);
+    // The default procedure keeps it too, and answers with it.
+    CHECK(m.call("DefWindowProcW", {w, kWmSetText, 0, m.unicode(kOmega)}) == 1);
+    CHECK(m.process.windowTitle(w) == kOmega);
+    CHECK(m.call("DefWindowProcW", {w, kWmGetText, 16, out}) == 1 && x86::wideUtf8(m.cpu, out) == kOmega);
+    CHECK(m.call("DefWindowProcW", {w, 0x0e, 0, 0}) == 1); // WM_GETTEXTLENGTH
+    // A pair is two code units, and never cut in half.
+    CHECK(m.call("SetWindowTextW", {w, m.unicode(kClef)}) == 1);
+    CHECK(m.call("GetWindowTextLengthW", {w}) == 2);
+    CHECK(m.call("GetWindowTextW", {w, out, 2}) == 0 && m.cpu.read16(out) == 0);
+    CHECK(m.call("GetWindowTextW", {w, out, 3}) == 2 && x86::wideUtf8(m.cpu, out) == kClef);
+
+    // Without the switch, UTF-16 titles are code page 1252's.
+    Machine off(false);
+    off.registerClasses();
+    const uint32_t o = off.create("CreateWindowExW", off.wide("NarrowClass"), off.unicode(kAthens));
+    CHECK(o && off.process.windowTitle(o) == "????? \xe2\x82\xac");
+}
+
+// GDI's UTF-16 text: drawn and measured in the TrueType font as given; as
+// code page 1252's '?' without the switch.
+void testText() {
+    for (const bool unicode : {false, true}) {
+        Machine m(unicode);
+        constexpr int kWidth = 48;
+        constexpr int kHeight = 24;
+        x86::Win32Process::GdiBitmap bitmap;
+        bitmap.memory = m.block(kWidth * kHeight * 4);
+        bitmap.width = kWidth;
+        bitmap.height = kHeight;
+        bitmap.pitch = kWidth * 4;
+        bitmap.bits = 32;
+        bitmap.pixelOf = [](uint32_t c) { return c; };
+        bitmap.colorOf = [](uint32_t p) { return p; };
+        const uint32_t dc = m.process.createDeviceContext(bitmap);
+        const char *g = "GDI32.dll";
+        const uint32_t font =
+            m.callIn(g, "CreateFontA", {uint32_t(-16), 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, m.text("Arial")});
+        m.callIn(g, "SelectObject", {dc, font});
+        m.callIn(g, "SetTextColor", {dc, 0});
+        m.callIn(g, "SetBkMode", {dc, 1});
+        // The pixels inked by a call, on white.
+        const auto drawn = [&](const char *name, const std::vector<uint32_t> &args) {
+            for (uint32_t i = 0; i < kWidth * kHeight; ++i)
+                m.cpu.write32(bitmap.memory + 4 * i, 0xffffff);
+            m.callIn(g, name, args);
+            std::vector<bool> ink;
+            for (uint32_t i = 0; i < kWidth * kHeight; ++i)
+                ink.push_back(m.cpu.read32(bitmap.memory + 4 * i) == 0);
+            return ink;
+        };
+        const auto none = std::vector<bool>(kWidth * kHeight, false);
+        const std::vector<bool> question = drawn("TextOutA", {dc, 2, 2, m.text("?"), 1});
+        const std::vector<bool> omega = drawn("TextOutW", {dc, 2, 2, m.unicode(kOmega), 1});
+        CHECK(question != none && omega != none);
+        CHECK((omega == question) == !unicode);
+        const uint32_t size = m.block(8);
+        CHECK(m.callIn(g, "GetTextExtentPoint32A", {dc, m.text("?"), 1, size}) == 1);
+        const uint32_t narrowWidth = m.cpu.read32(size);
+        CHECK(m.callIn(g, "GetTextExtentPoint32W", {dc, m.unicode(kOmega), 1, size}) == 1);
+        CHECK((m.cpu.read32(size) == narrowWidth) == !unicode);
+        if (!unicode)
+            continue;
+        // ExtTextOutW the same, clipped to its rectangle (ETO_CLIPPED).
+        CHECK(drawn("ExtTextOutW", {dc, 2, 2, 0, 0, m.unicode(kOmega), 1, 0}) == omega);
+        const uint32_t rect = m.block(16);
+        m.cpu.write32(rect + 8, 4);
+        m.cpu.write32(rect + 12, kHeight);
+        const std::vector<bool> clipped = drawn("ExtTextOutW", {dc, 2, 2, 4, rect, m.unicode(kOmega), 1, 0});
+        CHECK(clipped != omega && clipped != none);
+    }
+}
+
 const test::Suite kSuite("common.unit.unicode_windows",
                          {
                              {"forms", [](const std::filesystem::path &) { testForms(); }},
@@ -250,6 +355,8 @@ const test::Suite kSuite("common.unit.unicode_windows",
                              {"sending", [](const std::filesystem::path &) { testSending(); }},
                              {"queue", [](const std::filesystem::path &) { testQueue(); }},
                              {"procedures", [](const std::filesystem::path &) { testProcedures(); }},
+                             {"titles", [](const std::filesystem::path &) { testTitles(); }},
+                             {"text", [](const std::filesystem::path &) { testText(); }},
                          });
 
 } // namespace

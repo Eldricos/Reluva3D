@@ -9,6 +9,7 @@
 // win32_gdi_era.cpp.
 
 #include "emulation/x86/win32.h"
+#include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32_gdi_era.h"
 
 #include "common/text.h"
@@ -37,6 +38,14 @@ using namespace gdi;
 namespace {
 
 constexpr uint32_t kTransparent = 1; // SetBkMode's
+
+// A call's text given with its length, 4096 at most; empty if it isn't all there.
+std::string guestText(Cpu &c, uint32_t text, uint32_t count) {
+    count = std::min(count, 4096u);
+    if (!c.valid(text, count))
+        return {};
+    return {reinterpret_cast<const char *>(c.memory().data() + text), count};
+}
 constexpr uint32_t kBiBitFields = 3;
 constexpr uint32_t kPcReserved = 0x01;
 constexpr uint32_t kClrInvalid = 0xffffffffu;
@@ -404,21 +413,24 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
     return true;
 }
 
-Win32Process::TextSize Win32Process::textSize(const DeviceContext &dc, std::string_view ansi) {
+Win32Process::TextSize Win32Process::textSize(const DeviceContext &dc, std::string_view text, bool utf8) {
     float pixels = 0;
     if (ttf::Font *font = trueTypeFace(dc, pixels))
-        return {font->width(text::windows1252ToUtf8(ansi), pixels), int(std::lround(pixels)), font->ascent(pixels)};
+        return {font->width(utf8 ? std::string(text) : text::windows1252ToUtf8(text), pixels), int(std::lround(pixels)),
+                font->ascent(pixels)};
+    const std::string ansi = utf8 ? toWindows1252(text) : std::string(text);
     const auto it = _fonts.find(dc.font);
     const int scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
     return {int(ansi.size()) * font::kAdvance * scale, font::kLineHeight * scale, font::kCapHeight * scale};
 }
 
-bool Win32Process::textPicture(const DeviceContext &dc, std::string_view ansi, Surface &out) {
-    const TextSize size = textSize(dc, ansi);
+bool Win32Process::textPicture(const DeviceContext &dc, std::string_view text, Surface &out, bool utf8) {
+    const TextSize size = textSize(dc, text, utf8);
     out.create(std::max(1, size.width), std::max(1, size.height), PixelFormat::kRGBA32);
+    const std::string ansi = utf8 ? toWindows1252(text) : std::string(text);
     float pixels = 0;
     if (ttf::Font *font = trueTypeFace(dc, pixels)) {
-        font->draw(out, 0, 0, text::windows1252ToUtf8(ansi), pixels, {255, 255, 255});
+        font->draw(out, 0, 0, utf8 ? std::string(text) : text::windows1252ToUtf8(text), pixels, {255, 255, 255});
         const uint8_t quality = _fonts.at(dc.font).quality;
         return quality == 4 || quality == 5; // ANTIALIASED_QUALITY, CLEARTYPE_QUALITY
     }
@@ -496,6 +508,91 @@ bool Win32Process::fillRect(Cpu &c, uint32_t dc, int left, int top, int right, i
     if (x0 < x1 && y0 < y1)
         drawnOn(dc);
     return true;
+}
+
+// With the opaque background mode, on the background colour.
+void Win32Process::drawGdiText(Cpu &c, DeviceContext &dc, int x0, int y0, const std::string &chars, bool utf8,
+                               std::array<int, 4> clip) {
+    if (!dc.target)
+        return;
+    const GdiBitmap &b = *dc.target;
+    clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
+    if (_era) {
+        const TextSize size = textSize(dc, chars, utf8);
+        const Point at = EraGdi::placeText(dc, x0, y0, size.width, size.height, size.ascent);
+        x0 = at.x;
+        y0 = at.y;
+        const Rect area = EraGdi::area(dc);
+        clip = {std::max(clip[0], area.left), std::max(clip[1], area.top), std::min(clip[2], area.right),
+                std::min(clip[3], area.bottom)};
+    }
+    Surface glyphs;
+    const bool smooth = textPicture(dc, chars, glyphs, utf8) && b.bits >= 16 && b.colorOf;
+    const uint32_t ink = _era ? _era->pixelFor(dc, b, dc.textColor) : b.pixelOf(dc.textColor);
+    const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
+    for (int y = 0; y < glyphs.h; ++y) {
+        const int ty = y0 + y;
+        if (ty < clip[1] || ty >= clip[3])
+            continue;
+        for (int x = 0; x < glyphs.w; ++x) {
+            const int tx = x0 + x;
+            if (tx < clip[0] || tx >= clip[2])
+                continue;
+            const int coverage = glyphs.row(y)[x * 4 + 3];
+            // Without smoothing, a pixel is ink if the outline covers
+            // half of it or more.
+            const bool set = smooth ? coverage == 255 : coverage >= 128;
+            if (!set && dc.backMode == kTransparent && (!smooth || coverage == 0))
+                continue;
+            const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * b.bits / 8);
+            if (!c.valid(at, uint32_t(std::max(1, b.bits / 8))))
+                continue;
+            if (set || !smooth || coverage == 0) {
+                writePixel(c, b, tx, ty, set ? ink : paper);
+                continue;
+            }
+            // An edge: the text's colour over what's under it, by how
+            // much of the pixel the outline covers.
+            const uint32_t under = dc.backMode == kTransparent ? b.colorOf(readPixel(c, b, tx, ty)) : dc.backColor;
+            uint32_t mixed = 0;
+            for (int shift = 0; shift < 24; shift += 8) {
+                const int from = int(under >> shift & 255);
+                const int to = int(dc.textColor >> shift & 255);
+                const int step = (to - from) * coverage;
+                mixed |= uint32_t(from + (step + (step < 0 ? -127 : 127)) / 255) << shift;
+            }
+            writePixel(c, b, tx, ty, _era ? _era->pixelFor(dc, b, mixed) : b.pixelOf(mixed));
+        }
+    }
+}
+
+uint32_t Win32Process::extTextOut(Cpu &c, const std::string &text, bool utf8) {
+    constexpr std::array<int, 4> kAnywhere = {0, 0, 1 << 30, 1 << 30};
+    DeviceContext &dc = deviceContext(c.arg(0));
+    const uint32_t options = c.arg(3);
+    std::array<int, 4> clip = kAnywhere;
+    if (c.arg(4) && c.valid(c.arg(4), 16)) {
+        std::array<int, 4> rect{};
+        for (uint32_t i = 0; i < 4; ++i)
+            rect[i] = int32_t(c.read32(c.arg(4) + 4 * i));
+        if (_era)
+            rect = {EraGdi::toX(dc, rect[0]), EraGdi::toY(dc, rect[1]), EraGdi::toX(dc, rect[2]),
+                    EraGdi::toY(dc, rect[3])};
+        if ((options & 0x2) && dc.target) {
+            const GdiBitmap &b = *dc.target;
+            const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
+            const Rect area = _era ? EraGdi::area(dc) : Rect(0, 0, b.width, b.height);
+            for (int y = std::max(rect[1], area.top); y < std::min(rect[3], area.bottom); ++y)
+                for (int x = std::max(rect[0], area.left); x < std::min(rect[2], area.right); ++x)
+                    writePixel(c, b, x, y, paper);
+        }
+        if (options & 0x4)
+            clip = rect;
+    }
+    drawGdiText(c, dc, int32_t(c.arg(1)), int32_t(c.arg(2)), text, utf8, clip);
+    if (_era)
+        drawnOn(c.arg(0));
+    return 1u;
 }
 
 void Win32Process::addGdiStandIns() {
@@ -597,69 +694,11 @@ void Win32Process::addGdiStandIns() {
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
-    // Text at (x, y) on a device context, within `clip` (left, top, right,
-    // bottom): with the opaque background mode, on the background colour.
-    auto drawText = [this](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
-                           std::array<int, 4> clip) {
-        count = std::min(count, 4096u);
-        if (!dc.target || !c.valid(text, count))
-            return;
-        const GdiBitmap &b = *dc.target;
-        clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
-        std::string chars(count, '\0');
-        std::memcpy(chars.data(), c.memory().data() + text, count);
-        if (_era) {
-            const TextSize size = textSize(dc, chars);
-            const Point at = EraGdi::placeText(dc, x0, y0, size.width, size.height, size.ascent);
-            x0 = at.x;
-            y0 = at.y;
-            const Rect area = EraGdi::area(dc);
-            clip = {std::max(clip[0], area.left), std::max(clip[1], area.top), std::min(clip[2], area.right),
-                    std::min(clip[3], area.bottom)};
-        }
-        Surface glyphs;
-        const bool smooth = textPicture(dc, chars, glyphs) && b.bits >= 16 && b.colorOf;
-        const uint32_t ink = _era ? _era->pixelFor(dc, b, dc.textColor) : b.pixelOf(dc.textColor);
-        const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
-        for (int y = 0; y < glyphs.h; ++y) {
-            const int ty = y0 + y;
-            if (ty < clip[1] || ty >= clip[3])
-                continue;
-            for (int x = 0; x < glyphs.w; ++x) {
-                const int tx = x0 + x;
-                if (tx < clip[0] || tx >= clip[2])
-                    continue;
-                const int coverage = glyphs.row(y)[x * 4 + 3];
-                // Without smoothing, a pixel is ink if the outline covers
-                // half of it or more.
-                const bool set = smooth ? coverage == 255 : coverage >= 128;
-                if (!set && dc.backMode == kTransparent && (!smooth || coverage == 0))
-                    continue;
-                const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * b.bits / 8);
-                if (!c.valid(at, uint32_t(std::max(1, b.bits / 8))))
-                    continue;
-                if (set || !smooth || coverage == 0) {
-                    writePixel(c, b, tx, ty, set ? ink : paper);
-                    continue;
-                }
-                // An edge: the text's colour over what's under it, by how
-                // much of the pixel the outline covers.
-                const uint32_t under = dc.backMode == kTransparent ? b.colorOf(readPixel(c, b, tx, ty)) : dc.backColor;
-                uint32_t mixed = 0;
-                for (int shift = 0; shift < 24; shift += 8) {
-                    const int from = int(under >> shift & 255);
-                    const int to = int(dc.textColor >> shift & 255);
-                    const int step = (to - from) * coverage;
-                    mixed |= uint32_t(from + (step + (step < 0 ? -127 : 127)) / 255) << shift;
-                }
-                writePixel(c, b, tx, ty, _era ? _era->pixelFor(dc, b, mixed) : b.pixelOf(mixed));
-            }
-        }
-    };
     constexpr std::array<int, 4> kAnywhere = {0, 0, 1 << 30, 1 << 30};
     // TextOutA(dc, x, y, text, count)
-    stdcall(g, "TextOutA", 5, [this, drawText, kAnywhere](Cpu &c) {
-        drawText(c, deviceContext(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(3), c.arg(4), kAnywhere);
+    stdcall(g, "TextOutA", 5, [this, kAnywhere](Cpu &c) {
+        drawGdiText(c, deviceContext(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)), guestText(c, c.arg(3), c.arg(4)),
+                    false, kAnywhere);
         if (_era)
             drawnOn(c.arg(0));
         return 1u;
@@ -667,33 +706,7 @@ void Win32Process::addGdiStandIns() {
     // ExtTextOutA(dc, x, y, options, RECT*, text, count, spacing): the
     // rectangle filled with the background colour first (ETO_OPAQUE, 2),
     // and the text clipped to it if asked (ETO_CLIPPED, 4).
-    stdcall(g, "ExtTextOutA", 8, [this, drawText, kAnywhere](Cpu &c) {
-        DeviceContext &dc = deviceContext(c.arg(0));
-        const uint32_t options = c.arg(3);
-        std::array<int, 4> clip = kAnywhere;
-        if (c.arg(4) && c.valid(c.arg(4), 16)) {
-            std::array<int, 4> rect{};
-            for (uint32_t i = 0; i < 4; ++i)
-                rect[i] = int32_t(c.read32(c.arg(4) + 4 * i));
-            if (_era)
-                rect = {EraGdi::toX(dc, rect[0]), EraGdi::toY(dc, rect[1]), EraGdi::toX(dc, rect[2]),
-                        EraGdi::toY(dc, rect[3])};
-            if ((options & 0x2) && dc.target) {
-                const GdiBitmap &b = *dc.target;
-                const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
-                const Rect area = _era ? EraGdi::area(dc) : Rect(0, 0, b.width, b.height);
-                for (int y = std::max(rect[1], area.top); y < std::min(rect[3], area.bottom); ++y)
-                    for (int x = std::max(rect[0], area.left); x < std::min(rect[2], area.right); ++x)
-                        writePixel(c, b, x, y, paper);
-            }
-            if (options & 0x4)
-                clip = rect;
-        }
-        drawText(c, dc, int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(5), c.arg(6), clip);
-        if (_era)
-            drawnOn(c.arg(0));
-        return 1u;
-    });
+    stdcall(g, "ExtTextOutA", 8, [this](Cpu &c) { return extTextOut(c, guestText(c, c.arg(5), c.arg(6)), false); });
 
     // Memory device contexts, and bitmaps.
 

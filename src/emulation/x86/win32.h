@@ -832,6 +832,9 @@ public:
     struct Window {
         std::string className;
         std::string title;
+        // UTF-8, as a UTF-16 call gave it with characters code page 1252
+        // lacks; it holds while `title` is still its 1252 form.
+        std::string wideTitle;
         uint32_t proc = 0; // its window procedure
         uint32_t style = 0;
         uint32_t exStyle = 0;
@@ -875,6 +878,8 @@ public:
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam, bool wide = false);
     /** Whether a window's procedure takes UTF-16 (IsWindowUnicode). */
     bool windowUnicode(uint32_t handle) const;
+    /** A window's text in UTF-8, beyond code page 1252 where a UTF-16 call gave it so; empty for none. */
+    std::string windowTitle(uint32_t handle) const;
     /**
      * Registers a window class as RegisterClassA would, its procedure at
      * `proc` (a native function, say), for the controls a DLL's stand-in
@@ -1223,6 +1228,9 @@ private:
     void addXpFileCalls();
     void addXpUserCalls();
     void addXpWideWindowCalls();
+    void addXpWideTextCalls();
+    // Keeps UTF-8 `text`, just given a window as its title, where code page 1252 lacks some of it.
+    void keepWideTitle(uint32_t handle, const std::string &text);
     void addXpKeyboardCalls();
     void addXpDisplayCalls();
     void addXpRegistryCalls();
@@ -1364,10 +1372,17 @@ private:
         int height = 0;
         int ascent = 0;
     };
-    TextSize textSize(const DeviceContext &dc, std::string_view ansi);
+    // `text` in code page 1252, or UTF-8 if `utf8`: the TrueType fonts
+    // draw it all, the bitmap one what 1252 has.
+    TextSize textSize(const DeviceContext &dc, std::string_view text, bool utf8 = false);
     // The text white on clear, its coverage in alpha; true if its edges
     // are to be smoothed, false if a pixel is ink or not.
-    bool textPicture(const DeviceContext &dc, std::string_view ansi, Surface &out);
+    bool textPicture(const DeviceContext &dc, std::string_view text, Surface &out, bool utf8 = false);
+    // TextOut's text at (x, y), within `clip` (left, top, right, bottom).
+    void drawGdiText(Cpu &c, DeviceContext &dc, int x0, int y0, const std::string &text, bool utf8,
+                     std::array<int, 4> clip);
+    // ExtTextOut(dc, x, y, options, RECT*, ...) with its text given.
+    uint32_t extTextOut(Cpu &c, const std::string &text, bool utf8);
     // TEXTMETRICA for a TrueType font; false for the bitmap one.
     bool trueTypeMetrics(Cpu &c, const DeviceContext &dc, uint32_t out);
     // The TrueType font a context's font is drawn in, and its size as

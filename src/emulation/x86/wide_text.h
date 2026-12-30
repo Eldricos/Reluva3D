@@ -21,6 +21,21 @@ std::string wideString(const Cpu &cpu, uint32_t address, size_t max = 4096);
  */
 bool writeWide(Cpu &cpu, uint32_t address, std::string_view text, uint32_t size);
 
+/** The UTF-16 text at `address`, to its NUL or `max` code units, as UTF-8. */
+std::string wideUtf8(const Cpu &cpu, uint32_t address, size_t max = 4096);
+/** Whether Windows-1252 has every character of UTF-8 `text`. */
+bool inWindows1252(std::string_view text);
+/** UTF-8 text as Windows-1252, '?' for what that lacks. */
+std::string toWindows1252(std::string_view text);
+/**
+ * Writes UTF-8 text as UTF-16, cut to fit `size` code units with its NUL,
+ * and never between a surrogate pair's two.
+ * @return the code units written, without the NUL; -1 if there's no room at all
+ */
+int writeWideUtf8(Cpu &cpu, uint32_t address, std::string_view text, uint32_t size);
+/** The code units UTF-8 `text` takes in UTF-16. */
+size_t wideLength(std::string_view text);
+
 /**
  * A printf format applied as formatPrintf does, whose arguments may be
  * UTF-16 text (%ls, %S, %lc...), taken as Windows-1252. In a `wide`
