@@ -26,6 +26,8 @@
 
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/platform/sdl3/sdl_post.h"
+#include "backends/platform/sdl3/sdl_presenter.h"
+#include "common/crt.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/maths.h"
 #include "graphics/gfx3d.h"
@@ -887,6 +889,51 @@ bool checkPost() {
         const double v = 0.5 / 16 - 1;
         const double past = std::clamp((std::sqrt(u * u + v * v) - 0.6) / (1.41421356 - 0.6), 0.0, 1.0);
         near("vignette corner", px[0], int(std::floor(255 * (1 - past * past) + 0.5)), 2);
+    }
+    // Curvature: the corners outside the tube, the middle and the edges'
+    // middles as they were. Corners alone: rounded, the edges kept.
+    c.vignette = 0;
+    c.curvature = 100;
+    px = t.draw({255, 255}, 2, 1, 32, 32, c, w);
+    near("curved corner", px[0], 0, 1);
+    near("curved middle", px[size_t(16 * w + 32)], 255, 1);
+    near("curved edge", px[size_t(16 * w + 1)], 255, 1);
+    c.curvature = 0;
+    c.corners = 100;
+    px = t.draw({255, 255}, 2, 1, 32, 32, c, w);
+    near("rounded corner", px[0], 0, 1);
+    near("rounded edge", px[size_t(16 * w + 1)], 255, 1);
+    near("rounded top", px[32], 255, 1);
+    // The mouse through the same warp: a point the player sees near a
+    // corner is the picture's point the tube shows there.
+    {
+        c.corners = 0;
+        c.curvature = 100;
+        SdlPresenter p;
+        p.setPost(t.post.get());
+        p.setPicture(64, 32);
+        p.setOptions(c);
+        SDL_SetRenderTarget(t.renderer, t.target);
+        SDL_Event e{};
+        e.type = SDL_EVENT_MOUSE_MOTION;
+        e.motion.x = 8;
+        e.motion.y = 4;
+        p.mapEvent(t.renderer, e);
+        float u = 8.0f / 32 - 1;
+        float v = 4.0f / 16 - 1;
+        crt::warp(crt::bulge(100), u, v);
+        if (std::abs(e.motion.x - (u + 1) * 32) > 0.01f || std::abs(e.motion.y - (v + 1) * 16) > 0.01f) {
+            std::printf("  post mouse: %g,%g\n", double(e.motion.x), double(e.motion.y));
+            ok = false;
+        }
+        float x = e.motion.x;
+        float y = e.motion.y;
+        p.bend(t.renderer, x, y, false);
+        if (std::abs(x - 8) > 0.01f || std::abs(y - 4) > 0.01f) {
+            std::printf("  post cursor: %g,%g\n", double(x), double(y));
+            ok = false;
+        }
+        SDL_SetRenderTarget(t.renderer, nullptr);
     }
     std::printf("post: %s\n", ok ? "ok" : "failed");
     return ok;

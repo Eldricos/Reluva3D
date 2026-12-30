@@ -253,6 +253,8 @@ constexpr const char *kCrtPreset = "crt_preset";
 constexpr const char *kMaskType = "mask_type";      // "grille" (default), "slot", "shadow"
 constexpr const char *kConvergence = "convergence"; // "0" (default) to "100": percent of a pixel
 constexpr const char *kDoubleScan = "double_scan";  // "0" (default), "1", "auto": 240 lines or fewer
+constexpr const char *kCurvature = "curvature";     // "0" (default) to "100": percent
+constexpr const char *kCorners = "corners";         // "0" (default) to "100": percent
 constexpr const char *kScreenshotSource =
     "screenshot_source"; // "shown" (default): the window; "game": the game's picture
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.

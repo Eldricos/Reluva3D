@@ -745,6 +745,10 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.doubleScan = *v == "1"      ? DisplayOptions::DoubleScan::kOn
                        : *v == "auto" ? DisplayOptions::DoubleScan::kAuto
                                       : DisplayOptions::DoubleScan::kOff;
+    if (const std::string *v = find(s, kCurvature))
+        d.curvature = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kCorners))
+        d.corners = std::clamp(std::atoi(v->c_str()), 0, 100);
     if (const std::string *v = find(s, kScreenshotSource))
         d.screenshotGame = *v == "game";
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);

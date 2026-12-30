@@ -39,10 +39,14 @@ public:
         float look[4];
         float crt[4];
         float dest[4];
+        float from[4];
+        float shape[4];
     };
+    /** Whether the stage bends the picture, so the mouse is mapped through crt::warp. */
+    static bool warps(const DisplayOptions &options) { return options.curvature > 0; }
     /** For the options, drawing `source` (texels) at `dest` (window pixels). */
     static Uniforms uniforms(const DisplayOptions &options, const SDL_FRect &source, const SDL_FRect &dest,
-                             const Picture &picture);
+                             const Picture &picture, float textureW = 1, float textureH = 1);
     /** The sampler the stage needs the texture to have for these options. */
     static SDL_ScaleMode sampling(const DisplayOptions &options);
     /** Draws `source` of `texture` into `dest` (render output pixels) through the stage. */

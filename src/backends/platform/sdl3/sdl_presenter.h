@@ -53,6 +53,12 @@ public:
     SDL_Surface *readPicture(SDL_Renderer *renderer) const;
     /** The frame's presented: draw() starts the next one's picture. */
     void endFrame() { _drawn.clear(); }
+    /**
+     * A point in the window, render output pixels, moved to where the
+     * tube's curvature shows it (`toTube`), or back (crt::warp, unwarp);
+     * unchanged where the picture isn't bent.
+     */
+    void bend(SDL_Renderer *renderer, float &x, float &y, bool toTube) const;
     /** A mouse event's position, in the renderer's output pixels, into the picture's; its movement too. */
     void mapEvent(SDL_Renderer *renderer, SDL_Event &event) const;
     /**

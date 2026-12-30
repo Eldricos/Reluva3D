@@ -13,7 +13,9 @@
 #include "tests/support/test.h"
 
 #include <array>
+#include <cmath>
 #include <filesystem>
+#include <utility>
 
 using namespace reluva;
 using Mask = DisplayOptions::Mask;
@@ -75,9 +77,38 @@ void testPresets() {
     CHECK(settings::display({{settings::kConvergence, "250"}}).convergence == 100);
 }
 
+void testWarp() {
+    const float k = crt::bulge(100);
+    CHECK(k == 0.25f && crt::bulge(0) == 0);
+    // The middle and the edges' middles stay; a corner's pushed out of the tube.
+    for (const auto [x0, y0] : {std::pair{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, -1.0f}}) {
+        float x = x0;
+        float y = y0;
+        crt::warp(k, x, y);
+        CHECK(x == x0 && y == y0);
+    }
+    float x = 1;
+    float y = 1;
+    crt::warp(k, x, y);
+    CHECK(x == 1.25f && y == 1.25f);
+    // unwarp undoes it, all over the picture.
+    for (float y0 = -1; y0 <= 1; y0 += 0.25f)
+        for (float x0 = -1; x0 <= 1; x0 += 0.25f) {
+            x = x0;
+            y = y0;
+            crt::warp(k, x, y);
+            crt::unwarp(k, x, y);
+            CHECK(std::abs(x - x0) < 1e-5f && std::abs(y - y0) < 1e-5f);
+        }
+    CHECK(settings::display({{settings::kCurvature, "30"}}).curvature == 30);
+    CHECK(settings::display({{settings::kCorners, "-5"}}).corners == 0);
+    CHECK(settings::display({{settings::kCrtPreset, "tv"}}).curvature > 0);
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.crt",
                                 {{"masks", [](const std::filesystem::path &) { testMasks(); }},
                                  {"double scan", [](const std::filesystem::path &) { testDoubleScan(); }},
-                                 {"presets", [](const std::filesystem::path &) { testPresets(); }}});
+                                 {"presets", [](const std::filesystem::path &) { testPresets(); }},
+                                 {"warp", [](const std::filesystem::path &) { testWarp(); }}});

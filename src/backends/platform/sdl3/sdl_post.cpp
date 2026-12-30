@@ -3,6 +3,8 @@
 
 #include "backends/platform/sdl3/sdl_post.h"
 
+#include "common/crt.h"
+
 #include "backends/graphics/sdl3/sdl_shader.h"
 #include "backends/platform/sdl3/shaders/post.h"
 
@@ -49,11 +51,12 @@ SdlPost::~SdlPost() {
 
 bool SdlPost::wanted(const DisplayOptions &options) {
     return options.shaderScaling || options.scanlines > 0 || options.brightness != 100 || options.contrast != 100 ||
-           options.mask > 0 || options.vignette > 0 || options.convergence > 0;
+           options.mask > 0 || options.vignette > 0 || options.convergence > 0 || options.curvature > 0 ||
+           options.corners > 0;
 }
 
 SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRect &source, const SDL_FRect &dest,
-                                    const Picture &picture) {
+                                    const Picture &picture, float textureW, float textureH) {
     const float scaleX = source.w > 0 ? dest.w / source.w : 1;
     const float scaleY = source.h > 0 ? dest.h / source.h : 1;
     const float texels = picture.texelsPerPixel > 0 ? picture.texelsPerPixel : 1;
@@ -67,7 +70,10 @@ SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRe
             {scaling, float(options.scanlines) / 100.0f, float(options.brightness) / 100.0f,
              float(options.contrast) / 100.0f},
             {float(options.mask) / 100.0f, float(int(options.maskType)), float(options.vignette) / 100.0f, 0},
-            {dest.x, dest.y, dest.w, dest.h}};
+            {dest.x, dest.y, dest.w, dest.h},
+            {source.x / textureW, source.y / textureH, source.w / textureW, source.h / textureH},
+            // At 100, corners a fifth of the picture's height across (guessed).
+            {crt::bulge(options.curvature), float(options.corners) / 100.0f * 0.2f * dest.h, 0, 0}};
 }
 
 SDL_ScaleMode SdlPost::sampling(const DisplayOptions &options) {
@@ -76,7 +82,7 @@ SDL_ScaleMode SdlPost::sampling(const DisplayOptions &options) {
 
 void SdlPost::draw(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
                    const DisplayOptions &options, const Picture &picture) {
-    const Uniforms u = uniforms(options, source, dest, picture);
+    const Uniforms u = uniforms(options, source, dest, picture, float(texture->w), float(texture->h));
     SDL_SetGPURenderStateFragmentUniforms(_state, 0, &u, sizeof(u));
     // A draw keeps the scale mode it was queued with, so it can go back.
     SDL_ScaleMode previous = SDL_SCALEMODE_LINEAR;

@@ -1358,7 +1358,12 @@ void SdlSystem::drawSoftwareCursor() {
     const PictureLayout layout = _presenter.layout(_renderer);
     float x = 0;
     float y = 0;
-    layout.toWindow(std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY), x, y);
+    layout.toWindow(std::floor(_mouseX), std::floor(_mouseY), x, y);
+    // On a curved tube, where that point of the picture shows; the cursor's
+    // drawn flat about it.
+    _presenter.bend(_renderer, x, y, false);
+    x -= float(_cursor->hotX) * layout.scaleX();
+    y -= float(_cursor->hotY) * layout.scaleY();
     const SDL_FRect dst{x, y, float(_cursor->w) * layout.scaleX(), float(_cursor->h) * layout.scaleY()};
     SDL_RenderTexture(_renderer, _cursorTexture, nullptr, &dst);
 }

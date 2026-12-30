@@ -82,6 +82,8 @@ struct DisplayOptions {
     /** Whether a picture line shows as two of the tube's (VGA's 200-line modes). */
     enum class DoubleScan { kOff, kOn, kAuto };
     DoubleScan doubleScan = DoubleScan::kOff;
+    int curvature = 0;           // the tube's bulge, percent, 0 to 100 (the post stage's)
+    int corners = 0;             // the tube's corners rounded, percent, 0 to 100 (the post stage's)
     int vignette = 0;            // the corners darkened, percent, 0 to 100
     bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
     Pixels pixels = Pixels::kSharp;

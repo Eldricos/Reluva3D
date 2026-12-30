@@ -21,6 +21,8 @@ layout(set = 3, binding = 0) uniform Post {
                 // z: brightness (a factor on linear light), w: contrast (an exponent about mid-grey)
     vec4 crt;   // x: mask (0-1), y: its type (0 grille, 1 slot, 2 shadow), z: vignette (0-1)
     vec4 dest;  // the picture's place in the window, pixels: x, y, width, height
+    vec4 from;  // the texture's part drawn there, as texture coordinates: x, y, width, height
+    vec4 shape; // x: crt::warp's bulge; y: the corners' radius, window pixels
 };
 
 // sRGB's curve (IEC 61966-2-1), as the picture's values are taken to be.
@@ -82,7 +84,21 @@ vec4 sampleLight(vec2 at, vec2 size, ivec2 isize) {
 void main() {
     ivec2 isize = textureSize(picture, 0);
     vec2 size = vec2(isize);
-    vec2 t = inUv * size;
+    // The tube's shape (common/crt.cpp's warp): where it shows the picture,
+    // and how much of this pixel is inside its rounded corners.
+    vec2 uv = inUv;
+    float inside = 1.0;
+    if (shape.x > 0.0 || shape.y > 0.0) {
+        vec2 p = (gl_FragCoord.xy - dest.xy) / max(dest.zw, vec2(1.0)) * 2.0 - 1.0;
+        p = vec2(p.x * (1.0 + shape.x * p.y * p.y), p.y * (1.0 + shape.x * p.x * p.x));
+        vec2 halfSize = dest.zw * 0.5;
+        float radius = min(shape.y, min(halfSize.x, halfSize.y));
+        vec2 q = abs(p) * halfSize - (halfSize - radius);
+        float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+        inside = clamp(0.5 - d, 0.0, 1.0);
+        uv = from.xy + (clamp(p, -1.0, 1.0) * 0.5 + 0.5) * from.zw;
+    }
+    vec2 t = uv * size;
     // The tube's lines: one a texel's, or two where it's double-scanned.
     float rows = t.y * scale.z;
     // Fewer than two window pixels a line can't show a line's beam;
@@ -129,5 +145,5 @@ void main() {
         value *= 1.0 - crt.z * past * past;
     }
 
-    outColor = vec4(value, alpha) * inColor;
+    outColor = vec4(value * inside, alpha) * inColor;
 }

@@ -152,6 +152,17 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Needs a Vulkan or Metal GPU.",
                      true,
                      {{"0", "None"}, {"25", "A Quarter Pixel"}, {"50", "Half a Pixel"}, {"100", "A Pixel"}}});
+        v.push_back({settings::kCurvature,
+                     "Curvature",
+                     "The picture bulging as a tube's glass did, the mouse following it. Needs a Vulkan or Metal "
+                     "GPU.",
+                     true,
+                     {{"0", "Flat"}, {"25", "Slight"}, {"50", "Medium"}, {"100", "Strong"}}});
+        v.push_back({settings::kCorners,
+                     "Rounded Corners",
+                     "The picture's corners rounded, as a tube's were. Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"0", "Square"}, {"25", "Slight"}, {"50", "Medium"}, {"100", "Round"}}});
         v.push_back({settings::kDoubleScan,
                      "Double Scan",
                      "Each of the picture's lines shown as two of the tube's, as VGA showed its 200-line modes; "

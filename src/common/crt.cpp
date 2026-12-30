@@ -40,6 +40,29 @@ std::array<float, 3> mask(DisplayOptions::Mask type, int x, int y, float strengt
     return out;
 }
 
+float bulge(int curvature) {
+    // At 100 the corners are pushed a quarter out (guessed: a 1990s
+    // television's look).
+    return float(curvature) / 100.0f * 0.25f;
+}
+
+void warp(float bulge, float &x, float &y) {
+    const float wx = x * (1 + bulge * y * y);
+    const float wy = y * (1 + bulge * x * x);
+    x = wx;
+    y = wy;
+}
+
+void unwarp(float bulge, float &x, float &y) {
+    // Fixed-point: a quarter's bulge shrinks the error six times a step.
+    const float tx = x;
+    const float ty = y;
+    for (int i = 0; i < 24; ++i) {
+        x = tx / (1 + bulge * y * y);
+        y = ty / (1 + bulge * x * x);
+    }
+}
+
 bool applyPreset(DisplayOptions &o, const std::string &name) {
     using Mask = DisplayOptions::Mask;
     struct Preset {
@@ -50,13 +73,15 @@ bool applyPreset(DisplayOptions &o, const std::string &name) {
         int vignette;
         int convergence;
         DisplayOptions::DoubleScan doubleScan;
+        int curvature;
+        int corners;
     };
     // Reluva's own picks, to look like each to the eye (docs: guessed).
     static const Preset kPresets[] = {
-        {"pc", Mask::kShadow, 25, 40, 15, 0, DisplayOptions::DoubleScan::kAuto},
-        {"tv", Mask::kSlot, 35, 35, 35, 25, DisplayOptions::DoubleScan::kOff},
-        {"arcade", Mask::kGrille, 40, 60, 20, 10, DisplayOptions::DoubleScan::kOff},
-        {"lcd", Mask::kGrille, 0, 0, 0, 0, DisplayOptions::DoubleScan::kOff},
+        {"pc", Mask::kShadow, 25, 40, 15, 0, DisplayOptions::DoubleScan::kAuto, 10, 10},
+        {"tv", Mask::kSlot, 35, 35, 35, 25, DisplayOptions::DoubleScan::kOff, 40, 30},
+        {"arcade", Mask::kGrille, 40, 60, 20, 10, DisplayOptions::DoubleScan::kOff, 25, 15},
+        {"lcd", Mask::kGrille, 0, 0, 0, 0, DisplayOptions::DoubleScan::kOff, 0, 0},
     };
     for (const Preset &p : kPresets)
         if (name == p.name) {
@@ -66,6 +91,8 @@ bool applyPreset(DisplayOptions &o, const std::string &name) {
             o.vignette = p.vignette;
             o.convergence = p.convergence;
             o.doubleScan = p.doubleScan;
+            o.curvature = p.curvature;
+            o.corners = p.corners;
             return true;
         }
     return false;

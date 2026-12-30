@@ -30,6 +30,18 @@ std::array<float, 3> mask(DisplayOptions::Mask type, int x, int y, float strengt
  * showed its 200-line modes), else 1.
  */
 int linesPerRow(const DisplayOptions &options, int pictureHeight);
+/** The warp's strength for `curvature` (0 to 100). */
+float bulge(int curvature);
+/**
+ * Where the tube shows the picture at a point in the picture's place in
+ * the window, both from -1 to 1 across and down (the place's edges): each
+ * axis pushed out by the square of the other, so the edges' middles stay
+ * and the corners fall outside. Outside -1 to 1 after it, the tube's black.
+ */
+void warp(float bulge, float &x, float &y);
+/** warp's inverse: where in the window a point of the picture shows. */
+void unwarp(float bulge, float &x, float &y);
+
 /**
  * Sets the CRT model's options as a preset has them: "pc" (a PC monitor),
  * "tv", "arcade", or "lcd" (none of the CRT's looks). The rest are kept.

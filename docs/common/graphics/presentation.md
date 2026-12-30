@@ -133,6 +133,8 @@ there is one.
 | `mask_type` | `grille` (the default): an aperture grille's stripes; `slot`: a slot mask's; `shadow`: a shadow mask's dots |
 | `convergence` | 0 to 100: red that percent of a picture pixel right of green, and blue left |
 | `double_scan` | `1`: each picture line as two of the tube's; `auto`: for pictures of 240 lines or fewer; `0` (the default) |
+| `curvature` | 0 to 100: the picture bent as a tube's glass, the corners pushed outside it; the post stage's |
+| `corners` | 0 to 100: the picture's corners rounded, to a fifth of its height across at 100; the post stage's |
 
 The rules both tiers share are in `src/common/crt.h`, and the post
 stage's shader has them again:
@@ -156,17 +158,30 @@ stage's shader has them again:
   200-line modes were shown at 400 on its monitor (IBM's VGA documentation
   *(published)*). The scanlines follow the tube's lines in both tiers, and
   each picture line is still one colour.
+- **Curvature** takes each window pixel's place in the picture's, from
+  -1 to 1 across and down, and pushes each axis out by the square of the
+  other: `x' = x (1 + k y²)`, `y' = y (1 + k x²)`, with k a quarter at
+  100. The middle and the middles of the edges stay where they were;
+  the corners fall outside the tube, and are black. It's a model to the
+  eye, not a tube's optics *(guessed)*. The corners are rounded by their
+  distance from a rounded rectangle, a pixel's edge blended.
+- **The mouse** goes through the same warp: a point where the player
+  sees it is moved to where the tube shows the picture, so a click lands
+  on what's under the pointer. A cursor the system draws for the game
+  goes the other way, by the warp's inverse (found by repeating
+  `x = x' / (1 + k y²)`, `y = y' / (1 + k x²)`, which closes in on it six
+  times each step at the strongest), and is drawn flat there.
 - **The presets** fill the settings in before any set on their own are
   read, at whichever level they're set, so `crt_preset=arcade` with
   `scanlines=10` is the arcade's look with lighter lines. The values are
   Reluva's choice *(guessed)*:
 
-  | Preset | Mask | Strength | Scanlines | Vignette | Convergence | Double scan |
-  |---|---|---|---|---|---|---|
-  | `pc` | shadow | 25 | 40 | 15 | 0 | auto |
-  | `tv` | slot | 35 | 35 | 35 | 25 | off |
-  | `arcade` | grille | 40 | 60 | 20 | 10 | off |
-  | `lcd` | grille | 0 | 0 | 0 | 0 | off |
+  | Preset | Mask | Strength | Scanlines | Vignette | Convergence | Double scan | Curvature | Corners |
+  |---|---|---|---|---|---|---|---|---|
+  | `pc` | shadow | 25 | 40 | 15 | 0 | auto | 10 | 10 |
+  | `tv` | slot | 35 | 35 | 35 | 25 | off | 40 | 30 |
+  | `arcade` | grille | 40 | 60 | 20 | 10 | off | 25 | 15 |
+  | `lcd` | grille | 0 | 0 | 0 | 0 | off | 0 | 0 |
 
 With the post stage there, the mask and vignette are drawn in it, by the
 same rules. Without it, the basic tier tiles the mask's pattern.
@@ -272,9 +287,10 @@ there. A 3D frame rendered larger than the picture is cut alike.
   see-through overlay with its own blend of them, in each *Pixels* mode.
   `common.unit.crt` checks each mask's pattern and that it repeats at its
   period, double scan's choice, and the presets with keys of the player's
-  own winning. `reluva-render-check`'s post case draws each mask, a
-  pixel's convergence, double-scanned lines and the vignette, against the
-  same rules.
+  own winning, and that unwarp undoes warp. `reluva-render-check`'s post
+  case draws each mask, a pixel's convergence, double-scanned lines, the
+  vignette, curvature and rounded corners against the same rules, and
+  maps a mouse point and a cursor through the warp.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

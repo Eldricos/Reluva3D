@@ -84,12 +84,43 @@ SDL_Surface *SdlPresenter::readPicture(SDL_Renderer *renderer) const {
     return out;
 }
 
+void SdlPresenter::bend(SDL_Renderer *renderer, float &x, float &y, bool toTube) const {
+    if (!_post || !SdlPost::wanted(_options) || !SdlPost::warps(_options) || !active())
+        return;
+    const PictureLayout l = layout(renderer);
+    if (l.empty())
+        return;
+    float u = (x - l.dest.x) / l.dest.w * 2 - 1;
+    float v = (y - l.dest.y) / l.dest.h * 2 - 1;
+    if (toTube)
+        crt::warp(crt::bulge(_options.curvature), u, v);
+    else
+        crt::unwarp(crt::bulge(_options.curvature), u, v);
+    x = l.dest.x + (u + 1) / 2 * l.dest.w;
+    y = l.dest.y + (v + 1) / 2 * l.dest.h;
+}
+
 void SdlPresenter::mapEvent(SDL_Renderer *renderer, SDL_Event &event) const {
     if (!active())
         return;
     const PictureLayout l = layout(renderer);
     if (l.empty())
         return;
+    // The point the player sees, on a curved tube, is where it shows.
+    switch (event.type) {
+    case SDL_EVENT_MOUSE_MOTION:
+        bend(renderer, event.motion.x, event.motion.y, true);
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        bend(renderer, event.button.x, event.button.y, true);
+        break;
+    case SDL_EVENT_MOUSE_WHEEL:
+        bend(renderer, event.wheel.mouse_x, event.wheel.mouse_y, true);
+        break;
+    default:
+        break;
+    }
     switch (event.type) {
     case SDL_EVENT_MOUSE_MOTION:
         l.toPicture(event.motion.x, event.motion.y, event.motion.x, event.motion.y);
