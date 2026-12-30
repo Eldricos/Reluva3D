@@ -4,7 +4,8 @@
 // SimAnt's translation (T50): the lines a pack reads from its SHARED
 // database, what fill writes back (the pack's code page, the English too,
 // the speech bubbles' written line ends), what the check tells, and a
-// pack written into a layer with the fonts.
+// pack written into a layer with the fonts, and the program's file names
+// made always to have '_' for a byte past ASCII.
 //
 //   reluva-tests simant.unit.translation
 
@@ -14,6 +15,8 @@
 
 #include "common/bytes.h"
 #include "common/help_translation.h"
+#include "common/ne.h"
+#include "tests/support/ne_writer.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -232,11 +235,43 @@ void testTranslateFiles(const stdfs::path &tmp) {
     CHECK(none.empty() && !stdfs::exists(tmp / "unused") && !translated.codePage);
 }
 
+// A program of three code segments, the third with 1.34's name loop at 3:9b1a.
+Bytes programWithNameLoop(uint8_t signExtend) {
+    test::TestModule m;
+    m.name = "SIMANTW";
+    m.flags = 2;
+    Bytes third(0x9b30, 0xcc);
+    const Bytes loop = {0x8a, 0x04, signExtend, 0x8b, 0xd8, 0x36, 0xf6, 0x87, 0x33, 0xad, 0x07};
+    std::copy(loop.begin(), loop.end(), third.begin() + 0x9b1a);
+    m.segments = {{.data = Bytes(16, 0x90)}, {.data = Bytes(16, 0x90)}, {.data = third}};
+    return test::buildNe(m);
+}
+
+void testNames(const stdfs::path &) {
+    const auto adapter = translationAdapter();
+    const Bytes program = programWithNameLoop(0x98);
+    NeImage image;
+    CHECK(!parseNe(program, image) && image.segments.size() == 3);
+    const size_t cbw = image.segments.size() == 3 ? image.segments[2].offset + 0x9b1c : 0;
+    Bytes out;
+    CHECK(!adapter->fill("simantw.exe", program, {}, out));
+    // Only the cbw is changed, to a nop.
+    CHECK(out.size() == program.size() && cbw < out.size() && out[cbw] == 0x90);
+    if (out.size() == program.size() && cbw < out.size()) {
+        out[cbw] = 0x98;
+        CHECK(out == program);
+    }
+    // Another release's bytes there are left as they are.
+    const Bytes other = programWithNameLoop(0x99);
+    CHECK(!adapter->fill("simantw.exe", other, {}, out) && out == other);
+}
+
 const reluva::test::Suite kSuite("simant.unit.translation", {
                                                                 {"text", testText},
                                                                 {"fill", testFill},
                                                                 {"overlong", testOverlong},
                                                                 {"translate files", testTranslateFiles},
+                                                                {"names", testNames},
                                                             });
 
 } // namespace

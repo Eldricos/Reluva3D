@@ -6,3 +6,5 @@ save saved: 42e4f20a, made up saved: 7fa621c8
 typed save-as-typed: a32138fd
 typed saved-typed: 4f06922e
 typed saved as Z_Q.ANT
+greek: 6b08b9af437962b3 | made up: 2409 lines, in Greek letters
+typed in Greek saved as Z_Q.ANT

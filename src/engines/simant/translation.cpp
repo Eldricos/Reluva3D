@@ -157,6 +157,29 @@ struct ProgramLine {
     std::string english;
 };
 
+// Where the program makes a file name DOS's (3:9b1a): each byte that the C runtime's table (ds:0xad33) calls no
+// letter or digit, and isn't '.', ':' or '\', becomes '_'. It sign-extends the byte first, so one past 0x7F reads
+// the program's data before the table, and is kept or not as that data happens to be when it saves: a typed ж became
+// '_', a typed λ was kept. Without the cbw, AH is still 0 from 3:9af2, and every such byte reads the table's zeros.
+constexpr uint16_t kNameSegment = 3;
+constexpr uint16_t kNameLoop = 0x9b1a;
+constexpr uint8_t kNameLoopBytes[] = {0x8a, 0x04, 0x98, 0x8b, 0xd8, 0x36, 0xf6, 0x87, 0x33, 0xad, 0x07};
+constexpr uint8_t kNoOperation = 0x90;
+
+// The program with every byte past 0x7F in a file name made '_', always; as it was, where this isn't 1.34's loop.
+void namesPastAsciiAsUnderscores(std::vector<uint8_t> &program) {
+    NeImage image;
+    if (parseNe(program, image) || image.segments.size() < kNameSegment)
+        return;
+    const NeImage::Segment &code = image.segments[kNameSegment - 1];
+    const size_t at = size_t(code.offset) + kNameLoop;
+    if (code.offset == 0 || kNameLoop + sizeof(kNameLoopBytes) > code.size ||
+        at + sizeof(kNameLoopBytes) > program.size() ||
+        !std::equal(std::begin(kNameLoopBytes), std::end(kNameLoopBytes), program.begin() + std::ptrdiff_t(at)))
+        return;
+    program[at + 2] = kNoOperation;
+}
+
 std::vector<ProgramLine> programLines(const std::vector<uint8_t> &program) {
     std::vector<ProgramLine> out;
     NeImage image;
@@ -368,6 +391,7 @@ public:
         }
         if (file == kProgramFile) {
             out = bytes;
+            namesPastAsciiAsUnderscores(out);
             size_t count = 0;
             for (const ProgramLine &line : programLines(bytes)) {
                 const auto found = applied.find({kProgramFile, programKey(line.words), ""});

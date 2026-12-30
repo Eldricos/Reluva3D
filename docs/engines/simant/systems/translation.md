@@ -13,9 +13,9 @@ Reluva writes each where the game reads it, so the game shows the pack's
 words with no change to its code.
 
 Not covered: the program saves and opens a file whose name has a letter
-past ASCII with `_` for it; "Click here to continue" and the window titles in
-the `WINGANT` and `MWINNT` window records, whose layout isn't known; and
-words in pictures.
+past ASCII with `_` for it, with a pack always; "Click here to
+continue" and the window titles in the `WINGANT` and `MWINNT` window
+records, whose layout isn't known; and words in pictures.
 
 ## How it works
 
@@ -130,8 +130,8 @@ The real game gives 2,409 lines: 769 in `shared.tsv`, 60 in
   folder put over the profile's layers, so the program reads them in
   place of the release's. A packed record is packed again as literals
   only, which the game's unpacker reads as it reads its own.
-- **The program:** the release's `SIMANTW.EXE` with its words written
-  in place, each cut to the English's bytes and the rest spaces, as the
+- **The program:** the release's `SIMANTW.EXE`, its file names' loop
+  patched (below), with its words written in place, each cut to the English's bytes and the rest spaces, as the
   places after each are other words. A translation that changes the
   `%` the program fills in (`%s` and the like) is shown in English. A
   changed dialog is written at the file's end and its resource entry
@@ -167,10 +167,18 @@ typed. Without one, the keys type as an American keyboard's.
 
 The only place the program takes typed text is the file dialogs' name.
 A letter past ASCII shows there, but the program asks for the file
-with `_` in its place: typed `zéq` saves `Z_Q.ANT` (*seen, not traced*:
-the name the program passes to Windows already has the `_`). The names
-Reluva lists in the dialogs are the pack's code page's; a file whose
-name it can't spell isn't listed.
+with `_` in its place: typed `zéq` saves `Z_Q.ANT`. Its loop at
+`3:9b1a` makes each byte of the name that the C runtime's table
+(`ds:0xad33`) calls neither a letter nor a digit, and isn't `.`, `:` or
+`\`, a `_`. It sign-extends the byte first (`cbw`, `3:9b1c`), so a byte
+past `0x7F` reads the 128 bytes of the program's data before the table,
+and is kept or not as they happen to be when it saves: with the
+program as it is, a typed `ж` saved `Z_Q.ANT` but a typed `λ` saved
+`ZλQ.ANT`. With a pack, the program is written with a `nop` for the
+`cbw`; `AH` is already 0 there (`3:9af2`), so every byte past `0x7F`
+reads the table's upper half, all zeros, and is always a `_`. The
+names Reluva lists in the dialogs are the pack's code page's; a file
+whose name it can't spell isn't listed.
 
 ### What the check tells
 
