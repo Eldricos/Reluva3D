@@ -1,6 +1,6 @@
 # Battleship: Surface Thunder: pictures (`.mgp`) and their compression
 
-> **Status:** decoded · **Code:** `src/engines/surfacethunder/formats/picture.cpp` · **Checked on:** the English 1.0 release: `Pics.mgf`'s 7 `.mgp` and `Maps.mgf`'s 2 `.m2d`, every one read to its last byte and the pictures looked at · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/surfacethunder/formats/picture.cpp` · **Checked on:** the English 1.0 release: `Pics.mgf`'s 7 `.mgp`, `Maps.mgf`'s 2 `.m2d` and the 744 textures in `Objects.mgf`'s models, every one read to its last byte and the pictures looked at · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -13,7 +13,9 @@ RGB555, packed by the game's own compression, which the program calls
 0x44f3d0.
 
 `Maps.mgf`'s two `.m2d` files are lists of the same records; see
-[the `.m2d` files](#the-m2d-files).
+[the `.m2d` files](#the-m2d-files). The models' textures are 8-bit
+records of the same kind, with a palette; see
+[the models' textures](#the-models-textures).
 
 ## Layout
 
@@ -26,9 +28,9 @@ All numbers little-endian.
 | 0x00 | 4 | `lz77` |
 | 0x04 | 4 | Width, in pixels |
 | 0x08 | 4 | Height |
-| 0x0c | 4 | Bytes a pixel: 2 in every file |
-| 0x10 | 4 | Bytes a row: twice the width in every file |
-| 0x14 | 4 | 0x7c1f, magenta, in every file: a colour to leave out *(inferred)* |
+| 0x0c | 4 | Bytes a pixel: 2 in every `.mgp`, 1 in every texture |
+| 0x10 | 4 | Bytes a row: the width times the bytes a pixel in every file |
+| 0x14 | 4 | 0x7c1f, magenta, in every `.mgp`, 0 in every texture: a colour to leave out *(inferred)* |
 | 0x18 | 4 | Flags (below) |
 | 0x1c | 36 | 0 |
 
@@ -38,7 +40,7 @@ The flags the loader looks at:
 |---|---|
 | 0x1 | The rows are stored as they are, not compressed (0x44f5da); no file has it |
 | 0x4 | In every file; not looked at by the loader |
-| 0x8 | A 0x408-byte palette follows the header (0x44f4b4); no file has it |
+| 0x8 | A palette follows the header, in 0x408 bytes (0x44f4b4, 0x44f80d), unless 0x800000 is set too (0x44f7ff): every texture, no `.mgp` |
 | 0x20000 | An alpha plane follows the pixels (0x44f6c7): only `CreditsBackground`, whose alpha is 255 throughout |
 
 ### The pixels
@@ -71,6 +73,17 @@ So a copy reaching past the ring's end reads the start's bytes as they
 were when last mirrored. Both streams start with the ring cleared and
 its place at 0.
 
+### The models' textures
+
+Each textured material of a model ([npf.md](npf.md)) is followed by one
+of these records, read by 0x44f790: 1 byte a pixel, flags 0x1c or
+0x301c, 16 × 16 to 512 × 512. The palette after the header is 0x408
+bytes whatever it uses of them; it's laid out as the sprites' is
+([mgs.md](mgs.md#the-palette)): kind 2, three bytes an entry, the
+number of entries and the first one's index, which the program sizes at
+0x44bd90. The pixels follow, compressed the same way, each an index
+into it. What the flags 0x1000 and 0x2000 say isn't known.
+
 ### The `.m2d` files
 
 `Equator3.m2d` and `Equator45.m2d`, which are byte for byte the same, are
@@ -82,9 +95,10 @@ the program makes of them isn't known.
 ## In Reluva
 
 `parsePicture` (`src/engines/surfacethunder/formats/picture.h`) reads a
-picture, or the next of an `.m2d`'s, and `pictureToImage` gives its
-colours as RGBA. The data viewer's *Pictures* page shows each `.mgp`;
-`.m2d` files have no page.
+picture, the next of an `.m2d`'s or a model's texture, and
+`pictureToImage` gives its colours as RGBA, by its palette at a byte a
+pixel. The data viewer's *Pictures* page shows each `.mgp`, and the
+*Models* page the textures on their models; `.m2d` files have no page.
 
 ```bash
 reluva-tool surfacethunder page <install> pictures <out.png>
@@ -93,13 +107,17 @@ reluva-tool surfacethunder decode <install>
 
 ## Sources and checks
 
-- **Where the facts come from:** the program's loader at 0x44f3d0 and
-  its decompressor at 0x4513a0, 0x451570 and 0x451320; the files'
+- **Where the facts come from:** the program's loaders at 0x44f3d0 and,
+  for the textures, 0x44f790, and its decompressor at 0x4513a0, 0x451570 and 0x451320; the files'
   headers compared.
-- **How it was checked:** every `.mgp` and `.m2d` read to its last byte,
+- **How it was checked:** every `.mgp`, `.m2d` and texture read to its
+  last byte,
   with nothing left over; the pictures drawn by the viewer and looked
   at, the backgrounds as the menus show them; the game-files test's
   `readers` step; the unit test `surfacethunder.unit.picture`.
+- **The textures:** drawn on their models by the viewer and looked at:
+  each sits where it belongs on its model, its colours plausible. They
+  weren't compared with the game's own drawing.
 
 ## Open questions
 

@@ -15,9 +15,11 @@ namespace reluva::surfacethunder {
 namespace {
 
 constexpr size_t kHeader = 0x40;
-constexpr uint32_t kRawRows = 0x1;   // rows stored as they are (0x44f5da)
-constexpr uint32_t kPalette = 0x8;   // a 0x408-byte palette after the header (0x44f4b4)
-constexpr uint32_t kAlpha = 0x20000; // a plane of alpha after the pixels (0x44f6c7)
+constexpr uint32_t kRawRows = 0x1;        // rows stored as they are (0x44f5da)
+constexpr uint32_t kPalette = 0x8;        // a palette after the header (0x44f4b4)
+constexpr uint32_t kNoPalette = 0x800000; // the palette skipped though 0x8 is set (0x44f7ff)
+constexpr size_t kPaletteBlock = 0x408;   // what's kept for it, whatever its kind (0x44f80d)
+constexpr uint32_t kAlpha = 0x20000;      // a plane of alpha after the pixels (0x44f6c7)
 
 /**
  * The game's decompressor (0x4513a0, read through 0x451570): blocks
@@ -116,6 +118,22 @@ private:
 
 } // namespace
 
+Error parsePalette(const uint8_t *p, size_t len, std::array<Color, 256> &out) {
+    out.fill({});
+    if (len < 8)
+        return Error::fail("its palette is cut short");
+    // Its size by its kind (0x44bd90): 2 is the only kind in the files.
+    if ((p[0] & 0xf) != 2)
+        return Error::fail("a palette of kind " + std::to_string(p[0] & 0xf) + ": not a kind seen");
+    const uint16_t count = readLE16(p + 2);
+    const uint16_t first = readLE16(p + 4);
+    if (size_t(first) + count > 256 || 8 + 3 * size_t(count) > len)
+        return Error::fail("its palette runs past its end");
+    for (size_t i = 0; i < count; ++i)
+        out[first + i] = {p[8 + 3 * i], p[9 + 3 * i], p[10 + 3 * i]};
+    return Error::success();
+}
+
 Error parsePicture(const std::vector<uint8_t> &bytes, size_t &at, Picture &out) {
     out = {};
     if (at > bytes.size() || bytes.size() - at < kHeader || std::memcmp(bytes.data() + at, "lz77", 4) != 0)
@@ -127,20 +145,29 @@ Error parsePicture(const std::vector<uint8_t> &bytes, size_t &at, Picture &out) 
     const uint32_t pitch = readLE32(h + 0x10);
     out.colorKey = uint16_t(readLE32(h + 0x14));
     out.flags = readLE32(h + 0x18);
-    if (depth != 2)
-        return Error::fail(std::to_string(depth) + " bytes a pixel: not a kind seen");
-    if (out.flags & kPalette)
-        return Error::fail("a picture with a palette: not a kind seen");
-    if (w == 0 || ht == 0 || w > 4096 || ht > 4096 || pitch < 2 * w || pitch > 8192)
+    const bool palette = (out.flags & kPalette) && !(out.flags & kNoPalette);
+    if ((depth != 1 && depth != 2) || (depth == 1) != palette)
+        return Error::fail(std::to_string(depth) + " bytes a pixel" + (palette ? " with" : " without") +
+                           " a palette: not a kind seen");
+    if (w == 0 || ht == 0 || w > 4096 || ht > 4096 || pitch < depth * w || pitch > 8192)
         return Error::fail(std::to_string(w) + " x " + std::to_string(ht) + ", " + std::to_string(pitch) +
                            " bytes a row: not a picture");
     out.w = int(w);
     out.h = int(ht);
+    out.depth = int(depth);
+    size_t dataAt = at + kHeader;
+    if (palette) {
+        if (bytes.size() - dataAt < kPaletteBlock)
+            return Error::fail("its palette is cut short");
+        if (Error err = parsePalette(bytes.data() + dataAt, kPaletteBlock, out.palette))
+            return err;
+        dataAt += kPaletteBlock;
+    }
 
     std::vector<uint8_t> row(pitch);
     out.pixels.resize(size_t(w) * ht);
-    Lz77 lz(bytes, at + kHeader);
-    size_t rawAt = at + kHeader;
+    Lz77 lz(bytes, dataAt);
+    size_t rawAt = dataAt;
     for (uint32_t y = 0; y < ht; ++y) {
         if (out.flags & kRawRows) {
             if (bytes.size() - rawAt < pitch)
@@ -150,7 +177,7 @@ Error parsePicture(const std::vector<uint8_t> &bytes, size_t &at, Picture &out) 
         } else if (!lz.read(row.data(), pitch))
             return Error::fail("cut short");
         for (uint32_t x = 0; x < w; ++x)
-            out.pixels[size_t(y) * w + x] = readLE16(row.data() + 2 * x);
+            out.pixels[size_t(y) * w + x] = depth == 1 ? row[x] : readLE16(row.data() + 2 * x);
     }
     size_t end = out.flags & kRawRows ? rawAt : lz.at();
     if (out.flags & kAlpha) {
@@ -178,9 +205,16 @@ image::Image pictureToImage(const Picture &pic) {
     for (size_t i = 0; i < pic.pixels.size(); ++i) {
         const uint16_t v = pic.pixels[i];
         uint8_t *p = img.rgba.data() + i * 4;
-        p[0] = uint8_t(((v >> 10) & 31) * 255 / 31);
-        p[1] = uint8_t(((v >> 5) & 31) * 255 / 31);
-        p[2] = uint8_t((v & 31) * 255 / 31);
+        if (pic.depth == 1) {
+            const Color c = pic.palette[v & 0xff];
+            p[0] = c.r;
+            p[1] = c.g;
+            p[2] = c.b;
+        } else {
+            p[0] = uint8_t(((v >> 10) & 31) * 255 / 31);
+            p[1] = uint8_t(((v >> 5) & 31) * 255 / 31);
+            p[2] = uint8_t((v & 31) * 255 / 31);
+        }
         p[3] = pic.alpha.empty() ? 255 : pic.alpha[i];
     }
     return img;

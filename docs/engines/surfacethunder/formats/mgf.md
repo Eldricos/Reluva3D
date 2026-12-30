@@ -24,7 +24,7 @@ and `sluggle.exe`.
 | `English.mgf` | 32 | `.mgText` text: the interface, the credits, 30 missions' ([mgtext.md](mgtext.md)) |
 | `Fonts.MGF` | 32 | `.mgFont` fonts (Impact, Tahoma, Century Gothic, at several sizes) ([mgfont.md](mgfont.md)) |
 | `Maps.mgf` | 70 | `.gmb` maps, `.geo` grids, `.mgTile` terrain, `.m2d` ([mgp.md](mgp.md#the-m2d-files)) |
-| `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) |
+| `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) ([npf.md](npf.md)) |
 | `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller ([mgp.md](mgp.md)) |
 | `Sounds.mgf` | 84 | `.mgSnd` sounds ([mgsnd.md](mgsnd.md)) |
 | `Sprites.mgf` | 75 | `.mgs` sprites ([mgs.md](mgs.md)) |

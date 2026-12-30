@@ -8,6 +8,7 @@
 #include "common/bytes.h"
 #include "common/fs.h"
 #include "devtools/tool.h"
+#include "engines/surfacethunder/formats/model.h"
 #include "engines/surfacethunder/formats/picture.h"
 #include "engines/surfacethunder/formats/sound.h"
 #include "engines/surfacethunder/formats/sprite.h"
@@ -40,6 +41,8 @@ struct Hash {
 std::string describePicture(const st::Picture &pic, Hash &hash) {
     hash.add(pic.pixels.data(), pic.pixels.size() * 2);
     hash.add(pic.alpha.data(), pic.alpha.size());
+    if (pic.depth == 1)
+        hash.add(pic.palette.data(), sizeof(pic.palette));
     return std::to_string(pic.w) + " x " + std::to_string(pic.h) + (pic.alpha.empty() ? "" : ", alpha");
 }
 
@@ -95,6 +98,25 @@ std::string decode(const std::string &name, const std::vector<uint8_t> &bytes, b
         if (!err && at != bytes.size())
             err = Error::fail(std::to_string(bytes.size() - at) + " bytes after its pictures");
         what = std::to_string(count) + " pictures of " + what;
+    } else if (lower.ends_with(".npf")) {
+        // Not checked for an end: Tiki2's has 64 bytes the game never reads.
+        st::Model model;
+        if (!(err = st::parseModel(bytes, model))) {
+            size_t faces = 0;
+            for (const st::Model::Object &obj : model.objects) {
+                faces += obj.faces.size();
+                for (const st::Model::Vertex &v : obj.vertices)
+                    hash.add(&v, sizeof(v));
+                hash.add(obj.uvs.data(), obj.uvs.size() * sizeof(obj.uvs[0]));
+                for (const st::Model::Face &f : obj.faces)
+                    hash.add(&f, sizeof(f));
+            }
+            for (const st::Model::Material &m : model.materials)
+                if (m.textured)
+                    describePicture(m.texture, hash);
+            what = std::to_string(model.objects.size()) + " objects, " + std::to_string(faces) + " faces, " +
+                   std::to_string(model.materials.size()) + " materials";
+        }
     } else if (lower.ends_with(".mgs")) {
         st::Sprite sprite;
         if (!(err = st::parseSprite(bytes, sprite)))

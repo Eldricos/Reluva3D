@@ -3,6 +3,8 @@
 
 #include "engines/surfacethunder/formats/sprite.h"
 
+#include "engines/surfacethunder/formats/picture.h"
+
 #include "common/bytes.h"
 
 #include <string>
@@ -93,29 +95,16 @@ Error readSprite(const uint8_t *base, size_t size, Sprite &out) {
     return Error::success();
 }
 
-/**
- * Reads the palette after a sprite's block (`at`, its length first): a
- * header of 8 bytes, its kind (2, three bytes an entry, in every file), the
- * number of entries and the first one's index, then the entries.
- */
+/** Reads the palette after a sprite's block (`at`), its length first. */
 Error readPalette(const std::vector<uint8_t> &bytes, size_t at, Sprite &out) {
     out.palette.fill({});
     if (bytes.size() - at < 4)
         return Error::fail("its palette is cut short");
     const uint32_t len = readLE32(bytes.data() + at);
     at += 4;
-    if (len < 8 || bytes.size() - at < len)
+    if (bytes.size() - at < len)
         return Error::fail("its palette is cut short");
-    const uint8_t *p = bytes.data() + at;
-    if ((p[0] & 0xf) != 2)
-        return Error::fail("a palette of kind " + std::to_string(p[0] & 0xf) + ": not a kind seen");
-    const uint16_t count = readLE16(p + 2);
-    const uint16_t first = readLE16(p + 4);
-    if (size_t(first) + count > 256 || 8 + 3 * size_t(count) > len)
-        return Error::fail("its palette runs past its end");
-    for (size_t i = 0; i < count; ++i)
-        out.palette[first + i] = {p[8 + 3 * i], p[9 + 3 * i], p[10 + 3 * i]};
-    return Error::success();
+    return parsePalette(bytes.data() + at, len, out.palette);
 }
 
 } // namespace

@@ -10,6 +10,7 @@
 #include "common/bytes.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -92,6 +93,34 @@ void testRingEnd() {
     CHECK(pic.pixels[2 * 4096 + 2] == 0xbbaa && pic.pixels[2 * 4096 + 3] == 0);
 }
 
+// A texture's kind: a byte a pixel into the palette after the header,
+// whose 0x408 bytes are kept whatever it uses of them.
+void testPalette() {
+    std::vector<uint8_t> file = makeHeader(3, 1, 4, 0xc);
+    writeLE32(file.data() + 0x0c, 1);
+    std::vector<uint8_t> palette(0x408, 0xee);
+    palette[0] = 2;
+    writeLE16(palette.data() + 2, 2); // 2 entries
+    writeLE16(palette.data() + 4, 1); // from index 1
+    const std::vector<uint8_t> entries = {10, 20, 30, 40, 50, 60};
+    std::copy(entries.begin(), entries.end(), palette.begin() + 8);
+    add(file, palette);
+    add(file, {0xc4, 1, 2, 0, 9});
+    Picture pic;
+    CHECK(!parsePicture(file, pic));
+    CHECK(pic.depth == 1 && pic.pixels == std::vector<uint16_t>({1, 2, 0}));
+    const image::Image img = pictureToImage(pic);
+    CHECK(img.pixel(0, 0)[0] == 10 && img.pixel(0, 0)[2] == 30 && img.pixel(1, 0)[1] == 50);
+    CHECK(img.pixel(2, 0)[0] == 0 && img.pixel(2, 0)[3] == 255);
+
+    std::vector<uint8_t> kind = file;
+    kind[0x40] = 1;
+    CHECK(parsePicture(kind, pic));
+    std::vector<uint8_t> past = file;
+    writeLE16(past.data() + 0x40 + 4, 255);
+    CHECK(parsePicture(past, pic));
+}
+
 // Not lz77, a kind not seen, cut short: refused.
 void testDamaged() {
     Picture pic;
@@ -121,5 +150,6 @@ static const reluva::test::Suite
                {"blocks", [](const std::filesystem::path &) { testBlocks(); }},
                {"pitch, alpha, raw", [](const std::filesystem::path &) { testPitchAlphaRaw(); }},
                {"ring end", [](const std::filesystem::path &) { testRingEnd(); }},
+               {"palette", [](const std::filesystem::path &) { testPalette(); }},
                {"damaged", [](const std::filesystem::path &) { testDamaged(); }},
            });
