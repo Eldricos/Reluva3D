@@ -37,6 +37,13 @@ bool readProject(const std::filesystem::path &dir, Project &out) {
     return file && readText(*file, text, 1u << 20) && isProjectText(text) && !parseProject(text, out);
 }
 
+// Whether the game lets its level editor be opened: not when its game.ini says editor=0. One that can't be read
+// leaves it open, for the game's own error to be shown.
+bool editorAllowed(const std::filesystem::path &dir) {
+    Project project;
+    return !readProject(dir, project) || project.editor;
+}
+
 /** The game running, and its level editor, one after the other as the player asks. */
 class PlatformerEngine : public Engine {
 public:
@@ -61,6 +68,9 @@ public:
         const auto setting = _target.settings.find(kStartIn);
         bool editing = setting != _target.settings.end() && setting->second == "editor" && _target.resumeSave.empty();
         for (;;) {
+            // Read afresh each time: the editor's Game panel can change it.
+            if (editing && !editorAllowed(_target.path))
+                editing = false;
             if (editing) {
                 Editor editor(_sys, _target, audioOut ? &mixer : nullptr, music);
                 if (Error err = editor.open())
@@ -148,7 +158,10 @@ public:
         return {{"readme.txt", "Readme", ""}, {"story.txt", "Story", ""}};
     }
 
-    std::vector<GameOption> options(const std::string &, const std::filesystem::path &) const override {
+    std::vector<GameOption> options(const std::string &, const std::filesystem::path &dir) const override {
+        // A game released without its editor offers no way into it.
+        if (!dir.empty() && !editorAllowed(dir))
+            return {};
         GameOption start;
         start.key = kStartIn;
         start.label = "Start In";

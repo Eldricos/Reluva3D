@@ -38,7 +38,7 @@ a game.ini it writes new has no comment but its own first line.
 | `goal_count` | Goal items that win the game, up to 1000: a level left by its exit with all of them collected wins it; 0: the levels win it | 0 |
 | `goal_name` | What the goal items are called in the status window | goal items |
 | `title_music`, `map_music` | Files in `music/` for the title screen and the world map: MIDI, a tracker module or a recording ([sound.md](../systems/sound.md#music)) | None |
-| `editor` | `0` keeps the Level Editor out of the main menu | `1` |
+| `editor` | `0` keeps the Level Editor out of the game: out of the main menu, and the launcher offers no Start In, nor opens it for a Start In kept from before | `1` |
 | `time_bonus` | Points at a level's exit for each second left of its `par` ([lvl.md](lvl.md#level)), up to 10000 | 10 |
 | `secret_bonus` | Points at a level's exit for each secret area found in it, up to 1000000 | 1000 |
 | `items_bonus` | Points at a level's exit for every item in it collected, up to 1000000; 0 for none | 0 |

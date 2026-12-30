@@ -8,7 +8,9 @@ The editor makes and changes a game's levels and world maps, its
 game.ini, what its tiles do and the groups they're painted in, the
 pictures of its tiles and sprite frames, and tries any level at once. It opens
 from the main menu's Level Editor, or from the launcher with the game's
-option Start In: Level Editor, in a 640 x 400 window: a toolbar along the
+option Start In: Level Editor (neither, for a game whose game.ini says
+`editor=0`: the launcher offers no Start In, and one chosen before starts
+the game at its title), in a 640 x 400 window: a toolbar along the
 top, the level on the left, a panel on the right, and a status line.
 
 ## How it works

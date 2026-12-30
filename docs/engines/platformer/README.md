@@ -94,7 +94,9 @@ step by step, from an empty folder to one to share.
   writes the sample game into a new folder (`--empty` for a game.ini and
   one level only, which wins the game). Add the folder to Reluva's library as any game's.
 - **The editor:** the main menu's Level Editor, or the launcher's game
-  option Start In: Level Editor. F1 in the editor lists its keys.
+  option Start In: Level Editor. F1 in the editor lists its keys. A game
+  whose game.ini says `editor=0` has neither: the main menu has no Level
+  Editor, and the launcher no Start In.
 - **Widescreen:** the engine's setting Screen Shape, for all its games or
   one: Widescreen 356x200 (16:9), a picture that shows more of each
   level ([front-end.md](systems/front-end.md#screen-shape)).

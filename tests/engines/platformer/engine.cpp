@@ -1427,6 +1427,25 @@ void testInstruments(const std::filesystem::path &tmp) {
     }
 }
 
+// Start In: Level Editor, kept from before game.ini said editor=0, starts the game at its title, not the editor.
+void testNoEditor(const std::filesystem::path &tmp) {
+    GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    target.settings["start_in"] = "editor";
+    const auto titles = [&] {
+        PlayingSystem sys;
+        Script(sys).wait(300).quit();
+        CHECK(!findEngine("platformer")->create(sys, target)->run());
+        return sys.titles;
+    };
+    CHECK((titles() == std::vector<std::string>{"Test Game - Level Editor"}));
+    Project project;
+    project.title = "Test Game";
+    project.start = "one.lvl";
+    project.editor = false;
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    CHECK((titles() == std::vector<std::string>{"Test Game"}));
+}
+
 // A new game's lives and shots are its difficulty's: game.ini's, and Easy's extra by default.
 void testSkillLives(const std::filesystem::path &tmp) {
     const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
@@ -1876,6 +1895,7 @@ static const reluva::test::Suite
                {"empty name", [](const std::filesystem::path &tmp) { testEmptyName(tmp); }},
                {"score name", [](const std::filesystem::path &tmp) { testScoreName(tmp); }},
                {"music instruments", [](const std::filesystem::path &tmp) { testInstruments(tmp); }},
+               {"no editor", [](const std::filesystem::path &tmp) { testNoEditor(tmp); }},
                {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
                {"volume options", [](const std::filesystem::path &tmp) { testVolumeOptions(tmp); }},
                {"game speed", [](const std::filesystem::path &tmp) { testGameSpeed(tmp); }},

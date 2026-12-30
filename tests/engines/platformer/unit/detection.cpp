@@ -107,6 +107,20 @@ void testCapabilities() {
           engineOptions[1].choices[1].first == kWideScreenShape);
 }
 
+// A game whose game.ini says editor=0 offers no Start In: the launcher has no way into its editor.
+void testNoEditorOption(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp, "Shut", true));
+    const auto open = engine().options("platformer", tmp);
+    CHECK(open.size() == 1 && open[0].key == "start_in");
+    std::string text;
+    CHECK(readText(tmp / kProjectFile, text));
+    Project project;
+    CHECK(!parseProject(text, project));
+    project.editor = false;
+    CHECK(!writeText(tmp / kProjectFile, writeProject(project)));
+    CHECK(engine().options("platformer", tmp).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -117,4 +131,5 @@ static const reluva::test::Suite
                {"found", [](const std::filesystem::path &tmp) { testFound(tmp); }},
                {"saved games", [](const std::filesystem::path &tmp) { testSavedGames(tmp); }},
                {"capabilities", [](const std::filesystem::path &) { testCapabilities(); }},
+               {"no editor option", [](const std::filesystem::path &tmp) { testNoEditorOption(tmp); }},
            });
