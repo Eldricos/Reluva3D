@@ -78,6 +78,8 @@ std::vector<std::unique_ptr<Page>> makePages(const ViewerData &data);
 /** Each kind's page. */
 ///@{
 std::unique_ptr<Page> makeTextPage(const ViewerData &data);
+std::unique_ptr<Page> makeSoundPage(const ViewerData &data);
+std::unique_ptr<Page> makeMusicPage(const ViewerData &data);
 ///@}
 
 /** Fills a rectangle of an RGBA32 surface, clipped to it. */

@@ -26,11 +26,11 @@ and `sluggle.exe`.
 | `Maps.mgf` | 70 | `.gmb` maps, `.geo` grids, `.mgTile` terrain, `.m2d` |
 | `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) |
 | `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller |
-| `Sounds.mgf` | 84 | `.mgSnd` sounds |
+| `Sounds.mgf` | 84 | `.mgSnd` sounds ([mgsnd.md](mgsnd.md)) |
 | `Sprites.mgf` | 75 | `.mgs` sprites |
 | `ai.mgf` | 381 | `.gle` and `.slg` state machines |
 | `MOVIES.MGF` | 6 | Bink movies (`.bik`) |
-| `MUSIC.MGF` | 12 | `.mgMusic` music |
+| `MUSIC.MGF` | 12 | `.mgMusic` music ([mgsnd.md](mgsnd.md)) |
 
 ## Layout
 
