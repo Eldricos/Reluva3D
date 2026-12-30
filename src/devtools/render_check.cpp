@@ -712,6 +712,7 @@ struct PostTarget {
     SDL_Renderer *renderer = SDL_CreateGPURenderer(nullptr, nullptr);
     SDL_Texture *target = nullptr;
     std::unique_ptr<SdlPost> post;
+    mutable std::vector<std::array<int, 3>> colours; // the last draw's, each pixel's
     PostTarget() {
         if (!renderer)
             return;
@@ -729,7 +730,7 @@ struct PostTarget {
     }
     // `greys` is the picture, w x h; drawn `scaleX` x `scaleY` times its size.
     std::vector<int> draw(const std::vector<uint8_t> &greys, int w, int h, float scaleX, float scaleY,
-                          const DisplayOptions &options, int &outW) const {
+                          const DisplayOptions &options, int &outW, int linesPerRow = 1) const {
         SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
         std::vector<uint8_t> rgba;
         for (uint8_t g : greys)
@@ -740,11 +741,12 @@ struct PostTarget {
         SDL_RenderClear(renderer);
         const SDL_FRect source{0, 0, float(w), float(h)};
         const SDL_FRect dest{0, 0, float(w) * scaleX, float(h) * scaleY};
-        post->draw(renderer, t, source, dest, options);
+        post->draw(renderer, t, source, dest, options, {1, linesPerRow});
         SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(t);
         std::vector<int> reds;
+        colours.clear();
         outW = s ? s->w : 0;
         for (int y = 0; s && y < s->h; ++y)
             for (int x = 0; x < s->w; ++x) {
@@ -754,6 +756,7 @@ struct PostTarget {
                 uint8_t a = 0;
                 SDL_ReadSurfacePixel(s, x, y, &r, &g, &b, &a);
                 reds.push_back(r);
+                colours.push_back({r, g, b});
             }
         SDL_DestroySurface(s);
         return reds;
@@ -828,6 +831,63 @@ bool checkPost() {
     o.shaderScaling = false;
     px = t.draw({0, 255}, 2, 1, 4, 4, o, w);
     near("value blend", px[size_t(w + 3)], 96, 2);
+    // The CRT model (common/crt.h): each mask at full strength on white,
+    // by the window's pixels.
+    auto colour = [&](const char *what, int x, int y, std::array<int, 3> want) {
+        const std::array<int, 3> got = t.colours[size_t(y * w + x)];
+        for (int c = 0; c < 3; ++c)
+            if (std::abs(got[size_t(c)] - want[size_t(c)]) > 1) {
+                std::printf("  post %s at %d,%d: %d,%d,%d\n", what, x, y, got[0], got[1], got[2]);
+                ok = false;
+                return;
+            }
+    };
+    DisplayOptions c;
+    c.pixels = DisplayOptions::Pixels::kNearest;
+    c.mask = 100;
+    t.draw({255, 255, 255, 255}, 2, 2, 8, 8, c, w);
+    colour("grille", 0, 0, {255, 0, 0});
+    colour("grille", 1, 5, {0, 255, 0});
+    colour("grille", 5, 2, {0, 0, 255});
+    c.maskType = DisplayOptions::Mask::kSlot;
+    t.draw({255, 255, 255, 255}, 2, 2, 8, 8, c, w);
+    colour("slot", 0, 0, {255, 0, 0});
+    colour("slot", 1, 3, {0, 0, 0});
+    colour("slot", 4, 3, {0, 255, 0});
+    colour("slot", 4, 1, {0, 0, 0});
+    c.maskType = DisplayOptions::Mask::kShadow;
+    t.draw({255, 255, 255, 255}, 2, 2, 8, 8, c, w);
+    colour("shadow", 0, 0, {255, 0, 0});
+    colour("shadow", 0, 1, {0, 255, 0});
+    colour("shadow", 2, 1, {255, 0, 0});
+    // Convergence of a whole pixel: one white pixel's red lands a pixel
+    // right, its blue a pixel left, its green where it was.
+    c.mask = 0;
+    c.convergence = 100;
+    t.draw({0, 255, 0, 0}, 4, 1, 8, 8, c, w);
+    colour("convergence", 4, 4, {0, 0, 255});
+    colour("convergence", 12, 4, {0, 255, 0});
+    colour("convergence", 20, 4, {255, 0, 0});
+    // Double-scanned: two beams a line, so the line's middle is between two.
+    c.convergence = 0;
+    c.scanlines = 100;
+    px = t.draw({255, 255}, 1, 2, 8, 8, c, w, 2);
+    if (!(px[size_t(2 * w)] > px[size_t(4 * w)] + 40 && px[size_t(6 * w)] > px[size_t(4 * w)] + 40)) {
+        std::printf("  post double scan: %d, %d, %d\n", px[size_t(2 * w)], px[size_t(4 * w)], px[size_t(6 * w)]);
+        ok = false;
+    }
+    // The vignette: the middle as it was, the corners dark.
+    c.scanlines = 0;
+    c.vignette = 100;
+    px = t.draw({255, 255}, 2, 1, 32, 32, c, w);
+    // As the basic tier has it: (0.5, 0.5) of 64x32 is 0.958 of the way past.
+    near("vignette middle", px[size_t(16 * w + 32)], 255, 1);
+    {
+        const double u = 0.5 / 32 - 1;
+        const double v = 0.5 / 16 - 1;
+        const double past = std::clamp((std::sqrt(u * u + v * v) - 0.6) / (1.41421356 - 0.6), 0.0, 1.0);
+        near("vignette corner", px[0], int(std::floor(255 * (1 - past * past) + 0.5)), 2);
+    }
     std::printf("post: %s\n", ok ? "ok" : "failed");
     return ok;
 }

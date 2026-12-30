@@ -48,19 +48,26 @@ SdlPost::~SdlPost() {
 }
 
 bool SdlPost::wanted(const DisplayOptions &options) {
-    return options.shaderScaling || options.scanlines > 0 || options.brightness != 100 || options.contrast != 100;
+    return options.shaderScaling || options.scanlines > 0 || options.brightness != 100 || options.contrast != 100 ||
+           options.mask > 0 || options.vignette > 0 || options.convergence > 0;
 }
 
-SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, float scaleX, float scaleY) {
+SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRect &source, const SDL_FRect &dest,
+                                    const Picture &picture) {
+    const float scaleX = source.w > 0 ? dest.w / source.w : 1;
+    const float scaleY = source.h > 0 ? dest.h / source.h : 1;
+    const float texels = picture.texelsPerPixel > 0 ? picture.texelsPerPixel : 1;
     using Pixels = DisplayOptions::Pixels;
     // The stage stands in for SDL's sharp and for Prescaled, so does them
     // by area; Smoothed is in linear light only when asked, else the
     // sampler's.
     const bool sharp = options.pixels == Pixels::kSharp || options.pixels == Pixels::kPrescaled;
     const float scaling = sharp ? 1.0f : options.pixels == Pixels::kSmooth && options.shaderScaling ? 2.0f : 0.0f;
-    return {{scaleX, scaleY, 0, 0},
+    return {{scaleX, scaleY, float(picture.linesPerRow) / texels, float(options.convergence) / 100.0f * texels},
             {scaling, float(options.scanlines) / 100.0f, float(options.brightness) / 100.0f,
-             float(options.contrast) / 100.0f}};
+             float(options.contrast) / 100.0f},
+            {float(options.mask) / 100.0f, float(int(options.maskType)), float(options.vignette) / 100.0f, 0},
+            {dest.x, dest.y, dest.w, dest.h}};
 }
 
 SDL_ScaleMode SdlPost::sampling(const DisplayOptions &options) {
@@ -68,8 +75,8 @@ SDL_ScaleMode SdlPost::sampling(const DisplayOptions &options) {
 }
 
 void SdlPost::draw(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
-                   const DisplayOptions &options) {
-    const Uniforms u = uniforms(options, source.w > 0 ? dest.w / source.w : 1, source.h > 0 ? dest.h / source.h : 1);
+                   const DisplayOptions &options, const Picture &picture) {
+    const Uniforms u = uniforms(options, source, dest, picture);
     SDL_SetGPURenderStateFragmentUniforms(_state, 0, &u, sizeof(u));
     // A draw keeps the scale mode it was queued with, so it can go back.
     SDL_ScaleMode previous = SDL_SCALEMODE_LINEAR;

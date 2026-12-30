@@ -3,6 +3,8 @@
 
 #include "backends/platform/sdl3/sdl_presenter.h"
 
+#include "common/crt.h"
+
 #include <algorithm>
 
 namespace reluva {
@@ -40,13 +42,16 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
     // own scanlines.
     const bool post = _post && SdlPost::wanted(_options);
     if (post)
-        _post->draw(renderer, texture, source, dest, _options);
+        _post->draw(renderer, texture, source, dest, _options, {byY, crt::linesPerRow(_options, _height)});
     else if (_basic && _options.pixels == DisplayOptions::Pixels::kPrescaled)
         _basic->drawPrescaled(texture, source, dest);
     else
         SDL_RenderTexture(renderer, texture, &source, &dest);
-    if (_basic)
-        _basic->drawOver(dest, float(l.source.y), float(l.source.h), _options, !_post);
+    // The stage draws what's blended over the picture itself.
+    if (_basic && !post) {
+        const float lines = float(crt::linesPerRow(_options, _height));
+        _basic->drawOver(dest, float(l.source.y) * lines, float(l.source.h) * lines, _options);
+    }
 }
 
 SDL_Surface *SdlPresenter::readPicture(SDL_Renderer *renderer) const {

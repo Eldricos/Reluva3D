@@ -3,6 +3,8 @@
 
 #include "backends/platform/sdl3/sdl_basic_look.h"
 
+#include "common/crt.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -73,10 +75,9 @@ void SdlBasicLook::drawPrescaled(SDL_Texture *texture, const SDL_FRect &source, 
     SDL_RenderTexture(_renderer, target, nullptr, &dest);
 }
 
-void SdlBasicLook::drawOver(const SDL_FRect &dest, float firstRow, float rows, const DisplayOptions &options,
-                            bool scanlines) {
+void SdlBasicLook::drawOver(const SDL_FRect &dest, float firstRow, float rows, const DisplayOptions &options) {
     // Fewer than two window pixels a line can't show a gap between them.
-    if (scanlines && options.scanlines > 0 && rows > 0 && dest.h / rows >= 2) {
+    if (options.scanlines > 0 && rows > 0 && dest.h / rows >= 2) {
         // Each line two texels, lit then dark, so a line's upper half is
         // lit and its lower half its gap.
         const int dark = 100 - options.scanlines;
@@ -102,15 +103,22 @@ void SdlBasicLook::drawOver(const SDL_FRect &dest, float firstRow, float rows, c
                 done += n;
             }
     }
-    if (options.mask > 0 && texture(_mask, 3, 1, SDL_TEXTUREACCESS_STATIC)) {
-        if (_maskShade != options.mask) {
-            // Each stripe lets its own colour through, the others by 1 - mask.
-            const uint8_t o = shade(1 - options.mask / 100.0);
-            const std::array<uint8_t, 12> rgba{255, o, o, 255, o, 255, o, 255, o, o, 255, 255};
-            SDL_UpdateTexture(_mask, nullptr, rgba.data(), 12);
+    int maskW = 3;
+    int maskH = 1;
+    crt::maskPeriod(options.maskType, maskW, maskH);
+    if (options.mask > 0 && texture(_mask, maskW, maskH, SDL_TEXTUREACCESS_STATIC)) {
+        const int shadeKey = options.mask * 4 + int(options.maskType);
+        if (_maskShade != shadeKey) {
+            std::vector<uint8_t> rgba;
+            for (int y = 0; y < maskH; ++y)
+                for (int x = 0; x < maskW; ++x) {
+                    const std::array<float, 3> tint = crt::mask(options.maskType, x, y, float(options.mask) / 100.0f);
+                    rgba.insert(rgba.end(), {shade(tint[0]), shade(tint[1]), shade(tint[2]), 255});
+                }
+            SDL_UpdateTexture(_mask, nullptr, rgba.data(), maskW * 4);
             SDL_SetTextureBlendMode(_mask, SDL_BLENDMODE_MOD);
             SDL_SetTextureScaleMode(_mask, SDL_SCALEMODE_NEAREST);
-            _maskShade = options.mask;
+            _maskShade = shadeKey;
         }
         SDL_RenderTextureTiled(_renderer, _mask, nullptr, 1, &dest);
     }

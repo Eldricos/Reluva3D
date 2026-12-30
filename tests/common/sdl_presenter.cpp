@@ -161,7 +161,9 @@ void testPost() {
     DisplayOptions o;
     CHECK(!SdlPost::wanted(o));
     for (auto set : {+[](DisplayOptions &d) { d.shaderScaling = true; }, +[](DisplayOptions &d) { d.scanlines = 1; },
-                     +[](DisplayOptions &d) { d.brightness = 120; }, +[](DisplayOptions &d) { d.contrast = 90; }}) {
+                     +[](DisplayOptions &d) { d.mask = 1; }, +[](DisplayOptions &d) { d.vignette = 1; },
+                     +[](DisplayOptions &d) { d.convergence = 1; }, +[](DisplayOptions &d) { d.brightness = 120; },
+                     +[](DisplayOptions &d) { d.contrast = 90; }}) {
         DisplayOptions d;
         set(d);
         CHECK(SdlPost::wanted(d));
@@ -169,17 +171,24 @@ void testPost() {
     o.scanlines = 50;
     o.brightness = 150;
     o.contrast = 80;
-    SdlPost::Uniforms u = SdlPost::uniforms(o, 3, 2.5f);
+    o.mask = 40;
+    o.maskType = DisplayOptions::Mask::kShadow;
+    o.vignette = 20;
+    o.convergence = 50;
+    // A 3D frame at twice the picture's size, double-scanned.
+    SdlPost::Uniforms u = SdlPost::uniforms(o, {0, 0, 640, 400}, {10, 20, 1920, 1000}, {2, 2});
     CHECK(u.scale[0] == 3 && u.scale[1] == 2.5f && u.look[0] == 1 && u.look[1] == 0.5f);
-    CHECK(u.look[2] == 1.5f && u.look[3] == 0.8f);
+    CHECK(u.look[2] == 1.5f && u.look[3] == 0.8f && u.scale[2] == 1 && u.scale[3] == 1);
+    CHECK(u.crt[0] == 0.4f && u.crt[1] == 2 && u.crt[2] == 0.2f && u.dest[0] == 10 && u.dest[3] == 1000);
+    const auto plain = [](const DisplayOptions &d) { return SdlPost::uniforms(d, {0, 0, 1, 1}, {0, 0, 1, 1}, {}); };
     CHECK(SdlPost::sampling(o) == SDL_SCALEMODE_LINEAR);
     // Smoothed in linear light only when asked; Nearest by the nearest sampler.
     o.pixels = DisplayOptions::Pixels::kSmooth;
-    CHECK(SdlPost::uniforms(o, 1, 1).look[0] == 0);
+    CHECK(plain(o).look[0] == 0);
     o.shaderScaling = true;
-    CHECK(SdlPost::uniforms(o, 1, 1).look[0] == 2);
+    CHECK(plain(o).look[0] == 2);
     o.pixels = DisplayOptions::Pixels::kNearest;
-    CHECK(SdlPost::uniforms(o, 1, 1).look[0] == 0 && SdlPost::sampling(o) == SDL_SCALEMODE_NEAREST);
+    CHECK(plain(o).look[0] == 0 && SdlPost::sampling(o) == SDL_SCALEMODE_NEAREST);
     // With no stage (this renderer can't take one), the picture as it is.
     Target t;
     SdlPresenter p;
@@ -253,7 +262,7 @@ void testBasicLook() {
     clear();
     const SDL_FRect small{0, 0, 4, 3};
     SDL_RenderTexture(t.renderer, white, nullptr, &small);
-    basic.drawOver({0, 0, 4, 3}, 0, 2, o, true);
+    basic.drawOver({0, 0, 4, 3}, 0, 2, o);
     SDL_FlushRenderer(t.renderer);
     CHECK(rgb(1, 1)[0] == 255 && rgb(1, 2)[0] == 255);
     // The mask's stripes, a window pixel each, from the picture's left.

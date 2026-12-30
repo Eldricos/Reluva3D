@@ -129,12 +129,35 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Metal GPU.",
                      true,
                      {{"75", "75%"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}}});
+        v.push_back({settings::kCrtPreset,
+                     "CRT Preset",
+                     "A tube's look to start from: its mask, scanlines, vignette and convergence. Any of them set "
+                     "below wins over it.",
+                     true,
+                     {{"", "None"}, {"pc", "PC Monitor"}, {"tv", "Television"}, {"arcade", "Arcade"}, {"lcd", "LCD"}}});
         v.push_back({settings::kMask,
                      "Mask",
-                     "Red, green and blue stripes a window pixel wide over the picture, as a tube's aperture grille; "
-                     "it darkens the picture.",
+                     "A tube's red, green and blue phosphors over the picture, by the window's pixels; it darkens "
+                     "the picture.",
                      true,
                      {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"75", "Strong"}}});
+        v.push_back({settings::kMaskType,
+                     "Mask Type",
+                     "An aperture grille's stripes, a slot mask's stripes broken into slots, or a shadow mask's dots.",
+                     true,
+                     {{"grille", "Aperture Grille"}, {"slot", "Slot Mask"}, {"shadow", "Shadow Mask"}}});
+        v.push_back({settings::kConvergence,
+                     "Convergence",
+                     "Red and blue landing either side of green, as a tube's three beams did when not quite aligned. "
+                     "Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"0", "None"}, {"25", "A Quarter Pixel"}, {"50", "Half a Pixel"}, {"100", "A Pixel"}}});
+        v.push_back({settings::kDoubleScan,
+                     "Double Scan",
+                     "Each of the picture's lines shown as two of the tube's, as VGA showed its 200-line modes; "
+                     "Auto does it for pictures of 240 lines or fewer.",
+                     true,
+                     {{"0", "Off"}, {"auto", "Auto"}, {"1", "On"}}});
         v.push_back({settings::kVignette,
                      "Vignette",
                      "The picture's corners darkened, as a tube's were.",

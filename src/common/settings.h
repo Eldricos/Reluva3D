@@ -247,6 +247,12 @@ constexpr const char *kContrast = "contrast";     // "100" (default), "50" to "2
 constexpr const char *kPixels = "pixels";         // "sharp" (default), "nearest", "smooth", "prescaled"
 constexpr const char *kMask = "mask";             // "0" (default) to "100": percent
 constexpr const char *kVignette = "vignette";     // "0" (default) to "100": percent
+// A CRT preset (crt.h): "pc", "tv", "arcade" or "lcd"; the keys below and
+// the ones above it name win over it.
+constexpr const char *kCrtPreset = "crt_preset";
+constexpr const char *kMaskType = "mask_type";      // "grille" (default), "slot", "shadow"
+constexpr const char *kConvergence = "convergence"; // "0" (default) to "100": percent of a pixel
+constexpr const char *kDoubleScan = "double_scan";  // "0" (default), "1", "auto": 240 lines or fewer
 constexpr const char *kScreenshotSource =
     "screenshot_source"; // "shown" (default): the window; "game": the game's picture
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.

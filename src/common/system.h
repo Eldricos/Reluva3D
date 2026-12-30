@@ -70,7 +70,18 @@ struct DisplayOptions {
     int brightness = 100;       // percent of the light, 50 to 200
     int contrast = 100;         // percent, 50 to 200
     // The basic tier's, drawn over the picture by blending, on any renderer.
-    int mask = 0;                // an aperture grille's stripes, percent, 0 to 100
+    int mask = 0; // a tube's mask, percent, 0 to 100
+    /** A tube's mask (common/crt.h). */
+    enum class Mask {
+        kGrille, ///< an aperture grille's stripes
+        kSlot,   ///< a slot mask's stripes, broken into slots
+        kShadow  ///< a shadow mask's dots in triads
+    };
+    Mask maskType = Mask::kGrille;
+    int convergence = 0; // red and blue a percent of a picture pixel either side of green, 0 to 100
+    /** Whether a picture line shows as two of the tube's (VGA's 200-line modes). */
+    enum class DoubleScan { kOff, kOn, kAuto };
+    DoubleScan doubleScan = DoubleScan::kOff;
     int vignette = 0;            // the corners darkened, percent, 0 to 100
     bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
     Pixels pixels = Pixels::kSharp;

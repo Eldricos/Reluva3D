@@ -306,13 +306,17 @@ changes. The settings every engine has:
 | Scanlines | none, light, medium, strong, full; with a Vulkan or Metal GPU, each line's beam wider where it's brighter | none |
 | Brightness | 75% to 200%, worked out on the light | 100% |
 | Contrast | 75% to 150%, about middle grey, black kept black | 100% |
-| Mask | none, light, medium, strong: an aperture grille's stripes | none |
+| CRT preset | none, PC monitor, television, arcade, LCD: the settings below to start from | none |
+| Mask | none, light, medium, strong | none |
+| Mask type | aperture grille, slot mask, shadow mask | aperture grille |
+| Convergence | none to a pixel: red and blue either side of green | none |
+| Double scan | off, auto (240 lines or fewer), on: each line shown as two of the tube's | off |
 | Vignette | none, light, medium, strong: the corners darkened | none |
 | Vertical sync | on, off | on |
 | Master volume | 0% to 200% | 100% |
 
-Pixels On the GPU, Brightness and Contrast need a Vulkan or Metal GPU;
-without one they do nothing.
+Pixels On the GPU, Brightness, Contrast and Convergence need a Vulkan or
+Metal GPU; without one they do nothing.
 
 They're stored in `reluva.ini`: every game's in `[reluva]`, an engine's in
 `[engine:<engine>]`, a game's in its own section. An older Reluva's

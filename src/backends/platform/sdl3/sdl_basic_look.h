@@ -32,11 +32,12 @@ public:
      */
     void drawPrescaled(SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest);
     /**
-     * Modulates the options' scanlines (if `scanlines`), mask and vignette
-     * over the picture at `dest`, which shows `rows` of its lines from
-     * `firstRow` (the picture's own, however large its texture).
+     * Modulates the options' scanlines, mask and vignette over the picture
+     * at `dest`, which shows `rows` of the tube's lines from `firstRow`
+     * (the picture's own, two each where it's double-scanned, however large
+     * its texture).
      */
-    void drawOver(const SDL_FRect &dest, float firstRow, float rows, const DisplayOptions &options, bool scanlines);
+    void drawOver(const SDL_FRect &dest, float firstRow, float rows, const DisplayOptions &options);
 
 private:
     SDL_Texture *texture(SDL_Texture *&t, int w, int h, SDL_TextureAccess access);
@@ -45,7 +46,7 @@ private:
     SDL_Texture *_lines = nullptr;
     int _linesShade = -1;
     SDL_Texture *_mask = nullptr;
-    int _maskShade = -1;
+    int _maskShade = -1; // strength and type
     SDL_Texture *_vignette = nullptr;
     int _vignetteShade = -1;
 };

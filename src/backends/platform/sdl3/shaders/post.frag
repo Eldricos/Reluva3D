@@ -15,9 +15,12 @@ layout(location = 0) out vec4 outColor;
 layout(set = 2, binding = 0) uniform sampler2D picture;
 
 layout(set = 3, binding = 0) uniform Post {
-    vec4 scale; // xy: window pixels a texel, across and down
+    vec4 scale; // xy: window pixels a texel, across and down; z: the tube's lines a texel's (1, 2);
+                // w: convergence, texels red is right of green and blue left
     vec4 look;  // x: scaling (0 as sampled, 1 area, 2 in linear light), y: scanlines (0-1),
                 // z: brightness (a factor on linear light), w: contrast (an exponent about mid-grey)
+    vec4 crt;   // x: mask (0-1), y: its type (0 grille, 1 slot, 2 shadow), z: vignette (0-1)
+    vec4 dest;  // the picture's place in the window, pixels: x, y, width, height
 };
 
 // sRGB's curve (IEC 61966-2-1), as the picture's values are taken to be.
@@ -41,6 +44,20 @@ vec2 areaUv(vec2 t, vec2 size) {
     return mix(uv, t / size, step(vec2(0.5), span));
 }
 
+// common/crt.cpp's mask, by the window's pixels.
+vec3 maskTint(vec2 window) {
+    int x = int(floor(window.x));
+    int y = int(floor(window.y));
+    vec3 out_ = vec3(1.0 - crt.x);
+    int lit = x % 3;
+    if (crt.y == 2.0)
+        lit = (x + y % 2) % 3;
+    else if (crt.y == 1.0 && (y + ((x / 3) % 2) * 2) % 4 == 3)
+        return out_;
+    out_[lit] = 1.0;
+    return out_;
+}
+
 // The four nearest texels blended as light, not as their values.
 vec3 linearLight(vec2 t, ivec2 size) {
     vec2 p = t - 0.5;
@@ -54,24 +71,33 @@ vec3 linearLight(vec2 t, ivec2 size) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// The picture's light at texel position `at`, as Pixels says.
+vec4 sampleLight(vec2 at, vec2 size, ivec2 isize) {
+    if (look.x == 2.0)
+        return vec4(linearLight(at, isize), 1.0);
+    vec4 c = texture(picture, look.x == 1.0 ? areaUv(at, size) : at / size);
+    return vec4(toLinear(c.rgb), c.a);
+}
+
 void main() {
     ivec2 isize = textureSize(picture, 0);
     vec2 size = vec2(isize);
     vec2 t = inUv * size;
+    // The tube's lines: one a texel's, or two where it's double-scanned.
+    float rows = t.y * scale.z;
     // Fewer than two window pixels a line can't show a line's beam;
     // from two, fully.
-    float lines = look.y * clamp(scale.y - 1.0, 0.0, 1.0);
+    float lines = look.y * clamp(scale.y / scale.z - 1.0, 0.0, 1.0);
     // With scanlines a line is one colour down its height: its centre's.
-    vec2 at = lines > 0.0 ? vec2(t.x, floor(t.y) + 0.5) : t;
+    vec2 at = lines > 0.0 ? vec2(t.x, (floor(rows) + 0.5) / scale.z) : t;
 
-    vec3 light;
-    float alpha = 1.0;
-    if (look.x == 2.0) {
-        light = linearLight(at, isize);
-    } else {
-        vec4 c = texture(picture, look.x == 1.0 ? areaUv(at, size) : at / size);
-        light = toLinear(c.rgb);
-        alpha = c.a;
+    vec4 c = sampleLight(at, size, isize);
+    vec3 light = c.rgb;
+    float alpha = c.a;
+    // Convergence: the red and blue beams landing either side of green's.
+    if (scale.w != 0.0) {
+        light.r = sampleLight(at - vec2(scale.w, 0.0), size, isize).r;
+        light.b = sampleLight(at + vec2(scale.w, 0.0), size, isize).b;
     }
 
     // Contrast turns about middle grey (0.5 as a value) so black stays
@@ -85,11 +111,23 @@ void main() {
         // stays about what it was, up to twice where it's narrow.
         float luma = dot(light, vec3(0.2126, 0.7152, 0.0722));
         float sigma = mix(0.16, 0.34, clamp(luma, 0.0, 1.0));
-        float d = fract(t.y) - 0.5;
+        float d = fract(rows) - 0.5;
         float beam = exp(-0.5 * (d * d) / (sigma * sigma));
         float gain = min(2.0, 1.0 / (sigma * 2.5066));
         light *= mix(1.0, beam * gain, lines);
     }
 
-    outColor = vec4(toEncoded(light), alpha) * inColor;
+    // The mask and vignette on the values, as the basic tier blends them,
+    // so the two look the same.
+    vec3 value = toEncoded(light);
+    if (crt.x > 0.0)
+        value *= maskTint(gl_FragCoord.xy);
+    if (crt.z > 0.0) {
+        // From 0.6 of the way out, by the square of how far past.
+        vec2 p = (gl_FragCoord.xy - dest.xy) / max(dest.zw, vec2(1.0)) * 2.0 - 1.0;
+        float past = clamp((length(p) - 0.6) / (1.41421356 - 0.6), 0.0, 1.0);
+        value *= 1.0 - crt.z * past * past;
+    }
+
+    outColor = vec4(value, alpha) * inColor;
 }

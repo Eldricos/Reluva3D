@@ -28,17 +28,26 @@ public:
 
     /** Whether the options ask for anything only the stage does. */
     static bool wanted(const DisplayOptions &options);
-    /** The shader's uniforms for the options and a scale (window pixels a texel). */
+    /** What the picture is to the stage, beyond the options. */
+    struct Picture {
+        float texelsPerPixel = 1; ///< the texture's texels a picture pixel (a 3D frame's render scale)
+        int linesPerRow = 1;      ///< the tube's lines a picture line (crt::linesPerRow)
+    };
+    /** The shader's uniforms. */
     struct Uniforms {
         float scale[4];
         float look[4];
+        float crt[4];
+        float dest[4];
     };
-    static Uniforms uniforms(const DisplayOptions &options, float scaleX, float scaleY);
+    /** For the options, drawing `source` (texels) at `dest` (window pixels). */
+    static Uniforms uniforms(const DisplayOptions &options, const SDL_FRect &source, const SDL_FRect &dest,
+                             const Picture &picture);
     /** The sampler the stage needs the texture to have for these options. */
     static SDL_ScaleMode sampling(const DisplayOptions &options);
     /** Draws `source` of `texture` into `dest` (render output pixels) through the stage. */
     void draw(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source, const SDL_FRect &dest,
-              const DisplayOptions &options);
+              const DisplayOptions &options, const Picture &picture);
 
 private:
     SdlPost() = default;

@@ -101,7 +101,7 @@ the window hold the stage's picture; those of the game's picture don't.
 |---|---|
 | `pixels=prescaled` | the picture by the nearest pixel to the largest whole multiple that fits, across and down, then smoothed the rest of the way |
 | `scanlines` | where there's no post stage: each line's lower half darkened by that percent |
-| `mask` | 0 to 100: red, green and blue stripes a window pixel wide, each letting its own colour through and the others by 100 less that percent |
+| `mask` | 0 to 100: the mask's phosphors ([the CRT model](#the-crt-model)), each letting its own colour through and the others by 100 less that percent |
 | `vignette` | 0 to 100: the picture darkened from 0.6 of the way to its edge, by the square of how far past, to that percent less light in the corners |
 
 These need only render targets and blending, so any SDL renderer draws
@@ -124,6 +124,52 @@ there is one.
   two thirds of a white picture's.
 - The vignette's numbers, and the mask's stripes being one window pixel
   each, are Reluva's choice *(guessed)*.
+
+### The CRT model
+
+| Setting | What it does |
+|---|---|
+| `crt_preset` | `pc` (a PC monitor), `tv`, `arcade`, `lcd`: values for the settings below, and `mask`, `scanlines` and `vignette`; any of them set wins |
+| `mask_type` | `grille` (the default): an aperture grille's stripes; `slot`: a slot mask's; `shadow`: a shadow mask's dots |
+| `convergence` | 0 to 100: red that percent of a picture pixel right of green, and blue left |
+| `double_scan` | `1`: each picture line as two of the tube's; `auto`: for pictures of 240 lines or fewer; `0` (the default) |
+
+The rules both tiers share are in `src/common/crt.h`, and the post
+stage's shader has them again:
+
+- **The masks** are by the window's pixels, each lit pixel a phosphor:
+  - the grille is red, green and blue stripes;
+  - the slot mask is the same stripes, with a dark row every four, every
+    other triad two rows down from its neighbours;
+  - the shadow mask is each row's triads a phosphor on from the last, so
+    each colour's dots lie in a diagonal.
+
+  A tube's dots weren't the window's pixels, so these are models to the
+  pixel, not copies *(guessed)*. The other phosphors, and the slot mask's
+  gaps, let through 1 less the mask's strength. The mask and the vignette
+  multiply the values, not the light, in both tiers, so the two look the
+  same.
+- **Convergence** draws red sampled that far left and blue that far right,
+  so each lands the other way. A 3D frame at a render scale moves by the
+  picture's pixels, not the texture's. It needs the post stage.
+- **Double scan** draws two of the tube's lines a picture line, as VGA's
+  200-line modes were shown at 400 on its monitor (IBM's VGA documentation
+  *(published)*). The scanlines follow the tube's lines in both tiers, and
+  each picture line is still one colour.
+- **The presets** fill the settings in before any set on their own are
+  read, at whichever level they're set, so `crt_preset=arcade` with
+  `scanlines=10` is the arcade's look with lighter lines. The values are
+  Reluva's choice *(guessed)*:
+
+  | Preset | Mask | Strength | Scanlines | Vignette | Convergence | Double scan |
+  |---|---|---|---|---|---|---|
+  | `pc` | shadow | 25 | 40 | 15 | 0 | auto |
+  | `tv` | slot | 35 | 35 | 35 | 25 | off |
+  | `arcade` | grille | 40 | 60 | 20 | 10 | off |
+  | `lcd` | grille | 0 | 0 | 0 | 0 | off |
+
+With the post stage there, the mask and vignette are drawn in it, by the
+same rules. Without it, the basic tier tiles the mask's pattern.
 
 ### Screenshots
 
@@ -224,6 +270,11 @@ there. A 3D frame rendered larger than the picture is cut alike.
   the picture's own size, and nothing once the frame's done.
   `reluva-render-check` compares the game's picture of a 3D frame and a
   see-through overlay with its own blend of them, in each *Pixels* mode.
+  `common.unit.crt` checks each mask's pattern and that it repeats at its
+  period, double scan's choice, and the presets with keys of the player's
+  own winning. `reluva-render-check`'s post case draws each mask, a
+  pixel's convergence, double-scanned lines and the vignette, against the
+  same rules.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

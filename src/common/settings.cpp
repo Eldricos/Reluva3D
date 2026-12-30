@@ -3,6 +3,8 @@
 
 #include "common/settings.h"
 
+#include "common/crt.h"
+
 #include "audio/mixer.h"
 #include "common/config.h"
 #include "common/maths.h"
@@ -683,6 +685,8 @@ GearSelection GearSelector::update(const TransmissionProfile &profile, const Aux
 
 DisplayOptions display(const std::map<std::string, std::string> &s) {
     DisplayOptions d;
+    if (const std::string *v = find(s, kCrtPreset))
+        crt::applyPreset(d, *v);
     d.fullscreen = flag(s, kFullscreen, d.fullscreen);
     if (const auto *v = find(s, kFullscreenMode))
         d.fullscreenMode = *v == "exclusive" ? "exclusive" : "borderless";
@@ -731,6 +735,16 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.mask = std::clamp(std::atoi(v->c_str()), 0, 100);
     if (const std::string *v = find(s, kVignette))
         d.vignette = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kMaskType))
+        d.maskType = *v == "slot"     ? DisplayOptions::Mask::kSlot
+                     : *v == "shadow" ? DisplayOptions::Mask::kShadow
+                                      : DisplayOptions::Mask::kGrille;
+    if (const std::string *v = find(s, kConvergence))
+        d.convergence = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kDoubleScan))
+        d.doubleScan = *v == "1"      ? DisplayOptions::DoubleScan::kOn
+                       : *v == "auto" ? DisplayOptions::DoubleScan::kAuto
+                                      : DisplayOptions::DoubleScan::kOff;
     if (const std::string *v = find(s, kScreenshotSource))
         d.screenshotGame = *v == "game";
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);
