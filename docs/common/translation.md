@@ -15,7 +15,7 @@ T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
 games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, and the eighth (T45 to T51, the new engines) accepted on
-2026-12-30.
+2026-12-30. The ninth (the owner's files) planned: T52 to T58.
 
 ## What it is
 
@@ -4225,6 +4225,61 @@ Key's 4, Scooby-Doo's 11 and SimAnt's 10.
 template* job. The template's engine gave neither support nor a reason,
 so the template now gives a reason.
 
+### The ninth phase: the owner's files
+
+Planned 2026-12-30, after the eighth phase was accepted, as the owner
+chose: what was waiting for files, and what T51 left for the owner,
+now that the owner's folder holds every supported game's files, the
+Jedi Knight and Mysteries of the Sith CDs as images with their music,
+and the saves LEGO Island's tests use. Each game's records change
+only where the run says what the game does, and the cause of each
+change is recorded, as T44 and T51 did.
+
+52. **T52, audit**: the folder's copies measured with the current
+    build against what the steps read, and checked again by a second
+    reader: the CD images' tracks (Jedi Knight's two, Mysteries of the
+    Sith's, The Crystal Key's two) and Elite Force's `VEF.iso`, its
+    Expansion Pack, the saves in LEGO Island's `Act2.zip` and
+    `Act3.zip`, Ultimate Yahtzee's setup archives and music, NFS II
+    SE's files against its survey's 1809, and And Then There Were
+    None's route on file against its record. And for Birth of the
+    Federation and New Worlds, as T45 did for the four engines: the
+    files each release installs, for its `officialFiles` and the
+    layout a mod's files go in; where each reads its words, how many,
+    in which code page; each font's letters and room.
+53. **T53, the steps that waited for files**: Elite Force's
+    `expansion`, LEGO Island's `act2` and `act3` from the saves,
+    Ultimate Yahtzee's installer, and New Worlds' eight; Jedi Knight's
+    and Mysteries of the Sith's `release` and Yahtzee's disc `import`
+    with the music the images hold; NFS II SE's `survey` with this
+    copy. Each passes, or its record is written again with the cause.
+54. **T54, And Then There Were None's route**: `route-search` run to
+    its end with no time limit, and `route` and `endings` written from
+    the route it finds, or what keeps the route on file from the
+    record's found and recorded.
+55. **T55, Yahtzee's `battle-computer`**: the check tells the
+    computer's own notices from the one it closes by their text, as it
+    knows the computer's scoring prompt (the cause T44 found); the
+    step run twenty times without a failure.
+56. **T56, Birth of the Federation**: mods over its files, with its
+    release files, layout and choices, and a `content` step; an adapter
+    for its words where T52 finds them; its fonts' letters; both by
+    the launcher checklist (T46). Only what the engine plays now: the
+    main menu, its screens and the start of a new game.
+57. **T57, New Worlds**: the same for New Worlds: mods, release files,
+    layout, choices and a `content` step; its words and fonts' letters
+    in the campaign and tutorials the engine plays.
+58. **T58, acceptance with the real games**: each round seen on screen
+    with the made-up packs in each script, with shots; each engine's
+    `content`, `translation` and `translation-play` steps, and every
+    game's steps rerun.
+
+Not in this phase: two machines and macOS, which wait for the owner's
+hardware; words in pictures and films, and new recordings of spoken
+lines; right-to-left and two-byte scripts; the parts of games the
+engines don't play yet, such as Birth of the Federation past a new
+game's start and New Worlds' multiplayer.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -4320,6 +4375,7 @@ so the template now gives a reason.
 | 2026-12-28 | The seventh phase: closing the gaps (T38 to T44) | The owner's choice: what earlier phases left in the games here, two of the content system's carried items among them, before new engines or scripts |
 | 2026-12-29 | Holomatch's fields draw a pack's letters past 0x7F, and the Sith games' name check takes the letters T38 found refused | The owner's choice, where the original programs very likely draw nothing and refuse them: the picture repeated in t for those fields (T39), and the check patched by Reluva, keeping what a folder's name can't hold and the trailing space (T40) |
 | 2026-12-30 | The eighth phase (T45 to T51) accepted | Scooby-Doo, The Mystery of the Mummy, SimAnt and The Crystal Key take mods and show a pack's text, each seen on screen with a made-up pack in each script; T51 reran every game's steps and recorded what each mismatch came from |
+| 2026-12-30 | The ninth phase: the owner's files (T52 to T58) | The owner's choice, with every supported game's files in one folder: the steps that waited for files, what T51 left for the owner, and Birth of the Federation and New Worlds |
 
 ## Sources and checks
 
