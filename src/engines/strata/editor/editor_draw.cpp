@@ -469,7 +469,7 @@ void Editor::draw3D() {
         const Sector &sec = _level.sectors[size_t(sector)];
         if (def != kNone) {
             const ThingDef &d = _content.things[def];
-            s.frame = &_content.sprites.get(d.editorFrame);
+            s.frame = &_content.sprites.view(d.editorFrame, viewFrom(t.pos, radians(t.angle), _camera.pos), s.flip);
             s.z = (d.flags & defflag::kHanging) ? sec.ceilZ - d.height : sec.floorZ;
             s.shadow = (d.flags & defflag::kShadow) != 0;
             s.translucent = (d.flags & defflag::kTranslucent) != 0;

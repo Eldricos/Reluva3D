@@ -30,7 +30,8 @@ Camera playerCamera(const World &world, float frac, const MouseView &mouse) {
     return cam;
 }
 
-void worldSprites(const World &world, const SpriteSet &sprites, float frac, std::vector<SpriteInstance> &out) {
+void worldSprites(const World &world, const SpriteSet &sprites, float frac, Vec2 eye,
+                  std::vector<SpriteInstance> &out) {
     out.clear();
     const auto &actors = world.actors();
     const ThingCatalog &catalog = world.catalog();
@@ -45,7 +46,7 @@ void worldSprites(const World &world, const SpriteSet &sprites, float frac, std:
         SpriteInstance s;
         s.pos = a.prevPos + (a.pos - a.prevPos) * frac;
         s.z = a.prevZ + (a.z - a.prevZ) * frac;
-        s.frame = &sprites.get(st.frame);
+        s.frame = &sprites.view(st.frame, viewFrom(s.pos, a.angle, eye), s.flip);
         s.sector = a.sector;
         s.shadow = (d.flags & defflag::kShadow) && !(a.flags & actorflag::kCorpse);
         s.translucent = (d.flags & defflag::kTranslucent) != 0;

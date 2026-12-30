@@ -33,8 +33,11 @@ struct MouseView {
  */
 Camera playerCamera(const World &world, float frac, const MouseView &mouse = {});
 
-/** The things to draw: every actor but the player, each at its current frame, between ticks. */
-void worldSprites(const World &world, const SpriteSet &sprites, float frac, std::vector<SpriteInstance> &out);
+/**
+ * The things to draw: every actor but the player, each at its current
+ * frame, between ticks, from the side of it `eye` sees.
+ */
+void worldSprites(const World &world, const SpriteSet &sprites, float frac, Vec2 eye, std::vector<SpriteInstance> &out);
 
 /**
  * Each sector's floor and ceiling between ticks, by sector, for

@@ -113,7 +113,7 @@ void Game::drawView(Surface &screen) {
         _frame.create(w, h, 0);
     _renderer.fov = float(_options.fov);
     const Camera cam = camera();
-    worldSprites(*_world, _content.sprites, _frac, _sprites);
+    worldSprites(*_world, _content.sprites, _frac, cam.pos, _sprites);
     drawnPlanes(*_world, _frac, _planes);
     _seen.clear();
     _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen, _planes);

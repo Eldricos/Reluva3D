@@ -519,7 +519,8 @@ void Renderer::drawSprite(const SpriteInstance &s, Strip &strip, int c0, int c1)
     const float lateral = dot(rel, _right);
     const float perTexel = _focal / depth * s.scale;
     const float cx = float(w) / 2 + lateral * _focal / depth;
-    const float x0 = cx - float(f.originX) * perTexel;
+    // Mirrored, it stands on its place mirrored too.
+    const float x0 = cx - float(s.flip ? f.w - f.originX : f.originX) * perTexel;
     const float x1 = x0 + float(f.w) * perTexel;
     const float yTop = project(s.z + float(f.originY) * s.scale, depth);
     const float y1 = yTop + float(f.h) * perTexel;

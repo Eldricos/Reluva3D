@@ -58,6 +58,14 @@ is drawn at full light, as are flashes and explosions. A `shadow`
 thing darkens one pixel in four of what's behind it, a different one
 each tick.
 
+A monster is drawn as the side of it the eye sees, of eight, by the
+angle from it to the eye less the way it faces
+([content.md](content.md#sprites)). A side drawn as the opposite one
+mirrored is mirrored about the thing's place, so a picture standing off
+its middle stands as far the other way. In the editor's 3D view a
+thing's `editor_frame` turns the same way, by the angle it's placed
+at.
+
 A `translucent` thing, or the middle of a wall flagged so, is drawn
 half see-through: each pixel half its own colour and half what's behind
 it, as the nearest of the palette's opaque colours, from a table of

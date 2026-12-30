@@ -15,6 +15,16 @@
 namespace reluva::strata {
 
 /**
+ * Which side of a thing at `thing` facing `facing` (radians) is seen
+ * from `eye`: 1 its front, then each a step of 45 degrees round to its
+ * left as the viewer goes (3 its left side, seen with it facing the
+ * screen's left), 5 its back, to 8 its front right.
+ */
+int viewFrom(Vec2 thing, float facing, Vec2 eye);
+/** The name of a frame's picture from `view`: "GRUNT_WALK1@3". */
+std::string viewName(std::string_view frame, int view);
+
+/**
  * Every picture of a thing, by frame name (things.h's states name them):
  * Strata's own, painted as it starts, replaced or added to by pictures in
  * a project's sprites/ folder. The player's weapons are frames too, drawn
@@ -35,6 +45,12 @@ public:
 
     /** A frame by name, in any case: a warning picture if there's no such frame. */
     const SpriteFrame &get(std::string_view name) const;
+    /**
+     * A frame as seen from `view` (viewFrom()): its own picture of that
+     * side, `name@view`; or else the opposite side's mirrored, `flip`
+     * set; or else the frame itself, the same from every side.
+     */
+    const SpriteFrame &view(std::string_view name, int view, bool &flip) const;
     /** Whether there's a frame of this name. */
     bool has(std::string_view name) const;
     /** The names of every frame, sorted. */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/maths.h"
 #include "engines/strata/app/view.h"
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/sprites.h"
@@ -162,7 +163,7 @@ void testThingsChecksum(const std::filesystem::path &) {
     Level level = k.map("map01");
     World world(level, catalog, k.textures, 2, Inventory(), 1);
     std::vector<SpriteInstance> drawn;
-    worldSprites(world, sprites, 0, drawn);
+    worldSprites(world, sprites, 0, {700, 300}, drawn);
     CHECK(drawn.size() > 5);
     Frame f;
     f.create(640, 400);
@@ -478,6 +479,126 @@ void testFogAndTint(const std::filesystem::path &) {
     CHECK(redder > long(red.size()) * 20);
 }
 
+// A monster is seen from the side the eye is on: its front, then a step of 45 degrees at a time round to its left, to
+// its back at 5; the sides a frame has no picture of are the opposite side's, mirrored; a frame with no sides at all is
+// itself from everywhere. In play, one seen from behind shows its back.
+void testViews(const std::filesystem::path &) {
+    // Facing east: from the east its front, from the north its left side, from the west its back.
+    CHECK(viewFrom({0, 0}, 0, {100, 0}) == 1);
+    CHECK(viewFrom({0, 0}, 0, {100, 100}) == 2);
+    CHECK(viewFrom({0, 0}, 0, {0, 100}) == 3);
+    CHECK(viewFrom({0, 0}, 0, {-100, 0}) == 5);
+    CHECK(viewFrom({0, 0}, 0, {0, -100}) == 7);
+    CHECK(viewFrom({0, 0}, 0, {100, -100}) == 8);
+    CHECK(viewFrom({0, 0}, 0, {100, -30}) == 1);
+    CHECK(viewFrom({0, 0}, kPi / 2, {0, -100}) == 5);
+    CHECK(viewFrom({5, 5}, 1, {5, 5}) == 1);
+    CHECK(viewName("grunt_walk1", 3) == "GRUNT_WALK1@3");
+
+    Palette palette;
+    SpriteSet sprites(palette);
+    bool flip = true;
+    CHECK(&sprites.view("GRUNT_WALK1", 1, flip) == &sprites.get("GRUNT_WALK1") && !flip);
+    for (int v = 2; v <= 5; ++v) {
+        CHECK(&sprites.view("GRUNT_WALK1", v, flip) == &sprites.get(viewName("GRUNT_WALK1", v)) && !flip);
+        CHECK(sprites.get(viewName("GRUNT_WALK1", v)).px != sprites.get("GRUNT_WALK1").px);
+    }
+    for (int v = 6; v <= 8; ++v)
+        CHECK(&sprites.view("GRUNT_WALK1", v, flip) == &sprites.get(viewName("GRUNT_WALK1", 10 - v)) && flip);
+    for (const char *frame : {"ENFORCER_FIRE", "BRUTE_AIM", "CRAWLER_BITE1", "DRONE_CHARGE"})
+        CHECK(sprites.has(viewName(frame, 5)) && !sprites.has(viewName(frame, 6)));
+    // Corpses and pickups have no sides; nor has a name with none.
+    for (const char *frame : {"GRUNT_DEAD", "VIAL", "NOT_A_FRAME"})
+        CHECK(&sprites.view(frame, 5, flip) == &sprites.get(frame) && !flip);
+    CHECK(&sprites.view("GRUNT_WALK1", 0, flip) == &sprites.get("GRUNT_WALK1") && !flip);
+    CHECK(&sprites.view("GRUNT_WALK1", 9, flip) == &sprites.get("GRUNT_WALK1") && !flip);
+
+    Kit k;
+    ThingCatalog catalog;
+    Level level = k.map("map01");
+    World world(level, catalog, k.textures, 2, Inventory(), 1);
+    int monster = kNone;
+    for (size_t i = 1; i < world.actors().size() && monster == kNone; ++i)
+        if (sprites.has(viewName(catalog.states()[size_t(world.actors()[i].state)].frame, 5)))
+            monster = int(i);
+    CHECK(monster != kNone);
+    const Actor &a = world.actors()[size_t(monster)];
+    const std::string frame = catalog.states()[size_t(a.state)].frame;
+    const Vec2 ahead{maths::cos(a.angle) * 200, maths::sin(a.angle) * 200};
+    const Vec2 left{-ahead.y, ahead.x};
+    const auto seen = [&](Vec2 eye) {
+        std::vector<SpriteInstance> drawn;
+        worldSprites(world, sprites, 0, eye, drawn);
+        for (const SpriteInstance &s : drawn)
+            if (s.id == uint32_t(monster))
+                return s;
+        return SpriteInstance{};
+    };
+    CHECK(seen(a.pos + ahead).frame == &sprites.get(frame) && !seen(a.pos + ahead).flip);
+    CHECK(seen(a.pos - ahead).frame == &sprites.get(viewName(frame, 5)) && !seen(a.pos - ahead).flip);
+    CHECK(seen(a.pos + left).frame == &sprites.get(viewName(frame, 3)) && !seen(a.pos + left).flip);
+    CHECK(seen(a.pos - left).frame == &sprites.get(viewName(frame, 3)) && seen(a.pos - left).flip);
+}
+
+// A sprite drawn mirrored is the same picture mirrored about its place: a column left of its place drawn unmirrored
+// is drawn as far to the right, not shifted by the frame's width.
+void testFlip(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    edit::SectorStyle s;
+    s.sector.ceilZ = 128;
+    s.sector.floorTex = k.textures.find("FLOOR_TILE");
+    s.sector.ceilTex = k.textures.find("CEIL_TILE");
+    s.wall = k.textures.find("TECH");
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {512, 128}, s, error) != kNone);
+    level.rebuild();
+    // Off its centre, its place two columns in, its left half red, its right half white.
+    SpriteFrame frame;
+    frame.w = 12;
+    frame.h = 24;
+    frame.originX = 2;
+    frame.originY = 24;
+    frame.fullbright = true;
+    for (int x = 0; x < frame.w; ++x)
+        for (int y = 0; y < frame.h; ++y)
+            frame.px.push_back(uint8_t(x < 6 ? rampIndex(kRed, 10) : rampIndex(kGray, 15)));
+    k.renderer.picking = true;
+    const auto draw = [&](bool flip) {
+        SpriteInstance i;
+        i.pos = {160, 64};
+        i.z = 40;
+        i.frame = &frame;
+        i.sector = 0;
+        i.flip = flip;
+        i.id = 7;
+        Frame f;
+        f.create(161, 101);
+        const std::vector<SpriteInstance> one = {i};
+        k.renderer.render(level, view(level, {64, 64}, 0), one, 0, f);
+        std::vector<int> px(size_t(f.w * f.h), -1);
+        for (int y = 0; y < f.h; ++y)
+            for (int x = 0; x < f.w; ++x)
+                if (k.renderer.pick(x, y).kind == Pick::kSprite)
+                    px[size_t(y * f.w + x)] = f.px[size_t(y * f.w + x)];
+        return px;
+    };
+    const std::vector<int> plain = draw(false);
+    const std::vector<int> flipped = draw(true);
+    int drawn = 0;
+    int mismatched = 0;
+    for (int y = 0; y < 101; ++y)
+        for (int x = 0; x < 161; ++x) {
+            const int a = plain[size_t(y * 161 + x)];
+            drawn += a >= 0 ? 1 : 0;
+            // The middle column is the place's; it mirrors to itself.
+            mismatched += a != flipped[size_t(y * 161 + (160 - x))] ? 1 : 0;
+        }
+    CHECK(drawn > 100);
+    if (mismatched > drawn / 50)
+        test::fail(std::to_string(mismatched) + " of " + std::to_string(drawn) + " pixels aren't mirrored");
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -493,4 +614,6 @@ static const reluva::test::Suite
                {"translucent", [](const std::filesystem::path &tmp) { testTranslucent(tmp); }},
                {"light maps", [](const std::filesystem::path &tmp) { testLightMaps(tmp); }},
                {"fog and tint", [](const std::filesystem::path &tmp) { testFogAndTint(tmp); }},
+               {"views", [](const std::filesystem::path &tmp) { testViews(tmp); }},
+               {"flip", [](const std::filesystem::path &tmp) { testFlip(tmp); }},
            });

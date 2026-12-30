@@ -328,6 +328,34 @@ void testSpritesReplaced(const std::filesystem::path &tmp) {
     CHECK(!sprites.has("BROKEN"));
 }
 
+// A project's picture of a monster's frame stands for it from every side, the built-in frame's other sides gone,
+// unless the project gives that side as well, FRAME@n.
+void testSpriteViews(const std::filesystem::path &tmp) {
+    Palette palette;
+    SpriteSet sprites(palette);
+    CHECK(sprites.has("GRUNT_STAND@3") && sprites.has("GRUNT_WALK1@5") && sprites.has("BRUTE_AIM@2"));
+    const auto dir = tmp / "sprites";
+    std::filesystem::create_directories(dir);
+    writePicture(dir / "grunt_stand.png", 20, 40, 250, 250, 10);
+    writePicture(dir / "GRUNT_WALK1.png", 20, 40, 250, 250, 10);
+    writePicture(dir / "GRUNT_WALK1@5.png", 20, 40, 10, 10, 250);
+    writePicture(dir / "DRONE1@3.png", 30, 30, 10, 250, 10);
+    std::vector<std::string> warnings;
+    sprites.loadFolder(dir, warnings);
+    CHECK(warnings.empty());
+    bool flip = false;
+    for (int v = 2; v <= 8; ++v) {
+        CHECK(!sprites.has(viewName("GRUNT_STAND", v)));
+        CHECK(&sprites.view("GRUNT_STAND", v, flip) == &sprites.get("GRUNT_STAND") && !flip);
+    }
+    CHECK(&sprites.view("GRUNT_WALK1", 5, flip) == &sprites.get("GRUNT_WALK1@5") && !flip);
+    CHECK(sprites.get("GRUNT_WALK1@5").w == 20 && !sprites.has("GRUNT_WALK1@3"));
+    // Another side alone replaces just that side; the frame's others are still the built-in ones.
+    CHECK(sprites.get("DRONE1@3").w == 30 && sprites.has("DRONE1@5"));
+    CHECK(&sprites.view("DRONE1", 7, flip) == &sprites.get("DRONE1@3") && flip);
+    CHECK(sprites.has("BRUTE_AIM@2"));
+}
+
 // The built-in music is composed the same every time, each piece its own, and nothing for a name it doesn't know.
 void testMusicSame(const std::filesystem::path &) {
     const auto same = [](const audio::MidiFile &a, const audio::MidiFile &b) {
@@ -364,5 +392,6 @@ static const reluva::test::Suite
                {"textures replaced", [](const std::filesystem::path &tmp) { testTexturesReplaced(tmp); }},
                {"project textures", [](const std::filesystem::path &tmp) { testProjectTextures(tmp); }},
                {"sprites replaced", [](const std::filesystem::path &tmp) { testSpritesReplaced(tmp); }},
+               {"sprite views", [](const std::filesystem::path &tmp) { testSpriteViews(tmp); }},
                {"music the same", [](const std::filesystem::path &tmp) { testMusicSame(tmp); }},
            });

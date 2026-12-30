@@ -93,6 +93,21 @@ A picture in `sprites/` named as a frame (`GRUNT_WALK1`) replaces it;
 its bottom row's middle stands on the thing's place. `reluva-tool strata
 sprites` draws every frame on one sheet.
 
+A monster's living frames are painted from five sides as well, so one
+that's walking past, or away, is seen side on, or from behind. A frame's
+picture of a side is `FRAME@n`: `@1` is its front, the frame itself, and
+each number after it a step of 45 degrees round to the monster's left
+as the viewer goes, so `@3` is its left side (it faces the screen's
+left), `@5` its back and `@7` its right side. Painted are `@2` to `@5`;
+`@6` to `@8` are `@4` to `@2` mirrored, unless there's a picture of
+them. A frame with no picture of a side, such as a corpse's, an item's
+or the player's weapon, looks the same from every side.
+
+A project's picture of a frame stands for it from every side: the
+built-in pictures of its other sides go, as they'd be another monster's.
+Pictures `FRAME@n.png` beside it give it sides again; one of a side
+alone, with no picture of the frame, replaces just that side.
+
 ### Sounds
 
 Every sound is synthesised as the game starts: tones swept in pitch,
