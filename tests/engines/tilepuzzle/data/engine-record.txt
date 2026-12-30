@@ -5,29 +5,32 @@ screen.editor: 640x480 66d2f5969ce6414a
 screen.setup: 640x480 ee9b74ad46fcbf54
 screen.drawn: 640x480 25137dc9fa901cf5
 screen.found: 640x480 772579677038d776
-screen.found and watched: 640x480 71cff5f5bc797b22
+screen.found and watched: 640x480 5da738861eddf022
 screen.found and kept: 640x480 72998001c86a82af
 screen.beaten: 320x200 dedf5923fb6399eb
 screen.proven: 640x480 d53c4d83a63972f3
 screen.problems: 640x480 82dd9fa7367a51a7
-screen.watched: 640x480 67328c543fe6df6b
-screen.a move on: 640x480 e2fa27fe57ef24ba
-screen.back by the mouse: 640x480 b5c6d11df170f5ca
-screen.watched to the end: 640x480 884b78efaec8fd9c
+screen.watched: 640x480 4c48977feb9850a4
+screen.a move on: 640x480 9b4ab299129dbf1d
+screen.back by the mouse: 640x480 6e0ec7d12925102d
+screen.watched to the end: 640x480 743abcd18e62e40b
 screen.solution broken: 640x480 09275f65cfcd25e6
-screen.where it breaks: 640x480 3449b5c7255bcc05
+screen.where it breaks: 640x480 b68a195954155162
+screen.played on: 320x200 0a82669b135954be
+screen.beaten from there: 320x200 b134f796ff3dfd7b
+screen.mended: 640x480 f085f313b192e6c4
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
 editor.questions: 0
 editor.title: Reluva - Test Game
 level.title: Untitled One
 level.size: 12x8
-level.file: d1a71aefd31d27d4
+level.file: 0e90d54bf5fdb331
 level.sign: To the right!
-level.solution: W4R70
+level.solution: W4R40D10R30U10
 level.solved: yes
 screen.levels: 320x200 cc06b5301fe70ea6
-screen.intro: 320x200 513b04e9e8e45874
+screen.intro: 320x200 d757e35a609cbdd8
 screen.paused: 320x200 db565f11b965ae76
 screen.rewound: 320x200 ee94175e0728d5a7
 screen.won: 320x200 3aa19a1ef0e0fa93

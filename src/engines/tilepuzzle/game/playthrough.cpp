@@ -57,6 +57,14 @@ bool Playthrough::rewind() {
     return true;
 }
 
+Playthrough playedTo(const Level &level, const Recording &run, int ticks) {
+    Playthrough played(level);
+    Recording::Place at;
+    while (played.world().ticks() < ticks && played.world().status() == Status::kPlaying)
+        played.tick(run.next(at));
+    return played;
+}
+
 Replay::Replay(const Level &level, const std::string &run) : _world(level) {
     (void)Recording::parse(run, _run); // one that can't be read is an empty one
 }

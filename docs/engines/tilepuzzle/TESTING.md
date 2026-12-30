@@ -16,7 +16,7 @@
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
 | `tilepuzzle.unit.screens` | Single screens: leaving a level and coming back, the map, which row the lists start on, pages passed over, walking a hub into its levels and back, and what the editor's list, forms, questions and tile painter do to a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, pieces turned, mirrored, kept and read back, the game's pictures drawn and saved, and what it finds wrong with a level |
-| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten, every chapter opened, and its tunes, stories and pictures read |
+| `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, playing on from a place in one, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten, every chapter opened, and its tunes, stories and pictures read |
 
 ### The basic engine test
 
@@ -63,7 +63,8 @@ None: there are no original files. The starter game is checked by
    solution, in this level and in *The Lower Halls*.
 7. Play it with F5 and win: the line at the bottom says that it can be
    beaten. Watch it with F7. Change something in the way: it says at which
-   move the solution goes wrong, and F7 shows it. F4 lists what else is wrong.
+   move the solution goes wrong, and F7 shows it. Press P there, play on around it and win: that's the
+   solution now. F4 lists what else is wrong.
 8. Press Escape without saving: it asks first. Close the window instead: so
    does that.
 9. Put a tune in the game's folder and pick it, for the game (F3, Enter on its
@@ -86,3 +87,4 @@ None: there are no original files. The starter game is checked by
 | 25 December 2026 | The starter game | Linux, without a display | The map at each of its sizes, a level left and gone on with, and the symbols in the game and the editor, in pictures taken by a script |
 | 25 December 2026 | A new game | Linux, without a display | Pieces kept, turned, mirrored and put into another level, in pictures taken by a script |
 | 26 December 2026 | The starter game, new games | Linux, without a display | The tile painter, and the starter game's hub with none and with four levels beaten; a hub made in the editor, in pictures taken by a script |
+| 30 December 2026 | A new game | Linux, without a display | A broken solution played on from where it fails, and won, in pictures taken by a script |

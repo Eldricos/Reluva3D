@@ -115,10 +115,7 @@ std::optional<Playthrough> resumed(const Level &level, const Unfinished::Game &g
     Recording run;
     if (Recording::parse(game.run, run))
         return std::nullopt;
-    Playthrough again(level);
-    Recording::Place at;
-    for (int left = run.ticks(); left > 0; --left)
-        again.tick(run.next(at));
+    Playthrough again = playedTo(level, run, run.ticks());
     if (again.world().status() != Status::kPlaying || again.world().moves() != game.moves)
         return std::nullopt;
     return again;

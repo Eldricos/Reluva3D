@@ -7,15 +7,17 @@
 #include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/render/text.h"
 #include "engines/tilepuzzle/render/view.h"
+#include "engines/tilepuzzle/ui/play_screen.h"
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 namespace reluva::tilepuzzle {
 
 namespace {
 
-constexpr int kPanelHeight = 58;
+constexpr int kPanelHeight = 72;
 constexpr Rect kMap{0, 0, kEditorWidth, kEditorHeight - kPanelHeight};
 // The line that stands for the whole recording, and where it can be clicked.
 constexpr Rect kLine{12, kMap.bottom + 24, kEditorWidth - 12, kMap.bottom + 32};
@@ -28,14 +30,22 @@ constexpr int kUsualSpeed = 2;
 
 class SolutionScreen : public Screen {
 public:
-    SolutionScreen(const Level &level, const std::string &run, const Breakage &breakage)
-        : _title(level.title), _breakage(breakage), _reel(level, run), _playing(!broken()) {
+    SolutionScreen(const Level &level, const std::string &run, const Breakage &breakage, std::string tune,
+                   std::function<void(const std::string &)> won)
+        : _level(level), _tune(std::move(tune)), _onWon(std::move(won)), _breakage(breakage), _reel(level, run),
+          _playing(!broken()) {
         if (broken())
             _reel.go(_breakage.ticks);
     }
 
     int width() const override { return kEditorWidth; }
     int height() const override { return kEditorHeight; }
+
+    // Once it's won another way, what was watched here is the solution no more.
+    void shown(Context &ctx) override {
+        if (_won)
+            ctx.pop();
+    }
 
     void event(Context &ctx, const Event &ev) override {
         if (ev.type == EventType::kKeyDown)
@@ -99,6 +109,21 @@ private:
         _reel.go(ticks);
     }
 
+    // Hands the level over to the designer as it stands here.
+    void playOn(Context &ctx) {
+        _playing = false;
+        Playthrough from = playedTo(_level, _reel.recording(), now());
+        // Where it's over there's nothing to go on with but the last move, made otherwise.
+        if (from.world().status() != Status::kPlaying)
+            from.rewind();
+        ctx.sounds.reload();
+        const auto won = [this](const std::string &run) {
+            _won = true;
+            _onWon(run);
+        };
+        ctx.push(makeTestScreen(_level, _tune, won, std::move(from)));
+    }
+
     // To where a move sets off: the next one, or the one before.
     void step(bool forward) {
         const std::vector<int> &moves = _reel.moves();
@@ -140,6 +165,11 @@ private:
         case key::kEnd:
             stopAt(_reel.length());
             break;
+        case 'p':
+        case key::kF1 + 4:
+            if (_onWon && !ev.repeat)
+                playOn(ctx);
+            break;
         case 'b':
             if (broken())
                 stopAt(_breakage.ticks);
@@ -165,7 +195,7 @@ private:
                                   std::to_string(_reel.moves().size()) + "   " + timeText(now()) + " of " +
                                   timeText(_reel.length()) + "   " + state();
         text::draw(out, 12, kMap.bottom + 8, where, ega::kWhite);
-        const std::string about = broken() ? breakageText(_breakage) : _title;
+        const std::string about = broken() ? breakageText(_breakage) : _level.title;
         const std::string shown = text::fitted(about, out.w - 48 - text::width(where));
         text::draw(out, out.w - 12 - text::width(shown), kMap.bottom + 8, shown,
                    broken() ? ega::kYellow : ega::kLightCyan);
@@ -180,15 +210,20 @@ private:
         draw::fillRect(out, along(now()) - 1, kLine.top - 3, 3, kLine.height() + 6, ega::kWhite);
         text::draw(out, 12, kMap.bottom + 42,
                    std::string("Space: ") + (_playing ? "stop" : "play") +
-                       "   Left, Right: a move   Up, Down: speed   Home, End" +
-                       (broken() ? "   B: where it goes wrong" : "") + "   Esc: back",
+                       "   Left, Right: a move   Up, Down: speed   Home, End   Esc: back",
+                   ega::kLightGreen);
+        text::draw(out, 12, kMap.bottom + 56,
+                   std::string(_onWon ? "P: play on from here   " : "") + (broken() ? "B: where it goes wrong" : ""),
                    ega::kLightGreen);
     }
 
-    std::string _title;
+    const Level _level;
+    const std::string _tune;
+    const std::function<void(const std::string &)> _onWon;
     Breakage _breakage;
     Reel _reel;
     bool _playing;
+    bool _won = false;      // played on from here
     bool _dragging = false; // along the line
     int _speed = kUsualSpeed;
     int _quarters = 0; // of a tick, passed and not played yet
@@ -197,8 +232,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<Screen> makeSolutionScreen(const Level &level, const std::string &run, const Breakage &breakage) {
-    return std::make_unique<SolutionScreen>(level, run, breakage);
+std::unique_ptr<Screen> makeSolutionScreen(const Level &level, const std::string &run, const Breakage &breakage,
+                                           std::string tune, std::function<void(const std::string &)> won) {
+    return std::make_unique<SolutionScreen>(level, run, breakage, std::move(tune), std::move(won));
 }
 
 } // namespace reluva::tilepuzzle

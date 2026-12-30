@@ -612,7 +612,7 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("watched");
         player.press(key::kRight);
         player.look("a move on");
-        player.click(400, 450);
+        player.click(400, 436);
         player.press(key::kLeft);
         player.look("back by the mouse");
         player.press(key::kEnd);
@@ -624,7 +624,15 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("solution broken");
         player.press(key::kF1 + 6);
         player.look("where it breaks");
-        player.press(key::kEscape);
+        // Played on from there, around the wall, which mends it.
+        player.press('p');
+        player.look("played on");
+        player.press(key::kDown, 100);
+        player.press(key::kRight, 500);
+        player.press(key::kUp, 1000);
+        player.look("beaten from there");
+        player.press(key::kReturn);
+        player.look("mended");
         player.press('z', 40, keymod::kCtrl);
         player.press('s', 40, keymod::kCtrl);
         // Escape leaves the editor, but not the title behind it.

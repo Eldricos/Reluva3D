@@ -119,6 +119,12 @@ public:
         enter(State::kWaiting);
     }
 
+    // Starts at that place in the level, once the player moves.
+    void startFrom(Playthrough from) {
+        _from = std::move(from);
+        restart();
+    }
+
     void leaving(Context &ctx) override { keep(ctx); }
 
     void shown(Context &ctx) override {
@@ -252,11 +258,11 @@ private:
     }
 
     void restart() {
-        _game = Playthrough(_level);
+        _game = _from ? *_from : Playthrough(_level);
         if (!_ghost.empty())
             _ghost = playerPath(_level, _best.run); // it may be a better one by now
         _tapped = Direction::kNone;
-        enter(State::kPlaying);
+        enter(_from ? State::kWaiting : State::kPlaying);
     }
 
     void rewind(Context &ctx) {
@@ -606,6 +612,7 @@ private:
     std::vector<std::string> _doors; // what's said of the chapters that opened, or of the one in the way
     Playthrough _game;
     std::optional<Playthrough> _left; // the game to go on with, until that's chosen
+    std::optional<Playthrough> _from; // where a test starts, if not at the level's start
     State _state;
     State _pausedIn = State::kPlaying;
     bool _ending = false;  // the win was the game's last
@@ -653,9 +660,12 @@ std::unique_ptr<Screen> makeResumedScreen(const Context &ctx, const std::string 
 }
 
 std::unique_ptr<Screen> makeTestScreen(const Level &level, std::string tune,
-                                       std::function<void(const std::string &)> won) {
-    return std::make_unique<PlayScreen>(level, std::move(tune), std::nullopt, Progress::Best{}, false, std::nullopt,
-                                        std::move(won));
+                                       std::function<void(const std::string &)> won, std::optional<Playthrough> from) {
+    auto screen = std::make_unique<PlayScreen>(level, std::move(tune), std::nullopt, Progress::Best{}, false,
+                                               std::nullopt, std::move(won));
+    if (from)
+        screen->startFrom(std::move(*from));
+    return screen;
 }
 
 } // namespace reluva::tilepuzzle

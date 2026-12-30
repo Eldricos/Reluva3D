@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include "engines/tilepuzzle/game/playthrough.h"
 #include "engines/tilepuzzle/ui/screen.h"
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace reluva::tilepuzzle {
@@ -19,8 +21,10 @@ std::unique_ptr<Screen> makeResumedScreen(const Context &ctx, const std::string 
  * Plays a level for the editor, and goes back to it.
  * @param tune As Screen::tune has it.
  * @param won  Given the moves that beat it, each time it's beaten.
+ * @param from Where to go on from, and to come back to on starting again; else the level's start.
  */
 std::unique_ptr<Screen> makeTestScreen(const Level &level, std::string tune,
-                                       std::function<void(const std::string &solution)> won);
+                                       std::function<void(const std::string &solution)> won,
+                                       std::optional<Playthrough> from = std::nullopt);
 
 } // namespace reluva::tilepuzzle

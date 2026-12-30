@@ -42,6 +42,9 @@ private:
     int _interval;                 // ticks from one to the next
 };
 
+/** A level played as a recording has it, up to that many ticks or to where the game is over. */
+Playthrough playedTo(const Level &level, const Recording &run, int ticks);
+
 /** A recording that beats its level, to be watched. */
 class Replay {
 public:
@@ -68,6 +71,8 @@ public:
     int length() const { return _length; }
     /** Where each move sets off, in ticks. */
     const std::vector<int> &moves() const { return _moves; }
+    /** What's held on each tick, all of it. */
+    const Recording &recording() const { return _run; }
     /** Goes to that many ticks from the start, or as near as there is. */
     void go(int ticks);
     /** The level as it stands there; its happened() is the last tick's only after going on by one. */

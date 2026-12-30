@@ -10,6 +10,7 @@
 #include "engines/tilepuzzle/audio/sounds.h"
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/game_screen.h"
+#include "engines/tilepuzzle/editor/solution_screen.h"
 #include "engines/tilepuzzle/editor/story_editor.h"
 #include "engines/tilepuzzle/editor/tile_painter.h"
 #include "engines/tilepuzzle/formats/game_files.h"
@@ -415,6 +416,50 @@ void testHub(const fs::path &tmp) {
     CHECK(stage.open() == 2);
 }
 
+// A solution played on from a place in it: left, lost, started again and won.
+void testPlayingOn(const fs::path &tmp) {
+    Stage stage(tmp);
+    const Level level = test::levelOf({"#######", "#@.~.X#", "#.....#", "#######"});
+    std::string kept;
+    const auto won = [&kept](const std::string &run) { kept = run; };
+    const Breakage breakage = findBreakage(level, "R50", nullptr);
+    CHECK(breakage.kind == Breakage::Kind::kDied);
+    stage.open(makeSolutionScreen(level, "R50", breakage, {}, won));
+    const std::vector<uint8_t> atBreak = stage.picture();
+    stage.press('p');
+    CHECK(stage.open() == 2);
+    // The player died there: it's from before that move. Time stands still.
+    const std::vector<uint8_t> start = stage.picture();
+    stage.play(key::kLShift, 159); // to the same moment of all that moves
+    CHECK(stage.picture() == start);
+    // Into the water again, and again from the same place.
+    stage.play(key::kRight, 59);
+    CHECK(stage.picture() != start);
+    stage.play('r', 1);
+    stage.play(key::kLShift, 17);
+    CHECK(stage.picture() == start);
+    // Left without a win, the solution is where it was, and nothing is kept.
+    stage.play(key::kEscape, 1);
+    stage.play(key::kUp, 1);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 1 && kept.empty() && stage.picture() == atBreak);
+
+    // Won, the editor is next.
+    stage.press('p');
+    stage.play(key::kDown, 5);
+    stage.play(key::kLShift, 5);
+    stage.play(key::kRight, 35);
+    stage.play(key::kUp, 60);
+    CHECK(!kept.empty() && proveRun(level, kept).solved);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 0);
+
+    // One that's only looked at can't be.
+    stage.open(makeSolutionScreen(level, "R50", {}, {}, nullptr));
+    stage.press('p');
+    CHECK(stage.open() == 1);
+}
+
 // Tried out from the editor, everything is open and nothing is kept.
 void testHubTest(const fs::path &tmp) {
     Stage stage(tmp);
@@ -620,5 +665,6 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
                                             {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
                                             {"the hub", [](const auto &tmp) { testHub(tmp); }},
+                                            {"playing on from a place", [](const auto &tmp) { testPlayingOn(tmp); }},
                                             {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},
                                         });

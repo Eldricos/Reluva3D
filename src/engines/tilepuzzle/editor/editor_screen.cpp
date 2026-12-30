@@ -599,7 +599,8 @@ private:
                 return say("A hub isn't won, so it has no solution to watch.");
             if (level().solution.empty())
                 return say("There's no solution to watch yet: beat the level with F5, or look for one with F8.");
-            return ctx.push(makeSolutionScreen(level(), level().solution, _breakage));
+            return ctx.push(
+                makeSolutionScreen(level(), level().solution, _breakage, ctx.pack.levelTune(_index), keeper()));
         case key::kF1 + 7:
             return solveLevel(ctx);
         case key::kF1 + 8:
@@ -720,10 +721,15 @@ private:
             return say("Put a player in the level first.");
         if (isHub())
             return play(ctx, played, nullptr);
-        play(ctx, played, [this](const std::string &solution) {
+        play(ctx, played, keeper());
+    }
+
+    // Keeps the moves that beat the level as its solution.
+    std::function<void(const std::string &)> keeper() {
+        return [this](const std::string &solution) {
             _solution = solution;
             _solutionNews = "Beaten: your moves are kept as the level's solution. Ctrl+S saves it.";
-        });
+        };
     }
 
     void play(Context &ctx, const Level &played, std::function<void(const std::string &)> won) const {
@@ -749,7 +755,7 @@ private:
             if (answer == 0) {
                 // The question is there again after it.
                 offer(c, found);
-                c.push(makeSolutionScreen(level(), found, {}));
+                c.push(makeSolutionScreen(level(), found, {}, {}, nullptr));
             } else if (answer == 1) {
                 _solution = found;
                 _solutionNews = "The moves found are kept as the level's solution. Ctrl+S saves it.";

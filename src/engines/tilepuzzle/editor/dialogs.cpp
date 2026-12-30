@@ -311,7 +311,7 @@ public:
             {"F4", "list what's wrong with the level, and show where; again: the next place"},
             {"F5", "play the level; winning keeps your moves as its solution"},
             {"F6", "play it from the cell under the mouse"},
-            {"F7", "watch the solution, or see where it goes wrong now"},
+            {"F7", "watch the solution, or see where it goes wrong now, and play on from there"},
             {"F8", "look for a solution: for small levels"},
             {"F9", "draw the game's own pictures; first the tile picked on the right"},
             {"F2  F3", "the level's title, hint, size, music; the game's levels, chapters, stories, hub"},

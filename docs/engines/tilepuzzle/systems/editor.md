@@ -199,6 +199,7 @@ F7 plays the level's solution, without playing it oneself:
 | Up, Down | Faster, slower: from a quarter of the speed to eight times |
 | Home, End | To the start, to the end |
 | B | To where it goes wrong |
+| P, or F5 | [Play on from here](#playing-on-from-a-place) |
 | Escape | Back to the editor |
 
 A click on the line at the bottom goes to that place in it.
@@ -216,6 +217,21 @@ which move. F7 then opens there, with the cell framed. It's one of these:
 The first three need the level as it was when the solution last worked. The
 editor remembers that until it's left, so a solution that was broken already
 when the editor was opened only shows how it ends.
+
+### Playing on from a place
+
+P in the solution's view hands the level over as it stands there, so that a
+broken solution can be mended from the move where it fails, and a good one
+finished another way, without playing the whole level again.
+
+- Time stands still until the player moves.
+- *Rewind* goes back a move at a time, past that place too, to the level's start.
+  *Start again* comes back to the place.
+- If the level is over there, lost or won, it starts before the last move.
+- Winning keeps all the moves, those before the place among them, as the level's
+  solution, and leads back to the level. Leaving without a win changes nothing.
+
+A solution found with F8 has to be kept before it can be played on from.
 
 ### Looking for a solution
 
@@ -281,7 +297,8 @@ and `StoryEdit` those to a story.
 `Solver` (`src/engines/tilepuzzle/game/solver.h`) is a search in steps, a few
 of which run between two pictures; the search is the same as `reluva-tool`'s.
 `Reel` (`src/engines/tilepuzzle/game/playthrough.h`) goes to any place in a
-recording, from copies of the level kept along it. `findBreakage`
+recording, from copies of the level kept along it, and `playedTo` gives a game
+played up to there, to go on with. `findBreakage`
 (`src/engines/tilepuzzle/game/breakage.h`) plays the solution on the level
 and on the last one it worked on side by side, up to the first tick they
 differ. The
@@ -303,7 +320,7 @@ same checks, and more for making games outside the editor, are in
 - **How it was checked:** `tilepuzzle.unit.editing` tries each change to a
   level, and turns, mirrors and keeps pieces with every tile in them, `tilepuzzle.unit.chapters` those to the game's list, thousands of them,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
-  `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
+  `tilepuzzle.engine` draws, solves, beats, watches, breaks, mends and saves a level
   by mouse and keys, makes a game's chapters, puts a piece of one level into another, draws a tile, makes a hub, and writes stories, whose changes
   `tilepuzzle.unit.stories` tries by themselves. `tilepuzzle.unit.screens` has
   the cases that lose work if they go wrong: stories read again, questions a key

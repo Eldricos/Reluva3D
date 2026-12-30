@@ -179,6 +179,28 @@ void testReel() {
     CHECK(Reel(level, run).length() == 20);
 }
 
+// Played up to a place and on from there, it's one game: it can be won, and gone back in to its start.
+void testPlayedTo() {
+    const Level level = levelOf({"########", "#@....X#", "#......#", "########"});
+    Recording run;
+    CHECK(!Recording::parse("R20W5R30", run));
+    for (const int ticks : {0, 7, 20, 23, 26}) {
+        Playthrough game = playedTo(level, run, ticks);
+        CHECK(game.world().ticks() == ticks);
+        for (int i = 0; i < 10; ++i)
+            game.tick(Direction::kDown);
+        for (int i = 0; i < 60; ++i)
+            game.tick(Direction::kRight);
+        for (int i = 0; i < 20; ++i)
+            game.tick(Direction::kUp);
+        CHECK(game.world().status() == Status::kWon && proveRun(level, game.recording().text()).solved);
+        while (game.rewind()) {}
+        CHECK(game.world().ticks() == 0 && game.recording().text().empty());
+    }
+    // It goes no further than the end.
+    CHECK(playedTo(level, run, 1000).world().status() == Status::kWon);
+}
+
 void testBreakage() {
     using Kind = Breakage::Kind;
     Level worked = levelOf({"########", "#@.*..X#", "#......#", "########"});
@@ -320,6 +342,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.solutions",
                                             {"medals", [](const auto &) { testMedals(); }},
                                             {"replay", [](const auto &) { testReplay(); }},
                                             {"reel", [](const auto &) { testReel(); }},
+                                            {"played up to a place", [](const auto &) { testPlayedTo(); }},
                                             {"breakage", [](const auto &) { testBreakage(); }},
                                             {"solver", [](const auto &) { testSolver(); }},
                                             {"starter game", [](const auto &) { testStarterGame(); }},
