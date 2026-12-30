@@ -46,6 +46,8 @@ public:
     ///@{
     SDL_Window *window() const { return _window; }
     SDL_Renderer *renderer() const { return _renderer; }
+    /** Where the game's picture is in the window now (for tools reading the window back). */
+    PictureLayout pictureLayout() const { return _presenter.layout(_renderer); }
     ///@}
     /**
      * Drops the game's picture, sound and display settings, and gives the

@@ -39,6 +39,13 @@ No engine calls `setDisplayAspect` yet: the defaults keep every game as
 it was, square pixels and the window's whole multiple of the picture's
 size.
 
+A 3D frame and its overlay are made one picture first, at the frame's
+size: the overlay brought to it by the nearest pixel and blended over it
+(`SdlGpuRenderer::compose`). That picture is what's scaled into the
+window, so its edges are smoothed or kept sharp with the frame's, as a
+game's own 2D drawn into its frame would be. Where the picture can't be
+made (no render target), the two are shown one over the other.
+
 **Not supported:** a picture that changes its shape between frames isn't
 followed until the engine calls `initGraphics` or `init3D` again.
 
@@ -74,7 +81,11 @@ there. A 3D frame rendered larger than the picture is cut alike.
   ways. `common.unit.sdl_presenter` draws on SDL's software renderer and
   reads the pixels back: letterboxed, at 4:3, a frame rendered twice as
   large, and with no picture; and maps mouse motion, buttons and the
-  wheel. `common.unit.files` ("config") checks the settings as read from
+  wheel. `reluva-render-check`'s overlay cases check the composed picture
+  on the GPU: overlays smaller and larger than the frame, and a
+  see-through one against the check's own blend
+  ([DEVELOPMENT.md](../../DEVELOPMENT.md#3d-rendering-and-shaders)).
+  `common.unit.files` ("config") checks the settings as read from
   `reluva.ini`.
 - **Confidence:** published unless marked.
 

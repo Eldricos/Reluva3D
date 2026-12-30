@@ -528,7 +528,8 @@ public:
      * top if given. An overlay of any size covers the whole frame: one of
      * another size is enlarged (or shrunk) to it by the nearest pixel, so a
      * game's 2D at its own size stays whole pixels over a frame a whole
-     * multiple of it, and then is shown as one of the frame's size would be.
+     * multiple of it. The two are one picture at the frame's size before
+     * it's shown, as a game that drew its 2D into its frame would have it.
      */
     virtual void endFrame(const Surface *overlay) = 0;
     /**

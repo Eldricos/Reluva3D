@@ -13,8 +13,10 @@
 // blocks whose average colour must be within a tolerance of the
 // reference's. The whole frame must also match, in 4x4 blocks, but for a
 // few (edges rasterize a little differently from one GPU to another).
-// Last, an overlay smaller than the frame, which the renderer enlarges,
-// must show in the window as one it's given at the frame's size.
+// Last, overlays smaller and larger than the frame, which the renderer
+// brings to its size, must show in the window as one it's given at the
+// frame's size. (Exactly twice would sample on texels' edges, which GPUs
+// round either way.)
 //
 //   reluva-render-check <reference folder> [--out <folder>] [--update]
 //
@@ -527,7 +529,7 @@ Surface overlayPicture(int w, int h) {
     return s;
 }
 
-// `small` enlarged to the frame's size: each pixel takes the one nearest
+// `small` brought to the frame's size: each pixel takes the one nearest
 // its centre, as a GPU's nearest sampling does.
 Surface enlarged(const Surface &small) {
     Surface s;
@@ -540,13 +542,15 @@ Surface enlarged(const Surface &small) {
     return s;
 }
 
-// The window as the test frame and `overlay` over it leave it, read back
-// before it's presented; empty if it can't be.
+// The picture's part of the window as the test frame and `overlay` over it
+// leave it, read back before it's presented; empty if it can't be.
 std::vector<uint8_t> shown(SdlSystem &system, SdlGpuRenderer &r, const Surface *overlay, int &w, int &h) {
     std::vector<uint8_t> out;
     r.setBeforePresent([&] {
+        const PictureLayout layout = system.pictureLayout();
+        const SDL_Rect picture{int(layout.dest.x), int(layout.dest.y), int(layout.dest.w), int(layout.dest.h)};
         std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> raw(
-            SDL_RenderReadPixels(system.renderer(), nullptr), SDL_DestroySurface);
+            SDL_RenderReadPixels(system.renderer(), layout.empty() ? nullptr : &picture), SDL_DestroySurface);
         if (!raw)
             return;
         std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(
@@ -571,16 +575,16 @@ std::vector<uint8_t> shown(SdlSystem &system, SdlGpuRenderer &r, const Surface *
     return out;
 }
 
-// Overlays of half and three quarters of the frame's size, which the
-// renderer enlarges: the window, with its pixels scaled as `mode` says,
-// must be as with each enlarged here, pixel for pixel.
+// Overlays of half, three quarters and one and a half the frame's size, which the
+// renderer brings to it: the picture, with its pixels scaled as `mode`
+// says, must be as with each brought to it here, pixel for pixel.
 bool checkOverlays(SdlSystem &system, SdlGpuRenderer &r, const char *mode, const std::filesystem::path &outDir) {
     std::printf("overlay, pixels %s:\n", mode);
     int w = 0;
     int h = 0;
     const std::vector<uint8_t> bare = shown(system, r, nullptr, w, h);
     bool ok = !bare.empty();
-    for (const int size : {kWidth / 2, kWidth * 3 / 4}) {
+    for (const int size : {kWidth / 2, kWidth * 3 / 4, kWidth * 3 / 2}) {
         const Surface small = overlayPicture(size, size * kHeight / kWidth);
         const Surface big = enlarged(small);
         const std::vector<uint8_t> want = shown(system, r, &big, w, h);
@@ -596,8 +600,8 @@ bool checkOverlays(SdlSystem &system, SdlGpuRenderer &r, const char *mode, const
         const bool pass = n > 0 && got.size() == want.size() && differ == 0 && over > n / 2;
         ok = ok && pass;
         char what[64];
-        std::snprintf(what, sizeof what, "%dx%d, enlarged by the renderer", small.w, small.h);
-        std::printf("  %s  %-48s %zu of %zu pixels differ from one enlarged here (%zu over the frame)\n",
+        std::snprintf(what, sizeof what, "%dx%d, brought to the frame by the renderer", small.w, small.h);
+        std::printf("  %s  %-48s %zu of %zu pixels differ from one brought to it here (%zu over the frame)\n",
                     pass ? "ok  " : "FAIL", what, differ, n, over);
         if (!outDir.empty() && !got.empty()) {
             Image img;
@@ -610,6 +614,41 @@ bool checkOverlays(SdlSystem &system, SdlGpuRenderer &r, const char *mode, const
                       encodeTga(img));
         }
     }
+    return ok;
+}
+
+// The frame and a see-through overlay are one picture before it's scaled
+// into the window: the same as the overlay blended over the frame here
+// and shown opaque. Shown one over the other, they would be scaled apart,
+// and at the see-through band's edges the window would differ.
+bool checkComposed(SdlSystem &system, SdlGpuRenderer &r, const char *mode) {
+    int w = 0;
+    int h = 0;
+    r.captureNextFrame();
+    shown(system, r, nullptr, w, h);
+    std::vector<uint8_t> frame;
+    bool ok = r.takeCapture(frame) && frame.size() == size_t(kWidth) * kHeight * 4;
+    const Surface overlay = overlayPicture(kWidth, kHeight);
+    Surface blended;
+    blended.create(kWidth, kHeight, PixelFormat::kRGBA32);
+    for (int y = 0; ok && y < kHeight; ++y)
+        for (int x = 0; x < kWidth; ++x) {
+            const uint8_t *o = overlay.row(y) + size_t(x) * 4;
+            const uint8_t *f = frame.data() + (size_t(y) * kWidth + x) * 4;
+            uint8_t *b = blended.row(y) + size_t(x) * 4;
+            for (int c = 0; c < 3; ++c)
+                b[c] = uint8_t((o[c] * o[3] + f[c] * (255 - o[3]) + 127) / 255);
+            b[3] = 255;
+        }
+    const std::vector<uint8_t> want = ok ? shown(system, r, &blended, w, h) : std::vector<uint8_t>{};
+    const std::vector<uint8_t> got = ok ? shown(system, r, &overlay, w, h) : std::vector<uint8_t>{};
+    // One step either way for the GPU's own rounding of the blend.
+    size_t differ = 0;
+    for (size_t i = 0; i < std::min(want.size(), got.size()); ++i)
+        differ += (i % 4 != 3) && std::abs(int(got[i]) - int(want[i])) > 1;
+    ok = ok && !got.empty() && got.size() == want.size() && differ == 0;
+    std::printf("  %s  %-48s %zu of %zu values differ by more than 1 (pixels %s)\n", ok ? "ok  " : "FAIL",
+                "frame and overlay as one picture", differ, got.size() / 4 * 3, mode);
     return ok;
 }
 
@@ -715,6 +754,7 @@ int main(int argc, char **argv) {
                 return 1;
             }
             ok = checkOverlays(system, *gpu, mode, outDir) && ok;
+            ok = checkComposed(system, *gpu, mode) && ok;
         }
     }
     std::printf(update ? "References written.\n" : ok ? "All checks passed.\n" : "Some checks failed.\n");

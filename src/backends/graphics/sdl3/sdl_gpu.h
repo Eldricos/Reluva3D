@@ -101,9 +101,11 @@ public:
 
 private:
     void capture(SDL_GPUTexture *frame);
-    // The overlay sent up, and the texture to show over the frame for it;
-    // null if it can't be.
+    // The overlay sent up; null if it can't be.
     SDL_Texture *showOverlay(const Surface &overlay);
+    // `frame` with `overlay` over it in _picture, at the frame's size: false
+    // if it can't be, when the two are shown one over the other instead.
+    bool compose(SDL_Texture *frame, SDL_Texture *overlay);
     // The multisampled targets for _samples (none for 1), made again
     // when it changes; the pipelines go with them.
     bool makeMultisampleTargets();
@@ -186,16 +188,16 @@ private:
     SDL_GPUTexture *_msaaColor = nullptr;
     SDL_GPUTexture *_msaaDepth = nullptr;
     SDL_Texture *_colorView = nullptr;
-    // The overlay at its own size; one of another size than the frame's is
-    // drawn into _overlayFrame (made when one first comes) at the frame's,
-    // which is shown in its place.
+    // The overlay at its own size, composed over the frame into _picture
+    // (made when one first comes), which is shown in their place.
     SDL_Texture *_overlay = nullptr;
-    SDL_Texture *_overlayFrame = nullptr;
+    SDL_Texture *_picture = nullptr;
     SDL_ScaleMode _scaleMode = SDL_SCALEMODE_PIXELART;
     std::function<void()> _beforePresent;
     std::function<void(SDL_Texture *)> _drawPicture;
     bool _lastBrightened = false;
     SDL_Texture *_lastOverlay = nullptr; // shown over the last frame, if any
+    bool _lastComposed = false;          // the last frame and its overlay are in _picture
     bool _hasPresentedFrame = false;
     // The frame through the brightness curve, shown instead when it isn't
     // 1: drawn from the frame (a texture of it, _frameTexture) with a quad

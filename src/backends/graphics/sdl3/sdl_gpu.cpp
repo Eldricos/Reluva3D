@@ -140,8 +140,8 @@ SdlGpuRenderer::~SdlGpuRenderer() {
         SDL_ReleaseGPUShader(_device, _fragmentShader);
     if (_overlay)
         SDL_DestroyTexture(_overlay);
-    if (_overlayFrame)
-        SDL_DestroyTexture(_overlayFrame);
+    if (_picture)
+        SDL_DestroyTexture(_picture);
     if (_colorView)
         SDL_DestroyTexture(_colorView);
     if (_gammaView)
@@ -243,12 +243,9 @@ SDL_GPURenderPass *SdlGpuRenderer::beginPass(const SDL_FColor *clear, bool keepS
 
 void SdlGpuRenderer::setScaleMode(SDL_ScaleMode mode) {
     _scaleMode = mode;
-    for (SDL_Texture *t : {_colorView, _gammaView, _overlayFrame})
+    for (SDL_Texture *t : {_colorView, _gammaView, _picture})
         if (t)
             SDL_SetTextureScaleMode(t, mode);
-    // An overlay of another size is brought to the frame's by the nearest pixel, whatever the mode.
-    if (_overlay && _overlay->w == _width && _overlay->h == _height)
-        SDL_SetTextureScaleMode(_overlay, mode);
 }
 
 Error SdlGpuRenderer::init(int width, int height) {
@@ -1200,12 +1197,12 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
     _lastOverlay = overlay && overlay->w > 0 && overlay->h > 0 && overlay->format == PixelFormat::kRGBA32
                        ? showOverlay(*overlay)
                        : nullptr;
+    _lastComposed = _lastOverlay && compose(brighten ? _gammaView : _colorView, _lastOverlay);
     _hasPresentedFrame = true;
     presentLastFrame();
 }
 
 SDL_Texture *SdlGpuRenderer::showOverlay(const Surface &overlay) {
-    const bool frameSized = overlay.w == _width && overlay.h == _height;
     if (!_overlay || _overlay->w != overlay.w || _overlay->h != overlay.h) {
         if (_overlay)
             SDL_DestroyTexture(_overlay);
@@ -1213,31 +1210,32 @@ SDL_Texture *SdlGpuRenderer::showOverlay(const Surface &overlay) {
             SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, overlay.w, overlay.h);
         if (!_overlay)
             return nullptr;
-        // One of another size is copied into _overlayFrame, alpha and all,
-        // each of its pixels to the nearest.
-        SDL_SetTextureBlendMode(_overlay, frameSized ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(_overlay, frameSized ? _scaleMode : SDL_SCALEMODE_NEAREST);
+        // Brought to the frame's size by the nearest pixel, in every scale
+        // mode: the same picture as an overlay the engine enlarged (or
+        // shrank) by whole pixels itself.
+        SDL_SetTextureBlendMode(_overlay, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(_overlay, SDL_SCALEMODE_NEAREST);
     }
     SDL_UpdateTexture(_overlay, nullptr, overlay.pixels.data(), overlay.pitch);
-    if (frameSized)
-        return _overlay;
-    // Brought to the frame's size before it's scaled into the window, as
-    // the frame is: the same picture as an overlay the engine enlarged
-    // (or shrank) by the nearest pixel itself, in every scale mode.
-    if (!_overlayFrame) {
-        _overlayFrame = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, _width, _height);
-        if (!_overlayFrame)
-            return nullptr;
-        SDL_SetTextureBlendMode(_overlayFrame, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(_overlayFrame, _scaleMode);
+    return _overlay;
+}
+
+bool SdlGpuRenderer::compose(SDL_Texture *frame, SDL_Texture *overlay) {
+    if (!_picture) {
+        _picture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, _width, _height);
+        if (!_picture)
+            return false;
+        SDL_SetTextureBlendMode(_picture, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(_picture, _scaleMode);
     }
-    // A target has a view of its own, without the window's logical size.
-    // The window is made the target again even if the switch failed, as
-    // SDL may have half made it.
-    const bool drawn =
-        SDL_SetRenderTarget(_renderer, _overlayFrame) && SDL_RenderTexture(_renderer, _overlay, nullptr, nullptr);
+    // The frame copied (its blend mode is none), the overlay blended over
+    // it. The window is made the target again even if the switch failed,
+    // as SDL may have half made it.
+    const bool drawn = SDL_SetRenderTarget(_renderer, _picture) &&
+                       SDL_RenderTexture(_renderer, frame, nullptr, nullptr) &&
+                       SDL_RenderTexture(_renderer, overlay, nullptr, nullptr);
     SDL_SetRenderTarget(_renderer, nullptr);
-    return drawn ? _overlayFrame : nullptr;
+    return drawn;
 }
 
 void SdlGpuRenderer::presentLastFrame() {
@@ -1250,9 +1248,13 @@ void SdlGpuRenderer::presentLastFrame() {
             else
                 SDL_RenderTexture(_renderer, t, nullptr, nullptr);
         };
-        draw(_lastBrightened ? _gammaView : _colorView);
-        if (_lastOverlay)
-            draw(_lastOverlay);
+        if (_lastComposed)
+            draw(_picture);
+        else {
+            draw(_lastBrightened ? _gammaView : _colorView);
+            if (_lastOverlay)
+                draw(_lastOverlay);
+        }
     }
     if (_beforePresent)
         _beforePresent();
