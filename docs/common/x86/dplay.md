@@ -160,7 +160,10 @@ TCP/IP port; the others use any port.
   protocol's first form, in the same version: an end of the first form
   passes over the kinds it doesn't know and the fields after those it
   reads, so the two still play together, without what's new.
-- **Leaving:** `Close` says goodbye to the other end. When a joiner leaves
+- **Leaving:** `Close` says goodbye to the other end, three times at once,
+  since nothing is left to send a lost one again; so does the
+  emulator's `DirectPlay` when it's destroyed, for a program stopped
+  while in its session. When a joiner leaves
   or is lost, the host removes its players, tells the others, and tells
   them that link has gone. When the host does, those who joined have
   lost the session, unless it was made with `DPSESSION_MIGRATEHOST`.
@@ -225,6 +228,11 @@ or by a test's one thread.
     leaves, the first who joined hosts and the other plays on through
     it; a newcomer finds and joins the new host; that host leaves, and
     the two left play on.
+  - `directplay lossy`: every third datagram lost: three ends join and
+    play, twenty guaranteed messages pass from one who joined to the
+    other, each once and in order; and a goodbye whose first datagram is
+    lost, and a program stopped without closing, are heard of within
+    seconds.
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.

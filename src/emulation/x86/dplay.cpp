@@ -250,6 +250,7 @@ constexpr uint32_t kMaxMessage = 1300;
 constexpr uint64_t kResendMs = 250;
 constexpr uint64_t kKeepAliveMs = 1000;
 constexpr uint64_t kLostMs = 15000;
+constexpr int kByes = 3; // how many times leaving is said
 constexpr uint64_t kEnumEveryMs = 1000;
 constexpr uint64_t kFoundForMs = 5000;
 constexpr uint64_t kJoinResendMs = 500;
@@ -553,6 +554,8 @@ public:
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     void update();
+    /** Tells the other ends that this one leaves. */
+    void sayBye();
     /** Made for the TCP/IP connection already (DirectPlayCreate). */
     void connect() { _connection = true; }
     /** Whether it's in a session. */
@@ -970,12 +973,18 @@ void Play::reset() {
     _joinNonce = 0;
 }
 
+void Play::sayBye() {
+    // Nothing here is left to send it again if it's lost: a few at once.
+    const Writer bye(kBye);
+    for (const auto &[id, link] : _links)
+        for (int i = 0; i < kByes; ++i)
+            sendTo(link.address, bye);
+}
+
 uint32_t Play::close() {
     if (open())
         log("left the session");
-    Writer bye(kBye);
-    for (const auto &[id, link] : _links)
-        sendTo(link.address, bye);
+    sayBye();
     reset();
     _lost = false;
     _socket.reset();
@@ -2738,7 +2747,13 @@ std::optional<uint32_t> Lobby::invoke(const ComInterface &iface, int index, Cpu 
 
 } // namespace
 
-DirectPlay::~DirectPlay() = default;
+DirectPlay::~DirectPlay() {
+    // The program was stopped in its session, not having closed it.
+    std::lock_guard<std::recursive_mutex> guard(_s->lock);
+    for (const std::weak_ptr<ComObject> &o : _s->objects)
+        if (const auto play = std::dynamic_pointer_cast<Play>(o.lock()))
+            play->sayBye();
+}
 
 DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(process, *this)) {
     State *s = _s.get();

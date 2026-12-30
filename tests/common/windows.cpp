@@ -42,6 +42,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -51,6 +52,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -4006,6 +4008,109 @@ static void testDirectPlayMigration() {
           std::string(data.begin(), data.end()) == "still here");
 }
 
+// On a network that loses every third datagram: three ends find, join and
+// play in a session; each guaranteed message arrives once, in order, by way
+// of the host; and one's leaving is heard of at once, not when its link is
+// given up for lost.
+static void testDirectPlayLossy() {
+    auto network = net::LoopbackNetwork::create();
+    PlaySide host(network);
+    PlaySide first(network);
+    PlaySide second(network);
+    std::vector<PlaySide *> all = {&host, &first, &second};
+    auto pump = [&] {
+        for (PlaySide *side : all)
+            side->directPlay.update();
+    };
+    // Until `done`, or five seconds: what's lost is sent again by the clock.
+    auto until = [&](const std::function<bool()> &done) {
+        const auto start = std::chrono::steady_clock::now();
+        while (!done()) {
+            if (std::chrono::steady_clock::now() - start > std::chrono::seconds(5))
+                return false;
+            pump();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return true;
+    };
+    for (PlaySide *side : all) {
+        side->directPlay.waiting = pump;
+        CHECK(side->connect() == 1);
+    }
+    CHECK(host.call(24, {host.sessionDesc("Endor"), 2}) == 0);
+    const uint32_t hostPlayer = host.createPlayer("Host");
+    auto everyThird = [](const net::Address &, const net::Address &, size_t i) { return i % 3 == 2; };
+    // Nothing is lost while a session is looked for: that's the program's to
+    // ask again.
+    auto find = [&] {
+        pump();
+        network->setDropFilter(everyThird);
+    };
+    first.join(find);
+    const uint32_t firstPlayer = first.createPlayer("First");
+    network->setDropFilter(nullptr);
+    second.join(find);
+    const uint32_t secondPlayer = second.createPlayer("Second");
+    CHECK(until([&] { return first.system(3) && first.cpu.read32(first.received + 8) == secondPlayer; }));
+    CHECK(until([&] { return host.system(3) && host.cpu.read32(host.received + 8) == secondPlayer; }));
+    host.drain();
+
+    for (int i = 0; i < 20; ++i)
+        CHECK(first.send(firstPlayer, secondPlayer, std::to_string(i), 1) == 0);
+    std::vector<std::string> heard;
+    auto listen = [&] {
+        std::vector<uint8_t> data;
+        uint32_t from = 0;
+        uint32_t to = 0;
+        while (second.receive(data, from, to))
+            if (from == firstPlayer)
+                heard.emplace_back(data.begin(), data.end());
+        return heard.size() >= 20;
+    };
+    CHECK(until(listen));
+    for (int i = 0; i < 300; ++i) { // longer than it takes to send one again
+        pump();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    listen();
+    std::vector<std::string> sent;
+    for (int i = 0; i < 20; ++i)
+        sent.push_back(std::to_string(i));
+    CHECK(heard == sent);
+
+    // The first goodbye is lost, whichever it is.
+    static bool lostOne;
+    lostOne = false;
+    network->setDropFilter([](const net::Address &, const net::Address &, size_t) {
+        const bool lose = !lostOne;
+        lostOne = true;
+        return lose;
+    });
+    CHECK(first.call(4, {}) == 0); // Close
+    CHECK(until([&] { return host.system(5) && host.cpu.read32(host.received + 8) == firstPlayer; }));
+    CHECK(until([&] { return second.system(5) && second.cpu.read32(second.received + 8) == firstPlayer; }));
+    CHECK(host.send(hostPlayer, secondPlayer, "still here", 1) == 0);
+    CHECK(until([&] {
+        std::vector<uint8_t> data;
+        uint32_t from = 0;
+        uint32_t to = 0;
+        return second.receive(data, from, to) && from == hostPlayer;
+    }));
+
+    // So is that of a program stopped without having closed its session.
+    network->setDropFilter(nullptr);
+    uint32_t stoppedPlayer = 0;
+    {
+        PlaySide stopped(network);
+        stopped.directPlay.waiting = pump;
+        CHECK(stopped.connect() == 1);
+        stopped.join(pump);
+        stoppedPlayer = stopped.createPlayer("Stopped");
+        CHECK(until([&] { return host.system(3) && host.cpu.read32(host.received + 8) == stoppedPlayer; }));
+    }
+    CHECK(until([&] { return host.system(5) && host.cpu.read32(host.received + 8) == stoppedPlayer; }));
+}
+
 // The lobby, for a program no lobby started: not lobbied, no applications,
 // and addresses made, read and taken by InitializeConnection.
 static void testDirectPlayLobby() {
@@ -5025,6 +5130,7 @@ static const test::Suite kSuite(
         {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
         {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
         {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
+        {"directplay lossy", [](const std::filesystem::path &) { testDirectPlayLossy(); }},
         {"force feedback", [](const std::filesystem::path &) { testForceFeedback(); }},
         {"directplay 4", [](const std::filesystem::path &) { testDirectPlay4(); }},
         {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
