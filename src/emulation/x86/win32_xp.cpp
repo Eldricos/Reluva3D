@@ -450,6 +450,26 @@ void Win32Process::addXpProcessCalls() {
         return 1u;
     });
     addWhenImported(k, "SetProcessWorkingSetSize", 3, [](Cpu &c) { return c.arg(0) == 0xffffffffu ? 1u : 0u; });
+    // AddVectoredExceptionHandler(first, handler): asked before the frames'
+    // handlers, the first asked first if `first` isn't 0, else last.
+    addWhenImported(k, "AddVectoredExceptionHandler", 2, [this](Cpu &c) {
+        const uint32_t handle = c.arg(1) ? _arena->alloc(8) : 0;
+        if (!handle)
+            return 0u;
+        c.write32(handle, c.arg(1));
+        const VectoredHandler v{handle, c.arg(1)};
+        _vectoredHandlers.insert(c.arg(0) ? _vectoredHandlers.begin() : _vectoredHandlers.end(), v);
+        return handle;
+    });
+    addWhenImported(k, "RemoveVectoredExceptionHandler", 1, [this](Cpu &c) {
+        const auto it = std::find_if(_vectoredHandlers.begin(), _vectoredHandlers.end(),
+                                     [&](const VectoredHandler &v) { return v.handle == c.arg(0); });
+        if (it == _vectoredHandlers.end())
+            return 0u;
+        _vectoredHandlers.erase(it);
+        _arena->free(c.arg(0));
+        return 1u;
+    });
     addSame(k, "GlobalReAlloc", "LocalReAlloc");
     addMissing(k, "IsBadStringPtrA", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), 1) ? 1u : 0u; });
     addMissing(k, "IsBadStringPtrW", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), 2) ? 1u : 0u; });

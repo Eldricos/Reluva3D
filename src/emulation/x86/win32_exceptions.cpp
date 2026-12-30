@@ -192,7 +192,7 @@ bool Win32Process::raiseException(const Exception &e, const Cpu::Context &at, st
     c.reg = at.reg;
     c.reg[Cpu::ESP] = guard;
     writeContext(c, context, at);
-    writeRecord(c, record, e, at.eip);
+    writeRecord(c, record, e, e.address.value_or(at.eip));
     c.write32(pointers, record);
     c.write32(pointers + 4, context);
 
@@ -208,6 +208,20 @@ bool Win32Process::raiseException(const Exception &e, const Cpu::Context &at, st
         loadContext(c, context);
         return true;
     };
+    // The vectored handlers first, which say go on (-1) or search on (0);
+    // a copy, as one may remove itself.
+    constexpr uint32_t kFilterGoOn = 0xffffffffu; // EXCEPTION_CONTINUE_EXECUTION
+    for (const VectoredHandler &v : std::vector<VectoredHandler>(_vectoredHandlers)) {
+        uint32_t answer = 0;
+        if (Error error = c.call(v.function, {pointers}, answer))
+            c.abort(error.message);
+        if (answer != kFilterGoOn)
+            continue;
+        if (goOn())
+            return true;
+        c.setContext(before);
+        return false;
+    }
     uint32_t nestedIn = 0; // the frame an earlier exception was being handled by
     uint32_t last = 0;
     uint32_t frame = c.read32(c.fsBase);
@@ -243,7 +257,6 @@ bool Win32Process::raiseException(const Exception &e, const Cpu::Context &at, st
         // The filter may well end the process: said first.
         if (output)
             output(why + "\n");
-        constexpr uint32_t kFilterGoOn = 0xffffffffu; // EXCEPTION_CONTINUE_EXECUTION
         uint32_t answer = 0;
         if (Error error = c.call(_exceptionFilter, {pointers}, answer))
             c.abort(error.message);
@@ -295,7 +308,7 @@ void Win32Process::unwindTo(uint32_t target, uint32_t record) {
     writeContext(c, context, at);
     if (!record) {
         record = ownRecord;
-        writeRecord(c, record, {kStatusUnwind, 0, {}}, at.eip);
+        writeRecord(c, record, {kStatusUnwind, 0, {}, {}}, at.eip);
     }
     c.write32(record + 4, c.read32(record + 4) | kUnwinding | (target ? 0 : kExitUnwind));
     uint32_t last = 0;
@@ -320,6 +333,40 @@ void Win32Process::unwindTo(uint32_t target, uint32_t record) {
     }
     c.reg = before.reg;
     c.eflags = before.eflags;
+}
+
+// INT n (CD n), eip at it, as Windows NT and XP answer it in user mode,
+// after Ferrie's "The 'Ultimate' Anti-Debugging Reference" (2011) and
+// Intel's SDM; docs/common/x86/exceptions.md says how sure each is.
+bool Win32Process::softwareInterrupt(Cpu &c, uint32_t vector) {
+    constexpr uint32_t kLength = 2;
+    const uint32_t after = c.eip + kLength;
+    Cpu::Context at = c.context();
+    Exception e;
+    switch (vector) {
+    case 0x2a: // the tick count, in EAX
+        c.reg[Cpu::EAX] = milliseconds();
+        c.eip = after;
+        return true;
+    case 0x03: // a breakpoint said to be at the byte before eip, as CC's is
+        e.code = 0x80000003;
+        e.address = after - 1;
+        at.eip = after;
+        break;
+    case 0x2d: { // the debug service: a breakpoint, eip a byte further on
+        const uint32_t service = c.reg[Cpu::EAX];
+        e.code = 0x80000003;
+        e.address = after + (service == 1 || service == 3 || service == 4 ? 1 : 0);
+        at.eip = after + 1;
+        break;
+    }
+    default: // a gate user mode can't reach: #GP, an access violation
+        e.code = 0xc0000005;
+        e.parameters = {0, 0xffffffffu};
+        break;
+    }
+    std::string why;
+    return raiseException(e, at, why);
 }
 
 void Win32Process::raiseFaults() {
@@ -351,6 +398,8 @@ void Win32Process::raiseFaults() {
         case Cpu::FaultKind::kSimd:
             e.code = 0xc00002b5; // STATUS_FLOAT_MULTIPLE_TRAPS
             break;
+        case Cpu::FaultKind::kInterrupt:
+            return softwareInterrupt(c, fault.address);
         case Cpu::FaultKind::kNone:
             return false;
         }

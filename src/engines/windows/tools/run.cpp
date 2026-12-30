@@ -40,6 +40,8 @@ const std::map<std::string, uint32_t> kPartNames = {
     {"Machine::directMusicMixer", windows::kDirectMusic},
     {"Machine::directShowMixer", windows::kDirectShow},
     {"DirectX::offerPalettized()", windows::kPalettized},
+    {"useUnicodeWindows()", windows::kUnicodeWindows},
+    {"raiseFaults()", windows::kRaiseFaults},
 };
 
 const std::map<std::string, uint32_t> kKeyNames = {

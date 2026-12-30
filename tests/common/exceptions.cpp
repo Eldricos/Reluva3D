@@ -12,6 +12,7 @@
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/win32.h"
 #include "emulation/x86/windows_version.h"
+#include "tests/support/pe_writer.h"
 #include "tests/support/test.h"
 
 #include <array>
@@ -651,6 +652,110 @@ void testThreads() {
     CHECK(codes[0] == 2 && codes[1] == 2);
 }
 
+// What a vectored handler was given: the record's code, address and first
+// two parameters, and the context's Eip.
+struct Given {
+    uint32_t code = 0;
+    uint32_t address = 0;
+    uint32_t parameters[2]{};
+    uint32_t eip = 0;
+};
+
+// The XP-era KERNEL32 with AddVectoredExceptionHandler and
+// RemoveVectoredExceptionHandler imported, as a program has them.
+void importVectored(Harness &h) {
+    h.process.provideXpCalls();
+    test::TestPe pe;
+    pe.imports = {{kKernel, {"AddVectoredExceptionHandler", "RemoveVectoredExceptionHandler"}}};
+    const x86::Win32Process::Module *importer = nullptr;
+    CHECK(!h.process.load("IMPORTS.dll", test::writePe(pe), importer));
+}
+
+// Vectored handlers: asked before the frames' handlers, the one added first
+// asked first (or last); one may go on from the exception; a handle removed
+// once.
+void testVectored() {
+    Harness h;
+    importVectored(h);
+    h.process.raiseFaults();
+    const uint32_t add = h.kernel("AddVectoredExceptionHandler");
+    const uint32_t remove = h.kernel("RemoveVectoredExceptionHandler");
+    CHECK(add && remove);
+    const uint32_t one = h.native([&h](x86::Cpu &) { return h.trace += "1", 0u; }, 4);
+    const uint32_t two = h.native([&h](x86::Cpu &) { return h.trace += "2", 0u; }, 4);
+    const uint32_t first = h.call(add, {0, one});
+    const uint32_t second = h.call(add, {1, two}); // first, ahead of `one`
+    CHECK(first && second && first != second);
+    const uint32_t load = h.code(Code().op({0xa1}).word(16).op({0xc3})); // mov eax, [16]
+    const uint32_t filter = h.says("f", 1);
+    CHECK(h.call(tryFunction(h, load, filter, h.says("h"))) == 2);
+    CHECK(h.said().rfind("21f", 0) == 0);
+    // One that goes on: past the INT3 it was given.
+    const uint32_t past = h.native(
+        [&h](x86::Cpu &c) {
+            h.trace += "p";
+            const uint32_t context = c.read32(c.arg(0) + 4);
+            c.write32(context + 0xb8, c.read32(context + 0xb8) + 1);
+            return kNone; // EXCEPTION_CONTINUE_EXECUTION
+        },
+        4);
+    const uint32_t third = h.call(add, {0, past});
+    const uint32_t breakpoint = h.code(Code().op({0xb8}).word(7).op({0xcc, 0xc3})); // mov eax, 7; int3; ret
+    CHECK(h.call(breakpoint) == 7 && h.said() == "21p");
+    CHECK(h.call(remove, {third}) == 1 && h.call(remove, {third}) == 0 && h.call(remove, {0x1234}) == 0);
+    CHECK(h.call(remove, {first}) == 1 && h.call(remove, {second}) == 1);
+    CHECK(h.failure(breakpoint).find("INT3") != std::string::npos && h.said().empty());
+}
+
+// INT n as Windows XP answers it: 2Ah the tick count, 2Dh and CD 03
+// breakpoints with their own addresses, any other an access violation at
+// the INT; without raiseFaults, the end of the run.
+void testInterrupts() {
+    Harness h;
+    importVectored(h);
+    const uint32_t debugService = h.code(Code().op({0xb8}).word(1).op({0xcd, 0x2d, 0x40, 0xc3})); // inc eax skipped
+    CHECK(h.failure(debugService).find("software interrupt 45") != std::string::npos);
+    h.process.raiseFaults();
+    Given given;
+    // Keeps what it's given; goes on from where the context says, or for
+    // an access violation from past the INT.
+    const uint32_t keep = h.native(
+        [&given](x86::Cpu &c) {
+            const uint32_t record = c.read32(c.arg(0));
+            const uint32_t context = c.read32(c.arg(0) + 4);
+            given = {c.read32(record),
+                     c.read32(record + 12),
+                     {c.read32(record + 20), c.read32(record + 24)},
+                     c.read32(context + 0xb8)};
+            if (given.code == kAccess)
+                c.write32(context + 0xb8, given.eip + 2);
+            return kNone;
+        },
+        4);
+    CHECK(h.call(h.kernel("AddVectoredExceptionHandler"), {1, keep}) != 0);
+    // mov eax, 1; int 2dh; (inc eax, skipped); ret: the address a byte on
+    // for service 1, eip past the byte.
+    CHECK(h.call(debugService) == 1);
+    CHECK(given.code == 0x80000003 && given.address == debugService + 8 && given.eip == debugService + 8);
+    const uint32_t print = h.code(Code().op({0xb8}).word(0).op({0xcd, 0x2d, 0x40, 0xc3}));
+    CHECK(h.call(print) == 0 && given.address == print + 7 && given.eip == print + 8);
+    // CD 03: said to be at its second byte, as CC is at itself.
+    const uint32_t three = h.code(Code().op({0xb8}).word(7).op({0xcd, 0x03, 0xc3}));
+    CHECK(h.call(three) == 7 && given.code == 0x80000003 && given.address == three + 6 && given.eip == three + 7);
+    // INT 2Ah: no exception, the tick count in EAX.
+    given = {};
+    const uint32_t ticks = h.kernel("GetTickCount");
+    const uint32_t before = h.call(ticks);
+    const uint32_t got = h.call(h.code(Code().op({0x33, 0xc0, 0xcd, 0x2a, 0xc3}))); // xor eax, eax; int 2ah; ret
+    CHECK(given.code == 0 && got >= before && got <= h.call(ticks));
+    // INT 21h, and 2Eh (the system calls, not had): #GP's access violation at 0xffffffff.
+    for (const uint8_t vector : {0x21, 0x2e}) {
+        const uint32_t at = h.code(Code().op({0xb8}).word(3).op({0xcd, vector, 0xc3}));
+        CHECK(h.call(at) == 3 && given.code == kAccess && given.address == at + 5 && given.eip == at + 5);
+        CHECK(given.parameters[0] == 0 && given.parameters[1] == 0xffffffffu);
+    }
+}
+
 const test::Suite kSuite("common.unit.exceptions",
                          {
                              {"c++ in msvcrt", [](const std::filesystem::path &) { testCpp("MSVCRT.dll"); }},
@@ -668,6 +773,8 @@ const test::Suite kSuite("common.unit.exceptions",
                              {"unhandled", [](const std::filesystem::path &) { testUnhandled(); }},
                              {"runtime's own", [](const std::filesystem::path &) { testRuntimeThrows(); }},
                              {"threads", [](const std::filesystem::path &) { testThreads(); }},
+                             {"vectored", [](const std::filesystem::path &) { testVectored(); }},
+                             {"interrupts", [](const std::filesystem::path &) { testInterrupts(); }},
                          });
 
 } // namespace

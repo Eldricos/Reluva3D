@@ -1443,7 +1443,9 @@ void Cpu::execute() {
             enterInterrupt(uint8_t(vector));
             return;
         }
-        fault("software interrupt " + std::to_string(vector));
+        uncountBlock();
+        throw Fault{"software interrupt " + std::to_string(vector) + " at " + hex(_instructionStart),
+                    FaultKind::kInterrupt, vector};
     }
     case 0xce: // INTO
         if (!_dos)

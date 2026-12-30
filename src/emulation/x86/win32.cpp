@@ -1354,7 +1354,7 @@ void Win32Process::addStandIns() {
         constexpr uint32_t kGoOn = 0xffffffffu; // EXCEPTION_CONTINUE_EXECUTION
         const uint32_t pointers = c.arg(0);
         const uint32_t record = c.read32(pointers);
-        Exception e{c.read32(record), c.read32(record + 4), {}};
+        Exception e{c.read32(record), c.read32(record + 4), {}, {}};
         for (uint32_t i = 0; i < std::min(c.read32(record + 16), 15u); ++i)
             e.parameters.push_back(c.read32(record + 20 + 4 * i));
         uint32_t answer = 0;
@@ -1377,7 +1377,7 @@ void Win32Process::addStandIns() {
         return 0u;
     });
     provide(k, "RaiseException", [this](Cpu &c) { // (code, flags, how many parameters, them)
-        Exception e{c.arg(0), c.arg(1) & 1, {}};
+        Exception e{c.arg(0), c.arg(1) & 1, {}, {}};
         for (uint32_t i = 0; c.arg(3) && i < std::min(c.arg(2), 15u); ++i)
             e.parameters.push_back(c.read32(c.arg(3) + 4 * i));
         return raiseFromNative(e, 16);

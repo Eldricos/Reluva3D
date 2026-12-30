@@ -412,6 +412,7 @@ std::optional<uint8_t> Dpmi::exceptionNumber(const Cpu::Fault &fault) {
         return 13;
     case Cpu::FaultKind::kMemory: // past the memory the host has: a page that isn't there *(inferred)*
         return 14;
+    case Cpu::FaultKind::kInterrupt: // the DOS machine's INT n enter their handlers
     case Cpu::FaultKind::kNone:
         break;
     }

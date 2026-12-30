@@ -591,6 +591,9 @@ public:
         uint32_t code = 0;
         uint32_t flags = 0; // 1: the program can't go on from it
         std::vector<uint32_t> parameters;
+        // Where the record says it was, when that isn't the context's eip
+        // (INT 3 and INT 2Dh's).
+        std::optional<uint32_t> address;
     };
     /**
      * Raises an exception where the program is at `at`: its handlers are
@@ -1204,6 +1207,15 @@ private:
     uint32_t _lastError = 0;
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
+    // AddVectoredExceptionHandler's, in the order they're asked: each its
+    // handle (a block of the heap's) and its function.
+    struct VectoredHandler {
+        uint32_t handle = 0;
+        uint32_t function = 0;
+    };
+    std::vector<VectoredHandler> _vectoredHandlers;
+    // INT n as Windows answers it, for raiseFaults: false if not taken.
+    bool softwareInterrupt(Cpu &c, uint32_t vector);
     uint32_t _searchGuard = 0; // win32_exceptions.cpp's natives, once there's been an exception
     uint32_t _unwindGuard = 0;
     uint64_t _startMs = 0;

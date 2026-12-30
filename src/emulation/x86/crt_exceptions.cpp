@@ -239,7 +239,7 @@ void CrtExceptions::throwObject(uint32_t object, uint32_t info, uint32_t popByte
         at.reg[Cpu::ESP] -= below;
     else
         at.reg[Cpu::ESP] += 4 + popBytes;
-    const Win32Process::Exception e{kCppException, 1, {kCppLayout, object, info}};
+    const Win32Process::Exception e{kCppException, 1, {kCppLayout, object, info}, {}};
     std::string why;
     if (!p.raiseException(e, at, why))
         terminate(why);

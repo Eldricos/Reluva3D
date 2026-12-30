@@ -54,8 +54,48 @@ that goes on (`EXCEPTION_CONTINUE_EXECUTION`) gets the floating-point
 state of the `CONTEXT`, whatever its own code did to the units: the
 extended registers first, where the flags have them, then `FloatSave`
 over their x87 part, so a change to either is taken *(inferred: the
-order where both changed isn't documented)*. No engine asks for faults
+order where both changed isn't documented)*. The `windows` engine asks
+for faults with a record's `kRaiseFaults`
+([records](../../engines/windows/records.md)); no game's record has it
 yet.
+
+#### Vectored handlers
+
+With the XP-era calls, `AddVectoredExceptionHandler(first, handler)` and
+`RemoveVectoredExceptionHandler(handle)`, Microsoft's since Windows XP,
+are taken by a program that imports them. Each exception (a fault raised,
+`RaiseException`, a C++ throw) is given to them before the frames'
+handlers, as Microsoft's sample shows (a vectored handler that goes on
+keeps the `__except` from running) and Ferrie's "The 'Ultimate'
+Anti-Debugging Reference" (2011) says ("any registered Vectored Exception
+Handler will run before the Structured Exception Handler")
+*(published)*. They're asked "in the order that they were added", one
+added with `first` not 0 ahead of the rest and one with 0 after them
+(Microsoft's `AddVectoredExceptionHandler` page); each gets the
+`EXCEPTION_POINTERS`, and `EXCEPTION_CONTINUE_EXECUTION` (-1) goes on
+from the context it's left, `EXCEPTION_CONTINUE_SEARCH` (0) asks the
+next *(published)*. A handle is a block of the heap's, which removing it
+frees; removing it again, or another value, fails with 0 *(published)*.
+The handlers are the process's, not a thread's *(published)*.
+
+#### Software interrupts
+
+`INT n` (CD n) raises, as Windows NT and XP do for a user-mode program:
+
+| Instruction | What the program gets |
+|---|---|
+| `INT 2Ah` | No exception: the tick count (`GetTickCount`'s) in EAX, as Ferrie's paper times code by it *(published)*; EDX is left as it was *(guessed)* |
+| `INT 2Dh` | `EXCEPTION_BREAKPOINT` (0x80000003), its address the byte after the instruction, one further when EAX is 1, 3 or 4, and Eip one byte past the instruction, so the byte after it is skipped (Ferrie's paper; Check Point's anti-debug pages) *(published)* |
+| `INT 3` written CD 03 | `EXCEPTION_BREAKPOINT`, its address the instruction's second byte, as Windows takes it for CC and takes one byte back, and Eip after it (Ferrie's paper) *(published)* |
+| Any other, 2Bh, 2Ch and 2Eh among them | An access violation (0xC0000005) at the `INT` instruction, as a gate user mode can't use makes a #GP (Intel's SDM, `INT n`) and Windows makes that an access violation (Ferrie's paper) *(published)*; its parameters 0 and 0xFFFFFFFF, as for any #GP here *(inferred)* |
+
+What 2Bh (a callback's return), 2Ch (Vista's assertions,
+`STATUS_ASSERTION_FAILURE`) and 2Eh (the system calls) do from user
+mode on XP isn't settled by anything public that was read; they are
+taken as the rest, and a program calling the system through 2Eh
+itself isn't run *(guessed)*. Windows 9x's answers aren't known: the
+same are given under a 9x version *(guessed)*. CC is a breakpoint at
+itself, as before.
 
 ### Not supported
 
@@ -109,7 +149,13 @@ What the compiler leaves in the program, all 32-bit words.
 ## Sources and checks
 
 - **Sources:** Microsoft's documentation of `RaiseException`,
-  `RtlUnwind`, `EXCEPTION_RECORD` and `SetUnhandledExceptionFilter`; the
+  `RtlUnwind`, `EXCEPTION_RECORD` and `SetUnhandledExceptionFilter`, and
+  of vectored exception handling (`AddVectoredExceptionHandler`,
+  `RemoveVectoredExceptionHandler`, `PVECTORED_EXCEPTION_HANDLER`, the
+  overview and its sample); for software interrupts, Peter Ferrie's "The
+  'Ultimate' Anti-Debugging Reference" (2011), Check Point's anti-debug
+  techniques pages, Intel's SDM (`INT n`, and a fault's return address)
+  and Microsoft's NTSTATUS list for the codes; the
   Windows SDK's headers for the structures, the codes, and what a handler
   returns. The tables are those that clang writes for the same target:
   LLVM's `WinException.cpp` and `X86WinEHState.cpp` and clang's
@@ -128,7 +174,10 @@ What the compiler leaves in the program, all 32-bit words.
   it, on frames and tables laid out as above: C++ in both generations of
   the runtime, `__try`, a handler of the program's own that calls
   `RtlUnwind`, each fault with the instructions made native, cached and
-  neither, and two threads at once. Its "simd go on" case has a filter
+  neither, and two threads at once. Its "vectored" case adds handlers
+  first and last and sees them asked before a `__try`'s filter, going on
+  from one, and removed; "interrupts" runs each row of the software
+  interrupts' table, and without `raiseFaults` the run's end. Its "simd go on" case has a filter
   change MXCSR and the x87's control word in the `CONTEXT`, and its own
   units, then go on: the instruction runs again under the `CONTEXT`'s;
   "control words" checks the C runtime's functions with and without SSE2,

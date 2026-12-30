@@ -36,6 +36,7 @@ enum Part : uint32_t {
     kPalettized = 1u << 10,
     kMsvcr80 = 1u << 11,        // addMsvcr80()
     kUnicodeWindows = 1u << 12, // useUnicodeWindows()
+    kRaiseFaults = 1u << 13,    // raiseFaults()
 };
 
 /** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */

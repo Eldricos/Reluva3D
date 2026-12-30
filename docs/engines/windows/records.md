@@ -45,6 +45,7 @@ scan's verdict says which a game needs:
 | `kDirectMusic`, `kDirectShow` | `Machine::directMusicMixer`, `Machine::directShowMixer` | DirectMusic, and DirectShow's films |
 | `kPalettized` | `DirectX::offerPalettized()` | The 8-bit display modes, listed first |
 | `kUnicodeWindows` | `useUnicodeWindows()` | Windows and their messages in UTF-16, with the XP-era calls |
+| `kRaiseFaults` | `raiseFaults()` | The program's own faults, and its `INT n`, raised for its handlers, as on Windows ([exceptions](../../common/x86/exceptions.md#the-programs-own-faults)) |
 
 The scan can't find the last: it's a choice the program makes among the
 modes it's offered, not an import. A game of 8-bit colour offered only

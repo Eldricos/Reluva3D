@@ -197,6 +197,8 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
         process.useEraGdi();
     if (setup.parts & kUnicodeWindows)
         process.useUnicodeWindows();
+    if (setup.parts & kRaiseFaults)
+        process.raiseFaults();
     if (setup.parts & kXpCalls)
         process.provideXpCalls();
     x86::addMsvcrt(process);

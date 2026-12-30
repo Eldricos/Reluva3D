@@ -538,11 +538,13 @@ public:
         kPrivileged,
         kBound, // BOUND's index outside its bounds
         kSimd,  // an SSE exception MXCSR doesn't mask (#XM)
+        // INT n outside DOS, its vector in Fault::address; eip at the INT
+        kInterrupt,
     };
     struct Fault {
         std::string message;
         FaultKind kind = FaultKind::kNone;
-        uint32_t address = 0; // kMemory: what was accessed
+        uint32_t address = 0; // kMemory: what was accessed; kInterrupt: the vector
         bool write = false;   // kMemory
     };
     /**
