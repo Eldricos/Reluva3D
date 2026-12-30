@@ -276,6 +276,46 @@ void testBasicLook() {
     SDL_DestroyTexture(white);
 }
 
+// screenshot_source=game's: the picture as drawn, at its own size, whatever
+// the window, filters and all; a second texture blended over it, at its size.
+void testReadPicture() {
+    Target t;
+    SdlPresenter p;
+    p.setPicture(4, 2);
+    DisplayOptions o;
+    o.aspect = DisplayOptions::Aspect::k4x3;
+    o.pixels = DisplayOptions::Pixels::kSmooth;
+    p.setOptions(o);
+    SDL_Texture *picture = t.picture(1);
+    SDL_Texture *half = SDL_CreateTexture(t.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 1);
+    const std::array<uint8_t, 8> white{255, 255, 255, 128, 255, 255, 255, 0};
+    SDL_UpdateTexture(half, nullptr, white.data(), 8);
+    SDL_SetTextureBlendMode(half, SDL_BLENDMODE_BLEND);
+    t.draw(p, picture);
+    p.draw(t.renderer, half);
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> got(p.readPicture(t.renderer), SDL_DestroySurface);
+    CHECK(got && got->w == 4 && got->h == 2);
+    auto at = [&](int x, int y) {
+        uint8_t r = 0;
+        uint8_t g = 0;
+        uint8_t b = 0;
+        uint8_t a = 0;
+        SDL_ReadSurfacePixel(got.get(), x, y, &r, &g, &b, &a);
+        return std::array<int, 2>{r, g};
+    };
+    // Left half: white at half over the picture's own reds; right: as drawn.
+    if (got) {
+        CHECK(std::abs(at(0, 0)[0] - (16 + 255) / 2) <= 2 && std::abs(at(0, 0)[1] - 128) <= 2);
+        CHECK(at(2, 0)[0] == 16 + 64 && at(2, 0)[1] == 0 && at(3, 1)[0] == 16 + 32 * 7);
+    }
+    // The renderer's own target is left alone, and a new frame starts afresh.
+    CHECK(SDL_GetRenderTarget(t.renderer) == nullptr);
+    p.endFrame();
+    CHECK(p.readPicture(t.renderer) == nullptr);
+    SDL_DestroyTexture(half);
+    SDL_DestroyTexture(picture);
+}
+
 void testWindowSize() {
     SdlPresenter p;
     p.setPicture(320, 200);
@@ -303,4 +343,5 @@ static const test::Suite kSuite("common.unit.sdl_presenter",
                                  {"toast", [](const std::filesystem::path &) { testToast(); }},
                                  {"post", [](const std::filesystem::path &) { testPost(); }},
                                  {"basic look", [](const std::filesystem::path &) { testBasicLook(); }},
+                                 {"read picture", [](const std::filesystem::path &) { testReadPicture(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});

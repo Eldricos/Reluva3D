@@ -731,6 +731,8 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.mask = std::clamp(std::atoi(v->c_str()), 0, 100);
     if (const std::string *v = find(s, kVignette))
         d.vignette = std::clamp(std::atoi(v->c_str()), 0, 100);
+    if (const std::string *v = find(s, kScreenshotSource))
+        d.screenshotGame = *v == "game";
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);
     d.titleLanguage = flag(s, kTitleLanguage, d.titleLanguage);
     d.titleVersion = flag(s, kTitleVersion, d.titleVersion);

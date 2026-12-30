@@ -247,6 +247,8 @@ constexpr const char *kContrast = "contrast";     // "100" (default), "50" to "2
 constexpr const char *kPixels = "pixels";         // "sharp" (default), "nearest", "smooth", "prescaled"
 constexpr const char *kMask = "mask";             // "0" (default) to "100": percent
 constexpr const char *kVignette = "vignette";     // "0" (default) to "100": percent
+constexpr const char *kScreenshotSource =
+    "screenshot_source"; // "shown" (default): the window; "game": the game's picture
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.
 constexpr const char *kOldSmooth = "smooth";
 constexpr const char *kVsync = "vsync";                          // "0": don't wait for the display (default "1")

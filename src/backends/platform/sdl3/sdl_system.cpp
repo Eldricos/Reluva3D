@@ -231,6 +231,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
             drawToast();
             recordPresentedFrame();
         }
+        _presenter.endFrame();
     });
     applyPresentation(width, height);
     out = _renderer3d.get();
@@ -421,6 +422,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
     drawToast();
     recordPresentedFrame();
     SDL_RenderPresent(_renderer);
+    _presenter.endFrame();
     _lastPresent = SDL_GetTicks();
 }
 
@@ -549,6 +551,7 @@ void SdlSystem::presentAgain() {
     drawSoftwareCursor();
     drawToast();
     SDL_RenderPresent(_renderer);
+    _presenter.endFrame();
     _lastPresent = SDL_GetTicks();
 }
 
@@ -559,8 +562,10 @@ void SdlSystem::captureRequestedFrame() {
     if (_focusPaused || _focusLostPending || _screenshotDirectory.empty())
         return;
     try {
-        // Read the composed backbuffer before present; never capture a concealed pause frame.
-        SDL_Surface *raw = SDL_RenderReadPixels(_renderer, nullptr);
+        // Read the composed backbuffer before present, or the game's own
+        // picture; never capture a concealed pause frame.
+        SDL_Surface *raw =
+            _display.screenshotGame ? _presenter.readPicture(_renderer) : SDL_RenderReadPixels(_renderer, nullptr);
         if (!raw) {
             SDL_Log("Screenshot readback failed: %s", SDL_GetError());
             _toast.show("Screenshot Failed", SDL_GetTicks());
@@ -668,6 +673,7 @@ void SdlSystem::presentPausedFrame() {
         _presenter.draw(_renderer, _gameTexture);
     drawFocusOverlay();
     SDL_RenderPresent(_renderer);
+    _presenter.endFrame();
 }
 
 bool SdlSystem::waitForFocus(Event &out) {

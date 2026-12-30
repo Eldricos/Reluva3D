@@ -70,8 +70,9 @@ struct DisplayOptions {
     int brightness = 100;       // percent of the light, 50 to 200
     int contrast = 100;         // percent, 50 to 200
     // The basic tier's, drawn over the picture by blending, on any renderer.
-    int mask = 0;     // an aperture grille's stripes, percent, 0 to 100
-    int vignette = 0; // the corners darkened, percent, 0 to 100
+    int mask = 0;                // an aperture grille's stripes, percent, 0 to 100
+    int vignette = 0;            // the corners darkened, percent, 0 to 100
+    bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
     Pixels pixels = Pixels::kSharp;
     bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
     bool titleLanguage = false;

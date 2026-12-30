@@ -578,6 +578,8 @@ renderer and compares them with the reference frames there:
 - **The post stage.** Last, the picture drawn through the GPU post stage
   on an offscreen renderer, its pixels against the same sums done on the
   CPU ([presentation.md](common/graphics/presentation.md#the-gpu-post-stage)).
+  And the game's picture that screenshots of it hold, against the check's
+  own blend of the frame and overlay.
 - **In CI** it runs on Linux (Vulkan, on Mesa's software driver), and on
   macOS (Metal) when that job is started by hand.
 - **On Linux without a display,** run it under `xvfb-run`.

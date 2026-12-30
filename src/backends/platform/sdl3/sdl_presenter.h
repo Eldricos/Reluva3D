@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include <string>
+#include <vector>
 
 namespace reluva {
 
@@ -42,6 +43,16 @@ public:
      * 3D frame at a render scale), where the layout says.
      */
     void draw(SDL_Renderer *renderer, SDL_Texture *texture) const;
+    /**
+     * The game's picture as it drew it this frame: the textures draw() was
+     * given since endFrame(), each whole, by the nearest pixel, the first
+     * opaque and the rest blended over it, at the first's size (a 3D frame's
+     * at its render scale). Null if none was drawn or it can't be read.
+     * Leaves the renderer's target as it was.
+     */
+    SDL_Surface *readPicture(SDL_Renderer *renderer) const;
+    /** The frame's presented: draw() starts the next one's picture. */
+    void endFrame() { _drawn.clear(); }
     /** A mouse event's position, in the renderer's output pixels, into the picture's; its movement too. */
     void mapEvent(SDL_Renderer *renderer, SDL_Event &event) const;
     /**
@@ -59,6 +70,7 @@ private:
     DisplayOptions _options;
     SdlPost *_post = nullptr;
     SdlBasicLook *_basic = nullptr;
+    mutable std::vector<SDL_Texture *> _drawn; // this frame's, for readPicture
 };
 
 } // namespace reluva

@@ -655,6 +655,43 @@ bool checkComposed(SdlSystem &system, SdlGpuRenderer &r, const char *mode) {
     return ok;
 }
 
+// screenshot_source=game's picture: the frame and a see-through overlay as
+// one, at the frame's size, as the check blends them, whatever the window.
+bool checkGamePicture(SdlSystem &system, SdlGpuRenderer &r) {
+    r.captureNextFrame();
+    int w = 0;
+    int h = 0;
+    shown(system, r, nullptr, w, h);
+    std::vector<uint8_t> frame;
+    bool ok = r.takeCapture(frame) && frame.size() == size_t(kWidth) * kHeight * 4;
+    const Surface overlay = overlayPicture(kWidth, kHeight);
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> got(nullptr, SDL_DestroySurface);
+    SDL_DestroySurface(system.takeGamePicture()); // the earlier frames'
+    r.setBeforePresent([&] { got.reset(system.takeGamePicture()); });
+    {
+        Scene scene(r);
+        drawFrame(r, scene);
+        r.endFrame(&overlay);
+    }
+    r.setBeforePresent({});
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(
+        got ? SDL_ConvertSurface(got.get(), SDL_PIXELFORMAT_RGBA32) : nullptr, SDL_DestroySurface);
+    ok = ok && rgba && rgba->w == kWidth && rgba->h == kHeight;
+    size_t differ = 0;
+    for (int y = 0; ok && y < kHeight; ++y)
+        for (int x = 0; x < kWidth; ++x) {
+            const uint8_t *o = overlay.row(y) + size_t(x) * 4;
+            const uint8_t *f = frame.data() + (size_t(y) * kWidth + x) * 4;
+            const uint8_t *g = static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * size_t(y) + x * 4;
+            for (int c = 0; c < 3; ++c)
+                differ += std::abs(int(g[c]) - (o[c] * o[3] + f[c] * (255 - o[3]) + 127) / 255) > 1;
+        }
+    ok = ok && differ == 0;
+    std::printf("  %s  %-48s %zu values differ by more than 1, %dx%d\n", ok ? "ok  " : "FAIL",
+                "the game's picture, for screenshots", differ, rgba ? rgba->w : 0, rgba ? rgba->h : 0);
+    return ok;
+}
+
 } // namespace
 
 namespace {
@@ -900,6 +937,7 @@ int main(int argc, char **argv) {
             }
             ok = checkOverlays(system, *gpu, mode, outDir) && ok;
             ok = checkComposed(system, *gpu, mode) && ok;
+            ok = checkGamePicture(system, *gpu) && ok;
         }
         ok = checkPost() && ok;
     }

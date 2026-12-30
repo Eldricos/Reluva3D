@@ -740,6 +740,13 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                  "is reserved by Reluva; with them, the game has it.",
                  true,
                  {{"F12", "F12"}, {"F11", "F11"}, {"PrintScreen", "Print Screen"}, {"off", "Disabled"}}});
+    drawSetting(section, engineId,
+                {settings::kScreenshotSource,
+                 "Screenshot Of",
+                 "The window as it shows the game, filters and borders and all; or the game's own picture, at "
+                 "the size it drew it, without them.",
+                 true,
+                 {{"shown", "The Window"}, {"game", "The Game's Picture"}}});
     // Unbound by default, so no game loses a key it had.
     const std::vector<std::pair<std::string, std::string>> chords{
         {"", "None"}, {"Ctrl+F9", "Ctrl+F9"}, {"Ctrl+F10", "Ctrl+F10"}, {"Ctrl+F11", "Ctrl+F11"}};

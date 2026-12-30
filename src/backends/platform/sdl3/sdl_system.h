@@ -49,6 +49,16 @@ public:
     SDL_Renderer *renderer() const { return _renderer; }
     /** Where the game's picture is in the window now (for tools reading the window back). */
     PictureLayout pictureLayout() const { return _presenter.layout(_renderer); }
+    /**
+     * The game's picture as drawn since this was last called or a frame
+     * presented (screenshot_source=game's), the caller's to destroy; null if
+     * none. For tools that take the place of the frame's own before-present.
+     */
+    SDL_Surface *takeGamePicture() {
+        SDL_Surface *s = _presenter.readPicture(_renderer);
+        _presenter.endFrame();
+        return s;
+    }
     ///@}
     /**
      * Drops the game's picture, sound and display settings, and gives the

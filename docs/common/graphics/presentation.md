@@ -92,8 +92,8 @@ The stage runs only on SDL's GPU renderer (Vulkan, or Metal on macOS).
 With the software or another renderer, and where the shader can't be made,
 these settings do nothing and the picture is drawn as without them. The
 game's own gamma ramp, which a 3D game sets, is part of its frame
-(`SdlGpuRenderer`'s brightness pass), not of this stage. Screenshots are
-taken from the window and so hold the stage's picture.
+(`SdlGpuRenderer`'s brightness pass), not of this stage. Screenshots of
+the window hold the stage's picture; those of the game's picture don't.
 
 ### The basic tier
 
@@ -124,6 +124,24 @@ there is one.
   two thirds of a white picture's.
 - The vignette's numbers, and the mask's stripes being one window pixel
   each, are Reluva's choice *(guessed)*.
+
+### Screenshots
+
+`screenshot_source` says what a screenshot holds:
+
+- **`shown`** (the default) is the window as it is before it's shown: the
+  borders, the scaling, the post stage and the basic tier, the cursor
+  Reluva draws, at the window's size.
+- **`game`** is the game's picture as it drew it. It's what the presenter
+  was given to draw that frame (`SdlPresenter::readPicture`), each texture
+  whole and by the nearest pixel, at the first one's size: a 2D game's
+  picture at its own size, or a 3D frame at its render scale with its
+  overlay over it. Nothing Reluva adds is in it. A 3D frame and an overlay
+  that couldn't be made one picture are drawn into it one over the other,
+  the overlay brought to the frame's size, as the window shows them.
+
+Both leave out the toast, which is drawn after the screenshot is taken,
+and the system's own pointer, which isn't in the window's picture.
 
 ### Shortcuts and the toast
 
@@ -201,6 +219,11 @@ there. A 3D frame rendered larger than the picture is cut alike.
   all the way, the scanlines' halves and none at one window pixel a line,
   the mask's stripes, and the vignette's middle and corners.
   `reluva-render-check` runs its overlay cases with Prescaled too.
+  `common.unit.sdl_presenter`'s "read picture" case reads a picture
+  drawn at 4:3 and smoothed with a half see-through texture over it, at
+  the picture's own size, and nothing once the frame's done.
+  `reluva-render-check` compares the game's picture of a 3D frame and a
+  see-through overlay with its own blend of them, in each *Pixels* mode.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

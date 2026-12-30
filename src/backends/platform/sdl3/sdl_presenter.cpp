@@ -23,6 +23,7 @@ PictureLayout SdlPresenter::layout(SDL_Renderer *renderer) const {
 void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
     if (!texture)
         return;
+    _drawn.push_back(texture);
     if (!active()) {
         SDL_RenderTexture(renderer, texture, nullptr, nullptr);
         return;
@@ -46,6 +47,36 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
         SDL_RenderTexture(renderer, texture, &source, &dest);
     if (_basic)
         _basic->drawOver(dest, float(l.source.y), float(l.source.h), _options, !_post);
+}
+
+SDL_Surface *SdlPresenter::readPicture(SDL_Renderer *renderer) const {
+    if (_drawn.empty())
+        return nullptr;
+    SDL_Texture *picture =
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, _drawn[0]->w, _drawn[0]->h);
+    if (!picture)
+        return nullptr;
+    SDL_Texture *outer = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, picture);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    for (size_t i = 0; i < _drawn.size(); ++i) {
+        SDL_Texture *t = _drawn[i];
+        SDL_ScaleMode scale = SDL_SCALEMODE_NEAREST;
+        SDL_BlendMode blend = SDL_BLENDMODE_NONE;
+        SDL_GetTextureScaleMode(t, &scale);
+        SDL_GetTextureBlendMode(t, &blend);
+        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+        if (i == 0)
+            SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+        SDL_RenderTexture(renderer, t, nullptr, nullptr);
+        SDL_SetTextureScaleMode(t, scale);
+        SDL_SetTextureBlendMode(t, blend);
+    }
+    SDL_Surface *out = SDL_RenderReadPixels(renderer, nullptr);
+    SDL_SetRenderTarget(renderer, outer);
+    SDL_DestroyTexture(picture);
+    return out;
 }
 
 void SdlPresenter::mapEvent(SDL_Renderer *renderer, SDL_Event &event) const {

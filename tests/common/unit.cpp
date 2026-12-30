@@ -239,6 +239,9 @@ static void testConfig(const std::filesystem::path &tmp) {
     CHECK(settings::display({{settings::kPixels, "prescaled"}}).pixels == DisplayOptions::Pixels::kPrescaled);
     CHECK(settings::display({{settings::kMask, "40"}}).mask == 40 && settings::display({}).mask == 0);
     CHECK(settings::display({{settings::kVignette, "300"}}).vignette == 100 && settings::display({}).vignette == 0);
+    CHECK(settings::display({{settings::kScreenshotSource, "game"}}).screenshotGame);
+    CHECK(!settings::display({{settings::kScreenshotSource, "shown"}}).screenshotGame &&
+          !settings::display({}).screenshotGame);
     CHECK(settings::display({{settings::kPixels, "nearest"}}).pixels == DisplayOptions::Pixels::kNearest);
     CHECK(settings::display({{settings::kPixels, "smooth"}}).pixels == DisplayOptions::Pixels::kSmooth);
     CHECK(settings::display({{settings::kPixels, "1"}}).pixels == DisplayOptions::Pixels::kSharp);

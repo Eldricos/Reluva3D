@@ -324,7 +324,8 @@ In a game:
 - **Ctrl+F5** returns to the launcher.
 - **Alt+Enter** toggles fullscreen.
 - **F12** saves a screenshot (or F11 or Print Screen, or none: *Screenshot
-  shortcut*).
+  shortcut*): of the window as it shows the game, or of the game's own
+  picture at its own size (*Screenshot of*).
 - **Pause** pauses, where the game's settings allow it.
 - **Next Pixels** and **Next Aspect** shortcuts, none unless chosen in the
   game's settings (Ctrl+F9 to Ctrl+F11), switch those display settings
