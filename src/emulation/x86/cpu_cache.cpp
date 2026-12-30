@@ -970,6 +970,8 @@ void Cpu::compileBlock(Block &b) {
         o.mem = e.mem, o.fs = e.fs, o.disp = e.disp, o.imm = e.imm;
         o.size = 4;
         const auto run = e.run;
+        // Every op's, for a back end that calls it for a kind it doesn't make.
+        o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
         const auto bySize = [&](auto one, auto two, auto four) {
             return run == one ? 1 : run == two ? 2 : run == four ? 4 : 0;
         };

@@ -3,7 +3,8 @@
 ## What it is
 
 On x86-64 Windows, Linux and macOS (an Intel Mac, or an Intel build
-under Rosetta 2 on Apple's processors) a block runs as native code made
+under Rosetta 2 on Apple's processors), and on AArch64 Linux and macOS
+([below](#on-aarch64)), a block runs as native code made
 the first time it runs (`Cpu::compileBlock`, `Jit::compile`), in place of the
 loop over its instructions. The rest of the cache is as it was: finding
 the block, checking its bytes, counting it, and the loop for blocks run
@@ -99,8 +100,9 @@ near the instruction limit.
 - On macOS the buffer is asked for with `MAP_JIT` first, which a program
   signed with the hardened runtime needs (with the allow-jit
   entitlement, Apple's "Allow execution of JIT-compiled code
-  entitlement"), and without it if that fails: Reluva's builds aren't
-  signed so, and take either *(inferred)*. Under Rosetta 2 the x86-64
+  entitlement"), and without it if that fails. The entitlement is needed
+  only with the hardened runtime ("Porting just-in-time compilers to
+  Apple silicon") *(published)*; Reluva's builds aren't signed so. Under Rosetta 2 the x86-64
   code the JIT makes has to be translated again as it runs, as any code
   an Intel program writes *(inferred)*: the x86-64 build's tests on CI's
   Mac are what show it works.
@@ -235,8 +237,53 @@ the loop, the calls 4.0, x87 1.7 and SIMD 1.1 *(seen, not traced)*.
 ### On macOS
 
 CI's macOS job (by hand, with `macos` set) builds for ARM64, which runs
-the loop only, and for x86-64 (`CMAKE_OSX_ARCHITECTURES=x86_64`), whose
-tests and made code run under Rosetta 2, and runs `x86-bench` in both.
+the AArch64 back end, and for x86-64 (`CMAKE_OSX_ARCHITECTURES=x86_64`),
+whose tests and made code run under Rosetta 2, and runs `x86-bench` in
+both.
+
+### On AArch64
+
+`jit_arm64.cpp` makes the same code in A64 instructions (Arm's
+Architecture Reference Manual for A-profile, the A64 instruction set's
+encodings) *(published)*: the entry, the dispatch and its index, the
+natives' calls, the links and inline caches, the guessed returns, the
+marks of writes to code pages and the faults' paths are those above, in
+x19 (the Cpu), x20 (the memory) and x21 (the pages' marks), x15 the
+link to fill. Made there: the moves, MOVZX and MOVSX, LEA, PUSH, POP,
+LEAVE, CDQ, the jumps, calls and returns, `Kind::kAlu`, IMUL and SETcc.
+Every other kind (the x87 unit's, SIMD, FCOM) calls its handler, which
+`Cpu::compileBlock` gives every op for that; `Jit::simdArithmetic` is
+false there.
+
+- AArch64's flags aren't x86's (no PF or AF, and its carry is the
+  inverse of a borrow), so kAlu works them out from the operands
+  *(from the code)*: the operation of 64 bits on the zero-extended
+  operands, CF the bit above the result's width; OF from the operands'
+  and the result's top bits; AF bit 4 of their exclusive or; PF the low
+  byte folded to one bit; then merged into `eflags` as the x86-64 back
+  end merges LAHF's. The shifts' flags are `Cpu::shift`'s, as above.
+- The frame (x29, x30, x19 to x22, 48 bytes) is described by an
+  `.eh_frame` FDE for the buffer, as on x86-64, so the faults' C++
+  exceptions pass through it.
+- macOS on Apple's processors runs code a program writes from a
+  `MAP_JIT` mapping, and its instruction caches don't see what's written
+  until `sys_icache_invalidate` (Apple's "Porting just-in-time compilers
+  to Apple silicon") *(published)*. The mapping is writable or runnable
+  on a thread at a time: Reluva switches it with
+  `pthread_jit_write_protect_np` around each block made. That page
+  recommends `pthread_jit_write_with_callback_np` instead, and says the
+  older call goes only with the `jit-write-allowlist` entitlement, which
+  Reluva doesn't take *(published)*. Linux has `__builtin___clear_cache`.
+- Calls to the handlers are BL where the buffer is within its 128 MB,
+  else through x16.
+
+The tests ran on AArch64 Linux under qemu-user (`aarch64-linux-gnu-g++`,
+`qemu-aarch64`): the JIT's eleven cases pass, the 3,000 random runs
+comparing the interpreter, the loop and the made code to the bit among
+them, and the code thrown through by faults. With SHL's OF taken from
+the flags worked out so far, not CF alone, they don't. CI's ARM64 Linux
+job (`ubuntu-24.04-arm`) builds and tests it natively on every push and
+runs `x86-bench`.
 
 - **Confidence:** Reluva's own design.
 

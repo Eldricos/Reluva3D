@@ -661,7 +661,17 @@ declines. Unreal Tournament 2003's demo has its copy of memory
 replaced, for 4% to 16% more frames. Its OpenAL mixer, the most
 sampled, waits: a host function for it would have to give the same
 floating-point results. E34: the x86-64 JIT on macOS, and a measurement under Rosetta 2
-(M). E35: an AArch64 JIT (XL). E36: guest threads run in parallel
+(M). E34 done ([jit.md](common/x86/jit.md#on-macos)): the JIT on Intel
+Macs and Intel builds, its frame given to macOS's unwinder by its FDE
+and its buffer asked for with `MAP_JIT` first; `reluva-tool x86-bench`
+to compare machines; CI's macOS job builds for x86-64 too, and runs the
+tests and the benchmark under Rosetta 2. E35: an AArch64 JIT (XL). E35
+done ([jit.md](common/x86/jit.md#on-aarch64)): the dispatch, links,
+returns and faults in A64, with the moves, the ALU (its x86 flags
+worked out from the operands), IMUL, SETcc and the jumps made, every
+other kind its handler called; Linux, and macOS with `MAP_JIT`'s write
+protection; tested under qemu and on CI's ARM64 Linux. The x87 unit
+and SIMD made there wait. E36: guest threads run in parallel
 (deferred: games of the time mostly use one). E37: Unicode windows and
 text (L).
 

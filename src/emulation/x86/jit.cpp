@@ -3,6 +3,9 @@
 
 #include "emulation/x86/jit.h"
 
+// The x86-64 back end; AArch64's is jit_arm64.cpp. reset() and setEntry()
+// are both's.
+
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
@@ -29,6 +32,8 @@ extern "C" void __deregister_frame(void *);
 #endif
 
 namespace reluva::x86 {
+
+#if !defined(RELUVA_JIT_ARM64)
 
 namespace {
 
@@ -1423,6 +1428,8 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
 #endif
     return code;
 }
+
+#endif
 
 void Jit::reset() {
     _used = _bodyStart;

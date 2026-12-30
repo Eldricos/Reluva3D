@@ -7,11 +7,18 @@
 #include <cstdint>
 #include <vector>
 
+// Which back end makes the code: AArch64's (jit_arm64.cpp) on Linux and
+// macOS, else x86-64's (jit.cpp), where that runs.
+#if defined(__aarch64__) && (defined(__linux__) || defined(__APPLE__))
+#define RELUVA_JIT_ARM64 1
+#endif
+
 namespace reluva::x86 {
 
 /**
  * Native code for the decoded-instruction cache's blocks (Cpu::runCached),
- * on x86-64 Windows and Linux. The commonest instructions (moves, LEA,
+ * on x86-64 Windows, Linux and macOS, and on AArch64 Linux and macOS
+ * (fewer made there: see jit_arm64.cpp). The commonest instructions (moves, LEA,
  * PUSH, POP, the arithmetic of Kind::kAlu, jumps, calls and returns, the
  * commonest x87 ones) become the host's own instructions, on the emulated
  * registers and memory where the Cpu keeps them; every other is a direct
@@ -40,10 +47,11 @@ namespace reluva::x86 {
  *
  * The code lives in one buffer of executable memory, which says how to
  * unwind through it (C++ exceptions, the faults, pass through it):
- * RtlAddFunctionTable on Windows, __register_frame on Linux. Every block's
- * code runs in the frame its entry made (rbx the Cpu, r12 the memory, r13
- * the code pages' marks, 32 bytes of argument space); the dispatch leaves
- * it through that frame's epilogue.
+ * RtlAddFunctionTable on Windows, __register_frame elsewhere. Every block's
+ * code runs in the frame its entry made (on x86-64 rbx the Cpu, r12 the
+ * memory, r13 the code pages' marks, 32 bytes of argument space; on
+ * AArch64 x19, x20 and x21); the dispatch leaves it through that frame's
+ * epilogue.
  */
 class Jit {
 public:
@@ -212,8 +220,8 @@ public:
         uint32_t disp = 0;
         uint32_t imm = 0;
         uint32_t start = 0;            // its address
-        const void *handler = nullptr; // for kCall
-        const void *entry = nullptr;   // its Cached, for kCall
+        const void *handler = nullptr; // its handler, which kCall calls (and a kind a back end doesn't make)
+        const void *entry = nullptr;   // its Cached, for the handler
     };
     /**
      * Code for a block of `count` instructions (after a 16-byte header: the

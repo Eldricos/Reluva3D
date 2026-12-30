@@ -432,6 +432,13 @@ static void testX86CacheAgreement() {
             for (uint8_t c : code)
                 std::fprintf(stderr, " %02x", c);
             std::fprintf(stderr, "\n");
+            for (int k = 0; k < kWays; ++k) {
+                std::fprintf(stderr, "way %d ok %d flags %08x top %u status %04x regs", k, ok[k], flagsAfter[k],
+                             cpus[k].fpu.top, cpus[k].fpu.status);
+                for (uint32_t r : after[k])
+                    std::fprintf(stderr, " %08x", r);
+                std::fprintf(stderr, " data %s\n", dataAfter[k] == dataAfter[0] ? "same" : "differs");
+            }
             ++test::failures();
             break;
         }

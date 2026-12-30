@@ -156,6 +156,29 @@ jobs:
           path: render-out
           if-no-files-found: ignore
 
+  # The x86 processor's AArch64 JIT (jit_arm64.cpp), on Arm's own Linux.
+  linux-arm:
+    name: Linux (ARM64, the AArch64 JIT)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libasound2-dev libpulse-dev libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev libwayland-dev
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+      - name: x86 processor speed
+        if: success() || failure()
+        run: ./build/reluva-tool x86-bench
+
   macos:
     name: macOS (Metal)
     # Only when started by hand: GitHub often has no Mac free, which cancels
@@ -191,16 +214,19 @@ jobs:
       # The x86 processor's JIT makes x86-64 code: an Intel build runs it,
       # through Rosetta 2 on Apple's processors (docs/common/x86/jit.md).
       - name: Configure (x86-64, Rosetta 2)
+        if: success() || failure()
         run: cmake -S . -B build-x64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DCMAKE_OSX_ARCHITECTURES=x86_64
       - name: Build (x86-64)
+        if: success() || failure()
         run: cmake --build build-x64
       - name: Tests (x86-64)
+        if: success() || failure()
         run: ctest --test-dir build-x64 --output-on-failure --no-tests=error
       - name: x86 processor speed
         if: always()
         run: |
           sysctl -n machdep.cpu.brand_string
-          echo "ARM64, without the JIT:"
+          echo "ARM64:"
           ./build/reluva-tool x86-bench
           echo "x86-64 under Rosetta 2:"
           arch -x86_64 ./build-x64/reluva-tool x86-bench
