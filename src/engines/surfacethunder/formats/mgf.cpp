@@ -16,6 +16,8 @@ namespace reluva::surfacethunder {
 namespace {
 
 constexpr uint32_t kMagic = 0x7346474d; // "MGFs"
+// The two words after the mark, 1 and 1, which the game requires (0x451dca).
+constexpr uint32_t kVersion = 0x00010001;
 constexpr size_t kHeader = 0x18;
 constexpr size_t kEntry = 16;
 // The table's size, at most: Objects.mgf's, the largest, is 0x3de3 bytes.
@@ -66,6 +68,8 @@ Error MgfArchive::readTable(const std::vector<uint8_t> &head, uint64_t archiveSi
     const uint32_t count = readLE32(d + 0x0c);
     const uint32_t tableEnd = readLE32(d + 0x10);
     const uint32_t entries = readLE32(d + 0x14);
+    if (readLE32(d + 0x04) != kVersion)
+        return Error::fail(name + " isn't an MGF archive the game reads");
     if (readLE32(d + 0x08) != archiveSize || tableEnd > head.size() || entries < kHeader ||
         count > (tableEnd - entries) / kEntry)
         return Error::fail(name + " is damaged");

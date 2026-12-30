@@ -21,10 +21,10 @@ offsets made into addresses (0x4419f0), then the palette.
 |---|---|---|
 | 0x00 | 4 | The block's size |
 | 0x04 | 4 | 0x29de4a12, the mark the loader checks (0x440cc9) |
-| 0x08 | 2 | 1 |
-| 0x0a | 2 | 1 |
-| 0x0c | 4 | 0 |
-| 0x10 | 4 | 3 |
+| 0x08 | 2 | 1; the program never reads it |
+| 0x0a | 2 | 1; never read |
+| 0x0c | 4 | 0: the program's, the font's number once loaded, by which it is found (0x4419dc) and let go (0x440e3a); the loader's caller sets it (0x440c33) |
+| 0x10 | 4 | 3: flags; 0x1, the program's, marks it loaded (0x440d1f, read at 0x4419d6); 0x2 is never read |
 | 0x14 | 2 | The first character: 31 or 0 |
 | 0x16 | 2 | The last: 255 |
 | 0x18 | 2 | How many there are: the last less the first, and one |
@@ -70,9 +70,11 @@ reluva-tool surfacethunder page <install> fonts <out.png>
 
 ## Sources and checks
 
-- **Where the facts come from:** the program's loader at 0x440c60, its
-  fix-up at 0x4419f0, its widths at 0x440e80 and its line drawing at
-  0x441220; the 31 files compared.
+- **Where the facts come from:** the program's loader at 0x440c60 and
+  its caller 0x440be0, its fix-up at 0x4419f0, its widths at 0x440e80,
+  its line drawing at 0x441220 and its lookup by number at 0x4419b0:
+  all its reads of a font, from 0x440b00 to 0x441a40; the 31 files
+  compared.
 - **How it was checked:** the 28 fonts of this layout read, their
   sprites' frames each one character's; text set in them by the viewer
   and looked at (Tahoma, Impact and its looks); the game-files test's
@@ -80,4 +82,4 @@ reluva-tool surfacethunder page <install> fonts <out.png>
 
 ## Open questions
 
-- What 0x08 to 0x13 are.
+None open.

@@ -41,11 +41,11 @@ All numbers little-endian; offsets from the archive's start.
 | Offset | Size | Field |
 |---|---|---|
 | 0x00 | 4 | `MGFs` |
-| 0x04 | 2 | 1, in every archive (a version) *(inferred)* |
-| 0x06 | 2 | 1, in every archive *(inferred)* |
+| 0x04 | 2 | 1, in every archive: with 0x06, a version *(inferred)* |
+| 0x06 | 2 | 1, in every archive |
 | 0x08 | 4 | the archive's size, in bytes |
 | 0x0c | 4 | how many files |
-| 0x10 | 4 | where the table ends and the data starts |
+| 0x10 | 4 | where the table ends and the data starts: the header, entries and names, which the program reads as one |
 | 0x14 | 4 | where the entries start: 0x18 |
 
 ### The entries
@@ -68,11 +68,23 @@ Two archives have 16 zero bytes after the entries (`English.mgf`,
 `ai.mgf`), and some zero bytes after the names up to the data, which the
 header's 0x10 points past; the others have none.
 
+### How the program reads it
+
+The program opens an archive at 0x451740 and reads its header at
+0x451da0. It refuses one that doesn't start `MGFs` (0x451dc0) or
+whose words at 0x04 and 0x06 aren't both 1, read as one 0x00010001
+(0x451dca). It then reads the first 0x10 bytes' worth, header,
+entries and names, as one block (0x451df5), and turns the entries'
+offsets into pointers (0x451e13 to 0x451e36). It doesn't look at the
+archive's size at 0x08.
+
 ## In Reluva
 
 - `MgfArchive` (`src/engines/surfacethunder/formats/mgf.h`), an
   `Archive`: it reads the table when it's opened, and each file as it's
-  read, looked up by name in any case.
+  read, looked up by name in any case. Like the game, it refuses an
+  archive whose words at 0x04 and 0x06 aren't 1 and 1; it also checks
+  the size at 0x08, which the game doesn't, to catch a copy cut short.
 - `reluva-tool surfacethunder mgf-list <file.mgf> [name filter]` lists an
   archive's files, and `reluva-tool surfacethunder mgf-extract <file.mgf>
   <output dir> [name filter]` writes them to a folder.
@@ -81,7 +93,8 @@ header's 0x10 points past; the others have none.
 
 - **Where the facts come from:** the eleven archives, side by side: the
   header's size against each archive's, the entries against where each
-  name and file starts, the files' types by their first bytes and names.
+  name and file starts, the files' types by their first bytes and names;
+  the program's header reader at 0x451da0.
 - **How it was checked:** every file of the eleven read by `MgfArchive`,
   each entry's data ending where the next begins and the last at the
   archive's end; the unit tests (`surfacethunder.unit.mgf`) read and
@@ -89,5 +102,4 @@ header's 0x10 points past; the others have none.
 
 ## Open questions
 
-- The two words at 0x04 and 0x06, 1 in every archive: whether the game
-  checks them.
+None open.

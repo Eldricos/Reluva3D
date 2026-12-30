@@ -86,10 +86,13 @@ void testRead(const std::filesystem::path &tmp) {
     }
 }
 
-// Not an archive, cut short, an entry past its end: refused.
+// Not an archive, another version, cut short, an entry past its end: refused.
 void testDamaged(const std::filesystem::path &tmp) {
     std::vector<uint8_t> bytes = makeArchive({{"a.ini", "[x]"}});
     MgfArchive mgf;
+    std::vector<uint8_t> other = bytes;
+    writeLE16(other.data() + 6, 2);
+    CHECK(mgf.openBytes(other, "version 1.2"));
     test::writeFile(tmp / "text.mgf", std::vector<uint8_t>(64, 'x'));
     CHECK(mgf.open(tmp / "text.mgf"));
     std::vector<uint8_t> cut(bytes.begin(), bytes.end() - 1);

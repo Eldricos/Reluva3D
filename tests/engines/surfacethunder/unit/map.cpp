@@ -121,7 +121,7 @@ void testGrid() {
     putFloat(b.data() + 0x41c + 8 * 5 + 4, -3);
     Grid grid;
     CHECK(!parseGrid(b, grid));
-    CHECK(grid.w == 2 && grid.h == 3 && grid.tiles[5].kind == 17 && grid.tiles[5].turn == 5);
+    CHECK(grid.w == 2 && grid.h == 3 && grid.tiles[5].kind == 17 && grid.tiles[5].turn == 1 && grid.tiles[5].mirrored);
     CHECK(grid.tiles[5].height == -3);
     CHECK(parseGrid(std::vector<uint8_t>(b.begin(), b.end() - 1), grid));
 }

@@ -20,9 +20,10 @@ namespace reluva::surfacethunder {
 struct Grid {
     /** One tile. */
     struct Tile {
-        uint8_t kind = 0; ///< into the program's table of 45 terrain models
-        uint8_t turn = 0; ///< 0 to 7, bits 12 to 14 of its word
-        float height = 0; ///< -3 in every file
+        uint16_t kind = 0;     ///< into the program's table of 45 terrain models, the word's low 12 bits
+        uint8_t turn = 0;      ///< quarter turns, 0 to 3, the way headings go (0x43bcc0)
+        bool mirrored = false; ///< x mirrored after the turn, bit 14 (0x43bd4b)
+        float height = 0;      ///< -3 in every file; the game never reads it
     };
     int w = 0;
     int h = 0;

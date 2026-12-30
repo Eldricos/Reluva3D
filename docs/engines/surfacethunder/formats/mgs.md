@@ -26,12 +26,12 @@ The file is a block, read whole and its offsets made into addresses
 |---|---|---|
 | 0x00 | 4 | The block's size: the file's, less the palette |
 | 0x04 | 4 | 0x7851de34, the mark the loader checks (0x4497e4) |
-| 0x08 | 4 | 0x01000002 in every file |
+| 0x08 | 4 | 0x01000002 in every file; the program never reads it |
 | 0x0c | 4 | Flags: 0x2209 in 64 files, 0x2201 in 10 (below) |
-| 0x10 | 12 | 0xffffffff then 0s in sprites; 0s in fonts' |
+| 0x10 | 12 | 0xffffffff then 0s in sprites; 0s in fonts'; never read |
 | 0x1c | 2 | Width, in pixels |
 | 0x1e | 2 | Height |
-| 0x20 | 2 | 0x52 or 0x53 in sprites, 0 in fonts' |
+| 0x20 | 2 | 0x53 in every sprite of one frame, 0x52 in every one of more, 0 in fonts'; never read |
 | 0x22 | 2 | The number of frames |
 | 0x24 | 4 | Its palette's colours once loaded; a pointer the files have stale values in |
 | 0x28 | 4 | Where the frames' table is, from the block's start: 0x2c in most |
@@ -42,7 +42,10 @@ The flags the program looks at:
 |---|---|
 | 0x1 | A palette follows the block (0x44987f) |
 | 0x8 | Each frame has an alpha a pixel (0x449b7f) |
-| 0x20 | Drawn some other way (0x449af5); no file has it |
+| 0x20 | Set by the program once the frames are in a 3D card's textures (0x45b5e5): then drawn through them (0x449af5, 0x45aef0) |
+| 0x80 | Set with 0x20 for a sprite over 256 pixels a side, cut into 256-pixel tiles and drawn tile by tile (0x45bba1, 0x45af91) |
+| 0x100 | Its frames put in the textures by another drawing (0x449fe0, 0x45b8b7); no file has it |
+| Bit 31 | Never put in the textures (0x4499d4, 0x44aa87); no file has it |
 | 0x200 | A font's sprite has its palette after the font (0x440d37) |
 
 ### The frames' table
@@ -51,8 +54,8 @@ The flags the program looks at:
 
 | Offset | Size | Field |
 |---|---|---|
-| 0x00 | 4 | 0 in every frame |
-| 0x04 | 4 | Where the frame's pixels are, from the block's start |
+| 0x00 | 4 | 0 in every frame: the program's, the frame's place in its texture once there, x in the low 16 bits and y in the high (0x45b7b3, 0x45b7be; read at 0x45b193) |
+| 0x04 | 4 | Where the frame's pixels are, from the block's start; once in a texture, the texture (0x45b7c6) |
 | 0x08 | 4 | Where its alphas are, or 0xffffffff for none |
 
 ### A frame's pixels
@@ -105,7 +108,10 @@ reluva-tool surfacethunder page <install> sprites <out.png>
 
 - **Where the facts come from:** the program's loader at 0x449790, its
   fix-up at 0x44aa30, its drawing at 0x4499a0 and its palettes at
-  0x44adc0; the 74 files compared.
+  0x44adc0, and the code that puts sprites in a 3D card's textures
+  (0x45b450 to 0x45bbad) and draws them from there (0x45aef0); every
+  piece of code that reads a sprite, for the fields nothing reads; the
+  74 files compared.
 - **How it was checked:** every frame of every sprite read as above,
   each ending where the next part starts, the alphas as long as their
   pixels; frames drawn by the viewer and looked at (the logo, the
@@ -114,4 +120,4 @@ reluva-tool surfacethunder page <install> sprites <out.png>
 
 ## Open questions
 
-- What 0x08, 0x10 and 0x20 are, and the frame table's first word.
+None open.

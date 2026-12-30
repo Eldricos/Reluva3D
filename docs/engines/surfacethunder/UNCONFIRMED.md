@@ -244,21 +244,24 @@ None yet.
 - One more script run each frame after the objects' as the mission's
   own ([gle.md](formats/gle.md#how-a-script-runs)), by where it is
   run, not by what it holds.
-- The mission grids' layout ([geo.md](formats/geo.md)): the tiles'
-  kinds as the program's terrain table's models, by the counts and the
-  names; their places on the ground, by the objects' places falling on
-  water and shores. The code that reads the file would settle it.
 
 ## Guessed
 
-- In the mission grids, the header's six floats as depths, the
-  tiles' -3.0 as a height and bits 12 to 14 of a tile as its turn:
-  by their values alone ([geo.md](formats/geo.md)).
+None.
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- December 2026: the formats' fields once unknown or guessed, read in
+  the program's readers and the code that uses what they read. The
+  grids' tiles are a 12-bit kind, a quarter turn and a mirror, not a
+  turn of 0 to 7, placed as once inferred, and their floats never read
+  ([geo.md](formats/geo.md)); a model's face normal is at +0x18, not
+  +0x14, which Reluva's reader had wrong ([npf.md](formats/npf.md));
+  a picture's colour word is never read, the files marking a pixel to
+  leave out with 0x8000 ([mgp.md](formats/mgp.md)); an archive's words
+  at 0x04 and 0x06 must be 1 and 1 ([mgf.md](formats/mgf.md)).
 - December 2026: the command table's parameter kinds, once read from
   the descriptions alone, checked in the handlers of commands of each
   kind; kind 6 is a variable's number, not a unit's, as once written.

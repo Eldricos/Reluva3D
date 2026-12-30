@@ -53,7 +53,7 @@ std::vector<uint8_t> makeModel() {
 
     writeLE32(b.data() + faceAt, 3);
     writeLE32(b.data() + faceAt + 4, 0x200);
-    putFloat(b, faceAt + 0x18, 1); // normal: y up
+    putFloat(b, faceAt + 0x1c, 1); // normal: y up
     for (int i = 0; i < 3; ++i) {
         putFloat(b, vertexAt + 0x40 * i, float(i));
         putFloat(b, vertexAt + 0x40 * i + 0x34, 1);

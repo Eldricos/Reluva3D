@@ -31,7 +31,7 @@ All numbers little-endian.
 | 0x08 | 4 | Height |
 | 0x0c | 4 | Bytes a pixel: 2 in every `.mgp`, 1 in every texture |
 | 0x10 | 4 | Bytes a row: the width times the bytes a pixel in every file |
-| 0x14 | 4 | 0x7c1f, magenta, in every `.mgp`, 0 in every texture: a colour to leave out *(inferred)* |
+| 0x14 | 4 | 0x7c1f, magenta, in every `.mgp`, 0 in every texture; the program never reads it (below) |
 | 0x18 | 4 | Flags (below) |
 | 0x1c | 36 | 0 |
 
@@ -73,6 +73,18 @@ what a block writes past its end is copied back to its start (0x451320).
 So a copy reaching past the ring's end reads the start's bytes as they
 were when last mirrored. Both streams start with the ring cleared and
 its place at 0.
+
+### What's left out
+
+The program never reads the colour word at 0x14: its loaders read the
+header's other words (0x44f3d0, 0x44f790) and keep none of it. After
+decompressing a 2-byte picture it turns each pixel of 0x8000 into
+magenta, 0x7c1f (0x443253), and the surfaces it draws from leave
+magenta out, which it sets for each itself (0x441d40; 0xf81f in 565,
+0x441d2c). So 0x8000 is what a file marks a pixel to leave out with,
+the `.m2d` records' colour word is 0x8000, and the header's word may
+be what the tool took for the colour *(inferred)*. No `.mgp` has a
+pixel of 0x8000 or 0x7c1f, so nothing in them is left out.
 
 ### The models' textures
 
@@ -152,4 +164,3 @@ reluva-tool surfacethunder decode <install>
 
 - What the `.m2d` swatches were made for: a tool's, or a map the
   released game doesn't draw.
-- Whether the colour word at 0x14 is left out when a picture is drawn.

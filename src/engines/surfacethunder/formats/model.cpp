@@ -78,7 +78,7 @@ Error readObject(const std::vector<uint8_t> &bytes, const uint8_t *r, Model::Obj
                                " corners: not a kind seen");
         face.flags = readLE32(f + 4);
         face.material = readLE32(f + 8);
-        face.normal = readVec3(f + 0x14);
+        face.normal = readVec3(f + 0x18); // as the drawing copies it (0x45f94c)
         // The corners' places are byte offsets into the lists (0x45923f).
         const uint32_t corner = readLE32(f + 0xc);
         const uint32_t uvCorner = readLE32(f + 0x10);

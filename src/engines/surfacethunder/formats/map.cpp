@@ -85,7 +85,7 @@ Error parseGrid(const std::vector<uint8_t> &bytes, Grid &out) {
     for (size_t i = 0; i < out.tiles.size(); ++i) {
         const uint8_t *t = bytes.data() + at + 8 * i;
         const uint32_t word = readLE32(t);
-        out.tiles[i] = {uint8_t(word & 0xff), uint8_t((word >> 12) & 7), readFloat(t + 4)};
+        out.tiles[i] = {uint16_t(word & 0xfff), uint8_t((word >> 12) & 3), (word & 0x4000) != 0, readFloat(t + 4)};
     }
     return Error::success();
 }

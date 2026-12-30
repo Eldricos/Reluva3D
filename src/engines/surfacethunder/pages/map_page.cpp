@@ -35,7 +35,7 @@ constexpr int kTop = 5;
 constexpr int kRowH = 12;
 
 /** A tile's colour by the kinds of the program's terrain table (geo.md). */
-Color tileColor(uint8_t kind) {
+Color tileColor(uint16_t kind) {
     if (kind == 0)
         return {20, 40, 110};
     if (kind == 1)

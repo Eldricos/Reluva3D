@@ -128,8 +128,9 @@ std::string decode(const std::string &name, const std::vector<uint8_t> &bytes, b
         st::Grid grid;
         if (!(err = st::parseGrid(bytes, grid))) {
             for (const st::Grid::Tile &t : grid.tiles) {
-                hash.add(&t.kind, 1);
+                hash.add(&t.kind, sizeof(t.kind));
                 hash.add(&t.turn, 1);
+                hash.add(&t.mirrored, 1);
                 hash.add(&t.height, sizeof(t.height));
             }
             what = std::to_string(grid.w) + " x " + std::to_string(grid.h) + " tiles";
