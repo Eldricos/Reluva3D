@@ -11,6 +11,7 @@
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/bwm.h"
+#include "engines/odyssey/formats/dlg.h"
 #include "engines/odyssey/formats/erf_archive.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/key.h"
@@ -138,8 +139,12 @@ public:
     // by its type.
     void decode(const std::string &name, uint16_t type, const std::vector<uint8_t> &data) {
         if (odyssey::isGFF(data.data(), data.size())) {
-            if (_gff.check(name, data) && _hash)
+            if (!_gff.check(name, data))
+                return;
+            if (_hash)
                 hashText(_gffMd5, name, odyssey::gffText(_gff.tree()));
+            if (_gff.tree().kind() == "DLG ")
+                readDialog(name);
         } else if (type == kTwoDAType) {
             odyssey::TwoDA table;
             if (Error err = table.parse(data)) {
@@ -432,6 +437,9 @@ public:
                     _tracks, _obstacles, _doorHooks);
         std::printf("vis: %zu files, %zu rooms seeing %zu\n", _visFiles, _visRooms, _visSeen);
         std::printf("txi: %zu files, %zu keyword lines in them and the textures'\n", _txiFiles, _txiLines);
+        std::printf(
+            "dlg: %zu conversations, %zu entries, %zu replies, %zu starts, %zu links, %zu of them second ways\n",
+            _dialogs, _entries, _replies, _starts, _links, _childLinks);
         printCalls();
         std::vector<std::string> failures = _failures;
         failures.insert(failures.end(), _gff.failures().begin(), _gff.failures().end());
@@ -465,7 +473,31 @@ private:
     }
 
     bool _hash = false;
+    void readDialog(const std::string &name) {
+        odyssey::Dialog dialog;
+        if (Error err = dialog.read(_gff.tree())) {
+            _failures.push_back(name + ": " + err.message);
+            return;
+        }
+        ++_dialogs;
+        _entries += dialog.entries().size();
+        _replies += dialog.replies().size();
+        _starts += dialog.starts().size();
+        for (const auto *nodes : {&dialog.entries(), &dialog.replies()})
+            for (const odyssey::DialogNode &n : *nodes) {
+                _links += n.links.size();
+                for (const odyssey::DialogLink &l : n.links)
+                    _childLinks += l.isChild;
+            }
+    }
+
     GFFCheck _gff;
+    size_t _dialogs = 0;
+    size_t _entries = 0;
+    size_t _replies = 0;
+    size_t _starts = 0;
+    size_t _links = 0;
+    size_t _childLinks = 0;
     TableCounts _tables;
     int _talkTables = 0;
     uint64_t _strings = 0;

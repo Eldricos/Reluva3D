@@ -45,7 +45,7 @@ used:
 | 2025 | `uti` | Items' blueprints | 1,055 | `templates.bif` 557; modules 436; `rims/` 62 | [GFF](gff.md) |
 | 2026 | `btc` | Creatures, in a UTC's fields | 3 | `templates.bif` | [GFF](gff.md) |
 | 2027 | `utc` | Creatures' blueprints | 1,958 | `templates.bif` 205; modules 1,753 | [GFF](gff.md) |
-| 2029 | `dlg` | Conversations | 1,167 | `templates.bif` 32; modules 1,135 | [GFF](gff.md) |
+| 2029 | `dlg` | Conversations | 1,167 | `templates.bif` 32; modules 1,135 | [Conversations](dlg.md) |
 | 2030 | `itp` | Palettes: the toolset's lists of blueprints *(published)* | 16 | `templates.bif` | [GFF](gff.md) |
 | 2032 | `utt` | Triggers' blueprints | 1,121 | `templates.bif` 21; modules 1,100 | [GFF](gff.md) |
 | 2035 | `uts` | Sound objects' blueprints | 635 | Modules | [GFF](gff.md) |

@@ -9,6 +9,7 @@ reluva_add_engine(odyssey
         odyssey.cpp
         formats/bwm.cpp
         formats/erf_archive.cpp
+        formats/dlg.cpp
         formats/gff.cpp
         formats/gui.cpp
         formats/key.cpp
@@ -108,6 +109,7 @@ reluva_add_engine_tests(odyssey
     SOURCES
         ${tests}/unit/archives.cpp
         ${tests}/unit/chargen.cpp
+        ${tests}/unit/conversations.cpp
         ${tests}/unit/areas.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/gff.cpp
@@ -121,7 +123,7 @@ reluva_add_engine_tests(odyssey
         ${tests}/unit/textures.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.areas unit.chargen unit.detection unit.gff unit.menus unit.models unit.objects unit.resources unit.scripts unit.sounds unit.tables unit.textures engine)
+        unit.archives unit.areas unit.chargen unit.conversations unit.detection unit.gff unit.menus unit.models unit.objects unit.resources unit.scripts unit.sounds unit.tables unit.textures engine)
 
 # Its engine test with KotOR's own files, each step a test
 # (tests/engines/odyssey/gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).

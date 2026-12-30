@@ -61,6 +61,7 @@ the four CDs' files gives the install, file for file
 | [formats/ncs.md](formats/ncs.md) | Compiled scripts, and the sources beside them |
 | [formats/lip.md](formats/lip.md) | Lip-sync |
 | [formats/ssf.md](formats/ssf.md) | Sound sets: each creature's cries |
+| [formats/dlg.md](formats/dlg.md) | Conversations: their lines, the links between them with their scripts, and where they start |
 | [formats/ltr.md](formats/ltr.md) | The letter tables random names are made from |
 | [formats/tpc.md](formats/tpc.md) | Textures, the world's three packs, and the TGA pictures |
 | [formats/txi.md](formats/txi.md) | Texture settings, and the fonts' glyphs |
