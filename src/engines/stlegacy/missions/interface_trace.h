@@ -101,6 +101,13 @@ std::string traceSpawnLine(const TracedObject &o);
  */
 std::string traceVariableLine(int offset, uint32_t value);
 
+/**
+ * An input the run was given, as InputScript::onInput tells it (`key f
+ * down`, `move 1200,1050`, `button down`), where it came among the
+ * passes: `input key f down`.
+ */
+std::string traceInputLine(const std::string &input);
+
 /** A trace read back. */
 struct InterfaceTrace {
     /** A call, its pass (0 for the start-up's) and its index in that pass. */
@@ -124,9 +131,18 @@ struct InterfaceTrace {
         std::string odf;
     };
     std::vector<Spawn> spawns;
+    /**
+     * An input the run was given: the pass it came in (0 before the
+     * first), and the input as traceInputLine has it, `input ` taken off.
+     */
+    struct Input {
+        uint64_t pass = 0;
+        std::string what;
+    };
+    std::vector<Input> inputs;
 };
 
-/** Reads a trace's lines; those that are no pass, call, object or variable are left out. */
+/** Reads a trace's lines; those that are no pass, call, object, variable, spawn or input are left out. */
 InterfaceTrace readTrace(std::string_view text);
 
 /** Two traces compared, pass by pass and call by call within a pass. */

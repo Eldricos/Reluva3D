@@ -10,6 +10,7 @@
 #include "common/types.h"
 #include "engines/stlegacy/formats/key_map.h"
 #include "engines/stlegacy/formats/sol.h"
+#include "engines/stlegacy/game/commands.h"
 #include "engines/stlegacy/game/mission_host.h"
 #include "engines/stlegacy/game/world.h"
 #include "engines/stlegacy/game_files.h"
@@ -65,6 +66,16 @@ struct CameraShot {
  */
 std::array<float, 3> pointAlong(const SolPath &path, float progress);
 
+class Game;
+
+/**
+ * An input of a hosted run's, as its trace records it (traceInputLine),
+ * given to the native game: `key f down` (a key by its name in input.map),
+ * `move 800,600` (a point of the interface's space), `button down`.
+ * @return false for one not known, and nothing given.
+ */
+bool giveTracedInput(Game &game, std::string_view input);
+
 /** A mission played natively. */
 class Game : public MissionGame {
 public:
@@ -96,8 +107,9 @@ public:
      */
     Error open(const GameFiles &files, const std::string &mission);
     /**
-     * One game cycle: the mission's pass (0x419380), the crafts' motion
-     * (World::step), the camera shot moved on, then the game's time.
+     * One game cycle: the mission's pass (0x419380), the interface's (the
+     * input given since the last, and the commands due), the crafts'
+     * motion (World::step), the camera shot moved on, then the game's time.
      */
     void cycle();
     /**
@@ -133,10 +145,28 @@ public:
      * each key drives; once one of the flight's is held, the player's ship
      * is flown by them (World::step, flyDirect()): Reluva's own, as
      * DirectControl says.
-     * @return Whether the key is one a flight channel is bound to, as it
-     *         is now with the other keys held.
+     * The target key (DoTarget) and the warp's (throttle_warp) are the
+     * interface's, taken at the next cycle (the player's commands).
+     * @return Whether the key is one a flight channel, the target key or
+     *         the warp's is bound to, as it is now with the other keys held.
      */
     bool setKey(uint32_t key, bool down);
+    /**
+     * The pointer moved, to a point of the interface's space (kInterfaceW
+     * by kInterfaceH), taken at the next cycle: it turns the free camera,
+     * unless the objectives' screen or the context menu has it.
+     */
+    void pointer(float x, float y);
+    /** The pointer's button pressed or let go, at its point, taken at the next cycle. */
+    void button(bool down);
+    /** The free camera, which the crosshair is at the middle of. */
+    const FreeCamera &freeCamera() const { return _camera; }
+    /** The object under the crosshair, by the last cycle; 0 for none. */
+    int32_t crosshair() const { return _picked; }
+    /** Whether the objectives' screen is up (+0x458), which its Close button takes down. */
+    bool objectivesShown() const { return _objectives; }
+    /** Whether the context menu is open. */
+    bool menuOpen() const { return _targetKey.menu(); }
     /** The flight channels' presses taken since the mission opened. */
     uint64_t keyPresses() const { return _presses; }
 
@@ -194,6 +224,48 @@ private:
     DirectControl _control;
     bool _flown = false;
     uint64_t _presses = 0;
+
+    // The interface's: what it was given since the last cycle, and what it
+    // has sent on, due at a cycle (by the cycles' count, from 1).
+    struct Input {
+        enum class Kind { kMove, kButton, kTarget, kWarp } kind = Kind::kMove;
+        float x = 0;
+        float y = 0;
+        bool down = false;
+    };
+    struct Command {
+        enum class Kind { kOrder, kUse, kWarp } kind = Kind::kOrder;
+        uint64_t due = 0;
+        int32_t target = 0;
+        size_t type = 0;
+    };
+    std::vector<Input> _inputs;
+    std::vector<Command> _commands;
+    float _pointerX = 0;
+    float _pointerY = 0;
+    bool _pointerKnown = false;
+    // Level along +z at first, whichever way the ship faces, as the hosted run's was measured.
+    FreeCamera _camera;
+    TargetKey _targetKey;
+    ContextMenu _menu;
+    std::optional<UiBox> _objectivesClose;
+    bool _objectives = false;
+    int32_t _picked = 0;
+    int32_t _menuTarget = 0;
+    float _fovY = 0.9f;
+    float _reticule = 16;
+    // +0x328's count of the titles shown ([0x7988f8]).
+    uint32_t _titles = 0;
+    // The ObjectTracker elements of ui/scriptinterface.xml's ScriptInterfaceMode, by name.
+    std::set<std::string> _trackers;
+
+    // Reads what the interface lays out and its timers from the game's files.
+    void readInterface(const GameFiles &files);
+    // The interface's part of a cycle, after the mission's pass.
+    void interfaceStep(float dt);
+    void carryOut(const Command &c);
+    CrosshairView crosshairView() const;
+    MenuTarget menuTarget(int32_t id) const;
 
     bool held(const KeyBinding &b) const;
     bool channelHeld(std::string_view channel) const;

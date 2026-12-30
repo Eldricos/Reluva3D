@@ -17,6 +17,7 @@ reluva_add_engine(stlegacy
         formats/pak.cpp
         formats/sol.cpp
         formats/sprite_table.cpp
+        game/commands.cpp
         game/game.cpp
         game/game_view.cpp
         game/mission_host.cpp
@@ -85,6 +86,7 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/assets.cpp
         ${tests}/unit/data.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/commands.cpp
         ${tests}/unit/game.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
@@ -93,7 +95,7 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.assets unit.data unit.detection unit.effects unit.game unit.import unit.missions unit.render unit.start engine)
+        unit.assets unit.commands unit.data unit.detection unit.effects unit.game unit.import unit.missions unit.render unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its

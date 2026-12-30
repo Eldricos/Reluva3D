@@ -227,6 +227,7 @@ int cmdRun(int argc, char **argv) {
             ++traceLines;
         };
         options.watch = [&](GameProcess &game, const std::string &version) { return trace.attach(game, version); };
+        script.onInput = [&](const std::string &input) { trace.input(input); };
         options.watchDone = [&] { return trace.done(); };
     }
     std::filesystem::path made;

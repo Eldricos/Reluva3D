@@ -28,6 +28,7 @@ constexpr Kind kKinds[] = {
     {0x0b8, TraceResult::kNone},   // 0x40bdf0
     {0x144, TraceResult::kByte},   // 0x40bbc0
     {0x14c, TraceResult::kByte},   // 0x408a70
+    {0x218, TraceResult::kNone},   // 0x407bc0 into 0x402800, which leaves its table's count in EAX
     {0x2b4, TraceResult::kNone},   // 0x408670
     {0x2b8, TraceResult::kNone},   // 0x408610
     {0x2bc, TraceResult::kNone},   // 0x4086e0
@@ -46,6 +47,9 @@ constexpr Kind kKinds[] = {
     {0x3dc, TraceResult::kByte},   // 0x409ab0: the flag it replaced
     {0x3e0, TraceResult::kNone},   // 0x409110
     {0x3f4, TraceResult::kNone},   // 0x409c80
+    {0x458, TraceResult::kNone},   // 0x40a290 into 0x525450
+    {0x464, TraceResult::kNone},   // 0x40a2c0 into 0x527a70
+    {0x484, TraceResult::kNone},   // 0x409ce0 into 0x50cf30, as +0x488
     {0x488, TraceResult::kNone},   // 0x409d20
     {0x490, TraceResult::kNone},   // 0x409d70
     {0x4d8, TraceResult::kNone},   // 0x409f40
@@ -53,6 +57,8 @@ constexpr Kind kKinds[] = {
     {0x52c, TraceResult::kNone},   // 0x40e8b0
     {0x530, TraceResult::kObject}, // 0x40efa0: the list's new node
     {0x538, TraceResult::kObject}, // 0x40f330
+    {0x5f4, TraceResult::kByte},   // 0x40aea0 into 0x4ed7c0
+    {0x5f8, TraceResult::kByte},   // 0x40aec0 into 0x4ed060
     {0x5fc, TraceResult::kNone},   // 0x40aee0
     {0x60c, TraceResult::kNone},   // 0x40d1b0
     {0x620, TraceResult::kNone},   // 0x40b0e0
@@ -191,6 +197,10 @@ std::string traceVariableLine(int offset, uint32_t value) {
     return buf;
 }
 
+std::string traceInputLine(const std::string &input) {
+    return "input " + input;
+}
+
 InterfaceTrace readTrace(std::string_view text) {
     InterfaceTrace trace;
     size_t at = 0;
@@ -236,6 +246,8 @@ InterfaceTrace readTrace(std::string_view text) {
                     spawn.odf = call.substr(kCall.size(), quote - kCall.size());
             }
             trace.spawns.push_back(std::move(spawn));
+        } else if (line.rfind("input ", 0) == 0) {
+            trace.inputs.push_back({trace.passes.size(), std::string(line.substr(6))});
         } else if (line.rfind("+0x", 0) == 0) {
             InterfaceTrace::Call call;
             call.pass = trace.passes.size();

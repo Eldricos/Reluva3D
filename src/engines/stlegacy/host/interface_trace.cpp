@@ -114,6 +114,11 @@ bool HostedInterfaceTrace::object(const Cpu &cpu, uint32_t slot, TracedObject &o
 }
 
 // The objects in the id table, by id.
+void HostedInterfaceTrace::input(const std::string &what) const {
+    if (!_done && line)
+        line(traceInputLine(what));
+}
+
 void HostedInterfaceTrace::objects(const Cpu &cpu) const {
     std::map<int32_t, TracedObject> found;
     for (uint32_t slot = 0; slot < kIdSlots; ++slot) {

@@ -48,6 +48,12 @@ public:
      * @return An error for a release whose addresses aren't known.
      */
     Error attach(GameProcess &game, const std::string &version);
+    /**
+     * An input the run's script gave (InputScript::onInput), told where it
+     * comes among the passes, for the native game to give it at the same
+     * pass (`stlegacy play -compare`); nothing once done().
+     */
+    void input(const std::string &what) const;
     /** Whether the passes asked for have been traced. */
     bool done() const { return _done; }
     /** The calls traced, and those whose slot couldn't be told from their call (left out). */

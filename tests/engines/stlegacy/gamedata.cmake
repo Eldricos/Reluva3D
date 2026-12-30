@@ -224,6 +224,10 @@ elseif(STEP STREQUAL "trace")
                -tutorial off)
     record_run(compare-spawns "compare spawns: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
                -tutorial off)
+    # The hosted run's input given at its passes, and the order it left the player's craft.
+    record_run(compare-inputs "inputs: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off)
+    record_run(speech-spawns "compare spawns: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
+               -tutorial off -hosted-speech)
     # Past the first speech: its handles and its playing as the program answered them.
     record_run(speech "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off
                -hosted-speech)

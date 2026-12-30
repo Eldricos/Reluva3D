@@ -321,6 +321,23 @@ extended. The facts themselves are on their pages, each with its source.
   interface's events they send
   ([systems/native-game.md](systems/native-game.md#the-players-keys),
   [formats/key-map.md](formats/key-map.md)).
+- **The player's commands and the HUD's calls** (phase 8's slice 4c):
+  the hosted STL12 run's input recorded in its trace by pass; temporary
+  probes of the interpreter (not kept) at the starts of chosen blocks
+  dumped registers, the stack and memory at the passes after each
+  input: the crosshair's pick each frame (0x547070) with the camera's
+  view matrix, from which the turn per pixel and the field of view
+  were measured; the default command (0x4cf120) and the group's order
+  (0x51bd00), which gave the branch and the order's type; the orders
+  given (0x48d570), the dispatch (0x4cf490), `doUse` (0x4cee50) and the
+  use's record (0x48a270), which gave their passes; the warp's start
+  (0x4b7810). The functions those reach read in the linear disassembly
+  (0x4013d0's start, the order's goal at 0x4468f2, the trackers'
+  lookup 0x4ecf00, the HUD's methods behind `+0x218` to `+0x5f8`). The
+  menu's and the objectives' boxes worked out from the program's draws
+  against their files' Regions; the XML's names and numbers read at run
+  time by the native game, never copied
+  ([systems/native-game.md](systems/native-game.md#the-players-commands)).
 - **Spawning, teams and the gone** (phase 8's slice 4): the id table
   read whole in the linear disassembly from its lookup (0x485eb0) to its
   start, takes, claim and give (0x4855a0 to 0x485e70); then a hosted run

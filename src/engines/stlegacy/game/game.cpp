@@ -8,11 +8,15 @@
 #include "common/xml.h"
 #include "emulation/x86/cpu.h"
 #include "engines/stlegacy/detection.h"
+#include "engines/stlegacy/formats/config.h"
+#include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/missions/interface_trace.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstring>
+#include <tuple>
 #include <utility>
 
 namespace reluva::stlegacy {
@@ -31,6 +35,32 @@ std::optional<std::string> firstCampaignMission(const GameFiles &files) {
         if (const std::string *file = e.attribute("file"))
             return *file;
     return std::nullopt;
+}
+
+bool giveTracedInput(Game &game, std::string_view input) {
+    const std::vector<std::string> words = text::split(input, ' ');
+    if (words.size() == 3 && words[0] == "key" && (words[2] == "down" || words[2] == "up")) {
+        const uint32_t code = keyMapKey(words[1]);
+        if (!code)
+            return false;
+        game.setKey(code, words[2] == "down");
+        return true;
+    }
+    if (words.size() == 2 && words[0] == "button" && (words[1] == "down" || words[1] == "up")) {
+        game.button(words[1] == "down");
+        return true;
+    }
+    if (words.size() == 2 && words[0] == "move") {
+        const std::vector<std::string> xy = text::split(words[1], ',');
+        int x = 0;
+        int y = 0;
+        if (xy.size() != 2 || std::from_chars(xy[0].data(), xy[0].data() + xy[0].size(), x).ec != std::errc() ||
+            std::from_chars(xy[1].data(), xy[1].data() + xy[1].size(), y).ec != std::errc())
+            return false;
+        game.pointer(float(x), float(y));
+        return true;
+    }
+    return false;
 }
 
 Game::Game() = default;
@@ -75,6 +105,7 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
     _control = {};
     _flown = false;
     _presses = 0;
+    readInterface(files);
     // A player's own key map over the game's (0x4cc010).
     for (const char *name : {"user.map", "input.map"}) {
         std::vector<uint8_t> bytes;
@@ -129,6 +160,7 @@ void Game::cycle(float dt) {
     // The mission's pass comes before the world's (0x474af5, 0x474b47); the game time after both (0x474b7f).
     if (_mission)
         _mission->pass(dt);
+    interfaceStep(dt);
     applyKeys();
     _world.step(dt, _map.paths);
     // The cineractive director runs after the pass (0x474b69): its shot
@@ -260,10 +292,26 @@ bool Game::channelHeld(std::string_view channel) const {
 }
 
 bool Game::setKey(uint32_t pressed, bool down) {
+    const bool targetWas = channelHeld("DoTarget");
+    const bool warpWas = channelHeld("throttle_warp");
     if (down)
         _held.insert(pressed);
     else
         _held.erase(pressed);
+    // The interface's keys (input.map's DoTarget and throttle_warp), as
+    // they change, a press and its letting go within one cycle both kept.
+    bool interfaceKey = false;
+    for (const auto &[channel, was, kind] : {std::tuple{"DoTarget", targetWas, Input::Kind::kTarget},
+                                             std::tuple{"throttle_warp", warpWas, Input::Kind::kWarp}}) {
+        const bool now = channelHeld(channel);
+        if (now != was) {
+            Input in;
+            in.kind = kind;
+            in.down = now;
+            _inputs.push_back(in);
+            interfaceKey = true;
+        }
+    }
     for (const KeyBinding &b : _bindings) {
         if (!isFlightChannel(b.channel))
             continue;
@@ -272,7 +320,237 @@ bool Game::setKey(uint32_t pressed, bool down) {
                 (!down || held(b)))
                 return true;
     }
-    return false;
+    return interfaceKey;
+}
+
+void Game::pointer(float x, float y) {
+    Input in;
+    in.kind = Input::Kind::kMove;
+    in.x = x;
+    in.y = y;
+    _inputs.push_back(in);
+}
+
+void Game::button(bool down) {
+    Input in;
+    in.kind = Input::Kind::kButton;
+    in.down = down;
+    _inputs.push_back(in);
+}
+
+void Game::readInterface(const GameFiles &files) {
+    _inputs.clear();
+    _commands.clear();
+    _pointerKnown = false;
+    _camera = {};
+    _objectives = false;
+    _objectivesClose.reset();
+    _picked = 0;
+    _menuTarget = 0;
+    _titles = 0;
+    _trackers.clear();
+    _menu = {};
+    _fovY = 0.9f;
+    _reticule = 16;
+    float hold = 0.4f;
+    xml::Document doc;
+    if (readInterfaceFile(files, "ui/controls.xml", doc)) {
+        if (const xml::Element *free = findElement(doc.root, "TargetingMode", "FreeTargeting"))
+            if (const xml::Element *p = free->child("Properties"))
+                if (const std::string *r = p->attribute("reticuleRadius"))
+                    _reticule = odfReal(*r);
+        // The timer's time is its animation's last frame's.
+        if (const xml::Element *timer = findElement(doc.root, "UIAnimation", "CommandTimer"))
+            for (const xml::Element &frame : timer->children)
+                if (const std::string *t = frame.attribute("time"))
+                    hold = odfReal(*t);
+    }
+    _targetKey = TargetKey(hold);
+    if (readInterfaceFile(files, "ui/hud/context_menu.xml", doc) && !_menu.read(doc.root))
+        _menu = {};
+    if (readInterfaceFile(files, "ui/objectives.xml", doc))
+        _objectivesClose = layoutOf(doc.root, "ExitButton");
+    if (readInterfaceFile(files, "ui/scriptinterface.xml", doc)) {
+        const std::function<void(const xml::Element &)> trackers = [&](const xml::Element &e) {
+            if (const std::string *n = e.attribute("name"); n && e.name == "ObjectTracker")
+                _trackers.insert(*n);
+            for (const xml::Element &c : e.children)
+                trackers(c);
+        };
+        if (const xml::Element *mode = findElement(doc.root, "UIMode", "ScriptInterfaceMode"))
+            trackers(*mode);
+    }
+    for (const char *name : {"config.cfg", "myconfig.cfg"}) {
+        const std::optional<std::string> path = files.findByName(name);
+        std::vector<uint8_t> data;
+        if (!path || files.read(*path, data))
+            continue;
+        const ConfigFile config =
+            parseConfig(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()));
+        if (const ConfigStatement *st = config.find("cfg_CameraFOV"); st && st->number)
+            _fovY = odfReal(st->value);
+    }
+}
+
+CrosshairView Game::crosshairView() const {
+    CrosshairView v;
+    v.camera = _camera;
+    v.fovY = _fovY;
+    // The eye is behind the ship by its sphere and a third (the game
+    // camera's pivotRadius, 1.3, in ui/controls.xml), as near as the
+    // hosted run's eye was measured; the camera's own motion isn't followed.
+    if (const GameObject *p = player()) {
+        const std::array<float, 3> at = p->position();
+        const std::array<float, 3> f = cameraForward(_camera);
+        for (size_t i = 0; i < 3; ++i)
+            v.eye[i] = at[i] - f[i] * p->radius * 1.3f;
+    }
+    return v;
+}
+
+MenuTarget Game::menuTarget(int32_t id) const {
+    MenuTarget t;
+    const GameObject *o = _world.find(id);
+    const GameObject *p = player();
+    if (!o || !p)
+        return t;
+    t.playerTeam = o->team == p->team;
+    t.friendly = t.playerTeam;
+    t.enemy = o->team != 0 && o->team != p->team;
+    t.craft = o->type == ObjectClass::kCraft;
+    t.planet = o->type == ObjectClass::kPlanet;
+    t.station = o->type == ObjectClass::kStarbase;
+    const std::array<float, 3> a = o->position();
+    const std::array<float, 3> b = p->position();
+    const float dx = a[0] - b[0];
+    const float dy = a[1] - b[1];
+    const float dz = a[2] - b[2];
+    t.range = std::sqrt(dx * dx + dy * dy + dz * dz);
+    return t;
+}
+
+void Game::carryOut(const Command &c) {
+    const GameObject *p = player();
+    GameObject *ship = p ? _world.find(p->id) : nullptr;
+    GameObject *target = _world.find(c.target);
+    switch (c.kind) {
+    case Command::Kind::kOrder:
+        // The default command (0x4cf120) for an object that isn't a
+        // craft, as STL12's planets: an order to it, of the type
+        // 0x4013d0 gives for one craft of the player's, 0x1c (0x48d570).
+        // Its point beside a friendly craft (besideTarget) isn't given yet.
+        if (ship && !ship->dead && target && !target->dead && target != ship && target->type != ObjectClass::kCraft &&
+            target->type != ObjectClass::kStarbase) {
+            ship->order = {};
+            ship->order.kind = CraftOrder::Kind::kObject;
+            ship->order.type = CraftOrder::kCommandOrder;
+            ship->order.target = target->id;
+            ship->order.offset = commandOffset(ship->position(), ship->radius, target->position(), target->radius);
+            ship->direct = false;
+        }
+        break;
+    case Command::Kind::kUse:
+        use(c.type, c.target);
+        break;
+    case Command::Kind::kWarp:
+        // The warp key gives the player's order again as one to warp to its object (0x48d570, 0x22).
+        if (ship && ship->order.kind == CraftOrder::Kind::kObject && ship->order.type == CraftOrder::kCommandOrder) {
+            ship->order.type = CraftOrder::kCommandWarpOrder;
+            ship->order.offset = {0, 0, 0};
+            ship->order.planned = false;
+        }
+        break;
+    }
+}
+
+void Game::interfaceStep(float dt) {
+    const uint64_t now = _cycles + 1;
+    std::vector<Command> due;
+    for (auto it = _commands.begin(); it != _commands.end();)
+        if (it->due == now) {
+            due.push_back(*it);
+            it = _commands.erase(it);
+        } else {
+            ++it;
+        }
+    for (const Command &c : due)
+        carryOut(c);
+    const GameObject *p = player();
+    // What the interface sends on is dispatched the next cycle (0x4cf490)
+    // and carried out the one after (0x5b6e70, 0x48d570); the warp key's
+    // the next.
+    const auto send = [&](Command::Kind kind, int32_t target, size_t type, uint64_t after) {
+        Command c;
+        c.kind = kind;
+        c.due = now + after;
+        c.target = target;
+        c.type = type;
+        _commands.push_back(c);
+    };
+    for (const Input &in : _inputs) {
+        switch (in.kind) {
+        case Input::Kind::kMove:
+            if (_pointerKnown && !_objectives && !_targetKey.menu())
+                turnCamera(_camera, displayX(in.x) - displayX(_pointerX), displayY(in.y) - displayY(_pointerY));
+            _pointerX = in.x;
+            _pointerY = in.y;
+            _pointerKnown = true;
+            break;
+        case Input::Kind::kButton:
+            if (in.down || !_pointerKnown)
+                break;
+            // A click is taken as the button is let go.
+            if (_objectives) {
+                if (_objectivesClose && _objectivesClose->contains(_pointerX, _pointerY))
+                    _objectives = false;
+            } else if (_targetKey.menu()) {
+                const MenuButton *b = _menu.at(_pointerX, _pointerY, menuTarget(_menuTarget));
+                if (b && b->command == "doUse" && b->type == "Scan")
+                    send(Command::Kind::kUse, _menuTarget, 1, 2);
+                else if (b && _log)
+                    _log("context menu: " + b->name + "'s command isn't followed");
+            }
+            break;
+        case Input::Kind::kTarget:
+            if (_objectives)
+                break;
+            if (in.down) {
+                // With nothing under the crosshair the key moves the
+                // camera (moveInDirection), which isn't followed.
+                if (_picked)
+                    _targetKey.press();
+            } else if (_targetKey.release() == TargetKey::Event::kCommand) {
+                send(Command::Kind::kOrder, _picked, 0, 2);
+            }
+            break;
+        case Input::Kind::kWarp:
+            if (in.down && !_objectives)
+                send(Command::Kind::kWarp, 0, 0, 1);
+            break;
+        }
+    }
+    _inputs.clear();
+    if (_targetKey.step(dt) == TargetKey::Event::kMenu)
+        _menuTarget = _picked;
+    // Open, the menu keeps the camera on its object (ContextMode's SetupTargetCam).
+    if (_targetKey.menu())
+        if (const GameObject *t = _world.find(_menuTarget); t && p) {
+            const CrosshairView v = crosshairView();
+            const std::array<float, 3> at = t->position();
+            _camera = cameraAlong({at[0] - v.eye[0], at[1] - v.eye[1], at[2] - v.eye[2]});
+        }
+    if (_objectives || _targetKey.menu())
+        return;
+    // What the crosshair can pick: an object seen and there (HighlightFilter,
+    // ui/controls.xml), not a nebula, scrap or the background's, nor the player's own.
+    std::vector<Pickable> candidates;
+    for (const GameObject &o : _world.objects()) {
+        if (!o.id || o.dead || o.removed || o.gone || !o.shown || &o == p || o.type == ObjectClass::kNebula ||
+            o.type == ObjectClass::kScrap || o.type == ObjectClass::kBackground)
+            continue;
+        candidates.push_back({o.id, o.position(), o.radius});
+    }
+    _picked = pickUnderCrosshair(crosshairView(), _reticule, candidates);
 }
 
 void Game::applyKeys() {
@@ -718,6 +996,29 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
             *use = {};
         return true;
     }
+    case 0x218:
+        // The interface's markers' flags cleared (0x407bc0, 0x402800): none are kept here.
+    case 0x484:
+        // A fade of the screen (0x409ce0, 0x50cf30): nothing is drawn by it yet.
+    case 0x464:
+        // The objectives' file read for the screen (0x40a2c0, 0x527a70): its text isn't shown yet.
+        return true;
+    case 0x328:
+        // A title shown (0x408c30, 0x50cab0): the count of those shown
+        // before it ([0x7988f8], from 0), which nothing else reads or sets.
+        call.result = _titles++;
+        return true;
+    case 0x458:
+        // The objectives' screen put up (0x40a290, 0x525450: ObjectivesMode), or taken down with 0.
+        _objectives = uint8_t(call.args[0]) != 0;
+        return true;
+    case 0x5f4:
+    case 0x5f8:
+        // (tracker, id): an objective's tracker put on an object, or taken
+        // off (0x4ed7c0, 0x4ed060): 1 when ui/scriptinterface.xml's
+        // ScriptInterfaceMode has an ObjectTracker of the name (0x4ecf00), else 0.
+        call.result = _trackers.count(host.text(call.args[0])) ? 1 : 0;
+        return true;
     case 0x660:
         // The options' Tutorial (0x40b440 reads [0x7a3c00]+0x4c, which
         // 0x60aac2 sets): there are no options yet, and a fresh copy's is on.

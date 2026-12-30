@@ -155,11 +155,23 @@ What Reluva does that hasn't been checked against the running original.
   that offers 2 up to them; whether some other setting allows more
   wasn't looked for. Settled by the original's skirmish screen seen.
 
-- **The pointer turns the camera about 6.1 pixels a degree across, 7
-  up and down** (December 2026), in the interface's 1600×1200: measured
-  in STL12's hosted run by where F then sent the ship, after moves of
-  275 to 600 pixels; the camera's mode (0x52cc70) isn't traced. Settled
-  by tracing how it reads the mouse.
+- **The pointer turns the camera 0.2532° a display pixel** (December
+  2026): measured from the view matrix (0x547070) in STL12's hosted run
+  after moves of 35 to 339 of the 1024×768 display's pixels, the same
+  across and up, starting level along +z; the program's own scale
+  ([0x742850], [0x742854], set at run time, at 0x4de919) isn't read.
+  Settled by a probe of those two at 0x4de919.
+- **Where in a frame a hosted run's input lands** (December 2026): a
+  trace's `input` line comes after the pass it was given after, and the
+  native game takes it the next cycle, which matches 1.0's F, scan and
+  Q, but 1.1's and 1.2's scan was seen a pass earlier. Settled by
+  recording the pass at which the program takes each input (the
+  message removed, or the device's state read).
+- **The program's ship goes round a planet after F's order**
+  (December 2026): ordered to STL12's planet (type 0x1c), the
+  Enterprise stopped about 2,260 off and then moved on round it, 2,030
+  off 250 passes later; what flies it there (past 0x446af9, 0x43e660)
+  isn't traced. Settled by probing the AI's process for the order.
 - **A tutorial dialog's pause has no way out by Enter or a click**
   (December 2026): with the tutorial on, STL12's first dialog
   (`+0x600` then `+0x674`) pauses the game (`MODE_PAUSE`, 0x5490b0,
@@ -171,13 +183,14 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
-- **A planet's default order is the point by both radii** (December
-  2026): F on STL12's planet flew the Enterprise straight at it and
-  stopped it about 2,260 from its middle, as 0x4cf120's first branch
-  would (an order of type 5 to the planet's place moved towards the
-  craft by both their radii); which branch a planet's class flags
-  (+0x18 & 0xf00) take isn't traced, nor the radii. Settled by tracing
-  0x488970 and the planet's flags.
+- **The commands' details Reluva fills in** (December 2026): the
+  crosshair's eye 1.3 of the ship's sphere behind it (the game camera's
+  `pivotRadius`), the background's objects left out of the pick, the
+  context menu's rules each `Include` matched and no `Exclude`, a
+  `Range` middle to middle, and Q's order of type 0x22 made for the
+  object itself and let warp as the mission's 0x2d. Settled by tracing
+  the camera's mode (0x52cc70), the filter (0x546240), the rules'
+  reader and the AI's branch for 0x22 (0x446a26).
 - **Which of two holds stops the passes under the objectives**
   (December 2026): the objectives' mode pauses the game as it opens
   (`MODE_PAUSE`) and the objectives' display sets [0x765c9c] while

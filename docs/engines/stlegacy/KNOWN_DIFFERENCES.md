@@ -59,10 +59,15 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   flight and warp, going round only still planets, and without the
   orders a stopped warp gives; the player's ship is flown by the keys
   input.map binds to the flight's channels, but Reluva's own way, the
-  program's going through its interface's events, and the mouse, F
-  (targeting, the default order and the context menu, so no scan) and
-  `throttle_warp` do nothing, though a scan made (`Game::use`) is
-  recorded as the program records it; the options' tutorial is on,
+  program's going through its interface's events; F, Q and the pointer
+  are the program's (the crosshair, F's timer and default order, the
+  context menu's Scan, Q's warp) only as `stlegacy play -compare`
+  replays a hosted run's input: the game window doesn't give the game
+  its pointer, the menu isn't drawn and does only Scan, the default
+  command orders only to what isn't a craft, and the ship ordered to a
+  planet stops at its goal where the program's goes on round it; the
+  HUD's calls are answered as state (`+0x328`'s count, the objectives'
+  screen, the trackers) and nothing of them is drawn; the options' tutorial is on,
   with no way to turn it off but `stlegacy play -tutorial off`; the asteroids, and craft with no orders,
   don't drift as the program's do; six
   models' centres are up to a unit from the program's; every interface

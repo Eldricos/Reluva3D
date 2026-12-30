@@ -572,6 +572,7 @@ test's `native` step, and its own unit tests.
 | 3c (done) | The warp: the AI asking past its limit (0x4a4770), the inhibit on its timer (0x4ac4b7, 0x4abfb0), its start, stop distance and stages (0x4b7810, 0x4b76e0, 0x4b7cc0); a craft's radius by its model's ellipsoid (0x4c83b0, 0x4c7ee0); the key maps (0x4cba30) and the player's ship flown by their keys, Reluva's own, in the game window and by a script for `stlegacy play -keys` | Unit tests of the warp, the radius, the inhibit, the key map and the keys worked by hand from made-up figures; the `trace` step: the shuttle within 0.5 at every compared pass through 366 to 404, the first divergences kept; the `native` step's flight by keys, by hash |
 | 4 (done) | Spawning, teams and death: the program's id table (0x4855a0 to 0x485e70), `+0x358` at a spawn point (0x40c020, 0x40bf60), the teams' relations (`+0x44c`'s readers, 0x4802c0 to 0x4803c0), the second team field (`+0x0cc`, `+0x38c`, +0x130) and `+0x388`, `+0x3cc` (0x4847e0), `+0x658`; objects removed, deleted by the world's part (0x48c600), and gone from the object list, its team's and the id table the cycle they are removed in | Unit tests of the id table, spawns, teams, the throttle and the gone worked by hand; the `trace` step through STL12's opening to the mission's start: the first divergences kept (496, 451, 474), the objects spawned compared (none in the opening), and with `-hosted-speech` every object the program's at the same passes, the first divergence `+0x484` at 1,707, 1,440 and 1,561 |
 | 4b (done) | Past the mission's start in the hosted run: the screens that hold the passes ([0x765c9c] from the objectives' and the messages' displays, 0x5253b0, 0x524ac0; the objectives' mode and the tutorial's dialogs pausing the game, 0x5490b0) and how a run gets past them (the objectives' Close; the options' tutorial off, 0x60aac2); the keys' way through the interface's modes to its commands (0x4cf490): F's highlighting and timer, the default order (0x4cf120), the context menu's scan (`doUse`, 0x4ce3f0, 0x5b6e70) and the use it records (0x48a270), which `+0x604` reads, answered natively with `+0x608` and `+0x60c`; Q's warp; input scripts' `hold` and `release`; `stlegacy play -tutorial off` | Unit tests of the use and its record, and of a key held through a click; the `trace` step: STL12 played by script from the menu through the scan to the ambush on each release, the program's three ambushers spawned at pass 3,781, 3,279 and 3,483, none natively (below); the first divergences kept (495 for 1.0's speech a pass earlier in this run, 451, 474), with `-hosted-speech` `+0x484` at 1,705, 1,440 and 1,561 |
+| 4c (done) | The player's commands and the HUD's calls STL12 makes past its start: the free camera turned by the pointer (measured, 0.2532° a display pixel), the crosshair's pick (0x547070, cfg_CameraFOV, the reticle radius), F's timer, the default command's order of type 0x1c and its goal (0x4cf120, 0x4468f2), the context menu laid out from its own file at run time and its Scan, Q's order of type 0x22; `+0x218`, `+0x328`, `+0x458`, `+0x464`, `+0x484`, `+0x5f4`, `+0x5f8` answered; the hosted run's inputs in its trace (`InputScript::onInput`) and replayed at their passes by `stlegacy play -compare` | Unit tests of the boxes, the camera's turn, the pick, the timer, the goals, the menu and the commands given, worked by hand from made-up figures; the `trace` step: the first divergences without the speech kept (495, 451, 474), with it past the HUD and the scan to 3,781 on 1.0 (the ambush's trigger), 2,906 on 1.1 and 3,115 on 1.2 (the scan a pass late); still no ambusher natively (below) |
 | 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull and its ratios (`+0x174`, `+0x178`, `+0x1b0`, `+0x3b8`, `+0x5e8`), systems, explosions; the teams' strengths, which the program sets from the second pass | A duel made up, its damage by hash; STL12's ambush fought by a script |
 | 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`); going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges | STL12's ambush fought by the AI against a scripted player |
 | 7 | The camera and cinematics: the chase camera, `+0x488` to `+0x490`, `+0x4d4` to `+0x504`, letterboxing | STL12's cinematics run to their end, in counts |
@@ -593,6 +594,44 @@ native game's fixed one may change how a mission's timers fall. The
 comparison takes the hosted cycle's seconds pass by pass, so the trace
 compares answers, not timing; a later slice's trace may need a longer
 run (`data/runs/stl12-trace.txt`) as the native game gets further.
+
+Slice 4c moved on, and slice 4's gate, **still not met**: the native
+game takes the hosted run's own inputs at their passes and follows the
+program through the HUD's calls, its objectives' screen, F's order to
+the planet and the scan, but spawns no ambusher on any release
+(`compare spawns`: three hosted, none native). What blocks it, with
+where each goes:
+
+- after its order of type 0x1c the program's ship goes on round the
+  planet (as if orbiting; 0x43e660 and the AI's process past 0x446af9
+  aren't traced), where the native ship stops at its goal; from its
+  other place the menu turns the camera 7.5° otherwise, so the run's
+  pointer moves leave the crosshair off the iceteroid and F orders
+  nothing: to **6**, the AI's handling of the commands' orders (0x1c,
+  0x22) with its other orders;
+- the native warp from there starts about 150 passes after the
+  program's (3,995 for 3,781 with the iceteroid given by hand), held by
+  the planet's suppression: to 6 with the same orders;
+- on 1.1 and 1.2 the native scan comes a pass late: a hosted run's input
+  is placed by the pass it came after, not by when the program read it
+  (its message taken, or its device's state read): to **9**, with the
+  interface's events, recording where the program takes each input.
+
+What was pulled forward, and why: the HUD's calls STL12 makes before
+its ambush, answered as state, not drawn (slice 9's: `+0x328`'s count,
+`+0x458`'s screen, `+0x5f4` and `+0x5f8` by ui/scriptinterface.xml);
+the crosshair, the camera's turn, F's timer, the context menu's layout
+and Scan (9's interface), and the orders of type 0x1c and 0x22 (6's
+AI), as the spawn's comparison needs them; the objectives' Close by its
+place in ui/objectives.xml (10's screens), as the run's first click.
+The shell's steps before the mission's first pass stay 10's: the
+replay skips them, their effect the missions see being the Tutorial
+(`-tutorial off`). Left as they were: the window's keys and its camera
+(slice 3c's design; the window doesn't give the pointer to the game);
+the default command's point beside a friendly craft (`besideTarget`,
+read but not given), the menu's other commands, `moveInDirection` and
+the sensors' range, to 9; the camera's eye and its motion (pivotRadius,
+smoothing), to 7.
 
 Slice 4b moved on, and slice 4's gate: STL12's ambushers are now in
 the hosted trace on every release, but not the native game's, so the

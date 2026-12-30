@@ -638,6 +638,22 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
         if (!target || target->dead || target == &o)
             return;
         point = goal = target->position();
+        // The player's command makes for its offset from the object, short
+        // of a planet; a warp command asks to warp while its goal is past
+        // the warp's limit, or it's at warp.
+        if (o.order.type == CraftOrder::kCommandOrder || o.order.type == CraftOrder::kCommandWarpOrder) {
+            for (size_t i = 0; i < 3; ++i)
+                goal[i] += o.order.offset[i];
+            point = goal = clearOf(o, at, goal);
+            const std::array<float, 3> here = o.position();
+            const double ex = float(goal[0] - here[0]);
+            const double ey = float(goal[1] - here[1]);
+            const double ez = float(goal[2] - here[2]);
+            const double far2 = ex * ex + ey * ey + ez * ez;
+            const float far = far2 > 0 ? float(std::sqrt(far2)) : 0;
+            f.warp.asked = o.order.type == CraftOrder::kCommandWarpOrder &&
+                           (warpLimit(o.flightDefinition, _engineSettings, f.engines) < far || atWarp);
+        }
     }
     f.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000);
     if (f.warp.asked) {

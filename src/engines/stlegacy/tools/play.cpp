@@ -321,9 +321,24 @@ int cmdPlay(int argc, char **argv) {
                     static_cast<unsigned long long>(c.faults));
     }
     size_t nextKey = 0;
+    // The hosted run's input, each given before the cycle after the pass
+    // it came after, as the program takes it at its next frame. What came
+    // before the first pass was the shell's, which isn't played: its
+    // effect that the missions see is the Tutorial (-tutorial).
+    size_t nextInput = 0;
+    size_t inputsGiven = 0;
+    size_t inputsSkipped = 0;
+    for (; nextInput < hosted.inputs.size() && hosted.inputs[nextInput].pass == 0; ++nextInput)
+        ++inputsSkipped;
     for (uint64_t i = 0; i < cycles; ++i) {
         for (; nextKey < keys.size() && keys[nextKey].cycle <= i + 1; ++nextKey)
             game.setKey(keys[nextKey].key, keys[nextKey].down);
+        for (; nextInput < hosted.inputs.size() && hosted.inputs[nextInput].pass <= i; ++nextInput) {
+            if (giveTracedInput(game, hosted.inputs[nextInput].what))
+                ++inputsGiven;
+            else if (log)
+                std::printf("  input not known: %s\n", hosted.inputs[nextInput].what.c_str());
+        }
         if (comparePath.empty())
             game.cycle();
         else
@@ -356,6 +371,13 @@ int cmdPlay(int argc, char **argv) {
         std::printf("play: %s, %zu objects made of %zu; %llu cycles (%.2f s); no mission\n", mission.c_str(),
                     world.objects().size(), game.map().objects.size(), static_cast<unsigned long long>(game.cycles()),
                     double(game.time()));
+    }
+    if (!hosted.inputs.empty()) {
+        const GameObject *p = game.player();
+        std::printf("inputs: %zu of the hosted run's, %zu the shell's before its first pass, %zu given; the "
+                    "player's ship's order %#x to %#x\n",
+                    hosted.inputs.size(), inputsSkipped, inputsGiven, p ? unsigned(p->order.type) : 0u,
+                    p ? unsigned(p->order.target) : 0u);
     }
     if (!comparePath.empty())
         printComparison(compareTraces(hosted, readTrace(traced)), quiet);
@@ -390,7 +412,7 @@ const reluva::tool::Commands kCommands(
          "the interface and each pass to that file, as stlegacy run -interface does; -compare reads such "
          "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
          "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
-         "call by call, and the objects spawned; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
+         "call by call, and the objects spawned, the hosted run's input given at the passes it came at; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
          "answers the hosted program's trace has, there being no sound yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
          "key by its name in input.map, and says where the player's ship is at the end; -tutorial sets the options' "
          "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off)",

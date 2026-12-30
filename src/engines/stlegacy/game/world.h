@@ -51,17 +51,28 @@ struct CraftOrder {
     enum class Kind {
         kNone,
         kPath,   // along a path's points (0x4048b0, from +0x2b8)
-        kObject, // towards an object (0x404730, from +0x2b4)
+        kObject, // towards an object (0x404730, from +0x2b4; or the player's command, 0x4468f2)
     };
+    /**
+     * The player's command to go to an object (0x48d570's type from the
+     * default command, 0x4cf2c3), to `offset` from it; and the same again
+     * with the warp key, to the object, which lets it warp (0x4489f1).
+     * Each stops before a planet as for a path's end (0x438130).
+     */
+    static constexpr int32_t kCommandOrder = 0x1c;
+    static constexpr int32_t kCommandWarpOrder = 0x22;
     Kind kind = Kind::kNone;
     /**
      * 5, or 0x2d with the mission's flag (0x408646): 0x2d lets the craft
-     * warp to a path's end further than its warp limit (0x4489f1).
+     * warp to a path's end further than its warp limit (0x4489f1); or a
+     * command's.
      */
     int32_t type = 0;
     size_t path = 0;  // in SolMap::paths
     size_t point = 0; // the path's point it is making for (the AI's +0x168)
     int32_t target = 0;
+    /** Where it makes for from the target, for the command (+0x114). */
+    std::array<float, 3> offset = {0, 0, 0};
     /** The way to that point the AI planned (+0x16c), when `planned`. */
     PathLeg leg;
     bool planned = false;
