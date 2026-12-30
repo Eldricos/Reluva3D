@@ -23,9 +23,10 @@ namespace {
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
 // 2: wall textures by name; 3: wall specials as trigger, action and key; 4: actors' states as places in their things;
 // 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers;
-// 7: a picture of the view in the header. The world is as it was in 6, so 6 is read too.
-constexpr uint32_t kVersion = 7;
-constexpr uint32_t kOldestVersion = 6;
+// 7: a picture of the view in the header; 8: where a noise was made, and where a monster woken by one is going.
+// 6 and 7 are read too, as they differ from 8 by fields left out.
+constexpr uint32_t kVersion = kSaveVersion;
+constexpr uint32_t kOldestVersion = kOldestSaveVersion;
 constexpr int kMaxThumbnailHeight = 400;
 constexpr const char *kExtension = ".ssav";
 
@@ -120,14 +121,16 @@ std::filesystem::path saveFile(const std::filesystem::path &saveDir, const std::
 }
 
 Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
-                const Inventory &start, World &world) {
+                const Inventory &start, World &world, uint32_t version) {
     if (!validSaveId(id))
         return Error::fail("no save slot called " + id);
+    if (version < kOldestVersion || version > kVersion)
+        return Error::fail("no save version " + std::to_string(version));
     MemoryWriteStream out;
     out.write(kMagic, sizeof kMagic);
-    out.writeUint32LE(kVersion);
+    out.writeUint32LE(version);
     Serializer s(nullptr, &out);
-    s.setVersion(kVersion);
+    s.setVersion(version);
     SaveHeader h = header;
     h.written =
         std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();

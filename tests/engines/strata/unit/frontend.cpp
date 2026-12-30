@@ -819,26 +819,25 @@ void testSaveNames(const std::filesystem::path &tmp) {
     press(key::kEscape);
     press(key::kEscape);
 
-    // A version 6 save: the same less its picture's size and bytes, after the header's 15 bytes of numbers.
-    std::ifstream in(saveFile(r.target.savePath, "slot1"), std::ios::binary);
+    // Versions 6 and 7, as older Stratas wrote: read and played, 6 with no picture, neither with noises.
+    for (const uint32_t version : {6u, 7u}) {
+        CHECK(!writeSave(r.target.savePath, "slot2", h, Inventory(), *r.game->world(), version));
+        SaveHeader old;
+        CHECK(!readSaveHeader(saveFile(r.target.savePath, "slot2"), old));
+        CHECK(old.label == "Wide way" && (old.thumbnail.w == 0) == (version == 6));
+        CHECK(!r.game->loadGame("slot2"));
+    }
+    // Older, or newer, aren't read.
+    std::ifstream in(saveFile(r.target.savePath, "slot2"), std::ios::binary);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    size_t at = 12;
-    for (int i = 0; i < 4; ++i)
-        at += 4 + (size_t(bytes[at]) | size_t(bytes[at + 1]) << 8);
-    at += 15;
-    bytes.erase(bytes.begin() + std::ptrdiff_t(at),
-                bytes.begin() + std::ptrdiff_t(at + 4 + size_t(h.thumbnail.w) * size_t(h.thumbnail.h)));
-    bytes[8] = 6;
-    std::ofstream(saveFile(r.target.savePath, "slot2"), std::ios::binary)
-        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
     SaveHeader old;
-    CHECK(!readSaveHeader(saveFile(r.target.savePath, "slot2"), old));
-    CHECK(old.label == "Wide way" && old.thumbnail.w == 0);
-    CHECK(!r.game->loadGame("slot2"));
-    bytes[8] = 5;
-    std::ofstream(saveFile(r.target.savePath, "slot3"), std::ios::binary)
-        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
-    CHECK(readSaveHeader(saveFile(r.target.savePath, "slot3"), old));
+    for (const uint8_t version : {uint8_t(5), uint8_t(kSaveVersion + 1)}) {
+        bytes[8] = version;
+        std::ofstream(saveFile(r.target.savePath, "slot3"), std::ios::binary)
+            .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        CHECK(readSaveHeader(saveFile(r.target.savePath, "slot3"), old));
+    }
+    CHECK(writeSave(r.target.savePath, "slot3", h, Inventory(), *r.game->world(), 5));
 }
 
 // Options ends in Controls, a page too long for the screen that scrolls to every line and back; Escape goes back.

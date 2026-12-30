@@ -46,12 +46,19 @@ bool validSaveId(const std::string &id);
 /** The file a slot is kept in, under the game's save folder. */
 std::filesystem::path saveFile(const std::filesystem::path &saveDir, const std::string &id);
 
+/** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
+///@{
+constexpr uint32_t kSaveVersion = 8;
+constexpr uint32_t kOldestSaveVersion = 6;
+///@}
+
 /**
  * Writes a save: its header, the inventory the map was started with (to
  * start it again), and everything the World keeps.
+ * @param version an older one than kSaveVersion, what it didn't have left out, for tests of reading old saves
  */
 Error writeSave(const std::filesystem::path &saveDir, const std::string &id, const SaveHeader &header,
-                const Inventory &start, World &world);
+                const Inventory &start, World &world, uint32_t version = kSaveVersion);
 
 /** Reads a save's header alone, checking it's a Strata save of a version this reads. */
 Error readSaveHeader(const std::filesystem::path &file, SaveHeader &out);

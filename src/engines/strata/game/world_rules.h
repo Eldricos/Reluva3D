@@ -31,6 +31,9 @@ constexpr float kHitscanRange = 4096;
 constexpr int kSwitchTics = 20;
 constexpr int kMessageTics = 4 * 60;
 constexpr int kReactionTics = 20;
+constexpr int kNoiseTics = 4 * 60; // how long a noise is heard after it's made, to wake a monster in its sector
+constexpr float kShotReach = 2048; // how far a shot is heard, by the way through the openings
+constexpr float kFistReach = 384;  // and a blow of the fists
 constexpr int kBackpackAmmo[] = {10, 4, 20, 1};
 
 constexpr float kDoorSpeed = 2;

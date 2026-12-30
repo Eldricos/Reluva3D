@@ -108,8 +108,10 @@ struct Actor {
     int reaction = 0;   // ticks before a monster may first attack
     int moveDir = 0;    // 0-7, east counter-clockwise; 8 for none
     int moveCount = 0;
-    int threshold = 0; // ticks to keep after a monster that hurt it
-    int tag = 0;       // the map thing's
+    int threshold = 0;    // ticks to keep after a monster that hurt it
+    int tag = 0;          // the map thing's
+    bool hearing = false; // woken by a noise: going to where it was made (`heard`) until it sees its target
+    Vec2 heard;
 };
 
 /** A floor or ceiling going up or down. */
@@ -331,7 +333,8 @@ private:
     bool checkMeleeRange(int actor) const;
     bool checkMissileRange(int actor);
     void faceTarget(int actor);
-    void noiseAlert(int emitter);
+    // A noise made where `emitter` is, heard in each sector `reach` or less away by the way through the openings.
+    void noiseAlert(int emitter, float reach);
     void tryOpenDoor(int actor);
     /** Where a floor or ceiling mover set off by `sp` takes sector `s`'s plane. */
     float moverTarget(const Special &sp, int s) const;
@@ -407,9 +410,10 @@ private:
     std::vector<Mover> _movers;
     std::vector<int> _floorMover; // by sector: a mover's index, or kNone
     std::vector<int> _ceilMover;
-    std::vector<int> _baseLight; // each sector's light before its effect
-    std::vector<int> _dimLight;  // the light its effect falls to
-    std::vector<int> _noise;     // by sector: when the player's shot was last heard there (time + 1)
+    std::vector<int> _baseLight;  // each sector's light before its effect
+    std::vector<int> _dimLight;   // the light its effect falls to
+    std::vector<int> _noise;      // by sector: when a noise of the player's was last heard there, time + 1; 0 never
+    std::vector<Vec2> _noiseFrom; // and where it was made
     // Routes into a sector, by the target's sector and whether flying: each sector's next opening towards it. Made
     // as asked for from the map as it is, and dropped when a mover changes what passes, so never saved.
     std::map<std::pair<int, bool>, std::vector<int>> _routes;

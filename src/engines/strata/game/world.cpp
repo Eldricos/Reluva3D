@@ -41,6 +41,7 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
     _floorMover.assign(sectors, kNone);
     _ceilMover.assign(sectors, kNone);
     _noise.assign(sectors, 0);
+    _noiseFrom.assign(sectors, {});
     _baseLight.resize(sectors);
     _dimLight.resize(sectors);
     for (size_t s = 0; s < sectors; ++s) {
@@ -190,9 +191,12 @@ void World::runAct(int actor, Act act) {
         break;
     case Act::kLook: {
         bool woke = false;
-        if (!(a.flags & actorflag::kAmbush) && !deafMonsters && a.sector != kNone && _noise[size_t(a.sector)] &&
-            _actors[0].health > 0) {
+        const int heard = a.sector == kNone ? 0 : _noise[size_t(a.sector)];
+        if (!(a.flags & actorflag::kAmbush) && !deafMonsters && heard != 0 &&
+            _time + 1 - uint32_t(heard) <= rules::kNoiseTics && _actors[0].health > 0) {
             a.target = 0;
+            a.hearing = true;
+            a.heard = _noiseFrom[size_t(a.sector)];
             woke = true;
         } else {
             woke = lookForPlayer(actor, false);
@@ -501,7 +505,7 @@ void World::fireWeapon() {
         ps.ammo[size_t(w.ammo)] -= w.perShot;
     ps.cooldown = w.cooldown;
     ps.flashTics = w.flash;
-    noiseAlert(0);
+    noiseAlert(0, ps.weapon == kFist ? rules::kFistReach : rules::kShotReach);
 
     int victim = kNone;
     float slope = aimSlope(0, p.angle, rules::kHitscanRange, victim);
@@ -756,6 +760,11 @@ void syncFloat(Serializer &s, float &v) {
     std::memcpy(&v, &bits, sizeof bits);
 }
 
+// Whether the save has what came in its `version`: a Serializer's 0, as one starts, is the latest (saves.cpp's).
+bool since(const Serializer &s, uint32_t version) {
+    return s.version() == 0 || s.version() >= version;
+}
+
 void syncVec(Serializer &s, Vec2 &v) {
     syncFloat(s, v.x);
     syncFloat(s, v.y);
@@ -805,6 +814,10 @@ void World::sync(Serializer &s) {
         s.syncAsInt(_floorMover[i], 4);
         s.syncAsInt(_ceilMover[i], 4);
         s.syncAsInt(_noise[i], 4);
+        if (since(s, 8))
+            syncVec(s, _noiseFrom[i]);
+        else if (s.isLoading())
+            _noise[i] = 0; // heard, but not where from
     }
     // Textures by name: what the project's textures/ holds, and so their numbers, can change between saving
     // and loading. One gone since leaves the side as the map has it.
@@ -913,6 +926,10 @@ void World::sync(Serializer &s) {
         s.syncAsInt(a.moveCount, 4);
         s.syncAsInt(a.threshold, 4);
         s.syncAsInt(a.tag, 4);
+        if (since(s, 8)) {
+            s.syncAsBool(a.hearing);
+            syncVec(s, a.heard);
+        }
         if (s.isLoading()) {
             a.prevPos = a.pos;
             a.prevZ = a.z;

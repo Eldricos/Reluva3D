@@ -10,6 +10,8 @@
 #include "engines/strata/game/world_rules.h"
 
 #include <algorithm>
+#include <functional>
+#include <queue>
 #include <array>
 #include <cmath>
 #include <utility>
@@ -99,6 +101,9 @@ void World::chase(int actor) {
             setState(actor, d.spawn);
         return;
     }
+    // Going to a noise: there, or seeing what it's after, it's after that.
+    if (a.hearing && (sight(a, _actors[size_t(a.target)]) || length(a.heard - a.pos) < d.radius + 32))
+        a.hearing = false;
     // Gone after a monster that hurt it: back to the player once it's had its revenge, or tired of it.
     if (a.target != 0 && a.threshold == 0 && lookForPlayer(actor, true))
         return;
@@ -132,9 +137,10 @@ void World::newChaseDir(int actor) {
     const ThingDef &d = _catalog[a.def];
     // Through the openings towards a target in another sector, rather than straight at it through walls.
     const Actor &t = _actors[size_t(a.target)];
-    Vec2 goal = t.pos;
-    if (a.sector != kNone && t.sector != kNone && a.sector != t.sector)
-        if (const int wi = nextOpening(a.sector, t.sector, (d.flags & defflag::kFlying) != 0); wi != kNone)
+    Vec2 goal = a.hearing ? a.heard : t.pos;
+    const int goalSector = a.hearing ? _level.sectorAt(a.heard, a.sector) : t.sector;
+    if (a.sector != kNone && goalSector != kNone && a.sector != goalSector)
+        if (const int wi = nextOpening(a.sector, goalSector, (d.flags & defflag::kFlying) != 0); wi != kNone)
             goal = throughOpening(wi, a.sector, a.pos, d.radius);
     const float want = angleOf(goal - a.pos);
     // The eight ways, the nearest the target's first, shaken up a little so monsters don't march in step.
@@ -209,17 +215,28 @@ Vec2 World::throughOpening(int wall, int from, Vec2 pos, float radius) const {
     return s + along * t + into * (radius + 8);
 }
 
-void World::noiseAlert(int emitter) {
-    const int start = _actors[size_t(emitter)].sector;
-    if (start == kNone)
+void World::noiseAlert(int emitter, float reach) {
+    const Actor &e = _actors[size_t(emitter)];
+    if (e.sector == kNone)
         return;
-    std::vector<char> heard(_level.sectors.size(), 0);
-    std::vector<int> queue{start};
-    heard[size_t(start)] = 1;
-    while (!queue.empty()) {
-        const int s = queue.back();
-        queue.pop_back();
-        _noise[size_t(s)] = 1;
+    // The nearest way first, each sector's distance by the middles of the openings passed through.
+    const size_t n = _level.sectors.size();
+    std::vector<float> far(n, reach + 1);
+    std::vector<Vec2> entered(n);
+    std::vector<char> done(n, 0);
+    using Way = std::pair<float, int>;
+    std::priority_queue<Way, std::vector<Way>, std::greater<>> ways;
+    far[size_t(e.sector)] = 0;
+    entered[size_t(e.sector)] = e.pos;
+    ways.emplace(0.0f, e.sector);
+    while (!ways.empty()) {
+        const int s = ways.top().second;
+        ways.pop();
+        if (done[size_t(s)])
+            continue;
+        done[size_t(s)] = 1;
+        _noise[size_t(s)] = int(_time + 1);
+        _noiseFrom[size_t(s)] = e.pos;
         for (int wi : _level.sectors[size_t(s)].walls) {
             const Wall &w = _level.walls[size_t(wi)];
             if (!w.twoSided() || (w.flags & wallflag::kBlockSound))
@@ -227,10 +244,15 @@ void World::noiseAlert(int emitter) {
             const int other = w.other(s);
             const Sector &a = _level.sectors[size_t(w.front)];
             const Sector &b = _level.sectors[size_t(w.back)];
-            if (std::min(a.ceilZ, b.ceilZ) - std::max(a.floorZ, b.floorZ) <= 0 || heard[size_t(other)])
+            if (std::min(a.ceilZ, b.ceilZ) - std::max(a.floorZ, b.floorZ) <= 0 || done[size_t(other)])
                 continue;
-            heard[size_t(other)] = 1;
-            queue.push_back(other);
+            const Vec2 mid = (_level.start(w) + _level.end(w)) * 0.5f;
+            const float d = far[size_t(s)] + length(mid - entered[size_t(s)]);
+            if (d <= reach && d < far[size_t(other)]) {
+                far[size_t(other)] = d;
+                entered[size_t(other)] = mid;
+                ways.emplace(d, other);
+            }
         }
     }
 }

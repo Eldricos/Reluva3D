@@ -394,6 +394,85 @@ void testMonsterRoute(const std::filesystem::path &) {
     CHECK(chases(p, grunt, {600, 64}, {64, 64}, p.sectorAt(64, 64), 30));
 }
 
+// One tick of the trigger pulled, then let go long enough for a monster standing to look about (each 12 ticks).
+void fireOnce(const Play &p, int weapon = -1) {
+    TickInput in;
+    in.weapon = weapon;
+    if (weapon >= 0)
+        p.run(40, in);
+    in.weapon = -1;
+    in.fire = true;
+    p.run(1, in);
+    p.run(15);
+}
+
+// A shot (at the wall, hitting no one) is heard so far through the openings: a grunt turned away a room beyond
+// wakes, one twelve rooms on doesn't; the fists, a short way. A wall that blocks sound stops it.
+void testNoiseReach(const std::filesystem::path &) {
+    const auto play = [](int weapon) {
+        Play p({256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256}, 0,
+               {thing("player1", 64, 180), thing("grunt", 400, 0), thing("grunt", 2900, 0)});
+        p.world->deafMonsters = false;
+        fireOnce(p, weapon);
+        const auto &actors = p.world->actors();
+        return std::pair{actors[firstOf(p, "grunt")].target == 0, actors[firstOf(p, "grunt") + 1].target == 0};
+    };
+    CHECK(play(-1) == std::pair(true, false));
+    // The fists: 384 by the way, so the grunt 336 off wakes; but one 600 off doesn't.
+    CHECK(play(0).first);
+    Play far({256, 256, 256}, 0, {thing("player1", 64, 180), thing("grunt", 660, 0)});
+    far.world->deafMonsters = false;
+    fireOnce(far, 0);
+    CHECK(far.world->actors()[firstOf(far, "grunt")].target == kNone);
+    Play blocked({256, 256}, 0, {thing("player1", 64, 180), thing("grunt", 400, 0)});
+    for (Wall &w : blocked.level.walls)
+        if (w.twoSided())
+            w.flags |= wallflag::kBlockSound;
+    blocked.start(kStandard);
+    blocked.world->deafMonsters = false;
+    fireOnce(blocked);
+    CHECK(blocked.world->actors()[firstOf(blocked, "grunt")].target == kNone);
+}
+
+// A noise is heard for four seconds: a grunt that can hear again three seconds after the shot wakes, one that can
+// only after five doesn't.
+void testNoiseFades(const std::filesystem::path &) {
+    for (const int seconds : {3, 5}) {
+        Play p({256, 256}, 0, {thing("player1", 64, 180), thing("grunt", 400, 0)});
+        fireOnce(p);
+        p.run(seconds * 60);
+        p.world->deafMonsters = false;
+        p.run(15);
+        CHECK((p.world->actors()[firstOf(p, "grunt")].target == 0) == (seconds == 3));
+    }
+}
+
+// A grunt woken by a shot goes to where it was fired from, not to where the player has gone since (the other way,
+// out of sight); there, it's no longer going to the noise.
+void testNoiseLeads(const std::filesystem::path &) {
+    Play p({256, 256, 256, 256}, 0, {thing("player1", 64, 180), thing("grunt", 600, 0)});
+    std::string error;
+    CHECK(edit::drawRectangle(p.level, {2000, 0}, {2128, 128}, p.style(), error) != kNone);
+    p.level.rebuild();
+    p.start(kStandard);
+    p.world->deafMonsters = false;
+    p.world->god = true;
+    TickInput fire;
+    fire.fire = true;
+    p.run(1, fire);
+    p.world->placePlayer({2064, 64}, kWest);
+    p.run(15);
+    const size_t grunt = firstOf(p, "grunt");
+    CHECK(p.world->actors()[grunt].hearing);
+    float nearest = 1e9f;
+    for (int t = 0; t < 600 && p.world->actors()[grunt].hearing; ++t) {
+        p.run(1);
+        nearest = std::min(nearest, length(p.world->actors()[grunt].pos - Vec2{64, 64}));
+    }
+    CHECK(nearest < 80);
+    CHECK(!p.world->actors()[grunt].hearing);
+}
+
 // Steady lights hold flickering and strobing sectors at their full light, and play goes on as it would have: the
 // flicker's draws still happen, so a monster shooting at the player does just the same damage.
 void testSteadyLights(const std::filesystem::path &) {
@@ -1146,6 +1225,9 @@ static const reluva::test::Suite
                {"monsters wake", [](const std::filesystem::path &tmp) { testMonstersWake(tmp); }},
                {"monster route", [](const std::filesystem::path &tmp) { testMonsterRoute(tmp); }},
                {"steady lights", [](const std::filesystem::path &tmp) { testSteadyLights(tmp); }},
+               {"noise reach", [](const std::filesystem::path &tmp) { testNoiseReach(tmp); }},
+               {"noise fades", [](const std::filesystem::path &tmp) { testNoiseFades(tmp); }},
+               {"noise leads", [](const std::filesystem::path &tmp) { testNoiseLeads(tmp); }},
                {"view bob", [](const std::filesystem::path &tmp) { testViewBob(tmp); }},
                {"flyer climbs", [](const std::filesystem::path &tmp) { testFlyerClimbs(tmp); }},
                {"reaction", [](const std::filesystem::path &tmp) { testReaction(tmp); }},

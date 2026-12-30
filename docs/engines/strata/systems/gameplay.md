@@ -188,8 +188,16 @@ doubles what ammunition can be carried, and gives some of each.
 | Brute | 1000 | Rockets; no blast damage from another brute |
 
 A monster waits where it stands until it sees the player in front of it,
-or hears a shot in a sector sound reaches (walls flagged
-`blocksound` stop it); an `ambush` monster waits to see them. It
+or hears them fire; an `ambush` monster waits to see them. A shot is
+heard 2048 units away, a blow of the fists 384, by the way through
+openings with room between floor and ceiling (walls flagged
+`blocksound` stop it), each opening's middle to the next; a monster in
+such a sector hears it for four seconds after, as it next looks about.
+One woken by a noise goes to where it was made, by the openings, until
+it sees the player or gets there, then goes after them. The distances
+and time are this engine's own choice, so that a shot wakes the rooms
+about it, not a whole map, and a monster that wakes late to an old shot
+doesn't. It
 attacks from afar no sooner than a third of a second after it wakes,
 unless a hit woke it, and at once on Relentless. Then it chases, and
 attacks when it can: close if it has a close attack, from afar at
