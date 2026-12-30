@@ -67,7 +67,7 @@ reluva_add_gamedata_test(surfacethunder
     GAME surfacethunder
     ENV RELUVA_SURFACETHUNDER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives readers menus software classic hotseat arcade arcade2 arcade3 arcade4 arcade5 arcade6 arcade7 arcade8 arcade9 arcade10 arcade11 arcade12 arcade13 arcade14 arcade15 arcade16 arcade17 arcade18 arcade19 arcade20 arcadeall network)
+    STEPS release archives readers menus software classic hotseat arcade arcade2 arcade3 arcade4 arcade5 arcade6 arcade7 arcade8 arcade9 arcade10 arcade11 arcade12 arcade13 arcade14 arcade15 arcade16 arcade17 arcade18 arcade19 arcade20 arcadeall arcadelost network)
 # The network step's host takes DirectPlay's port on this machine.
 if(TEST surfacethunder.gamedata.network)
     set_tests_properties(surfacethunder.gamedata.network PROPERTIES RESOURCE_LOCK directplay-port)

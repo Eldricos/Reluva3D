@@ -108,6 +108,10 @@
 #   arcadeall a new officer's mission select with all twenty missions
 #             open, by its top double-clicked with Ctrl, Alt and Shift
 #             held
+#   arcadelost the fourth mission, opened as arcadeall does, lost: the
+#             ship stopped at its western channel's head without
+#             firing, the destroyer sinking it until no ships are left;
+#             "FAILED MISSION", and YES to try it again
 #   network   two copies at once on this machine's network: one hosts
 #             Classic over TCP/IP, the other joins it by its TCP/IP
 #             screen, both place their fleets and fire at the other's
@@ -391,6 +395,26 @@ if(STEP STREQUAL "arcadeall")
               -click 500@573,433 -key 600@shift,60 -key 600@ctrl,60 -key 600@alt,60 -click 620@320,50
               -click 624@320,50)
     record_game(arcadeall 720 2 -every 50 -shots-from 600 ${input})
+endif()
+
+# A lost mission, by the way arcadeall opens every mission: the list
+# scrolled to its top by its up arrow and "IV. Be Mine" picked, OK and its
+# briefing. The ship goes up the western channel (arcade4's course) and
+# stops at its head, not firing, where the destroyer circles: it sinks
+# the ship and each that comes back in its place, and with none left the
+# results say "FAILED MISSION", "Try Mission Again?"; YES starts the
+# mission again.
+if(STEP STREQUAL "arcadelost")
+    set(input -key 60@escape -click 150@200,298 -key 300@e -key 320@l -key 340@d -click 400@528,332
+              -click 500@573,433 -key 600@shift,60 -key 600@ctrl,60 -key 600@alt,60 -click 620@320,50
+              -click 624@320,50)
+    foreach(frame RANGE 700 860 10)
+        list(APPEND input -click ${frame}@274,172)
+    endforeach()
+    list(APPEND input -click 900@120,231 -click 940@573,433 -click 1140@578,433 -key 1440@return,3
+         -key 1500@up,8 -key 1985@down,8 -click 5600@284,338)
+    course(input 1505 -31.4,60/-31.65,65.7/-31.9,68.5/-32.2,71.5/-32.5,74.4/-32.0,77.9/-31.3,81/-30.5,86/-28,89.5)
+    record_game(arcadelost 5900 2 -every 250 ${input})
 endif()
 
 # The second mission, "All Ahead Full", from the officer the first left:

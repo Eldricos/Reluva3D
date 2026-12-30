@@ -514,6 +514,16 @@ counted part water). What follows was seen in those runs
   and two ships were left of three.
 - The game-files test's `arcade4` step plays it
   ([TESTING.md](../TESTING.md)).
+- Lost: opened for a new officer by mission select's hidden band
+  (below), the ship taken up the western channel and stopped at its
+  head without firing, at about (-28, 89.5). The destroyer, circling
+  there, sank it and each ship that came back in its place, three
+  times in about 3500 frames; with none left the next sinking ended
+  the mission, between frames 5250 and 5500: "FAILED MISSION", its
+  time 2:14, nothing sunk, and "Try Mission Again?". YES starts the
+  mission again at its objective, three ships and a score of 0; NO
+  goes back to mission select. The game-files test's `arcadelost` step
+  plays it.
 
 ### Arcade's fifth mission
 

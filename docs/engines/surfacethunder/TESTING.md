@@ -73,6 +73,7 @@ run, so every run starts alike, and runs on a fixed clock (`run
 | `arcade19` | Arcade's nineteenth mission, "Bombs Away", from the main menu with the save `arcade18`'s route leaves (the first eighteen played again first): its transports left to the turrets, up the start's column with each turret in turn 8 off the side, the health crates, the north channel along x 51.6, round the top and down the east channel, stopped beside the gate tower until it falls and its Dalthazar opens, stopped by the rocket until it falls and Gate1 opens, one ship lost there, the next through Gate1 to the whirlpool, the course and guns ended short of it; its results ("SUCCESSFUL MISSION", 2:55, ships 7, turrets 12, structures 1), to frame 6400 |
 | `arcade20` | Arcade's twentieth mission, "THE MOTHER LODE", from the main menu with the save `arcade19`'s route leaves (the first nineteen played again first): the main area's eleven docks, a stop held 6.5 off dock 103's bow and backed out, which opens the basin's gates; stopped beside each of the five gate towers until it falls and its gate opens; through each gate to its teleporter and the far area beyond: dock 8, shipyard 53 by the invincibility crates, the sub pen, shipyard 22 from 6.5 off its bow and backed onto its return pad, dock 54, three ships lost on the way; the course ended at a place reached before the win; its results ("SUCCESSFUL MISSION", 13:54, ships 67, turrets 53, structures 22), to frame 26300 |
 | `arcadeall` | A new officer, then mission select's hidden band across its top double-clicked with Ctrl, Alt and Shift held: the list then shows all twenty missions, "I." to "XX. THE MOTHER LODE", to frame 720 |
+| `arcadelost` | A mission lost: a new officer, every mission opened as `arcadeall` does, "IV. Be Mine" picked; the ship stopped at the head of its western channel, not firing, sunk there by the destroyer with each ship that comes back, "FAILED MISSION" by frame 5500, and YES starting the mission again at its objective, three ships and a score of 0, to frame 5900 |
 | `network` | Two copies at once over this machine's network: "host" hosts Classic on TCP/IP, "join" joins it by a `localhost` entry on its TCP/IP screen, the host starts a game for two, both place their fleets at random and fire at the other's ships, every shot a hit, to "host wins!", 17 hits to 16; the fleets at the end, the same on both copies; each copy ends 300 frames after a fleet is sunk |
 
 Each run's record holds a checksum of its output, a frame every 100 to
@@ -115,7 +116,8 @@ machine and itself; ctest runs it alone of anything taking that port
   save files.
 - The engine in Reluva's window: the runs are the run command's, without
   a window, its input set by frame.
-- Arcade past the second mission, and losing one.
+- Arcade's missions by any other way than the steps' own: each step
+  plays one route, and a run that strays from it can go differently.
 - Network play between two machines: the `network` step's copies are on
   one, and find each other on it.
 
@@ -176,3 +178,5 @@ machine and itself; ctest runs it alone of anything taking that port
 | December 2026 | English 1.0 | Linux | The game-files test's `arcade20` step: Arcade's twentieth mission played to its results (all its docks, shipyards and sub pen destroyed), recorded, its last frame looked at, then run again with `arcade19` beside it, each the same as its record |
 | December 2026 | English 1.0 | Linux | The game-files test's `arcadeall` step: mission select's hidden way to open every mission, recorded, its last frame looked at (all twenty listed, none past them), then run again, the same as its record |
 | December 2026 | English 1.0 | Linux | The data viewer, by `reluva-tool surfacethunder page`: the pictures, sprites, fonts, text, sounds, music, movies, models, maps and scripts pages drawn and looked at, the movies stepped through frames, ships, aircraft, buildings and the sky among the models; the game-files test's `readers` step recorded and run again, the same as its record |
+| December 2026 | English 1.0 | Linux | The game-files test's `arcadelost` step: the fourth mission opened for a new officer and lost, "FAILED MISSION", YES starting it again, recorded, its last frames looked at, then run again, the same as its record; NO, in a run of its own, back to mission select |
+| December 2026 | English 1.0 | Linux | The `classic`, `software` and `arcade` steps run with the run command's `-lookups`, each the same as its record: what files the game asks its archives for |
