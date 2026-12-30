@@ -12,8 +12,10 @@ the five other games whose text Reluva draws) on 2026-12-25; the third
 (T15 to T20, subtitles over the game and the text the hosted and
 emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
-games) on 2026-12-27. The sixth (more languages) planned: T33 to T37; all done, for the owner
-to accept.
+games) on 2026-12-27; the sixth (T33 to T37, more languages) on
+2026-12-28. The seventh (T38 to T44, closing the gaps) done on
+2026-12-29, and the eighth (T45 to T51, the new engines) accepted on
+2026-12-30.
 
 ## What it is
 
@@ -3841,8 +3843,9 @@ content or translation, which is how a new engine comes without them.
 
 ### The eighth phase: the new engines
 
-Planned 2026-12-29, after the seventh phase, as the owner chose: mods
-and translations for the four engines main added, which T44 found take
+Planned 2026-12-29, after the seventh phase, as the owner chose; T45 to
+T51 done and accepted 2026-12-30. Mods and translations for the four
+engines main added, which T44 found take
 neither. What each needs below is from their code and pages, read
 without their files; T45 measures it with the real games before any
 round builds on it. Each round is a content round and a translation
@@ -4316,6 +4319,7 @@ so the template now gives a reason.
 | 2026-12-28 | The sixth phase (T33 to T37) accepted | The games given bytes show a Central European pack's letters through Windows-1250, and eight games take a name typed in the pack's letters; what's left (Elite Force's menu fields past 0x7F, Mysteries of the Sith's name, the Need for Speeds' name entry) is recorded in T37 |
 | 2026-12-28 | The seventh phase: closing the gaps (T38 to T44) | The owner's choice: what earlier phases left in the games here, two of the content system's carried items among them, before new engines or scripts |
 | 2026-12-29 | Holomatch's fields draw a pack's letters past 0x7F, and the Sith games' name check takes the letters T38 found refused | The owner's choice, where the original programs very likely draw nothing and refuse them: the picture repeated in t for those fields (T39), and the check patched by Reluva, keeping what a folder's name can't hold and the trailing space (T40) |
+| 2026-12-30 | The eighth phase (T45 to T51) accepted | Scooby-Doo, The Mystery of the Mummy, SimAnt and The Crystal Key take mods and show a pack's text, each seen on screen with a made-up pack in each script; T51 reran every game's steps and recorded what each mismatch came from |
 
 ## Sources and checks
 
