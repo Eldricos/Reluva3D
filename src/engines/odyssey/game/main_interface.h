@@ -11,6 +11,8 @@
 #include "common/types.h"
 #include "engines/odyssey/formats/gui.h"
 
+#include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,6 +44,13 @@ public:
     /** The party, the leader first: up to three shown. */
     void setParty(std::vector<InterfaceMember> party) { _party = std::move(party); }
 
+    /**
+     * The minimap: the area's map picture, the leader's place on it in
+     * its pixels (none if off it, or if the area has no map), and the
+     * way they face, in radians clockwise from the map's up.
+     */
+    void setMinimap(std::string picture, std::optional<std::array<float, 2>> at, float facing);
+
     /** Takes a pointer's event; true if it fell on one of its buttons. */
     bool event(const Event &ev);
 
@@ -56,12 +65,16 @@ public:
 
 private:
     std::string buttonAt(int x, int y) const;
+    void drawMinimap(Surface &overlay) const;
 
     GUIPainter *_painter = nullptr;
     GUILayout _layout;
     std::string _name;
     std::vector<InterfaceMember> _party;
     std::string _hovered;
+    std::string _map;
+    std::optional<std::array<float, 2>> _mapAt;
+    float _facing = 0;
     int _width = 0;
     int _height = 0;
 };

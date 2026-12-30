@@ -116,6 +116,12 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     if (_mixer && !resources.read(_area->area(), resourceTypeOf("git"), bytes) && !git.read(bytes))
         _sounds.start(*_mixer, resources, git, _camera.eye, _camera.forward);
     _interface.reset();
+    _map.reset();
+    GFF are;
+    bytes.clear();
+    if (AreaMap m;
+        !resources.read(_area->area(), resourceTypeOf("are"), bytes) && !are.read(bytes) && m.read(are.root()))
+        _map = m;
     _leaderPortrait = look.portrait >= 0 ? _area->cell("portraits", look.portrait, "baseresref") : std::string();
     if (_painter) {
         auto ui = std::make_unique<MainInterface>();
@@ -610,6 +616,16 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         for (const Follower &f : _followers)
             party.push_back({f.portrait});
         _interface->setParty(std::move(party));
+        std::optional<std::array<float, 2>> at;
+        float facing = 0;
+        if (_map && _map->pixel(_feet[0], _feet[1])) {
+            // The way they face, as the map's pixels turn it.
+            const std::array<float, 2> from = _map->place(_feet[0], _feet[1]);
+            const std::array<float, 2> to = _map->place(_feet[0] + maths::cos(_facing), _feet[1] + maths::sin(_facing));
+            at = from;
+            facing = maths::atan2(to[0] - from[0], from[1] - to[1]);
+        }
+        _interface->setMinimap("lbl_map" + _area->area(), at, facing);
         _interface->draw(overlay);
     }
     if (_partyScreen)

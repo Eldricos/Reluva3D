@@ -383,7 +383,8 @@ rest.
   next ([party.md](systems/party.md#in-reluva)).
 - **The main interface:** which controls show outside a fight, member
   2's place, the party's bars full, the layout placed as given in any
-  window, and the interface gone behind the party selection
+  window, the interface gone behind the party selection, and the
+  minimap one to one with the map fixed and the arrow turned
   ([interface.md](systems/interface.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each

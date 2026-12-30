@@ -7,8 +7,10 @@
 
 #include "common/bytes.h"
 #include "engines/odyssey/formats/bwm.h"
+#include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/lyt.h"
 #include "engines/odyssey/formats/vis.h"
+#include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_play.h"
 
 #include "tests/support/test.h"
@@ -196,6 +198,70 @@ void testFollowCamera() {
     CHECK(near(c.forward[2], -1) && near(c.eye[0], 0) && near(c.eye[2], 1.45f + 3.2f));
 }
 
+// An ARE's Map struct as end_m01aa's m01aa.are has it, its north axis given.
+GFFStruct makeMapArea(int northAxis, bool pixels) {
+    GFFStruct are;
+    GFFStruct &map = are.addStruct("Map", 0);
+    map.addInt("MapResX", 15);
+    map.addInt("NorthAxis", northAxis);
+    map.addFloat("WorldPt1X", 15.4f);
+    map.addFloat("WorldPt1Y", 16.8f);
+    map.addFloat("WorldPt2X", 34.4f);
+    map.addFloat("WorldPt2Y", 158);
+    if (pixels) {
+        map.addInt("MapPt1X", 36);
+        map.addInt("MapPt1Y", 83);
+        map.addInt("MapPt2X", 412);
+        map.addInt("MapPt2Y", 130);
+    } else {
+        map.addFloat("MapPt1X", 0.0818f);
+        map.addFloat("MapPt1Y", 0.3259f);
+        map.addFloat("MapPt2X", 0.9364f);
+        map.addFloat("MapPt2Y", 0.5074f);
+    }
+    map.addInt("MapZoom", 1);
+    return are;
+}
+
+void testAreaMap() {
+    AreaMap m;
+    CHECK(m.read(makeMapArea(3, false)));
+    // The fractions taken as pixels of 440 by 256, rounded.
+    CHECK(m.map1[0] == 36 && m.map1[1] == 83 && m.map2[0] == 412 && m.map2[1] == 130);
+    CHECK(m.northAxis == 3 && m.resolution == 15 && m.zoom == 1);
+    // Its two points fall where it puts them, the world's y along the map's x.
+    std::optional<std::array<int, 2>> p = m.pixel(15.4f, 16.8f);
+    CHECK(p && (*p)[0] == 36 && (*p)[1] == 83);
+    p = m.pixel(34.4f, 158);
+    CHECK(p && (*p)[0] == 412 && (*p)[1] == 130);
+    // The start room, at the map's top left; north (+y) to the right.
+    p = m.pixel(15.42f, 28.22f);
+    CHECK(p && (*p)[0] == 66 && (*p)[1] == 83);
+    const std::array<float, 2> a = m.place(20, 50);
+    const std::array<float, 2> b = m.place(20, 51);
+    CHECK(b[0] > a[0] && std::fabs(b[1] - a[1]) < 1e-3f);
+    // Off the map.
+    CHECK(!m.pixel(15.4f, 300) && !m.pixel(15.4f, -100));
+    // The same in pixels, and each other north axis kept to its two points.
+    AreaMap q;
+    CHECK(q.read(makeMapArea(3, true)) && q.map2[0] == 412);
+    for (int axis = 0; axis < 4; ++axis) {
+        CHECK(q.read(makeMapArea(axis, true)));
+        p = q.pixel(34.4f, 158);
+        CHECK(p && (*p)[0] == 412 && (*p)[1] == 130);
+    }
+    // None without the struct, or with points that don't span it.
+    GFFStruct none;
+    CHECK(!q.read(none));
+    GFFStruct flat;
+    GFFStruct &map = flat.addStruct("Map", 0);
+    map.addInt("MapPt1X", 36);
+    map.addInt("MapPt2X", 36);
+    map.addInt("MapPt1Y", 83);
+    map.addInt("MapPt2Y", 130);
+    CHECK(!q.read(flat));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -205,4 +271,5 @@ static const reluva::test::Suite
                                      {"layout", [](const std::filesystem::path &) { testLayout(); }},
                                      {"visibility", [](const std::filesystem::path &) { testVisibility(); }},
                                      {"follow camera", [](const std::filesystem::path &) { testFollowCamera(); }},
+                                     {"area map", [](const std::filesystem::path &) { testAreaMap(); }},
                                  });

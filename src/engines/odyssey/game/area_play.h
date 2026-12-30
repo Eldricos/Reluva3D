@@ -7,6 +7,7 @@
 // that follows the player (docs/engines/odyssey/games/kotor/systems/camera.md),
 // and its objects' scripts run (systems/routines.md).
 
+#include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_sounds.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/party_screen.h"
@@ -190,6 +191,7 @@ private:
     std::string _partyExit; // the open screen's exit script
     std::unique_ptr<MainInterface> _interface;
     std::string _leaderPortrait;
+    std::optional<AreaMap> _map;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 

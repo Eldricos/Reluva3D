@@ -27,6 +27,7 @@ reluva_add_engine(odyssey
         formats/txi.cpp
         formats/two_da.cpp
         formats/vis.cpp
+        game/area_map.cpp
         game/area_play.cpp
         game/area_sounds.cpp
         game/reach.cpp

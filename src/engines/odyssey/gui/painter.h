@@ -133,4 +133,11 @@ private:
 void drawPicture(Surface &target, const GUIPicture &p, float u0, float v0, float u1, float v1, int x, int y, int w,
                  int h, const std::array<float, 3> &tint, float alpha, int turns = 0);
 
+/**
+ * Draws a whole picture into the box (x, y, w, h), turned `radians`
+ * clockwise about the box's centre, as drawPicture() blends it.
+ */
+void drawPictureTurned(Surface &target, const GUIPicture &p, int x, int y, int w, int h,
+                       const std::array<float, 3> &tint, float alpha, float radians);
+
 } // namespace reluva::odyssey

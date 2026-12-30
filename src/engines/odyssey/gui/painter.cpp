@@ -7,8 +7,10 @@
 #include "engines/odyssey/formats/tpc.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace reluva::odyssey {
 
@@ -86,6 +88,30 @@ std::vector<std::string> wrap(GUIPainter &painter, std::string_view font, std::s
     while (lines.size() > 1 && lines.back().empty())
         lines.pop_back();
     return lines;
+}
+
+// Mixes a sampled colour into a pixel of the target.
+void blend(uint8_t *o, const std::array<float, 4> &c, const GUIPicture &p, const std::array<float, 3> &tint,
+           float alpha) {
+    const float share = c[3] * alpha;
+    // The target's alpha isn't premultiplied, as an overlay's
+    // isn't: the colours are mixed as their shares weigh them, so
+    // what's drawn over see-through pixels keeps its colour.
+    const float da = float(o[3]) / 255.0f;
+    std::array<float, 3> mixed{};
+    float top = 0;
+    for (size_t k = 0; k < 3; ++k) {
+        const float src = c[k] * tint[k];
+        const float dst = float(o[k]) / 255.0f * da;
+        mixed[k] = p.additive ? std::min(1.0f, dst + src * share) : src * share + dst * (1 - share);
+        top = std::max(top, mixed[k]);
+    }
+    // An additive picture's light is as opaque as it's bright
+    // (guessed), so that over black it adds as it would.
+    const float outA = p.additive ? std::max(da, top) : share + da * (1 - share);
+    for (size_t k = 0; k < 3; ++k)
+        o[k] = toByte(outA > 0 ? mixed[k] / outA : 0);
+    o[3] = toByte(outA);
 }
 
 } // namespace
@@ -183,26 +209,32 @@ void drawPicture(Surface &target, const GUIPicture &p, float u0, float v0, float
                 break;
             }
             const std::array<float, 4> c = sample(p.image, u0 + (u1 - u0) * a, v0 + (v1 - v0) * b);
-            const float share = c[3] * alpha;
-            uint8_t *o = row + tx * 4;
-            // The target's alpha isn't premultiplied, as an overlay's
-            // isn't: the colours are mixed as their shares weigh them, so
-            // what's drawn over see-through pixels keeps its colour.
-            const float da = float(o[3]) / 255.0f;
-            std::array<float, 3> mixed{};
-            float top = 0;
-            for (size_t k = 0; k < 3; ++k) {
-                const float src = c[k] * tint[k];
-                const float dst = float(o[k]) / 255.0f * da;
-                mixed[k] = p.additive ? std::min(1.0f, dst + src * share) : src * share + dst * (1 - share);
-                top = std::max(top, mixed[k]);
-            }
-            // An additive picture's light is as opaque as it's bright
-            // (guessed), so that over black it adds as it would.
-            const float outA = p.additive ? std::max(da, top) : share + da * (1 - share);
-            for (size_t k = 0; k < 3; ++k)
-                o[k] = toByte(outA > 0 ? mixed[k] / outA : 0);
-            o[3] = toByte(outA);
+            blend(row + tx * 4, c, p, tint, alpha);
+        }
+    }
+}
+
+void drawPictureTurned(Surface &target, const GUIPicture &p, int x, int y, int w, int h,
+                       const std::array<float, 3> &tint, float alpha, float radians) {
+    if (!p.read || w <= 0 || h <= 0 || p.image.w <= 0 || p.image.h <= 0)
+        return;
+    const float c = maths::cos(radians);
+    const float s = maths::sin(radians);
+    const float cx = float(x) + float(w) / 2;
+    const float cy = float(y) + float(h) / 2;
+    // The box turned covers at most its diagonal's square.
+    const int reach = int(std::sqrt(float(w * w + h * h)) / 2) + 1;
+    for (int ty = std::max(int(cy) - reach, 0); ty < std::min(int(cy) + reach, target.h); ++ty) {
+        uint8_t *row = target.row(ty);
+        for (int tx = std::max(int(cx) - reach, 0); tx < std::min(int(cx) + reach, target.w); ++tx) {
+            // Turned back by the angle into the picture's own box.
+            const float dx = float(tx) + 0.5f - cx;
+            const float dy = float(ty) + 0.5f - cy;
+            const float a = (dx * c + dy * s) / float(w) + 0.5f;
+            const float b = (-dx * s + dy * c) / float(h) + 0.5f;
+            if (a < 0 || a >= 1 || b < 0 || b >= 1)
+                continue;
+            blend(row + tx * 4, sample(p.image, a, b), p, tint, alpha);
         }
     }
 }

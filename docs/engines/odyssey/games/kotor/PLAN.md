@@ -355,7 +355,8 @@ area to begin with.
    render tool's `run:<script>@<tag>`, chosen on the party selection
    screen, and following the player ([party.md](systems/party.md));
    the main interface's layout by the window, with the party's
-   portraits and the menus' buttons ([interface.md](systems/interface.md)).
+   portraits, the menus' buttons and the minimap
+   ([interface.md](systems/interface.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the
