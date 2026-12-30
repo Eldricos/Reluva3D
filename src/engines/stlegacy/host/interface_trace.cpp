@@ -95,25 +95,31 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     return Error::success();
 }
 
-// The objects in the id table, by id: each whose own id (+0x2c) is its
-// slot's, as 0x485e70 registers it, with the state the missions ask of.
+// The object in an id table's slot, with the state the missions ask of:
+// one whose own id (+0x2c) is the slot's, as 0x485e70 registers it.
+bool HostedInterfaceTrace::object(const Cpu &cpu, uint32_t slot, TracedObject &out) const {
+    const uint32_t id = cpu.read32(_ids + 8 * slot);
+    const uint32_t o = cpu.read32(_ids + 8 * slot + 4);
+    if (!(id & 0x80000000u) || (id & (kIdSlots - 1)) != slot || !o || !cpu.valid(o, 0x150) ||
+        cpu.read32(o + 0x2c) != id)
+        return false;
+    out.id = int32_t(id);
+    out.team = int32_t(cpu.read32(o + 0x128));
+    out.craft = (cpu.read32(o + 0x18) & 8) != 0;
+    out.dead = cpu.read8(o + 0x14f) != 0;
+    out.removed = cpu.read8(o + 0x2b) != 0;
+    for (uint32_t i = 0; i < 3; ++i)
+        out.at[i] = asFloat(cpu.read32(o + 0xe8 + 4 * i));
+    return true;
+}
+
+// The objects in the id table, by id.
 void HostedInterfaceTrace::objects(const Cpu &cpu) const {
     std::map<int32_t, TracedObject> found;
     for (uint32_t slot = 0; slot < kIdSlots; ++slot) {
-        const uint32_t id = cpu.read32(_ids + 8 * slot);
-        const uint32_t o = cpu.read32(_ids + 8 * slot + 4);
-        if (!(id & 0x80000000u) || (id & (kIdSlots - 1)) != slot || !o || !cpu.valid(o, 0x150) ||
-            cpu.read32(o + 0x2c) != id)
-            continue;
         TracedObject t;
-        t.id = int32_t(id);
-        t.team = int32_t(cpu.read32(o + 0x128));
-        t.craft = (cpu.read32(o + 0x18) & 8) != 0;
-        t.dead = cpu.read8(o + 0x14f) != 0;
-        t.removed = cpu.read8(o + 0x2b) != 0;
-        for (uint32_t i = 0; i < 3; ++i)
-            t.at[i] = asFloat(cpu.read32(o + 0xe8 + 4 * i));
-        found[t.id] = t;
+        if (object(cpu, slot, t))
+            found[t.id] = t;
     }
     for (const auto &[id, t] : found)
         line(traceObjectLine(t));
@@ -171,8 +177,13 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
         const Pending call = std::move(_pending.back());
         _pending.pop_back();
         ++_calls;
-        if (line)
-            line(traceLine(cpu, _place, call.offset, call.args, cpu.reg[Cpu::EAX], cpu.fpu.regs[cpu.fpu.top & 7]));
+        if (!line)
+            return;
+        line(traceLine(cpu, _place, call.offset, call.args, cpu.reg[Cpu::EAX], cpu.fpu.regs[cpu.fpu.top & 7]));
+        // A spawn answers its object's id (0x40c0ec), 0 for none.
+        TracedObject made;
+        if (call.offset == 0x358 && cpu.reg[Cpu::EAX] && object(cpu, cpu.reg[Cpu::EAX] & (kIdSlots - 1), made))
+            line(traceSpawnLine(made));
         return;
     }
     if (eip == _pass0) {

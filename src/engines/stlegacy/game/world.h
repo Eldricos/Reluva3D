@@ -5,8 +5,9 @@
 
 // The native game's world: a map's objects made from their definitions,
 // as the program's map loader makes them (0x486a90, 0x4c78c0, 0x4c7d00),
-// and found again by their id and their label as the missions ask
-// (0x485eb0, 0x48bb10). See docs/engines/stlegacy/systems/native-game.md.
+// and those the missions spawn (0x40bf60); found again by their id and
+// their label as the missions ask (0x485eb0, 0x48bb10), and gone once
+// removed (0x48c600). See docs/engines/stlegacy/systems/native-game.md.
 
 #include "engines/stlegacy/formats/sol.h"
 #include "engines/stlegacy/game/flight.h"
@@ -66,16 +67,63 @@ struct CraftOrder {
     bool planned = false;
 };
 
+/**
+ * The program's table of ids (0x767038): an entry a slot, the slot an
+ * id's low 15 bits, and above them a count of the times the slot was
+ * given back. Free entries are in two lists, the low slots' and from
+ * 0x2000 the high ones' (0x4855a0); an object made takes the head of one
+ * (0x485710, 0x4858a0), one of the map's gives that back and takes the
+ * slot of the map's id (0x485e70), and one deleted gives its own back to
+ * the head of its list, the slot's count one more (0x485b30, 0x4854d0).
+ * Reluva's objects take the low list's only, as every one STL12 makes does.
+ */
+class IdTable {
+public:
+    /** The entries made (0x4855a0), and where the high slots' list begins (+0x20024). */
+    static constexpr uint32_t kSlots = 0x4000;
+    static constexpr uint32_t kHigh = 0x2000;
+
+    IdTable();
+    /** Every slot free, each counted once, the lists in their slots' order (0x4855a0). */
+    void reset();
+    /** The id of the low list's head, taken (0x485710); 0 once that list reaches the high slots. */
+    int32_t take();
+    /**
+     * The slot of `id` taken out of its list (0x4859c0): the id, negative
+     * whatever its sign was; 0 when that slot is in use, or isn't one.
+     */
+    int32_t claim(int32_t id);
+    /** An id in use given back (0x485b30): nothing for one that isn't. */
+    void give(int32_t id);
+    /** How many ids are in use (+0x20034, the low list's). */
+    uint32_t used() const { return _used; }
+
+private:
+    static constexpr int32_t kNone = -1;
+    std::vector<uint32_t> _value; // its id while in use (bit 31 set), else its slot and count
+    std::vector<int32_t> _next;   // the next free entry in its list, while free
+    int32_t _low = 0;
+    int32_t _high = 0;
+    uint32_t _used = 0;
+
+    static uint32_t slotOf(int32_t id);
+};
+
 /** An object of the world. */
 struct GameObject {
     /** Its id, as the missions are given it: the map's EntityID, negative (0x485ec7). */
     int32_t id = 0;
     std::string label;
-    /** Its definition's name, as the map spells it. */
+    /** Its definition's name, as the map or the mission spells it. */
     std::string odf;
     std::string classLabel;
     ObjectClass type = ObjectClass::kOther;
     int32_t team = 0;
+    /**
+     * Its second team (+0x130): its team as it was made (0x4c7e10), then
+     * as +0x38c sets it; +0x0cc reads it, and some counts (0x40da31).
+     */
+    int32_t secondTeam = 0;
     /**
      * Its model's place (the node's matrix, [+4]+0x54): three axis rows,
      * right, up and forward, then the position, in the game's axes (y up).
@@ -93,19 +141,21 @@ struct GameObject {
      * unless given, without a realLength.
      */
     float modelScale = 1;
-    /** Its index in SolMap::objects. */
+    /** Its index in SolMap::objects; SIZE_MAX for one the mission spawned. */
     size_t mapIndex = 0;
 
     // Its state that the missions ask of and set, where the program keeps
     // it in the object; each starts as the constructors leave it (0x48617e,
     // 0x48cc43, 0x4ae7c5).
     bool removed = false;   // +0x2b: no longer found by its id (0x485ee0), once removed (0x48646e)
+    bool gone = false;      // deleted, out of the object list, its id given back: the cycle it's removed (0x48c62e)
     bool dead = false;      // +0x14f: a craft removed (0x4a642c), or destroyed; skipped by the counts
     bool uncounted = false; // +0x340, a craft's: left out of the counts (0x40dacb); what sets it isn't traced
     bool scripted = false;  // +0x33c, a craft's: taking the mission's orders (+0x21c sets it)
     bool noShadow = false;  // +0x2a: casts no shadow (0x5801c5); +0x0b8 sets it
     bool shown = true;      // +0x28, which the shadow test also reads (0x5801f2); +0x490 sets it
     bool flag1b6 = false;   // +0x1b6, a craft's: +0x3f4 sets it; what reads it isn't traced
+    uint32_t flags = 0;     // +0x10: +0x658 sets and clears its bits; what reads them isn't traced
 
     /**
      * Its model's bounding radius (the node's sphere, +0x44's +0xc): the
@@ -170,12 +220,13 @@ public:
     struct Skipped {
         size_t noDefinition = 0; // no definition of that name, which the program logs and makes nothing for
         size_t noClass = 0;      // a definition without a quoted classLabel: no class to build
-        size_t idsTaken = 0;     // an id the map gave another object, given a new one (not traced)
+        size_t idsTaken = 0;     // an id whose slot another object holds: made with none (0x485aa9)
     };
 
     /**
      * Makes every object of `map` whose definition and class are found, in
-     * the map's order, from its id, team, label and transform.
+     * the map's order, from its id, team, label and transform; each takes
+     * an id from the table and gives it back for the map's (0x485e70).
      * @param planetsInTeams Whether planets join their team's list of
      *        crafts, as in 1.0 (0x481030); 1.1's and 1.2's leave out those
      *        their class's method +0x18 picks (0x48118d in 1.1), which in the
@@ -183,6 +234,11 @@ public:
      */
     void spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams = true);
 
+    /**
+     * The objects made, in the order they were made, gone ones too: the
+     * program's object list ([[0x787084]+4]) has those not gone, the
+     * newest first.
+     */
     const std::vector<GameObject> &objects() const { return _objects; }
     const Skipped &skipped() const { return _skipped; }
     /** How many objects are of each class, by its classLabel as the definitions spell it, lowercased. */
@@ -212,16 +268,48 @@ public:
     const std::vector<int32_t> &teamCrafts(int32_t team) const;
     /**
      * How many objects a count takes in (0x40d990): every object of the
-     * world, removed or not, but the dead and the crafts left out of counts.
+     * object list, removed or not, but the dead and the crafts left out of
+     * counts.
      */
     size_t count(const ObjectCount &what) const;
     /**
      * Removes an object, as its class's removal does (vtable +0x10:
-     * 0x486450, and Craft's 0x4a6420, which also makes it dead).
+     * 0x486450, and Craft's 0x4a6420, which also makes it dead). It stays
+     * in the object list and its team's until the world's part of the
+     * cycle (sweep()).
      */
     void remove(int32_t id);
-    /** The first object of a label, compared exactly (0x48bb30); null when there's none. */
+    /**
+     * Deletes the objects removed (0x48c600, from 0x474929, after the
+     * missions' pass): each leaves the object list and its team's, and its
+     * id goes back to the table, the newest first.
+     */
+    void sweep();
+    /**
+     * The first object of a label in the object list, compared exactly,
+     * removed or not (0x48bb30); null when there's none.
+     */
     const GameObject *findLabel(std::string_view label) const;
+    /**
+     * Makes an object of a definition for the mission (0x40bf60 through
+     * 0x4c7d00), as the map's are made but with the table's next id, its
+     * definition's `label` or one of its name and a count (`%.8s%d`,
+     * 0x6c2778), facing along the game's axes at `at`, of `team`, last in
+     * its team's list.
+     * @return Null when the definition, or its class, isn't found.
+     */
+    const GameObject *spawnObject(const GameFiles &files, const std::string &odf, int32_t team,
+                                  const std::array<float, 3> &at);
+    /**
+     * Moves an object to another team (its class's +0x98, 0x48d940): out of
+     * its team's list (0x4aabf0) and last in the new one's (0x4866c0), its
+     * order given up. The program also gives it an order of type 4
+     * (0x404710) and, for a craft with none, a group of the team's
+     * (0x4809a0), which aren't made.
+     */
+    void setTeam(GameObject &o, int32_t team);
+    /** The table of ids, as the objects made and deleted have left it. */
+    const IdTable &ids() const { return _ids; }
 
     /**
      * The crafts' part of the world's cycle (0x474880): each with an order
@@ -265,6 +353,15 @@ private:
     std::map<int32_t, std::vector<int32_t>> _teams;
     Skipped _skipped;
     EngineSettings _engineSettings;
+    IdTable _ids;
+    bool _planetsInTeams = true;
+    // The labels made for objects with none (0x78e6cc): from 0 here, as
+    // nothing before the mission is traced to set it.
+    uint32_t _labels = 0;
+
+    // A craft put last in its team's list (0x4866c0, 0x481030), as the release has it.
+    void joinTeam(const GameObject &o);
+    void leaveTeam(const GameObject &o);
 };
 
 } // namespace reluva::stlegacy

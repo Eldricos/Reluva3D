@@ -6,7 +6,7 @@
 // The hosted program's answers to the missions, traced: each call the
 // mission DLLs make into Legacy.exe's ScriptInterface, its arguments and
 // what the program gave back, each pass of the missions' inference
-// engine, the game's variables and the objects, as
+// engine, the game's variables, the objects and those spawned, as
 // missions/interface_trace.h writes them. See
 // docs/engines/stlegacy/systems/native-game.md (The interface's trace).
 
@@ -27,6 +27,7 @@ class Cpu;
 namespace reluva::stlegacy {
 
 class GameProcess;
+struct TracedObject;
 
 /**
  * Watches the hosted program's interface, the JIT off, block by block; and
@@ -81,6 +82,7 @@ private:
 
     void transfer(x86::Cpu &cpu, uint32_t from);
     void objects(const x86::Cpu &cpu) const;
+    bool object(const x86::Cpu &cpu, uint32_t slot, TracedObject &out) const;
     void variables(const x86::Cpu &cpu);
     int slotOfCall(const x86::Cpu &cpu, uint32_t from, uint32_t method) const;
 };

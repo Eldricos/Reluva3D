@@ -13,6 +13,7 @@
 #include "engines/stlegacy/game/mission_host.h"
 #include "engines/stlegacy/game/world.h"
 #include "engines/stlegacy/game_files.h"
+#include "engines/stlegacy/missions/interface_trace.h"
 
 #include <array>
 #include <cstdint>
@@ -87,7 +88,9 @@ public:
 
     /**
      * Reads the mission's map (a .sol by its name, as in the campaign's
-     * list), makes its objects, loads its DLLs and starts them.
+     * list), makes its objects, loads its DLLs and starts them. `files`
+     * must last as long as the game: the objects the mission spawns are
+     * read from it.
      * @return An error for a map that can't be read or DLLs that won't
      *         load; a map without a mission is played without one.
      */
@@ -139,6 +142,13 @@ public:
 
     /** The calls the native game answers itself, as the program's interface does. */
     bool answer(MissionHost &host, MissionCall &call) override;
+    /**
+     * Gives the slots `answers` has the answers the hosted program gave,
+     * where its trace has them, before the game's own: for a comparison
+     * to see past slots not yet answered as the program does (speech,
+     * with no sound yet). Empty, the game's own.
+     */
+    void replayAnswers(TraceAnswers answers);
 
     /** The options' Tutorial, which the missions ask of (+0x660); on, as in a fresh copy of the game. */
     bool tutorial = true;
@@ -159,6 +169,10 @@ private:
     std::map<std::pair<int32_t, int32_t>, uint32_t> _teamValues;
     // What +0x524 gives: a room standing for the director's object.
     uint32_t _director = 0;
+    const GameFiles *_files = nullptr;
+    TraceAnswers _replay;
+    // How many of each slot's calls have been answered in each pass, for the replay.
+    std::map<std::pair<uint64_t, int>, size_t> _replayed;
     // The key map's bindings, the keys held, and the flight channels as
     // they were held at the last cycle, for their presses.
     std::vector<KeyBinding> _bindings;

@@ -90,12 +90,14 @@ void testWorld(const std::filesystem::path &tmp) {
     CHECK(world.objects().size() == 2);
     const GameObject *ship = world.findLabel("first");
     CHECK(ship && ship->type == ObjectClass::kCraft && ship->classLabel == "Craft" && ship->team == 1);
-    CHECK(ship && ship->id == 0x101 && ship->mapIndex == 0 && ship->transform[0] == 1 && ship->transform[9] == 0);
+    // A map's id taken with its sign set (0x485b18).
+    CHECK(ship && ship->id == int32_t(0x80000101u) && ship->mapIndex == 0 && ship->transform[0] == 1 &&
+          ship->transform[9] == 0 && ship->secondTeam == 1);
     const GameObject *base = world.findLabel("second");
     CHECK(base && base->type == ObjectClass::kStarbase && base->odf == "base.odf" && base->team == 2);
     CHECK(!world.findLabel("First") && !world.findLabel(""));
-    // A positive id is never an object's (0x485ec7): the made-up map's are.
-    CHECK(!world.find(0x101) && !world.find(-5));
+    // A positive id is never an object's (0x485ec7).
+    CHECK(!world.find(0x101) && !world.find(-5) && world.find(int32_t(0x80000102u)) == base);
     CHECK(world.classCounts() == (std::map<std::string, size_t>{{"craft", 1}, {"starbase", 1}}));
 
     // Without a definition, or a class, nothing is made.
@@ -107,6 +109,50 @@ void testWorld(const std::filesystem::path &tmp) {
     CHECK(!files.open(game));
     world.spawn(files, map);
     CHECK(world.objects().empty() && world.skipped().noDefinition == 1 && world.skipped().noClass == 1);
+}
+
+// The table of ids, worked by hand: the low list taken in its slots'
+// order, a slot claimed out of it, one given back at its head with its
+// count one more, the count past 0x7fff back to 1, and the low list
+// taken up to the high slots.
+void testIds(const std::filesystem::path &) {
+    IdTable t;
+    CHECK(t.take() == int32_t(0x80008000u) && t.take() == int32_t(0x80008001u) && t.used() == 2);
+    // A map's id: its count kept, its sign set; taken again, or in use, none.
+    CHECK(t.claim(0x00010005) == int32_t(0x80010005u) && t.claim(int32_t(0x80000005u)) == 0);
+    CHECK(t.claim(int32_t(0x80000001u)) == 0 && t.used() == 3);
+    CHECK(t.take() == int32_t(0x80008002u) && t.take() == int32_t(0x80008003u) && t.take() == int32_t(0x80008004u));
+    CHECK(t.take() == int32_t(0x80008006u));
+    // Given back: the last first, each counted once more; an id not in
+    // use, or another count's, changes nothing.
+    t.give(int32_t(0x80008001u));
+    t.give(int32_t(0x80010005u));
+    t.give(int32_t(0x80010005u));
+    t.give(int32_t(0x80000002u));
+    CHECK(t.used() == 5);
+    CHECK(t.take() == int32_t(0x80018005u) && t.take() == int32_t(0x80010001u) && t.take() == int32_t(0x80008007u));
+    // A slot past the table's entries is none.
+    CHECK(t.claim(0x4000) == 0);
+
+    // Slot 0 given back 0x7ffe times more counts 0x7fff; once more, 1.
+    IdTable wrap;
+    int32_t id = wrap.take();
+    for (int i = 0; i < 0x7ffe; ++i) {
+        wrap.give(id);
+        id = wrap.take();
+    }
+    CHECK(id == int32_t(0xbfff8000u));
+    wrap.give(id);
+    CHECK(wrap.take() == int32_t(0x80008000u));
+
+    // The low list ends where the high slots begin.
+    IdTable full;
+    int32_t last = 0;
+    for (uint32_t i = 0; i < IdTable::kHigh; ++i)
+        last = full.take();
+    CHECK(last == int32_t(0x80009fffu) && full.take() == 0 && full.used() == IdTable::kHigh);
+    full.give(last);
+    CHECK(full.take() == int32_t(0x80011fffu));
 }
 
 // The campaign's list names the first mission by its first element's file.
@@ -145,12 +191,11 @@ void testPlay(const std::filesystem::path &tmp) {
         return;
     const MissionHost::Counts &c = host->counts();
     CHECK(c.variables == 1 && c.rules == 2 && c.subscriptions == 3 && c.faults == 0);
-    // ScriptInit's calls: +0x1d8, team 1's first craft, none as the
-    // made-up map's ids are positive, then the object found by its label,
-    // answered by its id.
+    // ScriptInit's calls: +0x1d8, team 1's first craft, then the object
+    // found by its label, answered by its id: the map's, its sign set.
     CHECK(c.unanswered.empty());
-    CHECK(std::find(log.begin(), log.end(), "ScriptInterface +0x1d8(0x1, 0x0) = 0x0") != log.end());
-    CHECK(std::find(log.begin(), log.end(), "ScriptInterface +0x344(\"second\") = 0x102") != log.end());
+    CHECK(std::find(log.begin(), log.end(), "ScriptInterface +0x1d8(0x1, 0x0) = 0x80000101") != log.end());
+    CHECK(std::find(log.begin(), log.end(), "ScriptInterface +0x344(\"second\") = 0x80000102") != log.end());
     const uint32_t myInt = host->variable("MY_INT");
     CHECK(myInt && host->value(myInt) == -1);
     // ALWAYS_EVALUATE, a dirty_int, from its making; and the game's 25
@@ -362,13 +407,14 @@ void testObjects(const std::filesystem::path &tmp) {
     w.find(int32_t(kA))->dead = false;
 
     // +0x370: removed, and a craft dead too: gone from the queries, its
-    // team's list keeping its place; a rock removed still counted.
+    // team's list keeping its place; a rock removed still counted, and
+    // found by its label, until the cycle's world's part.
     ask(h, 0x370, {kB});
     ask(h, 0x370, {kRock});
     CHECK(ask(h, 0x144, {kB}) == 0 && ask(h, 0x1d8, {1, 1}) == 0 && ask(h, 0x0c8, {kB}) == 0);
     CHECK(askReal(h, 0x138, {ids, ids + 4}) == 1e30f);
     CHECK(ask(h, 0x0f0, {1, textIn(h, "ship")}) == 1 && ask(h, 0x0f0, {1, textIn(h, "rock")}) == 1);
-    CHECK(ask(h, 0x144, {kRock}) == 0);
+    CHECK(ask(h, 0x144, {kRock}) == 0 && ask(h, 0x344, {textIn(h, "d")}) == kRock);
 
     // +0x604: no record is set yet; +0x660: the options' Tutorial.
     CHECK(ask(h, 0x604, {kA, 1}) == 0);
@@ -380,6 +426,9 @@ void testObjects(const std::filesystem::path &tmp) {
     g.cycle(0.25f);
     g.cycle(0.5f);
     CHECK(askReal(h, 0x094, {}) == 0.75f);
+    // Gone by the first cycle's end: the rock no longer counted, nor found by its label.
+    CHECK(ask(h, 0x0f0, {1, textIn(h, "rock")}) == 0 && ask(h, 0x344, {textIn(h, "d")}) == 0);
+    CHECK(w.find(int32_t(kRock)) == nullptr && w.objects()[3].gone && w.teamCrafts(1).size() == 1);
     // The cineractive director's variables, neither by the second pass.
     CHECK(h.value(h.variable("isCineractiveDone")) == 0 && h.value(h.variable("isCineractiveCancel")) == 0);
     CHECK(h.value(h.variable("moons_team_3")) == 0 && h.value(h.variable("band_selected")) == 0);
@@ -450,6 +499,42 @@ void testTrace(const std::filesystem::path &tmp) {
     const TraceComparison ints =
         compareTraces(readTrace("pass 1 0.5\n+0x144(1) = 0x1\n"), readTrace("pass 1 0.5\n+0x144(1) = 0x0\n"));
     CHECK(ints.near == 0 && ints.otherAnswer == 1);
+
+    // Spawns in turn: the same, then of another definition's case, 0.25
+    // off, of another team, and at another pass.
+    const auto spawns = [](const std::string &odf, const std::string &team, const std::string &at, bool later) {
+        return std::string("pass 1 0.5\n") + (later ? "pass 2 0.5\n" : "") + "+0x358(\"" + odf +
+               "\", 0x2, \"p\", 0x0, 0, 0, 0) = 0x80008013\nspawned 0x80008013 team " + team +
+               " craft 1 dead 0 removed 0 at " + at + "\n" + (later ? "" : "pass 2 0.5\n");
+    };
+    const InterfaceTrace hosted = readTrace(spawns("ship", "2", "1 2 3", false));
+    CHECK(hosted.spawns.size() == 1 && hosted.spawns[0].odf == "ship" && hosted.spawns[0].pass == 1);
+    CHECK(hosted.spawns[0].id == int32_t(0x80008013u) && hosted.spawns[0].state == "team 2 craft 1 dead 0 removed 0");
+    const TraceComparison sameSpawn = compareTraces(hosted, hosted);
+    CHECK(sameSpawn.hostedSpawns == 1 && sameSpawn.nativeSpawns == 1 && sameSpawn.sameSpawns == 1);
+    CHECK(sameSpawn.sameSpawnDefinitions == 1 && sameSpawn.nearSpawns == 1 && sameSpawn.spawnFurthest == 0);
+    CHECK(sameSpawn.hostedSpawnHash == sameSpawn.nativeSpawnHash && sameSpawn.hostedSpawnHash != 0xcbf29ce484222325ull);
+    const TraceComparison off = compareTraces(hosted, readTrace(spawns("Ship", "2", "1 2 3.25", false)));
+    CHECK(off.sameSpawnDefinitions == 1 && off.nearSpawns == 1 && near(float(off.spawnFurthest), 0.25f));
+    CHECK(off.hostedSpawnHash == off.nativeSpawnHash);
+    const TraceComparison far = compareTraces(hosted, readTrace(spawns("ship", "2", "1 2 4", false)));
+    CHECK(far.sameSpawnDefinitions == 1 && far.nearSpawns == 0 && near(float(far.spawnFurthest), 1));
+    const TraceComparison base = compareTraces(hosted, readTrace(spawns("base", "2", "1 2 3", false)));
+    CHECK(base.sameSpawns == 1 && base.sameSpawnDefinitions == 0 && base.hostedSpawnHash != base.nativeSpawnHash);
+    const TraceComparison team = compareTraces(hosted, readTrace(spawns("ship", "3", "1 2 3", false)));
+    CHECK(team.sameSpawns == 1 && team.sameSpawnDefinitions == 0);
+    const TraceComparison late = compareTraces(hosted, readTrace(spawns("ship", "2", "1 2 3", true)));
+    CHECK(late.nativeSpawns == 1 && late.sameSpawns == 0);
+
+    // A trace's answers by pass and place among the slot's calls.
+    const TraceAnswers answers =
+        traceAnswers(readTrace("+0x4d4(0x1) = 0x0\npass 1 0.5\n+0x4a8(\"a\") = 0x7\n+0x4a8(\"b\") = 0x8\n"
+                               "+0x144(0x1) = 0x1\n"),
+                     {0x4a8, 0x4d4});
+    uint32_t answer = 0;
+    CHECK(answers.find(0, 0x4d4, 0, answer) && answer == 0 && answers.find(1, 0x4a8, 1, answer) && answer == 8);
+    CHECK(!answers.find(1, 0x4a8, 2, answer) && !answers.find(1, 0x144, 0, answer) &&
+          !answers.find(2, 0x4a8, 0, answer));
 }
 
 // A path's records as the map writes them (0x406790): its address, its
@@ -1119,6 +1204,140 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(h.counts().faults == 0);
 }
 
+// The slots that spawn objects, set their teams and throttle, against
+// the made-up world with its paths; the ids worked by hand: each of the
+// map's seven objects took slot 0 and gave it back for its own, so slot
+// 0 is counted 8 (0x40000) and the next free after it is slot 8.
+void testSpawn(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeMotionGame(tmp);
+    writeText(game / "odf" / "other" / "named.odf", "classLabel = \"Craft\"\r\nlabel = \"Named\"\r\n");
+    GameFiles files;
+    CHECK(!files.open(game));
+    Game g;
+    std::string text;
+    g.setTrace([&](const std::string &line) { text += line + "\n"; });
+    CHECK(!g.open(files, "made.sol"));
+    MissionHost *host = g.mission();
+    CHECK(host != nullptr);
+    if (!host)
+        return;
+    MissionHost &h = *host;
+    World &w = g.world();
+    // The hosted answers replayed where the trace has them, by place in the pass; the game's own past them.
+    g.replayAnswers(traceAnswers(readTrace("+0x4d4(0x1) = 0x0\n"), {0x4d4}));
+    CHECK(ask(h, 0x4d4, {1}) == 0 && ask(h, 0x4d4, {1}) == 1);
+    const auto spawn = [&](const std::string &odf, uint32_t team, const std::string &path, uint32_t n,
+                           std::array<float, 3> by) {
+        return ask(h, 0x358, {textIn(h, odf), team, textIn(h, path), n, bits(by[0]), bits(by[1]), bits(by[2])});
+    };
+
+    // +0x358: at the path's second point and the offset, along the game's
+    // axes, of team 2 and its second team, last in the team's crafts; its
+    // label of its definition's name and the count.
+    const uint32_t made = spawn("Ship", 2, "way", 1, {1, 2, 0.5f});
+    CHECK(made == 0x80040000u);
+    const GameObject *o = w.find(int32_t(made));
+    CHECK(o && o->odf == "Ship.odf" && o->type == ObjectClass::kCraft && o->team == 2 && o->secondTeam == 2);
+    CHECK(o && o->mapIndex == SIZE_MAX && near3(o->position(), 4, 2, 8.5f) && o->label == "ship.odf0");
+    CHECK(o && o->transform[0] == 1 && o->transform[4] == 1 && o->transform[8] == 1 && o->transform[1] == 0);
+    CHECK(ask(h, 0x344, {textIn(h, "ship.odf0")}) == made && ask(h, 0x1d8, {2, 1}) == made);
+    CHECK(spawn("ship", 1, "spot", 0, {0, 0, 0}) == 0x80008008u && w.findLabel("ship.odf1"));
+    // No path, no such point, no definition: nothing, and no id taken.
+    CHECK(spawn("ship", 1, "nowhere", 0, {0, 0, 0}) == 0 && spawn("ship", 1, "spot", 1, {0, 0, 0}) == 0);
+    CHECK(spawn("ship", 1, "spot", 0xffffffffu, {0, 0, 0}) == 0 && spawn("nothing", 1, "spot", 0, {0, 0, 0}) == 0);
+    // A definition's own label; of two, the newer found first.
+    CHECK(spawn("named", 1, "spot", 0, {0, 0, 0}) == 0x80008009u && spawn("named", 1, "spot", 0, {}) == 0x8000800au);
+    CHECK(ask(h, 0x344, {textIn(h, "Named")}) == 0x8000800au);
+    // Told in the trace after the call, read back with its definition.
+    CHECK(text.find("spawned 0x80040000 team 2 craft 1 dead 0 removed 0 at 4 2 8.5\n") != std::string::npos);
+    const InterfaceTrace trace = readTrace(text);
+    CHECK(trace.spawns.size() == 4 && trace.spawns[0].odf == "Ship" && trace.spawns[0].pass == 0);
+    CHECK(trace.spawns[0].id == int32_t(made) && trace.spawns[3].place == "10 0 0");
+
+    // +0x0cc and +0x38c: the second team, apart from the team; a map's
+    // object's is its team.
+    CHECK(ask(h, 0x0cc, {made}) == 2 && ask(h, 0x0cc, {kA}) == 1 && ask(h, 0x0cc, {0x80000009u}) == 0);
+    ask(h, 0x38c, {made, 5});
+    CHECK(ask(h, 0x0cc, {made}) == 5 && ask(h, 0x0c8, {made}) == 2);
+    // +0x388: a craft moved to another team's list, its second team kept;
+    // not a rock.
+    ask(h, 0x388, {made, 3});
+    CHECK(ask(h, 0x0c8, {made}) == 3 && ask(h, 0x0cc, {made}) == 5 && ask(h, 0x1d8, {3, 0}) == made);
+    CHECK(ask(h, 0x1d8, {2, 1}) == 0 && w.teamCrafts(2).size() == 1);
+    ask(h, 0x388, {kRock, 3});
+    CHECK(ask(h, 0x0c8, {kRock}) == 1);
+    // +0x658: bits of +0x10, by their number's low 5 bits.
+    ask(h, 0x658, {made, 35, 1});
+    ask(h, 0x658, {made, 4, 1});
+    ask(h, 0x658, {made, 3, 0});
+    CHECK(w.find(int32_t(made))->flags == 0x10);
+    // +0x3cc: a craft's throttle, not a rock's.
+    ask(h, 0x3cc, {kFlyer, bits(0.5f)});
+    ask(h, 0x3cc, {kRock, bits(0.5f)});
+    CHECK(w.find(int32_t(kFlyer))->flight.engines.throttle == 0.5f &&
+          w.find(int32_t(kRock))->flight.engines.throttle == 1);
+
+    // Removed, it is still in the object list and keeps its team's place
+    // until the world's part of the cycle; then gone, its slot counted
+    // once more and the head of the free ones.
+    ask(h, 0x370, {made});
+    CHECK(ask(h, 0x344, {textIn(h, "ship.odf0")}) == made && ask(h, 0x1d8, {3, 0}) == 0 && w.teamCrafts(3).size() == 1);
+    g.cycle(0.25f);
+    CHECK(ask(h, 0x344, {textIn(h, "ship.odf0")}) == 0 && w.teamCrafts(3).empty());
+    CHECK(text.find("object 0x80040000 team 3 craft 1 dead 1 removed 1 at 4 2 8.5\n") != std::string::npos);
+    CHECK(spawn("ship", 1, "spot", 0, {0, 0, 0}) == 0x80048000u);
+    // Three gone in a cycle give their ids back the newest first, so the
+    // oldest heads the free ones.
+    ask(h, 0x370, {kB});
+    ask(h, 0x370, {0x80008009u});
+    ask(h, 0x370, {0x8000800au});
+    const size_t team1 = w.teamCrafts(1).size();
+    g.cycle(0.25f);
+    CHECK(w.teamCrafts(1).size() == team1 - 3);
+    CHECK(spawn("ship", 1, "spot", 0, {}) == 0x80008002u && spawn("ship", 1, "spot", 0, {}) == 0x80010009u);
+    CHECK(spawn("ship", 1, "spot", 0, {}) == 0x8001000au && w.ids().used() == 11);
+    // The trace's objects at pass 50 leave out the gone.
+    for (uint64_t pass = g.cycles(); pass < 50; ++pass)
+        g.cycle(0.25f);
+    const std::string fifty = text.substr(text.rfind("pass 49 "));
+    CHECK(fifty.find("object 0x80008002 ") != std::string::npos &&
+          fifty.find("object 0x80000002 ") == std::string::npos);
+}
+
+// A craft's throttle as its engines take one (0x4847e0), worked by hand.
+void testThrottle(const std::filesystem::path &) {
+    EngineSettings s;
+    s.minSystemPerformance = 1;
+    s.performanceSlope = 0;
+    s.minPower = 1;
+    FlightState f;
+    f.engines.throttle = 0.5f;
+    // Under impulse: 0 to 1, kept within them.
+    setThrottle(f, 0.25f, s);
+    CHECK(f.engines.throttle == 0.25f);
+    setThrottle(f, -3, s);
+    CHECK(f.engines.throttle == 0);
+    setThrottle(f, 1, s);
+    CHECK(f.engines.throttle == 1);
+    // Over 1, warp's 10 when it may warp, else kept.
+    f.warp.inhibited = true;
+    setThrottle(f, 3, s);
+    CHECK(f.engines.throttle == 1);
+    f.warp.inhibited = false;
+    setThrottle(f, 3, s);
+    CHECK(f.engines.throttle == 10);
+    // At warp: as much or more leaves it, less gives 1.
+    setThrottle(f, 10, s);
+    CHECK(f.engines.throttle == 10);
+    setThrottle(f, 0.5f, s);
+    CHECK(f.engines.throttle == 1);
+    f.engines.throttle = 0.5f;
+    setThrottle(f, 1.5f, s);
+    CHECK(f.engines.throttle == 10);
+    setThrottle(f, 12, s);
+    CHECK(f.engines.throttle == 10);
+}
+
 // What isn't answered is counted and given what can't fault the mission:
 // 0, and a zero vector for +0x350.
 void testUnanswered(const std::filesystem::path &) {
@@ -1156,4 +1375,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"flight", testFlight},
                                                                   {"the warp", testWarp},
                                                                   {"orders, places and shots", testOrders},
+                                                                  {"the ids", testIds},
+                                                                  {"spawns, teams and the gone", testSpawn},
+                                                                  {"the throttle", testThrottle},
                                                               });

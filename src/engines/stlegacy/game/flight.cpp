@@ -561,6 +561,25 @@ void stopWarp(FlightState &f) {
     f.engines.throttle = 1;
 }
 
+void setThrottle(FlightState &f, float v, const EngineSettings &s) {
+    float &throttle = f.engines.throttle;
+    if (v > throttle && v > 1) {
+        // Let warp by its state with the throttle at 10 (0x48482c).
+        const float was = throttle;
+        throttle = 10;
+        if (!canWarp(f, s))
+            throttle = was;
+    } else if (throttle > 1) {
+        if (v < throttle)
+            throttle = 1;
+    } else if (v <= 0) {
+        throttle = 0;
+    } else {
+        // NaN, neither under 0 nor 1, is kept (0x4848d9).
+        throttle = v >= 1 ? 1 : v;
+    }
+}
+
 FlightDefinition readFlightDefinition(const GameFiles &files, const OdfObject &craft) {
     FlightDefinition d;
     const std::string *levels = craft.table.find("enginesLevel");

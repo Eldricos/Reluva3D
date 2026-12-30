@@ -61,6 +61,8 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
         return Error::fail(mission + ": " + e.message);
     // 1.0's teams take in planets; 1.1's and 1.2's, and so an unknown release's, don't.
     _world.spawn(files, _map, knownVersion(folderLookup(files.install())) == "1.0");
+    _files = &files;
+    _replayed.clear();
     _positions.clear();
     _shot = {};
     _teamValues.clear();
@@ -109,7 +111,7 @@ void Game::cycle(float dt) {
     if (_trace && traceObjectsAt(_cycles + 1)) {
         std::map<int32_t, TracedObject> objects;
         for (const GameObject &o : _world.objects()) {
-            if (!o.id)
+            if (!o.id || o.gone)
                 continue;
             TracedObject t;
             t.id = o.id;
@@ -349,8 +351,19 @@ uint32_t Game::positionOf(MissionHost &host, const GameObject *o) {
     return it->second;
 }
 
+void Game::replayAnswers(TraceAnswers answers) {
+    _replay = std::move(answers);
+    _replayed.clear();
+}
+
 bool Game::answer(MissionHost &host, MissionCall &call) {
     const auto id = [&call](size_t i) { return int32_t(call.args[i]); };
+    if (std::find(_replay.slots.begin(), _replay.slots.end(), call.offset) != _replay.slots.end()) {
+        const uint64_t pass = host.counts().passes;
+        const size_t n = _replayed[{pass, call.offset}]++;
+        if (_replay.find(pass, call.offset, n, call.result))
+            return true;
+    }
     // An id the mission keeps in a variable of its own, passed by its address (+0x138).
     const auto idAt = [&host](uint32_t address) {
         return host.cpu().valid(address, 4) ? int32_t(host.cpu().read32(address)) : 0;
@@ -370,6 +383,12 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         // An object's team (0x40c810, 0x487740: +0x128, as no object has an owner yet, +0x134); 0 for none.
         const GameObject *o = _world.live(id(0));
         call.result = o ? uint32_t(o->team) : 0;
+        return true;
+    }
+    case 0x0cc: {
+        // An object's second team (+0x130, 0x40c840); 0 for none.
+        const GameObject *o = _world.live(id(0));
+        call.result = o ? uint32_t(o->secondTeam) : 0;
         return true;
     }
     case 0x0f0: {
@@ -541,9 +560,71 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         // An object's position (0x40b790), or zeros when it isn't live.
         call.result = positionOf(host, _world.live(id(0)));
         return true;
+    case 0x358: {
+        // (definition, team, path, n, dx, dy, dz): an object spawned at a
+        // path's nth point and the offset (0x40c020, 0x40bf60), facing as
+        // the game's axes (0x7a1a24, which 0x6a1250 sets); its id, or 0
+        // when the path, the point, or the definition isn't found. The
+        // program reads before the path's points for an n under 0.
+        const int path = pathNamed(host.text(call.args[2]));
+        const int32_t n = id(3);
+        call.result = 0;
+        if (!_files || path < 0 || n < 0 || size_t(n) >= _map.paths[size_t(path)].points.size())
+            return true;
+        const std::array<float, 3> &p = _map.paths[size_t(path)].points[size_t(n)];
+        std::array<float, 3> at;
+        for (size_t i = 0; i < 3; ++i)
+            at[i] = float(double(p[i]) + double(asFloat(call.args[4 + i])));
+        // A name without a '.' is given ".odf" (0x40bf7f, 0x6286c0).
+        std::string odf = host.text(call.args[0]);
+        if (odf.find('.') == std::string::npos)
+            odf += ".odf";
+        const GameObject *o = _world.spawnObject(*_files, odf, id(1), at);
+        if (!o)
+            return true;
+        call.result = uint32_t(o->id);
+        if (_trace) {
+            TracedObject t;
+            t.id = o->id;
+            t.team = o->team;
+            t.craft = o->craft();
+            t.dead = o->dead;
+            t.removed = o->removed;
+            const std::array<float, 3> q = o->position();
+            std::copy(q.begin(), q.end(), t.at);
+            call.traced.push_back(traceSpawnLine(t));
+        }
+        return true;
+    }
     case 0x370:
         // An object removed (0x4090e0, its class's +0x10), dead or not.
         _world.remove(id(0));
+        return true;
+    case 0x388:
+        // (id, team): a live craft moved to another team (0x40c8a0, its
+        // class's +0x98: 0x48d940). What another class does isn't traced.
+        if (GameObject *o = _world.find(id(0)); o && !o->dead && o->craft())
+            _world.setTeam(*o, id(1));
+        return true;
+    case 0x38c:
+        // (id, team): a live object's second team (+0x130, 0x40c870).
+        if (GameObject *o = _world.find(id(0)); o && !o->dead)
+            o->secondTeam = id(1);
+        return true;
+    case 0x3cc:
+        // (id, throttle): a live craft's throttle (0x40cd00, 0x486900). The
+        // program passes it on to [0x787090]'s too, for a craft with
+        // +0x434 set, which none is here.
+        if (GameObject *o = _world.find(id(0)); o && !o->dead && o->craft())
+            setThrottle(o->flight, asFloat(call.args[1]), _world.engineSettings());
+        return true;
+    case 0x658:
+        // (id, bit, flag): a bit of a live object's +0x10 set or cleared
+        // (0x40d320), the bit's number taken as x86 shifts take it, its low 5 bits.
+        if (GameObject *o = _world.find(id(0)); o && !o->dead) {
+            const uint32_t bit = 1u << (call.args[1] & 31);
+            o->flags = uint8_t(call.args[2]) ? o->flags | bit : o->flags & ~bit;
+        }
         return true;
     case 0x3f4:
         // (id, flag): a live craft's +0x1b6 (0x409c80).

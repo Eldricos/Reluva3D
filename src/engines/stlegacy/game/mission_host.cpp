@@ -328,8 +328,11 @@ void MissionHost::note(GameClass type, int offset, uint32_t self, const MissionC
     for (uint32_t a : call.args)
         mix(_hash, a);
     mix(_hash, call.x87 ? floatBits(float(call.real)) : call.result);
-    if (trace && type == GameClass::kScriptInterface)
+    if (trace && type == GameClass::kScriptInterface) {
         trace(traceLine(_impl->cpu, _impl->place, offset, call.args, call.result, call.real));
+        for (const std::string &line : call.traced)
+            trace(line);
+    }
     if (!log)
         return;
     const auto name = _impl->names.find(self);

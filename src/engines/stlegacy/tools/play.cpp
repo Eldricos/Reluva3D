@@ -40,7 +40,7 @@ constexpr uint64_t kCycles = 1500; // 30 seconds of the game
 
 void usage() {
     std::fprintf(stderr, "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
-                         "[-quiet] [-objects] [-interface file] [-compare file]\n");
+                         "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-keys file]\n");
 }
 
 // FNV-1a over the world's objects: what's made of the map, and where.
@@ -109,6 +109,14 @@ void printComparison(const TraceComparison &c, bool quiet) {
         c.furthest, c.movedObjects, c.movedNear, kTraceTolerance, c.movedFurthest);
     std::printf("compare the game's variables: %zu values hosted, %zu native, %zu the same at the same pass\n",
                 c.hostedVariables, c.nativeVariables, c.sameVariables);
+    char spawns[160];
+    std::snprintf(spawns, sizeof spawns, "definitions %016llx hosted, %016llx native",
+                  static_cast<unsigned long long>(c.hostedSpawnHash),
+                  static_cast<unsigned long long>(c.nativeSpawnHash));
+    std::printf("compare spawns: %zu hosted, %zu native, %zu at the same pass with the same id, %zu of the same "
+                "definition and state, %zu within %g, the furthest %.3f apart; %s\n",
+                c.hostedSpawns, c.nativeSpawns, c.sameSpawns, c.sameSpawnDefinitions, c.nearSpawns, kTraceTolerance,
+                c.spawnFurthest, spawns);
     std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "
                 "within %g (%zu another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
                 c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.near, kTraceTolerance,
@@ -207,6 +215,7 @@ int cmdPlay(int argc, char **argv) {
     std::string tracePath;
     std::string comparePath;
     std::string keysPath;
+    bool hostedSpeech = false;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -224,6 +233,8 @@ int cmdPlay(int argc, char **argv) {
             tracePath = argv[++a];
         } else if (arg == "-compare" && value) {
             comparePath = argv[++a];
+        } else if (arg == "-hosted-speech") {
+            hostedSpeech = true;
         } else if (arg == "-keys" && value) {
             keysPath = argv[++a];
         } else if (a == 3 && arg[0] != '-') {
@@ -266,6 +277,10 @@ int cmdPlay(int argc, char **argv) {
         game.setLog([](const std::string &line) { std::printf("  %s\n", line.c_str()); });
     if (!tracePath.empty() || !comparePath.empty())
         game.setTrace([&traced](const std::string &line) { traced += line + "\n"; });
+    // The speech's slots answered as the hosted program did: its handles
+    // (+0x4a8) and whether each is still playing (+0x4d4).
+    if (hostedSpeech)
+        game.replayAnswers(traceAnswers(hosted, {0x4a8, 0x4d4}));
     const Error opened = game.open(files, mission);
     const World &world = game.world();
     const World::Skipped &skipped = world.skipped();
@@ -353,24 +368,25 @@ int cmdPlay(int argc, char **argv) {
     return host && host->counts().faults ? 1 : 0;
 }
 
-const reluva::tool::Commands
-    kCommands("stlegacy",
-              {
-                  {"play",
-                   "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
-                   "[-interface file] [-compare file] [-keys file]",
-                   "the native game without a window: a mission's map (the campaign's first unless one is named, "
-                   "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
-                   "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
-                   "was made, and what the mission asked by slot, in counts, and a hash of every call. -log shows "
-                   "each call as it's made; -png draws the scene then, on the GPU; -quiet only the summary; -objects "
-                   "lists the world's objects. -interface writes the objects, the game's variables, each call into "
-                   "the interface and each pass to that file, as stlegacy run -interface does; -compare reads such "
-                   "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
-                   "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
-                   "call by call. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
-                   "key by its name in input.map, and says where the player's ship is at the end",
-                   cmdPlay},
-              });
+const reluva::tool::Commands kCommands(
+    "stlegacy",
+    {
+        {"play",
+         "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
+         "[-interface file] [-compare file] [-hosted-speech] [-keys file]",
+         "the native game without a window: a mission's map (the campaign's first unless one is named, "
+         "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
+         "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
+         "was made, and what the mission asked by slot, in counts, and a hash of every call. -log shows "
+         "each call as it's made; -png draws the scene then, on the GPU; -quiet only the summary; -objects "
+         "lists the world's objects. -interface writes the objects, the game's variables, each call into "
+         "the interface and each pass to that file, as stlegacy run -interface does; -compare reads such "
+         "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
+         "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
+         "call by call, and the objects spawned; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
+         "answers the hosted program's trace has, there being no sound yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
+         "key by its name in input.map, and says where the player's ship is at the end",
+         cmdPlay},
+    });
 
 } // namespace

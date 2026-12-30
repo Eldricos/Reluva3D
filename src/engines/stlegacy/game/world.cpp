@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -186,64 +187,207 @@ bool GameObject::craft() const {
     return type == ObjectClass::kCraft || type == ObjectClass::kStarbase || type == ObjectClass::kPlanet;
 }
 
+IdTable::IdTable() {
+    reset();
+}
+
+void IdTable::reset() {
+    _value.resize(kSlots);
+    _next.resize(kSlots);
+    for (uint32_t i = 0; i < kSlots; ++i) {
+        _value[i] = 0x8000 | i;
+        _next[i] = i + 1 < kSlots ? int32_t(i + 1) : kNone;
+    }
+    _low = 0;
+    _high = int32_t(kHigh);
+    _used = 0;
+}
+
+uint32_t IdTable::slotOf(int32_t id) {
+    // The low 15 bits: the program takes them signed (0x485a36), so one
+    // past the table's entries reads before it; here it's none.
+    return uint32_t(id) & 0x7fff;
+}
+
+int32_t IdTable::take() {
+    // Taken up to where the high slots begin (0x4857f4).
+    if (_low == kNone || uint32_t(_low) == kHigh)
+        return 0;
+    const auto slot = uint32_t(_low);
+    _low = _next[slot];
+    _value[slot] |= 0x80000000u;
+    ++_used;
+    return int32_t(_value[slot]);
+}
+
+int32_t IdTable::claim(int32_t id) {
+    const uint32_t slot = slotOf(id);
+    if (slot >= kSlots || (_value[slot] & 0x80000000u))
+        return 0;
+    // Out of the low list, wherever it is in it (0x485acc): the program
+    // walks only that one, which goes on into the high slots', and leaves
+    // the high list's head as it was. A slot it doesn't find would fault
+    // there (0x485af2); here it's none.
+    if (_low == int32_t(slot)) {
+        _low = _next[slot];
+    } else {
+        int32_t at = _low;
+        while (at != kNone && _next[size_t(at)] != int32_t(slot))
+            at = _next[size_t(at)];
+        if (at == kNone)
+            return 0;
+        _next[size_t(at)] = _next[slot];
+    }
+    ++_used;
+    _value[slot] = (uint32_t(id) & 0x7fff8000u) | slot | 0x80000000u;
+    return int32_t(_value[slot]);
+}
+
+void IdTable::give(int32_t id) {
+    const uint32_t slot = slotOf(id);
+    if (slot >= kSlots || _value[slot] != uint32_t(id))
+        return;
+    // One more to the slot's count, bits 15 to 30: past 0x7fff it starts
+    // again at 1 (0x4854f9).
+    uint32_t count = ((_value[slot] >> 15) & 0xffff) + 1;
+    if (count & 0x8000)
+        count = 1;
+    _value[slot] = (count << 15) | slot;
+    int32_t &head = slot < kHigh ? _low : _high;
+    _next[slot] = head;
+    head = int32_t(slot);
+    if (slot < kHigh)
+        --_used;
+}
+
+namespace {
+
+// An object of a definition, as the maker (0x4c7d00) has it before its
+// place, label, id and team: false, counting why, when the definition or
+// its class isn't found.
+bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, World::Skipped &skipped,
+                std::map<std::string, ModelBox> &boxes) {
+    OdfObject def;
+    if (files.readOdf(odf, def) || def.files.empty()) {
+        ++skipped.noDefinition;
+        return false;
+    }
+    // The class is the factory whose name the quoted value gives
+    // (0x62c710 reads it, 32 bytes at most); without one nothing is
+    // built (0x486b91).
+    const std::string *value = def.table.find("classLabel");
+    const std::optional<std::string> label = value ? odfQuoted(*value) : std::nullopt;
+    if (!label || label->empty()) {
+        ++skipped.noClass;
+        return false;
+    }
+    g.odf = odf;
+    g.classLabel = *label;
+    g.type = objectClassNamed(*label);
+    placeModel(files, def, g, boxes);
+    if (g.type == ObjectClass::kCraft)
+        g.flightDefinition = readFlightDefinition(files, def);
+    // A planet's sphere is half as big again as its definition's
+    // radius: 1500 for 1000 and 600 for 400, as the program's nodes
+    // have them (+4's +0x50) in STL12 (inferred).
+    if (g.type == ObjectClass::kPlanet)
+        if (const std::string *r = def.table.find("radius"))
+            g.radius = odfReal(*r) * 1.5f;
+    if (const std::string *m = def.table.find("warpSuppressionRadiusMultiplier"))
+        g.warpSuppression = odfReal(*m);
+    g.flight.warp.radius = g.radius;
+    // Its own label, read as a string (0x4c8a20), for one spawned.
+    if (const std::string *own = def.table.find("label"))
+        g.label = odfQuoted(*own).value_or(*own);
+    return true;
+}
+
+} // namespace
+
+void World::joinTeam(const GameObject &o) {
+    if (o.craft() && o.team >= 0 && o.team < kTeams && (_planetsInTeams || o.type != ObjectClass::kPlanet))
+        _teams[o.team].push_back(o.id);
+}
+
+void World::leaveTeam(const GameObject &o) {
+    const auto it = _teams.find(o.team);
+    if (it != _teams.end())
+        it->second.erase(std::remove(it->second.begin(), it->second.end(), o.id), it->second.end());
+}
+
 void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams) {
     _objects.clear();
     _byId.clear();
     _teams.clear();
     _skipped = {};
+    _ids.reset();
+    _planetsInTeams = planetsInTeams;
+    _labels = 0;
     _engineSettings = readEngineSettings(files);
     std::map<std::string, ModelBox> boxes;
     for (size_t i = 0; i < map.objects.size(); ++i) {
         const SolObject &o = map.objects[i];
-        OdfObject def;
-        if (files.readOdf(o.odf, def) || def.files.empty()) {
-            ++_skipped.noDefinition;
-            continue;
-        }
-        // The class is the factory whose name the quoted value gives
-        // (0x62c710 reads it, 32 bytes at most); without one nothing is
-        // built (0x486b91).
-        const std::string *value = def.table.find("classLabel");
-        const std::optional<std::string> label = value ? odfQuoted(*value) : std::nullopt;
-        if (!label || label->empty()) {
-            ++_skipped.noClass;
-            continue;
-        }
         GameObject g;
-        g.id = int32_t(o.entityId);
+        if (!makeObject(files, o.odf, g, _skipped, boxes))
+            continue;
         g.label = o.label;
-        g.odf = o.odf;
-        g.classLabel = *label;
-        g.type = objectClassNamed(*label);
         g.team = o.team;
+        g.secondTeam = o.team;
         std::copy(std::begin(o.transform), std::end(o.transform), g.transform.begin());
         g.mapIndex = i;
-        placeModel(files, def, g, boxes);
-        if (g.type == ObjectClass::kCraft)
-            g.flightDefinition = readFlightDefinition(files, def);
-        // A planet's sphere is half as big again as its definition's
-        // radius: 1500 for 1000 and 600 for 400, as the program's nodes
-        // have them (+4's +0x50) in STL12 (inferred).
-        if (g.type == ObjectClass::kPlanet)
-            if (const std::string *r = def.table.find("radius"))
-                g.radius = odfReal(*r) * 1.5f;
-        if (const std::string *m = def.table.find("warpSuppressionRadiusMultiplier"))
-            g.warpSuppression = odfReal(*m);
-        g.flight.warp.radius = g.radius;
-        // The id table takes an id once (0x485e70 keeps what 0x4859c0
-        // gives back); what it gives a second object of the same id isn't
-        // traced, so here that one has none.
-        if (_byId.count(g.id)) {
-            ++_skipped.idsTaken;
-            g.id = 0;
-        } else {
+        // Every object takes the table's next id as it's made (0x4861b8);
+        // one of the map's gives it back for the map's own, which another
+        // object's slot leaves it without (0x485e70, 0x4859c0). The map's
+        // 0 is none, and it keeps the one it took (0x4c7dba).
+        g.id = _ids.take();
+        if (o.entityId) {
+            _ids.give(g.id);
+            g.id = _ids.claim(int32_t(o.entityId));
+            if (!g.id)
+                ++_skipped.idsTaken;
+        }
+        if (g.id) {
             _byId[g.id] = _objects.size();
             // Setting its team puts a craft last in the team's list (0x4866c0, 0x4810ae).
-            if (g.craft() && g.team >= 0 && g.team < kTeams && (planetsInTeams || g.type != ObjectClass::kPlanet))
-                _teams[g.team].push_back(g.id);
+            joinTeam(g);
         }
         _objects.push_back(std::move(g));
     }
+}
+
+const GameObject *World::spawnObject(const GameFiles &files, const std::string &odf, int32_t team,
+                                     const std::array<float, 3> &at) {
+    GameObject g;
+    std::map<std::string, ModelBox> boxes;
+    Skipped skipped;
+    if (!makeObject(files, odf, g, skipped, boxes))
+        return nullptr;
+    g.id = _ids.take();
+    if (!g.id)
+        return nullptr;
+    // A definition without a label gives one of its name's first 8
+    // letters and the count (0x4c7d71 to 0x4c7da9).
+    if (g.label.empty()) {
+        std::string name = text::toLower(odf);
+        if (name.find('.') == std::string::npos)
+            name += ".odf";
+        g.label = name.substr(0, 8) + std::to_string(_labels++);
+    }
+    g.team = team;
+    g.secondTeam = team;
+    g.transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, at[0], at[1], at[2]};
+    g.mapIndex = SIZE_MAX;
+    _byId[g.id] = _objects.size();
+    joinTeam(g);
+    _objects.push_back(std::move(g));
+    return &_objects.back();
+}
+
+void World::setTeam(GameObject &o, int32_t team) {
+    leaveTeam(o);
+    o.team = team;
+    joinTeam(o);
+    o.order = {};
 }
 
 std::map<std::string, size_t> World::classCounts() const {
@@ -292,7 +436,7 @@ size_t World::count(const ObjectCount &what) const {
     const auto radius2 = float(double(what.radius) * double(what.radius));
     size_t n = 0;
     for (const GameObject &o : _objects) {
-        if (o.dead)
+        if (o.gone || o.dead)
             continue;
         if (what.team >= 0 && o.team != what.team)
             continue;
@@ -327,14 +471,29 @@ void World::remove(int32_t id) {
         o->dead = true;
 }
 
+void World::sweep() {
+    // The object list's order, the newest first, as the ids given back
+    // show it: the last given back heads the table's list (0x48c620).
+    for (auto it = _objects.rbegin(); it != _objects.rend(); ++it) {
+        GameObject &o = *it;
+        if (!o.removed || o.gone)
+            continue;
+        o.gone = true;
+        leaveTeam(o);
+        _byId.erase(o.id);
+        _ids.give(o.id);
+    }
+}
+
 const GameObject *World::findLabel(std::string_view label) const {
-    for (const GameObject &o : _objects)
-        if (o.label == label)
-            return &o;
+    for (auto it = _objects.rbegin(); it != _objects.rend(); ++it)
+        if (!it->gone && it->label == label)
+            return &*it;
     return nullptr;
 }
 
 void World::step(float dt, const std::vector<SolPath> &paths) {
+    sweep();
     for (GameObject &o : _objects) {
         if (o.dead || o.removed || !o.craft() || !o.flightDefinition.found)
             continue;

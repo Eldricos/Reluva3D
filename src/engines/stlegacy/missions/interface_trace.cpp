@@ -6,6 +6,8 @@
 #include "emulation/x86/cpu.h"
 #include "engines/stlegacy/missions/script_interface.h"
 
+#include "common/text.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -31,12 +33,15 @@ constexpr Kind kKinds[] = {
     {0x2bc, TraceResult::kNone},   // 0x4086e0
     {0x330, TraceResult::kNone},   // 0x408e90
     {0x370, TraceResult::kNone},   // 0x4090e0
+    {0x388, TraceResult::kNone},   // 0x40c8a0
+    {0x38c, TraceResult::kNone},   // 0x40c870
     {0x3a0, TraceResult::kNone},   // 0x40c310
     {0x3a4, TraceResult::kNone},   // 0x409050, through +0x3a0
     {0x3b8, TraceResult::kNone},   // 0x40c620
     {0x3bc, TraceResult::kNone},   // 0x40c540
     {0x3c0, TraceResult::kNone},   // 0x408b00
     {0x3c4, TraceResult::kNone},   // 0x408af0
+    {0x3cc, TraceResult::kNone},   // 0x40cd00
     {0x3d4, TraceResult::kNone},   // 0x409150
     {0x3dc, TraceResult::kByte},   // 0x409ab0: the flag it replaced
     {0x3e0, TraceResult::kNone},   // 0x409110
@@ -50,6 +55,7 @@ constexpr Kind kKinds[] = {
     {0x538, TraceResult::kObject}, // 0x40f330
     {0x5fc, TraceResult::kNone},   // 0x40aee0
     {0x620, TraceResult::kNone},   // 0x40b0e0
+    {0x658, TraceResult::kNone},   // 0x40d320
     {0x660, TraceResult::kByte},   // 0x40b440
 };
 
@@ -159,7 +165,7 @@ std::string traceLine(const x86::Cpu &cpu, const TracePlace &place, int offset, 
 }
 
 bool traceObjectsAt(uint64_t pass) {
-    return pass == 1 || (pass % 50 == 0 && pass <= 400);
+    return pass == 1 || pass % 50 == 0;
 }
 
 std::string tracePassLine(uint64_t pass, float dt) {
@@ -172,6 +178,10 @@ std::string traceObjectLine(const TracedObject &o) {
     return buf + std::string("team ") + std::to_string(o.team) + " craft " + (o.craft ? "1" : "0") + " dead " +
            (o.dead ? "1" : "0") + " removed " + (o.removed ? "1" : "0") + " at " + number(double(o.at[0])) + " " +
            number(double(o.at[1])) + " " + number(double(o.at[2]));
+}
+
+std::string traceSpawnLine(const TracedObject &o) {
+    return "spawned" + traceObjectLine(o).substr(6);
 }
 
 std::string traceVariableLine(int offset, uint32_t value) {
@@ -207,6 +217,24 @@ InterfaceTrace readTrace(std::string_view text) {
             const auto id = int32_t(std::strtoul(std::string(line.substr(7, 10)).c_str(), nullptr, 16));
             trace.objects[{trace.passes.size() + 1, id}] = {std::string(line.substr(18, at - 18)),
                                                             std::string(line.substr(at + 4))};
+        } else if (line.rfind("spawned ", 0) == 0) {
+            const size_t at = line.find(" at ");
+            if (at == std::string_view::npos || line.size() < 19)
+                continue;
+            InterfaceTrace::Spawn spawn;
+            spawn.pass = trace.passes.size();
+            spawn.id = int32_t(std::strtoul(std::string(line.substr(8, 10)).c_str(), nullptr, 16));
+            spawn.state = std::string(line.substr(19, at - 19));
+            spawn.place = std::string(line.substr(at + 4));
+            // The definition, the first argument of the spawn's call, the line before.
+            const std::string kCall = "+0x358(\"";
+            if (!trace.calls.empty() && trace.calls.back().line.rfind(kCall, 0) == 0) {
+                const std::string &call = trace.calls.back().line;
+                const size_t quote = call.find('"', kCall.size());
+                if (quote != std::string::npos)
+                    spawn.odf = call.substr(kCall.size(), quote - kCall.size());
+            }
+            trace.spawns.push_back(std::move(spawn));
         } else if (line.rfind("+0x", 0) == 0) {
             InterfaceTrace::Call call;
             call.pass = trace.passes.size();
@@ -252,6 +280,30 @@ bool place(const std::string &text, double out[3]) {
     return true;
 }
 
+// Places' distance, or none when either isn't one.
+bool distance(const std::string &x, const std::string &y, double &out) {
+    double a[3];
+    double b[3];
+    if (!place(x, a) || !place(y, b))
+        return false;
+    out = std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+    return true;
+}
+
+// FNV-1a of each spawn's definition in lower case, in turn.
+uint64_t definitionsHash(const std::vector<InterfaceTrace::Spawn> &spawns, size_t passes) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    for (const InterfaceTrace::Spawn &s : spawns) {
+        if (s.pass > passes)
+            continue;
+        for (const char c : text::toLower(s.odf) + '\n') {
+            h ^= uint8_t(c);
+            h *= 0x100000001b3ull;
+        }
+    }
+    return h;
+}
+
 // The calls of each pass, by where they begin in `calls`.
 std::vector<size_t> passStarts(const InterfaceTrace &t, size_t passes) {
     std::vector<size_t> starts(passes + 2, t.calls.size());
@@ -286,11 +338,8 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
         ++out.bothObjects;
         out.sameState += o.first == it->second.first ? 1 : 0;
         out.samePlace += o.second == it->second.second ? 1 : 0;
-        double a[3];
-        double b[3];
-        if (place(o.second, a) && place(it->second.second, b)) {
-            const double d = std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) +
-                                       (a[2] - b[2]) * (a[2] - b[2]));
+        double d = 0;
+        if (distance(o.second, it->second.second, d)) {
             out.nearPlace += d <= kTraceTolerance ? 1 : 0;
             out.furthest = std::max(out.furthest, d);
             if (o.first.find("craft 1") != std::string::npos && firstPlace.at(key.second) != o.second) {
@@ -312,6 +361,33 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
         if (std::find(nativeVariables.begin(), nativeVariables.end(), v) != nativeVariables.end())
             ++out.sameVariables;
     }
+    // The spawns in turn, each side's nth with the other's.
+    std::vector<const InterfaceTrace::Spawn *> nativeSpawns;
+    for (const InterfaceTrace::Spawn &s : native.spawns)
+        if (s.pass <= passes)
+            nativeSpawns.push_back(&s);
+    out.nativeSpawns = nativeSpawns.size();
+    for (const InterfaceTrace::Spawn &a : hosted.spawns) {
+        if (a.pass > passes)
+            continue;
+        const size_t i = out.hostedSpawns++;
+        if (i >= nativeSpawns.size())
+            continue;
+        const InterfaceTrace::Spawn &b = *nativeSpawns[i];
+        if (a.pass != b.pass || a.id != b.id)
+            continue;
+        ++out.sameSpawns;
+        if (!text::equalsIgnoreCase(a.odf, b.odf) || a.state != b.state)
+            continue;
+        ++out.sameSpawnDefinitions;
+        double d = 0;
+        if (distance(a.place, b.place, d)) {
+            out.nearSpawns += d <= kTraceTolerance ? 1 : 0;
+            out.spawnFurthest = std::max(out.spawnFurthest, d);
+        }
+    }
+    out.hostedSpawnHash = definitionsHash(hosted.spawns, passes);
+    out.nativeSpawnHash = definitionsHash(native.spawns, passes);
     const std::vector<size_t> h = passStarts(hosted, passes);
     const std::vector<size_t> n = passStarts(native, passes);
     for (size_t p = 0; p <= passes; ++p) {
@@ -367,6 +443,28 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
         }
     }
     return out;
+}
+
+TraceAnswers traceAnswers(const InterfaceTrace &trace, const std::vector<int> &slots) {
+    TraceAnswers out;
+    out.slots = slots;
+    for (const InterfaceTrace::Call &c : trace.calls) {
+        if (std::find(slots.begin(), slots.end(), c.offset) == slots.end())
+            continue;
+        const size_t equals = c.line.rfind(") = 0x");
+        if (equals == std::string::npos)
+            continue;
+        out.answers[{c.pass, c.offset}].push_back(uint32_t(std::strtoul(c.line.c_str() + equals + 4, nullptr, 16)));
+    }
+    return out;
+}
+
+bool TraceAnswers::find(uint64_t pass, int slot, size_t n, uint32_t &out) const {
+    const auto it = answers.find({pass, slot});
+    if (it == answers.end() || n >= it->second.size())
+        return false;
+    out = it->second[n];
+    return true;
 }
 
 } // namespace reluva::stlegacy

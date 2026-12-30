@@ -38,6 +38,8 @@ struct MissionCall {
     bool x87 = false;           // the result goes on the x87 stack: `real`
     uint32_t result = 0;        // EAX
     double real = 0;
+    /** Lines the game adds to the interface's trace after the call's own: the object a spawn made. */
+    std::vector<std::string> traced;
 };
 
 class MissionHost;

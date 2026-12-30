@@ -63,7 +63,7 @@ std::string tracePassLine(uint64_t pass, float dt);
 
 /**
  * Whether a trace has the objects' states at a pass: the first, and
- * every 50th to the 400th, as the pass begins.
+ * every 50th, as the pass begins.
  */
 bool traceObjectsAt(uint64_t pass);
 
@@ -89,6 +89,11 @@ struct TracedObject {
 /** `object 0x80018038 team 1 craft 1 dead 0 removed 0 at 1 2 3` */
 std::string traceObjectLine(const TracedObject &o);
 /**
+ * The object a spawn (+0x358) made, told after its call's line:
+ * `spawned 0x80008013 team 2 craft 1 dead 0 removed 0 at 1 2 3`.
+ */
+std::string traceSpawnLine(const TracedObject &o);
+/**
  * One of the game's own variables (the getters' +0x024 to +0x090) by its
  * getter's slot, and its value (+0x20, a float's bits): `variable +0x028
  * 0x0`. A trace has each at the first pass, and each that has changed at
@@ -110,6 +115,15 @@ struct InterfaceTrace {
     std::map<std::pair<uint64_t, int32_t>, std::pair<std::string, std::string>> objects;
     /** The game's variables as each pass began: the pass, and the line. */
     std::vector<std::pair<uint64_t, std::string>> variables;
+    /** An object a spawn made: its pass, id, state and place, and the definition its call named. */
+    struct Spawn {
+        uint64_t pass = 0;
+        int32_t id = 0;
+        std::string state;
+        std::string place;
+        std::string odf;
+    };
+    std::vector<Spawn> spawns;
 };
 
 /** Reads a trace's lines; those that are no pass, call, object or variable are left out. */
@@ -163,9 +177,38 @@ struct TraceComparison {
     size_t hostedVariables = 0;
     size_t nativeVariables = 0;
     size_t sameVariables = 0;
+    /**
+     * The objects spawned over the passes compared, in each, in turn: how
+     * many, how many at the same pass with the same id, of those of the
+     * same definition (in any case) and state, and within kTraceTolerance
+     * of the same place, the furthest apart; and a hash of each side's
+     * definitions in turn (FNV-1a of their names in lower case).
+     */
+    size_t hostedSpawns = 0;
+    size_t nativeSpawns = 0;
+    size_t sameSpawns = 0;
+    size_t sameSpawnDefinitions = 0;
+    size_t nearSpawns = 0;
+    double spawnFurthest = 0;
+    uint64_t hostedSpawnHash = 0;
+    uint64_t nativeSpawnHash = 0;
 };
 
 /** Compares the native game's trace with the hosted program's, over the passes both have. */
 TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace &native);
+
+/**
+ * The answers a trace gave some slots, for the native game to give the
+ * same where it doesn't answer as the program yet: each slot's EAX, by
+ * the pass and the call's place among that slot's calls in it.
+ */
+struct TraceAnswers {
+    std::vector<int> slots;
+    std::map<std::pair<uint64_t, int>, std::vector<uint32_t>> answers;
+    /** The answer to the `n`th call of `slot` in `pass`, if the trace has one. */
+    bool find(uint64_t pass, int slot, size_t n, uint32_t &out) const;
+};
+/** The answers `trace` gave `slots`, those an integer (EAX or AL) only. */
+TraceAnswers traceAnswers(const InterfaceTrace &trace, const std::vector<int> &slots);
 
 } // namespace reluva::stlegacy

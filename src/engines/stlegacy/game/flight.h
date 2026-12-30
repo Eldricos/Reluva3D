@@ -259,6 +259,15 @@ void flyDirect(std::array<float, 12> &transform, FlightState &f, const DirectCon
 void startWarp(FlightState &f, const FlightDefinition &d);
 /** Ends one (0x4a7a40): at warp, the throttle back to 1, the warp drive off and the AI no longer asking. */
 void stopWarp(FlightState &f);
+/**
+ * Sets a craft's throttle as its engines take one (0x4847e0): above
+ * both 1 and the throttle, it goes to warp's 10 if the craft may warp
+ * now, else stays; at warp, one under it gives 1, any other leaves it;
+ * else 0 to 1, under 0 giving 0 and over 1 giving 1. At warp the program
+ * also keeps a craft's throttle when one of two flags isn't clear
+ * (+0x1e0, +0x43c), which Reluva's craft never set.
+ */
+void setThrottle(FlightState &f, float throttle, const EngineSettings &s);
 
 /**
  * One step of a craft's flight (0x4bfd80): its turns for where it
