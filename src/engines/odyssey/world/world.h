@@ -76,6 +76,8 @@ struct GameObject {
     bool destroyable = true;
     bool raiseable = true;
     bool selectableWhenDead = false;
+    /** Going where a move action sends it: busy until it's there. */
+    bool moving = false;
     /** An item's: who holds it, and the INVENTORY_SLOT_ it's worn in; -1 for carried. */
     ObjectId holder = kInvalidObject;
     int slot = -1;
@@ -182,6 +184,24 @@ public:
     std::vector<AnimationPlay> takeAnimations() { return std::exchange(_animations, {}); }
     /** Where an animation's length comes from; without one, each lasts no time. */
     void setAnimationLength(AnimationLength length) { _animationLength = std::move(length); }
+    /** Where a script sends a creature, for the area to walk it there. */
+    struct MoveOrder {
+        ObjectId object = kInvalidObject;
+        std::array<float, 3> to{};
+        bool run = false;
+        float range = 0;    ///< How near is there, in metres
+        float timeout = -1; ///< Seconds it may take, a forced move's; < 0 for no limit of the script's
+        bool stop = false;  ///< The move under way given up, by ClearAllActions
+    };
+    /** The moves asked for since last asked, in order; cleared. */
+    std::vector<MoveOrder> takeMoves() { return std::exchange(_moves, {}); }
+    /**
+     * Whether the area walks the creatures moves send: with it, a mover is
+     * busy until arrived() is called; without, each is put there at once.
+     */
+    void setMovesShown(bool shown) { _movesShown = shown; }
+    /** A creature's move is over: it's there, or it gave up. */
+    void arrived(ObjectId creature);
     /** The objects a script has turned since last asked, in order, each once; cleared. */
     std::vector<ObjectId> takeTurned() { return std::exchange(_turned, {}); }
     /** The doors' changes since last asked, in the order made; cleared. */
@@ -311,6 +331,7 @@ private:
     bool runDoorAction(const std::string &name, const QueuedAction &a);
     bool runItemAction(const std::string &name, const QueuedAction &a);
     bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
+    bool runMove(const std::string &name, GameObject &o, const QueuedAction &a);
     std::vector<std::string> *carried(ObjectId holder);
     std::map<int, std::string> *worn(ObjectId holder);
     ObjectId item(ObjectId holder, int slot, const std::string &resref);
@@ -344,6 +365,8 @@ private:
     bool _wornChanged = false;
     std::vector<AnimationPlay> _animations;
     std::vector<ObjectId> _turned;
+    std::vector<MoveOrder> _moves;
+    bool _movesShown = false;
     AnimationLength _animationLength;
     std::map<std::string, std::string> _itemTags;             // by resref, as the UTI gives
     std::map<ObjectId, size_t> _nextItem;                     // GetNextItemInInventory's, by holder

@@ -24,6 +24,7 @@
 #include "common/maths.h"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -210,6 +211,8 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
                 _creatureIds.emplace_back(o->info.id, c.placed);
     _world->setBlueprints(readGFF);
     _scriptPlays.clear();
+    _walkers.clear();
+    _world->setMovesShown(true);
     _world->setAnimationLength([this](ObjectId object, int number) { return animationLength(object, number); });
     if (_carried) {
         _tutorialsShown = _carried->tutorialsShown;
@@ -431,6 +434,7 @@ void AreaPlay::removeDestroyed() {
         }
         _area->remove(it->second);
         _scriptPlays.erase(it->first);
+        _walkers.erase(it->first);
         it = _creatureIds.erase(it);
     }
 }
@@ -591,10 +595,12 @@ void AreaPlay::update(float seconds) {
         removeDestroyed();
         showDoorChanges();
         showAnimations();
+        startWalks();
         if (_world->takeWornChanged())
             dress();
     }
     follow(seconds);
+    walkCreatures(seconds);
     playAnimations(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
@@ -668,8 +674,9 @@ bool AreaPlay::walkTo(float x, float y) {
 // isn't traced, only its reading the points, 0x5081a0).
 void AreaPlay::runTo(const std::array<float, 3> &goal) {
     _goal = goal;
-    _route = _paths.plan({_feet[0], _feet[1]}, {goal[0], goal[1]},
-                         [this](const PathPoints::Place &a, const PathPoints::Place &b) { return clearWay(a, b); });
+    _route = _paths.plan(
+        {_feet[0], _feet[1]}, {goal[0], goal[1]},
+        [this](const PathPoints::Place &a, const PathPoints::Place &b) { return clearWay(a, b, _feet[2]); });
     if (_route.empty())
         _route = {{goal[0], goal[1]}};
     float length = 0;
@@ -683,11 +690,11 @@ void AreaPlay::runTo(const std::array<float, 3> &goal) {
     _going = true;
 }
 
-// Whether the player could run straight from one place to the other: each
-// quarter metre on a walkable face, from the height they stand at, and no
-// step into a door or placeable (Reluva's own test).
-bool AreaPlay::clearWay(const PathPoints::Place &from, const PathPoints::Place &to) const {
-    std::optional<float> z = _area->groundAt(from[0], from[1], _feet[2]);
+// Whether one could run straight from one place to the other: each
+// quarter metre on a walkable face, from the height given, and no step
+// into a door or placeable (Reluva's own test).
+bool AreaPlay::clearWay(const PathPoints::Place &from, const PathPoints::Place &to, float height) const {
+    std::optional<float> z = _area->groundAt(from[0], from[1], height);
     if (!z)
         return false;
     const float x = to[0] - from[0];
@@ -929,17 +936,16 @@ float AreaPlay::animationLength(ObjectId object, int number) {
     return -1;
 }
 
-// A creature a script turned stands where the area put it, facing the
+// A creature a script turned stands where the world has it, facing the
 // world's way, as the area faces them at first.
 void AreaPlay::showAnimations() {
-    for (const ObjectId turned : _world->takeTurned())
-        for (const Area::Creature &c : _area->creatures()) {
-            const auto at = std::find_if(_creatureIds.begin(), _creatureIds.end(),
-                                         [&](const auto &id) { return id.first == turned && id.second == c.placed; });
-            if (const GameObject *o = _world->find(turned); o && at != _creatureIds.end())
-                _area->placedAt(c.placed).place = placement(
-                    c.position, maths::atan2(o->info.orientation[1], o->info.orientation[0]) - 3.14159265f / 2);
-        }
+    for (const ObjectId turned : _world->takeTurned()) {
+        const auto at =
+            std::find_if(_creatureIds.begin(), _creatureIds.end(), [&](const auto &id) { return id.first == turned; });
+        if (const GameObject *o = _world->find(turned); o && at != _creatureIds.end())
+            _area->placedAt(at->second).place = placement(
+                o->info.position, maths::atan2(o->info.orientation[1], o->info.orientation[0]) - 3.14159265f / 2);
+    }
     for (const World::AnimationPlay &play : _world->takeAnimations()) {
         if (const char *name = placeableAnimation(play.number)) {
             for (size_t i = 0; i < _area->placeables().size(); ++i)
@@ -968,6 +974,124 @@ void AreaPlay::showAnimations() {
         p.animation = index;
         p.animationTime = s.time;
     }
+}
+
+// At its creaturespeed.2da row's walk or run rate, playing `walk` or `run`,
+// else a beast's or droid's `cwalk` or `crun` (inferred, as the
+// animations' rows are named). It gives up after a forced move's timeout,
+// else twice the time the way should take and a second more (guessed, as
+// the player does).
+void AreaPlay::startWalks() {
+    for (const World::MoveOrder &m : _world->takeMoves()) {
+        const auto at =
+            std::find_if(_creatureIds.begin(), _creatureIds.end(), [&](const auto &c) { return c.first == m.object; });
+        const GameObject *o = _world->find(m.object);
+        if (m.stop || at == _creatureIds.end() || !o) {
+            if (const auto w = _walkers.find(m.object); w != _walkers.end()) {
+                Area::Placed &p = _area->placedAt(w->second.placed);
+                p.animation = p.model ? p.model->findAnimation("pause1") : -1;
+                p.animationTime = -1;
+                _walkers.erase(w);
+            }
+            if (!m.stop)
+                _world->arrived(m.object);
+            continue;
+        }
+        Walker w;
+        w.placed = at->second;
+        w.feet = o->info.position;
+        const float height = w.feet[2];
+        w.route =
+            _paths.plan({w.feet[0], w.feet[1]}, {m.to[0], m.to[1]},
+                        [&](const PathPoints::Place &a, const PathPoints::Place &b) { return clearWay(a, b, height); });
+        if (w.route.empty())
+            w.route = {{m.to[0], m.to[1]}};
+        w.range = m.range;
+        w.speed = moveRate(o->info.walkRate, o->info.appearance, m.run);
+        const Area::Placed &p = _area->placed()[w.placed];
+        if (p.model) {
+            w.animation = p.model->findAnimation(m.run ? "run" : "walk");
+            if (w.animation < 0)
+                w.animation = p.model->findAnimation(m.run ? "crun" : "cwalk");
+        }
+        float length = 0;
+        PathPoints::Place from{w.feet[0], w.feet[1]};
+        for (const PathPoints::Place &p : w.route) {
+            length += std::sqrt((p[0] - from[0]) * (p[0] - from[0]) + (p[1] - from[1]) * (p[1] - from[1]));
+            from = p;
+        }
+        w.left = m.timeout >= 0 ? m.timeout : 2 * length / std::max(w.speed, 0.1f) + 1;
+        _scriptPlays.erase(m.object);
+        _walkers[m.object] = w;
+    }
+}
+
+// A creature's rate in metres a second: its creaturespeed.2da row, or for
+// row 7 the row its appearance's MOVERATE names (0x5a5100), whose names
+// are written in either case.
+float AreaPlay::moveRate(int walkRate, int appearance, bool run) {
+    const char *column = run ? "runrate" : "walkrate";
+    int row = walkRate;
+    if (row == 7 && appearance >= 0) {
+        const std::string name = _area->cell("appearance", appearance, "moverate");
+        // Up to the first row without one, past the table's last.
+        for (int64_t i = 0; !name.empty(); ++i) {
+            const std::string other = _area->cell("creaturespeed", i, "2daname");
+            if (other.empty())
+                break;
+            if (other.size() == name.size() && std::equal(other.begin(), other.end(), name.begin(), [](char a, char b) {
+                    return std::tolower(uint8_t(a)) == std::tolower(uint8_t(b));
+                })) {
+                row = int(i);
+                break;
+            }
+        }
+    }
+    return number(_area->cell("creaturespeed", row, column), run ? 5.4f : 1.7f);
+}
+
+void AreaPlay::walkCreatures(float seconds) {
+    for (auto it = _walkers.begin(); it != _walkers.end();) {
+        Walker &w = it->second;
+        Area::Placed &p = _area->placedAt(w.placed);
+        float dx = w.route.front()[0] - w.feet[0];
+        float dy = w.route.front()[1] - w.feet[1];
+        float away = std::sqrt(dx * dx + dy * dy);
+        // Past each point on the way once at it; the range only at the end.
+        while (w.route.size() > 1 && away < 0.1f) {
+            w.route.erase(w.route.begin());
+            dx = w.route.front()[0] - w.feet[0];
+            dy = w.route.front()[1] - w.feet[1];
+            away = std::sqrt(dx * dx + dy * dy);
+        }
+        const float range = w.route.size() == 1 ? w.range : 0;
+        w.left -= seconds;
+        // A centimetre over, as a step to the range's edge can leave it.
+        if (away <= range + 0.01f || w.left <= 0 || w.speed <= 0 ||
+            !stepOn(w.feet, dx, dy, std::min(away - range, w.speed * seconds))) {
+            p.animation = p.model ? p.model->findAnimation("pause1") : -1;
+            p.animationTime = -1;
+            const ObjectId id = it->first;
+            it = _walkers.erase(it);
+            _world->arrived(id);
+            continue;
+        }
+        w.time += seconds;
+        p.animation = w.animation;
+        p.animationTime = w.time;
+        p.place = placement(w.feet, maths::atan2(dy, dx) - 3.14159265f / 2);
+        p.lighting = _area->lightingAt({w.feet[0], w.feet[1], w.feet[2] + 1});
+        _world->moveTo(it->first, w.feet);
+        ++it;
+    }
+}
+
+std::vector<std::pair<std::string, gfx::Vec3>> AreaPlay::walkers() const {
+    std::vector<std::pair<std::string, gfx::Vec3>> out;
+    for (const auto &[id, w] : _walkers)
+        if (const GameObject *o = _world ? _world->find(id) : nullptr)
+            out.emplace_back(o->info.tag, w.feet);
+    return out;
 }
 
 std::vector<std::pair<std::string, std::string>> AreaPlay::scriptAnimations() const {

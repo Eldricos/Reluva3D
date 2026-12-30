@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 
 namespace reluva::odyssey {
 
@@ -523,7 +524,8 @@ void World::runFirstAction(GameObject &o) {
         return;
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
-    if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a)))
+    if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a) ||
+              runMove(r->name, o, a)))
         return;
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
@@ -567,6 +569,62 @@ bool World::runAnimation(const std::string &name, GameObject &o, const QueuedAct
     if (seconds > 0)
         o.busyUntil = _time + seconds;
     return true;
+}
+
+// To an object, within the range asked of it, or to a location; a forced
+// move with its timeout. One to nowhere does nothing, as the comment says.
+// Without the area, the creature is put there at once, short of the range
+// (guessed).
+bool World::runMove(const std::string &name, GameObject &o, const QueuedAction &a) {
+    const bool toObject = name == "ActionMoveToObject" || name == "ActionForceMoveToObject";
+    const bool toLocation = name == "ActionMoveToLocation" || name == "ActionForceMoveToLocation";
+    if (!toObject && !toLocation)
+        return false;
+    o.busyUntil = _time + kTick;
+    const auto argument = [&a](size_t i) { return i < a.arguments.size() ? &a.arguments[i].value : nullptr; };
+    MoveOrder order{o.info.id};
+    if (toObject) {
+        const GameObject *target = argument(0) ? find(ObjectId(argument(0)->integer)) : nullptr;
+        if (!target || target == &o)
+            return true;
+        order.to = target->info.position;
+        order.range = argument(2) ? argument(2)->real : 1;
+        if (name == "ActionForceMoveToObject")
+            order.timeout = argument(3) ? argument(3)->real : 30;
+    } else {
+        const auto *l = argument(0) ? dynamic_cast<const Location *>(argument(0)->engine.get()) : nullptr;
+        if (!l)
+            return true;
+        order.to = l->position;
+        if (name == "ActionForceMoveToLocation")
+            order.timeout = argument(2) ? argument(2)->real : 30;
+    }
+    order.run = argument(1) && argument(1)->integer != 0;
+    if (o.info.kind != ObjectKind::kCreature)
+        return true;
+    if (!_movesShown) {
+        std::array<float, 3> to = order.to;
+        const float dx = o.info.position[0] - to[0];
+        const float dy = o.info.position[1] - to[1];
+        const float away = std::sqrt(dx * dx + dy * dy);
+        if (away > order.range && away > 0) {
+            to[0] += dx * order.range / away;
+            to[1] += dy * order.range / away;
+            moveTo(o.info.id, to);
+        }
+        return true;
+    }
+    _moves.push_back(order);
+    o.moving = true;
+    o.busyUntil = std::numeric_limits<double>::infinity();
+    return true;
+}
+
+void World::arrived(ObjectId creature) {
+    if (GameObject *o = find(creature); o && o->moving) {
+        o->moving = false;
+        o->busyUntil = _time;
+    }
 }
 
 // On its holder, whoever's queue it was in, and in any slot asked

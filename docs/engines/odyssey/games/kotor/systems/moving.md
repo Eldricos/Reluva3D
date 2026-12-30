@@ -1,6 +1,6 @@
 # Knights of the Old Republic: moving in an area
 
-> **Status:** partial · **Code:** `src/engines/odyssey/game/area_play.h`, `src/engines/odyssey/game/paths.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `creaturespeed.2da`, `appearance.2da`, `surfacemat.2da`, `end_m01aa` and its `m01aa.pth` · **Confidence:** the move rates and the path points' reading from the code; how the player moves, and the way planned, guessed
+> **Status:** partial · **Code:** `src/engines/odyssey/game/area_play.h`, `src/engines/odyssey/game/paths.h`, `src/engines/odyssey/world/world.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `creaturespeed.2da`, `appearance.2da`, `surfacemat.2da`, `end_m01aa` and its `m01aa.pth` · **Confidence:** the move rates and the path points' reading from the code; how the player moves, and the way planned, guessed
 
 ## Overview
 
@@ -96,6 +96,22 @@ on over where the floor would be.
   first comes down to a walkable face, by steps of a tenth of a metre
   for 60 metres, walls not looked at *(guessed)*. Running to a door or
   a placeable goes the same way. A movement key ends the run.
+- A creature a script sends with `ActionMoveToObject`,
+  `ActionMoveToLocation` or their `Force` forms walks or runs there
+  as the player's runs are planned, by the path points from the height
+  it stands at, playing `walk` or `run`, else a beast's or droid's
+  `cwalk` or `crun`, `pause1` when it's there *(guessed)*. Its rate is
+  its template's `WalkRate` row, and for row 7 the row its appearance's
+  `MOVERATE` names, as 0x5a5100 takes it *(from the code)*; the
+  appearances name theirs in capitals, `WEE_FOLK` where the table has
+  `Wee_Folk`, so the names are matched in either case *(confirmed)*.
+  Every creature the Endar Spire places has the rate 7. It stops within
+  the range asked of it, a centimetre over allowed, or when a step
+  can't be taken; a forced move gives up after its timeout, any other
+  after twice the time the way should take and a second more
+  *(guessed)*. Until it's there its next action waits, as the
+  program's queue would *(inferred)*. The player and the party
+  aren't walked by scripts yet: a move sent to one ends at once.
 - The render tool's `walk:<x>,<y>` runs the player to that place as a
   click there would, and prints the places on the way.
 - `reach` (`game/reach.h`) finds every place the player could run to
@@ -127,11 +143,17 @@ on over where the floor would be.
   ... key walk:18.89,27.75 ms:6000`, at 800 by 600, runs the player
   from the first room's entry across it by the path point at (18.88,
   21.36), round the bunks, to (18.88, 27.51); `click:250,480` runs them
-  to the floor clicked. Not yet set beside the game.
+  to the floor clicked. The same with `key ms:<n>` at 300 to 12,000
+  prints `moving:` with the welding droid past the bunk room between its
+  two waypoints, `wp_end_weld01_01` and `wp_end_weld01_02`, welding at
+  each in between, round and round. `odyssey.unit.scripts`' "world
+  moves" case sends a creature running to a waypoint. Not yet set
+  beside the game.
 
 ## Open questions
 
 - Whether the player walks or runs by default, and how fast they turn.
+- How a creature a script sends turns, avoids others, and gives up.
 - How the program keeps a creature on the walkmesh: its faces'
   neighbours (the adjacency) and edges, sliding along a wall.
 - What Move Backwards does: backing away or turning round.

@@ -142,6 +142,8 @@ public:
     const std::vector<std::string> &inventory() const;
     /** Each area creature playing a script's animation: its tag and the animation's name. */
     std::vector<std::pair<std::string, std::string>> scriptAnimations() const;
+    /** Each area creature walking where a script sent it: its tag and where it is. */
+    std::vector<std::pair<std::string, gfx::Vec3>> walkers() const;
     /** The Tutorial Popups option, for the next open(). */
     void setTutorialPopups(bool on) { _tutorialPopups = on; }
     /** The tutorial windows; nullptr with no painter. */
@@ -182,7 +184,8 @@ private:
     void head(int door, int used);
     std::optional<std::array<float, 2>> leaderOnMap(float &facing) const;
     void runTo(const std::array<float, 3> &goal);
-    bool clearWay(const PathPoints::Place &from, const PathPoints::Place &to) const;
+    bool clearWay(const PathPoints::Place &from, const PathPoints::Place &to, float height) const;
+    float moveRate(int walkRate, int appearance, bool run);
     std::optional<std::array<float, 3>> floorAt(const gfx::Vec3 &origin, const gfx::Vec3 &ray) const;
     ObjectId placeableId(int placeable) const;
     void use(int placeable);
@@ -204,6 +207,8 @@ private:
     void equip();
     void showDoorChanges();
     void showAnimations();
+    void startWalks();
+    void walkCreatures(float seconds);
     void playAnimations(float seconds);
     float animationLength(ObjectId object, int number);
     void dress();
@@ -231,6 +236,18 @@ private:
         bool once = false;
     };
     std::map<ObjectId, ScriptPlay> _scriptPlays;
+    // An area creature a script sends somewhere, by the world's number.
+    struct Walker {
+        size_t placed = 0;
+        gfx::Vec3 feet{};
+        std::vector<PathPoints::Place> route; // to go through, the last within range
+        float range = 0;
+        float speed = 0; // metres a second
+        int animation = -1;
+        float time = 0;
+        float left = 0; // seconds until it gives up
+    };
+    std::map<ObjectId, Walker> _walkers;
     float _facing = 0;      // the player's, radians anticlockwise from east
     float _runRate = 0;     // metres a second
     float _runDistance = 0; // metres the run animation goes a loop

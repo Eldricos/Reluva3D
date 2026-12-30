@@ -76,6 +76,10 @@ struct WorldObject {
     int subrace = 0;
     /** A creature's FactionID, or a door's or placeable's Faction: repute.2da's row; -1 for none. */
     int faction = -1;
+    /** A creature's Appearance_Type: appearance.2da's row; -1 for none. */
+    int appearance = -1;
+    /** A creature's WalkRate: creaturespeed.2da's row; 7, the Default, for none. */
+    int walkRate = 7;
     /** A creature's Force powers and abilities: each Spell of its classes' KnownList0 and its SpecAbilityList. */
     std::vector<int> spells;
     /** A creature's Equip_ItemList: each item's resref by its INVENTORY_SLOT_ number. */

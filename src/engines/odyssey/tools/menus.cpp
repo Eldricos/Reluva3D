@@ -675,6 +675,8 @@ int cmdMainMenu(int argc, char **argv) {
                                 area->placeableRest(int(i)).c_str());
         for (const auto &[tag, name] : play.scriptAnimations())
             std::printf("animation: %s, %s\n", tag.c_str(), name.c_str());
+        for (const auto &[tag, at] : play.walkers())
+            std::printf("moving: %s at %.2f %.2f\n", tag.c_str(), at[0], at[1]);
         std::string had;
         for (const std::string &item : play.inventory())
             had += " " + item;

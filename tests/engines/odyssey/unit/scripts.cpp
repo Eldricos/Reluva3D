@@ -978,6 +978,71 @@ void testItemRoutines() {
     CHECK(world.takeWornChanged() && !world.takeWornChanged());
 }
 
+// A creature sent running to a waypoint 10 metres east, to within 2: with
+// the area walking it, one order, and its next action waits until it's
+// there; without, it's put 2 metres short at once.
+void testMoveRoutines() {
+    NWScript routines;
+    CHECK(!routines.parse("void ActionMoveToObject(object oMoveTo, int bRun, float fRange);\n"
+                          "object GetObjectByTag(string sTag, int nNth);\n"
+                          "void ActionDoCommand(action aActionToDo);\n"
+                          "void SetLocalNumber(object oObject, int nIndex, int nValue);\n"));
+    Code c;
+    constFloat(c, 2);
+    constInt(c, 1);
+    constInt(c, 0);
+    constString(c, "wp");
+    action(c, 1, 2);
+    action(c, 0, 3);
+    c.op(NCSOp::kStoreState, 0x10).u32(0).u32(0);
+    c.op(NCSOp::kJump, 0).u32(6 + 6 + 6 + 6 + 5 + 2);
+    constInt(c, 1); // run when it's there
+    constInt(c, 0);
+    c.op(NCSOp::kConst, ncs_type::kObject).u32(0);
+    action(c, 3, 3);
+    c.op(NCSOp::kReturn, 0);
+    action(c, 2, 1);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF git("GIT ");
+    GFFStruct &wp = git.root().addList("WaypointList").emplace_back(5);
+    wp.addString("Tag", "wp");
+    wp.addFloat("XPosition", 10);
+    git.root().addList("Creature List").emplace_back(4).addResRef("TemplateResRef", "c");
+    GFF utc("UTC ");
+    utc.root().addString("Tag", "c");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), git, [&](const std::string &, uint16_t, GFF &out) {
+        out = utc;
+        return true;
+    }));
+    for (const bool shown : {true, false}) {
+        World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+        world.load(objects);
+        world.addPlayer({0, 0, 0}, {1, 0, 0});
+        world.setMovesShown(shown);
+        const WorldObject *creature = objects.findTag("c");
+        const ObjectId id = creature ? creature->id : kInvalidObject;
+        CHECK(world.runScript("go", id));
+        world.advance(0.5f);
+        const GameObject *o = world.find(id);
+        const std::vector<World::MoveOrder> moves = world.takeMoves();
+        if (shown) {
+            CHECK(moves.size() == 1 && moves[0].object == id && moves[0].to[0] == 10 && moves[0].run &&
+                  moves[0].range == 2 && moves[0].timeout < 0);
+            CHECK(o->moving && !o->numbers.count(0));
+            world.arrived(id);
+            world.advance(0.5f);
+        } else {
+            CHECK(moves.empty() && o->info.position[0] == 8);
+        }
+        CHECK(!o->moving && o->numbers.at(0) == 1);
+    }
+}
+
 // A Sith apprentice from its template: its race, faction and Force
 // powers kept as numbers, changed to another faction, listening and kept
 // at one hit point; turned to a point due north of it, once.
@@ -1196,6 +1261,7 @@ static const reluva::test::Suite kSuite(
         {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
         {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
         {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
+        {"world moves", [](const std::filesystem::path &) { testMoveRoutines(); }},
         {"world creatures' races, factions and powers", [](const std::filesystem::path &) { testCreatureRoutines(); }},
         {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
         {"module save", [](const std::filesystem::path &) { testModuleSave(); }},

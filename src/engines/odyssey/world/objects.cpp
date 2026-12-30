@@ -54,6 +54,10 @@ void takeOver(const GFFStruct &from, WorldObject &out) {
         out.useable = from.getInt("Useable") != 0;
     if (from.find("Race"))
         out.race = int(from.getInt("Race"));
+    if (from.find("Appearance_Type"))
+        out.appearance = int(from.getInt("Appearance_Type"));
+    if (from.find("WalkRate"))
+        out.walkRate = int(from.getInt("WalkRate"));
     if (from.find("SubraceIndex"))
         out.subrace = int(from.getInt("SubraceIndex"));
     if (from.find("FactionID"))

@@ -452,6 +452,10 @@ struct Routines {
         o->actions.clear();
         o->busyUntil = std::min(o->busyUntil, w._time);
         w._animations.push_back({o->info.id, -1, 1, -1});
+        if (o->moving) {
+            o->moving = false;
+            w._moves.push_back({o->info.id, o->info.position, false, 0, -1, true});
+        }
     }
     // At once, as the comment says, as the object given, with the event
     // the caller had (guessed).
@@ -823,6 +827,11 @@ std::vector<std::string> World::written() {
     std::vector<std::string> out;
     for (const Routines::Entry &e : Routines::kTable)
         out.emplace_back(e.name);
+    // Run as their turn in the queue comes, by World::runFirstAction.
+    for (const char *name :
+         {"ActionOpenDoor", "ActionCloseDoor", "ActionEquipItem", "ActionUnequipItem", "ActionPlayAnimation",
+          "ActionMoveToObject", "ActionMoveToLocation", "ActionForceMoveToObject", "ActionForceMoveToLocation"})
+        out.emplace_back(name);
     return out;
 }
 
