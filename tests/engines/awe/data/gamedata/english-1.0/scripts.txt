@@ -1,1 +1,1 @@
-scripts: 51619020104fa739 | 9798 commands of 62 verbs
+scripts: b04dcecc4306233d | 9798 commands of 62 verbs
