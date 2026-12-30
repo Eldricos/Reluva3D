@@ -100,6 +100,10 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
         placePlayer();
     }
     startWorld(resources);
+    GFF git;
+    std::vector<uint8_t> bytes;
+    if (_mixer && !resources.read(_area->area(), resourceTypeOf("git"), bytes) && !git.read(bytes))
+        _sounds.start(*_mixer, resources, git, _camera.eye, _camera.forward);
     return Error::success();
 }
 
@@ -185,6 +189,7 @@ void AreaPlay::opened(int door) {
 }
 
 void AreaPlay::close() {
+    _sounds.stop();
     _world.reset();
     _routines.reset();
     _doorIds.clear();
@@ -231,6 +236,7 @@ void AreaPlay::update(float seconds) {
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
     _yaw += turn * _area->cameraStyle().rotation * kRadiansPerDegree * seconds;
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
+    _sounds.update(seconds, _camera.eye, _camera.forward);
 }
 
 // The ray from the eye through the pixel, by the view's angle; a closed

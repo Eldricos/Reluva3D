@@ -374,6 +374,10 @@ rest.
   `PLAYER` row's rate, turned at once, kept on the walkmesh by the face
   nearest their height, stopped by doors' and placeables' walkmeshes
   as a point ([moving.md](systems/moving.md#in-reluva)).
+- **An area's sounds:** the music looped at once, the day's ambient
+  loop, the volumes out of 127, the evenly falling loudness, each
+  interval from the end of the sound before and the variations at
+  random ([sounds.md](systems/sounds.md#in-reluva)).
 - **Triggers:** crossed as the outline is seen from above, whatever its
   points' heights, and only by the player
   ([triggers.md](systems/triggers.md#in-reluva)).

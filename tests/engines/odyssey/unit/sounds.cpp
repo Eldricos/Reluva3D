@@ -6,13 +6,16 @@
 
 #include "audio/decode.h"
 #include "common/bytes.h"
+#include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/sound.h"
+#include "engines/odyssey/game/area_sounds.h"
 
 #include "tests/common/data/tone440_mp3.h"
 #include "tests/support/test.h"
 
 #include <cstring>
 #include <iterator>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -96,9 +99,61 @@ void testForms() {
     CHECK(!decodeGameSound(tone, s) && s.samples == direct.samples);
 }
 
+// A GIT's area properties and one placed sound, its UTS as the steam
+// loops' and ship attacks' are, and how loud a sound is by distance.
+void testAreaSounds() {
+    using namespace reluva::odyssey;
+    GFF git("GIT ");
+    GFFStruct &props = git.root().addStruct("AreaProperties", 100);
+    props.addInt("MusicDay", 2);
+    props.addInt("AmbientSndDay", 32);
+    props.addInt("AmbientSndDayVol", 86);
+    props.addInt("MusicDelay", 5000);
+    for (const char *name : {"steam", "missing"}) {
+        GFFStruct &e = git.root().addList("SoundList").emplace_back(6);
+        e.addResRef("TemplateResRef", name);
+        e.addFloat("XPosition", 1);
+        e.addFloat("YPosition", 2);
+        e.addFloat("ZPosition", 3);
+    }
+    GFF uts("UTS ");
+    GFFStruct &u = uts.root();
+    u.addString("Tag", "s");
+    u.addByte("Looping", 1);
+    u.addByte("RandomPosition", 1);
+    u.addFloat("MinDistance", 2);
+    u.addFloat("MaxDistance", 20);
+    u.addFloat("RandomRangeX", 10);
+    u.addDword("Interval", 15000);
+    u.addDword("IntervalVrtn", 5000);
+    u.addByte("Volume", 72);
+    std::vector<GFFStruct> &list = u.addList("Sounds");
+    list.emplace_back(0).addResRef("Sound", "pl_steamloop");
+    list.emplace_back(0).addResRef("Sound", "");
+
+    const AreaAudio a = readAreaAudio(git);
+    CHECK(a.musicDay == 2 && a.ambientDay == 32 && a.ambientDayVolume == 86 && a.musicDelay == 5000);
+    const std::vector<PlacedSound> placed = readSounds(git, [&](const std::string &resref, uint16_t, GFF &out) {
+        out = uts;
+        return resref == "steam";
+    });
+    CHECK(placed.size() == 1);
+    const PlacedSound &p = placed[0];
+    CHECK(p.tag == "s" && p.position[0] == 1 && p.position[2] == 3 && p.active && p.looping && !p.continuous);
+    CHECK(p.positional && p.randomPosition && !p.random && p.rangeX == 10 && p.rangeY == 0);
+    CHECK(p.interval == 15000 && p.intervalVariation == 5000 && p.volume == 72);
+    CHECK(p.sounds == std::vector<std::string>{"pl_steamloop"});
+
+    CHECK(loudness(p, 1) == 1 && loudness(p, 2) == 1 && loudness(p, 11) == 0.5f && loudness(p, 20) == 0);
+    PlacedSound everywhere = p;
+    everywhere.positional = false;
+    CHECK(loudness(everywhere, 100) == 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.sounds",
                                         {
                                             {"sound forms", [](const std::filesystem::path &) { testForms(); }},
+                                            {"area sounds", [](const std::filesystem::path &) { testAreaSounds(); }},
                                         });

@@ -28,6 +28,7 @@ reluva_add_engine(odyssey
         formats/two_da.cpp
         formats/vis.cpp
         game/area_play.cpp
+        game/area_sounds.cpp
         game/chargen_menu.cpp
         game/film.cpp
         game/game.cpp

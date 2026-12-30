@@ -6,6 +6,7 @@
 // window it's made for, as the data viewer's menus page does.
 
 #include "backends/platform/sdl3/sdl_system.h"
+#include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/md5.h"
 #include "devtools/tool.h"
@@ -431,6 +432,9 @@ int cmdMainMenu(int argc, char **argv) {
     odyssey::LoadingHints hints;
     bool inLoading = false;
     odyssey::AreaPlay play;
+    // A mixer heard by no one, so that the area's sounds can be counted.
+    audio::Mixer mixer(44100);
+    play.setMixer(&mixer);
     bool playing = false;
     // Each event to the screen in front, New Game opening character creation.
     auto send = [&](const Event &e) {
@@ -575,6 +579,7 @@ int cmdMainMenu(int argc, char **argv) {
         const odyssey::CameraPlace &c = play.camera();
         std::printf("camera: at %.2f %.2f %.2f, looking %.2f %.2f %.2f\n", c.eye[0], c.eye[1], c.eye[2], c.forward[0],
                     c.forward[1], c.forward[2]);
+        std::printf("sounds: %zu playing, %zu started\n", play.sounds().playing(), play.sounds().started());
         const gfx::Vec3 &f = play.feet();
         std::printf("player: at %.2f %.2f %.2f\n", f[0], f[1], f[2]);
         for (const odyssey::Area::Door &d : play.area()->doors())

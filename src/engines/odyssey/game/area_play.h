@@ -7,6 +7,7 @@
 // that follows the player (docs/engines/odyssey/games/kotor/systems/camera.md),
 // and its objects' scripts run (systems/routines.md).
 
+#include "engines/odyssey/game/area_sounds.h"
 #include "engines/odyssey/render/area.h"
 #include "engines/odyssey/render/area_view.h"
 #include "engines/odyssey/render/scene.h"
@@ -80,6 +81,8 @@ public:
     float yaw() const { return _yaw; }
     /** Where the player stands. */
     const gfx::Vec3 &feet() const { return _feet; }
+    /** The area's music, ambient loop and placed sounds. */
+    const AreaSounds &sounds() const { return _sounds; }
     /** The module's objects as its scripts see them; nullptr if they didn't load. */
     const World *world() const { return _world.get(); }
 
@@ -118,6 +121,7 @@ private:
     std::vector<ObjectId> _doorIds; // the world's number of each of the area's doors
     kotor::Resources *_resources = nullptr;
     audio::Mixer *_mixer = nullptr;
+    AreaSounds _sounds;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };
 
