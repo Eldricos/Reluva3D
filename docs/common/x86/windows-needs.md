@@ -23,7 +23,8 @@ graphics, sound and input libraries alone and stays as it was.
     it on: `addDrive()`, `useHostThreads()`, `useEraGdi()`,
     `Machine::directX8`, `Machine::a3d`, `Machine::voodoo`,
     `Machine::voodooOpenGl`, `Machine::directMusicMixer`,
-    `Machine::directShowMixer`, `provideXpCalls()`, `addMsvcr70()`,
+    `Machine::directShowMixer`, `provideXpCalls()`,
+    `useUnicodeWindows()` (with the XP-era calls), `addMsvcr70()`,
     `addMsvcr71()`, `addMsvcr80()`, `loadMsvcp60()` and `Winsock`. The parts are tried in
     that order, and the first that has it is named;
   - *does nothing*: Glide's functions that are there and do nothing

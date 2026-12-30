@@ -1529,7 +1529,8 @@ asks for it for the records that need it.
   times out), `MsgWaitForMultipleObjectsEx`, `wsprintfW`. The text of
   `WM_SETTEXT` and `WM_GETTEXT` is turned from and to UTF-16 by
   `SendMessageW`; a window procedure of the program's sees it, and the
-  names in `WM_CREATE`'s structure, as code page 1252. No other message's
+  names in `WM_CREATE`'s structure, as code page 1252, unless the host
+  asks for [Unicode windows](#unicode-windows). No other message's
   text is turned (a list box's strings, say).
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
@@ -1857,6 +1858,59 @@ asks for it for the records that need it.
 
 Not there yet: the clipboard, the lists of processes, CryptoAPI, tokens
 and security, and XInput.
+
+### Unicode windows
+
+`Win32Process::useUnicodeWindows()`, before `provideXpCalls()` (the
+`windows` engine's `kUnicodeWindows`), gives windows and their messages
+in UTF-16 (`win32_wide_windows.cpp`). Without it the UTF-16 message
+calls are their narrow twins, as [above](#windows-xps-calls-providexpcalls),
+and a window procedure sees narrow text whatever its class.
+
+- **A window's form is its procedure's.** A class registered with
+  `RegisterClassW` or `RegisterClassExW` has its windows take UTF-16,
+  and `IsWindowUnicode` says so: "The character set of a window is
+  determined by the use of the RegisterClass function" (Microsoft's
+  `IsWindowUnicode` page) *(published)*. Reluva keeps the procedures
+  given in that form, those set by `SetWindowLongW`'s `GWL_WNDPROC`
+  among them, so a window subclassed in UTF-16 takes UTF-16; the
+  `SetWindowLong` page doesn't say so *(inferred)*. A procedure given in
+  both forms is taken as UTF-16's *(guessed)*.
+- **Messages are turned** between a sender of one form and a procedure
+  of the other, as "The system does automatic two-way translation
+  (Unicode to ANSI) for window messages" (the same page) *(published)*:
+  `WM_SETTEXT`'s text; `WM_GETTEXT`'s, written in the procedure's form
+  and read back in the sender's, its count of characters cut to the
+  room given; the window's and class's names in `WM_NCCREATE`'s and
+  `WM_CREATE`'s `CREATESTRUCT`; and the character of `WM_CHAR`,
+  `WM_DEADCHAR`, `WM_SYSCHAR`, `WM_SYSDEADCHAR` and `WM_MENUCHAR`'s low
+  word, "UTF-16 code units in its wParam if the Unicode version of the
+  RegisterClass function was used to register the window class.
+  Otherwise ... the current process code page" (the `WM_CHAR` page)
+  *(published)*. The program's code page is 1252, and a character it
+  hasn't becomes `?`. A list box's or combo box's strings, and every
+  other message, go as they are.
+- **Who sends in which form:** `SendMessageA` and `W`, `PostMessageA` and
+  `W` (the queue keeps each message's form, and `GetMessage` and
+  `PeekMessage` give its character in the reader's), `DispatchMessageA`
+  and `W`, `CallWindowProcA` and `W`, which turn the message for the
+  procedure they're given as Microsoft's `CallWindowProc` page says
+  ("The CallWindowProc function handles Unicode-to-ANSI conversion")
+  *(published)*; `CreateWindowExA` and `W`. Reluva's own messages (the
+  engine's input, paints, sizes) go as the narrow form's.
+- **The calls:** `CreateWindowExW` (the narrow one with its names in
+  code page 1252), `DefWindowProcW` and `DefDlgProcW` (the narrow ones
+  given the message turned), `CallWindowProcW`, `IsWindowUnicode`,
+  `SetWindowLongW`, `PostMessageW`, `GetMessageW`, `PeekMessageW`,
+  `DispatchMessageW`, and `DialogBoxParamW`, `CreateDialogParamW` and
+  their indirect forms, whose dialog procedure takes UTF-16.
+- `GetWindowLongW` gives a procedure's own address whichever form asks,
+  not the stand-in value Windows may give for the other form, which
+  `CallWindowProc` turns all the same.
+
+The tests (`common.unit.unicode_windows`) make a window of each form and
+look at what a procedure of each is given, sent, posted, dispatched and
+called through `CallWindowProc`.
 
 ### Programs a program starts
 

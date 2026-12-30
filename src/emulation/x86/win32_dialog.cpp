@@ -232,7 +232,8 @@ void Win32Process::addDialogStandIns() {
         uint32_t result = 0;
         auto d = _dialogs.find(handle);
         if (d != _dialogs.end() && d->second.proc)
-            if (Error e = c.call(d->second.proc, {handle, message, c.arg(2), c.arg(3)}, result); e && output)
+            if (Error e = callProcedure(d->second.proc, handle, message, c.arg(2), c.arg(3), false, result);
+                e && output)
                 output("A dialog procedure failed: " + e.message + "\n");
         if (!result && message == kWmClose)
             sendMessage(handle, kWmCommand, kIdCancel, 0);

@@ -34,7 +34,8 @@ enum Part : uint32_t {
     // DirectX::offerPalettized(): the 8-bit modes first, as a game of
     // 8-bit colour looks for; not an import, so the scan can't say.
     kPalettized = 1u << 10,
-    kMsvcr80 = 1u << 11, // addMsvcr80()
+    kMsvcr80 = 1u << 11,        // addMsvcr80()
+    kUnicodeWindows = 1u << 12, // useUnicodeWindows()
 };
 
 /** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */

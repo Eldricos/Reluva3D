@@ -56,6 +56,11 @@ const Part kParts[] = {
     {"Machine::directMusicMixer", [](auto &m, auto &mixer) { m.directMusicMixer = &mixer; }, nullptr},
     {"Machine::directShowMixer", [](auto &m, auto &mixer) { m.directShowMixer = &mixer; }, nullptr},
     {"provideXpCalls()", nullptr, [](Win32Process &p) { p.provideXpCalls(); }},
+    {"useUnicodeWindows()", nullptr,
+     [](Win32Process &p) {
+         p.useUnicodeWindows();
+         p.provideXpCalls();
+     }},
     {"addMsvcr70()", nullptr, [](Win32Process &p) { addMsvcr70(p); }},
     {"addMsvcr71()", nullptr, [](Win32Process &p) { addMsvcr71(p); }},
     {"addMsvcr80()", nullptr, [](Win32Process &p) { addMsvcr80(p); }},

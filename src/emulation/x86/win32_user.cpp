@@ -545,9 +545,10 @@ uint32_t Win32Process::mainWindow() const {
     return _windows.empty() ? 0 : _windows.begin()->first;
 }
 
-void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
+void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam, bool wide) {
     const Window *win = this->window(window);
     _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
+    _messages.back().wide = wide;
 }
 
 void Win32Process::askMessageSources() const {
@@ -616,7 +617,7 @@ bool Win32Process::registerWindowClass(const std::string &name, uint32_t proc, u
     return true;
 }
 
-uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
+uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam, bool wide) {
     auto it = _windows.find(window);
     if (it == _windows.end() || !it->second.proc)
         return 0;
@@ -630,7 +631,7 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
     };
     std::optional<Painting> painting(Painting{_paintingWindow, _paintingWindow});
     _paintingWindow |= message == kWmPaint;
-    const Error error = _cpu.call(it->second.proc, {window, message, wParam, lParam}, result);
+    const Error error = callProcedure(it->second.proc, window, message, wParam, lParam, wide, result);
     painting.reset();
     if (error) {
         if (output)
@@ -640,7 +641,8 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
     return result;
 }
 
-uint32_t Win32Process::sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
+uint32_t Win32Process::sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam,
+                                         bool wide) {
     const auto it = _windows.find(window);
     const uint32_t self = runningThreadId();
     const auto alive = [this](uint32_t id) {
@@ -648,9 +650,10 @@ uint32_t Win32Process::sendAcrossThreads(uint32_t window, uint32_t message, uint
                            [id](const auto &t) { return t->id == id && !t->finished; });
     };
     if (!_hostThreads || !_running || it == _windows.end() || it->second.thread == self || !alive(it->second.thread))
-        return sendMessage(window, message, wParam, lParam);
+        return sendMessage(window, message, wParam, lParam, wide);
     const uint32_t target = it->second.thread;
     const auto sent = std::make_shared<SentMessage>(SentMessage{window, message, wParam, lParam, target});
+    sent->wide = wide;
     _sent.push_back(sent);
     while (!sent->done) {
         // While it waits, the sender still answers what's sent to it, as on
@@ -681,7 +684,7 @@ void Win32Process::takeSentMessages() {
         // Out of the list first: the procedure may send in turn.
         const std::shared_ptr<SentMessage> sent = *it;
         _sent.erase(it);
-        sent->result = sendMessage(sent->window, sent->message, sent->wParam, sent->lParam);
+        sent->result = sendMessage(sent->window, sent->message, sent->wParam, sent->lParam, sent->wide);
         sent->done = true;
     }
 }
@@ -1163,10 +1166,12 @@ void Win32Process::addUserStandIns() {
         uint32_t *value = windowLong(c.arg(0), int32_t(c.arg(1)));
         return value ? std::exchange(*value, c.arg(2)) : 0u;
     });
-    stdcall(u, "CallWindowProcA", 5, [](Cpu &c) {
+    // CallWindowProcA: a procedure given in the other form gets the message
+    // in its own, as Windows' CallWindowProc turns it.
+    stdcall(u, "CallWindowProcA", 5, [this](Cpu &c) {
         uint32_t result = 0;
         if (const uint32_t procedure = c.arg(0)) {
-            if (Error error = c.call(procedure, {c.arg(1), c.arg(2), c.arg(3), c.arg(4)}, result))
+            if (Error error = callProcedure(procedure, c.arg(1), c.arg(2), c.arg(3), c.arg(4), false, result))
                 c.abort(error.message);
         }
         return result;
@@ -1855,7 +1860,7 @@ void Win32Process::addUserStandIns() {
     const auto lastMessage = std::make_shared<MessagePosition>();
     stdcall(u, "GetMessageTime", 0, [lastMessage](Cpu &) { return lastMessage->time; });
     stdcall(u, "GetMessagePos", 0, [lastMessage](Cpu &) { return lastMessage->point; });
-    const auto receiveMessage = [this, lastMessage, timers](Cpu &c, bool block) {
+    const auto receiveMessage = [this, lastMessage, timers](Cpu &c, bool block, bool wide) {
         const uint32_t out = c.arg(0);
         const uint32_t hwnd = c.arg(1);
         const uint32_t first = c.arg(2);
@@ -1920,7 +1925,9 @@ void Win32Process::addUserStandIns() {
         if (it == _messages.end())
             return 0u;
         const bool quit = it->message == kWmQuit;
-        const uint32_t fields[7] = {it->window,     it->message,       it->wParam,       it->lParam,
+        // A character posted in the other form is read in the reader's.
+        const uint32_t wParam = it->wide == wide ? it->wParam : characterIn(it->message, it->wParam, wide);
+        const uint32_t fields[7] = {it->window,     it->message,       wParam,           it->lParam,
                                     milliseconds(), uint32_t(cursorX), uint32_t(cursorY)};
         for (int i = 0; i < 7; ++i)
             c.write32(out + 4 * uint32_t(i), fields[i]);
@@ -1931,8 +1938,9 @@ void Win32Process::addUserStandIns() {
         }
         return block && quit ? 0u : 1u;
     };
-    stdcall(u, "PeekMessageA", 5, [receiveMessage](Cpu &c) { return receiveMessage(c, false); });
-    stdcall(u, "GetMessageA", 4, [receiveMessage](Cpu &c) { return receiveMessage(c, true); });
+    stdcall(u, "PeekMessageA", 5, [receiveMessage](Cpu &c) { return receiveMessage(c, false, false); });
+    stdcall(u, "GetMessageA", 4, [receiveMessage](Cpu &c) { return receiveMessage(c, true, false); });
+    _receiveMessage = receiveMessage;
     // WaitMessage: until a message is queued, or the timers' shortest
     // period passes (the caller looks again either way, a timer's message
     // being made as it looks).

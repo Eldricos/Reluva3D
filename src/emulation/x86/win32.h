@@ -862,10 +862,19 @@ public:
     void moveWindow(uint32_t handle, int x, int y, int width, int height);
     /** The first window the program made that's still there; 0 if none. */
     uint32_t mainWindow() const;
-    /** Queues a message as PostMessageA does: how the engine passes input on. */
-    void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
-    /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
-    uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /**
+     * Queues a message as PostMessageA does (PostMessageW with `wide`): how
+     * the engine passes input on.
+     */
+    void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam, bool wide = false);
+    /**
+     * Calls a window's procedure as SendMessageA does (SendMessageW with
+     * `wide`), its text and characters translated to the procedure's form;
+     * 0 if there's no such window.
+     */
+    uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam, bool wide = false);
+    /** Whether a window's procedure takes UTF-16 (IsWindowUnicode). */
+    bool windowUnicode(uint32_t handle) const;
     /**
      * Registers a window class as RegisterClassA would, its procedure at
      * `proc` (a native function, say), for the controls a DLL's stand-in
@@ -893,6 +902,13 @@ public:
     Glyph glyph(uint32_t dc, uint32_t character);
     /** Whether a window paint or a queued repaint still needs to finish. */
     bool windowPaintPending() const;
+    /**
+     * Windows in UTF-16, before provideXpCalls(): a window's form is its
+     * procedure's, and messages are turned between the forms
+     * (docs/common/x86/windows.md#unicode-windows). Without it a UTF-16 call
+     * is its narrow twin and a procedure sees narrow text.
+     */
+    void useUnicodeWindows() { _unicodeWindows = true; }
     // Schedule the first paint when the host draws the window through GDI.
     bool paintOnShow = false;
     /**
@@ -1206,6 +1222,7 @@ private:
     void addXpTextCalls();
     void addXpFileCalls();
     void addXpUserCalls();
+    void addXpWideWindowCalls();
     void addXpKeyboardCalls();
     void addXpDisplayCalls();
     void addXpRegistryCalls();
@@ -1438,6 +1455,7 @@ private:
         uint32_t lParam;
         uint32_t thread;   // whose queue it's in: its window's thread, or the one it was posted to
         bool seen = false; // looked at by a GetMessage or PeekMessage since it came
+        bool wide = false; // posted by PostMessageW: a character's in UTF-16
     };
     // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;
@@ -1460,11 +1478,25 @@ private:
         uint32_t thread; // the window's
         uint32_t result = 0;
         bool done = false;
+        bool wide = false; // by SendMessageW
     };
     std::vector<std::shared_ptr<SentMessage>> _sent;
     // SendMessageA from the program: on the window's own thread, the sender
     // waiting, when that's another thread that's still running.
-    uint32_t sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    uint32_t sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam, bool wide = false);
+    // Window procedures given in the UTF-16 form: a W class's, SetWindowLongW's,
+    // DefWindowProcW's. A window's form is its procedure's, as Windows has it.
+    std::set<uint32_t> _wideProcedures;
+    bool _unicodeWindows = false;
+    // GetMessage's and PeekMessage's (block), for a reader of either form.
+    std::function<uint32_t(Cpu &, bool block, bool wide)> _receiveMessage;
+    // Calls a window procedure for a sender of the form `wide`, the message's
+    // text and characters turned to the procedure's (win32_wide_windows.cpp).
+    Error callProcedure(uint32_t procedure, uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam,
+                        bool wide, uint32_t &result);
+    // A character message's wParam, given in the other form, in the form
+    // `wide`; any other message's as it is.
+    static uint32_t characterIn(uint32_t message, uint32_t wParam, bool wide);
     // Whether a message sent from another thread waits for this one.
     bool sentMessageWaiting(uint32_t thread) const;
     // Runs the window procedures of the messages sent to the running thread.

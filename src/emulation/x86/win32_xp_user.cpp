@@ -246,10 +246,11 @@ constexpr ModeLayout kWideMode = {188, 72, 168};
 void Win32Process::addXpUserCalls() {
     const auto yes = [](Cpu &) { return 1u; };
     const char *u = kUser;
+    // Before the twins below, which would take these names.
+    addXpWideWindowCalls();
 
-    // Messages have the same numbers in both forms. Their text goes about
-    // the process as Windows-1252: SendMessageW turns WM_SETTEXT's and
-    // WM_GETTEXT's from and to UTF-16, and a procedure sees it narrow.
+    // Messages have the same numbers in both forms; the calls that turn
+    // their text and characters are addXpWideWindowCalls', above.
     for (const char *name : {"PeekMessage",
                              "GetMessage",
                              "DispatchMessage",
@@ -271,23 +272,9 @@ void Win32Process::addXpUserCalls() {
                              "CreateDialogIndirectParam",
                              "DialogBoxIndirectParam"})
         addSame(u, std::string(name) + "W", std::string(name) + "A");
-    addMissing(u, "SendMessageW", 4, [this](Cpu &c) {
-        constexpr uint32_t kSetText = 0x0c;
-        constexpr uint32_t kGetText = 0x0d;
-        const uint32_t message = c.arg(1);
-        const uint32_t text = c.arg(3);
-        Scratch scratch(*this);
-        if (message == kSetText && text)
-            return callStandIn(kUser, "SendMessageA", {c.arg(0), message, c.arg(2), scratch.text(wideString(c, text))});
-        if (message == kGetText && text && c.arg(2)) {
-            const uint32_t room = std::min(c.arg(2), 0x10000u);
-            const uint32_t narrow = scratch.block(room);
-            const uint32_t length = callStandIn(kUser, "SendMessageA", {c.arg(0), message, room, narrow});
-            writeWide(c, text, c.string(narrow, room), room);
-            return length;
-        }
-        return callStandIn(kUser, "SendMessageA", {c.arg(0), message, c.arg(2), text});
-    });
+    // Here, where the engine tests' records have its address.
+    addMissing(u, "SendMessageW", 4,
+               [this](Cpu &c) { return sendAcrossThreads(c.arg(0), c.arg(1), c.arg(2), c.arg(3), true); });
     // SendMessageTimeout(window, message, wParam, lParam, flags, time,
     // result out): no window hangs, so the time never runs out.
     for (const char *suffix : {"A", "W"})
@@ -338,6 +325,8 @@ void Win32Process::addXpUserCalls() {
         if (!atom)
             for (const uint32_t block : kept)
                 _arena->free(block);
+        else if (const uint32_t proc = c.read32(fields + 4 * (first + 1)); proc && _unicodeWindows)
+            _wideProcedures.insert(proc); // its windows take UTF-16
         return atom;
     };
     addMissing(u, "RegisterClassW", 1,

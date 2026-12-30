@@ -44,6 +44,7 @@ scan's verdict says which a game needs:
 | `kA3d` | `Machine::a3d` | A sound card with A3D |
 | `kDirectMusic`, `kDirectShow` | `Machine::directMusicMixer`, `Machine::directShowMixer` | DirectMusic, and DirectShow's films |
 | `kPalettized` | `DirectX::offerPalettized()` | The 8-bit display modes, listed first |
+| `kUnicodeWindows` | `useUnicodeWindows()` | Windows and their messages in UTF-16, with the XP-era calls |
 
 The scan can't find the last: it's a choice the program makes among the
 modes it's offered, not an import. A game of 8-bit colour offered only
