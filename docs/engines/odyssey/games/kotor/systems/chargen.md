@@ -174,9 +174,9 @@ be a bonus feat, isn't known *(inferred)*.
   back at its top for another, and the feat list a row an arrow's click,
   their scroll bars drawn as [gui.md](../formats/gui.md#scroll-bars)
   says.
-- Not yet: the class screen's and summary's 3D models (with creatures,
-  in phase 8), and the game starting with the character: Play
-  shows the first module's loading screen ([loading.md](loading.md)).
+- Not yet: the class screen's and summary's 3D models. Play shows the
+  first module's loading screen ([loading.md](loading.md)), then the
+  game starts with the character ([creatures.md](creatures.md)).
 
 ## Sources and checks
 

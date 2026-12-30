@@ -78,9 +78,10 @@ it's taken isn't traced, as the defaults give some keys to two actions
   name, but three: Print Screen, Caps Lock and Pause. Free Look's Caps
   Lock shows as no key in Game Controls, and can't be given back from
   there; an action can't be given a mouse button or a controller's from
-  Game Controls while synced. Nothing in the game reads the actions yet,
-  so Game Controls stays off until play does (phase 8), and the engine
-  says it hasn't been reviewed.
+  Game Controls while synced. Play reads its keys from `swkotor.ini`, as
+  [the Key Mapping screen](#the-key-mapping-screen) keeps them, not from
+  Game Controls, so Game Controls
+  stays off until it does, and the engine says it hasn't been reviewed.
 
 ### The Key Mapping screen
 

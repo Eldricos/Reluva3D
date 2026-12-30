@@ -325,7 +325,10 @@ area to begin with.
    ([chargen.md](systems/chargen.md)); and the Endar Spire's loading
    screen after Play, with its picture and hints, which is the gate
    ([loading.md](systems/loading.md)).
-8. **Walking an area:** creatures with their appearances and animations;
+8. **Walking an area** (done; the quick slots moved to phase 10, as
+   what fills them and their use are the rules', and encounters to
+   phase 12, as the Endar Spire has none): creatures with their
+   appearances and animations;
    the camera; moving on the walkmesh, and paths; doors, placeables,
    triggers, waypoints, encounters, sound objects, ambient sound and
    music; moving between areas, each area left kept as `modulesave.2da`
@@ -335,7 +338,7 @@ area to begin with.
    and event comes. Gate: every room of the Endar Spire reached, its
    plot doors opened by a tool command where a conversation or a fight
    would open them, and its triggers running their scripts.
-   Done so far: the area played after the loading screen, drawn as the
+   Done: the area played after the loading screen, drawn as the
    data viewer draws it, the camera behind the player by the area's
    camera style and panned by its keys ([camera.md](systems/camera.md));
    creatures' bodies, textures and heads as the program builds them, and
@@ -373,7 +376,17 @@ area to begin with.
    ([items.md](systems/items.md)); creatures' and placeables' animations
    played by scripts ([animations.md](systems/animations.md)); the
    placeables' rests, and a container's lid lifting as it's used
-   ([placeables.md](systems/placeables.md)).
+   ([placeables.md](systems/placeables.md)); creatures' races, factions,
+   Force powers and facing to scripts
+   ([routines.md](systems/routines.md)); creatures walked where scripts
+   send them ([moving.md](systems/moving.md#in-reluva)); scripts' fades
+   and films, the Endar Spire opening with `01A` and its fade in
+   ([routines.md](systems/routines.md)); and the messages screen with
+   the game's feedback ([menus.md](systems/menus.md)). The gate's
+   checks are the game-files test's `reach` step for every room with
+   the doors opened, the render tool's `open:<tag>` for the plot doors,
+   and its `enter` step and `odyssey.unit.scripts` for the triggers'
+   scripts ([TESTING.md](TESTING.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the
@@ -382,9 +395,9 @@ area to begin with.
 10. **Rules and combat:** the d20 rules from the tables and the program
     (attacks, defence, saves, skills, feats, Force powers, effects), the
     combat round and its animations, the combat actions queued from the
-    main interface, the AI (its scripts and the program's part), the
-    party, experience and levelling up, inventory, equipment and
-    upgrades, shops, mines, stealth, death. Gate: the Endar Spire played
+    main interface and its quick slots, the AI (its scripts and the
+    program's part), the party, experience and levelling up, inventory,
+    equipment and upgrades, shops, mines, stealth, death. Gate: the Endar Spire played
     to its escape pod, its fights included.
 11. **Saves:** the game's own save format, kept under the save folder,
     with the scripts' globals, the party, each area's state, the event
@@ -393,7 +406,8 @@ area to begin with.
     named saves; Continue Game. Gate: saves made by Reluva loaded back
     anywhere on the Endar Spire; once the original can be run, a save
     made by it loads too.
-12. **Taris, the minigames and the Ebon Hawk:** Taris played through;
+12. **Taris, the minigames and the Ebon Hawk:** Taris played through,
+    its encounters spawning;
     pazaak, swoop racing and the Ebon Hawk's turrets; the Ebon Hawk
     itself and the galaxy map. Gate: from the Endar Spire to Taris left
     on the Ebon Hawk, its turrets fought; each minigame won and lost;
