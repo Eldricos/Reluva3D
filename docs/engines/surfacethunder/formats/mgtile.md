@@ -21,7 +21,8 @@ never to read them *(inferred)*:
   `.geo` loader checks its own (0x440001).
 
 They look like files left over from the game's making, in a form the
-released program no longer reads, as the `.m2d` files may be.
+released program no longer reads, as the `.m2d` files are
+([mgp.md](mgp.md#the-m2d-files)).
 
 ## Layout
 

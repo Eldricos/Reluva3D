@@ -14,7 +14,7 @@ files):
 | `surfacethunder.unit.text` | Reading made-up `.mgText` files, and refusing damaged ones |
 | `surfacethunder.unit.script` | A made-up `.gle`'s nodes, with and without labels, and a `.slg`'s node with its place and tail; refusing ones cut short or with bytes over |
 | `surfacethunder.unit.sound` | Reading made-up `.mgSnd` sounds of 8 and 16 bits, mono and stereo, and refusing damaged ones |
-| `surfacethunder.unit.picture` | The pictures' compression, each kind of block and a copy past the ring's end; a row's padding, an alpha plane and rows stored as they are; a texture's byte a pixel by its palette; refusing damaged pictures |
+| `surfacethunder.unit.picture` | The pictures' compression, each kind of block and a copy past the ring's end; a row's padding, an alpha plane and rows stored as they are; a texture's byte a pixel by its palette; an `.m2d`'s list of pictures, refused with bytes over or cut short; refusing damaged pictures |
 | `surfacethunder.unit.sprite` | A made-up sprite's rows, alpha and palette, with and without alpha; a font's glyphs; refusing damaged ones, and naming the older fonts' layout |
 | `surfacethunder.unit.map` | A made-up map's placements (a ship with a heading and a script, a waypoint, a trigger's box), a library's template, a grid's tiles; refusing damaged maps and grids |
 | `surfacethunder.unit.model` | A made-up model's object, faces, vertices and texture corners, and its material's texture; refusing another version, a corner or material out of range, and a texture cut short |

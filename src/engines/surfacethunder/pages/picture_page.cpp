@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The viewer's pages of pictures: the .mgp backgrounds, the .mgs sprites
-// frame by frame, and the .mgFont fonts with text set in them.
+// The viewer's pages of pictures: the .mgp backgrounds and .m2d swatches,
+// the .mgs sprites frame by frame, and the .mgFont fonts with text set in
+// them.
 
 #include "common/events.h"
 #include "engines/surfacethunder/formats/picture.h"
 #include "engines/surfacethunder/formats/sprite.h"
 #include "engines/surfacethunder/pages/pages.h"
+#include "common/text.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -51,6 +53,28 @@ int fitScale(int w, int h, int most) {
     return scale;
 }
 
+// An .m2d's pictures in rows of `perRow`, `gap` pixels between them.
+image::Image sheet(const std::vector<Picture> &pics, int perRow, int gap) {
+    image::Image out;
+    if (pics.empty())
+        return out;
+    const int cellW = pics[0].w + gap;
+    const int cellH = pics[0].h + gap;
+    const int rows = (int(pics.size()) + perRow - 1) / perRow;
+    out.w = std::min(int(pics.size()), perRow) * cellW - gap;
+    out.h = rows * cellH - gap;
+    out.rgba.assign(size_t(out.w) * out.h * 4, 0);
+    for (size_t i = 0; i < pics.size(); ++i) {
+        const image::Image one = pictureToImage(pics[i]);
+        const int ox = int(i % size_t(perRow)) * cellW;
+        const int oy = int(i / size_t(perRow)) * cellH;
+        for (int y = 0; y < one.h && oy + y < out.h; ++y)
+            for (int x = 0; x < one.w && ox + x < out.w; ++x)
+                std::copy_n(one.pixel(x, y), 4, out.pixel(ox + x, oy + y));
+    }
+    return out;
+}
+
 void drawCentred(Surface &screen, const image::Image &img) {
     const int x = (kViewerW - img.w) / 2;
     const int y = (kViewerH - kStatusH - img.h) / 2;
@@ -58,10 +82,10 @@ void drawCentred(Surface &screen, const image::Image &img) {
     image::blit(screen, img, x, y);
 }
 
-/** The .mgp pictures, each at the largest whole size that fits. */
+/** The .mgp pictures and the .m2d files' swatches, each at the largest whole size that fits. */
 class PicturePage : public Page {
 public:
-    explicit PicturePage(const ViewerData &data) : _files(data.filesEnding({".mgp"})) {}
+    explicit PicturePage(const ViewerData &data) : _files(data.filesEnding({".mgp", ".m2d"})) {}
 
     const char *name() const override { return "Pictures"; }
     size_t count() const override { return _files.size(); }
@@ -73,8 +97,21 @@ public:
         const FileRef &file = _files[_index];
         std::string line = itemLine(_index, _files.size(), file);
         std::vector<uint8_t> bytes;
+        Error err = file.read(bytes);
+        if (!err && text::toLower(file.entry->name).ends_with(".m2d")) {
+            std::vector<Picture> pics;
+            if (!(err = parsePictureList(bytes, pics))) {
+                // One pixel between swatches, to tell them apart once scaled.
+                const image::Image all = sheet(pics, 13, 1);
+                drawCentred(screen, scaled(all, fitScale(all.w, all.h, 8)));
+                line += "  " + std::to_string(pics.size()) + " pictures of " + std::to_string(pics[0].w) + " x " +
+                        std::to_string(pics[0].h);
+                drawStatus(screen, line);
+                return;
+            }
+        }
         Picture pic;
-        if (Error err = file.read(bytes); err || (err = parsePicture(bytes, pic))) {
+        if (err || (err = parsePicture(bytes, pic))) {
             drawStatus(screen, line + "  " + err.message);
             return;
         }

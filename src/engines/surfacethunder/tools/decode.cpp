@@ -88,18 +88,12 @@ std::string decode(const std::string &name, const std::vector<uint8_t> &bytes, b
         if (!err && at != bytes.size())
             err = Error::fail(std::to_string(bytes.size() - at) + " bytes after its picture");
     } else if (lower.ends_with(".m2d")) {
-        // A count, then that many pictures one after another.
-        if (bytes.size() < 4)
-            err = Error::fail("too short");
-        const uint32_t count = bytes.size() < 4 ? 0 : reluva::readLE32(bytes.data());
-        size_t at = 4;
-        st::Picture pic;
-        for (uint32_t i = 0; i < count && !err; ++i)
-            if (!(err = st::parsePicture(bytes, at, pic)))
+        std::vector<st::Picture> pics;
+        if (!(err = st::parsePictureList(bytes, pics))) {
+            for (const st::Picture &pic : pics)
                 what = describePicture(pic, hash);
-        if (!err && at != bytes.size())
-            err = Error::fail(std::to_string(bytes.size() - at) + " bytes after its pictures");
-        what = std::to_string(count) + " pictures of " + what;
+            what = std::to_string(pics.size()) + " pictures of " + what;
+        }
     } else if (lower.ends_with(".npf")) {
         // Not checked for an end: Tiki2's has 64 bytes the game never reads.
         st::Model model;

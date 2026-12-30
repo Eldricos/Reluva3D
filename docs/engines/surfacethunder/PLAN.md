@@ -19,7 +19,7 @@ Each phase ends with something that runs, is tested and is committed.
    game, so it runs with no CD ([systems/game-files.md](systems/game-files.md)).
    The shared cabinet reader learnt InstallShield 5's layout for it
    ([installshield.md](../../common/installshield.md#version-5)).
-3. **Readers and the data viewer** (mostly done): the `MGFs` archives
+3. **Readers and the data viewer** (done): the `MGFs` archives
    every data file is kept in and `reluva-tool` commands to list and
    take them apart ([formats/mgf.md](formats/mgf.md)); readers and
    pages for the pictures and their compression
@@ -33,11 +33,13 @@ Each phase ends with something that runs, is tested and is committed.
    and the scripts ([formats/gle.md](formats/gle.md),
    [formats/slg.md](formats/slg.md)); and a data viewer with pages for
    those and for the movies and the files kept as text. The game-files
-   test's `readers` step reads every such file. The two `.mgTile`
-   terrain files look unused by the program, and aren't decoded
-   ([formats/mgtile.md](formats/mgtile.md)). Left: what the `.m2d`
-   files hold. The hosted game reads its own files, so these are for
-   checking and modding, not for running it.
+   test's `readers` step reads every such file. Two kinds the program
+   seems never to read: the `.mgTile` terrain files, which aren't
+   decoded ([formats/mgtile.md](formats/mgtile.md)), and the `.m2d`
+   files, which are, small swatches of terrain colours
+   ([formats/mgp.md](formats/mgp.md#the-m2d-files)). The hosted game
+   reads its own files, so these are for checking and modding, not for
+   running it.
 4. **A hosted spike** (the gate passed, December 2026): `Battleship2.exe`
    and the game's own `binkw32.dll` run in the x86 interpreter, in the
    game's own software render mode, which needs DirectDraw but not

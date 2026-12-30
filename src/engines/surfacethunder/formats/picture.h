@@ -47,6 +47,9 @@ Error parsePicture(const std::vector<uint8_t> &bytes, size_t &at, Picture &out);
 /** A `.mgp` file: one picture at its start. */
 Error parsePicture(const std::vector<uint8_t> &bytes, Picture &out);
 
+/** An `.m2d` file: a 32-bit count, then that many pictures, and nothing after them. */
+Error parsePictureList(const std::vector<uint8_t> &bytes, std::vector<Picture> &out);
+
 /** The picture as RGBA: by its palette or RGB555 scaled to eight bits a channel, the alpha plane's or opaque. */
 image::Image pictureToImage(const Picture &pic);
 

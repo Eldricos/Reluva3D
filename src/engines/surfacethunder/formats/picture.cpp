@@ -197,6 +197,26 @@ Error parsePicture(const std::vector<uint8_t> &bytes, Picture &out) {
     return parsePicture(bytes, at, out);
 }
 
+Error parsePictureList(const std::vector<uint8_t> &bytes, std::vector<Picture> &out) {
+    out.clear();
+    if (bytes.size() < 4)
+        return Error::fail("too short");
+    const uint32_t count = readLE32(bytes.data());
+    // A picture's header alone is more than 4 bytes, so a count past this is damage.
+    if (count > bytes.size() / 4)
+        return Error::fail(std::to_string(count) + " pictures: past its end");
+    size_t at = 4;
+    for (uint32_t i = 0; i < count; ++i) {
+        Picture pic;
+        if (Error err = parsePicture(bytes, at, pic))
+            return Error::fail("picture " + std::to_string(i) + ": " + err.message);
+        out.push_back(std::move(pic));
+    }
+    if (at != bytes.size())
+        return Error::fail(std::to_string(bytes.size() - at) + " bytes after its pictures");
+    return Error::success();
+}
+
 image::Image pictureToImage(const Picture &pic) {
     image::Image img;
     img.w = pic.w;

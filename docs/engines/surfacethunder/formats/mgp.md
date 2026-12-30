@@ -12,8 +12,9 @@ RGB555, packed by the game's own compression, which the program calls
 `lz77` and checks for at the start (0x44f434). The loader is at
 0x44f3d0.
 
-`Maps.mgf`'s two `.m2d` files are lists of the same records; see
-[the `.m2d` files](#the-m2d-files). The models' textures are 8-bit
+`Maps.mgf`'s two `.m2d` files are lists of the same records, small
+swatches of the sea, sand and land, that the program never reads
+*(inferred)*; see [the `.m2d` files](#the-m2d-files). The models' textures are 8-bit
 records of the same kind, with a palette; see
 [the models' textures](#the-models-textures).
 
@@ -88,17 +89,41 @@ into it. What the flags 0x1000 and 0x2000 say isn't known.
 
 `Equator3.m2d` and `Equator45.m2d`, which are byte for byte the same, are
 a 4-byte count (103) and then that many of the records above, one after
-another, each 8 × 4 with flags 0x3414 and a colour word of 0x8000. Their
-values (0x00e0, 0x0212, 0x4ef4) aren't pictures as RGB555 show them; what
-the program makes of them isn't known.
+another, each 8 × 4 with flags 0x3414, a colour word of 0x8000 and no
+alpha plane.
+
+As RGB555, as the `.mgp` pictures are, they are swatches of terrain:
+deep blue, lighter blue and cyan water, pale sand, dark green land, and
+records that mix two or three of these in patterns of single pixels,
+the colours a top-down map of a coast would be drawn in *(inferred)*.
+Their 96 values are all of that kind, none bright or grey. There are 103
+of them, not the 45 kinds of tile in the `.geo` grids ([geo.md](geo.md)),
+and the `.mgTile` files' bytes aren't indices into them: 41% are 103 or
+more ([mgtile.md](mgtile.md)).
+
+The program doesn't read them *(inferred)*:
+
+- It finds a file by its ending (0x451b40), which names the archive
+  registered for it (0x451690), and then by its whole name in that
+  archive (0x451be0). `.m2d` is among `Maps.mgf`'s endings (0x439780),
+  and nothing else in the program names it: the string's only
+  reference is that list.
+- No file of the game, in the archives, the install or the CD, names an
+  `.m2d`; the only names are in `Maps.mgf`'s own directory.
+- The Classic boards' name, `equator45` (0x480cb0), is made into `.geo`
+  and `.mgTileS` names (0x43f900), never an `.m2d` one.
+
+As with the `.mgTile` files beside them, this wasn't checked by
+watching the archive lookup while the game runs.
 
 ## In Reluva
 
 `parsePicture` (`src/engines/surfacethunder/formats/picture.h`) reads a
 picture, the next of an `.m2d`'s or a model's texture, and
 `pictureToImage` gives its colours as RGBA, by its palette at a byte a
-pixel. The data viewer's *Pictures* page shows each `.mgp`, and the
-*Models* page the textures on their models; `.m2d` files have no page.
+pixel; `parsePictureList` reads an `.m2d`. The data viewer's *Pictures*
+page shows each `.mgp`, and each `.m2d` as a sheet of its records, 13 to
+a row; the *Models* page shows the textures on their models.
 
 ```bash
 reluva-tool surfacethunder page <install> pictures <out.png>
@@ -109,17 +134,21 @@ reluva-tool surfacethunder decode <install>
 
 - **Where the facts come from:** the program's loaders at 0x44f3d0 and,
   for the textures, 0x44f790, and its decompressor at 0x4513a0, 0x451570 and 0x451320; the files'
-  headers compared.
+  headers compared; for the `.m2d` files, the program's archive lookup
+  (0x451b40, 0x451be0) and a search of the program and the game's
+  files for the ending.
 - **How it was checked:** every `.mgp`, `.m2d` and texture read to its
   last byte,
   with nothing left over; the pictures drawn by the viewer and looked
   at, the backgrounds as the menus show them; the game-files test's
-  `readers` step; the unit test `surfacethunder.unit.picture`.
+  `readers` step; the unit test `surfacethunder.unit.picture`. The
+  `.m2d` records drawn as RGB555 and looked at.
 - **The textures:** drawn on their models by the viewer and looked at:
   each sits where it belongs on its model, its colours plausible. They
   weren't compared with the game's own drawing.
 
 ## Open questions
 
-- What the `.m2d` files' values are, and what reads them.
+- What the `.m2d` swatches were made for: a tool's, or a map the
+  released game doesn't draw.
 - Whether the colour word at 0x14 is left out when a picture is drawn.

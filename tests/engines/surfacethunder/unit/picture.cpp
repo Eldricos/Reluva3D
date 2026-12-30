@@ -75,6 +75,26 @@ void testPitchAlphaRaw() {
     CHECK(!parsePicture(raw, pic) && pic.pixels == std::vector<uint16_t>({1, 2}));
 }
 
+// An .m2d: a count, then the pictures one after another.
+void testList() {
+    std::vector<uint8_t> file(4, 0);
+    writeLE32(file.data(), 2);
+    for (uint8_t v : {0x11, 0x22}) {
+        add(file, makeHeader(1, 1, 2, 0x5));
+        add(file, {v, 0x00});
+    }
+    std::vector<Picture> pics;
+    CHECK(!parsePictureList(file, pics));
+    CHECK(pics.size() == 2 && pics[0].pixels[0] == 0x11 && pics[1].pixels[0] == 0x22);
+
+    std::vector<uint8_t> extra = file;
+    extra.push_back(0);
+    CHECK(parsePictureList(extra, pics));
+    CHECK(parsePictureList(std::vector<uint8_t>(file.begin(), file.end() - 1), pics));
+    writeLE32(file.data(), 3);
+    CHECK(parsePictureList(file, pics));
+}
+
 // A copy that reaches past the ring's end reads the mirror of its start, as
 // the program's does.
 void testRingEnd() {
@@ -151,5 +171,6 @@ static const reluva::test::Suite
                {"pitch, alpha, raw", [](const std::filesystem::path &) { testPitchAlphaRaw(); }},
                {"ring end", [](const std::filesystem::path &) { testRingEnd(); }},
                {"palette", [](const std::filesystem::path &) { testPalette(); }},
+               {"list", [](const std::filesystem::path &) { testList(); }},
                {"damaged", [](const std::filesystem::path &) { testDamaged(); }},
            });

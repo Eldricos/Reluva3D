@@ -23,7 +23,7 @@ and `sluggle.exe`.
 | `Data.mgf` | 60 | `.ini` tuning (ships, weapons, power-ups, the 20 missions' `TDmsnNN-00.ini`), `.fem` menu screens (text, as INI sections), `supreme.sai`, the scripts' commands ([sai.md](sai.md)), `.txt` sound events |
 | `English.mgf` | 32 | `.mgText` text: the interface, the credits, 30 missions' ([mgtext.md](mgtext.md)) |
 | `Fonts.MGF` | 32 | `.mgFont` fonts (Impact, Tahoma, Century Gothic, at several sizes) ([mgfont.md](mgfont.md)) |
-| `Maps.mgf` | 70 | `.gmb` maps ([gmb.md](gmb.md)), `.geo` grids ([geo.md](geo.md)), `.mgTile` terrain ([mgtile.md](mgtile.md)), `.m2d` ([mgp.md](mgp.md#the-m2d-files)) |
+| `Maps.mgf` | 70 | `.gmb` maps ([gmb.md](gmb.md)), `.geo` grids ([geo.md](geo.md)), `.mgTile` terrain ([mgtile.md](mgtile.md)), `.m2d` terrain swatches ([mgp.md](mgp.md#the-m2d-files)) |
 | `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) ([npf.md](npf.md)) |
 | `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller ([mgp.md](mgp.md)) |
 | `Sounds.mgf` | 84 | `.mgSnd` sounds ([mgsnd.md](mgsnd.md)) |
