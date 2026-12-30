@@ -394,6 +394,10 @@ rest.
   opens, `OnInvDisturbed` once when Get Items takes them all, and
   `OnClosed` as it closes; the screen's rows, icon and name, and its
   label the container's name ([items.md](systems/items.md#in-reluva)).
+- **Tutorial windows in play:** one asked for while another is up
+  waiting, the area standing still behind one, and
+  `SetTutorialWindowsEnabled` holding every one back
+  ([tutorials.md](systems/tutorials.md#in-reluva)).
 - **An area's sounds:** the music looped at once, the day's ambient
   loop, the volumes out of 127, the evenly falling loudness, each
   interval from the end of the sound before and the variations at

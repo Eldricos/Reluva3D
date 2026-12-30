@@ -1,6 +1,6 @@
 # Knights of the Old Republic: tutorial windows
 
-> **Status:** partial · **Code:** `src/engines/odyssey/game/chargen_menu.h`, `src/engines/odyssey/gui/message_box.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `tutorial.2da`, `confirm.gui` and `dialog.tlk` · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/game/chargen_menu.h`, `src/engines/odyssey/game/tutorial_windows.h`, `src/engines/odyssey/gui/message_box.h` · **Checked against:** `swkotor.exe` read as a file, and the 1.0 release's `tutorial.2da`, `confirm.gui`, `dialog.tlk` and the Endar Spire's modules · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -37,6 +37,39 @@ kept in a saved game isn't traced.
   (0x6ed540); otherwise at once. It does this only with a flag's bit 4
   set (+0x19f4 of the step's object), which isn't traced.
 
+### Who asks for one
+
+0x5f03f0 is the general way in, through 0x5ea7e0, and it asks 0x627c50
+and 0x623680 before it shows the row *(from the code)*. Each caller
+pushes the row it asks for *(from the code)*:
+
+| Row | Label | Asked at |
+| --- | --- | --- |
+| 41 | `Party_Selection` | 0x6b95e4, the party selection screen ([party.md](party.md)) |
+| 17, 18 | the skill and feat screens' | 0x6ef2bb, 0x6ed857 |
+| 9, 40, 42 | by a script | 0x547020, below |
+
+and 0x6e252b row 10, 0x6afbce row 20, 0x6b2f59 row 11, 0x69056a row 13,
+0x69063a row 39, 0x6a9dd2 row 36, 0x61f4d9 row 12, 0x61e8fb row 14,
+0x65f448 row 15, 0x5f6d80 row 21, 0x612d6e and 0x612d8c rows 35 and
+34, 0x614400 and 0x614483 rows 0 and 1, 0x619ad4 row 7, 0x619c69 and
+0x61a1e2 row 6, 0x67efd1 and 0x6807f1 row 33, 0x684d9f to 0x68788e
+rows 5, 6 and 32, 0x60b831 row 3, 0x6eb9db row 19, and 0x6f16cb row
+16, which screen each is in not traced.
+
+`ShowTutorialWindow`, routine 517, is 0x547020: its number 0 asks for
+row 9 (`Start_Swoop_Race`), 1 for row 40 (`Return_To_Base`) and 2 for
+row 42 (`Movement_Keys`), as `nwscript.nss`'s `TUTORIAL_WINDOW_`
+constants name them; any other asks for none *(from the code)*.
+
+In the Endar Spire only `k_pend_pctut` calls it, with 2, from the
+`OnEnter` of `nulltrigger.utt` (tagged `NullTrigger`) when the one
+entering is the first player character *(confirmed)*. `end_m01aa`'s
+GIT places that trigger in the first room, at (22.33, 22.96), so the
+movement keys' window, 49121, comes as the player first walks into it.
+The party screen's, with its two messages, 47886 and 47887, comes as
+Trask joins.
+
 ### The window
 
 The window is the `confirm` layout's, a message box (0x61f4e0): its
@@ -71,12 +104,26 @@ The box is fitted to its message (0x61d960), from the layout's sizes:
   The same window shows the ability and skill screens' complaints, with
   OK, and the skills' question, with OK and Cancel
   ([chargen.md](chargen.md#skills)).
+- In play, `TutorialWindows` (`game/tutorial_windows.h`) shows a row
+  over the area by the same rules, its message box `MessageBox`
+  (`gui/message_box.h`), with the option from `swkotor.ini`. The party
+  selection screen asks for row 41 as it opens, and the world takes
+  `ShowTutorialWindow` by the numbers above and
+  `SetTutorialWindowsEnabled`; with that off, none asked for shows,
+  as what it holds back isn't traced *(guessed)*. A row asked for while
+  another is up waits until it closes *(guessed)*. The rows shown, and
+  the switch, go on from one module to the next with the party
+  ([party.md](party.md#in-reluva)). While one is up it takes every
+  event, and the area stands still *(guessed)*; its button, or Escape,
+  shows the next message or closes it. The render tool prints
+  `tutorial: row <row>, message <index>` while one is up.
 - **What's guessed:** the icon's box, 32 square, 8 from the panel's top
   and centred; the flag of the feat step taken as set; the message's
   lines drawn as the row's text says (centred), from the list's
   padding.
-- Not yet: the other 41 rows, with the screens and events they're for
-  (phases 7 and 10), and the field of rows shown kept for a game.
+- Not yet: the other rows, with the screens and events they're for
+  (phases 9 and 10); character creation's windows and play's are kept
+  apart, and the rows shown aren't kept in a saved game.
 
 ## Sources and checks
 
@@ -87,7 +134,15 @@ The box is fitted to its message (0x61d960), from the layout's sizes:
   too many, with one and two buttons and an icon; the game-files
   test's `menus` step makes a Custom Character through both windows and
   through the two steps again, with no window the second time; the
-  skill and feat steps drawn at 800 x 600.
+  skill and feat steps drawn at 800 x 600. `odyssey.unit.menus`'
+  "tutorial windows" case shows a small table's rows: one of two
+  messages and an icon through Continue and OK, one of none, each once,
+  none while one is up, and none with the option off;
+  `odyssey.unit.scripts`' "world tutorial windows" case runs
+  `ShowTutorialWindow` with 2 and 7 and `SetTutorialWindowsEnabled`.
+  `reluva-tool odyssey mainmenu ... key run:k_pend_traskdl29@end_trask
+  ms:300`, at 800 by 600, draws the party screen's window over it, and
+  `click:398,384` its second message.
 
 ## Open questions
 

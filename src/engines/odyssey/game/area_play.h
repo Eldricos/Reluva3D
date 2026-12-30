@@ -10,6 +10,7 @@
 #include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_sounds.h"
 #include "engines/odyssey/game/container_screen.h"
+#include "engines/odyssey/game/tutorial_windows.h"
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/party_screen.h"
 #include "engines/odyssey/render/area.h"
@@ -131,10 +132,14 @@ public:
     bool useTagged(const std::string &tag);
     /** The party's items, as the world keeps them. */
     const std::vector<std::string> &inventory() const;
+    /** The Tutorial Popups option, for the next open(). */
+    void setTutorialPopups(bool on) { _tutorialPopups = on; }
+    /** The tutorial windows; nullptr with no painter. */
+    const TutorialWindows *tutorials() const { return _tutorials.get(); }
     /** The container's screen while one is open; nullptr otherwise. */
     const ContainerScreen *containerScreen() const { return _container.get(); }
     /** What the module leaves for the next: its globals, NPCs available and party; none with no world. */
-    std::optional<World::Kept> kept() const { return _world ? std::optional(_world->kept()) : std::nullopt; }
+    std::optional<World::Kept> kept() const;
     /** What the last module left, for the next open() to take; close() keeps it. */
     void carry(World::Kept kept) { _carried = std::move(kept); }
     /** The module's objects as its scripts see them; nullptr if they didn't load. */
@@ -160,6 +165,7 @@ private:
     void use(int placeable);
     ContainerItem itemRow(const std::string &resref) const;
     void closeContainer(bool take);
+    void showTutorials();
     void follow(float seconds);
     void removeDestroyed();
 
@@ -212,6 +218,10 @@ private:
     std::optional<AreaMap> _map;
     std::optional<World::Kept> _carried;
     std::unique_ptr<ContainerScreen> _container;
+    std::unique_ptr<TutorialWindows> _tutorials;
+    std::vector<int> _tutorialsWaiting; // rows asked for while another was up
+    bool _tutorialPopups = true;
+    std::vector<bool> _tutorialsShown; // as the last module left them, until the windows open
     ObjectId _containerId = kInvalidObject;
     void playAt(const std::string &sound, const std::array<float, 3> &at);
 };

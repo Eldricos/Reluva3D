@@ -3,7 +3,10 @@
 
 #include "engines/odyssey/gui/message_box.h"
 
+#include "engines/odyssey/gui/painter.h"
+
 #include <algorithm>
+#include <tuple>
 
 namespace reluva::odyssey {
 
@@ -68,6 +71,112 @@ Error placeMessageBox(const GUILayout &confirm, bool twoButtons, bool icon, int 
     if (icon)
         out.icon = {out.panel.width / 2 - kIconSide / 2, kIconTop, kIconSide, kIconSide};
     return Error::success();
+}
+
+void MessageBox::setUp(const GUILayout &confirm, GUIPainter &painter, int width, int height) {
+    _confirm = &confirm;
+    _painter = &painter;
+    _width = width;
+    _height = height;
+}
+
+void MessageBox::show(std::string text, std::string ok, std::string cancel, std::string icon) {
+    _text = std::move(text);
+    _ok = std::move(ok);
+    _cancel = std::move(cancel);
+    _icon = std::move(icon);
+    _hovered.clear();
+    _pressed.clear();
+    _shown = true;
+}
+
+std::optional<MessageBoxPlaces> MessageBox::places() const {
+    if (!_shown || !_confirm || !_painter)
+        return std::nullopt;
+    const GUIControl *message = _confirm->find("lb_message");
+    if (!message || message->protoItem.empty() || !message->protoItem[0].text)
+        return std::nullopt;
+    const std::string &font = message->protoItem[0].text->font;
+    MessageBoxPlaces out;
+    if (placeMessageBox(
+            *_confirm, !_cancel.empty(), !_icon.empty(), _painter->lineHeight(font),
+            [&](int width) { return _painter->lineCount(font, _text, width); }, out))
+        return std::nullopt;
+    // Moved as the layout's own panel is (0x61d960 keeps its centre).
+    const GUIExtent given = _confirm->panel().extent;
+    const GUIExtent at = placePanel(given, GUIPlacement::kCentred640, _width, _height);
+    out.panel.left += at.left - given.left;
+    out.panel.top += at.top - given.top;
+    return out;
+}
+
+std::string MessageBox::buttonAt(int x, int y) const {
+    const std::optional<MessageBoxPlaces> p = places();
+    if (!p)
+        return {};
+    const auto on = [&](const GUIExtent &b) {
+        return x >= p->panel.left + b.left && x < p->panel.left + b.left + b.width && y >= p->panel.top + b.top &&
+               y < p->panel.top + b.top + b.height;
+    };
+    if (on(p->ok))
+        return "btn_ok";
+    if (!_cancel.empty() && on(p->cancel))
+        return "btn_cancel";
+    return {};
+}
+
+MessageBox::Answer MessageBox::event(const Event &ev) {
+    if (!_shown)
+        return Answer::kNone;
+    if (ev.type == EventType::kMouseMove) {
+        _hovered = buttonAt(ev.mouseX, ev.mouseY);
+    } else if (ev.type == EventType::kMouseDown) {
+        _pressed = buttonAt(ev.mouseX, ev.mouseY);
+    } else if (ev.type == EventType::kMouseUp) {
+        const std::string at = buttonAt(ev.mouseX, ev.mouseY);
+        const bool same = !at.empty() && at == _pressed;
+        _pressed.clear();
+        if (same)
+            return at == "btn_ok" ? Answer::kOK : Answer::kCancel;
+    } else if (ev.type == EventType::kKeyDown && !ev.repeat && ev.key == key::kEscape) {
+        return Answer::kCancel;
+    }
+    return Answer::kNone;
+}
+
+void MessageBox::draw(Surface &overlay) const {
+    const std::optional<MessageBoxPlaces> p = places();
+    if (!p)
+        return;
+    GUIControl panel = _confirm->panel();
+    panel.extent = p->panel;
+    _painter->drawControl(overlay, panel, 0, 0, {});
+    const GUIControl &message = *_confirm->find("lb_message");
+    const GUIText &style = *message.protoItem[0].text;
+    const int x = p->panel.left;
+    const int y = p->panel.top;
+    _painter->drawText(overlay, style.font, _text,
+                       {x + p->message.left + message.padding, y + p->message.top + message.padding, p->textWidth,
+                        p->message.height - 2 * message.padding},
+                       style.alignment, style.color.value_or(std::array<float, 3>{1, 1, 1}), 1.0f, true);
+    for (const auto &[tag, label, place] :
+         {std::tuple{"btn_ok", &_ok, p->ok}, std::tuple{"btn_cancel", &_cancel, p->cancel}}) {
+        const GUIControl *c = _confirm->find(tag);
+        if (!c || label->empty())
+            continue;
+        GUIControl button = *c;
+        button.extent = place;
+        GUIControlState st;
+        st.highlighted = _hovered == tag;
+        st.text = *label;
+        _painter->drawControl(overlay, button, x, y, st);
+    }
+    if (!_icon.empty()) {
+        const GUIPicture &icon = _painter->pictures().get(_icon);
+        if (icon.read)
+            drawPicture(overlay, icon, 0, 0, 1, 1, x + p->icon.left, y + p->icon.top, p->icon.width, p->icon.height,
+                        {1, 1, 1}, 1.0f);
+    }
 }
 
 } // namespace reluva::odyssey

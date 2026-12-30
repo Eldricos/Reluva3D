@@ -51,6 +51,9 @@ struct QueuedAction {
     std::optional<ScriptSituation> code; ///< ActionDoCommand's.
 };
 
+/** tutorial.2da's row for ShowTutorialWindow's number, by 0x547020; -1 for one it has none for. */
+int tutorialRowOf(int window);
+
 /** An object as scripts see it. */
 struct GameObject {
     WorldObject info;
@@ -94,6 +97,10 @@ public:
     };
     /** The party selection asked for since the last call; none if none was. */
     std::optional<PartySelection> takePartySelection();
+    /** The tutorial.2da rows ShowTutorialWindow asked for since this was last called, in order. */
+    std::vector<int> takeTutorials();
+    /** SetTutorialWindowsEnabled's: false holds every tutorial window back. */
+    bool tutorialsEnabled() const { return _tutorialsEnabled; }
     /** Whether a script has made NPC `npc` one that can join. */
     bool available(int npc) const;
     /**
@@ -125,6 +132,8 @@ public:
         std::array<std::shared_ptr<const GFF>, kNPCs> templates; ///< Each one's UTC, read as they were made available
         std::vector<int> party;                                  ///< NPC numbers, in the order they joined
         std::vector<std::string> inventory;                      ///< The party's items, as inventory() gives them
+        std::vector<bool> tutorialsShown; ///< By tutorial.2da's row, which have shown; the area's to fill
+        bool tutorialsEnabled = true;
     };
     /** The party's items, each an item's resref, in the order they were had. */
     const std::vector<std::string> &inventory() const { return _inventory; }
@@ -251,6 +260,8 @@ private:
     std::array<std::string, kNPCs> _available;                // each NPC's template; empty if not available
     std::vector<std::pair<int, ObjectId>> _party;             // besides the player
     std::optional<PartySelection> _partySelection;
+    std::vector<int> _tutorials;
+    bool _tutorialsEnabled = true;
 };
 
 } // namespace reluva::odyssey

@@ -19,6 +19,19 @@
 
 namespace reluva::odyssey {
 
+int tutorialRowOf(int window) {
+    switch (window) {
+    case 0:
+        return 9; // Start_Swoop_Race
+    case 1:
+        return 40; // Return_To_Base
+    case 2:
+        return 42; // Movement_Keys
+    default:
+        return -1;
+    }
+}
+
 namespace {
 
 constexpr float kPi = 3.14159265f;
@@ -303,6 +316,12 @@ struct Routines {
     static void removeAvailable(World &w, ScriptCall &c) { c.returnInt(w.removeAvailable(c.intArgument(0))); }
     // Only the player leads (guessed until a member can be played).
     static void setPartyLeader(World &, ScriptCall &c) { c.returnInt(c.intArgument(0) == -1); }
+    // Its number as a row of tutorial.2da (0x547020); one with none asks for nothing.
+    static void showTutorialWindow(World &w, ScriptCall &c) {
+        if (const int row = tutorialRowOf(c.intArgument(0)); row >= 0)
+            w._tutorials.push_back(row);
+    }
+    static void setTutorialWindowsEnabled(World &w, ScriptCall &c) { w._tutorialsEnabled = c.intArgument(0) != 0; }
     static void showPartySelection(World &w, ScriptCall &c) {
         w._partySelection = World::PartySelection{c.stringArgument(0), {c.intArgument(1), c.intArgument(2)}};
     }
@@ -559,6 +578,8 @@ struct Routines {
         {"AddPartyMember", addPartyMember},
         {"RemovePartyMember", removePartyMember},
         {"RemoveAvailableNPC", removeAvailable},
+        {"ShowTutorialWindow", showTutorialWindow},
+        {"SetTutorialWindowsEnabled", setTutorialWindowsEnabled},
         {"SetPartyLeader", setPartyLeader},
         {"ShowPartySelectionGUI", showPartySelection},
         {"DestroyObject", destroyObject},

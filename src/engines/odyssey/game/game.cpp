@@ -208,6 +208,7 @@ Error runMainMenu(Session &s, GUIPictures &pictures) {
                     inLoading = false;
                     play.setMixer(s.mixer);
                     play.setPainter(&painter);
+                    play.setTutorialPopups(kotor::GameOptions(s.ini).get("tutorial_popups") != 0);
                     if (Error err =
                             play.open(s.resources, s.talking ? &s.talk : nullptr, *s.renderer, module, s.window.width,
                                       s.window.height, kotor::controlKeys(s.ini),

@@ -359,7 +359,8 @@ area to begin with.
    ([interface.md](systems/interface.md)); the party and globals kept
    from one module to the next ([party.md](systems/party.md)); the
    footlocker used, its items listed with their icons and taken
-   ([items.md](systems/items.md)).
+   ([items.md](systems/items.md)); the tutorial windows asked for in
+   play ([tutorials.md](systems/tutorials.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions
    and actions, voices, lip-sync, the cameras and animations, the
    computers' screen for conversations marked as a computer's, the

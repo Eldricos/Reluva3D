@@ -14,6 +14,7 @@
 #include "engines/odyssey/game/main_interface.h"
 #include "engines/odyssey/game/main_menu.h"
 #include "engines/odyssey/game/party_screen.h"
+#include "engines/odyssey/game/tutorial_windows.h"
 #include "engines/odyssey/gui/message_box.h"
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/controls.h"
@@ -679,6 +680,57 @@ void testContainer(const std::filesystem::path &tmp) {
     screen.draw(overlay);
 }
 
+// Three rows: one of two messages with an icon, one of none, one of one.
+void testTutorialWindows(const std::filesystem::path &tmp) {
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    writeFile(tmp / "Override" / "tutorial.2da", text("2DA V2.0\n\nlabel message0 message1 icon\n"
+                                                      "0 Two 100 101 lbl_icn\n1 None **** **** ****\n"
+                                                      "2 One 102 **** ****\n"));
+    std::vector<uint8_t> bytes;
+    CHECK(!makeConfirm("font").write(bytes));
+    writeFile(tmp / "Override" / "confirm.gui", bytes);
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+    GUIPictures pictures(resources);
+    GUIPainter painter(pictures, nullptr);
+    TutorialWindows windows;
+    if (!(!windows.open(resources, painter, 640, 480))) {
+        CHECK(!windows.open(resources, painter, 640, 480));
+        return;
+    }
+    // A row with no message, or past the table, shows nothing.
+    CHECK(!windows.show(1) && !windows.show(3) && !windows.show(-1) && !windows.isOpen());
+    CHECK(windows.show(0) && windows.row() == 0 && windows.message() == 0);
+    // None other while one is up.
+    CHECK(!windows.show(2));
+    Event esc;
+    esc.type = EventType::kKeyDown;
+    esc.key = key::kEscape;
+    windows.event(esc);
+    CHECK(windows.isOpen() && windows.message() == 1);
+    Surface overlay;
+    overlay.create(640, 480, PixelFormat::kRGBA32);
+    windows.draw(overlay);
+    windows.event(esc);
+    CHECK(!windows.isOpen());
+    // Each once; kept as shown for the next module.
+    CHECK(!windows.show(0) && windows.shownRows()[0] && !windows.shownRows()[2]);
+    TutorialWindows next;
+    CHECK(!next.open(resources, painter, 640, 480));
+    next.setShownRows(windows.shownRows());
+    CHECK(!next.show(0) && next.show(2));
+    // With the option off, none shows.
+    TutorialWindows off;
+    CHECK(!off.open(resources, painter, 640, 480));
+    off.setPopups(false);
+    CHECK(!off.show(2));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.menus",
@@ -693,4 +745,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"party selection", testParty},
                                             {"main interface", testInterface},
                                             {"container", testContainer},
+                                            {"tutorial windows", testTutorialWindows},
                                         });

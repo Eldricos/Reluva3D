@@ -75,6 +75,7 @@ void World::load(const ModuleObjects &objects) {
     // The members are objects of the module's; restore() makes them again.
     _party.clear();
     _partySelection.reset();
+    _tutorials.clear();
     for (const WorldObject &w : objects.objects()) {
         auto o = std::make_unique<GameObject>();
         o->info = w;
@@ -105,6 +106,12 @@ GameObject *World::find(ObjectId id) {
 std::optional<World::PartySelection> World::takePartySelection() {
     std::optional<PartySelection> out = std::move(_partySelection);
     _partySelection.reset();
+    return out;
+}
+
+std::vector<int> World::takeTutorials() {
+    std::vector<int> out = std::move(_tutorials);
+    _tutorials.clear();
     return out;
 }
 
@@ -160,6 +167,7 @@ World::Kept World::kept() const {
     k.available = _available;
     k.templates = _templates;
     k.inventory = _inventory;
+    k.tutorialsEnabled = _tutorialsEnabled;
     for (const auto &[npc, id] : _party)
         k.party.push_back(npc);
     return k;
@@ -171,6 +179,7 @@ void World::restore(const Kept &kept) {
     _available = kept.available;
     _templates = kept.templates;
     _inventory = kept.inventory;
+    _tutorialsEnabled = kept.tutorialsEnabled;
     for (const int npc : kept.party)
         addPartyMember(npc);
 }

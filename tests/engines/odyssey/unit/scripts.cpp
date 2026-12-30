@@ -796,6 +796,34 @@ void testContainer() {
     CHECK(next.inventory().size() == 2);
 }
 
+// ShowTutorialWindow's numbers as tutorial.2da's rows, and the switch.
+void testTutorialRoutines() {
+    CHECK(tutorialRowOf(0) == 9 && tutorialRowOf(1) == 40 && tutorialRowOf(2) == 42 && tutorialRowOf(3) == -1);
+    NWScript routines;
+    CHECK(!routines.parse("void SetTutorialWindowsEnabled(int bEnabled);\n"
+                          "void ShowTutorialWindow(int nWindow);\n"));
+    Code c;
+    constInt(c, 2);
+    action(c, 1, 1);
+    constInt(c, 7);
+    action(c, 1, 1);
+    constInt(c, 0);
+    action(c, 0, 1);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+    world.load(objects);
+    const ObjectId player = world.addPlayer({0, 0, 0}, {1, 0, 0});
+    CHECK(world.tutorialsEnabled() && world.runScript("tut", player));
+    CHECK(world.takeTutorials() == std::vector<int>({42}) && world.takeTutorials().empty());
+    CHECK(!world.tutorialsEnabled() && !world.kept().tutorialsEnabled);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -814,4 +842,5 @@ static const reluva::test::Suite
                {"world triggers", [](const std::filesystem::path &) { testTriggers(); }},
                {"world party", [](const std::filesystem::path &) { testParty(); }},
                {"world containers", [](const std::filesystem::path &) { testContainer(); }},
+               {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
            });

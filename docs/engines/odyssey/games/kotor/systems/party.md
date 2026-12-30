@@ -89,6 +89,8 @@ time. You must accept the required party configuration." (42405), by
   `SetPartyLeader` succeeds only for `NPC_PLAYER`, as only the player
   can be played *(guessed)*. `DestroyObject` takes the object out at
   once, the delay and fade not taken *(guessed)*.
+- The screen shows `tutorial.2da`'s row 41 over it as it opens, the
+  first time ([tutorials.md](tutorials.md#who-asks-for-one)).
 - `ShowPartySelectionGUI` opens the screen over the area, which stands
   still behind it *(guessed)*, with the members in the party and those
   forced in. Its rules are the program's, above. A click shows a
@@ -134,8 +136,9 @@ time. You must accept the required party configuration." (42405), by
   him as a follower. `odyssey.unit.scripts`' "world party" case
   runs a script calling the three routines as Trask's does, then makes
   him a member; `reluva-tool odyssey mainmenu ... key
-  run:k_pend_traskdl29@end_trask ms:300 click:400,484 click:398,340
-  open:end_door01 hold:w:1500`, at 800 by 600, draws
+  run:k_pend_traskdl29@end_trask ms:300 click:398,384 click:398,384
+  click:400,484 click:398,340 open:end_door01 hold:w:1500`, at 800 by
+  600, past the screen's tutorial window, draws
   Trask following the player through the bunk room's door, and the
   placed Trask gone from beyond it. The same with `open:end_door10`
   takes him on to `end_m01ab`, where `k_pend_modab` takes him out; the

@@ -37,6 +37,7 @@ constexpr float kRadiansPerDegree = 3.14159265f / 180;
 // camera's +0x6c at 0x6324ee, isn't traced).
 constexpr float kPivotHeight = 1.0f;
 constexpr uint32_t kLevelString = 32154; // dialog.tlk's "Level", by 0x6b9b13
+constexpr int kPartyTutorial = 41;       // tutorial.2da's Party_Selection
 
 float number(const std::string &text, float otherwise) {
     float f = 0;
@@ -129,7 +130,16 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
             log::warning("the main interface can't be shown: %s", err.message.c_str());
         else
             _interface = std::move(ui);
+        auto tutorials = std::make_unique<TutorialWindows>();
+        if (Error err = tutorials->open(resources, *_painter, width, height)) {
+            log::warning("No tutorial windows: %s", err.message.c_str());
+        } else {
+            tutorials->setPopups(_tutorialPopups);
+            tutorials->setShownRows(std::move(_tutorialsShown));
+            _tutorials = std::move(tutorials);
+        }
     }
+    _tutorialsShown.clear();
     return Error::success();
 }
 
@@ -185,6 +195,7 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
                 _creatureIds.emplace_back(o->info.id, c.placed);
     _world->setBlueprints(readGFF);
     if (_carried) {
+        _tutorialsShown = _carried->tutorialsShown;
         _world->restore(*_carried);
         _carried.reset();
     }
@@ -219,6 +230,9 @@ void AreaPlay::takeParty() {
                 log::warning("the party selection can't be shown: %s", err.message.c_str());
             } else {
                 _partyScreen = std::move(screen);
+                // Its tutorial, as the screen opens (0x6b95e4).
+                _tutorialsWaiting.push_back(kPartyTutorial);
+                showTutorials();
                 _partyExit = pick->exitScript;
                 return;
             }
@@ -437,6 +451,8 @@ void AreaPlay::close() {
     _partyScreen.reset();
     _container.reset();
     _containerId = kInvalidObject;
+    _tutorials.reset();
+    _tutorialsWaiting.clear();
     _partyExit.clear();
     _followers.clear();
     _creatureIds.clear();
@@ -461,6 +477,11 @@ bool AreaPlay::held(const char *action) const {
 }
 
 void AreaPlay::event(const Event &ev) {
+    if (_tutorials && _tutorials->isOpen()) {
+        _tutorials->event(ev);
+        showTutorials();
+        return;
+    }
     if (_container) {
         if (const ContainerResult r = _container->event(ev); r != ContainerResult::kOpen)
             closeContainer(r == ContainerResult::kTake);
@@ -490,8 +511,9 @@ void AreaPlay::event(const Event &ev) {
 void AreaPlay::update(float seconds) {
     if (!_area)
         return;
-    // The area stands still behind the party selection and a container (guessed).
-    if (_partyScreen || _container)
+    // The area stands still behind the party selection, a container and a
+    // tutorial window (guessed).
+    if (_partyScreen || _container || (_tutorials && _tutorials->isOpen()))
         return;
     _time += seconds;
     walk(seconds);
@@ -500,6 +522,10 @@ void AreaPlay::update(float seconds) {
         _world->moveTo(_world->player(), _feet);
         _world->advance(seconds);
         takeParty();
+        for (const int row : _world->takeTutorials())
+            if (_world->tutorialsEnabled())
+                _tutorialsWaiting.push_back(row);
+        showTutorials();
         removeDestroyed();
     }
     follow(seconds);
@@ -683,6 +709,31 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         _partyScreen->draw(overlay);
     if (_container)
         _container->draw(overlay);
+    if (_tutorials && _tutorials->isOpen())
+        _tutorials->draw(overlay);
+}
+
+std::optional<World::Kept> AreaPlay::kept() const {
+    if (!_world)
+        return std::nullopt;
+    World::Kept k = _world->kept();
+    if (_tutorials)
+        k.tutorialsShown = _tutorials->shownRows();
+    return k;
+}
+
+// The first waiting that will show, once none is up (inferred: 0x627c50
+// gives way to one already up, which isn't traced).
+void AreaPlay::showTutorials() {
+    if (!_tutorials) {
+        _tutorialsWaiting.clear();
+        return;
+    }
+    while (!_tutorials->isOpen() && !_tutorialsWaiting.empty()) {
+        const int row = _tutorialsWaiting.front();
+        _tutorialsWaiting.erase(_tutorialsWaiting.begin());
+        _tutorials->show(row);
+    }
 }
 
 // The world's placeable at the area's one's place, as doors are matched (inferred).
