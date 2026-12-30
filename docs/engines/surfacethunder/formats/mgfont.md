@@ -47,7 +47,10 @@ The palette follows the block when the sprite's flags have 0x200
 `Impact5Reg`, `Stencil16Reg` and `Stencil24Reg` start without the 8
 bytes from 0x04, and so without the mark: their fields are 8 bytes
 earlier than above (the count at 0x10, the table at 0x14). The loader
-would refuse them, and the program names none of them.
+would refuse them, and the program names none of them. In the game-files test's `classic`, `software` and `arcade` steps,
+run with the run command's `-lookups`, which prints each name the
+program asks its archives for, the program never asked for any
+of them; it asked for 22 of the 28 others.
 
 ## Behaviour
 
@@ -78,4 +81,3 @@ reluva-tool surfacethunder page <install> fonts <out.png>
 ## Open questions
 
 - What 0x08 to 0x13 are.
-- Whether the older fonts are read anywhere.

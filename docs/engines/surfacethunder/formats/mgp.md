@@ -113,8 +113,9 @@ The program doesn't read them *(inferred)*:
 - The Classic boards' name, `equator45` (0x480cb0), is made into `.geo`
   and `.mgTileS` names (0x43f900), never an `.m2d` one.
 
-As with the `.mgTile` files beside them, this wasn't checked by
-watching the archive lookup while the game runs.
+In the game-files test's `classic`, `software` and `arcade` steps,
+run with the run command's `-lookups`, which prints each name the
+program asks its archives for, the program never asked for an `.m2d`.
 
 ## In Reluva
 

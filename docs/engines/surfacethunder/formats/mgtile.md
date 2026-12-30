@@ -20,6 +20,12 @@ never to read them *(inferred)*:
 - No code checks the files' mark, 0xff4321dd, in any form, as the
   `.geo` loader checks its own (0x440001).
 
+In the game-files test's `classic`, `software` and `arcade` steps,
+run with the run command's `-lookups`, which prints each name the
+program asks its archives for, the program never asked for a `.mgTile`,
+`.mgTileS` or `.mgTileH` file: the boards it loaded were `ClassicHW.geo`,
+`ClassicSW.geo` and the missions' own grids ([geo.md](geo.md)).
+
 They look like files left over from the game's making, in a form the
 released program no longer reads, as the `.m2d` files are
 ([mgp.md](mgp.md#the-m2d-files)).
@@ -56,5 +62,4 @@ takes the files out of the archive ([mgf.md](mgf.md#in-reluva)).
 
 ## Open questions
 
-- Whether the game ever reads these files, as seen while it runs.
 - What the header's numbers and the data hold.
