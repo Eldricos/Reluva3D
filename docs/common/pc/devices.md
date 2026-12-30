@@ -94,7 +94,11 @@ call; a slice's length there is a guess, a 100 MHz processor's
 (`Board::Settings::speedLimit`) a slice is the limit's instructions
 for its time, and a processor that runs them before the host's clock
 has got there waits, as a halted one does, so it runs no more than the
-limit a second, and fewer when the host's sleep runs over. `resume` (the board's
+limit a second. A sleep that runs over (macOS's often do, by
+milliseconds: a 1 MHz processor ran fewer than half its instructions in
+CI's macOS tests) leaves its time's instructions owed, and the next
+slices run them, a twentieth of a second's at most, so a stall doesn't
+come back as a burst *(from the code)*. `resume` (the board's
 too) starts it again from now, for a host that stopped running the
 machine a while (a window being moved, a dialog asking to quit): the
 time away isn't the program's, so it doesn't run to catch it up.

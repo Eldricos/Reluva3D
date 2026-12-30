@@ -64,9 +64,12 @@ public:
     static bool flagsOps();
     /**
      * Whether SSE's arithmetic can be made (SimdOp::kXmmArith): the host's
-     * MXCSR has DAZ, which the Pentium 4's has.
+     * MXCSR has DAZ, which the Pentium 4's has, and the process isn't
+     * translated, where switching MXCSR around it was the slower.
      */
     static bool simdArithmetic();
+    /** Whether this process runs translated, under Rosetta 2 on Apple's processors. */
+    static bool translated();
 
     /** Where the Cpu keeps what the code reads and writes. */
     static constexpr uint32_t kWriting = 0x100;

@@ -172,7 +172,11 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
         }
         _running = true;
         _runEndsAt = to;
-        const Error e = _cpu->run(_pace.instructionsFor(to - now), end);
+        // A twentieth of a second's at most, so a stall doesn't come back
+        // as a burst.
+        const uint64_t owed = _pace.limit() ? std::min(_owed, kClockRate / 20) : 0;
+        _owed -= owed;
+        const Error e = _cpu->run(_pace.instructionsFor(to - now + owed), end);
         _running = false;
         catchUp();
         if (e)
@@ -192,6 +196,10 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
                 if (until > scheduler.now())
                     std::this_thread::sleep_until(_pace.wallTimeIn(until - scheduler.now()));
                 catchUp();
+                // A sleep that ran over (macOS's often do, by milliseconds)
+                // took time the instructions must still have.
+                if (scheduler.now() > until)
+                    _owed = std::min(_owed + (scheduler.now() - until), kClockRate / 20);
             }
         }
     }

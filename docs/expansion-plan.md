@@ -665,7 +665,11 @@ floating-point results. E34: the x86-64 JIT on macOS, and a measurement under Ro
 Macs and Intel builds, its frame given to macOS's unwinder by its FDE
 and its buffer asked for with `MAP_JIT` first; `reluva-tool x86-bench`
 to compare machines; CI's macOS job builds for x86-64 too, and runs the
-tests and the benchmark under Rosetta 2. E35: an AArch64 JIT (XL). E35
+tests and the benchmark under Rosetta 2. On its Apple M1 the made code
+ran integer loops 4.08 times as fast as the loop under Rosetta (3.43
+on ARM64), but SIMD 0.06, so SSE's arithmetic calls its handlers in a
+translated process. The macOS tests' Winsock failures (a refused
+connection, a stream's readiness) wait. E35: an AArch64 JIT (XL). E35
 done ([jit.md](common/x86/jit.md#on-aarch64)): the dispatch, links,
 returns and faults in A64, with the moves, the ALU (its x86 flags
 worked out from the operands), IMUL, SETcc and the jumps made, every

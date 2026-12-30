@@ -239,7 +239,24 @@ the loop, the calls 4.0, x87 1.7 and SIMD 1.1 *(seen, not traced)*.
 CI's macOS job (by hand, with `macos` set) builds for ARM64, which runs
 the AArch64 back end, and for x86-64 (`CMAKE_OSX_ARCHITECTURES=x86_64`),
 whose tests and made code run under Rosetta 2, and runs `x86-bench` in
-both.
+both. On its Apple M1 (a virtual machine) the made code ran these times
+as fast as the loop *(seen, not traced)*:
+
+| Loop | ARM64 | x86-64 under Rosetta 2 |
+|---|---|---|
+| integer | 3.43 | 4.08 |
+| calls | 3.03 | 3.64 |
+| x87 | 0.98 | 2.07 |
+| SIMD | 1.12 | 0.06 |
+
+Under Rosetta the SIMD loop's made code, its MXCSR put to the guest's
+modes and back around each run of arithmetic, took 18 times the loop's
+time; that writing MXCSR is what's slow there is *(inferred)*. So
+`Jit::simdArithmetic` is false in a translated process
+(`Jit::translated`: the `sysctl.proc_translated` that Apple's "About
+the Rosetta translation environment" names) *(published)*, and SSE's
+arithmetic calls its handlers there, as on AArch64; `x86-bench` says
+which it does.
 
 ### On AArch64
 

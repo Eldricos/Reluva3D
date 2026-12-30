@@ -24,6 +24,7 @@
 #define RELUVA_JIT_SYSV 1
 #if defined(__APPLE__)
 #define RELUVA_JIT_MACOS 1
+#include <sys/sysctl.h>
 #endif
 #include <cpuid.h>
 #include <sys/mman.h>
@@ -198,7 +199,24 @@ bool Jit::flagsOps() {
 #endif
 }
 
+bool Jit::translated() {
+#if defined(RELUVA_JIT_MACOS)
+    // Apple's "About the Rosetta translation environment": 1 translated, 0
+    // native; without the name (an older macOS), native.
+    int value = 0;
+    size_t size = sizeof(value);
+    return sysctlbyname("sysctl.proc_translated", &value, &size, nullptr, 0) == 0 && value == 1;
+#else
+    return false;
+#endif
+}
+
 bool Jit::simdArithmetic() {
+    // Under Rosetta 2 the SIMD loop's made code, its MXCSR switched to the
+    // guest's modes and back around each run of arithmetic, took 18 times
+    // the loop's time (x86-bench on CI's Apple M1).
+    if (translated())
+        return false;
     // MXCSR_MASK, at 28 in FXSAVE's area; 0 there means the default,
     // without DAZ (SDM vol. 1, 11.6.6).
     alignas(16) uint8_t area[512] = {};

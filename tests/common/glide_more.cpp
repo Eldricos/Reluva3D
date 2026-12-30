@@ -620,6 +620,8 @@ void testVideoFilter() {
             }
         // Dithered, a 5-bit channel is a step (8 levels) off; filtered, a
         // 2x2 window holds the whole 2x2 matrix, and a quarter of the 4x4.
+        if (worstRaw < 4 || worst > (mode == kDither2x2 ? 1 : 2))
+            std::fprintf(stderr, "video filter, mode %d: dithered %d off, filtered %d\n", mode, worstRaw, worst);
         CHECK(worstRaw >= 4 && worst <= (mode == kDither2x2 ? 1 : 2));
     }
     // An edge, black to white, undithered: neither side is blurred into the other.

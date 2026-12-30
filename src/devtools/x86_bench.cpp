@@ -95,6 +95,9 @@ int cmdX86Bench(int argc, char **argv) {
         }
     }
     std::printf("JIT %s; the fastest of %d runs\n", x86::Jit::supported() ? "supported" : "not supported here", runs);
+    if (x86::Jit::supported())
+        std::printf("SSE arithmetic %s%s\n", x86::Jit::simdArithmetic() ? "made" : "by its handlers",
+                    x86::Jit::translated() ? "; translated by Rosetta 2" : "");
     std::printf("%-8s %14s %10s %10s %8s\n", "loop", "instructions", "loop ms", "JIT ms", "ratio");
     for (const Loop &loop : loops()) {
         uint64_t instructions = 0;

@@ -77,7 +77,10 @@ public:
     /** The machine's time, brought up to the processor's. */
     uint64_t now();
     /** At the wall clock, the host's time since the last run left out, as for a game that was paused. */
-    void resume() { _pace.resume(); }
+    void resume() {
+        _pace.resume();
+        _owed = 0;
+    }
     /**
      * Puts `chip` (not owned) on the bus at `base` (388h for an AdLib's):
      * `ports` of them, or 0 for its own, two for an OPL2 and four for an
@@ -116,6 +119,9 @@ private:
     std::unique_ptr<Processor> _cpu;
     bool _running = false;
     uint64_t _runEndsAt = 0; // the cycle the current run() slice was made to end at
+    // Under a limit, the cycles a sleep ran over: the processor still owes
+    // their instructions, which the next slices run.
+    uint64_t _owed = 0;
     std::vector<std::unique_ptr<OplPorts>> _opls;
 };
 

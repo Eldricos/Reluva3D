@@ -291,6 +291,10 @@ bool Jit::simdArithmetic() {
     return false;
 }
 
+bool Jit::translated() {
+    return false; // this is Arm's own code
+}
+
 bool Jit::supported() {
     return true;
 }
