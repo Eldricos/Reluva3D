@@ -3893,12 +3893,94 @@ round at once, as T43 was.
 51. **T51, acceptance with the real games**: each round seen on screen
     with the made-up packs in each script, with shots; each engine's
     `content`, `translation` and `translation-play` steps, and every
-    game's steps rerun.
+    game's steps rerun. Done:
+    [T51](#t51-acceptance-with-the-real-games-2026-12-30).
 
 Not in this phase: words in pictures and films, and new recordings of
 spoken lines; right-to-left and two-byte scripts; Birth of the
 Federation and New Worlds; Yahtzee's flaky `battle-computer`, whose
 cause T44 found (it can come in any round that touches Yahtzee).
+
+#### T51: acceptance with the real games (2026-12-30)
+
+**The reruns.** Every engine's `content`, `translation` and
+`translation-play` steps (52) were run with the build at the end of
+T50. 51 matched their records at once. LEGO Island's `content` opened 1
+of its files: the run was given the game's installed folder, not its
+import, which the record was made from; with the import it matches.
+SimAnt's two were run again after this round's patch (below), and
+`translation-play`'s record written again with it.
+
+Then the other 170 game-files steps. 128 matched; 12 weren't run, as
+their media isn't here (New Worlds' eight, Elite Force's expansion,
+LEGO Island's `act2` and `act3`, which need saves, and Yahtzee's
+installer). The 30 others:
+
+- *Orient Express's and And Then There Were None's `import`*: the CD
+  folders, whose names are in the record, were named otherwise in the
+  run. Named as recorded, both match.
+- *18 whose records main's work had left behind*: a build of main
+  (`8ff2360a1`) gives each the same output byte for byte, so the
+  records are as stale on main. LEGO Island's five (`island`,
+  `turning`, `build`, `elevator`, `players`) differ only in the state
+  hash, and `players`' quit by 120 instructions, every frame and save
+  as recorded; Alpha Team's three (`start`, `mission-one`,
+  `mission-one-1024`) in their instruction counts and some frames;
+  Harbinger's `conversations` plays 832 menus where it played 903, as
+  main's merge (`cf4cc184d`) draws the tool's picks from
+  `random::below`, not `std::rand`, all 210 played and none stuck; and
+  Midtown Madness 2's `viewer`, Orient Express's `files` and `scripts`,
+  And Then There Were None's `scripts`, NFS III's `survey`, `formats`,
+  `host` and `host_glide`, and Mysteries of the Sith's `movies` in their
+  hashes alone. All 18 written again (`cd37db9d1`).
+- *Jedi Knight's and Mysteries of the Sith's `release`, and Yahtzee's
+  disc `import`*: this copy of each CD has its files and not its music
+  (0 audio tracks; none of Yahtzee's `track02.wav` to `track07.wav`).
+  Not checked; the records weren't changed.
+- *And Then There Were None's `route-search`, `route` and `endings`*:
+  the route on file isn't the record's, as T44 found; left for the
+  owner, as T44 did.
+- *NFS II SE's `survey`*: as main gives, but this copy has 1808 files
+  where the record counts 1809. Not written again.
+- *NFS II SE's `host`, `host_glide` and `drive`*: this branch's. Their
+  records are of 2026-11-27, before `91f93e663` made a program's
+  deletes and moves in its writable folder work as Windows does. The
+  game deletes `fedata\pc\config\config.dat` and
+  `gamedata\tmptrk\temp.mus` before writing them again; the deletes
+  used to fail and now succeed, which a bisect of the branch over the
+  `drive` step confirms. The files left are the same, but the runs
+  differ from there: two fewer `GetLastError` calls, another end state,
+  and the road driver's laps at 99502 and 152939 ms where they were at
+  98330 and 150299, still third of nine. Why that makes the laps slower
+  isn't traced. All three written again.
+
+**On screen with the made-up packs.** For each of this phase's four
+games, the made-up Central European, Cyrillic and Greek packs:
+
+- *Scooby-Doo! Jinx at the Sphinx*: the subtitles at 83 and 113
+  seconds into the game, each line drawn whole in the pack's letters.
+- *The Mystery of the Mummy*: the first two messages of level 1. In
+  Greek and Cyrillic with DejaVu Sans Mono as the pack's `font.ttf`,
+  every letter drawn. In Central European without one, the letters
+  built of parts drawn, but `ł` showed as `³` and `đ` as `ð`: a byte
+  with no letter kept the release's Latin-1 cell. It now gets the
+  release's box, as the check says (279 it can't draw), and the shot
+  again shows the box. The check also tells messages 13, 24 and 52
+  past the five-line frame in the made-up packs, which are longer than
+  the English.
+- *SimAnt*: the tutorial in the four packs (T50), and typed names in
+  Save As (below).
+- *The Crystal Key*: T48's shots covered each script.
+
+**SimAnt's typed names.** T50 had typed `zéq` into Save As and seen
+`Z_Q.ANT` saved. Typed in Cyrillic and Greek, `ж` saved `Z_Q.ANT` but
+`λ` saved `ZλQ.ANT`. The program's loop at `3:9b1a` makes each byte
+the C runtime's table doesn't call a letter or a digit a `_`, but
+sign-extends the byte first (`cbw`, `3:9b1c`), so a byte past `0x7F`
+reads the program's data before the table. With a pack, the program is
+written with a `nop` for the `cbw`, and every such byte is a `_`. The
+`translation-play` step now types `λ` with a Greek pack and expects
+`Z_Q.ANT` ([translation.md](../engines/simant/systems/translation.md)).
 
 #### T50: SimAnt (2026-12-30)
 
@@ -3923,7 +4005,7 @@ cause T44 found (it can come in any round that touches Yahtzee).
   drawn for each.
 - **Typed:** the file dialogs' name is typed in the pack's code page,
   but the program asks for a file with `_` for a letter past ASCII
-  (*seen, not traced*).
+  (traced in [T51](#t51-acceptance-with-the-real-games-2026-12-30)).
 - **Checked:** unit tests; the `translation` step exports a pack,
   checks it and the English; the `translation-play` step plays the
   tutorial and saves with a made-up pack and with the English, whose
