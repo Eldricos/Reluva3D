@@ -542,6 +542,68 @@ bindings aren't held, so W/A/S/D and +/- are the camera's.
 a script's lines, `cycle key down|up`, each key by its input.map name;
 tests/engines/stlegacy/data/runs/stl12-keys.txt is Reluva's, for STL12.
 
+The way from the keys into the craft's control is traced as far as the
+interface's commands: the pitch keys' `PitchControlAlive` makes the
+`DirectControlMode` mode (a `MovementMode`, 0x542580, `mode="direct"`
+in ui/controls.xml) active, which sends the command `setDirectControl`
+(0x4ce1d0, with its flag), and its deactivation `directControlChase`
+(0x4ce310); what the craft's control does with them (+0x43c) isn't, so
+the keys' flight stays Reluva's.
+
+#### The player's commands
+
+The interface's modes, made by class name (the factory at 0x4d9000 to
+0x4d99a0, from ui/controls.xml and the HUD's XML), send the game
+commands by name (`AI_COMMAND`, dispatched at 0x4cf490 from 0x548a44,
+an `object` the current target unless named, 0x4da250); each becomes a
+network order (`NetOrder.cpp`), sent by 0x4cd9c0 and carried out the
+same way in a single player's game. Traced in STL12's hosted run
+(**traced**, the pass and the object by the trace; the screen's places
+by the program's draws):
+
+- **F** (`DoTarget`) in the free targeting mode (`FreeTargeting`, a
+  `TargetingMode`, 0x547310) takes the object highlighted under the
+  crosshair (0x546710, the mode's +0x2a4): those the camera's matrix
+  ([0x790abc]+0x100) puts within the mode's reticle radius (+0x2a0) and
+  their own projected radius (0x547100 to 0x547305). With one, a
+  0.4-second timer (`CommandTimer`) starts: F let go before it ends
+  sends `freeTargetDefaultCommand`, held past it opens the context menu
+  (`ContextMode`, hud/context_menu.xml), which F's release closes. With
+  none, `moveInDirection` the camera's way.
+- `freeTargetDefaultCommand` (0x4cf120), for an object that isn't an
+  enemy's craft: an order of type 5 to a point by it, the object's place
+  moved towards the player's craft by both their radii (0x485d00's
+  +0xc, through 0x4055f0), given to the player's group ([0x799a20]'s
+  +0x1d8, 0x51a5ca); for others an order to the object itself
+  (0x4cf2b9). STL12's Enterprise flew straight to the planet it was
+  given and stopped about 2,260 from its middle (**inferred**: the
+  branch a planet takes isn't traced).
+- The context menu's **Scan**, offered for an object that isn't a
+  player's craft within 3,000, sends `doUse` with its type's name
+  (0x4cee50), looked up in the table at 0x72fa84 (0x404da0): Hail 0,
+  Scan 1, Board 2 and three more. 0x4ce3f0 makes the order
+  (`NETORDER_USETARGET`, 0x5b5010: +8 the player's craft, +0xc the
+  object, +0x10 the type) while the player's craft (0x4da200) is live
+  and the object named; carried out (0x5b6e70), with the craft a live
+  craft and the object live, the object records the use (0x48a270):
+  once, its record's flag set, the craft (+0x1f0) and its team (+0x1f4)
+  kept, and +0x1ec [0x737a64] (1.5) or 0 by +0x1f8. That record is what
+  STL12 waits on (`+0x604(planet, 1)`); the mission's +0x610 and +0x614
+  (0x40d200, 0x40d240) set +0x1f8 and make a use themselves, and
+  0x48a754 makes one of type 3. STL12's scan was seen by the pass after
+  the click.
+- **Q** (`throttle_warp`, `WarpKey`) warps (`MODE_WARP` of the free
+  targeting mode): STL12's Enterprise, under its order to the
+  iceteroid, warped to within 3,500 of it.
+- The pointer's moves turn the camera, about 6.1 of the interface's
+  1600×1200 pixels a degree across and 7 up and down (**measured** by
+  where F then sent the ship; the camera's mode, 0x52cc70, isn't traced).
+
+Natively, the use and its record are the program's (`Game::use`, and
+`+0x604` to `+0x60c` [above](#answered-so-far)); the camera, the
+highlighting, the context menu and the orders to a point are not made
+yet, so the native game can't yet be played by these keys.
+
 #### Placing
 
 | Slot | Method | What |
@@ -709,7 +771,7 @@ also seen to give the same as the program in the comparison.
 | `+0x370` | 0x4090e0 | an object removed, through its class's +0x10; deleted by the cycle's world's part ([Destroyed and gone](#destroyed-and-gone)) | traced: every removal of STL12's opening, each gone from the objects at the program's pass |
 | `+0x3f4` | 0x409c80 | (id, flag): a live craft's +0x1b6 | read |
 | `+0x490` | 0x409d70 | (id, flag): an object's +0x28, dead or not | traced |
-| `+0x604` | 0x40d130 | (id, n): the nth of a live object's 20-byte records at +0x1e8, its flag: each starts clear (0x48cca0), and 0x48a270 sets them, which nothing calls yet; so 0 | traced: 1,014 of 1,014 |
+| `+0x604`, `+0x608`, `+0x60c` | 0x40d130, 0x40d170, 0x40d1b0 | (id, type): whether a live object has had a use of that type made of it by the player's craft (the flag of its 20-byte record at +0x1e8+20×type), who made it (+0x1f0), or the record cleared (its flag, +0x1ec and +0x1f4 to 0, +0x1f0 to [0x6b8500], 0); 0 for an object not there or dead. The types are the interface's table at 0x72fa84: Hail, Scan, Board and three more. A use is recorded by 0x48a270 ([The player's commands](#the-players-commands)); the type isn't checked, so one past the six would read the next field, and isn't answered | traced: STL12's scan of the planet seen by `+0x604` the pass after it was made, and cleared by `+0x60c`; the native game's by hand (unit test) |
 | `+0x2b4`, `+0x2b8` | 0x408670, 0x408610 | a craft's order to an object or along a path ([Orders](#orders)) | traced: no answer; the shuttle's flight within 0.5 of the program's distance through pass 354 on 1.0 |
 | `+0x3a0`, `+0x3a4` | 0x40c310, 0x409050 | an object put at a path's point ([Placing](#placing)) | traced (no answer); the place seen in the hosted run |
 | `+0x3b8`, `+0x3bc` | 0x40c620, 0x40c540 | an object turned to face an object or a path's first point | traced (no answer) |
@@ -723,7 +785,7 @@ also seen to give the same as the program in the comparison.
 | `+0x388` | 0x40c8a0 | a live craft moved to another team ([Teams](#teams)) | read |
 | `+0x3cc` | 0x40cd00 | a live craft's throttle (0x4847e0) | read |
 | `+0x658` | 0x40d320 | a bit of a live object's +0x10 set or cleared | read |
-| `+0x660` | 0x40b440 | the options' Tutorial: [0x7a3c00]+0x4c, set at 0x60aac2; there are no options yet, and a fresh install's is on (`Game::tutorial`) | traced: 1 in the hosted run |
+| `+0x660` | 0x40b440 | the options' Tutorial: [0x7a3c00]+0x4c, on in a fresh copy (0x5a4ea7, the options' defaults at 0x5a4e30), set by the game settings' Tutorial row (`SYSTEM_MESSAGE_BUTTON` "Tutorial", 0x60aa8d to 0x60aac2); there are no options yet: `Game::tutorial`, on unless `stlegacy play -tutorial off` | traced: 1 in a hosted run as installed, 0 once the row is turned off |
 
 As well:
 
@@ -928,11 +990,10 @@ time by the instruction clock (one frame a cycle, 100 ms for the first,
 at most 200: [The game cycle](#the-game-cycle)), 30 to 200 ms in STL12,
 and each release's frames take another number of instructions, so the
 passes are as many as the run reaches: the game-files test's run
-(`data/runs/stl12-trace.txt`) goes through STL12's opening to where the
-mission itself starts, 169 game seconds in, its objectives read
-(`+0x464`) and its first tracker set; then the game stops its passes
-([below](#stl12-in-the-trace)). That is 2,467 passes on 1.0, 2,085 on 1.1 and
-2,281 on 1.2. The native game takes each pass's seconds from the
+(`data/runs/stl12-trace.txt`) goes through STL12's opening, its
+objectives' screen, the scan and the flight to the ambush
+([below](#stl12-in-the-trace)): 4,141 passes on 1.0, 3,595 on 1.1 and
+3,818 on 1.2. The native game takes each pass's seconds from the
 trace, so timers run out at the same pass; with no trace, its cycle is
 the fixed 20 ms.
 
@@ -945,41 +1006,62 @@ program at the second pass and pass 202) and the speech's.
 
 #### STL12 in the trace
 
-Each release's first divergence is still its first speech, `+0x4a8`,
-which the program plays and the native game doesn't answer (slice 8's):
-pass 496 on **1.0** (2,284 of 2,467 passes the same; of 35,071 calls
-compared 34,722 matching and 322 within 0.5), 451 on **1.1** (1,902 of
-2,085; 29,754 of 30,067, 296 within) and 474 on **1.2** (2,100 of 2,281;
-32,301 of 32,638, 309 within). With `-hosted-speech` the native game
-follows the program through all of the opening's cinematics: the next
-divergence is a message on the screen (`+0x484`, 0x409ce0, which
-answers the HUD's object at 0x798b80 in 1.0; slice 9's), at pass 1,707
-on 1.0, 1,440 on 1.1 and 1,561 on 1.2, and by then 2,463 of 2,467
-passes are the same on 1.0 (34,832 of 35,165 calls matching, 322
-within), 2,081 of 2,085 on 1.1 and 2,277 of 2,281 on 1.2. Every object
-of the program's at each traced pass is the native game's too, of the
-same state, those removed in the passes 1, 1,333 and 1,757 gone at the
-same passes (18,812 on 1.0, 15,796 on 1.1, 17,303 on 1.2); 4,499,
-3,831 and 4,165 of them are within 0.5 of its place.
+The trace's run (`data/runs/stl12-trace.txt`) turns the options'
+tutorial off and plays STL12 from the main menu to its ambush: 4,141
+passes on **1.0**, 3,595 on **1.1** and 3,818 on **1.2**. As the
+opening's last cinematic ends, the mission shows its objectives
+(`+0x464` and `+0x458(1)`, at pass 2,465, 2,073 and 2,263), and the
+passes stop until the screen's Close is clicked (below). Then the
+player scans `planet_nothing` (`+0x604` true at pass 3,386, 2,906 and
+3,115), the mission names the second objective and waits on a craft of
+team 1 within 6,500 of the iceteroid (`+0x108`, from 3,415, 2,935 and
+3,143), and the ship's warp there brings the ambush: three `R_tutSwarm`
+crafts of team 2 spawned at `AsteroidAmbushSpawnPoint1` to 3 (the rule
+at `STL12R.drl+0x10e0`, the action at `STL12S.dsl+0x88e0`) at pass
+3,781, 3,279 and 3,483, the same ids, definitions and places on each
+release.
 
-STL12's opening spawns nothing: no hosted run calls `+0x358` before
-the mission waits on the player. Its ambush (the rule at
-`STL12R.drl+0x10e0`, the action at `STL12S.dsl+0x88e0`, which spawns
-`R_tutSwarm` crafts of team 2 at `AsteroidAmbushSpawnPoint1` to 3)
-waits on the second objective (`CURRENT_OBJECTIVE` 2), which follows
-the player scanning a planet, and on a craft of team 1 within 6,500 of
-the iceteroid, some 32,600 units from where the player starts. The
-hosted program gets no further by script: after its pass 2,467 on 1.0
-it goes on drawing frames but runs no more passes, and neither Enter,
-Esc, Space nor a click in the screen's middle or lower part brings them
-back. The cycle skips the missions' pass while [0x765c9c] is set
-(0x474af5), which 0x524ac0 and 0x524af0 set from a screen's +0xac when
-the game is a single player's: a screen over the game as the mission
-starts, its objectives or a pause (**inferred**, not traced to which).
-Past it, the player must scan a planet and fly there by the HUD and the
-keys, which the native game can't follow from a trace until the
-program's keys go through the interface's events (slice 9's); so the
-spawns aren't compared in STL12 yet.
+The native game, given the tutorial off too (`-tutorial off`), still
+first diverges at the first speech, `+0x4a8`, which it doesn't answer
+(slice 8's): pass 495 on 1.0 (this run's speech a pass earlier than the
+opening-only run's 496, its frames timed otherwise by the menus'
+clicks), 451 on 1.1 and 474 on 1.2. With `-hosted-speech` it follows
+the program through the opening's cinematics to a message on the
+screen (`+0x484`, 0x409ce0, which answers the HUD's object at 0x798b80
+in 1.0; slice 9's): pass 1,705, 1,440 and 1,561; every object of the
+program's at each traced pass is the native game's too, of the same
+state (30,494 of 30,530 on 1.0, 26,416 of 26,448 on 1.1, 28,277 of
+28,310 on 1.2, the rest the ambushers). Past it, the native mission
+answers the HUD's calls (`+0x328` to `+0x338`, `+0x458` to `+0x470`,
+`+0x484` to `+0x48c`, `+0x5f4`, `+0x600`) with 0, and its player's
+ship can't be flown by the run's keys: the camera, the highlighting,
+F's orders and Q's warp aren't native yet ([The player's
+commands](#the-players-commands)). So it never scans, its ship never
+leaves its start, and **no ambusher is spawned natively**: `compare
+spawns` has the program's three and none of the native game's.
+
+**The screens that hold the passes.** The cycle skips the missions'
+pass and the world's while [0x765c9c] is set (0x474af5, to 0x474b6e),
+and a paused game runs no cycle at all. Two screens over the game set
+[0x765c9c] from whether they are shown (their +0xac), in a single
+player's game only ([0x7a413c]'s +0x1c): the objectives' display (the
+static at 0x79aed8, class `ObjectivesDisplay`, 0x5271a0, its +0x10c
+0x5253b0) and a message display (0x79ac30, 0x524bc0, its +0x10c
+0x524ac0, its OK button's callback 0x524af0). The mission's `+0x458`
+(0x40a290 to 0x525450) opens the objectives' mode (`ObjectivesMode`,
+ui/controls.xml), which pauses the game (`MODE_PAUSE`, 0x5490b0:
+through [0x7a40d4], 0x5ba760) and shows the objectives
+(`SYSTEM_SHOW_OBJECTIVES`, 0x4dc0a0); its Close button (or the pad's
+B) leaves it, hiding them (0x4dc0e0), and the passes go on (**traced**:
+which of the two holds stopped them isn't told apart). With the
+tutorial on, the mission's dialogs (`+0x600` of a tutorial event, then
+`+0x674`) pause the game too, from pass 2,617 on 1.0 (the cycle not
+entered after 2,618, **traced**), and no key or click tried answers
+them ([UNCONFIRMED.md](../UNCONFIRMED.md)); with it off the mission
+shows none (its rules check `+0x660` and `HIDE_TUTORIAL`). The native
+game runs a cycle for each of the program's passes and has no screens
+yet, so neither hold is made: in a comparison there's nothing to hold,
+the trace having no passes while the program's are stopped.
 
 ## In Reluva
 

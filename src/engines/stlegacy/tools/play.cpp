@@ -39,8 +39,10 @@ using namespace reluva::stlegacy;
 constexpr uint64_t kCycles = 1500; // 30 seconds of the game
 
 void usage() {
-    std::fprintf(stderr, "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
-                         "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-keys file]\n");
+    std::fprintf(
+        stderr,
+        "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
+        "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-keys file] [-tutorial on|off]\n");
 }
 
 // FNV-1a over the world's objects: what's made of the map, and where.
@@ -216,6 +218,7 @@ int cmdPlay(int argc, char **argv) {
     std::string comparePath;
     std::string keysPath;
     bool hostedSpeech = false;
+    bool tutorial = true;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool value = a + 1 < argc;
@@ -237,6 +240,9 @@ int cmdPlay(int argc, char **argv) {
             hostedSpeech = true;
         } else if (arg == "-keys" && value) {
             keysPath = argv[++a];
+        } else if (arg == "-tutorial" && value &&
+                   (std::string(argv[a + 1]) == "on" || std::string(argv[a + 1]) == "off")) {
+            tutorial = std::string(argv[++a]) == "on";
         } else if (a == 3 && arg[0] != '-') {
             mission = arg;
         } else {
@@ -273,6 +279,7 @@ int cmdPlay(int argc, char **argv) {
     }
     std::string traced;
     Game game;
+    game.tutorial = tutorial;
     if (log)
         game.setLog([](const std::string &line) { std::printf("  %s\n", line.c_str()); });
     if (!tracePath.empty() || !comparePath.empty())
@@ -373,7 +380,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
-         "[-interface file] [-compare file] [-hosted-speech] [-keys file]",
+         "[-interface file] [-compare file] [-hosted-speech] [-keys file] [-tutorial on|off]",
          "the native game without a window: a mission's map (the campaign's first unless one is named, "
          "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
          "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
@@ -385,7 +392,8 @@ const reluva::tool::Commands kCommands(
          "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
          "call by call, and the objects spawned; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
          "answers the hosted program's trace has, there being no sound yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
-         "key by its name in input.map, and says where the player's ship is at the end",
+         "key by its name in input.map, and says where the player's ship is at the end; -tutorial sets the options' "
+         "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off)",
          cmdPlay},
     });
 

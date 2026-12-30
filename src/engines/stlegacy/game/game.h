@@ -140,6 +140,19 @@ public:
     /** The flight channels' presses taken since the mission opened. */
     uint64_t keyPresses() const { return _presses; }
 
+    /**
+     * The player's craft using an object, as the interface's doUse sends
+     * it (0x4cee50, 0x4ce3f0): an order (0x5b5010) that, carried out
+     * (0x5b6e70), records the use on the object (0x48a270), which the
+     * missions ask of (+0x604). The context menu offers a scan only of an
+     * object that isn't a player's craft, within 3,000 of it
+     * (hud/context_menu.xml); the order checks neither.
+     * @param type of GameObject::kUses: 1 a scan
+     * @return Whether it was recorded: not with no live player's craft,
+     *         the object not there or dead, or the use made already.
+     */
+    bool use(size_t type, int32_t target);
+
     /** The calls the native game answers itself, as the program's interface does. */
     bool answer(MissionHost &host, MissionCall &call) override;
     /**

@@ -54,6 +54,7 @@ constexpr Kind kKinds[] = {
     {0x530, TraceResult::kObject}, // 0x40efa0: the list's new node
     {0x538, TraceResult::kObject}, // 0x40f330
     {0x5fc, TraceResult::kNone},   // 0x40aee0
+    {0x60c, TraceResult::kNone},   // 0x40d1b0
     {0x620, TraceResult::kNone},   // 0x40b0e0
     {0x658, TraceResult::kNone},   // 0x40d320
     {0x660, TraceResult::kByte},   // 0x40b440

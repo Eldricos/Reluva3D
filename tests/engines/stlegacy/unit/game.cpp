@@ -416,8 +416,19 @@ void testObjects(const std::filesystem::path &tmp) {
     CHECK(ask(h, 0x0f0, {1, textIn(h, "ship")}) == 1 && ask(h, 0x0f0, {1, textIn(h, "rock")}) == 1);
     CHECK(ask(h, 0x144, {kRock}) == 0 && ask(h, 0x344, {textIn(h, "d")}) == kRock);
 
-    // +0x604: no record is set yet; +0x660: the options' Tutorial.
-    CHECK(ask(h, 0x604, {kA, 1}) == 0);
+    // A scan of the base by the player's craft (a, team 1's first): made
+    // once, asked of by +0x604 and +0x608 (who made it), not of a dead
+    // object, and forgotten by +0x60c.
+    CHECK(ask(h, 0x604, {kBase, 1}) == 0);
+    CHECK(g.use(1, int32_t(kBase)) && !g.use(1, int32_t(kBase)) && !g.use(6, int32_t(kBase)));
+    CHECK(!g.use(1, int32_t(0x80000009u)));
+    CHECK(ask(h, 0x604, {kBase, 1}) == 1 && ask(h, 0x604, {kBase, 0}) == 0 && ask(h, 0x608, {kBase, 1}) == kA);
+    w.find(int32_t(kBase))->dead = true;
+    CHECK(ask(h, 0x604, {kBase, 1}) == 0 && ask(h, 0x608, {kBase, 1}) == 0);
+    w.find(int32_t(kBase))->dead = false;
+    ask(h, 0x60c, {kBase, 1});
+    CHECK(ask(h, 0x604, {kBase, 1}) == 0 && ask(h, 0x608, {kBase, 1}) == 0 && g.use(1, int32_t(kBase)));
+    // +0x660: the options' Tutorial.
     CHECK((ask(h, 0x660, {}) & 0xff) == 1);
     g.tutorial = false;
     CHECK((ask(h, 0x660, {}) & 0xff) == 0);

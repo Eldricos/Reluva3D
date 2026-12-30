@@ -310,6 +310,15 @@ void Game::applyKeys() {
         }
 }
 
+bool Game::use(size_t type, int32_t target) {
+    const GameObject *p = player();
+    GameObject *o = _world.find(target);
+    if (!p || p->dead || !o || o->dead || type >= GameObject::kUses || o->uses[type].made)
+        return false;
+    o->uses[type] = {true, p->id};
+    return true;
+}
+
 const GameObject *Game::player() const {
     for (const GameObject &o : _world.objects())
         if (o.type == ObjectClass::kCraft && o.team == 1)
@@ -689,11 +698,26 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         call.result = 0;
         return true;
     case 0x604:
-        // (id, n): a live object's nth record's flag (0x40d130, +0x1e8 in
-        // steps of 20): each starts clear (0x48cca0), and nothing sets one
-        // yet (0x48a270 does in the program).
+    case 0x608:
+    case 0x60c: {
+        // (id, type): whether a live object has had a use of the type made
+        // of it (0x40d130), by whom (0x40d170), or the use forgotten
+        // (0x40d1b0); 0 for an object not there or dead. The program
+        // doesn't check the type, so one past its six, which would read the
+        // object's next field, isn't answered.
+        if (call.args[1] >= GameObject::kUses)
+            return false;
+        GameObject *o = _world.find(id(0));
+        GameObject::Use *use = o && !o->dead ? &o->uses[call.args[1]] : nullptr;
         call.result = 0;
+        if (use && call.offset == 0x604)
+            call.result = use->made ? 1 : 0;
+        else if (use && call.offset == 0x608)
+            call.result = uint32_t(use->by);
+        else if (use)
+            *use = {};
         return true;
+    }
     case 0x660:
         // The options' Tutorial (0x40b440 reads [0x7a3c00]+0x4c, which
         // 0x60aac2 sets): there are no options yet, and a fresh copy's is on.

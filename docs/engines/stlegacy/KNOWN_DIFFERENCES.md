@@ -59,8 +59,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   flight and warp, going round only still planets, and without the
   orders a stopped warp gives; the player's ship is flown by the keys
   input.map binds to the flight's channels, but Reluva's own way, the
-  program's going through its interface's events, and the mouse and
-  `throttle_warp` do nothing; the asteroids, and craft with no orders,
+  program's going through its interface's events, and the mouse, F
+  (targeting, the default order and the context menu, so no scan) and
+  `throttle_warp` do nothing, though a scan made (`Game::use`) is
+  recorded as the program records it; the options' tutorial is on,
+  with no way to turn it off but `stlegacy play -tutorial off`; the asteroids, and craft with no orders,
   don't drift as the program's do; six
   models' centres are up to a unit from the program's; every interface
   slot it doesn't answer yet gives 0, and with no sound the mission

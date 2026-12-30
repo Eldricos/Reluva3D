@@ -110,21 +110,16 @@ What Reluva does that hasn't been checked against the running original.
   pressed.
 - **Slice 4's answers read but not traced**: `+0x358`, `+0x0cc`,
   `+0x38c`, `+0x388`, `+0x3cc` and `+0x658` aren't called in STL12's
-  opening, so are as their methods read; a spawned object's label when
+  opening, so are as their methods read (the trace's run now reaches
+  the ambush's `+0x358` and `+0x658`, but the native mission doesn't); a spawned object's label when
   its definition has none (its name's first 8 letters, lower case with
   ".odf", and a count from 0) is a guess at 0x4c7d71's name and
   [0x78e6cc]'s start; `+0x344` finding the newer of two objects with a
   label follows the object list's order, which was seen in the
   deletions, not in a label given twice
   ([systems/native-game.md](systems/native-game.md#spawning)). Settled
-  by a trace that reaches each: STL12's ambush, or a mission that
+  by a native run that reaches STL12's ambush, or a mission that
   spawns in its opening.
-- **The screen that stops STL12's passes** as its mission starts, in
-  the hosted run, is taken to be one over the game ([0x765c9c] set by
-  0x524ac0 from a screen's +0xac), not traced to which screen it is
-  ([systems/native-game.md](systems/native-game.md#stl12-in-the-trace)).
-  Settled by a hosted run that dumps [0x765c9c] and the screens shown
-  after pass 2,467, with the HUD (slice 9).
 - **The key map's errors**: a block with a bad line or more than 8 is
   left out and the reading goes on after its `}`, where the program
   reads on from the line after the bad one, or stops for an axis
@@ -160,7 +155,35 @@ What Reluva does that hasn't been checked against the running original.
   that offers 2 up to them; whether some other setting allows more
   wasn't looked for. Settled by the original's skirmish screen seen.
 
+- **The pointer turns the camera about 6.1 pixels a degree across, 7
+  up and down** (December 2026), in the interface's 1600×1200: measured
+  in STL12's hosted run by where F then sent the ship, after moves of
+  275 to 600 pixels; the camera's mode (0x52cc70) isn't traced. Settled
+  by tracing how it reads the mouse.
+- **A tutorial dialog's pause has no way out by Enter or a click**
+  (December 2026): with the tutorial on, STL12's first dialog
+  (`+0x600` then `+0x674`) pauses the game (`MODE_PAUSE`, 0x5490b0,
+  which stops the whole cycle), and neither Enter nor clicks at nine
+  heights in its box, nor at the box's continue button's place by its
+  XML, let the passes go on. The hosted runs turn the tutorial off.
+  Settled by the dialog's buttons found in the program's draws, or the
+  pause's own release traced.
+
 ## Inferred
+
+- **A planet's default order is the point by both radii** (December
+  2026): F on STL12's planet flew the Enterprise straight at it and
+  stopped it about 2,260 from its middle, as 0x4cf120's first branch
+  would (an order of type 5 to the planet's place moved towards the
+  craft by both their radii); which branch a planet's class flags
+  (+0x18 & 0xf00) take isn't traced, nor the radii. Settled by tracing
+  0x488970 and the planet's flags.
+- **Which of two holds stops the passes under the objectives**
+  (December 2026): the objectives' mode pauses the game as it opens
+  (`MODE_PAUSE`) and the objectives' display sets [0x765c9c] while
+  shown (0x5253b0); its Close brings the passes back, but which of the
+  two held them wasn't told apart. Settled by a probe of both across
+  the Close.
 
 - **The chunk database's normal maps take tangents worked out.** No mesh
   of the chunk files stores a tangent frame (their flags are 0x10 or

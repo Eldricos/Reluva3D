@@ -157,6 +157,15 @@ struct GameObject {
     bool flag1b6 = false;   // +0x1b6, a craft's: +0x3f4 sets it; what reads it isn't traced
     uint32_t flags = 0;     // +0x10: +0x658 sets and clears its bits; what reads them isn't traced
 
+    /** A use of it by the player's craft, as the program records it (+0x1e8, 20 bytes a type). */
+    struct Use {
+        bool made = false; // set by the use (0x48a270), cleared by the mission's +0x60c (0x40d1b0)
+        int32_t by = 0;    // +0x1f0: the craft that made it
+    };
+    /** The kinds of use, by the program's table of their names (0x72fa84): Hail, Scan, Board and three more. */
+    static constexpr size_t kUses = 6;
+    std::array<Use, kUses> uses = {};
+
     /**
      * Its model's bounding radius (the node's sphere, +0x44's +0xc): the
      * biggest half-axis of the smallest ellipsoid of its box's shape about

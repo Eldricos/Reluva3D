@@ -571,6 +571,7 @@ test's `native` step, and its own unit tests.
 | 3b (done) | The program's flight: the AI's steering by a point ahead on its path (0x441400, 0x43f050, 0x4c15e0), the smooth control's turns, curve, roll and bank and its speed (0x4bfd80, 0x4bf920, 0x4bf570, 0x4be7f0) from the physics definitions and config.cfg's engine settings, the engines' top speed, accelerations and rates worked out (0x484710 to 0x484e50), braking for a goal moved out of a planet's sphere (0x438130) | Unit tests of the approach, the engines, the steering's points, a turn, a climb, a curve and braking worked by hand from made-up figures; the `trace` step: 1.1's first divergence past 354 to its first speech (pass 451, `+0x4a8`), 1.0's and 1.2's kept (496, 474); the craft the program moved counted within 0.5 at the passes compared |
 | 3c (done) | The warp: the AI asking past its limit (0x4a4770), the inhibit on its timer (0x4ac4b7, 0x4abfb0), its start, stop distance and stages (0x4b7810, 0x4b76e0, 0x4b7cc0); a craft's radius by its model's ellipsoid (0x4c83b0, 0x4c7ee0); the key maps (0x4cba30) and the player's ship flown by their keys, Reluva's own, in the game window and by a script for `stlegacy play -keys` | Unit tests of the warp, the radius, the inhibit, the key map and the keys worked by hand from made-up figures; the `trace` step: the shuttle within 0.5 at every compared pass through 366 to 404, the first divergences kept; the `native` step's flight by keys, by hash |
 | 4 (done) | Spawning, teams and death: the program's id table (0x4855a0 to 0x485e70), `+0x358` at a spawn point (0x40c020, 0x40bf60), the teams' relations (`+0x44c`'s readers, 0x4802c0 to 0x4803c0), the second team field (`+0x0cc`, `+0x38c`, +0x130) and `+0x388`, `+0x3cc` (0x4847e0), `+0x658`; objects removed, deleted by the world's part (0x48c600), and gone from the object list, its team's and the id table the cycle they are removed in | Unit tests of the id table, spawns, teams, the throttle and the gone worked by hand; the `trace` step through STL12's opening to the mission's start: the first divergences kept (496, 451, 474), the objects spawned compared (none in the opening), and with `-hosted-speech` every object the program's at the same passes, the first divergence `+0x484` at 1,707, 1,440 and 1,561 |
+| 4b (done) | Past the mission's start in the hosted run: the screens that hold the passes ([0x765c9c] from the objectives' and the messages' displays, 0x5253b0, 0x524ac0; the objectives' mode and the tutorial's dialogs pausing the game, 0x5490b0) and how a run gets past them (the objectives' Close; the options' tutorial off, 0x60aac2); the keys' way through the interface's modes to its commands (0x4cf490): F's highlighting and timer, the default order (0x4cf120), the context menu's scan (`doUse`, 0x4ce3f0, 0x5b6e70) and the use it records (0x48a270), which `+0x604` reads, answered natively with `+0x608` and `+0x60c`; Q's warp; input scripts' `hold` and `release`; `stlegacy play -tutorial off` | Unit tests of the use and its record, and of a key held through a click; the `trace` step: STL12 played by script from the menu through the scan to the ambush on each release, the program's three ambushers spawned at pass 3,781, 3,279 and 3,483, none natively (below); the first divergences kept (495 for 1.0's speech a pass earlier in this run, 451, 474), with `-hosted-speech` `+0x484` at 1,705, 1,440 and 1,561 |
 | 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull and its ratios (`+0x174`, `+0x178`, `+0x1b0`, `+0x3b8`, `+0x5e8`), systems, explosions; the teams' strengths, which the program sets from the second pass | A duel made up, its damage by hash; STL12's ambush fought by a script |
 | 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`); going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges | STL12's ambush fought by the AI against a scripted player |
 | 7 | The camera and cinematics: the chase camera, `+0x488` to `+0x490`, `+0x4d4` to `+0x504`, letterboxing | STL12's cinematics run to their end, in counts |
@@ -592,6 +593,26 @@ native game's fixed one may change how a mission's timers fall. The
 comparison takes the hosted cycle's seconds pass by pass, so the trace
 compares answers, not timing; a later slice's trace may need a longer
 run (`data/runs/stl12-trace.txt`) as the native game gets further.
+
+Slice 4b moved on, and slice 4's gate: STL12's ambushers are now in
+the hosted trace on every release, but not the native game's, so the
+spawns aren't compared yet (`compare spawns`: three hosted, none
+native). Two things block it, each a later slice's, and neither was
+pulled forward: the native mission's divergence at the HUD's message
+(`+0x484`) and the HUD's calls after it, to 9; and the player's
+commands, which need the program's camera turned by the pointer
+(0x52cc70), its highlighting by the camera's matrix, the context menu's
+layout, the default order to a point near a planet (0x4cf120 into the
+group's +0x1d8 and the AI) and Q's warp to that order's point, to 9 with
+the HUD's modes, and 6 for the order in the AI. With those, the same
+run's inputs would drive the native game: the hosted script's steps by
+the passes they land in. The flight's keys' effect through
+`setDirectControl` (0x4ce1d0) isn't traced, so the window's keys stay
+Reluva's own, to 9 as before. What was pulled forward, and why: the
+scan's record and its three slots (slice 9's interface, as the ambush
+waits on it and the record is the world's, not the HUD's), and the
+options' Tutorial as a switch of `play` (slice 10's options, as the
+trace's run turns it off).
 
 Slice 4 moved on: STL12's ambushers compared with the program's,
 which its hosted run doesn't reach by script: as the mission starts

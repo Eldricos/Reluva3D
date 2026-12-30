@@ -719,9 +719,17 @@ program's interface: each pass of their rules (0x419380 in 1.0,
 variables before each pass, the objects at the first, and every call
 from a mission's DLL into the interface's table by its slot, with its
 arguments and the answer. It turns the JIT off, as it watches every
-block's transfer, so a run is slower: STL12's two minutes
-(`tests/engines/stlegacy/data/runs/stl12-trace.txt`, as `stl12.txt`
-but for the wait) take about a minute of the host's.
+block's transfer, so a run is slower. `tests/engines/stlegacy/data/runs/stl12-trace.txt`
+begins as `stl12.txt`, then turns the options' tutorial off (its
+dialogs pause the game until answered, and no key or click tried
+answers them), closes the objectives' screen the mission opens as it
+starts, which holds the passes, and plays on: the camera turned by
+the pointer, F to fly to the planet, F held and the context menu's Scan
+clicked, then the camera on to the iceteroid, F and Q, to the ambush
+([native-game.md](native-game.md#stl12-in-the-trace)). Its eight
+minutes of the game's clock take about three of the host's. Its `hold`
+and `release` keep a key down across the steps between, as the context
+menu wants ([Input by a script](../../../common/x86/windows.md#input-by-a-script)).
 `-passes n` ends the run after that many passes. The format, and how
 `stlegacy play -compare` holds the native game against it, are in
 [native-game.md](native-game.md#the-interfaces-trace).

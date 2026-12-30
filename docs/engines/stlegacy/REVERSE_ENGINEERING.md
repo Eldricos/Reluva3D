@@ -339,6 +339,25 @@ extended. The facts themselves are on their pages, each with its source.
   runs by script to the mission's start, and on with keys and clicks,
   found where the program's passes stop
   ([systems/native-game.md](systems/native-game.md#spawning)).
+- **The held passes, the scan and the keys' commands** (phase 8's slice
+  4b): the screens over the game found from the cycle's skip
+  ([0x765c9c], 0x474af5) back to the displays that set it (their
+  vtables' +0x10c, 0x524ac0, 0x5253b0), and from the mission's `+0x458`
+  to the objectives' mode in `ui/controls.xml`; the interface's classes
+  from their factory (0x4d9000 to 0x4d99a0) and the modes' commands from
+  the symbols they compare (`MODE_PAUSE` to 0x5490b0); the commands'
+  dispatcher (0x4cf490) read name by name, `doUse` followed through its
+  order's maker and its carrying out (0x4ce3f0, 0x5b5010, 0x5b6e70) to
+  the record `+0x604` reads (0x48a270). Then hosted runs of STL12 by
+  script, the trace's `-draws` at marks showing where the screens'
+  buttons were drawn, a temporary probe (not kept) dumping the cycle's
+  flags and the camera's matrix at chosen passes, and the objects every
+  50th pass showing where each try sent the ship, until a script turned
+  the tutorial off, closed the objectives, scanned the planet and flew
+  to the ambush on all three releases. The input scripts gained `hold`
+  and `release` for the context menu, opened by a key held while the
+  pointer clicks
+  ([systems/native-game.md](systems/native-game.md#the-players-commands)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

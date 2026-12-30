@@ -1,9 +1,11 @@
 # From the start into campaign mission 1, STL12, through its opening
-# cinematics to where the mission itself starts and the game waits on the
-# player, for the interface's trace (`reluva-tool stlegacy run -script
-# -interface`): docs/engines/stlegacy/systems/running.md, Running it. As
-# stl12.txt, but for the end.
-# Places are in the interface's 1600x1200, from ui/mainmenu.xml.
+# cinematics and its first two objectives to the asteroids' ambush, for
+# the interface's trace (`reluva-tool stlegacy run -script -interface`):
+# docs/engines/stlegacy/systems/running.md, Running it, and
+# systems/native-game.md, STL12 in the trace. The tutorial is turned off
+# first, as its dialogs stop the game until answered.
+# Places are in the interface's 1600x1200: the menus' from their XML, the
+# rest found by the program's draws (`stlegacy run -draws`).
 size 1600x1200
 
 # Each logo movie is skipped once it has drawn a few frames: an Esc before
@@ -27,6 +29,18 @@ key esc
 file mainmenu.xml
 wait 2
 mark main menu
+# Options, Game Settings, the Tutorial row's left arrow (on to off), then
+# Previous twice, back to the main menu.
+click 800,800
+wait 3
+click 800,800
+wait 3
+click 650,654
+wait 1
+click 800,1020
+wait 3
+click 800,880
+wait 3
 # Campaign, then the campaign screen's Start Campaign in the same place.
 click 800,560
 wait 3
@@ -36,8 +50,49 @@ mark loading STL12
 file hud\hud.xml
 mark playing STL12
 # The objectives are read as the opening's last cinematic ends, 169 of the
-# game's seconds in, and the game's passes stop a few after.
+# game's seconds in, and shown over the game, its passes stopped, until
+# their Close is clicked (its lower left corner).
 file STL12_Objectives.xml
 wait 5
 mark mission started
+click 1060,1065
+wait 3
+# The pointer's moves turn the camera, about 6 pixels a degree across and
+# 7 up and down: here from straight ahead to the planet to scan, 87
+# degrees right and 8 up. F tapped with it under the crosshair flies the
+# ship to it.
+move 1200,1050
+wait 0.3
+move 1400,1030
+wait 0.3
+move 1590,1010
+wait 2
+mark planet
+key f
+wait 100
+# F held opens the context menu on the planet, within 3,000 of it now,
+# its Scan, at the top right, scans it: the first objective.
+mark scan
+hold f
+wait 1.5
+click 892,508
+release f
+wait 8
+# The camera, turned to the target as the menu opened, is let settle
+# (on 1.1 and 1.2, three seconds left it short), then turned on to the
+# iceteroid, 60 degrees left and 11 down. F
+# flies the ship there and Q warps it, to within 6,500 of it, where the
+# mission's ambushers are spawned.
+move 760,535
+wait 0.3
+move 630,560
+wait 0.3
+move 526,584
+wait 2
+mark iceteroid
+key f
+wait 3
+key q
+wait 90
+mark ambush
 stop
