@@ -515,6 +515,22 @@ void testIndexedPicture() {
     CHECK(settings::display({{settings::kPaletteOnGpu, "1"}}).paletteOnGpu);
 }
 
+void testPresentBlack() {
+    Target t;
+    SdlPresenter p;
+    p.setPicture(4, 2);
+    SDL_Texture *picture = t.picture(1);
+    t.draw(p, picture);
+    // None: the picture stays; one or more: each a cleared, presented frame, black.
+    SdlPresenter::presentBlack(t.renderer, 0);
+    SDL_FlushRenderer(t.renderer);
+    CHECK(t.red(50, 50) >= 0);
+    SdlPresenter::presentBlack(t.renderer, 2);
+    SDL_FlushRenderer(t.renderer);
+    CHECK(t.red(50, 50) == -1 && t.red(0, 0) == -1);
+    SDL_DestroyTexture(picture);
+}
+
 static const test::Suite kSuite("common.unit.sdl_presenter",
                                 {{"drawing", [](const std::filesystem::path &) { testDrawing(); }},
                                  {"mouse", [](const std::filesystem::path &) { testMouse(); }},
@@ -524,4 +540,5 @@ static const test::Suite kSuite("common.unit.sdl_presenter",
                                  {"read picture", [](const std::filesystem::path &) { testReadPicture(); }},
                                  {"look preview", [](const std::filesystem::path &) { testLookPreview(); }},
                                  {"indexed picture", [](const std::filesystem::path &) { testIndexedPicture(); }},
+                                 {"present black", [](const std::filesystem::path &) { testPresentBlack(); }},
                                  {"window size", [](const std::filesystem::path &) { testWindowSize(); }}});

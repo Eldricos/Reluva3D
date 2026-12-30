@@ -118,6 +118,36 @@ picture as it did the uploaded one, so the picture is the same.
 - If the device loses render targets' contents, the picture is wrong
   until the game's next frame redraws it *(inferred)*.
 
+### Black frame insertion
+
+Experimental. A tube's phosphors glowed for a moment and went dark
+before the next frame; a modern panel holds each picture the whole
+refresh, which smears motion as the eye follows it. On a display of 120
+Hz or more, with vertical sync, `black_frames` (*Black Frame Insertion*,
+under Advanced) follows each new picture with black refreshes: motion
+sharper, the picture darker by as much.
+
+- **How many:** `black_frames::count` (`common/black_frames.h`): a
+  picture and its black ones take the whole number of refreshes nearest
+  the display's rate over 60 a second, or over the game's *Maximum FPS*
+  when it has one; halves round to the faster. So one black after each
+  picture at 120 and 144 Hz (72 pictures a second there), two at 165 and
+  180, three at 240. Below 119 Hz, or where a picture every refresh is
+  nearest, none. It's Reluva's choice *(guessed)*.
+- **Pacing:** each black frame is a present, which with vertical sync
+  waits for its refresh, so they pace the game; the frame limiter
+  stands aside while they're shown. The rate is read from the window's
+  display at each picture, so it follows the window to another one, and
+  the log says when the count changes.
+- **Which pictures:** new ones alone, 2D and 3D; a picture shown again
+  (a redraw, the paused screen) has none, nor is there any while
+  paused. The cursor, toast and screenshot are the picture's.
+- **Not verified:** on a real display of 120 Hz or more. Whether each
+  present waits its own refresh is the platform's vertical sync
+  *(inferred)*; under a compositor that doesn't, the black frames and
+  pictures may not alternate. Xvfb, where the checks run, reports no
+  refresh rate, so none are shown there.
+
 ### The basic tier
 
 | Setting | What it does |
@@ -423,6 +453,14 @@ there. A 3D frame rendered larger than the picture is cut alike.
   for pixel as one expanded on the processor. Both fail when the palette
   isn't passed on. That SDL 3.4 takes 8-bit textures with a palette is
   its documentation of `SDL_SetTexturePalette` *(published)*.
+  `common.unit.black_frames` checks the count at 60 to 360 Hz, with and
+  without a frame limit, halves, and rates a display can't have, the
+  rate shown, and the setting, off unless asked for.
+  `common.unit.sdl_presenter`'s "present black" case presents black
+  frames on the software renderer: none leaves the picture, any leave
+  black. The system's own path was run with the count forced to one, as
+  no display here reports a rate: the testbed ran, and the window showed
+  black between its pictures.
   `common.unit.shortcuts` checks chords by name and back, exact
   modifiers, the defaults, the settings and the toast's time;
   `common.unit.sdl_presenter`'s "toast" case draws it.

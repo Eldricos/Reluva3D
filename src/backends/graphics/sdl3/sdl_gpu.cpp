@@ -1200,6 +1200,8 @@ void SdlGpuRenderer::endFrame(const Surface *overlay) {
     _lastComposed = _lastOverlay && compose(brighten ? _gammaView : _colorView, _lastOverlay);
     _hasPresentedFrame = true;
     presentLastFrame();
+    if (_afterPresent)
+        _afterPresent();
 }
 
 SDL_Texture *SdlGpuRenderer::showOverlay(const Surface &overlay) {

@@ -5,6 +5,7 @@
 #include "backends/platform/sdl3/sdl_controller.h"
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/networking/sockets/socket_net.h"
+#include "common/black_frames.h"
 
 #include "image/image.h"
 
@@ -224,6 +225,7 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
         }
         _presenter.endFrame();
     });
+    _renderer3d->setAfterPresent([this] { presentBlackFrames(); });
     applyPresentation(width, height);
     out = _renderer3d.get();
     return Error::success();
@@ -439,6 +441,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
     drawToast();
     recordPresentedFrame();
     SDL_RenderPresent(_renderer);
+    presentBlackFrames();
     _presenter.endFrame();
     _lastPresent = SDL_GetTicks();
 }
@@ -641,8 +644,31 @@ void SdlSystem::captureRequestedFrame() {
     }
 }
 
+int SdlSystem::blackFrameCount() const {
+    if (!_display.blackFrames || !_display.vsync || _focusPaused || !_window || !_renderer)
+        return 0;
+    const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(_window));
+    return mode ? black_frames::count(mode->refresh_rate, _display.fpsLimit) : 0;
+}
+
+void SdlSystem::presentBlackFrames() {
+    const int black = blackFrameCount();
+    if (_display.blackFrames && black != _blackFramesSaid) {
+        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(_window));
+        const double hz = mode ? mode->refresh_rate : 0;
+        if (black)
+            SDL_Log("Black frames: %d after each picture at %.2f Hz, %.2f pictures a second", black, hz,
+                    black_frames::shownRate(hz, black));
+        else
+            SDL_Log("Black frames: none at %.2f Hz%s", hz, _display.vsync ? "" : ", without vertical sync");
+        _blackFramesSaid = black;
+    }
+    SdlPresenter::presentBlack(_renderer, black);
+}
+
 void SdlSystem::recordPresentedFrame() {
-    if (!_focusPaused && _frameLimitAllowed && _display.fpsLimit > 0) {
+    // With black frames, their presents pace the game, each waiting for a refresh.
+    if (!_focusPaused && _frameLimitAllowed && _display.fpsLimit > 0 && blackFrameCount() == 0) {
         const auto wait = _framePacer.wait(SDL_GetTicksNS(), _display.fpsLimit);
         if (wait)
             SDL_DelayPrecise(wait);

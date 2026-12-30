@@ -242,6 +242,7 @@ constexpr const char *kOverscan = "overscan";              // "0" (default) to "
 constexpr const char *kZoom = "zoom";                      // "100" (default) to "400": percent
 constexpr const char *kShaderScaling = "shader_scaling";   // "1": Pixels in the GPU post stage
 constexpr const char *kPaletteOnGpu = "palette_on_gpu";    // "1": 8-bit frames' colours looked up by the GPU
+constexpr const char *kBlackFrames = "black_frames";       // "1": black refreshes between pictures, 120 Hz and up
 constexpr const char *kScanlines = "scanlines";   // "0" (default) to "100": percent (the post stage's, else blended)
 constexpr const char *kBrightness = "brightness"; // "100" (default), "50" to "200": percent
 constexpr const char *kContrast = "contrast";     // "100" (default), "50" to "200": percent

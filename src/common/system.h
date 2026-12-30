@@ -65,6 +65,12 @@ struct DisplayOptions {
     int zoom = 100;   // percent of the fitted size, 100 to 400, about the centre
     /** Whether an 8-bit frame's palette is looked up by the renderer rather than the processor: the same picture. */
     bool paletteOnGpu = false;
+    /**
+     * Whether, with vertical sync on a display of 120 Hz or more, each
+     * picture is followed by black refreshes (common/black_frames.h), as a
+     * tube's glow fades: sharper motion, a darker picture. Experimental.
+     */
+    bool blackFrames = false;
     // The GPU post stage's (docs/common/graphics/presentation.md), with a
     // GPU renderer alone; at these defaults it isn't used.
     bool shaderScaling = false; // Sharp by each pixel's area, Smoothed in linear light

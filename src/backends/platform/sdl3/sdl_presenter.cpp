@@ -87,6 +87,14 @@ SDL_Surface *SdlPresenter::readPicture(SDL_Renderer *renderer) const {
     return out;
 }
 
+void SdlPresenter::presentBlack(SDL_Renderer *renderer, int count) {
+    for (int i = 0; i < count; ++i) {
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        SDL_RenderPresent(renderer);
+    }
+}
+
 SDL_ScaleMode SdlPresenter::scaleMode(DisplayOptions::Pixels pixels) {
     switch (pixels) {
     case DisplayOptions::Pixels::kNearest:

@@ -214,6 +214,19 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Wait for the display's refresh: no tearing.",
                      true,
                      {{"1", "On"}, {"0", "Off"}}});
+        {
+            GameOption black{settings::kBlackFrames,
+                             "Black Frame Insertion",
+                             "Experimental. On a display of 120 Hz or more, each picture followed by black "
+                             "refreshes, as a tube's glow faded between them: motion sharper, the picture darker. "
+                             "The game is shown at the display's rate over a whole number of refreshes, near 60 a "
+                             "second, or its Maximum FPS.",
+                             true,
+                             {{"0", "Off"}, {"1", "On"}}};
+            black.advanced = true;
+            black.requirement = GameOption::Requirement{settings::kVsync, "1", {"0"}, "Needs Vertical Sync."};
+            v.push_back(std::move(black));
+        }
         v.push_back(
             {settings::kPauseOnFocusLoss,
              "Pause When Window Loses Focus",

@@ -36,6 +36,12 @@ public:
      * each pixel as wide as the next, its edges blended.
      */
     static SDL_ScaleMode scaleMode(DisplayOptions::Pixels pixels);
+    /**
+     * Presents `count` black frames after a picture: with vertical sync,
+     * each waits for its refresh, so they show between the picture and
+     * the next (common/black_frames.h).
+     */
+    static void presentBlack(SDL_Renderer *renderer, int count);
     /** System::setDisplayAspect's. */
     void setGameAspect(float aspect) { _gameAspect = aspect > 0 ? aspect : 0; }
     bool active() const { return _width > 0 && _height > 0; }

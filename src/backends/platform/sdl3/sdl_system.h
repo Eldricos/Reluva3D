@@ -243,6 +243,11 @@ private:
     void drawFocusOverlay();
     void updateGameWindowTitle();
     void recordPresentedFrame();
+    // Black frames after a new picture (common/black_frames.h): how many
+    // the display and settings call for now, and presenting them.
+    int blackFrameCount() const;
+    void presentBlackFrames();
+    int _blackFramesSaid = -1; // the count last logged, so a change is said once
     void captureRequestedFrame();
     std::filesystem::path _screenshotDirectory;
     bool _screenshotRequested = false;

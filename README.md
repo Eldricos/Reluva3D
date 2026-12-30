@@ -321,6 +321,7 @@ changes. The settings every engine has:
 | Interlace | off, on: every other line a frame | off |
 | Vignette | none, light, medium, strong: the corners darkened | none |
 | Vertical sync | on, off | on |
+| Black frame insertion (Advanced, experimental) | off; on: black refreshes between pictures on a display of 120 Hz or more, with vertical sync | off |
 | Master volume | 0% to 200% | 100% |
 
 Pixels On the GPU, Palette On the GPU, Brightness, Contrast, Convergence,
