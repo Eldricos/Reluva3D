@@ -38,7 +38,12 @@ draw.
 
 A floor or ceiling pixel's distance follows from its row and the plane's
 height; its texel is the map point there, a texel a unit, so a floor's
-texture lines up across sectors whatever their shapes. A ceiling of `SKY` shows the
+texture lines up across sectors whatever their shapes, moved by the
+sector's offsets and, for a floor, its scroll by the tick drawn
+([smap.md](../formats/smap.md#sectors)). The whole texels they move it
+by are added to the texel's column and row as whole numbers, and only
+the rest to the point, so an offset of the texture's size draws it
+exactly as none does. A ceiling of `SKY` shows the
 map's sky instead: a picture wrapped once around the view, moving with
 the view's angle, not its place.
 

@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <string>
 #include <utility>
+#include <set>
 #include <vector>
 
 namespace {
@@ -214,9 +215,9 @@ struct Rooms {
 
     // From (64, 64) facing east, the sprites among it; kept, as pick() reads the frame last drawn.
     Frame shown;
-    std::vector<uint8_t> draw(std::vector<SpriteInstance> sprites = {}) {
+    std::vector<uint8_t> draw(std::vector<SpriteInstance> sprites = {}, uint32_t tick = 0) {
         shown.create(160, 100);
-        k.renderer.render(level, view(level, {64, 64}, 0), sprites, 0, shown);
+        k.renderer.render(level, view(level, {64, 64}, 0), sprites, tick, shown);
         return shown.px;
     }
 };
@@ -243,6 +244,48 @@ void testPicks(const std::filesystem::path &) {
     CHECK(r.k.renderer.pick(80, 30).kind == Pick::kMiddle); // above its head
 }
 
+// A floor's offset moves its texture and only it: by the texture's own size, back as it was. A ceiling's moves the
+// ceiling alone. A floor's scroll is its offset growing with the tick, a whole texel a second for each unit, back
+// as it began after 4096 seconds.
+void testFlatOffsets(const std::filesystem::path &) {
+    Rooms r;
+    Sector &s = r.level.sectors[size_t(r.first)];
+    const Texture &floor = r.k.textures[s.floorTex];
+    const std::vector<uint8_t> plain = r.draw();
+    std::vector<Pick::Kind> kinds;
+    for (int i = 0; i < 160 * 100; ++i)
+        kinds.push_back(r.k.renderer.pick(i % 160, i / 160).kind);
+    // Which kinds of pixel differ from the plain picture.
+    const auto differ = [&](const std::vector<uint8_t> &px) {
+        std::set<Pick::Kind> out;
+        for (size_t i = 0; i < px.size(); ++i)
+            if (px[i] != plain[i])
+                out.insert(kinds[i]);
+        return out;
+    };
+    s.floorOffset = {float(floor.width), -float(floor.height)};
+    CHECK(differ(r.draw()).empty());
+    s.floorOffset = {3, 0};
+    const std::vector<uint8_t> east = r.draw();
+    CHECK(differ(east) == std::set<Pick::Kind>{Pick::kFloor});
+    s.floorOffset = {0, 5};
+    CHECK(differ(r.draw()) == std::set<Pick::Kind>{Pick::kFloor});
+    s.floorOffset = {};
+    s.ceilOffset = {5, 7};
+    CHECK(differ(r.draw()) == std::set<Pick::Kind>{Pick::kCeiling});
+    s.ceilOffset = {};
+
+    s.floorScroll = {3, 0};
+    CHECK(differ(r.draw({}, 0)).empty());
+    CHECK(r.draw({}, 60) == east);
+    CHECK(differ(r.draw({}, 60 * 4096)).empty());
+    s.floorScroll = {-8, 6};
+    const std::vector<uint8_t> scrolled = r.draw({}, 30);
+    s.floorScroll = {};
+    s.floorOffset = {-4, 3};
+    CHECK(r.draw() == scrolled);
+}
+
 // A sprite behind a wall isn't drawn, nor picked: one in the room past the gap leaves the picture as it was,
 // while the same sprite in the near room shows.
 void testSpriteBehindWall(const std::filesystem::path &) {
@@ -263,5 +306,6 @@ static const reluva::test::Suite
                {"checksums", [](const std::filesystem::path &tmp) { testChecksums(tmp); }},
                {"things checksum", [](const std::filesystem::path &tmp) { testThingsChecksum(tmp); }},
                {"picks", [](const std::filesystem::path &tmp) { testPicks(tmp); }},
+               {"flat offsets", [](const std::filesystem::path &tmp) { testFlatOffsets(tmp); }},
                {"sprite behind a wall", [](const std::filesystem::path &tmp) { testSpriteBehindWall(tmp); }},
            });

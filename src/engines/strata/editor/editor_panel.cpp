@@ -682,6 +682,30 @@ void Editor::panelSectors(int &y) {
         buttonRow(y, {{"Stairs up", [this] { stairs(16); }}, {"Stairs down", [this] { stairs(-16); }}});
         buttonRow(y, {{"Join", [this] { joinSelected(); }}});
     }
+    heading(y, "Textures moved");
+    // Each a number, in texels east or north; the wheel moves it 8 at a time.
+    auto moved = [&](const char *label, float value, Vec2 Sector::*which, bool x, float most) {
+        textField(
+            y, label, number(value),
+            [each, which, x, most](const std::string &str) {
+                float v = 0;
+                if (parseNumber(str, v))
+                    each([&](Sector &s) { ((s.*which).*(x ? &Vec2::x : &Vec2::y)) = std::clamp(v, -most, most); });
+            },
+            [each, which, x, most](int d) {
+                each([&](Sector &s) {
+                    float &v = (s.*which).*(x ? &Vec2::x : &Vec2::y);
+                    v = std::clamp(v + float(d * 8), -most, most);
+                });
+            });
+    };
+    const float scrollMost = float(kMaxFlatScroll);
+    moved("Floor east", s.floorOffset.x, &Sector::floorOffset, true, kMaxFlatOffset);
+    moved("Floor north", s.floorOffset.y, &Sector::floorOffset, false, kMaxFlatOffset);
+    moved("Ceiling east", s.ceilOffset.x, &Sector::ceilOffset, true, kMaxFlatOffset);
+    moved("Ceiling north", s.ceilOffset.y, &Sector::ceilOffset, false, kMaxFlatOffset);
+    moved("Floor scrolls east", s.floorScroll.x, &Sector::floorScroll, true, scrollMost);
+    moved("Floor scrolls north", s.floorScroll.y, &Sector::floorScroll, false, scrollMost);
 }
 
 void Editor::panelThings(int &y) {

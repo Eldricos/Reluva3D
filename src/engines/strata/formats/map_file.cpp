@@ -251,6 +251,15 @@ private:
                 s.flags = v == "1" ? s.flags | sectorflag::kSecret : s.flags & ~sectorflag::kSecret;
             else if (k == "tag")
                 ok = toInt(v, s.tag);
+            else if (k == "floorx" || k == "floory" || k == "ceilx" || k == "ceily") {
+                Vec2 &o = k[0] == 'f' ? s.floorOffset : s.ceilOffset;
+                float &f = k.back() == 'x' ? o.x : o.y;
+                ok = toFloat(v, f) && std::fabs(f) <= kMaxFlatOffset;
+            } else if (k == "scrollx" || k == "scrolly") {
+                int n = 0;
+                ok = toInt(v, n) && std::abs(n) <= kMaxFlatScroll;
+                (k.back() == 'x' ? s.floorScroll.x : s.floorScroll.y) = float(n);
+            }
             if (!ok)
                 return fail("sector's " + k + " can't be " + v);
         }
@@ -471,6 +480,12 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
             out += " secret=1";
         if (s.tag)
             out += " tag=" + std::to_string(s.tag);
+        const std::pair<const char *, float> moved[] = {{"floorx", s.floorOffset.x},  {"floory", s.floorOffset.y},
+                                                        {"ceilx", s.ceilOffset.x},    {"ceily", s.ceilOffset.y},
+                                                        {"scrollx", s.floorScroll.x}, {"scrolly", s.floorScroll.y}};
+        for (const auto &[key, v] : moved)
+            if (v != 0)
+                out += std::string(" ") + key + "=" + number(v);
         out += "\n";
     }
 

@@ -191,7 +191,10 @@ with its floor, and the openings get the new sectors' upper and lower
 textures where they show a step and had none. A sector with no opening
 onto the flight is refused, by number. **Join** makes the sectors one,
 the first clicked's settings kept, the openings between them with
-nothing on their middle gone; they need not touch. A box selection, or
+nothing on their middle gone; they need not touch. Under **Textures
+moved**, at the end, the floor's and ceiling's offsets east and north
+and the floor's scroll ([smap.md](../formats/smap.md#sectors)), the
+wheel moving each by 8. A box selection, or
 selecting by texture, has no order of clicks: the sectors go by number
 after any clicked; a click on a sector that's the only one selected, as
 one just drawn is, starts the order. Each is one step of undo. And a
@@ -370,7 +373,9 @@ Tab shows the map from a camera as the game draws it, things included.
 W, A, S and D move it, Space and C up and down, the right button looks
 around; a click picks the wall part, floor, ceiling or thing under the
 mouse, and the panel shows it. In 3D, PageUp and PageDown move the floor
-or ceiling under the mouse, the arrows shift a wall's texture, T chooses
+or ceiling under the mouse, the arrows shift a wall's texture, or a
+floor's or ceiling's as on the map (right east, up north; 8 a press,
+Shift 1, a run of presses one undo), T chooses
 its texture, U unpegs it, L (Shift+L) lines it up across the walls it
 runs on to, R replaces it across the map, Ctrl+C and Ctrl+V copy and
 paste a surface's texture, Ctrl+Shift+C copies the sectors selected,

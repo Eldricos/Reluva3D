@@ -58,8 +58,14 @@ then any of:
 | `damage=` | Health a second lost standing on its floor, without the hazard suit |
 | `secret=1` | Entering it counts a secret found |
 | `tag=` | The number specials name it by |
+| `floorx=`, `floory=` | How far the floor's texture is moved east and north, in texels (map units), -4096 to 4096 |
+| `ceilx=`, `ceily=` | The same for the ceiling |
+| `scrollx=`, `scrolly=` | How fast the floor's texture moves east and north, in whole texels a second, -1024 to 1024: only drawn, carrying nothing on it |
 
-A ceiling texture of `SKY` shows the map's sky.
+A ceiling texture of `SKY` shows the map's sky. The offsets and scroll
+are written only when not 0. A scroll is a whole number of texels a
+second so that, after 4096 seconds, every texture (at most 4096 a side)
+is back where it began, and the drawing can wrap its time there.
 
 ### Walls
 

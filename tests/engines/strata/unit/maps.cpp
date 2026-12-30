@@ -96,6 +96,37 @@ void testBadMaps(const std::filesystem::path &) {
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
 }
 
+// A sector's floor and ceiling offsets, and its floor's scroll, are written and read back; none written for a
+// sector with none. Out of range, or a scroll not a whole number, they're refused.
+void testFlatOffsets(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {128, 128}, k.style(), error) != kNone);
+    CHECK(edit::drawRectangle(level, {256, 0}, {384, 128}, k.style(), error) != kNone);
+    level.rebuild();
+    Sector &s = level.sectors[0];
+    s.floorOffset = {12.5f, -4096};
+    s.ceilOffset = {4096, 3};
+    s.floorScroll = {-1024, 16};
+    const std::string text = writeMap(level, k.textures);
+    CHECK(text.find("floorx=12.5 floory=-4096 ceilx=4096 ceily=3 scrollx=-1024 scrolly=16") != std::string::npos);
+    Level back;
+    CHECK(!parseMap(text, k.textures, back));
+    CHECK(back.sectors[0].floorOffset == s.floorOffset && back.sectors[0].ceilOffset == s.ceilOffset &&
+          back.sectors[0].floorScroll == s.floorScroll);
+    CHECK(back.sectors[1].floorOffset == Vec2{} && back.sectors[1].floorScroll == Vec2{});
+    CHECK(writeMap(back, k.textures) == text);
+    const size_t line = text.find("floorx=12.5");
+    for (const char *bad : {"floorx=4097", "floory=-5000", "ceilx=nan", "scrollx=1025", "scrolly=2.5", "scrollx=x"}) {
+        std::string t = text;
+        t.replace(line, std::string("floorx=12.5").size(), bad);
+        Level out;
+        if (!parseMap(t, k.textures, out))
+            test::fail(std::string("a sector's ") + bad + " was read");
+    }
+}
+
 // A texture name none has is kept, and written back, so nothing is lost.
 void testUnknownTexture(const std::filesystem::path &) {
     Kit k;
@@ -1935,6 +1966,7 @@ static const reluva::test::Suite
            {
                {"round trip", [](const std::filesystem::path &tmp) { testRoundTrip(tmp); }},
                {"bad maps", [](const std::filesystem::path &tmp) { testBadMaps(tmp); }},
+               {"flat offsets", [](const std::filesystem::path &tmp) { testFlatOffsets(tmp); }},
                {"unknown texture", [](const std::filesystem::path &tmp) { testUnknownTexture(tmp); }},
                {"drawing", [](const std::filesystem::path &tmp) { testDrawing(tmp); }},
                {"deleting", [](const std::filesystem::path &tmp) { testDeleting(tmp); }},

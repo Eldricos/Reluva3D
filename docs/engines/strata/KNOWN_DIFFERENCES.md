@@ -37,6 +37,8 @@ What games of the kind had that Strata doesn't:
 - **A demo is one map** ([recordings.md](formats/recordings.md)): it
   ends with the map, and loading, or starting a map from the menu, ends
   it too. One of a map changed since isn't played.
+- **A scrolling floor carries nothing:** its texture moves, as drawn, but
+  what stands on it stays put.
 - **A project's textures don't move:** each is one picture, so one in
   place of `WATER`, `SLIME` or `LAVA` stands still.
 - **No sloped floors, and no rooms over rooms.** A place on a map is in

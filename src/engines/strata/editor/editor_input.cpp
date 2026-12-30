@@ -900,6 +900,20 @@ void Editor::key3D(const Event &e) {
                 side.offsetY += k == key::kDown ? step : -step;
             changed();
             status("Offset " + std::to_string(int(side.offsetX)) + ", " + std::to_string(int(side.offsetY)) + ".");
+        } else if (plane) {
+            // As on the map: right moves the texture east, up north.
+            const float step = shift(e) ? 1.0f : 8.0f;
+            const bool ceiling = p.kind == Pick::kCeiling;
+            change(std::string(ceiling ? "ceiling offset " : "floor offset ") + std::to_string(p.index));
+            Sector &s = _level.sectors[size_t(p.index)];
+            Vec2 &o = ceiling ? s.ceilOffset : s.floorOffset;
+            if (k == key::kLeft || k == key::kRight)
+                o.x = std::clamp(o.x + (k == key::kRight ? step : -step), -kMaxFlatOffset, kMaxFlatOffset);
+            else
+                o.y = std::clamp(o.y + (k == key::kUp ? step : -step), -kMaxFlatOffset, kMaxFlatOffset);
+            changed();
+            status(std::string(ceiling ? "Ceiling" : "Floor") + " texture moved " + std::to_string(int(o.x)) +
+                   " east, " + std::to_string(int(o.y)) + " north.");
         }
         return;
     case 't':

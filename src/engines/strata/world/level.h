@@ -18,6 +18,11 @@ constexpr int kNone = -1;
 
 /** How far from 0 a map's corners may be, either way: 512 grid cells across at most. */
 constexpr float kMaxCoordinate = 32768;
+/** The most a floor's or ceiling's texture is moved, in texels, and a floor's scroll, in texels a second. */
+///@{
+constexpr float kMaxFlatOffset = 4096;
+constexpr int kMaxFlatScroll = 1024;
+///@}
 
 /** `p` moved, if it must be, to within kMaxCoordinate of 0. */
 inline Vec2 clampToMap(Vec2 p) {
@@ -115,6 +120,12 @@ struct Sector {
     int damage = 0;     // health a second lost standing on its floor (without a suit)
     uint32_t flags = 0; // sectorflag bits
     int tag = 0;
+    // How far the floor's and ceiling's textures are moved east and north, in texels (map units), and how fast the
+    // floor's moves, in whole texels a second, so that it's back where it began after 4096 seconds. The scroll
+    // is only drawn: nothing on the floor moves with it.
+    Vec2 floorOffset;
+    Vec2 ceilOffset;
+    Vec2 floorScroll;
 
     // Worked out by Level::rebuild().
     std::vector<int> walls; // every wall with it on either side

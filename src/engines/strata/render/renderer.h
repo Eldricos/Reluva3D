@@ -97,7 +97,7 @@ public:
 
     /**
      * Draws `level` from `camera` into `out` (its size is the picture's),
-     * the sprites among it. `tick` (1/60 s) animates textures and the sky's
+     * the sprites among it. `tick` (1/60 s) animates textures, scrolls floors, and the sky's
      * texture is the map's. The walls drawn are added to `seen` when given.
      * @param planes The heights to draw each sector's floor and ceiling at,
      *     by sector; the level's own when empty, or not one for each sector.
@@ -142,7 +142,9 @@ private:
     void column(const Level &level, int x, Strip &strip);
     void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
                   uint32_t pickId);
-    void drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int tex, int light, uint32_t pickId);
+    // `offset` and `scroll` as a Sector's floorOffset and floorScroll.
+    void drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int tex, int light, Vec2 offset, Vec2 scroll,
+                   uint32_t pickId);
     // The strip's planeLevels between a and b, both set, from its planeDepths.
     void fillLevels(Strip &strip, int light, size_t a, size_t b);
     void drawSky(int x, int y0, int y1, uint32_t pickId);

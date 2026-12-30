@@ -16,6 +16,8 @@ namespace reluva::strata {
 
 namespace {
 
+constexpr int kTicksASecond = 60; // render()'s tick
+
 constexpr float kFar = 1e30f;
 constexpr float kNearest = 0.25f; // map units: nearer walls are drawn as if this near
 constexpr int kMaxPortals = 256;  // sectors one column's ray may cross
@@ -249,13 +251,13 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             if (sky)
                 drawSky(x, top, ceilEnd, pickValue(Pick::kCeiling, s, false));
             else
-                drawPlane(strip, x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec.light,
+                drawPlane(strip, x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec.light, sec.ceilOffset, {},
                           pickValue(Pick::kCeiling, s, false));
         }
         const int floorStart = std::clamp(rowAt(project(here.floorZ, t)), top, bottom);
         if (floorStart < bottom)
-            drawPlane(strip, x, floorStart, bottom, here.floorZ, sec.floorTex, sec.light,
-                      pickValue(Pick::kFloor, s, false));
+            drawPlane(strip, x, floorStart, bottom, here.floorZ, sec.floorTex, sec.light, sec.floorOffset,
+                      sec.floorScroll, pickValue(Pick::kFloor, s, false));
         top = std::max(top, ceilEnd);
         bottom = std::min(bottom, floorStart);
 
@@ -359,13 +361,28 @@ void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float 
     }
 }
 
-void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int texIndex, int light, uint32_t pickId) {
+void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int texIndex, int light, Vec2 offset,
+                         Vec2 scroll, uint32_t pickId) {
     if (texIndex == kNone)
         return;
     const Texture &tex = _textures[texIndex];
     const uint8_t *pixels = tex.pixels(_tick);
     const int wmask = tex.width - 1;
     const int hmask = tex.height - 1;
+    // Where the scroll has taken the texture, by whole texels within its size and a part of one: a whole number
+    // of texels a second is a whole number of the texture's sides every 4096 seconds, so the tick wraps there.
+    const auto scrolled = [&](float speed, int mask) {
+        const int64_t sixtieths = int64_t(speed) * int64_t(_tick % (kTicksASecond * 4096));
+        return float(int(sixtieths / kTicksASecond) & mask) + float(sixtieths % kTicksASecond) / float(kTicksASecond);
+    };
+    // The texture moved east and north: the texel at a point is the one that was as far the other way. Whole
+    // texels are added after, as a whole number, so a point's texel isn't rounded into the next by them.
+    const float shiftU = -offset.x - (scroll.x != 0 ? scrolled(scroll.x, wmask) : 0);
+    const float shiftV = offset.y + (scroll.y != 0 ? scrolled(scroll.y, hmask) : 0);
+    const float wholeU = std::floor(shiftU);
+    const float wholeV = std::floor(shiftV);
+    const float partU = shiftU - wholeU;
+    const float partV = shiftV - wholeV;
     const float height = _cam.z - planeZ;
     // The rows drawn and their distances. Those with the plane ahead are all on one side of the horizon, so their
     // distances only fall, or only rise, down the span.
@@ -393,8 +410,8 @@ void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int 
     for (size_t i = 0; i < n; ++i) {
         const float d = strip.planeDepths[i];
         const Vec2 p = _cam.pos + strip.dir * d;
-        const int u = int(std::floor(p.x)) & wmask;
-        const int v = int(std::floor(-p.y)) & hmask;
+        const int u = (int(std::floor(p.x + partU)) + int(wholeU)) & wmask;
+        const int v = (int(std::floor(-p.y + partV)) + int(wholeV)) & hmask;
         const int y = strip.planeRows[i];
         _columns[cell(x, y)] = _palette.shade(strip.planeLevels[i])[pixels[size_t(u * tex.height + v)]];
         _depth[cell(x, y)] = d;

@@ -312,6 +312,35 @@ void testPicksAfterChange(const std::filesystem::path &tmp) {
     CHECK(k.editor->level().sectors.empty());
 }
 
+// In 3D, the arrows move a floor's or ceiling's texture under the mouse as on the map: right east, up north, 8
+// texels a press, 1 with Shift. A run of presses is one undo.
+void testFlatOffsets3d(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const auto moved = [&](Vec2 Sector::*which) {
+        std::vector<Vec2> out;
+        for (const Sector &s : level.sectors)
+            if (s.*which != Vec2{})
+                out.push_back(s.*which);
+        return out;
+    };
+    k.key(key::kTab);
+    k.click(470, 760);
+    k.key(key::kRight);
+    k.key(key::kRight);
+    for (int i = 0; i < 3; ++i)
+        k.key(key::kUp, keymod::kShift);
+    k.key(key::kLeft, keymod::kShift);
+    CHECK((moved(&Sector::floorOffset) == std::vector<Vec2>{Vec2{15, 3}}));
+    CHECK(moved(&Sector::ceilOffset).empty());
+    k.key('z', keymod::kCtrl);
+    CHECK(moved(&Sector::floorOffset).empty());
+    k.click(470, 100);
+    k.key(key::kDown);
+    CHECK((moved(&Sector::ceilOffset) == std::vector<Vec2>{Vec2{0, -8}}));
+    CHECK(moved(&Sector::floorOffset).empty());
+}
+
 int countTwoSided(const Level &level) {
     return int(std::count_if(level.walls.begin(), level.walls.end(), [](const Wall &w) { return w.twoSided(); }));
 }
@@ -1372,6 +1401,7 @@ static const reluva::test::Suite
                {"project ops", [](const std::filesystem::path &tmp) { testProjectOps(tmp); }},
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
+               {"flat offsets in 3d", [](const std::filesystem::path &tmp) { testFlatOffsets3d(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
                {"settings paste", [](const std::filesystem::path &tmp) { testSettingsPaste(tmp); }},
                {"align in 3D", [](const std::filesystem::path &tmp) { testAlign3D(tmp); }},
