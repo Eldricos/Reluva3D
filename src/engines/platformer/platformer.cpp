@@ -4,7 +4,8 @@
 // Platformer: an engine of Reluva's own for side-scrolling platform games
 // with world maps, made in its level editor (docs/engines/platformer/).
 // Its MetaEngine finds a game by its game.ini; its Engine runs the game,
-// or the editor, and goes from one to the other.
+// or the editor, and goes from one to the other. A build without the
+// editor (RELUVA_PLATFORMER_EDITOR off) runs the game alone.
 
 #include "engines/engine.h"
 
@@ -12,12 +13,16 @@
 #include "audio/sample_synth.h"
 #include "common/fs.h"
 #include "common/settings.h"
-#include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/controls.h"
+#include "engines/platformer/frontend/editor_built.h"
 #include "engines/platformer/frontend/game.h"
+
+#if RELUVA_PLATFORMER_EDITOR
+#include "engines/platformer/editor/editor.h"
+#endif
 
 #include <chrono>
 #include <system_error>
@@ -37,11 +42,11 @@ bool readProject(const std::filesystem::path &dir, Project &out) {
     return file && readText(*file, text, 1u << 20) && isProjectText(text) && !parseProject(text, out);
 }
 
-// Whether the game lets its level editor be opened: not when its game.ini says editor=0. One that can't be read
-// leaves it open, for the game's own error to be shown.
+// Whether the game lets its level editor be opened: not when its game.ini says editor=0, nor in a build without
+// it. One that can't be read leaves it open, for the game's own error to be shown.
 bool editorAllowed(const std::filesystem::path &dir) {
     Project project;
-    return !readProject(dir, project) || project.editor;
+    return kEditorBuilt && (!readProject(dir, project) || project.editor);
 }
 
 /** The game running, and its level editor, one after the other as the player asks. */
@@ -71,6 +76,7 @@ public:
             // Read afresh each time: the editor's Game panel can change it.
             if (editing && !editorAllowed(_target.path))
                 editing = false;
+#if RELUVA_PLATFORMER_EDITOR
             if (editing) {
                 Editor editor(_sys, _target, audioOut ? &mixer : nullptr, music);
                 if (Error err = editor.open())
@@ -80,6 +86,7 @@ public:
                 editing = false;
                 continue;
             }
+#endif
             if (Error err = _sys.initGraphics(screenWidth(_target), kScreenH, PixelFormat::kRGBA32))
                 return err;
             Game game(_sys, _target, audioOut ? &mixer : nullptr, music);
@@ -159,8 +166,8 @@ public:
     }
 
     std::vector<GameOption> options(const std::string &, const std::filesystem::path &dir) const override {
-        // A game released without its editor offers no way into it.
-        if (!dir.empty() && !editorAllowed(dir))
+        // A game released without its editor, or a build without one, offers no way into it.
+        if (!kEditorBuilt || (!dir.empty() && !editorAllowed(dir)))
             return {};
         GameOption start;
         start.key = kStartIn;

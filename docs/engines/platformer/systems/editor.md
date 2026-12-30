@@ -13,6 +13,13 @@ option Start In: Level Editor (neither, for a game whose game.ini says
 the game at its title), in a 640 x 400 window: a toolbar along the
 top, the level on the left, a panel on the right, and a status line.
 
+A Reluva built with `-DRELUVA_PLATFORMER_EDITOR=OFF` has no editor at
+all, for a game released with it: none of `editor/` is compiled, and no
+game has a Level Editor or a Start In, as with `editor=0` for every game
+([making-a-game.md](making-a-game.md#releasing-a-game)). Demos are
+recorded only in the editor's try (F9), so such a build records none;
+a game's own still play on its title screen.
+
 ## How it works
 
 ### Layers and tools
@@ -761,7 +768,12 @@ files as saved, so the foot says to save first.
 
 ## In Reluva
 
-`Editor` (`src/engines/platformer/editor/editor.cpp`, the screen in
+`src/engines/platformer/platformer.cpp` opens the editor, and builds it
+in only with `RELUVA_PLATFORMER_EDITOR` on (`#if`, as the rest of the
+engine never uses `editor/`); the launcher's Start In and the main
+menu's Level Editor are offered only with `kEditorBuilt`
+(`src/engines/platformer/frontend/editor_built.h`) and game.ini's
+`editor`. `Editor` (`src/engines/platformer/editor/editor.cpp`, the screen in
 `src/engines/platformer/editor/editor_draw.cpp`) edits a `Level` in memory
 and writes it with `saveLevel`; trying a level runs the game's own `World`,
 and a demo recorded is written with `writeDemo`.

@@ -15,6 +15,8 @@
 # engines.cfg, so a new engine is built alone once it has its line there.
 # Pushes select affected engines conservatively; PRs and manual runs
 # check all isolation configurations. The full builds always run all tests.
+# The platformer's job also builds and tests it without its level editor
+# (RELUVA_PLATFORMER_EDITOR off), as a game is released.
 #
 # The "new engine from the template" job makes an engine with
 # cmake/NewEngine.cmake and builds and tests it, so the template keeps up
@@ -448,6 +450,23 @@ jobs:
           ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
         run: ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Without its editor
+        # The platformer's build for releasing a game with no level editor
+        # (RELUVA_PLATFORMER_EDITOR off): built, its tests run, and no
+        # editor code in reluva.
+        if: matrix.engine == 'platformer'
+        run: |
+          launcher=()
+          if [ '${{ steps.ccache.outcome }}' = success ] && command -v ccache >/dev/null; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S . -B build-noeditor -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DRELUVA_ENGINES_FILE="$PWD/engines-ci.cfg" -DRELUVA_PLATFORMER_EDITOR=OFF "${launcher[@]}"
+          cmake --build build-noeditor
+          ctest --test-dir build-noeditor --output-on-failure --no-tests=error
+          if nm -C build-noeditor/reluva | grep -q 'platformer::Editor'; then
+            echo "::error::reluva has the level editor in a build without it"
+            exit 1
+          fi
 
   template:
     needs: engines

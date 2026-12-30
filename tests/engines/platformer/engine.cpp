@@ -6,9 +6,10 @@
 // finds it as the launcher does, and plays it through the engine with a
 // script of key presses: the title, a new game, the world map walked to a
 // level's entrance, the level played a little, the game saved from the
-// menu, the editor opened from the menu, a tile drawn, a region selected,
-// copied and pasted, the level saved, and the game left. Then the saved
-// game is gone on with, as the launcher's Resume does. What happens goes
+// menu, and the game left. Then the saved game is gone on with, as the
+// launcher's Resume does; and, in a build with the editor, the editor
+// started from the launcher's option: a tile drawn, a region selected,
+// copied and pasted, the level saved, and the editor left. What happens goes
 // into a record (checksums of screens at given times, the titles, the
 // saved games), compared with tests/engines/platformer/data/engine-record.txt.
 //
@@ -21,7 +22,6 @@
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/text.h"
-#include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
@@ -29,16 +29,22 @@
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/times.h"
+#include "engines/platformer/frontend/editor_built.h"
 #include "engines/platformer/frontend/game.h"
+#include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/canvas.h"
 #include "engines/platformer/sample/sample_game.h"
 #include "engines/registry.h"
 #include "graphics/font.h"
 #include "image/image.h"
-#include "tests/engines/platformer/unit/editing.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+
+#if RELUVA_PLATFORMER_EDITOR
+#include "engines/platformer/editor/editor.h"
+#include "tests/engines/platformer/unit/editing.h"
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -227,11 +233,19 @@ void engineTest(const std::filesystem::path &tmp) {
     target.path = dir;
     target.savePath = tmp / "saves";
 
+    // The shots of the main menu, which has no Level Editor in a build without the editor.
+    std::vector<std::string> menuShots;
     {
         PlayingSystem sys;
         Script s(sys);
+        // A key pressed, then the main menu it brings shot.
+        const auto menuShot = [&](uint32_t pressed) {
+            s.press(pressed);
+            menuShots.push_back("play.shot" + std::to_string(sys.shotTimes.size()));
+            s.shot();
+        };
         s.wait(500).shot();                                   // the title
-        s.press(key::kReturn).shot();                         // the main menu
+        menuShot(key::kReturn);                               // the main menu
         s.press(key::kReturn).press(key::kReturn);            // New Game, One Player
         s.press(key::kReturn);                                // Normal
         s.wait(400).shot();                                   // the world map
@@ -241,7 +255,7 @@ void engineTest(const std::filesystem::path &tmp) {
         s.hold(key::kRight, 1500).shot();
         s.press(key::kLCtrl, 800).shot();                                            // a jump
         s.press(key::kReturn).shot().press(key::kReturn);                            // the status window
-        s.press(key::kEscape).shot();                                                // the menu
+        menuShot(key::kEscape);                                                      // the menu
         s.press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn); // Save Game
         s.press(key::kReturn).type("Meadow test").press(key::kReturn).shot();        // slot 1, named
         s.press(key::kReturn);
@@ -280,6 +294,7 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add("resume.missing", result ? "failed" : "ok");
     }
 
+#if RELUVA_PLATFORMER_EDITOR
     // The editor, started from the launcher's option: a tile drawn, a region copied and pasted, saved, and the
     // editor left.
     {
@@ -316,6 +331,11 @@ void engineTest(const std::filesystem::path &tmp) {
         Level level;
         rec.add("editor.saved", loadLevel(dir / "levels" / "world.lvl", level) ? "unreadable" : "readable");
     }
+#else
+    // The record is the whole build's: this one can't make its editor's half, nor its menus' Level Editor.
+    menuShots.emplace_back("editor.");
+    rec.omit(menuShots);
+#endif
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/platformer/data/engine-record.txt", "platformer.engine",
               "tests/engines/platformer/engine.cpp");
 }
@@ -1228,6 +1248,7 @@ void testTextsPreview(const std::filesystem::path &tmp) {
     c.runScript();
     CHECK((c.game.lines() == std::vector<std::string>{"The first page."}));
 
+#if RELUVA_PLATFORMER_EDITOR
     editing::QueueSystem sys;
     Editor editor(sys, target, nullptr);
     CHECK(!editor.open());
@@ -1263,6 +1284,7 @@ void testTextsPreview(const std::filesystem::path &tmp) {
     CHECK(blank.editText(Editor::GameText::kEnding));
     CHECK(blank.step());
     CHECK(blank.textPreview().pixels == ending.pixels);
+#endif
 }
 
 // A page's motion plays a tick at a time, drawn as drawTextScreen draws it at the game's tick: its sound at its tick
@@ -1326,6 +1348,7 @@ void testStoryMotion(const std::filesystem::path &tmp) {
     c.runScript();
     CHECK(!c.game.menuText().empty() && c.game.sounds().playing() == project.titleMusic);
 
+#if RELUVA_PLATFORMER_EDITOR
     // The editor's preview: a tick on the clock from the page first shown, then held at its end.
     editing::QueueSystem sys;
     Editor editor(sys, target, nullptr);
@@ -1339,6 +1362,7 @@ void testStoryMotion(const std::filesystem::path &tmp) {
     editor.setMotionStill(true);
     CHECK(editor.step());
     CHECK(editor.textPreview().pixels == screenAt(0, kMotionEnd));
+#endif
     // Check names a line of motion it can't follow, and music, a frame and a sound the game hasn't.
     CHECK(!writeText(target.path / "ending.txt", "[sprite a nothing.here 1 2]\n[sound boom]\n[move b to 1 1]\nEnd.\n"));
     CHECK((mediaProblems(target.path, art) ==
@@ -1437,7 +1461,7 @@ void testNoEditor(const std::filesystem::path &tmp) {
         CHECK(!findEngine("platformer")->create(sys, target)->run());
         return sys.titles;
     };
-    CHECK((titles() == std::vector<std::string>{"Test Game - Level Editor"}));
+    CHECK((titles() == std::vector<std::string>{kEditorBuilt ? "Test Game - Level Editor" : "Test Game"}));
     Project project;
     project.title = "Test Game";
     project.start = "one.lvl";
@@ -1445,6 +1469,30 @@ void testNoEditor(const std::filesystem::path &tmp) {
     CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
     CHECK((titles() == std::vector<std::string>{"Test Game"}));
 }
+
+#if !RELUVA_PLATFORMER_EDITOR
+// A build without the editor has no way into it, though game.ini says editor=1: no Start In, no Level Editor in the
+// main menu, and Start In: Level Editor, kept from a build with it, starts the game at its title.
+void testNoEditorBuilt(const std::filesystem::path &tmp) {
+    GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    std::string ini;
+    CHECK(readText(target.path / kProjectFile, ini) && ini.find("\neditor=1\n") != std::string::npos);
+    CHECK(findEngine("platformer")->options("platformer", target.path).empty());
+    CHECK(findEngine("platformer")->options("platformer", {}).empty());
+    {
+        Clocked c(target, 60);
+        c.script.press(key::kReturn); // the main menu
+        c.runScript();
+        const std::vector<std::string> menu = c.game.menuText();
+        CHECK(!menu.empty() && menu[0] == "Main Menu" && has(menu, "High Scores") && !has(menu, "Level Editor"));
+    }
+    target.settings["start_in"] = "editor";
+    PlayingSystem sys;
+    Script(sys).wait(300).quit();
+    CHECK(!findEngine("platformer")->create(sys, target)->run());
+    CHECK((sys.titles == std::vector<std::string>{"Test Game"}));
+}
+#endif
 
 // A new game's lives and shots are its difficulty's: game.ini's, and Easy's extra by default.
 void testSkillLives(const std::filesystem::path &tmp) {
@@ -1896,6 +1944,9 @@ static const reluva::test::Suite
                {"score name", [](const std::filesystem::path &tmp) { testScoreName(tmp); }},
                {"music instruments", [](const std::filesystem::path &tmp) { testInstruments(tmp); }},
                {"no editor", [](const std::filesystem::path &tmp) { testNoEditor(tmp); }},
+#if !RELUVA_PLATFORMER_EDITOR
+               {"no editor built", [](const std::filesystem::path &tmp) { testNoEditorBuilt(tmp); }},
+#endif
                {"controls page", [](const std::filesystem::path &tmp) { testControlsPage(tmp); }},
                {"volume options", [](const std::filesystem::path &tmp) { testVolumeOptions(tmp); }},
                {"game speed", [](const std::filesystem::path &tmp) { testGameSpeed(tmp); }},

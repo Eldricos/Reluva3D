@@ -8,6 +8,7 @@
 #include "common/text.h"
 #include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/frontend/editor_built.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/canvas.h"
@@ -739,7 +740,7 @@ Game::Menu Game::mainMenu() const {
     if (_hasStory)
         menu.items.push_back({w.say("menu.story"), kStory});
     menu.items.push_back({w.say("menu.scores"), kScores});
-    if (_project.editor)
+    if (kEditorBuilt && _project.editor)
         menu.items.push_back({w.say("menu.editor"), kEditor});
     if (_inGame)
         menu.items.push_back({w.say("menu.end_game"), kEndGame});

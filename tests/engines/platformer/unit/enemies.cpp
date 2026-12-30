@@ -15,9 +15,12 @@
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/view.h"
-#include "tests/engines/platformer/unit/editing.h"
 
 #include "tests/support/test.h"
+
+#if RELUVA_PLATFORMER_EDITOR
+#include "tests/engines/platformer/unit/editing.h"
+#endif
 
 #include <algorithm>
 #include <filesystem>
@@ -28,7 +31,9 @@
 
 using namespace reluva;
 using namespace reluva::platformer;
+#if RELUVA_PLATFORMER_EDITOR
 using reluva::platformer::editing::Editing;
+#endif
 
 namespace {
 
@@ -653,6 +658,7 @@ void testArt() {
     CHECK(drawn(level) != drawn(empty));
 }
 
+#if RELUVA_PLATFORMER_EDITOR
 // The editor: types made, changed and taken out on the Game panel, each undone; placed from the Objects layer; saved
 // in game.ini; one of no type shown by Check.
 void testEditor(const std::filesystem::path &tmp) {
@@ -743,6 +749,7 @@ void testEditor(const std::filesystem::path &tmp) {
         named = named || p.text.find("of the type leaper, which game.ini doesn't make") != std::string::npos;
     CHECK(named);
 }
+#endif
 
 // flatLevel with water from row 8 down to the floor, columns 10 to 30.
 Level wetLevel() {
@@ -991,7 +998,9 @@ static const reluva::test::Suite
                {"saved", [](const std::filesystem::path &) { testSaved(); }},
                {"check", [](const std::filesystem::path &) { testCheck(); }},
                {"art", [](const std::filesystem::path &) { testArt(); }},
+#if RELUVA_PLATFORMER_EDITOR
                {"editor", [](const std::filesystem::path &tmp) { testEditor(tmp); }},
+#endif
                {"tile keys", [](const std::filesystem::path &) { testTileKeysReadWrite(); }},
                {"spring", [](const std::filesystem::path &) { testEnemySpring(); }},
                {"water", [](const std::filesystem::path &) { testEnemyWater(); }},

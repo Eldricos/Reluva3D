@@ -38,11 +38,21 @@ std::vector<std::string> readLines(const std::filesystem::path &path) {
 }
 } // namespace
 
+bool Record::omitted(const std::string &line) const {
+    const std::string step = line.substr(0, line.find(": "));
+    return std::ranges::any_of(_omitted, [&](const std::string &o) {
+        return step == o || (!o.empty() && o.back() == '.' && step.starts_with(o));
+    });
+}
+
 void Record::check(const std::filesystem::path &path, const std::string &suite, const std::string &source) const {
     for (const std::string &line : _lines)
         if (line.find(": FAILED ") != std::string::npos)
             test::fail(line);
 
+    if (option("update") && !_omitted.empty())
+        return test::fail(
+            "this build leaves steps out of the record, so it can't write it: update it from a whole build");
     if (option("update")) {
         std::filesystem::create_directories(path.parent_path());
         std::ofstream out(path);
@@ -54,13 +64,17 @@ void Record::check(const std::filesystem::path &path, const std::string &suite, 
         return;
     }
 
-    const std::vector<std::string> want = readLines(path);
+    std::vector<std::string> want = readLines(path);
     if (want.empty())
         return test::fail("no record at " + path.string() + ": make one with reluva-tests " + suite + " --update");
+    // Left out of both, so that the lines after them still line up.
+    std::vector<std::string> made = _lines;
+    std::erase_if(want, [&](const std::string &line) { return omitted(line); });
+    std::erase_if(made, [&](const std::string &line) { return omitted(line); });
     int differ = 0;
-    const size_t n = std::max(want.size(), _lines.size());
+    const size_t n = std::max(want.size(), made.size());
     for (size_t i = 0; i < n; ++i) {
-        const std::string got = i < _lines.size() ? _lines[i] : "(nothing)";
+        const std::string got = i < made.size() ? made[i] : "(nothing)";
         const std::string expected = i < want.size() ? want[i] : "(nothing)";
         if (got == expected) {
             std::printf("  ok    %s\n", got.c_str());

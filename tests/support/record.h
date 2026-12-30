@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::test {
@@ -58,6 +59,12 @@ public:
     const std::vector<std::string> &lines() const { return _lines; }
     /** A step that couldn't be done at all: a "FAILED <why>" line, which check() counts as a failure. */
     void fail(const std::string &step, const std::string &why) { add(step, "FAILED " + why); }
+    /**
+     * Leaves these steps out of check(), the committed record's lines and the run's: what a build without some
+     * part can't make, or makes another way. A step ending in "." stands for every step under it ("editor."). With any
+     * left out, --update fails rather than write a record without them: the record comes from a whole build.
+     */
+    void omit(std::vector<std::string> steps) { _omitted = std::move(steps); }
 
     /**
      * Fails the test for each failed step, then compares the record with
@@ -69,7 +76,11 @@ public:
     void check(const std::filesystem::path &path, const std::string &suite, const std::string &source) const;
 
 private:
+    // Whether a committed line is of a step left out.
+    bool omitted(const std::string &line) const;
+
     std::vector<std::string> _lines;
+    std::vector<std::string> _omitted;
 };
 
 } // namespace reluva::test

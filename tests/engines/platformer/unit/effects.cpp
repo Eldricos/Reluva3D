@@ -13,9 +13,12 @@
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/render/effects.h"
 #include "engines/platformer/render/view.h"
-#include "tests/engines/platformer/unit/editing.h"
 
 #include "tests/support/test.h"
+
+#if RELUVA_PLATFORMER_EDITOR
+#include "tests/engines/platformer/unit/editing.h"
+#endif
 
 #include <algorithm>
 #include <filesystem>
@@ -303,6 +306,7 @@ void testEffectsOption(const std::filesystem::path &tmp) {
     CHECK(read.effects == Effects::kOff);
 }
 
+#if RELUVA_PLATFORMER_EDITOR
 // The editor's map, under its toolbar and left of its panel.
 std::vector<uint8_t> mapPixels(const Surface &screen) {
     std::vector<uint8_t> out;
@@ -337,6 +341,7 @@ void testEditorToggle(const std::filesystem::path &tmp) {
     CHECK(shown.step());
     CHECK(!shown.shown(Editor::Shown::kEffects) && mapPixels(shown.screen()) == plain);
 }
+#endif
 
 } // namespace
 
@@ -349,5 +354,7 @@ static const reluva::test::Suite
                {"level lights", [](const std::filesystem::path &) { testLevelLights(); }},
                {"effect format", [](const std::filesystem::path &) { testEffectFormat(); }},
                {"effects option", [](const std::filesystem::path &tmp) { testEffectsOption(tmp); }},
+#if RELUVA_PLATFORMER_EDITOR
                {"editor toggle", [](const std::filesystem::path &tmp) { testEditorToggle(tmp); }},
+#endif
            });

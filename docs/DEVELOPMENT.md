@@ -20,6 +20,14 @@ Notes for developers. Building and running are covered in the
   on in the launcher's settings (`developer_mode` in `reluva.ini`); the
   data viewer and the tests have them on. The data viewer is never in
   `reluva` either way ([below](#the-data-viewer)).
+- **A game released with the Platformer engine** can leave out its level
+  editor: `-DRELUVA_PLATFORMER_EDITOR=OFF` builds none of
+  `src/engines/platformer/editor/`, and no game offers a way into it
+  ([making-a-game.md](engines/platformer/systems/making-a-game.md#releasing-a-game)).
+  It's on by default; the option is the engine's own
+  (`src/engines/platformer/CMakeLists.txt`), there only when the engine is
+  built. The editor's tests are left out with it; the rest pass either
+  way ([TESTING.md](engines/platformer/TESTING.md#without-the-editor)).
 - **SDL and Dear ImGui** are fetched and built by CMake. The first configure
   needs internet access and takes a few minutes; later ones reuse them.
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through
@@ -515,7 +523,11 @@ already. Then:
    playing does, and add what happens to the record. `test::Record` and
    `test::Hash` (`tests/support/record.h`) keep the lines and the
    checksums; `Record::check` compares the record with the committed one,
-   or writes it with `--update`.
+   or writes it with `--update`. A build that leaves out part of the
+   engine can leave the steps it can't make out of the comparison with
+   `Record::omit`; it can't `--update` the record, which a whole build
+   writes (as the Platformer engine's test does in a build without its
+   editor).
 2. **The game-files test.** Write `tests/engines/<engine>/gamedata.cmake`,
    which runs one step (`STEP`) of `reluva-tool <engine>` commands on the
    game. The shared helpers (`cmake/ReluvaGamedata.cmake`) do the rest:

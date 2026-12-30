@@ -406,7 +406,8 @@ copied or packed as it is, and the player who gets it adds it with Add
 Game.... Before then:
 
 - The Game panel's Editor Shown, No, takes the Level Editor off the main
-  menu (game.ini's `editor=0`); the launcher's Start In still opens it.
+  menu, and the launcher's Start In with it (game.ini's `editor=0`);
+  [Releasing a game](#releasing-a-game) has a Reluva with none at all.
 - A `title.png` of 320 x 200 is the title screen's picture, in the
   middle of a widescreen one ([front-end.md](front-end.md#screen-shape)),
   and an `icon.png` the game's icon in the launcher's library.
@@ -425,6 +426,29 @@ Game.... Before then:
   ([objects.md](objects.md#checking-a-game)).
 - The editor's Art panel shows each sprite frame, an animation moving,
   and plays each sound and tune ([editor.md](editor.md#the-art-panel)).
+
+#### Releasing a game
+
+Two ways keep players out of the editor:
+
+- **`editor=0` in game.ini** (Editor Shown, No): the main menu has no
+  Level Editor and the launcher no Start In, for this game alone. The
+  editor is still in Reluva: a player who sets `editor=1` again gets it
+  back, and other games keep theirs.
+- **A Reluva built without the editor,** for a game released with a
+  Reluva of its own:
+
+  ```sh
+  cmake -S . -B build-release -G Ninja -DRELUVA_PLATFORMER_EDITOR=OFF -DRELUVA_DEVELOPER_KEYS=OFF
+  cmake --build build-release
+  ```
+
+  The editor's code isn't in it at all: no game has a Level Editor or a
+  Start In, whatever its game.ini says, and a Start In: Level Editor kept
+  from another build starts the game. The game plays as it does with the
+  editor; demos made in the editor play on the title screen.
+  `reluva-tool platformer` keeps its commands, which don't use the
+  editor: its `check` says what the editor's Check would.
 
 #### Translating
 
@@ -450,7 +474,10 @@ which are too long.
 `reluva-tool platformer new-game`, `check` and `export-words` are in
 `src/engines/platformer/tools/project.cpp`; the editor is
 `src/engines/platformer/editor/`, its Check `checkGameFolder` in
-`src/engines/platformer/game/objects.cpp`. The steps use only what those
+`src/engines/platformer/game/objects.cpp`. `RELUVA_PLATFORMER_EDITOR`
+(`src/engines/platformer/CMakeLists.txt`) leaves `editor/` out of the
+build; `kEditorBuilt` (`src/engines/platformer/frontend/editor_built.h`)
+takes away the ways into it. The steps use only what those
 and the game do; nothing here is done differently.
 
 ## Sources and checks

@@ -60,7 +60,7 @@ stepping the game a frame at a time on a clock of the test's own:
 | `empty name` | Enter on a high score's or a saved game's empty name does nothing, and the next letter typed doesn't end the name |
 | `score name` | Esc at the high score's name, in a language whose word for a player has accents, puts that word in the table, padded to the names' column by its letters |
 | `music instruments` | With Music Instruments empty, or a file that isn't there, the game runs, its music on the FM synthesizer, and says once what's wrong with the file |
-| `no editor` | Start In: Level Editor opens the editor, and once game.ini says `editor=0`, the game at its title instead |
+| `no editor` | Start In: Level Editor opens the editor, and once game.ini says `editor=0`, the game at its title instead (in a build without the editor, [the game always](#without-the-editor)) |
 | `controls page` | The main menu's Controls lists every action with what it's bound to now, the launcher's bindings or else the defaults, long lists on under them and an action without any "Not Bound", in the title's menu and a game's; Story only in a game with a story.txt |
 | `volume options` | Options' Sound and Music stepped with Left and Right and round with Enter, the sound player's volumes following (the mixer's follow them in `platformer.unit.formats`), Key Symbols turned off, all kept in settings.ini and read again as the game starts |
 | `game speed` | At each Game Speed the player walks the same way tick by tick, the ticks a second 60, 51 and 42 |
@@ -81,6 +81,31 @@ stepping the game a frame at a time on a clock of the test's own:
 | `effects options` | Options' Weather and Dark stepped round On, Off and Reduced and kept in settings.ini; a dark level drawn black far from the player On, half as bright Reduced and as a lit one Off, the player in the same place each way |
 | `texts preview` | The editor's Texts panel's preview of a story of two pages with a picture, and of the ending's words without an ending.txt or with one of blank lines, pixel for pixel the game's own screens |
 | `title demo` | After twenty seconds on the title the engine's own demo plays the first level, with its music, the player getting on; a key goes back to the title, not the menu; the game's own demos play in turn, a broken one passed over, each back to the title at its end, the same screens twice; with `demo_wait=0`, none |
+
+### Without the editor
+
+A build with `-DRELUVA_PLATFORMER_EDITOR=OFF` (CI's Engine alone
+(platformer) job builds one too) leaves out the editor's tests with the
+editor:
+
+- **Not built:** `platformer.unit.editor`, `unit.editortools`,
+  `unit.autotile`, `unit.levelfiles` and `unit.pixels`, and the editor's
+  cases in suites shared with the game: `unit.demo`'s `record`,
+  `unit.effects`' `editor toggle`, `unit.enemies`' `editor`, and the
+  editor's parts of the engine test's `texts preview` and `story motion`.
+- **The engine test's record:** the editor's half isn't played, so its
+  `editor.*` lines, and the two shots of the main menu (`play.shot1` and
+  `play.shot8`), which has no Level Editor in this build, are left out of
+  the comparison (`test::Record::omit`); the rest of the record is the
+  committed one's. Such a build can't `--update` the record: it's written
+  by a build with the editor.
+- **Its own case,** `no editor built`, and expectations in two others:
+
+| Case | What it checks |
+|---|---|
+| `no editor built` | A game whose game.ini says `editor=1`: no Start In, for it or for any game; no Level Editor in the main menu; Start In: Level Editor, kept from a build with the editor, starting the game at its title |
+| `no editor` | As above: the game at its title, whatever Start In and game.ini say |
+| `platformer.unit.detection` (`capabilities`, `no editor option`) | No Start In for any game |
 
 ### The game-files test
 

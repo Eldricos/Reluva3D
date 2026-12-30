@@ -4,11 +4,13 @@
 # Platformer (docs/engines/platformer/): an engine of Reluva's own for
 # side-scrolling platform games and their world maps, with a level editor.
 # See docs/ADDING_AN_ENGINE.md.
-reluva_add_engine(platformer
-    ACCESSOR platformerMetaEngine
-    SOURCES
-        platformer.cpp
-        audio/sound.cpp
+
+# The level editor: a Reluva built without it releases a game with no way
+# into an editor (docs/engines/platformer/systems/making-a-game.md).
+option(RELUVA_PLATFORMER_EDITOR "Build in the Platformer engine's level editor" ON)
+set(editor "")
+if(RELUVA_PLATFORMER_EDITOR)
+    set(editor
         editor/autotile.cpp
         editor/edit_history.cpp
         editor/editor.cpp
@@ -18,7 +20,13 @@ reluva_add_engine(platformer
         editor/level_files.cpp
         editor/pixel_edit.cpp
         editor/reach.cpp
-        editor/text_edit.cpp
+        editor/text_edit.cpp)
+endif()
+reluva_add_engine(platformer
+    ACCESSOR platformerMetaEngine
+    SOURCES
+        platformer.cpp
+        audio/sound.cpp
         formats/demo.cpp
         formats/level.cpp
         formats/project.cpp
@@ -43,7 +51,11 @@ reluva_add_engine(platformer
         render/effects.cpp
         render/view.cpp
         sample/music.cpp
-        sample/sample_game.cpp)
+        sample/sample_game.cpp
+        ${editor})
+# PUBLIC, for the tests, which leave out the editor's (frontend/editor_built.h).
+target_compile_definitions(reluva_engine_platformer
+    PUBLIC RELUVA_PLATFORMER_EDITOR=$<BOOL:${RELUVA_PLATFORMER_EDITOR}>)
 
 # Its reluva-tool commands (reluva-tool help platformer lists them).
 reluva_add_engine_tools(platformer
@@ -54,20 +66,29 @@ reluva_add_engine_tools(platformer
 # topic, and the engine test (its record in data/engine-record.txt). See
 # docs/DEVELOPMENT.md (Tests).
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/platformer)
-reluva_add_engine_tests(platformer
-    SOURCES
+# The suites of the editor alone, built only with it; the files shared
+# with the game leave out their editor's cases (#if RELUVA_PLATFORMER_EDITOR).
+set(editor_tests "")
+set(editor_topics "")
+if(RELUVA_PLATFORMER_EDITOR)
+    set(editor_tests
         ${tests}/unit/autotile.cpp
-        ${tests}/unit/demo.cpp
-        ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
         ${tests}/unit/editortools.cpp
+        ${tests}/unit/levelfiles.cpp
+        ${tests}/unit/pixels.cpp)
+    set(editor_topics unit.autotile unit.editor unit.editortools unit.levelfiles unit.pixels)
+endif()
+reluva_add_engine_tests(platformer
+    SOURCES
+        ${editor_tests}
+        ${tests}/unit/demo.cpp
+        ${tests}/unit/detection.cpp
         ${tests}/unit/effects.cpp
         ${tests}/unit/enemies.cpp
         ${tests}/unit/formats.cpp
-        ${tests}/unit/levelfiles.cpp
         ${tests}/unit/gameplay.cpp
         ${tests}/unit/physics.cpp
-        ${tests}/unit/pixels.cpp
         ${tests}/unit/sample.cpp
         ${tests}/unit/state.cpp
         ${tests}/unit/twoplayers.cpp
@@ -76,4 +97,5 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.effects unit.enemies unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.sample unit.state unit.twoplayers unit.view unit.words unit.worldmap engine)
+        ${editor_topics} unit.demo unit.detection unit.effects unit.enemies unit.formats unit.gameplay unit.physics
+        unit.sample unit.state unit.twoplayers unit.view unit.words unit.worldmap engine)

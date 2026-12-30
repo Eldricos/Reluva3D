@@ -96,7 +96,9 @@ step by step, from an empty folder to one to share.
 - **The editor:** the main menu's Level Editor, or the launcher's game
   option Start In: Level Editor. F1 in the editor lists its keys. A game
   whose game.ini says `editor=0` has neither: the main menu has no Level
-  Editor, and the launcher no Start In.
+  Editor, and the launcher no Start In. A Reluva built with
+  `-DRELUVA_PLATFORMER_EDITOR=OFF` has no editor at all, for releasing a
+  game ([making-a-game.md](systems/making-a-game.md#releasing-a-game)).
 - **Widescreen:** the engine's setting Screen Shape, for all its games or
   one: Widescreen 356x200 (16:9), a picture that shows more of each
   level ([front-end.md](systems/front-end.md#screen-shape)).
@@ -150,8 +152,8 @@ step by step, from an empty folder to one to share.
 | `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options, Music Instruments, Screen Shape) and the `Engine`, going between the game and the editor |
 | `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `times` (best times), `story` (story.txt and ending.txt in pages), `demo` (demos), `words` (the engine's own words and their translations), `text_file` (what they share) |
 | `game/` | The game's rules: `world` (a level or map being played), `world_state` (it as text, for a game saved in a level), `player`, `actors` (everything else in it), `objects` (the object types and their settings), `trial` (the moves Reach and the demo player try) |
-| `frontend/` | `game` (the screens and menus, saves, high scores, Options), `demo` (a demo played on the title screen, and the engine's own player, which looks ahead) and `controls` (the launcher's bindings, and their names for the Controls page) |
-| `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor, a selection and lines broken at words), `level_files` (a level's names in the game, renamed), `autotile` (painting with tile groups), `pixel_edit` (pictures drawn pixel by pixel, and frames put in a sheet), `editor_pixels` (the Pixels panel) and `editor_texts` (the story, the ending and the readme) |
+| `frontend/` | `game` (the screens and menus, saves, high scores, Options), `demo` (a demo played on the title screen, and the engine's own player, which looks ahead), `controls` (the launcher's bindings, and their names for the Controls page) and `editor_built.h` (whether the build has the editor) |
+| `editor/` | The level editor, left out of a build with `RELUVA_PLATFORMER_EDITOR` off: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor, a selection and lines broken at words), `level_files` (a level's names in the game, renamed), `autotile` (painting with tile groups), `pixel_edit` (pictures drawn pixel by pixel, and frames put in a sheet), `editor_pixels` (the Pixels panel) and `editor_texts` (the story, the ending and the readme) |
 | `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and its backdrop layers, the score box and the level timer) |
 | `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |
 | `sample/` | The sample game: `sample_game` (its levels, game.ini, texts and demo) and `music` (its tunes, written as MIDI files) |
@@ -160,7 +162,8 @@ step by step, from an empty folder to one to share.
 ## Tests
 
 - `reluva-tests platformer` runs its unit tests and its engine test
-  (`tests/engines/platformer/`).
+  (`tests/engines/platformer/`); a build without the editor runs those
+  of the game alone ([TESTING.md](TESTING.md#without-the-editor)).
 - A game-files test: none, as there are no files but the engine's own.
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 

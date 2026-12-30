@@ -8,6 +8,7 @@
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/frontend/editor_built.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/sample/sample_game.h"
 #include "engines/registry.h"
@@ -95,8 +96,9 @@ void testCapabilities() {
     const auto actions = engine().inputActions("platformer");
     CHECK(actions.size() > 10);
     CHECK(std::ranges::count_if(actions, [](const input::Action &a) { return a.context == "player_2"; }) == 7);
+    // Start In, but in a build without the editor (engine.cpp's "no editor built").
     const auto options = engine().options("platformer", {});
-    CHECK(options.size() == 1 && options[0].key == "start_in");
+    CHECK(kEditorBuilt ? options.size() == 1 && options[0].key == "start_in" : options.empty());
     // The music's instruments, as every engine that plays MIDI has them.
     const auto engineOptions = engine().engineOptions();
     CHECK(engineOptions.size() == 2 && engineOptions[0].key == settings::kMidiInstruments);
@@ -111,7 +113,7 @@ void testCapabilities() {
 void testNoEditorOption(const std::filesystem::path &tmp) {
     CHECK(!writeNewGame(tmp, "Shut", true));
     const auto open = engine().options("platformer", tmp);
-    CHECK(open.size() == 1 && open[0].key == "start_in");
+    CHECK(kEditorBuilt ? open.size() == 1 && open[0].key == "start_in" : open.empty());
     std::string text;
     CHECK(readText(tmp / kProjectFile, text));
     Project project;

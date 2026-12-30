@@ -12,6 +12,7 @@
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/tileset.h"
 #include "engines/platformer/formats/words.h"
+#include "engines/platformer/frontend/editor_built.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/art.h"
@@ -96,8 +97,8 @@ int cmdNewGame(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
-    std::printf("%s written to %s: add the folder to Reluva to play it, or open its level editor\n",
-                empty ? "A new game" : "The sample game", dir.string().c_str());
+    std::printf("%s written to %s: add the folder to Reluva to play it%s\n", empty ? "A new game" : "The sample game",
+                dir.string().c_str(), kEditorBuilt ? ", or open its level editor" : "");
     return 0;
 }
 

@@ -7,16 +7,20 @@
 
 #include "common/random.h"
 #include "common/stream.h"
-#include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/frontend/demo.h"
+#include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
 #include "engines/platformer/sample/sample_game.h"
 
-#include "tests/engines/platformer/unit/editing.h"
 #include "tests/support/test.h"
+
+#if RELUVA_PLATFORMER_EDITOR
+#include "engines/platformer/editor/editor.h"
+#include "tests/engines/platformer/unit/editing.h"
+#endif
 
 #include <algorithm>
 #include <filesystem>
@@ -26,7 +30,9 @@
 
 using namespace reluva;
 using namespace reluva::platformer;
+#if RELUVA_PLATFORMER_EDITOR
 using namespace reluva::platformer::editing;
+#endif
 
 namespace {
 
@@ -292,6 +298,7 @@ void testStuck() {
     CHECK(run.furthest >= 18 * kTileUnits);
 }
 
+#if RELUVA_PLATFORMER_EDITOR
 // F9 in the editor's try starts the level again and records it; F9 again saves it in demos/, named for the level,
 // and it plays back to where the trial got to. Esc saves one being recorded.
 void testRecord(const std::filesystem::path &tmp) {
@@ -351,6 +358,7 @@ void testRecord(const std::filesystem::path &tmp) {
     std::string after;
     CHECK(readText(e.target.path / kDemosFolder / "level1.txt", after) && after == text);
 }
+#endif
 
 } // namespace
 
@@ -358,7 +366,9 @@ static const reluva::test::Suite kSuite("platformer.unit.demo",
                                         {
                                             {"file", [](const std::filesystem::path &) { testFile(); }},
                                             {"play", [](const std::filesystem::path &) { testPlay(); }},
+#if RELUVA_PLATFORMER_EDITOR
                                             {"record", [](const std::filesystem::path &tmp) { testRecord(tmp); }},
+#endif
                                             {"further", [](const std::filesystem::path &) { testFurther(); }},
                                             {"stuck", [](const std::filesystem::path &) { testStuck(); }},
                                         });
