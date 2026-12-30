@@ -490,10 +490,131 @@ void testAlike() {
     CHECK(stencils == 0 && depths == 0 && colors == 0);
 }
 
+// A flipping chain drawn on the GPU, as a game draws it: into the back
+// buffer, a flip, again. Each buffer's memory keeps its copy on the GPU
+// across the flips, so nothing is sent again that hasn't changed; and what
+// comes back at a flip is the rows drawn, not those between.
+void testFlips() {
+    gfx::setComputeFactory(makeSdlCompute);
+    x86::Cpu cpu{16u << 20};
+    x86::Win32Process process{cpu};
+    process.screenWidth = 64, process.screenHeight = 64, process.screenBits = 32;
+    x86::DirectX dx{process};
+    dx.drawThreads = x86::DirectX::DrawThreads::kGpu;
+    const auto block = [&](uint32_t size) {
+        const uint32_t a = process.memory().alloc(size);
+        for (uint32_t i = 0; i < size; ++i)
+            cpu.write8(a + i, 0);
+        return a;
+    };
+    const auto guid = [&](const char *g) {
+        const uint32_t a = block(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    const auto call = [&](uint32_t self, uint32_t index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        uint32_t r = 0;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * index), args, r));
+        return r;
+    };
+    const uint32_t out = block(4);
+    uint32_t r = 0;
+    CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreateEx"),
+                    {0, out, guid("{15e65ec0-3b9c-11d2-b92f-00609797ea5b}"), 0}, r) &&
+          r == 0);
+    const uint32_t dd = cpu.read32(out);
+    CHECK(call(dd, 20, {0, 0x8}) == 0); // SetCooperativeLevel: NORMAL
+    const uint32_t desc = block(124);
+    cpu.write32(desc, 124);
+    cpu.write32(desc + 4, 0x1 | 0x20);                    // CAPS, BACKBUFFERCOUNT
+    cpu.write32(desc + 20, 1);                            // one back buffer
+    cpu.write32(desc + 104, 0x200 | 0x10 | 0x8 | 0x2000); // PRIMARYSURFACE, FLIP, COMPLEX, 3DDEVICE
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);              // CreateSurface
+    const uint32_t primary = cpu.read32(out);
+    const uint32_t caps = block(16);
+    cpu.write32(caps, 0x4);                     // BACKBUFFER
+    CHECK(call(primary, 12, {caps, out}) == 0); // GetAttachedSurface
+    const uint32_t back = cpu.read32(out);
+    CHECK(call(dd, 0, {guid("{f5049e77-4861-11d2-a407-00a0c90629a8}"), out}) == 0);
+    const uint32_t d3d = cpu.read32(out);
+    CHECK(call(d3d, 4, {guid("{84e63de0-46aa-11cf-816f-0000c020156e}"), back, out}) == 0); // CreateDevice
+    const uint32_t device = cpu.read32(out);
+    CHECK(call(device, 20, {kZEnable, 0}) == 0);
+    CHECK(call(device, 20, {kCullMode, 1}) == 0);
+    CHECK(call(device, 37, {0, 1, 3}) == 0); // COLOROP: SELECTARG2, the vertices' colour
+    CHECK(call(device, 37, {0, 4, 3}) == 0);
+    const uint32_t verts = block(60);
+    // A band across rows `top` to `top + 3`, in one colour.
+    const auto band = [&](int top, uint32_t color) {
+        const float y0 = float(top);
+        const float y1 = float(top + 4);
+        const float corners[2][3][2] = {{{0, y0}, {64, y0}, {0, y1}}, {{64, y0}, {64, y1}, {0, y1}}};
+        for (const auto &tri : corners) {
+            for (uint32_t i = 0; i < 3; ++i) {
+                const uint32_t words[] = {bits(tri[i][0]), bits(tri[i][1]), bits(0.5f), bits(1.0f), color};
+                for (uint32_t w = 0; w < 5; ++w)
+                    cpu.write32(verts + 20 * i + 4 * w, words[w]);
+            }
+            CHECK(call(device, 25, {4, 0x44, verts, 3, 0}) == 0); // DrawPrimitive
+        }
+    };
+    const auto at = [&](uint32_t surface, int x, int y) {
+        for (uint32_t i = 4; i < 124; i += 4)
+            cpu.write32(desc + i, 0);
+        CHECK(call(surface, 25, {0, desc, 1, 0}) == 0); // Lock
+        const uint32_t v = cpu.read32(cpu.read32(desc + 36) + uint32_t(y) * cpu.read32(desc + 16) + uint32_t(x) * 4);
+        CHECK(call(surface, 32, {0}) == 0);
+        return v & 0xffffff;
+    };
+    constexpr uint64_t kRow = 64 * 4; // a row of the GPU's copy: a word a pixel
+    constexpr uint64_t kWhole = 64 * kRow;
+    constexpr uint64_t kBand = 5 * kRow; // its 4 rows and the one its lower edge is on, in its bounds
+    const auto flip = [&] { CHECK(call(primary, 11, {0, 1}) == 0); };
+
+    // The first frame: one buffer's copy made, two bands drawn, brought back
+    // at the flip as the two, not the 41 rows they span.
+    band(4, 0xff0000u);
+    band(40, 0x00ff00u);
+    flip();
+    x86::DirectX::GpuTraffic t = dx.gpuTraffic();
+    if (t.sent == 0) {
+        std::printf("direct3d flips: no GPU here, so not tested\n");
+        gfx::setComputeFactory(nullptr);
+        return;
+    }
+    CHECK(t.sent == kWhole && t.brought == 2 * kBand);
+    CHECK(at(primary, 5, 5) == 0xff0000u && at(primary, 5, 41) == 0x00ff00u && at(primary, 5, 20) == 0);
+    // The second: the other buffer's memory, its own copy made.
+    band(20, 0x0000ffu);
+    flip();
+    CHECK(dx.gpuTraffic().sent == 2 * kWhole && dx.gpuTraffic().brought == 3 * kBand);
+    // The third: the first buffer's memory again, its copy still right: nothing sent.
+    band(30, 0xffffffu);
+    flip();
+    CHECK(dx.gpuTraffic().sent == 2 * kWhole && dx.gpuTraffic().brought == 4 * kBand);
+    CHECK(at(primary, 5, 5) == 0xff0000u && at(primary, 5, 31) == 0xffffffu && at(primary, 5, 21) == 0);
+    // What the program writes itself is sent before the next draw there: a
+    // row of the back buffer (the second's memory), then a band over the
+    // rest of it.
+    for (uint32_t i = 4; i < 124; i += 4)
+        cpu.write32(desc + i, 0);
+    CHECK(call(back, 25, {0, desc, 1, 0}) == 0);
+    cpu.write32(cpu.read32(desc + 36) + 60 * cpu.read32(desc + 16), 0x123456u);
+    CHECK(call(back, 32, {0}) == 0);
+    band(0, 0x808080u);
+    flip();
+    CHECK(dx.gpuTraffic().sent == 2 * kWhole + kRow && dx.gpuTraffic().brought == 5 * kBand);
+    CHECK(at(primary, 0, 60) == 0x123456u && at(primary, 5, 2) == 0x808080u && at(primary, 5, 21) == 0x0000ffu);
+    call(device, 2, {});
+    gfx::setComputeFactory(nullptr);
+}
+
 const test::Suite kSuite("common.unit.direct3d",
                          {
                              {"offered", [](const std::filesystem::path &) { testOffered(); }},
                              {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
+                             {"flips on the gpu", [](const std::filesystem::path &) { testFlips(); }},
                              {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
                              {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},
                              {"vertex blending", [](const std::filesystem::path &) { testBlending(); }},

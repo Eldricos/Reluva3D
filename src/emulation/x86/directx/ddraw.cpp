@@ -171,6 +171,7 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p
                 return kDDErrOutOfMemory;
             previous->attached.push_back(back);
             surface->chain.push_back(back.get());
+            back->front = surface;
             previous = back.get();
         }
         s->primary = surface;

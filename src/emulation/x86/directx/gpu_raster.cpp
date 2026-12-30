@@ -149,21 +149,43 @@ GpuRaster::~GpuRaster() {
     sync(); // what was drawn here, into the surfaces still there
 }
 
+bool GpuRaster::holds(const Resident &r, const Surface &s) {
+    return r.at == s.s->cpu.memory().data() + s.d.memory && r.width == s.d.width && r.height == s.d.height &&
+           r.pitch == s.d.pitch && r.bytes == s.d.format.bytes();
+}
+
+bool GpuRaster::owned(const Resident &r) {
+    const auto s = r.surface.lock();
+    if (!s)
+        return false;
+    const uint8_t *base = s->s->cpu.memory().data();
+    if (base + s->d.memory == r.at)
+        return true;
+    const auto front = s->front.lock();
+    for (const Surface *other : (front ? front : s)->chain)
+        if (other && base + other->d.memory == r.at)
+            return true;
+    return false;
+}
+
 GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
     uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
     for (auto it = _resident.begin(); it != _resident.end(); ++it) {
         Resident &r = **it;
-        auto alive = r.surface.lock();
-        if (r.at == at && alive == s && r.width == s->d.width && r.height == s->d.height && r.pitch == s->d.pitch &&
-            r.bytes == s->d.format.bytes())
+        // The same memory laid out the same: its copy, whichever surface
+        // has it now (a flip moves the memory, not the pixels).
+        if (holds(r, *s)) {
+            r.surface = s;
             return &r;
-        // Gone, its memory somewhere else now (a flip, a mode), or its
-        // memory another's: forgotten, what the GPU drew there brought back
-        // first if the memory is still its.
-        if (!alive || alive == s || r.at == at) {
+        }
+        // Its memory laid out otherwise now (a mode), or no surface's any
+        // more (released, or SetSurfaceDesc's memory in its place):
+        // forgotten, what the GPU drew there brought back first if the
+        // memory is still a surface's.
+        if (r.at == at || !owned(r)) {
             if (&r == _target || &r == _depth)
                 flush();
-            if (alive)
+            if (owned(r))
                 bringBack(r);
             _gpu->destroyBuffer(r.buffer);
             _resident.erase(it);
@@ -175,6 +197,7 @@ GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
     r->at = at;
     r->width = s->d.width, r->height = s->d.height, r->pitch = s->d.pitch;
     r->bytes = s->d.format.bytes();
+    r->drawn.assign(size_t(std::max(r->height, 0)), 0);
     _resident.push_back(std::move(r));
     return _resident.back().get();
 }
@@ -204,6 +227,7 @@ Error GpuRaster::send(Resident &r) {
         if (Error e = _gpu->createBuffer(uint32_t(std::max<size_t>(words, 1) * 4), r.buffer))
             return e;
         _gpu->upload(r.buffer, 0, now.data(), uint32_t(words * 4), true);
+        _traffic.sent += words * 4;
         r.shadow = std::move(now);
         r.sent = true;
         return Error::success();
@@ -226,6 +250,7 @@ Error GpuRaster::send(Resident &r) {
         const size_t from = size_t(y) * rowWords;
         const size_t count = size_t(end - y) * rowWords;
         _gpu->upload(r.buffer, uint32_t(from * 4), now.data() + from, uint32_t(count * 4));
+        _traffic.sent += count * 4;
         std::copy(now.begin() + std::ptrdiff_t(from), now.begin() + std::ptrdiff_t(from + count),
                   r.shadow.begin() + std::ptrdiff_t(from));
         y = end;
@@ -233,21 +258,34 @@ Error GpuRaster::send(Resident &r) {
     return Error::success();
 }
 
-// The rows the GPU drew, back into the surface's memory (if it's still the
-// surface's).
+// The rows the GPU drew, back into the memory (if it's still a surface's),
+// each run of them on its own: a view and a gauge apart bring back neither
+// the rows between.
 Error GpuRaster::bringBack(Resident &r) {
-    if (r.drawnBottom < r.drawnTop)
-        return Error::success();
-    const int top = r.drawnTop;
-    const int rows = r.drawnBottom - r.drawnTop + 1;
-    r.drawnTop = 0;
-    r.drawnBottom = -1;
+    const bool into = owned(r);
+    for (int top = 0; top < r.height;) {
+        if (!r.drawn[size_t(top)]) {
+            ++top;
+            continue;
+        }
+        int end = top + 1;
+        while (end < r.height && r.drawn[size_t(end)])
+            ++end;
+        std::fill(r.drawn.begin() + top, r.drawn.begin() + end, uint8_t(0));
+        if (Error e = bringBackRows(r, top, end - top, into))
+            return e;
+        top = end;
+    }
+    return Error::success();
+}
+
+Error GpuRaster::bringBackRows(Resident &r, int top, int rows, bool into) {
     const size_t rowWords = size_t(r.width);
     const size_t from = size_t(top) * rowWords;
     if (Error e = _gpu->download(r.buffer, uint32_t(from * 4), r.shadow.data() + from, uint32_t(rows * rowWords * 4)))
         return e;
-    const auto s = r.surface.lock();
-    if (!s || s->s->cpu.memory().data() + s->d.memory != r.at)
+    _traffic.brought += uint64_t(rows) * rowWords * 4;
+    if (!into)
         return Error::success();
     for (int y = top; y < top + rows; ++y) {
         uint8_t *row = r.at + uint32_t(y * r.pitch);
@@ -266,9 +304,8 @@ Error GpuRaster::bringBack(Resident &r) {
 GpuRaster::Resident *GpuRaster::find(const Surface *s) {
     if (!s)
         return nullptr;
-    const uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
     for (auto &r : _resident)
-        if (r->at == at && r->surface.lock().get() == s)
+        if (holds(*r, *s))
             return r.get();
     return nullptr;
 }
@@ -712,12 +749,18 @@ Error GpuRaster::flush() {
     batch.insert(batch.end(), offsets.begin(), offsets.end());
     std::vector<uint32_t> list(offsets[tiles]);
     std::vector<uint32_t> fill(offsets.begin(), offsets.end() - 1);
-    int top = int(height);
-    int bottom = -1;
+    // The rows each one draws in, for sync to bring back.
+    auto drawn = [](Resident &r, int rowTop, int rowBottom) {
+        rowTop = std::max(rowTop, 0);
+        rowBottom = std::min(rowBottom, r.height - 1);
+        for (int y = rowTop; y <= rowBottom; ++y)
+            r.drawn[size_t(y)] = 1;
+    };
     for (size_t p = 0; p < prims; ++p) {
         const auto &b = _bounds[p];
-        top = std::min(top, b[1]);
-        bottom = std::max(bottom, b[3]);
+        drawn(target, b[1], b[3]);
+        if (_depth)
+            drawn(*_depth, b[1], b[3]);
         for (int ty = b[1] / kTile; ty <= b[3] / kTile; ++ty)
             for (int tx = b[0] / kTile; tx <= b[2] / kTile; ++tx)
                 list[fill[size_t(ty) * tilesX + size_t(tx)]++] = primsBase + uint32_t(p) * kPrimWords;
@@ -766,17 +809,6 @@ Error GpuRaster::flush() {
         _gpu->dispatch(_kernel, {_batchBuffer, _texBuffer}, {target.buffer, depth ? depth->buffer : _noDepth}, &p,
                        sizeof p, uint32_t(active.size()));
     _gpu->flush();
-    // What it drew, for sync to bring back.
-    auto drawn = [&](Resident &r, int rowTop, int rowBottom) {
-        rowBottom = std::min(rowBottom, r.height - 1);
-        if (rowTop > rowBottom)
-            return;
-        r.drawnTop = r.drawnBottom < r.drawnTop ? rowTop : std::min(r.drawnTop, rowTop);
-        r.drawnBottom = std::max(r.drawnBottom, rowBottom);
-    };
-    drawn(target, top, bottom);
-    if (depth)
-        drawn(*depth, top, bottom);
     // Texture memory starts again once it's large: what's in use is added
     // again as it's used.
     constexpr size_t kMostWords = size_t(64) << 20;
@@ -791,6 +823,10 @@ Error GpuRaster::flush() {
 } // namespace reluva::x86::dx
 
 namespace reluva::x86 {
+
+DirectX::GpuTraffic DirectX::gpuTraffic() const {
+    return _s->gpu ? _s->gpu->traffic() : GpuTraffic{};
+}
 
 dx::GpuRaster *DirectX::State::gpuRaster() {
     if (!gpuTried) {

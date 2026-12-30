@@ -282,6 +282,8 @@ public:
     // A flipping chain's front buffer lists the chain: itself, then its back
     // buffers in order.
     std::vector<Surface *> chain;
+    // A back buffer's chain's front buffer, whose memory a flip may have given it.
+    std::weak_ptr<Surface> front;
     int locks = 0;
     uint32_t dc = 0; // GetDC's
     uint32_t priority = 0;

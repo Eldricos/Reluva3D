@@ -23,10 +23,13 @@ namespace reluva::x86::dx {
  * its values' planes), its pixels worked out by a compute kernel
  * (shaders/rasterize.comp) as Draw::shade and Draw::finish work them out.
  *
- * The surfaces drawn into are kept on the GPU between batches: before a
- * batch, the rows the program changed since are sent; after it, nothing
- * comes back until sync(), which brings back the rows the GPU drew.
- * Whatever reads or writes the surfaces' memory has to sync first.
+ * The surfaces drawn into are kept on the GPU between batches, each copy
+ * by the block of the program's memory it's of, so it follows the memory
+ * when a flip hands it to another surface of the chain: before a batch,
+ * the rows the program changed since are sent; after it, nothing comes
+ * back until sync(), which brings back the rows the GPU drew, each set of
+ * them on its own. Whatever reads or writes the surfaces' memory has to
+ * sync first.
  */
 class GpuRaster {
 public:
@@ -88,6 +91,8 @@ public:
     Error sync();
     /** The same for one surface (if it's kept on the GPU), before its pixels are read or written. */
     Error sync(const Surface *s);
+    /** The surfaces' bytes sent and brought back so far. */
+    DirectX::GpuTraffic traffic() const { return _traffic; }
 
 private:
     explicit GpuRaster(std::unique_ptr<gfx::Compute> compute) : _gpu(std::move(compute)) {}
@@ -96,8 +101,10 @@ private:
         std::vector<uint64_t> versions;
         std::vector<std::array<uint32_t, 4>> levels; // base, key base, width, height
     };
-    // A surface kept on the GPU: its memory, its copy there, and its words
-    // as the two last agreed on.
+    // A block of memory kept on the GPU, a surface's pixels: where it is
+    // and its layout, its copy there, and its words as the two last agreed
+    // on. `surface` is the last one found there; a flip may have given the
+    // memory to another of its chain.
     struct Resident {
         std::weak_ptr<Surface> surface;
         uint8_t *at = nullptr;
@@ -108,8 +115,7 @@ private:
         gfx::ComputeBuffer buffer = 0;
         bool sent = false;            // its copy there made
         std::vector<uint32_t> shadow; // a word a pixel
-        int drawnTop = 0;             // the rows the GPU drew since the last sync
-        int drawnBottom = -1;
+        std::vector<uint8_t> drawn;   // a byte a row: 1 if the GPU drew in it since the last sync
     };
     const TextureSlot &textureSlot(const DecodedTexture &t);
     uint32_t stateRecord(const Draw &d);
@@ -118,10 +124,15 @@ private:
     // The record for `s` (its memory as it is now), made if new; or found.
     Resident *resident(const std::shared_ptr<Surface> &s);
     Resident *find(const Surface *s);
+    // Whether its memory is still a surface's: the last one found there's,
+    // or another of that one's flipping chain.
+    static bool owned(const Resident &r);
+    static bool holds(const Resident &r, const Surface &s);
     // Batches go into these: a new pair flushes what's waiting first.
     void use(Resident *target, Resident *depth);
     Error send(Resident &r);
     Error bringBack(Resident &r);
+    Error bringBackRows(Resident &r, int top, int rows, bool into);
 
     std::unique_ptr<gfx::Compute> _gpu;
     gfx::ComputeKernel _kernel = 0;
@@ -146,6 +157,7 @@ private:
     std::vector<uint32_t> _texWords;
     uint32_t _texUploaded = 0; // words already on the GPU
     std::map<const DecodedTexture *, TextureSlot> _textures;
+    DirectX::GpuTraffic _traffic;
 };
 
 } // namespace reluva::x86::dx

@@ -607,19 +607,27 @@ does too.
   the batch in their turn, the copy with its source's pixels as they are
   then. Other targets, depth buffers other than 2 or 4 bytes a pixel,
   lines and points are drawn on the CPU, after what's waiting on the GPU.
-- **Surfaces kept on the GPU.** Each target and depth buffer drawn into
-  has a copy there (a word a pixel, a buffer each), and beside it its
-  words as the two last agreed. Before a batch, the rows whose memory
-  differs from those are sent; after it, nothing comes back until
-  something touches the surface's pixels: a lock, a blt from or onto it, a
-  device context, a present of the primary. Then the rows the GPU drew
-  since are brought back into its memory (`GpuRaster::sync`), for that
-  surface alone; a flip, a mode change or restoring surfaces bring back
-  every one. A surface gone, or whose memory has moved (a flip), is
-  forgotten, what the GPU drew brought back first while the memory is
-  still its. On LEGO Island's island this sends next to nothing and
-  brings back only the back buffer's drawn rows, once a frame, for the
-  present: the depth buffer never comes back.
+- **Surfaces kept on the GPU.** Each block of memory a target or depth
+  buffer is drawn into has a copy there (a word a pixel, a buffer each),
+  and beside it its words as the two last agreed. The copy goes with the
+  memory, at its address and layout, not with the surface: a flip hands a
+  chain's memory round its buffers, and the back buffer drawn next finds
+  the copy its memory had, so a double-buffered game keeps two copies and
+  sends neither again. Before a batch, the rows whose memory differs from
+  those are sent; after it, nothing comes back until something touches the
+  surface's pixels: a lock, a blt from or onto it, a device context, a
+  present of the primary. Then the rows the GPU drew since are brought back
+  into its memory (`GpuRaster::sync`), for that surface alone, each run of
+  them on its own, so a view at the top and a gauge at the bottom bring
+  back neither the rows between. A flip, a mode change or restoring
+  surfaces bring back every one. A copy is forgotten once its memory is laid
+  out otherwise (a mode), or is no longer the surface's it was last found
+  for nor another buffer's of that one's chain (a surface released, or
+  `SetSurfaceDesc`'s memory in its place); what the GPU drew is brought back
+  first while the memory is still one of theirs. On LEGO Island's island
+  this sends next to nothing and brings back only the back buffer's drawn
+  rows, once a frame, for the present: the depth buffer never comes back.
+  `DirectX::gpuTraffic` counts the bytes sent and brought back.
 - **Textures** go into one buffer, as ARGB words with a bit a texel for
   the colour key, kept while their surfaces' versions don't change, and
   started again once it's 256 MB.
@@ -733,6 +741,15 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   outcome; the masks, the alpha test and the clears; the texture
   operations' results; and random triangles counted in the stencil, the
   same on one thread, several and the GPU. No program has used them yet.
+- **The GPU's copies across flips** are Reluva's own design, from how
+  `Flip` is documented in the DirectX SDK (each buffer of the chain takes
+  the next one's memory). `common.unit.direct3d`'s *flips on the gpu*
+  draws into a primary's back buffer through Direct3D 7 for four frames
+  and checks `gpuTraffic` after each flip: two copies made and no more,
+  two bands brought back as their own rows and not those between, a row
+  the program wrote itself sent before the next draw over it, and the
+  pixels shown each time. Keyed by surface instead, it fails at the third
+  frame. No game has been measured with it here.
 - **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
   `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
   and Microsoft's published references: Direct3D 8's in Windows CE .NET

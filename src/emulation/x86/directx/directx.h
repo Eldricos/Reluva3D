@@ -204,6 +204,13 @@ public:
      * output.
      */
     enum class DrawThreads { kOne, kAuto, kAlways, kGpu } drawThreads = DrawThreads::kAuto;
+    /** The pixels' bytes kGpu has moved between the surfaces' memory and its copies on the GPU. */
+    struct GpuTraffic {
+        uint64_t sent = 0;    // to the GPU
+        uint64_t brought = 0; // back from it
+    };
+    /** So far; none before the first draw on the GPU. */
+    GpuTraffic gpuTraffic() const;
     // Frames shown a flip late: at a flip the frame before is shown, its
     // drawing finished by then, and this one's drawing goes on while the
     // program works out the next. The program needn't wait for the drawing

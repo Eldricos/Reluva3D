@@ -325,8 +325,10 @@ uint32_t Device8::makeChain(DirectX::State &s, uint32_t focusWindow, PresentPara
         return kD3DErrOutOfVideoMemory;
     if (!p.windowed && !copies) {
         chain.front->chain.push_back(chain.front.get());
-        for (const auto &b : chain.back)
+        for (const auto &b : chain.back) {
             chain.front->chain.push_back(b.get());
+            b->front = chain.front;
+        }
     }
     out = std::move(chain);
     return kDDOk;
