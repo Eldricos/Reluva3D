@@ -10,6 +10,7 @@ reluva_add_engine(simant
         content.cpp
         database.cpp
         controls.cpp
+        fonts.cpp
         game_folders.cpp
         help.cpp
         host.cpp
@@ -34,11 +35,12 @@ reluva_add_engine_tests(simant
         ${tests}/unit/translation.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/fonts.cpp
         ${tests}/unit/game_folders.cpp
         ${tests}/unit/help.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.content unit.controls unit.database unit.detection unit.game_folders unit.help unit.translation engine)
+        unit.content unit.controls unit.database unit.detection unit.fonts unit.game_folders unit.help unit.translation engine)
 
 # Its engine test with the game's own files (docs/engines/simant/TESTING.md).
 reluva_add_gamedata_test(simant

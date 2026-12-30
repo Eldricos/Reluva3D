@@ -9,9 +9,13 @@
 #include "common/resource_text.h"
 #include "common/help_translation.h"
 #include "common/text.h"
+#include "graphics/font_letters.h"
+#include "graphics/text_letters.h"
 #include "engines/simant/database.h"
+#include "engines/simant/fonts.h"
 #include "engines/simant/host.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -58,10 +62,13 @@ constexpr ProgramWords kProgramWords[] = {
 constexpr uint16_t kFontNames = 2100;
 // A line between a menu's items.
 constexpr std::string_view kMenuLine = "---";
-// The last letter of the game's smallest font, FONT3 (its header's): the
-// program measures a byte past a font's last with no check (7:ad06), past
-// the end of the font's widths.
-constexpr uint8_t kLastLetter = 0xd8;
+// The game's own fonts, which draw its words but the menus, the dialogs
+// and the program's other words: Windows draws those. Which draws what
+// isn't known, so a letter is checked against all four.
+constexpr const char *kFonts[] = {"FONT1", "FONT2", "FONT3", "FONT4"};
+constexpr const char *kGameFonts = "the game's fonts";
+// What Windows draws: its own fonts past ASCII only in Windows-1252, else Reluva's (Win16Gdi).
+constexpr const char *kWindowsFonts = "Windows' fonts";
 
 bool readBytes(const stdfs::path &path, std::vector<uint8_t> &out) {
     std::ifstream in(path, std::ios::binary);
@@ -119,23 +126,12 @@ std::string gameWords(std::string_view utf8, uint8_t kind, text::CodePage codePa
         else
             out += c;
     }
-    out = text::toCodePage(out, codePage);
-    if (kind != kMenus)
-        for (char &c : out)
-            if (uint8_t(c) > kLastLetter)
-                c = '?';
-    return out;
+    return text::toCodePage(out, codePage);
 }
 
-// The letters of `utf8` past the fonts' last, as the game would be given them.
-std::string pastLastLetter(std::string_view utf8, text::CodePage codePage) {
-    std::string out;
-    for (size_t i = 0; i < utf8.size();) {
-        const size_t start = i;
-        if (const uint8_t b = text::codePageByte(codePage, text::nextUtf8(utf8, i)); b > kLastLetter && b != '?')
-            out += utf8.substr(start, i - start);
-    }
-    return out;
+// The game's own Mac Roman words in `codePage`, for its fonts written in it.
+std::string recoded(std::string_view macRoman, text::CodePage codePage) {
+    return text::toCodePage(text::codePageToUtf8(macRoman, text::CodePage::kMacRoman), codePage);
 }
 
 std::string listKey(uint16_t id, size_t n) {
@@ -210,6 +206,15 @@ std::string conversions(std::string_view words) {
     return out;
 }
 
+Error readFont(const Archive &files, std::string_view name, MacFont &out) {
+    std::vector<uint8_t> bytes;
+    if (Error e = files.read(name, bytes))
+        return e;
+    if (Error e = readMacFont(bytes, out))
+        return Error::fail(std::string(name) + ": " + e.message);
+    return Error::success();
+}
+
 // The game's files a translation reads, with SHARED and the help's words
 // as one file each.
 class TextView : public Archive {
@@ -225,12 +230,16 @@ public:
             out.emplace_back(kHelpTextFile);
         if (program())
             out.emplace_back(kProgramFile);
+        for (const char *font : kFonts)
+            if (find(font))
+                out.push_back(normalizeArchiveName(font));
         return out;
     }
     bool has(std::string_view name) const override {
         const std::string file = normalizeArchiveName(name);
         return (file == kSharedFile && find(kSharedIndex) && find(kSharedData)) ||
-               (file == kHelpTextFile && find(kHelp)) || (file == kProgramFile && program());
+               (file == kHelpTextFile && find(kHelp)) || (file == kProgramFile && program()) ||
+               (isFont(file) && find(file));
     }
     Error read(std::string_view name, std::vector<uint8_t> &out) const override {
         const std::string file = normalizeArchiveName(name);
@@ -261,11 +270,21 @@ public:
                 return Error::fail(std::string("Can't read ") + kProgram);
             return Error::success();
         }
+        if (isFont(file)) {
+            const auto path = find(file);
+            if (!path || !readBytes(*path, out))
+                return Error::fail("Can't read " + file);
+            return Error::success();
+        }
         return Error::fail("No " + file + " in the game's text");
     }
     std::string describe() const override { return "the game's text"; }
 
 private:
+    static bool isFont(std::string_view file) {
+        return std::any_of(std::begin(kFonts), std::end(kFonts),
+                           [&](const char *font) { return normalizeArchiveName(font) == file; });
+    }
     std::optional<stdfs::path> find(std::string_view name) const { return findLayeredPath(_release, _layers, name); }
     // Always the release's, as the host loads it.
     std::optional<stdfs::path> program() const { return fs::findFile(_release, kProgram); }
@@ -286,17 +305,18 @@ public:
                 if (isMenus(record) && !readMenus(record.data, words)) {
                     for (size_t n = 0; n < words.size(); ++n)
                         if (words[n] != kMenuLine)
-                            out.push_back({{kSharedFile, menuKey(n), ""}, englishOf(words[n], kMenus), ""});
+                            out.push_back({{kSharedFile, menuKey(n), ""}, englishOf(words[n], kMenus), kWindowsFonts});
                 } else if (record.kind == kStringList && record.id != kFontNames &&
                            !readStringList(record.data, words)) {
                     for (size_t n = 0; n < words.size(); ++n)
                         if (!words[n].empty())
-                            out.push_back(
-                                {{kSharedFile, listKey(record.id, n), ""}, englishOf(words[n], kStringList), ""});
+                            out.push_back({{kSharedFile, listKey(record.id, n), ""},
+                                           englishOf(words[n], kStringList),
+                                           kGameFonts});
                 } else if (record.kind == kText) {
                     const std::string words = readText(record.data);
                     if (!words.empty())
-                        out.push_back({{kSharedFile, textKey(record.id), ""}, englishOf(words, kText), ""});
+                        out.push_back({{kSharedFile, textKey(record.id), ""}, englishOf(words, kText), kGameFonts});
                 }
             }
         }
@@ -305,7 +325,7 @@ public:
                 out.push_back({{kProgramFile, programKey(line.words), ""},
                                text::codePageToUtf8(line.english, line.words.gameFont ? text::CodePage::kMacRoman
                                                                                       : text::CodePage::kWindows1252),
-                               ""});
+                               line.words.gameFont ? kGameFonts : kWindowsFonts});
             NeImage image;
             if (!parseNe(bytes, image))
                 for (const NeImage::Resource &dialog : image.resources) {
@@ -319,7 +339,7 @@ public:
                         if (!words[i].empty())
                             out.push_back({{kProgramFile, dialogKey(dialog.id, i), ""},
                                            text::codePageToUtf8(words[i], text::CodePage::kWindows1252),
-                                           ""});
+                                           kWindowsFonts});
                 }
         }
         if (!files.read(kHelpTextFile, bytes))
@@ -351,6 +371,7 @@ public:
             size_t count = 0;
             for (const ProgramLine &line : programLines(bytes)) {
                 const auto found = applied.find({kProgramFile, programKey(line.words), ""});
+                // An untranslated line is kept: the program's English is ASCII, the same in every code page.
                 if (found == applied.end() || !programWordsFit(line, found->second))
                     continue;
                 // In place: cut to the English's bytes, the rest spaces, as a NUL would end a list early.
@@ -398,10 +419,15 @@ public:
         if (Error e = readShared(bytes, records))
             return Error::fail(std::string(kSharedFile) + ": " + e.message);
         size_t count = 0;
+        // A line left in English is written in the pack's code page too, as the fonts and Windows draw it.
         const auto translated = [&](const std::string &key, std::string &words, uint8_t kind, text::CodePage page) {
             const auto found = applied.find({kSharedFile, key, ""});
-            if (found == applied.end())
+            if (found == applied.end()) {
+                words = kind == kMenus
+                            ? text::toCodePage(text::codePageToUtf8(words, text::CodePage::kWindows1252), page)
+                            : recoded(words, page);
                 return;
+            }
             words = gameWords(found->second, kind, page);
             ++count;
         };
@@ -443,6 +469,39 @@ public:
         return Error::success();
     }
 
+    // A letter of the pack's drawn by all four fonts, as translateFiles writes them.
+    Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
+        out.clear();
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
+        std::vector<std::function<bool(uint32_t)>> each;
+        for (const char *name : kFonts) {
+            MacFont font;
+            if (Error e = readFont(files, name, font))
+                return e;
+            each.push_back(translationFontLetters(*this, macFontLetters(font), made));
+        }
+        out.emplace(kGameFonts, [each](uint32_t c) {
+            return std::all_of(each.begin(), each.end(), [c](const auto &has) { return has(c); });
+        });
+        out.emplace(kWindowsFonts, [extra = font::translationLetters(std::move(made))](uint32_t c) {
+            return font::drawsLetter(c, extra);
+        });
+        return Error::success();
+    }
+
+    Error bitmapFonts(const Archive &files, TranslationBitmapFonts &out) const override {
+        out.clear();
+        for (const char *name : kFonts) {
+            MacFont font;
+            if (Error e = readFont(files, name, font))
+                return e;
+            out.emplace(name, TranslationBitmapFont{macFontLetters(font), {{255, 255, 255, 255}, {0, 0, 0, 255}}});
+        }
+        return Error::success();
+    }
+
     // A letter past ASCII typed in a file's name the program makes '_' (seen, not traced).
     std::vector<std::string> typing() const override {
         return {"the file dialogs' names: typed in the pack's code page, but the program saves and opens a letter "
@@ -477,16 +536,10 @@ public:
                          size > own->second.words.bytes)
                     out.push_back({line.key, std::to_string(size) + " bytes, the program holds " +
                                                  std::to_string(own->second.words.bytes) + ": the rest is cut"});
-                if (const std::string past = pastLastLetter(found->second, codePage());
-                    own->second.words.gameFont && !past.empty())
-                    out.push_back({line.key, "the game's fonts stop at ÿ: " + past + " shown as ?"});
                 continue;
             }
             if (line.key.key.starts_with("list ") && gameWords(found->second, kStringList, codePage()).size() > 255)
                 out.push_back({line.key, "a line of a list holds 255 bytes: the rest is cut"});
-            if (const std::string past = pastLastLetter(found->second, codePage());
-                !line.key.key.starts_with("menu ") && !past.empty())
-                out.push_back({line.key, "the game's fonts stop at ÿ: " + past + " shown as ?"});
         }
         return out;
     }
@@ -496,23 +549,11 @@ private:
         return conversions(line.english) == conversions(translation);
     }
     std::string shownProgramWords(const ProgramLine &line, const std::string &translation) const {
-        if (!line.words.gameFont)
-            return text::toCodePage(translation, packCodePage());
-        std::string out = text::toCodePage(translation, codePage());
-        for (char &c : out)
-            if (uint8_t(c) > kLastLetter)
-                c = '?';
-        return out;
+        return text::toCodePage(translation, line.words.gameFont ? codePage() : packCodePage());
     }
 
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
-
-    // The game's own fonts are the Macintosh's, and its words Mac Roman;
-    // a pack in another code page needs its fonts rewritten (T50c).
-    text::CodePage gameCodePage(text::CodePage pack) const override {
-        return pack == text::CodePage::kWindows1252 ? text::CodePage::kMacRoman : pack;
-    }
 };
 
 Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
@@ -573,9 +614,19 @@ Error translateFiles(const stdfs::path &release, std::vector<ContentFolderLayer>
     if (ec)
         return Error::fail("Can't make " + folder.string() + ": " + ec.message());
     const std::unique_ptr<Archive> game = textFiles(release, layers);
+    const TranslationAdapter &adapter = lettering.adapter ? *lettering.adapter : *translationAdapter();
     std::vector<uint8_t> bytes;
     std::vector<uint8_t> original;
-    if (!translated->read(kSharedFile, bytes) && (game->read(kSharedFile, original) || original != bytes)) {
+    // A file the pack changes nothing in is written all the same, its English in the pack's code page.
+    const auto written = [&](const char *file) {
+        if (translated->read(file, bytes) || game->read(file, original))
+            return false;
+        if (bytes == original && adapter.fill(file, original, {}, bytes))
+            return false;
+        return bytes != original;
+    };
+    bool any = false;
+    if (written(kSharedFile)) {
         if (bytes.size() < 4 || readLE32(bytes.data()) > bytes.size() - 4)
             return Error::fail("SHARED, translated, can't be written");
         const auto split = bytes.begin() + 4 + std::ptrdiff_t(readLE32(bytes.data()));
@@ -583,10 +634,27 @@ Error translateFiles(const stdfs::path &release, std::vector<ContentFolderLayer>
             return e;
         if (Error e = writeFile(folder / kSharedData, {split, bytes.end()}))
             return e;
-        layers.push_back({folder, {}});
+        any = true;
     }
-    if (!translated->read(kProgramFile, bytes) && !game->read(kProgramFile, original) && original != bytes)
+    if (written(kProgramFile))
         out.program = std::move(bytes);
+    // The fonts with the pack's letters at its code page's bytes, own, built or made of its font.ttf.
+    std::shared_ptr<ttf::Font> made;
+    if (Error e = lettersFont(adapter, made))
+        return e;
+    for (const char *name : kFonts) {
+        MacFont font;
+        if (Error e = readFont(*game, name, font))
+            return e;
+        const FontLettering forFont{adapter.codePage(), text::CodePage::kMacRoman, made};
+        if (Error e =
+                writeFile(folder / name, writeMacFont(macFontForText(font, forFont.textLetters(macFontLetters(font))))))
+            return e;
+        any = true;
+    }
+    out.letters = font::translationLetters(made);
+    if (any)
+        layers.push_back({folder, {}});
     if (!translated->read(kHelpTextFile, bytes)) {
         const std::string_view words(reinterpret_cast<const char *>(bytes.data()), bytes.size());
         if (helpTranslated(words))

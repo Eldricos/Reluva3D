@@ -19,6 +19,7 @@
 #include "engines/simant/controls.h"
 #include "engines/simant/host.h"
 #include "engines/simant/translation.h"
+#include "graphics/font.h"
 
 #include <algorithm>
 #include <array>
@@ -113,6 +114,13 @@ public:
         // A translation's database, written where the profile keeps its own,
         // read over the mods'. Without a profile's, the tools name a pack.
         const auto pack = _target.settings.find("translation-pack");
+        struct LettersOff { // Reluva's font's own again once the game is left
+            bool on = false;
+            ~LettersOff() {
+                if (on)
+                    font::setExtraLetters(nullptr);
+            }
+        } lettersOff;
         if (_target.content || pack != _target.settings.end()) {
             const std::filesystem::path folder =
                 (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-simant"
@@ -126,6 +134,8 @@ public:
             options.program = std::move(translated.program);
             options.helpWords = std::move(translated.help);
             options.codePage = translated.codePage;
+            lettersOff.on = bool(translated.letters);
+            font::setExtraLetters(std::move(translated.letters));
             for (const std::string &line : told)
                 log::warning("%s", line.c_str());
         }

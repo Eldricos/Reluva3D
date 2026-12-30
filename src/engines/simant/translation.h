@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_folder_layer.h"
 #include "common/translation_files.h"
+#include "graphics/font.h"
 
 #include <filesystem>
 #include <map>
@@ -52,6 +53,9 @@ struct Translated {
     /// The code page of the program's Windows text and of what's typed
     /// (packCodePage); unset without a translation.
     std::optional<text::CodePage> codePage;
+    /// Reluva's own font's letters the pack needs, for the menus, the
+    /// dialogs and the help, which Windows draws (font::setExtraLetters).
+    font::ExtraLetters letters;
 };
 
 /**

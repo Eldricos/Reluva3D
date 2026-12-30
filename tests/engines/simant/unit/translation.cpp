@@ -2,13 +2,14 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // SimAnt's translation (T50): the lines a pack reads from its SHARED
-// database, what fill writes back (Mac Roman, the speech bubbles' written
-// line ends, the fonts' last letter), what the check tells, and a pack
-// written into a layer.
+// database, what fill writes back (the pack's code page, the English too,
+// the speech bubbles' written line ends), what the check tells, and a
+// pack written into a layer with the fonts.
 //
 //   reluva-tests simant.unit.translation
 
 #include "engines/simant/database.h"
+#include "engines/simant/fonts.h"
 #include "engines/simant/translation.h"
 
 #include "common/bytes.h"
@@ -65,12 +66,30 @@ std::vector<DatabaseRecord> records() {
             {5, kText, 1, bytes(std::string("Hello\rWorld\0\x01\x02", 14))}};
 }
 
+// A font of a bar for A to `last`, ASCII's capitals only.
+Bytes font(int last = 'Z') {
+    MacFont out;
+    out.type = 0x9000;
+    out.first = 0x41;
+    out.last = last;
+    out.widMax = 3;
+    out.rectWidth = 2;
+    out.height = 3;
+    for (int c = out.first; c <= out.last + 1; ++c)
+        out.glyphs.push_back({true, 0, 3, 2, Bytes(6, 1)});
+    return writeMacFont(out);
+}
+
 void writeGame(const stdfs::path &game, const std::vector<DatabaseRecord> &shared = records()) {
     Bytes index;
     Bytes data;
     writeDatabase(shared, index, data);
     write(game / "SHARED.NDX", index);
     write(game / "SHARED.DAT", data);
+    for (const char *name : {"FONT1", "FONT2", "FONT3"})
+        write(game / name, font());
+    // One font without Z, which the game's words can't then have.
+    write(game / "FONT4", font('Y'));
 }
 
 std::map<TranslationKey, std::string> applied(const std::vector<std::pair<TranslationKey, std::string>> &lines) {
@@ -112,8 +131,8 @@ void testFill(const stdfs::path &tmp) {
     const auto adapter = translationAdapter();
     Bytes out;
     size_t filled = 0;
-    // Mac Roman's é; the line end written as the game does; a letter past
-    // the fonts' last, ÿ, is a '?'.
+    // In the pack's code page, as the fonts are written: Windows-1252's é
+    // and Ÿ; the line end written as the game does.
     CHECK(!adapter->fill(kSharedFile, english,
                          applied({{{kSharedFile, "list 100 1", ""}, "Jardin é"},
                                   {{kSharedFile, "list 100 3", ""}, "Astuce\nDeux"},
@@ -123,14 +142,27 @@ void testFill(const stdfs::path &tmp) {
     const std::vector<DatabaseRecord> written = shared(out);
     CHECK(written.size() == 3);
     if (written.size() == 3) {
-        CHECK(written[0].data == list({"Jardin \x8e", "", "Astuce\\nDeux"}));
+        CHECK(written[0].data == list({"Jardin \xe9", "", "Astuce\\nDeux"}));
         CHECK(written[1].data == list({"Geneva"}));
-        CHECK(written[2].data == bytes(std::string("Bonjour\r?\0\x01\x02", 12)));
+        CHECK(written[2].data == bytes(std::string("Bonjour\r\x9f\0\x01\x02", 12)));
         CHECK(written[0].flags == 1 && written[2].id == 5);
     }
     // Nothing applied: the same records.
     CHECK(!adapter->fill(kSharedFile, english, {}, out, &filled));
     CHECK(filled == 0 && shared(out) == records());
+    // A line left in English is in the pack's code page too: Mac Roman's é as Windows-1250's.
+    const auto ce = adapter->forLanguage("cs");
+    std::vector<DatabaseRecord> cafe = records();
+    cafe[0].data = list({"Caf\x8e"});
+    Bytes index;
+    Bytes data;
+    writeDatabase(cafe, index, data);
+    Bytes file(4);
+    writeLE32(file.data(), uint32_t(index.size()));
+    file.insert(file.end(), index.begin(), index.end());
+    file.insert(file.end(), data.begin(), data.end());
+    CHECK(!ce->fill(kSharedFile, file, {}, out, &filled));
+    CHECK(filled == 0 && shared(out).size() == 3 && shared(out)[0].data == list({"Caf\xe9"}));
 }
 
 void testOverlong(const stdfs::path &tmp) {
@@ -143,10 +175,20 @@ void testOverlong(const stdfs::path &tmp) {
                           applied({{{kSharedFile, "list 100 1", ""}, std::string(256, 'x')},
                                    {{kSharedFile, "text 5", ""}, "Ÿ and €"},
                                    {{kSharedFile, "list 100 3", ""}, "Fine"}}));
-    CHECK(over.size() == 2);
-    if (over.size() == 2) {
-        CHECK(over[0].key.key == "list 100 1");
-        CHECK(over[1].key.key == "text 5" && over[1].detail.find("Ÿ") != std::string::npos);
+    // Letters the fonts lack are the check's, by the lines' font.
+    CHECK(over.size() == 1 && over[0].key.key == "list 100 1");
+    TranslationFonts fonts;
+    CHECK(!adapter->letters(*files, false, fonts));
+    CHECK(fonts.size() == 2);
+    if (const auto game = fonts.find(lines[0].font); game != fonts.end()) {
+        // Á has no acute to be built of: none of ´ or ' in these fonts.
+        CHECK(game->second('A') && !game->second('Z') && !game->second('a') && !game->second(0xc1));
+        // What Windows draws, Reluva's font draws past ASCII: Á of its own, Ж only of a pack's font.ttf.
+        const auto windows =
+            std::find_if(fonts.begin(), fonts.end(), [&](const auto &f) { return f.first != game->first; });
+        CHECK(windows != fonts.end() && windows->second(0xc1) && !windows->second(0x416));
+    } else {
+        CHECK(false);
     }
 }
 
@@ -169,15 +211,20 @@ void testTranslateFiles(const stdfs::path &tmp) {
     std::vector<DatabaseRecord> written;
     CHECK(!readDatabase(read(folder / "SHARED.NDX"), read(folder / "SHARED.DAT"), written));
     CHECK(written.size() == 3 && written[0].data == list({"Jardin", "", "Tip\\nTwo"}));
+    // The fonts written to byte 255, their own letters as they were.
+    MacFont written3;
+    CHECK(!readMacFont(read(folder / "FONT3"), written3));
+    CHECK((written3.last == 255 && written3.glyphs[0] == MacGlyph{true, 0, 3, 2, Bytes(6, 1)}));
     // The game then reads SHARED over its own.
     Bytes over;
     CHECK(!textFiles(game, layers)->read(kSharedFile, over) && shared(over) == written);
 
-    // A pack that changes nothing adds no layer.
+    // A pack that changes nothing writes the fonts only.
     write(pack / "shared.tsv", "file\tkey\tcolumn\tenglish\ttranslation\nshared.dat\tlist 100 1\t\tYard\tYard\n");
     std::vector<ContentFolderLayer> same;
     CHECK(!translateFiles(game, same, nullptr, pack, folder, translated));
-    CHECK(same.empty() && translated.program.empty() && translated.codePage);
+    CHECK(same.size() == 1 && translated.program.empty() && translated.codePage);
+    CHECK(!stdfs::exists(folder / "SHARED.NDX") && stdfs::exists(folder / "FONT1"));
 
     // Without a pack, nothing: no folder, no layer.
     std::vector<ContentFolderLayer> none;
