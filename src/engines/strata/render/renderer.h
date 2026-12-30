@@ -59,12 +59,13 @@ struct SpriteInstance {
     Vec2 pos;
     float z = 0; // its feet's height
     const SpriteFrame *frame = nullptr;
-    float scale = 1;     // map units a texel
-    int sector = kNone;  // whose light it's in
-    bool shadow = false; // drawn as a ripple of darkness, barely seen
-    bool flip = false;   // mirrored left to right
-    bool bright = false; // drawn at full brightness, whatever the light (a muzzle flash)
-    uint32_t id = 0;     // the caller's, given back by pick()
+    float scale = 1;          // map units a texel
+    int sector = kNone;       // whose light it's in
+    bool shadow = false;      // drawn as a ripple of darkness, barely seen
+    bool flip = false;        // mirrored left to right
+    bool bright = false;      // drawn at full brightness, whatever the light (a muzzle flash)
+    bool translucent = false; // half see-through
+    uint32_t id = 0;          // the caller's, given back by pick()
 };
 
 /** What a pixel of the last frame shows, for the editor to point at things. */
@@ -126,12 +127,14 @@ private:
         int bottom;
         int light;
         uint32_t pickId;
+        bool translucent;
     };
 
     // What a strip of columns is drawn with, apart from every other strip's, as strips are drawn at once.
     struct Strip {
         Vec2 dir; // the column's ray: _forward plus some of _right
         std::vector<Masked> masked;
+        std::vector<Masked> late;    // the strip's half see-through walls, drawn after its things
         std::vector<int> spriteRows; // the sprite being drawn's texel row, by screen row from its top
         // The plane span being drawn's rows, with the plane ahead, and each one's distance and light level.
         std::vector<int> planeRows;

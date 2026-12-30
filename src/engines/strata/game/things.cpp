@@ -259,9 +259,11 @@ struct FlagName {
 };
 
 constexpr FlagName kFlagNames[] = {
-    {"solid", defflag::kSolid},     {"shootable", defflag::kShootable}, {"flying", defflag::kFlying},
-    {"hanging", defflag::kHanging}, {"countkill", defflag::kCountKill}, {"countitem", defflag::kCountItem},
-    {"noblood", defflag::kNoBlood}, {"shadow", defflag::kShadow},       {"boss", defflag::kBoss},
+    {"solid", defflag::kSolid},         {"shootable", defflag::kShootable},
+    {"flying", defflag::kFlying},       {"hanging", defflag::kHanging},
+    {"countkill", defflag::kCountKill}, {"countitem", defflag::kCountItem},
+    {"noblood", defflag::kNoBlood},     {"shadow", defflag::kShadow},
+    {"boss", defflag::kBoss},           {"translucent", defflag::kTranslucent},
 };
 
 // A flags= value: names that set the flags, or names each after + or - that add to or take from `flags`.

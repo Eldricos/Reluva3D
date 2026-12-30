@@ -48,6 +48,7 @@ void worldSprites(const World &world, const SpriteSet &sprites, float frac, std:
         s.frame = &sprites.get(st.frame);
         s.sector = a.sector;
         s.shadow = (d.flags & defflag::kShadow) && !(a.flags & actorflag::kCorpse);
+        s.translucent = (d.flags & defflag::kTranslucent) != 0;
         s.id = uint32_t(i);
         s.bright = st.bright;
         out.push_back(s);

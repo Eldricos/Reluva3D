@@ -54,7 +54,18 @@ drawn after the walls, farthest first, each pixel only where it's nearer
 than what's there. A sprite is scaled by its distance, stands on its
 thing's floor (or hangs from the ceiling), and is lit by its sector,
 unless it glows: a frame whose colours are all in the palette's last 16
-is drawn at full light, as are flashes and explosions.
+is drawn at full light, as are flashes and explosions. A `shadow`
+thing darkens one pixel in four of what's behind it, a different one
+each tick.
+
+A `translucent` thing, or the middle of a wall flagged so, is drawn
+half see-through: each pixel half its own colour and half what's behind
+it, as the nearest of the palette's opaque colours, from a table of
+every pair built the first time one's drawn. A half see-through wall is
+drawn after its strip's sprites, still farthest first, so a thing behind
+it shows through and a thing before it covers it; a half see-through
+thing before another such wall is seen through to what's beyond the
+wall, not to the wall.
 
 ### Light
 

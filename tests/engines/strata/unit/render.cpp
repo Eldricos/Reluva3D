@@ -297,6 +297,111 @@ void testSpriteBehindWall(const std::filesystem::path &) {
     CHECK(r.k.renderer.pick(80, 60).kind == Pick::kSprite);
 }
 
+// Half of one colour and half of another is between them: black and white make a middle grey, a colour with
+// itself is itself or near it.
+void testBlend(const std::filesystem::path &) {
+    Palette palette;
+    const auto &c = palette.colors();
+    const uint8_t black = rampIndex(kGray, 1);
+    const uint8_t white = rampIndex(kGray, 15);
+    const Color grey = c[palette.blend(white, black)];
+    CHECK(grey.r > 100 && grey.r < 155 && grey.r == grey.g && grey.g == grey.b);
+    CHECK(palette.blend(black, white) == palette.blend(white, black));
+    for (int i = 1; i < kFullbright; i += 7) {
+        const Color a = c[size_t(i)];
+        const Color b = c[palette.blend(uint8_t(i), uint8_t(i))];
+        CHECK(std::abs(a.r - b.r) + std::abs(a.g - b.g) + std::abs(a.b - b.b) < 40);
+    }
+}
+
+// A grate between two rooms, flagged half see-through: each of its pixels is half itself and half what the
+// picture shows without it, a thing behind it included; a thing before it covers it, wholly. A half see-through
+// thing is half itself and half what's behind it.
+void testTranslucent(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    edit::SectorStyle s;
+    s.sector.ceilZ = 128;
+    s.sector.floorTex = k.textures.find("FLOOR_TILE");
+    s.sector.ceilTex = k.textures.find("CEIL_TILE");
+    s.wall = k.textures.find("TECH");
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {256, 128}, s, error) != kNone);
+    CHECK(edit::drawRectangle(level, {256, 0}, {512, 128}, s, error) != kNone);
+    level.rebuild();
+    int grate = kNone;
+    for (size_t i = 0; i < level.walls.size(); ++i)
+        if (level.walls[i].twoSided())
+            grate = int(i);
+    CHECK(grate != kNone);
+    SpriteFrame frame;
+    frame.w = 8;
+    frame.h = 32;
+    frame.originX = 4;
+    frame.originY = 32;
+    frame.px.assign(size_t(frame.w * frame.h), uint8_t(rampIndex(kRed, 10)));
+    const auto sprite = [&](Vec2 at, bool translucent) {
+        SpriteInstance i;
+        i.pos = at;
+        i.frame = &frame;
+        i.sector = level.sectorAt(at);
+        i.translucent = translucent;
+        return i;
+    };
+    k.renderer.picking = true;
+    Frame shown;
+    std::vector<Pick> picks;
+    const auto draw = [&](std::vector<SpriteInstance> sprites) {
+        shown.create(160, 100);
+        k.renderer.render(level, view(level, {64, 64}, 0), sprites, 0, shown);
+        picks.clear();
+        for (int i = 0; i < 160 * 100; ++i)
+            picks.push_back(k.renderer.pick(i % 160, i / 160));
+        return shown.px;
+    };
+    // Behind it, a little to the right and up where the grate hangs; before it, a little to the left.
+    std::vector<SpriteInstance> things = {sprite({400, 72}, false), sprite({200, 56}, false)};
+    things[0].z = 80;
+    const std::vector<uint8_t> without = draw(things);
+    const std::vector<Pick> withoutPicks = picks;
+    level.walls[size_t(grate)].frontSide.middle = k.textures.find("GRATE");
+    const std::vector<uint8_t> solid = draw(things);
+    const std::vector<Pick> solidPicks = picks;
+    level.walls[size_t(grate)].flags |= wallflag::kTranslucent;
+    const std::vector<uint8_t> half = draw(things);
+    int onGrate = 0;
+    int onThingBehind = 0;
+    for (size_t i = 0; i < half.size(); ++i) {
+        const bool grated = solidPicks[i].kind == Pick::kMiddle && solidPicks[i].index == grate;
+        if (grated) {
+            ++onGrate;
+            onThingBehind += withoutPicks[i].kind == Pick::kSprite ? 1 : 0;
+            if (half[i] != k.palette.blend(solid[i], without[i]))
+                test::fail("a half see-through grate's pixel " + std::to_string(i) + " isn't half of each");
+        } else if (half[i] != solid[i]) {
+            test::fail("a pixel off the grate changed: " + std::to_string(i));
+        }
+    }
+    CHECK(onGrate > 100);
+    CHECK(onThingBehind > 0);
+
+    level.walls[size_t(grate)].frontSide.middle = kNone;
+    const std::vector<uint8_t> bare = draw({});
+    const std::vector<uint8_t> opaque = draw({sprite({200, 64}, false)});
+    const std::vector<Pick> thingPicks = picks;
+    const std::vector<uint8_t> faint = draw({sprite({200, 64}, true)});
+    int onThing = 0;
+    for (size_t i = 0; i < faint.size(); ++i) {
+        if (thingPicks[i].kind != Pick::kSprite) {
+            CHECK(faint[i] == bare[i]);
+            continue;
+        }
+        ++onThing;
+        CHECK(faint[i] == k.palette.blend(opaque[i], bare[i]));
+    }
+    CHECK(onThing > 50);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -308,4 +413,6 @@ static const reluva::test::Suite
                {"picks", [](const std::filesystem::path &tmp) { testPicks(tmp); }},
                {"flat offsets", [](const std::filesystem::path &tmp) { testFlatOffsets(tmp); }},
                {"sprite behind a wall", [](const std::filesystem::path &tmp) { testSpriteBehindWall(tmp); }},
+               {"blend", [](const std::filesystem::path &tmp) { testBlend(tmp); }},
+               {"translucent", [](const std::filesystem::path &tmp) { testTranslucent(tmp); }},
            });

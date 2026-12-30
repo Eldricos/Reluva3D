@@ -178,7 +178,8 @@ file, after asking.
 ### The panel
 
 What's selected, to change: a vertex's place; a wall's sides and
-textures, offsets, special, tag and flags, with **Flip** and **Split**; a
+textures, offsets, special, tag and flags, with **Flip** and **Split**
+(and, after them, **Middle half see-through**); a
 sector's heights, textures, light, light effect, damage, secret flag and
 tag (**New tag** picks one no sector has), and **Door**, keyed doors and
 **Lift** (O and J), which set the sector and its walls up as one; with

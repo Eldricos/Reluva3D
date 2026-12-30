@@ -587,6 +587,7 @@ void Editor::panelWalls(int &y) {
                        _selection = std::set<int>(made.begin(), made.end());
                    }},
                   {"Delete", [this] { deleteSelection(); }}});
+    flag("Middle half see-through", wallflag::kTranslucent);
 }
 
 void Editor::panelSectors(int &y) {

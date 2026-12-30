@@ -842,6 +842,29 @@ void testRemoveMessageKilled(const std::filesystem::path &) {
 }
 
 // Whether one of `warnings` starts with `start`.
+// A wall flagged half see-through keeps it through its map's text; a thing made so in things.ini is.
+void testTranslucentFlags(const std::filesystem::path &tmp) {
+    Kit k;
+    Level level;
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {128, 128}, k.style(), error) != kNone);
+    level.rebuild();
+    level.walls[0].flags |= wallflag::kTranslucent | wallflag::kBlockSound;
+    const std::string text = writeMap(level, k.textures);
+    CHECK(text.find("flags=blocksound,translucent") != std::string::npos);
+    Level back;
+    CHECK(!parseMap(text, k.textures, back));
+    CHECK(back.walls[0].flags == (wallflag::kTranslucent | wallflag::kBlockSound));
+    CHECK(!(back.walls[1].flags & wallflag::kTranslucent));
+
+    ThingCatalog things;
+    CHECK(!(things[things.find("drone")].flags & defflag::kTranslucent));
+    write(tmp / "things.ini", "[drone]\nflags=+translucent\n");
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    CHECK(things[things.find("drone")].flags & defflag::kTranslucent);
+    CHECK(things[things.find("drone")].flags & defflag::kFlying);
+}
+
 bool warned(const std::vector<std::string> &warnings, const std::string &start) {
     return std::any_of(warnings.begin(), warnings.end(), [&](const std::string &w) { return w.rfind(start, 0) == 0; });
 }
@@ -1967,6 +1990,7 @@ static const reluva::test::Suite
                {"round trip", [](const std::filesystem::path &tmp) { testRoundTrip(tmp); }},
                {"bad maps", [](const std::filesystem::path &tmp) { testBadMaps(tmp); }},
                {"flat offsets", [](const std::filesystem::path &tmp) { testFlatOffsets(tmp); }},
+               {"translucent flags", [](const std::filesystem::path &tmp) { testTranslucentFlags(tmp); }},
                {"unknown texture", [](const std::filesystem::path &tmp) { testUnknownTexture(tmp); }},
                {"drawing", [](const std::filesystem::path &tmp) { testDrawing(tmp); }},
                {"deleting", [](const std::filesystem::path &tmp) { testDeleting(tmp); }},

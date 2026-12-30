@@ -74,7 +74,7 @@ is back where it began, and the drawing can wrap its time there.
 | Key | What |
 |---|---|
 | `back=` | The sector on its other side; without one, the wall is solid |
-| `flags=` | Any of `impassable`, `blockmonsters`, `blocksound`, `upperunpegged`, `lowerunpegged`, `secret` (shown as a solid wall on the automap), `hidden` (not on the automap), joined with `,` |
+| `flags=` | Any of `impassable`, `blockmonsters`, `blocksound`, `upperunpegged`, `lowerunpegged`, `secret` (shown as a solid wall on the automap), `hidden` (not on the automap), `translucent` (its middle texture drawn half see-through), joined with `,` |
 | `special=` | What it does: an action, or one of the names from before `trigger=` ([Specials](#specials)); `none` for nothing |
 | `trigger=` | What sets its special off ([Specials](#specials)) |
 | `key=` | The keycard its special asks for: `red`, `blue`, `yellow` or `none` |

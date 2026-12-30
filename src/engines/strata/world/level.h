@@ -51,8 +51,9 @@ constexpr uint32_t kLowerUnpegged = 1 << 4; // the lower texture starts at this 
 constexpr uint32_t kSecret = 1 << 5;        // drawn on the automap as a plain wall, hiding a door
 constexpr uint32_t kHidden = 1 << 6;        // never drawn on the automap
 constexpr uint32_t kMapped = 1 << 7;        // seen by the player: on the automap (kept in saves, not in maps)
+constexpr uint32_t kTranslucent = 1 << 8;   // its middle texture drawn half see-through
 constexpr uint32_t kSaved = kImpassable | kBlockMonsters | kBlockSound | kUpperUnpegged | kLowerUnpegged | kSecret |
-                            kHidden; // the flags a map file keeps
+                            kHidden | kTranslucent; // the flags a map file keeps
 } // namespace wallflag
 
 /** Bits of Sector::flags. */

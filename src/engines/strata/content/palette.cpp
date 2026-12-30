@@ -117,4 +117,15 @@ uint8_t Palette::quantize(Color c) const {
     return _cube[size_t(((c.r >> 3) * 32 + (c.g >> 3)) * 32 + (c.b >> 3))];
 }
 
+void Palette::buildBlend() const {
+    _blend.resize(256 * 256);
+    for (int over = 0; over < 256; ++over)
+        for (int under = 0; under < 256; ++under) {
+            const Color a = _colors[size_t(over)];
+            const Color b = _colors[size_t(under)];
+            _blend[size_t(over << 8 | under)] =
+                quantize({uint8_t((a.r + b.r + 1) / 2), uint8_t((a.g + b.g + 1) / 2), uint8_t((a.b + b.b + 1) / 2)});
+        }
+}
+
 } // namespace reluva::strata

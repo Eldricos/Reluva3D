@@ -111,15 +111,16 @@ enum class Pickup {
 
 /** Bits of ThingDef::flags. */
 namespace defflag {
-constexpr uint32_t kSolid = 1 << 0;     // blocks movement
-constexpr uint32_t kShootable = 1 << 1; // takes damage
-constexpr uint32_t kFlying = 1 << 2;    // no gravity
-constexpr uint32_t kHanging = 1 << 3;   // placed at the ceiling
-constexpr uint32_t kCountKill = 1 << 4; // counts towards the kills
-constexpr uint32_t kCountItem = 1 << 5; // counts towards the items
-constexpr uint32_t kNoBlood = 1 << 6;   // sparks rather than blood when hit
-constexpr uint32_t kShadow = 1 << 7;    // nearly invisible
-constexpr uint32_t kBoss = 1 << 8;      // no splash damage from its own kind
+constexpr uint32_t kSolid = 1 << 0;       // blocks movement
+constexpr uint32_t kShootable = 1 << 1;   // takes damage
+constexpr uint32_t kFlying = 1 << 2;      // no gravity
+constexpr uint32_t kHanging = 1 << 3;     // placed at the ceiling
+constexpr uint32_t kCountKill = 1 << 4;   // counts towards the kills
+constexpr uint32_t kCountItem = 1 << 5;   // counts towards the items
+constexpr uint32_t kNoBlood = 1 << 6;     // sparks rather than blood when hit
+constexpr uint32_t kShadow = 1 << 7;      // nearly invisible
+constexpr uint32_t kBoss = 1 << 8;        // no splash damage from its own kind
+constexpr uint32_t kTranslucent = 1 << 9; // drawn half see-through
 } // namespace defflag
 
 /** Strata's ammunition, by index into the player's counts. */

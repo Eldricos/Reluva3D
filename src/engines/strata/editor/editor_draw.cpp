@@ -472,6 +472,7 @@ void Editor::draw3D() {
             s.frame = &_content.sprites.get(d.editorFrame);
             s.z = (d.flags & defflag::kHanging) ? sec.ceilZ - d.height : sec.floorZ;
             s.shadow = (d.flags & defflag::kShadow) != 0;
+            s.translucent = (d.flags & defflag::kTranslucent) != 0;
         } else {
             s.frame = &_content.sprites.get(t.type);
             s.z = sec.floorZ;

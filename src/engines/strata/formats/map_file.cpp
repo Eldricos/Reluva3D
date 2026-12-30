@@ -105,6 +105,7 @@ const Flag kWallFlags[] = {
     {"lowerunpegged", wallflag::kLowerUnpegged},
     {"secret", wallflag::kSecret},
     {"hidden", wallflag::kHidden},
+    {"translucent", wallflag::kTranslucent},
 };
 
 const Flag kThingFlags[] = {

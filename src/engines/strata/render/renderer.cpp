@@ -148,10 +148,15 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
         }
         if (_cam.sector == kNone)
             return;
+        strip.late.clear();
         for (int x = c0; x < c1; ++x)
             column(level, x, strip);
         for (size_t k : order)
             drawSprite(sprites[k], strip, c0, c1);
+        // After the things, so that one behind a half see-through wall shows through it, and one before it
+        // covers it; each column's still furthest first.
+        for (const Masked &m : strip.late)
+            drawMasked(m);
     });
 
     // Into the picture, row by row, a band of rows to a core, in blocks small enough that a block's rows and
@@ -236,7 +241,8 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             const int texU = int(std::floor(u * len + w.frontSide.offsetX));
             const float topZ = std::min(here.ceilZ, here.floorZ + float(tex.height)) - w.frontSide.offsetY;
             strip.masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
-                                    lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false)});
+                                    lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false),
+                                    (w.flags & wallflag::kTranslucent) != 0});
         }
 
         const float t = std::max(bestT, kNearest);
@@ -328,7 +334,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             const float topZ =
                 ((w.flags & wallflag::kLowerUnpegged) ? openBottom + float(tex.height) : openTop) - side.offsetY;
             strip.masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, lightAt,
-                                    pickValue(Pick::kMiddle, best, back)});
+                                    pickValue(Pick::kMiddle, best, back), (w.flags & wallflag::kTranslucent) != 0});
         }
         if (top >= bottom)
             break;
@@ -337,7 +343,10 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
         s = other;
     }
     for (auto it = strip.masked.rbegin(); it != strip.masked.rend(); ++it)
-        drawMasked(*it);
+        if (it->translucent)
+            strip.late.push_back(*it);
+        else
+            drawMasked(*it);
 }
 
 void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
@@ -473,7 +482,8 @@ void Renderer::drawMasked(const Masked &m) {
         const size_t slot = cell(m.x, y);
         if (c == kTransparent || m.depth >= _depth[slot])
             continue;
-        _columns[slot] = shade[c];
+        // What's behind a half see-through wall was drawn first: masked walls go from the furthest in.
+        _columns[slot] = m.translucent ? _palette.blend(shade[c], _columns[slot]) : shade[c];
         _depth[slot] = m.depth;
         if (picking)
             _pick[slot] = m.pickId;
@@ -522,9 +532,11 @@ void Renderer::drawSprite(const SpriteInstance &s, Strip &strip, int c0, int c1)
             if (c == kTransparent || depth >= _depth[slot])
                 continue;
             if (s.shadow) {
-                // Every other pixel, the picture behind darkened: a shimmer.
+                // One pixel in four, moving each tick, the picture behind darkened: a shimmer.
                 if (((row + col + int(_tick)) & 3) == 0)
                     _columns[slot] = dark[_columns[slot]];
+            } else if (s.translucent) {
+                _columns[slot] = _palette.blend(shade[c], _columns[slot]);
             } else {
                 _columns[slot] = shade[c];
             }

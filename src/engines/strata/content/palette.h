@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 namespace reluva::strata {
@@ -94,11 +95,24 @@ public:
     uint8_t nearest(Color c, bool glowing = false) const;
     /** nearest() by a table of 32 levels a channel, built on its first use: for whole pictures. */
     uint8_t quantize(Color c) const;
+    /**
+     * Half of colour `over` and half of `under`, as the nearest opaque
+     * index: for what's half see-through. By a table built on its first
+     * use, from any thread.
+     */
+    uint8_t blend(uint8_t over, uint8_t under) const {
+        std::call_once(_blendBuilt, [this] { buildBlend(); });
+        return _blend[size_t(over) << 8 | under];
+    }
 
 private:
     std::array<Color, 256> _colors{};
     std::array<std::array<uint8_t, 256>, kLightLevels> _colormaps{};
-    mutable std::vector<uint8_t> _cube; // 32x32x32, by r, g, b >> 3
+    mutable std::vector<uint8_t> _cube;  // 32x32x32, by r, g, b >> 3
+    mutable std::vector<uint8_t> _blend; // 256x256, by over then under
+    mutable std::once_flag _blendBuilt;
+
+    void buildBlend() const;
 };
 
 } // namespace reluva::strata
