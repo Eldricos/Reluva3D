@@ -140,6 +140,8 @@ public:
     bool useTagged(const std::string &tag);
     /** The party's items, as the world keeps them. */
     const std::vector<std::string> &inventory() const;
+    /** Each area creature playing a script's animation: its tag and the animation's name. */
+    std::vector<std::pair<std::string, std::string>> scriptAnimations() const;
     /** The Tutorial Popups option, for the next open(). */
     void setTutorialPopups(bool on) { _tutorialPopups = on; }
     /** The tutorial windows; nullptr with no painter. */
@@ -201,6 +203,9 @@ private:
     gfx::Vec3 _feet{};
     void equip();
     void showDoorChanges();
+    void showAnimations();
+    void playAnimations(float seconds);
+    float animationLength(ObjectId object, int number);
     void dress();
     int _playerAppearance = -1; // appearance.2da's row
     PlayerLook _look;
@@ -216,10 +221,20 @@ private:
     };
     std::vector<Follower> _followers;                      // _player[1 + i]
     std::vector<std::pair<ObjectId, size_t>> _creatureIds; // the world's creatures, by index in the area's placed()
-    float _facing = 0;                                     // the player's, radians anticlockwise from east
-    float _runRate = 0;                                    // metres a second
-    float _runDistance = 0;                                // metres the run animation goes a loop
-    int _rest = -1;                                        // the player's animations: at rest, and running
+    // An area creature's animation a script plays, by the world's number.
+    struct ScriptPlay {
+        size_t placed = 0;
+        int animation = -1;
+        float time = 0;
+        float speed = 1;
+        float left = -1; // seconds until it rests; < 0: until another
+        bool once = false;
+    };
+    std::map<ObjectId, ScriptPlay> _scriptPlays;
+    float _facing = 0;      // the player's, radians anticlockwise from east
+    float _runRate = 0;     // metres a second
+    float _runDistance = 0; // metres the run animation goes a loop
+    int _rest = -1;         // the player's animations: at rest, and running
     int _run = -1;
     int _door = -1;                        // the door clicked, run to and opened
     int _used = -1;                        // the placeable clicked, run to and used

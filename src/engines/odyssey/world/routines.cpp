@@ -444,9 +444,14 @@ struct Routines {
         if (c.action && o && o->commandable)
             o->actions.push_back({c.routine, {}, std::move(*c.action)});
     }
+    // What it's doing stops too: an animation playing gives way to its rest.
     static void clearAllActions(World &w, ScriptCall &c) {
-        if (GameObject *o = w.find(c.self))
-            o->actions.clear();
+        GameObject *o = w.find(c.self);
+        if (!o)
+            return;
+        o->actions.clear();
+        o->busyUntil = std::min(o->busyUntil, w._time);
+        w._animations.push_back({o->info.id, -1, 1, -1});
     }
     // At once, as the comment says, as the object given, with the event
     // the caller had (guessed).

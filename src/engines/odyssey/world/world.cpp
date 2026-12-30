@@ -4,6 +4,7 @@
 #include "engines/odyssey/world/world.h"
 
 #include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/world/animations.h"
 
 #include "common/text.h"
 
@@ -517,7 +518,7 @@ void World::runFirstAction(GameObject &o) {
         return;
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
-    if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a)))
+    if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a)))
         return;
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;
@@ -533,6 +534,33 @@ bool World::runDoorAction(const std::string &name, const QueuedAction &a) {
         _doorChanges.push_back({id, opens ? DoorChange::Kind::kOpen : DoorChange::Kind::kClose});
         _log.push_back(std::string("door: ") + door->info.tag + (opens ? " opened" : " closed"));
     }
+    return true;
+}
+
+// The object is busy as long as it plays: a fire-and-forget one, or a loop
+// for no time, for its length at its speed (guessed: once round for the
+// loop); a loop for -1 a tick, playing on until another comes, as the
+// comment says. One the object has no such animation for takes a tick.
+bool World::runAnimation(const std::string &name, GameObject &o, const QueuedAction &a) {
+    if (name != "ActionPlayAnimation")
+        return false;
+    const int number = a.arguments.empty() ? -1 : a.arguments[0].value.integer;
+    const float speed = a.arguments.size() > 1 && a.arguments[1].value.real > 0 ? a.arguments[1].value.real : 1;
+    const float duration = a.arguments.size() > 2 ? a.arguments[2].value.real : 0;
+    o.busyUntil = _time + kTick;
+    if (placeableAnimation(number)) {
+        _animations.push_back({o.info.id, number, speed, -1});
+        return true;
+    }
+    const float length = _animationLength ? _animationLength(o.info.id, number) : 0;
+    if (!scriptAnimation(number) || length < 0)
+        return true;
+    float seconds = length / speed;
+    if (loopingAnimation(number) && duration != 0)
+        seconds = duration;
+    _animations.push_back({o.info.id, number, speed, seconds});
+    if (seconds > 0)
+        o.busyUntil = _time + seconds;
     return true;
 }
 

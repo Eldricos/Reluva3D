@@ -244,6 +244,15 @@ in `.text` *(from the code)*. Each format page gives its facts with
 their addresses; [research/search-order.md](research/search-order.md)
 has the lookup in full.
 
+#### The routines' handlers
+
+The scripts' routines are handled through a table of 772 pointers, 0xc10
+bytes, one for each routine by its number: the code from 0x54c714 zeroes
+it, then stores each handler's address at four times its number, some
+through a register holding one handler for several. Read that way, 524
+of its entries are set; routine 40, `ActionPlayAnimation`, is handled at
+0x540230 ([animations.md](systems/animations.md)) *(from the code)*.
+
 ## Methods
 
 - **The files** were read with throwaway Python, run over every file of

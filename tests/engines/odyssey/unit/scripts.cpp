@@ -12,6 +12,7 @@
 #include "engines/odyssey/script/machine.h"
 #include "engines/odyssey/world/module_save.h"
 #include "engines/odyssey/world/objects.h"
+#include "engines/odyssey/world/animations.h"
 #include "engines/odyssey/world/world.h"
 
 #include "tests/support/test.h"
@@ -616,14 +617,18 @@ void testWorld() {
     CHECK(c->numbers.at(0) == 7);
     CHECK(world.global("b") == 1 && world.global("G") == 0 && world.global("L") == 0);
     CHECK(world.notWritten().at("PlayMovie") == 1);
-    // One animation taken at once, the other waiting a tick.
-    CHECK(world.notWritten().at("ActionPlayAnimation") == 1 && c->actions.size() == 1);
+    // One animation taken at once, the other waiting a tick; with no
+    // lengths given, each lasts no time.
+    std::vector<World::AnimationPlay> played = world.takeAnimations();
+    CHECK(played.size() == 1 && played[0].object == 3 && played[0].number == 5 && played[0].seconds == 0);
+    CHECK(c->actions.size() == 1 && !world.notWritten().count("ActionPlayAnimation"));
     const std::vector<std::string> &log = world.log();
     CHECK(std::find(log.begin(), log.end(), "  print: queued") != log.end());
     CHECK(log[0] == "spawn as creature c1 (3)");
 
     world.advance(0.5f);
-    CHECK(world.notWritten().at("ActionPlayAnimation") == 2 && c->actions.empty());
+    played = world.takeAnimations();
+    CHECK(played.size() == 1 && played[0].number == 5 && c->actions.empty());
     CHECK(world.global("G") == 0);
     world.advance(0.5f);
     CHECK(world.global("G") == 300 - 256); // a signed byte
@@ -973,6 +978,59 @@ void testItemRoutines() {
     CHECK(world.takeWornChanged() && !world.takeWornChanged());
 }
 
+// The program's names for the scripts' numbers, and a creature whose
+// animations last 2 seconds: a fire-and-forget one at twice its speed
+// keeps it busy a second, a loop for 3 seconds three, and a loop for -1
+// a tick, playing on. Each starts with the world's next tick.
+void testAnimationRoutines() {
+    CHECK(std::string(scriptAnimation(25)->humanoid) == "weld" && std::string(scriptAnimation(25)->creature) == "weld");
+    CHECK(std::string(scriptAnimation(100)->humanoid) == "hturnl" &&
+          std::string(scriptAnimation(100)->creature) == "chturnl");
+    CHECK(!scriptAnimation(3)->creature && !scriptAnimation(33) && !scriptAnimation(202));
+    CHECK(loopingAnimation(25) && !loopingAnimation(103) && !loopingAnimation(116));
+    CHECK(std::string(placeableAnimation(202)) == "open" && std::string(placeableAnimation(207)) == "animloop04");
+    CHECK(!placeableAnimation(25) && !placeableAnimation(214));
+    NWScript routines;
+    CHECK(!routines.parse("void ActionPlayAnimation(int nAnimation, float fSpeed, float fDurationSeconds);\n"));
+    Code c;
+    const auto play = [&c](int number, float speed, float seconds) {
+        constFloat(c, seconds);
+        constFloat(c, speed);
+        constInt(c, number);
+        action(c, 0, 3);
+    };
+    play(103, 2, 0);
+    play(25, 1, 3);
+    play(19, 1, -1);
+    c.op(NCSOp::kReturn, 0);
+    auto script = std::make_shared<NCSScript>();
+    CHECK(!script->parse(c.script()));
+    World world(routines, [&](const std::string &) -> std::shared_ptr<const NCSScript> { return script; });
+    world.setAnimationLength(
+        [](ObjectId, int number) { return number == 19 || number == 25 || number == 103 ? 2.0f : -1.0f; });
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), GFF("GIT "), [](const std::string &, uint16_t, GFF &) { return false; }));
+    world.load(objects);
+    const ObjectId player = world.addPlayer({0, 0, 0}, {1, 0, 0});
+    CHECK(world.runScript("play", player) && world.takeAnimations().empty());
+    world.advance(0.01f);
+    std::vector<World::AnimationPlay> played = world.takeAnimations();
+    CHECK(played.size() == 1 && played[0].number == 103 && played[0].speed == 2 && played[0].seconds == 1);
+    world.advance(0.9f);
+    CHECK(world.takeAnimations().empty());
+    world.advance(0.2f);
+    played = world.takeAnimations();
+    CHECK(played.size() == 1 && played[0].number == 25 && played[0].seconds == 3);
+    world.advance(2.8f);
+    CHECK(world.takeAnimations().empty());
+    world.advance(0.3f);
+    played = world.takeAnimations();
+    CHECK(played.size() == 1 && played[0].number == 19 && played[0].seconds < 0);
+    CHECK(world.find(player)->actions.empty());
+}
+
 // A door locked and open in its template: unlocked by SetLocked, and
 // closed by its queued ActionCloseDoor once the world goes on, each given
 // to the area once; closing a shut door gives nothing.
@@ -1043,6 +1101,7 @@ static const reluva::test::Suite
                {"world containers and equipment", [](const std::filesystem::path &) { testContainer(); }},
                {"world tutorial windows", [](const std::filesystem::path &) { testTutorialRoutines(); }},
                {"world doors", [](const std::filesystem::path &) { testDoorRoutines(); }},
+               {"world animations", [](const std::filesystem::path &) { testAnimationRoutines(); }},
                {"world items, classes and skills", [](const std::filesystem::path &) { testItemRoutines(); }},
                {"module save", [](const std::filesystem::path &) { testModuleSave(); }},
                {"world module kept", [](const std::filesystem::path &) { testModuleKept(); }},

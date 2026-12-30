@@ -409,6 +409,9 @@ rest.
   container's screen shown as its lid lifts, and the doors and
   placeables going on behind the screens
   ([placeables.md](systems/placeables.md#in-reluva)).
+- **Scripts' animations:** how long a loop for 0 seconds plays; the
+  humanoid's or the other name by what the model has; number 0's names
+  ([animations.md](systems/animations.md)).
 - **Items by scripts:** two alike one object; `CreateItemOnObject`
   refusing a template that doesn't read; the equip actions in any slot
   and on the holder; `GetHasSkill` for any rank

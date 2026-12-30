@@ -673,6 +673,8 @@ int cmdMainMenu(int argc, char **argv) {
                 if (area->placeableRest(int(i)) == "open")
                     std::printf("placeable: %s, %s\n", area->placeables()[i].tag.c_str(),
                                 area->placeableRest(int(i)).c_str());
+        for (const auto &[tag, name] : play.scriptAnimations())
+            std::printf("animation: %s, %s\n", tag.c_str(), name.c_str());
         std::string had;
         for (const std::string &item : play.inventory())
             had += " " + item;

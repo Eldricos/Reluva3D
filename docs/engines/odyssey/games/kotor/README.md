@@ -92,6 +92,7 @@ the four CDs' files gives the install, file for file
 | [systems/items.md](systems/items.md) | Items' icons by their base item, containers and the container screen |
 | [systems/menus.md](systems/menus.md) | The in-game menus: their row of tabs, the map with its notes, and the inventory |
 | [systems/equipment.md](systems/equipment.md) | Equipment: the slots, which items go in them, the screen, and body armour's look |
+| [systems/animations.md](systems/animations.md) | Animations scripts play: the numbers' names for creatures and placeables, and how long each plays |
 | [systems/placeables.md](systems/placeables.md) | Placeables' animations: their rests, the changes between them, and containers opening |
 | [systems/modules.md](systems/modules.md) | Modules kept as they were left, by `modulesave.2da`, and save groups dropped |
 | [systems/routines.md](systems/routines.md) | The routines scripts call, objects' variables and actions, and a module's start |

@@ -104,6 +104,8 @@ public:
     const std::string &name() const { return _name; }
     const std::vector<Room> &rooms() const { return _rooms; }
     const std::vector<Placed> &placed() const { return _placed; }
+    /** A placed object, to pose it. */
+    Placed &placedAt(size_t index) { return _placed[index]; }
     const std::vector<WalkmeshMesh> &walkmeshes() const { return _walkmeshes; }
     const Visibility &visibility() const { return _visibility; }
     /** The models it read, each once, by name in lower case. */

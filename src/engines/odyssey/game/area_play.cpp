@@ -12,6 +12,7 @@
 #include "engines/odyssey/formats/sound.h"
 #include "engines/odyssey/formats/talk_table.h"
 #include "engines/odyssey/game/equipment.h"
+#include "engines/odyssey/world/animations.h"
 #include "engines/odyssey/world/module_save.h"
 #include "engines/odyssey/world/objects.h"
 
@@ -208,6 +209,8 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
             if (o->info.kind == ObjectKind::kCreature && o->info.position == c.position)
                 _creatureIds.emplace_back(o->info.id, c.placed);
     _world->setBlueprints(readGFF);
+    _scriptPlays.clear();
+    _world->setAnimationLength([this](ObjectId object, int number) { return animationLength(object, number); });
     if (_carried) {
         _tutorialsShown = _carried->tutorialsShown;
         _world->restore(*_carried);
@@ -427,6 +430,7 @@ void AreaPlay::removeDestroyed() {
             continue;
         }
         _area->remove(it->second);
+        _scriptPlays.erase(it->first);
         it = _creatureIds.erase(it);
     }
 }
@@ -586,10 +590,12 @@ void AreaPlay::update(float seconds) {
         showTutorials();
         removeDestroyed();
         showDoorChanges();
+        showAnimations();
         if (_world->takeWornChanged())
             dress();
     }
     follow(seconds);
+    playAnimations(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
@@ -894,6 +900,90 @@ bool AreaPlay::openMenu(MenuPage page) {
     }
     _menu = std::move(menu);
     return true;
+}
+
+namespace {
+
+// A humanoid's name first, then any other model's (inferred: the program
+// picks by the model, and each model has the one for its kind).
+int scriptAnimationOf(const SceneModel &model, int number) {
+    const ScriptAnimation *a = scriptAnimation(number);
+    if (!a)
+        return -1;
+    const int humanoid = model.findAnimation(a->humanoid);
+    return humanoid >= 0 || !a->creature ? humanoid : model.findAnimation(a->creature);
+}
+
+} // namespace
+
+// Only the area's own creatures, not the party, as they move by their own
+// rules.
+float AreaPlay::animationLength(ObjectId object, int number) {
+    for (const auto &[id, placed] : _creatureIds) {
+        const Area::Placed &p = _area->placed()[placed];
+        if (id != object || !p.model)
+            continue;
+        const int index = scriptAnimationOf(*p.model, number);
+        return index >= 0 ? p.model->animations()[size_t(index)].animation->length : -1;
+    }
+    return -1;
+}
+
+void AreaPlay::showAnimations() {
+    for (const World::AnimationPlay &play : _world->takeAnimations()) {
+        if (const char *name = placeableAnimation(play.number)) {
+            for (size_t i = 0; i < _area->placeables().size(); ++i)
+                if (placeableId(int(i)) == play.object)
+                    _area->playPlaceable(int(i), name);
+            continue;
+        }
+        const auto at = std::find_if(_creatureIds.begin(), _creatureIds.end(),
+                                     [&](const auto &c) { return c.first == play.object; });
+        if (at == _creatureIds.end())
+            continue;
+        Area::Placed &p = _area->placedAt(at->second);
+        const int index = play.number >= 0 && p.model ? scriptAnimationOf(*p.model, play.number) : -1;
+        if (index < 0) {
+            if (_scriptPlays.erase(play.object) && p.model) {
+                p.animation = p.model->findAnimation("pause1");
+                p.animationTime = -1;
+            }
+            continue;
+        }
+        ScriptPlay &s = _scriptPlays[play.object];
+        // The same loop again goes on where it was, as the welders' do.
+        if (s.animation != index || s.once)
+            s.time = 0;
+        s = {at->second, index, s.time, play.speed, play.seconds, !loopingAnimation(play.number)};
+        p.animation = index;
+        p.animationTime = s.time;
+    }
+}
+
+std::vector<std::pair<std::string, std::string>> AreaPlay::scriptAnimations() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto &[id, s] : _scriptPlays)
+        if (const Area::Placed &p = _area->placed()[s.placed]; p.model && _world && _world->find(id))
+            out.emplace_back(_world->find(id)->info.tag, p.model->animations()[size_t(s.animation)].animation->name);
+    return out;
+}
+
+// A fire-and-forget one holds its last frame until its time is up.
+void AreaPlay::playAnimations(float seconds) {
+    for (auto it = _scriptPlays.begin(); it != _scriptPlays.end();) {
+        ScriptPlay &s = it->second;
+        Area::Placed &p = _area->placedAt(s.placed);
+        s.time += seconds * s.speed;
+        const float length = p.model ? p.model->animations()[size_t(s.animation)].animation->length : 0;
+        p.animationTime = s.once ? std::min(s.time, length) : s.time;
+        if (s.left >= 0 && (s.left -= seconds) <= 0) {
+            p.animation = p.model ? p.model->findAnimation("pause1") : -1;
+            p.animationTime = -1;
+            it = _scriptPlays.erase(it);
+            continue;
+        }
+        ++it;
+    }
 }
 
 // The world's door, by its index among the area's, as they're matched.

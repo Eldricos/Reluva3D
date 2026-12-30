@@ -370,7 +370,8 @@ area to begin with.
    locked, unlocked, opened and closed by scripts
    ([doors.md](systems/doors.md)); items made, found and equipped by
    scripts, and the footlocker filled by class
-   ([items.md](systems/items.md)); the
+   ([items.md](systems/items.md)); creatures' and placeables' animations
+   played by scripts ([animations.md](systems/animations.md)); the
    placeables' rests, and a container's lid lifting as it's used
    ([placeables.md](systems/placeables.md)).
 9. **Conversations and cut scenes:** DLG trees with their conditions

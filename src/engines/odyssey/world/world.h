@@ -73,6 +73,9 @@ struct GameObject {
     int slot = -1;
 };
 
+/** How long an object's animation for a script's ANIMATION_ number lasts, in seconds; < 0 if it has none. */
+using AnimationLength = std::function<float(ObjectId object, int number)>;
+
 /** Gives a compiled script by resref; nullptr if there's none. */
 using ScriptLoader = std::function<std::shared_ptr<const NCSScript>(const std::string &resref)>;
 
@@ -160,6 +163,17 @@ public:
         ObjectId door = kInvalidObject;
         Kind kind = Kind::kOpen;
     };
+    /** An animation a script has an object play, for the area to show. */
+    struct AnimationPlay {
+        ObjectId object = kInvalidObject;
+        int number = -1;    ///< The scripts' ANIMATION_ number; -1 to stop the one playing
+        float speed = 1;    ///< Times its own
+        float seconds = -1; ///< How long it plays before the rest pose comes back; < 0 until another
+    };
+    /** The animations asked for since last asked, in order; cleared. */
+    std::vector<AnimationPlay> takeAnimations() { return std::exchange(_animations, {}); }
+    /** Where an animation's length comes from; without one, each lasts no time. */
+    void setAnimationLength(AnimationLength length) { _animationLength = std::move(length); }
     /** The doors' changes since last asked, in the order made; cleared. */
     std::vector<DoorChange> takeDoorChanges() { return std::exchange(_doorChanges, {}); }
     /** What the game keeps from one module to the next. */
@@ -286,6 +300,7 @@ private:
     void runFirstAction(GameObject &o);
     bool runDoorAction(const std::string &name, const QueuedAction &a);
     bool runItemAction(const std::string &name, const QueuedAction &a);
+    bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
     std::vector<std::string> *carried(ObjectId holder);
     std::map<int, std::string> *worn(ObjectId holder);
     ObjectId item(ObjectId holder, int slot, const std::string &resref);
@@ -317,6 +332,8 @@ private:
     std::map<int, std::string> _equipped;
     std::vector<DoorChange> _doorChanges;
     bool _wornChanged = false;
+    std::vector<AnimationPlay> _animations;
+    AnimationLength _animationLength;
     std::map<std::string, std::string> _itemTags;             // by resref, as the UTI gives
     std::map<ObjectId, size_t> _nextItem;                     // GetNextItemInInventory's, by holder
     std::array<std::shared_ptr<const GFF>, kNPCs> _templates; // each available one's UTC, if it read
