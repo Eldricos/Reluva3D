@@ -78,6 +78,24 @@ Walls running north and south are drawn a little darker than those
 running east and west, so corners show. Sectors' lights can flicker,
 strobe or glow ([gameplay.md](gameplay.md#sectors)).
 
+A sector's light can have a colour, and a sector can have fog
+([smap.md](../formats/smap.md#sectors)). Each colour and fog has its own
+light tables, made from the plain ones the first time a sector with
+them is drawn: each colour darkened as by the light, its red, green and
+blue then each scaled by the tint (white's are all 1), and then, in 16
+steps by its distance ahead, the way from that to the fog's colour,
+wholly at 1,024 units. Every pixel in the sector takes them: walls,
+floors and ceilings, masked walls, and the things standing in it. A
+glowing colour keeps its colour in a tint, but not in fog. The weapon
+takes its sector's tint, not its fog, being so near. A sector with
+neither is drawn by the plain tables, exactly as before.
+
+The light and fog belong to the sector a pixel's surface is in, not the
+one the view is in: looking from a foggy room into a clear one, the
+clear one is clear, and an opening's upper and lower walls are drawn as
+the near sector's. A colour map is 256 bytes, so all of a colour's and
+fog's tables are 128 KB, made only for the ones a map uses.
+
 ### Looking up and down
 
 The view's pitch moves the horizon up or down the picture, up to 45% of

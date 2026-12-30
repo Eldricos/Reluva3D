@@ -256,6 +256,10 @@ private:
                 Vec2 &o = k[0] == 'f' ? s.floorOffset : s.ceilOffset;
                 float &f = k.back() == 'x' ? o.x : o.y;
                 ok = toFloat(v, f) && std::fabs(f) <= kMaxFlatOffset;
+            } else if (k == "tint") {
+                ok = (s.tint = tintNamed(v)) > 0;
+            } else if (k == "fog") {
+                ok = (s.fog = fogNamed(v)) > 0;
             } else if (k == "scrollx" || k == "scrolly") {
                 int n = 0;
                 ok = toInt(v, n) && std::abs(n) <= kMaxFlatScroll;
@@ -487,6 +491,10 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
         for (const auto &[key, v] : moved)
             if (v != 0)
                 out += std::string(" ") + key + "=" + number(v);
+        if (s.tint)
+            out += std::string(" tint=") + tintName(s.tint);
+        if (s.fog)
+            out += std::string(" fog=") + fogName(s.fog);
         out += "\n";
     }
 

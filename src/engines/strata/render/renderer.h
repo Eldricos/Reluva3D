@@ -95,6 +95,8 @@ public:
     bool picking = false;
     /** How many map units it takes for light to fall by half; 0: no fading. */
     float fade = 1400;
+    /** How far from the view a sector's fog hides what's in it wholly, in map units. */
+    static constexpr float kFogReach = 1024;
 
     /**
      * Draws `level` from `camera` into `out` (its size is the picture's),
@@ -125,7 +127,7 @@ private:
         float clipBottom;
         int top;
         int bottom;
-        int light;
+        const uint8_t *shade; // its colour map
         uint32_t pickId;
         bool translucent;
     };
@@ -143,13 +145,18 @@ private:
     };
 
     void column(const Level &level, int x, Strip &strip);
-    void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
+    void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, const uint8_t *shade,
                   uint32_t pickId);
     // `offset` and `scroll` as a Sector's floorOffset and floorScroll.
-    void drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int tex, int light, Vec2 offset, Vec2 scroll,
-                   uint32_t pickId);
+    void drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int tex, const Sector &sec, Vec2 offset,
+                   Vec2 scroll, uint32_t pickId);
     // The strip's planeLevels between a and b, both set, from its planeDepths.
-    void fillLevels(Strip &strip, int light, size_t a, size_t b);
+    void fillLevels(Strip &strip, const Sector &sec, size_t a, size_t b);
+    // The colour map for a pixel `depth` away in `sec`, at light `level`.
+    const uint8_t *shadeOf(const Sector &sec, int level, float depth) const;
+    static int fogStep(float depth);
+    // A plane row's light level, and its fog's step times kLightLevels: as one, the row's map from shadeOf()'s first.
+    int planeKey(const Sector &sec, float depth) const;
     void drawSky(int x, int y0, int y1, uint32_t pickId);
     void drawMasked(const Masked &m);
     // Of columns c0 to c1.

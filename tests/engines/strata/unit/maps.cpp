@@ -96,8 +96,9 @@ void testBadMaps(const std::filesystem::path &) {
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(1));
 }
 
-// A sector's floor and ceiling offsets, and its floor's scroll, are written and read back; none written for a
-// sector with none. Out of range, or a scroll not a whole number, they're refused.
+// A sector's floor and ceiling offsets, its floor's scroll, and its light's colour and fog are written and read
+// back; none written for a sector with none. Out of range, a scroll not a whole number, or a colour Strata hasn't,
+// they're refused.
 void testFlatOffsets(const std::filesystem::path &) {
     Kit k;
     Level level;
@@ -111,6 +112,23 @@ void testFlatOffsets(const std::filesystem::path &) {
     s.floorScroll = {-1024, 16};
     const std::string text = writeMap(level, k.textures);
     CHECK(text.find("floorx=12.5 floory=-4096 ceilx=4096 ceily=3 scrollx=-1024 scrolly=16") != std::string::npos);
+    s.tint = tintNamed("green");
+    s.fog = fogNamed("blue");
+    const std::string coloured = writeMap(level, k.textures);
+    CHECK(coloured.find("scrolly=16 tint=green fog=blue\n") != std::string::npos);
+    Level tinted;
+    CHECK(!parseMap(coloured, k.textures, tinted));
+    CHECK(tinted.sectors[0].tint == s.tint && tinted.sectors[0].fog == s.fog && tinted.sectors[1].tint == 0);
+    for (const char *bad : {"tint=green", "fog=blue"}) {
+        std::string t = coloured;
+        const size_t at = t.find(bad);
+        t.replace(at, std::string(bad).size(), std::string(bad).substr(0, 4) + "mauve");
+        Level out;
+        if (!parseMap(t, k.textures, out))
+            test::fail(std::string("a sector's ") + bad + " made mauve was read");
+    }
+    s.tint = 0;
+    s.fog = 0;
     Level back;
     CHECK(!parseMap(text, k.textures, back));
     CHECK(back.sectors[0].floorOffset == s.floorOffset && back.sectors[0].ceilOffset == s.ceilOffset &&

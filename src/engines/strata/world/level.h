@@ -127,6 +127,8 @@ struct Sector {
     Vec2 floorOffset;
     Vec2 ceilOffset;
     Vec2 floorScroll;
+    int tint = 0; // its light's colour, 0 white (content/palette.h's tintName())
+    int fog = 0;  // its fog's colour, 0 none (fogName()), hiding more with distance from the view
 
     // Worked out by Level::rebuild().
     std::vector<int> walls; // every wall with it on either side

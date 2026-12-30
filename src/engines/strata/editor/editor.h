@@ -76,6 +76,8 @@ public:
     Vec2 toScreen(Vec2 p) const;
     /** What the status line last said: for tests. */
     const std::string &statusText() const { return _status; }
+    /** The centre of the panel field `label` the last frame drew, if it drew one: for tests. */
+    std::optional<std::pair<int, int>> fieldAt(const std::string &label) const;
     /** The mode (0 vertices, 1 walls, 2 sectors, 3 things) and what's selected in it: for tests. */
     ///@{
     int modeIndex() const { return int(_mode); }

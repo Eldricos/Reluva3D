@@ -402,6 +402,82 @@ void testTranslucent(const std::filesystem::path &) {
     CHECK(onThing > 50);
 }
 
+// A sector's light's colour and fog: untinted and not yet fogged, the plain maps; wholly fogged, every colour
+// the fog's; a red light makes white red, and leaves the glowing colours as they are, and black stays black.
+void testLightMaps(const std::filesystem::path &) {
+    Palette palette;
+    const auto &c = palette.colors();
+    const uint8_t white = rampIndex(kGray, 15);
+    for (int fog = 1; fog < kFogs; ++fog)
+        for (int level = 0; level < kLightLevels; level += 5) {
+            CHECK(std::equal(palette.shade(level), palette.shade(level) + 256, palette.shade(level, 0, fog, 0)));
+            const uint8_t *hidden = palette.shade(level, 0, fog, kFogSteps - 1);
+            CHECK(hidden[kTransparent] == kTransparent);
+            CHECK(std::all_of(hidden + 1, hidden + 256, [&](uint8_t i) { return i == hidden[1]; }));
+        }
+    const uint8_t *red = palette.shade(kLightLevels - 1, tintNamed("red"), 0, 0);
+    const Color w = c[red[white]];
+    CHECK(w.r > 200 && w.g < 140 && w.b < 140);
+    CHECK(red[glow::kCyan] == glow::kCyan);
+    CHECK(c[palette.shade(0, tintNamed("blue"), 0, 0)[white]].r < 20);
+    CHECK(tintNamed("red") > 0 && tintNamed("white") == -1 && fogNamed("gray") > 0 && fogNamed("") == -1);
+    for (int t = 1; t < kTints; ++t)
+        CHECK(tintNamed(tintName(t)) == t);
+    CHECK(std::string(tintName(0)).empty() && std::string(fogName(kFogs)).empty());
+}
+
+// A long room in gray fog: what's near is drawn as without it, the far end wholly the fog's colour; in red light,
+// its pixels are redder than in white.
+void testFogAndTint(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    edit::SectorStyle s;
+    s.sector.ceilZ = 128;
+    s.sector.floorTex = k.textures.find("FLOOR_TILE");
+    s.sector.ceilTex = k.textures.find("CEIL_TILE");
+    s.wall = k.textures.find("TECH");
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {2048, 64}, s, error) != kNone);
+    level.rebuild();
+    k.renderer.picking = true;
+    Frame shown;
+    const auto draw = [&] {
+        shown.create(160, 100);
+        k.renderer.render(level, view(level, {16, 32}, 0), {}, 0, shown);
+        return shown.px;
+    };
+    const std::vector<uint8_t> plain = draw();
+    level.sectors[0].fog = fogNamed("gray");
+    const std::vector<uint8_t> fogged = draw();
+    const uint8_t fogColour = k.palette.shade(kLightLevels - 1, 0, fogNamed("gray"), kFogSteps - 1)[1];
+    int near = 0;
+    int far = 0;
+    for (int y = 0; y < 100; ++y)
+        for (int x = 0; x < 160; ++x) {
+            const Pick p = k.renderer.pick(x, y);
+            const size_t i = size_t(y * 160 + x);
+            if (p.depth < Renderer::kFogReach / float(kFogSteps - 1)) {
+                ++near;
+                CHECK(fogged[i] == plain[i]);
+            } else if (p.depth >= Renderer::kFogReach) {
+                ++far;
+                CHECK(fogged[i] == fogColour);
+            }
+        }
+    CHECK(near > 100 && far > 20);
+
+    level.sectors[0].fog = 0;
+    level.sectors[0].tint = tintNamed("red");
+    const std::vector<uint8_t> red = draw();
+    long redder = 0;
+    for (size_t i = 0; i < red.size(); ++i) {
+        const Color a = k.palette.colors()[plain[i]];
+        const Color b = k.palette.colors()[red[i]];
+        redder += (b.r - b.g) - (a.r - a.g);
+    }
+    CHECK(redder > long(red.size()) * 20);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -415,4 +491,6 @@ static const reluva::test::Suite
                {"sprite behind a wall", [](const std::filesystem::path &tmp) { testSpriteBehindWall(tmp); }},
                {"blend", [](const std::filesystem::path &tmp) { testBlend(tmp); }},
                {"translucent", [](const std::filesystem::path &tmp) { testTranslucent(tmp); }},
+               {"light maps", [](const std::filesystem::path &tmp) { testLightMaps(tmp); }},
+               {"fog and tint", [](const std::filesystem::path &tmp) { testFogAndTint(tmp); }},
            });

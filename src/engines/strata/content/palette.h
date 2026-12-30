@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace reluva::strata {
@@ -18,6 +19,23 @@ constexpr uint8_t kTransparent = 0;
 constexpr int kFullbright = 240;
 /** The light levels of the colour maps: 0 black, kLightLevels - 1 as bright as the texture. */
 constexpr int kLightLevels = 32;
+/** A sector's light's colours, by number, 0 white: tintName() names them. */
+constexpr int kTints = 8;
+/** A sector's fog's colours, by number, 0 none: fogName() names them. */
+constexpr int kFogs = 6;
+/** How far a pixel is into its fog: 0 not at all, kFogSteps - 1 wholly the fog's colour. */
+constexpr int kFogSteps = 16;
+
+/** The name of tint `t` in maps (`red`), or of fog `f` (`gray`); empty for 0, and for one out of range. */
+///@{
+const char *tintName(int t);
+const char *fogName(int f);
+///@}
+/** The tint or fog a name names, or -1 for none. */
+///@{
+int tintNamed(const std::string &name);
+int fogNamed(const std::string &name);
+///@}
 
 /**
  * The palette's sixteen ramps, each sixteen shades from dark to light
@@ -89,6 +107,14 @@ public:
         return _colormaps[size_t(level)].data();
     }
     /**
+     * The same in a sector's coloured light and fog: each colour darkened,
+     * coloured by the tint, then `step` of kFogSteps - 1 of the way to the
+     * fog's colour. The glowing colours keep their colour in a tint, but
+     * not in fog. Built for each tint and fog the first time they're
+     * asked for, from any thread.
+     */
+    const uint8_t *shade(int level, int tint, int fog, int step) const;
+    /**
      * The opaque index nearest `c`; one of the glowing colours only when
      * `glowing`.
      */
@@ -111,8 +137,12 @@ private:
     mutable std::vector<uint8_t> _cube;  // 32x32x32, by r, g, b >> 3
     mutable std::vector<uint8_t> _blend; // 256x256, by over then under
     mutable std::once_flag _blendBuilt;
+    // By tint and fog: kFogSteps x kLightLevels maps of 256.
+    mutable std::array<std::vector<uint8_t>, kTints * kFogs> _lit;
+    mutable std::array<std::once_flag, kTints * kFogs> _litBuilt;
 
     void buildBlend() const;
+    void buildLit(int tint, int fog) const;
 };
 
 } // namespace reluva::strata

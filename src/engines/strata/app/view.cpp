@@ -96,11 +96,16 @@ void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, cons
         dy += 3;
 
     int level = kLightLevels - 1;
-    if (p.sector != kNone)
-        level = std::clamp(world.level().sectors[size_t(p.sector)].light * kLightLevels / 256 + 2, 0, kLightLevels - 1);
+    int tint = 0;
+    if (p.sector != kNone) {
+        const Sector &sec = world.level().sectors[size_t(p.sector)];
+        level = std::clamp(sec.light * kLightLevels / 256 + 2, 0, kLightLevels - 1);
+        tint = sec.tint;
+    }
     if (firing && ps.weapon != kFist)
         level = kLightLevels - 1;
-    const uint8_t *shade = palette.shade(level);
+    // In the room's coloured light, but too near for its fog.
+    const uint8_t *shade = palette.shade(level, tint, 0, 0);
 
     const float x0 = float(frame.w) / 2 + dx * scale - float(f.originX) * scale;
     const float y0 = float(frame.h) + (dy + 4) * scale - float(f.originY) * scale;

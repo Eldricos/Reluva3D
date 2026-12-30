@@ -44,6 +44,13 @@ std::string number(float v) {
     return buf;
 }
 
+// A word as a panel shows a value: its first letter a capital.
+std::string capitalised(std::string word) {
+    if (!word.empty() && word[0] >= 'a' && word[0] <= 'z')
+        word[0] = char(word[0] - 'a' + 'A');
+    return word;
+}
+
 bool parseNumber(const std::string &s, float &out) {
     char *end = nullptr;
     const float v = std::strtof(s.c_str(), &end);
@@ -175,6 +182,13 @@ void Editor::field(int &y, const std::string &label, const std::string &value, s
     if (click || wheel)
         _nextHits.push_back({x, y, w, h, std::move(click), std::move(wheel), label});
     y += h + int(2 * _u);
+}
+
+std::optional<std::pair<int, int>> Editor::fieldAt(const std::string &label) const {
+    for (const Hit &h : _hits)
+        if (h.field == label)
+            return std::pair{h.x + h.w / 2, h.y + h.h / 2};
+    return std::nullopt;
 }
 
 void Editor::textField(int &y, const std::string &label, const std::string &value,
@@ -707,6 +721,19 @@ void Editor::panelSectors(int &y) {
     moved("Ceiling north", s.ceilOffset.y, &Sector::ceilOffset, false, kMaxFlatOffset);
     moved("Floor scrolls east", s.floorScroll.x, &Sector::floorScroll, true, scrollMost);
     moved("Floor scrolls north", s.floorScroll.y, &Sector::floorScroll, false, scrollMost);
+    heading(y, "Colour");
+    // A click goes on to the next, the wheel either way.
+    auto cycle = [&](const char *label, int Sector::*which, int count, const char *(*name)(int)) {
+        const int now = s.*which;
+        field(
+            y, label, now == 0 ? std::string(which == &Sector::tint ? "White" : "None") : capitalised(name(now)),
+            [each, which, count, now] { each([&](Sector &x) { x.*which = (now + 1) % count; }); },
+            [each, which, count, now](int d) {
+                each([&](Sector &x) { x.*which = (now + d % count + count) % count; });
+            });
+    };
+    cycle("Light colour", &Sector::tint, kTints, tintName);
+    cycle("Fog", &Sector::fog, kFogs, fogName);
 }
 
 void Editor::panelThings(int &y) {

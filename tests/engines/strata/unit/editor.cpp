@@ -10,6 +10,7 @@
 #include "common/headless_system.h"
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
+#include "engines/strata/content/palette.h"
 #include "engines/strata/editor/editor.h"
 #include "engines/strata/editor/project_ops.h"
 #include "engines/strata/editor/texture_ops.h"
@@ -1059,6 +1060,62 @@ void testRefusedKeepsRedo(const std::filesystem::path &tmp) {
     redoes("No wall joins this one with its texture.");
 }
 
+// A sector's light colour and fog, set on the panel: a click goes on to the next, the wheel either way, and an undo
+// puts them back. Pasting a sector's settings carries them.
+void testSectorColour(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const int sector = level.sectorAt(level.things[0].pos);
+    const std::string before = mapText(k);
+    k.key('3');
+    const Vec2 s = k.editor->toScreen(level.things[0].pos);
+    Event e;
+    e.button = MouseButton::kLeft;
+    e.mouseX = int(s.x + 0.5f);
+    e.mouseY = int(s.y + 0.5f);
+    e.clicks = 1;
+    for (EventType type : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+        e.type = type;
+        k.send(e);
+    }
+    k.frame();
+    // The panel scrolled, by the wheel at its right edge, past any field, until the lines are on the screen.
+    Event wheel;
+    wheel.type = EventType::kMouseWheel;
+    wheel.mouseX = 1279;
+    wheel.mouseY = 400;
+    wheel.wheelY = -1;
+    for (int i = 0; i < 40 && (!k.editor->fieldAt("Fog") || k.editor->fieldAt("Fog")->second > 760); ++i) {
+        k.send(wheel);
+        k.frame();
+    }
+    const auto colour = k.editor->fieldAt("Light colour");
+    const auto fog = k.editor->fieldAt("Fog");
+    CHECK(colour && fog && fog->second < 780);
+    if (!colour || !fog)
+        return;
+    k.click(colour->first, colour->second);
+    k.click(colour->first, colour->second);
+    CHECK(level.sectors[size_t(sector)].tint == tintNamed("orange"));
+    wheel.mouseX = fog->first;
+    wheel.mouseY = fog->second;
+    k.send(wheel);
+    CHECK(level.sectors[size_t(sector)].fog == kFogs - 1);
+    CHECK(mapText(k).find("tint=orange fog=" + std::string(fogName(kFogs - 1))) != std::string::npos);
+    for (int i = 0; i < 3; ++i)
+        k.key('z', keymod::kCtrl);
+    CHECK(mapText(k) == before);
+    // Pasting every setting carries them; pasting only the textures doesn't.
+    Sector from;
+    from.tint = tintNamed("blue");
+    from.fog = fogNamed("white");
+    Sector to;
+    edit::pasteSector(to, from, false);
+    CHECK(to.tint == 0 && to.fog == 0);
+    edit::pasteSector(to, from, true);
+    CHECK(to.tint == from.tint && to.fog == from.fog);
+}
+
 // What changes nothing after an undo leaves it to redo: a click that selects without moving, a drag put back
 // with Escape, and light already as high as it goes, in 2D and in 3D. Nor does it lose the oldest step when
 // all of them are in use.
@@ -1402,6 +1459,7 @@ static const reluva::test::Suite
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"flat offsets in 3d", [](const std::filesystem::path &tmp) { testFlatOffsets3d(tmp); }},
+               {"sector colour", [](const std::filesystem::path &tmp) { testSectorColour(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
                {"settings paste", [](const std::filesystem::path &tmp) { testSettingsPaste(tmp); }},
                {"align in 3D", [](const std::filesystem::path &tmp) { testAlign3D(tmp); }},

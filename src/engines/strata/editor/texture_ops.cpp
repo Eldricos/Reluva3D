@@ -332,6 +332,8 @@ void pasteSector(Sector &to, const Sector &from, bool everything) {
     to.floorZ = from.floorZ;
     to.ceilZ = from.ceilZ;
     to.light = from.light;
+    to.tint = from.tint;
+    to.fog = from.fog;
     to.lightFx = from.lightFx;
     to.damage = from.damage;
     to.flags = from.flags;

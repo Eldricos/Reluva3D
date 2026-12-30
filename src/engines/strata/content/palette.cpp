@@ -91,6 +91,84 @@ Palette::Palette() {
     }
 }
 
+namespace {
+
+// Each tint's channels, in 256ths: a colour's light coloured, not lit more.
+constexpr int kTintColors[kTints][3] = {{256, 256, 256}, {256, 112, 100}, {256, 176, 96},  {256, 240, 128},
+                                        {128, 256, 128}, {112, 240, 256}, {128, 152, 256}, {216, 128, 256}};
+constexpr const char *kTintNames[kTints] = {"", "red", "orange", "yellow", "green", "cyan", "blue", "purple"};
+constexpr Color kFogColors[kFogs] = {{0, 0, 0},    {112, 112, 112}, {200, 200, 200},
+                                     {56, 96, 56}, {112, 40, 32},   {48, 64, 112}};
+constexpr const char *kFogNames[kFogs] = {"", "gray", "white", "green", "red", "blue"};
+
+int named(const char *const *names, int count, const std::string &name) {
+    for (int i = 1; i < count; ++i)
+        if (name == names[i])
+            return i;
+    return -1;
+}
+
+} // namespace
+
+const char *tintName(int t) {
+    return t > 0 && t < kTints ? kTintNames[t] : "";
+}
+
+const char *fogName(int f) {
+    return f > 0 && f < kFogs ? kFogNames[f] : "";
+}
+
+int tintNamed(const std::string &name) {
+    return named(kTintNames, kTints, name);
+}
+
+int fogNamed(const std::string &name) {
+    return named(kFogNames, kFogs, name);
+}
+
+const uint8_t *Palette::shade(int level, int tint, int fog, int step) const {
+    if (tint <= 0 && fog <= 0)
+        return shade(level);
+    tint = tint < kTints ? std::max(tint, 0) : 0;
+    fog = fog < kFogs ? std::max(fog, 0) : 0;
+    level = std::clamp(level, 0, kLightLevels - 1);
+    step = fog ? std::clamp(step, 0, kFogSteps - 1) : 0;
+    const int set = tint * kFogs + fog;
+    std::call_once(_litBuilt[size_t(set)], [this, tint, fog] { buildLit(tint, fog); });
+    return _lit[size_t(set)].data() + size_t((step * kLightLevels + level) * 256);
+}
+
+void Palette::buildLit(int tint, int fog) const {
+    std::vector<uint8_t> &out = _lit[size_t(tint * kFogs + fog)];
+    out.resize(size_t(kFogSteps * kLightLevels * 256));
+    const int *m = kTintColors[tint];
+    const int f[3] = {kFogColors[fog].r, kFogColors[fog].g, kFogColors[fog].b};
+    for (int step = 0; step < (fog ? kFogSteps : 1); ++step)
+        for (int level = 0; level < kLightLevels; ++level) {
+            uint8_t *map = out.data() + size_t((step * kLightLevels + level) * 256);
+            // Untinted and not yet fogged: the plain map, so a fog's near side matches the room beside it.
+            if (tint == 0 && step == 0) {
+                std::copy_n(shade(level), 256, map);
+                continue;
+            }
+            const int lit = level * 256 / (kLightLevels - 1);
+            for (int i = 0; i < 256; ++i) {
+                if (i == kTransparent || (i >= kFullbright && step == 0)) {
+                    map[i] = uint8_t(i);
+                    continue;
+                }
+                const Color c = _colors[size_t(i)];
+                int d[3] = {c.r, c.g, c.b};
+                if (i < kFullbright)
+                    for (int ch = 0; ch < 3; ++ch)
+                        d[ch] = std::min(d[ch] * lit / 256 * m[ch] / 256, 255);
+                for (int ch = 0; ch < 3; ++ch)
+                    d[ch] = (d[ch] * (kFogSteps - 1 - step) + f[ch] * step) / (kFogSteps - 1);
+                map[i] = quantize({uint8_t(d[0]), uint8_t(d[1]), uint8_t(d[2])});
+            }
+        }
+}
+
 uint8_t Palette::nearest(Color c, bool glowing) const {
     int best = 1;
     int bestDistance = 1 << 30;

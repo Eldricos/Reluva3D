@@ -427,6 +427,8 @@ edit::SectorStyle Editor::styleAt(Vec2 p) const {
         style.sector.floorTex = in.floorTex;
         style.sector.ceilTex = in.ceilTex;
         style.sector.light = in.light;
+        style.sector.tint = in.tint;
+        style.sector.fog = in.fog;
     }
     style.sector.tag = 0;
     style.sector.flags = 0;

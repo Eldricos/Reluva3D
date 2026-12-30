@@ -41,6 +41,20 @@ uint32_t pickValue(Pick::Kind kind, int index, bool back) {
 
 } // namespace
 
+const uint8_t *Renderer::shadeOf(const Sector &sec, int level, float depth) const {
+    if (sec.tint == 0 && sec.fog == 0)
+        return _palette.shade(level);
+    return _palette.shade(level, sec.tint, sec.fog, fogStep(depth));
+}
+
+int Renderer::fogStep(float depth) {
+    return std::clamp(int(depth / kFogReach * float(kFogSteps - 1)), 0, kFogSteps - 1);
+}
+
+int Renderer::planeKey(const Sector &sec, float depth) const {
+    return lightLevel(sec.light, depth) + (sec.fog ? fogStep(depth) * kLightLevels : 0);
+}
+
 int Renderer::lightLevel(int light, float depth) const {
     float f = float(light) / 255;
     if (fade > 0)
@@ -241,7 +255,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             const int texU = int(std::floor(u * len + w.frontSide.offsetX));
             const float topZ = std::min(here.ceilZ, here.floorZ + float(tex.height)) - w.frontSide.offsetY;
             strip.masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
-                                    lightLevel(sec.light, t), pickValue(Pick::kMiddle, wi, false),
+                                    shadeOf(sec, lightLevel(sec.light, t), t), pickValue(Pick::kMiddle, wi, false),
                                     (w.flags & wallflag::kTranslucent) != 0});
         }
 
@@ -257,13 +271,13 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             if (sky)
                 drawSky(x, top, ceilEnd, pickValue(Pick::kCeiling, s, false));
             else
-                drawPlane(strip, x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec.light, sec.ceilOffset, {},
+                drawPlane(strip, x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec, sec.ceilOffset, {},
                           pickValue(Pick::kCeiling, s, false));
         }
         const int floorStart = std::clamp(rowAt(project(here.floorZ, t)), top, bottom);
         if (floorStart < bottom)
-            drawPlane(strip, x, floorStart, bottom, here.floorZ, sec.floorTex, sec.light, sec.floorOffset,
-                      sec.floorScroll, pickValue(Pick::kFloor, s, false));
+            drawPlane(strip, x, floorStart, bottom, here.floorZ, sec.floorTex, sec, sec.floorOffset, sec.floorScroll,
+                      pickValue(Pick::kFloor, s, false));
         top = std::max(top, ceilEnd);
         bottom = std::min(bottom, floorStart);
 
@@ -277,12 +291,13 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
         if (fakeContrast)
             lightAt += std::fabs(b.x - a.x) > std::fabs(b.y - a.y) ? 1 : -1;
         lightAt = std::clamp(lightAt, 0, kLightLevels - 1);
+        const uint8_t *wallShade = shadeOf(sec, lightAt, t);
 
         if (other == kNone) {
             if (top < bottom && side.middle != kNone) {
                 const Texture &tex = _textures[side.middle];
                 const float topZ = (w.flags & wallflag::kLowerUnpegged) ? here.floorZ + float(tex.height) : here.ceilZ;
-                drawWall(x, top, bottom, tex, texU, topZ - side.offsetY, t, lightAt,
+                drawWall(x, top, bottom, tex, texU, topZ - side.offsetY, t, wallShade,
                          pickValue(Pick::kMiddle, best, back));
             } else if (top < bottom && picking) {
                 for (int y = top; y < bottom; ++y)
@@ -303,7 +318,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
                     const Texture &tex = _textures[side.upper];
                     const float topZ =
                         (w.flags & wallflag::kUpperUnpegged) ? here.ceilZ : there.ceilZ + float(tex.height);
-                    drawWall(x, top, upEnd, tex, texU, topZ - side.offsetY, t, lightAt,
+                    drawWall(x, top, upEnd, tex, texU, topZ - side.offsetY, t, wallShade,
                              pickValue(Pick::kUpper, best, back));
                 } else if (picking) {
                     for (int y = top; y < upEnd; ++y)
@@ -318,7 +333,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
                 if (side.lower != kNone) {
                     const Texture &tex = _textures[side.lower];
                     const float topZ = (w.flags & wallflag::kLowerUnpegged) ? here.ceilZ : there.floorZ;
-                    drawWall(x, lowStart, bottom, tex, texU, topZ - side.offsetY, t, lightAt,
+                    drawWall(x, lowStart, bottom, tex, texU, topZ - side.offsetY, t, wallShade,
                              pickValue(Pick::kLower, best, back));
                 } else if (picking) {
                     for (int y = lowStart; y < bottom; ++y)
@@ -333,7 +348,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             const float openBottom = std::max(here.floorZ, there.floorZ);
             const float topZ =
                 ((w.flags & wallflag::kLowerUnpegged) ? openBottom + float(tex.height) : openTop) - side.offsetY;
-            strip.masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, lightAt,
+            strip.masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, wallShade,
                                     pickValue(Pick::kMiddle, best, back), (w.flags & wallflag::kTranslucent) != 0});
         }
         if (top >= bottom)
@@ -349,10 +364,9 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             drawMasked(*it);
 }
 
-void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, int level,
+void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, const uint8_t *shade,
                         uint32_t pickId) {
     const uint8_t *column = tex.pixels(_tick) + size_t((u & (tex.width - 1)) * tex.height);
-    const uint8_t *shade = _palette.shade(level);
     const int mask = tex.height - 1;
     // The texture's row at each pixel's centre, in 1/65536ths of a texel.
     const float step = depth / _focal;
@@ -370,8 +384,8 @@ void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float 
     }
 }
 
-void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int texIndex, int light, Vec2 offset,
-                         Vec2 scroll, uint32_t pickId) {
+void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int texIndex, const Sector &sec,
+                         Vec2 offset, Vec2 scroll, uint32_t pickId) {
     if (texIndex == kNone)
         return;
     const Texture &tex = _textures[texIndex];
@@ -410,26 +424,28 @@ void Renderer::drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int 
     const size_t n = strip.planeRows.size();
     if (n == 0)
         return;
-    // So do their light levels, lightLevel() being monotonic: between two rows of one level, every row has it,
-    // which leaves a few calls a span, not one a pixel, for the same levels.
+    // So do their light levels, lightLevel() being monotonic, and their fog's steps: between two rows of one level
+    // and step, every row has them, which leaves a few calls a span, not one a pixel. The maps of a sector's light
+    // lie one after another, by step then level, so a row's is the first's moved by its key.
     strip.planeLevels.resize(n);
-    strip.planeLevels[0] = lightLevel(light, strip.planeDepths[0]);
-    strip.planeLevels[n - 1] = lightLevel(light, strip.planeDepths[n - 1]);
-    fillLevels(strip, light, 0, n - 1);
+    strip.planeLevels[0] = planeKey(sec, strip.planeDepths[0]);
+    strip.planeLevels[n - 1] = planeKey(sec, strip.planeDepths[n - 1]);
+    fillLevels(strip, sec, 0, n - 1);
+    const uint8_t *maps = shadeOf(sec, 0, 0);
     for (size_t i = 0; i < n; ++i) {
         const float d = strip.planeDepths[i];
         const Vec2 p = _cam.pos + strip.dir * d;
         const int u = (int(std::floor(p.x + partU)) + int(wholeU)) & wmask;
         const int v = (int(std::floor(-p.y + partV)) + int(wholeV)) & hmask;
         const int y = strip.planeRows[i];
-        _columns[cell(x, y)] = _palette.shade(strip.planeLevels[i])[pixels[size_t(u * tex.height + v)]];
+        _columns[cell(x, y)] = maps[size_t(strip.planeLevels[i]) * 256 + pixels[size_t(u * tex.height + v)]];
         _depth[cell(x, y)] = d;
         if (picking)
             _pick[cell(x, y)] = pickId;
     }
 }
 
-void Renderer::fillLevels(Strip &strip, int light, size_t a, size_t b) {
+void Renderer::fillLevels(Strip &strip, const Sector &sec, size_t a, size_t b) {
     while (b - a > 1) {
         if (strip.planeLevels[a] == strip.planeLevels[b]) {
             std::fill(strip.planeLevels.begin() + std::ptrdiff_t(a) + 1, strip.planeLevels.begin() + std::ptrdiff_t(b),
@@ -437,8 +453,8 @@ void Renderer::fillLevels(Strip &strip, int light, size_t a, size_t b) {
             return;
         }
         const size_t m = a + (b - a) / 2;
-        strip.planeLevels[m] = lightLevel(light, strip.planeDepths[m]);
-        fillLevels(strip, light, a, m);
+        strip.planeLevels[m] = planeKey(sec, strip.planeDepths[m]);
+        fillLevels(strip, sec, a, m);
         a = m;
     }
 }
@@ -471,7 +487,7 @@ void Renderer::drawSky(int x, int y0, int y1, uint32_t pickId) {
 void Renderer::drawMasked(const Masked &m) {
     const Texture &tex = _textures[m.tex];
     const uint8_t *column = tex.pixels(_tick) + size_t((m.texColumn & (tex.width - 1)) * tex.height);
-    const uint8_t *shade = _palette.shade(m.light);
+    const uint8_t *shade = m.shade;
     const float step = m.depth / _focal;
     for (int y = m.top; y < m.bottom; ++y) {
         const float z = _cam.z - (float(y) + 0.5f - _horizon) * step;
@@ -513,10 +529,12 @@ void Renderer::drawSprite(const SpriteInstance &s, Strip &strip, int c0, int c1)
     const int rEnd = std::min(h, rowAt(y1));
     if (cStart >= cEnd || rStart >= rEnd)
         return;
-    const int light = s.sector == kNone ? 160 : _level->sectors[size_t(s.sector)].light;
-    const int level = f.fullbright || s.bright ? kLightLevels - 1 : lightLevel(light, depth);
-    const uint8_t *shade = _palette.shade(level);
-    const uint8_t *dark = _palette.shade(std::max(0, level - 10));
+    Sector plain;
+    plain.light = 160;
+    const Sector &sec = s.sector == kNone ? plain : _level->sectors[size_t(s.sector)];
+    const int level = f.fullbright || s.bright ? kLightLevels - 1 : lightLevel(sec.light, depth);
+    const uint8_t *shade = shadeOf(sec, level, depth);
+    const uint8_t *dark = shadeOf(sec, std::max(0, level - 10), depth);
     // A row's texel row is the same in every column.
     strip.spriteRows.resize(size_t(rEnd - rStart));
     for (int row = rStart; row < rEnd; ++row)

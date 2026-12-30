@@ -195,7 +195,10 @@ the first clicked's settings kept, the openings between them with
 nothing on their middle gone; they need not touch. Under **Textures
 moved**, at the end, the floor's and ceiling's offsets east and north
 and the floor's scroll ([smap.md](../formats/smap.md#sectors)), the
-wheel moving each by 8. A box selection, or
+wheel moving each by 8; and under **Colour**, after them, its **Light
+colour** and **Fog**, a click going on to the next, the wheel either
+way. Pasting every setting carries the colour and fog, and a room drawn
+inside a sector takes them. A box selection, or
 selecting by texture, has no order of clicks: the sectors go by number
 after any clicked; a click on a sector that's the only one selected, as
 one just drawn is, starts the order. Each is one step of undo. And a
