@@ -973,7 +973,10 @@ void TextureSet::loadSettings(const std::filesystem::path &file, std::vector<std
                 specs.push_back({});
                 continue;
             }
-            specs.push_back({upper(text::trim(t.substr(1, t.size() - 2))), number});
+            PaintSpec spec;
+            spec.name = upper(text::trim(t.substr(1, t.size() - 2)));
+            spec.line = number;
+            specs.push_back(spec);
             continue;
         }
         const size_t eq = t.find('=');

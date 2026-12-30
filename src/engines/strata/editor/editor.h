@@ -97,7 +97,7 @@ private:
         int h;
         std::function<void()> click;
         std::function<void(int)> wheel;
-        std::string field; // the panel field's label, for the wheel's steps to merge
+        std::string field = {}; // the panel field's label, for the wheel's steps to merge
     };
     // What undo goes back to: the map, without what rebuild() works out, and what was selected in it.
     struct Step {
