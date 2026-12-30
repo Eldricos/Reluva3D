@@ -173,3 +173,28 @@ and an official dedicated server.
 No 1.1 install has been seen, so its signatures are unknown; it will likely
 differ in the three game DLLs, and may bring a `sierra.inf` with its
 version *(guessed)*.
+
+**Seen later** (December 2026): the official 1.1 patch's installer and
+the demo's, each a Wise installer. Their files were unpacked into a
+scratch folder, and each program among them was read only to the end of
+its section table. Which file is which follows from the order of the
+names in each installer's script *(inferred)*.
+
+- **The 1.1 patch** (11,696,453 bytes; 17 streams, Reluva's Wise reader
+  takes it). Its `Bond.exe` (885,278 bytes) has `stxt774` and `stxt371`
+  after `.rsrc`, as 1.0's has: SafeDisc wraps it too. Its `Bond_ded.exe`
+  (102,400 bytes), the dedicated server's launcher, has only `.text`,
+  `.rdata`, `.data` and `.rsrc`: it's plain. The patch also replaces
+  `gui.dll` (221,184 bytes), `engine.dll` (1,273,856 bytes), the two game
+  DLLs and some of `bond/`'s loose files, among them two maps
+  (`dm_istanbul` and `ctf_space_station`).
+- **The demo** (154,052,426 bytes). Its installer is a later Wise layout
+  that Reluva's reader doesn't take: the streams start at 0x3abf, end to
+  end, each a raw deflate stream and its CRC-32, as in the patch's. The
+  first 48 were followed; the 48th's CRC doesn't match, and the next
+  doesn't start where it ends, so how the rest is stored is still to be
+  found. Its `Bond.exe` (94,208 bytes) has only
+  `.text`, `.rdata`, `.data` and `.rsrc`: it's plain, with no SafeDisc
+  section. Its script names 1.0's modules but `GbxRuntime.dll`,
+  `d3dx8d.dll` and `msvcrt.dll`, and no SafeDisc file; its `engine.dll`
+  is 1,306,624 bytes, and its `GUI.dll` is the size of 1.1's.
