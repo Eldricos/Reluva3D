@@ -15,6 +15,7 @@
 #include "engines/stlegacy/formats/c_header.h"
 #include "engines/stlegacy/formats/config.h"
 #include "engines/stlegacy/formats/database.h"
+#include "engines/stlegacy/formats/key_map.h"
 #include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/formats/pak.h"
 #include "engines/stlegacy/game_files.h"
@@ -540,6 +541,63 @@ int cmdConfig(int argc, char **argv) {
     return unread ? 1 : 0;
 }
 
+// The key maps the program reads, user.map when there is one, else
+// input.map (0x4cc010): their bindings, and the keyboard's names Reluva
+// has no key for.
+int cmdKeys(int argc, char **argv) {
+    Options opt;
+    if (!parseOptions(argc, argv, "keys <game folder> [-q]", opt))
+        return 2;
+    stl::GameFiles files;
+    if (!openFiles(opt, files))
+        return 1;
+    size_t found = 0;
+    size_t unread = 0;
+    for (const char *name : {"user.map", "input.map"}) {
+        const std::optional<std::string> path = files.findByName(name);
+        if (!path) {
+            report(opt, name, "not in the install", false);
+            continue;
+        }
+        std::vector<uint8_t> data;
+        if (Error err = files.read(*path, data)) {
+            report(opt, *path, err.message, true);
+            return 1;
+        }
+        ++found;
+        const stl::KeyMap map = stl::parseKeyMap(asText(data));
+        std::set<std::string> channels;
+        std::map<std::string, size_t> devices;
+        size_t inputs = 0;
+        size_t noKey = 0;
+        Hash h;
+        for (const stl::KeyBinding &b : map.bindings) {
+            channels.insert(text::toLower(b.channel));
+            h.add(b.channel);
+            for (const stl::KeyInput &in : b.inputs) {
+                ++inputs;
+                ++devices[text::toLower(in.device)];
+                noKey += text::equalsIgnoreCase(in.device, "keyboard") && !stl::keyMapKey(in.input);
+                h.add(uint64_t(in.held));
+                h.add(in.device);
+                h.add(in.input);
+            }
+        }
+        std::string byDevice;
+        for (const auto &[device, n] : devices)
+            byDevice += text::format("%s%zu %s", byDevice.empty() ? "" : ", ", n, device.c_str());
+        unread += map.unread.size();
+        report(opt, *path,
+               text::format("%zu bindings of %zu channels, %zu inputs (%s), %zu keys Reluva has none for, %zu "
+                            "lines not read, hash %s",
+                            map.bindings.size(), channels.size(), inputs, byDevice.c_str(), noKey, map.unread.size(),
+                            h.hex().c_str()),
+               false);
+    }
+    std::printf("keys: %zu read, %zu lines not read\n", found, unread);
+    return found ? 0 : 1;
+}
+
 // The tables in Db/, each against the class its rows are objects of: the
 // program's LDatabaseTyped<DbSoundInfo> and the like, made for each.
 const std::pair<const char *, const char *> kTables[] = {
@@ -623,6 +681,7 @@ const Commands kCommands(
         {"headers", "<game folder> [-q]",
          "read the C-like headers: the configuration's declarations and the database's classes", cmdHeaders},
         {"config", "<game folder> [-q]", "read config.cfg and myconfig.cfg, and say whether db.pak is used", cmdConfig},
+        {"keys", "<game folder> [-q]", "read user.map and input.map, the keys' bindings", cmdKeys},
         {"tables", "<game folder> [-q]", "read the database's tables, each against its class", cmdTables},
     });
 

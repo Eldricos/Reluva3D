@@ -11,9 +11,12 @@
 #include "engines/stlegacy/formats/c_header.h"
 #include "engines/stlegacy/formats/config.h"
 #include "engines/stlegacy/formats/database.h"
+#include "engines/stlegacy/formats/key_map.h"
 #include "engines/stlegacy/formats/odf.h"
 #include "engines/stlegacy/formats/pak.h"
 #include "engines/stlegacy/game_files.h"
+
+#include "common/events.h"
 
 #include "tests/support/test.h"
 
@@ -286,6 +289,57 @@ void testDatabase() {
     CHECK(dbFieldFits("3", *columns[4], h.enums) && !dbFieldFits("x", *columns[4], h.enums));
 }
 
+// A made-up key map: a comment, a word after a channel's name, a sign
+// touching its device, an input by number, and blocks left out.
+void testKeyMap() {
+    const KeyMap m = parseKeyMap("# made up\r\n"
+                                 "\r\n"
+                                 "go_left extra {\r\n"
+                                 "\t+ keyboard\tGreyLeftArrow # the arrow\r\n"
+                                 "  -keyboard Control\r\n"
+                                 "}\r\n"
+                                 "go_right{\r\n"
+                                 "+ keyboard 205\r\n"
+                                 "}\r\n"
+                                 "bad {\r\n"
+                                 "+ keyboard\r\n"
+                                 "}\r\n"
+                                 "long {\r\n"
+                                 "+ a 1\r\n+ a 2\r\n+ a 3\r\n+ a 4\r\n+ a 5\r\n+ a 6\r\n+ a 7\r\n+ a 8\r\n+ a 9\r\n"
+                                 "}\r\n"
+                                 "#}\r\n"
+                                 "last {\r\n"
+                                 "\t}\r\n"
+                                 "- mouse LeftBtn\r\n"
+                                 "}\r\n");
+    CHECK(m.bindings.size() == 2);
+    if (m.bindings.size() == 2) {
+        const KeyBinding &left = m.bindings[0];
+        CHECK(left.channel == "go_left" && left.line == 3 && left.inputs.size() == 2);
+        if (left.inputs.size() == 2) {
+            CHECK(left.inputs[0].held && left.inputs[0].device == "keyboard" &&
+                  left.inputs[0].input == "GreyLeftArrow");
+            CHECK(!left.inputs[1].held && left.inputs[1].input == "Control" && left.inputs[1].line == 5);
+        }
+        // Its `{` touching the name is the name's.
+        CHECK(m.bindings[1].channel == "go_right{" && m.bindings[1].inputs.size() == 1);
+        CHECK(m.bindings[1].inputs.size() == 1 && m.bindings[1].inputs[0].input == "205");
+    }
+    // Left out: a line short of its input, a ninth line, and a `}` after
+    // white space, which isn't one; a `}` in a comment is passed over.
+    std::vector<int> unread = {10, 11};
+    for (int l = 13; l <= 22; ++l)
+        unread.push_back(l);
+    unread.insert(unread.end(), {25, 26, 27});
+    CHECK(m.unread == unread);
+
+    // The keyboard's names in any case, the grey arrows the cursor keys.
+    CHECK(keyMapKey("w") == 'w' && keyMapKey("W") == 'w' && keyMapKey("greyuparrow") == key::kUp);
+    CHECK(keyMapKey("UpArrow") == key::kKp0 + 8 && keyMapKey("Control") == key::kLCtrl);
+    CHECK(keyMapKey("F12") == key::kF1 + 11 && keyMapKey("F13") == 0 && keyMapKey("Key110") == 0);
+    CHECK(keyMapKey("One") == '1' && keyMapKey("") == 0);
+}
+
 void testConfig() {
     const ConfigFile c = parseConfig("// a comment\r\n"
                                      "g_Speed = 1.5 // fast\r\n"
@@ -376,6 +430,7 @@ const test::Suite kSuite("stlegacy.unit.data", {
                                                    plain("headers", testHeaders),
                                                    plain("database", testDatabase),
                                                    plain("config", testConfig),
+                                                   plain("key map", testKeyMap),
                                                    {"game files", testGameFiles},
                                                });
 

@@ -32,10 +32,11 @@
 #            hard AI fleets set up and launched, its first moments played
 #            to 9,000,000,000 instructions (data/runs/skirmish.txt)
 #   data     the text-like data read by Reluva's readers (stlegacy pak, odf,
-#            xml, headers, config, tables): db.pak's entries against the
-#            loose files they were made from, every object definition by
-#            name from the pak and from the loose files alone, every XML
-#            file, the C-like headers, config.cfg and the database's tables
+#            xml, headers, config, keys, tables): db.pak's entries against
+#            the loose files they were made from, every object definition
+#            by name from the pak and from the loose files alone, every XML
+#            file, the C-like headers, config.cfg, the key maps and the
+#            database's tables
 #   assets   the sprite tables, maps, models and textures read by Reluva's
 #            readers (stlegacy spr, maps, models, textures): every sprite
 #            table, then the program's loads of them, each texture and name
@@ -162,6 +163,7 @@ elseif(STEP STREQUAL "data")
     record_run(xml "xml: [0-9]+ read" stlegacy xml "${game_dir}")
     record_run(headers "headers: [0-9]+ read as" stlegacy headers "${game_dir}")
     record_run(config "config: [0-9]+ read" stlegacy config "${game_dir}")
+    record_run(keys "keys: [0-9]+ read" stlegacy keys "${game_dir}")
     record_run(tables "tables: [0-9]+ read" stlegacy tables "${game_dir}")
 elseif(STEP STREQUAL "assets")
     record_run(spr "spr: [0-9]+ read" stlegacy spr "${game_dir}")

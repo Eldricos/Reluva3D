@@ -11,6 +11,7 @@ reluva_add_engine(stlegacy
         formats/c_tokens.cpp
         formats/config.cpp
         formats/database.cpp
+        formats/key_map.cpp
         formats/m3d.cpp
         formats/odf.cpp
         formats/pak.cpp

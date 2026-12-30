@@ -3,4 +3,5 @@ odf: bfad5ed0210ec5eb | odf: 1681 objects read (1681 from db.pak), 84465 keys, 0
 xml: 6ec37f45c232b0d4 | xml: 73 read (4 declaring their encoding), 73 roots of 31 names, 30712 elements, 0 failed
 headers: 0771a15c04b55bbe | headers: 16 read as declarations (830 variables, 0 includes not found, 2 names not declared), 3 class headers (3 classes), 0 failed
 config: dc8fd2c1368e5be7 | config: 1 read, 0 lines not read, db.pak used
+keys: cf4363a864408a59 | keys: 1 read, 0 lines not read
 tables: e8eec835da17e21c | tables: 3 read, 11274 rows, 0 failed

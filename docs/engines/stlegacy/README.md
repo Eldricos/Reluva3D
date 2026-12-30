@@ -137,6 +137,7 @@ own setup on Windows (patched there or not):
 | [formats/c-headers.md](formats/c-headers.md) | Settings as C declarations: `RTS_CFG.h`, the AI's `.aip` and `.frm` |
 | [formats/database.md](formats/database.md) | The sound database: its class headers and CSV tables |
 | [formats/config-cfg.md](formats/config-cfg.md) | `config.cfg` and `myconfig.cfg` |
+| [formats/key-map.md](formats/key-map.md) | The key bindings: `input.map` and `user.map` |
 | [formats/xml.md](formats/xml.md) | The interface's and string tables' XML |
 | [formats/spr.md](formats/spr.md) | Sprite tables (`.spr`): sprites, their animations, sprite nodes, emitters and decal materials |
 | [formats/sol.md](formats/sol.md) | Maps (`.sol`): the stream's records, the multiplayer description, the world's settings and objects |
