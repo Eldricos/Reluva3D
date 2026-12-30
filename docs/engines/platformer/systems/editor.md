@@ -136,6 +136,13 @@ game's, and a target picked by clicking the object it's to work, which
 is given a name if it hasn't one. A placed type that is named gets a
 new name of its own. A level has one Player Start: placing another moves it.
 
+A Power-Up shows the item of the ability its Gives row chooses (Swim,
+Pogo, Shoot); its Message is typed in the box, as a sign's. A
+Teleporter, in a level or a map, has its Target picked as any link is,
+by clicking the teleporter it goes to, and in a level its Worked By, Up
+or Touch; chosen, a line joins it to its target, as a switch's to what it works.
+A Gate's Ability row chooses the ability it needs, or None.
+
 An object's name changed (its Name row) is refused if another object in
 the level has it; otherwise every target in the level that named it
 names it anew, in the same step, and the status line says how many. On
@@ -302,7 +309,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, the last, [below](#the-games-own-enemy-types)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities, the last: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -745,7 +752,8 @@ when nothing in it changed.
 ### Trying a level
 
 F5, or Play, plays the level from its start (Shift+F5: from the mouse),
-with game.ini's lives and shots, at the difficulty the Level panel says,
+with game.ini's lives, shots and abilities (those it starts with: a
+power-up in the level gives the rest), at the difficulty the Level panel says,
 in the editor's window, in the launcher's Screen Shape: twice the size
 each way at 320 x 200, and as wide as the window, black above and below,
 for widescreen ([front-end.md](front-end.md#screen-shape)). Losing a life puts the player back where they

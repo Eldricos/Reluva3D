@@ -154,6 +154,18 @@ std::vector<ObjectSpec> makeSpecs() {
          "item.goal0",
          "Collect game.ini's goal_count of them to win; each is taken once",
          {}},
+        {"ability",
+         "Power-Up",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.ability.swim",
+         "Taken, the player can swim, use the pogo stick or shoot from then on, if game.ini's Abilities don't start "
+         "with it",
+         {{"ability", "Gives", PropKind::kChoice, "swim", {"swim", "pogo", "shoot"}},
+          {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true}}},
 
         {"walker", "Walker", "Enemies", Where::kLevel, false, 1, 1, "walker0",
          "Walks to and fro, turning at walls and edges; a shot stuns it", stunnedProps(true, "1", "100")},
@@ -352,17 +364,20 @@ std::vector<ObjectSpec> makeSpecs() {
          {{"level", "Opened By", PropKind::kLevel, "", {}, 0, 0, true},
           {"needs", "Also Needs", PropKind::kText, ""},
           {"levels_done", "Levels Done", PropKind::kNumber, "0", {}, 0, 1000},
-          {"goals", "Goal Items", PropKind::kNumber, "0", {}, 0, 10000}}},
+          {"goals", "Goal Items", PropKind::kNumber, "0", {}, 0, 10000},
+          {"ability", "Ability", PropKind::kChoice, "none", {"none", "swim", "pogo", "shoot"}}}},
         {"teleport",
          "Teleporter",
-         "World Map",
-         Where::kMap,
+         "Mechanisms",
+         Where::kBoth,
          false,
          1,
          1,
          "teleport0",
-         "Takes the player to its target teleporter",
-         {idProp(), {"target", "Target", PropKind::kLink, ""}}},
+         "Takes the player to its target teleporter: on a map, jumped on; in a level, Up at it or touched, as set",
+         {idProp(),
+          {"target", "Target", PropKind::kLink, ""},
+          {"by", "Worked By", PropKind::kChoice, "up", {"up", "touch"}}}},
     };
 }
 
@@ -505,14 +520,15 @@ std::vector<std::string> gateNeeds(const LevelObject &gate) {
     return names;
 }
 
-bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals) {
+bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals, int abilities) {
     const std::vector<std::string> names = gateNeeds(gate);
     const int levels = objectNumber(gate, "levels_done");
     const int items = objectNumber(gate, "goals");
-    if (names.empty() && levels == 0 && items == 0)
+    const int ability = abilityBit(objectProp(gate, "ability"));
+    if (names.empty() && levels == 0 && items == 0 && ability == 0)
         return false;
     return std::all_of(names.begin(), names.end(), [&](const std::string &name) { return done.count(name) > 0; }) &&
-           levelsDone(done) >= levels && goals >= items;
+           levelsDone(done) >= levels && goals >= items && (abilities & ability) == ability;
 }
 
 int keyColor(std::string_view name) {
@@ -616,7 +632,8 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
         // A gate's other names are levels or exits' marks, which only the game as a whole knows.
         if (object.type == "gate") {
             const std::vector<std::string> needs = gateNeeds(object);
-            if (needs.empty() && objectNumber(object, "levels_done") == 0 && objectNumber(object, "goals") == 0)
+            if (needs.empty() && objectNumber(object, "levels_done") == 0 && objectNumber(object, "goals") == 0 &&
+                abilityBit(objectProp(object, "ability")) == 0)
                 add(the + " needs nothing to open, so it never does", index);
             for (size_t n = objectProp(object, "level").empty() ? 0 : 1; n < needs.size(); ++n)
                 if (!markName(needs[n]) && !levelExists(needs[n]))
@@ -624,6 +641,14 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
         }
         if (object.type == "enemy" && objectProp(object, "kind").empty())
             add(the + " has no Type: it isn't in the level", index);
+        // A teleporter goes only to another; one without a target is where others arrive.
+        if (const std::string to = object.prop("target"); object.type == "teleport" && !to.empty()) {
+            const auto target = typeOf.find(to);
+            if (to == object.prop("id"))
+                add(the + "'s target is itself, so it takes the player nowhere", index);
+            else if (target != typeOf.end() && target->second != "teleport")
+                add(the + "'s target " + to + " isn't a Teleporter, so it takes the player nowhere", index);
+        }
         if (const std::string mark = objectProp(object, "mark");
             object.type == "exit" && !mark.empty() && !markName(mark))
             add(the + " marks " + mark +
@@ -690,10 +715,13 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
     std::set<std::string> marks;
     int goals = 0;
     int playable = 0;
+    int given = project.abilities; // what the game starts with, and what its levels' power-ups give
     for (const auto &[file, level] : levels) {
         playable += level.kind == LevelKind::kLevel ? 1 : 0;
         for (const LevelObject &object : level.objects) {
             goals += object.type == "goal" ? 1 : 0;
+            if (object.type == "ability" && level.kind == LevelKind::kLevel)
+                given |= abilityBit(objectProp(object, "ability"));
             if (object.type == "exit" && markName(objectProp(object, "mark")))
                 marks.insert(objectProp(object, "mark"));
         }
@@ -754,8 +782,18 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             if (object.type == "enemy")
                 for (std::string &problem : enemyObjectProblems(project, object))
                     add(std::move(problem), int(i));
-            const std::string the = std::string("The ") + (object.type == "gate" ? "Gate" : "Exit Door") + " at " +
-                                    std::to_string(object.x) + "," + std::to_string(object.y);
+            const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
+            const std::string the = std::string("The ") + (object.type == "gate" ? "Gate" : "Exit Door") + at;
+            // An ability the game starts with is had already wherever its power-up is, so the power-up is never there.
+            if (const std::string ability = objectProp(object, "ability");
+                object.type == "ability" && (project.abilities & abilityBit(ability)))
+                add("The Power-Up" + at + " gives " + ability +
+                        ", which the game starts with (game.ini's abilities), so it's never there",
+                    int(i));
+            if (object.type == "switch" && objectProp(object, "by") == "shot" && !(given & kAbilityShoot))
+                add("The Switch" + at +
+                        " is worked by a shot alone, but the game doesn't start with shoot and no Power-Up gives it",
+                    int(i));
             if (const std::string arrive = objectProp(object, "arrive"); object.type == "exit" && !arrive.empty()) {
                 // Where it puts the player is on the map it leads to, else on any map it's entered from.
                 const std::string to = objectProp(object, "to");
@@ -787,6 +825,11 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
                 add(the + text::format(" needs %d levels done, but the game has %d", n, playable), int(i));
             if (const int n = objectNumber(object, "goals"); n > goals)
                 add(the + text::format(" needs %d goal items, but the levels have %d", n, goals), int(i));
+            if (const std::string ability = objectProp(object, "ability");
+                abilityBit(ability) != 0 && !(given & abilityBit(ability)))
+                add(the + " needs the ability " + ability +
+                        ", which the game doesn't start with and no Power-Up gives, so it never opens",
+                    int(i));
         }
     }
     if (project.goalCount > goals)

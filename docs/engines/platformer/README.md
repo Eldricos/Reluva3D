@@ -36,8 +36,9 @@ the title in it. The engine runs any number of them.
   walking over them, a picture sliding in or panning, words typed, a
   sound and music on cue) and be skipped to their end,
   the world map with level entrances that show their level's name, gates
-  that need several levels, a count of them or goal items, and
-  teleporters; exits that lead somewhere of their own and open a way of
+  that need several levels, a count of them, goal items or an ability,
+  and teleporters; abilities (swimming, the pogo stick, shooting) a game
+  can make found, by power-ups; teleporters inside a level; exits that lead somewhere of their own and open a way of
   their own; and levels with every object type of
   [objects.md](systems/objects.md): secret areas, points for stunning
   enemies, enemies that open doors and arenas, and health bars among

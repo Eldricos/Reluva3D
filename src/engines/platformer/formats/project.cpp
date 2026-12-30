@@ -170,6 +170,39 @@ const char *const kEnemyMoveNames[kEnemyMoves] = {"walk", "hop", "fly", "charge"
 const char *const kEnemyAimNames[kEnemyAims] = {"ahead", "player", "up", "down"};
 const char *const kEnemyLookNames[kEnemyLooks] = {"walker",  "hopper", "flyer",  "charger",
                                                   "dropper", "guard",  "shooter"};
+const char *const kAbilityNames[kAbilities] = {"swim", "pogo", "shoot"};
+
+int abilityBit(std::string_view name) {
+    for (int i = 0; i < kAbilities; ++i)
+        if (name == kAbilityNames[i])
+            return 1 << i;
+    return 0;
+}
+
+bool parseAbilities(std::string_view names, int &out) {
+    out = 0;
+    std::string list(names);
+    std::replace(list.begin(), list.end(), ',', ' ');
+    for (const std::string &name : text::split(list, ' ')) {
+        if (name.empty())
+            continue;
+        const int bit = abilityBit(name);
+        if (bit == 0) {
+            out = 0;
+            return false;
+        }
+        out |= bit;
+    }
+    return true;
+}
+
+std::string abilityNames(int abilities) {
+    std::string out;
+    for (int i = 0; i < kAbilities; ++i)
+        if (abilities & (1 << i))
+            out += (out.empty() ? "" : ",") + std::string(kAbilityNames[i]);
+    return out;
+}
 
 EnemyType enemyDefaults(EnemyMove move, const std::string &name) {
     EnemyType t;
@@ -534,6 +567,8 @@ Error parseProject(std::string_view text, Project &out) {
                     p.enemySprings = value != "0";
                 else if (key == "enemy_water")
                     p.enemyWater = value != "0";
+                else if (key == "abilities")
+                    good = parseAbilities(value, p.abilities);
                 else if (key != "engine")
                     p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
@@ -589,6 +624,9 @@ std::string writeProject(const Project &p) {
         out += "enemy_springs=0\n";
     if (!p.enemyWater)
         out += "enemy_water=0\n";
+    // Written only for a game that makes some found, so that one that doesn't has no word of them.
+    if (p.abilities != kAllAbilities)
+        out += "abilities=" + abilityNames(p.abilities) + "\n";
     out += p.unused.keysOf("game");
     const Tuning defaults;
     std::string player;

@@ -1204,6 +1204,7 @@ Carried Game::carriedFromProgress() const {
     c.ammo = _progress.ammo;
     c.drops = _progress.drops;
     c.goals = _progress.goals;
+    c.abilities = (_project.abilities | _progress.abilities) & kAllAbilities;
     return c;
 }
 
@@ -1214,6 +1215,7 @@ void Game::takeCarried(const Carried &c) {
     _progress.ammo = c.ammo;
     _progress.drops = c.drops;
     _progress.goals = c.goals;
+    _progress.abilities = c.abilities & ~_project.abilities & kAllAbilities;
 }
 
 void Game::newGame(int skill) {
@@ -1300,6 +1302,7 @@ void Game::startDemo() {
     carried.lives = std::max(1, _project.lives);
     carried.ammo = std::max(0, _project.ammo);
     carried.nextLife = _project.extraLife;
+    carried.abilities = _project.abilities;
     Level level;
     // The game's own demos in turn; else the engine's player in the first level, or the first a map leads to.
     const std::vector<std::string> files = demoFiles(_dir);
@@ -1779,9 +1782,9 @@ std::vector<std::string> Game::menuText() const {
 }
 
 // The status window's and Level Done's labels, for the width of their column.
-const char *const kLabels[] = {"label.score",   "label.extra_life", "label.lives", "label.shots", "label.drops",
-                               "label.keys",    "label.secrets",    "label.time",  "label.best",  "label.difficulty",
-                               "label.players", "label.items",      "label.bonus"};
+const char *const kLabels[] = {"label.score",      "label.extra_life", "label.lives",   "label.shots", "label.drops",
+                               "label.keys",       "label.abilities",  "label.secrets", "label.time",  "label.best",
+                               "label.difficulty", "label.players",    "label.items",   "label.bonus"};
 
 std::string Game::labelled(const std::string &label, const std::string &value) const {
     // As wide as the widest of the engine's labels, and a space; a longer one, the game's goal's, has the space alone.
@@ -1829,6 +1832,14 @@ std::vector<std::string> Game::statusText() const {
         if (world.keys()[size_t(i)] > 0)
             keys += " " + w.say(std::string("colour.") + kKeyColorNames[i]);
     lines.push_back(keys);
+    // Only in a game that makes some found: in the others the player has them all from the start.
+    if (_project.abilities != kAllAbilities) {
+        std::string had;
+        for (int i = 0; i < kAbilities; ++i)
+            if (world.can(1 << i))
+                had += (had.empty() ? "" : ", ") + w.say(std::string("ability.") + kAbilityNames[i]);
+        lines.push_back(labelled(w.say("label.abilities"), had.empty() ? w.say("ability.none") : had));
+    }
     if (const Tally t = world.tally(); t.secrets > 0)
         lines.push_back(labelled(w.say("label.secrets"), of(t.secretsFound, t.secrets)));
     if (!world.isMap()) {

@@ -5,6 +5,7 @@
 
 #include "common/text.h"
 #include "engines/platformer/formats/level.h"
+#include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/text_file.h"
 #include "graphics/font.h"
 
@@ -99,6 +100,8 @@ Error parseProgress(std::string_view text, Progress &out) {
             good = parseNumber(value, p.drops, 0, 100000);
         else if (key == "goals")
             good = parseNumber(value, p.goals, 0, 100000);
+        else if (key == "abilities")
+            good = parseAbilities(value, p.abilities);
         else if (key == "map")
             good = (p.map = value).empty() || plainFileName(value);
         else if (key == "map_x")
@@ -141,9 +144,11 @@ std::string writeProgress(const Progress &p) {
     out += text::format("skill=%d\nscore=%lld\nnext_life=%lld\nlives=%d\nammo=%d\ndrops=%d\ngoals=%d\n", p.skill,
                         static_cast<long long>(p.score), static_cast<long long>(p.nextLife), p.lives, p.ammo, p.drops,
                         p.goals);
-    // Written for two alone: a one-player game's file has no word of it.
+    // Written for two alone: a one-player game's file has no word of it; and the same for abilities found.
     if (p.players == 2)
         out += "players=2\n";
+    if (p.abilities != 0)
+        out += "abilities=" + abilityNames(p.abilities) + "\n";
     if (!p.map.empty())
         out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
     if (!p.level.empty())

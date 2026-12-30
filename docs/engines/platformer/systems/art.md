@@ -85,7 +85,9 @@ The hero, with messy hair, goggles, a teal jacket, blue trousers and red
 boots, in each of their moves; seven enemies (a shelled beetle, a ball on
 a coil, an eye on bat's wings, a horned beast, a ceiling clinger with a
 sack of a body, a squat robot, a nozzle in the wall); the items, platforms, switches, floor plates, holders, signs, doors,
-checkpoints and the map's entrances and teleporters; and a lantern, the editor's mark for a
+checkpoints and the map's entrances and teleporters (a level's as well); the power-ups, a
+bubble for swimming, a pogo stick and a blaster, drawn last in the sheet so
+that the frames before keep their places; and a lantern, the editor's mark for a
 light object. Their frames are listed in
 [sprites-ini.md](../formats/sprites-ini.md#the-frames).
 

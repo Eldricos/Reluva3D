@@ -29,6 +29,7 @@ One `[saved game]` section:
 | `players` | `2` for a two-player game ([front-end.md](../systems/front-end.md#two-players)), written only for one; without it, 1 |
 | `score`, `next_life` | The score, and the score of the next extra life |
 | `lives`, `ammo`, `drops`, `goals` | What the player has |
+| `abilities` | The abilities found by power-ups ([objects.md](../systems/objects.md#abilities)), of `swim`, `pogo` and `shoot`, between commas; those the game starts with (game.ini's `abilities`) aren't, as the player has them anyway. Written only when there's one; without it, none found |
 | `map`, `map_x`, `map_y` | The world map the player is on, and where (pixels, the player's feet) |
 | `level` | The level the player is in: going on goes on from its state ([below](#level-state)), or else starts it again |
 | `done` | The levels finished, and the marks of the exits they were left by ([objects.md](../systems/objects.md#the-world-map)), between commas |
@@ -39,7 +40,7 @@ One `[saved game]` section:
 
 A saved game needs a `map` or a `level`; one with neither, or a value it
 can't have (a number out of its range, `assisted` other than `0` or `1`,
-or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
+an ability that isn't one, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
 isn't one. The name and the place are kept to their first 40 characters,
 as they're written and as they're read, cut between characters, not in
 one. A save without `place` is shown with its level's file name, or its
@@ -57,11 +58,11 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 | Line | What |
 |---|---|
 | `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
-| `carried score= next_life= lives= ammo= drops= goals=` | What the player has |
+| `carried score= next_life= lives= ammo= drops= goals= abilities=` | What the player has; `abilities` all the abilities had, as bits (1 swim, 2 pogo, 4 shoot), those the game starts with among them; without it, those the level began with |
 | `keys <red> <blue> <green> <yellow>` | Key gems held |
 | `taken <x>,<y> ...` | This level's goal items collected, by their tiles |
 | `random <numbers>` | Where the level's random numbers have got to: the generator's state as C++'s `std::mt19937` writes it |
-| `player <field>=...` | Every field of the player: place, speed, state, timers; with two players, `out=` after, 1 for one out of the level waiting for a checkpoint |
+| `player <field>=...` | Every field of the player: place, speed, state, timers, where a teleporter puts them (`warp_x=`, `warp_y=`) and the teleporter worked by touch they're on (`teleporter=`, -1 none); with two players, `out=` after, 1 for one out of the level waiting for a checkpoint |
 | `controls left= right= up= down= jump= pogo= shoot=` | The controls of the last tick, from which what's newly pressed is told |
 | `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
@@ -162,3 +163,9 @@ written to a new file and then put in place. `savedGames`
   in a one-player state or saved game, and writes and reads `players=2`;
   the engine test's `two players` case saves a two-player game in a
   level and goes on with both where they were.
+  `platformer.unit.abilities` writes and reads `abilities`, finds none in
+  a save without it and refuses one that isn't, and saves a level with a
+  power-up taken and plays it on the same; `platformer.unit.teleport`
+  saves a level on a teleporter's way and plays it on the same; the
+  engine test's `abilities` case saves a game with one found and goes on
+  with it.

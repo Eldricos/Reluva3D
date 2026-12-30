@@ -56,11 +56,16 @@ void World::tickPlayer(const Controls &in) {
             p.dropped = -1;
     }
     const int want = in.left == in.right ? 0 : in.left ? -1 : 1;
-    if (p.state != PlayerState::kMap && p.state != PlayerState::kDead) {
+    if (p.state != PlayerState::kMap && p.state != PlayerState::kDead && p.state != PlayerState::kWarp) {
         const bool water = inWater();
         if (water && !p.water && p.vy > _project->tuning.waterFall)
             sound(Sfx::kSplash);
         p.water = water;
+        // One who can't swim drowns in water up to the middle of the body, out of reach or not, as in a hazard.
+        if (water && !can(kAbilitySwim)) {
+            kill();
+            return;
+        }
         // The pogo stick doesn't bounce in water.
         if (water && p.state == PlayerState::kPogo)
             p.state = PlayerState::kAir;
@@ -94,6 +99,9 @@ void World::tickPlayer(const Controls &in) {
     case PlayerState::kMap:
         tickMap(in);
         return;
+    case PlayerState::kWarp:
+        tickWarp();
+        return;
     }
     if (p.state != was)
         p.stateTicks = 0;
@@ -124,7 +132,7 @@ void World::tickPlayer(const Controls &in) {
         kill();
     }
     // Last, so that a checkpoint it lights is lit only for a player who lives through the tick.
-    if (p.state != PlayerState::kDead && p.state != PlayerState::kDoor)
+    if (p.state != PlayerState::kDead && p.state != PlayerState::kDoor && p.state != PlayerState::kWarp)
         touch(in);
 }
 
@@ -221,7 +229,7 @@ void World::tickGround(const Controls &in, int want) {
         return;
     }
     // No bounce starts in water, where it would throw the player out higher than any stroke.
-    if (pressed(in.pogo, was().pogo) && !p.water) {
+    if (pressed(in.pogo, was().pogo) && !p.water && can(kAbilityPogo)) {
         p.vy = -(in.jump ? t.pogoHigh : t.pogo);
         p.jumpTicks = in.jump ? t.pogoHold : 0;
         p.vx = want * t.walk;
@@ -299,7 +307,7 @@ void World::tickAir(const Controls &in, int want) {
     const Tuning &t = _project->tuning;
     const bool pogo = p.state == PlayerState::kPogo;
     p.platform = -1;
-    if (pressed(in.pogo, was().pogo) && !p.water) {
+    if (pressed(in.pogo, was().pogo) && !p.water && can(kAbilityPogo)) {
         p.state = pogo ? PlayerState::kAir : PlayerState::kPogo;
         p.jumpTicks = 0;
     }
@@ -524,7 +532,7 @@ void World::tickPole(const Controls &in, int want) {
 
 void World::shoot(const Controls &in, bool canShootDown) {
     Player &p = me();
-    if (p.cooldown > 0)
+    if (p.cooldown > 0 || !can(kAbilityShoot))
         return;
     p.cooldown = kShootEvery;
     if (_carried.ammo <= 0) {
@@ -560,7 +568,7 @@ void World::shoot(const Controls &in, bool canShootDown) {
 
 void World::kill() {
     Player &p = me();
-    if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor)
+    if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor || p.state == PlayerState::kWarp)
         return;
     p.state = PlayerState::kDead;
     p.stateTicks = 0;
@@ -605,6 +613,7 @@ void World::comeBack(int x, int y) {
             p.y = y;
             p.dir = dir;
             p.safeTicks = kRespawnSafeTicks;
+            p.teleporter = padUnder(p);
             _checkpoint = true;
         }
 }
@@ -613,8 +622,8 @@ void World::keepTogether() {
     // The second, too far from the first too long, is brought to them once they stand, so the view has both.
     Player &lead = _players[0];
     Player &other = _players[1];
-    const bool inPlay =
-        standing(0) && standing(1) && lead.state != PlayerState::kDoor && other.state != PlayerState::kDoor;
+    const auto going = [](const Player &p) { return p.state == PlayerState::kDoor || p.state == PlayerState::kWarp; };
+    const bool inPlay = standing(0) && standing(1) && !going(lead) && !going(other);
     if (!inPlay || (std::abs(lead.x - other.x) <= kApartX && std::abs(lead.y - other.y) <= kApartY)) {
         _apart = 0;
         return;
@@ -629,6 +638,7 @@ void World::keepTogether() {
     other.platform = lead.platform;
     other.stood = true;
     other.safeTicks = kRespawnSafeTicks;
+    other.teleporter = padUnder(other);
     _apart = 0;
     sound(Sfx::kTeleport);
 }
@@ -655,6 +665,68 @@ bool World::pressUp() {
             _message = a.text;
             return true;
         }
+        if (a.type == ActorType::kTeleport && a.value == 0 && !isMap())
+            if (const Actor *to = teleportTarget(a)) {
+                startWarp(*to);
+                return true;
+            }
+    }
+    return false;
+}
+
+const Actor *World::teleportTarget(const Actor &from) const {
+    if (from.target.empty() || from.target == from.id)
+        return nullptr;
+    for (const Actor &to : _actors)
+        if (to.alive && to.type == ActorType::kTeleport && to.id == from.target)
+            return &to;
+    return nullptr;
+}
+
+void World::startWarp(const Actor &to) {
+    // Both go, together, so that the view keeps them; one out, dying or going in at the exit stays.
+    for (int i = 0; i < _count; ++i) {
+        Player &p = _players[size_t(i)];
+        if (!standing(i) || p.state == PlayerState::kDoor || p.state == PlayerState::kWarp)
+            continue;
+        p.vx = 0;
+        p.vy = 0;
+        p.jumpTicks = 0;
+        p.coyote = 0;
+        p.jumpBuffer = 0;
+        p.shootTicks = 0;
+        p.lookTicks = 0;
+        p.look = 0;
+        p.platform = -1;
+        p.dropped = -1;
+        p.warpX = to.x;
+        p.warpY = to.y;
+        p.teleporter = int(&to - _actors.data());
+        p.state = PlayerState::kWarp;
+        // One not yet moved this tick counts it as moved, so that the two go in step.
+        p.stateTicks = i > _who ? -1 : 0;
+    }
+    sound(Sfx::kTeleport);
+}
+
+void World::tickWarp() {
+    Player &p = me();
+    if (p.stateTicks == kWarpTicks / 2) {
+        p.x = p.warpX;
+        p.y = p.warpY;
+    }
+    // Standing where it put them, or falling if there's no floor.
+    if (p.stateTicks >= kWarpTicks) {
+        p.state = PlayerState::kGround;
+        p.stateTicks = 0;
+    }
+}
+
+bool World::warpedNow() const {
+    for (int i = 0; i < _count; ++i) {
+        const Player &p = _players[size_t(i)];
+        if (!p.out && p.state == PlayerState::kWarp && p.stateTicks == kWarpTicks / 2)
+            return true;
     }
     return false;
 }
@@ -701,6 +773,7 @@ void World::touch(const Controls &in) {
     const int feetBefore = p.stompFrom;
     int bounceFrom = -1; // the top of the highest enemy landed on that way
     Actor *reached = nullptr;
+    const Actor *pad = nullptr; // a teleporter worked by touch that the body is on, as padUnder finds it
     bool anyOut = false;
     for (int i = 0; i < _count; ++i)
         anyOut = anyOut || _players[size_t(i)].out;
@@ -758,6 +831,10 @@ void World::touch(const Controls &in) {
             if (a.on && body.overlaps(a.box()))
                 findSecret(a);
             break;
+        case ActorType::kTeleport:
+            if (a.value == 1 && !pad && body.overlaps(a.box()))
+                pad = &a;
+            break;
         case ActorType::kDoor:
             if (a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && reach.overlaps(a.box())) {
                 --_keys[size_t(a.kind)];
@@ -798,6 +875,12 @@ void World::touch(const Controls &in) {
     }
     if (reached && anyOut)
         comeBack(reached->x, reached->y);
+    // Only coming onto one: arrived on another worked by touch, the player has to step off it first.
+    const int on = pad ? int(pad - _actors.data()) : -1;
+    const Actor *to = pad && on != p.teleporter && !isMap() ? teleportTarget(*pad) : nullptr;
+    p.teleporter = on;
+    if (to)
+        startWarp(*to);
 }
 
 void World::tickMap(const Controls &in) {

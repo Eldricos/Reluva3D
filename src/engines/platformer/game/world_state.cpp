@@ -91,6 +91,9 @@ void playerFields(P &p, V &&v) {
     v("water", p.water);
     v("map_dx", p.mapDx);
     v("map_dy", p.mapDy);
+    v("warp_x", p.warpX);
+    v("warp_y", p.warpY);
+    v("teleporter", p.teleporter);
 }
 
 template<class C, class V>
@@ -112,6 +115,7 @@ void carriedFields(C &c, V &&v) {
     v("ammo", c.ammo);
     v("drops", c.drops);
     v("goals", c.goals);
+    v("abilities", c.abilities);
 }
 
 // A field as the state writes it.
@@ -176,7 +180,7 @@ struct Reader {
     }
     static bool read(const std::string &text, PlayerState &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(PlayerState::kMap)))
+        if (!parseInt(text, n, 0, int(PlayerState::kWarp)))
             return false;
         out = PlayerState(n);
         return true;
@@ -362,7 +366,8 @@ bool World::loadState(const std::vector<std::string> &lines) {
         } else if (head == "carried") {
             carriedFields(w._carried, r);
             r.good = r.good && w._carried.lives >= 0 && w._carried.lives <= 99 && w._carried.ammo >= 0 &&
-                     w._carried.ammo <= 99 && w._carried.drops >= 0 && w._carried.goals >= 0;
+                     w._carried.ammo <= 99 && w._carried.drops >= 0 && w._carried.goals >= 0 &&
+                     w._carried.abilities >= 0 && w._carried.abilities <= kAllAbilities;
         } else if (head == "keys") {
             if (rest.size() != w._keys.size())
                 return false;
@@ -445,8 +450,9 @@ bool World::loadState(const std::vector<std::string> &lines) {
     const int count = int(w._actors.size());
     for (int i = 0; i < _count; ++i) {
         const Player &p = w._players[size_t(i)];
-        if (p.platform < -1 || p.platform >= count || p.dropped < -1 || p.dropped >= count ||
-            (p.state == PlayerState::kMap) != isMap())
+        if (p.platform < -1 || p.platform >= count || p.dropped < -1 || p.dropped >= count || p.teleporter < -1 ||
+            p.teleporter >= count || (p.state == PlayerState::kMap) != isMap() ||
+            (p.state == PlayerState::kWarp && isMap()))
             return false;
     }
     if (w._exitObject < -1 || w._exitObject >= int(_level.objects.size()) || w._itemsTaken < 0 || w._secretsFound < 0 ||

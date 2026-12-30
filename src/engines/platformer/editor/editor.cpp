@@ -2964,6 +2964,7 @@ void Editor::startTest() {
     carried.lives = std::max(1, _project.lives);
     carried.ammo = std::max(0, _project.ammo);
     carried.nextLife = _project.extraLife;
+    carried.abilities = _project.abilities;
     _test.emplace(_level, _file, _art.tiles(), _project, _testSkill, carried);
     if (_testFromSpot)
         _test->startAt(_testX, _testY);

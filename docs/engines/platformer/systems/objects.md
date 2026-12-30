@@ -51,9 +51,48 @@ Collected by touching. Points show their value rising from where they were.
 | `ammo` | Shots, up to 99 | `amount` (5) |
 | `key` | A key gem, for a door or a holder of its colour | `color`: red, blue, green, yellow (red) |
 | `goal` | One of game.ini's `goal_count`; each is taken once in a game, and known by its tile | |
+| `ability` | A power-up: the player can do what it gives from then on, for the rest of the game ([below](#abilities)); one the player has already isn't in the level | `ability` (Gives): swim, pogo or shoot (swim); `text` (Message: shown as a sign's is when it's taken; none unless set, up to 4096 characters, typed in the editor's box) |
 
 The score passing each multiple of game.ini's `extra_life` is an extra
 life as well; lives go up to 99.
+
+#### Abilities
+
+Three things the player does can be made something found: swimming
+(`swim`), the pogo stick (`pogo`) and shooting (`shoot`). game.ini's
+`abilities` says which a new game starts with
+([game-ini.md](../formats/game-ini.md#game)); by default all three, so a
+game that doesn't say plays as it would without abilities at all. A
+power-up (`ability`) gives one, the moment it's touched, to both players
+in a game of two, and it's kept for the rest of the game as goal items
+are: once the level is finished, or from a checkpoint touched after it
+was taken. A life lost before either puts the level back as it began,
+the power-up in it again. A saved game keeps those found
+([sav.md](../formats/sav.md)), and the status window lists those had
+([front-end.md](front-end.md#playing)).
+
+Without one:
+
+- **Swim:** water up to the middle of the player's body, where swimming
+  starts, drowns them: the life is lost, as in a hazard, and as hazard
+  tiles do, it does so in the moment out of reach after a lost life too.
+  Water lower than that, at the feet, does nothing. Enemies swim as ever.
+- **Pogo:** its button does nothing in a level, on the ground or in the
+  air; on a map it still enters a level, as jump does.
+- **Shoot:** its button does nothing in a level: no shot, none spent,
+  and no click of an empty blaster. Ammo is still collected and counted.
+
+On a map, water is a wall as any solid tile is, so a river is crossed by
+swimming with a gate that needs `swim` over it ([below](#the-world-map)):
+its water in the front plane, and in the back plane too, so that it's
+still water once the front tiles go and the player walks across.
+
+In a level, the abilities are themselves what's in the way: deep water,
+a wall only a pogo bounce gets over, a switch only a shot reaches. A
+door that opens for an ability isn't made: an ability is never lost, so
+such a door would only be a wall that goes once the power-up is had, as
+a gate on the map is; and a level is played after the power-up is found
+or not at all, which the map's gates already decide.
 
 ### Enemies
 
@@ -183,6 +222,7 @@ reaches its own.
 | `holder` | | Takes a key gem of its colour, touched, and works its target, once | `color`, `target` |
 | `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
+| `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only) |
 
 A switch's, plate's, holder's or enemy's target can be a bridge, a door, a
 platform (stopped and started) or a zapper. A door or a holder takes one
@@ -211,6 +251,33 @@ so a bridge that starts on, its tiles a wall, makes a timed door. An
 opened door can't shut again, so a timed switch, or a plate, opens one
 for good; Check says so.
 
+#### Teleporters in a level
+
+A teleporter with `by=up` (the default) works as a door does: Up at it,
+standing, takes the player to the teleporter its `target` names; one
+with `by=touch` does as the player comes onto it, in the air or not.
+The way takes `kWarpTicks`, 40 ticks: the view fades to black over the
+first 20, the player standing still with their back to it, is moved to
+the target's tile (standing on the bottom of it, as an object stands) at
+the 20th, when the view goes straight there, and fades in again over the
+last 20; then the player stands, or falls where there's no floor. On the
+way nothing harms them, as going in at the exit doesn't, and nothing
+they'd touch is touched; enemies, darts and platforms go on meanwhile.
+
+Arriving on one worked by touch, or put on one at the level's start or at
+a checkpoint, doesn't send the player on: they step off it first, and
+coming back onto it sends them. So two worked by touch, each the other's
+target, are a two-way door, and so are two worked by Up. One without a
+target is a place to arrive, which goes nowhere; one whose target is
+itself, or isn't a teleporter, goes nowhere either, and Check says so.
+Enemies and shots pass over teleporters as over nothing.
+
+With two players, either taking one takes both, together and in step,
+to the target, so that the view keeps them in it; one out of the level,
+dying or going in at the exit stays where they are. A level's teleporter
+goes only within its own level: to another level, an exit's Leads To
+does that, finishing this one ([the player](#the-player)).
+
 A secret area hides a room behind tiles that look like a wall but are
 drawn in front and aren't solid: the engine's hidden dirt and stone
 ([art.md](art.md)). Its other tiles stay, so its walls and floor can be
@@ -230,12 +297,15 @@ level's end gives game.ini's `secret_bonus` for each
 | Type | Area | What | Properties |
 |---|---|---|---|
 | `entrance` | | Jump (or shoot, or pogo) on it to play its level; once done, it is marked, and can't be played again unless `replay=yes`; standing on it shows its level's name ([front-end.md](front-end.md#playing)) | `level`, `replay` (no), `id` |
-| `gate` | 1 x 1 | Its front tiles go as the map starts, once it has all it needs | `level` (Opened By; unset), `needs` (Also Needs: levels' files and exits' marks, between spaces or commas), `levels_done` (Levels Done: how many levels finished, 0 to 1000; 0), `goals` (Goal Items: how many collected, 0 to 10000; 0) |
-| `teleport` | | Jump on it to go to its target teleporter | `id`, `target` |
+| `gate` | 1 x 1 | Its front tiles go as the map starts, once it has all it needs | `level` (Opened By; unset), `needs` (Also Needs: levels' files and exits' marks, between spaces or commas), `levels_done` (Levels Done: how many levels finished, 0 to 1000; 0), `goals` (Goal Items: how many collected, 0 to 10000; 0), `ability` (Ability: none, swim, pogo or shoot; none) |
+| `teleport` | | Jump on it to go to its target teleporter, at once | `id`, `target` |
 
 A gate needs each of the names in its Opened By and Also Needs finished,
-at least its Levels Done of levels finished, and at least its Goal Items
-collected, all together; one that needs nothing stays shut. The levels
+at least its Levels Done of levels finished, at least its Goal Items
+collected, and its Ability had ([abilities](#abilities)), all together;
+one that needs nothing stays shut. One that needs an ability alone opens
+on it: a river crossed once the player can swim, a cliff climbed once
+they have the pogo stick. The levels
 finished count only levels, not exits' marks. A mark is a name the game
 can keep: up to 64 letters, digits, `-`, `_` and `.`, not ending `.lvl`
 (in any case), so it's never taken for a level. So a level with two
@@ -267,6 +337,8 @@ object works for either player, as for one:
 - **Platforms** carry both, each as one player alone; a falling
   platform sinks while either stands on it, and stops at the higher
   ground under either.
+- **Power-ups** give their ability to both; a **teleporter** in a level
+  taken by either takes both ([above](#teleporters-in-a-level)).
 - **Checkpoints** are lit by either, and bring back one who's out
   ([front-end.md](front-end.md#two-players)); **secret areas** are found
   by either; the **exit** gone in at by either finishes the level.
@@ -308,12 +380,19 @@ around, and what would keep it from being finished. In a level:
   that is neither a level of the game nor a mark; an exit whose Marks
   Done can't be a mark;
 - a light in a level that isn't dark, which lights nothing;
+- a teleporter whose target is itself, or isn't a teleporter (one whose
+  target isn't there, as any link); in a level or a map;
 - music or a backdrop that isn't in `music/` or the game's folder;
 - a gate that needs a world map: a map has no exit, so it's never
   done, and the gate stays shut. An entrance to a map is no problem: it
   goes from map to map, and is never marked done;
 - a gate that needs a mark no exit makes, more levels done than the game
   has, or more goal items than its levels have;
+- abilities ([above](#abilities)): a gate that needs one the game
+  doesn't start with and no level's power-up gives, so it never opens; a
+  switch worked by a shot alone in a game that doesn't start with
+  shooting and where no power-up gives it; and a power-up of one the game
+  starts with, which the player always has, so it's never in its level;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
   To when that's a map; else any map the level is played from: one with
   an entrance to it, or to a level whose exit's Leads To leads on to it),
@@ -391,11 +470,41 @@ level, `checkGame` for a game's levels and game.ini, and
 `reluva-tool platformer check` both use (`src/engines/platformer/game/objects.cpp`),
 with `mediaProblems` for the art and sounds
 (`src/engines/platformer/render/view.cpp`, `src/engines/platformer/audio/sound.cpp`).
+The abilities are `Ability` bits (`src/engines/platformer/formats/project.h`),
+carried in `Carried::abilities` and asked by `World::can`; a level's
+teleporter is `World::startWarp` and `tickWarp`
+(`src/engines/platformer/game/player.cpp`), the player in
+`PlayerState::kWarp`, with its fade drawn by `drawWorld` and the view's
+jump made by `Camera::follow` on `World::warpedNow`.
 
 ## Sources and checks
 
-- **Where the facts come from:** the engine's own design.
-- **How it was checked:** `platformer.unit.twoplayers` checks a charger
+- **Where the facts come from:** the engine's own design. Abilities and
+  teleporters in a level are ideas of the genre, things found that let
+  the player go where they couldn't and doors between two places, made
+  here from the engine's own parts; how each works was decided for this
+  engine: what's lost without an ability (drowning, as the genre's water
+  often is to one who can't swim, rather than water as a wall, which a
+  side view can't show and would leave the player standing on it); the
+  power-up kept as goal items are, so that a life lost undoes it as it
+  undoes the rest of the level; a teleporter's way as long as the
+  screens' own fades and dark in its middle, so that the view's jump to
+  the target doesn't show; and both of two players taken, as the exit
+  finishes the level for both.
+- **How it was checked:** `platformer.unit.abilities` checks the names
+  read and written, game.ini's and a saved game's `abilities`, drowning
+  without swim and swimming with it, the pogo stick and shooting with
+  and without, a power-up taken (its message, the tally's items) and one
+  had already not there, a level saved with one, gates that need one on
+  a map, and Check's problems; `platformer.unit.teleport` checks Up and
+  touch, arriving and stepping off, a teleporter going nowhere, nothing
+  harming the player on the way, two players taken together in step
+  whichever takes it, enemies passing over, a level saved on the way,
+  a map's teleporters as before, the view dark at the half and following
+  at once, and Check's problems; the engine test's `abilities` plays a
+  game that starts without swimming through a power-up, its message, the
+  status window, the next level and a saved game.
+  `platformer.unit.twoplayers` checks a charger
   going for the nearer of two, the first on a tie and never one who's
   out, an exit gone in at by the second finishing the level, a key gem
   picked up by one opening a door at the other, and the lives as

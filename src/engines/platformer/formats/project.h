@@ -247,6 +247,32 @@ bool enemyPartUsed(const EnemyType &type, const char *key);
  */
 std::vector<std::string> enemyTypeProblems(const EnemyType &type);
 
+/**
+ * What the player can do that a game can make something found
+ * (docs/engines/platformer/systems/objects.md#abilities): bits, together
+ * in an int, the player's and the game's at its start.
+ */
+enum Ability : int {
+    kAbilitySwim = 1,  // without it, deep water drowns
+    kAbilityPogo = 2,  // the pogo stick
+    kAbilityShoot = 4, // shooting
+};
+/** How many there are; every one; and their names in game.ini, saved games and levels, by their bits' order. */
+///@{
+constexpr int kAbilities = 3;
+constexpr int kAllAbilities = kAbilitySwim | kAbilityPogo | kAbilityShoot;
+extern const char *const kAbilityNames[kAbilities];
+///@}
+/** An ability's bit by its name; 0 for a name that isn't one. */
+int abilityBit(std::string_view name);
+/**
+ * Abilities named between commas or spaces, as game.ini's `abilities` has
+ * them: "pogo, shoot". @return false for a name that isn't one; `out` is then 0.
+ */
+bool parseAbilities(std::string_view names, int &out);
+/** Abilities as parseAbilities reads them back: their names between commas, in order; empty for none. */
+std::string abilityNames(int abilities);
+
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
     std::string title = "Untitled Game";
@@ -260,13 +286,14 @@ struct Project {
     std::string goalName = "goal items";
     std::string titleMusic; // files in music/
     std::string mapMusic;
-    bool editor = true;       // whether the main menu offers the level editor
-    int timeBonus = 10;       // points at a level's end for each second left of its par
-    int secretBonus = 1000;   // points at a level's end for each secret area found in it
-    int itemsBonus = 0;       // points at a level's end for every item in it collected; 0: none
-    int demoWait = 20;        // seconds on the title screen before a demo plays; 0: none
-    bool enemySprings = true; // springs throw the enemies that fall, as they do the player
-    bool enemyWater = true;   // water slows the enemies that fall, and buoys them
+    bool editor = true;            // whether the main menu offers the level editor
+    int timeBonus = 10;            // points at a level's end for each second left of its par
+    int secretBonus = 1000;        // points at a level's end for each secret area found in it
+    int itemsBonus = 0;            // points at a level's end for every item in it collected; 0: none
+    int demoWait = 20;             // seconds on the title screen before a demo plays; 0: none
+    bool enemySprings = true;      // springs throw the enemies that fall, as they do the player
+    bool enemyWater = true;        // water slows the enemies that fall, and buoys them
+    int abilities = kAllAbilities; // Ability bits a new game starts with; the rest are found in levels
     Tuning tuning;
     ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill

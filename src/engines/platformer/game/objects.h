@@ -103,11 +103,12 @@ std::vector<std::string> gateNeeds(const LevelObject &gate);
 
 /**
  * Whether a gate is open: each name it needs finished, at least its Levels
- * Done of levels finished, and its Goal Items collected. One that needs
- * nothing at all stays shut.
+ * Done of levels finished, its Goal Items collected, and its Ability had.
+ * One that needs nothing at all stays shut.
  * @param goals Goal items collected so far.
+ * @param abilities The player's Ability bits.
  */
-bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals);
+bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals, int abilities = kAllAbilities);
 
 /** The colours of keys, holders and doors. */
 ///@{

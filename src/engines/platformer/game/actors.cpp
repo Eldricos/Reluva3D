@@ -98,6 +98,13 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         if (_taken.count(goalName(_file, o)))
             return;
         item(ItemKind::kGoal, 0, 7, 16);
+    } else if (type == "ability") {
+        // One the player has already isn't there: an ability is had once in a game.
+        const int bit = abilityBit(objectProp(o, "ability"));
+        if (bit == 0 || can(bit))
+            return;
+        item(ItemKind::kAbility, bit, 7, 14);
+        a.text = objectProp(o, "text");
     } else if (type == "walker") {
         enemy(ActorType::kWalker, 6, 14);
     } else if (type == "hopper") {
@@ -221,10 +228,12 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "gate") {
         area(ActorType::kGate);
         a.text = objectProp(o, "level");
-        if (gateOpen(o, done, _carried.goals))
+        if (gateOpen(o, done, _carried.goals, _carried.abilities))
             openArea(a);
     } else if (type == "teleport") {
         a.type = ActorType::kTeleport;
+        if (!isMap() && objectProp(o, "by") == "touch")
+            a.value = 1;
     } else {
         return; // the start, and types the engine doesn't know (checkLevel names them)
     }
@@ -1054,6 +1063,12 @@ void World::collect(Actor &a) {
     case ItemKind::kGoal:
         ++_carried.goals;
         _taken.insert(goalName(_file, _level.objects[size_t(a.object)]));
+        sound(Sfx::kGoal);
+        break;
+    case ItemKind::kAbility:
+        _carried.abilities |= a.value & kAllAbilities;
+        if (!a.text.empty())
+            _message = a.text;
         sound(Sfx::kGoal);
         break;
     }

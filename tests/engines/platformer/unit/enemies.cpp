@@ -708,11 +708,13 @@ void testEditor(const std::filesystem::path &tmp) {
     ed.redo();
     CHECK(ed.save());
 
-    // On the Game panel's last page: New, a name typed, and the type's parts there to set.
+    // On the Game panel's Enemies page: New, a name typed, and the type's parts there to set.
     e.sys.click(448, 10); // the toolbar's Game
     CHECK(ed.step());
-    e.sys.click(520, 178, MouseButton::kRight); // Settings: back to Enemies, the last
-    CHECK(ed.step());
+    for (int i = 0; i < 2; ++i) {
+        e.sys.click(520, 178, MouseButton::kRight); // Settings: back past Abilities, the last, to Enemies
+        CHECK(ed.step());
+    }
 
     e.sys.click(470, 203); // New
     CHECK(ed.step());

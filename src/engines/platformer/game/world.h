@@ -36,6 +36,12 @@ constexpr int kRespawnSafeTicks = 90;
 constexpr int kSecretFade = 30;
 
 /**
+ * A teleporter in a level: its whole way, in ticks, the view fading out and
+ * in; the players are moved to its target half way, while it's dark.
+ */
+constexpr int kWarpTicks = 40;
+
+/**
  * Two players: how far apart they can be, across and up and down, in
  * units, and still both be in the narrowest view; and how long, in ticks,
  * the second can be farther than that before being brought back to the
@@ -111,7 +117,7 @@ inline bool isEnemyType(ActorType type) {
 enum SwitchBy : uint8_t { kByUp = 1, kByShot = 2 };
 
 /** What an item is: an ActorType::kItem's Actor::kind. */
-enum class ItemKind : uint8_t { kPoints, kDrop, kLife, kAmmo, kKey, kGoal };
+enum class ItemKind : uint8_t { kPoints, kDrop, kLife, kAmmo, kKey, kGoal, kAbility };
 
 /** What an enemy is doing: its Actor::state. */
 enum EnemyState : uint8_t {
@@ -147,8 +153,9 @@ struct Actor {
     bool boss = false; // an enemy whose health shows as a bar over the play
     int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
                        // quarter of its tile; a game's enemy's type
-    int value = 0;     // an item's points, shots or colour; a shooter's or zapper's interval; a switch's or plate's
-                       // ticks; a piece's tile; a game's enemy's ticks to its next dart
+    int value = 0;     // an item's points, shots, colour or Ability bit; a shooter's or zapper's interval; a switch's
+                       // or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a level's
+                       // teleporter worked by touch
     int homeX = 0;     // where it started, for those that go back
     int homeY = 0;
     int dx = 0; // a platform's or shooter's way
@@ -163,7 +170,7 @@ struct Actor {
     bool heldFrom = false; // a target's `on` before the first of them switched it
     std::string id;        // its name, for links
     std::string target;    // the id of what it works
-    std::string text;      // a sign's message; an entrance's or gate's level
+    std::string text;      // a sign's message, or an ability's; an entrance's or gate's level
     int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
@@ -183,7 +190,8 @@ enum class PlayerState : uint8_t {
     kClimb, // up onto a ledge
     kDoor,  // going in at the exit
     kDead,
-    kMap, // walking a world map
+    kMap,  // walking a world map
+    kWarp, // going by a level's teleporter, for kWarpTicks
 };
 
 /** The player, in the world's units, by the feet. */
@@ -220,6 +228,9 @@ struct Player {
     int mapDx = 0;      // facing on the map
     int mapDy = 1;
     bool out = false; // two players: fallen while the other plays on, and not back yet
+    int warpX = 0;    // where a teleporter puts them, half way through kWarp
+    int warpY = 0;
+    int teleporter = -1; // the teleporter worked by touch they're on, by its place in actors(): left before it works
 
     /** The space it takes up in the world. */
     Box box() const;
@@ -233,6 +244,7 @@ struct Carried {
     int ammo = 5;
     int drops = 0;
     int goals = 0;
+    int abilities = kAllAbilities; // Ability bits
 
     /** Equal when every field is. */
     bool operator==(const Carried &) const = default;
@@ -378,6 +390,10 @@ public:
     std::vector<Sfx> takeSounds();
     /** Whether a checkpoint was touched since the last call: the world is then worth copying. */
     bool takeCheckpoint();
+    /** Whether a teleporter moved the players this tick: a view following them goes straight there. */
+    bool warpedNow() const;
+    /** Whether the player can do it, by the Ability bits carried. */
+    bool can(int ability) const { return (_carried.abilities & ability) != 0; }
 
     /** Puts the players at (x, y), standing (or walking the map), as at the level's start. */
     void placePlayer(int x, int y);
@@ -435,6 +451,10 @@ private:
     void tickClimb();
     void tickDead();
     void tickMap(const Controls &in);
+    void tickWarp();
+    int padUnder(const Player &p) const;
+    const Actor *teleportTarget(const Actor &from) const;
+    void startWarp(const Actor &to);
     bool tryGrabPole(bool below);
     bool tryGrabLedge(int want, int oldTop);
     bool onLedgeTile() const;

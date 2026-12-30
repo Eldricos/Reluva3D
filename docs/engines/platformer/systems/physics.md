@@ -87,6 +87,9 @@ the slope's tile under the middle of the feet, the one the feet follow,
 so a breakable slope goes and the flat top beside it stays. The fall goes
 on where they were: onto the floor below, or through. Off a spring the bounce is `spring`.
 
+In a game that makes the pogo stick something found, pogo does nothing
+in a level until a power-up gives it ([objects.md](objects.md#abilities)).
+
 ### Springs
 
 Standing on a spring, the player is thrown up the tick after at
@@ -115,7 +118,10 @@ pressed as often as wanted; with the head out of the water, at its top,
 it's a whole jump, to leave it. The pogo stick stops in water, and
 pogo pressed there doesn't start it. Shots and darts go through water as
 through air. Water isn't fatal: fatal water is tiles drawn as water whose
-kind is `hazard`.
+kind is `hazard`. In a game that makes swimming something found, water
+up to the middle of the body is fatal until a power-up gives it
+([objects.md](objects.md#abilities)): the player drowns as they'd be
+where swimming starts.
 
 An enemy that falls, as for springs, or any enemy stunned, is in water
 with the middle of its body in a water tile, as the player is. There it
@@ -154,7 +160,9 @@ A shot costs one of the player's shots and goes at `shot` for up to
 It goes up with up held, down with down held in the air, otherwise ahead.
 It stops at a wall, and stuns or stops what it hits
 ([objects.md](objects.md#enemies)); a breakable tile whose side it meets
-breaks, in four pieces with a sound.
+breaks, in four pieces with a sound. In a game that makes shooting
+something found, shoot does nothing, and clicks no empty gun, until a
+power-up gives it ([objects.md](objects.md#abilities)).
 
 ### Hazards
 
@@ -260,6 +268,8 @@ presses are taken together.
 On the map the player walks at 20 units a tick, 14 each way on a
 diagonal. A tile is a wall on each side it's solid from; walking down,
 any solid tile is one, whatever its sides. The map's edges are walls.
+Water on a map is such a wall; a gate over it that needs swimming opens
+it ([objects.md](objects.md#the-world-map)).
 
 ## In Reluva
 

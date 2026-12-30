@@ -185,6 +185,7 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `label.shots` | Shots | 16 |
 | `label.drops` | Drops | 16 |
 | `label.keys` | Keys | 16 |
+| `label.abilities` | Abilities | 16 |
 | `label.secrets` | Secrets | 16 |
 | `label.time` | Time | 16 |
 | `label.best` | Best | 16 |
@@ -202,6 +203,10 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `colour.blue` | blue | 6 |
 | `colour.green` | green | 6 |
 | `colour.yellow` | yellow | 6 |
+| `ability.swim` | swim | 5 |
+| `ability.pogo` | pogo | 5 |
+| `ability.shoot` | shoot | 5 |
+| `ability.none` | none | 19 |
 | `tally.title` | Level Done | 48 |
 | `tally.new_best` | New Best | 16 |
 | `hud.player1` | 1UP | 6 |

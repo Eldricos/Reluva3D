@@ -1431,6 +1431,25 @@ TileSet makeTiles() {
     return set;
 }
 
+// The items that give the player an ability: a bubble to swim, the pogo stick, the blaster. After the rest, so that
+// the frames before keep their places in the sheet that export-art writes.
+void drawAbilities(SheetBuilder &b) {
+    b.add("item.ability.swim", 14, 14)
+        .grid(0, 0,
+              {"....kkkkkk....", "..kkCCCCCCkk..", ".kCCwwCCCCCCk.", ".kCwwCCCCCCCk.", "kCCwCCCCCCCCck",
+               "kCCCCCCCCCCCck", "kCCBBCCCCBBCck", "kCBccBCCBccBck", "kCCCCCBBCCCcck", "kCCCCCCCCCccck",
+               ".kCCCCCCcccck.", ".kcCCCCccccck.", "..kkcccccckk..", "....kkkkkk...."});
+    b.add("item.ability.pogo", 10, 16)
+        .grid(0, 0,
+              {"kkkkkkkkkk", "kRRRRRRRRk", "kkkkWWkkkk", "....WW....", "....WW....", "...kYYk...", "...YkkY...",
+               "...kYYk...", "...YkkY...", "...kYYk...", "....WW....", "..kkWWkk..", "..kRRRRk..", "...kkkk...",
+               "....WW....", "....kk...."});
+    b.add("item.ability.shoot", 14, 9)
+        .grid(0, 0,
+              {".kkkkkkkkkk...", "kWWWWWWWWWWkkk", "kWwwwwwwwWWCCk", "kKKKKKKKKKWkkk", "kkkkkKKKkkkk..",
+               "....kyyk......", "....kyyk......", "...kyyyk......", "...kkkkk......"});
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1438,6 +1457,7 @@ SpriteSheet makeSprites() {
     drawEnemies(b);
     drawItems(b);
     drawMechanisms(b);
+    drawAbilities(b);
     return sheet;
 }
 

@@ -80,8 +80,22 @@ void World::placePlayer(int x, int y) {
         p.y = y;
         p.dir = dir;
         p.state = isMap() ? PlayerState::kMap : PlayerState::kGround;
+        p.teleporter = padUnder(p);
     }
     _apart = 0;
+}
+
+int World::padUnder(const Player &p) const {
+    // Put on one worked by touch, the player isn't sent on till they've stepped off it and come back.
+    if (isMap())
+        return -1;
+    const Box body = p.box();
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
+        if (a.alive && a.type == ActorType::kTeleport && a.value == 1 && body.overlaps(a.box()))
+            return int(i);
+    }
+    return -1;
 }
 
 void World::respawn() {

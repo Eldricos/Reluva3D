@@ -203,6 +203,19 @@ and its Arrive At, the Name (`id`) given to an entrance or teleporter on
 the map, puts them there when they come back
 ([objects.md](objects.md#the-world-map)).
 
+A game can keep things from the player until they're found. In the
+Game panel's Abilities page, Swim set to Found: now water up to the
+player's middle drowns them, until a Power-Up (Po) whose Gives is Swim
+is taken; it's kept for the rest of the game. On the map, a river of
+water tiles (66) on Front and on Back, with a Gate over its Front tiles
+whose Ability is Swim, opens once the player can swim. Pogo and Shoot
+work the same way. Check says if a gate or a switch needs one that
+nothing gives ([objects.md](objects.md#abilities)).
+
+Inside a level, two Teleporters (Te), each the other's Target, are a
+door between two places: Up at one goes to the other, or, with Worked By
+Touch, walking onto it does.
+
 ### 6. Goal items, a story and an ending
 
 Now nothing wins the game, and Check says so: "Nothing wins the game:

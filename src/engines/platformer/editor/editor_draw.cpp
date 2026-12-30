@@ -90,6 +90,8 @@ std::string objectIcon(const LevelObject &o, const ObjectSpec &spec, const Proje
         icon = "item." + objectProp(o, "value");
     else if (o.type == "key")
         icon = "item.key." + objectProp(o, "color");
+    else if (o.type == "ability")
+        icon = "item.ability." + objectProp(o, "ability");
     else if (o.type == "holder")
         icon = "holder." + objectProp(o, "color");
     else if (o.type == "shooter" && (objectProp(o, "dir") == "up" || objectProp(o, "dir") == "down"))
@@ -1383,8 +1385,9 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses", "Title", "Camera", "Enemies"};
-    constexpr int kPages = 9;
+    const char *const pages[] = {"Player",  "Tiles", "Easy",   "Normal",  "Hard",
+                                 "Bonuses", "Title", "Camera", "Enemies", "Abilities"};
+    constexpr int kPages = 10;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1444,6 +1447,21 @@ void Editor::drawGameProps(int x, int y, int w) {
                     number(f.label, f.field, f.min, f.max));
     } else if (page == 8) {
         y = drawEnemyTypes(x, y, w);
+    } else if (page == 9) {
+        // game.ini's abilities: each had from the start, or found in a level by a power-up.
+        const char *const labels[kAbilities] = {"Swim", "Pogo Stick", "Shoot"};
+        for (int i = 0; i < kAbilities; ++i)
+            y = row(x, y, w, labels[i], (p.abilities & (1 << i)) ? "From the Start" : "Found", [this, i] {
+                edit(Part::kGame);
+                _project.abilities ^= 1 << i;
+            });
+        y += 2;
+        for (const std::string &line : wrapText("One found is given by a Power-Up in a level. Without Swim, deep "
+                                                "water drowns the player.",
+                                                w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
     }
     if (page >= 2) {
         if (_projectDirty)

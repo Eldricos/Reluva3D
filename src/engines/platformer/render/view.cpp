@@ -326,6 +326,8 @@ bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y,
 }
 
 void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
+    // Moved by a teleporter while the view is dark, the view goes with them at once.
+    snap = snap || world.warpedNow();
     if (world.players() == 2)
         followTwo(world, viewW, viewH, snap);
     else
@@ -529,6 +531,10 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
             return kKeyFrames[colour(a.value)];
         case ItemKind::kGoal:
             return two(kGoalFrames, 15);
+        case ItemKind::kAbility:
+            return a.value == kAbilityPogo    ? "item.ability.pogo"
+                   : a.value == kAbilityShoot ? "item.ability.shoot"
+                                              : "item.ability.swim";
         }
         return {};
     case ActorType::kShot:
@@ -637,6 +643,8 @@ std::string playerFrame(const Player &p) {
         return p.stateTicks < 12 ? "player.climb0" : "player.climb1";
     case PlayerState::kDoor:
         return "player.back";
+    case PlayerState::kWarp:
+        return p.stateTicks < kWarpTicks / 2 ? "player.back" : "player.stand";
     case PlayerState::kDead:
         return p.fell ? "" : two("player.die", p.stateTicks / 8);
     case PlayerState::kMap: {
@@ -930,6 +938,14 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
         weather();
     if (const int dark = shownDark(level.effects, effects))
         drawDarkness(s, dark, worldLights(world, tiles, camera, s.w, s.h), 0, 0, s.w, s.h);
+    // A teleporter's way: out to black by its half, and back in, the two players going together.
+    for (int i = 0; i < world.players(); ++i)
+        if (const Player &p = world.player(i); !p.out && p.state == PlayerState::kWarp) {
+            const int half = kWarpTicks / 2;
+            const int t = std::clamp(p.stateTicks, 0, kWarpTicks);
+            canvas::shade(s, 0, 0, s.w, s.h, {0, 0, 0}, (t <= half ? t : kWarpTicks - t) * 255 / half);
+            break;
+        }
 }
 
 void drawBossBar(Surface &s, const World &world, const Camera &camera) {

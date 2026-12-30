@@ -124,6 +124,7 @@ constexpr WordSpec kWords[] = {
     {"label.shots", "Shots", 16},
     {"label.drops", "Drops", 16},
     {"label.keys", "Keys", 16},
+    {"label.abilities", "Abilities", 16},
     {"label.secrets", "Secrets", 16},
     {"label.time", "Time", 16},
     {"label.best", "Best", 16},
@@ -141,6 +142,11 @@ constexpr WordSpec kWords[] = {
     {"colour.blue", "blue", 6},
     {"colour.green", "green", 6},
     {"colour.yellow", "yellow", 6},
+    // The status window's abilities had, all three between commas after the labels' column: 19 together.
+    {"ability.swim", "swim", 5},
+    {"ability.pogo", "pogo", 5},
+    {"ability.shoot", "shoot", 5},
+    {"ability.none", "none", 19},
     {"tally.title", "Level Done", 48},
     {"tally.new_best", "New Best", 16},
 

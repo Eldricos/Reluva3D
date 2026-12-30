@@ -226,15 +226,24 @@ on, off or skipped; the engine test's record doesn't change with them. A
 key that began a fade (Enter on New Game, a jump on an entrance) doesn't
 end it. Options' Screen Fades turns them off.
 
+A teleporter in a level fades its own way, as part of the play rather
+than between screens: the world darkens to black over 20 ticks and back
+over 20, the score box over it as ever, and the view goes straight to
+where the player is put while it's dark ([objects.md](objects.md#teleporters-in-a-level)).
+Being the world's own, it's drawn with Screen Fades off too.
+
 ### Playing
 
 Each level starts with a card, "Entering" its name, for a second and a
 half. The score box at the top left shows the score, lives and shots,
 unless Options turns it off. Enter shows the status window: the level, the
 score and the next extra life, lives, shots, drops, key gems and the goal
-items with game.ini's `goal_name`, the level's secret areas found ("Secrets
+items with game.ini's `goal_name`, in a game that makes some abilities
+found the abilities had ("Abilities swim, shoot", or "none";
+[objects.md](objects.md#abilities)), the level's secret areas found ("Secrets
 1 of 3", in a level with any), the difficulty, and the level's time so far
-with its best ([below](#level-times)). A sign's message is
+with its best ([below](#level-times)). A power-up's message, taken, is
+shown as a sign's is. A sign's message is
 shown in a window, its words wrapped at 40 characters, a UTF-8 character
 of several bytes counting as one (a word longer than that broken), with its line breaks kept; one of more than 14 lines is
 shown 14 at a time, "(1 of 2: a key reads on)" under each but the last,

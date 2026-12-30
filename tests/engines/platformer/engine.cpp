@@ -1822,6 +1822,49 @@ void testWidescreen(const std::filesystem::path &tmp) {
 }
 
 // A sign's message taller than the screen is shown a page at a time, a key for each, the level waiting till the last.
+// A game that starts without swimming: a power-up gives it, its message shown and the status window saying so;
+// kept once the level is done, in the next level, and in a game saved there and gone on with.
+void testAbilities(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    one.objects.push_back({"ability", 4, 11, 1, 1, {{"ability", "swim"}, {"text", "Now you can swim."}}});
+    one.objects.push_back({"exit", 7, 10, 1, 2, {}});
+    Level two = flatLevel("Two");
+    two.final = true;
+    two.objects.push_back({"exit", 30, 10, 1, 2, {}});
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", two}});
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    project.abilities = kAbilityPogo | kAbilityShoot;
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    c.runScript();
+    CHECK(c.game.world() && !c.game.world()->can(kAbilitySwim));
+    CHECK(has(c.game.statusText(), "Abilities  pogo, shoot"));
+    s.hold(key::kRight, 400);
+    c.runScript();
+    CHECK(joined(c.game.lines()) == "Now you can swim.");
+    s.press(key::kReturn).hold(key::kRight, 700).press(key::kUp).wait(3000);
+    c.runScript();
+    const World *played = c.game.world();
+    if (!played || played->file() != "two.lvl")
+        return test::fail("the second level didn't start");
+    CHECK(played->can(kAbilitySwim) && c.game.progress().abilities == kAbilitySwim);
+    CHECK(has(c.game.statusText(), "Abilities  swim, pogo, shoot"));
+    s.wait(2000).press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Swim").press(key::kReturn);
+    c.runScript();
+    std::string text;
+    CHECK(readText(saveFile(target.savePath, 1), text) && text.find("\nabilities=swim\n") != std::string::npos);
+
+    target.resumeSave = "slot1";
+    Clocked r(target, 60);
+    r.runTo(kClockStart + 200);
+    CHECK(r.game.world() && r.game.world()->file() == "two.lvl" && r.game.world()->can(kAbilitySwim));
+}
+
 void testLongSign(const std::filesystem::path &tmp) {
     Level one = flatLevel("One");
     std::string text;
@@ -1966,5 +2009,6 @@ static const reluva::test::Suite
                {"two players", [](const std::filesystem::path &tmp) { testTwoPlayerGame(tmp); }},
                {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
                {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
+               {"abilities", [](const std::filesystem::path &tmp) { testAbilities(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
            });

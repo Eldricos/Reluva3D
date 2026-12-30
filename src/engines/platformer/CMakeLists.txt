@@ -82,6 +82,7 @@ endif()
 reluva_add_engine_tests(platformer
     SOURCES
         ${editor_tests}
+        ${tests}/unit/abilities.cpp
         ${tests}/unit/demo.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/effects.cpp
@@ -91,11 +92,12 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/physics.cpp
         ${tests}/unit/sample.cpp
         ${tests}/unit/state.cpp
+        ${tests}/unit/teleport.cpp
         ${tests}/unit/twoplayers.cpp
         ${tests}/unit/view.cpp
         ${tests}/unit/words.cpp
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        ${editor_topics} unit.demo unit.detection unit.effects unit.enemies unit.formats unit.gameplay unit.physics
-        unit.sample unit.state unit.twoplayers unit.view unit.words unit.worldmap engine)
+        ${editor_topics} unit.abilities unit.demo unit.detection unit.effects unit.enemies unit.formats unit.gameplay unit.physics
+        unit.sample unit.state unit.teleport unit.twoplayers unit.view unit.words unit.worldmap engine)

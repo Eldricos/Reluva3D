@@ -169,6 +169,9 @@ its line breaks this way, and the editor's text box types no more.
 start 2 11
 sign 6 11 text="Welcome to the valley!"
 door 30 9 1 3 color=red id=door1
+ability 12 11 ability=swim text="You can swim now."
+teleport 20 11 id=up target=down by=touch
+teleport 52 4 id=down target=up by=touch
 ```
 
 An object outside the level, or an area that doesn't fit in it, refuses

@@ -103,6 +103,18 @@ Not applicable: there is no original.
   next to a place, whether each is the group's, a tile, another group's,
   solid or empty; never of a place two away, nor the other plane
   ([editor.md](systems/editor.md#tile-groups)).
+- **A teleporter goes only within its level.** One in a level takes the
+  player to another of the same level, not to a place in another level:
+  an exit's Leads To and Arrive At do that, finishing the level, with
+  the tally and the level's points counted
+  ([objects.md](systems/objects.md#teleporters-in-a-level)).
+- **Three abilities, and no doors for them.** What a game can make
+  something found is swimming, the pogo stick and shooting; not climbing
+  poles, grabbing ledges, a higher jump or anything else, and none is
+  ever lost again. A level has no door that opens for one: deep water, a
+  wall only a bounce clears and a switch only a shot reaches are such
+  doors already, and a map's gates do the rest
+  ([objects.md](systems/objects.md#abilities)).
 - **The engine's own demo player looks only a little ahead.** It tries
   moves with the game's own physics for a second or two and heads for the
   exit, or a key or a switch for a door in the way; it doesn't find its way

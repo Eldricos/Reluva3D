@@ -36,9 +36,10 @@ struct Progress {
     int lives = 3;
     int ammo = 5;
     int drops = 0;
-    int goals = 0;   // goal items collected
-    std::string map; // the map walked; empty in a game without one
-    int mapX = 0;    // the player's feet on it, in pixels
+    int goals = 0;     // goal items collected
+    int abilities = 0; // the Ability bits found in levels; those game.ini's start with are had besides
+    std::string map;   // the map walked; empty in a game without one
+    int mapX = 0;      // the player's feet on it, in pixels
     int mapY = 0;
     std::string level;           // the level being played; empty on the map
     std::string place;           // the name of the level or map it was saved in, to list it by; empty unknown

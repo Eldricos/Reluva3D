@@ -45,12 +45,18 @@ a game.ini it writes new has no comment but its own first line.
 | `demo_wait` | Seconds on the title screen before a demo plays ([front-end.md](../systems/front-end.md#demos)), up to 3600; 0 for never. Written only when it isn't 20 | 20 |
 | `enemy_springs` | `0`: springs throw the player alone, and enemies walk over them; else they throw the enemies that fall too ([physics.md](../systems/physics.md#springs)). Written only as `0` | `1` |
 | `enemy_water` | `0`: enemies move in water as in air; else water slows and buoys those that fall ([physics.md](../systems/physics.md#water)). Written only as `0` | `1` |
+| `abilities` | What a new game starts able to do, of `swim`, `pogo` and `shoot`, between commas or spaces; the rest are found, each by a power-up in a level ([objects.md](../systems/objects.md#abilities)). Empty for none. Written only when it isn't all three | `swim,pogo,shoot` |
 
 The two are in `[game]`, not `[player]`, as `editor` is: they say what
 the game's tiles do, and `[player]`'s numbers are the player's; the
 enemies use `[player]`'s `spring`, `water_walk`, `walk`, `water_gravity`
 and `water_fall`, as the player does. They are on unless a game turns
 them off, the engine's own enemies and a game's own types alike.
+
+`abilities` is in `[game]` with `lives` and `ammo`, as what a new game
+starts with; `[player]`'s are the player's numbers. A game whose
+game.ini has no `abilities` starts with all three, so it plays as a game
+made before there were abilities.
 
 `start`, `title_music` and `map_music` are file names as the game takes
 them ([lvl.md](lvl.md#overview)). A value out of its range, a file named
@@ -325,6 +331,8 @@ The launcher's detection and Verify Game Files read it
   the engine test's `story motion` plays a moving page, skips it, has a
   page turn itself and checks the editor's preview against the game;
   `platformer.unit.detection` finds games by it;
+  `platformer.unit.abilities` writes and reads `abilities` (none, some,
+  all by default and not written) and refuses a name that isn't one;
   `platformer.unit.enemies` reads and writes enemy types, every part's
   every choice and each number's ends, keys kept, and refuses bad values
   with their lines.
