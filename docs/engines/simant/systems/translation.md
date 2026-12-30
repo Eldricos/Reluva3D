@@ -1,6 +1,6 @@
 # SimAnt: translations
 
-> **Status:** partial · **Code:** `src/engines/simant/translation.cpp`, `src/engines/simant/database.cpp` (SHARED read and written), `src/common/resource_text.cpp` (the dialogs), `src/common/ne.cpp` (a resource moved), `src/engines/simant/host.cpp` (the program run) · **Checked against:** the English 1.34 install, with the steps below · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/simant/translation.cpp`, `src/engines/simant/database.cpp` (SHARED read and written), `src/common/resource_text.cpp` (the dialogs), `src/common/ne.cpp` (a resource moved), `src/engines/simant/host.cpp` (the program run), `src/emulation/x86/win16_input.cpp` (typed text) · **Checked against:** the English 1.34 install, with the steps below · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -13,7 +13,8 @@ Reluva writes each where the game reads it, so the game shows the pack's
 words with no change to its code.
 
 Not covered yet (T50c): the game's fonts stop at `ÿ`, so a letter past
-it is drawn as `?`; and typed text isn't yet in the pack's code page.
+it is drawn as `?`. The program saves and opens a file whose name has a
+letter past ASCII with `_` for it.
 Not covered at all: "Click here to continue" and the window titles in
 the `WINGANT` and `MWINNT` window records, whose layout isn't known; and
 words in pictures.
@@ -120,6 +121,25 @@ The real game gives 2,409 lines: 769 in `shared.tsv`, 60 in
   a pack in Windows-1252, a letter past `ÿ` as `?`; the menus, the
   program's other words and the dialogs in the pack's code page.
 - **The help:** its words to the viewer, as the other games' are.
+- **What's drawn with Windows' fonts:** the dialogs, the menus and the
+  message boxes' bytes are the pack's code page's letters
+  (`Win16Gdi::codePage`). Windows' own fonts have Windows-1252's, so
+  with another code page a letter past ASCII is drawn in Reluva's font.
+
+### Typed text
+
+With a translation, letters typed come from the player's text, by their
+own keyboard layout, in the pack's code page (`Win16User::typed`), as
+for the other hosted programs (T36); the keys make only Backspace's,
+Tab's, Enter's and Escape's. A letter the code page hasn't got isn't
+typed. Without one, the keys type as an American keyboard's.
+
+The only place the program takes typed text is the file dialogs' name.
+A letter past ASCII shows there, but the program asks for the file
+with `_` in its place: typed `zéq` saves `Z_Q.ANT` (*seen, not traced*:
+the name the program passes to Windows already has the `_`). The names
+Reluva lists in the dialogs are the pack's code page's; a file whose
+name it can't spell isn't listed.
 
 ### What the check tells
 
@@ -142,7 +162,12 @@ control ends.
   French, checks it, and checks the English as its own translation.
   The `translation-play` step plays the tutorial and save scripts with
   a made-up pack, which changes every shot, and with the English, whose
-  shots are the game's ([TESTING.md](../TESTING.md)).
+  shots are the game's; then types `zéq` into Save As with the made-up
+  pack, and checks the game saved `Z_Q.ANT` ([TESTING.md](../TESTING.md)).
+- **Typed text and drawing:** `common.unit.win16_windows` (*keys*)
+  types a letter in Windows-1251 and checks the keys type no letters
+  then; `common.unit.win16_gdi` (*text code page*) draws `0xc6` as
+  Windows-1251's `Ж`, not Windows-1252's `Æ`.
 - **The format:** worked out from `SIMANTW.EXE` 1.34 in a disassembler
   at the addresses above, and checked by reading every record of the
   four databases.

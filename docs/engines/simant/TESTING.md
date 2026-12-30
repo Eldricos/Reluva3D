@@ -44,7 +44,7 @@ there was sound; the pictures are left in `build/gamedata/simant/`.
 | `screen-size` | The larger desktops, and the help on one |
 | `content` | Mod profiles over the game's copy: the files its program finds with none, an empty profile, a test mod (a copy of `SHARED.DAT`, a patch to `SIMANTW.EXE` and a script) and safe mode; a rival's file taken from the release; the program run to its title; the folders unchanged ([systems/content.md](systems/content.md)) |
 | `translation` | A pack in French made from the game's words, held up to the game, and the English as its own translation held up to it: one letter of the help its font hasn't ([systems/translation.md](systems/translation.md)) |
-| `translation-play` | The tutorial and save scripts with a made-up pack, which changes every shot, and with the English as its own translation, whose shots are the game's |
+| `translation-play` | The tutorial and save scripts with a made-up pack, which changes every shot, and with the English as its own translation, whose shots are the game's; `zéq` typed into Save As with the made-up pack, saved as `Z_Q.ANT` |
 
 ### What the automated checks don't cover
 
@@ -67,7 +67,7 @@ How it sounds; how fast it is; a game won; a controller in hand.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| 2026-12-30 | 1.34 | Linux | The `translation` and `translation-play` steps; with a made-up pack, looking at the pictures: the tutorial's bubbles, the menus, the Save As dialog, the saved message and the ribbon's Game Paused |
+| 2026-12-30 | 1.34 | Linux | The `translation` and `translation-play` steps; with a made-up pack, looking at the pictures: the tutorial's bubbles, the menus, the Save As dialog, the saved message and the ribbon's Game Paused; `zéq` typed into Save As, drawn there |
 | 2026-12-29 | 1.34 | Linux | The `content` step, and the `quick` step with mods' start in place |
 | 2026-12-23 | 1.34 | Linux | By scripts, looking at the pictures: every step above; two games of 150 seconds with random clicks and keys. In Reluva's window, the launcher's entry and the title |
 | 2026-12-23 | 1.34 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks. Losing the focus, in play and in the help: the picture, time and sound stop and go on, and a held arrow is let go. Full screen and back, resizing, and the pointer's place in both. Screenshots in a window and full screen. Alt+Enter and Alt+Tab leave the menus shut; 25 times a menu opened and closed. Leaving by Ctrl+F5; the launch count, last played and play time without the pauses. Not checked: a real controller, or by a person |
