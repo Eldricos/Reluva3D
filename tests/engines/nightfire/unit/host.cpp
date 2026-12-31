@@ -105,7 +105,10 @@ void testPlaceAbove() {
 // RenderD3D.dll, which asks for a place inside it, goes after its image;
 // the DLLs that share 0x10000000 one after another from there.
 void testLayout(const std::filesystem::path &tmp) {
-    GameHost host(options(tmp));
+    GameHost::Options o = options(tmp);
+    o.map = "made_up";
+    o.frames = 1;
+    GameHost host(o);
     CHECK(!host.load());
     const std::vector<std::pair<std::string, uint32_t>> want = {
         {"Platform.dll", 0x10000000}, {"RenderD3D.dll", 0x44bb0000}, {"Containers.dll", 0x10010000},
@@ -114,9 +117,11 @@ void testLayout(const std::filesystem::path &tmp) {
     };
     CHECK(host.modules() == want);
     CHECK(host.cpu().memorySize() == Layout::kMemory);
-    // Started, the memory bank's start is what's missing from a made-up Platform.dll.
+    // Started, the memory bank's start is what's missing from a made-up
+    // Platform.dll, before the renderer, the map or any frame.
     const GameHost::Stop stop = host.start();
     CHECK(stop.code == "api" && stop.detail.find("MembankInitialize") != std::string::npos);
+    CHECK(host.framesPresented() == 0 && host.engineFrames() == 0);
     CHECK(host.heap() == std::make_pair(Layout::kHeapBase, Layout::kHeapMb << 20));
 }
 

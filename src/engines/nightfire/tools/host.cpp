@@ -5,9 +5,12 @@
 // (docs/engines/nightfire/systems/hosting.md): its modules loaded and its
 // engine started in the x86 emulator, as far as the host goes so far.
 
+#include "common/stream.h"
 #include "devtools/tool.h"
+#include "emulation/x86/directx/directx.h"
 #include "emulation/x86/win32.h"
 #include "engines/nightfire/host/game_host.h"
+#include "image/image.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -23,21 +26,57 @@ using namespace reluva::tool;
 using reluva::Error;
 using reluva::nightfire::GameHost;
 
+// FNV-1a, 64 bits, over the frames' pixels: the same run gives the same.
+constexpr uint64_t kFnvBasis = 0xcbf29ce484222325ull;
+constexpr uint64_t kFnvPrime = 0x100000001b3ull;
+
+std::string frameName(uint32_t number) {
+    char name[32];
+    std::snprintf(name, sizeof name, "frame_%05u.tga", number);
+    return name;
+}
+
+void saveFrame(const std::filesystem::path &path, const reluva::x86::DirectX::Frame &frame) {
+    if (frame.width <= 0 || frame.height <= 0)
+        return;
+    reluva::image::Image picture;
+    picture.w = frame.width;
+    picture.h = frame.height;
+    picture.rgba.resize(size_t(frame.width) * size_t(frame.height) * 4);
+    for (size_t i = 0; i < frame.pixels.size() && i * 4 + 3 < picture.rgba.size(); ++i) {
+        const uint32_t argb = frame.pixels[i];
+        picture.rgba[i * 4] = uint8_t(argb >> 16);
+        picture.rgba[i * 4 + 1] = uint8_t(argb >> 8);
+        picture.rgba[i * 4 + 2] = uint8_t(argb);
+        picture.rgba[i * 4 + 3] = 255;
+    }
+    reluva::writeFile(path, reluva::image::encodeTga(picture));
+}
+
 int cmdHost(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool nightfire host <install> [-save dir] [-args \"...\"] [-heap MB] "
-                             "[-membank MB] [-clock instructionsPerMs] [-limit instructions] [-count] [-log]\n");
+        std::fprintf(stderr, "usage: reluva-tool nightfire host <install> [-map name] [-frames N] [-shots dir] "
+                             "[-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
+                             "[-limit instructions] [-count] [-log]\n");
         return 2;
     }
     GameHost::Options options;
     options.install = argv[2];
     options.saveFolder = std::filesystem::temp_directory_path() / "reluva_nightfire_save";
     bool count = false;
+    std::filesystem::path shots;
+    uint64_t checksum = kFnvBasis; // of every frame presented, its pixels in order
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         const bool more = a + 1 < argc;
         if (arg == "-save" && more)
             options.saveFolder = argv[++a];
+        else if (arg == "-map" && more)
+            options.map = argv[++a];
+        else if (arg == "-frames" && more)
+            options.frames = uint32_t(std::strtoul(argv[++a], nullptr, 10));
+        else if (arg == "-shots" && more)
+            shots = argv[++a];
         else if (arg == "-args" && more)
             options.commandLine = argv[++a];
         else if (arg == "-heap" && more)
@@ -59,6 +98,18 @@ int cmdHost(int argc, char **argv) {
             return 2;
         }
     }
+    if (!shots.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(shots, ec);
+    }
+    uint32_t number = 0;
+    options.presented = [&](const reluva::x86::DirectX::Frame &frame) {
+        ++number;
+        for (uint32_t pixel : frame.pixels)
+            checksum = (checksum ^ (pixel & 0xffffffu)) * kFnvPrime;
+        if (!shots.empty())
+            saveFrame(shots / frameName(number), frame);
+    };
     GameHost host(options);
     if (Error e = host.load()) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
@@ -75,6 +126,10 @@ int cmdHost(int argc, char **argv) {
                                                << 20);
     std::printf("stopped: %s: %s\n", stop.code.c_str(), stop.detail.c_str());
     std::printf("datagrams sent, all lost: %zu\n", host.datagramsLost());
+    std::printf("frames: %u presented, %llu of the engine's\n", host.framesPresented(),
+                static_cast<unsigned long long>(host.engineFrames()));
+    if (host.framesPresented())
+        std::printf("frames' checksum: %016llx\n", static_cast<unsigned long long>(checksum));
     if (count) {
         std::printf("instructions by module:\n");
         for (const auto &[module, instructions] : host.instructionsByModule())
@@ -85,16 +140,16 @@ int cmdHost(int argc, char **argv) {
     return 0;
 }
 
-const Commands
-    kCommands("nightfire",
-              {
-                  {"host",
-                   "<install> [-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock N] [-limit N] [-count] "
-                   "[-log]",
-                   "load the game's modules in the x86 emulator and start its engine, as far as the host "
-                   "goes: the modules and their bases, where it stopped and why, and with -count the "
-                   "instructions run in each module",
-                   cmdHost},
-              });
+const Commands kCommands("nightfire",
+                         {
+                             {"host",
+                              "<install> [-map name] [-frames N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
+                              "[-membank MB] [-clock N] [-limit N] [-count] [-log]",
+                              "load the game's modules in the x86 emulator and start its engine, with -map a map, "
+                              "running -frames frames (saved to -shots as TGA): the modules and their bases, where it "
+                              "stopped and why, the frames presented and their checksum, and with -count the "
+                              "instructions run in each module",
+                              cmdHost},
+                         });
 
 } // namespace

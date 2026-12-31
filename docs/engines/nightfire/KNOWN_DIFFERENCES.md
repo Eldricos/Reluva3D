@@ -50,9 +50,11 @@ None yet.
 
 - **Reluva doesn't run the game yet:** it recognises and imports it, and
   Run shows an empty screen until Escape ([PLAN.md](PLAN.md#phases)).
-  `reluva-tool nightfire host` loads its modules and starts its engine,
-  which stops when it first asks for the renderer
-  ([systems/hosting.md](systems/hosting.md#in-reluva)).
+  `reluva-tool nightfire host` loads its modules, opens the renderer,
+  starts its engine and a map, and runs frames, but the local player
+  isn't let into the game without a CD key, so nothing is drawn
+  ([systems/hosting.md](systems/hosting.md#in-reluva)). There, movies
+  are skipped, the sound is silent and there's no input.
   So Continue Game, pausing by hand and the shared frame cap aren't
   offered, each with the reason that Reluva doesn't run the game's own
   program yet. There are no Game Controls, and the game's own controls

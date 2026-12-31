@@ -42,4 +42,4 @@ reluva_add_gamedata_test(nightfire
     GAME nightfire
     ENV RELUVA_NIGHTFIRE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archive host)
+    STEPS release archive host level)

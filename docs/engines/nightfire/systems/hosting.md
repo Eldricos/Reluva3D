@@ -1,6 +1,6 @@
 # James Bond 007: Nightfire: the hosted game
 
-> **Status:** partial · **Code:** `src/engines/nightfire/host/` · **Checked against:** the game's plain modules, and a retail 1.0 install run in Reluva's emulator · **Confidence:** what the modules expect of their caller from the code; the launcher's part inferred unless marked
+> **Status:** partial · **Code:** `src/engines/nightfire/host/` · **Checked against:** the game's plain modules, the demo's plain launcher, and a retail 1.0 install run in Reluva's emulator · **Confidence:** what the modules expect of their caller from the code; the launcher's part from the demo's launcher's code, or inferred, as marked
 
 ## Overview
 
@@ -9,17 +9,22 @@ game's launcher, `Bond.exe`, would do, without running it
 ([PLAN.md](../PLAN.md#decisions)). This page is that host: what the DLLs
 expect of their caller, where everything goes in memory, what the game
 sees of files, the registry and the network, and how far it gets. So
-far the game's modules all load and the engine's start runs until it
-first asks for the renderer.
+far the game's modules all load, the renderer opens its device on
+Reluva's Direct3D 8, the engine starts, `m1_austria01`'s server is
+spawned and frames are presented; but its own server turns the local
+player away without a CD key, so the game isn't joined and each frame is
+only cleared.
 
 ## How it works
 
 ### What the launcher does
 
-The launcher's own code is encrypted, so what it does is worked out from
-what the DLLs expect of their caller: their exports, their imports and
-the code that calls them ([research/modules.md](../research/modules.md)).
-In order:
+The retail launcher's own code is encrypted, so what it does is worked
+out from what the DLLs expect of their caller: their exports, their
+imports and the code that calls them, and from the demo's launcher,
+whose code is plain ([research/modules.md](../research/launcher.md)).
+The demo is of an earlier engine build, so where the two differ the
+retail modules' code wins. In order:
 
 1. **`Platform.dll`** is loaded first: the launcher's import table names
    it, so Windows loads it with the launcher.
@@ -35,21 +40,46 @@ In order:
    launcher is taken to do it *(inferred)*. The size it gives isn't known; its
    readable data has `-hunk` and `-heap` switches (0x415bc0, 0x415bc8),
    which may set it and the engine's heap below *(inferred)*.
-3. **`RenderD3D.dll`** is loaded, and its renderer made with
-   `CreateRender` (0x440102d0). The engine's host block holds a renderer
-   at +0x0c, whose table it calls 83 times
-   ([research/modules.md](../research/modules.md#enginedlls-one-export)),
-   so that is taken to be the one the launcher made *(inferred)*.
-4. **`GUI.dll`**: `GUI_api(1, 0x14, table)` (0x45014470) fills a table of
+3. **`RenderD3D.dll`, `GUI.dll` and `engine.dll`** are loaded, and
+   their tables got: `Sys_EngineAPI(1, 0xb8, table)` (0x43095640) fills
+   the engine's, and `GUI_api(1, 0x14, table)` (0x45014470) the GUI's,
    its version, its size and three functions, Init, Shutdown and the
-   menus' manager. Init (0x450143e0) takes a block of 16 dwords that must
-   start with 1 and 0x40, copies it, makes the manager, and seeds the C
-   runtime's random numbers with the time (0x4501441e–0x4501442b); it
-   calls nothing in the block.
-5. **`engine.dll`**: `Sys_EngineAPI(1, 0xb8, table)` (0x43095640) fills
-   the engine's table, then the launcher calls its start (entry 23,
-   0x43094c10) and the start's second stage (entry 15, 0x43094ee0, no
-   arguments), which runs the config scripts.
+   menus' manager.
+4. **The renderer is opened** (the demo's 0x401890): `CreateRender`
+   (0x440102d0), then its features (`CreateRenderFeatures`, 0x44016740,
+   which start at 640 by 480, 32 bits, 60 Hz, at 0x44016d00) and its
+   platform information (`CreateRenderPlatformInfo`, 0x44020c90), each
+   given the renderer. The platform information is told, through its
+   table's slots 0x00, 0x04 and 0x0c, what makes the window, what takes
+   it down and what is told it became active. The renderer's slot 0x04
+   (0x440108a0) is given the platform information and makes Direct3D 8
+   (version 220), slot 0x08 (0x440116d0) takes the features and slot
+   0x10 (0x44011160) opens the device: it calls the window's maker,
+   cdecl, with the platform information's +0x1c, whether full screen,
+   and the width and height (0x44010b5c), unless the platform
+   information holds a window already at +0x20. Slots 0x04 and 0x10
+   return a byte, false on failure; the demo tries again at 640 by 480
+   and 16 bits. The retail renderer's table has one slot more at the
+   start than the demo's (slot 0x00, 0x44010870, keeps three file
+   callbacks for its textures), so each of these is the demo's slot
+   plus 4 *(from the code)*.
+5. **The GUI is started** (the demo's 0x402a70): Init (0x450143e0) takes
+   a block of 16 dwords that must start with 1 and 0x40, copies it (to
+   0x45030e18), makes the manager, and seeds the C runtime's random
+   numbers with the time (0x4501441e–0x4501442b). The block holds the
+   renderer, its features, the video textures' maker
+   (`CreateRenderVideoTexture`) and eleven of the engine's entries
+   ([research/modules.md](../research/modules.md#the-other-interfaces)).
+6. **The engine is started:** its start (entry 23, 0x43094c10), then
+   the start's second stage (entry 15, 0x43094ee0, no arguments), which
+   runs the config scripts. The demo then shows the window, starts the
+   menus' intro script, and gives the engine each `+` command of its
+   command line as console text (0x402d40), `+map m1_austria01` as
+   `map m1_austria01` and a newline, through entry 11 (0x4303d820).
+7. **Each frame** (the demo's 0x4037d0–0x4038b0) calls entry 20
+   (0x43059090) with the seconds since the last as a float, 1, and
+   where it says it's quitting: 4 there, or a result of 3, ends the
+   loop.
 
 **The engine's start** takes eight arguments, cdecl, and returns 1:
 
@@ -57,7 +87,7 @@ In order:
 |---|---|
 | 1 | The command line: copied, up to 1 KB (to 0x44b7b5c8), and split at blanks into at most 50 words (0x43094d10) |
 | 2, 3 | The engine's heap: its address and its size in bytes, which the start keeps for its heap (0x4309a4b0, at 0x44b8073c and 0x44b80744) and prints in megabytes (0x43058586–0x430585a2). The launcher allocates it *(inferred)* |
-| 4 | The host block, 0x60 bytes, copied (to 0x44b7af00): renderer objects at +0x0c to +0x14, then the launcher's functions ([research/modules.md](../research/modules.md#enginedlls-one-export)) |
+| 4 | The host block, 0x60 bytes, copied (to 0x44b7af00): 1 and its size, the renderer, its platform information and its features at +0x0c to +0x14, the renderer's makers of materials and viewports, then the launcher's functions ([research/modules.md](../research/modules.md#enginedlls-one-export)) |
 | 5 | Where the window's handle is (kept at 0x44b7ace8) |
 | 6 | A byte: when set, the master server list's set-up (0x43094dc1) |
 | 7 | A byte, handed on to the engine's set-up (0x43094d9e); what for wasn't followed |
@@ -68,9 +98,25 @@ folder (`GetCurrentDirectoryA`, 0x43094c98), dropping a final `/`, and
 finds `bond/` below it. Then (0x43058470) it sets up its heap and its
 file system (0x43042ac0), which opens `bond/assets.007`, then calls
 0x43028110, which makes the first call on the renderer at +0x0c, its
-table's slot 0x1c (0x43027e01). Winsock is
+table's slot 0x1c (0x43027e01), which needs the device made. Winsock is
 started later in the same start (`WSAStartup` for version 1.1,
-0x43068a02, called at 0x43058568), single player or not.
+0x43068a02, called at 0x43058568), single player or not. The engine
+then loads `Audio.dll` by name, after looking for it with
+`FindFirstFileA` (`Platform.dll`, 0x100058c0), and `Audio.dll` its
+sound filters, the Ogg Vorbis one needing `vorbisfile.dll`,
+`vorbis.dll` and `ogg.dll`.
+
+**A single-player game** is a server of the engine's own and its local
+player, who connects to it. Before starting one the engine asks the
+host block's +0x44 whether to go ahead (0x4305a423, 0x4305ef0b); the
+demo's launcher always says yes (0x401000). The local player's
+connection carries a certificate made from the CD key that +0x48 gives
+(0x430316d0): the key's MD5, as 32 hex digits, or nothing without a key
+(0x430317c3). The server refuses an empty certificate, and with its
+protocol 2 one not 32 characters long, turning the player away
+(0x43084390–0x43084474), the local player too: no exception for the
+local player was found there, and running it shows it. The demo's
+launcher gives a key of its own (0x401010).
 
 ### The memory layout
 
@@ -123,18 +169,30 @@ The reasons:
 - **The host:** `GameHost` (`src/engines/nightfire/host/game_host.cpp`)
   makes the process: 2 GiB, the install as drive C and the current
   folder (`C:\`), the program named `Bond.exe` there, its threads on host
-  threads, the C runtime, the media libraries, Winsock and Windows XP's
-  calls. It maps the launcher's modules (`launcherModules()`,
+  threads, the C runtime, the media libraries with Direct3D 8 and a
+  silent DirectSound 8, Winsock and Windows XP's calls. It maps the
+  launcher's modules (`launcherModules()`,
   `src/engines/nightfire/host/layout.cpp`) where
   [The memory layout](#the-memory-layout) puts them, then on the main
-  thread runs each DllMain, doing after each what the launcher does: the
-  memory bank after `Platform.dll`'s, the GUI's start after `GUI.dll`'s,
-  and after `engine.dll`'s the engine's table, its start and the second
-  stage. There's no EXE (`Win32Process::runWithoutExe`).
+  thread runs each DllMain, the memory bank set up after `Platform.dll`'s,
+  and then does what the demo's launcher does, in its order: the engine's
+  and the GUI's tables, the renderer opened, the GUI started, the engine
+  started, the map's console command, and the frames. There's no EXE
+  (`Win32Process::runWithoutExe`).
+- **The window** is Reluva's: a popup the size of the picture, with
+  Windows' default window procedure. Nothing is sent to it, so there's
+  no input. Direct3D 8 is the emulator's stand-in, drawing in memory,
+  so a run is the same each time.
+- **The host block's functions,** as far as the run reaches them: the
+  device's check each frame and the end of its counts are the
+  renderer's own (its virtual base's slots 0x0c and 0x10, 0x440242a0
+  and 0x440240c0), as the demo passes them on (0x4017f0, 0x401810);
+  those the demo does nothing in do nothing; a game's launch is always
+  let go ahead; a movie is skipped, as if it had ended; the CD key is
+  none ([PLAN.md](../PLAN.md#decisions)). The menus' manager is GUI.dll's.
 - **What it doesn't give yet** stops the run, saying what was asked for:
-  the renderer objects are tables whose every slot stops it, naming the
-  slot, and so are the host block's functions and GUI's host block. The
-  window's handle is 0.
+  the rest of the host block's functions, and the renderer's calls back
+  when its window ends or becomes active.
 - **Files:** the install is drive C's root, and the current folder.
   Everything the game writes goes to the save folder, at the same path
   below it, and is read back from there first; the install isn't
@@ -162,40 +220,52 @@ The reasons:
 - **The command:** `reluva-tool nightfire host <install>` loads and
   starts the game this far, and prints the modules loaded and their
   bases, the engine's heap, the main stack, the memory bank's size,
-  where it stopped and why, the datagrams lost, and with `-count` the
-  instructions run in each module. `-save` gives the save folder (a
-  temporary one if not), `-args` the engine's command line, `-heap` and
-  `-membank` their sizes in MiB, `-clock` the instructions to the
-  millisecond, `-limit` a limit on instructions, and `-log` logs the
-  files opened and the program's output.
+  where it stopped and why, the datagrams lost, the frames presented and
+  the engine's frames, a checksum of the presented frames' pixels, and
+  with `-count` the instructions run in each module. `-map` gives a map
+  to start, `-frames` the frames to run until (none: it stops once
+  started), `-shots` a folder to save each presented frame to as a TGA,
+  `-save` the save folder (a temporary one if not), `-args` the engine's
+  command line, `-heap` and `-membank` their sizes in MiB, `-clock` the
+  instructions to the millisecond, `-limit` a limit on instructions,
+  and `-log` logs the files opened and the program's output.
 
 **How far it gets.** On a retail 1.0 install every DllMain runs, the
-memory bank and the GUI start, and the engine's start runs, about 206
-million instructions, most of them in `Platform.dll`, `Containers.dll`
-and `Streams.dll`. It stops at the engine's first
-call on the renderer at +0x0c, its slot 0x1c, returning to 0x43027e04:
-the renderer needs a window and a Direct3D device, which are later
-steps' ([PLAN.md](../PLAN.md#phases)). Nothing is written but
-the per-user folder, which the engine makes, and Winsock isn't started
-yet.
+renderer makes its device in a 640 by 480 window, the GUI and the engine
+start, and the engine loads `client.dll`, `Audio.dll` and its sound
+filters: about 1.17 billion instructions on the instruction clock. With
+`-map m1_austria01` the engine spawns the map's server and loads its
+world, models, textures and sounds, and presents a frame each time
+round; 30 frames take about 12.8 billion instructions, most of them
+`RenderD3D.dll` converting textures and `engine.dll`. Its server turns
+the local player away for want of a CD key, so the game is never joined
+and each frame is only cleared, black: the renderer draws nothing. That
+is attempt 1's blocker ([TESTING.md](../TESTING.md#attempt-1)).
 
 ## Sources and checks
 
 - **Where the facts come from:** the code of `engine.dll`,
-  `Platform.dll` and `GUI.dll` at the addresses given (at their own
-  bases), and their exports and imports; of `Bond.exe`, only its import
-  table and the readable strings of its `.rdata`.
+  `Platform.dll`, `RenderD3D.dll` and `GUI.dll` at the addresses given
+  (at their own bases), and their exports and imports; of the retail
+  `Bond.exe`, only its import table and the readable strings of its
+  `.rdata`; and the code of the demo's own `Bond.exe`, which isn't
+  protected, at its addresses.
 - **How it was checked:** `reluva-tool nightfire host` on a retail 1.0
-  install, on the instruction clock, three times with the same result,
-  and the game-files test's `host` step
+  install, on the instruction clock, with the same result each run, and
+  the game-files test's `host` and `level` steps
   ([TESTING.md](../TESTING.md#the-game-files-test)); and
   `nightfire.unit.host` on made-up DLLs at the game's modules' bases.
 
 ## Open questions
 
-- What the launcher's renderer, window and host functions are, slot by
-  slot: Phase 4's ([PLAN.md](../PLAN.md#phases)).
+- Why the renderer draws nothing once the local player has joined: in a
+  run with a made-up key, not committed, the player was let in and
+  signed on, and 600 frames still drew nothing
+  ([TESTING.md](../TESTING.md#attempt-1)).
+- The host block's functions not yet reached, and the renderer's file
+  callbacks (its slot 0x00), slot by slot: Phase 4's
+  ([PLAN.md](../PLAN.md#phases)).
 - The sizes the launcher gives the memory bank and the engine's heap,
   and what its `-hunk` and `-heap` switches set.
 - What the start's seventh argument, a byte, does.
-- What GUI.dll's host block holds past its first two dwords.
+- What the GUI's host block's entries at +0x18 and +0x1c do.

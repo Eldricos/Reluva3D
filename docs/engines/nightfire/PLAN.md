@@ -95,11 +95,22 @@ Each phase ends with something that runs, is tested and is committed.
      after another from there up; the engine's heap, 64 MiB, at 0x20000000;
      the memory bank, 128 MiB, and the process's heaps from the bottom;
      the main stack at the top
-     ([The memory layout](systems/hosting.md#the-memory-layout)). Left:
-     the steps below.
+     ([The memory layout](systems/hosting.md#the-memory-layout)).
    - **A level from the command line:** `m1_austria01`, then a map heavy
      with shaders, without the menus. The gate is measured here
-     ([The gate](#the-gate)).
+     ([The gate](#the-gate)). **Attempt 1 of 3 made; no frame drawn.**
+     The renderer opens its device in a window of Reluva's, the engine
+     starts with the GUI, `map m1_austria01` spawns the map's server and
+     loads the level, and frames are presented, as the demo's plain
+     launcher does it ([research/launcher.md](research/launcher.md));
+     two emulator fixes on the way (a search listing a drive's own files
+     beside the writable copies, and `LoadLibraryA` loading a DLL's
+     imports). It's blocked by the CD key: with none, the engine's own
+     server turns the local player away, so the game isn't joined and
+     each frame is only cleared. What single player does without a key
+     is the maintainer's to decide, and even with a made-up key, in a
+     run not committed, nothing was drawn
+     ([TESTING.md](TESTING.md#attempt-1)). No gate measurement yet.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the

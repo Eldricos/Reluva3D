@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "emulation/x86/directx/directx.h"
 #include "emulation/x86/win32.h"
 #include "engines/nightfire/host/layout.h"
 
@@ -51,21 +52,30 @@ public:
         // with a fixed date (0: real time). A run is then the same each time.
         uint32_t instructionsPerMs = 0;
         uint64_t instructionLimit = 0; // 0: none
+        // A map to start, as `+map` on the launcher's command line: its
+        // console command, once the engine has started.
+        std::string map;
+        // Frames to run once started, each the engine's frame entry called
+        // until the renderer presents (0: none, the run stops once started).
+        uint32_t frames = 0;
         // Each line of what's logged: the program's own output, files
         // opened and the network's start-up.
         std::function<void(const std::string &line)> log;
+        // Each frame the renderer presents, as Direct3D 8's stand-in shows it.
+        std::function<void(const x86::DirectX::Frame &frame)> presented;
     };
 
     /** Why start() stopped, as a short code and in words. */
     struct Stop {
         // What was asked for that the host doesn't give yet: "renderer"
-        // (a call on a renderer object), "host" (one of the engine's host
-        // block's functions), "menu" (one of GUI.dll's), "import" (a
+        // (one of the renderer's calls back), "host" (one of the engine's
+        // host block's functions), "menu" (one of GUI.dll's), "import" (a
         // function nothing stands in for). Or it went wrong: "dllmain" (a
         // DLL refused to load), "api" (an export missing or refusing what
         // it was given), "fault", "limit" (Options::instructionLimit),
-        // "exit". Or "started": the engine's start and its second stage
-        // returned.
+        // "exit" (the engine asked to quit). Or it finished: "started" (the
+        // engine's start and its second stage returned, with no frames
+        // asked for) or "frames" (Options::frames presented).
         std::string code;
         std::string detail;
     };
@@ -87,6 +97,10 @@ public:
     std::vector<std::pair<std::string, uint32_t>> modules() const;
     /** The instructions run in each module, as Win32Process::instructionsByModule. */
     std::vector<std::pair<std::string, uint64_t>> instructionsByModule() const;
+    /** The frames the renderer presented. */
+    uint32_t framesPresented() const;
+    /** The calls of the engine's frame entry. */
+    uint64_t engineFrames() const;
     /** The instructions run, in all. */
     uint64_t instructions() const;
     /** The datagrams the engine sent, all lost. */
@@ -123,19 +137,49 @@ private:
     uint32_t text(const std::string &s);
     // A function the engine may call that the host doesn't give yet: it stops the run.
     uint32_t missing(const std::string &code, const std::string &what);
-    // An object whose table of `slots` functions each stop the run, naming the slot.
-    uint32_t missingObject(const std::string &code, const std::string &what, int slots);
     // The launcher's part, on the main thread: each module's DllMain, and
     // after it what the launcher does with that module; 1 once the
     // engine's start has returned.
     uint32_t launch();
-    // What the launcher does with Platform.dll, GUI.dll and engine.dll once
-    // they're loaded; false if the run stopped there.
+    // What the launcher does with the modules once they're loaded, in its
+    // order; false if the run stopped there.
     ///@{
     bool startMemoryBank(const x86::Win32Process::Module &platform);
+    bool engineApi(const x86::Win32Process::Module &engine);
+    bool openRenderer(const x86::Win32Process::Module &render);
     bool startMenus(const x86::Win32Process::Module &gui);
-    bool startEngine(const x86::Win32Process::Module &engine);
+    bool startEngine();
+    bool runFrames();
     ///@}
+    // The engine's table's entry at `offset`.
+    uint32_t engineEntry(uint32_t offset) const;
+    // Calls slot `slot` of a C++ object's table, thiscall.
+    bool callMethod(uint32_t object, uint32_t slot, const std::vector<uint32_t> &args, uint32_t &result);
+    // A function the engine may call that does nothing, cdecl, returning 0.
+    uint32_t nothing(const std::string &what);
+    // The renderer's virtual base, and a function the engine calls that
+    // calls its slot `slot`.
+    uint32_t renderBase() const;
+    uint32_t renderBaseCall(const std::string &what, uint32_t slot);
+    // What the renderer calls to make its window, and what it does.
+    uint32_t makeWindowCallback();
+    uint32_t makeWindow(uint32_t width, uint32_t height);
+
+    uint32_t _engineApi = 0; // the table Sys_EngineAPI filled
+    uint32_t _guiManager = 0;
+    // RenderD3D.dll's exports, and the objects they made.
+    uint32_t _createRender = 0;
+    uint32_t _createFeatures = 0;
+    uint32_t _createPlatformInfo = 0;
+    uint32_t _createMaterial = 0;
+    uint32_t _createViewport = 0;
+    uint32_t _createVideoTexture = 0;
+    uint32_t _render = 0;
+    uint32_t _features = 0;
+    uint32_t _platform = 0;
+    uint32_t _windowHandle = 0; // where the window's handle is, for the engine
+    uint32_t _presented = 0;    // frames the renderer presented
+    uint64_t _engineFrames = 0; // the engine's frame entry's calls
 };
 
 } // namespace reluva::nightfire

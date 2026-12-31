@@ -21,6 +21,11 @@
 #            emulator, on an instruction clock (nightfire host -clock): how
 #            many modules, their bases, why it stopped, as a short code, and
 #            the instructions run, in all and a checksum of them by module
+#   level    the same, then the first mission's first map started and 30
+#            frames run with no input (nightfire host -map -frames): the
+#            same counts, the modules the engine loaded too, the frames the
+#            renderer presented and the engine ran, and a checksum of the
+#            presented frames' pixels
 # A command that fails fails the step. The records, in
 # tests/engines/nightfire/data/gamedata/<release>/<step>.txt, hold only
 # counts and checksums. The step passes when its record is the same as the
@@ -55,13 +60,17 @@ elseif(STEP STREQUAL "archive")
     file(READ "${OUTPUT}/${STEP}/archive.txt" out)
     string(REGEX MATCH "directory: [^\n]*" directory "${out}")
     set(record "${record}${directory}\n")
-elseif(STEP STREQUAL "host")
+elseif(STEP STREQUAL "host" OR STEP STREQUAL "level")
     # A save folder of its own each time, so nothing of a run before is read.
-    set(save "${OUTPUT}/host/save")
+    set(save "${OUTPUT}/${STEP}/save")
     file(REMOVE_RECURSE "${save}")
-    run_tool(out nightfire host "${game_dir}" -save "${save}" -clock 100000 -count)
-    file(MAKE_DIRECTORY "${OUTPUT}/host")
-    file(WRITE "${OUTPUT}/host/host.txt" "${out}")
+    set(level)
+    if(STEP STREQUAL "level")
+        set(level -map m1_austria01 -frames 30)
+    endif()
+    run_tool(out nightfire host "${game_dir}" -save "${save}" -clock 100000 -count ${level})
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
+    file(WRITE "${OUTPUT}/${STEP}/${STEP}.txt" "${out}")
     string(REGEX MATCHALL "\n  0x[0-9a-f]+ " bases "${out}")
     list(LENGTH bases count)
     string(REGEX REPLACE "[\n ]" "" bases "${bases}")
@@ -76,7 +85,19 @@ elseif(STEP STREQUAL "host")
     if(count EQUAL 0 OR stop STREQUAL "" OR total STREQUAL "")
         message(FATAL_ERROR "nightfire host's output isn't as expected:\n${out}")
     endif()
-    set(record "${record}modules: ${count}, at ${bases}\nstop: ${stop}\ninstructions: ${total}, by module ${sum}\n")
+    set(record "${record}modules: ${count}, at ${bases}\nstop: ${stop}\n")
+    if(STEP STREQUAL "level")
+        string(REGEX MATCH "frames: ([0-9]+) presented, ([0-9]+) of the engine's" frames "${out}")
+        set(presented "${CMAKE_MATCH_1}")
+        set(engine_frames "${CMAKE_MATCH_2}")
+        string(REGEX MATCH "frames' checksum: ([0-9a-f]+)" pixels "${out}")
+        set(pixels "${CMAKE_MATCH_1}")
+        if(presented STREQUAL "" OR pixels STREQUAL "")
+            message(FATAL_ERROR "nightfire host's frames aren't as expected:\n${out}")
+        endif()
+        set(record "${record}frames: ${presented} presented, ${engine_frames} run, pixels ${pixels}\n")
+    endif()
+    set(record "${record}instructions: ${total}, by module ${sum}\n")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

@@ -10,8 +10,11 @@ made their counts are in
 
 They come from a retail 1.0 English install, an image of each disc and
 both discs' descriptors: the plain modules read in their disassembly, and every
-file of each kind surveyed. **Nothing of the game has been run**: no
-module, no installer, under Reluva or Windows. The notes rest on no more
+file of each kind surveyed. **Nothing of the game had been run** when
+they were written, but for [launcher.md](launcher.md), which also
+reads the demo's own launcher and says what the retail modules did in
+Reluva's emulator; no installer was run, and nothing under Windows.
+The notes rest on no more
 of `Bond.exe`, which SafeDisc wraps, than its PE headers, its icon, its
 `.rdata` and its import table, which lies in `stxt371` and is read there
 only as far as its descriptors, thunks and names; nothing else of
@@ -37,7 +40,8 @@ context.
 module's code. *Inferred*: only a string or constant was found, or it
 follows from other facts. *Confirmed*: checked on every retail file of the
 kind (every map, every PNG, and so on). *Guessed* and *published* as the
-standard has them. As nothing has run, nothing is "seen, not traced".
+standard has them. *Seen running*: in Reluva's emulator (launcher.md
+only).
 
 Names come from the modules' own exports, RTTI and strings, or are the
 notes' own words; no name or layout is taken from any SDK or other
@@ -45,6 +49,7 @@ engine's source.
 
 | File | Contents |
 |---|---|
+| [launcher.md](launcher.md) | The demo's launcher, step by step: the memory bank, the renderer opened, the window, the engine's and the GUI's host blocks, the `+` commands, the frame loop; the retail renderer where it differs; what running a map showed, the CD key gating single player |
 | [modules.md](modules.md) | The modules and who loads whom; what `Bond.exe`'s `.rdata` shows; `Sys_EngineAPI`'s entries, the engine's start and its host block; the game, client, renderer, GUI and audio interfaces; where the engine writes; versions and protection |
 | [archive.md](archive.md) | `bond/assets.007`: where the engine opens it, its layout, compression, names and lookup, and what it holds |
 | [bsp.md](bsp.md) | The BSP version 42 maps: header, lumps and records, the lightmap size rule, visibility, the entity lump, and what the maps name |

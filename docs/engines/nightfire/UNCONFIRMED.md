@@ -15,11 +15,9 @@ What Reluva does that hasn't been checked against the running original.
   key, into a 256-byte buffer (engine.dll 0x430316f7), hashes it with
   MD5 and sends the hash to the server, which may refuse it. Reluva is to
   pass it only the key the player enters, and to offer network play only
-  with one ([PLAN.md](PLAN.md#decisions)), so nothing rests on what the
-  engine does with an empty answer; that hasn't been followed from the
-  request. Settled by watching the original's network play with a key;
-  what an empty answer does, by following the request and by trying a
-  listen server and a dedicated one with no key.
+  with one ([PLAN.md](PLAN.md#decisions)). Settled by watching the
+  original's network play with a key; what a dedicated server does with
+  no key, by trying one.
 
 ## Seen running, not traced in the code
 
@@ -67,31 +65,30 @@ None yet.
   Settled by changing them in the original and seeing the display
   change.
 
-- **The launcher's order.** `Platform.dll` first, as the launcher
-  imports it; its memory bank set up before the other modules start, as
-  they allocate from it; then `RenderD3D.dll`, `GUI.dll` with
-  `GUI_api` and Init, and `engine.dll` with `Sys_EngineAPI`, the start
-  and its second stage. It comes from what the DLLs expect of their
-  caller and from the names in `Bond.exe`'s readable data, whose code
-  isn't read; Reluva follows it
+- **The launcher's order and its host blocks.** `Platform.dll` first, as
+  the launcher imports it, and its memory bank set up before the other
+  modules start; then the engine's and the GUI's tables, the renderer
+  opened, the GUI started and the engine started, the engine's and the
+  GUI's host blocks filled as the demo's launcher fills them. It comes
+  from the demo's plain `Bond.exe`, an earlier build, checked against
+  what the retail DLLs expect of their caller; the retail launcher's own
+  code isn't read. Reluva follows it
   ([systems/hosting.md](systems/hosting.md#what-the-launcher-does)).
-  Settled by a recording of the original's calls into the DLLs, or by
-  the demo's plain `Bond.exe`.
+  Settled by a recording of the original's calls into the DLLs.
 
 ## Guessed
 
 - **The memory bank's and the engine's heap's sizes.** The launcher
   gives `Platform.dll`'s memory bank a size, and the engine a heap and
-  its size, but how much is in its encrypted code; its readable data's
-  `-hunk` and `-heap` switches may set them. Reluva gives the bank 128 MiB and
-  the heap 64 MiB, half and a quarter of the 256 MB the readme
-  recommends; the start runs as far as the renderer with either
+  its size, but how much is in its encrypted code. The demo's launcher
+  gives 128 MiB and 28 MiB unless its `-hunk` and `-heap` switches say
+  otherwise ([research/launcher.md](research/launcher.md)); the retail
+  one has the same switches. Reluva gives the bank 128 MiB and the heap
+  64 MiB, half and a quarter of the 256 MB the readme recommends;
+  `m1_austria01` loads with them
   ([systems/hosting.md](systems/hosting.md#the-memory-layout)). Settled
-  by the demo's plain `Bond.exe`, or by the original's memory report,
-  `MemHunkReport.txt`, from a run on Windows.
-- **What GUI.dll's host block holds** past its first two dwords: Reluva
-  gives functions that stop the run, as nothing in it is called before
-  the engine asks for the renderer. Settled in Phase 4.
+  by the original's memory report, `MemHunkReport.txt`, from a run on
+  Windows.
 
 - **Played without the mission movies.** Reluva adds an install without
   them and says what it lacks, rather than asking for CD 2 first (Discs
@@ -106,4 +103,12 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
-None yet.
+- **What engine.dll does with no CD key** (2026-12-31, from the code
+  and by running it): it sends an empty certificate (0x430317c3), which
+  its own server refuses, turning the local player away as it would
+  anyone (0x43084390–0x43084474), so a
+  single-player game isn't joined either
+  ([systems/hosting.md](systems/hosting.md#what-the-launcher-does)).
+  The Decisions' key rule was made for network play
+  ([PLAN.md](PLAN.md#decisions)); what single player is to do without a
+  key is the maintainer's to decide.
