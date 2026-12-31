@@ -56,12 +56,14 @@ Each phase ends with something that runs, is tested and is committed.
    DirectX the default ([running.md](systems/running.md)). A quick game
    for two is saved, loaded after starting again, and played to checkmate
    by the test with the game's files, and was in the app by script.
-5. **The launcher's checklist** (next)
+5. **The launcher's checklist** (done)
    ([launcher-integration.md](../../launcher-integration.md#checklist)):
-   saves, controls, options, pausing, *Continue Game* if the program allows
-   it, and the details' compatibility. What's already there from phase 2 is
-   checked again in the launcher.
-6. **Readers and the data viewer:** the archives first (their layout is
+   the game's keys in Game Controls, for a controller too
+   ([controls.md](systems/controls.md)), Pause/Break, and the music's
+   instruments. *Continue Game* and a frame cap aren't offered, each with
+   its reason. Importing, verifying, backing up, starting and coming back
+   were tried in the launcher's window.
+6. **Readers and the data viewer** (next): the archives first (their layout is
    known and checked), then the pictures and sounds, which are ordinary
    files, then the models: meshes, faces, animations, texture changes
    and cameras, drawn and played in 3D; then the tutorials, puzzles, the
@@ -104,3 +106,5 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | The program told it's on Windows 98 | On NT it passes over its DirectX renderer |
 | December 2026 | The game's folder given twice, as C: and as the CD in A: | The program looks for its CD only on a PC with a drive A:, and an import has the CD's files |
 | December 2026 | The renderer chosen through the program's own registry values | It then needs no patch, and the program checks the choice as it always did |
+| December 2026 | The game's keys listed in Game Controls, and the program given its own key for each | They're fixed in the program, which isn't changed. *Launcher only*, as its Settings hold no keys |
+| December 2026 | An open text field known by the time its caret turned | Keys have to be themselves while a name is typed. The program says nothing outside that it's typing; reading that one number needs no change to it |

@@ -74,7 +74,9 @@ The start-up plays three (0x40bde0):
   held: from over a hundred places for the mouse (0x453810), several times a
   frame. A click shorter than a frame can be missed.
 - In places it waits for a button or a key to be let go, looking again and
-  again and showing no frame meanwhile (0x40be87, 0x40bf6b, 0x4129bf).
+  again and showing no frame meanwhile (0x40be87, 0x40bf6b, 0x4129bf);
+  after an arrow, without looking for messages either (0x4535c0).
+- What each key does is in [controls.md](controls.md).
 
 ### Its sounds
 
@@ -95,12 +97,18 @@ as a MIDI stream (`midiStreamOut`, 0x4118e6, 0x411bb2).
   its name. Glide goes to 800x600 at most.
 - **The machine** has a 3dfx card only when Glide is chosen.
 - **A thread of its own** (`Player`): the program runs on it, and the
-  engine shows its last frame. Losing focus holds the program, its clock
-  and its sound.
+  engine shows its last frame. Losing focus, or Pause/Break, holds the
+  program, its clock and its sound.
+- **The music's instruments** are Reluva's own General MIDI set, or a sound
+  font or DLS file the player chooses (*Music Instruments*).
+- **Starting from a saved game** isn't offered: all the program's command
+  line knows is `/video` (0x409cc2), and it loads a save only from its
+  own menu.
 - **Input** (`InputQueue`) is held back so that the program sees each
   change: a button or a key changes once a frame at most. Where the
   program waits without frames it changes after 100 ms, once the program
-  has looked for messages 100 times since the last frame. Looks have to be
+  has looked for messages, or asked for a key or a button, 100 times since
+  the last frame. Looks have to be
   counted as time alone doesn't tell: the program looks in the middle of
   a frame too, a few times, and at four frames a second a press was let go
   of again before it was seen.

@@ -12,6 +12,10 @@ Reluva's emulator. What the first look at the files left open is in
   and the start-up was seen to, but no story has been played
   ([game-files.md](systems/game-files.md#without-the-cd)).
 
+- **What the right button does.** One place looks at it (0x4167b7), which
+  hasn't been reached. Reluva passes the button on
+  ([controls.md](systems/controls.md#the-games-keys)).
+
 ## Seen running, not traced in the code
 
 - **Software's message boxes are black** (seen at 1024x768), where the other renderers' show
@@ -28,6 +32,8 @@ Reluva's emulator. What the first look at the files left open is in
 
 ## Guessed
 
+- **The controller's defaults and the pointer's speed.** The original takes
+  no controller, and none was there to try.
 - **The music's loudness against the effects'.** The effects are recorded
   as loud as they go and the music, through Reluva's synthesizer, is
   quieter; on the sound cards of the time it may have been otherwise.

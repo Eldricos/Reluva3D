@@ -8,7 +8,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **No CD is needed.** An import holds the CD's films beside the program
   and is the CD itself; the original won't start without its CD in the
   drive ([game-files.md](systems/game-files.md#importing-it)).
-
 - **The renderer and the screen size** are chosen in the launcher, not in
   the original's configuration dialog, and only the sizes of 4 to 3
   shape at full height are offered
@@ -30,4 +29,7 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- **Its keys can be changed,** and a controller plays it, through Game
+  Controls ([controls.md](systems/controls.md)). The original's are fixed.
+- **Pause/Break** holds the whole game, where the player turns it on.
+- **The music on a sound font** or DLS file of the player's own.

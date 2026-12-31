@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `legochess.unit.controls` | The player's input as the program's keys: as it comes, bound to others, while a name is typed, from a controller, as focus is lost; what Game Controls lists |
 | `legochess.unit.detection` | The engine is registered, doesn't take an empty folder for the game, takes the game by its files' names, and says which archives are missing |
 | `legochess.unit.import` | The game imported from a copy of the CD, from its image (names in capitals, another disc beside it), from an install and then the CD, and from an install alone; another game's `main.z` refused; what each import leaves is the game with nothing missing; *Verify Game Files* |
 | `legochess.unit.play_settings` | The launcher's settings: defaults, choices, the size Glide goes to; the registry values made of them |
@@ -35,7 +36,7 @@ RELUVA_LEGOCHESS=<the import's folder> ctest --test-dir build -L gamedata -R leg
 | Step | What it checks |
 |---|---|
 | `release` | The release recognised, and *Verify Game Files* with every film |
-| `play` | The program run, DirectX at 640x480, on a clock that repeats exactly: past the films, a new player, a game for two of three moves saved; then, started again, loaded and mated. The saves and a picture every ten seconds are compared. About 45 seconds |
+| `play` | The program run, DirectX at 640x480, on a clock that repeats exactly: past the films, a new player, a game for two of three moves saved; then, started again, loaded, the square moved by the arrows, and mated. The saves and a picture every ten seconds are compared. About 45 seconds |
 
 Its records are in `data/gamedata/english/`.
 
@@ -45,6 +46,7 @@ Its records are in `data/gamedata/english/`.
   tutorial, the stories, captures, the other sets and renderers.
 - The engine's own part in the app: the window, sound, pausing.
 - An import in the launcher's windows.
+- A real controller.
 
 ## A playthrough by hand
 
@@ -77,6 +79,8 @@ In the order a player meets it:
 - [ ] A certificate.
 - [ ] A network game.
 - [ ] Each renderer, and each screen size it offers.
+- [ ] A game by the keyboard alone, and one with a controller.
+- [ ] Pause/Break in a film, a move and a menu; quitting while paused.
 - [ ] Music, sounds and speech, and their volumes.
 
 ## Last checked
@@ -85,4 +89,5 @@ In the order a player meets it:
 |---|---|---|---|
 | December 2026 | English | Linux, `reluva-tool` | Imports from the CD's image, from a copy of the CD, and from the install and the image together: 900 files each, every one the same as the install's or the CD's. *Verify Game Files* on the import, and on a copy with a file gone, one cut short, one changed and a film cut short: each named. Not tried in the launcher's own windows |
 | December 2026 | English | Linux, `reluva` on a virtual display, by script | Started as `reluva <game>`, not from the launcher's window. DirectX at 640x480 and Software at 1024x768: a saved game loaded and mated. Glide at 640x480: the films, two skipped, a new player made, the throne room. Losing focus held the picture and the sound, and both went on after. Sound came out, effects and music, measured but not listened to. Not tried: Windows, macOS |
-| December 2026 | English | Linux, `reluva-tool legochess run` | A move answered by the computer; the game left by its own exit. Each renderer to the board |
+| December 2026 | English | Linux, `reluva-tool legochess run` | A move answered by the computer; the game left by its own exit. Each renderer to the board. Each key of [controls.md](systems/controls.md#the-games-keys), and a move made by keys alone |
+| December 2026 | English | Linux, the launcher's window on a virtual display, by script | *Import Game* from the CD's image and the install, *Verify Game Files*, a backup, the settings and Game Controls pages, the game started, left for the launcher and started again. In the game: a changed key, a name typed while its letters were bound, Pause/Break (picture held, no sound, both on after), a screenshot, a sound font's music, the question on leaving while paused, films skipped by a tap of Space. Not tried: a real controller, a window manager (so neither resizing nor full screen), Windows, macOS, listening to the sound |

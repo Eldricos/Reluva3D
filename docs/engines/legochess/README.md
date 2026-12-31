@@ -40,10 +40,14 @@ What comes next is in [PLAN.md](PLAN.md#phases).
   <destination folder>`, and `reluva-tool legochess verify <game folder>`.
 - **Skipping the films:** Space, but not for the first logo, which the
   original doesn't let go either.
-- **In the menus** only the mouse works; in a game, F1 opens the settings.
+- **Controls:** the mouse, or a controller's stick in its place; on the
+  board also the keyboard. Game Controls lists and changes them
+  ([controls.md](systems/controls.md)).
 - **Settings:** *Renderer* (DirectX, 3dfx Glide or Software) and
-  *Resolution*, in place of the original's configuration program.
-- **Saves** are the game's own, by player, in its folder in Reluva's data.
+  *Resolution*, in place of the original's configuration program; *Music
+  Instruments*, a sound font or DLS file for the music.
+- **Saves** are the game's own, by player, in its folder in Reluva's data,
+  and go into a backup. The game loads them from its own menu.
 
 ## This folder
 
@@ -53,6 +57,7 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 | [PLAN.md](PLAN.md) | The plan: its phases and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | The game's files, the CD's part in it, and how Reluva recognises, imports and verifies it |
 | [systems/running.md](systems/running.md) | What the program asks of its PC, and how Reluva runs it |
+| [systems/controls.md](systems/controls.md) | Its keys, and how Game Controls changes them |
 | [research/](research/README.md) | Working notes: [the first survey](research/first-survey.md) of the CD, an install and the program |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -65,6 +70,7 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 |---|---|
 | `legochess.cpp` | The `MetaEngine` (what the launcher asks of the game, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The releases, importing, what's missing, and verifying |
+| `controls.cpp` | The player's input as the program's own keys |
 | `play_settings.cpp` | The launcher's settings, as the program's registry holds them |
 | `host/` | The program's process, the thread it plays on, and its input |
 | `metadata/` | The game's details for the launcher |
