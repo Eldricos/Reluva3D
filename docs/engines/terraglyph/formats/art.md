@@ -227,8 +227,19 @@ viewer shows the file's. The knights' game makes its own mugs, and the
 options screen one sword for each setting. The Guest Book doesn't draw
 the file's red boxes where its names go.
 
-`ROOM_Ghost_Spot`, `ROOM_Big_Head` and `ROOM_Cheat` weren't reached,
-and are unchecked. The viewer
+`ROOM_Big_Head` is the close-up a conversation cuts to, and places
+nothing of its own: its code puts up a background for the room the
+gang are in, then the speaker's big body and mouth. The background
+depends on who's speaking: `OBJ_BIG_HEAD_BG_P16` has one picture behind
+a suspect, another behind Velma, another behind Fred and Daphne. The
+longplay has four: the jester in the hall of doors, Ewan in the
+kitchen, Brad in the second arena and the ending in the treasury, with
+the culprit's clues as pictures of their own. In Reluva, Ewan's, from
+a save in the kitchen, matches the longplay's frames at a median
+difference of 4 to 5 levels, as near as the video's compression allows
+*(confirmed)*. The viewer can't show the close-ups, having nothing in
+the file to draw. `ROOM_Ghost_Spot` and `ROOM_Cheat` weren't reached
+in Reluva, and are unchecked. The viewer
 plays the animations at ten steps a second, a rate of Reluva's own, as
 the file gives no times.
 
