@@ -281,6 +281,9 @@ private:
 
     // The 3D view.
     Camera _camera;
+    // Each thing's sector when the 3D view last drew it, by index: a hint, checked before it's used, so one gone
+    // stale with an edit costs only the search it saves.
+    std::vector<int> _thingSectors;
     bool _looking = false; // the right button held, turning the view
     Pick _pick;            // what's under the mouse
     Pick _picked;          // what was clicked

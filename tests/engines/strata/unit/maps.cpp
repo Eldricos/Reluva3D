@@ -52,6 +52,26 @@ int countTwoSided(const Level &level) {
     return int(std::count_if(level.walls.begin(), level.walls.end(), [](const Wall &w) { return w.twoSided(); }));
 }
 
+// A point's sector is the same with any hint, right, wrong, stale or out of range, as with none: the editor's 3D
+// view keeps each thing's last sector as its hint.
+void testSectorHints(const std::filesystem::path &) {
+    Kit k;
+    for (const auto &[name, level] : Demo::build(k.textures).maps) {
+        const Box b = level.bounds();
+        const int n = int(level.sectors.size());
+        int inside = 0;
+        for (float y = b.min.y - 8; y <= b.max.y + 8; y += 48)
+            for (float x = b.min.x - 8; x <= b.max.x + 8; x += 48) {
+                const int want = level.sectorAt({x, y});
+                inside += want != kNone;
+                for (int hint = -2; hint <= n + 2; ++hint)
+                    if (level.sectorAt({x, y}, hint) != want)
+                        return test::fail(name + ": a hint of " + std::to_string(hint) + " changed the sector");
+            }
+        CHECK(inside > 20);
+    }
+}
+
 // Every demo map, written and read back, is written the same again.
 void testRoundTrip(const std::filesystem::path &tmp) {
     Kit k;
@@ -2120,4 +2140,5 @@ static const reluva::test::Suite
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
                {"render arguments", [](const std::filesystem::path &tmp) { testRenderArguments(tmp); }},
                {"captions", [](const std::filesystem::path &tmp) { testCaptions(tmp); }},
+               {"sector hints", [](const std::filesystem::path &tmp) { testSectorHints(tmp); }},
            });

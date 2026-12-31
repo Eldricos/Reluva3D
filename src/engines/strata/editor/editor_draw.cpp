@@ -460,10 +460,11 @@ void Editor::draw3D() {
         _frame.create(fw, fh, 0);
 
     std::vector<SpriteInstance> sprites;
+    _thingSectors.resize(_level.things.size(), kNone);
     for (size_t i = 0; i < _level.things.size(); ++i) {
         const Thing &t = _level.things[i];
         const int def = _content.things.find(t.type);
-        const int sector = _level.sectorAt(t.pos);
+        const int sector = _thingSectors[i] = _level.sectorAt(t.pos, _thingSectors[i]);
         if (sector == kNone || !shown(t))
             continue;
         SpriteInstance s;
