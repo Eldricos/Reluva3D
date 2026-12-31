@@ -81,4 +81,10 @@ private:
     uint32_t _focus = 0;
 };
 
+/** The first control that Tab stops at in one, itself included; null for none. */
+Control *firstTabStop(Control &control);
+
+/** Whether a control, which may be null, is another or somewhere in it. */
+bool isWithin(const Control *control, const Control &outer);
+
 } // namespace reluva::tgb

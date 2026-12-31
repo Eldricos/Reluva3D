@@ -88,7 +88,7 @@ public:
     /** Whether it would take the keys. */
     virtual bool takesKeys() const;
     virtual void gotKeys() {}
-    virtual void lostKeys() {}
+    virtual void lostKeys() {} ///< To another control.
     /** What its `Accelerator` key does. */
     virtual void accelerated() {}
 
@@ -106,6 +106,8 @@ public:
 
     /** Its layer among the canvas's dialogs. */
     int layer = 0;
+    /** What in it last had the keys, by its number, if it's right on the canvas. */
+    uint32_t lastFocus = 0;
 
 protected:
     bool leavesFirst() const override { return true; }

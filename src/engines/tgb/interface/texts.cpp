@@ -314,6 +314,7 @@ public:
         constexpr size_t kLargeButton = 3;
         constexpr size_t kSmallButton = 9;
         constexpr size_t kTop = 12;
+        constexpr size_t kDimTop = 15;
         constexpr size_t kSides = 18;
         constexpr size_t kParts = 23;
         constexpr int kButtonIndent = 5;
@@ -325,31 +326,34 @@ public:
         const std::vector<Rect> &parts = looks ? looks->themeParts() : none;
         if (!picture || parts.size() < kParts)
             return;
-        const auto put = [&](size_t part, const Rect &to) {
+        const auto put = [&](const Rect &part, const Rect &to) {
             if (!to.isEmpty())
-                painter.picture(*picture, parts[part], to);
+                painter.picture(*picture, part, to);
         };
-        const Rect *const top = &parts[kTop];
+        // Dim if the keys go to something outside it.
+        const Canvas *const canvas = interface().canvas();
+        const Control *const focus = canvas ? canvas->focus() : nullptr;
+        const Rect *const top = &parts[!focus || isWithin(focus, *this) ? kTop : kDimTop];
         const Rect *const sides = &parts[kSides];
         const int bar = area.top + top[2].height();
         const int foot = area.bottom - sides[3].height();
-        put(kTop, Rect(area.left, area.top, area.left + top[0].width(), bar));
-        put(kTop + 1, Rect(area.right - top[1].width(), area.top, area.right, bar));
-        put(kTop + 2, Rect(area.left + top[0].width(), area.top, area.right - top[1].width(), bar));
+        put(top[0], Rect(area.left, area.top, area.left + top[0].width(), bar));
+        put(top[1], Rect(area.right - top[1].width(), area.top, area.right, bar));
+        put(top[2], Rect(area.left + top[0].width(), area.top, area.right - top[1].width(), bar));
         painter.fill(Rect(area.left + sides[0].width(), bar, area.right - sides[1].width(), foot), looks->fill);
-        put(kSides, Rect(area.left, bar, area.left + sides[0].width(), foot));
-        put(kSides + 1, Rect(area.right - sides[1].width(), bar, area.right, foot));
-        put(kSides + 2, Rect(area.left, foot, area.left + sides[2].width(), area.bottom));
-        put(kSides + 3, Rect(area.left + sides[2].width(), foot, area.right - sides[4].width(), area.bottom));
-        put(kSides + 4, Rect(area.right - sides[4].width(), foot, area.right, area.bottom));
+        put(sides[0], Rect(area.left, bar, area.left + sides[0].width(), foot));
+        put(sides[1], Rect(area.right - sides[1].width(), bar, area.right, foot));
+        put(sides[2], Rect(area.left, foot, area.left + sides[2].width(), area.bottom));
+        put(sides[3], Rect(area.left + sides[2].width(), foot, area.right - sides[4].width(), area.bottom));
+        put(sides[4], Rect(area.right - sides[4].width(), foot, area.right, area.bottom));
         // Its buttons aren't more than drawn: the game's windows have none.
         int left = area.left + kButtonIndent;
         for (const auto &[isThere, part] : {std::pair(_canClose, kCloseButton), std::pair(_canMinimize, kSmallButton),
                                             std::pair(_canMaximize, kLargeButton)}) {
             const Rect &button = parts[part];
             if (isThere)
-                put(part, Rect(left, area.top + kButtonIndent, left + button.width(),
-                               area.top + kButtonIndent + button.height()));
+                put(button, Rect(left, area.top + kButtonIndent, left + button.width(),
+                                 area.top + kButtonIndent + button.height()));
             left += button.width() + kButtonGap;
         }
         constexpr int kMargins = 6; // that the title keeps clear of
@@ -358,6 +362,12 @@ public:
                          area.left + looks->textOffset.x + (area.width() - kMargins - textWidth(*font, _text)) / 2,
                          area.top + looks->textOffset.y, _text, looks->fontColours[Profile::kText]);
         drawChildren(painter, at);
+    }
+
+    void mouseDown(const MouseInput &) override {
+        if (Canvas *const canvas = interface().canvas())
+            if (Control *const first = firstTabStop(*this))
+                canvas->setFocus(first);
     }
 
 private:

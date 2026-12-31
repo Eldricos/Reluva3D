@@ -26,6 +26,11 @@ void testAsProgram(const stdfs::path &tmp) {
     playAsProgram(played, "controls");
 }
 
+void testFocus(const stdfs::path &tmp) {
+    Played played(tmp);
+    playAsProgram(played, "focus");
+}
+
 void testFading(const stdfs::path &tmp) {
     Played played(tmp);
     played.add(
@@ -244,6 +249,7 @@ void testCareless(const stdfs::path &tmp) {
 static const reluva::test::Suite kSuite("tgb.unit.interface",
                                         {
                                             {"as the program", testAsProgram},
+                                            {"focus", testFocus},
                                             {"fading", testFading},
                                             {"text", testText},
                                             {"markup", [](const stdfs::path &) { testMarkup(); }},

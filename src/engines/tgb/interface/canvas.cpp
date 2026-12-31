@@ -12,13 +12,13 @@
 
 namespace reluva::tgb {
 
-namespace {
-
 bool isWithin(const Control *control, const Control &outer) {
     while (control && control != &outer)
         control = control->parent();
     return control != nullptr;
 }
+
+namespace {
 
 // The controls that Tab goes through, in order.
 void collectTabs(Control &control, std::vector<Control *> &found) {
@@ -33,6 +33,12 @@ void collectTabs(Control &control, std::vector<Control *> &found) {
 }
 
 } // namespace
+
+Control *firstTabStop(Control &control) {
+    std::vector<Control *> tabs;
+    collectTabs(control, tabs);
+    return tabs.empty() ? nullptr : tabs.front();
+}
 
 Control *Canvas::find(uint32_t id) const {
     return id ? dynamic_cast<Control *>(machine().objects().find(id)) : nullptr;
@@ -68,9 +74,10 @@ void Canvas::pushDialog(Control &control, int layer) {
             break;
         }
     _captured = 0;
-    // Whoever had the keys isn't told, and so doesn't check what's in it.
-    if (_focus == before && !isWithin(focus(), control))
-        _focus = 0;
+    // Its first control that Tab stops at gets the keys, if there's one and
+    // no script has given them to another.
+    if (Control *const first = firstTabStop(control); first && _focus == before && !isWithin(focus(), control))
+        setFocus(first);
     machine().callMethod(control, "onDialogPush", {});
     updateOver();
 }
@@ -81,6 +88,10 @@ void Canvas::popDialog(Control &control) {
     machine().callMethod(control, "onDialogPop", {});
     if (has(control))
         putAway(control);
+    // The keys go back to what had them last in what's now in front.
+    const Control *const top = members().empty() ? nullptr : child(members().size() - 1);
+    if (Control *const last = top && !focus() ? find(top->lastFocus) : nullptr; last && isWithin(last, *top))
+        setFocus(last);
     updateOver();
 }
 
@@ -201,7 +212,11 @@ void Canvas::setFocus(Control *control) {
         return;
     Control *const before = focus();
     _focus = next;
-    if (before)
+    for (size_t n = 0; control && n < members().size(); n++)
+        if (Control *const shown = child(n); shown && isWithin(control, *shown))
+            shown->lastFocus = next;
+    // Told only that another has them, and not when it goes itself.
+    if (before && control)
         before->lostKeys();
     if (Control *const now = focus())
         now->gotKeys();

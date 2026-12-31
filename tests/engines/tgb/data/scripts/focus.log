@@ -1,0 +1,28 @@
+** the second box A[] B[a] C[] D[] E[]
+** told: B
+** a dialog's first A[] B[a] C[b] D[] E[]
+** told: C
+** its second A[] B[a] C[b] D[c] E[]
+** back in the page A[] B[ad] C[b] D[c] E[]
+** told: B
+** the dialog again A[] B[ad] C[be] D[c] E[]
+** under one with nothing in it A[] B[ad] C[bef] D[c] E[]
+** gone from under it A[] B[ad] C[bef] D[c] E[]
+** the page alone A[] B[adh] C[bef] D[c] E[]
+** a button that Tab passes over A[] B[adhi] C[bef] D[c] E[]
+** told: B
+** one that it stops at A[] B[adhi] C[bef] D[c] E[]
+** without it A[] B[adhik] C[bef] D[c] E[]
+** told: B
+** a window's bar clicked A[] B[adhik] C[bef] D[c] E[l]
+** its page goes
+** a plain dialog comes and goes
+** a dialog with a box comes
+** told: A2
+** and goes
+** hidden
+** deleted
+** another has them
+** told: A4
+** none has them
+** done
