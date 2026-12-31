@@ -138,7 +138,8 @@ others' files are beside the movie, under the names in the paths.
 | `Lctx`, `Lnam`, `Lscr` | scripts ([scripts.md](scripts.md)) |
 | `VWFI` | the author's name and who last saved it |
 | `Fmap`, `FXmp` | the fonts used, and the text of Director's table for changing them between Windows and the Macintosh |
-| `Cinf`, `Sord`, `ccl ` | not needed to play, as far as is known *(inferred)* |
+| `ccl ` | the casts that a cast's film loops use ([cast-members.md](cast-members.md#film-loops)) |
+| `Cinf`, `Sord` | not needed to play, as far as is known *(inferred)* |
 
 ## In Reluva
 

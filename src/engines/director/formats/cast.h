@@ -49,6 +49,8 @@ public:
     const std::vector<Member> &members() const { return _members; }
     /** The member of a number; null if there's none. */
     const Member *find(int number) const;
+    /** The other casts its film loops take members from, as their files' paths were for its author. */
+    const std::vector<std::string> &linked() const { return _linked; }
     /** A member's chunk of a name ("BITD"), empty if it has none. */
     std::span<const uint8_t> media(const Member &member, const std::string &name) const {
         return _file.data(_file.belonging(member.chunk, name));
@@ -57,6 +59,7 @@ public:
 private:
     MovieFile _file;
     std::vector<Member> _members;
+    std::vector<std::string> _linked;
 };
 
 } // namespace reluva::director

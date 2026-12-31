@@ -4,6 +4,7 @@
 #include "engines/director/formats/movie.h"
 
 #include "common/fs.h"
+#include "common/text.h"
 #include "engines/director/formats/chunk_reader.h"
 
 #include <optional>
@@ -13,10 +14,15 @@ namespace reluva::director {
 
 namespace {
 
+/** A file's name without its folder and extension. */
+std::string stemOf(const std::string &path) {
+    const std::string name = path.substr(path.find_last_of("\\/:") + 1);
+    return name.substr(0, name.find_last_of('.'));
+}
+
 /** A linked cast's file: beside the movie, protected or not, whatever its folder was when the movie was made. */
 std::optional<std::filesystem::path> findCast(const std::filesystem::path &folder, const std::string &made) {
-    const std::string name = made.substr(made.find_last_of("\\/:") + 1);
-    const std::string stem = name.substr(0, name.find_last_of('.'));
+    const std::string stem = stemOf(made);
     for (const char *extension : {".cxt", ".cst"})
         if (std::optional<std::filesystem::path> found = fs::findFile(folder, stem + extension))
             return found;
@@ -27,6 +33,7 @@ std::optional<std::filesystem::path> findCast(const std::filesystem::path &folde
 
 Error Movie::open(const std::filesystem::path &file) {
     _casts.clear();
+    _linked.clear();
     _labels.clear();
     auto own = std::make_unique<Cast>();
     if (Error err = own->open(file))
@@ -50,7 +57,10 @@ Error Movie::open(const std::filesystem::path &file) {
         if (Error err = readLabels(chunks.data(labels), _labels))
             return err;
     _casts.push_back({"Internal", file, std::move(own)});
-    return openLinked(file);
+    if (Error err = openLinked(file))
+        return err;
+    linkCasts();
+    return Error::success();
 }
 
 Error Movie::openLinked(const std::filesystem::path &file) {
@@ -79,12 +89,28 @@ Error Movie::openLinked(const std::filesystem::path &file) {
     return Error::success();
 }
 
+void Movie::linkCasts() {
+    for (const LinkedCast &from : _casts)
+        for (const std::string &path : from.cast->linked()) {
+            const Cast *found = nullptr;
+            for (const LinkedCast &to : _casts)
+                if (text::toLower(to.file.stem().string()) == text::toLower(stemOf(path)))
+                    found = to.cast.get();
+            _linked[from.cast.get()].push_back(found);
+        }
+}
+
 Movie::Found Movie::find(MemberRef what, const Cast *own) const {
-    const Cast *cast = own;
-    if (what.cast > 0 && size_t(what.cast) <= _casts.size())
+    const Cast *cast = nullptr;
+    if (what.cast == -1) {
+        cast = own;
+    } else if (own) {
+        const auto linked = _linked.find(own);
+        if (what.cast >= 0 && linked != _linked.end() && size_t(what.cast) < linked->second.size())
+            cast = linked->second[size_t(what.cast)];
+    } else if (what.cast > 0 && size_t(what.cast) <= _casts.size()) {
         cast = _casts[size_t(what.cast) - 1].cast.get();
-    else if (what.cast != -1)
-        return {};
+    }
     const Member *member = cast ? cast->find(what.member) : nullptr;
     return member ? Found{cast, member} : Found{};
 }

@@ -159,10 +159,15 @@ pictures take: top, left, bottom, right, 2 bytes each, by their places on
 the stage.
 
 Its sprites name their cast as -1, the one the loop is in. In 26 of the
-101 it is 0 or 1 instead, and by those numbers the members in the loop's
-own cast aren't what is meant. The pictures of the sizes given are in
-`Victory.cxt`, or for some in `dFUT.cxt`. Only two of these loops, 2 and
-12 of `dCRY.cxt`, are in the main movie's score.
+101 it is 0 or 1 instead, a place in the loop's cast's own list of casts
+(0x45b7fc, 0x4132f6).
+
+That list is the chunk `ccl `: a 4-byte size of its header, 4, then a list
+of pieces, a path each, after 2 bytes that are 0. A path is a length of 1
+byte and its text. In `dCRY.cxt` 0 is `dFUT` and 1 is `Victory`; in the
+other casts that have it 0 is `Victory`. A cast is found by the name in
+its path, as those a movie links are. The movie's score and its scripts
+don't use the list.
 
 ### Scripts
 
@@ -201,12 +206,11 @@ writes one as a PNG, WAV or text file. `reluva-viewer` shows them.
   In the plain ones of 16 bits the top bit of each pixel's first byte is
   0, as it is only if the bytes are together. The samples' form is the
   one of each pair in which neighbouring samples lie closer, in every
-  sound. `director.unit.members` reads members made in code, whole and
+  sound. Every picture the 101 film loops name is there, by the list in
+  `ccl `. `director.unit.members` reads members made in code, whole and
   damaged.
 
 ## Open questions
 
-- What the original shows for the 26 film loops whose members aren't in
-  their own cast.
 - The rest of the own parts of a digital video, a transition, a bitmap,
   a film loop and a field.

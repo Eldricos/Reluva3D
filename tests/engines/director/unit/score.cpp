@@ -140,6 +140,18 @@ void testMovie(const std::filesystem::path &tmp) {
     CHECK(movie.find({-1, 1}, dice.cast).member->name == "piece");
     CHECK(!movie.find({-1, 1}).member && !movie.find({0, 1}, dice.cast).member);
 
+    // From 0 they are the casts that the loop's own links, whether the movie has them or not.
+    test::writeFile(tmp / "dCAC.cxt", director::test::makeMovieFile(
+                                          "MC95", director::test::makeCast(
+                                                      {{1, 1, "one", {}, {}}},
+                                                      {{"ccl ", director::test::makeLinks({"Elsewhere", "dice"})}})));
+    CHECK(!movie.open(tmp / "Battlegammon.dxr"));
+    const director::Movie::Found one = movie.find({4, 1});
+    CHECK(one.member && one.member->name == "one" && one.cast->linked().size() == 2);
+    CHECK(movie.find({1, 1}, one.cast).cast == movie.casts()[9].cast.get());
+    CHECK(!movie.find({0, 1}, one.cast).member && !movie.find({2, 1}, one.cast).member &&
+          movie.find({-1, 1}, one.cast).cast == one.cast);
+
     std::filesystem::remove(tmp / "Dice.cxt");
     CHECK(movie.open(tmp / "Battlegammon.dxr").message == "needs the cast Dice, which isn't there");
     test::writeFile(tmp / "Dice.cxt", {1, 2});

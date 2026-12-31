@@ -91,8 +91,30 @@ void addScore(const Score &score, Contents &out) {
         }
 }
 
-/** @param ownCast Set for a film loop: whether all its pictures are members of its own cast, named as such. */
-Error readMember(const Cast &cast, const Member &member, Contents &out, bool &ownCast) {
+/** Whether all of a film loop's pictures are there, in its own cast or in one it links from the same folder. */
+bool hasPictures(const Score &loop, const std::filesystem::path &file, const Cast &cast) {
+    std::vector<Cast> linked(cast.linked().size());
+    for (size_t i = 0; i < linked.size(); ++i) {
+        const std::string &made = cast.linked()[i];
+        const std::string name = made.substr(made.find_last_of("\\/:") + 1);
+        const auto found = fs::findFile(file.parent_path(), name.substr(0, name.find_last_of('.')) + ".cxt");
+        if (!found || linked[i].open(*found))
+            return false;
+    }
+    for (const Frame &frame : loop.frames())
+        for (const Sprite &sprite : frame.sprites) {
+            const bool isOwn = sprite.what.cast == -1;
+            const bool isLinked = sprite.what.cast >= 0 && size_t(sprite.what.cast) < linked.size();
+            const Cast *in = isOwn ? &cast : isLinked ? &linked[size_t(sprite.what.cast)] : nullptr;
+            if (!sprite.empty() && (!in || !in->find(sprite.what.member)))
+                return false;
+        }
+    return true;
+}
+
+/** @param isWhole Whether a film loop's pictures are all there. */
+Error readMember(const std::filesystem::path &file, const Cast &cast, const Member &member, Contents &out,
+                 bool &isWhole) {
     switch (member.kind) {
     case MemberKind::kBitmap: {
         Bitmap bitmap;
@@ -111,10 +133,7 @@ Error readMember(const Cast &cast, const Member &member, Contents &out, bool &ow
             return err;
         ++out.loops;
         addScore(loop, out);
-        ownCast = true;
-        for (const Frame &frame : loop.frames())
-            for (const Sprite &sprite : frame.sprites)
-                ownCast = ownCast && (sprite.empty() || (sprite.what.cast == -1 && cast.find(sprite.what.member)));
+        isWhole = hasPictures(loop, file, cast);
         break;
     }
     case MemberKind::kField: {
@@ -217,12 +236,12 @@ Reading readAll(const std::filesystem::path &file) {
         ++out.contents.members;
         out.contents.add(member.name);
         out.contents.add(member.details.data(), member.details.size());
-        bool ownCast = true;
+        bool isWhole = true;
         const std::string where = "member " + std::to_string(member.number);
-        if (Error err = readMember(cast, member, out.contents, ownCast))
+        if (Error err = readMember(file, cast, member, out.contents, isWhole))
             out.problem(where, err);
-        if (!ownCast)
-            out.missing.push_back(where + ", film loop " + member.name + ", names members outside its cast");
+        if (!isWhole)
+            out.missing.push_back(where + ", film loop " + member.name + ", names pictures that aren't there");
     }
     readScripts(cast, out);
     std::map<int, std::string> fonts;

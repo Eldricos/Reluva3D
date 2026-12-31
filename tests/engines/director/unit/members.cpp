@@ -93,6 +93,10 @@ void testDamagedCast(const std::filesystem::path &tmp) {
     // A list of what belongs to what can name chunks that are gone.
     Bytes keys = {12, 0, 12, 0, 1, 0, 0, 0, 1, 0, 0, 0, 200, 0, 0, 0, 6, 0, 0, 0, 'D', 'T', 'I', 'B'};
     CHECK(open(0, keys).empty() && cast.media(*cast.find(1), "BITD").empty());
+    const Bytes links = director::test::makeLinks({"b"});
+    chunks.emplace_back("ccl ", links);
+    CHECK(open(4, links).empty() && cast.linked().size() == 1);
+    CHECK(open(4, {0, 0}) == "has a damaged list of casts");
 }
 
 void testBitmaps() {

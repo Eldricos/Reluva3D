@@ -291,6 +291,14 @@ inline Bytes makeCastList(const std::vector<std::string> &names) {
     return joined({longs({12, int64_t(names.size()) + 1}), words({4, 0}), makePieces(pieces)});
 }
 
+/** The casts that a cast's film loops use, for its `ccl `. */
+inline Bytes makeLinks(const std::vector<std::string> &names) {
+    std::vector<Bytes> pieces;
+    for (const std::string &name : names)
+        pieces.push_back(joined({words({0}), counted("D:\\Made\\" + name + ".cst"), {0}}));
+    return joined({longs({4}), makePieces(pieces)});
+}
+
 /** A handler to put in a script, everything by the names' numbers. */
 struct MadeHandler {
     int name = 0;

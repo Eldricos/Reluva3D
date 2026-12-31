@@ -39,6 +39,22 @@ bool readMember(std::span<const uint8_t> data, Member &member) {
     return true;
 }
 
+bool readLinked(std::span<const uint8_t> data, std::vector<std::string> &out) {
+    if (data.empty())
+        return true;
+    ChunkReader reader(data);
+    const uint32_t headerSize = reader.u32();
+    std::vector<std::span<const uint8_t>> pieces;
+    if (reader.failed() || !readPieces(data, headerSize, pieces))
+        return false;
+    for (const std::span<const uint8_t> piece : pieces) {
+        if (piece.size() < 3)
+            return false;
+        out.push_back(pieceText(piece.subspan(2)));
+    }
+    return true;
+}
+
 } // namespace
 
 std::string kindName(MemberKind kind) {
@@ -63,6 +79,7 @@ std::string kindName(MemberKind kind) {
 
 Error Cast::open(const std::filesystem::path &file) {
     _members.clear();
+    _linked.clear();
     if (Error err = _file.open(file))
         return err;
     const std::span<const uint8_t> list = _file.data(_file.find("CAS*"));
@@ -84,7 +101,8 @@ Error Cast::open(const std::filesystem::path &file) {
             return Error::fail("has a damaged cast member, number " + std::to_string(number));
         _members.push_back(std::move(member));
     }
-    return Error::success();
+    return readLinked(_file.data(_file.find("ccl ")), _linked) ? Error::success()
+                                                               : Error::fail("has a damaged list of casts");
 }
 
 const Member *Cast::find(int number) const {

@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -45,16 +46,18 @@ public:
         const Cast *cast = nullptr;
         const Member *member = nullptr;
     };
-    /** @param own The cast that a film loop's -1 stands for: the loop's. */
+    /** @param own For what a film loop shows, the loop's own cast: its -1 is that, and from 0 those that cast links. */
     Found find(MemberRef what, const Cast *own = nullptr) const;
 
 private:
     Error openLinked(const std::filesystem::path &file);
+    void linkCasts();
 
     Stage _stage;
     Score _score;
     std::vector<Label> _labels;
     std::vector<LinkedCast> _casts;
+    std::map<const Cast *, std::vector<const Cast *>> _linked; // what each cast links; null for one the movie doesn't
 };
 
 } // namespace reluva::director

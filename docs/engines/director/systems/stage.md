@@ -127,5 +127,4 @@ outline for what it can't draw.
 - Whether a sound is cut off when its channel is emptied.
 - What the ink of a film loop's own sprite does to what is in it.
 - What Background Transparent clears with another background colour than
-  white. 456 sprites in film loops have colour 2, but none that can be
-  drawn: their pictures aren't in their own cast.
+  white. 456 sprites in film loops have colour 2.

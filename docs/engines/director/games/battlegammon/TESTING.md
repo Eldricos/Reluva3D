@@ -55,10 +55,9 @@ RELUVA_BATTLEGAMMON=<the game's folder> ctest --test-dir build -L gamedata -R di
 | `rules` | 32 runs of two games by our rules and by the game's own library, in the x86 emulator, compared (`reluva-tool director rules`, [rules.md](systems/rules.md#sources-and-checks)) |
 
 The records are in `tests/engines/director/data/gamedata/english/`:
-checksums and counts, nothing of the game's. The files name 27 things that
-aren't there, which the record counts: they are the game's own slips
-([score.md](../../formats/score.md#sources-and-checks),
-[cast-members.md](../../formats/cast-members.md#film-loops)).
+checksums and counts, nothing of the game's. The files name one thing that
+isn't there, which the record counts: a script of frame 36
+([movies.md](systems/movies.md#open-questions)).
 
 ### What the automated checks don't cover
 
