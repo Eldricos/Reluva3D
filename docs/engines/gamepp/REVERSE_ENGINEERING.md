@@ -6,30 +6,45 @@ extended. The facts themselves are on their pages, each with its source.
 ## Ground rules
 
 - **All of Reluva's code is new.** Nothing is taken from the game's code.
-- **The game's code, text and assets stay in the player's copy.** Nothing
-  of them is in this repository.
+- **The game's code, scripts, text and assets stay in the player's copy.**
+  Nothing of them is in this repository. The scripts keep their
+  developers' comments, which are the game's too: they may be read, and
+  aren't quoted.
 - See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for what may and may not
   be used.
 
 ## Sources
 
-<!-- Which were used, and for what: the game's files (which release), the
-executables (which, and with what tools), the original running
-(recordings, a virtual machine), published write-ups. -->
+- **The game's files:** both CDs of the US retail release, 1.0, and an
+  install made from them.
+- **The executable:** that release's `focom.exe`, for its imports, its
+  text, its class names and the commands it registers.
+- **Published write-ups:** MultimediaWiki's pages on SMUSH and VIMA, for
+  what the cut scenes and music are.
+- **Not used:** any other program's source. The original hasn't been seen
+  running.
 
 ## Methods
 
-<!-- How each source was read, and how the results were checked. -->
+- **The CDs** were read as ISO 9660 images from their raw sectors, and
+  compared with the install file by file.
+- **The archives and scripts** were worked out from their bytes, with
+  scripts that read every one to its end and stop at what doesn't fit.
+- **The commands** were listed by finding each place the program registers
+  one, with the name and help it passes.
 
 ## The tools
 
 `reluva-tool help gamepp` lists the engine's commands
 (`src/engines/gamepp/tools/`).
 
-<!-- A table: command, what it does. Research scripts that aren't part of
-Reluva go in tools/gamepp-re/, with a README. -->
+| Command | What it does |
+|---|---|
+| `reluva-tool gamepp files` | Lists every file in a game's folder, with its size |
+| `reluva-tool media-needs` | The libraries the program and its DLLs need, and what of them Reluva lacks |
+| `reluva-tool pe-info`, `pe-disasm` | What the program imports, and its instructions from an address |
 
 ## Working files not included
 
-<!-- What the notes mention but the repository leaves out (disassembly
-dumps, extracted assets), and how to make each again from your own copy. -->
+The extracted archives, and the lists of the program's text and commands.
+Each is made again from your own copy by the methods above.

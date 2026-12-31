@@ -32,9 +32,9 @@ README says this, a line pointing to them. -->
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
-| `research/` | Working notes: address maps, raw findings, notes on recordings |
+| [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
+| [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts) |
+| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [hosting.md](systems/hosting.md) (what running its own program takes) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

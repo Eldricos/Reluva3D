@@ -1,0 +1,116 @@
+# Game++: plan
+
+What was found on the way is on its own pages ([README.md](README.md#this-folder)).
+
+## Goal
+
+The US retail release (LucasArts and Ronin Entertainment, 2000), played
+from the player's own CDs or install: the 3 tutorial missions, the 21
+missions of the two campaigns with their briefings and cut scenes,
+skirmish, multiplayer between copies of Reluva, saves and options.
+
+### Two ways to play the game
+
+**A. Native.** Rebuild Game++, the engine the game was made with: its
+script machine, the commands the scripts call, and the drawing, movement
+and sound behind them.
+
+- For: the game's rules are in script files, not in the program, so they
+  are run as they are rather than worked out again. Portable, moddable,
+  with a renderer of Reluva's own.
+- Against: about 780 commands to stand in for, and those with the game's
+  feel in them (finding a path, moving units, collision, what can be seen)
+  have to be matched from `focom.exe`.
+
+**B. Hosted.** Run the retail `focom.exe` in the x86 emulator
+([docs/common/x86/](../../common/x86/README.md)), as Jedi Knight and LEGO Island are.
+
+- For: the game exactly, and sooner: nearly all it asks of Windows is
+  there already ([systems/hosting.md](systems/hosting.md)).
+- Against: nothing in it can be improved but what's at its edges (the
+  picture's size, input, sound), and it costs far more of the processor.
+
+**Recommendation: both, in that order, with A as the goal.** The hosted
+trial is small, tells early whether the copy, its CD check and its
+drawing hold any surprise, and gives the original to compare every later
+step with, command by command. Then the script machine, up to a
+[gate](#the-gate) at the front end, where A is either proven or put off
+and B, well under way by then, finished.
+
+The main [README](../../../README.md) says Reluva runs a game's own code where
+its logic is compiled into it. Here it isn't: that's the case for A.
+
+### The gate
+
+After phase 6, A goes on to missions if:
+
+- the front end and its menus run from the game's scripts and look as
+  the original's do;
+- every script reads to the last line, with no command, expression or
+  jump unexplained;
+- the commands the first tutorial mission uses are listed, each with
+  where in `focom.exe` it's to be traced.
+
+If not, B is finished instead (phases 7 to 9 with `focom.exe` hosted),
+and the readers and the viewer stay as its reference.
+
+## Phases
+
+Each ends with something that runs, committed with its tests and pages.
+
+1. **The engine's start** (next): made from the template, the release
+   recognised by `focom.exe` and its two archives, an unknown one said to
+   be so ([systems/game-files.md](systems/game-files.md)).
+2. **Import and archives:** the `.rpk` reader
+   ([formats/rpk.md](formats/rpk.md)) and a command that lists and
+   extracts; *Import Game...* from both CDs, their images or an install;
+   the cut scenes taken from disc 2, and asked for when they're missing.
+3. **The hosted trial:** `focom.exe` in the emulator, with its own
+   `mss32.dll` and `Smush.dll` in it too, as far as the first tutorial
+   mission. Then its commands' calls logged by name, to compare with.
+4. **What the files hold:** scripts listed as readable text, models and
+   animations, landscapes and height maps, fonts, text and sounds, each
+   read on every file of the release and shown in the data viewer.
+5. **Cut scenes and music**, as shared code for any LucasArts game of the
+   time: `SANM` movies (`Bl16`, VIMA) beside the SMUSH there is, `MCMP`
+   and `iMUS` music in `src/audio/`.
+6. **The script machine:** types, expressions, inheritance, threads,
+   events and messages; then the commands the front end calls, drawn
+   through `src/graphics/gfx3d.h`. It ends at [the gate](#the-gate): the
+   main menu, options and players run natively, compared with the hosted
+   game's.
+7. **A first mission:** the first tutorial (`T01M01`) from its briefing to
+   its end: landscape, units, orders, finding a path, turrets, combat,
+   what can be seen, radar, the camera and speech. This is the largest
+   phase, and is split into commits by system.
+8. **The game:** the other tutorials and both campaigns, the computer
+   player, saves, weather and effects, music that follows the action, and
+   every item of the
+   [launcher checklist](../../launcher-integration.md#checklist).
+9. **Skirmish and multiplayer:** the 31 maps, up to 4 players over UDP
+   between copies of Reluva. Each copy plays the same game in step, with
+   the program's own check that they agree, so
+   [maths](../../common/maths.md) and
+   [random numbers](../../common/random.md) have to come out the same
+   everywhere from phase 6 on.
+10. **Checked through:** both campaigns played to the end by a person
+    beside the original, and the 1.1 patch.
+
+### What could go wrong
+
+| Risk | What's done about it |
+|---|---|
+| Expressions or the order of events don't come clear from the files | The program's own reader is there to trace, and the hosted game shows the calls it makes |
+| Units move differently from the original's | Movement and path finding are traced, not invented, and checked on the hosted game's recorded positions |
+| Some 780 commands is a lot | In the order the scripts need them; those only the developers' tools used are never made |
+| There's nothing to compare the picture and the play with | The hosted game gives frames; a recording of the original on a real PC is better still |
+| The hosted trial stops on something large | It isn't on native's way: phases 4 to 6 need only the files |
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | Native as the goal, after a hosted trial, with a gate at the front end | The rules are script data; the hosted game is the reference, and the way out |
+| December 2026 | Engine id `gamepp`, shown as Game++, game id `forcecommander`, laid out for one game | The program's own name for its engine; no other game on it is known |
+| December 2026 | 1.0 first, 1.1 later | 1.0 is the copy there is; the maintainer has the patch, for when it's wanted |
+| December 2026 | No other program's source is read or copied; the scripts' text stays in the player's files | [CONTRIBUTING.md](../../../CONTRIBUTING.md); the scripts and their comments are the game's |
