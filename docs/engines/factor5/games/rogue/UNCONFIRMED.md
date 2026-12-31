@@ -11,6 +11,10 @@ running original.
   a match (`0x468f07`). A run with two controllers would confirm it.
 - **A frame of no measured time counts as 1/60 of a second** (`0x431c20`).
 
+- **When most force feedback effects play**
+  ([force-feedback.md](systems/force-feedback.md#open-questions)): only
+  the guns', the ground's and the crash's were seen to.
+
 ## Seen running, not traced in the code
 
 - **The menus don't end when their window is closed**, and flight does.

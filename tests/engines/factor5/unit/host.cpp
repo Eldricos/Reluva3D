@@ -61,14 +61,12 @@ void testDrives(const stdfs::path &tmp) {
 }
 
 // Without a card, the game's search for Glide ends with nothing, and it
-// draws through Direct3D; and there are no force feedback effects to be had.
+// draws through Direct3D.
 void testLibraries(const stdfs::path &tmp) {
     GameProcess game(tmp / "install", {}, tmp / "save");
     const uint32_t found = game.process().memory().alloc(512);
     CHECK(call(game, "KERNEL32.dll", "SearchPathA", {0, text(game, "glide2x.dll"), 0, 512, found, 0}) == 0);
     CHECK(call(game, "KERNEL32.dll", "SearchPathA", {0, text(game, "ddraw.dll"), 0, 512, found, 0}) != 0);
-    CHECK(call(game, "IFORCE2.dll", "_IFLoadProjectFile@8", {text(game, "bundle.003"), 0}) == 0);
-    CHECK(call(game, "IFORCE2.dll", "_IFCreateEffects@12", {0, 0, 0}) == 0);
 }
 
 // Why it can't be started is said.

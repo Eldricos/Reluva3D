@@ -93,9 +93,21 @@ public:
     }
 
     bool readGamepad(int index, GamepadState &pad) override {
-        if (index == 0)
+        if (index == 0) {
             pad = _script.pad();
+            pad.forceFeedback = true;
+        }
         return index == 0;
+    }
+    void setGamepadForce(const GamepadForce &force) override {
+        _strongestPush = std::max(_strongestPush, std::abs(force.constant));
+        _strongestVibration = std::max(_strongestVibration, force.vibration);
+        _forced = force != GamepadForce{};
+    }
+    // What the controller was given, and whether it's been let go.
+    void sayForces() const {
+        std::printf("force feedback: push up to %.2f, vibration up to %.2f%s\n", double(_strongestPush),
+                    double(_strongestVibration), _forced ? ", left on" : "");
     }
     void setRelativeMouse(bool on) override {
         std::printf("%.1f s: the mouse %s\n", seconds(), on ? "steers" : "is a pointer");
@@ -144,6 +156,9 @@ private:
     AudioCallback _audio;
     audio::Sound _heard;
     double _nextSaved = 0;
+    float _strongestPush = 0;
+    float _strongestVibration = 0;
+    bool _forced = false;
     bool _paused = false;
     bool _left = false;
 };
@@ -207,6 +222,7 @@ int cmdPlay(int argc, char **argv) {
     const Error err = findEngine("factor5")->create(system, target)->run();
     std::printf("%s after %.1f s, %d frames shown\n", err ? err.message.c_str() : "left", system.seconds(),
                 system.frames());
+    system.sayForces();
     if (!options.wav.empty()) {
         int peak = 0;
         for (const int16_t v : system.heard().samples)

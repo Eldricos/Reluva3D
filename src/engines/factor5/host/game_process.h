@@ -30,7 +30,7 @@ namespace reluva::factor5 {
  * (docs/engines/factor5/games/rogue/systems/hosting.md): the install as
  * drive C, what the game writes going to a save folder, and the CD's two
  * bundles on drive D. Windows and DirectX are the emulator's stand-ins;
- * there's no Glide, and the force feedback library does nothing.
+ * there's no Glide, and IFORCE2.DLL is stood in for too (addForceLibrary).
  */
 class GameProcess {
 public:
@@ -40,9 +40,10 @@ public:
      * @param cdData The folder with the CD's two bundles (findCdData).
      * @param saveFolder Where what the game writes goes, its registry's values too, read back from there first.
      * @param commandLine Its arguments after the program's name, if any.
+     * @param forces Whether the controller has force feedback (force()), whatever is connected: the game asks once.
      */
     GameProcess(const std::filesystem::path &install, const std::filesystem::path &cdData,
-                const std::filesystem::path &saveFolder, const std::string &commandLine = {});
+                const std::filesystem::path &saveFolder, const std::string &commandLine = {}, bool forces = false);
 
     /** Loads the program from the install; fails without its CD's bundles. */
     Error load();
@@ -76,6 +77,12 @@ public:
     void setController(GamepadState pad);
 
     /**
+     * The forces the game has its controller give now. Any thread may call it.
+     * @param wheel Whether it's a wheel, which gives only what's along X; a pad's rumble has it all.
+     */
+    GamepadForce force(bool wheel);
+
+    /**
      * Where the game's own pointer is on its screen, while one of its menus
      * has it. Nothing in flight, where the mouse steers instead; as it
      * starts, before the menus; and where pointerKnown() is false.
@@ -106,6 +113,7 @@ private:
 
     std::filesystem::path _install;
     std::filesystem::path _cdData;
+    bool _forces;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;

@@ -54,7 +54,7 @@ the pilot's file, `PlayerProfiles\Player_NN.sav` (`0x4da20b`):
 | 0x2ae, 0x2f2, 0x336 | Three keys for each command, DirectInput's codes |
 | 0x37a | The controller's axes: 1 to 7 are X, Y, Z, the three turns and the hat |
 | 0x384 | The mouse's axes, alike |
-| 0x3ac | Six settings of the controller's: the first turns it on, the last is force feedback |
+| 0x3ac | Six settings of the controller's: the first turns it on, the last is [force feedback](force-feedback.md) |
 | 0x3b8 | Six settings of the mouse's: the first turns it on, the fifth is its sensitivity |
 
 In memory the five lists of commands follow each other from `0x706ca0`,

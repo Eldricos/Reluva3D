@@ -9,6 +9,7 @@
 #include "emulation/x86/format.h"
 #include "emulation/x86/registry_file.h"
 #include "engines/factor5/detection.h"
+#include "engines/factor5/host/force_library.h"
 #include "engines/factor5/host/widescreen.h"
 
 #include <algorithm>
@@ -30,6 +31,10 @@ constexpr const char *kCdLabel = "ROGUE_1_000";
 // What the installer writes, and the program reads (0x4d9f40).
 constexpr const char *kRegistryKey =
     "HKEY_LOCAL_MACHINE\\Software\\LucasArts Entertainment Company LLC\\Rogue Squadron\\v1.0";
+
+// The program's own switch (0x46c0f2) for not limiting how far the ship is
+// steered while an effect shoves the stick (0x4de6de): a rumble shoves none.
+constexpr const char *kStickNotHeld = " -i";
 
 // The program's log, printf's way (format, ...), release 1.3's, and its
 // first instructions: mov ecx, [esp+4]; lea eax, [esp+8].
@@ -66,26 +71,16 @@ constexpr uint32_t kKeysOn = 0x5f7fd0;
 constexpr uint32_t kCommandGiven = 0x46835e;
 constexpr std::array<uint8_t, 8> kCommandGivenStart = {0x66, 0x8b, 0x14, 0x4d, 0xa0, 0x6c, 0x70, 0x00};
 
-// The force feedback library of Immersion's the game comes with, by its
-// four functions the program imports: no project is loaded, no effects made.
-void addForceFeedback(x86::Win32Process &process) {
-    constexpr std::array<std::pair<const char *, int>, 4> kFunctions = {{{"_IFLoadProjectFile@8", 2},
-                                                                         {"_IFCreateEffects@12", 3},
-                                                                         {"_IFReleaseEffects@8", 2},
-                                                                         {"_IFReleaseProject@4", 1}}};
-    for (const auto &[name, args] : kFunctions)
-        process.provideStdcall("IFORCE2.dll", name, args, [](x86::Cpu &) { return 0u; });
-}
-
 } // namespace
 
 GameProcess::GameProcess(const std::filesystem::path &install, const std::filesystem::path &cdData,
-                         const std::filesystem::path &saveFolder, const std::string &commandLine)
-    : _install(install), _cdData(cdData), _cpu(std::make_unique<x86::Cpu>(kMemory)) {
+                         const std::filesystem::path &saveFolder, const std::string &commandLine, bool forces)
+    : _install(install), _cdData(cdData), _forces(forces), _cpu(std::make_unique<x86::Cpu>(kMemory)) {
     _process = std::make_unique<x86::Win32Process>(*_cpu, kRogueProgram, true, true);
     x86::Win32Process &p = *_process;
     p.setProgram(kRogueProgram, "C:\\");
-    p.setCommandLine("\"C:\\" + std::string(kRogueProgram) + "\"" + (commandLine.empty() ? "" : " ") + commandLine);
+    p.setCommandLine("\"C:\\" + std::string(kRogueProgram) + "\"" + (forces ? kStickNotHeld : "") +
+                     (commandLine.empty() ? "" : " ") + commandLine);
     // The program saves here, but doesn't make the folders: its installer does.
     std::error_code ec;
     std::filesystem::create_directories(saveFolder / "PlayerProfiles" / "Backup", ec);
@@ -127,16 +122,21 @@ GameProcess::GameProcess(const std::filesystem::path &install, const std::filesy
     // loop of its particles' (0x473a87).
     p.timeStampFromClock();
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
-    addForceFeedback(p);
+    addForceLibrary(p);
     setController({});
 }
 
 void GameProcess::setController(GamepadState pad) {
     pad.name = "Reluva Controller";
+    pad.forceFeedback = _forces;
     // The game speeds up as its axis for that falls, and a hosted game's Z
     // is the right trigger less the left.
     std::swap(pad.axes[4], pad.axes[5]);
     directInput().setGamepad(0, &pad);
+}
+
+GamepadForce GameProcess::force(bool wheel) {
+    return directInput().gamepadForce(0, !wheel);
 }
 
 Error GameProcess::load() {

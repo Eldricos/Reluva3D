@@ -20,6 +20,8 @@ extended. The facts themselves are on their pages, each with its source.
   where a run stopped or a setting was read, and the program run in
   Reluva's x86 emulator. It's neither packed nor encrypted, and is loaded
   at `0x400000`.
+- **`IFORCE2.DLL`**, Immersion's library as the game comes with it: its
+  code, for what it makes of `BUNDLE.003`.
 - **The game's readme** on the CD: its version, controls and requirements.
 - **What versions there were:** search results' summaries of news and
   download pages. Nothing here rests on them but the list of releases.

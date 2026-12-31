@@ -38,6 +38,8 @@ Player::Player(std::filesystem::path install, std::filesystem::path cdData, std:
         _commandLine = commandLine->second;
     if (const auto rate = settings.find("framerate"); rate != settings.end())
         _flightRate = flightRate(rate->second);
+    if (const auto forces = settings.find("forcefeedback"); forces != settings.end())
+        _forces = forces->second != "off";
     _controls.configure(settings);
 }
 
@@ -93,6 +95,11 @@ void Player::controller(const GamepadState &pad) {
     _pad = pad;
 }
 
+GamepadForce Player::force() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _game ? _game->force(_pad.wheel) : GamepadForce{};
+}
+
 bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height,
                    std::shared_ptr<const x86::DirectX::Scene> &scene) {
     std::lock_guard<std::mutex> lock(_mutex);
@@ -134,7 +141,7 @@ void Player::write(const std::string &text) {
 }
 
 void Player::work() {
-    GameProcess game(_install, _cdData, _saveFolder, _commandLine);
+    GameProcess game(_install, _cdData, _saveFolder, _commandLine, _forces);
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) { write(text); };
     process.messageBox = [this](const std::string &caption, const std::string &text) { write(caption + ": " + text); };

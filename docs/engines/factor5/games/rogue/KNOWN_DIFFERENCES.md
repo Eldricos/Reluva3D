@@ -6,6 +6,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## By choice
 
 - **No CD to change:** an import holds the CD's files the game reads.
+- **Force feedback without a direction:** a pad's rumble has the strength
+  of the game's pushes, not where they come from. And the game doesn't
+  hold the stick while it shoves it, since it doesn't
+  ([force-feedback.md](systems/force-feedback.md#in-reluva)).
 - **No Glide:** the program finds no 3dfx card, and draws through Direct3D
   ([PLAN.md](PLAN.md#decisions)).
 
@@ -21,8 +25,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **No force feedback:** the library for it answers, and does nothing
-  ([systems/hosting.md](systems/hosting.md)).
+- Nothing known.
 
 ## Additions outside the game
 

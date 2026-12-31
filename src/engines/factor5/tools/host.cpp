@@ -77,13 +77,14 @@ struct Options {
     double framesEvery = 0;
     bool listFiles = false;
     bool log = false;
+    bool forces = false;
 };
 
 bool parseOptions(int argc, char **argv, Options &out) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: reluva-tool factor5 host <install> [-seconds N] [-args \"...\"] [-cd folder] [-files] "
-                     "[-log] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder] "
+                     "[-log] [-forces] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder] "
                      "[-wide 16:9] [-gpu folder | -gpuplay folder] [-scale N] [-samples N]\n");
         return false;
     }
@@ -94,6 +95,8 @@ bool parseOptions(int argc, char **argv, Options &out) {
             out.listFiles = true;
         } else if (a == "-log") {
             out.log = true;
+        } else if (a == "-forces") {
+            out.forces = true;
         } else if (i + 1 >= argc) {
             std::fprintf(stderr, "%s: not known, or without its value\n", a.c_str());
             return false;
@@ -144,7 +147,7 @@ int cmdHost(int argc, char **argv) {
     }
 
     const auto cdData = factor5::findCdData(options.install, {{"cdpath", options.cd}});
-    factor5::GameProcess game(options.install, cdData, options.writable, options.args);
+    factor5::GameProcess game(options.install, cdData, options.writable, options.args, options.forces);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     process.output = [](const std::string &text) { std::printf("debug output: %s\n", text.c_str()); };
@@ -183,10 +186,18 @@ int cmdHost(int argc, char **argv) {
     if (record)
         mixer.playOutput(game.directSound().output(), reluva::audio::SoundType::kEffects);
     bool timeUp = false;
+    // With -forces, what the controller would be given, each time it changes.
+    reluva::GamepadForce force;
     const auto tick = [&](x86::Cpu &c) {
         std::lock_guard<std::mutex> lock(mutex);
         const double now = elapsed();
         play(game, script, now);
+        if (const reluva::GamepadForce given = options.forces ? game.force(false) : force; given != force) {
+            force = given;
+            std::printf("%.2f s: force: push %.2f, spring %.2f, vibration %.2f at %u ms%s\n", now,
+                        double(force.constant), double(force.spring), double(force.vibration), force.vibrationPeriodMs,
+                        force.vibrationSquare ? ", square" : "");
+        }
         const size_t had = recorded.samples.size();
         if (const size_t due = size_t(now * kWavRate) * 2; record && due > had) {
             recorded.samples.resize(due);
@@ -269,7 +280,7 @@ const Commands kCommands(
     "factor5",
     {
         {"host",
-         "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-keys \"s:key,...\"] "
+         "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-forces] [-keys \"s:key,...\"] "
          "[-frames N folder] [-wav file] [-write folder] [-wide 16:9] [-gpu folder | -gpuplay folder] [-scale N] [-samples N]",
          "run Rogue Squadron 3D's program in the x86 emulator: how far it gets", cmdHost},
     });

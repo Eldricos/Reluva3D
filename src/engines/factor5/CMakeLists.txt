@@ -12,6 +12,7 @@ reluva_add_engine(factor5
         formats/bitmap.cpp
         formats/bundle.cpp
         formats/data_archive.cpp
+        formats/force_effects.cpp
         formats/landscape.cpp
         formats/level.cpp
         formats/materials.cpp
@@ -25,6 +26,7 @@ reluva_add_engine(factor5
         formats/sound.cpp
         formats/text.cpp
         host/flight_controls.cpp
+        host/force_library.cpp
         host/game_process.cpp
         host/menu_pointer.cpp
         host/player.cpp
@@ -64,6 +66,7 @@ reluva_add_engine_tests(factor5
         ${tests}/unit/archives.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/forces.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
@@ -72,7 +75,7 @@ reluva_add_engine_tests(factor5
         ${tests}/unit/widescreen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.controls unit.detection unit.formats unit.host unit.import unit.picture unit.player unit.widescreen
+        unit.archives unit.controls unit.detection unit.forces unit.formats unit.host unit.import unit.picture unit.player unit.widescreen
         engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,

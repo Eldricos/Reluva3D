@@ -42,7 +42,7 @@ is missing. What no game before it had needed:
 | `DirectSoundEnumerateA`, by its number, 2 | `0x5bb090` | The one card |
 | `SetConsoleMode`, `ReadConsoleInputA` | `0x5a43e2`, `0x5a43f8` | There's no console. The C runtime's, for a key typed in one; not seen called |
 | `GetWindowWord`, `SetWindowWord`, `DefMDIChildProcA`, `SetScrollPos`, `SetScrollInfo`, `ShowScrollBar` | `0x589e90` to `0x58a4a3` | As for any window. They're for windows of text for the game's makers *(from the code)*; not seen called |
-| `IFORCE2.DLL`'s `_IFLoadProjectFile@8`, `_IFCreateEffects@12`, `_IFReleaseEffects@8`, `_IFReleaseProject@4` | The force feedback of `BUNDLE.003` | 0: no effects |
+| `IFORCE2.DLL`'s `_IFLoadProjectFile@8`, `_IFCreateEffects@12`, `_IFReleaseEffects@8`, `_IFReleaseProject@4` | The force feedback of `BUNDLE.003` | Its effects, on DirectInput's device ([force-feedback.md](force-feedback.md)) |
 
 ### Its log
 
@@ -76,7 +76,8 @@ heed).
 - **`reluva-tool factor5 host`** runs the program for some seconds without
   a window, with keys, clicks, the mouse and a controller at set times. It
   keeps pictures (`-frames`), the sound (`-wav`), the log (`-log`) and the
-  files opened (`-files`), flies wide (`-wide`) and draws on the graphics
+  files opened (`-files`), says what force feedback a pad would be given
+  (`-forces`), flies wide (`-wide`) and draws on the graphics
   card (`-gpu`, `-gpuplay`). Run by itself it lists the rest.
 - **`reluva-tool factor5 play`** does the same with the whole engine, as
   the launcher starts it, and can pause it (`-pause`) and give it a setting

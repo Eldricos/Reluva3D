@@ -7,6 +7,7 @@
 | `factor5.unit.archives` | The two containers read, and refused when damaged; each file's kind told by its name |
 | `factor5.unit.controls` | The controls set in the launcher, worked by a made-up pilot's keys, buttons and axes, in flight alone |
 | `factor5.unit.detection` | An install recognised and verified, data files cut short found, and the CD's files found in an install, beside it and by its setting |
+| `factor5.unit.forces` | The force feedback effects' file, and the library that makes them on DirectInput's device |
 | `factor5.unit.formats` | Each format's reader, on files built in the test, whole, cut short and damaged |
 | `factor5.unit.host` | The machine the program runs on: its drives, the CD's label, the save folder, the registry kept, the libraries that answer it, and what's said when it can't be started |
 | `factor5.unit.import` | Imported from a copy of the CD, from its image, from the folder it's in, and from an install; what's made compared file by file |
@@ -55,6 +56,10 @@ Nobody has done this yet:
    at the sides, and craft that appear late there.
 10. Fly the first mission at 30 frames a second and at 144 (or your
     screen's most), and check that the ship and the enemies are as fast.
+11. With a pad that rumbles and a new pilot, fire the guns, touch the
+    ground, let an enemy hit you and crash: each should be felt, and end.
+    Pause in the middle of one. Try the secondary weapon, the tow cable
+    and a wheel if you have one.
 
 ## Last checked
 
@@ -67,3 +72,4 @@ Nobody has done this yet:
 | December 2026 | English 1.3 | Linux, no sound | `reluva-tool factor5 formats`: 940 files read, none failed, 71 of kinds not read; the data viewer's pages looked at as pictures, and the speech compared with libsndfile's ([speech.md](formats/speech.md#sources-and-checks)) |
 | December 2026 | English 1.3 | Linux, no sound or window | `reluva-tool factor5 play`: every view, the turns and the climb in the first mission; controls set in the launcher ([controls.md](systems/controls.md#sources-and-checks)); the mission aborted, and gone back from its score to the choice of level |
 | December 2026 | English 1.3 | Linux, in a window on a virtual display, no graphics card (llvmpipe) | `reluva`, into the first mission and its menu: on the graphics card at 2x with 4x anti-aliasing, 16:9 and 120 frames a second; at 1x, 21:9 and 60; in software, 16:10 and 30. `reluva-tool factor5 host`: software's drawing and the card's compared, the larger modes wide, and one flight at six frame rates ([widescreen.md](systems/widescreen.md)) |
+| December 2026 | English 1.3 | Linux, no window or controller | `reluva-tool factor5 host -forces` and `factor5 play`: a new pilot with force feedback on, and what the guns, the ground and a crash give ([force-feedback.md](systems/force-feedback.md#sources-and-checks)) |

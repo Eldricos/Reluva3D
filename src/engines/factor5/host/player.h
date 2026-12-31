@@ -46,7 +46,8 @@ public:
      * What the game writes (its pilots and settings) goes to `saveFolder`;
      * its sound card plays through `mixer`, if there's one, which must
      * outlive the player.
-     * @param settings The game's: its `commandline`, its `framerate` in flight, and the controls set in the launcher.
+     * @param settings The game's: its `commandline`, its `framerate` in flight, its `forcefeedback`, and the controls set
+     * in the launcher.
      */
     Player(std::filesystem::path install, std::filesystem::path cdData, std::filesystem::path saveFolder,
            audio::Mixer *mixer, const std::map<std::string, std::string> &settings);
@@ -73,6 +74,8 @@ public:
     void input(const Event &event);
     /** The player's controller now, at rest if there's none; the game always has one connected. */
     void controller(const GamepadState &pad);
+    /** The forces the game has the player's controller give now; none once it has ended. */
+    GamepadForce force();
     /**
      * The newest frame shown, as 0xAARRGGBB, and the 3D to draw under it
      * where its alpha is less than 255 (keepScenes); null if it has none.
@@ -111,6 +114,7 @@ private:
     bool _keepScenes = false;
     int _wideWidth = 0;
     int _flightRate = 60; // frames a second
+    bool _forces = true;
     audio::Mixer *_mixer;
     std::thread _thread;
     std::mutex _mutex;            // guards what follows, up to the game thread's own

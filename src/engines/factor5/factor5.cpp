@@ -48,6 +48,7 @@ public:
             System &sys;
             ~WindowPolicy() {
                 sys.setPauseHandshake({});
+                sys.setGamepadForce({});
                 sys.setRelativeMouse(false);
                 sys.setMouseCursorVisible(true);
                 sys.setMouseConfinementAllowed(true);
@@ -109,6 +110,7 @@ private:
             if (!focused || !_sys.readGamepad(0, pad))
                 pad = {};
             player.controller(pad);
+            passForce(pad.forceFeedback ? player.force() : GamepadForce{});
             if (Error e = show(player, picture))
                 return e;
             if (const std::string out = player.takeOutput(); !out.empty())
@@ -119,6 +121,19 @@ private:
             // The window's events are looked at between the game's frames.
             player.waitForFrame(std::chrono::milliseconds(5));
         }
+    }
+
+    // Gives the controller the game's force: at once when it changes, and
+    // now and then while it lasts, since the window drops it when it's paused
+    // or the controller is changed.
+    void passForce(const GamepadForce &force) {
+        constexpr uint64_t kAgainMs = 250;
+        const uint64_t now = _sys.getMillis();
+        if (force == _force && (force == GamepadForce{} || now - _forceSentMs < kAgainMs))
+            return;
+        _sys.setGamepadForce(force);
+        _force = force;
+        _forceSentMs = now;
     }
 
     Error show(Player &player, Picture &picture) {
@@ -141,6 +156,8 @@ private:
     System &_sys;
     GameTarget _target;
     std::vector<uint32_t> _pixels;
+    GamepadForce _force; // the controller's, as last given
+    uint64_t _forceSentMs = 0;
 };
 
 /** The engine as the launcher sees it. */
@@ -227,7 +244,13 @@ public:
         rate.tooltip = "How many frames a second flight is shown at, at most; the menus keep to 60. A display slower "
                        "than the rate shows no more than its own.";
         rate.choices = {{"60", "60"}, {"30", "30"}, {"120", "120"}, {"144", "144"}};
-        return {drawing, size, smoothing, widescreen, rate};
+        GameOption forces;
+        forces.key = "forcefeedback";
+        forces.label = "Force Feedback";
+        forces.tooltip = "The game's force feedback, as a pad's rumble or a wheel's motor. It's for pilots who have "
+                         "it on in the game's own Controls menu, as new ones do.";
+        forces.choices = {{"on", "On"}, {"off", "Off"}};
+        return {drawing, size, smoothing, widescreen, rate, forces};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

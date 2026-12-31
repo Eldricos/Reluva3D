@@ -15,7 +15,8 @@ have one each of two of them, and the index of the other's:
 | `ROGUE/DATA/BUNDLE.000`, on the CD | 42 | No: the index of the install's `BUNDLE.000` |
 | `ROGUE/DATA/BUNDLE.001`, on the CD | 124 | Yes: 106 pictures, 13 screens' layouts and 5 scripts *(inferred)* |
 
-`BUNDLE.003` isn't one: it holds the force feedback effects.
+`BUNDLE.003` isn't one: it holds the
+[force feedback effects](force-effects.md).
 
 ## Layout
 

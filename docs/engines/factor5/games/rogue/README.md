@@ -43,7 +43,7 @@ front end's pictures.
 |---|---|
 | `DATA/OUT/DATA.HDR`, `DATA.DAT` | The game's data: models, levels, sound, music, speech. [data-dat.md](formats/data-dat.md) |
 | `BUNDLE.000` to `BUNDLE.002`, `DATA/BUNDLE.*` | The front end's files: pictures, scripts, fonts, sounds, movies. [bundle.md](formats/bundle.md) |
-| `BUNDLE.003` | Force feedback effects, starting `ifpr`. Not a bundle |
+| `BUNDLE.003` | Force feedback effects. Not a bundle: [force-effects.md](formats/force-effects.md) |
 | `PlayerProfiles/` | The players' saves and the high scores, as the game writes them |
 
 The front end's movies (`.SNM`) are
@@ -85,6 +85,11 @@ half of the sound library and the front end's scripts
   card, larger and smoothed, fly it in widescreen, and set flight's frame
   rate ([widescreen.md](systems/widescreen.md)). The game's own *settings*
   have the size it flies at, 640 by 480 to begin with.
+- **Force feedback:** the game's own, as a pad's rumble or a wheel's
+  motor, for a pilot who has it on in the game's *Controls* menu. New ones
+  do; one made before Reluva had it doesn't. *Force Feedback* in the
+  launcher's options turns it off
+  ([force-feedback.md](systems/force-feedback.md)).
 - **To look at its files:** `reluva-viewer` with the game's name or its
   folder. Left and Right go through what a page has:
 
@@ -113,8 +118,10 @@ half of the sound library and the front end's scripts
 | | 3D: [hob.md](formats/hob.md), [hmt.md](formats/hmt.md), [motion.md](formats/motion.md), [landscape.md](formats/landscape.md) |
 | | Sound: [snd.md](formats/snd.md), [sng.md](formats/sng.md), [speech.md](formats/speech.md) |
 | | Missions: [dat.md](formats/dat.md), [gvm.md](formats/gvm.md), [dem.md](formats/dem.md) |
+| | Force feedback: [force-effects.md](formats/force-effects.md) |
 | | [other-files.md](formats/other-files.md): what isn't read, and why |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [systems/controls.md](systems/controls.md) | The keyboard, the mouse and the controller, and what a new pilot gets |
+| [systems/force-feedback.md](systems/force-feedback.md) | When the game shoves the stick, and what a pad gets of it |
 | [systems/widescreen.md](systems/widescreen.md) | Its modes, what depends on 4:3, and flight by the frame |
 | [research/](research/README.md) | Working notes: the first survey |

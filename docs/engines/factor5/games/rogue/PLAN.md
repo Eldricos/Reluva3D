@@ -145,9 +145,10 @@ and red and blue are swapped in the menus.
    mission with each. Glide's faults, only if someone wants it.
    *Done when* the card's drawing matches software's at 640 by 480, and
    each option has been flown.
-7. **Force feedback:** a stand-in for `IFORCE2.DLL` that plays
+7. **Force feedback** (built, to be felt by a person): a stand-in for `IFORCE2.DLL` that plays
    `BUNDLE.003`'s effects as a controller's rumble, as Need for Speed's
-   are.
+   are ([force-feedback.md](systems/force-feedback.md)). Scripted runs had
+   the guns, the ground and a crash play.
    *Done when* a person has felt a hit and the guns.
 8. **A full playthrough** by a person, every mission and the bonus ones,
    against the original or a recording of it.
