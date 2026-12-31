@@ -1,0 +1,63 @@
+# The Haunting of Majesty Manor: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- **The source of Torque Game Builder and the Torque Game Engine isn't
+  read,** nor anything made from it: it was sold under a licence, and the
+  copies online have none.
+- **Nothing is taken from what's remembered of it.** Torque's source has
+  been passed around for years, and an AI tool may have seen it. Each fact
+  needs a source of its own before its code is written: an address in the
+  program, a file, or a script of ours run in the original. Names for the
+  program's parts are our own, but for those the game's files hold.
+- See [CONTRIBUTING.md](../../../../../CONTRIBUTING.md) for what may and may
+  not be used.
+
+## Sources
+
+- **The game's files:** the CD's image, and a folder the game was
+  installed to ([setup.md](formats/setup.md)).
+- **`GHOST Hunters.exe`,** 3,207,168 bytes, disassembled. It's loaded at
+  0x400000; addresses in the docs are there.
+- **The original running,** under Wine 9 on Linux with no graphics card
+  and no sound.
+- **Published standards:** AES and SHA-256 (NIST), PNG and zlib, and the
+  *Vorbis I specification* (Xiph.Org).
+- **7-Zip, FFmpeg and Wine,** run as programs. Their source wasn't read.
+
+## Methods
+
+- **The files** were compared with each other, and a layout kept only once
+  a script of ours read every file of its kind to the last byte.
+- **The interpreter** was found by its table of 80 operations (0x427de1),
+  and each operation read from its own code.
+- **The original was asked.** Its top `main.cs` is text: in a copy of the
+  game's folder, a `main.cs` of our own runs any script and logs its
+  answers in `console.log`. What the code was read to do was tried this
+  way. It also logs its own classes and functions, with their arguments
+  (181 classes).
+- **A room was drawn** by a script of ours from the game's scripts and
+  pictures, and compared with a screenshot of the original
+  ([rooms.md](systems/rooms.md#sources-and-checks)).
+
+## The tools
+
+`reluva-tool help tgb` lists the engine's commands
+(`src/engines/tgb/tools/`).
+
+| Command | What it does |
+|---|---|
+| `reluva-tool tgb files <folder>` | lists every file, with its size |
+
+## Working files not included
+
+- **The disassembly** of `GHOST Hunters.exe`: any disassembler makes it.
+- **The installer's files:** 7-Zip unpacks `setup.exe`.
+- **The research scripts** that read the files. Reluva's own readers will
+  take their place ([PLAN.md](PLAN.md#phases)).

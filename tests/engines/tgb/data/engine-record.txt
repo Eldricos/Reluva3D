@@ -1,0 +1,3 @@
+# The record of tgb.engine (tests/engines/tgb/engine.cpp).
+# Written by `reluva-tests tgb.engine --update`; review its diff before committing.
+detect.games: 0

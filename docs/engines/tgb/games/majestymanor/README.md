@@ -1,0 +1,45 @@
+# G.H.O.S.T. Hunters: The Haunting of Majesty Manor
+
+A game of finding hidden objects by Aisle 5 Games, published by eGames in
+2007 on one CD for Windows. The player searches a haunted house's rooms
+against the clock over 15 days, clearing its suspects one by one. Game id
+`majestymanor`, for [the Torque Game Builder engine](../../README.md).
+
+## Releases
+
+| Release | Recognised by | State |
+|---|---|---|
+| English, Windows, one CD (eGames) | Not yet | Its files are worked out in part |
+
+Its files are listed in
+[setup.md](formats/setup.md#the-releases-files).
+
+## Where it stands
+
+Reluva doesn't recognise or run it yet. What's known of its files and how
+it works is in the pages here, and what comes next in [PLAN.md](PLAN.md).
+
+## Using it
+
+Nothing to use yet.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The game's releases, where it stands |
+| [formats/](formats/) | The game's own files, a page each: [the CD](formats/setup.md), [scripts](formats/dso.md), [pictures](formats/xpng.md), [fonts](formats/uft.md), [the particle effect](formats/eff.md), [saves](formats/xav.md) |
+| [systems/](systems/) | How it plays: [starting, pausing and its files](systems/startup.md), [scripts](systems/scripts.md), [rooms](systems/rooms.md), [sound](systems/sound.md) |
+| [PLAN.md](PLAN.md) | The plan, its risks and decisions |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
+
+## Terms
+
+The engine's words are in [its README](../../README.md#terms).
+
+- **Clutter:** the things in a room that can be on the player's list.
+- **Orbs:** the drifting lights, the game's only particle effect.
+- **Set:** the rooms of one of the game's days.
