@@ -21,7 +21,7 @@ uint32_t u32(const uint8_t *p) {
 // A u32: where the table is. The strings, zero-terminated. The table: a u32
 // (not known), a u16 count, then per entry a u32 offset and a u32 length
 // (counting the zero).
-Error Lexicon::load(const std::vector<uint8_t> &data) {
+Error Lexicon::load(const std::vector<uint8_t> &data, text::CodePage codePage) {
     _entries.clear();
     if (data.size() < 4)
         return Error::fail("too small");
@@ -39,7 +39,7 @@ Error Lexicon::load(const std::vector<uint8_t> &data) {
         if (off > data.size() || len > data.size() - off)
             return Error::fail("entry " + std::to_string(i) + " is past the end");
         const char *s = reinterpret_cast<const char *>(data.data() + off);
-        _entries.push_back(text::windows1252ToUtf8(std::string_view(s, strnlen(s, len))));
+        _entries.push_back(text::codePageToUtf8(std::string_view(s, strnlen(s, len)), codePage));
     }
     return Error::success();
 }

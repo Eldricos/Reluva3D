@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/text.h"
 #include "common/types.h"
 
 #include <cstddef>
@@ -19,8 +20,13 @@ namespace reluva::botf {
 /** lexicon.dic's entries, by number. */
 class Lexicon {
 public:
-    /** Reads lexicon.dic, replacing the entries; fails if the table or an entry is past the end. */
-    Error load(const std::vector<uint8_t> &data);
+    /**
+     * Reads lexicon.dic, replacing the entries; fails if the table or an
+     * entry is past the end.
+     * @param codePage Of its bytes: the game's are Windows-1252, a
+     *     translation's in its language's (translateFiles).
+     */
+    Error load(const std::vector<uint8_t> &data, text::CodePage codePage = text::CodePage::kWindows1252);
     /** How many entries there are. */
     size_t size() const { return _entries.size(); }
     /** The entry as UTF-8, or empty past the end. */

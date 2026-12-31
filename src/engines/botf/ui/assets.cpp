@@ -57,8 +57,12 @@ const image::Image *Assets::dimmed(const std::string &name, int percent) {
 }
 
 const Font *Assets::font(const std::string &name) {
-    return cached(_archive, name, _fonts, _failed,
-                  [](const std::vector<uint8_t> &data, Font &f) { return f.load(data); });
+    return cached(_archive, name, _fonts, _failed, [this](const std::vector<uint8_t> &data, Font &f) {
+        Error e = f.load(data);
+        if (!e && _lettering)
+            _lettering(f);
+        return e;
+    });
 }
 
 const MenuFile *Assets::menu(const std::string &name) {

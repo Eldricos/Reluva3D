@@ -7,6 +7,7 @@
 // saving, the Hall of Fame, multiplayer setup) and the start of a new game: the game setup screen, then the empire selection screen
 // (docs/engines/botf/systems/screens.md).
 
+#include "common/content_code.h"
 #include "common/detection.h"
 #include "common/fs.h"
 #include "common/save_replace.h"
@@ -18,9 +19,11 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include "engines/botf/content.h"
 #include "engines/botf/formats/lexicon.h"
 #include "engines/botf/game_files.h"
 #include "engines/botf/menu_audio.h"
+#include "engines/botf/translation.h"
 #include "engines/botf/ui/assets.h"
 #include "engines/botf/ui/empire_screen.h"
 #include "engines/botf/ui/fame_screen.h"
@@ -191,21 +194,49 @@ public:
     BotfEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
-        const GameFiles files(_target.path);
+        // A mod profile's folders, over the game's.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = startContent(_target, layers, &unmet, &printed))
+            return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        // A translation's lexicon.dic, written where the profile keeps its
+        // own, read over the mods'. Without a profile's, the tools name a pack.
+        TranslatedLetters letters;
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-botf"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            std::vector<std::string> told;
+            if (Error err = translateFiles(_target.path, layers, _target.content.get(),
+                                           pack == _target.settings.end() ? "" : pack->second, folder, letters, &told))
+                return err;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+        }
+        const GameFiles files(_target.path, std::move(layers));
         const auto stbof = files.find("stbof.res");
         if (!stbof)
             return Error::fail("No stbof.res in " + _target.path.string());
-        if (Error err = _stbof.open(*stbof))
+        if (Error err = _zip.open(*stbof))
             return err;
+        _stbof = std::make_unique<StbofArchive>(_zip, files);
         // Without lexicon.dic the screens show their English words.
         std::vector<uint8_t> data;
-        if (!_stbof.read("lexicon.dic", data))
-            log::warnIfFailed(_lexicon.load(data), "lexicon.dic");
+        if (!_stbof->read("lexicon.dic", data))
+            log::warnIfFailed(_lexicon.load(data, letters.codePage), "lexicon.dic");
         _options = optionsFromIni(files.ini());
         // A new game's setup starts from the last one: Stbof.ini's, then the
         // last accepted.
         GameSetup lastSetup = setupFromIni(files.ini());
-        Assets assets(_stbof);
+        Assets assets(*_stbof);
+        assets.setLettering([&letters](Font &font) { addPackLetters(font, letters); });
         MainMenu menu(assets, _lexicon);
         OptionsScreen options(assets, _lexicon);
         LoadSaveScreen loading(assets, _lexicon);
@@ -508,7 +539,8 @@ public:
 private:
     System &_sys;
     GameTarget _target;
-    ZipArchive _stbof;
+    ZipArchive _zip;                      // stbof.res
+    std::unique_ptr<StbofArchive> _stbof; // _zip, with a profile's files over it
     Lexicon _lexicon;
     GameOptions _options; // from Stbof.ini; changes aren't written back yet
 };
@@ -565,9 +597,6 @@ void noteBotfImport(ImportPlan &plan) {
 class BotfMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "botf"; }
-    std::string contentNotYet() const override {
-        return "it doesn't start a game yet, so what it reads hasn't been audited";
-    }
     const char *name() const override { return "Star Trek: Birth of the Federation"; }
 
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
@@ -709,6 +738,45 @@ public:
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameplayCapabilities(gameId).actionBindings ? interfaceActions() : std::vector<InputAction>{};
     }
+
+    // Mods are folders of files found before the game's, and files of
+    // stbof.res loose in them: it has no mods of its own to switch between.
+    // A translation's text is written into lexicon.dic, its letters into
+    // the fonts as Reluva draws them. The screens' few spoken clips (a
+    // game set up, an empire chosen) have no words on file, so Reluva
+    // draws no subtitles for them.
+    ContentSupport contentSupport() const override { return {true, false, true, false}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (Error e = releaseFiles(target.path, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return botf::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override { return botf::secretFiles(gameId); }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId != "botf")
+            return std::nullopt;
+        return botf::contentLayout(target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<BotfEngine>(system, target);

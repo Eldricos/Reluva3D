@@ -8,6 +8,7 @@
 #include "engines/botf/formats/font.h"
 #include "engines/botf/formats/menu_file.h"
 
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -42,6 +43,8 @@ public:
     const Font *font(const std::string &name);
     const MenuFile *menu(const std::string &name);
     ///@}
+    /** Given each font as it's loaded, before it's drawn with: a translation adds its letters. */
+    void setLettering(std::function<void(Font &)> lettering) { _lettering = std::move(lettering); }
     /** Why the file couldn't be had ("missing", "can't decode" ...), or empty. */
     std::string why(const std::string &name) const;
 
@@ -52,6 +55,7 @@ private:
     std::map<std::string, Font> _fonts;
     std::map<std::string, MenuFile> _menus;
     std::map<std::string, std::string> _failed;
+    std::function<void(Font &)> _lettering;
 };
 
 /**

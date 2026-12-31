@@ -105,7 +105,85 @@ const Font::Glyph *Font::glyph(char32_t c) const {
     for (size_t i = 0; i < kCharacters.size(); ++i)
         if (kCharacters[i] == c)
             return &_glyphs[i];
-    return nullptr;
+    const auto added = _added.find(c);
+    return added == _added.end() ? nullptr : &added->second;
+}
+
+std::shared_ptr<const BitmapLetters> Font::letters() const {
+    auto own = std::make_shared<std::map<uint32_t, BitmapGlyph>>();
+    for (size_t i = 0; i < kCharacters.size(); ++i) {
+        const Glyph &g = _glyphs[i];
+        BitmapGlyph glyph{g.w, g.h, std::vector<uint8_t>(size_t(g.w) * size_t(g.h))};
+        for (int y = 0; y < g.h; ++y)
+            for (int x = 0; x < g.w; ++x)
+                if (rgbaAt(_sheet, g.x + x, g.y + y) != _background) {
+                    const uint8_t *p = _sheet.pixel(g.x + x, g.y + y);
+                    glyph.pixels[size_t(y) * size_t(g.w) + size_t(x)] =
+                        uint8_t(std::max({1, int(p[0]), int(p[1]), int(p[2])}));
+                }
+        own->emplace(uint32_t(kCharacters[i]), std::move(glyph));
+    }
+    // A space as wide as it moves the pen, one column of it the gap a glyph leaves.
+    const int height = _glyphs.empty() ? 1 : _glyphs[0].h;
+    const int width = std::max(1, _spaceAdvance - 1);
+    own->emplace(uint32_t(' '), BitmapGlyph{width, height, std::vector<uint8_t>(size_t(width) * size_t(height))});
+    return std::make_shared<BitmapLetters>([own](uint32_t letter) -> const BitmapGlyph * {
+        const auto it = own->find(letter);
+        return it == own->end() ? nullptr : &it->second;
+    });
+}
+
+bool Font::hasSmallLetters() const {
+    const Glyph *a = glyph(U'a');
+    for (int y = 0; a && y < a->h; ++y)
+        for (int x = 0; x < a->w; ++x)
+            if (rgbaAt(_sheet, a->x + x, a->y + y) != _background)
+                return true;
+    return false;
+}
+
+void Font::addLetters(const std::map<char32_t, BitmapGlyph> &added) {
+    std::vector<std::pair<char32_t, const BitmapGlyph *>> fresh;
+    int width = 0;
+    for (const auto &[letter, drawn] : added)
+        if (!glyph(letter) && drawn.width > 0) {
+            fresh.emplace_back(letter, &drawn);
+            width += drawn.width + 1;
+        }
+    if (fresh.empty())
+        return;
+    // A row of cells below the sheet, a cell's height, each its glyph's
+    // width and a column between.
+    const int height = glyphHeight();
+    const int top = _sheet.h;
+    image::Image sheet{std::max(_sheet.w, width), top + height,
+                       std::vector<uint8_t>(size_t(std::max(_sheet.w, width)) * size_t(top + height) * 4)};
+    for (int y = 0; y < sheet.h; ++y)
+        for (int x = 0; x < sheet.w; ++x)
+            std::memcpy(
+                sheet.pixel(x, y),
+                y < _sheet.h && x < _sheet.w ? _sheet.pixel(x, y) : reinterpret_cast<const uint8_t *>(&_background), 4);
+    uint8_t background[4];
+    std::memcpy(background, &_background, 4);
+    int left = 0;
+    for (const auto &[letter, drawn] : fresh) {
+        for (int y = 0; y < height && y < drawn->height; ++y)
+            for (int x = 0; x < drawn->width; ++x) {
+                const int v = drawn->pixels[size_t(y) * size_t(drawn->width) + size_t(x)];
+                if (!v)
+                    continue;
+                // As bright as the font's own glyphs are at full, not the background.
+                uint8_t grey = uint8_t(std::max(1, v * _brightest / 255));
+                if (grey == background[0] && grey == background[1] && grey == background[2])
+                    grey = grey < 255 ? grey + 1 : grey - 1;
+                uint8_t *p = sheet.pixel(left + x, top + y);
+                p[0] = p[1] = p[2] = grey;
+                p[3] = 255;
+            }
+        _added[letter] = {left, top, drawn->width, height, drawn->width + 1};
+        left += drawn->width + 1;
+    }
+    _sheet = std::move(sheet);
 }
 
 int Font::measure(std::string_view utf8) const {

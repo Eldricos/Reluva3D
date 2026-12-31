@@ -5,10 +5,13 @@
 
 #include "image/image.h"
 #include "common/types.h"
+#include "graphics/bitmap_letters.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -84,9 +87,30 @@ public:
      */
     std::vector<std::string> wrap(std::string_view utf8, int width) const;
 
+    /**
+     * Its own glyphs by code point, as a translation's letters are built
+     * of them (BitmapLetters): each pixel's brightest channel, the
+     * background 0; a space blank, a column narrower than it moves the
+     * pen, as a glyph's advance is a column wider than it.
+     */
+    std::shared_ptr<const BitmapLetters> letters() const;
+    /**
+     * Whether it draws small letters: the 28-point sets of four races'
+     * have empty cells for them (docs/engines/botf/formats/fnt.md).
+     */
+    bool hasSmallLetters() const;
+    /**
+     * Glyphs for letters it hasn't got of its own (a translation's, as
+     * TextLetters gives them, 0 to 255 as letters() reads its own), drawn,
+     * measured and typed as its own: cells added below its sheet. A
+     * letter it has is left as it is.
+     */
+    void addLetters(const std::map<char32_t, BitmapGlyph> &added);
+
 private:
     image::Image _sheet;
     std::array<Glyph, kGlyphs> _glyphs{};
+    std::map<char32_t, Glyph> _added; // addLetters', in the sheet below its own
     int _lineHeight = 0;
     int _spaceAdvance = 0;
     uint32_t _background = 0; // the sheet's background colour, RGBA as stored

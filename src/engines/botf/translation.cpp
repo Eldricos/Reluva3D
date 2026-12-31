@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/botf/translation.h"
+
+#include "common/fs.h"
+#include "common/zip.h"
+#include "engines/botf/formats/font.h"
+#include "engines/botf/formats/lexicon.h"
+#include "engines/botf/formats/window_layout.h"
+#include "engines/botf/game_files.h"
+#include "graphics/text_letters.h"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <fstream>
+#include <set>
+#include <system_error>
+
+namespace reluva::botf {
+
+namespace stdfs = std::filesystem;
+
+namespace {
+
+constexpr const char *kLexiconFile = "lexicon.dic";
+constexpr const char *kLexiconTable = "lexicon.tsv";
+// The layouts of the screens Reluva plays (src/engines/botf/ui), and the
+// main menu's version line's font.
+constexpr std::array kScreenLayouts = {"opening.wdf",  "emppick.wdf",  "fame.wdf",    "fameitem.wdf",
+                                       "gmesetup.wdf", "loadsave.wdf", "mpsetup.wdf", "mpcmod.wdf",
+                                       "mpcnet.wdf",   "mpconn.wdf",   "mpcser.wdf",  "options.wdf"};
+constexpr const char *kVersionFont = "human15.fnt";
+// Options' title, the one line drawn in it, is its only use; its small
+// letters' cells are blank.
+constexpr const char *kTitleFont = "human28.fnt";
+
+uint32_t u32(const uint8_t *p) {
+    return uint32_t(p[0] | p[1] << 8 | p[2] << 16) | uint32_t(p[3]) << 24;
+}
+
+void putU32(std::vector<uint8_t> &out, uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        out.push_back(uint8_t(v >> (8 * i)));
+}
+
+// lexicon.dic's entries' bytes, to their zero (docs/engines/botf/formats/lexicon.md),
+// and the u32 before the count, which isn't known and is kept.
+struct RawLexicon {
+    uint32_t unknown = 0;
+    std::vector<std::string> entries;
+};
+
+Error readLexicon(const std::vector<uint8_t> &data, RawLexicon &out) {
+    out = {};
+    if (data.size() < 4)
+        return Error::fail("lexicon.dic is too small");
+    const size_t table = u32(data.data());
+    if (table + 6 > data.size())
+        return Error::fail("lexicon.dic's table is past its end");
+    out.unknown = u32(data.data() + table);
+    const size_t count = size_t(data[table + 4] | data[table + 5] << 8);
+    if (table + 6 + count * 8 > data.size())
+        return Error::fail("lexicon.dic's entries don't fit");
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t *e = data.data() + table + 6 + i * 8;
+        const size_t off = u32(e);
+        const size_t len = u32(e + 4);
+        if (off > data.size() || len > data.size() - off)
+            return Error::fail("lexicon.dic's entry " + std::to_string(i) + " is past its end");
+        const char *s = reinterpret_cast<const char *>(data.data() + off);
+        out.entries.emplace_back(s, strnlen(s, len));
+    }
+    return Error::success();
+}
+
+// The strings in the entries' order, then the table, as the release lays
+// them out; each entry's length counts its zero.
+std::vector<uint8_t> writeLexicon(const RawLexicon &lexicon) {
+    std::vector<uint8_t> out(4);
+    std::vector<std::pair<uint32_t, uint32_t>> places;
+    for (const std::string &entry : lexicon.entries) {
+        places.emplace_back(uint32_t(out.size()), uint32_t(entry.size() + 1));
+        out.insert(out.end(), entry.begin(), entry.end());
+        out.push_back(0);
+    }
+    const uint32_t table = uint32_t(out.size());
+    for (int i = 0; i < 4; ++i)
+        out[size_t(i)] = uint8_t(table >> (8 * i));
+    putU32(out, lexicon.unknown);
+    out.push_back(uint8_t(lexicon.entries.size()));
+    out.push_back(uint8_t(lexicon.entries.size() >> 8));
+    for (const auto &[offset, length] : places) {
+        putU32(out, offset);
+        putU32(out, length);
+    }
+    return out;
+}
+
+// lexicon.dic, the fonts and the layouts that name them, as the engine
+// reads them from stbof.res.
+class TextView : public Archive {
+public:
+    TextView(const stdfs::path &release, std::vector<ContentFolderLayer> layers)
+        : _files(std::make_unique<GameFiles>(release, std::move(layers))) {}
+
+    Error open() {
+        const auto stbof = _files->find("stbof.res");
+        if (!stbof)
+            return Error::fail("No stbof.res in " + _files->gameDir().string());
+        if (Error e = _zip.open(*stbof))
+            return e;
+        _archive = std::make_unique<StbofArchive>(_zip, *_files);
+        for (const std::string &name : _archive->list()) {
+            const std::string n = normalizeArchiveName(name);
+            if (n == kLexiconFile || n.ends_with(".fnt") || n.ends_with(".wdf"))
+                _names.push_back(n);
+        }
+        // By name, the same whatever order the layers list theirs in.
+        std::stable_sort(_names.begin(), _names.end());
+        return Error::success();
+    }
+
+    std::vector<std::string> list() const override { return _names; }
+    bool has(std::string_view name) const override {
+        return std::find(_names.begin(), _names.end(), normalizeArchiveName(name)) != _names.end();
+    }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        if (!has(name))
+            return Error::fail("No " + std::string(name) + " in the game's text");
+        return _archive->read(normalizeArchiveName(name), out);
+    }
+    std::string describe() const override { return "the game's text"; }
+
+private:
+    std::unique_ptr<GameFiles> _files;
+    ZipArchive _zip;
+    std::unique_ptr<StbofArchive> _archive;
+    std::vector<std::string> _names; // normalized
+};
+
+class Adapter : public TranslationAdapter {
+    Error fontLetters(const Archive &files, const std::string &name, const std::shared_ptr<ttf::Font> &made,
+                      std::function<bool(uint32_t)> &out) const {
+        std::vector<uint8_t> bytes;
+        Font font;
+        if (Error e = files.read(name, bytes))
+            return e;
+        if (Error e = font.load(bytes))
+            return Error::fail(name + ": " + e.message);
+        out = translationFontLetters(*this, font.letters(), made);
+        return Error::success();
+    }
+
+public:
+    std::vector<TranslatableText> text(const Archive &files) const override {
+        std::vector<TranslatableText> out;
+        std::vector<uint8_t> bytes;
+        RawLexicon lexicon;
+        if (files.read(kLexiconFile, bytes) || readLexicon(bytes, lexicon))
+            return out;
+        for (size_t i = 0; i < lexicon.entries.size(); ++i)
+            if (!lexicon.entries[i].empty())
+                out.push_back({{kLexiconFile, std::to_string(i), ""},
+                               text::windows1252ToUtf8(lexicon.entries[i]),
+                               i == size_t(lex::kVolumeControl) ? kOptionsTitleFont : kScreensFont});
+        return out;
+    }
+
+    std::string table(std::string_view file) const override {
+        return file == kLexiconFile ? kLexiconTable : "other.tsv";
+    }
+
+    Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+               const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+               size_t *filled) const override {
+        size_t count = 0;
+        if (file != kLexiconFile) {
+            out = bytes;
+        } else {
+            RawLexicon lexicon;
+            if (Error e = readLexicon(bytes, lexicon))
+                return e;
+            for (size_t i = 0; i < lexicon.entries.size(); ++i)
+                if (const auto found = applied.find({kLexiconFile, std::to_string(i), ""}); found != applied.end()) {
+                    lexicon.entries[i] = text::toCodePage(found->second, codePage());
+                    ++count;
+                }
+            out = writeLexicon(lexicon);
+        }
+        if (filled)
+            *filled = count;
+        return Error::success();
+    }
+
+    // The fonts the screens Reluva plays draw with: their layouts' widgets'
+    // and the version line's. Every one but the title's must draw a
+    // letter, as an entry may be shown in any of them.
+    Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
+        out.clear();
+        std::shared_ptr<ttf::Font> made;
+        if (Error e = lettersFont(*this, made))
+            return e;
+        std::set<std::string> names = {kVersionFont};
+        for (const char *layout : kScreenLayouts) {
+            std::vector<uint8_t> bytes;
+            WindowLayout tree;
+            if (Error e = files.read(layout, bytes))
+                return e;
+            if (Error e = tree.load(bytes))
+                return Error::fail(std::string(layout) + ": " + e.message);
+            for (const WindowLayout::Placed &placed : tree.placed())
+                for (const WidgetFont &font : placed.widget->fonts)
+                    if (!font.file.empty())
+                        names.insert(normalizeArchiveName(font.file));
+        }
+        std::vector<std::function<bool(uint32_t)>> fonts;
+        for (const std::string &name : names) {
+            std::function<bool(uint32_t)> has;
+            if (Error e = fontLetters(files, name, made, has))
+                return e;
+            if (name == kTitleFont)
+                out.emplace(kOptionsTitleFont, has);
+            else
+                fonts.push_back(has);
+        }
+        out.emplace(kScreensFont, [fonts](uint32_t letter) {
+            return std::all_of(fonts.begin(), fonts.end(), [&](const auto &has) { return has(letter); });
+        });
+        return Error::success();
+    }
+
+    std::vector<std::string> typing() const override {
+        return {"Multiplayer Setup's names and password, and Save Game's description: a typed letter is kept where "
+                "the field's font draws it, the pack's letters among them; no game is saved yet, so none is "
+                "written"};
+    }
+
+protected:
+    std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
+};
+
+Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
+    std::error_code ec;
+    stdfs::create_directories(to.parent_path(), ec);
+    std::ofstream file(to, std::ios::binary);
+    file.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    if (!file)
+        return Error::fail("Can't write " + to.string());
+    return Error::success();
+}
+
+} // namespace
+
+std::shared_ptr<const TranslationAdapter> translationAdapter() {
+    static const auto kAdapter = std::make_shared<Adapter>();
+    return kAdapter;
+}
+
+Error textFiles(const stdfs::path &release, const std::vector<ContentFolderLayer> &layers,
+                std::unique_ptr<Archive> &out) {
+    auto view = std::make_unique<TextView>(release, layers);
+    if (Error e = view->open())
+        return e;
+    out = std::move(view);
+    return Error::success();
+}
+
+Error releaseFiles(const stdfs::path &release, const std::vector<stdfs::path> &over, std::unique_ptr<Archive> &out) {
+    std::vector<ContentFolderLayer> layers;
+    for (const stdfs::path &folder : over) {
+        std::error_code ec;
+        if (!stdfs::is_directory(folder, ec))
+            return Error::fail("No folder " + folder.string());
+        layers.push_back({folder, {}});
+    }
+    return textFiles(release, layers, out);
+}
+
+Error translateFiles(const stdfs::path &release, std::vector<ContentFolderLayer> &layers, const ContentSession *session,
+                     const stdfs::path &packFolder, const stdfs::path &folder, TranslatedLetters &letters,
+                     std::vector<std::string> *log) {
+    letters = {};
+    std::unique_ptr<Archive> translated;
+    if (Error e = textFiles(release, layers, translated))
+        return e;
+    const Archive *untranslated = translated.get();
+    TranslationLettering lettering;
+    if (session) {
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log, &lettering))
+            return e;
+    } else if (!packFolder.empty()) {
+        if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
+                                             translated, log, &lettering))
+            return e;
+    }
+    // A profile with no translation: the files as they are.
+    if (translated.get() == untranslated)
+        return Error::success();
+    letters.translated = true;
+    letters.codePage = lettering.codePage();
+    if (lettering.adapter)
+        if (Error e = lettersFont(*lettering.adapter, letters.made))
+            return e;
+    std::error_code ec;
+    stdfs::remove_all(folder, ec);
+    stdfs::create_directories(folder, ec);
+    if (ec)
+        return Error::fail("Can't make " + folder.string() + ": " + ec.message());
+    std::unique_ptr<Archive> game;
+    if (Error e = textFiles(release, layers, game))
+        return e;
+    std::vector<uint8_t> bytes;
+    std::vector<uint8_t> original;
+    if (translated->read(kLexiconFile, bytes) || (!game->read(kLexiconFile, original) && original == bytes))
+        return Error::success();
+    if (Error e = writeFile(folder / kLexiconFile, bytes))
+        return e;
+    layers.push_back({folder, {}});
+    return Error::success();
+}
+
+void addPackLetters(Font &font, const TranslatedLetters &letters) {
+    if (!letters.translated)
+        return;
+    const std::shared_ptr<const BitmapLetters> own = font.letters();
+    const TextLetters text(own, letters.codePage, madeLettersFor(letters.made, *own));
+    std::map<char32_t, BitmapGlyph> added;
+    for (int byte = 0x80; byte <= 0xff; ++byte) {
+        const uint32_t letter = text.letter(uint8_t(byte));
+        if (letter && !font.glyph(char32_t(letter)))
+            if (const BitmapGlyph *glyph = text.glyph(uint8_t(byte)))
+                added.emplace(char32_t(letter), *glyph);
+    }
+    font.addLetters(added);
+}
+
+} // namespace reluva::botf
