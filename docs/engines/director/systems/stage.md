@@ -1,6 +1,6 @@
 # Director: the stage
 
-> **Status:** partial · **Code:** `src/engines/director/stage/score_player.cpp`, `src/engines/director/stage/painter.cpp` · **Checked against:** Battlegammon's opening, without a recording of the original · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/director/stage/score_player.cpp`, `src/engines/director/stage/painter.cpp` · **Checked against:** Battlegammon's opening, menus and boards, without a recording of the original · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -15,9 +15,13 @@ player as Battlegammon has it, `Battlegammon.exe`, loaded at 0x400000.
 
 The stage is filled with its colour, then the sprites are drawn from the
 first channel to the last. A bitmap is placed by its registration point; a
-film loop and a film by their middle *(inferred)*, as
-the boards and the film fit their places so; a field by its top left corner *(inferred)*. Each
-is stretched to its sprite's size.
+film loop and a film by their middle *(inferred)*, as the boards and the
+film fit their places so; a field by its top left corner *(inferred)*. Each
+is stretched to its sprite's size. A field is filled with its background
+colour under the ink Copy *(inferred)*, as high as its lines are together.
+Its first style's line height and ascent place the lines, and its size is
+the letters' own in pixels *(inferred)*, as 12 has an ascent of 12 and
+lines of 16.
 
 What of a picture is left out depends on the sprite's ink (0x401f44):
 
@@ -85,6 +89,7 @@ In `src/engines/director/stage/`:
 | `score_player.cpp` | `ScorePlayer`: goes from frame to frame by the caller's clock, with the channels' films, loops and sounds |
 | `painter.cpp` | `Painter`: draws a frame |
 | `pictures.cpp` | the bitmaps in full colour, kept while there's room, and the white around each |
+| `text_painter.cpp` | a field's text, in Reluva's own Arial ([truetype.md](../../../common/truetype.md)) and in the first of its styles |
 | `film.cpp` | an AVI film with its sound |
 | `dissolve.cpp` | the pattern dissolve, its patterns worked out rather than stored |
 
@@ -93,15 +98,15 @@ blend is rounded to the nearest *(guessed)*. A film loop's own ink has no
 effect *(guessed)*. A frame that is late by more than a quarter of a
 second isn't made up for.
 
-Fields, clicks, the mouse cursor and transitions of other kinds aren't
-done yet. What can't be drawn or played is logged once, by its number.
-Scripts don't run, so the engine stays at Battlegammon's menu, the frame
-labelled `Start`, as that frame's own script would.
+Waiting for a click or a key and transitions of other kinds aren't done
+yet; Battlegammon has neither. What can't be drawn or played is logged
+once, by its number. What scripts change on the stage is in
+[lingo.md](lingo.md).
 
-`reluva-tool director play <movie> <label>` plays without a window up to
-a label, and lists the frames with their times. The data viewer's score
-page draws frames with the same `Painter`, with a red outline for what it
-can't draw.
+`reluva-tool director play <movie> <label>` plays without a window or the
+scripts up to a label, and lists the frames with their times. The data
+viewer's score page draws frames with the same `Painter`, with a red
+outline for what it can't draw.
 
 ## Sources and checks
 

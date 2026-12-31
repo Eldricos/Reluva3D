@@ -101,7 +101,7 @@ scripts into handlers of instructions, each operand made into what it
 stands for: a name, a literal, the instruction a jump goes to. A script is
 refused if any of these isn't there, so what runs it needn't look. An
 instruction that isn't known is kept, to be reported when a script comes
-to it. Nothing runs them yet.
+to it. What runs them is in [lingo.md](../systems/lingo.md).
 
 `reluva-tool director scripts <file> [handler]` lists them, and
 `reluva-viewer` shows them, in words of our own for each instruction.
@@ -118,13 +118,13 @@ to it. Nothing runs them yet.
 - **How it was checked:** all 191 handlers, 11,547 bytes, read to their
   end, which is a return in each. Every jump lands on an instruction, and
   every name, literal, parameter and local is there. Each handler then
-  reads as sense; what its instructions do hasn't been checked against
-  the player. `director.unit.script` reads scripts made in code, whole,
+  reads as sense; run, they work Battlegammon's menus and boards
+  ([lingo.md](../systems/lingo.md#sources-and-checks)). `director.unit.script` reads scripts made in code, whole,
   cut at each byte and damaged.
 
 ## Open questions
 
 - Which property each number of 0x5c and 0x5d stands for, beyond the few
-  these scripts use.
+  these scripts use ([lingo.md](../systems/lingo.md#numbered-properties)).
 - What the rest of an `Lscr` header and of a handler's record hold.
 - Whether a movie saved by another version has its operands times 8.

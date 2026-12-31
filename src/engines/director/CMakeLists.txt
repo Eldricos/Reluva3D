@@ -24,6 +24,11 @@ reluva_add_engine(director
         lingo/interpreter.cpp
         lingo/movie_scripts.cpp
         lingo/value.cpp
+        player/commands.cpp
+        player/dialogs.cpp
+        player/player.cpp
+        player/properties.cpp
+        player/xtras.cpp
         stage/dissolve.cpp
         stage/film.cpp
         stage/painter.cpp
@@ -62,12 +67,13 @@ reluva_add_engine_tests(director
         ${tests}/unit/lingo.cpp
         ${tests}/unit/members.cpp
         ${tests}/unit/movie_file.cpp
+        ${tests}/unit/player.cpp
         ${tests}/unit/score.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/stage.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.lingo unit.members unit.movie_file unit.score unit.script unit.stage engine)
+        unit.detection unit.import unit.lingo unit.members unit.movie_file unit.player unit.score unit.script unit.stage engine)
 
 # Its engine test with the game's own files (tests/engines/director/gamedata.cmake):
 # RELUVA_BATTLEGAMMON=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
