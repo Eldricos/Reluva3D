@@ -193,6 +193,9 @@ one under the given edge *(inferred)*.
   new game, playing, its menus by mouse and keyboard, moving, scrolling,
   maximizing and minimizing its windows, saving a game and loading it, and
   quitting.
+- **Checked by hand** with SimFarm for Windows (Maxis, 1.0c): its title and choice
+  of region, a farm run at each speed, every item of its menus, saving a
+  farm, replacing it and loading it, and quitting.
 - **Confidence:** published, unless marked.
 
 ## Used by
