@@ -13,13 +13,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace reluva::stlegacy {
 
 namespace {
 
 // The slots whose methods set only AL, or return nothing, by their code
-// in 1.0 (each the same in 1.1 and 1.2); and three that give a pointer.
+// in 1.0 (each the same in 1.1 and 1.2); and four that give a pointer.
 struct Kind {
     int offset;
     TraceResult result;
@@ -28,8 +29,13 @@ constexpr Kind kKinds[] = {
     {0x0b8, TraceResult::kNone},   // 0x40bdf0
     {0x144, TraceResult::kByte},   // 0x40bbc0
     {0x14c, TraceResult::kByte},   // 0x408a70
+    {0x1a0, TraceResult::kNone},   // 0x40ca40, as +0x1b0
     {0x1b0, TraceResult::kNone},   // 0x40cb80: its st(0) taken off
     {0x218, TraceResult::kNone},   // 0x407bc0 into 0x402800, which leaves its table's count in EAX
+    {0x26c, TraceResult::kNone},   // 0x40b630
+    {0x288, TraceResult::kObject}, // 0x408180: the craft's AI (0x4a6150)
+    {0x2a4, TraceResult::kNone},   // 0x408560
+    {0x2ac, TraceResult::kNone},   // 0x4085c0
     {0x2b4, TraceResult::kNone},   // 0x408670
     {0x2b8, TraceResult::kNone},   // 0x408610
     {0x2bc, TraceResult::kNone},   // 0x4086e0
@@ -226,6 +232,16 @@ std::string traceDiedLine(int32_t id) {
     return "died " + hex(uint32_t(id));
 }
 
+namespace {
+
+constexpr const char *kDrawNames[] = {"manoeuvre", "side", "height"};
+
+} // namespace
+
+std::string traceDrawLine(const TracedDraw &d) {
+    return std::string("draw ") + kDrawNames[size_t(d.kind)] + " " + hex(d.state);
+}
+
 InterfaceTrace readTrace(std::string_view text) {
     InterfaceTrace trace;
     size_t at = 0;
@@ -304,6 +320,17 @@ InterfaceTrace readTrace(std::string_view text) {
             h.weapon = int32_t(std::strtol(field(" weapon ").c_str(), nullptr, 10));
             h.state = uint32_t(std::strtoul(field(" state ").c_str(), nullptr, 16));
             trace.hits.emplace_back(trace.passes.size(), h);
+        } else if (line.rfind("draw ", 0) == 0) {
+            const std::string rest(line.substr(5));
+            for (size_t k = 0; k < std::size(kDrawNames); ++k) {
+                const std::string name = std::string(kDrawNames[k]) + " ";
+                if (rest.rfind(name, 0) != 0)
+                    continue;
+                TracedDraw d;
+                d.kind = TracedDraw::Kind(k);
+                d.state = uint32_t(std::strtoul(rest.c_str() + name.size(), nullptr, 16));
+                trace.draws.emplace_back(trace.passes.size(), d);
+            }
         } else if (line.rfind("died ", 0) == 0) {
             const auto id = int32_t(std::strtoul(std::string(line.substr(5)).c_str(), nullptr, 16));
             trace.deaths.emplace_back(trace.passes.size(), id);

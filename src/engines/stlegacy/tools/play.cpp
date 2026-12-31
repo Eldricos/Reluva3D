@@ -39,10 +39,11 @@ using namespace reluva::stlegacy;
 constexpr uint64_t kCycles = 1500; // 30 seconds of the game
 
 void usage() {
-    std::fprintf(stderr,
-                 "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
-                 "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-keys file] "
-                 "[-tutorial on|off]\n");
+    std::fprintf(
+        stderr,
+        "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
+        "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-hosted-draws] [-keys file] "
+        "[-tutorial on|off]\n");
 }
 
 // FNV-1a over the world's objects: what's made of the map, and where.
@@ -225,6 +226,7 @@ int cmdPlay(int argc, char **argv) {
     std::string keysPath;
     bool hostedSpeech = false;
     bool hostedHits = false;
+    bool hostedDraws = false;
     bool tutorial = true;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
@@ -247,6 +249,8 @@ int cmdPlay(int argc, char **argv) {
             hostedSpeech = true;
         } else if (arg == "-hosted-hits") {
             hostedHits = true;
+        } else if (arg == "-hosted-draws") {
+            hostedDraws = true;
         } else if (arg == "-keys" && value) {
             keysPath = argv[++a];
         } else if (arg == "-tutorial" && value &&
@@ -301,9 +305,11 @@ int cmdPlay(int argc, char **argv) {
     // The planets turn as the hosted program drew them, the native game's draws being its own.
     if (!comparePath.empty())
         game.setSpins(hosted.spins);
-    // The hits the hosted program's crafts dealt, its AI choosing what they fire at and where they fly.
+    // The hits the hosted program's crafts dealt, by its own AI and weapons.
     if (hostedHits)
         game.giveHits(hosted.hits);
+    if (hostedDraws)
+        game.giveDraws(hosted.draws);
     const World &world = game.world();
     const World::Skipped &skipped = world.skipped();
     std::string classes;
@@ -500,7 +506,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
-         "[-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-keys file] [-tutorial on|off]",
+         "[-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-hosted-draws] [-keys file] [-tutorial on|off]",
          "the native game without a window: a mission's map (the campaign's first unless one is named, "
          "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
          "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
@@ -513,7 +519,7 @@ const reluva::tool::Commands kCommands(
          "call by call, and the objects spawned, the hosted run's input given at the passes the program took it and its planets turning as it drew them; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
          "answers the hosted program's trace has, there being no sound yet; -hosted-hits gives the crafts the hits "
          "it has, each at its pass and drawing from the program's random numbers as they were, in place of "
-         "their own weapons', there being no AI to aim them yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
+         "their own weapons'; -hosted-draws gives the AI's draws the states the program's had for its own. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
          "key by its name in input.map, and says where the player's ship is at the end; -tutorial sets the options' "
          "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off)",
          cmdPlay},

@@ -292,6 +292,8 @@ bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, W
         g.flightDefinition = readFlightDefinition(files, def);
     if (g.craft())
         g.combatDefinition = readCombatDefinition(files, def);
+    if (g.craft())
+        g.attackDefinition = readAttackDefinition(def);
     // A planet's sphere is half as big again as its definition's
     // radius: 1500 for 1000 and 600 for 400, as the program's nodes
     // have them (+4's +0x50) in STL12 (inferred).
@@ -376,6 +378,7 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
     _engineSettings = readEngineSettings(files);
     _rules = readRuleSettings(files);
     _combatSettings = readCombatSettings(files);
+    _attackSettings = readAttackSettings(files);
     _teamDamaged.clear();
     _clock = 0;
     _hitsTaken.clear();
@@ -392,6 +395,7 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
         std::copy(std::begin(o.transform), std::end(o.transform), g.transform.begin());
         g.mapIndex = i;
         g.combat = makeCombat(g.combatDefinition, _combatSettings);
+        g.reaches = weaponReaches(g.combatDefinition.weapons, g.attackDefinition.weaponsLevel, 1, _attackSettings);
         drawSpin(g);
         // Every object takes the table's next id as it's made (0x4861b8);
         // one of the map's gives it back for the map's own, which another
@@ -421,6 +425,7 @@ const GameObject *World::spawnObject(const GameFiles &files, const std::string &
     if (!makeObject(files, odf, g, skipped, boxes))
         return nullptr;
     g.combat = makeCombat(g.combatDefinition, _combatSettings);
+    g.reaches = weaponReaches(g.combatDefinition.weapons, g.attackDefinition.weaponsLevel, 1, _attackSettings);
     drawSpin(g);
     g.id = _ids.take();
     if (!g.id)
@@ -734,7 +739,7 @@ std::array<float, 3> warpKeyPoint(const std::array<float, 12> &t) {
             float(double(t[8]) * 80000 + double(t[11]))};
 }
 
-void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const {
+void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) {
     // The AI's steering and its flight go by the node's position, not +0xe8 (0x485cf0).
     if (o.order.kind == CraftOrder::Kind::kNone) {
         stepIdle(o, dt);
@@ -823,12 +828,17 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
     } else {
         const GameObject *target = find(o.order.target);
         if (!target || target->dead || target == &o) {
-            // An orbit of what's gone gives way to the order to wait (0x44126d, 0x48d7d0's 4).
-            if (o.order.type == CraftOrder::kOrbitOrder) {
+            // An orbit or an attack of what's gone gives way to the order
+            // to wait (0x44126d, 0x445aa0; 0x48d7d0's 4).
+            if (o.order.type == CraftOrder::kOrbitOrder || o.order.type == CraftOrder::kAttackOrder) {
                 o.order = {};
                 o.way.held = false;
                 stepIdle(o, dt);
             }
+            return;
+        }
+        if (o.order.type == CraftOrder::kAttackOrder) {
+            attack(o, *target, dt);
             return;
         }
         point = goal = target->position();
@@ -864,15 +874,7 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
                 // engines' top, which the control holds to what the AI
                 // asks (0x4bf450, 0x4c0670).
                 f.desiredSpeed = std::min(f.desiredSpeed, 50.0f);
-                f.steer = orbitHeading(orbit, o.position(), _low, _high, _rules);
-                f.steering = true;
-                f.mode = 0;
-                const double share =
-                    std::min(1.0, std::sqrt(double(f.steer[0]) * f.steer[0] + double(f.steer[1]) * f.steer[1] +
-                                            double(f.steer[2]) * f.steer[2]));
-                f.keepSpeed =
-                    float(share * double(engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000)));
-                fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
+                steerOnOrbit(o, orbit, dt);
                 return;
             }
         }
@@ -889,6 +891,87 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
     steerFor(f, at, point, goal);
     if (f.warp.asked)
         askWarp(f, o.transform, point, o.flightDefinition, _engineSettings);
+    fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
+}
+
+void World::steerOnOrbit(GameObject &o, const Orbit &orbit, float dt) const {
+    FlightState &f = o.flight;
+    f.steer = orbitHeading(orbit, o.position(), _low, _high, _rules);
+    f.steering = true;
+    f.mode = 0;
+    const double share = std::min(1.0, std::sqrt(double(f.steer[0]) * f.steer[0] + double(f.steer[1]) * f.steer[1] +
+                                                 double(f.steer[2]) * f.steer[2]));
+    f.keepSpeed = float(share * double(engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000)));
+    fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
+}
+
+void World::giveDraws(std::vector<GivenDraw> draws) {
+    _givenDraws = std::move(draws);
+    _nextDraw = 0;
+}
+
+ProgramRandom &World::aiRandom(AiDraw what) {
+    while (_nextDraw < _givenDraws.size() && _givenDraws[_nextDraw].pass < pass)
+        ++_nextDraw;
+    // The next of its kind this pass, those of other kinds before it passed over.
+    for (size_t i = _nextDraw; i < _givenDraws.size() && _givenDraws[i].pass == pass; ++i)
+        if (_givenDraws[i].what == what) {
+            _combatRandom = ProgramRandom(_givenDraws[i].state);
+            _nextDraw = i + 1;
+            break;
+        }
+    return _combatRandom;
+}
+
+void World::attack(GameObject &o, const GameObject &target, float dt) {
+    FlightState &f = o.flight;
+    CraftOrder &order = o.order;
+    const bool player = o.id == playerCraft;
+    const AiRandom random = [this](AiDraw what) -> ProgramRandom & { return aiRandom(what); };
+    // Its manoeuvre is chosen as the attack begins (0x4429c0, from the AI's mode 0xa's start).
+    if (!order.begun) {
+        order.begun = true;
+        order.manoeuvre = chooseManoeuvre(player, true, o.attackDefinition, _attackSettings, random);
+        order.flyBy = {};
+    }
+    // A craft of the AI's fires at what it attacks; the player's fires
+    // by its keys. How the AI picks and fires its weapons (0x445240)
+    // isn't read: here every one that can, as World::fire allows.
+    if (!player) {
+        o.combat.target = target.id;
+        o.combat.firingPhasers = true;
+        o.combat.firingPhotons = true;
+    }
+    f.warp.asked = false;
+    // The control's speed no more than its engines' top (0x445a1f, 0x43aef0).
+    f.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000);
+    const std::array<float, 3> at = {o.transform[9], o.transform[10], o.transform[11]};
+    if (order.manoeuvre == Manoeuvre::kCloverleaf) {
+        // 0x445150 and 0x444790, steering as an orbit does (0x4431d0).
+        const float sensors = sensorReach(o.attackDefinition.sensorsLevel, o.combat.sensors.disabled, _attackSettings);
+        const Cloverleaf size = cloverleafSize(target.radius, o.reaches.most, sensors, _attackSettings);
+        const Orbit orbit =
+            cloverleafOrbit(size, target.position(), o.position(), f.velocity, _low, _high, _attackSettings, random);
+        steerOnOrbit(o, orbit, dt);
+        return;
+    }
+    // A flyby (0x4445e0), and in the chase's and the circle's place,
+    // which aren't followed: to its goal as to a point (0x43ff70), the
+    // way planned anew whenever the goal moves. Its arrival, which would
+    // end the order, can't come before the flyby's goal is let go at 20.
+    const float radius =
+        flyByRadius(target.radius, o.radius, target.craft(), player, o.reaches.flyBy(), _attackSettings);
+    const std::array<float, 3> node = {target.transform[9], target.transform[10], target.transform[11]};
+    std::array<float, 3> goal = flyByGoal(order.flyBy, at, flyByAim(target.position()), radius, o.reaches,
+                                          target.radius, target.craft(), node, _attackSettings, random);
+    goal = withinExtent(goal, _low, _high, _rules.mapEdgeBuffer);
+    if (!order.planned || goal != order.to) {
+        order.to = goal;
+        order.leg = {at, clearOf(o, at, goal)};
+        order.planned = true;
+    }
+    o.way = {true, order.leg, goal};
+    steerFor(f, at, pointAhead(order.leg, at, lookAhead(f, o.radius)), goal);
     fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
 }
 
@@ -985,6 +1068,11 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
     CraftCombat &c = o.combat;
     const std::vector<WeaponDefinition> &weapons = o.combatDefinition.weapons;
     const std::array<float, 3> at = o.position();
+    // The weapons system's level weighs every hit (inferred: STL12's
+    // ambushers, of level 200 with the weight 0.5, hit for 0.55 of their
+    // pulses' and torpedoes' weaponDamage, 1.1 and 16.5).
+    const double weight = _combatSettings.weaponDamageWeight;
+    const auto byLevel = float(double(o.attackDefinition.weaponsLevel) / 2000 * weight + (1 - weight));
     const auto squared = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
         const float dx = b[0] - a[0];
         const float dy = b[1] - a[1];
@@ -1005,7 +1093,7 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
             if (d2 > w.range * w.range)
                 done = true;
             else
-                hits.push_back({t->id, beamDamage(w, shot.age, d2, _combatSettings), 0, 0, o.id, 1});
+                hits.push_back({t->id, beamDamage(w, shot.age, d2, _combatSettings) * byLevel, 0, 0, o.id, 1});
         } else if (!done) {
             for (size_t i = 0; i < 3; ++i)
                 shot.at[i] += shot.velocity[i] * dt;
@@ -1013,7 +1101,7 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
             if (squared(shot.at, to) <= t->radius * t->radius) {
                 const float amount =
                     shot.kind == WeaponKind::kPulse ? pulseDamage(w, squared(at, to), t->radius) : w.weaponDamage;
-                hits.push_back({t->id, amount, 0, 0, o.id, shot.kind == WeaponKind::kPhoton ? 2 : 1});
+                hits.push_back({t->id, amount * byLevel, 0, 0, o.id, shot.kind == WeaponKind::kPhoton ? 2 : 1});
                 done = true;
             }
         }
@@ -1028,8 +1116,14 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
     const float d2 = squared(at, to);
     const float d = std::sqrt(d2);
     const std::array<float, 3> forward = {o.transform[6], o.transform[7], o.transform[8]};
+    // No more beams at once than the craft's definition gives; which of
+    // its banks the program picks for them isn't read: here the first free.
+    auto beams = int32_t(
+        std::count_if(c.shots.begin(), c.shots.end(), [](const Shot &s) { return s.kind == WeaponKind::kPhaser; }));
     for (size_t i = 0; i < weapons.size(); ++i) {
         const WeaponDefinition &w = weapons[i];
+        if (w.special || (w.kind == WeaponKind::kPhaser && beams >= o.combatDefinition.phaserBeams))
+            continue;
         const bool photon = w.kind == WeaponKind::kPhoton;
         if ((photon ? !c.firingPhotons : !c.firingPhasers) || c.cooldown[i] > 0 || d2 > w.range * w.range || d == 0)
             continue;
@@ -1040,6 +1134,8 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
             continue;
         // A beam is held its life, then waits its delay.
         c.cooldown[i] = w.shotDelay + (w.kind == WeaponKind::kPhaser ? w.lifeSpan : 0.0f);
+        if (w.kind == WeaponKind::kPhaser)
+            ++beams;
         if (random::unit(_random) >= w.hitChance)
             continue;
         Shot shot;

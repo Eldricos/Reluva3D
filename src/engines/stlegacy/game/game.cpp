@@ -97,6 +97,7 @@ Error Game::open(const GameFiles &files, const std::string &mission) {
     _shot = {};
     _teamValues.clear();
     _director = 0;
+    _process = 0;
     _cycles = 0;
     _time = 0;
     _bindings.clear();
@@ -172,6 +173,9 @@ void Game::cycle(float dt) {
     if (_mission)
         _mission->pass(dt);
     applyKeys();
+    const GameObject *p = player();
+    _world.playerCraft = p ? p->id : 0;
+    _world.pass = _cycles + 1;
     _world.step(dt, _map.paths);
     // The hosted program's hits for this pass, after the crafts' own part, as the world's step deals its own.
     for (; _nextHit < _givenHits.size() && _givenHits[_nextHit].first <= _cycles + 1; ++_nextHit) {
@@ -501,12 +505,18 @@ void Game::carryOut(const Command &c) {
             ship->order.target = target->id;
             ship->direct = false;
         }
-        // On an enemy's craft it is to attack it: the target the player's
-        // weapons fire at (+0x5e4 gives it after, traced); how the AI then
-        // flies the ship at it is slice 6's.
+        // On an enemy's craft it is to attack it (0x5b7cd4, the order's
+        // 0xa, traced), which the player's craft's AI flies (World::attack);
+        // and the target the player's weapons fire at (+0x5e4 gives it after, traced).
         if (ship && !ship->dead && target && target->craft() && !target->dead && target->team != 0 &&
-            target->team != ship->team)
+            target->team != ship->team) {
+            ship->order = {};
+            ship->order.kind = CraftOrder::Kind::kObject;
+            ship->order.type = CraftOrder::kAttackOrder;
+            ship->order.target = target->id;
+            ship->direct = false;
             ship->combat.target = target->id;
+        }
         break;
     case Command::Kind::kUse:
         use(c.type, c.target);
@@ -530,6 +540,13 @@ void Game::giveHits(std::vector<std::pair<uint64_t, TracedHit>> hits) {
     _givenHits = std::move(hits);
     _nextHit = 0;
     _world.weaponsHit = false;
+}
+
+void Game::giveDraws(const std::vector<std::pair<uint64_t, TracedDraw>> &draws) {
+    std::vector<World::GivenDraw> given;
+    for (const auto &[pass, d] : draws)
+        given.push_back({pass, AiDraw(int(d.kind)), d.state});
+    _world.giveDraws(std::move(given));
 }
 
 void Game::setSpins(const std::map<int32_t, float> &spins) {
@@ -595,6 +612,10 @@ void Game::interfaceStep(float dt) {
         case Input::Kind::kTarget:
             if (_objectives)
                 break;
+            // What's under the crosshair as the pointer has turned the
+            // camera this pass: the hosted run's key, just after a move,
+            // ordered the attack of what the move had brought there (STL12's 4145).
+            _picked = pickNow();
             if (in.down) {
                 // With nothing under the crosshair the key moves the
                 // camera (moveInDirection), which isn't followed.
@@ -635,8 +656,13 @@ void Game::interfaceStep(float dt) {
                 ship->order = {};
         }
     }
+    _picked = pickNow();
+}
+
+int32_t Game::pickNow() const {
     // What the crosshair can pick: an object seen and there (HighlightFilter,
     // ui/controls.xml), not a nebula, scrap or the background's, nor the player's own.
+    const GameObject *p = player();
     std::vector<Pickable> candidates;
     for (const GameObject &o : _world.objects()) {
         if (!o.id || o.dead || o.removed || o.gone || !o.shown || &o == p || o.type == ObjectClass::kNebula ||
@@ -644,7 +670,7 @@ void Game::interfaceStep(float dt) {
             continue;
         candidates.push_back({o.id, o.position(), o.radius});
     }
-    _picked = pickUnderCrosshair(crosshairView(), _reticule, candidates);
+    return pickUnderCrosshair(crosshairView(), _reticule, candidates);
 }
 
 void Game::applyKeys() {
@@ -893,6 +919,45 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         }
         return true;
     }
+    case 0x26c: {
+        // (id, target): a craft under the mission's orders sent to attack
+        // an object that is made and not dead (0x40b630, the order 0x404730 of type 0xa).
+        GameObject *o = orderable(id(0));
+        const GameObject *t = _world.live(id(1));
+        if (o && t) {
+            o->order = {};
+            o->order.kind = CraftOrder::Kind::kObject;
+            o->order.type = CraftOrder::kAttackOrder;
+            o->order.target = t->id;
+        }
+        return true;
+    }
+    case 0x2bc:
+        // (id): a craft under the mission's orders told to wait (0x4086e0, the order 0x404710 of type 4).
+        if (GameObject *o = orderable(id(0)))
+            o->order = {};
+        return true;
+    case 0x288:
+        // (id, flag): a live craft's AI (its +0x68 as CraftProcess) given
+        // the flag at its +0x28, and given back (0x408180, 0x4a6150); 0
+        // without one. What the flag does isn't followed: here a room
+        // stands for the AI.
+        call.result = 0;
+        if (_world.liveCraft(id(0))) {
+            if (!_process)
+                _process = host.allocate(4);
+            call.result = _process;
+        }
+        return true;
+    case 0x2a4:
+    case 0x2ac:
+        // (id): a craft under the mission's orders has its cloaking
+        // device engaged, or let go (0x408560 into 0x48b160, 0x4085c0 into
+        // 0x487710). The program engages it only with its weapons idle,
+        // and cloaked the craft can't be seen or fire; neither is followed.
+        if (GameObject *o = orderable(id(0)); o && o->combatDefinition.cloak)
+            o->combat.cloaked = call.offset == 0x2a4;
+        return true;
     case 0x3a0:
     case 0x3a4: {
         // (id, path[, n]): an object that isn't dead put at its path's nth
@@ -1179,6 +1244,19 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
             call.real = double(o->combat.hull.current / o->combat.hull.max);
         return true;
     }
+    case 0x1a0:
+        // (id, fraction): a live craft's engines set to the fraction of
+        // their most, as +0x1b0 sets the hull (0x40ca40, 0x40ca70).
+        if (const GameObject *live = _world.liveCraft(id(0)))
+            if (GameObject *o = _world.find(live->id); o->combat.engines.present) {
+                ShipSystem &engines = o->combat.engines;
+                const float delta = asFloat(call.args[1]) * engines.max - engines.current;
+                if (delta < 0)
+                    engines.damage(-delta, _world.combatSettings());
+                else
+                    engines.repair(delta, _world.combatSettings());
+            }
+        return true;
     case 0x1b0:
         // (id, fraction): a live craft's hull set to the fraction of its
         // most (0x40cb80, 0x40ca70), by damage or repair; its systems'

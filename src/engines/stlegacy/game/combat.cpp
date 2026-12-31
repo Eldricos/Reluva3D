@@ -64,6 +64,7 @@ CombatSettings readCombatSettings(const GameFiles &files) {
         take("cfg_HARD_DAMAGE", s.hardDamage);
         take("cfg_phaserDamageMultiplier", s.phaserDamageMultiplier);
         take("cfg_phaserIntensityDamageModifier", s.phaserIntensityDamageModifier);
+        take("cfg_weaponDamageWeight", s.weaponDamageWeight);
         take("cfg_damageDistanceFull", s.damageDistanceFull);
         take("cfg_damageDistance3quarter", s.damageDistance3quarter);
         take("cfg_damageDistanceHalf", s.damageDistanceHalf);
@@ -170,6 +171,8 @@ std::optional<WeaponDefinition> readWeapon(const GameFiles &files, const std::st
     w.hitChance = real(o, "hitChance", w.hitChance);
     w.shotSpeed = real(o, "shotSpeed", w.shotSpeed);
     w.lifeSpan = real(o, "lifeSpan", w.lifeSpan);
+    if (const std::string *type = o.table.find("weaponType"))
+        w.special = text::toLower(text::trim(*type)) == "special";
     std::string shotClass;
     if (const std::optional<std::string> ord = quoted(o, "ordName")) {
         OdfObject shot;
@@ -208,12 +211,17 @@ CombatDefinition readCombatDefinition(const GameFiles &files, const OdfObject &c
     d.photonHullDamageReduction = real(craft, "photonHullDamageReduction", 1);
     d.repairRate = real(craft, "repairRate", 0);
     d.starbase = flag(craft, "is_starbase", false);
+    if (const std::string *v = craft.table.find("numberOfPhaserBeams"))
+        d.phaserBeams = odfInteger(*v);
     for (int n = 1;; ++n) {
         const std::optional<std::string> name = quoted(craft, "weapon" + std::to_string(n));
         if (!craft.table.find("weapon" + std::to_string(n)))
             break;
         if (!name)
             continue;
+        if (OdfObject o; !files.readOdf(*name, o) && !o.files.empty() &&
+                         text::toLower(quoted(o, "classLabel").value_or("")) == "cloakingdevice")
+            d.cloak = true;
         if (std::optional<WeaponDefinition> w = readWeapon(files, *name))
             d.weapons.push_back(*w);
     }

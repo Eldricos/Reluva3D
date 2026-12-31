@@ -27,7 +27,10 @@ using x86::Cpu;
 // table (0x76705c, read by 0x485eb0), the list of planets (0x789a90,
 // which the warp's check walks, 0x4abfd8; in the others found by its
 // code), Craft's hit (its vtable's +0xd4, 0x4aaf40) and the random
-// numbers' generator its damage draws from (0x7d2704, as 0x62eaf0 reads it).
+// numbers' generator its damage draws from (0x7d2704, as 0x62eaf0 reads
+// it); the generator's draw and its draw of a share (0x62eaf0, 0x62ec20),
+// and where the AI's draws come back to (TracedDraw's order: 0x442d8c,
+// 0x443415, 0x444866; found in the others by their code).
 struct Addresses {
     const char *version;
     uint32_t table;
@@ -36,11 +39,41 @@ struct Addresses {
     uint32_t planets;
     uint32_t hit;
     uint32_t random;
+    uint32_t draw;
+    uint32_t share;
+    std::array<uint32_t, 3> drawn;
 };
 constexpr Addresses kReleases[] = {
-    {"1.0", 0x6ab314, 0x419380, 0x76705c, 0x789a90, 0x4aaf40, 0x7d2704},
-    {"1.1", 0x6a9304, 0x4194c0, 0x76505c, 0x787a90, 0x4aaff0, 0x7cfa74},
-    {"1.2", 0x6a930c, 0x419780, 0x76505c, 0x787a90, 0x4ab5c0, 0x7cfa7c},
+    {"1.0",
+     0x6ab314,
+     0x419380,
+     0x76705c,
+     0x789a90,
+     0x4aaf40,
+     0x7d2704,
+     0x62eaf0,
+     0x62ec20,
+     {0x442d8c, 0x443415, 0x444866}},
+    {"1.1",
+     0x6a9304,
+     0x4194c0,
+     0x76505c,
+     0x787a90,
+     0x4aaff0,
+     0x7cfa74,
+     0x62cc30,
+     0x62cd60,
+     {0x442f1c, 0x4435a5, 0x4449f6}},
+    {"1.2",
+     0x6a930c,
+     0x419780,
+     0x76505c,
+     0x787a90,
+     0x4ab5c0,
+     0x7cfa7c,
+     0x62cd80,
+     0x62ceb0,
+     {0x4431ac, 0x443835, 0x444c86}},
 };
 // The id table's slots: an id's low 15 bits (0x485ebf).
 constexpr uint32_t kIdSlots = 0x8000;
@@ -67,6 +100,9 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     _planets = at->planets;
     _hit = at->hit;
     _random = at->random;
+    _draw = at->draw;
+    _share = at->share;
+    _drawn = at->drawn;
     _hits.clear();
     _programLow = program->base;
     _programHigh = program->base + program->size;
@@ -236,6 +272,20 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
         _hits.pop_back();
         if (line && cpu.read8(hit.craft + 0x14f) != 0)
             line(traceDiedLine(hit.id));
+        return;
+    }
+    if ((eip == _draw || eip == _share) && _pass > 0) {
+        // The manoeuvre's is a share's (0x442d87), the others plain draws.
+        const uint32_t back = cpu.read32(esp);
+        for (size_t k = 0; k < _drawn.size(); ++k)
+            if (back == _drawn[k] && (eip == _share) == (k == 0)) {
+                const uint32_t generator = cpu.read32(_random);
+                TracedDraw d;
+                d.kind = TracedDraw::Kind(k);
+                d.state = generator && cpu.valid(generator, 8) ? cpu.read32(generator + 4) : 0;
+                if (line)
+                    line(traceDrawLine(d));
+            }
         return;
     }
     if (eip == _hit && _pass > 0) {

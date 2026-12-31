@@ -65,6 +65,12 @@ struct CombatSettings {
     float hardDamage = 2;                             // cfg_HARD_DAMAGE (0x7395f8)
     float phaserDamageMultiplier = 2;                 // 0x74a384
     float phaserIntensityDamageModifier = 1;          // 0x74a370
+    /**
+     * cfg_weaponDamageWeight: how far the weapons system's level weighs a
+     * weapon's damage, as cfg_weaponRangeWeight weighs its reach; where the
+     * program reads it isn't found, nor its own value (1 here).
+     */
+    float weaponDamageWeight = 1;
     /** A beam's damage by how far its target is: its distance squared over its range squared (0x5e0c86). */
     ///@{
     float damageDistanceFull = 1;         // 0x74a374: under a quarter
@@ -156,6 +162,8 @@ struct WeaponDefinition {
     float hitChance = 1;    // +0x348
     float shotSpeed = 0;    // a torpedo's (0x5e70f0)
     float lifeSpan = 0;     // a shot's or a beam's seconds
+    /** weaponType `special` (+0x31c 2, 0x63afdd), as a tractor beam's: not fired by Reluva. */
+    bool special = false;
 };
 
 /** What a craft's definition says of its systems and how it takes damage. */
@@ -177,6 +185,8 @@ struct CombatDefinition {
     float photonHullDamageReduction = 1; // +0x254
     float repairRate = 0;                // repairRate (+0x320): health a second
     bool starbase = false;               // is_starbase (+0x279): left out of the teams' strengths
+    bool cloak = false;                  // a weapon of classLabel `cloakingdevice` (+0x144)
+    int32_t phaserBeams = 1;             // numberOfPhaserBeams (+0x4c, 0x494871): the beams it holds at once
     std::vector<WeaponDefinition> weapons;
 };
 
@@ -208,10 +218,15 @@ struct CraftCombat {
     /** Dying (+0x39e): the explosion's seconds left (+0x334) before it is removed. */
     bool dying = false;
     float dyingTimer = 0;
-    /** What the player's fire keys hold on, and what at (the AI's target, slice 6's otherwise). */
+    /**
+     * What fires, and at what: the player's fire keys and the target its
+     * commands give, or an attack's (World::stepCraft).
+     */
     bool firingPhasers = false;
     bool firingPhotons = false;
     int32_t target = 0;
+    /** Its cloaking device engaged (the device's +0x68, by +0x2a4 and +0x2ac). */
+    bool cloaked = false;
     std::vector<float> cooldown; // a weapon's seconds before it may fire again
     std::vector<Shot> shots;
 };

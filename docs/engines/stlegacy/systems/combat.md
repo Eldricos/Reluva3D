@@ -1,6 +1,6 @@
 # Star Trek: Legacy: weapons and damage
 
-> **Status:** partial · **Code:** `src/engines/stlegacy/game/combat.h`, `src/engines/stlegacy/game/world.h` (`World::hit`, `World::step`), `src/engines/stlegacy/game/game.cpp` (the slots, the strengths) · **Checked against:** `Legacy.exe` 1.0's code, and the hosted program's trace of STL12's ambush on 1.0, 1.1 and 1.2 · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/stlegacy/game/combat.h`, `src/engines/stlegacy/game/world.h` (`World::hit`, `World::step`, `World::fire`), `src/engines/stlegacy/game/game.cpp` (the slots, the strengths) · **Checked against:** `Legacy.exe` 1.0's code, and the hosted program's trace of STL12's ambush on 1.0, 1.1 and 1.2 · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -9,11 +9,11 @@ craft's hull, shields and systems as its definition gives them, a hit
 taken through them as the program takes one, the shields' recharge and
 the systems' repair, death and the explosion's time before the craft
 is removed, the teams' strengths, and the slots the missions ask them
-by. The weapons' definitions are read and fired by Reluva's own rules:
-what the program's weapons do in flight, and how its AI aims them, is
-slice 6's. The hits the program's own weapons deal can be given the
-native crafts instead (`stlegacy play -hosted-hits`), which is how the
-damage is compared ([below](#stl12s-ambush)).
+by. The weapons' definitions are read and fired by Reluva's own rules,
+at what the AI attacks ([ai.md](ai.md)); what the program's weapons do
+in flight isn't read. The hits the program's own weapons deal can be
+given the native crafts instead (`stlegacy play -hosted-hits`), which is
+how the damage is compared ([below](#stl12s-ambush)).
 
 ## How it works
 
@@ -206,8 +206,21 @@ range squared. Traced: the ambushers' pulses' 1.1 on the Enterprise,
 0.13475 to its hull (1.1 × 0.35 × 0.35: it has no shields); the
 Enterprise's beam's first 1.946, 1.462 to 15.6 as it is held.
 
+Every hit, traced, is also weighed by the weapons system's level
+(`weaponsLevel`) over 2000 as `cfg_weaponDamageWeight` (0.5 in
+config.cfg) weighs it: the ambushers' (200) pulses of `weaponDamage`
+2 hit for 1.1 and their torpedoes of 30 for 16.5, 0.55 of them,
+wherever the Enterprise is (inferred from those two figures: where the
+program weighs them isn't found). `weaponType` is `phaser` (0),
+`photon` (1) or `special` (2, +0x31c, 0x63afdd), as a tractor beam's;
+`numberOfPhaserBeams` (the weapons system's class's +0x4c, 1 unless
+given, 0x494871) is how many beams it holds at once: the Enterprise's
+held one at a time (traced), of its five banks.
+
 How often a beam hits, how a torpedo flies and is aimed, and the hit
-chances' rules (the program's accuracy settings) aren't traced.
+chances' rules (the program's accuracy settings) aren't traced: the
+pulses' 1.1 traced at every distance doesn't fall off as 0x5e2c70's
+rule would have it, which is kept.
 
 ### The slots
 
@@ -216,8 +229,9 @@ chances' rules (the program's accuracy settings) aren't traced.
 | `+0x174` | 0x4092e0 | a craft's shields' system: -2 for no live craft or no shields, -1 with its health gone, 0 disabled, else its health's share (x87) | read |
 | `+0x180` | 0x409350 | the same, but its hit points' share, 0 while down | traced: 9,434 calls on 1.0, within 0.5 |
 | `+0x178` | 0x4093e0 | a craft's hull's share: 0 for no live craft, 1 for none | traced |
+| `+0x1a0` | 0x40ca40 | (id, fraction): a live craft's engines set to the share of their most, as `+0x1b0` sets the hull; no answer | traced: three calls just after the ambusher dies (7,255 on 1.0) |
 | `+0x1b0` | 0x40cb80 | (id, fraction): a live craft's hull set to the share of its most, by damage or repair (0x40ca70); its st(0) left, no answer | read: STL12's ambush doesn't call it |
-| `+0x5e4` | 0x40d040 | a live craft's AI's target (its mode's table, +0x4c); 0 for none | traced: the player's target from F (3 calls); the AI's is slice 6's |
+| `+0x5e4` | 0x40d040 | a live craft's AI's target (its mode's table, +0x4c); 0 for none | traced: the player's target from F (3 calls) |
 | `+0x5e8` | 0x40d0f0 | an object's sphere's radius (its node's +0x44 +0xc); 0 for one not there or dead | read |
 | `+0x5fc` | 0x40aee0 | (team, flag): whether a team's crafts take damage, all nine under 0 | traced: the ambushers' hits passed over and taken at the program's passes |
 | `+0x618` | 0x40b0f0 | (id, n): a live craft's byte +0x396 (AL) | traced: 0 throughout |
@@ -237,11 +251,14 @@ chances' rules (the program's accuracy settings) aren't traced.
   and answers the slots above.
 - **The weapons are Reluva's**: a craft fires at its target
   (`CraftCombat::target`: the player's from F on an enemy's craft, as
-  `+0x5e4` gives it) while it holds them on (the left button in flight,
-  `fire_primary_mouse`), each weapon in its arc and range when its delay
-  is gone, hitting by its hit chance from Reluva's own random numbers; a
-  beam hits every cycle it's held, a pulse or torpedo flies straight at
-  its speed and hits on reaching the target's sphere.
+  `+0x5e4` gives it; an AI's craft's what it attacks, [ai.md](ai.md))
+  while it holds them on (the left button in flight,
+  `fire_primary_mouse`; an AI's attack holds every one on), each weapon
+  in its arc and range when its delay is gone, no more beams than its
+  `numberOfPhaserBeams`, its special ones not at all, hitting by its
+  hit chance from Reluva's own random numbers; a beam hits every cycle
+  it's held, a pulse or torpedo flies straight at its speed and hits on
+  reaching the target's sphere; each hit weighed by the weapons' level.
 - `reluva-tool stlegacy play -hosted-hits` gives the native crafts the
   hosted trace's hits instead, each at its pass after the world's step,
   drawing from the program's state as it was; the native weapons deal
@@ -281,10 +298,10 @@ and shields at every 50th pass:
 The ambushers' hits on the Enterprise wear its hull to 2,632 of
 2,800 on 1.0 (it has no shields); the mission then removes the other
 two (`+0x370`, at 7,335 on 1.0) as they retreat.
-With its own weapons instead the native game deals no hit: after the
-cinematic nothing flies the crafts (the scripted orders, `+0x288`,
-and the AI are slice 6's), so the Enterprise isn't where the
-program's is, F picks nothing and the ambushers aren't in range.
+Fought by the native AI and its own weapons instead, see
+[ai.md](ai.md#stl12s-ambush): with the AI's draws given the program's
+states, the ambusher dies at 7,113 on 1.0 of 500 native hits; with its
+own, nothing is hit.
 
 ## Sources and checks
 
@@ -309,7 +326,8 @@ program's is, F picks nothing and the ambushers aren't in range.
   the strengths, and the native game takes it for the keys' direct
   control.
 - The weapons in flight: a beam's hits' rate, the torpedoes' flight and
-  aim, the hit chances (the accuracy settings), the AI's choices.
+  aim, the hit chances (the accuracy settings), the AI's choice of them
+  (0x445240), and where the weapons' level weighs the hits.
 - The multiplayer game's team modifiers, the Borg's boost, the systems'
   segments, a craft's energy other than a third, and docking's effect
   on repair: none is in STL12's fight.

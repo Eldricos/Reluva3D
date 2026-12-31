@@ -576,7 +576,8 @@ test's `native` step, and its own unit tests.
 | 4d (done) | The player's ship after the commands: the orbit the default command orders of a planet (type 0x16, not 0x1c as 4c read it; the AI's mode 0x34, 0x440e20, 0x4431d0), the planets' turning that picks its way round (0x4b8c90), the map's extent by axis (0x4829d0), the control's speed held to what is asked (0x4c0670); the warp held near a planet every pass (0x4a8560, 0x4a80c0) and Q's warp to a point 80,000 ahead (0x540380, 0x41cf90); the flight interface choosing the player's ship and stopping it as the objectives' screen goes (0x53fb60, 0x4da2b0, 0x4dc4e0), `+0x52c`; each input recorded where the program takes it (`Win32Process::inputTaken`: a message removed, a DirectInput device read) and the native interface's step before the missions' pass; the planets' turning in the hosted trace (`spin`) for a comparison | Unit tests of the orbit, the speed's hold, the extent, the warp's hold near a planet, the turning, the ship chosen, the warp key's point and the inputs taken, worked by hand from made-up figures; the `trace` step: the first divergences without the speech kept (495, 451, 474), with it to the ambush on every release (`+0x108` at 3,781, 3,279 and 3,483), the three ambushers spawned natively with the program's ids, definitions and places, but 16, 7 and 16 passes late (below) |
 | 4e (done) | The ship's way through the orbit and the warp, the program's: the orbit's angle, force and map edge and the planets' chance of turning backwards from `RTS_CFG.h` (0x736c0c, 0x736c14, 0x736c30, 0x73a950), not the program's data; a craft with no order levelling and stopping (0x4c0445, 0x4c05c2, 0x4b7430); a path's or point's order done near its goal (0x43f4e0) and a new order's first pass on the old way (0x448d81); the warp key's point at the order; the hold near a planet in three dimensions (0x4a80c0); config.cfg's numbers as LConfig makes them (0x671700); the axes squared as floats (0x59eae0, 0x4083c0) | Unit tests of the rules read, the orbit by them, a path's order done, the idle control, the check near a planet and the numbers, worked by hand from made-up figures; the `trace` step: the first divergences without the speech kept (495, 451, 474), with it to the ambush (`+0x3dc` at 3,781, 3,279 and 3,483), the three ambushers spawned natively at the program's passes with its ids, definitions, states and places (within 0.021); the ship within 0.5 at every pass to 3,780 on 1.0, on 1.1 and 1.2 to 3,218 and 3,444 (below) |
 | 5 (done) | Weapons and damage: a craft's systems, hull and shields by its definition (0x4900e0, 0x48f580, 0x488b50), a hit taken as Craft's +0xd4 takes it (0x4aaf40: the player's team's modifiers, the shields and their bleed, the plating, the weapons' modifiers, a random system's share, the hull), the program's random numbers (0x62eaf0), the shields' recharge and the repair (0x48f980, 0x4aa5c0), death, dying and the explosion's three seconds before removal (0x4ae260, 0x4a9400 to 0x4a97b0), the teams' damage flags (`+0x5fc`, [0x766b50]), the strengths every 200th pass (0x4036c0); the weapons' definitions read and fired by Reluva's rules, the player's by F's target and the left button; `+0x174`, `+0x178`, `+0x180`, `+0x1b0`, `+0x5e4`, `+0x5e8`, `+0x618`, `+0x3dc` answered | Unit tests of the generator, the systems, hits with their draws, the recharge, the repair, the weapons' damage and a made-up duel to its removal, worked by hand; the `native` step's duel by a hash of its hits; the `trace` step: STL12's ambush fought by script to an ambusher's death, its hits given natively (`-hosted-hits`) and compared with the deaths and hulls (below) |
-| 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own), and the weapons in flight: how often a beam hits, the torpedoes' flight and aim, the hit chances (5's); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`); going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges; the player's ship's heading 6e-5 of a radian from the program's before STL12's warp on 1.1 and 1.2, and the program's speed falling at warp (4e's) | STL12's ambush fought by the AI against a scripted player |
+| 6 (partial) | AI, the attack: the order to attack (`+0x26c`, the player's F on an enemy's craft, 0x445b40), its manoeuvre drawn (0x4429c0), the flyby (0x4445e0, 0x4433c0) and the cloverleaf (0x445150, 0x444790), the AI's reckoning of its weapons' and sensors' reach (0x492380, 0x6350a0, 0x48f400); the AI's craft firing at what it attacks, no more beams at once than `numberOfPhaserBeams`, the special weapons not fired, the hits weighed by the weapons' level; `+0x288`, `+0x2a4`, `+0x2ac`, `+0x2bc`, `+0x1a0` answered; the AI's draws in the hosted trace, given natively by `-hosted-draws`; F's pick taken anew with the pass's pointer moves | Unit tests of the reaches, the manoeuvre's draw, the flyby, the cloverleaf, the settings, the draws' lines, an attack in the world and the beams' limit, worked by hand; the `trace` step: STL12's ambush fought by the native AI and weapons, the AI's draws given (`ai-damage`) and not (`own-damage`) |
+| 6b | AI, the rest: how the AI chooses and fires its weapons (0x445240, 0x444290) and the weapons in flight (how often a beam hits, the torpedoes' flight and aim, the hit chances, the pulses' reach); the circle and the chase (0x443020, 0x4428a0, 0x448330); waiting, finding targets and retreating (0x447a60, 0x444bd0); the orders of type 0x1c and 0x22 and the commands' other orders; `+0x1bc`, `+0x304`, `+0x2a8` and the cloak's effects; `+0x43c` with the direct control; going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges; `planet_nothing`'s turning scale; RTS_CFG.h's AI figures; the player's ship's heading 6e-5 of a radian from the program's before STL12's warp on 1.1 and 1.2, and the program's speed falling at warp (4e's) | STL12's ambush fought by the AI against a scripted player, its hits, deaths and hulls near the program's |
 | 7 | The camera and cinematics: the chase camera, what `+0x524`'s flag does to a shot (`yayapath`, 5's), `+0x488` to `+0x490`, `+0x4d4` to `+0x504`, letterboxing | STL12's cinematics run to their end, in counts |
 | 8 | Sound: voices (`+0x4a8`), music (`+0x4ac`, `+0x4c4`), effects, on the mixer | Counts of what is played, by name hash |
 | 9 | The HUD from `hud/hud.xml`: interface elements (`+0x600`), titles and messages (`+0x328` to `+0x338`), objectives (`+0x464` to `+0x470`), trackers (`+0x5f4` to `+0x5fc`), targeting; the flight's keys through the interface's events (0x544ef0, 0x547d70) | The HUD's pages drawn by `stlegacy play -png`, element counts in the record |
@@ -597,6 +598,34 @@ comparison takes the hosted cycle's seconds pass by pass, so the trace
 compares answers, not timing; a later slice's trace may need a longer
 run (`data/runs/stl12-trace.txt`) as the native game gets further.
 
+Slice 6 is partial: the ambush is fought by the native AI, but not
+near enough the program's to meet its gate. The mission's `+0x26c`
+orders each ambusher to attack, the attack draws its manoeuvre from the
+program's chances (two cloverleaves and a flyby in STL12), and the
+flyby's and the cloverleaf's geometry are the program's, checked
+against its AI's fields probed through the ambush
+([systems/ai.md](systems/ai.md)). The AI's draws differ from the
+program's at once (it draws for things Reluva doesn't), so the hosted
+trace now has them (`draw` lines) and `-hosted-draws` gives each the
+program's state, as `-hosted-hits` does the hits; with them the
+ambushers' manoeuvres are the program's, the cloverleaves keep the
+program's loops, F's pick (taken anew with the pass's pointer moves)
+finds the flyby ambusher, the player's craft flies by it and its beam
+lands: 500, 407 and 420 native hits against the program's 1,704, 1,984
+and 2,395, the ambusher dead at 7,113, 5,721 and 6,196 against 7,253,
+7,233 and 8,132 ([systems/ai.md](systems/ai.md#stl12s-ambush)). The
+cloverleaves hardly hit, as Reluva's pulses reach their range, 400,
+where the program's AI fires from its loops 260 to 540 out; with
+Reluva's own draws the third ambusher draws a cloverleaf, F finds no
+ambusher and nothing is hit. How the program's AI fires (0x445240),
+the circle and the chase, its other modes and the rest of slice 6's
+items go to **6b**. What was pulled forward: the hits' weighing by the
+weapons' level (5's weapons), which the ambushers' traced pulses and
+torpedoes show. The first divergences without the speech are kept
+(495, 451, 474), and with `-hosted-hits` every hit and the death at
+the program's pass; with `-hosted-speech` the native game now runs past
+the ambush's scripted orders to the cinematic's end, `+0x620` (9's).
+
 Slice 5 met its target with the program's hits given: with
 `-hosted-speech -hosted-hits` the native game takes every hit the
 program's weapons dealt in STL12's ambush at its pass, on the same
@@ -610,7 +639,7 @@ weapons it deals none: nothing flies the crafts after the ambush's
 cinematic, so the Enterprise isn't where the program's is and F picks
 nothing. That, and the weapons in flight (how often a beam hits, a
 torpedo's flight and aim, the hit chances, the AI's choices), go to
-**6**; what `+0x43c` is (a craft spared its hull's damage and left out
+**6** (6b's now); what `+0x43c` is (a craft spared its hull's damage and left out
 of the strengths) to 6 with the direct control; `+0x3dc`'s flag and
 `+0x618`'s byte, read by the crafts and answered as the program's
 start has them, to 9. The first divergences without the speech are

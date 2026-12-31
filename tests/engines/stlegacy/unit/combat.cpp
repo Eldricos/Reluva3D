@@ -253,14 +253,14 @@ void testWeapons(const std::filesystem::path &tmp) {
     CHECK(near(c.hull.max, 60) && near(c.shields.system.max, 60 * 0.13f) && near(c.shields.maxHitPoints, 200));
 }
 
-// Two made-up crafts 50 apart, facing each other: the first's beam on the
-// second, whose hull it ends in its third cycle; the second begins dying
+// Two made-up crafts 50 apart, facing each other: the first's beam, its
+// weapons at the most level, 2000, on the second, whose hull it ends in its third cycle; the second begins dying
 // the cycle after, is removed once its three seconds are gone, and gone the
 // cycle after that.
 void testDuel(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     writeText(game / "odf" / "ships" / "hunter.odf",
-              "classLabel = \"Craft\"\r\nhasHull = 1\r\nweapon1 = \"lance\"\r\n");
+              "classLabel = \"Craft\"\r\nhasHull = 1\r\nweaponsLevel = 2000\r\nweapon1 = \"lance\"\r\n");
     writeText(game / "odf" / "ships" / "prey.odf",
               "classLabel = \"Craft\"\r\nhasHull = 1\r\nhullLevel = 100\r\nreceivesRandomSystemDamage = 0\r\n");
     writeText(game / "odf" / "other" / "lance.odf",

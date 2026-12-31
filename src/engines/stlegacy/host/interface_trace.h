@@ -12,6 +12,7 @@
 
 #include "common/types.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -33,11 +34,12 @@ struct TracedObject;
 /**
  * Watches the hosted program's interface, the JIT off, block by block; at
  * the first pass and some others, the objects in its id table and the
- * crafts' hulls and shields; and the hits the crafts take.
+ * crafts' hulls and shields; the hits the crafts take; and the AI's
+ * draws from the program's random numbers.
  */
 class HostedInterfaceTrace {
 public:
-    /** Told of each line: a call, once answered, a pass beginning, a variable, an object, a hull or a hit. */
+    /** Told of each line: a call, once answered, a pass beginning, a variable, an object, a hull, a hit or a draw. */
     std::function<void(const std::string &line)> line;
     /** Passes to trace; once the next begins, done() is true and nothing more is told. 0, no end. */
     uint64_t passes = 0;
@@ -85,11 +87,14 @@ private:
     };
     std::function<std::string(uint32_t)> _place; // a mission DLL's offset, for the trace
     uint32_t _table = 0;
-    uint32_t _pass0 = 0;   // the missions' pass
-    uint32_t _ids = 0;     // the id table
-    uint32_t _planets = 0; // the list of planets
-    uint32_t _hit = 0;     // Craft's hit
-    uint32_t _random = 0;  // the random numbers' generator
+    uint32_t _pass0 = 0;                 // the missions' pass
+    uint32_t _ids = 0;                   // the id table
+    uint32_t _planets = 0;               // the list of planets
+    uint32_t _hit = 0;                   // Craft's hit
+    uint32_t _draw = 0;                  // the generator's draw
+    uint32_t _share = 0;                 // and its draw of a share
+    std::array<uint32_t, 3> _drawn = {}; // where the AI's draws return to, by TracedDraw::Kind
+    uint32_t _random = 0;                // the random numbers' generator
     std::vector<PendingHit> _hits;
     uint32_t _low = 0; // the methods' addresses, to tell one quickly
     uint32_t _high = 0;

@@ -64,7 +64,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   context menu's Scan, Q's warp) only as `stlegacy play -compare`
   replays a hosted run's input: the game window doesn't give the game
   its pointer, the menu isn't drawn and does only Scan, the default
-  command orders only a planet's orbit, which the native ship flies as
+  command orders only a planet's orbit or an enemy's attack, the orbit flown as
   the program's does (within 0.09 in STL12) but for a heading 6e-5 of
   a radian off on 1.1 and 1.2 that its warp after makes up to 1.2
   units, the planets turning by Reluva's own draws but in a comparison; the
@@ -88,11 +88,20 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   gives while the left button is held, a beam hitting every cycle it's
   held (the program's beams hit far less often: STL12's Enterprise
   dealt 704 in the 3,100 passes it held them), torpedoes flying straight,
-  the hit chance drawn from Reluva's own random numbers, and none from
-  the computer's crafts, which have no AI yet. An enemy is any craft
-  not of team 0 or the firer's. `stlegacy play -hosted-hits` gives a
-  comparison the program's hits instead
-  ([systems/combat.md](systems/combat.md#in-reluva)).
+  the hit chance drawn from Reluva's own random numbers; a computer's
+  craft attacking fires every weapon in its arc and range, where the
+  program's AI chooses (STL12's cloverleaf ambushers hardly hit
+  natively). An enemy is any craft not of team 0 or the firer's.
+  `stlegacy play -hosted-hits` gives a comparison the program's hits
+  instead ([systems/combat.md](systems/combat.md#in-reluva)).
+- **The AI only attacks**, as the program's does by the flyby and the
+  cloverleaf ([systems/ai.md](systems/ai.md)); its circle and chase fly
+  by instead, and it doesn't wait for, look for or retreat from
+  targets. Its draws are taken from the program's generator with the
+  hits, which the program also draws from for things Reluva doesn't,
+  so they are other draws than the program's but in a comparison with
+  `-hosted-draws`. The mission's cloak (`+0x2a4`, `+0x2ac`) is only
+  noted, and `+0x288`'s flag does nothing.
 - **The native game's cycle is a fixed 20 ms**, the menus' fixed step
   (`cfg_MainMenuFakeDtPC`, 0x74df6c), where the single player's is the
   frame's own time, 1 to 200 ms (0x5be5a1 to 0x5be5cb): a run goes the

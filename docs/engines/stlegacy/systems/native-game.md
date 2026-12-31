@@ -321,6 +321,8 @@ along a path or to an object:
 |---|---|---|
 | `+0x2b8` | 0x408610 | (id, path, flag): a live craft, scripted, sent along the path found by name, from its first point: the order 0x4048b0, given by 0x48d570, of type 0x2d with the flag and 5 without. No answer (EAX is left as it was) |
 | `+0x2b4` | 0x408670 | (id, target, flag): the same, to an object that is made (0x485eb0, +0x18 bit 4): the order 0x404730 |
+| `+0x26c` | 0x40b630 | (id, target): to attack an object that is made and not dead: the order 0x404730 of type 0xa, which the AI flies ([ai.md](ai.md)). No answer |
+| `+0x2bc` | 0x4086e0 | (id): to wait, the order 0x404710 of type 4: no order natively. No answer |
 | `+0x3e0` | 0x409110 | (id, speed): through `+0x3d4` (0x409150), a live craft's top speed (its engine's +0x30) and its acceleration, twice it (+0x34); a craft that is dead, or has no engine (+0x1c8), is left |
 
 A craft with a physics definition flies every cycle (`World::step`,
@@ -708,7 +710,11 @@ the program's draws (the screen's places); the native game's are in
   activation turns the camera onto the object (`SetupTargetCam`) and
   keeps it there, and which F's release closes without a command. With
   nothing highlighted, `moveInDirection` the camera's way (not made).
-  Natively `TargetKey`, the timer counted in the cycles' seconds.
+  Natively `TargetKey`, the timer counted in the cycles' seconds; what
+  is highlighted is picked anew as the key goes down or up, the camera
+  as the pass's pointer moves have turned it (**traced**: at 4,145 on
+  1.0 a move and F in one pass, which ordered the attack of the
+  ambusher the move brought under the crosshair).
 - **`freeTargetDefaultCommand`** (0x4cf120) takes an object that is
   made and live (0x485eb0), turns direct control off (0x4ce1d0), and
   for one whose +0x18 has none of 0xf00 (STL12's planets), an enemy's
@@ -718,8 +724,11 @@ the program's draws (the screen's places); the native game's are in
   0x4013d0, which looks at the player's selection: **0x16, to orbit
   it**, for STL12's planet (**traced**: the order pending at the
   craft's +0xa4 from pass 2,503 on 1.0, and 0x48d570's second argument
-  from 0x5b7cd4), flown as [Flight](#flight)'s orbit. Natively the
-  default command orders the orbit of a planet; what it gives another
+  from 0x5b7cd4), flown as [Flight](#flight)'s orbit; **0xa, to attack
+  it**, for an enemy's craft (traced at 4,147 on 1.0), which the
+  player's craft's AI flies by ([ai.md](ai.md)). Natively the default
+  command orders the orbit of a planet and the attack of an enemy's
+  craft; what it gives another
   object (the iceteroid's, at pass 3,432 on 1.0, isn't worked out) and
   its point beside a craft that isn't an enemy's (the object's place
   moved towards the player's craft by both spheres, 0x4083c0, 0x485d00,
@@ -1079,19 +1088,20 @@ in the table above. The last column is the slice of the plan
 | `+0x150` | 0x408a90 | 3 |  | whether a craft is not a counted one of a team: answered | 2 |
 | `+0x174` | 0x4092e0 | 3 |  | a craft's shields' system's share: answered ([combat.md](combat.md#the-slots)) | 5 |
 | `+0x178` | 0x4093e0 | 4 |  | a craft's hull's share: answered | 5 |
+| `+0x1a0` | 0x40ca40 |  |  | a craft's engines set to a share: answered | 6 |
 | `+0x1b0` | 0x40cb80 | 3 |  | a craft's hull set to a share: answered | 5 |
 | `+0x1bc` | 0x4095a0 | 6 |  | a craft's flag | 6 |
 | `+0x1d8` | 0x40ccb0 | 6 | yes | a team's nth craft: answered | 2 |
 | `+0x218` | 0x407bc0 | 1 | yes | the interface's, through 0x402800 | 9 |
 | `+0x21c` | 0x407bf0 | 27 | yes | a craft under the mission's orders: answered | 2 |
-| `+0x26c` | 0x40b630 | 3 |  | a scripted craft's order | 6 |
-| `+0x288` | 0x408180 | 7 |  | a craft's order | 6 |
-| `+0x2a4` | 0x408560 | 3 |  | a scripted craft's order | 6 |
-| `+0x2a8` | 0x408590 | 4 |  | a scripted craft's order | 6 |
-| `+0x2ac` | 0x4085c0 | 4 |  | a scripted craft's order | 6 |
+| `+0x26c` | 0x40b630 | 3 |  | a scripted craft sent to attack an object (0x404730, of type 0xa): answered ([ai.md](ai.md#the-order-to-attack)) | 6 |
+| `+0x288` | 0x408180 | 7 |  | a craft's AI given a flag (+0x28), and given back: answered, a room standing for it | 6 |
+| `+0x2a4` | 0x408560 | 3 |  | a scripted craft's cloaking device engaged: answered, its effects not followed | 6 |
+| `+0x2a8` | 0x408590 | 4 |  | a scripted craft's cloaking device (0x4864c0 into 0x631990) | 6 |
+| `+0x2ac` | 0x4085c0 | 4 |  | a scripted craft's cloaking device let go (0x487710): answered | 6 |
 | `+0x2b4` | 0x408670 | 2 |  | a craft sent to an object: answered | 3 |
 | `+0x2b8` | 0x408610 | 4 | yes | a craft sent along a path: answered | 3 |
-| `+0x2bc` | 0x4086e0 | 4 |  | a craft's order (0x404710, of type 4) | 6 |
+| `+0x2bc` | 0x4086e0 | 4 |  | a scripted craft told to wait (0x404710, of type 4): answered | 6 |
 | `+0x304` | 0x408fd0 | 1 |  | a craft's flag | 6 |
 | `+0x328` | 0x408c30 | 2 |  | a title on the screen | 9 |
 | `+0x330` | 0x408e90 | 4 | yes | an object's flag | 9 |
@@ -1181,6 +1191,10 @@ compared call by call (`missions/interface_trace.h`):
   1.0, 0x4aaff0 in 1.1, 0x4ab5c0 in 1.2), its words and the random
   numbers' state then; `died 0x80010279` after it, when the hit killed
   it;
+- `draw side 0x4ac5f65`: one of the AI's draws (`manoeuvre`, `side` or
+  `height`), as the generator or its share (0x62eaf0, 0x62ec20) is
+  entered from the AI's sites ([ai.md](ai.md#the-draws)), with the
+  numbers' state before it;
 - `pass 12 0.0299999993`: a pass of the missions' inference engine
   (0x419380), with its game seconds;
 - `+0x144(0x80018038) = 0x1`: a call into the interface by its slot,
@@ -1289,11 +1303,12 @@ order to orbit the planet, the scan, and Q's warp to the iceteroid,
 where the three ambushers are spawned natively too at the program's
 passes, with its ids, definitions and states, in its places within
 0.021, and on to the ambush's cinematic: the comparison first differs
-there, at 3,781, 3,279 and 3,483, its 34th call, `+0x288`, a scripted
-craft's order whose answer is a pointer of the program's (slice 6's).
-Given the program's hits too (`-hosted-hits`), it takes the fight's
-damage and the ambusher's death at the program's passes
-([combat.md](combat.md#stl12s-ambush)).
+past it, the scripted orders answered and the ambushers attacking
+natively ([ai.md](ai.md)), at the cinematic's end (4,124 on 1.0), a
+HUD call (`+0x620`, slice 9's). Given the program's hits too
+(`-hosted-hits`), it takes the fight's damage and the ambusher's death
+at the program's passes ([combat.md](combat.md#stl12s-ambush)); fought
+by the native AI and weapons, [ai.md](ai.md#stl12s-ambush).
 
 **The screens that hold the passes.** The cycle skips the missions'
 pass and the world's while [0x765c9c] is set (0x474af5, to 0x474b6e),

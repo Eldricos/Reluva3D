@@ -199,6 +199,28 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
+- **The hits weighed by the weapons' level** (December 2026): every hit
+  the native weapons deal is the weapon's times its system's level
+  (`weaponsLevel`) over 2000 as `cfg_weaponDamageWeight` weighs it, from
+  the ambushers' traced pulses (1.1 of 2) and torpedoes (16.5 of 30) at
+  their level of 200. Where the program does it isn't found: tracing a
+  hit's amount back from Craft's +0xd4 to the weapon's shot would settle
+  it, and whether the Enterprise's beams are weighed so.
+- **The AI's firing** (December 2026): a computer's craft attacking
+  fires every weapon in arc and range at once, Reluva's rule. The
+  program's AI chooses its weapons (0x445240, 0x444290), and its
+  cloverleaf ambushers hit the Enterprise from their loops 260 to 540
+  out, past their pulses' 400: reading 0x445240 would settle how.
+- **The circle's manoeuvre number** (December 2026): the attack's draw
+  under the circle's chance gives a manoeuvre by a path in 0x4429c0 not
+  followed; the native game flies it, and the chase (8), as a flyby.
+  No craft in STL12 draws either with the program's states.
+- **`+0x288`'s answer** (December 2026): a pointer to the AI's process,
+  which STL12 keeps but doesn't read; natively a room of the
+  interface's own. Its flag (the process's +0x28) at 2 has 0x444290
+  end by giving way to the order to wait (0x4443ed); what else reads
+  it, and when 0x444290 runs, isn't followed.
+
 - **The commands' details Reluva fills in** (December 2026): the
   crosshair's eye 1.3 of the ship's sphere behind it (the game camera's
   `pivotRadius`), the background's objects left out of the pick, the

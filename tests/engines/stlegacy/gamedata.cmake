@@ -97,7 +97,9 @@
 #            button held on the nearest ambusher until it is dead and
 #            the others have left: the program's hits given the native
 #            crafts (-hosted-hits), the damage, deaths and hulls and
-#            shields compared, and the same fought by the native weapons
+#            shields compared, and the same fought by the native AI and
+#            weapons, the AI's draws given the hosted program's states
+#            (-hosted-draws) and then its own
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -247,7 +249,10 @@ elseif(STEP STREQUAL "trace")
                -hosted-speech -hosted-hits)
     record_run(damage-calls "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off
                -hosted-speech -hosted-hits)
-    # The same fought by the native weapons, Reluva's rules, without the AI that aims the program's.
+    # The same fought by the native AI and weapons, Reluva's rules: its
+    # draws given the hosted program's states, then its own.
+    record_run(ai-damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
+               -tutorial off -hosted-speech -hosted-draws)
     record_run(own-damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
                -tutorial off -hosted-speech)
 else()

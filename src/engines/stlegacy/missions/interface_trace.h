@@ -145,6 +145,19 @@ std::string traceHitLine(const TracedHit &h);
 /** A craft a hit has killed, after the hit's line: `died 0x80010279`. */
 std::string traceDiedLine(int32_t id);
 
+/**
+ * One of the AI's draws from the program's random numbers, as it is
+ * made, and their state before it: an attack's manoeuvre (0x442d87), a
+ * flyby's side (0x443410) or a cloverleaf's height (0x444861):
+ * `draw side 0x4ac5f65`.
+ */
+struct TracedDraw {
+    enum class Kind { kManoeuvre, kSide, kHeight };
+    Kind kind = Kind::kManoeuvre;
+    uint32_t state = 0;
+};
+std::string traceDrawLine(const TracedDraw &d);
+
 /** A trace read back. */
 struct InterfaceTrace {
     /** A call, its pass (0 for the start-up's) and its index in that pass. */
@@ -190,9 +203,11 @@ struct InterfaceTrace {
     std::vector<std::pair<uint64_t, TracedHit>> hits;
     /** The crafts hits killed: the pass, and the craft. */
     std::vector<std::pair<uint64_t, int32_t>> deaths;
+    /** The AI's draws, each at the pass it came in, in turn. */
+    std::vector<std::pair<uint64_t, TracedDraw>> draws;
 };
 
-/** Reads a trace's lines; those that are no pass, call, object, variable, spawn, input or spin are left out. */
+/** Reads a trace's lines; those of no kind written here are left out. */
 InterfaceTrace readTrace(std::string_view text);
 
 /** Two traces compared, pass by pass and call by call within a pass. */

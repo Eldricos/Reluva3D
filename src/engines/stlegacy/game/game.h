@@ -204,9 +204,15 @@ public:
      * (InterfaceTrace::hits), each in the cycle of its pass after the
      * world's step, drawing from the program's random numbers as they
      * were then, in place of their own weapons' (World::weaponsHit): for a
-     * comparison, there being no AI to aim the weapons yet.
+     * comparison, the native AI and weapons not dealing the program's.
      */
     void giveHits(std::vector<std::pair<uint64_t, TracedHit>> hits);
+    /**
+     * Gives the AI's draws the states the hosted program's had for its
+     * own (InterfaceTrace::draws, World::giveDraws): for a comparison,
+     * the native game not drawing all the program draws.
+     */
+    void giveDraws(const std::vector<std::pair<uint64_t, TracedDraw>> &draws);
 
     /** The options' Tutorial, which the missions ask of (+0x660); on, as in a fresh copy of the game. */
     bool tutorial = true;
@@ -227,6 +233,7 @@ private:
     std::map<std::pair<int32_t, int32_t>, uint32_t> _teamValues;
     // What +0x524 gives: a room standing for the director's object.
     uint32_t _director = 0;
+    uint32_t _process = 0; // the room +0x288 gives back for a craft's AI
     const GameFiles *_files = nullptr;
     TraceAnswers _replay;
     std::vector<std::pair<uint64_t, TracedHit>> _givenHits;
@@ -294,6 +301,8 @@ private:
     // The interface's part of a cycle, after the mission's pass.
     void interfaceStep(float dt);
     void carryOut(const Command &c);
+    // The object under the crosshair as the camera is now.
+    int32_t pickNow() const;
     CrosshairView crosshairView() const;
     MenuTarget menuTarget(int32_t id) const;
 

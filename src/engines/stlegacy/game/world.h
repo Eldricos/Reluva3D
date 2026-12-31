@@ -10,6 +10,7 @@
 // removed (0x48c600). See docs/engines/stlegacy/systems/native-game.md.
 
 #include "engines/stlegacy/formats/sol.h"
+#include "engines/stlegacy/game/ai.h"
 #include "engines/stlegacy/game/combat.h"
 #include "engines/stlegacy/game/flight.h"
 #include "engines/stlegacy/game_files.h"
@@ -67,6 +68,12 @@ struct CraftOrder {
      * the AI carries out as a path's 0x2d (0x447f1c, 0x448071).
      */
     static constexpr int32_t kWarpOrder = 0x2d;
+    /**
+     * The order to attack its target (0x404730's 0xa): +0x26c's, or the
+     * player's default command on an enemy's craft (0x5b7cd4); the AI's
+     * mode 0xa (0x445b40).
+     */
+    static constexpr int32_t kAttackOrder = 0xa;
     Kind kind = Kind::kNone;
     /**
      * 5, or 0x2d with the mission's flag (0x408646): 0x2d lets the craft
@@ -84,6 +91,9 @@ struct CraftOrder {
     bool planned = false;
     /** Whether it has had its first pass. */
     bool begun = false;
+    /** An attack's manoeuvre (the AI's +0x17c), chosen at its first pass, and its flyby's state. */
+    Manoeuvre manoeuvre = Manoeuvre::kNone;
+    FlyBy flyBy;
 };
 
 /**
@@ -100,15 +110,6 @@ struct RuleSettings {
 
 /** RTS_CFG.h's rules, by its name and the files it includes by theirs (GameFiles::findByName). */
 RuleSettings readRuleSettings(const GameFiles &files);
-
-/** The middle orbits are about: a planet's node's position (0x485cf0), not +0xe8. */
-struct Orbit {
-    std::array<float, 3> centre = {0, 0, 0};
-    /** How far from the middle it goes: the two spheres and 700 more (0x732c20). */
-    float radius = 0;
-    /** Round the other way, as for a planet turning backwards (its +0xf8 under 0, 0x44122b). */
-    bool back = false;
-};
 
 /**
  * Where a craft orbiting makes for while it is further from the middle
@@ -281,6 +282,9 @@ struct GameObject {
     /** A craft's systems, how it takes damage and its weapons, from its definition (combat.h). */
     CombatDefinition combatDefinition;
     CraftCombat combat;
+    /** What its definition gives its attacks, and its weapons' reaches as its AI reckons them (ai.h). */
+    AttackDefinition attackDefinition;
+    WeaponReaches reaches;
 
     /**
      * Whether it is a Craft, as the program's +0x18 bit 8 says (set by
@@ -428,7 +432,7 @@ public:
      * an object it steers for and stops at its position. See
      * docs/engines/stlegacy/systems/native-game.md (Flight).
      */
-    void stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const;
+    void stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths);
     /**
      * A craft's flight given nothing by its AI, without an order or at a
      * path's end (0x4be720 resets the control each pass): it slows to a
@@ -507,6 +511,30 @@ public:
     void setTeamDamaged(int32_t team, bool on);
     bool teamDamaged(int32_t team) const;
 
+    /** A draw of the hosted program's AI: at its pass, what it was for and the numbers' state before it. */
+    struct GivenDraw {
+        uint64_t pass = 0;
+        AiDraw what = AiDraw::kManoeuvre;
+        uint32_t state = 0;
+    };
+    /**
+     * Gives the AI's draws the hosted program's states (a comparison's
+     * -hosted-draws): each of the AI's draws first takes the state of the
+     * next of its kind in the pass `pass` says, if there is one, the
+     * hosted program's other draws not being made.
+     */
+    void giveDraws(std::vector<GivenDraw> draws);
+    /** The missions' pass the world's step is part of, for the draws given. */
+    uint64_t pass = 0;
+
+    /** The attacks' settings config.cfg gave, read by spawn(). */
+    const AttackSettings &attackSettings() const { return _attackSettings; }
+    /**
+     * The player's craft, whose attacks always fly by (0x442d24) and
+     * whose weapons fire by its keys, not its AI; 0 for none.
+     */
+    int32_t playerCraft = 0;
+
     /** The rules RTS_CFG.h gave, read by spawn(). */
     const RuleSettings &ruleSettings() const { return _rules; }
     /** The map's extent, its least corner and its greatest, as spawn() read it. */
@@ -523,10 +551,12 @@ private:
     EngineSettings _engineSettings;
     RuleSettings _rules;
     CombatSettings _combatSettings;
+    AttackSettings _attackSettings;
     std::map<int32_t, bool> _teamDamaged; // a team not here takes damage
     float _clock = 0;
     std::vector<HitTaken> _hitsTaken;
-    // The program's numbers for the hits the native weapons deal; from 1, its seed not traced.
+    // The program's numbers for the hits the native weapons deal and its
+    // AI's draws; from 1, its seed not traced.
     ProgramRandom _combatRandom;
     IdTable _ids;
     bool _planetsInTeams = true;
@@ -539,6 +569,14 @@ private:
     // nothing before the mission is traced to set it.
     uint32_t _labels = 0;
 
+    std::vector<GivenDraw> _givenDraws;
+    size_t _nextDraw = 0;
+    // The numbers an AI's draw takes (AiRandom).
+    ProgramRandom &aiRandom(AiDraw what);
+    // A craft's attack on its order's target (the AI's mode 0xa, 0x445b40).
+    void attack(GameObject &o, const GameObject &target, float dt);
+    // Its flight steered round an orbit, at its engines' top (0x4431d0, 0x4bf450).
+    void steerOnOrbit(GameObject &o, const Orbit &orbit, float dt) const;
     // A craft's part of the fight each cycle: dying, its shields and repair, then its weapons.
     void stepFight(GameObject &o, float dt, std::vector<Hit> &hits);
     void fire(GameObject &o, float dt, std::vector<Hit> &hits);
