@@ -25,6 +25,7 @@ add_library(reluva_video STATIC
     quicktime.cpp
     quicktime_pictures.cpp
     rpza.cpp
+    sanm.cpp
     smacker.cpp
     smc.cpp
     smush.cpp

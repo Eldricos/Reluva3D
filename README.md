@@ -378,7 +378,7 @@ src/
                      text, hashes, logging
   audio/             sound decoders, streams and the mixer: WAV (PCM, IMA ADPCM), MP3, raw PCM,
                      EA-XA, MicroTalk and GSM 06.10; a Dolby Pro Logic decoder model
-  video/             video decoders: Bink, Smacker, Cinepak and Indeo 5 in AVI
+  video/             video decoders: Bink, Smacker, SMUSH, Cinepak and Indeo 5 in AVI
   graphics/          surfaces and 8-bit drawing, palettes, fonts (built-in and TrueType),
                      cursors, the 3D rendering interface (gfx3d.h) and software 3D (soft3d/),
                      GPU compute, and the Glide stand-in's pipeline (glide/)

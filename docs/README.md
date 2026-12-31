@@ -59,7 +59,7 @@ Laid out as `src/common/` is, a page per component:
   [environments](common/audio/environments.md), EAX's reverberating places.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
-  [SMUSH](common/video/smush.md),
+  [SMUSH](common/video/smush.md) and [its later kind](common/video/sanm.md),
   [Cinepak](common/video/cinepak.md),
   [Microsoft Video 1](common/video/msvideo1.md), [uncompressed and Microsoft RLE](common/video/dib-video.md),
   [AVI files](common/video/avi.md),

@@ -52,6 +52,7 @@
 #include "video/flic.h"
 #include "video/mov.h"
 #include "video/movie.h"
+#include "video/sanm.h"
 #include "video/smacker.h"
 #include "video/smush.h"
 #include "emulation/x86/cpu.h"
@@ -3231,11 +3232,93 @@ static void testSmush() {
     CHECK(sound.size() == 2048 && sound[0] == 12 && sound[1] == -4 && sound[2] == 0x1234 && sound[3] == 2);
 }
 
+// A picture of two by two blocks: raw, then made of blocks of most kinds,
+// then the two kept ones shown again.
+static void testSanm() {
+    using Bytes = std::vector<uint8_t>;
+    const auto put16 = [](Bytes &v, unsigned x) { v.insert(v.end(), {uint8_t(x), uint8_t(x >> 8)}); };
+    const auto chunk = [](const char *tag, const Bytes &data) {
+        Bytes v(tag, tag + 4);
+        v.insert(v.end(), {0, 0, uint8_t(data.size() >> 8), uint8_t(data.size())});
+        v.insert(v.end(), data.begin(), data.end());
+        if (data.size() & 1)
+            v.push_back(0);
+        return v;
+    };
+    // Colours are 5 bits of red, 6 of green, 5 of blue: here, blue alone.
+    const auto picture = [&](unsigned sequence, uint8_t mode, uint8_t change, const Bytes &data) {
+        Bytes v(560, 0);
+        v[8] = 16;
+        v[12] = 12;
+        v[16] = uint8_t(sequence);
+        v[18] = mode;
+        v[19] = change;
+        v[24 + 2] = 20; // the second of the four colours
+        v[32] = 31;     // what the kept pictures start as
+        for (size_t i = 0; i < 256; ++i)
+            v[40 + i * 2] = uint8_t(i % 32);
+        v.insert(v.end(), data.begin(), data.end());
+        return chunk("FRME", chunk("Bl16", v));
+    };
+    const auto blue = [](int five) { return five << 3 | five >> 2; };
+
+    Bytes raw;
+    for (unsigned y = 0; y < 12; ++y)
+        for (unsigned x = 0; x < 16; ++x)
+            put16(raw, x);
+    Bytes blocks = {0xff,                               // the first block in quarters:
+                    0xfe, 9,    0,                      // one colour
+                    0xf7, 0x04, 5,    6,                // a shape: the triangle under the line from corner to corner
+                    0xff,                               // in quarters again:
+                    0xf7, 1,    2,    3, 4,             //   four colours of the 256
+                    0xf8, 5,    0,    6, 0, 7, 0, 8, 0, //   and of their own
+                    0xfa, 0xfd, 11,                     //   one of the four, one of the 256
+                    0xf6,                               // the older picture's
+                    0xf5, 0xf8, 0xff,                   // the last picture, moved by -8
+                    0x00, 0x7e};                        // the last in place, and moved by one
+    const Bytes file = [&] {
+        Bytes header = {1, 0, 4, 0, 0, 0, 0, 0, 16, 0, 12, 0, 0, 0, 0x6b, 0x04, 0x01, 0};
+        Bytes contents = chunk("SHDR", header);
+        for (const Bytes &frame :
+             {picture(0, 0, 2, raw), picture(1, 2, 2, blocks), picture(2, 3, 0, {}), picture(3, 4, 0, {})})
+            contents.insert(contents.end(), frame.begin(), frame.end());
+        return chunk("SANM", contents);
+    }();
+
+    sanm::Decoder movie;
+    CHECK(!movie.load({1, 2, 3}));
+    CHECK(movie.load(file));
+    CHECK(movie.width() == 16 && movie.height() == 12 && movie.frameCount() == 4 && movie.frameMicros() == 66667);
+    const auto at = [&](int x, int y) { return int(movie.surface().row(y)[x * 4 + 2]); };
+    CHECK(movie.decodeNextFrame() && at(0, 0) == 0 && at(13, 11) == blue(13));
+    CHECK(movie.decodeNextFrame());
+    CHECK(at(0, 0) == blue(9) && at(3, 3) == blue(9));
+    CHECK(at(4, 3) == blue(6) && at(7, 0) == blue(5));
+    CHECK(at(0, 4) == blue(1) && at(1, 5) == blue(4) && at(2, 4) == blue(5) && at(3, 5) == blue(8));
+    CHECK(at(0, 6) == blue(20) && at(2, 6) == blue(11));
+    CHECK(at(4, 4) == blue(31));
+    CHECK(at(8, 0) == 0 && at(15, 7) == blue(7));
+    CHECK(at(3, 9) == blue(3) && at(8, 9) == blue(9));
+    // The last picture is the one of blocks, the older one the raw.
+    CHECK(movie.decodeNextFrame() && at(0, 0) == blue(9));
+    CHECK(movie.decodeNextFrame() && at(13, 0) == blue(13) && movie.endOfVideo() && !movie.decodeNextFrame());
+
+    Bytes cut = file;
+    cut.resize(cut.size() - 20);
+    CHECK(!movie.load(cut));
+    blocks.pop_back();
+    Bytes early = chunk("SHDR", {1, 0, 4, 0, 0, 0, 0, 0, 16, 0, 12, 0, 0, 0, 0x6b, 0x04, 0x01, 0});
+    const Bytes frame = picture(0, 2, 0, blocks);
+    early.insert(early.end(), frame.begin(), frame.end());
+    CHECK(movie.load(chunk("SANM", early)) && !movie.decodeNextFrame());
+}
+
 static const reluva::test::Suite
     kVideoSuite("common.unit.video",
                 {
                     {"smacker", [](const std::filesystem::path &) { testSmacker(); }},
                     {"smush", [](const std::filesystem::path &) { testSmush(); }},
+                    {"sanm", [](const std::filesystem::path &) { testSanm(); }},
                     {"cinepak", [](const std::filesystem::path &) { testCinepak(); }},
                     {"flic", [](const std::filesystem::path &) { testFlic(); }},
                     {"cinepak movie", [](const std::filesystem::path &tmp) { testCinepakMovie(tmp); }},
