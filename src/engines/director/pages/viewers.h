@@ -7,11 +7,11 @@
 #include "common/types.h"
 #include "engines/director/formats/movie.h"
 #include "engines/director/formats/script.h"
+#include "engines/director/stage/painter.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -83,6 +83,7 @@ private:
     std::string _heading;
     Surface _picture;
     Score _loop; // without frames unless the member is a film loop
+    std::unique_ptr<Painter> _painter;
     std::shared_ptr<audio::Sound> _sound;
     TextLines _text;
     audio::SoundHandle _playing = audio::kNoSound;
@@ -91,8 +92,9 @@ private:
 };
 
 /**
- * The frames of each movie's score, roughly drawn (sketchFrame), or as a
- * list of what is in each channel. Space: the one or the other.
+ * The frames of each movie's score, as the stage shows them but with an
+ * outline where a film would be, or as a list of what is in each channel.
+ * Space: the one or the other.
  */
 class ScorePage : public ViewerPage {
 public:
@@ -106,6 +108,7 @@ public:
 private:
     std::vector<std::filesystem::path> _files;
     Movie _movie;
+    std::unique_ptr<Painter> _painter;
     size_t _file = 0;
     std::string _heading;
     Surface _picture;
@@ -133,16 +136,8 @@ private:
     TextLines _lines;
 };
 
-/** Where a frame's members are looked for. */
-using FindMember = std::function<Movie::Found(MemberRef)>;
-
-/**
- * A frame drawn well enough to tell what it is, and not as the original
- * does it: a sprite's picture stretched to its size, without white in the
- * inks that clear the background. What isn't a bitmap, or isn't there, is
- * an outline, red in the second case.
- */
-void sketchFrame(const Frame &frame, const FindMember &find, Surface &out);
+/** Outlines where the painter couldn't draw. */
+void outline(const std::vector<Undrawn> &sprites, Surface &out);
 
 /** Puts a picture under the heading, made smaller if it doesn't fit. */
 void drawPicture(Surface &screen, const Surface &picture);

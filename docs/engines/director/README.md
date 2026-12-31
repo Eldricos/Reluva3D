@@ -10,7 +10,7 @@ first. Engine id `director`, in `src/engines/director/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | Recognised and imported, not yet played |
+| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | Plays its opening, to its menu |
 
 Many games of the 1990s were made with Director. No other has been looked
 at. Versions of Director differ in their files and in Lingo;
@@ -18,11 +18,12 @@ Battlegammon's is version 6.
 
 ## Where it stands
 
-It recognises Battlegammon, imports it and checks its files, and doesn't
-play it yet. It reads all that the game's movies and casts hold: pictures,
-sounds, fields, film loops, the score and the scripts
-([formats/](formats/)), for `reluva-viewer` and `reluva-tool` to show.
-What comes next, the stage, is in
+It recognises Battlegammon, imports it, checks its files and plays its
+logos and opening film to its menu, where it stays: scripts don't run yet.
+It reads all that the game's movies and casts hold: pictures, sounds,
+fields, film loops, the score and the scripts ([formats/](formats/)). It
+plays a score with its pictures, films, sounds and dissolves
+([stage.md](systems/stage.md)). What comes next, Lingo, is in
 [Battlegammon's plan](games/battlegammon/PLAN.md).
 
 ## Using it
@@ -36,6 +37,7 @@ Each game's page says how to add it:
 |---|---|
 | This page | The engine and its games |
 | [formats/](formats/) | Director's own files: [movies and casts](formats/movies.md), [cast members](formats/cast-members.md), [palettes](formats/palettes.md), [the score](formats/score.md), [scripts](formats/scripts.md) |
+| [systems/](systems/) | How Director's player behaves: [the stage](systems/stage.md) |
 | [games/](games/) | A folder per game, for what was worked out from it: [Battlegammon](games/battlegammon/README.md) |
 
 Director's files are described here, as they are Macromedia's and not one
@@ -49,7 +51,8 @@ share it.
 |---|---|
 | `director.cpp` | The `MetaEngine` (what the launcher says of each game, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising the games, importing them, checking their files |
-| `formats/` | Readers of Director's files: `movie_file.cpp`, a file's chunks; `cast.cpp`, its members; `bitmap.cpp`, `palette.cpp`, `sound.cpp`, `field.cpp`, what they hold; `score.cpp`; `script.cpp`; `movie.cpp`, a movie with the casts it links |
+| `formats/` | Readers of Director's files: `movie_file.cpp`, a file's chunks; `cast.cpp`, its members; `bitmap.cpp`, `palette.cpp`, `sound.cpp`, `field.cpp`, what they hold; `score.cpp`; `script.cpp`; `transition.cpp`; `movie.cpp`, a movie with the casts it links |
+| `stage/` | Playing a score: `score_player.cpp`, its frames in time; `painter.cpp`, drawing one; `pictures.cpp`, `film.cpp`, `dissolve.cpp`, what is drawn |
 | `metadata/` | Each game's details in the launcher |
 | `pages/` | The data viewer, in `reluva-viewer`: a page each for the members, the scores and the scripts |
 | `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |

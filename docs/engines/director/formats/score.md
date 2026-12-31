@@ -86,6 +86,7 @@ The inks the files use:
 The counts are of a sprite in a frame. The blend goes from 0 to 229
 wherever the ink is Blend. Without the mark at 22 the blend counts for
 nothing (0x401f44): the menu's sprites have 255 there and are solid.
+[stage.md](../systems/stage.md#drawing-a-frame) says what the inks do.
 
 ### The special channels
 
@@ -116,6 +117,7 @@ what it is of (0x4bec29, 0x43bcb3):
 A cue point is counted from 1; -1 is the next one and -2 the sound's or
 the film's end. The frames that hold a film wait for its next, and two
 frames of the opening for a sound's.
+[stage.md](../systems/stage.md#waiting) says how the waits go.
 
 ### What is attached
 
@@ -151,8 +153,8 @@ behaviours; `readLabels` its labels. A score whose records aren't of 24
 bytes, as in other versions of Director, is refused by name.
 
 `reluva-tool director score <file>` lists the frames, or what is in the
-channels of one, and `reluva-viewer` draws them. Its drawing is a sketch
-to find one's way by: it doesn't have the original's rules for inks.
+channels of one, and `reluva-viewer` draws them. Playing one is in
+[stage.md](../systems/stage.md).
 
 ## Sources and checks
 
@@ -174,6 +176,4 @@ to find one's way by: it doesn't have the original's rules for inks.
 
 ## Open questions
 
-- How Matte and Background Transparent treat a picture's edges and its
-  own white, and how a blend is rounded.
 - The rest of a span, 24 bytes or more.

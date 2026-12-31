@@ -1,14 +1,19 @@
 # Battlegammon: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original. It
-reads the game's files and plays nothing yet, so most of these are what
-its pages say and a recording of the original would settle.
+plays only the opening yet, so most of these are what its pages say and a
+recording of the original would settle.
 
 ## Read from the code, not seen running
 
 - **The points for a win,** 1, 2, 4 or 8, where the manual says 1, 2
   or 3 ([rules.md](systems/rules.md#winning)). A victory over a player
   with a piece on the bar would show it.
+- **What the inks clear, and what is blended**
+  ([stage.md](../../systems/stage.md#drawing-a-frame)). Pieces dying over
+  a board would show it.
+- **The opening's times** ([stage.md](../../systems/stage.md#tempo)): 9.7
+  seconds of logos, 25.6 of film. A recording from its first frame.
 - **The saved games' fields** ([bbg.md](formats/bbg.md)). A few more saved
   games would, with what was on the board.
 
@@ -21,6 +26,11 @@ None yet.
 - **What each frame of the main movie is,** and how the movies follow each
   other ([movies.md](systems/movies.md)). A recording from the logos to
   the credits.
+- **When sounds start and stop, and how film loops move**
+  ([stage.md](../../systems/stage.md#sounds)). A recording with sound.
+- **The dissolve's pace** between the logos
+  ([stage.md](../../systems/stage.md#transitions)): even over its 1.25
+  seconds. The same recording, frame by frame.
 - **What the library's commands do**
   ([rules.md](systems/rules.md#the-commands)).
 
@@ -40,6 +50,10 @@ None yet.
   eight with the top three repeated below them
   ([cast-members.md](../../formats/cast-members.md#in-reluva)). Exact
   colours from a recording without loss, or the player's code.
+
+- **How a blend is rounded and a picture stretched**
+  ([stage.md](../../systems/stage.md#in-reluva)). A recording without
+  loss, or the player's code.
 
 ## Settled
 

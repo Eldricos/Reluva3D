@@ -24,7 +24,7 @@ extended. The facts themselves are on their pages, each with its source.
   pages are in it, loaded at 0x10000000.
 - **`Battlegammon.exe`** (1,920,841 bytes, MD5
   `0e5a768a79f5b3b87836e6fe38569f23`), Director 6's player, for what the
-  movies leave to it: its palettes, so far. Addresses on Director's own
+  movies leave to it: its palettes, its inks, tempos and waits so far. Addresses on Director's own
   pages are in it, loaded at 0x400000. Its Macintosh resources are a
   resource fork at offset 0x136db9 in the file.
 - **Published descriptions of Director's files:** Tonguetwister's format
@@ -64,6 +64,7 @@ The original hasn't been seen running, and no recording of it was found.
 | `reluva-tool director members <file>` | lists its cast members |
 | `reluva-tool director extract <file> <member> <out>` | writes a picture as a PNG, a sound as a WAV, a field as text |
 | `reluva-tool director score <file> [frame]` | lists the score's frames, or one frame's channels; for a cast, `score <file> <film loop> [frame]` |
+| `reluva-tool director play <file> <label> [folder]` | plays the score without its scripts to a label, faster than real time, and lists each frame's time and a checksum of what it showed; `folder` gets each one's last picture |
 | `reluva-tool director scripts <file> [handler]` | lists the scripts' instructions |
 
 `reluva-viewer <folder>` shows the same in a window: *Tab* goes from the

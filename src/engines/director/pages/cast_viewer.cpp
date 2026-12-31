@@ -28,6 +28,10 @@ size_t CastPage::open(size_t file) {
         _heading += " " + err.message;
         return 0;
     }
+    _painter = std::make_unique<Painter>([this](MemberRef what, const Cast * /*own*/) {
+        const Member *member = what.cast == -1 ? _cast.find(what.member) : nullptr;
+        return member ? Movie::Found{&_cast, member} : Movie::Found{};
+    });
     return _cast.members().size();
 }
 
@@ -104,13 +108,7 @@ void CastPage::draw(Surface &screen, uint64_t now) {
         // Its places are the stage's.
         const size_t frame = size_t((now - _began) / kLoopFrameMillis) % _loop.frames().size();
         _picture.create(kViewerWidth, kViewerHeight - 2 * kHeadingHeight, PixelFormat::kRGBA32);
-        sketchFrame(
-            _loop.frames()[frame],
-            [this](MemberRef what) {
-                const Member *member = what.cast == -1 ? _cast.find(what.member) : nullptr;
-                return member ? Movie::Found{&_cast, member} : Movie::Found{};
-            },
-            _picture);
+        outline(_painter->paint(_loop.frames()[frame], {}, _picture), _picture);
     }
     drawPicture(screen, _picture);
     _text.draw(screen);

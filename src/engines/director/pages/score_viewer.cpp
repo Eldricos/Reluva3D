@@ -62,6 +62,7 @@ size_t ScorePage::open(size_t file) {
         _heading += " " + err.message;
         return 0;
     }
+    _painter = std::make_unique<Painter>([this](MemberRef what, const Cast *own) { return _movie.find(what, own); });
     return _movie.score().frames().size();
 }
 
@@ -74,7 +75,7 @@ void ScorePage::select(size_t index) {
             _heading += "  \"" + label.name + "\"";
     _channels.set(describe(_movie, frame));
     _picture.create(_movie.stage().width, _movie.stage().height, PixelFormat::kRGBA32);
-    sketchFrame(frame, [this](MemberRef what) { return _movie.find(what); }, _picture);
+    outline(_painter->paint(frame, {}, _picture), _picture);
 }
 
 void ScorePage::handleKey(uint32_t key) {

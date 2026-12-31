@@ -17,7 +17,13 @@ reluva_add_engine(director
         formats/palette.cpp
         formats/score.cpp
         formats/script.cpp
-        formats/sound.cpp)
+        formats/sound.cpp
+        formats/transition.cpp
+        stage/dissolve.cpp
+        stage/film.cpp
+        stage/painter.cpp
+        stage/pictures.cpp
+        stage/score_player.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(director
@@ -26,7 +32,7 @@ reluva_add_engine_viewers(director
         pages/cast_viewer.cpp
         pages/score_viewer.cpp
         pages/script_viewer.cpp
-        pages/sketch.cpp
+        pages/outline.cpp
         pages/viewer.cpp)
 
 # Its reluva-tool commands (reluva-tool help director lists them).
@@ -35,6 +41,7 @@ reluva_add_engine_tools(director
         tools/check.cpp
         tools/files.cpp
         tools/members.cpp
+        tools/play.cpp
         tools/scores.cpp
         tools/scripts.cpp)
 
@@ -50,9 +57,10 @@ reluva_add_engine_tests(director
         ${tests}/unit/movie_file.cpp
         ${tests}/unit/score.cpp
         ${tests}/unit/script.cpp
+        ${tests}/unit/stage.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.members unit.movie_file unit.score unit.script engine)
+        unit.detection unit.import unit.members unit.movie_file unit.score unit.script unit.stage engine)
 
 # Its engine test with the game's own files (tests/engines/director/gamedata.cmake):
 # RELUVA_BATTLEGAMMON=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -61,4 +69,4 @@ reluva_add_gamedata_test(director
     GAME battlegammon
     ENV RELUVA_BATTLEGAMMON
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files)
+    STEPS release files opening)

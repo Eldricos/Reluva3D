@@ -1,12 +1,16 @@
 # The record of director.engine (tests/engines/director/engine.cpp).
 # Written by `reluva-tests director.engine --update`; review its diff before committing.
 detect.none: 0
+play.none: Battlegammon.dxr isn't there
 viewer.none: refused
 detect: battlegammon: Battlegammon (unknown release)
-play: Reluva can't play Battlegammon yet: so far it recognises the game, imports it and checks its files.
+play.result: ok
+play.screens: 2 4c9a4744270f2c05
+play.size: 64x48
+play.title: Reluva - Battlegammon
 viewer.members.result: ok
 viewer.members.screens: 13 795cb4d660ca812f
 viewer.score.result: ok
-viewer.score.screens: 8 e609a585910b0d65
+viewer.score.screens: 8 927576f871c52b85
 viewer.scripts.result: ok
 viewer.scripts.screens: 5 2b5a4c3bc75ded13

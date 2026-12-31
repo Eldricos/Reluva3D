@@ -8,7 +8,7 @@ hit. Published by Cosmi in 1999 on one CD, for Windows. Game id
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Recognised and imported, not yet played |
+| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Plays its opening, to its menu |
 
 A copy with other versions of these two files is taken for an unknown
 release. The United Kingdom's release installs another game of Cosmi's
@@ -18,7 +18,8 @@ This CD's installer has one too, Meteor, so it may be the same.
 ## Where it stands
 
 The launcher recognises the game, imports it from its CD and checks its
-files. It isn't played yet: *Start* says so. Everything in its movies and
+files. *Start* plays the logos and the opening film to the menu with the
+three islands, which doesn't answer yet. Everything in its movies and
 casts can be looked at in `reluva-viewer`. Its files are described on the
 pages below, and the [plan](PLAN.md) says what comes next.
 

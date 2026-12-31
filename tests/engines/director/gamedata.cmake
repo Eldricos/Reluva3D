@@ -14,6 +14,8 @@
 #   release  what the game is (detect)
 #   files    every member, frame and script of every movie and cast read to
 #            its end, with a checksum of each file (director check -v)
+#   opening  the logos and the opening film to the island menu: when each
+#            frame comes, and a checksum of what it shows (director play)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/director/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -43,6 +45,8 @@ if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
 elseif(STEP STREQUAL "files")
     record_run(files "files read" director check "${game_dir}" -v)
+elseif(STEP STREQUAL "opening")
+    record_run(opening "Start" director play "${game_dir}/Battlegammon.dxr" Start)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

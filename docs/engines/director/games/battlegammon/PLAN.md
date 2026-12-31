@@ -59,11 +59,11 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    disassemble. Viewer pages for casts, the score and scripts. Gate: every
    member, frame and script of all 15 files read to its end, which the
    game-files test (`RELUVA_BATTLEGAMMON`) repeats.
-4. **The stage** (next): the score played without scripts: channels, the
+4. **The stage** (done): the score played without scripts: channels, the
    four inks and blend amounts, stretching, transitions, tempos and waits,
    film loops, the two sound channels, films on the stage. Gate: the logos
    and the opening film play through to the island menu.
-5. **Lingo:** the bytecode run: values, lists, properties, the order of
+5. **Lingo** (next): the bytecode run: values, lists, properties, the order of
    events, behaviours and their parameters, puppet sprites and sounds,
    `updateStage` in the middle of a handler. With it, what the scripts use
    of two Macromedia Xtras: FileIO's open and save dialogs, and MUI's

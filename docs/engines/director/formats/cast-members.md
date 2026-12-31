@@ -100,6 +100,27 @@ sounds its size is what `sndH` gives.
 | 76 | channels |
 | 80 | bytes for a sample of every channel |
 
+### Digital videos
+
+A film is a file outside, by the name in the common part. The member's
+own 12 bytes are the same in six of the seven,
+`0000 0000 00f0 0140 0a00 402a`; the opening film's has `400a` at the
+end. Bytes 4 to 7 are the film's height and width. The rest isn't known.
+
+### Transitions
+
+The member's own part, 6 bytes:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | 0 |
+| 1 | 1 | how coarse it is: 1 and 4 |
+| 2 | 1 | the kind, as Lingo numbers them *(published)*: 26 in both |
+| 3 | 1 | 2: not known |
+| 4 | 2 | how long it takes, in milliseconds: 1250 and 200 |
+
+What 26 looks like is in [stage.md](../systems/stage.md#transitions).
+
 ### Fields
 
 `STXT` has three 4-byte numbers: its header's size (12), the text's
@@ -160,6 +181,7 @@ In `src/engines/director/formats/`:
 | `sound.cpp` | `sndH` and `sndS`, to 16 bits |
 | `field.cpp` | `STXT` and `Fmap` |
 | `score.cpp` | film loops |
+| `transition.cpp` | transitions |
 
 A damaged member is an error, never half read. A form that no file read
 so far has, as a picture of 4 bits, is an error that says so.
@@ -186,5 +208,5 @@ writes one as a PNG, WAV or text file. `reluva-viewer` shows them.
 
 - What the original shows for the 26 film loops whose members aren't in
   their own cast.
-- A digital video's and a transition's own parts, the rest of a bitmap's
-  and a film loop's, and a field's.
+- The rest of the own parts of a digital video, a transition, a bitmap,
+  a film loop and a field.

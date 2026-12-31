@@ -1347,7 +1347,7 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
-| Battlegammon | Launcher only | its options and setup pages hold no keys, and no script reads one ([movies.md](engines/director/games/battlegammon/systems/movies.md)); not played yet |
+| Battlegammon | Launcher only | its options and setup pages hold no keys, and no script reads one ([movies.md](engines/director/games/battlegammon/systems/movies.md)); played only to its menu so far |
 
 The testbed diagnostic has no group.
 

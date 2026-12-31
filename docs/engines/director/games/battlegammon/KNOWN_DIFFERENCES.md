@@ -20,7 +20,8 @@ be kept or fixed once it is reached:
 
 ## Not yet as the original
 
-Everything past the import: the game isn't played yet
+Everything past the opening: the menu doesn't answer yet, and *Esc* and
+clicks don't skip the opening's film
 ([PLAN.md](PLAN.md)).
 
 ## Additions outside the game

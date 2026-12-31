@@ -10,8 +10,8 @@
 //   reluva-tests director.engine [--update]
 //
 // The CD is made up in install.h: a movie of three frames with a member of
-// each kind, and its casts. The game isn't played yet, so what is shown is
-// the data viewer's.
+// each kind, and its casts. The game is played as far as it goes without
+// its scripts, to its frame "Start"; then the data viewer shows its files.
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
@@ -27,11 +27,9 @@ using namespace reluva;
 
 namespace {
 
-// The headless System with a viewer's keys, each at its time. It keeps a checksum of each new screen shown.
-class ViewingSystem : public HeadlessSystem {
+// The headless System, which keeps a checksum of each new screen shown.
+class WatchingSystem : public HeadlessSystem {
 public:
-    explicit ViewingSystem(std::vector<uint32_t> keys) : _keys(std::move(keys)) {}
-
     test::Hash screens;
     int changes = 0;
 
@@ -43,6 +41,33 @@ public:
         screens.bytes(s.pixels);
         changes++;
     }
+    void delayMillis(uint32_t ms) override {
+        HeadlessSystem::delayMillis(ms);
+        constexpr uint64_t kPastEveryTest = 20000;
+        if (getMillis() > kPastEveryTest)
+            throw std::runtime_error("it never ended");
+    }
+
+private:
+    std::vector<uint8_t> _last;
+};
+
+// With a player who watches for a second and quits.
+class PlayingSystem : public WatchingSystem {
+public:
+    bool pollEvent(Event &ev) override {
+        constexpr uint64_t kWatches = 1000;
+        ev = {};
+        ev.type = EventType::kQuit;
+        return getMillis() >= kWatches;
+    }
+};
+
+// With a viewer's keys, each at its time.
+class ViewingSystem : public WatchingSystem {
+public:
+    explicit ViewingSystem(std::vector<uint32_t> keys) : _keys(std::move(keys)) {}
+
     bool pollEvent(Event &ev) override {
         constexpr uint64_t kBetweenKeys = 100;
         if (_next >= _keys.size() || (_next + 1) * kBetweenKeys > getMillis())
@@ -52,17 +77,10 @@ public:
         ev.key = _keys[_next++];
         return true;
     }
-    void delayMillis(uint32_t ms) override {
-        HeadlessSystem::delayMillis(ms);
-        constexpr uint64_t kPastEveryTest = 20000;
-        if (getMillis() > kPastEveryTest)
-            throw std::runtime_error("the viewer never ended");
-    }
 
 private:
     std::vector<uint32_t> _keys;
     size_t _next = 0;
-    std::vector<uint8_t> _last;
 };
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -77,6 +95,7 @@ void engineTest(const std::filesystem::path &tmp) {
     const GameTarget target{"battlegammon", "director", "battlegammon", "Battlegammon", dir, tmp / "saves", {}, {}};
     {
         ViewingSystem sys({});
+        rec.add("play.none", engine->create(sys, target)->run().message);
         rec.add("viewer.none", viewer->create(sys, target)->run() ? "refused" : "shown");
     }
     const auto view = [&](const std::string &step, const std::vector<uint32_t> &keys) {
@@ -89,8 +108,14 @@ void engineTest(const std::filesystem::path &tmp) {
     director::test::writeCd(dir);
     const std::vector<DetectedGame> found = engine->detect(dir);
     rec.add("detect", found.empty() ? "(none)" : found[0].gameId + ": " + found[0].description);
-    HeadlessSystem sys;
-    rec.add("play", engine->create(sys, target)->run().message);
+    {
+        PlayingSystem sys;
+        const Error err = engine->create(sys, target)->run();
+        rec.add("play.result", err ? "error: " + err.message : std::string("ok"));
+        rec.add("play.screens", std::to_string(sys.changes) + " " + sys.screens.hex());
+        rec.add("play.size", std::to_string(sys.width()) + "x" + std::to_string(sys.height()));
+        rec.add("play.title", sys.title());
+    }
 
     // Each member of the movie; then past the other movies and a cast without a loop, to one with a loop.
     const uint32_t right = key::kRight;
