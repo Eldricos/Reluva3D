@@ -181,6 +181,8 @@ threads, as one of them waits (`Win32Process::addEventSource`).
 
 ## Used by
 
+- **`legochess`**: LEGO Chess's effects and speech
+  ([running.md](../../engines/legochess/systems/running.md)).
 - **`sith`**: Jedi Knight's sound, its cut scenes' through SMACKW32.DLL
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's and II SE's sound, through eacsnd.dll,

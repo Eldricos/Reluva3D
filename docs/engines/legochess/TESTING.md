@@ -12,12 +12,15 @@ files):
 |---|---|
 | `legochess.unit.detection` | The engine is registered, doesn't take an empty folder for the game, takes the game by its files' names, and says which archives are missing |
 | `legochess.unit.import` | The game imported from a copy of the CD, from its image (names in capitals, another disc beside it), from an install and then the CD, and from an install alone; another game's `main.z` refused; what each import leaves is the game with nothing missing; *Verify Game Files* |
+| `legochess.unit.play_settings` | The launcher's settings: defaults, choices, the size Glide goes to; the registry values made of them |
+| `legochess.unit.input_queue` | A click and a key each last a frame; what's held where the program waits, and in a slow frame; everything let go of as focus is lost |
 
 ### The basic engine test
 
 `legochess.engine` (`tests/engines/legochess/engine.cpp`), without the
 game's files: a made-up install without the CD's files is taken for the
-game, and what the launcher says is missing, against its record
+game; what the launcher says is missing, that the engine won't start
+without the archives, and the settings offered, against its record
 (`data/engine-record.txt`).
 
 ### The game-files test
@@ -32,13 +35,16 @@ RELUVA_LEGOCHESS=<the import's folder> ctest --test-dir build -L gamedata -R leg
 | Step | What it checks |
 |---|---|
 | `release` | The release recognised, and *Verify Game Files* with every film |
+| `play` | The program run, DirectX at 640x480, on a clock that repeats exactly: past the films, a new player, a game for two of three moves saved; then, started again, loaded and mated. The saves and a picture every ten seconds are compared. About 45 seconds |
 
 Its records are in `data/gamedata/english/`.
 
 ### What the automated checks don't cover
 
-Everything of the game's play: none of it is run yet. An import from the
-real CD is checked by hand (below).
+- The game's play beyond the `play` step's: the computer as a player, the
+  tutorial, the stories, captures, the other sets and renderers.
+- The engine's own part in the app: the window, sound, pausing.
+- An import in the launcher's windows.
 
 ## A playthrough by hand
 
@@ -54,7 +60,7 @@ real CD is checked by hand (below).
 
 ### The game
 
-For when the game runs, in the order a player meets it:
+In the order a player meets it:
 
 - [ ] The logos and the intro, each skipped and watched through.
 - [ ] A new player made; two players made, and each picked again later.
@@ -78,3 +84,5 @@ For when the game runs, in the order a player meets it:
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English | Linux, `reluva-tool` | Imports from the CD's image, from a copy of the CD, and from the install and the image together: 900 files each, every one the same as the install's or the CD's. *Verify Game Files* on the import, and on a copy with a file gone, one cut short, one changed and a film cut short: each named. Not tried in the launcher's own windows |
+| December 2026 | English | Linux, `reluva` on a virtual display, by script | Started as `reluva <game>`, not from the launcher's window. DirectX at 640x480 and Software at 1024x768: a saved game loaded and mated. Glide at 640x480: the films, two skipped, a new player made, the throne room. Losing focus held the picture and the sound, and both went on after. Sound came out, effects and music, measured but not listened to. Not tried: Windows, macOS |
+| December 2026 | English | Linux, `reluva-tool legochess run` | A move answered by the computer; the game left by its own exit. Each renderer to the board |

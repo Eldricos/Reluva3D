@@ -1,26 +1,30 @@
 # The LEGO Chess engine
 
-For Krisalis Software's LEGO Chess for Windows, whose own program it will
-run from the player's copy ([PLAN.md](PLAN.md)). It's for this one game.
+For Krisalis Software's LEGO Chess for Windows, whose own program it
+runs from the player's copy ([PLAN.md](PLAN.md)). It's for this one game.
 Engine id `legochess`, in `src/engines/legochess/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| LEGO Chess | `legochess` | LEGO Media, 1998 | Windows | English (2.05) | Recognised and imported; not yet run |
+| LEGO Chess | `legochess` | LEGO Media, 1998 | Windows | English (2.05) | Plays; much of it not yet tried |
 
 The CD's installer also names the game in Danish, French, German, Italian,
 Norwegian and Spanish. Only the English release has been studied.
 
 ## Where it stands
 
+The game plays: its own program runs in Reluva's x86 emulator
+([running.md](systems/running.md)). A script has made a player, played a
+quick game for two on the Western board, saved it, loaded it after
+starting again, and won it by checkmate. The computer answers a move. The
+tutorial, the stories, captures and the other two sets haven't been
+played, and nobody has yet played it by hand.
+
 The launcher recognises the game, imports it from its CD, the CD's image
 or an install, and verifies its files ([game-files.md](systems/game-files.md)).
-Started, it shows an empty screen: the program has been tried in Reluva's
-x86 emulator, but outside the engine
-([the first survey](research/first-survey.md)). What comes next is in
-[PLAN.md](PLAN.md#phases).
+What comes next is in [PLAN.md](PLAN.md#phases).
 
 ## Using it
 
@@ -34,8 +38,12 @@ x86 emulator, but outside the engine
   the install and the CD puts both in one folder.
 - **On the command line:** `reluva-tool import <source folder>
   <destination folder>`, and `reluva-tool legochess verify <game folder>`.
-
-The game can't be played yet.
+- **Skipping the films:** Space, but not for the first logo, which the
+  original doesn't let go either.
+- **In the menus** only the mouse works; in a game, F1 opens the settings.
+- **Settings:** *Renderer* (DirectX, 3dfx Glide or Software) and
+  *Resolution*, in place of the original's configuration program.
+- **Saves** are the game's own, by player, in its folder in Reluva's data.
 
 ## This folder
 
@@ -44,6 +52,7 @@ The game can't be played yet.
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan: its phases and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | The game's files, the CD's part in it, and how Reluva recognises, imports and verifies it |
+| [systems/running.md](systems/running.md) | What the program asks of its PC, and how Reluva runs it |
 | [research/](research/README.md) | Working notes: [the first survey](research/first-survey.md) of the CD, an install and the program |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -56,6 +65,8 @@ The game can't be played yet.
 |---|---|
 | `legochess.cpp` | The `MetaEngine` (what the launcher asks of the game, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The releases, importing, what's missing, and verifying |
+| `play_settings.cpp` | The launcher's settings, as the program's registry holds them |
+| `host/` | The program's process, the thread it plays on, and its input |
 | `metadata/` | The game's details for the launcher |
 | `tools/` | `reluva-tool legochess` commands (`reluva-tool help legochess` lists them) |
 

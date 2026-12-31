@@ -647,6 +647,8 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
 
 ## Used by
 
+- **`legochess`**: LEGO Chess's DirectX renderer, and DirectInput
+  ([running.md](../../engines/legochess/systems/running.md)).
 - **`legoisland`**: LEGO Island makes its device through DirectX 5's
   Direct3D, for Retained Mode
   ([running.md](../../engines/legoisland/systems/running.md)).

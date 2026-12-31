@@ -38,6 +38,10 @@ extended. The facts themselves are on their pages, each with its source.
   opened, clicked and typed at set times, and kept pictures of the screen.
   Where the program stopped on a fault, the code there was read to see what
   it had been given.
+- **The renderers' settings:** the program's own dialog run (`/video`), and
+  the registry values it wrote compared with the code that reads them.
+- **The input:** each look at the mouse written down against the frames,
+  to see which presses the program missed and why.
 - **The films** each decoded whole by Reluva's decoders, counting damaged
   frames.
 
@@ -49,6 +53,7 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
+| `run` | Runs the program with clicks and keys at set times, and keeps pictures ([running.md](systems/running.md#trying-it)) |
 
 `reluva-tool pe-info` lists what an executable imports and exports, and
 `reluva-tool media-needs` which calls of its Windows media libraries Reluva
@@ -57,5 +62,5 @@ lacks.
 ## Working files not included
 
 - The unpacked archives and disassembly: made from your own copy.
-- The trial's program and its pictures: the engine's own hosting takes
-  their place ([PLAN.md](PLAN.md#phases)).
+- The trial's program and its pictures: `reluva-tool legochess run` takes
+  their place.

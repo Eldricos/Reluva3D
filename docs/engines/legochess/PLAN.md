@@ -50,16 +50,13 @@ Each phase ends with something that runs, is tested and is committed.
      ([windows.md](../../common/x86/windows.md)); and
      `DirectPlayEnumerateA`, which lists TCP/IP once the game is given a
      network ([dplay.md](../../common/x86/dplay.md)).
-4. **The hosted game** (next): a player and a process, as LEGO Island's, on a
-   thread of its own. The drives as the program looks for them (its CD
-   check only works on a PC with a drive A:), the registry settings the
-   configuration program writes given from Reluva's, saves under the
-   launcher's save folder, sound and MIDI on the mixer, the mouse and
-   keys. The original's three renderers tried against each other
-   (Software, 3dfx Glide, DirectX), and one chosen as the default. Ends
-   with a quick game played to checkmate from the launcher, saved and
-   loaded on the way.
-5. **The launcher's checklist**
+4. **The hosted game** (done): the program on a thread of its own, on
+   Windows 98, with the drives, the registry settings, the save folder,
+   sound, MIDI, mouse and keys it needs, and its three renderers offered,
+   DirectX the default ([running.md](systems/running.md)). A quick game
+   for two is saved, loaded after starting again, and played to checkmate
+   by the test with the game's files, and was in the app by script.
+5. **The launcher's checklist** (next)
    ([launcher-integration.md](../../launcher-integration.md#checklist)):
    saves, controls, options, pausing, *Continue Game* if the program allows
    it, and the details' compatibility. What's already there from phase 2 is
@@ -85,12 +82,11 @@ Each phase ends with something that runs, is tested and is committed.
   (English, Danish, French, German, Italian, Norwegian, Spanish); each
   may be another build of the program. Detection takes them as *unknown
   release* until seen.
-- **Speed.** Drawing by the original's Software renderer takes most of
-  the emulated processor. If a slower machine can't keep up, the Glide or
-  DirectX renderer on Reluva's own drawing is the way out.
-- **What the trial didn't reach:** a capture, a story, the tutorial past
-  its first room, loading a saved game, MIDI music, the DirectX renderer
-  and the network.
+- **Speed.** DirectX gives 57 frames a second on four processors, with
+  each frame worked out by the emulated processor. A slower machine
+  hasn't been tried.
+- **What hasn't been reached:** a capture, a story, the tutorial past its
+  first room, the Pirates and Traditional sets, and the network.
 
 ## Decisions
 
@@ -104,3 +100,7 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | The release recognised by the program and its text, not by an archive | An install without the archives has to be recognised to be told it needs the CD, and the text tells the language |
 | December 2026 | `CreateFontIndirectA` and `CreateDIBitmap` come from `Win32Process::useEraGdi()`, which the host is to turn on | Only the certificate's printing calls them, and only with a printer there (0x423530). They're written there already, in GDI's fuller form, which the program runs on as well |
 | December 2026 | The published QuickBMS script for the `.res` archives isn't used | The layout is worked out from the files themselves, every byte accounted for, so nothing of the script's is needed |
+| December 2026 | DirectX the default of the three renderers | It's the fastest here (46 frames a second, against Software's 40 and Glide's 15 side by side), and smooths the textures, as Glide does ([running.md](systems/running.md#the-three-renderers-compared)) |
+| December 2026 | The program told it's on Windows 98 | On NT it passes over its DirectX renderer |
+| December 2026 | The game's folder given twice, as C: and as the CD in A: | The program looks for its CD only on a PC with a drive A:, and an import has the CD's files |
+| December 2026 | The renderer chosen through the program's own registry values | It then needs no patch, and the program checks the choice as it always did |

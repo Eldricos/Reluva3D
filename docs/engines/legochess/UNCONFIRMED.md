@@ -1,8 +1,8 @@
 # LEGO Chess: unconfirmed items
 
-What Reluva does that hasn't been checked against the running original. The
-engine runs nothing of the game yet, so this is only what the launcher
-says of it. What the first look at the files left open is in
+What Reluva does that hasn't been checked against the original running on
+Windows, which hasn't been tried: the program has only been seen in
+Reluva's emulator. What the first look at the files left open is in
 [the first survey](research/first-survey.md), with its own marks.
 
 ## Read from the code, not seen running
@@ -14,16 +14,23 @@ says of it. What the first look at the files left open is in
 
 ## Seen running, not traced in the code
 
-None yet.
+- **Software's message boxes are black** (seen at 1024x768), where the other renderers' show
+  the board through them ([running.md](systems/running.md#its-renderers-and-their-settings)).
+  The plug-in draws them itself, so it's taken for the original's way.
 
 ## Inferred
 
 - **An install can leave the `.res` archives on the CD.** *Discs Needed*
   is for such an install. None has been seen
   ([game-files.md](systems/game-files.md#the-install-and-the-cd)).
+- **`Video Settings`' first number** is a window in place of the full
+  screen. Reluva leaves it 0, as the program's own dialog does.
 
 ## Guessed
 
+- **The music's loudness against the effects'.** The effects are recorded
+  as loud as they go and the music, through Reluva's synthesizer, is
+  quieter; on the sound cards of the time it may have been otherwise.
 - **Releases in other languages have the same names for the program and
   its text,** and the same films. They're looked for by those names, as an
   unknown release.

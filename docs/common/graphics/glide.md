@@ -1150,6 +1150,8 @@ and exactly which functions still do nothing.
 
 ## Used by
 
+- **`legochess`**: LEGO Chess's Glide renderer, when chosen
+  ([running.md](../../engines/legochess/systems/running.md)).
 - **`nfs`**: Need for Speed III's own Voodoo renderers (`voodoo2a.dll`,
   the Voodoo3 patch's, `voodooa.dll`), run unchanged with
   `renderer=glide` ([the game on the Glide stand-in](../../engines/nfs/games/nfs3/systems/glide.md)).

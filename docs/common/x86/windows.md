@@ -652,6 +652,8 @@ always at its end). Calling one names it as missing.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
+- **`legochess`**: LEGO Chess's whole program, on drives, with host threads
+  ([running.md](../../engines/legochess/systems/running.md)).
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).

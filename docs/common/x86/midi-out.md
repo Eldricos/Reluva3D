@@ -58,9 +58,10 @@ wave output.
   moves: notes sent one at a time heard at once, at the volume set; a
   stream's notes and callbacks within two milliseconds of their times,
   through a pause; buffers given back by a stop; and a PC with no device.
-- **Confidence:** published, but no game has been run on it.
+- **Confidence:** published. LEGO Chess's stream has been played on it.
 
 ## Used by
 
 - [MCI's](mci.md) `sequencer` plays MIDI files by itself, not through this.
-- No engine yet.
+- **`legochess`**: LEGO Chess's music, as a stream
+  ([running.md](../../engines/legochess/systems/running.md)).
