@@ -84,6 +84,10 @@ void Player::start() {
 
 void Player::input(const Event &event) {
     std::lock_guard<std::mutex> lock(_mutex);
+    // Moves still waiting become one, as on Windows: the program takes a
+    // message a turn, and would trail behind a mouse that sends more.
+    if (event.type == EventType::kMouseMove && !_events.empty() && _events.back().type == EventType::kMouseMove)
+        _events.pop_back();
     _events.push_back(event);
     switch (event.type) {
     case EventType::kKeyDown:

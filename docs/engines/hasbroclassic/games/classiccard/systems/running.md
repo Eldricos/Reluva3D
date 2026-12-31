@@ -140,6 +140,8 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   is under the pointer, if the program's code there is as expected.
 - **`DirectPlayCreate`** fails, and Windows Sockets say there's no network,
   so only Hot Seat can be chosen under *Multiplayer*.
+- **The pointer's moves** that are waiting become one, as on Windows: the
+  program takes one message a turn, and would trail behind a fast mouse.
 - **`reluva-tool hasbroclassic play`** plays it with no window, with
   clicks and keys at the times given. On a fixed clock
   (`-fixed-clock <instructions a millisecond>`) a run repeats exactly.
