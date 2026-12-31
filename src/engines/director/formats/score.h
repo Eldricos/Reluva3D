@@ -38,16 +38,17 @@ struct Sprite {
     uint8_t foreground = 0;
     uint8_t background = 0;
     ///@}
-    /** Where its member's registration point goes, and the size its picture is stretched to. */
+    /** Where its member's registration point goes, and the size it was made with. */
     ///@{
     int x = 0;
     int y = 0;
     int width = 0;
     int height = 0;
     ///@}
-    uint8_t blend = 0;     ///< from 0, solid, to 255, clear, for a sprite that blends()
-    bool mixed = false;    ///< its ink is mixed with what is behind it, by `blend`
-    uint32_t attached = 0; ///< its Span, by number; 0 for none
+    bool stretched = false; ///< a picture has the size here; otherwise its own
+    uint8_t blend = 0;      ///< from 0, solid, to 255, clear, for a sprite that blends()
+    bool mixed = false;     ///< its ink is mixed with what is behind it, by `blend`
+    uint32_t attached = 0;  ///< its Span, by number; 0 for none
 
     bool empty() const { return what.member == 0; }
     /** Whether what is behind it shows through. */

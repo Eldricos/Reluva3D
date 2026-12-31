@@ -110,11 +110,14 @@ void testInks(const std::filesystem::path &tmp) {
 void testPlacing(const std::filesystem::path &tmp) {
     // Stretched to twice its size about its registration point, and partly off each edge.
     const Bytes greys = {1, 2, 3, 4};
+    Bytes unstretched = makeSprite(1, 1, 8, 8, 4, 4);
+    unstretched[1] = director::kInkCopy;
     const std::vector<std::vector<Change>> frames = {
         {{spriteAt(1), makeSprite(1, 1, 8, 8, 4, 4)}},
         {{spriteAt(1), makeSprite(1, 1, 0, 0, 4, 4)}, {spriteAt(2), makeSprite(1, 1, 16, 16, 4, 4)}},
         {{spriteAt(1), Bytes(48)}, {spriteAt(3), makeSprite(1, 2, 8, 8, 4, 4)}},
-        {{spriteAt(3), makeSprite(1, 9, 8, 8, 2, 2)}, {spriteAt(4), makeSprite(1, 3, 2, 3, 4, 5)}}};
+        {{spriteAt(3), makeSprite(1, 9, 8, 8, 2, 2)}, {spriteAt(4), makeSprite(1, 3, 2, 3, 4, 5)}},
+        {{spriteAt(3), Bytes(48)}, {spriteAt(1), unstretched}}};
     // A loop of two frames in a space of 2 by 2 at 100,50: the picture in it, then nothing.
     const Bytes loop = makeScore({{{spriteAt(1), makeSprite(-1, 1, 101, 51, 2, 2)}}, {{spriteAt(1), Bytes(24)}}});
     director::Movie movie;
@@ -142,6 +145,8 @@ void testPlacing(const std::filesystem::path &tmp) {
         return test::fail("one sprite can't be drawn");
     CHECK(undrawn[0].what.member == 9 && undrawn[0].why == "isn't there" && undrawn[0].left == 7 &&
           undrawn[0].width == 2);
+    CHECK(paint(4).empty() && row(out, 7, 6, 4) == "00010200" && row(out, 8, 6, 4) == "00030400" &&
+          row(out, 9, 6, 4) == "00000000");
 }
 
 void testLoopInItself(const std::filesystem::path &tmp) {

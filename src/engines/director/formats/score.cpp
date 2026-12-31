@@ -13,6 +13,7 @@ namespace {
 
 constexpr int kSpecialChannels = 6;
 constexpr uint16_t kRecordSize = 24;
+constexpr uint8_t kStretched = 0x80;
 constexpr uint8_t kMixed = 0x10; // in the byte after a sprite's blend
 
 MemberRef readMember(ChunkReader &reader) {
@@ -26,7 +27,9 @@ Sprite readSprite(std::span<const uint8_t> record) {
     ChunkReader reader(record);
     Sprite sprite;
     sprite.kind = reader.byte();
-    sprite.ink = reader.byte() & 0x3f;
+    const uint8_t look = reader.byte();
+    sprite.ink = look & 0x3f;
+    sprite.stretched = look & kStretched; // (0x403a07)
     sprite.foreground = reader.byte();
     sprite.background = reader.byte();
     sprite.what = readMember(reader);

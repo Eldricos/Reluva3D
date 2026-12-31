@@ -57,7 +57,7 @@ channels follow.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | 16 for every sprite read; 0 for an empty channel |
-| 1 | 1 | the ink, in the low six bits |
+| 1 | 1 | the ink, in the low six bits; bit 7: the picture is stretched (0x403a07) |
 | 2 | 1 | the foreground colour |
 | 3 | 1 | the background colour |
 | 4 | 2 | the member's cast, from 1 ([movies.md](movies.md#mcsl-the-casts-a-movie-links)); -1 in a film loop: its own |
@@ -72,7 +72,11 @@ channels follow.
 | 22 | 1 | bit 4: the sprite is mixed with what is behind it, by its blend |
 | 23 | 1 | not known |
 
-The picture is stretched to the height and width given.
+With bit 7 of byte 1 the picture is stretched to the height and width
+given. Without it a bitmap keeps its own size, whatever they are: scripts
+know the bit as `the stretch of sprite` (0x498c07). In Battlegammon's main
+movie 76 sprites, counted in each frame, have another size than their
+picture and no such bit.
 
 The inks the files use:
 

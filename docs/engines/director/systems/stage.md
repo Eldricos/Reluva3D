@@ -16,8 +16,10 @@ player as Battlegammon has it, `Battlegammon.exe`, loaded at 0x400000.
 The stage is filled with its colour, then the sprites are drawn from the
 first channel to the last. A bitmap is placed by its registration point; a
 film loop and a film by their middle *(inferred)*, as the boards and the
-film fit their places so; a field by its top left corner *(inferred)*. Each
-is stretched to its sprite's size. A field is filled with its background
+film fit their places so; a field by its top left corner *(inferred)*. A
+bitmap is stretched to its sprite's size only where the sprite is marked
+so, and else keeps its own ([score.md](../formats/score.md#a-sprites-record)).
+A film loop and a film always are *(inferred)*. A field is filled with its background
 colour under the ink Copy *(inferred)*, as high as its lines are together.
 Its first style's line height and ascent place the lines, and its size is
 the letters' own in pixels *(inferred)*, as 12 has an ascent of 12 and

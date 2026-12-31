@@ -165,8 +165,12 @@ LoopArea Painter::place(const Sprite &sprite, const Movie::Found &found) {
     } else if (found.member && found.member->kind == MemberKind::kBitmap) {
         const Picture &picture = _pictures.get(found);
         if (picture.pixels.w > 0 && picture.pixels.h > 0) {
-            at.left = sprite.x - picture.registrationX * sprite.width / picture.pixels.w;
-            at.top = sprite.y - picture.registrationY * sprite.height / picture.pixels.h;
+            if (!sprite.stretched) {
+                at.width = picture.pixels.w;
+                at.height = picture.pixels.h;
+            }
+            at.left = sprite.x - picture.registrationX * at.width / picture.pixels.w;
+            at.top = sprite.y - picture.registrationY * at.height / picture.pixels.h;
         }
     }
     return at;

@@ -209,7 +209,7 @@ inline Bytes bitmapDetails(int width, int height, int depth, int rowBytes, int p
 /** A sprite's record: its member, and where and how large it is. With a blend it is mixed, whatever its ink. */
 inline Bytes makeSprite(int cast, int member, int x, int y, int width, int height, int ink = 0, int blend = 0,
                         int attached = 0) {
-    return joined({{16, uint8_t(ink), 255, 0},
+    return joined({{16, uint8_t(ink | 0x80), 255, 0}, // stretched to the size
                    words({cast, member}),
                    longs({attached}),
                    words({y, x, height, width}),
