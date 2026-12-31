@@ -213,6 +213,7 @@ The options, for a run of one's own (`-map`, `-frames`, `-from` and
 | 2026-12-25 | English 1.0 | Linux | Import planned from inside a copy of disc 2's files, its `Nightfire/`, `Nightfire/bond/` and `Nightfire/bond/movies/`: alone, its 35 movies, with the note asking for CD 1 or the install; added to a copy of disc 1's files, the same 111 as from disc 2's top. From a path that isn't there, beside the install or inside it: nothing to import |
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
+| 2026-12-31 | English 1.0 | Linux | The gate's measurements in a container ([The gate's measurements in a container](#the-gates-measurements-in-a-container)): `reluva-tool nightfire host -gate`, the 14 runs to their end; `m1_austria01`'s frames at 1024 by 768 looked at; the `host` and `level` steps passing against their records, unchanged |
 | 2026-12-31 | English 1.0 | Windows 10 | The gate's first run on the reference machine ([The gate on the reference machine](#the-gate-on-the-reference-machine-a-first-run)): `reluva-tool nightfire host -count`, 300 frames each of `m1_austria01` from its 41st frame, 16.4 frames a second, and `m4_infiltrate05` from its 200th, 34.1, at 640 by 480 with the sound silent |
 | 2026-12-31 | English 1.0 | Linux | Attempt 2 on a retail 1.0 install ([Attempt 2](#attempt-2)): with an obviously made-up CD key and the renderer given its draw lists, `reluva-tool nightfire host -map m1_austria01` drew the level from the 59th frame, and `m4_infiltrate05` from the 200th; 300 frames of each measured; the `host` and `level` steps made again and then passing against their records, the same each run |
 | 2026-12-31 | English 1.0 | Linux | Attempt 1 on a retail 1.0 install ([Attempt 1](#attempt-1)): `reluva-tool nightfire host -map m1_austria01 -frames 300` opened the renderer, started the engine and the map's server, and presented 300 black frames, the local player turned away for want of a CD key; the `host` and `level` steps made and then passing against their records, the same each run |
@@ -358,3 +359,67 @@ Reluva's Direct3D 8 as it is, `-count` on, an obviously made-up CD key;
   and a build with Clang, which the README calls the fastest.
   `reluva-tool nightfire host -gate` records them
   ([How to run the gate](#how-to-run-the-gate)).
+
+#### The gate's measurements in a container
+
+2026-12-31, indicative only: a 4-thread Linux container, not the
+reference machine, a Release build with GCC; `-gate`, with an obviously
+made-up CD key, as [How to run the gate](#how-to-run-the-gate) says.
+The set took 12 minutes 42 seconds. 300 frames each:
+
+| Run | Frames a second | Median, 95th, 99th, worst (ms) | Guest instructions a frame |
+|---|---|---|---|
+| `m1_austria01`, 640×480, all | 13.5 | 72.3, 93.2, 107.0, 143.2 | 8.61 million |
+| `m4_infiltrate05`, 640×480, all | 27.2 | 36.6, 45.5, 50.7, 58.4 | 2.53 million |
+| `m1_austria01`, no pixel shaders | 15.5 | 64.1, 85.7, 92.2, 138.3 | 8.23 million |
+| `m4_infiltrate05`, no pixel shaders | 26.9 | 36.8, 47.0, 53.8, 59.6 | 2.50 million |
+| `m1_austria01`, one texture | 14.1 | 69.9, 92.3, 102.0, 133.9 | 8.58 million |
+| `m4_infiltrate05`, one texture | 16.6 | 60.4, 74.5, 79.5, 85.5 | 3.41 million |
+| `m1_austria01`, 1024×768, all | 8.1 | 123.5, 152.2, 159.1, 200.1 | 10.00 million |
+| `m4_infiltrate05`, 1024×768, all | 15.5 | 61.7, 84.5, 94.2, 104.8 | 3.47 million |
+| `m1_austria01`, `-draw gpu` | 14.0 | 69.1, 92.1, 103.6, 141.9 | 8.48 million |
+| `m4_infiltrate05`, `-draw gpu` | 28.7 | 34.4, 46.1, 51.4, 53.9 | 2.41 million |
+
+The split of a frame, in ms, at 640×480 under the first profile:
+
+| Part | `m1_austria01` | `m4_infiltrate05` |
+|---|---|---|
+| The program's code | 22.1 | 8.3 |
+| Vertices | 39.5 | 4.4 |
+| Drawing, on the game's thread | 2.7 | 1.0 |
+| Waiting for the draw threads | 6.2 | 21.3 |
+| Presenting | 0.7 | 0.7 |
+| Direct3D's other methods | 1.5 | 0.4 |
+| Other stand-ins | 0.8 | 0.3 |
+| The host | 0.5 | 0.5 |
+| Sound's methods; every thread waiting | 0.0; 0.0 | 0.0; 0.0 |
+| The draw threads, added up (beside the rest) | 148.5 | 89.7 |
+
+- **Where the time goes, in the container:** in Reluva's Direct3D 8
+  more than in the emulator. `m1_austria01`'s largest part is its
+  vertices, shaded on the game's thread by Reluva's vertex shaders;
+  `m4_infiltrate05`'s, waiting for the draw threads' triangles. The
+  program's own code takes 22 ms and 8 ms, running at about 390 and 310
+  million instructions a second while it runs, above the budget's 300.
+  Without its pixel shaders `m1_austria01` gains 2 frames a second, its
+  vertices 14 ms faster; with one texture `m4_infiltrate05` loses 11,
+  its draws a frame from 32 to 47. At 1024×768 the waits for the draw
+  threads grow seven-fold in `m1_austria01` and double in
+  `m4_infiltrate05`.
+- **Drawn only by the processor,** a frame: `m1_austria01` 8.5 draws
+  with a pixel shader of 250; `m4_infiltrate05` 1 with a pixel shader
+  and 1 from a cube texture, of 32; none into a cube. The container has
+  no GPU, so `-draw gpu` drew on the draw threads, as its report says.
+- **Load times,** from the map's command to the first frame drawn:
+  `m1_austria01` 23.3 seconds with native code for the blocks and 75.2
+  without (12.9 billion instructions); `m7_island03` 38.0 and 107.8
+  (20.6 billion), the first frame drawn its 48th.
+- **Sound:** no underruns, and no stale block heard, in any run. Its
+  methods took under 0.01 ms a frame, the mixing about 0.1 ms.
+- **Refused:** in every run, `IDirect3D8::CheckDeviceType` four times,
+  with `D3DERR_NOTAVAILABLE` (0x8876086a), at the start; no method
+  ended a run.
+- **The draws, by Direct3D 8's states:** `m1_austria01`'s mostly FVF
+  0x202 with two stages, and vertex shaders 7, 1 and 17 with one stage; one pixel shader, with
+  vertex shader 7. `m4_infiltrate05`'s, vertex shaders 23 and 13 the
+  most, its pixel shader 2 with vertex shader 11 from a cube texture.

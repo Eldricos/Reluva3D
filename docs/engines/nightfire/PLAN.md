@@ -116,9 +116,22 @@ Each phase ends with something that runs, is tested and is committed.
      measurement, in a container, is only indicative
      ([TESTING.md](TESTING.md#attempt-2)). On the reference machine, a
      first run: `m4_infiltrate05` at 34.1 frames a second,
-     `m1_austria01` at 16.4, between a no-go and a go; left, the rest of
-     what the gate records, to find where the time goes and so the
-     remedy ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-a-first-run)).
+     `m1_austria01` at 16.4, between a no-go and a go
+     ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-a-first-run)).
+     **Everything the gate records is now measured** by
+     `reluva-tool nightfire host -gate`: each frame's wall clock split
+     by where it went, the frames' percentiles and worst, the draws only
+     the processor draws, underruns with the sound mixed at real time,
+     1024×768 and the three profiles, the load times with native code
+     for the blocks and without, and the refused calls
+     ([TESTING.md](TESTING.md#how-to-run-the-gate)). The techniques are
+     listed by Direct3D 8's states, not by material, which the renderer
+     keeps to itself. In a container, indicative only, the time goes to
+     Reluva's Direct3D 8 more than to the emulator: `m1_austria01`'s to
+     its vertex shading, `m4_infiltrate05`'s to the draw threads
+     ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container)).
+     Left: the set run on the reference machine, with the Clang
+     preset, and the remedy it picks.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the

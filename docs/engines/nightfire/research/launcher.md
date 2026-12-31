@@ -37,7 +37,9 @@ From its `WinMain`'s body (0x403453–0x4038b0) *(from the code)*:
    it's active (0x401680); the renderer started with the platform
    information; the features set: full screen, vertical sync, width,
    height, depth, refresh rate and multisampling, from the registry's
-   display values; the features given; and the device opened. If that
+   display values, the width and the height by the features' slots 0x1c
+   and 0x24 (0x40197b, 0x401988: the retry at 640 by 480 below sets the
+   same two); the features given; and the device opened. If that
    fails it tries again at 640 by 480 and 16 bits, and logs each try.
    Once the device is open it logs the mode it got, then calls the
    renderer's virtual base's first slot with 5 (0x401b36–0x401b4b): the
