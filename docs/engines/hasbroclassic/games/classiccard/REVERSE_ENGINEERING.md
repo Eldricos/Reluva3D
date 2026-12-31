@@ -52,13 +52,14 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool hasbroclassic files <game folder>` | Lists the game folder's files, with their sizes |
+| `reluva-tool hasbroclassic verify <game folder>` | Checks the game's files as Verify Game Files does, and says what of its CD's isn't there |
 
 ## Working files not included
 
 - **The disassembly:** `objdump -d -M intel ClassicCard.exe` makes it
   again.
-- **The cabinets' files:** any InstallShield 5 extractor gets them from
-  the CD's `Card/data1.cab` and `Shared/data1.cab`; the layout a reader
-  needs is in [research/files.md](research/files.md#the-cabinets).
+- **The cabinets' files:** `reluva-tool import` gets them from the CD's
+  `Card/data1.cab` and `Shared/data1.cab`, whose layout is in
+  [installshield.md](../../../../common/installshield.md#installshield-5).
 - **The scripts and the trial's host** were one-off and aren't kept. The
   engine's own readers and tools take their place as they're written, new.

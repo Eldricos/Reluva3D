@@ -6,6 +6,8 @@
 reluva_add_engine(hasbroclassic
     ACCESSOR hasbroclassicMetaEngine
     SOURCES
+        classiccard_files.cpp
+        detection.cpp
         hasbroclassic.cpp)
 
 # Its reluva-tool commands (reluva-tool help hasbroclassic lists them).
@@ -20,14 +22,16 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/hasbroclassic)
 reluva_add_engine_tests(hasbroclassic
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.import engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(hasbroclassic
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
+# tests): RELUVA_CLASSICCARD=<its folder>, and for the import step
+# RELUVA_CLASSICCARD_CD=<a copy of its CD, or a folder holding its image>.
+reluva_add_gamedata_test(hasbroclassic
+    GAME classiccard
+    ENV RELUVA_CLASSICCARD
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files import)

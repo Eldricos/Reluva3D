@@ -53,4 +53,6 @@ big-endian UCS-2, up to 64 characters.
 ## Used by
 
 - Ultimate Yahtzee [imports CD images and plays their tracks](../engines/yahtzee/systems/audio.md).
+- Parker Brothers Classic Card Games [imports its CD](../engines/hasbroclassic/games/classiccard/systems/game-files.md),
+  whose image holds InstallShield cabinets ([installshield.md](installshield.md)).
 - The Crystal Key [imports its CDs](../engines/ishell/games/crystalkey/README.md#using-it) by their long names.

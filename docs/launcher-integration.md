@@ -195,8 +195,9 @@ the CD, not broken, and how to get it.
   the CD has) and how to add it.
 - **Used by** Birth of the Federation (music and movies), Clue (music),
   Jedi Knight and Mysteries of the Sith (music), Midtown Madness 2 (all
-  but one of each city's announcers) and Ultimate Yahtzee (movies, and
-  every mode but Classic). The rules are in
+  but one of each city's announcers), Parker Brothers Classic Card Games
+  (movies and music) and Ultimate Yahtzee (movies, and every mode but
+  Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions
@@ -225,7 +226,8 @@ the CD, not broken, and how to get it.
   through where a game may be under the folder chosen: the folder, those
   in it, and the disc images there. Each is an `ImportSource`, which finds
   a file, and opens an InstallShield cabinet, the same way in a folder or
-  on an image. Used by Jinx at the Sphinx.
+  on an image. Used by Jinx at the Sphinx and Parker Brothers Classic Card
+  Games.
 - `addons(gameId, dir)` only reports; `addToImport` does the applying. It
   says whether the latest official patch and the expansion are
   `kUnsupported` (Reluva can't add it), `kAvailable` (it can, and it isn't

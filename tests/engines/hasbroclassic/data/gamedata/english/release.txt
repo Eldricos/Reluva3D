@@ -1,0 +1,1 @@
+release: 21616d2af5ece4e6 | hasbroclassic/classiccard: Parker Brothers Classic Card Games (English) (en, windows)

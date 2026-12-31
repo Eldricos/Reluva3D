@@ -346,7 +346,10 @@ LEGO Island (`legoisland`, `RELUVA_LEGOISLAND`, see
 [its TESTING.md](engines/legoisland/TESTING.md)),
 Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
 [NFS III's TESTING.md](engines/nfs/games/nfs3/TESTING.md) and
-[NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Scooby-Doo: Jinx at
+[NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Parker Brothers
+Classic Card Games (`hasbroclassic`, `RELUVA_CLASSICCARD`, see
+[its TESTING.md](engines/hasbroclassic/games/classiccard/TESTING.md)),
+Scooby-Doo: Jinx at
 the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
 [its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), SimAnt
 (`simant`, `RELUVA_SIMANT`, see

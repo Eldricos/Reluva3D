@@ -7,6 +7,7 @@
 // engine's CMakeLists.txt.
 
 #include "devtools/tool.h"
+#include "engines/hasbroclassic/detection.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -35,9 +36,29 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("hasbroclassic",
-                         {
-                             {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
-                         });
+// What Verify Game Files and Missing Content say in the launcher.
+int cmdVerify(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool hasbroclassic verify <game folder>\n");
+        return 2;
+    }
+    const std::filesystem::path root = argv[2];
+    const auto checks = reluva::hasbroclassic::gameFileChecks(root);
+    if (reluva::Error err = reluva::verifyFiles(root, checks)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("%zu files checked, all as they should be\n", checks.size());
+    if (const std::string missing = reluva::hasbroclassic::missingContent(root); !missing.empty())
+        std::printf("%s\n", missing.c_str());
+    return 0;
+}
+
+const Commands
+    kCommands("hasbroclassic",
+              {
+                  {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+                  {"verify", "<game folder>", "check a game's files, and say what of its CD's isn't there", cmdVerify},
+              });
 
 } // namespace

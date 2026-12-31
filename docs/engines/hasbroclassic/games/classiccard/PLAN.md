@@ -18,15 +18,15 @@ Each phase ends with something that runs, is tested and is committed.
    ([DOCUMENTATION_STANDARD.md](../../../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one)),
    and these pages, with what the CD, an install and a trial of the
    program showed ([research/](research/README.md), [formats/](formats/)).
-2. **Detection and import** (next): `kVariants` keyed on
-   `ClassicCard.exe` and a data file. InstallShield 5
-   ([the layout](research/files.md#the-cabinets)) in
-   `src/common/installshield.cpp`, with tests that build a cabinet of
-   their own. *Import Game...* from the CD, its image or an install, into
-   one folder: the install, and beside it the CD's movies, music and
-   `Classic.pal`. *Missing Content* tells of the movies and music when
-   only the install is there.
-3. **The shared stand-ins:** all but DirectPlay's from
+2. **Detection and import** (done): the English release recognised by
+   `ClassicCard.exe` and `Menu/ClassicCard.mnu`, and imported from the CD,
+   its image or an install into one folder
+   ([systems/game-files.md](systems/game-files.md)), with InstallShield 5's
+   cabinets read by
+   [`src/common/installshield.cpp`](../../../../common/installshield.md#installshield-5).
+   *Missing Content* tells of the movies and music when only the install
+   is there.
+3. **The shared stand-ins** (next): all but DirectPlay's from
    [the table](research/trial.md#what-the-emulator-lacks), a commit each,
    on `common/` branches or this one, each with unit tests and its page
    in `docs/common/x86/` brought up to date.
@@ -60,27 +60,24 @@ What [each item](../../../../launcher-integration.md#checklist) should come to:
 
 | Item | Plan |
 |---|---|
-| Game details, icon, name and title | `metadata/classiccard.ini`, from the credits, the CD's dates and the program's icon |
-| Verify Game Files | The program, `Classic.col`, `classic.ds` and each folder's count, by size and MD5; tested on a made-up install |
+| Game details, icon, name and title | Done: `metadata/classiccard.ini`, from the credits, the CD's dates and the program's icon |
+| Verify Game Files | Done: every file of the install, by size |
 | Saves and backups | `Player_Card9.dat` and `saved games/`, sent to the save path by the emulator's drives |
 | Controls | Played with the mouse; keys are for typing names and the menus' shortcuts. *None: its controls are fixed*, unless phase 4 finds more |
 | Several games | `runsSeveralGames` is on, as the engine is made for both collections |
-| Discs Needed, Missing Content | Nothing needed if the install plays alone (an [open question](#open-questions)); movies and music as missing content |
-| Import | Phase 2 |
+| Discs Needed, Missing Content | Done: nothing is needed, and the movies and music are missing content |
+| Import | Done |
 | Options | Skip the movies. Not `DirDrawFullScreen` or `DirDrawBitDepth`: only full screen at 256 colours draws properly |
-| Documents | `ReadmeCard.txt` |
+| Documents | Done: `ReadmeCard.txt` |
 | Players and joysticks | `localPlayers` for Hot Seat's most; no joystick is read |
 | Continue Game | `resumeRestriction` at first. The [numbers on the command line](research/program.md#its-developers-ways-in) or scripted clicks may make it possible |
 | Manual pause, frame rate | Pause is safe in play with no network. The frame limit waits for phase 4: the animations' timing has to be checked first |
 
 ### Open questions
 
-- **Does an install play with no CD?** The program asks for `Classic.pal`
-  and stops without it
-  ([program.md](research/program.md#how-it-finds-its-files)). Whether the
-  host may answer with an empty file of its own, so that a player with
-  only the install can play without music and movies, is a decision for
-  phase 2.
+- **What the program does without a movie or a tune.** An install alone is
+  to play without them (a [decision](#decisions)). If the program stops
+  at one that's missing, phase 4's host has to answer for it.
 - **Other releases.** Only this English one has been seen. A patch, a
   re-release or another language needs its own entry.
 - **The board games.** Adding them needs a copy of *Milton Bradley Classic
@@ -99,6 +96,7 @@ What [each item](../../../../launcher-integration.md#checklist) should come to:
 | December 2026 | Run the game's own program in the x86 emulator, as Ultimate Yahtzee, SimAnt and LEGO Island do; don't rewrite it natively, as Clue was | The [trial](research/trial.md) already reaches play in all nine games with few stand-ins, all of them shared code. Nine rule sets, each with its computer players, are in about 1.7 MB of unoptimised code: rewriting them would take far longer, and any slip would change how the opponents play. Hosted, they play as the original by construction. The readers of phase 5 keep a native engine possible |
 | December 2026 | An engine for a family of games, `hasbroclassic`, with this game as `classiccard` and `classicboard` kept for the board games | The program holds both games' code. The names are the original's own: `ClassicCard`, `ClassicBoard`, the `Classic` registry key, and *Hasbro Classic Games* in a comment of `Menu/dialogs.inc`. The engine isn't named after Random Games: that its other Hasbro games share this code is only a guess |
 | December 2026 | An import keeps the CD's files in a folder of their own beside the install, given to the program as drive D: | Both have a `Wav` folder, with different files, and the program looks for its CD by searching the drives |
-| December 2026 | Only the movies the card games play are imported | The board games' eight are 136 MB of the 340. The program names both games' movies, so a playthrough checks that this one never opens them before they're left out |
+| December 2026 | Only the movies the card games play are imported | The board games' eight are 136 MB of the 340. The program names both games' movies, but its code picks the card games' alone ([game-files.md](systems/game-files.md#the-movies-it-plays)); a playthrough is to confirm it |
+| December 2026 | An install plays with no CD, without the movies and the music, and the launcher says they're missing | The program stops without the CD's `Classic.pal`, but the file is empty: phase 4's host gives it one of its own. The nine games are whole in the install, and a player may have no more than that |
 | December 2026 | Full screen DirectDraw at 800 by 600 in 256 colours, whatever the player's window is | It's what the program was made for, and the cheapest to run; Reluva scales the picture |
 | December 2026 | `Autorun.exe`, `PBUninst.exe`, `ToggleDirectDraw.exe`, the CD's DirectX and Windows' DLLs aren't imported or run | The launcher and Reluva's stand-ins replace them |

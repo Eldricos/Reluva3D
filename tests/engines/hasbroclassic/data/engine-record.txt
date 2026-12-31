@@ -1,3 +1,6 @@
 # The record of hasbroclassic.engine (tests/engines/hasbroclassic/engine.cpp).
 # Written by `reluva-tests hasbroclassic.engine --update`; review its diff before committing.
-detect.games: 0
+import.files: 327
+detect.games: 1
+detect.first: classiccard: Parker Brothers Classic Card Games (unknown release)
+missing: This copy lacks some or all of the CD's movies and music. Import the game again with its CD, a copy of it or its image, or copy the CD's Ace Smacks and Wav folders into a folder named cd in the game's.

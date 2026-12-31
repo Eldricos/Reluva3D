@@ -185,3 +185,6 @@ the cab descriptor at 0x200, then the files' data. The version is
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- **`hasbroclassic`**: Parker Brothers Classic Card Games' CD, from a copy
+  of it or its image
+  ([game-files.md](../engines/hasbroclassic/games/classiccard/systems/game-files.md)).

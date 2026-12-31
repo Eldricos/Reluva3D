@@ -9,29 +9,43 @@
 //
 //   reluva-tests hasbroclassic.engine [--update]
 //
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// So far the game is imported, recognised and verified: add steps as the
+// engine learns to run it (see tests/engines/idtech3/engine.cpp), then
+// --update and review the record.
 
 #include "engines/registry.h"
 
+#include "tests/engines/hasbroclassic/classiccard_fixture.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 using namespace reluva;
 
 namespace {
 
 void engineTest(const std::filesystem::path &tmp) {
-    const std::filesystem::path dir = tmp / "install";
-    std::filesystem::create_directories(dir);
     test::Record rec;
     const MetaEngine *engine = findEngine("hasbroclassic");
     if (!engine)
         return test::fail("hasbroclassic isn't registered");
-    rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+    test::writeClassicCardCd(tmp / "disc");
+    const auto plans = engine->planImport(tmp / "disc");
+    if (plans.size() != 1)
+        return test::fail("hasbroclassic doesn't import the made-up CD");
+    rec.add("import.files", static_cast<int64_t>(plans[0].files.size()));
+    CHECK(!runImport(plans[0], tmp / "game", {}));
+    const auto found = engine->detect(tmp / "game");
+    rec.add("detect.games", static_cast<int64_t>(found.size()));
+    if (!found.empty())
+        rec.add("detect.first", found[0].gameId + ": " + found[0].description);
+    rec.add("missing", engine->missingContent("classiccard", tmp / "game"));
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/hasbroclassic/data/engine-record.txt", "hasbroclassic.engine",
               "tests/engines/hasbroclassic/engine.cpp");
+
+    test::writeClassicCardInstall(tmp / "install", true);
+    test::checkVerifyGameFiles("hasbroclassic", "classiccard", tmp / "install", "Menu/ClassicCard.mnu",
+                               "Sounds/classic.ds", "ClassicCard.exe");
 }
 
 } // namespace

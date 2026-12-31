@@ -1346,6 +1346,7 @@ The titles, and why each is where it is:
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
+| Parker Brothers Classic Card Games | Launcher only | its Preferences (`Menu/options.inc`) hold volumes and animation speed, no keys ([its PLAN.md](engines/hasbroclassic/games/classiccard/PLAN.md#the-launchers-checklist)). Not played in Reluva yet |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 The testbed diagnostic has no group.
@@ -2191,6 +2192,12 @@ and the games that still need one, are in
     Mysteries of the Sith's own (Jedi Knight's CD 2 isn't its music).
     It says which, and to import again from an image or put the ripped
     tracks there. Tested by sith.unit.folders' "missing music".
+  - **Parker Brothers Classic Card Games:** the movies and the music are
+    played from the CD
+    ([game-files.md](engines/hasbroclassic/games/classiccard/systems/game-files.md)).
+    Missing when any of them isn't in an import's `cd` folder. It says
+    which, and to import again with the CD. Tested by
+    hasbroclassic.unit.detection's "missing content".
   - **Ultimate Yahtzee:** the movies and every mode but Classic read the
     CD's files, found beside the game (`YAHTZEE.ID` above or in its
     folder). Missing when they aren't, as after an import from the SETUP
@@ -2242,6 +2249,8 @@ be recorded where an install has it, not guessed.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **Parker Brothers Classic Card Games:** `ReadmeCard.txt`, beside the
+    program in an install and an import.
   - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
     Reluva shows in the game.
   - **Star Trek: Generations:** `readme.txt`, the European release's

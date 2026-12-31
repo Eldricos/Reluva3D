@@ -9,7 +9,7 @@ the cards. Its id is `hasbroclassic`, in `src/engines/hasbroclassic/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Parker Brothers Classic Card Games](games/classiccard/README.md) | `classiccard` | Hasbro Interactive, 1999 | Windows | | Not yet recognised |
+| [Parker Brothers Classic Card Games](games/classiccard/README.md) | `classiccard` | Hasbro Interactive, 1999 | Windows | English CD | Recognised and imported; not played yet |
 | Milton Bradley Classic Board Games | `classicboard` | Hasbro Interactive, 1999 | Windows | | Not yet recognised; no copy of it looked at yet |
 
 The two share a program: the card games' `ClassicCard.exe` holds the board
@@ -20,14 +20,14 @@ The ids are the two programs' own names, `ClassicCard.exe` and
 
 ## Where it stands
 
-Just started, from the template: it recognises nothing yet, and shows an
-empty screen. The plan, and what's next, is in
+It recognises the card games and imports them from their CD, the CD's
+image or an install. It doesn't play them yet, and shows an empty screen.
+The plan, and what's next, is in
 [games/classiccard/PLAN.md](games/classiccard/PLAN.md).
 
 ## Using it
 
-Nothing can be played yet. Each game's page will say how to add it and
-play it:
+Nothing can be played yet. Each game's page says how to add it:
 [Parker Brothers Classic Card Games](games/classiccard/README.md#using-it).
 
 ## This folder
@@ -45,7 +45,10 @@ everything comes from the card games.
 
 | Path | What |
 |---|---|
-| `hasbroclassic.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `hasbroclassic.cpp` | The `MetaEngine` (what the launcher asks of it, making an `Engine`) and the `Engine` |
+| `detection.cpp` | The releases known, importing one, what's missing of its CD's, and Verify Game Files' checks |
+| `classiccard_files.cpp` | The files of the card games' install, with their sizes |
+| `metadata/` | Each game's details for the launcher |
 | `tools/` | `reluva-tool hasbroclassic` commands (`reluva-tool help hasbroclassic` lists them) |
 
 ## Tests
