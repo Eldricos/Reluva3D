@@ -159,6 +159,13 @@ public:
     const DialogScreen *dialogScreen() const { return _dialog.get(); }
     /** Ends the line shown, as a click does: its replies show, or the one blank one is given. */
     void skipLine();
+    /** A voice a line began, and how long it is in seconds. */
+    struct Voice {
+        std::string resref;
+        float seconds = 0;
+    };
+    /** The voices the conversation's lines began since last asked, in order; cleared. */
+    std::vector<Voice> takeVoices();
     /** The in-game menus, while they're open; nullptr when not. */
     const InGameMenu *menu() const { return _menu.get(); }
     /**
@@ -218,6 +225,9 @@ private:
     void showFeedback();
     // Shows the world's conversation's line, opening or closing the screen with it.
     void showConversation(float seconds);
+    // Plays a line's voice; its length in seconds, 0 if there's none to play.
+    float startVoice(const std::string &resref);
+    void stopVoice();
     void showAnimations();
     void startWalks();
     void walkCreatures(float seconds);
@@ -296,8 +306,10 @@ private:
     bool _keepsModule = true;                           // by modulesave.2da's IncludeInSave
     std::unique_ptr<ContainerScreen> _container;
     std::unique_ptr<DialogScreen> _dialog;
-    uint64_t _dialogLines = 0; // the conversation's lines when the screen's was set
-    float _lineLeft = 0;       // seconds before the line ends of itself
+    uint64_t _dialogLines = 0;     // the conversation's lines when the screen's was set
+    float _lineLeft = 0;           // seconds before the line ends of itself
+    audio::SoundHandle _voice = 0; // the line's voice playing, or 0
+    std::vector<Voice> _voices;    // begun since takeVoices()
     std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up

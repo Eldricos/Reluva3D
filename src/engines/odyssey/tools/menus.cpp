@@ -584,6 +584,8 @@ int cmdMainMenu(int argc, char **argv) {
                     play.update(float(std::min(ms, 50)) / 1000.0f);
                     for (const std::string &film : play.takeFilms())
                         std::printf("film: %s\n", film.c_str());
+                    for (const odyssey::AreaPlay::Voice &v : play.takeVoices())
+                        std::printf("voice: %s, %.2f seconds\n", v.resref.c_str(), double(v.seconds));
                 }
         } else {
             std::fprintf(stderr, "%s isn't a step\n", step.c_str());

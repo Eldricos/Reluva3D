@@ -29,6 +29,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <utility>
 
 namespace reluva::odyssey {
 
@@ -904,12 +908,15 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         _tutorials->draw(overlay);
 }
 
-// A line without a voice lasts its Delay, or else 3 seconds and a
-// twentieth of one for each of its letters (guessed: voices aren't played
-// yet, and the program's reckoning isn't traced).
+// A line's voice is its Sound, or its VO_ResRef if it has none
+// (0x59f3e6), opened as a stream (0x5d95e0). A line lasts its Delay, or
+// else as long as its voice, or with none 3 seconds and a twentieth of
+// one for each of its letters (guessed: the program's reckoning isn't
+// traced).
 void AreaPlay::showConversation(float seconds) {
     const Conversation *c = _world->conversation();
     if (!c || !_painter) {
+        stopVoice();
         _dialog.reset();
         return;
     }
@@ -929,12 +936,45 @@ void AreaPlay::showConversation(float seconds) {
         for (const size_t r : c->replies)
             replies.push_back(std::to_string(replies.size() + 1) + ". " + talkText(c->dialog->replies()[r].text));
         std::string text = talkText(entry.text);
-        _lineLeft = entry.delay != 0xffffffff ? float(entry.delay) : 3 + 0.05f * float(text.size());
+        const float voice = startVoice(entry.sound.empty() ? entry.voice : entry.sound);
+        if (entry.delay != 0xffffffff)
+            _lineLeft = float(entry.delay);
+        else
+            _lineLeft = voice > 0 ? voice : 3 + 0.05f * float(text.size());
         _dialog->setLine(std::move(text), std::move(replies));
         return;
     }
     if (!_dialog->showingReplies() && (_lineLeft -= seconds) <= 0)
         skipLine();
+}
+
+float AreaPlay::startVoice(const std::string &resref) {
+    stopVoice();
+    if (resref.empty())
+        return 0;
+    const std::optional<std::filesystem::path> file = _resources->streamFile(kotor::Resources::Stream::kVoice, resref);
+    if (!file)
+        return 0;
+    std::ifstream in(*file, std::ios::binary);
+    const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    auto sound = std::make_shared<audio::Sound>();
+    if (bytes.empty() || decodeGameSound(bytes, *sound) || sound->rate <= 0)
+        return 0;
+    const float length = float(sound->frames()) / float(sound->rate);
+    if (_mixer)
+        _voice = _mixer->play(std::move(sound), audio::SoundType::kSpeech);
+    _voices.push_back({fs::toLower(resref), length});
+    return length;
+}
+
+void AreaPlay::stopVoice() {
+    if (_mixer && _voice)
+        _mixer->stop(_voice);
+    _voice = 0;
+}
+
+std::vector<AreaPlay::Voice> AreaPlay::takeVoices() {
+    return std::exchange(_voices, {});
 }
 
 // One reply with no words goes on by itself, as the opening's silent
@@ -943,6 +983,8 @@ void AreaPlay::skipLine() {
     const Conversation *c = _world ? _world->conversation() : nullptr;
     if (!c || !_dialog || _dialog->showingReplies())
         return;
+    // The voice stops with its line (guessed).
+    stopVoice();
     if (c->replies.empty())
         _world->endConversation();
     else if (c->replies.size() == 1 && talkText(c->dialog->replies()[c->replies[0]].text).empty())

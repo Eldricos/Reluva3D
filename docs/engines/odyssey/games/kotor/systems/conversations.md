@@ -115,12 +115,18 @@ sit at its top left, so the program places them itself *(confirmed)*.
   show *(guessed)*. Then a click on a reply, its number's key, or Return
   on the highlighted one gives it; Up and Down move the highlight
   *(guessed)*.
-- A line ends of itself after its `Delay`. With none, it lasts 3 seconds
-  and a twentieth of a second for each letter *(guessed)*. A line whose
+- A line ends of itself after its `Delay`. With none and no voice, it
+  lasts 3 seconds and a twentieth of a second for each letter
+  *(guessed)*. A line whose
   only reply has no words goes on to that reply by itself, and a line
   with no replies ends the conversation *(guessed)*. That carries the
   opening's four silent beats on to Trask.
-- Voices, cameras and animations aren't played yet. The camera stays
+- An entry's voice plays as it's said, its
+  [`Sound` or `VO_ResRef`](../formats/dlg.md#the-voice), in the speech
+  volume. It isn't placed in the area. The line then lasts as long as
+  the voice, unless its `Delay` says otherwise. The voice stops when
+  the line is ended early *(guessed)*. Replies aren't voiced.
+- Cameras and animations aren't played yet. The camera stays
   behind the player, where the original shows the speaker close up.
 - The text is drawn in `dialogfont16x16`, in small capitals, for the
   reason [the GUI page](../formats/gui.md#in-reluva) gives. The lines are wider than
@@ -131,6 +137,10 @@ sit at its top left, so the program places them itself *(confirmed)*.
   first in yellow. Both were set beside the original's screenshots:
   the bars, the line's places and the replies' match. The font and the
   camera don't.
+- `reluva-tool odyssey mainmenu` prints each voice begun. For the
+  opening it printed `voice: nm01aatras02000_, 5.62 seconds` for Trask's
+  first line, which lasted that long. The voices weren't listened to
+  beside the original's.
 - Gone through with the first reply each time, Trask's conversation
   ends after 17 lines and replies. On the way, `k_pend_traskdl40` opens
   the bunk room's door and `k_pend_traskdl41` closes and locks it
@@ -173,7 +183,9 @@ sit at its top left, so the program places them itself *(confirmed)*.
   `GetIsInConversation` counts as in it.
 - What happens to a second conversation asked for while one goes on.
 - How the start range is walked when `bIgnoreStartRange` is false.
-- How long a line without a voice lasts, and what moves it on.
+- How long a line without a voice lasts, and what moves it on; whether a
+  voice is heard from its speaker's place, and what the program does
+  when one isn't found.
 - How the program reads `fnt_d16x16`, whose TXI doesn't fit its picture.
 - The values of the colours at 0x799164 and 0x7991b8, and where they're
   set.

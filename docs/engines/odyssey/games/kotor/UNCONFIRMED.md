@@ -471,6 +471,9 @@ rest.
   keys that give a reply, a line's time without a voice, and a single
   reply with no words given by itself
   ([conversations.md](systems/conversations.md#the-screen)).
+- **A conversation's voices:** a line lasting as long as its voice, the
+  voice stopped when the line is ended early, and played unplaced
+  ([conversations.md](systems/conversations.md#in-reluva)).
 
 ## Settled
 

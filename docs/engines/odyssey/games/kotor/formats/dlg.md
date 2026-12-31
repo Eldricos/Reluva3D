@@ -72,8 +72,8 @@ An entry or a reply, read by 0x59f0c0, with its camera read by 0x59e570
 | `Text` | localized string | Its text, by string reference into [the talk table](tlk.md) in every line |
 | `Script` | resref | Run as it's said *(published)*; set in 3,678 entries and 2,219 replies |
 | `VO_ResRef` | resref | Its voice-over; set in 18,999 entries and 18,038 replies |
-| `Sound` | resref | Set in 6,714 entries and 1 reply |
-| `SoundExists` | byte | 0 to 3 |
+| `Sound` | resref | Its voice, in place of `VO_ResRef`; set in 6,714 entries and 1 reply |
+| `SoundExists` | byte | 0 to 3; 0 when neither `Sound` nor `VO_ResRef` is set |
 | `Delay` | dword | Seconds to wait before the next line; 0xffffffff, in 21,396 entries and 24,386 replies, for as long as its voice or text takes *(inferred)* |
 | `WaitFlags` | dword | 0, 1, 8 or 9 |
 | `Comment` | string | The writer's note |
@@ -133,6 +133,27 @@ the code)*, except two:
 
 - `CamVidEffect`, which it reads as −1.
 - `CamFieldOfView`, which is −1 when missing, as above.
+
+### The voice
+
+A line's voice is its `Sound`. If that's "", it's its `VO_ResRef`
+instead. If both are "", `SoundExists` is set to 0 (0x59f3dd to
+0x59f40d) *(from the code)*. Either is opened as a voice stream, by the
+path [resources.md](resources.md) gives. A name of 16 characters
+starting `n`, whose second isn't `_`, lies two folders down: Trask's
+`nm01aatras02000_` is `streamwaves/m01aa/tras02/`.
+
+Over the 1,043 names, by that rule:
+
+| | Name a voice | Found | Not found |
+|---|---|---|---|
+| Entries | 20,275 | 19,219 | 1,056 |
+| Replies | 18,039 | 1 | 18,038 |
+
+The player isn't voiced, so their replies' names lead nowhere. Many
+entries not found are computers' lines, such as `man26_bigcomp`'s. Some
+entries' `VO_ResRef` names a file at `streamwaves`' top while their
+`Sound` names the one played, as Trask's lines do *(confirmed)*.
 
 ## In Reluva
 
