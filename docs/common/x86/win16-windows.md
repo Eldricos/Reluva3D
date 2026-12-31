@@ -38,8 +38,10 @@ many that a plain program doesn't.
 - **Menus** (`win16_menu.cpp`): a window's bar, popups, submenus and the
   system menu, by mouse and by keyboard; made by the program, or from its
   resources.
-- **Dialogs** (`win16_dialog.cpp`): from templates, with the keys for moving
-  among controls; message boxes; lists of files.
+- **Dialogs** (`win16_dialog.cpp`): from templates, in resources or in
+  memory, with the keys for moving among controls; ones that wait for an
+  answer, and ones the program's own loop runs (`IsDialogMessage`); message
+  boxes; lists of files.
 - **Controls** (`win16_controls.cpp`): push buttons, buttons the program
   draws, labels, lines of text to edit, lists, and scroll bars.
 - **Strings** (`win16_strings.cpp`): from resources, `wsprintf`, comparing,

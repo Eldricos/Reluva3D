@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The part of Windows 3.1's USER that class libraries such as MFC build on:
-// windows given other procedures and memory of their own, strings, hooks,
-// menus from resources, and buttons the program draws.
+// windows given other procedures and memory of their own, hooks, menus and
+// strings from resources, dialogs without a loop, and buttons the program
+// draws.
 //
 //   reluva-tests common.unit.win16_windows_more
 
@@ -21,6 +22,7 @@ namespace {
 using namespace reluva;
 using namespace reluva::x86::win16;
 using Desk = test::Win16Watched;
+using Template = test::DialogTemplate;
 using test::Long;
 using test::Seen;
 using x86::FarPointer;
@@ -308,6 +310,111 @@ void testMenus() {
     CHECK(d.last(kCommand).word == 103);
 }
 
+test::TestResource dialog(uint32_t style) {
+    Template t(style | kCaption | 0x80, 4, Rect(5, 5, 125, 85), "Tools");
+    t.control(Template::kEdit, 10, Template::kTabStop | kBorder, Rect(4, 4, 64, 16), "");
+    t.control(Template::kButton, 1, Template::kTabStop | 1, Rect(4, 64, 44, 78), "OK");
+    t.control(Template::kButton, 2, Template::kTabStop, Rect(48, 64, 88, 78), "&Cancel");
+    t.control(Template::kButton, 20, Template::kTabStop | 0xb, Rect(92, 64, 116, 78), "");
+    return {.type = 5, .id = 3, .data = t.bytes};
+}
+
+void testModelessDialogs() {
+    Desk d({dialog(kPopup | kVisible)});
+    d.addWatched("Watched");
+    const uint16_t w = d.create("Watched", "", kPopup | kVisible, Rect(0, 0, 300, 200));
+    std::vector<uint16_t> commands;
+    int drawn = 0;
+    uint16_t back = 0;
+    const FarPointer answers = d.procedure([&](uint16_t h, uint16_t m, uint16_t p, uint32_t l) -> uint32_t {
+        if (m == kDrawItem)
+            ++drawn;
+        if (m == kControlColor && l >> 16 == 4)
+            return back;
+        if (m == kCommand && !(l >> 16 & 0xff00))
+            commands.push_back(p);
+        if (m != kUser)
+            return m == kInitDialog;
+        d.call("USER", "SetWindowLong", h, 0, Long{0x20001}); // what the message gives back
+        return 1;
+    });
+    back = d.brush(kRed);
+    const uint16_t box = d.userCall("CreateDialog", int(d.instance()), Long{3}, w, Long{answers});
+    CHECK(box && d.userCall("IsWindowVisible", box) && d.titleOf(box) == "Tools");
+    CHECK(!(d.call("USER", "GetWindowLong", w, -16) & kDisabled)); // the program goes on
+    CHECK(d.call("USER", "SendMessage", box, kUser, 0, Long{0}) == 0x20001);
+    CHECK(d.call("USER", "GetWindowLong", box, 4) == answers);
+    d.settle();
+    const Rect at = d.rectOf(box);
+    CHECK(drawn > 0 && d.pixel(at.right - 8, at.top + 40) == kRed);
+
+    // The program's own loop passes messages on: Tab, Enter and Esc work.
+    const uint16_t edit = d.userCall("GetDlgItem", box, 10);
+    CHECK(d.userCall("GetFocus") == edit);
+    CHECK(d.userCall("GetDlgCtrlID", d.userCall("GetNextDlgTabItem", box, edit, 0)) == 1);
+    CHECK(d.userCall("GetDlgCtrlID", d.userCall("GetNextDlgTabItem", box, edit, 1)) == 20);
+    const FarPointer m = d.room(18);
+    const auto loop = [&] {
+        while (d.userCall("PeekMessage", Long{m}, 0, 0, 0, 1))
+            if (!d.userCall("IsDialogMessage", box, Long{m})) {
+                d.userCall("TranslateMessage", Long{m});
+                d.userCall("DispatchMessage", Long{m});
+            }
+    };
+    d.press('A');
+    d.press(kKeyEnter);
+    d.press(kKeyTab);
+    d.press(kKeyTab);
+    d.press(kKeySpace);
+    d.press(kKeyEscape);
+    loop();
+    CHECK(d.titleOf(edit) == "a" && (commands == std::vector<uint16_t>{1, 2, 2}));
+
+    // A hook sees them first, and may keep them.
+    int filtered = 0;
+    const FarPointer keeps = d.cpu.addNative("test hook", [&](x86::Cpu16 &c) {
+        const uint16_t message = d.cpu.read16(c.arg32(0) + 2);
+        filtered += message == kKeyDown;
+        c.set16(x86::Cpu16::AX, message == kKeyDown);
+        c.set16(x86::Cpu16::DX, 0);
+        return uint16_t(8);
+    });
+    const uint32_t hook = d.call("USER", "SetWindowsHookEx", kHookMessageFilter, Long{keeps}, 0, 0);
+    d.press(kKeyEnter);
+    loop();
+    CHECK(filtered == 1 && commands.size() == 3);
+    d.userCall("UnhookWindowsHookEx", Long{hook});
+
+    // For another window's messages it says no.
+    d.userCall("PostMessage", w, kUser, 0, Long{0});
+    CHECK(d.userCall("PeekMessage", Long{m}, w, kUser, kUser, 1) && !d.userCall("IsDialogMessage", box, Long{m}));
+    CHECK(d.userCall("DestroyWindow", box) && !d.userCall("GetWindowTask", edit));
+}
+
+// As a child of another window, and one with a loop from a template in memory.
+void testOtherDialogs() {
+    Desk d({dialog(kChild | kVisible)});
+    d.addWatched("Watched");
+    const uint16_t w = d.create("Watched", "", kPopup | kVisible, Rect(20, 20, 320, 220));
+    const FarPointer answers = d.procedure([&](uint16_t h, uint16_t m, uint16_t, uint32_t) -> uint32_t {
+        if (m == kInitDialog && !d.steps.empty())
+            d.userCall("PostMessage", h, kUser, 0, Long{0});
+        if (m == kUser)
+            d.userCall("EndDialog", h, 6);
+        return m == kUser;
+    });
+    const uint16_t box = d.userCall("CreateDialog", int(d.instance()), Long{3}, w, Long{answers});
+    CHECK(box && d.userCall("GetParent", box) == w && d.userCall("IsChild", w, box));
+    CHECK(d.rectOf(box).left == 20 + 10 && d.userCall("GetActiveWindow") == w);
+
+    const test::Bytes data = dialog(kPopup).data;
+    const auto memory = uint16_t(d.call("KERNEL", "GlobalAlloc", 0x42, Long{uint32_t(data.size())}));
+    const auto at = d.call("KERNEL", "GlobalLock", memory);
+    std::memcpy(d.cpu.at(at, uint32_t(data.size())), data.data(), data.size());
+    d.steps = {[] {}};
+    CHECK(d.userCall("DialogBoxIndirect", int(d.instance()), memory, w, Long{answers}) == 6);
+}
+
 void testOwnButtons() {
     Desk d;
     d.addWatched("Watched");
@@ -365,5 +472,7 @@ static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
                                             {"hooks", [](const stdfs::path &) { testHooks(); }},
                                             {"strings", [](const stdfs::path &) { testStrings(); }},
                                             {"menus", [](const stdfs::path &) { testMenus(); }},
+                                            {"modeless dialogs", [](const stdfs::path &) { testModelessDialogs(); }},
+                                            {"other dialogs", [](const stdfs::path &) { testOtherDialogs(); }},
                                             {"own buttons", [](const stdfs::path &) { testOwnButtons(); }},
                                         });

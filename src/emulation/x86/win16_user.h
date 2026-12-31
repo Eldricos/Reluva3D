@@ -122,7 +122,6 @@ private:
         uint16_t font = 0;
     };
     struct Dialog {
-        FarPointer procedure = 0;
         uint16_t result = 0;
         bool ended = false;
         uint16_t defaultId = 0; // the button Enter stands for
@@ -395,7 +394,9 @@ private:
 
     // win16_dialog.cpp.
     void provideDialogs();
-    uint16_t runDialog(uint16_t instance, FarPointer name, uint16_t owner, FarPointer procedure, FarPointer parameter);
+    uint16_t createDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure,
+                          FarPointer parameter, bool modal);
+    uint16_t runDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure);
     uint16_t dialogLoop(uint16_t window, uint16_t owner);
     bool dialogKey(uint16_t window, const Message &m);
     uint32_t dialogProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
