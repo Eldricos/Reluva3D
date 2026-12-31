@@ -22,15 +22,16 @@ namespace {
 
 constexpr const char *kDialogClass = "#32770";
 constexpr uint16_t kDialogResource = 5;
-constexpr uint32_t kSetsFont = 0x40; // DS_
+constexpr uint16_t kDialogExtra = 30;  // DLGWINDOWEXTRA: what its procedure answers, which that is, and more
+constexpr size_t kDialogAnswer = 0;    // DWL_MSGRESULT
+constexpr size_t kDialogProcedure = 4; // DWL_DLGPROC
+constexpr uint32_t kSetsFont = 0x40;   // DS_
 constexpr uint32_t kModalFrame = 0x80;
 constexpr uint16_t kIdOk = 1;
 constexpr uint16_t kIdCancel = 2;
 constexpr uint32_t kGroup = kMinimizeBox; // the same bits, for controls
 constexpr uint32_t kTabStop = kMaximizeBox;
-constexpr Point kDialogUnit(8, 16); // the system font's: 4 units across, 8 down
-constexpr uint16_t kSelectAll = 0xffff;
-constexpr uint16_t kEditSelect = kUser + 1;
+constexpr Point kDialogUnit(8, 16);         // the system font's: 4 units across, 8 down
 constexpr uint32_t kIsDefaultButton = 0x10; // WM_GETDLGCODE's
 constexpr uint32_t kIsButton = 0x20;
 constexpr uint32_t kTakesArrows = 1;
@@ -105,13 +106,14 @@ uint16_t Win16User::dialogItem(uint16_t window, uint16_t id) const {
 }
 
 // A template: a style, the number of controls, a place and size in dialog
-// units, a menu, a class, a title and a font; then each control.
-uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner, FarPointer procedure,
-                              FarPointer parameter) {
-    constexpr uint16_t kFailed = 0xffff;
-    const std::vector<uint8_t> data = resource(instance, kDialogResource, name);
+// units, a menu, a class, a title and a font; then each control. One that's
+// `modal` is a window of its own, shown by dialogLoop. `prepare` is called
+// before the procedure hears that there's a dialog.
+uint16_t Win16User::createDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure,
+                                 FarPointer parameter, bool modal,
+                                 const std::function<void(uint16_t window)> &prepare) {
     if (data.empty())
-        return kFailed;
+        return 0;
     Reader r(data);
     const uint32_t style = r.dword();
     const int count = r.byte();
@@ -132,7 +134,7 @@ uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner
     }
     if (!menu.empty() || !className.empty()) {
         _cpu.abort("A dialog with a menu or a class of its own isn't supported");
-        return kFailed;
+        return 0;
     }
     // The size is the inside's, the place from the owner's.
     Window frame;
@@ -140,25 +142,30 @@ uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner
     frame.extended = style & kModalFrame ? kModalFrameEx : 0;
     const int border = borderOf(frame);
     const Window *above = find(owner);
-    if (above)
+    const bool child = !modal && style & kChild;
+    if (above && !child)
         place.translate(above->client.left, above->client.top);
     const int width = place.width() + 2 * border;
     const int height = place.height() + 2 * border + (hasCaption(frame) ? kCaptionHeight - 1 : 0);
-    const Surface &screen = _gdi.screen();
+    if (!child) { // all of it on the screen
+        const Surface &screen = _gdi.screen();
+        place.left = std::clamp(place.left, 0, std::max(0, screen.w - width));
+        place.top = std::clamp(place.top, 0, std::max(0, screen.h - height));
+    }
     const uint16_t window = createWindow({.extended = frame.extended,
                                           .className = kDialogClass,
                                           .text = title,
-                                          .style = (style | kPopup) & ~(kVisible | kChild),
-                                          .x = std::clamp(place.left, 0, std::max(0, screen.w - width)),
-                                          .y = std::clamp(place.top, 0, std::max(0, screen.h - height)),
+                                          .style = (modal ? (style | kPopup) & ~kChild : style) & ~kVisible,
+                                          .x = place.left,
+                                          .y = place.top,
                                           .width = width,
                                           .height = height,
                                           .parent = owner,
                                           .instance = instance});
     if (!window)
-        return kFailed;
+        return 0;
     find(window)->dialog = std::make_unique<Dialog>();
-    find(window)->dialog->procedure = procedure;
+    writeLE32(&find(window)->extra[kDialogProcedure], procedure);
     for (int i = 0; i < count && find(window); ++i) {
         const Rect at = units();
         const uint16_t id = r.word();
@@ -178,13 +185,15 @@ uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner
                                                .instance = instance});
         if (!control) {
             _cpu.abort("A dialog's control of class \"" + controlClass + "\" isn't supported");
-            return kFailed;
+            return 0;
         }
         if (find(window) && send(control, kGetDialogCode, 0, 0) & kIsDefaultButton)
             find(window)->dialog->defaultId = id;
     }
+    if (find(window) && prepare)
+        prepare(window);
     if (!find(window))
-        return kFailed;
+        return 0;
     const uint16_t first = nextTabStop(window, 0, false);
     if (send(window, kInitDialog, first, parameter) && find(window) && first) {
         find(window)->lastFocus = first;
@@ -193,17 +202,23 @@ uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner
     } else if (find(window) && isWithin(_focus, window)) {
         find(window)->lastFocus = _focus;
     }
-    return dialogLoop(window, owner);
+    if (!modal && style & kVisible && find(window))
+        showWindow(window, child ? 8 : 1);
+    return find(window) ? window : uint16_t(0);
+}
+
+uint16_t Win16User::runDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure) {
+    constexpr uint16_t kFailed = 0xffff;
+    const uint16_t window = createDialog(instance, data, owner, procedure, 0, true);
+    return window ? dialogLoop(window, owner) : kFailed;
 }
 
 // Until EndDialog. Its owner can't be used meanwhile.
 uint16_t Win16User::dialogLoop(uint16_t window, uint16_t owner) {
     owner = topLevel(owner);
     const bool disabled = find(owner) && find(owner)->style & kDisabled;
-    if (find(owner) && !disabled) {
-        find(owner)->style |= kDisabled;
-        send(owner, kEnable, 0, 0);
-    }
+    if (!disabled)
+        enableWindow(owner, false);
     const auto running = [&] { return find(window) && !find(window)->dialog->ended; };
     if (running())
         showWindow(window, 1);
@@ -215,15 +230,16 @@ uint16_t Win16User::dialogLoop(uint16_t window, uint16_t owner) {
             _quit = m.word;
             break;
         }
+        if (isFiltered(m))
+            continue;
         if (!isWithin(m.window, window) || !dialogKey(window, m)) {
             translateKey(m);
             dispatch(m);
         }
     }
     const uint16_t result = find(window) ? find(window)->dialog->result : uint16_t(0);
-    if (find(owner) && !disabled) {
-        find(owner)->style &= ~uint32_t(kDisabled);
-        send(owner, kEnable, 1, 0);
+    if (!disabled) {
+        enableWindow(owner, true);
         if (_active == window)
             activate(owner, false);
     }
@@ -262,7 +278,8 @@ bool Win16User::dialogKey(uint16_t window, const Message &m) {
             return true;
         case kKeyEnter:
         case kKeyEscape: {
-            uint16_t id = m.word == kKeyEscape ? kIdCancel : find(window)->dialog->defaultId;
+            const Dialog *d = find(window)->dialog.get();
+            uint16_t id = m.word == kKeyEscape ? kIdCancel : d ? d->defaultId : uint16_t(0);
             const Window *focused = find(_focus);
             if (m.word == kKeyEnter && focused && code & (kIsButton | kIsDefaultButton))
                 id = focused->menu;
@@ -333,25 +350,40 @@ uint32_t Win16User::dialogProcedure(uint16_t window, uint16_t message, uint16_t 
     Window *w = find(window);
     if (!w)
         return 0;
-    if (w->dialog && w->dialog->procedure) {
-        const uint32_t answer = callProcedure(w->dialog->procedure, w->instance,
-                                              {window, message, word, uint16_t(data >> 16), uint16_t(data)});
-        if (answer & 0xffff || message == kInitDialog)
+    if (const FarPointer procedure = readLE32(&w->extra[kDialogProcedure])) {
+        // These it answers itself, others with the window's own long: WM_CTLCOLOR,
+        // WM_VKEYTOITEM, WM_CHARTOITEM, WM_QUERYDRAGICON and WM_COMPAREITEM.
+        constexpr std::array<uint16_t, 5> kAnswering = {kControlColor, 0x2e, 0x2f, 0x37, 0x39};
+        const uint32_t answer =
+            callProcedure(procedure, w->instance, {window, message, word, uint16_t(data >> 16), uint16_t(data)});
+        if (message == kInitDialog || (answer & 0xffff && std::ranges::find(kAnswering, message) != kAnswering.end()))
             return answer;
         w = find(window);
         if (!w)
             return 0;
+        if (answer & 0xffff)
+            return readLE32(&w->extra[kDialogAnswer]);
     }
     switch (message) {
     case kCommand:
-        if (w->dialog && w->dialog->command && !(data >> 16))
-            w->dialog->command(word);
+        if (w->dialog && w->dialog->command)
+            w->dialog->command(word, uint16_t(data >> 16));
         return 0;
     case kClose:
         post(window, kCommand, kIdCancel, wordPair(dialogItem(window, kIdCancel), 0));
         return 0;
     case win16::kSetFocus:
         return 0;
+    case kEraseBackground: { // in the colour it gives itself
+        constexpr uint32_t kIsDialog = 4;
+        const auto brush = uint16_t(send(window, kControlColor, word, wordPair(window, kIsDialog)));
+        w = find(window);
+        Win16Gdi::DeviceContext *dc = _gdi.context(word);
+        if (!w || !dc || !brush)
+            return defaultProcedure(window, message, word, data);
+        _gdi.fillWithBrush(*dc, Rect(0, 0, w->client.width(), w->client.height()), brush);
+        return 1;
+    }
     default:
         return defaultProcedure(window, message, word, data);
     }
@@ -403,7 +435,9 @@ uint16_t Win16User::messageBox(uint16_t owner, const std::string &text, const st
     find(window)->dialog = std::make_unique<Dialog>();
     Dialog &d = *find(window)->dialog;
     d.defaultId = buttons[chosen];
-    d.command = [&d, buttons](uint16_t id) {
+    d.command = [&d, buttons](uint16_t id, uint16_t code) {
+        if (code)
+            return;
         const bool there = std::ranges::find(buttons, id) != buttons.end();
         if (!there && buttons.size() > 1)
             return; // Esc, where there's no Cancel
@@ -459,35 +493,17 @@ uint16_t Win16User::listFiles(uint16_t window, const std::string &spec, uint16_t
     folder = _process.fullPath(".");
     std::vector<std::string> files;
     std::vector<std::string> others;
-    std::error_code ec;
-    std::vector<std::filesystem::path> paths;
-    if (_process.listedFolders)
-        paths = _process.listedFolders(folder);
-    else if (const auto path = _process.mapPath ? _process.mapPath(folder, false) : std::nullopt)
-        paths = {*path};
-    for (const std::filesystem::path &path : paths)
-        for (const auto &entry : std::filesystem::directory_iterator(path, ec)) {
-            const std::string name = text::toUpper(entry.path().filename().string());
-            const size_t dot = name.find('.');
-            const bool dosName = !name.empty() && name[0] != '.' && std::min(dot, name.size()) <= 8 &&
-                                 (dot == std::string::npos || name.size() - dot <= 4);
-            if (!dosName)
-                continue;
-            // To DOS, a name with no dot has an empty extension.
-            if (entry.is_directory(ec))
-                others.push_back('[' + name + ']');
-            else if (!(attributes & kOnlyThose) &&
-                     text::matchGlob(dot == std::string::npos ? name + '.' : name, pattern))
-                files.push_back(name);
-        }
+    if (!(attributes & kOnlyThose))
+        for (const Win16Process::Listed &listed : _process.list(folder + '\\' + pattern))
+            if (!listed.isFolder)
+                files.push_back(listed.name);
+    for (const Win16Process::Listed &listed : _process.list(folder + "\\*.*"))
+        if (listed.isFolder)
+            others.push_back('[' + listed.name + ']');
     if (!(attributes & kFolders))
         others.clear();
     else if (folder.size() > 3)
-        others.emplace_back("[..]");
-    for (std::vector<std::string> *names : {&files, &others}) {
-        std::ranges::sort(*names);
-        names->erase(std::unique(names->begin(), names->end()), names->end());
-    }
+        others.emplace(others.begin(), "[..]");
     files.insert(files.end(), others.begin(), others.end());
     if (attributes & kDrives)
         files.push_back("[-" + text::toLower(folder.substr(0, 1)) + "-]");
@@ -507,8 +523,34 @@ uint16_t Win16User::listFiles(uint16_t window, const std::string &spec, uint16_t
 
 void Win16User::provideDialogs() {
     addNativeClass(kDialogClass, 8, 0x7f00, kColorWindow + 1, &Win16User::dialogProcedure);
+    findClass(kDialogClass)->windowExtra = kDialogExtra;
     provide(87, "DialogBox", {2, 4, 2, 4}, [this](const Arguments &a) -> uint32_t {
-        return runDialog(a.word(0), a.dword(1), a.word(2), a.dword(3), 0);
+        return runDialog(a.word(0), _process.resource(a.word(0), kDialogResource, a.dword(1)), a.word(2), a.dword(3));
+    });
+    // From a template in memory, by its handle.
+    provide(218, "DialogBoxIndirect", {2, 2, 2, 4}, [this](const Arguments &a) -> uint32_t {
+        const uint32_t size = _process.globalSize(a.word(1));
+        const uint8_t *from = _cpu.at(farPointer(a.word(1), 0), size);
+        const std::vector<uint8_t> copy(from, from ? from + size : from);
+        return runDialog(a.word(0), copy, a.word(2), a.dword(3));
+    });
+    // One that the program's own loop gives its messages to.
+    provide(89, "CreateDialog", {2, 4, 2, 4}, [this](const Arguments &a) -> uint32_t {
+        return createDialog(a.word(0), _process.resource(a.word(0), kDialogResource, a.dword(1)), a.word(2), a.dword(3),
+                            0, false);
+    });
+    provide(90, "IsDialogMessage", {2, 4}, [this](const Arguments &a) -> uint32_t {
+        const Message m = readMessage(a.dword(1));
+        if (!find(a.word(0)) || !isWithin(m.window, a.word(0)))
+            return 0;
+        if (!isFiltered(m) && !dialogKey(a.word(0), m)) {
+            translateKey(m);
+            dispatch(m);
+        }
+        return 1;
+    });
+    provide(228, "GetNextDlgTabItem", {2, 2, 2}, [this](const Arguments &a) -> uint32_t {
+        return find(a.word(0)) ? nextTabStop(a.word(0), a.word(1), a.word(2) != 0) : 0;
     });
     provide(88, "EndDialog", {2, 2}, [this](const Arguments &a) -> uint32_t {
         Window *w = find(a.word(0));

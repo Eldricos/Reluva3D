@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -99,6 +100,7 @@ private:
         uint16_t icon = 0;
         uint16_t cursor = 0;
         uint16_t background = 0; // a brush, or a system colour's number and 1
+        std::string menu;        // a resource's name, or "#" and its number
         std::vector<uint8_t> extra;
     };
     struct ScrollBar {
@@ -120,13 +122,18 @@ private:
         uint16_t font = 0;
     };
     struct Dialog {
-        FarPointer procedure = 0;
         uint16_t result = 0;
         bool ended = false;
         uint16_t defaultId = 0; // the button Enter stands for
         uint16_t font = 0;
-        Point unit;                               // a dialog unit's size: 4 across, 8 down
-        std::function<void(uint16_t id)> command; // a message box's, which has no procedure
+        Point unit;                                              // a dialog unit's size: 4 across, 8 down
+        std::function<void(uint16_t id, uint16_t code)> command; // of a dialog that's Windows' own
+    };
+    // What a client area of documents' windows keeps.
+    struct Documents {
+        uint16_t menu = 0;    // where they're listed
+        uint16_t firstId = 0; // the first's number
+        uint16_t active = 0;
     };
     struct Window {
         uint16_t handle = 0;
@@ -150,10 +157,13 @@ private:
         bool active = false;                 // as its caption shows
         uint16_t context = 0;                // CS_OWNDC's
         uint16_t lastFocus = 0;              // the child that had it when the window was last active
+        uint16_t lastPopup = 0;              // of those it owns, the last that was active
+        std::vector<uint8_t> extra;          // the program's own words
         std::array<ScrollBar, 2> scrollBars; // across and down; a SCROLLBAR's is the first
         std::map<std::string, uint16_t> properties;
         std::unique_ptr<Control> control;
         std::unique_ptr<Dialog> dialog;
+        std::unique_ptr<Documents> documents;
         bool destroying = false;
     };
     struct Message {
@@ -177,6 +187,19 @@ private:
     struct Ready {
         Message message;
         std::array<uint8_t, 256> keys{};
+    };
+    struct Hook {
+        uint32_t handle = 0;
+        int kind = 0;
+        FarPointer procedure = 0;
+        uint16_t instance = 0;
+    };
+    // SetWindowPos's arguments, kept until EndDeferWindowPos.
+    struct Placement {
+        uint16_t window = 0;
+        uint16_t after = 0;
+        Rect place;
+        uint16_t flags = 0;
     };
     struct Timer {
         uint16_t window = 0;
@@ -232,15 +255,30 @@ private:
     void providePainting();
     void provideInput();
     void provideRest();
+    void provideWindowWords();
+    void provideRects();
     std::string nameAt(FarPointer at) const;
     uint16_t atomOf(const std::string &name);
-    std::string format(FarPointer format, FarPointer arguments) const;
-    std::vector<uint8_t> resource(uint16_t instance, uint16_t type, FarPointer name) const;
     uint16_t loadPicture(uint16_t instance, bool cursor, FarPointer name);
     uint16_t loadAccelerators(uint16_t instance, FarPointer name);
     bool translateAccelerator(uint16_t window, uint16_t table, FarPointer message);
     static uint32_t metric(int number, const Surface &screen);
     void setSystemColors(int count, FarPointer which, FarPointer colors);
+
+    // win16_strings.cpp.
+    void provideStrings();
+    std::string format(FarPointer format, FarPointer arguments) const;
+    std::string resourceString(uint16_t instance, uint16_t id);
+    std::vector<std::string> linesOf(const Win16Gdi::DeviceContext &dc, const std::string &text, int width);
+    int drawText(Win16Gdi::DeviceContext &dc, const std::string &text, Rect &r, uint16_t flags);
+
+    // win16_hooks.cpp.
+    void provideHooks();
+    uint32_t addHook(int kind, FarPointer procedure, uint16_t instance);
+    bool isHooked(int kind) const;
+    uint32_t callHooks(int kind, int code, uint16_t word, uint32_t data);
+    uint32_t callHook(Hook hook, int code, uint16_t word, uint32_t data);
+    bool isFiltered(const Message &m);
 
     // win16_windows.cpp: the windows there are, and what of them is in sight.
     Window *find(uint16_t handle);
@@ -251,11 +289,13 @@ private:
     bool isWithin(uint16_t handle, uint16_t ancestor) const;
     std::shared_ptr<Class> findClass(const std::string &name) const;
     uint16_t registerClass(FarPointer from);
+    bool describeClass(const std::string &name, FarPointer to) const;
     void addNativeClass(const char *name, uint16_t style, uint16_t cursor, uint16_t background,
                         uint32_t (Win16User::*procedure)(uint16_t, uint16_t, uint16_t, uint32_t));
     uint16_t createWindow(const Creation &how);
     bool destroyWindow(uint16_t handle);
     bool showWindow(uint16_t handle, uint16_t how);
+    bool enableWindow(uint16_t handle, bool enable);
     bool setPosition(uint16_t handle, uint16_t after, Rect place, uint16_t flags);
     void resizeTo(uint16_t handle, uint32_t state);
     void minMaxInfo(Window &w, Point &size, Point &position, Point &least, Point &most);
@@ -265,9 +305,10 @@ private:
     Area areaOf(const Window &w, const Rect &part) const;
     void expose(uint16_t handle, const Area &area);
     void paintExposed(uint16_t handle);
-    void invalidate(uint16_t handle, const Area &area, bool erase);
+    void invalidate(uint16_t handle, const Area &area, bool erase, bool withChildren = true);
     void validate(uint16_t handle, const Area &area);
     void updateWindow(uint16_t handle);
+    void redrawWindow(uint16_t handle, const Area &area, uint16_t flags);
     uint16_t firstToPaint(uint16_t under) const;
     uint16_t contextFor(uint16_t handle, bool whole);
     void locate(Win16Gdi::DeviceContext &dc);
@@ -337,6 +378,8 @@ private:
     void provideMenus();
     Menu *findMenu(uint16_t handle);
     uint16_t addMenu(Menu m);
+    uint16_t loadMenu(uint16_t instance, FarPointer name);
+    bool readMenu(Menu &out, std::span<const uint8_t> data, size_t &at);
     void destroyMenu(uint16_t handle);
     MenuItem *findItem(uint16_t menu, uint16_t item, uint16_t flags, Menu **owner = nullptr);
     MenuItem itemFrom(uint16_t flags, uint16_t id, FarPointer content) const;
@@ -358,7 +401,9 @@ private:
 
     // win16_dialog.cpp.
     void provideDialogs();
-    uint16_t runDialog(uint16_t instance, FarPointer name, uint16_t owner, FarPointer procedure, FarPointer parameter);
+    uint16_t createDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure,
+                          FarPointer parameter, bool modal, const std::function<void(uint16_t window)> &prepare = {});
+    uint16_t runDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure);
     uint16_t dialogLoop(uint16_t window, uint16_t owner);
     bool dialogKey(uint16_t window, const Message &m);
     uint32_t dialogProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
@@ -369,8 +414,26 @@ private:
     std::string windowText(uint16_t window) const;
     void setWindowText(uint16_t window, const std::string &text);
 
+    // win16_mdi.cpp.
+    void provideDocuments();
+    uint16_t documentsOf(uint16_t frame) const;
+    std::string captionText(const Window &w) const;
+    std::vector<uint16_t> documentsIn(uint16_t client) const;
+    void listDocuments(uint16_t client);
+    void activateDocument(uint16_t client, uint16_t document);
+    uint16_t createDocument(uint16_t client, FarPointer from);
+    uint32_t documentsProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
+    uint32_t frameProcedure(uint16_t frame, uint16_t client, uint16_t message, uint16_t word, uint32_t data);
+    uint32_t documentProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
+    bool translateDocumentKey(uint16_t client, const Message &m);
+
+    // win16_commdlg.cpp.
+    class FileDialog;
+    void provideCommonDialogs();
+
     // win16_controls.cpp.
     void addControls();
+    void drawOwnButton(uint16_t window, uint16_t context, uint16_t action);
     uint32_t buttonProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t staticProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t editProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
@@ -387,6 +450,7 @@ private:
     void drawLabel(Win16Gdi::DeviceContext &dc, int x, int y, const std::string &label, uint32_t color);
 
     static constexpr uint16_t kDesktop = 0x2000;
+    static constexpr uint32_t kMessageSize = 18; // MSG's
 
     Win16Process &_process;
     Win16Gdi &_gdi;
@@ -401,6 +465,11 @@ private:
     std::deque<Input> _input;
     std::deque<Ready> _ready;
     std::vector<Timer> _timers;
+    std::vector<Hook> _hooks; // the last added is called first
+    uint32_t _lastHook = 0;
+    std::map<uint16_t, std::vector<Placement>> _placements; // by BeginDeferWindowPos's number
+    uint32_t _dialogError = 0;                              // CommDlgExtendedError's
+    Message _lastMessage;                                   // that the program was given
     std::optional<uint16_t> _quit;
     bool _ending = false; // the program is; nothing more is waited for
     uint16_t _active = 0;

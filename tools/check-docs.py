@@ -85,7 +85,7 @@ PATHS_NOT_OURS = ("PORTING.md", "docs/COMMIT_STANDARD.md")
 TOOL = re.compile(r"reluva-tool ([a-z0-9][a-z0-9-]*)(?: ([a-z0-9][a-z0-9-]*))?")
 # A list of commands in the source: Commands kCommands("<engine or empty>", { {"name", ...
 COMMANDS = re.compile(r'\bCommands\s+\w+\s*\(\s*"([a-z0-9]*)"\s*,\s*\{(.*?)\}\s*\)\s*;', re.S)
-COMMAND = re.compile(r'\{\s*"([a-z0-9][a-z0-9-]*)"\s*,\s*"')
+COMMAND = re.compile(r'\{\s*"([a-z0-9][a-z0-9-]*)"\s*,\s*(?:"|k[A-Z])')
 # The words an italic tag may use: *(inferred)*.
 TAG_WORDS = {"confirmed", "from the code", "seen, not traced", "inferred", "guessed", "published"}
 STATUS_WORDS = {"formats": {"decoded", "partial", "unknown"}, "systems": {"done", "partial", "not started"}}

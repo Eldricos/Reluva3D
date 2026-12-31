@@ -8,6 +8,7 @@
 
 #include "common/bytes.h"
 #include "common/text.h"
+#include "emulation/x86/win16_types.h"
 
 #include <algorithm>
 #include <utility>
@@ -18,6 +19,8 @@ namespace {
 
 constexpr uint16_t kWindowsVersion = 0x0a03; // 3.10, the major number first
 constexpr uint16_t kDosVersion = 0x0500;     // 5.0
+// WF_PMODE, WF_CPU386, WF_ENHANCED, WF_80x87 and WF_PAGING.
+constexpr uint16_t kWinFlags = 0x0001 | 0x0004 | 0x0020 | 0x0400 | 0x0800;
 constexpr uint32_t kPspSize = 0x100;
 constexpr uint16_t kEnvironmentField = 0x2c;
 constexpr uint16_t kCommandLine = 0x80; // its length, and then itself
@@ -25,19 +28,6 @@ constexpr uint16_t kFileNotFound = 2;
 constexpr uint16_t kSelectorShift = 3;
 constexpr const char *kWindowsFolder = "C:\\WINDOWS";
 constexpr const char *kSystemFolder = "C:\\WINDOWS\\SYSTEM";
-
-// As much of a string as fits, NUL and all; its length without the NUL.
-uint16_t copyString(Cpu16 &cpu, FarPointer to, uint32_t room, std::string_view s) {
-    if (!room || !to)
-        return 0;
-    const size_t length = std::min<size_t>(s.size(), room - 1);
-    if (uint8_t *at = cpu.at(to, uint32_t(length + 1))) {
-        std::copy_n(s.begin(), length, at);
-        at[length] = 0;
-        return uint16_t(length);
-    }
-    return 0;
-}
 
 // `MMSYSTEM` of `C:\WINDOWS\SYSTEM\MMSYSTEM.DLL`.
 std::string moduleOfPath(std::string_view path) {
@@ -60,7 +50,9 @@ Win16Process::Arguments::Arguments(Cpu16 &cpu, const std::vector<uint8_t> &sizes
 Win16Process::Win16Process(Cpu16 &cpu) : _cpu(cpu), _memory(cpu), _loader(cpu, _memory) {
     _cpu.interrupt = [this](Cpu16 &, uint8_t number) { return dos(number); };
     provideTasks();
+    provideCatch();
     provideModules();
+    provideResources();
     provideStrings();
     provideMemory();
     provideLocalMemory();
@@ -104,6 +96,7 @@ Error Win16Process::load(std::vector<uint8_t> file, const std::string &path, con
     constexpr uint32_t kRoom = kPspSize - kCommandLine - 1;
     const uint16_t length = copyString(_cpu, farPointer(_psp, kCommandLine + 1), kRoom, arguments);
     _cpu.write8(farPointer(_psp, kCommandLine), uint8_t(length));
+    _found = farPointer(_psp, kCommandLine);
     return Error::success();
 }
 
@@ -159,7 +152,13 @@ void Win16Process::provideTasks() {
         return uint16_t(0);
     });
     provide("KERNEL", 30, "WaitEvent", {2}, result(1));
+    provide("KERNEL", 36, "GetCurrentTask", {}, [this](const Arguments &) { return task(); });
     provide("KERNEL", 3, "GetVersion", {}, result(uint32_t(kDosVersion) << 16 | kWindowsVersion));
+    provide("KERNEL", 132, "GetWinFlags", {}, result(kWinFlags));
+    _loader.addValue("KERNEL", 178, "__WINFLAGS", kWinFlags);
+    // Whether errors are left to the program. Reluva shows none of its own.
+    provide("KERNEL", 107, "SetErrorMode", {2},
+            [this](const Arguments &a) { return std::exchange(_errorMode, a.word(0)); });
     provide("KERNEL", 1, "FatalExit", {2}, [this](const Arguments &a) {
         _cpu.abort("the program ended with a fatal error, " + std::to_string(a.word(0)));
         return 0u;
@@ -177,25 +176,80 @@ void Win16Process::provideTasks() {
     _loader.addValue("KERNEL", 114, "__AHINCR", 1u << kSelectorShift);
 }
 
+// Catch gives 0 and keeps where it was called from; Throw comes back there
+// with another number. The nine words are Windows' own business: here, where
+// to go on, the stack, and the registers functions leave as they were.
+void Win16Process::provideCatch() {
+    constexpr uint32_t kSize = 18;
+    enum : uint32_t { kIp = 0, kCs = 2, kSp = 4, kSs = 6, kBp = 8, kSi = 10, kDi = 12, kDs = 14, kDepth = 16 };
+    constexpr uint16_t kReturn = 4; // the bytes of a far return address
+    _loader.addFunction("KERNEL", 55, "Catch", [](Cpu16 &cpu) {
+        constexpr uint16_t kArguments = 4;
+        const FarPointer to = cpu.arg32(0);
+        const uint16_t sp = cpu.get16(Cpu16::SP);
+        const FarPointer stack = farPointer(cpu.segment(Cpu16::SS), sp);
+        if (!cpu.at(to, kSize)) {
+            cpu.abort("the program gave a bad address");
+            return kArguments;
+        }
+        cpu.write16(to + kIp, cpu.read16(stack));
+        cpu.write16(to + kCs, cpu.read16(stack + 2));
+        cpu.write16(to + kSp, uint16_t(sp + kReturn + kArguments));
+        cpu.write16(to + kSs, cpu.segment(Cpu16::SS));
+        cpu.write16(to + kBp, cpu.get16(Cpu16::BP));
+        cpu.write16(to + kSi, cpu.get16(Cpu16::SI));
+        cpu.write16(to + kDi, cpu.get16(Cpu16::DI));
+        cpu.write16(to + kDs, cpu.segment(Cpu16::DS));
+        cpu.write16(to + kDepth, uint16_t(cpu.callDepth()));
+        cpu.set16(Cpu16::AX, 0);
+        return kArguments;
+    });
+    _loader.addFunction("KERNEL", 56, "Throw", [](Cpu16 &cpu) {
+        const uint16_t result = cpu.arg16(0);
+        const FarPointer from = cpu.arg32(2);
+        // Windows' own code between the two would have to be left halfway.
+        if (!cpu.at(from, kSize) || cpu.read16(from + kDepth) != cpu.callDepth()) {
+            cpu.abort("the program threw to a Catch outside the window procedure it's in, which isn't supported");
+            return uint16_t(0);
+        }
+        // The return is from the stack as Catch's caller had it.
+        const auto sp = uint16_t(cpu.read16(from + kSp) - kReturn);
+        cpu.setSegment(Cpu16::SS, cpu.read16(from + kSs));
+        cpu.setSegment(Cpu16::DS, cpu.read16(from + kDs));
+        cpu.set16(Cpu16::SP, sp);
+        cpu.set16(Cpu16::BP, cpu.read16(from + kBp));
+        cpu.set16(Cpu16::SI, cpu.read16(from + kSi));
+        cpu.set16(Cpu16::DI, cpu.read16(from + kDi));
+        cpu.write16(farPointer(cpu.segment(Cpu16::SS), sp), cpu.read16(from + kIp));
+        cpu.write16(farPointer(cpu.segment(Cpu16::SS), uint16_t(sp + 2)), cpu.read16(from + kCs));
+        cpu.set16(Cpu16::AX, result);
+        return uint16_t(0);
+    });
+}
+
 std::string Win16Process::moduleName(uint16_t handle) {
     if (const auto native = _nativeModules.find(handle); native != _nativeModules.end())
         return native->second;
-    const NeLoader::Module *m = handle ? _loader.moduleOf(handle) : _program;
+    const NeLoader::Module *m = moduleFor(handle);
     return m ? m->name : "";
+}
+
+// Of a DLL whose functions are given in C++.
+uint16_t Win16Process::nativeHandle(const std::string &name) {
+    for (const auto &[handle, module] : _nativeModules)
+        if (module == name)
+            return handle;
+    const uint16_t handle = _memory.allocate(1);
+    if (handle)
+        _nativeModules[handle] = name;
+    return handle;
 }
 
 // A module's instance, or an error below 32.
 uint16_t Win16Process::loadLibrary(const std::string &path) {
     const std::string name = moduleOfPath(path);
-    if (_loader.gives(name)) {
-        for (const auto &[handle, module] : _nativeModules)
-            if (module == name)
-                return handle;
-        const uint16_t handle = _memory.allocate(1);
-        if (handle)
-            _nativeModules[handle] = name;
-        return handle;
-    }
+    if (_loader.gives(name))
+        return nativeHandle(name);
     NeLoader::Module *m = _loader.module(name);
     std::vector<uint8_t> file;
     if (!m) {
@@ -215,6 +269,14 @@ bool Win16Process::isGivenLibrary(const std::string &path) const {
 }
 
 void Win16Process::provideModules() {
+    // By its name, or with no segment the handle of its instance.
+    provide("KERNEL", 47, "GetModuleHandle", {4}, [this](const Arguments &a) -> uint32_t {
+        const std::string name = a.dword(0) >> 16 ? moduleOfPath(a.string(0)) : moduleName(a.word(0));
+        if (_loader.gives(name))
+            return nativeHandle(name);
+        const NeLoader::Module *m = _loader.module(name);
+        return m ? m->handle : 0;
+    });
     provide("KERNEL", 49, "GetModuleFileName", {2, 4, 2}, [this](const Arguments &a) {
         const std::string name = moduleName(a.word(0));
         const bool own = _program && name == _program->name;
@@ -235,6 +297,8 @@ void Win16Process::provideModules() {
     provide("KERNEL", 95, "LoadLibrary", {4}, [this](const Arguments &a) { return loadLibrary(a.string(0)); });
     // Kept: another LoadLibrary of it is likely, and nothing can tell.
     provide("KERNEL", 96, "FreeLibrary", {2}, [](const Arguments &) { return 0u; });
+    provide("KERNEL", 131, "GetDOSEnvironment", {},
+            [this](const Arguments &) { return farPointer(_cpu.read16(farPointer(_psp, kEnvironmentField)), 0); });
     provide("KERNEL", 134, "GetWindowsDirectory", {4, 2},
             [this](const Arguments &a) { return copyString(_cpu, a.dword(0), a.word(1), kWindowsFolder); });
     provide("KERNEL", 135, "GetSystemDirectory", {4, 2},

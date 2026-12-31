@@ -11,12 +11,14 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -29,7 +31,7 @@ using x86::Win16Process;
 namespace stdfs = std::filesystem;
 
 // Calls InitTask, leaves what it gives in its data, and ends with code 7.
-test::Bytes program() {
+test::Bytes program(std::vector<test::TestResource> resources) {
     test::TestModule m;
     m.name = "TINY";
     m.flags = 2;
@@ -46,6 +48,7 @@ test::Bytes program() {
     data.flags = 1;
     m.segments = {code, data};
     m.imports = {"KERNEL"};
+    m.resources = std::move(resources);
     return test::buildNe(m);
 }
 
@@ -55,13 +58,13 @@ struct Machine {
     stdfs::path folder;
     uint16_t scratch = 0; // a segment for strings and buffers
 
-    explicit Machine(const stdfs::path &files) : folder(files) {
+    explicit Machine(const stdfs::path &files, std::vector<test::TestResource> resources = {}) : folder(files) {
         std::error_code ec;
         stdfs::remove_all(folder, ec);
         stdfs::create_directories(folder / "SUB", ec);
         process.mapPath = [this](const std::string &path, bool forWriting) -> std::optional<stdfs::path> {
-            if (path == "C:\\WINDOWS\\WIN.INI")
-                return folder / "WIN.INI";
+            if (path.starts_with("C:\\WINDOWS\\"))
+                return folder / path.substr(11);
             if (!path.starts_with("C:\\GAME"))
                 return std::nullopt;
             std::string rest = path.substr(7);
@@ -69,7 +72,7 @@ struct Machine {
             const stdfs::path host = folder.string() + rest;
             return forWriting || stdfs::exists(host) ? std::optional(host) : std::nullopt;
         };
-        CHECK(!process.load(program(), "c:\\game\\tiny.exe", "/x one"));
+        CHECK(!process.load(program(std::move(resources)), "c:\\game\\tiny.exe", "/x one"));
         scratch = process.memory().allocate(0x1000);
         // As a program that has started, for calls by themselves.
         const uint16_t data = process.program()->instance;
@@ -217,6 +220,9 @@ void testFiles() {
     CHECK(m.dos(0x4400, uint16_t(h), 0, 0) >= 0 && m.cpu.get16(Cpu16::DX) == 2);
     CHECK(m.dos(0x4400, 1, 0, 0) >= 0 && (m.cpu.get16(Cpu16::DX) & 0x80));
     CHECK(m.dos(0x3e00, uint16_t(h), 0, 0) >= 0 && m.dos(0x3e00, uint16_t(h), 0, 0) == -6);
+    // KERNEL's way to them.
+    m.cpu.set16(Cpu16::AX, 0x1900);
+    CHECK((m.call16("DOS3Call", {}) & 0xff) == 2);
     // Writing nothing cuts it there.
     const auto w = uint16_t(m.dos(0x3d02, 0, 0, 0));
     CHECK(m.dos(0x4200, w, 0, 5) == 5 && m.dos(0x4000, w, 0, 0) == 0 && m.dos(0x3e00, w, 0, 0) >= 0);
@@ -237,6 +243,48 @@ void testFiles() {
     CHECK(m.process.fullPath("..\\..\\..") == "C:\\" && m.process.fullPath("d:x") == "D:\\X");
     CHECK((m.dos(0x1900, 0, 0, 0) & 0xff) == 2 && m.dos(0x0e00, 0, 0, 3) >= 0);
     CHECK((m.dos(0x1900, 0, 0, 0) & 0xff) == 3 && m.process.fullPath("x") == "D:\\X");
+}
+
+// DOS's search for files by a pattern.
+void testSearches() {
+    Machine m(folderFor("searches"));
+    std::ofstream(m.folder / "B.CRP") << "beans";
+    std::ofstream(m.folder / "a.crp") << "wheat and barley";
+    for (const char *name : {"C.TXT", "D", "much too long.crp", "E.CRPS", ".CRP"})
+        std::ofstream(m.folder / name) << "x";
+    // 12:34:57 on the 6th of May 1995, which DOS has in steps of 2 seconds.
+    const auto day = std::chrono::sys_days(std::chrono::year(1995) / 5 / 6);
+    const auto written = day + std::chrono::hours(12) + std::chrono::minutes(34) + std::chrono::seconds(57);
+    stdfs::last_write_time(m.folder / "a.crp",
+                           stdfs::file_time_type::clock::now() + (written - std::chrono::system_clock::now()));
+
+    const uint16_t s = m.scratch;
+    m.dos(0x2f00, 0, 0, 0);
+    CHECK(m.cpu.get16(Cpu16::BX) == 0x80); // until the program says where: over its command line
+    m.dos(0x1a00, 0, 0, 0x100);
+    m.dos(0x2f00, 0, 0, 0);
+    CHECK(m.cpu.get16(Cpu16::BX) == 0x100 && m.cpu.segment(Cpu16::ES) == s);
+    const auto name = [&m] { return m.string(0x100 + 30); };
+    m.text(0, ".\\*.crp");
+    CHECK(m.dos(0x4e00, 0, 0, 0) == 0 && name() == "A.CRP");
+    CHECK(m.cpu.read8(farPointer(s, 0x115)) == 0x20 && m.cpu.read32(farPointer(s, 0x11a)) == 16);
+    CHECK(m.cpu.read16(farPointer(s, 0x118)) == (15 << 9 | 5 << 5 | 6));
+    CHECK(m.cpu.read16(farPointer(s, 0x116)) == (12 << 11 | 34 << 5 | 28));
+
+    // Another search meanwhile, for folders too; each goes on by its own block.
+    m.text(0x40, "*.");
+    m.dos(0x1a00, 0, 0, 0x200);
+    CHECK(m.dos(0x4e00, 0, 0x10, 0x40) == 0 && m.string(0x200 + 30) == "D");
+    CHECK(m.dos(0x4f00, 0, 0, 0) == 0 && m.string(0x200 + 30) == "SUB" && m.cpu.read8(farPointer(s, 0x215)) == 0x10);
+    CHECK(m.dos(0x4f00, 0, 0, 0) == -18);
+    m.dos(0x1a00, 0, 0, 0x100);
+    CHECK(m.dos(0x4f00, 0, 0, 0) == 0 && name() == "B.CRP" && m.dos(0x4f00, 0, 0, 0) == -18);
+    m.text(0, "*.sav");
+    CHECK(m.dos(0x4e00, 0, 0, 0) == -18);
+
+    // The folder the program is in is there, though nothing here stands for the drive's own.
+    const std::vector<Win16Process::Listed> root = m.process.list("C:\\*.*");
+    CHECK(root.size() == 1 && root[0].name == "GAME" && root[0].isFolder);
 }
 
 void testProfile() {
@@ -260,6 +308,98 @@ void testProfile() {
     CHECK(m.process.profileString("Other", "Sound") == "Game");
 }
 
+void testPrivateProfile() {
+    Machine m(folderFor("private"));
+    const uint16_t s = m.scratch;
+    m.text(0, "Farm");
+    m.text(0x10, "User Name");
+    m.text(0x20, "\"Maxine \"");
+    m.text(0x30, "FARM.INI");
+    m.text(0x40, "Fields");
+    m.text(0x50, "-3");
+    m.text(0x60, "none");
+    const auto get = [&](uint16_t key, uint16_t room) {
+        return m.call16("GetPrivateProfileString",
+                        {s, 0, key ? s : uint16_t(0), key, s, 0x60, s, 0x100, room, s, 0x30});
+    };
+    // Without a folder it's in Windows'.
+    CHECK(get(0x10, 40) == 4 && m.string(0x100) == "none");
+    CHECK(m.call16("WritePrivateProfileString", {s, 0, s, 0x40, s, 0x50, s, 0x30}) &&
+          m.call16("WritePrivateProfileString", {s, 0, s, 0x10, s, 0x20, s, 0x30}));
+    CHECK(stdfs::exists(m.folder / "FARM.INI") && !stdfs::exists(m.folder / "WIN.INI"));
+    CHECK(m.call16("GetPrivateProfileInt", {s, 0, s, 0x40, 5, s, 0x30}) == 0xfffd &&
+          m.call16("GetPrivateProfileInt", {s, 0, s, 0x60, 5, s, 0x30}) == 5);
+    // Quotes go; it's cut to the room there is.
+    CHECK(get(0x10, 40) == 7 && m.string(0x100) == "Maxine ");
+    CHECK(get(0x10, 4) == 3 && m.string(0x100) == "Max" && get(0x10, 0) == 0);
+    // With no key it's the keys, a NUL after each and one more.
+    CHECK(get(0, 40) == 17 && m.string(0x100) == "User Name" && m.string(0x10a) == "Fields" && m.string(0x111).empty());
+    CHECK(get(0, 8) == 6 && m.string(0x100) == "User N");
+    CHECK(m.call16("WritePrivateProfileString", {s, 0, s, 0x10, 0, 0, s, 0x30}) && get(0x10, 40) == 4);
+    CHECK(!m.call16("WritePrivateProfileString", {0, 0, 0, 0, 0, 0, s, 0x30}));
+    // In a folder of its own, and a note isn't a key.
+    m.text(0x30, "c:\\game\\my.ini");
+    std::ofstream(m.folder / "MY.INI", std::ios::binary) << "[farm]\r\n;Fields=1\r\nFields = 8 \r\n";
+    CHECK(m.call16("GetPrivateProfileInt", {s, 0, s, 0x40, 5, s, 0x30}) == 8);
+}
+
+void testResources() {
+    Machine m(folderFor("resources"), {{10, 5, test::Bytes(0x20, 0x11)}, {10, 6, test::Bytes(0x20, 0x22)}});
+    const uint16_t s = m.scratch;
+    m.text(0, "#6");
+    m.text(0x10, "#10");
+    const uint16_t instance = m.process.program()->instance;
+    const uint16_t first = m.call16("FindResource", {instance, 0, 5, 0, 10});
+    const uint16_t second = m.call16("FindResource", {instance, s, 0, s, 0x10});
+    CHECK(first && second && first != second && !m.call16("FindResource", {instance, 0, 7, 0, 10}));
+    CHECK(m.call16("FindResource", {0, 0, 5, 0, 10}) == first); // the program's own
+    const uint16_t h = m.call16("LoadResource", {instance, second});
+    const FarPointer at = m.call("LockResource", {h});
+    CHECK(h && at && m.cpu.read8(at) == 0x22 && m.call("GlobalSize", {h}) >= 0x20);
+    // Loaded twice it's the same, until it's freed as often.
+    CHECK(m.call16("LoadResource", {instance, second}) == h && m.call16("FreeResource", {h}) == 1);
+    CHECK(m.call("LockResource", {h}) == at && !m.call16("FreeResource", {h}) && !m.call("LockResource", {h}));
+    CHECK(m.call16("FreeResource", {h}) == 1 && !m.call16("LoadResource", {instance, 3}));
+    CHECK(m.process.resource(instance, 10, 5) == test::Bytes(0x20, 0x11) && m.process.resource(instance, 9, 5).empty());
+}
+
+// Calls Catch with a buffer at DS:10; the first time SI is changed, words are
+// left on the stack and it's thrown 7; then SI and AX are the result.
+void testCatch() {
+    Machine m(folderFor("catch"));
+    const FarPointer toCatch = m.process.loader().procedure("KERNEL", "Catch");
+    const FarPointer toThrow = m.process.loader().procedure("KERNEL", "Throw");
+    const auto far = [](FarPointer p) {
+        return test::Bytes{0x9a, uint8_t(p), uint8_t(p >> 8), uint8_t(p >> 16), uint8_t(p >> 24)};
+    };
+    test::Bytes code = {0xbe, 0x34, 0x12, 0x1e, 0x68, 0x10, 0}; // mov si, 1234h; push ds; push 10h
+    const auto add = [&code](const test::Bytes &more) { code.insert(code.end(), more.begin(), more.end()); };
+    add(far(toCatch));
+    add({0x0b, 0xc0, 0x75, 18});                                       // or ax, ax; jnz to the end
+    add({0xbe, 0, 0, 0x6a, 1, 0x6a, 2, 0x1e, 0x68, 0x10, 0, 0x6a, 7}); // mov si, 0; push 1, 2, ds, 10h, 7
+    add(far(toThrow));
+    add({0x8b, 0xd6, 0xcb}); // mov dx, si; retf
+    const uint16_t segment = m.process.memory().allocate(uint32_t(code.size()), true);
+    std::ranges::copy(code, m.cpu.memory().begin() + m.cpu.descriptor(segment).base);
+    uint32_t result = 0;
+    CHECK(!m.cpu.call(farPointer(segment, 0), {}, result) && result == 0x12340007);
+
+    // From a window procedure to outside it, past Windows' own code.
+    const uint16_t data = m.process.program()->instance;
+    std::string message;
+    const FarPointer windows = m.cpu.addNative("windows", [&](Cpu16 &cpu) {
+        uint32_t ignored = 0;
+        CHECK(!cpu.call(toCatch, {data, 0x10}, ignored));
+        const FarPointer deeper = cpu.addNative("deeper", [&](Cpu16 &c) {
+            message = c.call(toThrow, {data, 0x10, 7}, ignored).message;
+            return uint16_t(0);
+        });
+        CHECK(!cpu.call(deeper, {}, ignored));
+        return uint16_t(0);
+    });
+    CHECK(!m.cpu.call(windows, {}, result) && message.find("outside the window procedure") != std::string::npos);
+}
+
 void testModules() {
     Machine m(folderFor("modules"));
     const uint16_t s = m.scratch;
@@ -279,6 +419,16 @@ void testModules() {
     CHECK(m.string(0x100) == "C:\\GAME\\TINY.EXE" && m.call16("GetModuleFileName", {0, s, 0x100, 8}) == 7);
     CHECK(m.string(0x100) == "C:\\GAME" && m.call16("GetWindowsDirectory", {s, 0x100, 80}) == 10);
     CHECK((m.call("GetVersion", {}) & 0xffff) == 0x0a03);
+    CHECK(m.call16("GetModuleHandle", {s, 0x30}) == 0 && m.call16("GetModuleHandle", {s, 0x100}) == 0);
+    m.text(0, "Tiny");
+    CHECK(m.call16("GetModuleHandle", {s, 0}) == m.process.program()->handle);
+    CHECK(m.call16("GetModuleHandle", {0, m.process.program()->instance}) == m.process.program()->handle);
+    m.text(0, "extra.dll");
+    CHECK(m.call16("GetModuleHandle", {s, 0}) == extra);
+
+    CHECK(m.call16("GetCurrentTask", {}) == m.process.task() && m.process.task());
+    CHECK(m.call16("GetWinFlags", {}) == uint16_t(m.process.loader().procedure("KERNEL", "__WINFLAGS")));
+    CHECK(!m.call16("SetErrorMode", {1}) && m.call16("SetErrorMode", {0}) == 1);
 
     m.text(0, "one ");
     CHECK(m.call("lstrcpy", {s, 0x200, s, 0}) == farPointer(s, 0x200) && m.call("lstrcat", {s, 0x200, s, 0x30}));
@@ -293,6 +443,10 @@ static const reluva::test::Suite kSuite("common.unit.win16",
                                             {"global", [](const stdfs::path &) { testGlobal(); }},
                                             {"local", [](const stdfs::path &) { testLocal(); }},
                                             {"files", [](const stdfs::path &) { testFiles(); }},
+                                            {"searches", [](const stdfs::path &) { testSearches(); }},
                                             {"profile", [](const stdfs::path &) { testProfile(); }},
+                                            {"private", [](const stdfs::path &) { testPrivateProfile(); }},
+                                            {"resources", [](const stdfs::path &) { testResources(); }},
+                                            {"catch", [](const stdfs::path &) { testCatch(); }},
                                             {"modules", [](const stdfs::path &) { testModules(); }},
                                         });

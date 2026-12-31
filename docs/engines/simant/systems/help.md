@@ -31,9 +31,10 @@ which the player isn't shown.
 
 ## In Reluva
 
-`src/engines/simant/help.cpp` shows it in the viewer the other engines use
-(`src/graphics/help_viewer.h`), over the game's picture, dimmed. The program
-waits meanwhile, so nothing happens to the ants; its music goes on.
+It's shown over the game's picture, dimmed, as
+[every such program's](../../../common/x86/win16-host.md#what-reluva-supports)
+is; `src/engines/simant/help.cpp` takes the numbers off the titles. The
+program waits meanwhile, so nothing happens to the ants; its music goes on.
 
 - **Links** are underlined, or a frame round a picture: click one, or choose
   it with Tab and press Enter. Back returns.
@@ -48,8 +49,6 @@ waits meanwhile, so nothing happens to the ants; its music goes on.
 
 What opens it can be changed in Game Controls ([controls.md](controls.md));
 the keys inside it can't.
-
-A number that isn't in the file opens the contents *(guessed)*.
 
 ## Sources and checks
 

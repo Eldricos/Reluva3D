@@ -75,7 +75,7 @@ There is [one for 16-bit code](common/x86/cpu16.md) and
 [a loader](common/x86/ne-loader.md) for its programs, with
 [`KERNEL`](common/x86/win16.md),
 [`USER` and `GDI`](common/x86/win16-windows.md) and
-[`MMSYSTEM`](common/x86/win16-multimedia.md) for the calls one game makes.
+[`MMSYSTEM`](common/x86/win16-multimedia.md) for the calls two games make.
 Most games of the era are 16-bit, so either their engines are
 reimplemented, using phases 1 to 3, or they're hosted, which also needs
 phase 7.
@@ -177,19 +177,22 @@ Its steps, each ending in something tested:
    ([page](common/x86/ne-loader.md)).
 3. **`KERNEL`:** global and local heaps with movable blocks, tasks, files,
    resources, profile files; the DOS and DPMI interrupts programs call
-   themselves. Done for what SimAnt calls ([page](common/x86/win16.md)).
+   themselves. Done for what SimAnt and SimFarm call
+   ([page](common/x86/win16.md)).
 4. **`USER` and `GDI`:** 16-bit handles, messages and structures over the
    windows and drawing there are, with Pascal calls and far pointers. Done
-   for what SimAnt calls ([page](common/x86/win16-windows.md)).
+   for what SimAnt and SimFarm call ([page](common/x86/win16-windows.md)).
 5. **`MMSYSTEM`, `MSVIDEO`, `WING.DLL`, `DISPDIB.DLL`** over phases 3 to 6.
-   `MMSYSTEM` is done for what SimAnt calls
+   `MMSYSTEM` is done for what SimAnt and SimFarm call
    ([page](common/x86/win16-multimedia.md)); the others wait for a game
    that needs them.
 6. **A real game:** SimAnt for Windows (Maxis, 1.34 of 1992). The calls it imports
    decide which are written first: 51 of `KERNEL`'s, 105 of `USER`'s, 32 of
    `GDI`'s, 5 of `SOUND`'s, and `MMSYSTEM`'s if it finds it. `reluva-tool
    ne-info` lists them. Done: it's in the launcher, as
-   [`simant`](engines/simant/README.md).
+   [`simant`](engines/simant/README.md). What isn't SimAnt's own, the input,
+   picture, files and help, is shared for the next game
+   ([page](common/x86/win16-host.md)).
 
 Not included: Windows' 386 device drivers (VxDs), and programs that write
 to the hardware themselves. DOS games are another matter altogether.

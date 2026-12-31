@@ -2,13 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Files, as KERNEL's functions and DOS's interrupt 21h give them, and the
-// settings in WIN.INI.
+// settings in WIN.INI and in files of a program's own.
 
 #include "emulation/x86/win16.h"
 
 #include "common/text.h"
+#include "emulation/x86/win16_types.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <system_error>
@@ -33,14 +35,17 @@ enum DosError : int {
     kTooManyFiles = 4,
     kAccessDenied = 5,
     kBadHandle = 6,
+    kNoMoreFiles = 18,
 };
 enum Access : int { kRead = 0, kWrite = 1, kReadWrite = 2 };
 
 constexpr int kFirstHandle = 5; // those before are the standard ones
 constexpr int kEndHandle = 255;
 constexpr uint16_t kReadOnly = 1;
+constexpr uint16_t kFolder = 0x10;
 constexpr uint16_t kArchive = 0x20;
 constexpr uint16_t kFailed = 0xffff; // what KERNEL's functions give
+constexpr const char *kWindowsFolder = "C:\\WINDOWS\\";
 constexpr const char *kProfile = "C:\\WINDOWS\\WIN.INI";
 
 uint32_t orFailed(int64_t result) {
@@ -59,9 +64,41 @@ std::optional<std::string> sectionOf(const std::string &line) {
     return s.substr(1, s.find(']') - 1);
 }
 
-bool isKey(const std::string &line, std::string_view key) {
+// The key a line sets, or nothing.
+std::optional<std::string> keyOf(const std::string &line) {
     const size_t equals = line.find('=');
-    return equals != std::string::npos && text::equalsIgnoreCase(text::trim(line.substr(0, equals)), key);
+    if (equals == std::string::npos || text::trim(line).starts_with(';'))
+        return std::nullopt;
+    return text::trim(line.substr(0, equals));
+}
+
+bool isKey(const std::string &line, std::string_view key) {
+    const auto name = keyOf(line);
+    return name && text::equalsIgnoreCase(*name, key);
+}
+
+// A settings file named without a folder is in Windows' own.
+std::string profilePath(const std::string &name) {
+    return name.find_first_of("\\/:") == std::string::npos ? kWindowsFolder + name : name;
+}
+
+// As DOS keeps it, in UTC: the date high, and the time in steps of 2 seconds.
+uint32_t dosTime(stdfs::file_time_type t) {
+    using namespace std::chrono;
+    const auto since = duration_cast<system_clock::duration>(t - stdfs::file_time_type::clock::now());
+    const auto at = floor<seconds>(system_clock::now() + since);
+    const auto day = floor<days>(at);
+    const year_month_day date(day);
+    const hh_mm_ss time(at - day);
+    constexpr int kFirstYear = 1980;
+    const int year = std::clamp(int(date.year()) - kFirstYear, 0, 127);
+    return uint32_t(year) << 25 | unsigned(date.month()) << 21 | unsigned(date.day()) << 16 |
+           uint32_t(time.hours().count()) << 11 | uint32_t(time.minutes().count()) << 5 |
+           uint32_t(time.seconds().count() / 2);
+}
+
+uint32_t numberOf(const std::string &value, uint16_t otherwise) {
+    return value.empty() ? uint32_t(otherwise) : uint32_t(uint16_t(std::strtol(value.c_str(), nullptr, 10)));
 }
 
 } // namespace
@@ -93,6 +130,53 @@ std::string Win16Process::fullPath(std::string_view path) const {
 
 std::optional<stdfs::path> Win16Process::hostPath(std::string_view path, bool forWriting) const {
     return mapPath ? mapPath(fullPath(path), forWriting) : std::nullopt;
+}
+
+std::vector<Win16Process::Listed> Win16Process::list(const std::string &path) const {
+    const std::string whole = fullPath(path);
+    const size_t slash = whole.rfind('\\');
+    const std::string folder = whole.substr(0, std::max<size_t>(slash, 3));
+    const std::string pattern = whole.substr(slash + 1);
+    std::error_code ec;
+    std::vector<stdfs::path> places;
+    if (listedFolders)
+        places = listedFolders(folder);
+    else if (const auto place = hostPath(folder, false))
+        places = {*place};
+    std::map<std::string, Listed> found; // of the same name, the last's
+    const auto matches = [&pattern](const std::string &name) {
+        // To DOS, a name with no dot has an empty extension.
+        const auto dotted = [](const std::string &s) { return s.find('.') == std::string::npos ? s + '.' : s; };
+        return text::matchGlob(dotted(name), dotted(pattern));
+    };
+    // The folders the program's own is in are there, wherever that is here.
+    const std::string inside = folder.ends_with('\\') ? folder : folder + '\\';
+    if (_path.starts_with(inside) && _path.find('\\', inside.size()) != std::string::npos) {
+        const std::string name = _path.substr(inside.size(), _path.find('\\', inside.size()) - inside.size());
+        if (matches(name))
+            found[name] = {name, true};
+    }
+    // Windows' folder may be kept in one of these.
+    const auto windows = hostPath(kWindowsFolder, false);
+    for (const stdfs::path &place : places)
+        for (const auto &entry : stdfs::directory_iterator(place, ec)) {
+            constexpr size_t kLongestName = 8;
+            constexpr size_t kLongestExtension = 3;
+            const std::string name = text::toUpper(entry.path().filename().string());
+            const size_t dot = name.find('.');
+            const bool dosName = !name.empty() && dot && std::min(dot, name.size()) <= kLongestName &&
+                                 (dot == std::string::npos || (name.size() - dot - 1 <= kLongestExtension &&
+                                                               name.find('.', dot + 1) == std::string::npos));
+            if (!dosName || !matches(name) || entry.path() == windows)
+                continue;
+            const bool isFolder = entry.is_directory(ec);
+            const auto size = isFolder ? 0 : entry.file_size(ec);
+            found[name] = {name, isFolder, ec ? 0 : uint32_t(size), dosTime(entry.last_write_time(ec))};
+        }
+    std::vector<Listed> all;
+    for (auto &[name, listed] : found)
+        all.push_back(std::move(listed));
+    return all;
 }
 
 int Win16Process::openFile(const std::string &path, int access, bool create) {
@@ -182,9 +266,14 @@ void Win16Process::provideFiles() {
     });
     provide("KERNEL", 86, "_lwrite", {2, 4, 2},
             [this](const Arguments &a) { return orFailed(writeFile(a.word(0), a.dword(1), a.word(2))) & kFailed; });
+    _loader.addFunction("KERNEL", 102, "DOS3Call", [this](Cpu16 &) {
+        dos(0x21);
+        return uint16_t(0);
+    });
 }
 
-// DOS. The registers are the program's, and so are the results.
+// DOS. The registers are the program's, and so are the results: the same by
+// interrupt as by KERNEL's function for programs that would rather call it.
 
 bool Win16Process::dos(uint8_t number) {
     constexpr uint8_t kDos = 0x21;
@@ -215,6 +304,41 @@ bool Win16Process::setFolder(std::string_view path) {
     return true;
 }
 
+// Files that match, and folders too if they're asked for.
+void Win16Process::findFirst(const std::string &path, uint16_t attributes) {
+    Search search;
+    for (Listed &listed : list(path))
+        if (!listed.isFolder || attributes & kFolder)
+            search.found.push_back(std::move(listed));
+    if (search.found.empty()) {
+        dosResult(0, kNoMoreFiles);
+        return;
+    }
+    const uint32_t number = _searchCount++;
+    _searches[number % _searches.size()] = std::move(search);
+    _cpu.write32(_found, number);
+    findNext();
+}
+
+// The search's number is in the part of the block that's DOS's own; after it
+// the file's attributes, time, date, size and name.
+void Win16Process::findNext() {
+    constexpr uint32_t kSize = 43;
+    const uint32_t number = _cpu.at(_found, kSize) ? _cpu.read32(_found) : _searchCount;
+    const bool known = number < _searchCount && _searchCount - number <= _searches.size();
+    Search *search = known ? &_searches[number % _searches.size()] : nullptr;
+    if (!search || search->next >= search->found.size()) {
+        dosResult(0, kNoMoreFiles);
+        return;
+    }
+    const Listed &listed = search->found[search->next++];
+    _cpu.write8(_found + 21, uint8_t(listed.isFolder ? kFolder : kArchive));
+    _cpu.write32(_found + 22, listed.written);
+    _cpu.write32(_found + 26, listed.size);
+    copyString(_cpu, _found + 30, 13, listed.name);
+    dosResult(0, 0);
+}
+
 bool Win16Process::dosFunction(uint8_t function) {
     const uint16_t ax = _cpu.get16(Cpu16::AX);
     const uint16_t bx = _cpu.get16(Cpu16::BX);
@@ -234,6 +358,19 @@ bool Win16Process::dosFunction(uint8_t function) {
     }
     case 0x19: // get the current drive
         setAl(uint8_t(_folder[0] - 'A'));
+        return true;
+    case 0x1a: // set and get where what's found goes
+        _found = dsDx;
+        return true;
+    case 0x2f:
+        _cpu.set16(Cpu16::BX, uint16_t(_found));
+        _cpu.setSegment(Cpu16::ES, uint16_t(_found >> 16));
+        return true;
+    case 0x4e:
+        findFirst(_cpu.string(dsDx), cx);
+        return true;
+    case 0x4f:
+        findNext();
         return true;
     case 0x25: // set and get an interrupt's vector, which nothing calls
         _vectors[ax & 0xff] = dsDx;
@@ -346,11 +483,11 @@ bool Win16Process::dosFunction(uint8_t function) {
     }
 }
 
-// WIN.INI.
+// Settings files.
 
-std::vector<std::string> Win16Process::readProfile() const {
+std::vector<std::string> Win16Process::readProfile(const std::string &file) const {
     std::vector<std::string> lines;
-    const auto host = hostPath(kProfile, false);
+    const auto host = hostPath(file, false);
     if (!host)
         return lines;
     std::ifstream in(*host, std::ios::binary);
@@ -363,8 +500,12 @@ std::vector<std::string> Win16Process::readProfile() const {
 }
 
 std::string Win16Process::profileString(std::string_view section, std::string_view key) const {
+    return profileString(kProfile, section, key);
+}
+
+std::string Win16Process::profileString(const std::string &file, std::string_view section, std::string_view key) const {
     bool inside = false;
-    for (const std::string &line : readProfile()) {
+    for (const std::string &line : readProfile(file)) {
         if (const auto name = sectionOf(line))
             inside = text::equalsIgnoreCase(*name, section);
         else if (inside && isKey(line, key))
@@ -373,9 +514,41 @@ std::string Win16Process::profileString(std::string_view section, std::string_vi
     return "";
 }
 
-bool Win16Process::writeProfile(const std::string &section, const std::string &key, std::optional<std::string> value) {
-    std::vector<std::string> lines = readProfile();
-    const auto host = hostPath(kProfile, true);
+// GetPrivateProfileString: a value without the quotes around it, or with no
+// key named the section's keys, each with a NUL and another after the last.
+uint32_t Win16Process::profileText(const std::string &file, const Arguments &a) {
+    std::string out;
+    if (a.dword(1)) {
+        out = profileString(file, a.string(0), a.string(1));
+        if (out.empty())
+            out = a.string(2);
+        else if (out.size() >= 2 && out.front() == out.back() && (out.front() == '"' || out.front() == '\''))
+            out = out.substr(1, out.size() - 2);
+    } else {
+        bool inside = false;
+        for (const std::string &line : readProfile(file)) {
+            if (const auto name = sectionOf(line))
+                inside = text::equalsIgnoreCase(*name, a.string(0));
+            else if (const auto key = keyOf(line); inside && key)
+                out += *key + '\0';
+        }
+    }
+    const size_t ends = a.dword(1) ? 1 : 2;
+    const uint16_t room = a.word(4);
+    uint8_t *to = _cpu.at(a.dword(3), room);
+    if (!to || room < ends)
+        return 0;
+    const size_t length = std::min<size_t>(out.size(), room - ends);
+    std::copy_n(out.begin(), length, to);
+    std::fill_n(to + length, ends, uint8_t(0));
+    return uint32_t(length);
+}
+
+// With no key it's the whole section that goes, and with no value the key.
+bool Win16Process::writeProfile(const std::string &file, const std::string &section, const std::string &key,
+                                std::optional<std::string> value) {
+    std::vector<std::string> lines = readProfile(file);
+    const auto host = hostPath(file, true);
     if (!host)
         return false;
     const auto first = std::ranges::find_if(lines, [&](const std::string &line) {
@@ -390,7 +563,7 @@ bool Win16Process::writeProfile(const std::string &section, const std::string &k
     } else {
         const auto end = std::find_if(first + 1, lines.end(), [](const std::string &l) { return bool(sectionOf(l)); });
         const auto old = std::find_if(first + 1, end, [&](const std::string &line) { return isKey(line, key); });
-        if (key.empty()) // the whole section
+        if (key.empty())
             lines.erase(first, end);
         else if (old != end && value)
             *old = key + "=" + *value;
@@ -406,16 +579,23 @@ bool Win16Process::writeProfile(const std::string &section, const std::string &k
 }
 
 void Win16Process::provideProfiles() {
-    provide("KERNEL", 57, "GetProfileInt", {4, 4, 2}, [this](const Arguments &a) {
-        const std::string value = profileString(a.string(0), a.string(1));
-        return value.empty() ? uint32_t(a.word(2)) : uint32_t(uint16_t(std::strtol(value.c_str(), nullptr, 10)));
-    });
-    provide("KERNEL", 59, "WriteProfileString", {4, 4, 4}, [this](const Arguments &a) {
+    // The arguments are WIN.INI's functions', and then the file.
+    const auto write = [this](const std::string &file, const Arguments &a) {
         std::optional<std::string> value;
         if (a.dword(1) && a.dword(2))
             value = a.string(2);
-        return writeProfile(a.string(0), a.string(1), value) ? 1u : 0u;
+        return a.dword(0) && writeProfile(file, a.string(0), a.string(1), value) ? 1u : 0u;
+    };
+    provide("KERNEL", 57, "GetProfileInt", {4, 4, 2},
+            [this](const Arguments &a) { return numberOf(profileString(a.string(0), a.string(1)), a.word(2)); });
+    provide("KERNEL", 59, "WriteProfileString", {4, 4, 4}, [write](const Arguments &a) { return write(kProfile, a); });
+    provide("KERNEL", 127, "GetPrivateProfileInt", {4, 4, 2, 4}, [this](const Arguments &a) {
+        return numberOf(profileString(profilePath(a.string(3)), a.string(0), a.string(1)), a.word(2));
     });
+    provide("KERNEL", 128, "GetPrivateProfileString", {4, 4, 4, 4, 2, 4},
+            [this](const Arguments &a) { return profileText(profilePath(a.string(5)), a); });
+    provide("KERNEL", 129, "WritePrivateProfileString", {4, 4, 4, 4},
+            [write](const Arguments &a) { return write(profilePath(a.string(3)), a); });
 }
 
 } // namespace reluva::x86

@@ -190,8 +190,15 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/ne_loader.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/win16.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/win16_gdi.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_bitmaps.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/win16_windows.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_windows_more.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_documents.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_commdlg.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/win16_multimedia.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_folders.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_bindings.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_host.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/area.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/drives.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mixer.cpp
@@ -231,7 +238,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/random.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.damaged unit.windows unit.windows_more unit.windows_xp unit.msvcr7 unit.exceptions unit.winsock unit.direct3d unit.direct3d8 unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
+        unit.jit unit.damaged unit.windows unit.windows_more unit.windows_xp unit.msvcr7 unit.exceptions unit.winsock unit.direct3d unit.direct3d8 unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_bitmaps unit.win16_windows unit.win16_windows_more unit.win16_documents unit.win16_commdlg unit.win16_multimedia unit.win16_folders unit.win16_bindings unit.win16_host unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.sockets unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
         unit.random unit.quicktime)

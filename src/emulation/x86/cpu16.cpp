@@ -1437,6 +1437,7 @@ Error Cpu16::call(FarPointer address, const std::vector<uint16_t> &arguments, ui
                 _segments[size_t(s)] = {};
     };
     Error e = Error::success();
+    ++_callDepth;
     try {
         _start = ip;
         _startSegment = segment(CS);
@@ -1452,6 +1453,7 @@ Error Cpu16::call(FarPointer address, const std::vector<uint16_t> &arguments, ui
     } catch (const Fault &f) {
         e = failure(f);
     }
+    --_callDepth;
     restore();
     return e;
 }

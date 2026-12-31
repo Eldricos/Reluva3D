@@ -35,6 +35,7 @@ uint32_t Win16Process::globalSize(uint16_t handle) const {
 }
 
 bool Win16Process::globalFree(uint16_t handle) {
+    _resources.erase(handle);
     return _globals.erase(handle) && _memory.free(handle);
 }
 

@@ -28,15 +28,26 @@ add_library(reluva_emulation STATIC
     x86/ne_loader.cpp
     x86/segment_memory.cpp
     x86/win16.cpp
+    x86/win16_bindings.cpp
+    x86/win16_bitmaps.cpp
+    x86/win16_commdlg.cpp
     x86/win16_controls.cpp
     x86/win16_dialog.cpp
     x86/win16_files.cpp
+    x86/win16_folders.cpp
     x86/win16_frame.cpp
     x86/win16_gdi.cpp
+    x86/win16_help.cpp
+    x86/win16_hooks.cpp
+    x86/win16_host.cpp
     x86/win16_input.cpp
+    x86/win16_mdi.cpp
     x86/win16_memory.cpp
     x86/win16_menu.cpp
     x86/win16_multimedia.cpp
+    x86/win16_resources.cpp
+    x86/win16_strings.cpp
+    x86/win16_text.cpp
     x86/win16_user.cpp
     x86/win16_windows.cpp
     x86/cpu_cache.cpp

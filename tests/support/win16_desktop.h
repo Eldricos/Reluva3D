@@ -33,14 +33,15 @@ public:
 
     x86::Cpu16 cpu{0x200000};
     x86::Win16Process process{cpu};
-    x86::Win16Gdi gdi{process, 320, 240};
+    x86::Win16Gdi gdi;
     x86::Win16User user{process, gdi};
     uint32_t time = 1000;
     // What happens when the program waits, one each time; then its timers are
     // due, and if there are none it's ended.
     std::deque<std::function<void()>> steps;
 
-    explicit Win16Desktop(std::vector<TestResource> resources = {}) {
+    explicit Win16Desktop(std::vector<TestResource> resources = {}, Point size = Point(320, 240))
+        : gdi(process, size.x, size.y) {
         TestModule m;
         m.name = "TINY";
         m.flags = 2;

@@ -83,6 +83,8 @@ public:
     Error load(std::vector<uint8_t> file, const std::string &path, const std::string &arguments = "");
     /** The program; null before load(). */
     NeLoader::Module *program() { return _program; }
+    /** The program's task, the only one there is. */
+    uint16_t task() const { return _psp; }
     /** Runs it until it ends (exitCode()), or fails. */
     Error run();
     /** What it ended with, once it has. */
@@ -104,6 +106,17 @@ public:
     std::string fullPath(std::string_view path) const;
     /** Makes a folder the current one, or its drive's if that's another drive; false if it isn't there. */
     bool setFolder(std::string_view path);
+    /** A file or folder DOS finds. */
+    struct Listed {
+        std::string name; // in capitals
+        bool isFolder = false;
+        uint32_t size = 0;
+        uint32_t written = 0; // DOS's date and time, the date high
+    };
+    /** Those in a path's folder that match its last part, such as `C:\GAME\*.SAV`, by name; not "." and "..". */
+    std::vector<Listed> list(const std::string &path) const;
+    /** The bytes of a resource, by its type's number and FindResource's name for it; none if it isn't there. */
+    std::vector<uint8_t> resource(uint16_t instance, uint16_t type, FarPointer name);
     /** Settings in WIN.INI, by section and key in any case; empty if there's none. */
     std::string profileString(std::string_view section, std::string_view key) const;
 
@@ -147,6 +160,11 @@ private:
         uint32_t end = 0;
         std::map<uint16_t, LocalBlock> blocks; // by where they are
     };
+    // What a program is going through by DOS's functions.
+    struct Search {
+        std::vector<Listed> found;
+        size_t next = 0;
+    };
     struct FileCloser {
         void operator()(std::FILE *f) const { std::fclose(f); }
     };
@@ -155,9 +173,18 @@ private:
         int access = 0; // DOS's: 0 to read, 1 to write, 2 both
     };
 
+    // A resource the program has loaded.
+    struct LoadedResource {
+        const NeLoader::Module *module = nullptr;
+        uint16_t number = 0; // in the module's list, from 1
+        int uses = 0;        // LoadResources less FreeResources
+    };
+
     void provideTasks();
+    void provideCatch();
     void provideStrings();
     void provideModules();
+    void provideResources();
     void provideMemory();
     void provideLocalMemory();
     void provideFiles();
@@ -167,11 +194,16 @@ private:
 
     void initTask(Cpu16 &cpu);
     uint16_t makeEnvironment(const std::string &path);
+    uint16_t nativeHandle(const std::string &name);
     uint16_t loadLibrary(const std::string &path);
     // Whether a path is that of a DLL of Windows' whose functions are given
     // in C++: programs look for the file before they load it.
     bool isGivenLibrary(const std::string &path) const;
     std::string moduleName(uint16_t handle);
+    const NeLoader::Module *moduleFor(uint16_t instance);
+    NeImage::Id resourceId(FarPointer at) const;
+    uint16_t findResource(uint16_t instance, const NeImage::Id &type, const NeImage::Id &id);
+    uint16_t loadResource(uint16_t instance, uint16_t number);
 
     uint16_t globalRealloc(uint16_t handle, uint32_t size, uint16_t flags);
     LocalHeap *localHeap() { return localHeap(_cpu.segment(Cpu16::DS)); }
@@ -184,14 +216,19 @@ private:
     bool dos(uint8_t number);
     bool dosFunction(uint8_t function);
     void dosResult(uint32_t result, int error);
+    void findFirst(const std::string &path, uint16_t attributes);
+    void findNext();
     int openFile(const std::string &path, int access, bool create);
     int closeFile(int handle);
     int32_t readFile(int handle, FarPointer to, uint16_t size);
     int32_t writeFile(int handle, FarPointer from, uint16_t size);
     int64_t seekFile(int handle, int32_t offset, int from);
     std::optional<std::filesystem::path> hostPath(std::string_view path, bool forWriting) const;
-    std::vector<std::string> readProfile() const;
-    bool writeProfile(const std::string &section, const std::string &key, std::optional<std::string> value);
+    std::vector<std::string> readProfile(const std::string &file) const;
+    std::string profileString(const std::string &file, std::string_view section, std::string_view key) const;
+    uint32_t profileText(const std::string &file, const Arguments &a);
+    bool writeProfile(const std::string &file, const std::string &section, const std::string &key,
+                      std::optional<std::string> value);
 
     Cpu16 &_cpu;
     SegmentMemory _memory;
@@ -200,11 +237,16 @@ private:
     std::string _path;
     std::string _folder; // the current one, ending in a backslash
     uint16_t _psp = 0;
+    uint16_t _errorMode = 0;
     std::optional<uint8_t> _exitCode;
     std::map<uint16_t, std::string> _nativeModules; // of C++'s functions, by the handle LoadLibrary gave
+    std::map<uint16_t, LoadedResource> _resources;  // by handle
     std::map<uint16_t, GlobalBlock> _globals;
     std::map<uint16_t, LocalHeap> _locals; // by segment
     std::map<int, OpenFile> _files;
+    FarPointer _found = 0;            // where DOS puts what it finds
+    std::array<Search, 16> _searches; // the latest, by the number put there
+    uint32_t _searchCount = 0;
     std::array<FarPointer, 256> _vectors{};
 };
 

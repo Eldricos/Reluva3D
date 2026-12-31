@@ -64,6 +64,15 @@ uint32_t Win16User::send(uint16_t window, uint16_t message, uint16_t word, uint3
             send(handle, message, word, data);
         return 1;
     }
+    if (isHooked(kHookCallProcedure)) { // the message, its last part first
+        constexpr uint32_t kSize = 10;
+        Block block(_process, kSize);
+        _cpu.write32(block.at(), data);
+        _cpu.write16(block.at(4), word);
+        _cpu.write16(block.at(6), message);
+        _cpu.write16(block.at(8), window);
+        callHooks(kHookCallProcedure, 0, 1, block.at());
+    }
     const Window *w = find(window);
     if (!w || !w->procedure)
         return 0;
@@ -399,6 +408,14 @@ bool Win16User::translateMouse(const Input &i, Message &m) {
                 beep();
             return false;
         }
+        if (down) // those it's in hear of the click, from their own corners
+            for (const Window *w = find(m.window); w && w->style & kChild && !(w->extended & kNoParentNotifyEx);
+                 w = find(w->parent))
+                if (const Window *above = find(w->parent))
+                    send(above->handle, kParentNotify, i.message,
+                         wordPair(i.at.x - above->client.left, i.at.y - above->client.top));
+        if (!find(m.window))
+            return false;
         if (down && topLevel(m.window) != _active) {
             constexpr uint32_t kActivateAndEat = 2;
             constexpr uint32_t kNoActivateAnswer = 3;
@@ -499,6 +516,9 @@ void Win16User::activate(uint16_t window, bool byMouse) {
     if (window == _active || !w || w->style & (kDisabled | kChild) || !(w->style & kVisible))
         return;
     const uint16_t before = std::exchange(_active, window);
+    find(window)->lastPopup = 0;
+    for (Window *above = find(w->owner); above; above = find(above->owner))
+        above->lastPopup = window;
     if (Window *old = find(before)) {
         if (isWithin(_focus, before))
             old->lastFocus = _focus;
@@ -518,6 +538,9 @@ void Win16User::activate(uint16_t window, bool byMouse) {
     send(window, kNcActivate, 1, 0);
     if (find(window))
         send(window, kActivate, byMouse ? 2 : 1, wordPair(before, find(window)->style & kMinimized ? 1 : 0));
+    // DefWindowProc gives it the focus; SimFarm keeps the message to itself, and expects keys.
+    if (_active == window && find(window) && !(find(window)->style & kMinimized) && !isWithin(_focus, window))
+        setFocus(window);
 }
 
 void Win16User::setFocus(uint16_t window) {

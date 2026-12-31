@@ -8,7 +8,9 @@
 #include "emulation/x86/cpu16.h"
 #include "graphics/draw.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <string_view>
 
 namespace reluva::x86 {
 
@@ -45,6 +47,19 @@ inline void writePoint16(Cpu16 &c, FarPointer at, Point p) {
 }
 ///@}
 
+/** As much of a string as fits, NUL and all; gives its length without the NUL. */
+inline uint16_t copyString(Cpu16 &cpu, FarPointer to, uint32_t room, std::string_view s) {
+    if (!room || !to)
+        return 0;
+    const size_t length = std::min<size_t>(s.size(), room - 1);
+    uint8_t *at = cpu.at(to, uint32_t(length + 1));
+    if (!at)
+        return 0;
+    std::copy_n(s.begin(), length, at);
+    at[length] = 0;
+    return uint16_t(length);
+}
+
 namespace win16 {
 
 /** Messages (WM_). */
@@ -73,6 +88,7 @@ enum Message : uint16_t {
     kMouseActivate = 0x21,
     kChildActivate = 0x22,
     kGetMinMaxInfo = 0x24,
+    kDrawItem = 0x2b,
     kSetFont = 0x30,
     kGetFont = 0x31,
     kWindowPosChanging = 0x46,
@@ -116,7 +132,7 @@ enum Message : uint16_t {
     kUser = 0x400,
 };
 
-/** Window styles (WS_), and the extended one frames look at. */
+/** Window styles (WS_), and the extended ones that are looked at. */
 enum Style : uint32_t {
     kPopup = 0x80000000,
     kChild = 0x40000000,
@@ -137,6 +153,19 @@ enum Style : uint32_t {
     kMaximizeBox = 0x00010000, // for a control: Tab stops at it
 };
 constexpr uint32_t kModalFrameEx = 1;
+constexpr uint32_t kNoParentNotifyEx = 4;
+
+/** Selects an edit control's text from one character to another (EM_SETSEL), and a number past any. */
+constexpr uint16_t kEditSelect = kUser + 1;
+constexpr uint16_t kSelectAll = 0xffff;
+
+/** Hooks (WH_) that are called. */
+enum HookKind : int8_t {
+    kHookMessageFilter = -1,
+    kHookGetMessage = 3,
+    kHookCallProcedure = 4,
+    kHookCreation = 5, // WH_CBT: windows are about to be made, and so on
+};
 
 /** What's under the mouse (HT). */
 enum HitTest : int16_t {

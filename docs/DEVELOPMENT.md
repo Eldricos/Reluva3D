@@ -107,7 +107,8 @@ the player.
 
   A new file goes in the engine's `reluva_add_engine_tools` list, in its
   `CMakeLists.txt`. Helpers every command can use (`readFile`, `rd32`,
-  `hexdump`) are in `src/devtools/tool.h`.
+  `hexdump`) are in `src/devtools/tool.h`, and a `play` command that plays
+  an engine's game from a script is in `src/devtools/play_script.h`.
 
 ## Code style
 
