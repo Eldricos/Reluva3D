@@ -1869,6 +1869,36 @@ void testAbilities(const std::filesystem::path &tmp) {
     CHECK(r.game.world() && r.game.world()->file() == "two.lvl" && r.game.world()->can(kAbilitySwim));
 }
 
+// A game with Bonus Words: the status window spells a level's word, a '_' for each letter not yet taken, and a level
+// without one has no Letters line.
+void testBonusWord(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.objects.push_back({"word", 1, 1, 1, 1, {{"id", "w"}, {"word", "sky"}}});
+    one.objects.push_back({"letter", 4, 11, 1, 1, {{"word", "w"}, {"index", "1"}}});
+    one.objects.push_back({"letter", 5, 11, 1, 1, {{"word", "w"}, {"index", "2"}}});
+    one.objects.push_back({"letter", 10, 2, 1, 1, {{"word", "w"}, {"index", "3"}}});
+    one.objects.push_back({"exit", 30, 10, 1, 2, {}});
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Clocked plain(target, 60);
+    plain.newGame();
+    plain.runScript();
+    CHECK(plain.game.world() && joined(plain.game.statusText()).find("Letters") == std::string::npos);
+
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    project.objects = kExtraLetter;
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    Clocked start(target, 60);
+    start.newGame();
+    start.runScript();
+    CHECK(has(start.game.statusText(), "Letters    ___"));
+    Clocked c(target, 60);
+    c.newGame();
+    c.script.hold(key::kRight, 1000).wait(300);
+    c.runScript();
+    CHECK(has(c.game.statusText(), "Letters    SK_"));
+}
+
 // A game with items: the Controls page has Use Item and Next Item, which a game without hasn't; a bomb picked up is
 // in the status window, Use Item puts one down, and a game saved in the level keeps what's carried, by name.
 void testItems(const std::filesystem::path &tmp) {
@@ -2611,6 +2641,7 @@ static const reluva::test::Suite
                {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
                {"abilities", [](const std::filesystem::path &tmp) { testAbilities(tmp); }},
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
+               {"bonus word", [](const std::filesystem::path &tmp) { testBonusWord(tmp); }},
                {"map wanderers", [](const std::filesystem::path &tmp) { testMapWanderers(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
                {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},

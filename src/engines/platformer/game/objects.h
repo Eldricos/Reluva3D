@@ -68,9 +68,33 @@ const std::vector<ObjectSpec> &objectSpecs();
  * Whether a game has what an object type is for, so that the editor offers
  * it and a level places it: health and Health Ups only in a game with
  * health, a weapon only in one with weapons, a boost only in one with
- * boosts, an item to carry only in one with items; any other type in every game.
+ * boosts, an item to carry only in one with items, a box, a device and a
+ * bonus word and its letters only in one whose game.ini's `objects` has
+ * them; any other type in every game.
  */
 bool objectOffered(std::string_view type, const Project &project);
+
+/** The most letters a Bonus Word has: those past it are left off. */
+constexpr int kMaxWordLetters = 16;
+
+/** Whether an Item Box can hold a pickup of this type: an item's, not "none". */
+bool boxCanHold(std::string_view type);
+
+/**
+ * What an Item Box holds, as the pickup it would be placed alone: of its
+ * Holds' type, with the rest of the box's properties, its own left out
+ * (docs/engines/platformer/systems/objects.md#boxes-devices-and-letters).
+ */
+LevelObject boxContents(const LevelObject &box);
+
+/** A Bonus Word's letters: its Word in capitals, to kMaxWordLetters. */
+std::string wordLetters(const LevelObject &word);
+
+/** The Bonus Word a letter is of, by its Word; null for none in the level. */
+const LevelObject *letterWord(const Level &level, const LevelObject &letter);
+
+/** A Bonus Letter's letter: its place in its word; 0 for one of no word, or past its end. */
+char letterOf(const Level &level, const LevelObject &letter);
 
 /** The spec of an object type; null for one the engine doesn't know. */
 const ObjectSpec *findObjectSpec(std::string_view type);

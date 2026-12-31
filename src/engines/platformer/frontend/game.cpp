@@ -2080,6 +2080,7 @@ void Game::draw() {
         if (_prefs.scoreBox)
             drawScoreBox(s, _demo->world(), _art, _words);
         drawBossBar(s, _demo->world(), _camera);
+        drawWordStrip(s, _demo->world());
     } else if (_world && _screenNow != Screen::kTitle) {
         drawWorld(s, *_world, _art, _camera, _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
@@ -2087,6 +2088,7 @@ void Game::draw() {
         if (_prefs.levelTimer && !_world->isMap())
             drawLevelTimer(s, *_world);
         drawBossBar(s, *_world, _camera);
+        drawWordStrip(s, *_world);
         if (_boxes)
             drawCollisionBoxes(s, *_world, _camera);
         if (_screenNow == Screen::kPlay)
@@ -2366,6 +2368,19 @@ std::vector<std::string> Game::statusText() const {
     }
     if (const Tally t = world.tally(); t.secrets > 0)
         lines.push_back(labelled(w.say("label.secrets"), of(t.secretsFound, t.secrets)));
+    // Each Bonus Word's letters taken, a '_' for each still to take.
+    for (const Actor &word : world.actors()) {
+        if (!word.alive || word.type != ActorType::kWord || word.text.empty())
+            continue;
+        const std::vector<bool> taken = world.lettersTaken(word);
+        std::string letters;
+        for (size_t i = 0; i < word.text.size(); ++i)
+            letters += taken[i] ? word.text[i] : '_';
+        lines.push_back(
+            labelled(w.say("label.letters"), word.state != 0 ? w.say("value.letters_broken", {{"letters", letters}})
+                                             : !word.on      ? w.say("value.letters_spelt", {{"letters", letters}})
+                                                             : letters));
+    }
     if (!world.isMap()) {
         lines.push_back(labelled(w.say("label.time"), timeText(world.ticks())));
         if (const std::optional<uint64_t> best = _times.best(_progress.skill, world.file()))

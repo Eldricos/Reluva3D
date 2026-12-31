@@ -667,13 +667,15 @@ void testEditor(const std::filesystem::path &tmp) {
     Project saved;
     CHECK(!loadProject(e.target.path, saved) && saved.items == ed.project().items);
     CHECK(saved.items.size() == 2 && saved.items[0].shownName() == "Cherry" && saved.items[1].kept);
-    // Back from Player, the first, to Items, drawn.
+    // Back from Player, the first, past Objects, the last, to Items, drawn.
     ed.setLayer(Editor::Layer::kObjects);
     CHECK(ed.step());
     e.sys.click(448, 10);
     CHECK(ed.step());
-    e.sys.click(520, 178, MouseButton::kRight);
-    CHECK(ed.step());
+    for (int i = 0; i < 2; ++i) {
+        e.sys.click(520, 178, MouseButton::kRight);
+        CHECK(ed.step());
+    }
     // The last made shown; on round to the first, and its Label row typed into.
     e.sys.click(520, 190);
     CHECK(ed.step());

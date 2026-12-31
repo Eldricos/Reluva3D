@@ -138,7 +138,12 @@ The screens are the same as if everything were drawn.
 A broken tile's four pieces are its own picture's quarters, flung out and
 falling. A bomb's blast is a disc of fire as wide as its reach, rings of
 orange and yellow, its middle burning out from the inside over the last
-half of its 24 ticks. A found secret area's tiles fade by an ordered dither, a
+half of its 24 ticks. An item box shakes for a moment at each hit, and
+broken flies apart in its own picture's quarters, as a tile does; a
+bonus letter's plate has its letter drawn on it in black. A device is
+drawn to its area's size: a grey cabinet with a blue panel of running
+lights along its top and vents below, flashing white at a hit, and once
+destroyed a dark, cracked stump with a wisp of smoke rising. A found secret area's tiles fade by an ordered dither, a
 quarter of their pixels at a time. An enemy with a health bar shows it
 120 pixels wide at the top of the screen, in red on dark red, shrinking
 with each shot. In a level 1,024
@@ -167,6 +172,9 @@ PNG files and their .ini files, to start a game's own art from.
   that a sprite whose box is outside the view but whose picture reaches
   in is drawn, and a beam longer than the view. The engine test's
   screens didn't change when drawing went by the view.
+  `platformer.unit.objectives` checks the boxes', letter's, device's
+  and word's frames come after the frames before them, and that a box
+  is drawn; their screens were looked at.
   `platformer.unit.autotile` checks the engine's groups against every
   tile of the sample's levels that's a group's, the ground under its
   poles' feet among them, and a pole put up on grass and taken away; the

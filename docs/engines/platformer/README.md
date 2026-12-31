@@ -55,7 +55,10 @@ the title in it. The engine runs any number of them.
   ([objects.md](systems/objects.md#health-weapons-and-boosts)), and items
   to carry and use when the player chooses: bombs that break walls and
   stun enemies, cards that doors ask for, health and boosts
-  ([objects.md](systems/objects.md#items-to-carry)). The status window, the score box, signs' messages, checkpoints,
+  ([objects.md](systems/objects.md#items-to-carry)), and item boxes,
+  devices to destroy and bonus letters that spell a word, with
+  collections that count enemies beaten, boxes opened and devices
+  destroyed ([objects.md](systems/objects.md#boxes-devices-and-letters)). The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and

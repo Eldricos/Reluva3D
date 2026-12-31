@@ -398,6 +398,9 @@ void World::tickAir(const Controls &in, int want) {
             p.vy = 0;
             p.jumpTicks = 0;
             sound(Sfx::kBump);
+            // A head hitting a box from below.
+            if (!_blocks.empty())
+                bumpBox(((p.y - kPlayerHeight) >> 8) - 1, kBoxByHead);
         }
     } else {
         p.stomping = p.state == PlayerState::kPogo && p.vy > 0;
@@ -406,6 +409,10 @@ void World::tickAir(const Controls &in, int want) {
         int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
         // Landing on the pogo stick breaks breakable tiles under the feet, and the fall goes on where they were.
         if (floor >= 0 && platform < 0 && p.state == PlayerState::kPogo && breakUnder(floor))
+            floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
+        // So does landing on a box that opens to the pogo stick, once it's open, if it goes.
+        if (floor >= 0 && platform < 0 && p.state == PlayerState::kPogo && !_blocks.empty() &&
+            floor % kTileUnits == 0 && bumpBox(floor >> 8, kBoxByPogo))
             floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
         // Nor does a platform coming up past the feet catch them against a ceiling: they fall past it.
         int y = p.y;
@@ -1072,8 +1079,14 @@ void World::touch(const Controls &in) {
             continue;
         switch (a.type) {
         case ActorType::kItem:
-            if (body.overlaps(a.box()))
+            if (a.state != kItemInBox && body.overlaps(a.box()))
                 collect(a);
+            break;
+        case ActorType::kDevice:
+            if (a.on && a.value == 1 && !safe && hurt.overlaps(a.box())) {
+                harm(_project->hazardDamage, a.x);
+                return;
+            }
             break;
         case ActorType::kWalker:
         case ActorType::kHopper:

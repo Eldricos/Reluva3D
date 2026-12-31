@@ -56,6 +56,12 @@ enum class Sfx {
     kItem,     // an item taken to carry, or another chosen
     kBombDown, // a bomb put down or thrown
     kBlast,    // and blowing up
+    kBoxHit,   // a box hit, not yet open
+    kBoxOpen,  // and opened
+    kDeviceHit,
+    kDeviceDown, // destroyed
+    kLetter,     // a bonus letter taken
+    kWord,       // and the last of its word, all in order
     kCount
 };
 

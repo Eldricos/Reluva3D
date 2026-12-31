@@ -516,6 +516,27 @@ bool parseBoosts(std::string_view names, int &out);
 /** Boosts' bits as parseBoosts reads them back. */
 std::string boostNames(int boosts);
 
+/**
+ * Objects a game's levels can have beyond those every game has
+ * (docs/engines/platformer/systems/objects.md#boxes-devices-and-letters):
+ * bits of game.ini's `objects`. A game without them is offered none, and
+ * places none of them.
+ */
+enum ExtraObject : int {
+    kExtraBox = 1,    // an Item Box, holding a pickup
+    kExtraDevice = 2, // a Device, shot or bombed down
+    kExtraLetter = 4, // a Bonus Word and its letters
+};
+/** How many there are, and their names in game.ini, from kExtraBox on. */
+///@{
+constexpr int kExtraObjects = 3;
+extern const char *const kExtraObjectNames[kExtraObjects];
+///@}
+/** The objects' bits, named between commas or spaces. @return false for a name that isn't one; `out` is then 0. */
+bool parseExtraObjects(std::string_view names, int &out);
+/** The objects' bits as parseExtraObjects reads them back. */
+std::string extraObjectNames(int objects);
+
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
     std::string title = "Untitled Game";
@@ -542,6 +563,7 @@ struct Project {
     int maxHealth = 10;            // the most Health Ups raise it to
     int hazardDamage = 1;          // what hazard tiles and zapper beams take, in a game with health
     int boosts = 0;                // the boosts its levels can have, bits of 1 << (Boost - 1)
+    int objects = 0;               // the ExtraObject bits its levels can have
     Tuning tuning;
     ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill

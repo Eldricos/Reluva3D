@@ -368,7 +368,7 @@ A new game plays as the genre's games of one hit and one gun did: a hit
 kills, the blaster is the only weapon, and nothing gives more than a
 moment's help. That's a game of care, where every enemy is to be got
 past or shot, and the levels are laid out for one. The Settings row's
-last four pages change it, each on its own:
+last five pages change it, each on its own:
 
 - **Health:** a number over 0 is how many hits the player takes, each
   throwing them back. Health items, and Health Ups that raise it for the
@@ -387,6 +387,12 @@ last four pages change it, each on its own:
   Item play it. A bomb breaks the cracked tiles, and tiles of the game's
   own marked `kind=blast`, which nothing else breaks, so a level can
   hide its ways behind walls only a bomb opens.
+- **Objects:** Item Boxes, crates to open from below, by a shot, on the
+  pogo stick or with a bomb, each holding any pickup; Devices, machines
+  to shoot or bomb down, for a door they open or a Collection; Bonus
+  Letters, which spelt in the order of their Bonus Word give its bonus.
+  A Collection counts enemies with its name as their Collection too, in
+  any game, so "beat every enemy here" opens the way on.
 
 A game can have any of them, or none, and keep the rest as they were:
 health with the one blaster, or weapons with one hit, or bombs and

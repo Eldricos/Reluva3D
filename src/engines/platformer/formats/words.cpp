@@ -166,6 +166,10 @@ constexpr WordSpec kWords[] = {
     {"boost.jump", "high jump", 14},
     {"boost.speed", "speed", 14},
     {"boost.points", "double points", 14},
+    // A level's with a Bonus Word alone: its letters taken, each to take a '_'.
+    {"label.letters", "Letters", 16},
+    {"value.letters_broken", "{letters}, out of order", 30},
+    {"value.letters_spelt", "{letters}, spelt", 30},
     {"status.playing", "Playing", 30},
     {"status.out_checkpoint", "Out, back at a checkpoint", 30},
     {"status.out_life", "Out, back with a life", 30},

@@ -276,13 +276,20 @@ the game's weapons had with their shots ("Unlimited" for one that never
 runs out), each player's health ("2 of 5"), and a boost had, with its
 seconds left ([objects.md](objects.md#health-weapons-and-boosts)), and
 each item carried with how many of its most ("Bomb 2 of 9";
-[objects.md](objects.md#items-to-carry)). A power-up's message, taken, is
+[objects.md](objects.md#items-to-carry)), and in a level with a Bonus
+Word each word's letters, `_` for each not yet taken, with "out of
+order" after once it's broken and "spelt" once it's done ("Letters
+S_Y"; [objects.md](objects.md#boxes-devices-and-letters)). A power-up's message, taken, is
 shown as a sign's is. A sign's message is
 shown in a window, its words wrapped at 40 characters, a UTF-8 character
 of several bytes counting as one (a word longer than that broken), with its line breaks kept; one of more than 14 lines is
 shown 14 at a time, "(1 of 2: a key reads on)" under each but the last,
-a key for the next page, and the level waits till the last is read. An enemy with a health bar
-([objects.md](objects.md#enemies)) in view shows it across the top.
+a key for the next page, and the level waits till the last is read. An enemy or a device with a health bar
+([objects.md](objects.md#enemies)) in view shows it across the top. A
+level with a Bonus Word has a strip at the foot of the screen spelling
+each, its letters dim till they're taken, bright once taken, red once
+the word is broken and green once it's spelt; a level without one has
+nothing there.
 
 #### The status bar
 
@@ -665,3 +672,8 @@ goes by the clock, the same at any frame rate.
   under ten seconds, no life lost. The unit tests read `settings.ini` with
   and without its volume keys, and draw key gems,
   holders and doors of a game's own art with Key Symbols on and off.
+  The engine test's `bonus word` sees no Letters line in the status
+  window of a game without words, and a word's letters as `___`, then
+  `SK_` once two are taken; `platformer.unit.objectives` draws the
+  word's strip in a level with one, and nothing there in a level
+  without.

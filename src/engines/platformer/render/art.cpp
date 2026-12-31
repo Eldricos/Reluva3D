@@ -1593,6 +1593,40 @@ void drawCarried(SheetBuilder &b) {
                    "kKKwKKKKKKk.", "kKKKKKKKKKk.", "kKKKKKKKKkk.", "kkKKKKKKkkk.", ".kkkkkkkkk..", "...kkkkk...."});
 }
 
+// An item box, a crate of planks bound with metal, and the same opened and left empty; a bonus letter's plate, its
+// letter drawn on it in play; and the editor's icons for a device and a bonus word. After the rest, so that the
+// frames before keep their places.
+void drawObjectives(SheetBuilder &b) {
+    const std::initializer_list<const char *> kCrate = {
+        "kkkkkkkkkkkkkkkk", "kWWWWWWWWWWWWWWk", "kWyYYyYYyYYyYYWk", "kWyyyyyyyyyyyyWk",
+        "kWkkkkkkkkkkkkWk", "kWYYyYYkkYyYYyWk", "kWyyyyykkyyyyyWk", "kWyYYykYYkyYYyWk",
+        "kWyyyykyykyyyyWk", "kWYYyYYkkYyYYyWk", "kWyyyyykkyyyyyWk", "kWkkkkkkkkkkkkWk",
+        "kWyYYyYYyYYyYYWk", "kWyyyyyyyyyyyyWk", "kWWWWWWWWWWWWWWk", "kkkkkkkkkkkkkkkk"};
+    b.add("box", 16, 16).grid(0, 0, kCrate);
+    b.add("box.empty", 16, 16).each([](int x, int y) {
+        if (x == 0 || y == 0 || x == 15 || y == 15)
+            return 'k';
+        if (x == 1 || y == 1 || x == 14 || y == 14)
+            return 'K';
+        return (x + y) % 5 == 0 ? 'K' : 'y';
+    });
+    b.add("item.letter", 12, 12)
+        .grid(0, 0,
+              {"..kkkkkkkk..", ".kYYYYYYYYk.", "kYwwYYYYYYYk", "kYwYYYYYYYyk", "kYYYYYYYYYyk", "kYYYYYYYYYyk",
+               "kYYYYYYYYYyk", "kYYYYYYYYYyk", "kYYYYYYYYYyk", "kYYYYYYYYyyk", ".kyyyyyyyyk.", "..kkkkkkkk.."});
+    b.add("device", 16, 16)
+        .grid(0, 0,
+              {"kkkkkkkkkkkkkkkk", "kWWWWWWWWWWWWWWk", "kWbbbbbbbbbbbbWk", "kWbYbybYbybYbyWk", "kWbbbbbbbbbbbbWk",
+               "kWbbbbbbbbbbbbWk", "kWKKKKKKKKKKKKWk", "kWKKKKKKKKKKKKWk", "kWKkkkkkkkkkkKWk", "kWKKKKKKKKKKKKWk",
+               "kWKkkkkkkkkkkKWk", "kWKKKKKKKKKKKKWk", "kWKkkkkkkkkkkKWk", "kWKKKKKKKKKKKKWk", "kWWWWWWWWWWWWWWk",
+               "kkkkkkkkkkkkkkkk"});
+    b.add("word", 16, 12)
+        .grid(0, 0,
+              {"kkkkk.kkkkk.....", "kYYYk.kYYYk.....", "kYkYk.kYkkk.....", "kYYYk.kYYYk.....", "kYkYk.kkkYk.....",
+               "kkkkk.kYYYk.....", "......kkkkk.....", ".....kkkkk.kkkkk", ".....kYYYk.kYYYk", ".....kYkkk.kYkYk",
+               ".....kYYYk.kYYYk", ".....kkkkk.kkkkk"});
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1605,6 +1639,7 @@ SpriteSheet makeSprites() {
     drawSecrets(b);
     drawHealthAndWeapons(b);
     drawCarried(b);
+    drawObjectives(b);
     return sheet;
 }
 

@@ -62,9 +62,16 @@ std::vector<PropSpec> stunnedProps(bool facing, const char *shots, const char *p
     props.push_back(stompProp());
     props.push_back({"target", "Target", PropKind::kLink, ""});
     props.push_back({"boss", "Health Bar", PropKind::kChoice, "off", {"off", "on"}});
+    props.push_back(setProp());
     props.push_back(skillProp());
     return props;
 }
+
+// The pickups a box can hold, and "none" for an empty one.
+const std::vector<const char *> kBoxHolds = {"none",    "points", "drop",      "life",   "ammo",  "key", "goal",
+                                             "ability", "health", "health_up", "weapon", "boost", "item"};
+// A box's own properties: the rest of its line are its pickup's.
+const char *const kBoxOwn[] = {"holds", "open", "hits", "after", "target", "set", "id"};
 
 std::vector<ObjectSpec> makeSpecs() {
     const std::vector<const char *> kDirections = {"left",     "right",     "up",         "down", "up-left",
@@ -253,6 +260,50 @@ std::vector<ObjectSpec> makeSpecs() {
           {"amount", "Count", PropKind::kNumber, "", {}, 1, 99},
           skillProp(),
           setProp()}},
+        // Those of a game whose game.ini's objects has them: the editor offers each only in such a game.
+        {"box",
+         "Item Box",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "box",
+         "A crate, solid till it's opened as set; then it gives what it holds, and works its target",
+         {{"holds", "Holds", PropKind::kChoice, "none", kBoxHolds},
+          {"open", "Opened By", PropKind::kChoice, "any", {"any", "shot", "head", "pogo", "bomb"}},
+          {"hits", "Hits to Open", PropKind::kNumber, "1", {}, 1, 20},
+          {"after", "Once Opened", PropKind::kChoice, "breaks", {"breaks", "stays"}},
+          {"target", "Target", PropKind::kLink, ""},
+          setProp(),
+          skillProp()}},
+        {"word",
+         "Bonus Word",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "word",
+         "Unseen in play: its Bonus Letters, all taken in its order, give its bonus and work its target",
+         {idProp(),
+          {"word", "Word", PropKind::kText, "BONUS"},
+          {"bonus", "Bonus", PropKind::kNumber, "10000", {}, 0, 1000000},
+          {"each", "Points Each", PropKind::kNumber, "100", {}, 0, 100000},
+          {"life", "Extra Life", PropKind::kChoice, "off", {"off", "on"}},
+          {"target", "Target", PropKind::kLink, ""}}},
+        {"letter",
+         "Bonus Letter",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.letter",
+         "One letter of a Bonus Word, worth its Points Each; all taken in the word's order give its bonus",
+         {{"word", "Word", PropKind::kLink, ""},
+          {"index", "Letter", PropKind::kNumber, "1", {}, 1, kMaxWordLetters},
+          skillProp()}},
 
         {"walker", "Walker", "Enemies", Where::kLevel, false, 1, 1, "walker0",
          "Walks to and fro, turning at walls and edges; a shot stuns it", stunnedProps(true, "1", "100")},
@@ -291,6 +342,7 @@ std::vector<ObjectSpec> makeSpecs() {
           {"stomp", "Pogo Stuns", PropKind::kChoice, "", {"off", "on"}},
           {"target", "Target", PropKind::kLink, ""},
           {"boss", "Health Bar", PropKind::kChoice, "", {"off", "on"}},
+          setProp(),
           skillProp()}},
         {"shooter",
          "Shooter",
@@ -391,7 +443,8 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          1,
          "counter",
-         "Unseen in play: once every item whose Collection it is has been taken, it works its target, once",
+         "Unseen in play: once all whose Collection it is are taken, beaten, opened or destroyed, it works its "
+         "target, once",
          {idProp(),
           {"target", "Target", PropKind::kLink, ""},
           {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true},
@@ -434,6 +487,23 @@ std::vector<ObjectSpec> makeSpecs() {
           {"on_ticks", "Ticks On", PropKind::kNumber, "90", {}, 1, 6000},
           {"off_ticks", "Ticks Off", PropKind::kNumber, "90", {}, 0, 6000},
           {"delay", "Ticks Late", PropKind::kNumber, "0", {}, 0, 6000}}},
+        {"device",
+         "Device",
+         "Mechanisms",
+         Where::kLevel,
+         true,
+         2,
+         2,
+         "device",
+         "A machine to shoot or bomb its hits' worth; destroyed, it works its target and counts for its Collection",
+         {{"hits", "Hits", PropKind::kNumber, "5", {}, 1, 99},
+          {"by", "Harmed By", PropKind::kChoice, "either", {"shot", "bomb", "either"}},
+          {"touch", "Touch", PropKind::kChoice, "safe", {"safe", "harms"}},
+          {"points", "Points", PropKind::kNumber, "500", {}, 0, 100000},
+          {"boss", "Health Bar", PropKind::kChoice, "off", {"off", "on"}},
+          {"target", "Target", PropKind::kLink, ""},
+          setProp(),
+          skillProp()}},
 
         {"light",
          "Light",
@@ -581,7 +651,7 @@ std::vector<std::string> enemyObjectProblems(const Project &project, const Level
     const EnemyType &type = project.enemies[size_t(index)];
     std::vector<std::string> problems;
     if (type.shots == 0)
-        for (const char *key : {"shots", "points", "stomp", "boss", "target"})
+        for (const char *key : {"shots", "points", "stomp", "boss", "target", "set"})
             if (object.props.count(key))
                 problems.push_back("The " + type.shownName() + at + " sets " +
                                    findPropSpec(*findObjectSpec("enemy"), key)->label +
@@ -644,6 +714,23 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
     if (!spec)
         return {};
     const std::string the = std::string("The ") + spec->label + at;
+    if ((object.type == "box" || object.type == "device" || object.type == "word" || object.type == "letter") &&
+        !objectOffered(object.type, project)) {
+        const char *name = object.type == "box" ? "box" : object.type == "device" ? "device" : "letter";
+        return {the + " is in a game whose game.ini's objects hasn't " + name + ", so it isn't in the level"};
+    }
+    // What a box holds is said of as that pickup alone would be, as the box's.
+    if (object.type == "box") {
+        const LevelObject inner = boxContents(object);
+        const ObjectSpec *held = findObjectSpec(inner.type);
+        std::vector<std::string> problems;
+        if (!held || !boxCanHold(inner.type))
+            return {};
+        const std::string alone = std::string("The ") + held->label + at;
+        for (std::string &problem : itemProblems(project, inner))
+            problems.push_back(the + "'s " + held->label + problem.substr(alone.size()));
+        return problems;
+    }
     if ((object.type == "health" || object.type == "health_up") && project.health == 0)
         return {the + " does nothing in a game without health (game.ini's health), so it isn't in the level"};
     if (object.type == "health_up" && project.maxHealth <= project.health)
@@ -697,6 +784,62 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
     return {};
 }
 
+// What's wrong with a box that its line alone tells: its pickup's properties, as that pickup's would be, and one that
+// does nothing once open.
+std::vector<std::string> boxProblems(const LevelObject &box, const std::string &the) {
+    std::vector<std::string> problems;
+    const LevelObject inner = boxContents(box);
+    if (const ObjectSpec *held = findObjectSpec(inner.type); held && inner.type != "none") {
+        for (const auto &[key, value] : inner.props) {
+            const PropSpec *prop = findPropSpec(*held, key);
+            if (prop && !allowed(*prop, value)) {
+                const std::string used = objectProp(inner, key);
+                problems.push_back(the + "'s " + held->label + " can't have " + prop->label + " \"" + value +
+                                   "\": the game uses " + (used.empty() ? std::string("its type's") : used));
+            }
+        }
+    } else if (box.prop("target").empty() && box.prop("set").empty()) {
+        problems.push_back(the + " holds nothing, works no target and is in no Collection, so opening it does nothing");
+    }
+    return problems;
+}
+
+// What's wrong with a Bonus Word: its letters, which name it as their Word, by their places in the level's objects.
+std::vector<std::string> wordProblems(const Level &level, const LevelObject &word, const std::string &the,
+                                      const std::vector<int> &letters) {
+    std::vector<std::string> problems;
+    const std::string spelt = wordLetters(word);
+    if (spelt.empty())
+        return {the + " has no letters in its Word, so it gives nothing"};
+    if (objectProp(word, "word").size() > spelt.size())
+        problems.push_back(
+            the + text::format("'s Word is longer than %d letters: those past it are left off", kMaxWordLetters));
+    if (word.prop("id").empty())
+        problems.push_back(the + " has no Name, so no letter can be of it");
+    std::vector<int> count(spelt.size(), 0);
+    std::set<std::string> skills;
+    for (const int i : letters) {
+        const LevelObject &letter = level.objects[size_t(i)];
+        const int at = objectNumber(letter, "index", 1) - 1;
+        if (at >= 0 && at < int(spelt.size()))
+            ++count[size_t(at)];
+        skills.insert(objectProp(letter, "skill"));
+    }
+    for (size_t i = 0; i < spelt.size(); ++i) {
+        if (count[i] == 0)
+            problems.push_back(the + text::format(" has no Bonus Letter for its letter %d, %c, so it can't be spelt",
+                                                  int(i) + 1, spelt[i]));
+        else if (count[i] > 1)
+            problems.push_back(the + text::format(" has %d Bonus Letters for its letter %d, %c: it needs them all, "
+                                                  "in either order",
+                                                  count[i], int(i) + 1, spelt[i]));
+    }
+    if (skills.size() > 1)
+        problems.push_back(the + "'s letters aren't all at one Skill: where some are left out, it's spelt without "
+                                 "them");
+    return problems;
+}
+
 } // namespace
 
 const std::vector<ObjectSpec> &objectSpecs() {
@@ -713,7 +856,49 @@ bool objectOffered(std::string_view type, const Project &project) {
         return project.boosts != 0;
     if (type == "item")
         return !project.items.empty();
+    if (type == "box")
+        return (project.objects & kExtraBox) != 0;
+    if (type == "device")
+        return (project.objects & kExtraDevice) != 0;
+    if (type == "word" || type == "letter")
+        return (project.objects & kExtraLetter) != 0;
     return true;
+}
+
+bool boxCanHold(std::string_view type) {
+    return type != "none" && std::find(kBoxHolds.begin(), kBoxHolds.end(), type) != kBoxHolds.end();
+}
+
+LevelObject boxContents(const LevelObject &box) {
+    LevelObject inner = box;
+    inner.type = objectProp(box, "holds");
+    for (const char *key : kBoxOwn)
+        inner.props.erase(key);
+    return inner;
+}
+
+std::string wordLetters(const LevelObject &word) {
+    std::string letters = text::toUpper(objectProp(word, "word"));
+    if (letters.size() > size_t(kMaxWordLetters))
+        letters.resize(size_t(kMaxWordLetters));
+    return letters;
+}
+
+const LevelObject *letterWord(const Level &level, const LevelObject &letter) {
+    const std::string id = letter.prop("word");
+    for (const LevelObject &o : level.objects)
+        if (!id.empty() && o.type == "word" && o.prop("id") == id)
+            return &o;
+    return nullptr;
+}
+
+char letterOf(const Level &level, const LevelObject &letter) {
+    const LevelObject *word = letterWord(level, letter);
+    if (!word)
+        return 0;
+    const std::string letters = wordLetters(*word);
+    const int at = objectNumber(letter, "index", 1) - 1;
+    return at >= 0 && at < int(letters.size()) ? letters[size_t(at)] : 0;
 }
 
 const ObjectSpec *findObjectSpec(std::string_view type) {
@@ -752,9 +937,12 @@ int objectNumber(const LevelObject &object, const std::string &key, int fallback
 
 int abilitiesGiven(const Level &level) {
     int given = 0;
-    for (const LevelObject &object : level.objects)
-        if (object.type == "ability" && level.kind == LevelKind::kLevel)
-            given |= abilityBit(objectProp(object, "ability"));
+    for (const LevelObject &object : level.objects) {
+        // One in a box gives it once the box is open.
+        const LevelObject pickup = object.type == "box" ? boxContents(object) : object;
+        if (pickup.type == "ability" && level.kind == LevelKind::kLevel)
+            given |= abilityBit(objectProp(pickup, "ability"));
+    }
     return given;
 }
 
@@ -845,24 +1033,28 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
     std::set<std::string> ids;
     std::map<std::string, std::string> typeOf; // by id, the first of a name
     std::set<std::pair<int, int>> goals;
-    std::set<std::string> keys;   // the colours of the level's key gems
-    std::set<std::string> worked; // the ids a switch, plate, holder, collection or enemy works
-    std::set<std::string> sets;   // the ids items name as their Collection
+    std::set<std::string> keys;                      // the colours of the level's key gems
+    std::set<std::string> worked;                    // the ids a switch, plate, holder, collection or enemy works
+    std::set<std::string> sets;                      // the ids items name as their Collection
+    std::map<std::string, std::vector<int>> letters; // by the Word they name, the Bonus Letters, by their places
     int starts = 0;
     for (size_t i = 0; i < level.objects.size(); ++i) {
         const LevelObject &object = level.objects[i];
         if (object.type == "start")
             ++starts;
-        // A saved game knows a goal item by its tile.
-        if (object.type == "goal" && !goals.insert({object.x, object.y}).second)
+        // A saved game knows a goal item by its tile, one in a box too.
+        const bool goal = object.type == "goal" || (object.type == "box" && objectProp(object, "holds") == "goal");
+        if (goal && !goals.insert({object.x, object.y}).second)
             add("Two Goal Items are at " + std::to_string(object.x) + "," + std::to_string(object.y) +
                     ", which saved games can't tell apart",
                 int(i));
-        if (object.type == "key")
-            keys.insert(objectProp(object, "color"));
+        if (const LevelObject pickup = object.type == "box" ? boxContents(object) : object; pickup.type == "key")
+            keys.insert(objectProp(pickup, "color"));
         if (object.type == "switch" || object.type == "plate" || object.type == "holder" || object.type == "counter" ||
-            stunnable(object.type))
+            object.type == "box" || object.type == "device" || object.type == "word" || stunnable(object.type))
             worked.insert(object.prop("target"));
+        if (object.type == "letter")
+            letters[object.prop("word")].push_back(int(i));
         if (const std::string set = object.prop("set"); !set.empty())
             sets.insert(set);
         const std::string id = object.prop("id");
@@ -917,15 +1109,27 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             if (prop.kind == PropKind::kLink && !value.empty() && !ids.count(value))
                 add(the + "'s target " + value + " isn't there", index);
             // An enemy need work nothing, an item be in no set, and a teleporter's way may be one way; a collection's
-            // message or its being a secret can be all it's for.
+            // message or its being a secret can be all it's for, a box's what it holds, a device's its points, and a
+            // word's its bonus. A letter's word is said of below.
+            const std::string_view key = prop.key;
             if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport" && !stunnable(object.type) &&
-                prop.key != std::string_view("set") && object.type != "counter")
+                key != "set" && key != "word" && object.type != "counter" && object.type != "box" &&
+                object.type != "device" && object.type != "word")
                 add(the + " has no target", index);
             const auto target = typeOf.find(value);
             const bool linked = prop.kind == PropKind::kLink && !value.empty() && target != typeOf.end();
-            if (linked && prop.key == std::string_view("set")) {
+            if (linked && key == "set") {
                 if (target->second != "counter")
-                    add(the + "'s Collection " + value + " isn't a Collection, so taking it counts for nothing", index);
+                    add(the + "'s Collection " + value + " isn't a Collection, so " +
+                            (stunnable(object.type)    ? "beating it"
+                             : object.type == "box"    ? "opening it"
+                             : object.type == "device" ? "destroying it"
+                                                       : "taking it") +
+                            " counts for nothing",
+                        index);
+            } else if (linked && key == "word") {
+                if (target->second != "word")
+                    add(the + "'s Word " + value + " isn't a Bonus Word, so it isn't in the level", index);
             } else if (linked && object.type != "teleport") {
                 if (std::string problem = switchProblem(object, *spec, at, target->second); !problem.empty())
                     add(std::move(problem), index);
@@ -947,6 +1151,24 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
         }
         if (object.type == "enemy" && objectProp(object, "kind").empty())
             add(the + " has no Type: it isn't in the level", index);
+        if (const std::string set = object.prop("set");
+            (object.type == "guard" || object.type == "shooter") && !set.empty())
+            add(the + " is in the Collection " + set + ", but it's never beaten, so the Collection is never done",
+                index);
+        if (object.type == "box")
+            for (const std::string &problem : boxProblems(object, the))
+                add(problem, index);
+        if (object.type == "letter" && object.prop("word").empty())
+            add(the + " has no Word, so it isn't in the level", index);
+        if (const LevelObject *word = object.type == "letter" ? letterWord(level, object) : nullptr;
+            word && letterOf(level, object) == 0)
+            add(the + text::format(" is letter %d, but its word, %s, has %d, so it isn't in the level",
+                                   objectNumber(object, "index", 1), wordLetters(*word).c_str(),
+                                   int(wordLetters(*word).size())),
+                index);
+        if (object.type == "word")
+            for (const std::string &problem : wordProblems(level, object, the, letters[object.prop("id")]))
+                add(problem, index);
         // A teleporter goes only to another; one without a target is where others arrive.
         if (const std::string to = object.prop("target"); object.type == "teleport" && !to.empty()) {
             const auto target = typeOf.find(to);
@@ -1058,9 +1280,10 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         playable += level.kind == LevelKind::kLevel ? 1 : 0;
         given |= abilitiesGiven(level);
         for (const LevelObject &object : level.objects) {
-            goals += object.type == "goal" ? 1 : 0;
-            if (object.type == "item" && level.kind == LevelKind::kLevel)
-                carried.insert(objectProp(object, "item"));
+            goals += object.type == "goal" || (object.type == "box" && objectProp(object, "holds") == "goal") ? 1 : 0;
+            if (const LevelObject pickup = object.type == "box" ? boxContents(object) : object;
+                pickup.type == "item" && level.kind == LevelKind::kLevel)
+                carried.insert(objectProp(pickup, "item"));
             if (object.type == "exit" && markName(objectProp(object, "mark")))
                 marks.insert(objectProp(object, "mark"));
         }
@@ -1146,6 +1369,26 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             if (object.type == "switch" && objectProp(object, "by") == "shot" && !(given & kAbilityShoot))
                 add("The Switch" + at +
                         " is worked by a shot alone, but the game doesn't start with shoot and no Power-Up gives it",
+                    int(i));
+            // A box or a device that only what the game hasn't opens or harms.
+            const bool bombs = std::any_of(project.items.begin(), project.items.end(),
+                                           [](const ItemType &item) { return item.use == ItemUse::kBomb; });
+            const std::string by = object.type == "box"      ? objectProp(object, "open")
+                                   : object.type == "device" ? objectProp(object, "by")
+                                                             : std::string();
+            const std::string what =
+                object.type == "box" ? "The Item Box" + at + " is opened by " : "The Device" + at + " is harmed by ";
+            if ((by == "shot" || by == "pogo") && !(given & (by == "shot" ? kAbilityShoot : kAbilityPogo)))
+                add(what + (by == "shot" ? "a shot" : "the pogo stick") + " alone, but the game doesn't start with " +
+                        by + " and no Power-Up gives it",
+                    int(i));
+            if (by == "bomb" && !bombs)
+                add(what + "a bomb alone, but game.ini makes no item whose use is bomb", int(i));
+            if (const std::string ability = objectProp(boxContents(object), "ability");
+                object.type == "box" && objectProp(object, "holds") == "ability" &&
+                (project.abilities & abilityBit(ability)))
+                add("The Item Box" + at + " holds a Power-Up that gives " + ability +
+                        ", which the game starts with (game.ini's abilities), so it holds nothing",
                     int(i));
             if (const std::string arrive = objectProp(object, "arrive"); object.type == "exit" && !arrive.empty()) {
                 // Where it puts the player is on the map it leads to, else on any map it's entered from.

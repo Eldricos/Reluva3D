@@ -1314,6 +1314,9 @@ void Editor::setProp(int index, const std::string &key, const std::string &value
     LevelObject o = _level.objects[size_t(index)];
     if (!putProp(o, key, value))
         return;
+    // What a box held before is its pickup's, not the new one's.
+    if (const ObjectSpec *box = findObjectSpec("box"); o.type == "box" && key == "holds" && box)
+        std::erase_if(o.props, [&](const auto &prop) { return !findPropSpec(*box, prop.first); });
     edit();
     _level.objects[size_t(index)] = std::move(o);
     // A name changed, the links to it follow it, in the same step; one taken away leaves them for Check to show.

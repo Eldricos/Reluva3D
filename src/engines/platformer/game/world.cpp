@@ -49,18 +49,25 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
         spawn(_level.objects[i], int(i), done);
     _actors.insert(_actors.end(), _spawned.begin(), _spawned.end());
     _spawned.clear();
-    // A collection's items, those placed at the difficulty and not taken already; with none, it's done before play.
+    // A collection's members, those placed at the difficulty and not taken already; with none, it's done before
+    // play. A word without letters is done too, with nothing to give.
     for (Actor &c : _actors) {
+        if (c.type == ActorType::kWord) {
+            c.on = !c.id.empty() && std::any_of(_actors.begin(), _actors.end(), [&](const Actor &a) {
+                return a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kLetter && a.target == c.id;
+            });
+            continue;
+        }
         if (c.type != ActorType::kCounter)
             continue;
-        c.value = int(std::count_if(_actors.begin(), _actors.end(), [&](const Actor &a) {
-            return a.alive && a.type == ActorType::kItem && !c.id.empty() && a.target == c.id;
-        }));
+        c.value = int(std::count_if(_actors.begin(), _actors.end(),
+                                    [&](const Actor &a) { return !c.id.empty() && inSet(a, c.id); }));
         if (c.value == 0)
             finishSet(c, true);
         else if (c.kind & 2)
             ++_secrets;
     }
+    placeBlocks();
     // Only made here, and their places never reused in play.
     for (size_t i = 0; i < _actors.size(); ++i)
         if (_actors[i].type == ActorType::kPlatform || _actors[i].type == ActorType::kFallPlatform)
@@ -280,6 +287,9 @@ const TileInfo &World::tileAt(int tx, int ty) const {
         return kWall;
     if (ty < 0 || ty >= _level.height)
         return isMap() ? kWall : kOpen;
+    // A shut box is a wall, whatever tile is behind it.
+    if (!_blocks.empty() && _blocks[size_t(ty) * size_t(_level.width) + size_t(tx)])
+        return kWall;
     return _tiles->at(_level.tile(kFrontPlane, tx, ty));
 }
 
@@ -402,7 +412,7 @@ void World::awardBonus() {
 
 const Actor *World::bossIn(const Box &view) const {
     for (const Actor &a : _actors)
-        if (a.alive && a.boss && a.state != kStunned && a.box().overlaps(view))
+        if (a.alive && a.boss && (a.type == ActorType::kDevice ? a.on : a.state != kStunned) && a.box().overlaps(view))
             return &a;
     return nullptr;
 }

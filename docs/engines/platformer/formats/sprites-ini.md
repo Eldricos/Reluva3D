@@ -45,6 +45,8 @@ picture refuses the file.
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1`, `item.ability.swim`, `item.ability.pogo`, `item.ability.shoot` | Items (the last three the power-ups) |
 | `item.health`, `item.health_up`, `item.weapon.blaster`, `item.weapon.pellet`, `item.weapon.bolt`, `shot.pellet`, `shot.bolt` | In a game with health or weapons ([objects.md](../systems/objects.md#health-weapons-and-boosts)): their pickups, by a weapon's `looks`, and its shots |
 | `item.carry.bomb`, `item.carry.card`, `item.carry.heal`, `item.carry.boost`, `bomb0`-`1` | In a game with items ([objects.md](../systems/objects.md#items-to-carry)): an Item to Carry, and the status bar's box, by its item's `use`; a bomb put down, its fuse burning (`bomb1` its flash) |
+| `box`, `box.empty`, `item.letter` | In a game with them ([objects.md](../systems/objects.md#boxes-devices-and-letters)): an item box shut (its four quarters fly when it breaks) and one opened that stays; a bonus letter's plate, its letter drawn on it by the engine |
+| `device`, `word` | The editor's icons for a device and a bonus word; in play a device is drawn by the engine to its area's size, and a word isn't seen |
 | `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done`, `wanderer0`-`1` (a wanderer that sends the player back), `wanderer.level0`-`1` (one that plays a level), `blocker`, `light`, `darkness` and `counter` (the editor's marks for a light, a darkness and a collection, which play doesn't draw) | Everything else |
 
 `<colour>` is `red`, `blue`, `green` or `yellow`. An empty holder is

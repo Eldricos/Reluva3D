@@ -25,10 +25,11 @@ namespace reluva::platformer {
 namespace {
 
 const char *const kNames[size_t(Sfx::kCount)] = {
-    "jump",       "land",    "pogo",     "shoot", "shot-hit",  "points", "drop",  "life",      "key",       "ammo",
-    "goal",       "door",    "switch",   "die",   "stun",      "ledge",  "exit",  "menu-move", "menu-pick", "enter",
-    "checkpoint", "no-ammo", "teleport", "bump",  "tick",      "secret", "break", "spring",    "splash",    "swim",
-    "hurt",       "health",  "weapon",   "boost", "boost-end", "item",   "bomb",  "blast"};
+    "jump",      "land",   "pogo",       "shoot",    "shot-hit",   "points",      "drop",   "life",      "key",
+    "ammo",      "goal",   "door",       "switch",   "die",        "stun",        "ledge",  "exit",      "menu-move",
+    "menu-pick", "enter",  "checkpoint", "no-ammo",  "teleport",   "bump",        "tick",   "secret",    "break",
+    "spring",    "splash", "swim",       "hurt",     "health",     "weapon",      "boost",  "boost-end", "item",
+    "bomb",      "blast",  "box-hit",    "box-open", "device-hit", "device-down", "letter", "word"};
 
 // A stretch of a square wave, its pitch going from `from` to `to` hertz
 // (0: silence) over `ms`.
@@ -118,6 +119,18 @@ std::vector<Tone> tones(Sfx sfx) {
         return {{200, 160, 40}, {0, 0, 20}, {900, 900, 20}};
     case Sfx::kBlast:
         return {{160, 40, 260}};
+    case Sfx::kBoxHit:
+        return {{240, 200, 30}, {0, 0, 10}, {200, 170, 30}};
+    case Sfx::kBoxOpen:
+        return {{300, 300, 20}, {170, 170, 20}, {600, 900, 60}, {900, 1200, 60}};
+    case Sfx::kDeviceHit:
+        return {{1400, 1400, 15}, {700, 700, 15}, {1400, 1400, 15}};
+    case Sfx::kDeviceDown:
+        return {{900, 900, 30}, {0, 0, 10}, {700, 200, 120}, {300, 60, 200}};
+    case Sfx::kLetter:
+        return {{1047, 1047, 40}, {1568, 1568, 60}};
+    case Sfx::kWord:
+        return {{784, 784, 80}, {988, 988, 80}, {1175, 1175, 80}, {1568, 1568, 80}, {0, 0, 30}, {1568, 2093, 200}};
     default:
         return {};
     }

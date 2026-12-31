@@ -574,12 +574,12 @@ void testEditor(const std::filesystem::path &tmp) {
     Project saved;
     CHECK(!loadProject(e.target.path, saved) && saved.weapons == ed.project().weapons);
     CHECK(saved.weapons.size() == 1 && saved.weapons[0].shownName() == "Fan Gun");
-    // Back from Player, the first, past Items to Boosts, Weapons and Health, each drawn.
+    // Back from Player, the first, past Objects and Items to Boosts, Weapons and Health, each drawn.
     ed.setLayer(Editor::Layer::kObjects);
     CHECK(ed.step());
     e.sys.click(448, 10);
     CHECK(ed.step());
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         e.sys.click(520, 178, MouseButton::kRight);
         CHECK(ed.step());
     }

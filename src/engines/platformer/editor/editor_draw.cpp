@@ -292,6 +292,13 @@ void Editor::drawMap() {
             const std::string icon = spec ? objectIcon(o, *spec, _project, _art, px, py) : std::string();
             const bool flip = spec && findPropSpec(*spec, "dir") && objectProp(o, "dir") == "left";
             if (!icon.empty() && drawSprite(m, _art, icon, ox + toScreen(px), oy + toScreen(py), flip, z, shrink)) {
+                // A letter's own, as play draws it on its plate; a "?" for one of no word.
+                if (o.type == "letter" && ts >= kTileSize) {
+                    const char letter = letterOf(_level, o);
+                    const std::string shown(1, letter ? letter : '?');
+                    canvas::text(m, sx + (ts - canvas::textWidth(shown)) / 2, sy + ts - (toScreen(12) + 7) / 2, shown,
+                                 kBlack);
+                }
                 // Not zoomed out, where they'd be too small to read.
                 if (ts >= kTileSize && !objectAtSkill(o, kNormal))
                     canvas::text(m, sx + 1, sy + 1, "H", kRed);
@@ -820,34 +827,46 @@ void Editor::drawObjectProps(int x, int y, int w) {
         return;
     }
     const int index = _chosen.front();
-    const LevelObject &o = _level.objects[size_t(index)];
-    const ObjectSpec *spec = findObjectSpec(o.type);
-    const int ownKind = o.type == "enemy" ? enemyTypeIndex(_project, objectProp(o, "kind")) : -1;
+    const LevelObject &object = _level.objects[size_t(index)];
+    const ObjectSpec *spec = findObjectSpec(object.type);
+    const int ownKind = object.type == "enemy" ? enemyTypeIndex(_project, objectProp(object, "kind")) : -1;
     const std::string title = ownKind >= 0 ? _project.enemies[size_t(ownKind)].shownName()
                               : spec       ? spec->label
-                                           : o.type;
+                                           : object.type;
     canvas::text(_screen, x, y, clip(title, w - 70), kYellow);
-    canvas::text(_screen, x + w - 60, y, text::format("%d, %d", o.x, o.y), kLabelColour);
+    canvas::text(_screen, x + w - 60, y, text::format("%d, %d", object.x, object.y), kLabelColour);
     y += kRowH + 2;
     if (!spec) {
         canvas::text(_screen, x, y, "The engine doesn't know this type.", kRed);
         return;
     }
     if (spec->area)
-        y = row(x, y, w, "Size", text::format("%d x %d", o.w, o.h), [this, index, o] {
-            typeInto("Size in tiles, as W x H", text::format("%dx%d", o.w, o.h), [this, index](const std::string &t) {
-                const std::vector<std::string> parts = text::split(t, 'x');
-                int nw = 0;
-                int nh = 0;
-                if (parts.size() != 2 || !parseNumber(text::trim(parts[0]), nw, 1, kMaxLevelSize) ||
-                    !parseNumber(text::trim(parts[1]), nh, 1, kMaxLevelSize)) {
-                    message("A size is two numbers, as 4x2");
-                    return;
-                }
-                setArea(index, nw, nh);
-            });
+        y = row(x, y, w, "Size", text::format("%d x %d", object.w, object.h), [this, index, object] {
+            typeInto("Size in tiles, as W x H", text::format("%dx%d", object.w, object.h),
+                     [this, index](const std::string &t) {
+                         const std::vector<std::string> parts = text::split(t, 'x');
+                         int nw = 0;
+                         int nh = 0;
+                         if (parts.size() != 2 || !parseNumber(text::trim(parts[0]), nw, 1, kMaxLevelSize) ||
+                             !parseNumber(text::trim(parts[1]), nh, 1, kMaxLevelSize)) {
+                             message("A size is two numbers, as 4x2");
+                             return;
+                         }
+                         setArea(index, nw, nh);
+                     });
         });
-    for (const PropSpec &prop : spec->props) {
+    // A box's own properties, then its pickup's, shown and set as that pickup's would be.
+    const LevelObject contents = object.type == "box" ? boxContents(object) : LevelObject{};
+    const ObjectSpec *held = object.type == "box" ? findObjectSpec(contents.type) : nullptr;
+    std::vector<std::pair<const PropSpec *, bool>> shownProps;
+    for (const PropSpec &prop : spec->props)
+        shownProps.emplace_back(&prop, false);
+    for (const PropSpec &prop : held ? held->props : std::vector<PropSpec>{})
+        if (std::string_view(prop.key) != "skill" && std::string_view(prop.key) != "set")
+            shownProps.emplace_back(&prop, true);
+    for (const auto &[shownProp, ofContents] : shownProps) {
+        const PropSpec &prop = *shownProp;
+        const LevelObject &o = ofContents ? contents : object;
         if (!propHere(prop, _level.kind))
             continue;
         const std::string key = prop.key;
@@ -956,9 +975,12 @@ void Editor::drawObjectProps(int x, int y, int w) {
         case PropKind::kChoice:
         case PropKind::kLevel: {
             std::vector<std::string> choices;
+            // A box holds only the pickups the game offers.
             if (prop.kind == PropKind::kChoice)
-                choices.assign(prop.choices.begin(), prop.choices.end());
-            else
+                for (const char *choice : prop.choices)
+                    if (o.type != "box" || key != "holds" || objectOffered(choice, _project))
+                        choices.emplace_back(choice);
+            if (prop.kind == PropKind::kLevel)
                 choices = levelFiles();
             if (prop.optional)
                 choices.insert(choices.begin(), "");
@@ -1447,9 +1469,10 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player",  "Tiles",     "Easy",     "Normal", "Hard",    "Bonuses", "Title", "Camera",
-                                 "Enemies", "Abilities", "Episodes", "Health", "Weapons", "Boosts",  "Items"};
-    constexpr int kPages = 15;
+    const char *const pages[] = {"Player",  "Tiles",  "Easy",    "Normal",    "Hard",     "Bonuses",
+                                 "Title",   "Camera", "Enemies", "Abilities", "Episodes", "Health",
+                                 "Weapons", "Boosts", "Items",   "Objects"};
+    constexpr int kPages = 16;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1568,6 +1591,20 @@ void Editor::drawGameProps(int x, int y, int w) {
         y += 2;
         for (const std::string &line :
              wrapText("A Boost object in a level gives one for its seconds.", w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+    } else if (page == 15) {
+        // game.ini's objects: those the game's levels can have beyond every game's.
+        const char *const labels[kExtraObjects] = {"Item Boxes", "Devices", "Bonus Letters"};
+        for (int i = 0; i < kExtraObjects; ++i)
+            y = row(x, y, w, labels[i], (p.objects & (1 << i)) ? "Yes" : "No", [this, i] {
+                edit(Part::kGame);
+                _project.objects ^= 1 << i;
+            });
+        y += 2;
+        for (const std::string &line :
+             wrapText("Each one the game has is offered in the Objects layer's list.", w / font::kAdvance)) {
             canvas::text(_screen, x, y, line, kLabelColour);
             y += kRowH;
         }
@@ -2766,6 +2803,7 @@ void Editor::drawTest() {
     drawWorld(s, *_test, _art, _testCamera);
     drawScoreBox(s, *_test, _art);
     drawBossBar(s, *_test, _testCamera);
+    drawWordStrip(s, *_test);
     if (!_testMessage.empty()) {
         const std::vector<std::string> lines = messagePage(wrapWords(_testMessage, kMessageColumns), _testPage);
         const int w = kMessageColumns * font::kAdvance + 20;

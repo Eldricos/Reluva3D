@@ -35,8 +35,17 @@ constexpr int kRespawnSafeTicks = 90;
 /** How long a secret area's tiles take to fade once it's found, in ticks. */
 constexpr int kSecretFade = 30;
 
+/** How long a shot's flash is seen where it hit, in ticks. */
+constexpr int kZapTicks = 10;
+
 /** How long a bomb's blast is seen, in ticks. */
 constexpr int kBlastTicks = 24;
+
+/** How long a box or device shakes once hit, and a box takes to break apart once opened, in ticks. */
+///@{
+constexpr int kShakeTicks = 8;
+constexpr int kBoxBreakTicks = 20;
+///@}
 
 /**
  * A teleporter in a level: its whole way, in ticks, the view fading out and
@@ -116,6 +125,9 @@ enum class ActorType : uint8_t {
     kCounter,  // a collection: works its target once every item of its set is taken
     kBomb,     // put down or thrown, its fuse burning: Actor::kind its item's place in Project::items
     kBlast,    // a bomb's blast, seen a moment: Actor::value its reach, in units
+    kBox,      // an item box: solid till opened, its pickup the actor after it
+    kDevice,   // a fixed machine, shot or bombed down
+    kWord,     // a bonus word: its letters are the items whose Actor::target is its id
 };
 
 /** Whether it's an enemy: the engine's own, or one of the game's types. */
@@ -140,7 +152,21 @@ enum class ItemKind : uint8_t {
     kWeapon,   // Actor::value its place in Project::weapons, Actor::speed its shots
     kBoost,    // Actor::value its Boost, Actor::speed its ticks
     kCarried,  // one of the game's items to carry: Actor::value its place in Project::items, Actor::speed how many
+    kLetter,   // a bonus word's letter: Actor::value its place in the word, Actor::text it, Actor::points its points
 };
+
+/** Where an item is: its Actor::state. */
+enum ItemState : uint8_t {
+    kItemStill,   // where it was placed, as every item is but those from a box
+    kItemFalling, // out of its box: it falls, and is carried, as a stunned enemy is
+    kItemInBox,   // in a shut box, neither seen nor touched
+};
+
+/** What opens a box: bits of an ActorType::kBox's Actor::kind. */
+enum BoxBy : uint8_t { kBoxByShot = 1, kBoxByHead = 2, kBoxByPogo = 4, kBoxByBomb = 8 };
+
+/** What harms a device: bits of an ActorType::kDevice's Actor::kind. */
+enum DeviceBy : uint8_t { kDeviceByShot = 1, kDeviceByBomb = 2 };
 
 /** What an enemy is doing: its Actor::state. */
 enum EnemyState : uint8_t {
@@ -168,33 +194,38 @@ struct Actor {
     int vy = 0;
     int halfWidth = 0;
     int height = 0;
-    int dir = 1;   // facing: -1 left, 1 right
-    int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target; a platform's or wanderer's tile
-                   // last turned at, + 1
-    int timer = 0; // a switch's or plate's ticks left before its target switches back; a secret's left fading; a
-                   // game's enemy's ticks to its next hop; a bomb's to blowing up; a blast's left
-    int health = 1;
-    int maxHealth = 1; // an enemy's shots to stun, whole
-    int points = 0;    // given for stunning an enemy
+    int dir = 1;    // facing: -1 left, 1 right
+    int state = 0;  // an enemy's EnemyState; an item's ItemState; a plate's 1 while it holds its target; a platform's
+                    // or wanderer's tile last turned at, + 1; a word's 1 once a letter is taken out of order
+    int timer = 0;  // a switch's or plate's ticks left before its target switches back; a secret's left fading; a
+                    // game's enemy's ticks to its next hop; a bomb's to blowing up; a blast's left; a box's or device's
+                    // left of shaking from a hit, or of a box's breaking
+    int health = 1; // an enemy's shots left to stun it; a box's or device's hits left
+    int maxHealth = 1; // an enemy's shots to stun, whole; a box's or device's hits
+    int points = 0;    // given for stunning an enemy or destroying a device; for taking a bonus letter
     bool boss = false; // an enemy whose health shows as a bar over the play
     int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
                        // quarter of its tile; a game's enemy's type; a collection's 1 to show its count, + 2 a secret;
                        // a shot's weapon, by its place in Project::weapons, -1 the blaster; a bomb's item, by its
-                       // place in Project::items
+                       // place in Project::items; a box's BoxBy bits; a device's DeviceBy bits; a word's 1 for an
+                       // extra life
     int value = 0;     // an item's points, shots, colour or Ability bit (ItemKind); a shooter's or zapper's interval; a
                        // switch's or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a
-                       // level's teleporter worked by touch; a collection's items at the start; a dart's damage, 0
+                       // level's teleporter worked by touch; a collection's members at the start; a dart's damage, 0
                        // for 1; a door's or holder's item asked for, its place in Project::items + 1, 0 none, past
-                       // them all one the game doesn't make; a blast's reach
+                       // them all one the game doesn't make; a blast's reach; a box's 1 to stay, empty, once
+                       // opened; a device's 1 to harm on touch; a word's bonus
     int homeX = 0;     // where it started, for those that go back; a carried enemy's feet from its boss's, facing right
     int homeY = 0;
     int dx = 0; // a platform's, shooter's or wanderer's way; a game's enemy's step of its pattern, or a carried one's
-    int dy = 0; // places back to its boss; and the ticks left of that step, 0 to begin it
+                // places back to its boss; a box's 1 when its pickup is the actor after it
+    int dy =
+        0; // a platform's, shooter's or wanderer's way down; a game's enemy's ticks left of its step, 0 to begin it
     int speed = 0;  // a platform's or wanderer's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot;
                     // a weapon's or a boost's item's shots or ticks
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
                     // map's entrance not done, a secret not found, a light lit, a darkness dark, an exit hidden, a
-                    // collection not done
+                    // collection not done, a box shut, a device working, a word not spelt
     bool alive = true;
     bool ground = false;
     bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
@@ -202,9 +233,10 @@ struct Actor {
                            // object + 1, 0 none (it has no id, so nothing holds it)
     bool heldFrom = false; // a target's `on` before the first of them switched it
     std::string id;        // its name, for links
-    std::string target;    // the id of what it works; an item's collection
+    std::string target;    // the id of what it works; an item's collection; a letter's word
     std::string text;      // a sign's message, an ability's, a blocker's or a collection's; an entrance's, gate's or
-                           // wanderer's level; a popup's words in place of its points
+                           // wanderer's level; a popup's words in place of its points; an enemy's, box's or device's
+                           // collection; a word's letters; a letter's own
     int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
@@ -504,7 +536,12 @@ public:
     Tally tally() const;
     /** Adds the tally's bonus to the score, extra lives with it, once; for a level left by its exit. */
     void awardBonus();
-    /** The enemy whose health shows as a bar, inside `view` and not stunned; null for none. */
+    /**
+     * A Bonus Word's letters, each true once its letter is taken; one the
+     * difficulty leaves out of the level is never taken.
+     */
+    std::vector<bool> lettersTaken(const Actor &word) const;
+    /** The enemy, or device, whose health shows as a bar, inside `view` and not stunned or destroyed; null for none. */
     const Actor *bossIn(const Box &view) const;
 
     /** Whether a zapper's beam is on now. */
@@ -630,8 +667,17 @@ private:
     bool enemyInWater(const Actor &a) const;
     int enemyUp(const Actor &a, int speed) const;
     void collect(Actor &a);
-    void countSet(const Actor &item);
+    void takeLetter(const Actor &letter);
+    bool inSet(const Actor &a, const std::string &set) const;
+    void countSet(const std::string &set, int x, int y);
     void finishSet(Actor &counter, bool quietly);
+    // Item boxes and devices: boxes.cpp.
+    void placeBlocks();
+    Actor *boxAt(int tx, int ty);
+    bool hitBox(Actor &box, int by, int damage = 1);
+    void openBox(Actor &box);
+    bool bumpBox(int row, int by);
+    void hitDevice(Actor &device, int damage);
     void addScore(int points, int x, int y);
     void popup(const std::string &words, int x, int y);
     void addPoints(int64_t points);
@@ -669,9 +715,10 @@ private:
     std::array<int, 4> _keys{};
     std::set<std::string> _taken;
     std::vector<Actor> _actors;
-    std::vector<Actor> _spawned; // made this tick, added at its end
-    std::vector<int> _platforms; // where in _actors the platforms are, for the floors they make
-    std::vector<int8_t> _arrows; // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
+    std::vector<Actor> _spawned;  // made this tick, added at its end
+    std::vector<int> _platforms;  // where in _actors the platforms are, for the floors they make
+    std::vector<int8_t> _arrows;  // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
+    std::vector<uint8_t> _blocks; // each tile's 1 while a box makes it solid; empty in a level without boxes
     std::array<Player, 2> _players;
     std::array<Controls, 2> _was; // last tick's, for what's newly pressed
     int _count = 1;

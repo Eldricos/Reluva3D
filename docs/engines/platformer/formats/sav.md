@@ -87,7 +87,7 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 | `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
 | `actors <count>` | How many things there are, those of the level's objects first |
-| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned, a bomb, whose `kind` is its item's place and `timer` its fuse left, and a blast's ring) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays |
+| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned, a bomb, whose `kind` is its item's place and `timer` its fuse left, and a blast's ring) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays. A box's pickup is a thing of the level's own, after its box, its `state` 2 while it's in the box and 1 while it hops out; a box's `on` (shut) and `health` (its hits left), a device's likewise, and a word's `on` (not yet done) and `state` (1, broken) are fields as any other, so a level is saved mid-hop, mid-hits and part spelt ([objects.md](../systems/objects.md#boxes-devices-and-letters)) |
 
 Going on, the level is made afresh from its file, at the saved
 difficulty, and the state put on it. It is used only whole: if the
@@ -242,6 +242,8 @@ written to a new file and then put in place. `savedGames`
   without its count, plays on the same from a level saved mid-fuse,
   finds no word of items in the state of a game without them, and
   refuses a level's state once game.ini's weapons or items have changed;
+  `platformer.unit.objectives` plays on the same from a level saved with
+  a box's pickup mid-hop, a box part hit and a word part spelt;
   `platformer.unit.detection` lists saves as the launcher does; the engine
   test saves in a level from the menu and goes on with it there, and sees
   settings.ini written from Options; its `save in a level` case goes on

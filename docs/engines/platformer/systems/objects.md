@@ -1,6 +1,6 @@
 # Platformer: what's in a level
 
-> **Status:** done · **Code:** `src/engines/platformer/game/objects.cpp`, `src/engines/platformer/game/actors.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
+> **Status:** done · **Code:** `src/engines/platformer/game/objects.cpp`, `src/engines/platformer/game/actors.cpp`, `src/engines/platformer/game/boxes.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
 
 ## Overview
 
@@ -65,7 +65,8 @@ Collected by touching. Points show their value rising from where they were.
 The score passing each multiple of game.ini's `extra_life` is an extra
 life as well; lives go up to 99. Each item may name a `set` (Collection):
 the `id` of a collection, which counts it
-([below](#secrets-made-of-parts)).
+([below](#secrets-made-of-parts)); so may an enemy, a box and a device
+([below](#boxes-devices-and-letters)).
 
 #### Abilities
 
@@ -251,6 +252,82 @@ a part of the player's physics to itself. The uses are a list the
 engine can add to (`ItemUse`), each with its own parts, so one can
 follow without changing the files of the games made before.
 
+### Boxes, devices and letters
+
+A game whose game.ini's `objects` names them
+([game-ini.md](../formats/game-ini.md#game)) has three more kinds of
+thing: item boxes, devices and bonus words. Each is off unless named,
+so a game without them has none: the editor doesn't offer them, a level
+of such a game that has one is played without it, and Check says so.
+The games made before play, save and replay their demos as they did.
+
+| Type | Area | What | Properties |
+|---|---|---|---|
+| `box` | | Item Box: a crate, solid as a wall till it's opened. Opened, it works its target, counts for its Collection and its pickup hops out | `holds` (Holds: none, or one of the pickups: `points`, `drop`, `life`, `ammo`, `key`, `goal`, `ability`, `health`, `health_up`, `weapon`, `boost` or `item`; none), then that pickup's own properties; `open` (Opened By: any, shot, head, pogo or bomb; any), `hits` (Hits to Open: 1 to 20; 1), `after` (Once Opened: breaks or stays; breaks), `target`, `set`, `skill` |
+| `device` | 2 x 2 | A machine to destroy: shot or bombed its `hits`' worth, as `by` says, it goes dark and smokes, gives its points, works its target and counts for its Collection | `hits` (1 to 99; 5), `by` (Harmed By: shot, bomb or either; either), `touch` (safe or harms: hurts the player touching it while it works, as a hazard tile does; safe), `points` (0 to 100000; 500), `boss` (Health Bar: off or on), `target`, `set`, `skill` |
+| `word` | | Bonus Word, unseen in play: its letters, all taken in its order, give its bonus and work its target | `id`, `word` (Word: up to 16 letters, shown in capitals; BONUS), `bonus` (0 to 1000000; 10000), `each` (Points Each: 0 to 100000; 100), `life` (Extra Life: off or on; off), `target` |
+| `letter` | | Bonus Letter: one letter of a word, by its place in it, worth the word's `each` | `word` (Word: a Bonus Word's `id`), `index` (Letter: 1 to 16, its place in the word; 1), `skill` |
+
+**A box** opens by what its `open` says: a shot that reaches it, the
+player's head bumping it from below, the player landing on it on the
+pogo stick, or a bomb's blast with it in reach; `any` takes all four.
+Hit another way, it only knocks, with the bump sound, and stops a shot
+as a wall does. With `hits` more than 1, each hit but the last shakes it
+with a sound of its own; a bomb's blast is worth its `damage` of them.
+The last opens it: with `after=breaks` it flies apart in four pieces and
+the tile is empty, so the player landing on it on the pogo stick falls
+on through, and one under the player's head lets them rise on; with
+`after=stays`, an empty crate is left, solid for good, and the pickup
+hops from its top.
+
+What it holds is a pickup with every property of its own, by the
+pickup's own names, so a box holding points has a `value`, one holding a
+key gem a `color`, one holding a weapon its `weapon` and `amount`. It
+waits in the box, unseen and not to be taken, and once the box opens it
+hops up two thirds of a tile from where the box was and falls, the
+same way every time: onto the floor, onto a platform or a conveyor,
+which carries it, or onto the empty crate. It can be taken from the
+moment it's out, so one that falls on the player who opened the box
+from below is theirs at once. A goal item in a box counts among the
+level's goal items, and a key gem among its keys. A box holding nothing
+is still a wall to open for its target or its Collection.
+
+**A device** takes shots as an enemy does, and a shot that hits it
+stops there; one harmed by a bomb alone stops shots unharmed, with the
+bump sound. Each hit but the last flashes it with a sound; the last
+makes a spark, a sound of its own and its points rising. Once destroyed
+it harms nothing and stops nothing, and stays as a dark, smoking wreck.
+With `boss=on` its hits left show as the health bar across the top, as a
+boss enemy's do, while it's in view; with `touch=harms` it's a danger to
+walk into while it works, so it can guard the way it opens.
+
+**A word** is spelt by its letters, each drawn as a gold plate with its
+letter on it. Taken in its order, first to last, the last gives the
+word's `bonus` at once, with an extra life if `life=on`, a sound and the
+word rising, and works its target; each letter gives `each` points
+whatever its order. One taken while a letter before it is still there
+breaks the word: the letters left give their points, but the word gives
+nothing more. While a level with a word is played, a strip along the
+bottom of the screen spells it, each letter dim till it's taken, bright
+once taken, red once the word is broken and green once it's spelt; the
+status window has a Letters line for each, `_` for those not taken
+([front-end.md](front-end.md#playing)). A letter the difficulty leaves
+out isn't needed, so a word is spelt by the letters there are. Letters
+of one place in the word, two of them, are both needed, in either
+order. A level saved part way keeps the letters taken, and whether the
+word is broken.
+
+**Collections** count more than items: an enemy that names a `set` is
+counted once beaten (stunned, or fallen out of the level before it is),
+a box once opened, and a device once destroyed, all with the items of
+that set; Shows Count shows each, as it does an item taken. That needs
+no `objects`: any game's enemies can be in one. A guard and a shooter
+are never beaten, so one in a collection keeps it from ever being done,
+and Check says so.
+
+In a game of two, the boxes, devices and words are the level's, so one
+player's head opens a box for both, and either takes a letter.
+
 ### Enemies
 
 All but the shooter are fatal to touch while they aren't stunned, and
@@ -283,11 +360,11 @@ stick, it kills as ever. The guard and the shooter never take it.
 
 | Type | What | Properties |
 |---|---|---|
-| `walker` | Walks to and fro at 8 units a tick, turning at walls and at edges | `dir`, `shots`, `points` (100), `stomp`, `target`, `boss`, `skill` |
-| `hopper` | Every half to over a second hops towards the player, a random height | `dir`, `shots`, `points` (200), `stomp`, `target`, `boss`, `skill` |
-| `flyer` | Flies to and fro at 10 units a tick, turning at walls, in waves 12 pixels up and down each second and a half; its middle height drifts towards a player within 10 tiles across | `dir`, `shots`, `points` (200), `stomp`, `target`, `boss`, `skill` |
-| `charger` | Walks; a player ahead of it within 8 tiles, at its height, it charges at 4 times the speed for 2 seconds or to a wall | `dir`, `shots` (2), `points` (500), `stomp`, `target`, `boss`, `skill` |
-| `dropper` | Hangs from the top of its tile, harmless; a player below it, within 2 tiles across and 10 down, it drops, waits a second where it lands (on a platform, riding it or falling off it) and climbs back a pixel a tick | `shots`, `points` (200), `stomp`, `target`, `boss`, `skill` |
+| `walker` | Walks to and fro at 8 units a tick, turning at walls and at edges | `dir`, `shots`, `points` (100), `stomp`, `target`, `boss`, `set`, `skill` |
+| `hopper` | Every half to over a second hops towards the player, a random height | `dir`, `shots`, `points` (200), `stomp`, `target`, `boss`, `set`, `skill` |
+| `flyer` | Flies to and fro at 10 units a tick, turning at walls, in waves 12 pixels up and down each second and a half; its middle height drifts towards a player within 10 tiles across | `dir`, `shots`, `points` (200), `stomp`, `target`, `boss`, `set`, `skill` |
+| `charger` | Walks; a player ahead of it within 8 tiles, at its height, it charges at 4 times the speed for 2 seconds or to a wall | `dir`, `shots` (2), `points` (500), `stomp`, `target`, `boss`, `set`, `skill` |
+| `dropper` | Hangs from the top of its tile, harmless; a player below it, within 2 tiles across and 10 down, it drops, waits a second where it lands (on a platform, riding it or falling off it) and climbs back a pixel a tick | `shots`, `points` (200), `stomp`, `target`, `boss`, `set`, `skill` |
 | `guard` | Walks to and fro; a shot only stops it for 40 ticks | `dir`, `skill` |
 | `shooter` | Fixed, and can't be harmed; fires a dart each `interval` ticks (120) | `dir`: left, right, up or down; `interval`; `skill` |
 
@@ -386,9 +463,9 @@ reaches its own.
 | `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key; with `item` set, it takes that card and no gem | `id`, `color` (none), `item` (Needs Card; unset) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
 | `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only: the editor offers it only in a level, and Check names one set on a map) |
-| `counter` | | A collection, unseen in play: once the last of the items whose `set` is its `id` is taken, it works its target, once, shows its message and sounds as a secret area found does ([below](#secrets-made-of-parts)) | `id`, `target`, `text` (Message: none unless set, up to 4096 characters), `count` (Shows Count: off or on; each item taken shows how many are, as "2/5", rising above its points), `secret` (A Secret: off or on; counted with the level's secret areas) |
+| `counter` | | A collection, unseen in play: once the last of the items whose `set` is its `id` is taken (and the enemies, boxes and devices of it beaten, opened and destroyed, [above](#boxes-devices-and-letters)), it works its target, once, shows its message and sounds as a secret area found does ([below](#secrets-made-of-parts)) | `id`, `target`, `text` (Message: none unless set, up to 4096 characters), `count` (Shows Count: off or on; each item taken shows how many are, as "2/5", rising above its points), `secret` (A Secret: off or on; counted with the level's secret areas) |
 
-A switch's, plate's, holder's, collection's or enemy's target can be a
+A switch's, plate's, holder's, collection's, enemy's, box's, device's or word's target can be a
 bridge, a door, a platform (stopped and started), a zapper, a light or
 the level's darkness (each turned off and on, [below](#effects)), or a
 hidden exit (shown). A door or a holder takes one
@@ -685,6 +762,21 @@ around, and what would keep it from being finished. In a level:
   switch worked by a shot alone in a game that doesn't start with
   shooting and where no power-up gives it; and a power-up of one the game
   starts with, which the player always has, so it's never in its level;
+- boxes, devices and words ([above](#boxes-devices-and-letters)): one
+  in a game whose `objects` hasn't it, which isn't in the level; a box's
+  pickup property a value it can't have, said as that pickup's ("The
+  Item Box at 7,11's Points can't have Points \"300\""); a box holding
+  nothing that works no target and is in no Collection; a box or a
+  device opened or harmed only by a shot or the pogo stick in a game
+  that neither starts with it nor gives it, or only by a bomb in one
+  with no bomb item; a box holding a power-up of an ability the game
+  starts with; a word with no letters, or longer than 16, or no Name; a
+  letter of the word that no Bonus Letter is, or that two are, which
+  are then both needed; letters of one word at different Skills; a
+  letter with no Word, one whose Word isn't a Bonus Word, and one past
+  its word's end, which aren't in the level; an enemy, box or device
+  whose Collection isn't one, and a guard or shooter in one, never
+  beaten;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
   To when that's a map; else any map the level is played from: one with
   an entrance or a wanderer that plays it, or that plays a level whose
@@ -824,6 +916,18 @@ and chosen by `World::nextItem` (`player.cpp`); a bomb is
 `ActorType::kBomb`, its fuse `World::tickBomb` and its blast
 `World::blowUp`, which leaves a `kBlast` to be drawn (`actors.cpp`); a
 card is spent by `World::spendCard`, from `touch`. `objectOffered` says which objects a game's editor offers.
+A box is `ActorType::kBox`, its pickup the actor after it, waiting as
+`ItemState::kItemInBox`; a shut box is a wall by `World::placeBlocks`,
+asked by `tileAt`, hit by `World::hitBox` (a shot, a blast) and
+`bumpBox` (the head, the pogo stick), opened by `openBox`
+(`src/engines/platformer/game/boxes.cpp`); `boxContents`
+(`objects.cpp`) is the pickup it holds, as an object. A device is
+`kDevice`, hit by `World::hitDevice`. A word is `kWord`, its letters
+items of `ItemKind::kLetter`, taken by `World::takeLetter`, and what's
+taken `World::lettersTaken`, which `drawWordStrip`
+(`src/engines/platformer/render/view.cpp`) shows. An enemy's
+Collection is its `Actor::text`, a box's and a device's too; `inSet`
+asks whether one still counts, and `countSet` counts it.
 
 ## Sources and checks
 
@@ -910,7 +1014,47 @@ card is spent by `World::spendCard`, from `touch`. `objectOffered` says which ob
   hear. Shared between two, each with their own chosen, as weapons are.
   Looks by use, the engine's frames, as weapons have, so the items need
   no names in sprites.ini.
-- **How it was checked:** `platformer.unit.abilities` checks the names
+  Item boxes, machines to destroy and letters that spell a word are
+  ideas of the genre's other games too; none is any game's, and the
+  names, numbers and rules here were decided for this engine. Each is
+  off unless game.ini's `objects` names it, so the editor's list and
+  every game made before stay as they were. A box's pickup is the
+  pickup objects the engine has, with their own properties, rather
+  than a list of its own, so anything a level can lie about a box can
+  hold, and Check says the same of it; made at the level's start, so a
+  level's state and the goal and key counts have it from the first
+  tick. A box is a tile of wall while shut rather than a platform, so
+  the player's physics needs nothing new; the ways to open it are the
+  player's ways to hit what's above, below and ahead, with a bomb's
+  blast, each chosen by the box, so a level can ask for a pogo stick or
+  a bomb. The pickup hops by a fixed speed and falls as a pickup does,
+  so it's the same in a demo every time. A device is a thing to shoot
+  as an enemy is, and counts as one; harmless to touch by default, as
+  a machine a level asks the player to destroy needn't be another
+  danger. A word's letters must be taken in order, the first to the
+  last, so a level can be laid out to read; taken out of order they
+  still score, as an item does, so no letter is a trap. The bonus is
+  given at once, not in the level's tally, as a word is spelt in play.
+  Collections counting enemies, boxes and devices let one object stand
+  for "beat them all", rather than a property of each; an enemy's
+  Collection is any game's, as an enemy's target is.
+- **How it was checked:** `platformer.unit.objectives` checks game.ini's
+  `objects` read and written; a box a wall, opened by the head, a shot,
+  the pogo stick and a bomb's blast, knocking at another way, of three
+  hits, breaking and staying; its pickup hopping out, landing on the
+  floor or the crate the same each time, taken, with its own `value`,
+  `amount` and `color`; a level saved mid-hop and mid-hits played on the
+  same, the box gone once loaded; a device's hits, points, sounds and
+  target, one only a bomb harms, and one that harms; a collection of an
+  enemy, a box and a device, and of an enemy fallen out; a word spelt in
+  order (its bonus, life, target and sound), out of order (points
+  alone), saved part way, and letters past its end or of no word; boxes
+  and letters the difficulty leaves out; two players; a game without
+  them placing none, and a game with them playing a level without them
+  as one without; the art, the word strip and the world drawn; Check's
+  problems, and none for a level using them well; and the editor's
+  Objects page and a box's pickup changed.
+  `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with
   and without, a power-up taken (its message, the tally's items) and one

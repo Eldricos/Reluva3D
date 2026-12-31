@@ -215,6 +215,26 @@ item 18 11 item=bomb amount=3
 door 30 9 1 3 item=pass color=blue
 ```
 
+A game whose game.ini's `objects` has them
+([objects.md](../systems/objects.md#boxes-devices-and-letters)) has item
+boxes, devices and bonus words with their letters. A box's line has its
+own properties, then its pickup's, by the pickup's own names; a device
+is an area; a letter names its word by the word's `id`. An enemy, a box
+and a device can name a collection with `set`, as an item can, in any
+game.
+
+```ini
+box 12 8 holds=points value=1000 open=head hits=2 target=door1
+box 16 11 holds=weapon weapon=scatter amount=8 after=stays
+device 24 9 3 2 hits=8 by=either touch=harms target=exit2 set=machines
+word 1 1 id=word1 word=SKY bonus=10000 each=200 life=on
+letter 30 6 word=word1 index=1
+walker 40 11 set=machines
+```
+
+In a game without them, a box, a device, a word and a letter are read
+and kept, but not in the level when it's played, and Check names them.
+
 ### Other sections
 
 A section other than these four is kept, unused, and the editor writes
@@ -252,4 +272,6 @@ backdrop and `next`, and the game as a whole, would get wrong
   brightness at known distances from lights and where they meet; and
   draws a dark level the same as a lit one with Effects off, with its
   world unchanged by the drawing;
-  the sample's levels are written, read and checked by the engine test.
+  the sample's levels are written, read and checked by the engine test;
+  `platformer.unit.objectives` plays boxes, devices and words from such
+  lines, and checks what Check says of them.

@@ -589,8 +589,13 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
             return boostFrame(a.value);
         case ItemKind::kCarried:
             return itemFrame(ItemUse::kBomb);
+        case ItemKind::kLetter:
+            return "item.letter";
         }
         return {};
+    case ActorType::kBox:
+        // Opened and gone, its pieces are drawn over the tiles.
+        return a.on ? "box" : a.value == 1 ? "box.empty" : "";
     case ActorType::kBomb:
         // Its spark blinks quicker in its last second.
         return a.timer > kTicksPerSecond ? two({"bomb0", "bomb1"}, 15) : two({"bomb0", "bomb1"}, 4);
@@ -791,6 +796,60 @@ void drawBlast(Surface &s, const Actor &a, int camX, int camY) {
     }
 }
 
+// A device drawn to fill its area: a panel of lights blinking while it works, dark and smoking once destroyed, white
+// a moment when hit.
+void drawDevice(Surface &s, const Actor &a, int camX, int camY, uint64_t ticks) {
+    const Box box = a.box();
+    const int x = pixels(box.left) - camX;
+    const int y = pixels(box.top) - camY;
+    const int w = pixels(box.right) - pixels(box.left);
+    const int h = pixels(box.bottom) - pixels(box.top);
+    if (!a.on) {
+        canvas::fill(s, x, y + h / 3, w, h - h / 3, {40, 40, 40});
+        canvas::frame(s, x, y + h / 3, w, h - h / 3, {85, 85, 85});
+        canvas::line(s, x + 2, y + h / 3 + 2, x + w / 2, y + h - 3, {0, 0, 0});
+        canvas::line(s, x + w - 3, y + h / 3 + 3, x + w / 2 + 2, y + h - 2, {0, 0, 0});
+        // A wisp of smoke rising from its middle, and starting again.
+        const int rise = int(ticks / 4 % uint64_t(std::max(4, h / 2)));
+        canvas::fill(s, x + w / 2 - 1 + int(ticks / 16 % 3) - 1, y + h / 3 - rise, 3, 2, {170, 170, 170});
+        return;
+    }
+    canvas::fill(s, x, y, w, h, {85, 85, 85});
+    canvas::frame(s, x, y, w, h, {0, 0, 0});
+    canvas::frame(s, x + 1, y + 1, w - 2, h - 2, {170, 170, 170});
+    canvas::fill(s, x + 3, y + 3, w - 6, std::max(2, h / 3), {0, 0, 170});
+    // A row of lights each 4 pixels, lit in a run that moves along.
+    for (int lx = x + 4, i = 0; lx + 2 <= x + w - 4; lx += 4, ++i) {
+        const bool lit = (uint64_t(i) + ticks / 10) % 3 == 0;
+        canvas::fill(s, lx, y + 4, 2, 2, lit ? Color{255, 255, 85} : Color{170, 85, 0});
+    }
+    // A vent across its lower part.
+    for (int vy = y + h / 2 + 2; vy < y + h - 3; vy += 3)
+        canvas::fill(s, x + 4, vy, w - 8, 1, {0, 0, 0});
+    if (a.timer > 0)
+        canvas::shade(s, x, y, w, h, {255, 255, 255}, 160);
+}
+
+// An opened box breaking apart: its four quarters thrown out and falling, gone by the end of kBoxBreakTicks.
+void drawBoxPieces(Surface &s, const Art &art, const Actor &a, int camX, int camY) {
+    const image::Image *image = nullptr;
+    const SpriteFrame *f = art.frame("box", &image);
+    if (!f)
+        return;
+    const int t = kBoxBreakTicks - a.timer;
+    const int left = pixels(a.x) - camX - f->handleX;
+    const int top = pixels(a.y) - camY - f->handleY;
+    const int halfW = f->w / 2;
+    const int halfH = f->h / 2;
+    for (int q = 0; q < 4; ++q) {
+        const int side = q % 2 ? 1 : -1;
+        const int dx = side * t * (q / 2 ? 1 : 2) / 2;
+        const int dy = t * t / 12 - t * (q / 2 ? 1 : 2) / 2;
+        canvas::picture(s, *image, f->x + (q % 2) * halfW, f->y + (q / 2) * halfH, halfW, halfH,
+                        left + (q % 2) * halfW + dx, top + (q / 2) * halfH + dy);
+    }
+}
+
 // A key colour's symbol centred on (cx, cy), with a black edge, over a game's own art, which may tell its colours
 // apart by nothing else; `hollow` (an empty holder's) its outline alone, as the engine's own empty holders have it.
 void drawKeySymbol(Surface &s, int colour, int cx, int cy, bool hollow) {
@@ -830,6 +889,9 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
     if (a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kCarried && a.value >= 0 &&
         size_t(a.value) < project.items.size())
         own = itemFrame(project.items[size_t(a.value)].use);
+    // In a shut box, it isn't seen.
+    if (a.type == ActorType::kItem && a.state == kItemInBox)
+        return;
     std::string_view name = a.type == ActorType::kEnemy || !own.empty() ? std::string_view(own) : actorFrame(a, ticks);
     if (name.empty())
         return;
@@ -846,13 +908,18 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
     if (a.type == ActorType::kShot || a.type == ActorType::kDart || a.type == ActorType::kZap)
         y -= a.height / 2;
     const bool flip = a.type == ActorType::kShooter ? a.dx < 0 : a.dir < 0;
-    const int left = pixels(a.x) - camX - (flip ? f->w - f->handleX : f->handleX) * scale;
+    // A box just hit shakes.
+    const int shake = a.type == ActorType::kBox && a.on && a.timer > 0 ? (a.timer % 4 < 2 ? 1 : -1) : 0;
+    const int left = pixels(a.x) - camX - (flip ? f->w - f->handleX : f->handleX) * scale + shake;
     const int top = pixels(y) - camY - f->handleY * scale;
     canvas::picture(s, *image, f->x, f->y, f->w, f->h, left, top, flip, scale);
     if (a.state == kStunned &&
         (a.type == ActorType::kWalker || a.type == ActorType::kHopper || a.type == ActorType::kFlyer ||
          a.type == ActorType::kCharger || a.type == ActorType::kDropper || a.type == ActorType::kEnemy))
         drawSprite(s, art, kStarFrames[ticks / 6 % 3], pixels(a.x) - camX, pixels(a.y - a.height) - camY - 1);
+    // A letter's own, on whatever its frame is.
+    if (a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kLetter && !a.text.empty())
+        canvas::text(s, left + (f->w - canvas::textWidth(a.text)) / 2, top + (f->h - 7) / 2, a.text, {0, 0, 0});
     // The engine's own gems and holders have their symbols drawn in.
     const bool key = a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kKey;
     if (keySymbols && (key || holder) && art.ownFrame(name))
@@ -980,6 +1047,12 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
     for (const Actor &a : actors)
         if (a.alive && drawnBehind(a.type) && inView(a))
             drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
+    for (const Actor &a : actors)
+        if (a.alive && a.type == ActorType::kDevice) {
+            const Box box = a.box();
+            if (near(pixels(box.left), pixels(box.top), pixels(box.right), pixels(box.bottom), 8))
+                drawDevice(s, a, camera.x, camera.y, ticks);
+        }
     // A beam's zigzag goes a few pixels past its box.
     for (const Actor &a : actors)
         if (a.alive && a.type == ActorType::kZapper && world.zapperLit(a)) {
@@ -1026,6 +1099,8 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
             drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
         if (a.type == ActorType::kBlast)
             drawBlast(s, a, camera.x, camera.y);
+        if (a.type == ActorType::kBox && !a.on && a.value == 0 && a.timer > 0 && inView(a))
+            drawBoxPieces(s, art, a, camera.x, camera.y);
         if (a.type == ActorType::kPiece && a.value > 0 && a.value < tiles.count() && inView(a)) {
             const int across = std::max(1, tiles.image.w / kTileSize);
             const int half = kTileSize / 2;
@@ -1083,6 +1158,30 @@ void drawBossBar(Surface &s, const World &world, const Camera &camera) {
     canvas::fill(s, x, 4, kW, 5, {85, 0, 0});
     canvas::fill(s, x, 4, kW * std::clamp(boss->health, 0, boss->maxHealth) / std::max(1, boss->maxHealth), 5,
                  {255, 85, 85});
+}
+
+void drawWordStrip(Surface &s, const World &world) {
+    // Each word along the bottom, the next above it: its letters taken lit, the rest dim; out of order red, spelt green.
+    int y = s.h - 13;
+    for (const Actor &word : world.actors()) {
+        if (!word.alive || word.type != ActorType::kWord || word.text.empty())
+            continue;
+        constexpr int kCell = 9;
+        const int w = int(word.text.size()) * kCell + 5;
+        const int x = (s.w - w) / 2;
+        canvas::fill(s, x, y, w, 12, {0, 0, 0});
+        canvas::frame(s, x, y, w, 12, {170, 170, 170});
+        const std::vector<bool> taken = world.lettersTaken(word);
+        for (size_t i = 0; i < word.text.size(); ++i) {
+            const Color c = !taken[i]         ? Color{85, 85, 85}
+                            : word.state != 0 ? Color{255, 85, 85}
+                            : !word.on        ? Color{85, 255, 85}
+                                              : Color{255, 255, 85};
+            const std::string letter(1, word.text[i]);
+            canvas::text(s, x + 3 + int(i) * kCell + (kCell - canvas::textWidth(letter)) / 2, y + 3, letter, c);
+        }
+        y -= 13;
+    }
 }
 
 namespace {
@@ -1225,9 +1324,10 @@ void drawCollisionBoxes(Surface &s, const World &world, const Camera &camera) {
     };
     for (const Actor &a : world.actors()) {
         if (!a.alive || a.type == ActorType::kPopup || a.type == ActorType::kPiece || a.type == ActorType::kZap ||
-            a.type == ActorType::kBlast)
+            a.type == ActorType::kBlast || (a.type == ActorType::kItem && a.state == kItemInBox))
             continue;
-        const bool harms = isEnemyType(a.type) || a.type == ActorType::kDart;
+        const bool harms =
+            isEnemyType(a.type) || a.type == ActorType::kDart || (a.type == ActorType::kDevice && a.on && a.value == 1);
         outline(a.box(), harms ? Color{255, 85, 85} : Color{255, 255, 85});
         if (a.type == ActorType::kZapper && world.zapperLit(a))
             outline(World::beamBox(a), {255, 85, 85});

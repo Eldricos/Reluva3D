@@ -245,6 +245,33 @@ std::string boostNames(int boosts) {
     return out;
 }
 
+const char *const kExtraObjectNames[kExtraObjects] = {"box", "device", "letter"};
+
+bool parseExtraObjects(std::string_view names, int &out) {
+    out = 0;
+    std::string list(names);
+    std::replace(list.begin(), list.end(), ',', ' ');
+    for (const std::string &name : text::split(list, ' ')) {
+        if (name.empty())
+            continue;
+        const auto at = std::find(std::begin(kExtraObjectNames), std::end(kExtraObjectNames), name);
+        if (at == std::end(kExtraObjectNames)) {
+            out = 0;
+            return false;
+        }
+        out |= 1 << int(at - std::begin(kExtraObjectNames));
+    }
+    return true;
+}
+
+std::string extraObjectNames(int objects) {
+    std::string out;
+    for (int i = 0; i < kExtraObjects; ++i)
+        if (objects & (1 << i))
+            out += (out.empty() ? "" : ",") + std::string(kExtraObjectNames[i]);
+    return out;
+}
+
 int abilityBit(std::string_view name) {
     for (int i = 0; i < kAbilities; ++i)
         if (name == kAbilityNames[i])
@@ -1455,6 +1482,8 @@ Error parseProject(std::string_view text, Project &out) {
                     good = parseNumber(value, p.hazardDamage, 1, 99);
                 else if (key == "boosts")
                     good = parseBoosts(value, p.boosts);
+                else if (key == "objects")
+                    good = parseExtraObjects(value, p.objects);
                 else if (key != "engine")
                     p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
@@ -1525,6 +1554,8 @@ std::string writeProject(const Project &p) {
         out += text::format("hazard_damage=%d\n", p.hazardDamage);
     if (p.boosts != 0)
         out += "boosts=" + boostNames(p.boosts) + "\n";
+    if (p.objects != 0)
+        out += "objects=" + extraObjectNames(p.objects) + "\n";
     out += p.unused.keysOf("game");
     std::string player;
     for (const TuningKey &t : kTuningKeys)

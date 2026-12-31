@@ -31,6 +31,7 @@ them:
 | `die` | Losing a life |
 | `hurt`, `health`, `weapon`, `boost`, `boost-end` | In a game with them ([objects.md](objects.md#health-weapons-and-boosts)): a hit that leaves health, health or a Health Up taken, a weapon taken or switched to, a boost taken, and its end |
 | `item`, `bomb`, `blast` | In a game with items ([objects.md](objects.md#items-to-carry)): an item picked up or chosen with Next Item, a bomb put down or thrown, and its blast; a bomb's fuse ticks with `tick`, as a timed switch's time does, and a blast breaking tiles and stunning enemies makes `break` and `stun` once each |
+| `box-hit`, `box-open`, `device-hit`, `device-down`, `letter`, `word` | In a game with them ([objects.md](objects.md#boxes-devices-and-letters)): an item box hit short of opening, and opened; a device hit, and destroyed; a bonus letter taken, and its word spelt in order. A box hit the wrong way makes `bump` |
 | `menu-move`, `menu-pick` | The menus |
 
 What's in the file is read by what it holds, whatever its extension:
@@ -94,10 +95,15 @@ with `audio::loadInstruments` and gives it to the game and the editor.
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own design. `item`,
-  `bomb` and `blast` were added after the others, so the engine's sound
-  names before them are where they were.
+  `bomb` and `blast` were added after the others, and the boxes',
+  devices' and letters' after them, so the engine's sound names before
+  them are where they were.
 - **How it was checked:** `platformer.unit.items` hears a bomb's `bomb`,
-  and its blast's `blast`, `break` and `stun` once each; `platformer.unit.formats` checks the sample's
+  and its blast's `blast`, `break` and `stun` once each;
+  `platformer.unit.objectives` hears `box-open` once for a box opened,
+  `bump` for one hit the wrong way, `device-hit` for each hit and
+  `device-down` once for a device destroyed, and `word` once for a word
+  spelt; `platformer.unit.formats` checks the sample's
   tunes are MIDI files Reluva reads, that a tune plays on the
   instruments given, and without any on the FM synthesiser, and that the
   volumes are the mixer's for effects and music, set to full again by the

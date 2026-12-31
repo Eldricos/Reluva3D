@@ -15,7 +15,6 @@ constexpr int kMaxFall = 72;
 constexpr int kStep = 6 * kUnit;
 constexpr int kDartSpeed = 48;
 constexpr int kDartTicks = 600;
-constexpr int kZapTicks = 10;
 constexpr int kPopupTicks = 40;
 // How much a fall faster than water lets slows each tick in it, as the player's does.
 constexpr int kWaterDrag = 6;
@@ -93,6 +92,8 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.maxHealth = a.health;
         a.points = std::max(0, objectNumber(o, "points"));
         a.boss = type != ActorType::kGuard && objectProp(o, "boss") == "on";
+        // A guard is never beaten, so it's in no collection: Check names one set so.
+        a.text = type != ActorType::kGuard ? o.prop("set") : std::string();
     };
     const std::string &type = o.type;
     if (type == "points") {
@@ -142,6 +143,42 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
             return;
         item(ItemKind::kCarried, kind, 7, 13);
         a.speed = std::max(1, objectNumber(o, "amount", _project->items[size_t(kind)].amount));
+    } else if (type == "letter") {
+        // One of no word, or past its word's end, isn't there: Check names it.
+        const LevelObject *word = objectOffered(type, *_project) ? letterWord(_level, o) : nullptr;
+        const char letter = letterOf(_level, o);
+        if (!word || letter == 0)
+            return;
+        item(ItemKind::kLetter, objectNumber(o, "index", 1) - 1, 6, 12);
+        a.target = word->prop("id");
+        a.text = std::string(1, letter);
+        a.points = std::max(0, objectNumber(*word, "each"));
+    } else if (type == "box") {
+        if (!objectOffered(type, *_project))
+            return;
+        a.type = ActorType::kBox;
+        const std::string open = objectProp(o, "open");
+        a.kind = open == "shot"   ? kBoxByShot
+                 : open == "head" ? kBoxByHead
+                 : open == "pogo" ? kBoxByPogo
+                 : open == "bomb" ? kBoxByBomb
+                                  : kBoxByShot | kBoxByHead | kBoxByPogo | kBoxByBomb;
+        a.health = std::max(1, objectNumber(o, "hits", 1));
+        a.maxHealth = a.health;
+        a.value = objectProp(o, "after") == "stays" ? 1 : 0;
+        a.text = o.prop("set");
+        _actors.push_back(std::move(a));
+        // Its pickup straight after it, unseen till it's opened, so that it's counted with the level's items and
+        // kept in a saved level as they are.
+        const LevelObject inner = boxContents(o);
+        const size_t at = _actors.size();
+        if (boxCanHold(inner.type))
+            spawn(inner, index, done);
+        if (_actors.size() > at) {
+            _actors.back().state = kItemInBox;
+            _actors[at - 1].dx = 1;
+        }
+        return;
     } else if (type == "walker") {
         enemy(ActorType::kWalker, 6, 14);
     } else if (type == "hopper") {
@@ -306,6 +343,26 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "darkness") {
         a.type = ActorType::kDarkness;
         a.on = objectProp(o, "on") != "off";
+    } else if (type == "device") {
+        if (!objectOffered(type, *_project))
+            return;
+        area(ActorType::kDevice);
+        const std::string by = objectProp(o, "by");
+        a.kind = by == "shot" ? kDeviceByShot : by == "bomb" ? kDeviceByBomb : kDeviceByShot | kDeviceByBomb;
+        a.health = std::max(1, objectNumber(o, "hits", 5));
+        a.maxHealth = a.health;
+        a.value = objectProp(o, "touch") == "harms" ? 1 : 0;
+        a.points = std::max(0, objectNumber(o, "points", 500));
+        a.boss = objectProp(o, "boss") == "on";
+        a.text = o.prop("set");
+    } else if (type == "word") {
+        // Its letters are counted once they're all placed: World's constructor.
+        if (!objectOffered(type, *_project))
+            return;
+        a.type = ActorType::kWord;
+        a.text = wordLetters(o);
+        a.value = std::max(0, objectNumber(o, "bonus", 10000));
+        a.kind = objectProp(o, "life") == "on" ? 1 : 0;
     } else if (type == "counter") {
         // Its items are counted once they're all placed: World's constructor.
         a.type = ActorType::kCounter;
@@ -590,6 +647,16 @@ void World::tickActor(size_t index) {
     case ActorType::kBlast:
         if (--a.timer <= 0)
             a.alive = false;
+        break;
+    case ActorType::kItem:
+        // Out of a box, it falls; the rest stay where they are.
+        if (a.state == kItemFalling)
+            fall(a);
+        break;
+    case ActorType::kBox:
+    case ActorType::kDevice:
+        if (a.timer > 0)
+            --a.timer;
         break;
     default:
         if (isEnemyType(a.type)) {
@@ -1173,6 +1240,9 @@ void World::tickShot(Actor &a) {
     // In steps under half a tile, so as not to pass through a wall or an enemy.
     const int steps = std::max(1, (std::abs(a.vx) + std::abs(a.vy) + 63) / 64);
     const uint8_t face = a.vx > 0 ? side::kLeft : a.vx < 0 ? side::kRight : a.vy > 0 ? side::kTop : side::kBottom;
+    const Weapon *w = a.type == ActorType::kShot && a.kind >= 0 && a.kind < int(_project->weapons.size())
+                          ? &_project->weapons[size_t(a.kind)]
+                          : nullptr;
     for (int i = 0; i < steps; ++i) {
         a.x += a.vx / steps;
         a.y += a.vy / steps;
@@ -1188,13 +1258,18 @@ void World::tickShot(Actor &a) {
         }
         const bool wall = hit;
         if (!hit && a.type == ActorType::kShot) {
-            const Weapon *w =
-                a.kind >= 0 && a.kind < int(_project->weapons.size()) ? &_project->weapons[size_t(a.kind)] : nullptr;
             for (Actor &e : _actors) {
                 if (!e.alive || !e.box().overlaps(a.box()))
                     continue;
                 if (e.type == ActorType::kSwitch && (e.kind & kByShot)) {
                     workSwitch(e);
+                    hit = true;
+                } else if (e.type == ActorType::kDevice && e.on) {
+                    // One that shots can't harm stops them all the same, as a wall.
+                    if (e.kind & kDeviceByShot)
+                        hitDevice(e, w ? w->damage : 1);
+                    else
+                        sound(Sfx::kBump);
                     hit = true;
                 } else if (isEnemyType(e.type)) {
                     // What a boss carries is in front of it: a shot there hits that.
@@ -1221,6 +1296,9 @@ void World::tickShot(Actor &a) {
             a.alive = false;
         if (wall && a.type == ActorType::kShot && info.kind == TileKind::kBreakable)
             breakTile(tx, ty);
+        if (wall && a.type == ActorType::kShot && !_blocks.empty())
+            if (Actor *box = boxAt(tx, ty))
+                hitBox(*box, kBoxByShot, w ? w->damage : 1);
         if (hit) {
             hitShot(a);
             return;
@@ -1276,6 +1354,10 @@ void World::blowUp(Actor &a) {
             hitEnemy(e, &blast, type.damage);
         else if (e.type == ActorType::kSwitch && (e.kind & kByShot))
             workSwitch(e);
+        else if (e.type == ActorType::kBox)
+            hitBox(e, kBoxByBomb, type.damage);
+        else if (e.type == ActorType::kDevice && e.on && (e.kind & kDeviceByBomb))
+            hitDevice(e, type.damage);
     }
     // What it takes from a player is as from anything that moves: not while they're out of its reach.
     const int who = _who;
@@ -1438,6 +1520,8 @@ void World::beaten(const Actor &enemy) {
         std::for_each(_actors.begin(), _actors.end(), fallen);
         std::for_each(_spawned.begin(), _spawned.end(), fallen);
     }
+    if (!enemy.text.empty())
+        countSet(enemy.text, enemy.x, enemy.y - enemy.height);
     if (enemy.target.empty())
         return;
     // Enemies with one target are fought together: it's worked as the last of them is beaten.
@@ -1627,24 +1711,83 @@ void World::collect(Actor &a) {
         sound(Sfx::kItem);
         break;
     }
+    case ItemKind::kLetter:
+        if (a.points > 0)
+            addScore(a.points, a.x, a.y - a.height);
+        sound(Sfx::kLetter);
+        break;
     }
     ++_itemsTaken;
     a.alive = false;
-    if (!a.target.empty())
-        countSet(a);
+    if (ItemKind(a.kind) == ItemKind::kLetter)
+        takeLetter(a);
+    else if (!a.target.empty())
+        countSet(a.target, a.x, a.y - a.height);
 }
 
-void World::countSet(const Actor &item) {
-    Actor *c = findById(item.target);
+void World::takeLetter(const Actor &letter) {
+    Actor *word = findById(letter.target);
+    if (!word || word->type != ActorType::kWord || !word->on)
+        return;
+    const auto ofWord = [&](const Actor &o) {
+        return o.alive && o.type == ActorType::kItem && ItemKind(o.kind) == ItemKind::kLetter &&
+               o.target == letter.target;
+    };
+    // In order, each is the first of those left; one taken before another before it breaks the word for good.
+    if (std::any_of(_actors.begin(), _actors.end(),
+                    [&](const Actor &o) { return ofWord(o) && o.value < letter.value; }))
+        word->state = 1;
+    if (std::any_of(_actors.begin(), _actors.end(), ofWord))
+        return;
+    word->on = false;
+    if (word->state != 0)
+        return;
+    sound(Sfx::kWord);
+    // Above the last letter's own points.
+    popup(word->text, letter.x, letter.y - letter.height - 10 * kUnit);
+    if (word->value > 0)
+        addScore(word->value, letter.x, letter.y - letter.height - 20 * kUnit);
+    if (word->kind & 1)
+        addLife();
+    work(word->target);
+}
+
+std::vector<bool> World::lettersTaken(const Actor &word) const {
+    std::vector<bool> placed(word.text.size(), false);
+    std::vector<bool> left(word.text.size(), false);
+    for (const Actor &a : _actors)
+        if (a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kLetter && a.target == word.id &&
+            a.value >= 0 && size_t(a.value) < placed.size()) {
+            placed[size_t(a.value)] = true;
+            left[size_t(a.value)] = left[size_t(a.value)] || a.alive;
+        }
+    std::vector<bool> taken(placed.size());
+    for (size_t i = 0; i < taken.size(); ++i)
+        taken[i] = placed[i] && !left[i];
+    return taken;
+}
+
+bool World::inSet(const Actor &a, const std::string &set) const {
+    // Those still to take, beat, open or destroy.
+    if (!a.alive)
+        return false;
+    if (a.type == ActorType::kItem)
+        return ItemKind(a.kind) != ItemKind::kLetter && a.target == set;
+    if (isEnemyType(a.type))
+        return a.state != kStunned && a.text == set;
+    if (a.type == ActorType::kBox || a.type == ActorType::kDevice)
+        return a.on && a.text == set;
+    return false;
+}
+
+void World::countSet(const std::string &set, int x, int y) {
+    Actor *c = findById(set);
     if (!c || c->type != ActorType::kCounter || !c->on)
         return;
-    const int left = int(std::count_if(_actors.begin(), _actors.end(), [&](const Actor &o) {
-        return o.alive && o.type == ActorType::kItem && o.target == item.target;
-    }));
+    const int left = int(std::count_if(_actors.begin(), _actors.end(), [&](const Actor &o) { return inSet(o, set); }));
     // Above where a points item's own value rises, so the two don't cover each other.
     if (c->kind & 1)
-        popup(std::to_string(c->value - left) + "/" + std::to_string(c->value), item.x,
-              item.y - item.height - 10 * kUnit);
+        popup(std::to_string(c->value - left) + "/" + std::to_string(c->value), x, y - 10 * kUnit);
     if (left == 0)
         finishSet(*c, false);
 }

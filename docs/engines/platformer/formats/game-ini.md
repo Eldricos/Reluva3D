@@ -51,6 +51,7 @@ a game.ini it writes new has no comment but its own first line.
 | `max_health` | The most Health Ups can raise full health to, 1 to 99 | 10 |
 | `hazard_damage` | The health a hazard tile's or a zapper beam's hit takes, 1 to 99. In the moment out of reach after a hit or a lost life, a hazard tile takes none ([objects.md](../systems/objects.md#health)) | 1 |
 | `boosts` | The boosts the game's levels can have, of `invincible`, `jump`, `speed` and `points` (points scored in play doubled, not the level's end bonus), between commas or spaces ([objects.md](../systems/objects.md#boosts)); empty, the default, for none | None |
+| `objects` | The objects the game's levels can have beyond every game's, of `box` (Item Boxes), `device` (Devices) and `letter` (Bonus Words and their letters), between commas or spaces ([objects.md](../systems/objects.md#boxes-devices-and-letters)); empty, the default, for none. The editor offers each only in a game that has it, and a level of a game without places none | None |
 
 The two are in `[game]`, not `[player]`, as `editor` is: they say what
 the game's tiles do, and `[player]`'s numbers are the player's; the
@@ -63,9 +64,10 @@ starts with; `[player]`'s are the player's numbers. A game whose
 game.ini has no `abilities` starts with all three, so it plays as a game
 made before there were abilities.
 
-`health`, `max_health`, `hazard_damage` and `boosts` are there with
-them, as what the game has; each is written only when it isn't its
-default, so a game without health or boosts has none of them. Check
+`health`, `max_health`, `hazard_damage`, `boosts` and `objects` are
+there with them, as what the game has; each is written only when it
+isn't its default, so a game without health, boosts or those objects
+has none of them. Check
 names `max_health` and `hazard_damage`, and a difficulty's
 `extra_health` other than its default, set in a game without health
 (`health=0`), and `max_health` less than `health`.
@@ -617,7 +619,8 @@ a picture, story or ending that isn't
 an enemy type an `EnemyType` there, its defaults `enemyDefaults`, a
 weapon a `Weapon`, its parts `weaponParts` and Check's problems
 `weaponProblems`, an item an `ItemType`, its parts `itemParts` and
-Check's problems `itemTypeProblems`, the boosts `parseBoosts`, full health `healthAt`, a
+Check's problems `itemTypeProblems`, the boosts `parseBoosts`, the objects `parseExtraObjects`, full health
+`healthAt`, a
 boss's pattern read by `parsePattern`, what it carries by
 `parseAttached`, the type of its phase by `enemyPhase`, and Check's
 problems by `enemyTypeProblems` and `enemyTypesProblems`;
@@ -668,7 +671,14 @@ The launcher's detection and Verify Game Files read it
   editor shows only those and a new use can be added with its own.
   `use` is always written, as an item's use is what it is, so a file
   read by an engine whose default changed still means the same.
-- **How it was checked:** `platformer.unit.bosses` reads and writes
+- **Objects:** item boxes, machines to destroy and letters that spell
+  a word are ideas of the genre's other games; the key and its names
+  are this engine's own. One key of names, as `boosts` is, so that a
+  game that wants none of them, the default, keeps the editor's list of
+  objects as it was, and its game.ini has no word of them.
+- **How it was checked:** `platformer.unit.objectives` writes and reads
+  `objects`, none for a game without, and refuses a name that isn't
+  one; `platformer.unit.bosses` reads and writes
   every boss key, refuses them out of range, reads patterns and carried
   types and names what's wrong with them, and checks what Check says; `platformer.unit.formats` writes it and reads
   it back the same, the difficulties' sections, `[view]` and the bonuses

@@ -209,7 +209,7 @@ struct Reader {
     static bool read(const std::string &text, int64_t &out) { return parseInt(text, out, 0, int64_t(1) << 50); }
     static bool read(const std::string &text, ActorType &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(ActorType::kBlast)))
+        if (!parseInt(text, n, 0, int(ActorType::kWord)))
             return false;
         out = ActorType(n);
         return true;
@@ -531,6 +531,9 @@ bool World::loadState(const std::vector<std::string> &lines) {
                 return false;
             if (a.type == ActorType::kEnemy && a.kind != was.kind)
                 return false;
+            // A box's pickup is the actor after it, as it was placed.
+            if (a.type == ActorType::kBox && a.dx != was.dx)
+                return false;
         } else if (a.object != -1 || !(madeInPlay(a.type) || a.type == ActorType::kEnemy) || a.areaW != 0 ||
                    a.areaH != 0 || (!a.saved.empty() && a.type != ActorType::kShot) ||
                    (a.type == ActorType::kShot && (a.kind < -1 || a.kind >= int(_project->weapons.size()))) ||
@@ -561,6 +564,7 @@ bool World::loadState(const std::vector<std::string> &lines) {
     if (w._exitObject < -1 || w._exitObject >= int(_level.objects.size()) || w._itemsTaken < 0 || w._secretsFound < 0 ||
         w._lost < 0 || w._apart < 0)
         return false;
+    w.placeBlocks();
     // Saved before the game had health, a player in play has it whole.
     for (int i = 0; i < _count && !isMap(); ++i)
         if (Player &p = w._players[size_t(i)]; p.health == 0 && p.state != PlayerState::kDead && !p.out)
