@@ -20,11 +20,13 @@ namespace {
 
 constexpr const char *kProgram = "client.exe";
 constexpr const char *kMiles = "mss32.dll";
-// What MiniGolf.exe starts it with (running.md), the game in the drive's
-// root: the third -rez is the folder, for default.cfg. Not in quotes, as
-// \" would be a quote in the name.
-constexpr const char *kCommandLine = R"(C:\CLIENT.EXE -windowtitle "Mini-Golf Megaworld" -exedir C:\ )"
-                                     R"(-rez C:\Music.rez -rez C:\MiniGolf.rez -rez C:\)";
+// Where the program sees the game. Not a drive's root, which the engine
+// takes for no folder at all: what it wrote is then never read (running.md).
+constexpr const char *kFolder = "MiniGolf";
+constexpr const char *kFolderPath = "C:\\MiniGolf\\";
+// What MiniGolf.exe starts it with (running.md).
+constexpr const char *kCommandLine = R"(C:\MiniGolf\CLIENT.EXE -windowtitle "Mini-Golf Megaworld" -exedir C:\MiniGolf )"
+                                     R"(-rez C:\MiniGolf\Music.rez -rez C:\MiniGolf\MiniGolf.rez -rez C:\MiniGolf)";
 constexpr uint32_t kMemoryMb = 512;
 constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 // The priority the program gives the threads that load its files
@@ -47,7 +49,7 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, std::filesystem::
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     x86::Win32Process &p = *_process;
     p.useHostThreads();
-    p.setProgram(kProgram, "C:\\");
+    p.setProgram(kProgram, kFolderPath);
     p.setCommandLine(kCommandLine);
     p.timeStampFromClock();
     p.screenWidth = 1024;
@@ -63,7 +65,7 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, std::filesystem::
         std::error_code ec;
         std::filesystem::create_directories(saveDir, ec);
     }
-    p.addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
+    p.addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678, kFolder});
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     // Checked with these alone; what it would choose among them all isn't known.
     directX().formats = x86::DirectX::Formats::kPlain;

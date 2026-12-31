@@ -33,9 +33,14 @@ options and then starts `client.exe` with a command line (0x404ef6 on, in
 
 - **The third `-rez` matters.** Without it `default.cfg` isn't found, so
   no key works in play, and the engine's messages show over the picture.
+- **The game can't be in a drive's root.** The engine tells a folder from an
+  archive by a search for its name (0x1d22f29), and Windows finds nothing
+  for `C:\`. With `-rez C:\` the settings are still read, but no other file
+  in the folder is: the hall of fame and the averages start empty each
+  time.
 - **A folder in quotes can't end in a backslash.** C's reading of a command
   line takes `\"` for a quote in the name, so with `-exedir "C:\"` the
-  program doesn't find `de_msg.dll`, and stops. `-exedir C:\` works.
+  program doesn't find `de_msg.dll`, and stops.
 - **The display options can be left out.** The program then takes
   `d3d.ren`, at 640 x 480 in 16 bits.
 
