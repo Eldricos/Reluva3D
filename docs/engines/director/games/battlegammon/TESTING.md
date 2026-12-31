@@ -51,7 +51,7 @@ RELUVA_BATTLEGAMMON=<the game's folder> ctest --test-dir build -L gamedata -R di
 | `opening` | The logos and the opening film played to the menu (`reluva-tool director play`): when each frame comes, and a checksum of all it shows |
 | `menus` | Every button of the menu and the options, the help, the box to open a saved game, one opened, and the way out by the credits (`reluva-tool director run`): the frame after each click, and a checksum of the stage |
 | `boards` | The same for each of the three boards: opened, shown in 2-D and 3-D from both sides, and left |
-| `play` | The same on the castle's board: a piece moved, taken back, put where it can't go, then moved again; the computer's turn, the next throw; the game saved, left and opened |
+| `play` | The same on the castle's board: a piece moved, taken back, put where it can't go, then moved again; the computer's turn, the next throw; the game saved, left and opened. Then the same saved game opened as Continue Game does, and played to its end at 30 frames a second |
 | `gothic` | A whole game on the castle's board in each of its four views, one after the other, against the computer at its first level: pieces dragged, dice and the doubling cube clicked, moves undone, to the victory and the next game. After each move every piece has to be where the rules have it. In the last game the view and the home zone are changed in play |
 | `desert` | The same on the spaceship's board, at the second level |
 | `canyon` | The same on the canyon's, by two people |
@@ -83,8 +83,35 @@ once; there is nothing of the original's to compare them with.
 
 ## A playthrough by hand
 
-To be written with the launcher's checklist ([plan](PLAN.md)). What a
-recording of the original should show is among [its risks](PLAN.md#risks).
+With the game imported, sound on, and the original or a recording of it
+beside it if there is one. It takes three games, about half an hour. No
+person has done it yet; the game counts as *complete* only once one has.
+
+1. *Start*, and let the logos and the film play to the menu. Sound and
+   picture stay together.
+2. *options*: change the opponent, the level, the sound and the effects,
+   each once round. Open *help*, follow a link, and close it. Leave the
+   opponent as the computer.
+3. The castle: play a game to its end with the mouse. In it, undo a move,
+   drop a piece where it can't go, offer a double, and answer the
+   computer's if it offers one. A piece hit dies, comes back on the bar, and can enter from
+   there. A victory has its film, its points, and another game after it.
+4. In that next game open *game setup*, change to 3-D and the home zone
+   to the other side, and play on. Save it from there, and go to the main
+   menu.
+5. The spaceship: a game to its end in 3-D, at the third level.
+6. The canyon: a game to its end between two people.
+7. Leave with Ctrl+F5 while a piece is being moved by the computer, then
+   *Continue Game*: the game saved in step 4 is there.
+8. In play: another window over it and back, Pause/Break with *Manual
+   Pause* on, Alt+Enter, F12, and a controller if there is one. Nothing
+   jumps ahead, and no sound is left playing.
+9. *options*, *exit*, *no*; then *exit*, *yes*: the credits, and the
+   launcher again with the time played.
+
+Write down what was seen, with the system it was on, in the table below.
+What a recording of the original should show is among the plan's
+[risks](PLAN.md#risks).
 
 ## Last checked
 
@@ -96,3 +123,4 @@ recording of the original should show is among [its risks](PLAN.md#risks).
 | 31 December 2026 | English | Linux | The menu, the options and the box to open a saved game used in a window, without sound; the castle's board opened from the saved game, a throw asked for, and back by its film. All 12 views of the boards looked at, drawn without a window |
 | 31 December 2026 | English | Linux | 910 runs of two games compared with the library's, by `reluva-tool director rules`; a turn each played on the castle's board, undone, saved and opened again, looked at in pictures drawn without a window |
 | 31 December 2026 | English | Linux | Whole games played by `reluva-tool` to their victory on each board in each view, by two people and against the computer at its three levels, up to a stake of 64; the deaths, returns and victories of both sides, the credits and the way out looked at in pictures drawn without a window |
+| 31 December 2026 | English | Linux | The launcher's checklist, in a window, without sound: *Continue Game* and *Game Settings*; a piece dragged by keys put on the pointer's actions; the film held still while the window had no focus and while paused, and going on after; full screen, a screenshot, back to the launcher. A game's length by `reluva-tool` at 30, 60 and 144 frames a second within 2% of the one without a limit. A controller only as the unit test makes one up |

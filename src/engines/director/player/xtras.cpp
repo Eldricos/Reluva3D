@@ -99,6 +99,8 @@ std::string Xtras::save(const FileIO &object, const std::string &title, const st
 }
 
 std::string Xtras::open(const FileIO &object) {
+    if (!_answer.empty())
+        return std::exchange(_answer, {});
     std::vector<std::string> names;
     addNames(_saves, object.extension, names);
     addNames(_game, object.extension, names);

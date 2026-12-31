@@ -81,7 +81,8 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    the computer against a player at each level, the victories, another
    game, the credits. Gate: `reluva-tool` plays a game to its end on each
    board, in each view.
-8. **The launcher checklist and a playthrough** (next): every item of the
+8. **The launcher checklist and a playthrough** (done but for the
+   [playthrough](TESTING.md#a-playthrough-by-hand)): every item of the
    [launcher checklist](../../../../launcher-integration.md#checklist);
    the basic engine test playing a small made-up movie; the game-files
    test playing whole games; then a game on each board played by a person

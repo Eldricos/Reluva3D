@@ -9,18 +9,18 @@
 #include "common/settings.h"
 #include "engines/director/battlegammon/corrections.h"
 #include "engines/director/battlegammon/rules.h"
+#include "engines/director/battlegammon/saved_games.h"
 #include "engines/director/detection.h"
 #include "engines/director/player/player.h"
 #include "engines/engine.h"
 
+#include <algorithm>
 #include <random>
 #include <utility>
 
 namespace reluva::director {
 
 namespace {
-
-const char *const kNotChecked = "It hasn't been checked in Battlegammon yet.";
 
 // Battlegammon's Start.dxr does nothing but go to this one.
 const char *const kFirstMovie = "Battlegammon";
@@ -33,6 +33,13 @@ public:
     Error run() override {
         audio::Mixer mixer(_sys.audioRate());
         PlayerSetup setup;
+        if (!_target.resumeSave.empty()) {
+            const std::vector<SavedGameInfo> saves = battlegammon::savedGames(_target.savePath);
+            if (std::none_of(saves.begin(), saves.end(),
+                             [&](const SavedGameInfo &save) { return save.id == _target.resumeSave; }))
+                return Error::fail("The saved game " + _target.resumeSave + " can't be opened.");
+            setup.beginning = battlegammon::continueFrom(_target.resumeSave);
+        }
         setup.settings = _target.settings;
         setup.folder = _target.path;
         setup.saves = _target.savePath;
@@ -126,10 +133,18 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.actionBindings = true;
         caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.resumeRestriction = "Battlegammon opens its saved games from its own options.";
-        caps.pauseRestriction = kNotChecked;
-        caps.fpsRestriction = kNotChecked;
+        caps.resume = true;
+        // The score, the films and the scripts' waits go by the clock, which the pause stops, and the sound with it.
+        caps.manualPause = true;
+        // The score's fastest frames are 30 a second, and what scripts move keeps its speed at any rate.
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 240;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == kBattlegammonId && !target.savePath.empty() ? battlegammon::savedGames(target.savePath)
+                                                                            : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

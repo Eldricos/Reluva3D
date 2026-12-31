@@ -34,6 +34,13 @@ struct Correction {
     MemberRef right;
 };
 
+/** What a movie does first in place of playing from its first frame. */
+struct Beginning {
+    std::string label;                 ///< the frame it goes to; empty to play as ever
+    std::vector<std::string> handlers; ///< of the movie scripts, run there one after another
+    std::string file;                  ///< the answer to the first box that asks for a file to open
+};
+
 /** What a Player plays with. */
 struct PlayerSetup {
     std::filesystem::path folder; ///< its movies; the films are in `AVI`, there
@@ -44,6 +51,7 @@ struct PlayerSetup {
     std::vector<ScriptLibrary *> libraries; ///< asked in this order, after Lingo's own names and the Xtras
     std::vector<Correction> corrections;    ///< to every movie's score
     uint32_t seed = 0;                      ///< for `random`
+    Beginning beginning;                    ///< of the first movie
     /** The game's settings, for the player's own controls; without them the mouse and the keys alone work. */
     std::optional<std::map<std::string, std::string>> settings;
 };
@@ -130,6 +138,7 @@ private:
 
     // After what can show a box: the mouse did other things meanwhile.
     void afterBox(int shownBefore);
+    void begin();
     void leave();
     void show();
     void report();

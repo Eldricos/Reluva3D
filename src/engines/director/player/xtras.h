@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::director {
@@ -30,6 +31,9 @@ public:
           std::filesystem::path game)
         : _dialogs(dialogs), _stage(std::move(stage)), _saves(std::move(saves)), _game(std::move(game)) {}
 
+    /** The file that the next box to open one gives, without being shown. */
+    void answer(std::string file) { _answer = std::move(file); }
+
     bool call(const std::string &name, std::vector<Value> &arguments, Value &result) override;
 
 private:
@@ -46,6 +50,7 @@ private:
     std::function<const Surface &()> _stage;
     std::filesystem::path _saves;
     std::filesystem::path _game;
+    std::string _answer;
 };
 
 } // namespace reluva::director

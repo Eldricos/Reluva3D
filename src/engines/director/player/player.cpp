@@ -67,6 +67,7 @@ void Player::run() {
     // Held while it runs, since a script can go to another movie.
     std::shared_ptr<ScorePlayer> score = _score;
     score->start(_sys.getMillis());
+    begin();
     while (!_over) {
         takeEvents();
         handleMouse();
@@ -86,6 +87,16 @@ void Player::run() {
     _score->stop();
     _sys.setMouseCursor(nullptr);
     _sys.setMouseCursorVisible(true);
+}
+
+void Player::begin() {
+    if (_setup.beginning.label.empty())
+        return;
+    _xtras.answer(_setup.beginning.file);
+    goTo({_setup.beginning.label});
+    for (const std::string &handler : _setup.beginning.handlers)
+        if (!_over)
+            _lingo.runMovies(handler);
 }
 
 void Player::leave() {

@@ -410,6 +410,17 @@ void testNotice(const std::filesystem::path &tmp) {
     CHECK(play(tmp, leaving, &left) == Texts{""} && left);
 }
 
+void testBeginning(const std::filesystem::path &tmp) {
+    // It goes to the label and runs the handlers there, and nothing of the frames before is seen.
+    MadeMovie made;
+    made.frame = {on("exitFrame", {tell("note", {symbol("exit"), the("frame")}), tell("quit")})};
+    made.movies = {on("init", {tell("note", {symbol("init"), the("frame")})})};
+    writeMovie(tmp / "a.dxr", made);
+    ActingSystem system;
+    CHECK(play(tmp, system, nullptr, [](PlayerSetup &setup) { setup.beginning = {"Last", {"init", "missing"}, ""}; }) ==
+          Texts({"init 3", "exit 3"}));
+}
+
 void testController(const std::filesystem::path &tmp) {
     MadeMovie made;
     made.first = {on("mouseDown", {tell("note", {symbol("first")})})};
@@ -503,6 +514,11 @@ void testFiles(const std::filesystem::path &tmp) {
     boxes.system.press(1000, key::kDown);
     boxes.system.press(1100, key::kReturn);
     CHECK(boxes.call("displayopen", {file}).text() == "Battlegammon.bbg" && boxes.dialogs.shown() == 9);
+    // An answer given before is taken once, and no box is shown for it.
+    boxes.xtras.answer("Game7.bbg");
+    CHECK(boxes.call("displayopen", {file}).text() == "Game7.bbg" && boxes.dialogs.shown() == 9);
+    boxes.system.press(1200, key::kEscape);
+    CHECK(boxes.call("displayopen", {file}).text().empty() && boxes.dialogs.shown() == 10);
 }
 
 void testMessages(const std::filesystem::path &tmp) {
@@ -547,6 +563,7 @@ static const reluva::test::Suite kSuite("director.unit.player", {
                                                                     {"sprites", testSprites},
                                                                     {"commands", testCommands},
                                                                     {"notice", testNotice},
+                                                                    {"beginning", testBeginning},
                                                                     {"controller", testController},
                                                                     {"slow display", testSlowDisplay},
                                                                     {"files", testFiles},

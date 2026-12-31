@@ -31,6 +31,12 @@ pages below, and the [plan](PLAN.md) says what comes next.
 
 ## Using it
 
+The game is played with the mouse, or a controller
+([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#additions-outside-the-game)).
+*Continue Game* opens the newest saved game, and *Saved Games...* any of
+them. Pause/Break pauses the game, once *Manual Pause* is on in its
+settings, and *Maximum FPS* can be from 30 to 240.
+
 Use *Import Game...* and choose the CD, a copy of it, or a folder with its
 image (`.iso`, or `.cue` with its `.bin`). The import takes 136 MB, and the
 CD isn't needed afterwards. *Add Game...* takes a whole copy of the CD as

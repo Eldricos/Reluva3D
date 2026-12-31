@@ -10,6 +10,7 @@
 #include "devtools/tool.h"
 #include "engines/director/battlegammon/corrections.h"
 #include "engines/director/battlegammon/rules.h"
+#include "engines/director/battlegammon/saved_games.h"
 #include "engines/director/player/player.h"
 #include "engines/director/tools/hand.h"
 #include "image/image.h"
@@ -47,6 +48,11 @@ public:
 
     void updateScreen(const Surface &screen) override {
         HeadlessSystem::updateScreen(screen);
+        if (_perFrame > 0) {
+            if (_nextFrameAt > getMillis())
+                delayMillis(uint32_t(_nextFrameAt - getMillis()));
+            _nextFrameAt = getMillis() + _perFrame;
+        }
         if (_screen.pixels == screen.pixels)
             return;
         _screen = screen;
@@ -177,6 +183,13 @@ private:
         } else if (step.what == "screen") {
             write(step.rest);
             _until = _began;
+        } else if (step.what == "cap") {
+            constexpr int kSecond = 1000;
+            const int rate = std::max(1, std::atoi(step.rest.c_str()));
+            _perFrame = uint64_t((kSecond + rate - 1) / rate);
+            _until = _began;
+        } else if (step.what == "open") {
+            _until = _began;
         } else if (step.what == "game" || step.what == "tour") {
             const size_t comma = std::min(step.rest.find(','), step.rest.size());
             _pictures = step.rest.substr(std::min(comma + 1, step.rest.size()));
@@ -191,6 +204,8 @@ private:
     uint64_t _began = 0;
     uint64_t _until = 0;
     Surface _screen;
+    uint64_t _perFrame = 0; // milliseconds at least, by the step `cap`
+    uint64_t _nextFrameAt = 0;
     uint64_t _changedAt = 0; // when the screen last did
     const Player *_player = nullptr;
     battlegammon::Rules *_rules = nullptr;
@@ -200,8 +215,8 @@ private:
 };
 
 int cmdRun(int argc, char **argv) {
-    static const std::vector<std::string> kWhats = {"to",   "wait", "move",   "down", "up",  "click",
-                                                    "type", "key",  "screen", "game", "tour"};
+    static const std::vector<std::string> kWhats = {"to",  "wait",   "move", "down", "up",   "click", "type",
+                                                    "key", "screen", "game", "tour", "open", "cap"};
     std::vector<Step> steps;
     bool isRight = argc >= 5;
     for (int i = 4; i < argc; ++i) {
@@ -220,6 +235,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool director run <game folder> <saves folder> <step>...\n"
                              "steps: to:<label> wait:<ms> move:<x>,<y> click:<x>,<y> down:<x>,<y> up:<x>,<y>\n"
                              "       type:<text> key:<code> screen:<file.png>\n"
+                             "       open:<saved game>, first of all; cap:<frames a second>\n"
                              "       game:<seed>[,<folder>] tour:<seed>[,<folder>]\n");
         return 2;
     }
@@ -227,6 +243,7 @@ int cmdRun(int argc, char **argv) {
     const auto game = std::find_if(steps.begin(), steps.end(),
                                    [](const Step &step) { return step.what == "game" || step.what == "tour"; });
     const uint32_t seed = game == steps.end() ? 0 : uint32_t(std::atoi(game->rest.c_str()));
+    const std::string opened = steps.front().what == "open" ? steps.front().rest : std::string();
     SteppingSystem system(std::move(steps));
     battlegammon::Rules rules(argv[2], argv[3], [seed] { return seed + 1; });
     PlayerSetup setup;
@@ -236,6 +253,8 @@ int cmdRun(int argc, char **argv) {
     setup.seed = seed;
     setup.libraries = {&rules};
     setup.corrections = battlegammon::corrections();
+    if (!opened.empty())
+        setup.beginning = battlegammon::continueFrom(opened);
     Player player(system, std::move(setup));
     system.follow(player, rules);
     if (Error err = player.open("Battlegammon")) {
@@ -255,8 +274,9 @@ const tool::Commands kCommands(
          "play Battlegammon with its scripts, doing one step after another: to:<label> waits for a frame, wait:<ms>, "
          "click:<x>,<y>, move, down and up the same, type:<text>, key:<code>, and screen:<file.png>. "
          "game:<seed>[,<folder>] plays a game to its end with the mouse, with pictures of the pieces' films in the "
-         "folder, and tour: the same with the view changed in play. Each step is listed with its time, the frame it "
-         "came in and a checksum of the stage",
+         "folder, and tour: the same with the view changed in play. cap:<number> draws no more frames a second than "
+         "the launcher's frame cap would. open:<saved game>, first of all, begins as Continue Game does. Each step is "
+         "listed with its time, the frame it came in and a checksum of the stage",
          cmdRun},
     });
 

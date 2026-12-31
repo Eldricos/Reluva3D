@@ -4,6 +4,7 @@
 // Director's unit tests: Battlegammon's own library, as its scripts ask it.
 
 #include "engines/director/battlegammon/rules.h"
+#include "engines/director/battlegammon/saved_games.h"
 
 #include "common/stream.h"
 #include "tests/engines/director/install.h"
@@ -13,6 +14,7 @@
 #include <array>
 #include <cstdio>
 #include <numeric>
+#include <chrono>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -272,6 +274,16 @@ void testSave(const std::filesystem::path &tmp) {
           other.text("bggetmessage") == library.text("bggetmessage"));
     other.ask("bgsavegame", {"FIRST.BBG"});
     CHECK(readFile(tmp / "saves" / "first.bbg", second) && first == second);
+
+    // The launcher's list: those that can be opened, the newest first.
+    test::writeFile(tmp / "saves" / "damaged.bbg", {1, 2, 3});
+    test::writeFile(tmp / "saves" / "first.txt", first);
+    std::filesystem::last_write_time(tmp / "saves" / "first.bbg",
+                                     std::filesystem::file_time_type::clock::now() + std::chrono::hours(1));
+    const std::vector<SavedGameInfo> listed = director::battlegammon::savedGames(tmp / "saves");
+    CHECK(listed.size() == 2 && listed[0].id == "first.bbg" && listed[0].label == "first" && listed[0].modified > 0 &&
+          listed[1].id == "second.bbg");
+    CHECK(director::battlegammon::savedGames(tmp / "nowhere").empty());
 
     for (const char *name : {"", "../a", "a/b", "c:\\a", "a\\b"}) {
         library.ask("bgsavegame", {name});

@@ -12,6 +12,7 @@ reluva_add_engine(director
         battlegammon/places.cpp
         battlegammon/rules.cpp
         battlegammon/save.cpp
+        battlegammon/saved_games.cpp
         detection.cpp
         director.cpp
         formats/bitmap.cpp

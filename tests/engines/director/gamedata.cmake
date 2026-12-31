@@ -23,7 +23,8 @@
 #            sides, and left
 #   play     a piece moved, taken back, moved where it can't go, then well;
 #            the computer's turn and the next throw; the game saved, left and
-#            opened again
+#            opened again, by the options and as Continue Game does, then
+#            played to its end at 30 frames a second
 #   gothic   a whole game on the castle's board in each of its four views, played
 #            with the mouse, hits and doublings and all; in the last the view
 #            is changed in play
@@ -107,6 +108,8 @@ elseif(STEP STREQUAL "play")
         click:290,250 wait:14500 click:274,20 wait:4000
         click:75,20 to:gameSetup click:560,19 wait:500 key:13 wait:500 click:60,19 to:2dGothic wait:500
         click:576,19 to:Start click:75,447 to:Option click:547,362 wait:500 key:13 to:2dGothic wait:1000)
+    record_run(continue "throws and moves" director run "${game_dir}" "${saves}"
+        open:Battlegammon.bbg cap:30 wait:1000 game:3)
 elseif(STEP STREQUAL "gothic")
     record_run(gothic "throws and moves" director run "${game_dir}" "${OUTPUT}/no-saves"
         to:Start click:119,117 to:2dGothic wait:1000 game:1

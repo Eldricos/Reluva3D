@@ -47,6 +47,8 @@ In the library ([rules.md](systems/rules.md)):
 
 ## Additions outside the game
 
+- **Continue Game** in the launcher opens a saved game without the logos
+  and the menu.
 - **A controller can play it.** The original takes the mouse alone. The
   left stick moves a pointer that Reluva draws, and the south button
   clicks and drags; *Configure Game Actions...* puts the pointer, the

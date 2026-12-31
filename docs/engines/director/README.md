@@ -56,7 +56,7 @@ share it.
 | `lingo/` | Lingo: its values, its bytecode run, the functions of values alone |
 | `player/` | A movie played with its scripts: `player.cpp`, the events and the mouse; `commands.cpp`, `properties.cpp`, what scripts ask for; `xtras.cpp`, `dialogs.cpp`; `input.cpp`, the player's own controls |
 | `stage/` | Playing a score: `score_player.cpp`, its frames in time; `painter.cpp`, drawing one; `pictures.cpp`, `text_painter.cpp`, `film.cpp`, `dissolve.cpp`, what is drawn |
-| `battlegammon/` | Battlegammon's own library: `rules.cpp`, its commands; `game.cpp`, `board.cpp`, `computer.cpp`, the game; `places.cpp`, `save.cpp`, its files |
+| `battlegammon/` | Battlegammon's own library: `rules.cpp`, its commands; `game.cpp`, `board.cpp`, `computer.cpp`, the game; `places.cpp`, `save.cpp`, `saved_games.cpp`, its files; `corrections.h`, what its scores have wrong |
 | `metadata/` | Each game's details in the launcher |
 | `pages/` | The data viewer, in `reluva-viewer`: a page each for the members, the scores and the scripts |
 | `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |
