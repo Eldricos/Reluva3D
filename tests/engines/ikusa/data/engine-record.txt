@@ -1,0 +1,3 @@
+# The record of ikusa.engine (tests/engines/ikusa/engine.cpp).
+# Written by `reluva-tests ikusa.engine --update`; review its diff before committing.
+detect.games: 0

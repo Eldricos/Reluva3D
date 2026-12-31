@@ -12,68 +12,17 @@ movies, saving and loading, the endings and the appendix.
 It's Reluva's first game that isn't in a Western language, so what it
 needs for that is built as shared code, for the next one too.
 
-### What the files show
+### What it starts from
 
-From a first look at the four CDs' images, and at the files its installer
-holds. Each fact moves to its own page, with its source, as its phase
-comes.
-
-- **The program is compiled, on a library of its own.** `GA.exe` (1.0 MB,
-  Visual C++ 6, July 2002) stands on `IksBase.dll`, `IksApp.dll`,
-  `Iks2DGrp.dll`, `Iks3DGrp.dll` and `IksSnd.dll`, "(c) 2002
-  Ikusabune". They use Direct3D 8, DirectSound 8, DirectShow, the Audio
-  Compression Manager and GDI's fonts *(from the code)*.
-- **The files are in archives**, `Dat\gadat*.pak` with volumes `.p00`,
-  `.p01`...: an index of name hashes, places and sizes, with some entries
-  deflated and checked by CRC-32. A prototype reads all 22,940 entries of
-  the 12 archives *(confirmed)*. All 9,926 file names found in the tables
-  and scripts are plain ASCII.
-- **The story is plain text.** 318 scripts in Shift-JIS hold 36,774 lines
-  of text and 24 different commands *(confirmed)*. For the battles only
-  tables and models have been found, so how they play is in `GA.exe`
-  *(inferred)*.
-- **The tables** (`IIDX`) are compiled lists of sections, keys and text.
-  Their layout is partly known *(seen, not traced)*.
-- **The sound** is WAV: 43 pieces of music (IMA ADPCM, 72 minutes), 159
-  effects (mostly Microsoft ADPCM) and 12,728 voice lines (nearly all IMA
-  ADPCM, about 16 hours). Reluva has the codecs.
-- **The movies** are MPEG-1 films in two sets of the same names, 640 x 480
-  and 320 x 240. The first 1,024 bytes are scrambled with the bytes that
-  follow them. The game unscrambles the file on the disk, has DirectShow
-  play it, and scrambles it again *(from the code; the rule restores all
-  59 files)*.
-- **The installer** is InstallShield 6, its files split over the CDs. A
-  prototype takes out all 92, each matching its MD5 *(confirmed)*. It has
-  the layout of version 7, which Reluva reads.
-- **No CD check** has been found in what the program imports or its text
-  *(seen, not traced)*.
-
-### What a trial run shows
-
-`GA.exe` was run in Reluva's x86 emulator by a throwaway host, which stood
-in roughly for the calls Reluva lacks. No sound device or DirectShow was
-given to it.
-
-- It shows its title screen about two seconds after starting. A new game
-  plays its prologue and reaches the first conversation, with its
-  portrait, and it writes its save files *(confirmed)*.
-- It ran at 60 to 160 frames a second on four processors *(confirmed)*.
-- With the code page set to Japanese and a free Japanese font, the text is
-  right and at its size. With the Western code page Reluva has now, each
-  character is taken as two, and the text is nonsense *(confirmed)*.
-- Not tried yet: sound, movies and the battles.
-
-What it lacked:
-
-| Part | Missing |
-|---|---|
-| Text | A Japanese code page: `GetACP`, `IsDBCSLeadByte` and `IsDBCSLeadByteEx`, `CharNextExA`, `CharPrevExA`, `CharLowerBuffA` |
-| Fonts | `GetGlyphOutlineA`, with the font's size, its `GetObjectA` and its `GetTextMetricsA` in agreement |
-| Files | `mmioInstallIOProcA` and `mmioSendMessage`: the archives are opened through a procedure of the game's own |
-| Timers | `timeSetEvent` setting an event (`TIME_CALLBACK_EVENT_SET`): the event's handle is called as a function now, so the program stops or faults |
-| Models | `DirectXFileCreate` (`d3dxof.dll`), not called as far as the trial went |
-| Small calls | `UuidCreate`, `UuidCompare`, `PtInRect`, `UnionRect`, `SetFileAttributesA`, `CreateDirectoryA`, `GetTempPathA` and a few more |
-| Movies | MPEG-1 in the DirectShow stand-in; Reluva has no MPEG-1 decoder |
+- **The files:** the archives, the tables and the way the movies are
+  scrambled are worked out, and the scripts' layout. A page for each is in
+  [formats/](README.md#this-folder).
+- **The program** runs in Reluva's x86 emulator, with a few rough
+  stand-ins, from its title screen to the first conversation. What it
+  asks for, what the emulator lacks and how far it gets are in
+  [running.md](systems/running.md).
+- **The text** needs a Japanese code page and font
+  ([text.md](systems/text.md)).
 
 ### What a Japanese game brings
 
@@ -94,16 +43,15 @@ What it lacked:
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template (`cmake/NewEngine.cmake`,
-   engine `ikusa`, "Ikusa"), in the family layout with this game as
-   `galaxyangel`; the standard pages; the rows in the READMEs' tables; the
-   facts above on their own pages. The template refuses a docs folder that
-   exists, so this page is set aside while it runs.
-2. **Japanese text**, shared, on a `common/` branch of its own: Shift-JIS
-   (code page 932) to and from UTF-8 in `src/common/`; the code page,
-   locale and language of the emulated PC as a setting; the font;
-   names in the ISO 9660 and InstallShield readers by code page. Gate: every
-   existing test's record is unchanged.
+1. **The engine's start** (done): the engine from the template, in the
+   family layout, recognising nothing yet; its pages, and one for each
+   part of the game worked out so far
+   ([README.md](README.md#this-folder)).
+2. **Japanese text** (next), shared, on a `common/` branch of its own:
+   Shift-JIS (code page 932) to and from UTF-8 in `src/common/`; the code
+   page, locale and language of the emulated PC as a setting; the font;
+   names in the ISO 9660 and InstallShield readers by code page. Gate:
+   every existing test's record is unchanged.
 3. **Detection and import**: InstallShield 6; `kVariants` for version
    1.00, language `ja`; *Import Game...* from the four CDs, asking for
    those not added yet; the voices always copied, and the 640 x 480 movies
