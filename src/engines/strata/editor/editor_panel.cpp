@@ -602,6 +602,7 @@ void Editor::panelWalls(int &y) {
                    }},
                   {"Delete", [this] { deleteSelection(); }}});
     flag("Middle half see-through", wallflag::kTranslucent);
+    flag("Ladder", wallflag::kLadder);
 }
 
 void Editor::panelSectors(int &y) {
@@ -725,6 +726,31 @@ void Editor::panelSectors(int &y) {
            [each, on = (s.flags & sectorflag::kCarry) != 0] {
                each([&](Sector &x) { x.flags = on ? x.flags & ~sectorflag::kCarry : x.flags | sectorflag::kCarry; });
            });
+    heading(y, "Water");
+    const bool water = (s.flags & sectorflag::kWater) != 0;
+    // Turned on, it's 64 deep, as the engine's own water, unless it had a height and a texture already.
+    toggle(y, "Filled with water", water, [this, each, water] {
+        const int tex = _content.textures.find("WATER");
+        each([&](Sector &x) {
+            x.flags = water ? x.flags & ~sectorflag::kWater : x.flags | sectorflag::kWater;
+            if (!water && x.waterZ <= x.floorZ)
+                x.waterZ = x.floorZ + 64;
+            if (!water && x.waterTex == kNone)
+                x.waterTex = tex;
+        });
+    });
+    if (water) {
+        textField(
+            y, "Water height", number(s.waterZ),
+            [each](const std::string &str) {
+                float v = 0;
+                if (parseNumber(str, v))
+                    each([&](Sector &x) { x.waterZ = v; });
+            },
+            [each](int d) { each([&](Sector &x) { x.waterZ += float(d * 8); }); });
+        field(y, "Water texture", _content.textures.name(s.waterTex),
+              [this, each] { chooseTexture([each](int t) { each([&](Sector &x) { x.waterTex = t; }); }, true); });
+    }
     heading(y, "Colour");
     // A click goes on to the next, the wheel either way.
     auto cycle = [&](const char *label, int Sector::*which, int count, const char *(*name)(int)) {

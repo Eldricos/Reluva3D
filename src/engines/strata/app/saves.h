@@ -59,7 +59,7 @@ void syncPack(Serializer &s, std::vector<PackItem> &pack);
 
 /** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
 ///@{
-constexpr uint32_t kSaveVersion = 14;
+constexpr uint32_t kSaveVersion = 15;
 constexpr uint32_t kOldestSaveVersion = 6;
 ///@}
 

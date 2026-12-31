@@ -97,6 +97,7 @@ struct TickInput {
     bool fire = false;
     bool use = false; // held; acts as it's pressed
     bool jump = false;
+    bool crouch = false;  // held: crouched as long as it is, and there's room to stand again when it isn't
     int weapon = -1;      // a weapon slot chosen, -1 for none
     int cycle = 0;        // -1 the weapon before, 1 the weapon after
     bool centre = false;  // the view level again
@@ -130,6 +131,7 @@ constexpr uint32_t kCountedKill = 1 << 6;
 constexpr uint32_t kCountedItem = 1 << 7;
 constexpr uint32_t kJustAttacked = 1 << 8; // a monster moves before it attacks again
 constexpr uint32_t kHelped = 1 << 9;       // a character a player has talked to: counted helped, once
+constexpr uint32_t kCrouched = 1 << 10;    // a player crouching: rules::kCrouchHeight high
 } // namespace actorflag
 
 /** A thing in play: the player, a monster, an item, a projectile. */
@@ -233,6 +235,11 @@ struct PlayerState {
     float floorDamage = 0; // health still to lose to a damaging floor, under 1
     bool useHeld = false;
     bool jumpHeld = false;
+    // On a ladder this tick, which holds them up, and in water to the waist: worked out again each tick, so
+    // never saved.
+    bool climbing = false;
+    bool swimming = false;
+    int air = 20 * 60; // ticks of breath left under water: rules::kAirTics when full
     int deadTics = 0;
     int attacker = kNone; // the actor who last hurt them: the dead view turns to face them
     // When an actor last hurt them (World::time(), 1 in the first tick: 0 never), and from where it was then:
@@ -449,6 +456,13 @@ private:
     };
 
     int spawn(int def, Vec2 pos, float z, float angle);
+    // The ladder a player at `pos` is holding, facing `forward`, or kNone; `top` is how high it goes, and
+    // `away` the way off it.
+    int ladderAt(const Actor &player, Vec2 forward, float &top, Vec2 &away) const;
+    // How tall it is now: its thing's height, but a crouching player's is less.
+    float heightOf(const Actor &a) const;
+    // Where a player's shots leave from, by their eye, crouching or not.
+    float shotZ(const Actor &player) const;
     void remove(int actor);
     bool setState(int actor, int state);
     void runAct(int actor, Act act);

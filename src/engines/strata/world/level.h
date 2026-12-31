@@ -52,8 +52,9 @@ constexpr uint32_t kSecret = 1 << 5;        // drawn on the automap as a plain w
 constexpr uint32_t kHidden = 1 << 6;        // never drawn on the automap
 constexpr uint32_t kMapped = 1 << 7;        // seen by the player: on the automap (kept in saves, not in maps)
 constexpr uint32_t kTranslucent = 1 << 8;   // its middle texture drawn half see-through
+constexpr uint32_t kLadder = 1 << 9;        // players climb it, from its lower floor's side (or its front)
 constexpr uint32_t kSaved = kImpassable | kBlockMonsters | kBlockSound | kUpperUnpegged | kLowerUnpegged | kSecret |
-                            kHidden | kTranslucent; // the flags a map file keeps
+                            kHidden | kTranslucent | kLadder; // the flags a map file keeps
 } // namespace wallflag
 
 /** Bits of Sector::flags. */
@@ -61,6 +62,7 @@ namespace sectorflag {
 constexpr uint32_t kSecret = 1 << 0;      // entering it counts as finding a secret
 constexpr uint32_t kSecretFound = 1 << 1; // found already (kept in saves, not in maps)
 constexpr uint32_t kCarry = 1 << 2;       // its floor's scroll carries what stands on it
+constexpr uint32_t kWater = 1 << 3;       // water fills it up to its waterZ
 } // namespace sectorflag
 
 /** Bits of Thing::flags: which skills it's there at, and how it waits. */
@@ -130,6 +132,12 @@ struct Sector {
     Vec2 floorScroll;
     int tint = 0; // its light's colour, 0 white (content/palette.h's tintName())
     int fog = 0;  // its fog's colour, 0 none (fogName()), hiding more with distance from the view
+    // With sectorflag::kWater, its surface's height, and the texture it's drawn with, from above and from below.
+    float waterZ = 0;
+    int waterTex = kNone;
+
+    /** Whether it has water now: a floor raised to the surface or over it dries it. */
+    bool water() const { return (flags & sectorflag::kWater) && waterZ > floorZ; }
 
     // Worked out by Level::rebuild().
     std::vector<int> walls; // every wall with it on either side

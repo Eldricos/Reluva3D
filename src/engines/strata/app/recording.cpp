@@ -21,10 +21,13 @@ namespace reluva::strata {
 namespace {
 
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'D', 'M'};
-// 2 keeps the pack the player starts with; 1, which didn't, still plays.
-constexpr uint32_t kVersion = 2;
-// A tick's bytes: four floats, the buttons, the weapon, the cycle and the cheats.
-constexpr uint32_t kTickBytes = 4 * 4 + 4;
+// 3 has a second byte of buttons, for crouching; 2 keeps the pack the player starts with. 1 and 2 still play.
+constexpr uint32_t kVersion = 3;
+// A tick's bytes: four floats, the buttons, the weapon, the cycle and the cheats, and from version 3 the second
+// byte of buttons.
+uint32_t tickBytes(uint32_t version) {
+    return 4 * 4 + 4 + (version >= 3 ? 1 : 0);
+}
 
 namespace button {
 constexpr uint8_t kRun = 1 << 0;
@@ -35,6 +38,8 @@ constexpr uint8_t kCentre = 1 << 4;
 constexpr uint8_t kUseItem = 1 << 5;
 constexpr uint8_t kItemNext = 1 << 6;
 constexpr uint8_t kItemBack = 1 << 7;
+constexpr uint8_t kCrouch = 1 << 0; // of the second byte
+constexpr uint8_t kMore = kCrouch;  // every bit of the second byte that means something
 } // namespace button
 
 // A float by its bits, so the recording gives the world exactly what it was given.
@@ -77,8 +82,12 @@ void syncTick(Serializer &s, RecordedTick &t) {
     s.syncAsByte(w);
     s.syncAsByte(c);
     s.syncAsByte(t.cheats);
+    uint8_t more = in.crouch ? button::kCrouch : 0;
+    if (s.version() >= 3)
+        s.syncAsByte(more);
     if (!s.isLoading())
         return;
+    in.crouch = more & button::kCrouch;
     in.run = buttons & button::kRun;
     in.fire = buttons & button::kFire;
     in.use = buttons & button::kUse;
@@ -89,8 +98,8 @@ void syncTick(Serializer &s, RecordedTick &t) {
     in.weapon = int8_t(w);
     in.cycle = int8_t(c);
     const uint8_t both = button::kItemNext | button::kItemBack;
-    if ((buttons & both) == both || (t.cheats & ~cheat::kAll) || in.weapon < -1 || in.weapon >= kWeapons ||
-        in.cycle < -1 || in.cycle > 1)
+    if ((buttons & both) == both || (more & ~button::kMore) || (t.cheats & ~cheat::kAll) || in.weapon < -1 ||
+        in.weapon >= kWeapons || in.cycle < -1 || in.cycle > 1)
         s.fail();
 }
 
@@ -144,7 +153,7 @@ Error readRecording(const std::filesystem::path &file, Recording &out) {
     uint32_t count = 0;
     s.syncAsUint32(count);
     // As many as the bytes left hold, exactly: one cut short, or with more after, is damaged.
-    if (s.err() || uint64_t(count) * kTickBytes != uint64_t(stream.size() - stream.pos()))
+    if (s.err() || uint64_t(count) * tickBytes(version) != uint64_t(stream.size() - stream.pos()))
         return Error::fail(file.filename().string() + " is damaged");
     r.ticks.resize(count);
     for (RecordedTick &t : r.ticks)

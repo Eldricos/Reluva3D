@@ -122,7 +122,24 @@ fog's tables are 128 KB, made only for the ones a map uses.
 ### Looking up and down
 
 The view's pitch moves the horizon up or down the picture, up to 45% of
-its height either way, so that verticals stay vertical.
+its height either way, so that verticals stay vertical. Climbing and
+swimming keep to the same limit: what needs to go straight up or down
+does so with keys ([gameplay.md](gameplay.md#swimming)), not by looking
+further, so the view is never more than a sector's floors and ceilings
+can draw.
+
+### Water
+
+A sector's water is drawn as one more plane, in place of the floor from
+above the surface or of the ceiling from under it: so its surface is a
+floor or ceiling drawn as any other, the depth buffer hiding what's
+beyond it, things in the water among them, as solid as a floor. The
+surface isn't see-through, and doesn't move but as its texture's
+animation does; offsets and scrolls aren't applied to it. Under the
+surface, the view is tinted ([interface.md](interface.md#the-status-bar)).
+Where the surface is higher than the floor beside it, the wall between
+needs a lower texture there, as any step down does, or the gap is drawn
+empty: the map checks say so.
 
 ### Between ticks
 

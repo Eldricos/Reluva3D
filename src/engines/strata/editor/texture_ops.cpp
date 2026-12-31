@@ -245,11 +245,14 @@ Replaced replaceTexture(Level &level, int from, int to, const TextureScope &scop
         if (!scope.wholeMap && !scope.sectors.contains(int(i)))
             continue;
         Sector &s = level.sectors[i];
-        const bool any = s.floorTex == from || s.ceilTex == from;
+        const bool water = (s.flags & sectorflag::kWater) && s.waterTex == from;
+        const bool any = s.floorTex == from || s.ceilTex == from || water;
         if (s.floorTex == from)
             s.floorTex = to;
         if (s.ceilTex == from)
             s.ceilTex = to;
+        if (water)
+            s.waterTex = to;
         count.sectors += any ? 1 : 0;
     }
     return count;
@@ -274,9 +277,11 @@ std::vector<int> sectorsUsing(const Level &level, int texture) {
     std::vector<int> found;
     if (texture == kNone)
         return found;
-    for (size_t i = 0; i < level.sectors.size(); ++i)
-        if (level.sectors[i].floorTex == texture || level.sectors[i].ceilTex == texture)
+    for (size_t i = 0; i < level.sectors.size(); ++i) {
+        const Sector &s = level.sectors[i];
+        if (s.floorTex == texture || s.ceilTex == texture || ((s.flags & sectorflag::kWater) && s.waterTex == texture))
             found.push_back(int(i));
+    }
     return found;
 }
 

@@ -148,6 +148,8 @@ private:
     void insertAtCursor();
     void finishPolygon();
     void runChecks();
+    /** Whether the 3D view's pixel picked is a water's surface, which is drawn as its sector's floor or ceiling. */
+    bool surfacePicked(const Pick &p) const;
     /** The map's script as its file has it now: it's edited outside the editor. */
     void rereadScript();
     void jumpTo(Vec2 at, float zoomTo = 0);

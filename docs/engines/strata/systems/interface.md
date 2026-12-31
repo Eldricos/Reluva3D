@@ -98,7 +98,10 @@ slot has its letter, R, B or Y, as well as its colour. Over the view: a
 crosshair, messages for a few seconds, the time left on powerups, and
 the screen tinted red when hurt, gold on a pickup, green in the hazard
 suit, pale blue with the shield and dusky with the cloak, blinking in a
-powerup's last four seconds. A weapon firing from its own cell shows
+powerup's last four seconds; under water, the view is tinted blue-green
+by the water the eye is in, and the breath left is shown with the
+powers, as *Air*, while it isn't full, in red for its last five seconds.
+A weapon firing from its own cell shows
 "N charged" in blue in place of its ammunition.
 
 The face in the middle of the bar is Strata's own, drawn by code as a
@@ -244,10 +247,11 @@ Lockstep Test does.
 Every control is an action the launcher's **Game Controls** can bind to
 any key, mouse button, mouse movement, wheel or gamepad input. A gamepad
 is ready to play: the left stick moves and steps aside, the right one
-turns and looks, the right trigger fires, X uses, A jumps, the bumpers
+turns and looks, the right trigger fires, X uses, A jumps, B crouches, the bumpers
 change weapons, Y uses the pack's chosen item and the pad's left and
 right choose it, Back is the automap and Start the menu. The keyboard's
-Use Item is R, and Next Item and Previous Item are ] and [.
+Use Item is R, Next Item and Previous Item are ] and [, and Crouch (Held)
+is C.
 
 ## In Reluva
 

@@ -13,10 +13,10 @@ namespace {
 
 constexpr uint8_t kMagic0 = 'S';
 constexpr uint8_t kMagic1 = 'L';
-constexpr uint8_t kVersion = 1;
+constexpr uint8_t kVersion = 2; // 2 added the second byte of buttons
 constexpr uint8_t kInputPacket = 1;
 constexpr size_t kHeaderSize = 19;
-constexpr size_t kInputSize = 19;
+constexpr size_t kInputSize = 20;
 constexpr size_t kSumsSent = 4;
 constexpr size_t kSumsKept = 8;
 // Input further ahead than this of what's played is taken for damaged: no machine gives so far ahead.
@@ -44,6 +44,8 @@ constexpr uint8_t kCentre = 1 << 4;
 constexpr uint8_t kUseItem = 1 << 5;
 constexpr uint8_t kItemNext = 1 << 6;
 constexpr uint8_t kItemBack = 1 << 7;
+constexpr uint8_t kCrouch = 1 << 0; // of the second byte
+constexpr uint8_t kMore = kCrouch;  // every bit of the second byte that means something
 } // namespace bits
 
 } // namespace
@@ -57,6 +59,7 @@ void encodeInput(const TickInput &in, std::vector<uint8_t> &out) {
                           (in.itemCycle < 0 ? bits::kItemBack : 0)));
     out.push_back(uint8_t(int8_t(in.weapon)));
     out.push_back(uint8_t(int8_t(in.cycle)));
+    out.push_back(in.crouch ? bits::kCrouch : 0);
 }
 
 bool decodeInput(const uint8_t *&at, const uint8_t *end, TickInput &out) {
@@ -70,16 +73,18 @@ bool decodeInput(const uint8_t *&at, const uint8_t *end, TickInput &out) {
     const uint8_t flags = at[16];
     in.weapon = int8_t(at[17]);
     in.cycle = int8_t(at[18]);
+    const uint8_t more = at[19];
     // The ranges a machine's own input has: what's past them is damaged, or not a player's.
     const auto within = [](float v, float most) { return std::isfinite(v) && std::fabs(v) <= most; };
     if (!within(in.forward, 1) || !within(in.strafe, 1) || !within(in.turn, 10) || !within(in.look, 10) ||
-        (flags & bits::kItemNext && flags & bits::kItemBack) || in.weapon < -1 || in.weapon >= kWeapons ||
-        in.cycle < -1 || in.cycle > 1)
+        (flags & bits::kItemNext && flags & bits::kItemBack) || (more & ~bits::kMore) || in.weapon < -1 ||
+        in.weapon >= kWeapons || in.cycle < -1 || in.cycle > 1)
         return false;
     in.run = flags & bits::kRun;
     in.fire = flags & bits::kFire;
     in.use = flags & bits::kUse;
     in.jump = flags & bits::kJump;
+    in.crouch = more & bits::kCrouch;
     in.centre = flags & bits::kCentre;
     in.useItem = flags & bits::kUseItem;
     in.itemCycle = (flags & bits::kItemNext) ? 1 : (flags & bits::kItemBack) ? -1 : 0;

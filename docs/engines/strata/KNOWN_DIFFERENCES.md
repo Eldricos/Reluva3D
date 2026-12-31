@@ -18,6 +18,9 @@ way, and what Reluva adds around it. What hasn't been tried by hand is in
   off, with *Autoaim* on, plays as the earliest ones did.
 - **Jumping.** Space jumps about 43 units, which no map needs: the demo is
   made to be played without it.
+- **Crouching, ladders and swimming**, from the games after them
+  ([gameplay.md](systems/gameplay.md#the-player)). None of the three
+  had them; a map that uses none of them plays as before.
 - **A larger window.** The game draws its menus and status bar at
   1280 by 800, and the 3D view at 640 by 400 (*High*), 320 by 200 (*Low*)
   or the full window.

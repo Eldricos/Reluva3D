@@ -12,7 +12,7 @@ namespace reluva::strata {
 
 namespace {
 
-constexpr uint8_t kVersion = 2;
+constexpr uint8_t kVersion = 3; // 3 plays lockstep version 2: a game is between machines that play the same
 enum Kind : uint8_t {
     kQuery = 1,
     kInfo = 2,

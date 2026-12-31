@@ -144,6 +144,15 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
     keepPrevious();
 }
 
+float World::heightOf(const Actor &a) const {
+    return (a.flags & actorflag::kCrouched) ? rules::kCrouchHeight : _catalog[a.def].height;
+}
+
+float World::shotZ(const Actor &player) const {
+    // Not by the eye as drawn, which eases after a landing: by where it's going.
+    return player.z + ((player.flags & actorflag::kCrouched) ? rules::kCrouchViewHeight : rules::kViewHeight) - 6;
+}
+
 int World::spawn(int def, Vec2 pos, float z, float angle) {
     size_t slot = _actors.size();
     for (size_t i = _players.size(); i < _actors.size(); ++i)
@@ -423,7 +432,7 @@ void World::runAct(int actor, Act act) {
         const Actor &t = _actors[size_t(a.target)];
         const float eye = a.z + _catalog[a.def].height * 0.6f;
         const float distance = std::max(1.0f, length(t.pos - a.pos));
-        const float slope = (t.z + _catalog[t.def].height * 0.5f - eye) / distance;
+        const float slope = (t.z + heightOf(t) * 0.5f - eye) / distance;
         // A cloaked target is harder to hit.
         const float spread = shadowy(a.target) ? d.spread * 2 : d.spread;
         for (int p = 0; p < d.pellets; ++p) {
@@ -440,7 +449,7 @@ void World::runAct(int actor, Act act) {
             const Actor &t = _actors[size_t(a.target)];
             const float eye = a.z + _catalog[a.def].height * 0.5f;
             const float distance = std::max(1.0f, length(t.pos - a.pos));
-            const float slope = (t.z + _catalog[t.def].height * 0.5f - eye) / distance;
+            const float slope = (t.z + heightOf(t) * 0.5f - eye) / distance;
             fireProjectile(actor, d.projectile, a.angle, slope);
         }
         a.flags |= actorflag::kJustAttacked;
@@ -611,6 +620,7 @@ void World::tickPlayer(int player, const TickInput &input) {
     ps.charge = std::min(ps.charge, cell);
 
     if (p.health <= 0) {
+        p.flags &= ~actorflag::kCrouched;
         ++ps.deadTics;
         ps.viewHeight = std::max(rules::kDeadViewHeight, ps.viewHeight - 1);
         ps.bob = 0;
@@ -652,18 +662,67 @@ void World::tickPlayer(int player, const TickInput &input) {
         ps.terminal = 0;
         ps.speaker = kNone;
     }
-    const float speed = input.run ? rules::kRunSpeed : rules::kWalkSpeed;
+    const bool clipless = noclip && player == 0;
+    // In water to the waist, the player swims: up and down as they look, or with Jump and Crouch.
+    const Sector *in = p.sector != kNone ? &_level.sectors[size_t(p.sector)] : nullptr;
+    const bool wet = in && in->water() && !clipless;
+    const bool wasSwimming = ps.swimming;
+    ps.swimming = wet && in->waterZ > p.z + _catalog[p.def].height * 0.5f;
+    // Down at once; up again only where there's room to stand, so a crouch under a low opening holds there.
+    if (input.crouch && !clipless && !ps.swimming) {
+        p.flags |= actorflag::kCrouched;
+    } else if (p.flags & actorflag::kCrouched) {
+        float floorZ = 0;
+        float ceilZ = 0;
+        heightsAt(p, p.pos, floorZ, ceilZ);
+        if (ceilZ - p.z >= _catalog[p.def].height)
+            p.flags &= ~actorflag::kCrouched;
+    }
+    const bool crouched = p.flags & actorflag::kCrouched;
+    const float speed = (input.run ? rules::kRunSpeed : rules::kWalkSpeed) * (crouched ? rules::kCrouchSpeed : 1) *
+                        (ps.swimming ? rules::kSwimSpeed : 1);
     const bool onFloor = p.flags & actorflag::kOnFloor;
-    const float control = onFloor || (noclip && player == 0) ? 1.0f : rules::kAirControl;
-    p.vel += wish * (speed * (1 - rules::kFriction) * control);
-
-    if (input.jump && !ps.jumpHeld && onFloor && !(noclip && player == 0)) {
+    // On a ladder, pushing forward climbs, up or, looking down, down; back climbs down, and a jump lets go,
+    // pushed off. Looking down rather than at the feet: the view only looks so far (rules::kMaxPitch). At its
+    // foot, not climbing, the player only stands there.
+    float top = 0;
+    Vec2 away;
+    const bool jumped = input.jump && !ps.jumpHeld;
+    const bool atLadder = !clipless && ladderAt(p, forward, top, away) != kNone;
+    const float push = std::clamp(input.forward, -1.0f, 1.0f);
+    const float way = std::fabs(push) < 0.1f ? 0 : push > 0 && ps.pitch > -0.15f ? 1 : -1;
+    ps.climbing = atLadder && !jumped && (p.z > p.floorZ + 0.01f || way > 0);
+    if (ps.climbing) {
+        p.velZ = way * rules::kClimbSpeed * std::max(std::fabs(push), 0.5f);
+        // Not past its top: the feet stop there, where the floor beyond is a step forward.
+        p.velZ = std::min(p.velZ, top - p.z);
+    } else if (jumped && atLadder && p.z > p.floorZ + 0.01f) {
+        p.vel += away * rules::kWalkSpeed;
+        p.velZ = rules::kJumpSpeed * 0.5f;
+    } else if (jumped && wet && p.z < in->waterZ && p.z + rules::kViewHeight > in->waterZ - 4) {
+        // Treading water with the eyes out, a jump climbs out onto a ledge as one from a floor does.
+        p.velZ = rules::kJumpSpeed;
+    } else if (ps.swimming) {
+        // Along the view, as far up or down as it looks (rules::kMaxPitch), and straight up or down with Jump
+        // and Crouch.
+        const float slope = ps.pitch * rules::kPitchSlope;
+        const float along = std::clamp(input.forward, -1.0f, 1.0f) * slope / std::sqrt(1 + slope * slope);
+        const float up = std::clamp(along + (input.jump ? 1.0f : 0.0f) - (input.crouch ? 1.0f : 0.0f), -1.0f, 1.0f);
+        p.velZ += up * speed * (1 - rules::kFriction) * rules::kSwimRise;
+        p.velZ *= rules::kWaterDrag;
+    } else if (jumped && onFloor && !clipless && !crouched) {
         p.velZ = rules::kJumpSpeed;
         p.flags &= ~actorflag::kOnFloor;
     }
+    // In the water at all, treading it at the surface too, the player swims about as freely as they walk.
+    const bool treading = wet && p.z < in->waterZ;
+    const float control = onFloor || clipless || ps.climbing || treading ? 1.0f : rules::kAirControl;
+    p.vel += wish * (speed * (1 - rules::kFriction) * control);
+    if (ps.swimming && !wasSwimming && p.velZ < -2)
+        sound(Sound::kSplash, player);
+
     ps.jumpHeld = input.jump;
 
-    const bool clipless = noclip && player == 0;
     moveActor(player);
     if (clipless) {
         p.z = std::clamp(p.z, p.floorZ, std::max(p.floorZ, p.ceilZ - rules::kPlayerHeight));
@@ -672,10 +731,11 @@ void World::tickPlayer(int player, const TickInput &input) {
         zMovement(player);
     }
 
-    // The eye eases back after a landing or a step up.
-    ps.viewHeight += (rules::kViewHeight - ps.viewHeight) * 0.18f;
-    if (std::fabs(ps.viewHeight - rules::kViewHeight) < 0.05f)
-        ps.viewHeight = rules::kViewHeight;
+    // The eye eases back after a landing or a step up, and down and up as the player crouches and stands.
+    const float eye = crouched ? rules::kCrouchViewHeight : rules::kViewHeight;
+    ps.viewHeight += (eye - ps.viewHeight) * 0.18f;
+    if (std::fabs(ps.viewHeight - eye) < 0.05f)
+        ps.viewHeight = eye;
     const float moving = length(p.vel);
     ps.bob = (p.flags & actorflag::kOnFloor) ? std::min(moving * moving * 0.08f, rules::kMaxBob) : ps.bob * 0.9f;
     ps.bobPhase = std::fmod(ps.bobPhase + 2 * kPi / 34, 2 * kPi);
@@ -696,6 +756,15 @@ void World::tickPlayer(int player, const TickInput &input) {
         animatePlayer(player, fired);
 
     const Sector *here = p.sector != kNone ? &_level.sectors[size_t(p.sector)] : nullptr;
+    // Breath: held with the eye under water, out of it at once; the hazard suit breathes for its wearer.
+    const bool under = here && here->water() && here->waterZ > p.z + ps.viewHeight && !clipless;
+    if (!under || ps.suitTics > 0) {
+        ps.air = std::min(ps.air + rules::kAirBack, rules::kAirTics);
+    } else if (ps.air > 0) {
+        --ps.air;
+    } else if (_time % kTicRate == 0) {
+        damage(player, kNone, kNone, rules::kDrownDamage);
+    }
     if (here && here->damage > 0 && p.z <= p.floorZ + 0.5f && ps.suitTics == 0) {
         ps.floorDamage += float(here->damage) / kTicRate;
         if (ps.floorDamage >= 1) {
@@ -1299,6 +1368,7 @@ uint32_t World::checksum() const {
             f.add(c.count);
         }
         f.add(p.chosen);
+        f.add(p.air);
         f.add(p.viewHeight);
         f.add(p.pitch);
         f.add(p.floorDamage);
@@ -1668,6 +1738,8 @@ void World::sync(Serializer &s) {
             }
             s.syncAsInt(p.chosen, 1);
         }
+        if (since(s, 15))
+            s.syncAsInt(p.air, 2);
         if (s.isLoading())
             p.useHeld = true;
     }
@@ -1750,7 +1822,7 @@ bool World::loadedInRange() const {
         if (!in(v, -rules::kScriptMost, rules::kScriptMost + 1))
             return false;
     for (const PlayerState &p : _players) {
-        if (!in(p.chosen, 0, std::max(1, int(p.pack.size()))))
+        if (!in(p.chosen, 0, std::max(1, int(p.pack.size()))) || !in(p.air, 0, rules::kAirTics + 1))
             return false;
         for (const Carried &c : p.pack)
             if (!in(c.def, 0, int(_catalog.defs().size())) || !_catalog[c.def].carried ||
@@ -1765,6 +1837,10 @@ bool World::loadedInRange() const {
             !in(a.moveDir, 0, 9))
             return false;
     }
+    // Only a player crouches: anything else so would be shorter than its thing, and pass where it can't.
+    for (size_t i = size_t(players()); i < _actors.size(); ++i)
+        if (_actors[i].flags & actorflag::kCrouched)
+            return false;
 
     // Every float a number, and none so far out that a tick would never be done with it: wrapAngle turns an
     // angle back a turn at a time, a move goes in steps of the thing's size, and the wall grid counts its cells

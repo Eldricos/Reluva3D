@@ -27,7 +27,7 @@ and its bytes. Every packet begins the same way:
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | `SN` |
-| 2 | 1 | The version: 2 |
+| 2 | 1 | The version: 3, which plays lockstep version 2 ([lockstep.md](lockstep.md)) |
 | 3 | 1 | The kind (below) |
 | 4 | | The kind's fields |
 

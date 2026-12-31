@@ -375,13 +375,17 @@ void checkHeights(const Level &level, std::vector<Problem> &out) {
     for (const Thing &t : level.things)
         if (t.type == "teleport_dest")
             destinations.try_emplace(t.tag, level.sectorAt(t.pos));
+    // Crouching, the player gets through an opening as low as rules::kCrouchHeight. Up a step, then, as high as
+    // they step; a ladder's, from its foot, as high as it goes; and from water, a step above its surface, which
+    // they swim up to and climb out from.
     const auto walkable = [&](size_t i, int from, int to) {
         const Wall &w = level.walls[i];
         if (!between(w) || (w.flags & wallflag::kImpassable))
             return false;
-        return moving[i] ||
-               (gap(w) >= rules::kPlayerHeight &&
-                level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ <= rules::kStepHeight);
+        const Sector &f = level.sectors[size_t(from)];
+        const float reach = std::max(f.floorZ, f.water() ? f.waterZ : f.floorZ) + rules::kStepHeight;
+        const bool ladder = (w.flags & wallflag::kLadder) && f.floorZ < level.sectors[size_t(to)].floorZ;
+        return moving[i] || (gap(w) >= rules::kCrouchHeight && (level.sectors[size_t(to)].floorZ <= reach || ladder));
     };
     // A lift, floor or crusher with no tag that the player sets off.
     const auto worksAcross = [&](const Wall &w) {
@@ -440,11 +444,11 @@ void checkHeights(const Level &level, std::vector<Problem> &out) {
         const float step =
             std::fabs(level.sectors.at(size_t(w.front)).floorZ - level.sectors.at(size_t(w.back)).floorZ);
         // With a step too high as well, it's a window: the player can't reach it to try.
-        if (gap(w) < rules::kPlayerHeight && step <= rules::kStepHeight)
+        if (gap(w) < rules::kCrouchHeight && step <= rules::kStepHeight)
             out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w),
                            "Wall " + std::to_string(i) + "'s opening is " + units(std::max(0.0f, gap(w))) +
-                               " high, too low for the player (" + units(rules::kPlayerHeight) +
-                               ") to get through: make it impassable if that's meant."});
+                               " high, too low for the player to get through even crouching (" +
+                               units(rules::kCrouchHeight) + "): make it impassable if that's meant."});
     }
     if (start == kNone)
         return;
@@ -453,7 +457,7 @@ void checkHeights(const Level &level, std::vector<Problem> &out) {
     // once for each sector so cut off.
     std::set<int> said;
     for (size_t i = 0; i < level.walls.size(); ++i) {
-        if (!opening(i) || gap(level.walls[i]) < rules::kPlayerHeight)
+        if (!opening(i) || gap(level.walls[i]) < rules::kCrouchHeight)
             continue;
         const Wall &w = level.walls[i];
         for (const auto &[from, to] : {std::pair(w.front, w.back), std::pair(w.back, w.front)}) {
@@ -512,6 +516,8 @@ void checkNames(const Level &level, const TextureSet &textures, const ProjectFac
         const Sector &s = level.sectors[i];
         use(s.floorTex, W::kSector, int(i), centre(s));
         use(s.ceilTex, W::kSector, int(i), centre(s));
+        if (s.flags & sectorflag::kWater)
+            use(s.waterTex, W::kSector, int(i), centre(s));
     }
     for (size_t i = 0; i < level.walls.size(); ++i) {
         const Wall &w = level.walls[i];
@@ -758,6 +764,28 @@ TagLinks tagLinks(const Level &level, const ThingCatalog &things, Problem::Where
     return out;
 }
 
+// Ladders with nothing to climb, and water that isn't there.
+void checkLaddersAndWater(const Level &level, std::vector<Problem> &out) {
+    using S = Problem::Severity;
+    using W = Problem::Where;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (!(w.flags & wallflag::kLadder) || !w.twoSided() || w.front == w.back)
+            continue;
+        if (level.sectors[size_t(w.front)].floorZ == level.sectors[size_t(w.back)].floorZ)
+            out.push_back({S::kWarning, W::kWall, int(i), middle(level, w),
+                           "Wall " + std::to_string(i) +
+                               " is a ladder, but the floors either side of it are level: there's nothing to climb."});
+    }
+    for (size_t i = 0; i < level.sectors.size(); ++i) {
+        const Sector &s = level.sectors[i];
+        if ((s.flags & sectorflag::kWater) && s.waterZ <= s.floorZ)
+            out.push_back({S::kWarning, W::kSector, int(i), centre(s),
+                           "Sector " + std::to_string(i) +
+                               "'s water is at its floor or under it: it's dry until the floor goes down."});
+    }
+}
+
 // The script's own problems, as play would find them; then its tags that nothing on the map has, so its
 // handler can't be set off or its step does nothing, and the walls that would set off a handler it lacks.
 void checkScript(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
@@ -977,11 +1005,17 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         } else {
             const Sector &f = level.sectors[size_t(w.front)];
             const Sector &b = level.sectors[size_t(w.back)];
+            // Seen from above, water's surface is drawn as its floor: one higher than the floor beside it is a step.
+            const auto drawnFloor = [](const Sector &s) { return s.water() ? s.waterZ : s.floorZ; };
             auto steps = [&](const Side &side, const Sector &near, const Sector &far, const char *which) {
                 const bool sky = near.ceilTex == textures.sky() && far.ceilTex == textures.sky();
-                if (far.floorZ > near.floorZ + 0.5f && side.lower == kNone)
+                if (drawnFloor(far) > drawnFloor(near) + 0.5f && side.lower == kNone)
                     add(S::kWarning, W::kWall, int(i), at,
-                        name + "'s " + which + " side has a step up with no lower texture.");
+                        name + "'s " + which + " side has a step up" +
+                            (far.water() && far.waterZ > near.floorZ + 0.5f && far.floorZ <= near.floorZ + 0.5f
+                                 ? " to the water's surface"
+                                 : "") +
+                            " with no lower texture.");
                 if (far.ceilZ < near.ceilZ - 0.5f && side.upper == kNone && !sky)
                     add(S::kWarning, W::kWall, int(i), at,
                         name + "'s " + which + " side has a lower ceiling beyond with no upper texture.");
@@ -1029,6 +1063,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
     checkNames(level, textures, project, out);
     checkCombinations(level, out);
     checkKilled(level, things, out);
+    checkLaddersAndWater(level, out);
     checkScript(level, things, out);
 
     // Errors first, each kind in the order found.

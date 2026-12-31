@@ -122,6 +122,7 @@ void testFiles(const std::filesystem::path &tmp) {
         t.input.cycle = -1;
         t.input.useItem = f > 0;
         t.input.itemCycle = f > 0 ? 1 : f < 0 ? -1 : 0;
+        t.input.crouch = f > 0;
         t.cheats = cheat::kGod | cheat::kKillAll;
         r.ticks.push_back(t);
     }
@@ -140,7 +141,7 @@ void testFiles(const std::filesystem::path &tmp) {
         CHECK(sameBits(a.forward, b.forward) && sameBits(a.strafe, b.strafe) && sameBits(a.turn, b.turn) &&
               sameBits(a.look, b.look));
         CHECK(b.run && !b.fire && b.centre == a.centre && b.weapon == kRifle && b.cycle == -1);
-        CHECK(b.useItem == a.useItem && b.itemCycle == a.itemCycle);
+        CHECK(b.useItem == a.useItem && b.itemCycle == a.itemCycle && b.crouch == a.crouch);
         CHECK(back.ticks[i].cheats == (cheat::kGod | cheat::kKillAll));
     }
 
@@ -160,27 +161,41 @@ void testFiles(const std::filesystem::path &tmp) {
     b[0] = 'X';
     CHECK(refused(b));
     b = bytes;
-    b[8] = 3;
+    b[8] = 4;
     CHECK(refused(b));
     b = bytes;
     b[8] = 0;
     CHECK(refused(b));
-    // The last tick's weapon, then its cycle, then its cheats, out of range.
-    for (const size_t from : {3u, 2u, 1u}) {
+    // The last tick's weapon, then its cycle, its cheats and its second byte of buttons, out of range.
+    for (const size_t from : {4u, 3u, 2u, 1u}) {
         b = bytes;
         b[b.size() - from] = 0x40;
         CHECK(refused(b));
     }
     // The last tick's buttons both the pack's next and the one before.
     b = bytes;
-    b[b.size() - 4] = 0xc0;
+    b[b.size() - 5] = 0xc0;
     CHECK(refused(b));
 
-    // A version 1 recording, from before the pack was kept, still plays, with none.
+    // Versions 2, from before crouching, and 1, from before the pack was kept, still play: without crouching,
+    // and with no pack. Each tick of 2 is that of 3 without its last byte.
     Recording packless = r;
     packless.header.inventory.pack.clear();
-    CHECK(!writeRecording(tmp / "v2.sdem", packless));
-    std::vector<uint8_t> v1 = bytesOf(tmp / "v2.sdem");
+    for (RecordedTick &t : packless.ticks)
+        t.input.crouch = false;
+    CHECK(!writeRecording(tmp / "v3.sdem", packless));
+    const std::vector<uint8_t> v3 = bytesOf(tmp / "v3.sdem");
+    const size_t ticks = v3.size() - packless.ticks.size() * 21;
+    std::vector<uint8_t> v2(v3.begin(), v3.begin() + std::ptrdiff_t(ticks));
+    for (size_t i = 0; i < packless.ticks.size(); ++i)
+        v2.insert(v2.end(), v3.begin() + std::ptrdiff_t(ticks + i * 21),
+                  v3.begin() + std::ptrdiff_t(ticks + i * 21 + 20));
+    v2[8] = 2;
+    writeBytes(tmp / "v2.sdem", v2);
+    Recording two;
+    CHECK(!readRecording(tmp / "v2.sdem", two));
+    CHECK(two.ticks.size() == r.ticks.size() && two.ticks.back().input.weapon == r.ticks.back().input.weapon);
+    std::vector<uint8_t> v1 = v2;
     // The pack's count goes just before the autoaim, the ticks' count and the ticks.
     const size_t pack = v1.size() - packless.ticks.size() * 20 - 4 - 1 - 4;
     v1.erase(v1.begin() + std::ptrdiff_t(pack), v1.begin() + std::ptrdiff_t(pack + 4));

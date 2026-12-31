@@ -72,6 +72,25 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
         for (size_t s = 0; s < level.sectors.size(); ++s)
             _planes[s] = {level.sectors[s].floorZ, level.sectors[s].ceilZ};
     }
+    // A water's surface is a plane like any other, opaque: from above, it's drawn as the floor; from below, as the
+    // ceiling. Whether the eye is above is by each sector's own surface.
+    _flats.resize(level.sectors.size());
+    for (size_t s = 0; s < level.sectors.size(); ++s) {
+        const Sector &sec = level.sectors[s];
+        PlaneHeights &p = _planes[s];
+        _flats[s] = {sec.floorTex, sec.ceilTex, false, false};
+        if (!(sec.flags & sectorflag::kWater) || sec.waterZ <= p.floorZ)
+            continue;
+        if (camera.z >= sec.waterZ) {
+            p.floorZ = std::min(sec.waterZ, p.ceilZ);
+            _flats[s].floorTex = sec.waterTex;
+            _flats[s].floorWater = true;
+        } else {
+            p.ceilZ = std::min(sec.waterZ, p.ceilZ);
+            _flats[s].ceilTex = sec.waterTex;
+            _flats[s].ceilWater = true;
+        }
+    }
     _out = &out;
     _cam = camera;
     _tick = tick;
@@ -265,18 +284,20 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
         std::atomic_ref<uint8_t>(_seenWalls[size_t(best)]).store(1, std::memory_order_relaxed);
         strip.dir = dir;
 
-        const bool sky = sec.ceilTex == _textures.sky();
+        const Flats &flats = _flats[size_t(s)];
+        const bool sky = flats.ceilTex == _textures.sky();
         const int ceilEnd = std::clamp(rowAt(project(here.ceilZ, t)), top, bottom);
         if (ceilEnd > top) {
             if (sky)
                 drawSky(x, top, ceilEnd, pickValue(Pick::kCeiling, s, false));
             else
-                drawPlane(strip, x, top, ceilEnd, here.ceilZ, sec.ceilTex, sec, sec.ceilOffset, {},
-                          pickValue(Pick::kCeiling, s, false));
+                drawPlane(strip, x, top, ceilEnd, here.ceilZ, flats.ceilTex, sec,
+                          flats.ceilWater ? Vec2{} : sec.ceilOffset, {}, pickValue(Pick::kCeiling, s, false));
         }
         const int floorStart = std::clamp(rowAt(project(here.floorZ, t)), top, bottom);
         if (floorStart < bottom)
-            drawPlane(strip, x, floorStart, bottom, here.floorZ, sec.floorTex, sec, sec.floorOffset, sec.floorScroll,
+            drawPlane(strip, x, floorStart, bottom, here.floorZ, flats.floorTex, sec,
+                      flats.floorWater ? Vec2{} : sec.floorOffset, flats.floorWater ? Vec2{} : sec.floorScroll,
                       pickValue(Pick::kFloor, s, false));
         top = std::max(top, ceilEnd);
         bottom = std::min(bottom, floorStart);
@@ -306,9 +327,8 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             break;
         }
 
-        const Sector &o = level.sectors[size_t(other)];
         const PlaneHeights &there = _planes[size_t(other)];
-        const bool otherSky = o.ceilTex == _textures.sky();
+        const bool otherSky = _flats[size_t(other)].ceilTex == _textures.sky();
         if (there.ceilZ < here.ceilZ) {
             const int upEnd = std::clamp(rowAt(project(there.ceilZ, t)), top, bottom);
             if (upEnd > top) {

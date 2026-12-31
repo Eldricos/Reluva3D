@@ -27,6 +27,57 @@ nearest wall with a use special there, or the nearest terminal,
 character or station at the player's height before the first wall that
 stops the use. A blocked use makes a grunt.
 
+None of the three games the engine follows let the player crouch, climb
+or swim; these are Strata's own, in the way the games after them did,
+and they keep to the engine's way of looking up and down: the view only
+looks so far, 45% of the picture's height either way
+([rendering.md](rendering.md#looking-up-and-down)), so nothing here
+needs the view to look straight up or down.
+
+#### Crouching
+
+Held, **Crouch** makes the player 32 tall, the eye 23 above the floor,
+eased down and up as standing up is, and at half the speed. Crouched,
+the player goes under what's too low to stand in, as low as 32, and is
+lower to shoot at: a shot or blast over a crouched player misses, and
+a monster aims lower. Let go, the player stands only where there's room
+to; under something low they stay crouched until they come out from
+under it. A crouched player doesn't jump. In water, Crouch swims down
+instead.
+
+#### Ladders
+
+A wall with the `ladder` flag is climbed, from the side with the lower
+floor up to the floor beyond it; a one-sided ladder from its front, up
+to the ceiling. Facing it, give or take 60 degrees, and within 6 units
+of it, pushing forward climbs, at 150 units a second, or, looking down
+(more than a third of the way the view goes), climbs down; pushing back
+climbs down; with neither, the player hangs on. At the top, the floor
+beyond is a step forward. A jump lets go, pushed back off it. On a
+ladder, gravity is off and the player is as steady as on a floor.
+Climbing down is from the ladder: from the floor above, the player
+drops off the edge.
+
+#### Swimming
+
+A sector can be filled with water up to a height, its surface
+([smap.md](../formats/smap.md#sectors)). With water up to the waist
+(over half the player's height), the player swims: at 0.6 of the
+speed, forward along the view as far up or down as it looks, straight
+up with **Jump** and straight down with **Crouch**, and sinking slowly,
+a fifth of a unit a tick at most, doing nothing. Water slows a swimmer
+up or down: of the speed that way, 85% is kept a tick. Treading water
+with the eyes out, a jump climbs out, as high as one from a floor goes:
+so a ledge up to about 40 above the surface is climbed onto. Falling in
+splashes.
+
+With the eye under the surface, the player holds their breath: 20
+seconds of it, shown on the screen while it's short. Out of breath,
+they lose 10 health a second until their eye is out of the water again,
+when it comes back four times as fast as it went. The hazard suit
+breathes for its wearer. The floor's `damage` still hurts at the bottom
+of a pool.
+
 ### Characters and stations
 
 Blake Stone has people to talk to and stations that refill the player;
@@ -219,6 +270,9 @@ nothing it carries sets off the walls it's carried over, except a
 player. A thing stops being carried once its middle is off the floor.
 Like the conveyor floors of Doom's successors, in what they do.
 *(inferred)*
+
+Monsters don't crouch, climb or swim: they walk the bottom of water as
+a floor, and don't drown, and a ladder is a wall to them.
 
 ### Weapons
 

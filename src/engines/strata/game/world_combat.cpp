@@ -364,8 +364,8 @@ bool World::sightLine(Vec2 a, float za, Vec2 b, float zb) const {
 }
 
 bool World::sight(const Actor &from, const Actor &to) const {
-    const float eye = from.z + _catalog[from.def].height * 0.75f;
-    const float h = _catalog[to.def].height;
+    const float eye = from.z + heightOf(from) * 0.75f;
+    const float h = heightOf(to);
     return sightLine(from.pos, eye, to.pos, to.z + h * 0.5f) || sightLine(from.pos, eye, to.pos, to.z + h * 0.9f);
 }
 
@@ -388,7 +388,7 @@ World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float sl
             continue;
         const float t = std::max(0.0f, along - std::sqrt(d.radius * d.radius - perp2));
         const float zt = z + slope * t;
-        if (t >= actorT || zt < a.z || zt > a.z + d.height)
+        if (t >= actorT || zt < a.z || zt > a.z + heightOf(a))
             continue;
         actorT = t;
         hitActor = int(i);
@@ -481,7 +481,7 @@ World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float sl
 float World::aimSlope(int shooter, float angle, float range, int &victim) const {
     victim = kNone;
     const Actor &s = _actors[size_t(shooter)];
-    const float eye = isPlayer(shooter) ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    const float eye = isPlayer(shooter) ? shotZ(s) : s.z + _catalog[s.def].height * 0.6f;
     // Players together aim past each other.
     const bool together = isPlayer(shooter) && _rules.mode == PlayMode::kCoop;
     for (float off : {0.0f, 0.08f, -0.08f}) {
@@ -504,7 +504,7 @@ float World::aimSlope(int shooter, float angle, float range, int &victim) const 
         if (found != kNone) {
             victim = found;
             const Actor &a = _actors[size_t(found)];
-            return std::clamp((a.z + _catalog[a.def].height * 0.5f - eye) / std::max(best, 1.0f), -1.2f, 1.2f);
+            return std::clamp((a.z + heightOf(a) * 0.5f - eye) / std::max(best, 1.0f), -1.2f, 1.2f);
         }
     }
     return 0;
@@ -512,7 +512,7 @@ float World::aimSlope(int shooter, float angle, float range, int &victim) const 
 
 void World::hitscan(int shooter, float angle, float slope, float range, int amount) {
     const Actor &s = _actors[size_t(shooter)];
-    const float z = isPlayer(shooter) ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    const float z = isPlayer(shooter) ? shotZ(s) : s.z + _catalog[s.def].height * 0.6f;
     const Trace t = trace(shooter, s.pos, z, angle, slope, range);
     if (isPlayer(shooter) && t.shootWall != kNone)
         activate(t.shootWall, shooter, Trigger::kShoot, t.shootSide);
@@ -682,9 +682,10 @@ void World::splash(int center, int source, int radius, int amount) {
             _actors[size_t(source)].def == a.def)
             continue;
         const float across = std::max(0.0f, length(a.pos - at) - d.radius);
-        const float up = z < a.z ? a.z - z : z > a.z + d.height ? z - a.z - d.height : 0;
+        const float height = heightOf(a);
+        const float up = z < a.z ? a.z - z : z > a.z + height ? z - a.z - height : 0;
         const float distance = std::max(across, up);
-        if (distance >= float(radius) || !sightLine(at, z, a.pos, a.z + d.height * 0.5f))
+        if (distance >= float(radius) || !sightLine(at, z, a.pos, a.z + height * 0.5f))
             continue;
         damage(int(i), center, source, int(float(amount) * (float(radius) - distance) / float(radius)));
     }
@@ -696,7 +697,8 @@ int World::fireProjectile(int shooter, const std::string &projectile, float angl
         return kNone;
     const Actor &s = _actors[size_t(shooter)];
     const ThingDef &d = _catalog[def];
-    const float z = isPlayer(shooter) ? s.z + 32 : s.z + _catalog[s.def].height * 0.5f - d.height * 0.5f;
+    // A player's from 9 below the shots' place: 32 up, standing.
+    const float z = isPlayer(shooter) ? shotZ(s) - 3 : s.z + _catalog[s.def].height * 0.5f - d.height * 0.5f;
     const int i = spawn(def, s.pos, z, angle);
     Actor &p = _actors[size_t(i)];
     p.owner = shooter;
@@ -768,7 +770,7 @@ void World::tickProjectile(int actor) {
             const ThingDef &od = _catalog[o.def];
             if (int(i) == actor || int(i) == a.owner || !alive(od, o))
                 continue;
-            if (length(o.pos - to) >= d.radius + od.radius || z > o.z + od.height || z + d.height < o.z)
+            if (length(o.pos - to) >= d.radius + od.radius || z > o.z + heightOf(o) || z + d.height < o.z)
                 continue;
             a.pos = from;
             const int hurt = random::between(_rng, d.damageMin, d.damageMax);

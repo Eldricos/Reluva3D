@@ -39,6 +39,12 @@ None.
   face's stages every 20 health are first tries, set by feel
   ([gameplay.md](systems/gameplay.md#items),
   [interface.md](systems/interface.md#the-status-bar)).
+- **Crouching's, ladders' and swimming's numbers.** The crouch's 32
+  high and half speed, the ladder's 150 units a second, its reach of 6
+  and the third of the view looking down that climbs down, the swim's
+  0.6 of the speed, its slow sinking and drag, and the 20 seconds of
+  breath and 10 health a second without it, are first tries, set by
+  feel ([gameplay.md](systems/gameplay.md#the-player)).
 - **The pack's sizes.** 8 kinds, 9 of each, and the field kit's 25
   health and shield charge's 10 seconds
   ([gameplay.md](systems/gameplay.md#the-pack)).

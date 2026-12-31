@@ -179,7 +179,7 @@ file, after asking.
 
 What's selected, to change: a vertex's place; a wall's sides and
 textures, offsets, special, tag and flags, with **Flip** and **Split**
-(and, after them, **Middle half see-through**); a
+(and, after them, **Middle half see-through** and **Ladder**); a
 sector's heights, textures, light, light effect, damage, secret flag and
 tag (**New tag** picks one no sector has), and **Door**, keyed doors and
 **Lift** (O and J), which set the sector and its walls up as one; with
@@ -198,7 +198,10 @@ and the floor's scroll ([smap.md](../formats/smap.md#sectors)), the
 wheel moving each by 8, then **Floor carries things**, for a floor whose
 scroll carries what's on it; and under **Colour**, after them, its **Light
 colour** and **Fog**, a click going on to the next, the wheel either
-way. Pasting every setting carries the colour and fog, and a room drawn
+way. Under **Water**, last, **Filled with water** fills it to 64 above
+its floor, with `WATER`, then **Water height** and **Water texture**
+for its surface; copied from and pasted onto in the 3D view, the
+surface is its own texture. Pasting every setting carries the colour and fog, and a room drawn
 inside a sector takes them. A box selection, or
 selecting by texture, has no order of clicks: the sectors go by number
 after any clicked; a click on a sector that's the only one selected, as
@@ -409,13 +412,14 @@ one selects what's at fault and goes to it.
 | A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
 | A teleporter with no destination; a special's tag no sector has | No exit; a teleport destination with the tag of one before it, which teleporters never go to |
 | Walls that cross, or lie along each other | Two vertices in the same place but not joined; a vertex on a wall that isn't split there |
-| A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
+| A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player to get through even crouching (32); a step up higher than the player can climb (24), where nothing else leads up: a ladder does, and so does water, whose surface is a floor to climb out from; a step up to a water's surface with no lower texture, as any step up needs one |
 | A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |
 | A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
 | The project's: an episode starting at a map that isn't in `maps/`, or with a floor that isn't; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
 | A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use; a floor that carries things but doesn't scroll |
 | The map's script's mistake, by its line ([script.md](../formats/script.md)), with which the map plays without its script | A Run Script wall whose tag has no `on trigger` block in the script; a script's `on trigger` no wall sets off, `on enter` for a tag no sector has, or `on killed` for one no monster has; a script's `special` or `light` for a tag no sector has, or `spawn` for one no Teleport Destination has |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
+| | A ladder between level floors, with nothing to climb; water at or under its sector's floor, which is dry |
 | | A push wall not on a free-standing block, so there's nothing to push; pushed against a wall, so it can't move; meeting a wall short of its distance (how far it gets, and how far it would go); pushed by walking over or shooting it, which does nothing |
 | | In a project, a travel when no episode has floors, or to a floor beyond the most any has (a map's checks don't know which episode it's in); a travel for monsters too. A travel counts as the map's exit |
 

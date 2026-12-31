@@ -40,6 +40,7 @@ TickInput padInput(const GamepadState &pad, uint32_t &held, bool alwaysRun) {
     in.fire = pad.axes[5] > 0.5f;
     in.use = down(pad.buttons, kPadWest);
     in.jump = down(pad.buttons, kPadSouth);
+    in.crouch = down(pad.buttons, kPadEast);
     in.centre = pressed(kPadRightStick);
     if (pressed(kPadRightShoulder))
         in.cycle = 1;

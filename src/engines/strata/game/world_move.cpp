@@ -55,7 +55,8 @@ bool World::wallBlocks(const Actor &a, const Wall &w, bool monster) const {
     const Sector &b = _level.sectors[size_t(w.back)];
     const float bottom = std::max(f.floorZ, b.floorZ);
     const float top = std::min(f.ceilZ, b.ceilZ);
-    if (top - bottom < d.height || top < a.z + d.height)
+    const float height = heightOf(a);
+    if (top - bottom < height || top < a.z + height)
         return true;
     const bool flying = (d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && a.def != _defPlayer;
     if (bottom > a.z + (flying ? 0 : rules::kStepHeight))
@@ -80,7 +81,7 @@ bool World::positionFits(int actor, Vec2 pos, float &floorZ, float &ceilZ, bool 
             return false;
     }
     heightsAt(a, pos, floorZ, ceilZ);
-    if (ceilZ - floorZ < d.height)
+    if (ceilZ - floorZ < heightOf(a))
         return false;
     if (monster) {
         for (size_t i = 0; i < _actors.size(); ++i) {
@@ -151,7 +152,7 @@ bool World::tryMove(int actor, Vec2 to, bool monster) {
     const bool flying = (d.flags & defflag::kFlying) && !isPlayer(actor);
     if (floorZ > a.z + (flying ? 0 : rules::kStepHeight) + 0.01f)
         return false;
-    if (ceilZ < a.z + d.height - 0.01f && floorZ <= a.z)
+    if (ceilZ < a.z + heightOf(a) - 0.01f && floorZ <= a.z)
         return false;
 
     if (isPlayer(actor) || monster) {
@@ -215,8 +216,9 @@ void World::moveActor(int actor) {
             }
         }
     }
-    const bool grounded =
-        (a.flags & actorflag::kOnFloor) || ((d.flags & defflag::kFlying) && !isPlayer(actor)) || (actor == 0 && noclip);
+    const bool grounded = (a.flags & actorflag::kOnFloor) || ((d.flags & defflag::kFlying) && !isPlayer(actor)) ||
+                          (actor == 0 && noclip) ||
+                          (isPlayer(actor) && (_players[size_t(actor)].climbing || _players[size_t(actor)].swimming));
     a.vel = a.vel * (grounded ? rules::kFriction : 0.99f);
     if (!isPlayer(actor) && grounded && (a.flags & actorflag::kCorpse))
         a.vel = a.vel * 0.85f;
@@ -267,6 +269,44 @@ void World::carryOnFloors() {
     }
 }
 
+int World::ladderAt(const Actor &p, Vec2 forward, float &top, Vec2 &away) const {
+    const float reach = _catalog[p.def].radius + rules::kLadderReach;
+    std::vector<int> near;
+    _level.wallsNear(p.pos, reach, near);
+    for (int wi : near) {
+        const Wall &w = _level.walls[size_t(wi)];
+        if (!(w.flags & wallflag::kLadder))
+            continue;
+        const Vec2 s = _level.start(w);
+        const Vec2 e = _level.end(w);
+        if (distanceToSegment(p.pos, s, e) >= reach)
+            continue;
+        // The front is on the left, looking from its start to its end.
+        const Vec2 along = normalized(e - s);
+        const Vec2 toFront{-along.y, along.x};
+        const bool onFront = cross(e - s, p.pos - s) > 0;
+        bool fromFront = true;
+        if (w.twoSided()) {
+            const float frontFloor = _level.sectors[size_t(w.front)].floorZ;
+            const float backFloor = _level.sectors[size_t(w.back)].floorZ;
+            if (frontFloor == backFloor)
+                continue;
+            fromFront = frontFloor < backFloor;
+            top = std::max(frontFloor, backFloor);
+        } else {
+            top = _level.sectors[size_t(w.front)].ceilZ;
+        }
+        if (onFront != fromFront || p.z >= top)
+            continue;
+        away = fromFront ? toFront : toFront * -1;
+        // Facing it, give or take 60 degrees: a ladder beside or behind isn't held.
+        if (dot(forward, away) > -0.5f)
+            continue;
+        return wi;
+    }
+    return kNone;
+}
+
 void World::zMovement(int actor) {
     Actor &a = _actors[size_t(actor)];
     const ThingDef &d = _catalog[a.def];
@@ -277,7 +317,18 @@ void World::zMovement(int actor) {
         return;
     }
     const bool flying = (d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && !isPlayer(actor);
-    if (!flying) {
+    // A player on a ladder is held where they climb to: the climb sets velZ, which gravity leaves alone.
+    const bool climbing = isPlayer(actor) && _players[size_t(actor)].climbing;
+    const bool swimming = isPlayer(actor) && _players[size_t(actor)].swimming;
+    if (climbing) {
+        a.flags &= ~actorflag::kOnFloor;
+    } else if (swimming) {
+        // The water holds a swimmer up, nearly: one doing nothing sinks slowly.
+        if (a.z > a.floorZ || a.velZ > 0) {
+            a.flags &= ~actorflag::kOnFloor;
+            a.velZ -= rules::kWaterSink;
+        }
+    } else if (!flying) {
         if (a.z > a.floorZ || a.velZ > 0) {
             a.flags &= ~actorflag::kOnFloor;
             a.velZ -= rules::kGravity;
@@ -316,8 +367,9 @@ void World::zMovement(int actor) {
     } else if (!flying) {
         a.flags &= ~actorflag::kOnFloor;
     }
-    if (a.z + d.height > a.ceilZ) {
-        a.z = std::max(a.floorZ, a.ceilZ - d.height);
+    const float height = heightOf(a);
+    if (a.z + height > a.ceilZ) {
+        a.z = std::max(a.floorZ, a.ceilZ - height);
         if (a.velZ > 0)
             a.velZ = 0;
     }

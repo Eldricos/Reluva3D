@@ -106,6 +106,7 @@ const Flag kWallFlags[] = {
     {"secret", wallflag::kSecret},
     {"hidden", wallflag::kHidden},
     {"translucent", wallflag::kTranslucent},
+    {"ladder", wallflag::kLadder},
 };
 
 const Flag kThingFlags[] = {
@@ -252,6 +253,11 @@ private:
                 s.flags = v == "1" ? s.flags | sectorflag::kSecret : s.flags & ~sectorflag::kSecret;
             else if (k == "carry")
                 s.flags = v == "1" ? s.flags | sectorflag::kCarry : s.flags & ~sectorflag::kCarry;
+            else if (k == "water") {
+                ok = toFloat(v, s.waterZ);
+                s.flags |= sectorflag::kWater;
+            } else if (k == "watertex")
+                s.waterTex = _textures.findOrAdd(v);
             else if (k == "tag")
                 ok = toInt(v, s.tag);
             else if (k == "floorx" || k == "floory" || k == "ceilx" || k == "ceily") {
@@ -270,6 +276,9 @@ private:
             if (!ok)
                 return fail("sector's " + k + " can't be " + v);
         }
+        // Water with no texture named is the engine's own.
+        if ((s.flags & sectorflag::kWater) && s.waterTex == kNone)
+            s.waterTex = _textures.find("WATER");
         _out.sectors.push_back(s);
         return Error::success();
     }
@@ -487,6 +496,8 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
             out += " secret=1";
         if (s.flags & sectorflag::kCarry)
             out += " carry=1";
+        if (s.flags & sectorflag::kWater)
+            out += " water=" + number(s.waterZ) + " watertex=" + oneWord(textures.name(s.waterTex));
         if (s.tag)
             out += " tag=" + std::to_string(s.tag);
         const std::pair<const char *, float> moved[] = {{"floorx", s.floorOffset.x},  {"floory", s.floorOffset.y},

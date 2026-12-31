@@ -45,6 +45,7 @@ std::vector<input::Action> controls() {
         play("fire", "Fire", {"mouse:left", "key:LeftCtrl", "axis:5+"}),
         play("use", "Use and Open", {"key:E", "key:Enter", "pad:GamepadFaceLeft"}),
         play("jump", "Jump", {"key:Space", "pad:GamepadFaceDown"}),
+        play("crouch", "Crouch (Held)", {"key:C", "pad:GamepadFaceRight"}),
         play("run", "Run (Held)", {"key:LeftShift", "pad:GamepadL3"}),
         play("weapon_1", "Fists", {"key:1"}),
         play("weapon_2", "Pistol", {"key:2"}),

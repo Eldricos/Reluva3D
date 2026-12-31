@@ -197,21 +197,27 @@ void testSides(const std::filesystem::path &) {
     CHECK(count(behind, "sector 1 lies on it", S::kError) == 1);
 }
 
-// Openings too low for the player, and steps too high where nothing else leads up, are warnings; doors,
-// lifts and windows are meant.
+// Openings too low for the player even crouching, and steps too high where nothing else leads up (crouching
+// under, a ladder or water), are warnings; doors, lifts and windows are meant.
 void testHeights(const std::filesystem::path &) {
     Kit k;
     std::string error;
     const auto low = [](const std::vector<Problem> &p) {
-        return count(p, "high, too low for the player (56) to get through", S::kWarning);
+        return count(p, "high, too low for the player to get through even crouching (32)", S::kWarning);
     };
     const auto high = [](const std::vector<Problem> &p) {
         return count(p, "higher than the player can step (24), and nothing else leads up to it", S::kWarning);
     };
 
-    // A room beside the first, its ceiling 48 up.
+    // A room beside the first, its ceiling 48 up: crawled into, crouching.
+    Level crawl = k.room();
+    CHECK(edit::drawRectangle(crawl, {256, 64}, {320, 192}, k.style(0, 48), error) != kNone);
+    crawl.rebuild();
+    CHECK(k.check(crawl).empty());
+
+    // 24 up, it's too low even so.
     Level vent = k.room();
-    CHECK(edit::drawRectangle(vent, {256, 64}, {320, 192}, k.style(0, 48), error) != kNone);
+    CHECK(edit::drawRectangle(vent, {256, 64}, {320, 192}, k.style(0, 24), error) != kNone);
     vent.rebuild();
     CHECK(low(k.check(vent)) == 1);
     CHECK(k.check(vent).size() == 1);
@@ -230,7 +236,7 @@ void testHeights(const std::filesystem::path &) {
 
     // A window: its sill too high to climb, and too low to get through: the player can't reach it to try.
     Level window = k.room();
-    CHECK(edit::drawRectangle(window, {256, 64}, {272, 192}, k.style(48, 96), error) != kNone);
+    CHECK(edit::drawRectangle(window, {256, 64}, {272, 192}, k.style(48, 72), error) != kNone);
     window.rebuild();
     CHECK(k.check(window).empty());
 
@@ -247,6 +253,22 @@ void testHeights(const std::filesystem::path &) {
     CHECK(edit::drawRectangle(step, {192, 64}, {240, 192}, k.style(24), error) != kNone);
     step.rebuild();
     CHECK(k.check(step).empty());
+
+    // A ladder up its side, from the room.
+    Level ladder = ledge;
+    for (Wall &w : ladder.walls)
+        if (w.twoSided() && w.front != w.back)
+            w.flags |= wallflag::kLadder;
+    CHECK(high(k.check(ladder)) == 0);
+
+    // Water beside it, up to 16 below its top: swum up, and climbed out of.
+    Level pool = ledge;
+    const int water = edit::drawRectangle(pool, {176, 64}, {192, 192}, k.style(), error);
+    CHECK(water != kNone);
+    pool.rebuild();
+    pool.sectors[size_t(water)].flags |= sectorflag::kWater;
+    pool.sectors[size_t(water)].waterZ = 16;
+    CHECK(high(k.check(pool)) == 0);
 
     // A stair up to it.
     Level stairs = ledge;
@@ -280,7 +302,7 @@ void testHeights(const std::filesystem::path &) {
     const int sill = edit::drawRectangle(raise, {256, 64}, {320, 192}, k.style(), error);
     const int above = edit::drawRectangle(raise, {320, 0}, {512, 256}, k.style(64), error);
     CHECK(sill != kNone && above != kNone);
-    CHECK(edit::drawRectangle(raise, {64, -32}, {192, 0}, k.style(0, 48), error) != kNone);
+    CHECK(edit::drawRectangle(raise, {64, -32}, {192, 0}, k.style(0, 24), error) != kNone);
     for (Wall &w : raise.walls)
         if (w.twoSided() && (w.front == sill || w.back == sill) && w.other(sill) == 0)
             w.special = *specialNamed("floor_raise_walk");
@@ -326,8 +348,8 @@ void testHeights(const std::filesystem::path &) {
     const int top = edit::drawRectangle(lifting, {320, 0}, {512, 256}, k.style(64), error);
     const int shelf = edit::drawRectangle(lifting, {-64, 64}, {0, 192}, k.style(64), error);
     CHECK(shaft != kNone && top != kNone && shelf != kNone);
-    CHECK(edit::drawRectangle(lifting, {64, -32}, {192, 0}, k.style(0, 48), error) != kNone);
-    CHECK(edit::drawRectangle(lifting, {384, 256}, {448, 288}, k.style(64, 112), error) != kNone);
+    CHECK(edit::drawRectangle(lifting, {64, -32}, {192, 0}, k.style(0, 24), error) != kNone);
+    CHECK(edit::drawRectangle(lifting, {384, 256}, {448, 288}, k.style(64, 88), error) != kNone);
     for (Wall &w : lifting.walls)
         if (w.twoSided() && (w.front == shaft || w.back == shaft) && w.other(shaft) == 0)
             w.special = *specialNamed("lift");

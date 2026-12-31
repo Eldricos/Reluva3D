@@ -825,14 +825,15 @@ bool World::fitsAfterSectorMove(int sector, bool ceiling, float newHeight, bool 
         else
             m.z = std::max(a.z, m.floorZ);
         const bool solid = (d.flags & defflag::kSolid) && !(a.flags & actorflag::kCorpse);
-        if (m.z + d.height > m.ceilZ) {
+        const float height = heightOf(a);
+        if (m.z + height > m.ceilZ) {
             if (solid) {
                 fits = false;
                 if (crush && _time % 4 == 0)
                     damage(int(i), kNone, kNone, 10);
                 continue;
             }
-            m.z = std::max(m.floorZ, m.ceilZ - d.height);
+            m.z = std::max(m.floorZ, m.ceilZ - height);
         }
         moved.push_back(m);
     }

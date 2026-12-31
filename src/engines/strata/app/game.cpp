@@ -381,6 +381,7 @@ TickInput Game::readInput() {
     in.fire = _input.value("fire") > 0.5f;
     in.use = _input.value("use") > 0.5f;
     in.jump = _input.value("jump") > 0.5f;
+    in.crouch = _input.value("crouch") > 0.5f;
     in.centre = pressed("center_view");
     for (int w = 0; w < kWeapons; ++w)
         if (pressed(("weapon_" + std::to_string(w + 1)).c_str()))

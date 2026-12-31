@@ -68,17 +68,19 @@ void testInputBytes(const std::filesystem::path &) {
     in.cycle = -1;
     in.useItem = true;
     in.itemCycle = -1;
+    in.crouch = true;
     std::vector<uint8_t> bytes;
     encodeInput(in, bytes);
-    CHECK(bytes.size() == 19);
+    CHECK(bytes.size() == 20);
     const uint8_t *at = bytes.data();
     TickInput back;
     CHECK(decodeInput(at, bytes.data() + bytes.size(), back));
     CHECK(at == bytes.data() + bytes.size());
     CHECK(back.forward == 0.1f && back.turn == 1e-7f && back.look == -0.013f && back.run && !back.fire && back.use &&
-          back.centre && back.weapon == kLauncher && back.cycle == -1 && back.useItem && back.itemCycle == -1);
+          back.centre && back.weapon == kLauncher && back.cycle == -1 && back.useItem && back.itemCycle == -1 &&
+          back.crouch);
 
-    const auto refused = [](const TickInput &bad, size_t keep = 19) {
+    const auto refused = [](const TickInput &bad, size_t keep = 20) {
         std::vector<uint8_t> b;
         encodeInput(bad, b);
         b.resize(keep);
@@ -93,13 +95,18 @@ void testInputBytes(const std::filesystem::path &) {
     fast.forward = 2;
     TickInput weapon;
     weapon.weapon = kWeapons;
-    CHECK(refused(nan) && refused(fast) && refused(weapon) && refused(TickInput(), 18));
+    CHECK(refused(nan) && refused(fast) && refused(weapon) && refused(TickInput(), 19));
     std::vector<uint8_t> flags;
     encodeInput(TickInput(), flags);
     // The pack's next item and the one before, both at once.
     flags[16] = 0xc0;
     const uint8_t *p = flags.data();
     TickInput out;
+    CHECK(!decodeInput(p, flags.data() + flags.size(), out));
+    // A button of the second byte that isn't one.
+    flags[16] = 0;
+    flags[19] = 2;
+    p = flags.data();
     CHECK(!decodeInput(p, flags.data() + flags.size(), out));
 }
 
@@ -183,7 +190,7 @@ void testForeignPackets(const std::filesystem::path &) {
     net::Address from;
     std::vector<uint8_t> real;
     CHECK(stranger->receive(from, real));
-    CHECK(real.size() == 19 + 19 + 1);
+    CHECK(real.size() == 19 + 20 + 1);
 
     const auto fromB = [&](const std::vector<uint8_t> &d) { b->send(peers[0], d); };
     std::vector<uint8_t> other = real;

@@ -188,7 +188,15 @@ private:
     // A sprite's pixels' depth, for pick(): kept apart from _depth, as sprites don't hide one another by it.
     std::vector<float> _spriteDepth;
     std::vector<int> _skyColumn;       // the sky texture's column for each screen column
-    std::vector<PlaneHeights> _planes; // by sector, as this frame draws them
+    std::vector<PlaneHeights> _planes; // by sector, as this frame draws them, a water's surface for one of them
+    // A sector's floor and ceiling textures as this frame draws them: its water's for the plane its surface is.
+    struct Flats {
+        int floorTex;
+        int ceilTex;
+        bool floorWater;
+        bool ceilWater;
+    };
+    std::vector<Flats> _flats;
     std::vector<Strip> _strips;
     std::vector<uint8_t> _seenWalls; // set by every strip: only through std::atomic_ref
     std::vector<int> *_seen = nullptr;

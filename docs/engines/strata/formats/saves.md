@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 14; 6 to 13 are read too, as they differ only in lacking what each version after them adds (below): 13 no pack or script, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 15; 6 to 14 are read too, as they differ only in lacking what each version after them adds (below): 14 no breath, 13 no pack or script, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -93,7 +93,11 @@ script ([script.md](script.md)): an FNV-1a hash of its text (4 bytes),
 which must be the script's now for the save to load, the number of its
 variables (4 bytes) and of its runs going (4 bytes), each variable
 (4 bytes), and each run's block (2 bytes), next step and ticks left to
-wait (4 bytes each).
+wait (4 bytes each). From version 15: after each player's chosen item,
+their breath left, in ticks (2 bytes, 0 to 1,200); an older save has
+it full. Whether the player is crouched is kept with the actor's
+flags; whether they're climbing or swimming isn't kept, as each tick
+works it out again.
 Otherwise the map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the

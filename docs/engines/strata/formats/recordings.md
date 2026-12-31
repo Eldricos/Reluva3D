@@ -34,7 +34,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATADM` |
-| 8 | 4 | The format's version: 2, or 1 from before the pack was kept |
+| 8 | 4 | The format's version: 3; 2, from before crouching, and 1, from before the pack was kept, are read too |
 | 12 | | The header (below) |
 | | 4 | How many ticks |
 | | 20 each | The ticks (below), as many as that: one with more bytes after, or fewer, is refused |
@@ -61,9 +61,11 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | The weapon chosen, its slot from 0, or -1 for none (a signed byte) | 1 |
 | The weapon after (1), before (-1) or neither (0) (a signed byte) | 1 |
 | The cheats chosen before it: 1 invulnerable on or off, 2 walking through walls on or off, 4 every weapon and key, 8 kill every monster, 16 reveal the map | 1 |
+| From version 3: more buttons, 1 crouch | 1 |
 
-A tick with both the next item and the one before, or a weapon or cycle
-out of range, is refused.
+A tick with both the next item and the one before, a button of the
+second byte that isn't one, or a weapon or cycle out of range, is
+refused.
 
 ## Behaviour
 

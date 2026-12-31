@@ -32,7 +32,7 @@ whole, as a UDP datagram.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | `SL` |
-| 2 | 1 | The version: 1 |
+| 2 | 1 | The version: 2 (1 had no second byte of buttons) |
 | 3 | 1 | The kind: 1, inputs and checksums (the only one so far) |
 | 4 | 4 | The game's number: the world's seed, the same on every machine |
 | 8 | 1 | The sender's player, from 0 |
@@ -40,7 +40,7 @@ whole, as a UDP datagram.
 | 10 | 4 | The receiver's first tick the sender doesn't have (an acknowledgement) |
 | 14 | 4 | The tick of the first input carried |
 | 18 | 1 | How many inputs, at most 48 |
-| 19 | 19 each | The inputs (below), for that tick and those after it |
+| 19 | 20 each | The inputs (below), for that tick and those after it |
 | | 1 | How many checksums, at most 4 |
 | | 8 each | The checksums: a tick (4), then the world's checksum after it (4) |
 
@@ -54,6 +54,7 @@ The packet ends there; one with more bytes, or fewer, is refused.
 | Buttons: 1 run, 2 fire, 4 use, 8 jump, 16 centre the view, 32 use the pack's chosen item, 64 the pack's next item, 128 the one before; not both of the last two | 1 |
 | The weapon chosen, from 0, or -1 for none (a signed byte) | 1 |
 | A weapon cycle: -1, 0 or 1 (a signed byte) | 1 |
+| More buttons: 1 crouch; no others | 1 |
 
 An input with a value outside these ranges, or a float that isn't a
 number, is refused: no machine sends one.

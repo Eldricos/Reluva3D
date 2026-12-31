@@ -478,6 +478,14 @@ void Editor::jumpTo(Vec2 at, float zoomTo) {
     _3d = false;
 }
 
+bool Editor::surfacePicked(const Pick &p) const {
+    if ((p.kind != Pick::kFloor && p.kind != Pick::kCeiling) || p.index == kNone)
+        return false;
+    // The renderer draws the water's surface as the floor from above it, and the ceiling from below.
+    const Sector &s = _level.sectors[size_t(p.index)];
+    return s.water() && (p.kind == Pick::kFloor) == (_camera.z >= s.waterZ);
+}
+
 void Editor::rereadScript() {
     // The script is written in a text editor, not this one: what was saved to its file since is what's checked
     // and played.
@@ -542,7 +550,7 @@ void Editor::copyProperties() {
         const Pick &p = _picked;
         if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling) {
             const Sector &s = _level.sectors[size_t(p.index)];
-            _clip.texture = p.kind == Pick::kFloor ? s.floorTex : s.ceilTex;
+            _clip.texture = surfacePicked(p) ? s.waterTex : p.kind == Pick::kFloor ? s.floorTex : s.ceilTex;
         } else {
             const Wall &w = _level.walls[size_t(p.index)];
             const Side &side = p.backSide ? w.backSide : w.frontSide;
@@ -588,7 +596,9 @@ void Editor::pasteProperties(bool everything) {
         }
         change();
         const Pick &p = _picked;
-        if (p.kind == Pick::kFloor)
+        if (surfacePicked(p))
+            _level.sectors[size_t(p.index)].waterTex = _clip.texture;
+        else if (p.kind == Pick::kFloor)
             _level.sectors[size_t(p.index)].floorTex = _clip.texture;
         else if (p.kind == Pick::kCeiling)
             _level.sectors[size_t(p.index)].ceilTex = _clip.texture;

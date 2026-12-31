@@ -64,6 +64,8 @@ then any of:
 | `carry=1` | The floor's scroll carries what stands on it, at the scroll's speed and way ([gameplay.md](../systems/gameplay.md#sectors)) |
 | `tint=` | Its light's colour: `red`, `orange`, `yellow`, `green`, `cyan`, `blue` or `purple`; white when none. Any other word refuses the map |
 | `fog=` | Its fog: `gray`, `white`, `green`, `red` or `blue`, hiding more of what's in it the further from the view, wholly at 1,024 units; none when not given. Any other word refuses the map |
+| `water=` | The height of the water it's filled with, its surface: swum in up to there ([gameplay.md](../systems/gameplay.md#swimming)). No water when not given, or at or under its floor |
+| `watertex=` | The surface's texture, `WATER` when not given |
 
 A ceiling texture of `SKY` shows the map's sky. The offsets and scroll
 are written only when not 0. A scroll is a whole number of texels a
@@ -77,7 +79,7 @@ is back where it began, and the drawing can wrap its time there.
 | Key | What |
 |---|---|
 | `back=` | The sector on its other side; without one, the wall is solid |
-| `flags=` | Any of `impassable`, `blockmonsters`, `blocksound`, `upperunpegged`, `lowerunpegged`, `secret` (shown as a solid wall on the automap), `hidden` (not on the automap), `translucent` (its middle texture drawn half see-through), joined with `,` |
+| `flags=` | Any of `impassable`, `blockmonsters`, `blocksound`, `upperunpegged`, `lowerunpegged`, `secret` (shown as a solid wall on the automap), `hidden` (not on the automap), `translucent` (its middle texture drawn half see-through), `ladder` (climbed: [gameplay.md](../systems/gameplay.md#ladders)), joined with `,` |
 | `special=` | What it does: an action, or one of the names from before `trigger=` ([Specials](#specials)); `none` for nothing |
 | `trigger=` | What sets its special off ([Specials](#specials)) |
 | `key=` | The keycard its special asks for: `red`, `blue`, `yellow` or `none` |

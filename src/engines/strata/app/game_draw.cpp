@@ -227,6 +227,10 @@ void Game::drawView(Surface &screen) {
     // A cloak dims the view a little, as if seen through it.
     if (ps.cloakTics > 0 && blinking(ps.cloakTics))
         stronger({20, 16, 40, 50});
+    // Under water, the view is the water's colour, by the eye's sector.
+    const int eyeIn = _level->sectorAt(cam.pos, cam.sector);
+    if (eyeIn != kNone && _level->sectors[size_t(eyeIn)].water() && _level->sectors[size_t(eyeIn)].waterZ > cam.z)
+        stronger({20, 90, 150, 110});
     if (_world->player(_viewer).health <= 0)
         stronger({120, 0, 0, uint8_t(std::min(60 + ps.deadTics, 140))});
     _canvas.fill(0, 0, screen.w, viewH, {0, 0, 0, 255});
@@ -350,6 +354,9 @@ void Game::drawHud() {
             power("Cloak", ps.cloakTics, {170, 160, 230, 255});
         if (ps.berserk)
             power("Adrenaline", 0, {255, 110, 90, 255});
+        // Breath, while it's short: its seconds left, red when they're few.
+        if (ps.air < rules::kAirTics)
+            power("Air", ps.air, ps.air < 5 * kTicRate ? Rgba{255, 90, 80, 255} : Rgba{140, 210, 255, 255});
         if (world.god)
             power("Invulnerable", 0, {255, 255, 255, 255});
     }
