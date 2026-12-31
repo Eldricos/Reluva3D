@@ -61,6 +61,7 @@ Win16Process::Win16Process(Cpu16 &cpu) : _cpu(cpu), _memory(cpu), _loader(cpu, _
     _cpu.interrupt = [this](Cpu16 &, uint8_t number) { return dos(number); };
     provideTasks();
     provideModules();
+    provideResources();
     provideStrings();
     provideMemory();
     provideLocalMemory();
@@ -180,7 +181,7 @@ void Win16Process::provideTasks() {
 std::string Win16Process::moduleName(uint16_t handle) {
     if (const auto native = _nativeModules.find(handle); native != _nativeModules.end())
         return native->second;
-    const NeLoader::Module *m = handle ? _loader.moduleOf(handle) : _program;
+    const NeLoader::Module *m = moduleFor(handle);
     return m ? m->name : "";
 }
 

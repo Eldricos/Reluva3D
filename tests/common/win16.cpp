@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -29,7 +30,7 @@ using x86::Win16Process;
 namespace stdfs = std::filesystem;
 
 // Calls InitTask, leaves what it gives in its data, and ends with code 7.
-test::Bytes program() {
+test::Bytes program(std::vector<test::TestResource> resources) {
     test::TestModule m;
     m.name = "TINY";
     m.flags = 2;
@@ -46,6 +47,7 @@ test::Bytes program() {
     data.flags = 1;
     m.segments = {code, data};
     m.imports = {"KERNEL"};
+    m.resources = std::move(resources);
     return test::buildNe(m);
 }
 
@@ -55,13 +57,13 @@ struct Machine {
     stdfs::path folder;
     uint16_t scratch = 0; // a segment for strings and buffers
 
-    explicit Machine(const stdfs::path &files) : folder(files) {
+    explicit Machine(const stdfs::path &files, std::vector<test::TestResource> resources = {}) : folder(files) {
         std::error_code ec;
         stdfs::remove_all(folder, ec);
         stdfs::create_directories(folder / "SUB", ec);
         process.mapPath = [this](const std::string &path, bool forWriting) -> std::optional<stdfs::path> {
-            if (path == "C:\\WINDOWS\\WIN.INI")
-                return folder / "WIN.INI";
+            if (path.starts_with("C:\\WINDOWS\\"))
+                return folder / path.substr(11);
             if (!path.starts_with("C:\\GAME"))
                 return std::nullopt;
             std::string rest = path.substr(7);
@@ -69,7 +71,7 @@ struct Machine {
             const stdfs::path host = folder.string() + rest;
             return forWriting || stdfs::exists(host) ? std::optional(host) : std::nullopt;
         };
-        CHECK(!process.load(program(), "c:\\game\\tiny.exe", "/x one"));
+        CHECK(!process.load(program(std::move(resources)), "c:\\game\\tiny.exe", "/x one"));
         scratch = process.memory().allocate(0x1000);
         // As a program that has started, for calls by themselves.
         const uint16_t data = process.program()->instance;
@@ -260,6 +262,26 @@ void testProfile() {
     CHECK(m.process.profileString("Other", "Sound") == "Game");
 }
 
+void testResources() {
+    Machine m(folderFor("resources"), {{10, 5, test::Bytes(0x20, 0x11)}, {10, 6, test::Bytes(0x20, 0x22)}});
+    const uint16_t s = m.scratch;
+    m.text(0, "#6");
+    m.text(0x10, "#10");
+    const uint16_t instance = m.process.program()->instance;
+    const uint16_t first = m.call16("FindResource", {instance, 0, 5, 0, 10});
+    const uint16_t second = m.call16("FindResource", {instance, s, 0, s, 0x10});
+    CHECK(first && second && first != second && !m.call16("FindResource", {instance, 0, 7, 0, 10}));
+    CHECK(m.call16("FindResource", {0, 0, 5, 0, 10}) == first); // the program's own
+    const uint16_t h = m.call16("LoadResource", {instance, second});
+    const FarPointer at = m.call("LockResource", {h});
+    CHECK(h && at && m.cpu.read8(at) == 0x22 && m.call("GlobalSize", {h}) >= 0x20);
+    // Loaded twice it's the same, until it's freed as often.
+    CHECK(m.call16("LoadResource", {instance, second}) == h && m.call16("FreeResource", {h}) == 1);
+    CHECK(m.call("LockResource", {h}) == at && !m.call16("FreeResource", {h}) && !m.call("LockResource", {h}));
+    CHECK(m.call16("FreeResource", {h}) == 1 && !m.call16("LoadResource", {instance, 3}));
+    CHECK(m.process.resource(instance, 10, 5) == test::Bytes(0x20, 0x11) && m.process.resource(instance, 9, 5).empty());
+}
+
 void testModules() {
     Machine m(folderFor("modules"));
     const uint16_t s = m.scratch;
@@ -294,5 +316,6 @@ static const reluva::test::Suite kSuite("common.unit.win16",
                                             {"local", [](const stdfs::path &) { testLocal(); }},
                                             {"files", [](const stdfs::path &) { testFiles(); }},
                                             {"profile", [](const stdfs::path &) { testProfile(); }},
+                                            {"resources", [](const stdfs::path &) { testResources(); }},
                                             {"modules", [](const stdfs::path &) { testModules(); }},
                                         });

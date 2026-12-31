@@ -82,29 +82,6 @@ uint16_t Win16User::atomOf(const std::string &name) {
 
 // Resources.
 
-std::vector<uint8_t> Win16User::resource(uint16_t instance, uint16_t type, FarPointer name) const {
-    const NeLoader::Module *m = _process.loader().moduleOf(instance);
-    if (!m)
-        return {};
-    uint16_t wanted = uint16_t(name);
-    std::string text;
-    if (name >> 16) {
-        text = _cpu.string(name);
-        if (text.starts_with('#')) {
-            wanted = 0;
-            std::from_chars(text.data() + 1, text.data() + text.size(), wanted);
-            text.clear();
-        }
-    }
-    for (const NeImage::Resource &r : m->image.resources) {
-        const bool named = !text.empty();
-        if (!r.type.is(type) || (named ? !text::equalsIgnoreCase(r.id.name, text) : !r.id.is(wanted)))
-            continue;
-        return {m->file.begin() + r.offset, m->file.begin() + r.offset + r.size};
-    }
-    return {};
-}
-
 // An icon or cursor of the program's: from its group, the one of the usual
 // size with the most colours the display has.
 uint16_t Win16User::loadPicture(uint16_t instance, bool cursor, FarPointer name) {
@@ -113,10 +90,11 @@ uint16_t Win16User::loadPicture(uint16_t instance, bool cursor, FarPointer name)
     const std::string key = (cursor ? "C" : "I") + std::to_string(instance) + text::toUpper(nameAt(name));
     if (const auto found = _loaded.find(key); found != _loaded.end())
         return found->second;
-    const std::vector<uint8_t> group = resource(instance, cursor ? kResourceGroupCursor : kResourceGroupIcon, name);
+    const std::vector<uint8_t> group =
+        _process.resource(instance, cursor ? kResourceGroupCursor : kResourceGroupIcon, name);
     std::optional<image::Icon> best;
     for (const uint16_t number : image::readIconGroup(group)) {
-        const std::vector<uint8_t> data = resource(instance, cursor ? kResourceCursor : kResourceIcon, number);
+        const std::vector<uint8_t> data = _process.resource(instance, cursor ? kResourceCursor : kResourceIcon, number);
         image::Icon i;
         if (cursor ? image::decodeCursorResource(data, i) : image::decodeIcon(data, i))
             continue;
@@ -136,7 +114,7 @@ uint16_t Win16User::loadPicture(uint16_t instance, bool cursor, FarPointer name)
 
 // Five bytes each: flags, with 0x80 for the last, the key and the command.
 uint16_t Win16User::loadAccelerators(uint16_t instance, FarPointer name) {
-    const std::vector<uint8_t> data = resource(instance, kAcceleratorResource, name);
+    const std::vector<uint8_t> data = _process.resource(instance, kAcceleratorResource, name);
     std::vector<Accelerator> table;
     constexpr size_t kSize = 5;
     constexpr uint8_t kLast = 0x80;

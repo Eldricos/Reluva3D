@@ -41,6 +41,7 @@ add_library(reluva_emulation STATIC
     x86/win16_memory.cpp
     x86/win16_menu.cpp
     x86/win16_multimedia.cpp
+    x86/win16_resources.cpp
     x86/win16_user.cpp
     x86/win16_windows.cpp
     x86/cpu_cache.cpp

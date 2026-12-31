@@ -104,6 +104,8 @@ public:
     std::string fullPath(std::string_view path) const;
     /** Makes a folder the current one, or its drive's if that's another drive; false if it isn't there. */
     bool setFolder(std::string_view path);
+    /** The bytes of a resource, by its type's number and FindResource's name for it; none if it isn't there. */
+    std::vector<uint8_t> resource(uint16_t instance, uint16_t type, FarPointer name);
     /** Settings in WIN.INI, by section and key in any case; empty if there's none. */
     std::string profileString(std::string_view section, std::string_view key) const;
 
@@ -155,9 +157,17 @@ private:
         int access = 0; // DOS's: 0 to read, 1 to write, 2 both
     };
 
+    // A resource the program has loaded.
+    struct LoadedResource {
+        const NeLoader::Module *module = nullptr;
+        uint16_t number = 0; // in the module's list, from 1
+        int uses = 0;        // LoadResources less FreeResources
+    };
+
     void provideTasks();
     void provideStrings();
     void provideModules();
+    void provideResources();
     void provideMemory();
     void provideLocalMemory();
     void provideFiles();
@@ -172,6 +182,10 @@ private:
     // in C++: programs look for the file before they load it.
     bool isGivenLibrary(const std::string &path) const;
     std::string moduleName(uint16_t handle);
+    const NeLoader::Module *moduleFor(uint16_t instance);
+    NeImage::Id resourceId(FarPointer at) const;
+    uint16_t findResource(uint16_t instance, const NeImage::Id &type, const NeImage::Id &id);
+    uint16_t loadResource(uint16_t instance, uint16_t number);
 
     uint16_t globalRealloc(uint16_t handle, uint32_t size, uint16_t flags);
     LocalHeap *localHeap() { return localHeap(_cpu.segment(Cpu16::DS)); }
@@ -202,6 +216,7 @@ private:
     uint16_t _psp = 0;
     std::optional<uint8_t> _exitCode;
     std::map<uint16_t, std::string> _nativeModules; // of C++'s functions, by the handle LoadLibrary gave
+    std::map<uint16_t, LoadedResource> _resources;  // by handle
     std::map<uint16_t, GlobalBlock> _globals;
     std::map<uint16_t, LocalHeap> _locals; // by segment
     std::map<int, OpenFile> _files;

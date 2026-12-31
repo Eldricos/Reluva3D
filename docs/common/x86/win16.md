@@ -18,6 +18,10 @@ come.
   `MakeProcInstance`, the version (3.10, on DOS 5.0), and `WIN87EM`'s start
   and end. `FreeLibrary` keeps the library. Only one task runs, so
   `WaitEvent` never waits.
+- **Resources** (`win16_resources.cpp`): `FindResource`, `LoadResource`,
+  `LockResource` and `FreeResource`, by number, by name, or by a number as
+  a name (`#12`). One that's loaded twice is the same block until it's freed
+  as often.
 - **Memory** (`win16_memory.cpp`): the global and local heaps. A global
   block's handle is its first selector. A local heap grows its segment up
   to 64 KB.

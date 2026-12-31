@@ -109,7 +109,7 @@ uint16_t Win16User::dialogItem(uint16_t window, uint16_t id) const {
 uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner, FarPointer procedure,
                               FarPointer parameter) {
     constexpr uint16_t kFailed = 0xffff;
-    const std::vector<uint8_t> data = resource(instance, kDialogResource, name);
+    const std::vector<uint8_t> data = _process.resource(instance, kDialogResource, name);
     if (data.empty())
         return kFailed;
     Reader r(data);

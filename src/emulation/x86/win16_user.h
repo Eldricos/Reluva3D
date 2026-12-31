@@ -235,7 +235,6 @@ private:
     std::string nameAt(FarPointer at) const;
     uint16_t atomOf(const std::string &name);
     std::string format(FarPointer format, FarPointer arguments) const;
-    std::vector<uint8_t> resource(uint16_t instance, uint16_t type, FarPointer name) const;
     uint16_t loadPicture(uint16_t instance, bool cursor, FarPointer name);
     uint16_t loadAccelerators(uint16_t instance, FarPointer name);
     bool translateAccelerator(uint16_t window, uint16_t table, FarPointer message);
