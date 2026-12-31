@@ -104,8 +104,48 @@ A line's `CameraAngle` says what it's seen through. Over the 1,043
 names, entries and replies together: 0 in 41,848, 1 in 1,799, 2 in
 267, 3 in 253, 4 in 224, 5 in 40 and 6 in 3,441. The program reads a
 line's camera fields as it begins (0x59e570, called at 0x5a29c9 and
-0x5a2c32) *(from the code)*; what it does with angles 0 to 5 isn't
-traced.
+0x5a2c32) *(from the code)*.
+
+The camera is chosen at 0x62a889 *(from the code)*:
+
+- **While the player's in it.** When two fields of the game's client,
+  +0x3c and +0x40, are equal and set, the line goes to 0x628ee0 with
+  its angle and five more of its values. Otherwise only angle 6 is
+  taken, through its placed camera (0x6245a0). The conversation keeps
+  the line's speaker at +0x170 and listener at +0x174, and the last
+  line's at +0x178 and +0x17c.
+- **Angle 5** puts the last line's speaker and listener back, so the
+  shot frames them as it did (0x628f77).
+- **Angle 6** looks through the placed camera, found by its number
+  among the area's 50 at most (0x62996a).
+- **Angle 1** first reads `cu_pb_range` from `dialoganimations.2da`
+  for the animation the speaker plays, its row the number less 10000,
+  Talk_Normal's 38 if the line gives none (0x6297b6). Values within
+  0.001 of 0 count as 0. It's a distance the shot pulls back by, such
+  as 1.5 for Bow and Talk_Pleading and 2.6 for Worship *(inferred)*.
+- **Angles 0 to 4** then go to the conversation camera's method at
+  0x6b75c0, with the speaker, the listener, the angle and that
+  distance. It skips a line whose angle is 3 after a line of 3, which
+  keeps the shot, and the angle 6. For each speaker-and-listener pair
+  it keeps one choice, made at 0x6b6960, for up to four pairs. That's
+  likely the side of them the camera stands on *(guessed)*.
+- **The shot** is placed at 0x6b5b10 by seven values the angle chooses
+  (0x6b5bc1). Their use isn't traced:
+
+  | Angle | +0x54 | +0x2c | +0x4c | +0x50 | +0x6c | +0x64, +0x68 |
+  |---|---|---|---|---|---|---|
+  | 2 | 0.3 | 0.8 | 30 | 0 | 0 | −0.1, −0.05 |
+  | 3 | 0.5 | 1.5 | 90 | −0.2 | 0.3 | 0, 0 |
+  | 0, 1, 4 | 1.0 | 0.5 | 30 | 0 | 0 | 0, 0 |
+
+  The 30 and 90 look like degrees off the line between the two, the
+  30 turned the other way when the second argument is 2 *(guessed)*.
+  The function adds 0.1 and 1.5 to a point it's given, and goes on for
+  more than 1,500 instructions.
+
+The Endar Spire's lines: `end_trask01` has 53 entries at angle 0, 19 at
+1 and 2 at 6; `end_room3`'s entry 4, "These Sith must be the advance
+boarding party!", is at 2 *(confirmed)*.
 
 Angle 6 looks through the placed camera whose `CameraID` it gives, one
 of the GIT's `CameraList` *(inferred)*. The Endar Spire places 40. Each
@@ -332,6 +372,10 @@ skills in the `_VAL` labels, isn't traced.
   disassembled with `odyssey ncs`, and `m01aa_c01` read with `odyssey gff`;
   `m01aa_c01_cam` and `m01aa_c01_char01` read with `odyssey model -keys`,
   every value of the hook's keys printed.
+- *(from the code)*: the camera's choice at 0x62a889, 0x628ee0,
+  0x6b75c0 and 0x6b5b10, and the placed cameras kept by 0x623250 from
+  the GIT's reader at 0x505c7d; `dialoganimations.2da` read with
+  `odyssey 2da`.
 - *(from the code)*: the Subtitles bit read at 0x6743b7 and tested at
   0x6a3eb0 and 0x5a4173.
 - *(from the code)*: the cut-scenes' names at 0x620ea0, its table of
@@ -350,6 +394,8 @@ skills in the `_VAL` labels, isn't traced.
 - The two other conditions for a voiceless line's words with Subtitles
   off, and the third test of the bit, at 0x62a75d.
 
+- How the shot of angles 0 to 4 is placed from its seven values
+  (0x6b5b10), and what the client's +0x3c and +0x40 are.
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names
   are for, which no conversation names.
