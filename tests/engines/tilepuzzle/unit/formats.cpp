@@ -295,7 +295,7 @@ void testDetection(const fs::path &tmp) {
 void testTiles(const fs::path &tmp) {
     const Art art;
     image::Image sheet = art.sheet();
-    CHECK(sheet.w == 256 && sheet.h == 112);
+    CHECK(sheet.w == 256 && sheet.h == 128);
     const auto write = [&] {
         const std::vector<uint8_t> png = image::encodePng(sheet);
         std::ofstream(tmp / kTilesFile, std::ios::binary)

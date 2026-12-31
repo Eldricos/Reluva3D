@@ -444,6 +444,59 @@ void testTraps() {
     CHECK(playerAt(held, 2, 1) && held.movers()[0].x == 3 && held.movers()[0].rest == 0);
 }
 
+void testIceCorners() {
+    World behind(levelOf({"#####", "#@1X#", "#####"}));
+    walk(behind, kRight);
+    CHECK(playerAt(behind, 1, 1) && behind.moves() == 0);
+    World inside(levelOf({"#####", "#7=.#", "#=.@#", "#.X.#", "#####"}));
+    hold(inside, kUp, kWalkTicks);
+    hold(inside, kLeft, kWalkTicks + kSlideTicks);
+    CHECK(playerAt(inside, 1, 1) && inside.player().facing == kDown);
+    hold(inside, Direction::kNone, 2 * kSlideTicks);
+    CHECK(playerAt(inside, 1, 3) && inside.ready() && inside.moves() == 2);
+
+    // Stopped in one, the player can go back the way they came, but not through its walls.
+    World stopped(levelOf({"#####", "#7=@#", "##..#", "#..X#", "#####"}));
+    hold(stopped, kLeft, kWalkTicks + kSlideTicks);
+    CHECK(playerAt(stopped, 1, 1) && stopped.player().facing == kDown && stopped.ready());
+    for (const Direction wall : {kUp, kLeft}) {
+        World there = stopped;
+        walk(there, wall);
+        CHECK(playerAt(there, 1, 1) && there.moves() == 1);
+    }
+    walk(stopped, kRight);
+    CHECK(playerAt(stopped, 2, 1) && stopped.moves() == 2);
+
+    // With spiked boots there's no sliding, but the walls are still there.
+    World booted(levelOf({"######", "#.9I@#", "#....#", "#...X#", "######"}));
+    walk(booted, kLeft, 2);
+    CHECK(booted.wears(ThingKind::kSpikedBoots) && playerAt(booted, 3, 1));
+
+    // A boulder goes round, and into the water.
+    World boulder(levelOf({"#######", "#@O=9.#", "#...=.#", "#...~X#", "#######"}));
+    walk(boulder, kRight);
+    hold(boulder, Direction::kNone, 40);
+    CHECK(boulder.ground(4, 3) == Ground::kSteppingStone);
+    // Walls stop venom too: a snake sees through ice, but not through the back of a corner.
+    World snake(levelOf({"########", "#N.7..@#", "#.....X#", "########"}));
+    hold(snake, Direction::kNone, 3 * kSnakeRestTicks);
+    CHECK(snake.status() == Status::kPlaying);
+    World seen(levelOf({"########", "#N.=..@#", "#.....X#", "########"}));
+    hold(seen, Direction::kNone, 3 * kSnakeRestTicks);
+    CHECK(seen.status() == Status::kDied);
+
+    for (int corner = 0; corner < 4; ++corner) {
+        const Ground g = Ground(int(Ground::kIceCornerUpLeft) + corner);
+        int open = 0;
+        for (const Direction d : kDirections)
+            if (isOpenTo(g, turned(d, 2))) {
+                ++open;
+                CHECK(isOpenTo(g, slideDirection(g, d)) && slideDirection(g, d) != turned(d, 2));
+            }
+        CHECK(open == 2);
+    }
+}
+
 void testTheDark() {
     Level level = levelOf({"##########", "#@..P..zX#", "#........#", "#........#", "##########"});
     CHECK(!World(level).dark() && World(level).hasSeen(8, 3));
@@ -841,6 +894,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"jets", [](const auto &) { testJets(); }},
                                             {"mines", [](const auto &) { testMines(); }},
                                             {"traps", [](const auto &) { testTraps(); }},
+                                            {"ice corners", [](const auto &) { testIceCorners(); }},
                                             {"the dark", [](const auto &) { testTheDark(); }},
                                             {"treasures", [](const auto &) { testTreasures(); }},
                                             {"gem gates", [](const auto &) { testGemGates(); }},

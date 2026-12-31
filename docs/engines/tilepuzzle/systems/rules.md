@@ -55,6 +55,7 @@ nothing else.
 | Crumbling floor | Yes, once | Yes | No | Yes |
 | Sand | Yes | Yes | No | Yes |
 | Ice | Slides on until stopped | Slides on until stopped | No | Yes |
+| Ice corner | From its two open sides, and slides on out of the other | The same | No | From its open sides |
 | Rollers | Carried along | Carried along | No | Yes |
 | One-way door | Only the way it points | Only the way it points | Only the way it points | Only the way it points |
 | Door | With a key of its colour, which is used up | No | No | No |
@@ -72,6 +73,10 @@ nothing else.
 - **Fire** burns what rests in it, not what's still on its way there. A boulder
   that puts it out can be pushed on. A keg's blast puts out the fires around
   it.
+- **An ice corner** has a wall on two sides that meet. What slides in by one
+  of the others is turned, and slides out by the last. If something is in the
+  way there, the player can walk back, and a boulder stays for good. With
+  spiked boots the player isn't turned, but the walls are as solid.
 - **A brazier** is plain floor, but the player's step on it lights a
   [dark level](#the-dark).
 - **Rollers** carry the player even against what's held. If their end is

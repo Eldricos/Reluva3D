@@ -666,7 +666,7 @@ void testTilePainter(const fs::path &tmp) {
     Stage stage(tmp);
     stage.open(makeTilePainter(Tile::kSand));
     // In light red; then a corner made see-through.
-    stage.click(324 + 4 * 18 + 9, 72 + 7 * 17 + 8 + 40 + 27);
+    stage.click(324 + 4 * 18 + 9, 72 + 8 * 17 + 5 + 36 + 27);
     stage.drag(MouseButton::kLeft, canvas(2, 3), canvas(6, 3));
     stage.drag(MouseButton::kRight, canvas(0, 0), canvas(-3, 0));
     CHECK(stage.unsaved() && stage.ctx.art.looksAs(Art()));

@@ -160,6 +160,10 @@ enum class Tile : uint8_t {
     kTreasure1,
     kTreasure2,
     kLantern,
+    kIceCornerUpLeft,
+    kIceCornerUpRight,
+    kIceCornerDownRight,
+    kIceCornerDownLeft,
     kCount
 };
 

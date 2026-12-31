@@ -346,6 +346,10 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
     case Ground::kGemGate:
         return ega::kLightBlue;
     case Ground::kIce:
+    case Ground::kIceCornerUpLeft:
+    case Ground::kIceCornerUpRight:
+    case Ground::kIceCornerDownRight:
+    case Ground::kIceCornerDownLeft:
         return ega::kCyan;
     case Ground::kExit:
         return ega::kLightGreen;

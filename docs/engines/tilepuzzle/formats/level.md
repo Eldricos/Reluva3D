@@ -75,6 +75,7 @@ solution: R50
 | `~` | Water | `?` | Sign |
 | `o` | Stepping stone | `X` | Exit |
 | `,` | Sand | `=` | Ice |
+| `7` `9` `3` `1` | Ice corner, its walls towards that corner of a number pad: up left, up right, down right, down left | | |
 | `+` | Cracked wall | `n` `)` `u` `(` | One-way doors: up, right, down, left |
 | `-` | Crumbling floor | `t` | Teleporter |
 | `_` | Pit | `w` `m` | Burrow, shut or open at the start |

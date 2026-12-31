@@ -35,6 +35,9 @@ Reach reachable(const Level &level) {
             return;
         if (const Direction way = oneWayDirection(g); d != Direction::kNone && way != Direction::kNone && way != d)
             return;
+        if (d != Direction::kNone &&
+            (!isOpenTo(g, turned(d, 2)) || !isOpenTo(level.ground(x - stepX(d), y - stepY(d)), d)))
+            return;
         const size_t i = size_t(y) * size_t(level.width()) + size_t(x);
         if (seen[i])
             return;

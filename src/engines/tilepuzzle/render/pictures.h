@@ -70,6 +70,11 @@ constexpr const char *kIce =
     "bbbbfbbbbbbbfbbb" "bbbbbbbbbbbfbbbb" "bbbbbbbbbbfbbbbb" "bbbbbbbbbbbbbbbb"
     "bbfbbbbbbbbbbbbb" "bfbbbbbbbbbbbbbb" "bbbbbbbbbbbbbfbb" "bbbbbbbfbbbbfbbb"
     "bbbbbbfbbbbbbbbb" "bbbbbfbbbbbbbbbb" "bbbbbbbbbbbbbbbb" "3333333333333333";
+constexpr const char *kIceCorner =
+    "88888888888f80.." "8777778777f80..." "877778777f80...." "87778777f80....."
+    "8778777f80......" "878777f80......." "88777f80........" "8777f80........."
+    "877f80.........." "87f80..........." "8f80............" "f80............."
+    "80.............." "0..............." "................" "bbbbbbbbbbbbbbbb";
 constexpr const char *kRollerRight =
     "7777777777777777" "8888888888888888" "0008000000080000" "000e8000000e8000"
     "000ee800000ee800" "000eee80000eee80" "000eeee8000eeee8" "000eeee6000eeee6"

@@ -250,6 +250,8 @@ private:
 
     Direction carried(const Mover &mover) const;
     bool playerCanGo(Direction d) const;
+    // Whether an ice corner's wall is on the way into (x, y), going `d`.
+    bool walledOff(int x, int y, Direction d) const;
     bool boulderCanGo(const Mover &boulder, Direction d) const;
     bool creatureCanGo(const Mover &creature, Direction d) const;
     bool venomPasses(int x, int y, Direction d) const;

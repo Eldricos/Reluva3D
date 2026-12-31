@@ -15,7 +15,7 @@ reluva-tool tilepuzzle tiles tiles.png
 
 ## Layout
 
-A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 7
+A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 8
 rows. They are in the order of `Tile` in `src/engines/tilepuzzle/render/art.h`,
 which is that of the picture the command writes.
 
@@ -33,6 +33,7 @@ which is that of the picture the command writes.
   drawn over the bottom of it.
 - A gem gate has two pictures: shut and open. Its number is drawn over the lower
   half of the shut one.
+- The four ice corners are one picture, turned.
 - A brazier has three pictures: with embers, and two alight.
 - Creatures have a picture for each way they face, or for each foot.
 - The pictures of secret doors, invisible walls and fake walls are only seen in

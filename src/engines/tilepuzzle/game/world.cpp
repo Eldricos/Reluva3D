@@ -163,16 +163,20 @@ bool World::pressed(int x, int y) const {
 Direction World::carried(const Mover &mover) const {
     const Ground g = ground(mover.x, mover.y);
     const bool isPlayer = mover.kind == ThingKind::kPlayer;
-    if (g == Ground::kIce)
+    if (isIce(g))
         return isPlayer && wears(ThingKind::kSpikedBoots) ? Direction::kNone : mover.facing;
     return isPlayer && wears(ThingKind::kHeavyBoots) ? Direction::kNone : rollerDirection(g);
+}
+
+bool World::walledOff(int x, int y, Direction d) const {
+    return !isOpenTo(ground(x, y), turned(d, 2)) || !isOpenTo(ground(x - stepX(d), y - stepY(d)), d);
 }
 
 bool World::boulderCanGo(const Mover &boulder, Direction d) const {
     const int x = boulder.x + stepX(d);
     const int y = boulder.y + stepY(d);
     if (!inside(x, y) || holds(boulder.x, boulder.y) || playerAt(x, y) || occupant(x, y) ||
-        item(x, y) != ThingKind::kNone)
+        item(x, y) != ThingKind::kNone || walledOff(x, y, d))
         return false;
     const Ground g = ground(x, y);
     if (isGate(g))
@@ -185,7 +189,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
 bool World::playerCanGo(Direction d) const {
     const int x = _player.x + stepX(d);
     const int y = _player.y + stepY(d);
-    if (!inside(x, y) || holds(_player.x, _player.y))
+    if (!inside(x, y) || holds(_player.x, _player.y) || walledOff(x, y, d))
         return false;
     const Ground g = ground(x, y);
     if (isWall(g) || isBurrow(g) || (g == Ground::kExit && !exitOpen()))
@@ -207,7 +211,8 @@ bool World::playerCanGo(Direction d) const {
 bool World::creatureCanGo(const Mover &creature, Direction d) const {
     const int x = creature.x + stepX(d);
     const int y = creature.y + stepY(d);
-    if (!inside(x, y) || holds(creature.x, creature.y) || occupant(x, y) || item(x, y) != ThingKind::kNone)
+    if (!inside(x, y) || holds(creature.x, creature.y) || occupant(x, y) || item(x, y) != ThingKind::kNone ||
+        walledOff(x, y, d))
         return false;
     switch (ground(x, y)) {
     case Ground::kFloor:
@@ -240,7 +245,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
 }
 
 bool World::venomPasses(int x, int y, Direction d) const {
-    if (!inside(x, y) || occupant(x, y))
+    if (!inside(x, y) || occupant(x, y) || walledOff(x, y, d))
         return false;
     const Ground g = ground(x, y);
     if (isGate(g))
@@ -418,6 +423,13 @@ void World::playerArrives() {
     case Ground::kTeleporter:
         teleportPlayer();
         break;
+    case Ground::kIceCornerUpLeft:
+    case Ground::kIceCornerUpRight:
+    case Ground::kIceCornerDownRight:
+    case Ground::kIceCornerDownLeft:
+        if (!wears(ThingKind::kSpikedBoots))
+            _player.facing = slideDirection(ground(_player.x, _player.y), _player.facing);
+        break;
     case Ground::kBrazier:
         if (std::exchange(_dark, false))
             _happened |= happening::kLight;
@@ -501,7 +513,12 @@ void World::boulderArrives(Mover &boulder) {
         _happened |= happening::kTeleport;
         break;
     case Ground::kIce:
-        return; // it keeps its facing, to slide on
+    case Ground::kIceCornerUpLeft:
+    case Ground::kIceCornerUpRight:
+    case Ground::kIceCornerDownRight:
+    case Ground::kIceCornerDownLeft:
+        boulder.facing = slideDirection(_ground[i], boulder.facing); // the way it slides on
+        return;
     default:
         break;
     }
@@ -732,7 +749,7 @@ uint64_t World::hash() const {
     for (const Mover &v : _venom)
         sum += one(v, true);
     h = mixed(h, sum);
-    h = mixed(h, one(_player, ground(_player.x, _player.y) == Ground::kIce));
+    h = mixed(h, one(_player, isIce(ground(_player.x, _player.y))));
     for (int k : _keys)
         h = mixed(h, uint64_t(k));
     for (const Burrow &b : _burrows)

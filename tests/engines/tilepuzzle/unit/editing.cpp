@@ -225,6 +225,14 @@ void testArranging() {
     CHECK(mirrored.thing(1, 1) == Thing({ThingKind::kScorpion, Direction::kRight}));
     CHECK(mirrored.thing(0, 1) == Thing({ThingKind::kSnake, Direction::kLeft}) && mirrored.message(2, 1) == "Hello");
 
+    // The corner between up and left turns into the one between up and right, whichever way it's done.
+    Level corner(1, 1);
+    corner.setGround(0, 0, Ground::kIceCornerUpLeft);
+    CHECK(arranged(corner, placing).ground(0, 0) == Ground::kIceCornerUpRight);
+    placing = {};
+    placing.turn();
+    CHECK(arranged(corner, placing).ground(0, 0) == Ground::kIceCornerUpRight);
+
     // However it's put, going the rest of the way round brings it back, and mirroring is as it's seen.
     const Level all = everything();
     for (int quarters = 0; quarters < 4; ++quarters) {
@@ -326,6 +334,9 @@ void testChecks() {
     CHECK(checkLevel(levelOf({"#######", "#@DWdX#", "#######"})).empty());
     CHECK(finds(levelOf({"#####", "#@iX#", "#####"}), "walled off", true));
     CHECK(finds(levelOf({"######", "#@X#V#", "######"}), "treasures are walled off", false));
+    // An ice corner is no way through its walls.
+    CHECK(finds(levelOf({"#####", "#@1X#", "#####"}), "exit is walled off", true));
+    CHECK(checkLevel(levelOf({"#####", "#@9##", "##.X#", "#####"})).empty());
     Level lantern = levelOf({"#####", "#@PX#", "#####"});
     CHECK(finds(lantern, "level isn't dark", false));
     lantern.dark = true;
@@ -443,7 +454,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 4 * 4 * 3 + 8 * 2);
+    CHECK(sets == 5 * 4 * 3 + 8 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));

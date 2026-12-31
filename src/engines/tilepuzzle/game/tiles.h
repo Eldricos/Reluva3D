@@ -53,6 +53,10 @@ enum class Ground : uint8_t {
     kBrazier,
     kSand,
     kIce,
+    kIceCornerUpLeft, // named for where its walls are, clockwise
+    kIceCornerUpRight,
+    kIceCornerDownRight,
+    kIceCornerDownLeft,
     kCrumbling,
     kPit,
     kRollerUp,
@@ -178,6 +182,29 @@ constexpr bool isHidden(Ground ground) {
 /** Whether the player goes through it, but nothing else does. */
 constexpr bool isPlayersOnly(Ground ground) {
     return ground == Ground::kFakeWall || ground == Ground::kDirt;
+}
+/** Whether what's on it slides. */
+constexpr bool isIce(Ground ground) {
+    return ground >= Ground::kIce && ground <= Ground::kIceCornerDownLeft;
+}
+/** Which ice corner it is, 0 to 3 clockwise from the one with its walls up and left; -1 for other ground. */
+constexpr int iceCorner(Ground ground) {
+    return ground >= Ground::kIceCornerUpLeft && ground <= Ground::kIceCornerDownLeft
+               ? int(ground) - int(Ground::kIceCornerUpLeft)
+               : -1;
+}
+/** Whether it can be gone into and out of on that side: ice corners have a wall on two of theirs. */
+constexpr bool isOpenTo(Ground ground, Direction side) {
+    const int corner = iceCorner(ground);
+    return corner < 0 || side == turned(Direction(corner), 1) || side == turned(Direction(corner), 2);
+}
+/** The way what came in going `d` slides on: an ice corner turns it to its other open side. */
+constexpr Direction slideDirection(Ground ground, Direction d) {
+    const int corner = iceCorner(ground);
+    if (corner < 0 || d == Direction::kNone)
+        return d;
+    const Direction side = turned(Direction(corner), 1);
+    return turned(d, 2) == side ? turned(side, 1) : side;
 }
 /** The way a roller carries what's on it; kNone for other ground. */
 constexpr Direction rollerDirection(Ground ground) {

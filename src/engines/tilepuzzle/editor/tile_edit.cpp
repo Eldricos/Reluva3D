@@ -130,6 +130,10 @@ constexpr const char *kNames[] = {
     "Treasure, first picture",
     "Treasure, second picture",
     "Lantern",
+    "Ice corner, walls up and left",
+    "Ice corner, walls up and right",
+    "Ice corner, walls down and right",
+    "Ice corner, walls down and left",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -163,7 +167,8 @@ bool isLinked(Tile tile) {
 
 bool isOfGround(Tile tile) {
     return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) ||
-           isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2);
+           isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2) ||
+           tile >= Tile::kIceCornerUpLeft;
 }
 
 Tile otherFrame(Tile tile) {
@@ -197,6 +202,16 @@ std::vector<std::pair<Tile, TilePixels>> otherWays(Tile tile, const TilePixels &
         for (int d = 0; d < 4; ++d)
             if (d != way)
                 others.emplace_back(Tile(int(up) + d), all[d]);
+        return others;
+    }
+    if (isIn(tile, Tile::kIceCornerUpLeft, Tile::kIceCornerDownLeft)) {
+        std::vector<std::pair<Tile, TilePixels>> others;
+        TilePixels turning = picture;
+        for (int quarters = 1; quarters < 4; ++quarters) {
+            turning = rotated(turning);
+            const int corner = (int(tile) - int(Tile::kIceCornerUpLeft) + quarters) & 3;
+            others.emplace_back(Tile(int(Tile::kIceCornerUpLeft) + corner), turning);
+        }
         return others;
     }
     constexpr std::pair<Tile, Tile> kMirrored[] = {

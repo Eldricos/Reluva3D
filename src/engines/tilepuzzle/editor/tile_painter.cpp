@@ -27,14 +27,14 @@ constexpr int kTileColumns = 16;
 constexpr int kTileRows = (kTiles + kTileColumns - 1) / kTileColumns;
 constexpr int kTileCell = kTileSize + 1;
 constexpr int kTilesTop = kCanvas.top;
-constexpr int kNameTop = kTilesTop + kTileRows * kTileCell + 8;
+constexpr int kNameTop = kTilesTop + kTileRows * kTileCell + 5;
 
-constexpr int kColorsTop = kNameTop + 40;
+constexpr int kColorsTop = kNameTop + 36;
 constexpr int kColorSize = 18;
 constexpr Rect kNoColor{kRight + 8 * kColorSize + 4, kColorsTop, kRight + 9 * kColorSize + 4,
                         kColorsTop + 2 * kColorSize};
 
-constexpr int kButtonsTop = kNoColor.bottom + 10;
+constexpr int kButtonsTop = kNoColor.bottom + 4;
 constexpr int kButtonColumns = 3;
 constexpr int kButtonWidth = 55;
 
