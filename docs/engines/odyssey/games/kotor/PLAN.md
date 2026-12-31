@@ -400,7 +400,7 @@ area to begin with.
    replies given by clicks and keys
    ([conversations.md](systems/conversations.md#the-screen)); the
    entries' voices played ([dlg.md](formats/dlg.md#the-voice)); the
-   placed cameras and pauses
+   placed cameras, the shots between speakers and listeners, and pauses
    ([conversations.md](systems/conversations.md#cameras)); the
    journal's quests read and their states kept
    ([journal.md](systems/journal.md)); the lines' animations played

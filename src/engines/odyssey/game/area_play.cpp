@@ -93,6 +93,92 @@ CameraPlace placedView(const PlacedCamera &c) {
             {maths::cos(c.yaw) * across, maths::sin(c.yaw) * across, -maths::cos(pitch)}};
 }
 
+namespace {
+
+gfx::Vec3 unit(const gfx::Vec3 &v) {
+    const float r = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return r > 0 ? gfx::Vec3{v[0] / r, v[1] / r, v[2] / r} : v;
+}
+
+// Anticlockwise about z, seen from above.
+gfx::Vec3 turned(const gfx::Vec3 &v, float degrees) {
+    const float a = degrees * kRadiansPerDegree;
+    const float c = maths::cos(a);
+    const float s = maths::sin(a);
+    return {c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]};
+}
+
+} // namespace
+
+// The shot's own numbers, by angle (0x6b5bc1), as 0x6b5b10 places them
+// on its path for conversations that don't set OldHitCheck. Of the two
+// sides it turns to, chosen by sight lines for each pair (0x6b6960),
+// this takes the first (guessed).
+CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3 &listener, const gfx::Vec3 &eye,
+                       float camHeight, float targetHeight, float pullBack) {
+    gfx::Vec3 a = speaker;
+    gfx::Vec3 b = listener;
+    // One on the other: the listener is taken as off to one side, and the
+    // face's shot used without its pull back.
+    if (a == b) {
+        b = {a[0] + 1.5f, a[1] + 1.5f, a[2] + 0.1f};
+        angle = 1;
+        pullBack = 0;
+    }
+    gfx::Vec3 aim;
+    gfx::Vec3 from;
+    if (angle == 1) {
+        // Just before the speaker's face, toward the listener, and looked at
+        // from 0.5 m back past it, plus the pull back, a little from above.
+        const gfx::Vec3 flat{a[0] - b[0], a[1] - b[1], 0};
+        const gfx::Vec3 n = unit(flat);
+        const float face = a[2] - 0.04f + targetHeight;
+        aim = {a[0] - 0.2f * n[0], a[1] - 0.2f * n[1], face - 0.2f * pullBack};
+        const gfx::Vec3 r = unit(turned(flat, 30));
+        const float back = pullBack + 0.5f;
+        from = {aim[0] - back * r[0], aim[1] - back * r[1], face + camHeight};
+    } else {
+        // How far between the two the camera looks (from the listener), how
+        // far back it stands for each metre between them, its turn off their
+        // line, and heights for each metre.
+        float between = 1;
+        float back = 0.5f;
+        float turn = 30;
+        float aimUp = 0;
+        float eyeUp = 0;
+        float speakerUp = 0;
+        float listenerUp = 0;
+        if (angle == 2) {
+            between = 0.3f;
+            back = 0.8f;
+            speakerUp = -0.1f;
+            listenerUp = -0.05f;
+        } else if (angle == 3) {
+            between = 0.5f;
+            back = 1.5f;
+            turn = 90;
+            aimUp = -0.2f;
+            eyeUp = 0.3f;
+        }
+        const gfx::Vec3 d{b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        a[2] += speakerUp * length;
+        b[2] += listenerUp * length;
+        const gfx::Vec3 e{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+        aim = {b[0] + between * e[0], b[1] + between * e[1], b[2] + between * e[2] + aimUp * length + targetHeight};
+        const gfx::Vec3 r = turned(e, turn);
+        // 0 and 4 keep where the camera stands (0x6b6682).
+        from = eye;
+        if (angle == 2 || angle == 3) {
+            const gfx::Vec3 n = angle == 2 ? unit(r) : gfx::Vec3{};
+            for (int i = 0; i < 3; ++i)
+                from[size_t(i)] = aim[size_t(i)] - back * r[size_t(i)] - 0.15f * n[size_t(i)];
+        }
+        from[2] += eyeUp * length + camHeight;
+    }
+    return {from, unit({aim[0] - from[0], aim[1] - from[1], aim[2] - from[2]})};
+}
+
 Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer,
                      const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look,
                      const std::string &arriving) {
@@ -980,6 +1066,7 @@ void AreaPlay::showConversation(float seconds) {
         }
         _dialog = std::move(screen);
         _dialogLines = 0;
+        _shot.reset();
     }
     if (c->lines != _dialogLines) {
         _dialogLines = c->lines;
@@ -996,6 +1083,7 @@ void AreaPlay::showConversation(float seconds) {
         if (!_cut && c->dialog->animatedCut())
             startCut(*c);
         const float cut = _cut ? cutLine(entry) : 0;
+        startShot(*c, entry);
         if (entry.delay != 0xffffffff)
             _lineLeft = float(entry.delay);
         else if (voice > 0 || cut > 0)
@@ -1024,9 +1112,52 @@ std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
     return subtitles || !voiced ? words : std::string();
 }
 
+// The camerahook of a creature or the player where the area places it
+// (0x6b7a53); others have none, and are shot from the follow camera.
+std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
+    Area::Placed *p = cutPlaced(id);
+    const int hook = p && p->model ? p->model->model().find("camerahook") : -1;
+    if (hook < 0)
+        return std::nullopt;
+    const gfx::Mat4 m = gfx::multiply(p->place, p->model->nodeMatrix(hook));
+    return gfx::Vec3{m[12], m[13], m[14]};
+}
+
+// As a line begins: 5 keeps the last line's shot, of its speaker and
+// listener (0x628f77), and 3 after a 3 keeps it too (0x6b75e0); 6 and a
+// cut-scene's 4 have their own. Angle 1 pulls back by the speaker's
+// animation's cu_pb_range, by its number less 10000, Talk_Normal's if
+// the line gives it none (0x6297b6).
+void AreaPlay::startShot(const Conversation &c, const DialogNode &entry) {
+    const uint32_t angle = entry.cameraAngle;
+    if (angle == 5 || (angle == 3 && _shot && _shot->angle == 3))
+        return;
+    if (angle > 4 || (angle == 4 && _cut && _cut->camera.animation >= 0)) {
+        _shot.reset();
+        return;
+    }
+    Shot shot;
+    shot.angle = angle;
+    shot.speaker = c.speaker;
+    shot.listener = c.listener;
+    shot.eye = _camera.eye;
+    shot.camHeight = entry.camHeightOffset;
+    shot.targetHeight = entry.tarHeightOffset;
+    if (angle == 1) {
+        int number = 10038;
+        for (const DialogAnimation &a : entry.animations)
+            if (_world->participant(a.participant) == c.speaker)
+                number = a.animation;
+        const std::string range = _area->cell("dialoganimations", number - 10000, "cu_pb_range");
+        const float value = range.empty() ? 0 : std::strtof(range.c_str(), nullptr);
+        shot.pullBack = std::abs(value) < 0.001f ? 0 : value;
+    }
+    _shot = shot;
+}
+
 // CameraAngle 6 looks through the placed camera its CameraID names
-// (dlg.md), and 4 through an animated cut-scene's camera hook; the other
-// angles keep the follow camera until they're made.
+// (dlg.md), 4 through an animated cut-scene's camera hook, and the others
+// take the line's shot between its speaker and listener.
 void AreaPlay::lineCamera() {
     _lineViewAngle.reset();
     const Conversation *c = _world && _dialog ? _world->conversation() : nullptr;
@@ -1042,8 +1173,16 @@ void AreaPlay::lineCamera() {
             _camera = {{m[12], m[13], m[14]}, {-m[8] / r, -m[9] / r, -m[10] / r}};
         return;
     }
-    if (entry.cameraAngle != 6)
+    if (entry.cameraAngle != 6) {
+        if (!_shot)
+            return;
+        const std::optional<gfx::Vec3> speaker = cameraHook(_shot->speaker);
+        const std::optional<gfx::Vec3> listener = cameraHook(_shot->listener);
+        if (speaker && listener)
+            _camera = dialogShot(_shot->angle, *speaker, *listener, _shot->eye, _shot->camHeight, _shot->targetHeight,
+                                 _shot->pullBack);
         return;
+    }
     for (const PlacedCamera &p : _placedCameras)
         if (p.id == entry.cameraID) {
             _camera = placedView(p);

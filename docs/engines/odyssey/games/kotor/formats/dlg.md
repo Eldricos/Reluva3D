@@ -82,7 +82,7 @@ An entry or a reply, read by 0x59f0c0, with its camera read by 0x59e570
 | `PlotIndex`, `PlotXPPercentage` | int, float | The experience it gives: a row and a share of it *(inferred)*. −1 and 1 in all but 109 entries and 13 replies |
 | `CameraAngle` | dword | 0 to 6; 6, in 3,034 entries and 407 replies, is a placed camera, one of the GIT's `CameraList` ([conversations.md](../systems/conversations.md#cameras)) |
 | `CameraID` | int | The placed camera's number, kept only when `CameraAngle` is 6 (0x59e6b7) *(from the code)*, which is the only time the files set it |
-| `CamHeightOffset`, `TarHeightOffset` | float | Heights added to the camera and its target *(inferred)* |
+| `CamHeightOffset`, `TarHeightOffset` | float | Metres added to the height the camera stands at and the one it looks at (0x6b689b, 0x6b6772) ([conversations.md](../systems/conversations.md#cameras)) *(from the code)* |
 | `CameraAnimation` | word | The camera model's animation, 1200 to 1274, named as [conversations.md](../systems/conversations.md#animated-cut-scenes) says; set in the 224 lines whose `CameraAngle` is 4 |
 | `CamVidEffect` | int | −1, or 0 in 39 entries |
 | `CamFieldOfView` | float | Degrees; 0 or less, or no field, is the camera's own, kept as −1 (0x59e69f) *(from the code)* |
@@ -196,4 +196,5 @@ step and by `odyssey.unit.conversations` ([TESTING.md](../TESTING.md)).
   2000. 1200 to 1274 are the cut-scenes'
   ([conversations.md](../systems/conversations.md#animated-cut-scenes)).
 - What `WaitFlags`, `FadeType`, `CamVidEffect`, `SoundExists`,
-  `OldHitCheck`, `ComputerType` and the two unequip fields do in play.
+  `ComputerType` and the two unequip fields do in play, and how
+  `OldHitCheck`'s camera tests what it can see.

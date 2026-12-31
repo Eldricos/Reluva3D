@@ -417,6 +417,34 @@ void testCameras() {
           std::abs(v.forward[2] + 0.0140f) < 0.001f);
 }
 
+bool near(const reluva::gfx::Vec3 &v, float x, float y, float z) {
+    return std::abs(v[0] - x) < 0.001f && std::abs(v[1] - y) < 0.001f && std::abs(v[2] - z) < 0.001f;
+}
+
+// A speaker at the origin and the listener 2 m east of them, both with
+// their camera hooks 1.7 m up.
+void testShots() {
+    const reluva::gfx::Vec3 speaker{0, 0, 1.7f};
+    const reluva::gfx::Vec3 listener{2, 0, 1.7f};
+    const reluva::gfx::Vec3 eye{5, 5, 2};
+    // The face: 0.2 m before it and 4 cm down, from 0.5 m off, 30 degrees
+    // round from the listener.
+    CameraPlace s = dialogShot(1, speaker, listener, eye, 0, 0, 0);
+    CHECK(near(s.eye, 0.6330f, 0.25f, 1.66f) && near(s.forward, -0.8660f, -0.5f, 0));
+    // Bow's pull back stands 1.5 m further off and looks 0.3 m lower.
+    s = dialogShot(1, speaker, listener, eye, 0, 0, 1.5f);
+    CHECK(near(s.eye, 1.9321f, 1, 1.66f));
+    // Over the listener's shoulder, at a point 30% of the way to the speaker.
+    s = dialogShot(2, speaker, listener, eye, 0, 0, 0);
+    CHECK(near(s.eye, 2.9153f, 0.8749f, 1.6575f));
+    // From the side of both, at the middle of them.
+    s = dialogShot(3, speaker, listener, eye, 0, 0, 0);
+    CHECK(near(s.eye, 1, 3, 1.9f) && near(s.forward, 0, -0.9806f, -0.1961f));
+    // 0 stays where it is, raised by CamHeightOffset, and turns to the speaker.
+    s = dialogShot(0, speaker, listener, eye, 0.5f, 0, 0);
+    CHECK(near(s.eye, 5, 5, 2.5f) && near(s.forward, -0.7026f, -0.7026f, -0.1124f));
+}
+
 // With Subtitles off, only a line whose voice isn't heard keeps its words.
 void testSubtitles() {
     CHECK(subtitle("Get up!", true, true) == "Get up!" && subtitle("Get up!", true, false) == "Get up!");
@@ -433,5 +461,6 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"cameras", [](const std::filesystem::path &) { testCameras(); }},
                                             {"journal", [](const std::filesystem::path &) { testJournal(); }},
                                             {"lips", [](const std::filesystem::path &) { testLips(); }},
+                                            {"shots", [](const std::filesystem::path &) { testShots(); }},
                                             {"subtitles", [](const std::filesystem::path &) { testSubtitles(); }},
                                         });

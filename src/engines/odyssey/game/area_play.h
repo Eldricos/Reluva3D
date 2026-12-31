@@ -72,6 +72,19 @@ std::vector<PlacedCamera> readPlacedCameras(const GFFStruct &git);
 /** Where a placed camera looks from, and along. */
 CameraPlace placedView(const PlacedCamera &c);
 /**
+ * A conversation line's shot for CameraAngle 0 to 4, between the
+ * speaker's and the listener's camera hooks (systems/conversations.md#cameras):
+ * 1 at the speaker's face, 2 over the listener's shoulder, 3 from the
+ * side of both, and 0 and 4 from `eye`, turned to the speaker.
+ *
+ * @param camHeight, targetHeight The line's CamHeightOffset and
+ *        TarHeightOffset, in metres: added to the eye's and the aim's heights.
+ * @param pullBack Metres angle 1 stands further back: cu_pb_range in
+ *        dialoganimations.2da, for the speaker's animation.
+ */
+CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3 &listener, const gfx::Vec3 &eye,
+                       float camHeight, float targetHeight, float pullBack);
+/**
  * A line's words as the conversation's screen shows them: all of them
  * with the Subtitles option on, and with it off only for a line whose
  * voice isn't heard (conversations.md#subtitles).
@@ -273,6 +286,8 @@ private:
     Area::Placed *cutPlaced(ObjectId id);
     // Looks through the camera the conversation's line asks for, if it's one that's made.
     void lineCamera();
+    void startShot(const Conversation &c, const DialogNode &entry);
+    std::optional<gfx::Vec3> cameraHook(ObjectId id);
     void showAnimations();
     void startWalks();
     void walkCreatures(float seconds);
@@ -355,9 +370,21 @@ private:
     float _lineLeft = 0;       // seconds before the line ends of itself
     std::vector<PlacedCamera> _placedCameras;
     std::optional<float> _lineViewAngle; // a placed camera's, in degrees, while one is looked through
-    audio::SoundHandle _voice = 0;       // the line's voice playing, or 0
-    LipSync _lips;                       // its mouth's shapes
-    Journal _journal;                    // global.jrl, read the first time the menus open
+    // A line's shot for CameraAngle 0 to 4, held to the lines after it
+    // that keep it.
+    struct Shot {
+        uint32_t angle = 0;
+        ObjectId speaker = kInvalidObject;
+        ObjectId listener = kInvalidObject;
+        gfx::Vec3 eye{}; // where the camera was as the line began
+        float camHeight = 0;
+        float targetHeight = 0;
+        float pullBack = 0;
+    };
+    std::optional<Shot> _shot;
+    audio::SoundHandle _voice = 0; // the line's voice playing, or 0
+    LipSync _lips;                 // its mouth's shapes
+    Journal _journal;              // global.jrl, read the first time the menus open
     bool _journalRead = false;
     size_t _lipsPlaced = SIZE_MAX; // the speaker, by index in the area's placed(); SIZE_MAX for none
     // An animated cut-scene's, for the conversation `dialog` while it runs.
