@@ -5,7 +5,6 @@
 
 #include "common/text.h"
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdint>
@@ -36,9 +35,10 @@ constexpr std::array<ColorCode, 13> kColorCodes = {{
 }};
 
 const ColorCode *colorCode(char c) {
-    const auto *const found =
-        std::find_if(kColorCodes.begin(), kColorCodes.end(), [&](const ColorCode &color) { return color.code == c; });
-    return found == kColorCodes.end() ? nullptr : found;
+    for (const ColorCode &color : kColorCodes)
+        if (color.code == c)
+            return &color;
+    return nullptr;
 }
 
 } // namespace

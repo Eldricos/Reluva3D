@@ -390,10 +390,11 @@ private:
         ExpressionPtr out = readUnary();
         while (out) {
             const Token &sign = peek();
-            const auto *const between = std::find_if(kBetween.begin(), kBetween.end(), [&](const Between &b) {
-                return b.binds >= binds && sign.is(b.sign);
-            });
-            if (between == kBetween.end())
+            const Between *between = nullptr;
+            for (const Between &one : kBetween)
+                if (!between && one.binds >= binds && sign.is(one.sign))
+                    between = &one;
+            if (!between)
                 break;
             const bool isNot = sign.is("!$=");
             _at++;
@@ -469,9 +470,11 @@ private:
         Kind kind = Kind::kAssign;
         Op op = Op::kReturn;
         if (!peek().is("=")) {
-            const auto *const change =
-                std::find_if(kChanges.begin(), kChanges.end(), [&](const Change &c) { return peek().is(c.sign); });
-            if (change == kChanges.end())
+            const Change *change = nullptr;
+            for (const Change &one : kChanges)
+                if (!change && peek().is(one.sign))
+                    change = &one;
+            if (!change)
                 return to;
             kind = Kind::kChange;
             op = change->op;
