@@ -553,7 +553,20 @@ Error loadMap(const std::filesystem::path &file, TextureSet &textures, Level &ou
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (Error e = parseMap(text, textures, out))
         return Error::fail(file.filename().string() + ", " + e.message);
+    out.script = readScript(file);
     return Error::success();
+}
+
+std::filesystem::path scriptFile(const std::filesystem::path &mapFile) {
+    std::filesystem::path script = mapFile;
+    script.replace_extension(kScriptFileExtension);
+    return script;
+}
+
+std::string readScript(const std::filesystem::path &mapFile) {
+    // Read whole: the world compiles it, and the checks say what's wrong with it.
+    std::ifstream s(scriptFile(mapFile), std::ios::binary);
+    return s ? std::string(std::istreambuf_iterator<char>(s), std::istreambuf_iterator<char>()) : std::string();
 }
 
 Error saveMap(const std::filesystem::path &file, const Level &level, const TextureSet &textures) {

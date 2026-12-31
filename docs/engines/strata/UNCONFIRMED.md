@@ -42,6 +42,10 @@ None.
 - **The pack's sizes.** 8 kinds, 9 of each, and the field kit's 25
   health and shield charge's 10 seconds
   ([gameplay.md](systems/gameplay.md#the-pack)).
+- **The script's limits.** 256 blocks, 256 variables, 65536 steps and
+  a billion either way are set to be well past any map's script, not
+  measured; an hour is the longest wait for the same reason
+  ([script.md](formats/script.md#limits)).
 - **Turrets' and drippers' numbers.** A turret's 1.5 radians a second
   and its health, a dripper's reach of 24 units, its acid's damage and
   its second and a half to fill again

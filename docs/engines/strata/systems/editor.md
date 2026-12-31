@@ -370,9 +370,10 @@ to `strata.ini` or the maps folder:
   hand loses its layout and comments then). The open map's own copy
   changes too, and is saved if it had no changes of its own; renaming
   the open map renames what the editor saves to. A name another map has
-  is refused. Saved games name the map they were saved in, so one saved
-  in a renamed map can't be loaded.
-- **Delete** beside a map deletes its file, after asking, and says how
+  is refused. Its script, if it has one, is renamed with it. Saved
+  games name the map they were saved in, so one saved in a renamed map
+  can't be loaded.
+- **Delete** beside a map deletes its file and its script, after asking, and says how
   many other maps go on to it, which the checks then report. The open
   map, and one an episode starts at, can't be deleted.
 
@@ -392,6 +393,10 @@ and Enter plays from the camera. Tab or Escape goes back to the map.
 
 ### Checks
 
+The map's script is written in a text editor, not this one: checking the
+map, and playing it, read its `.script` file again
+([script.md](../formats/script.md)).
+
 F5 lists the map's problems, then its project's, errors first; choosing
 one selects what's at fault and goes to it.
 
@@ -409,6 +414,7 @@ one selects what's at fault and goes to it.
 | A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
 | The project's: an episode starting at a map that isn't in `maps/`, or with a floor that isn't; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
 | A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use; a floor that carries things but doesn't scroll |
+| The map's script's mistake, by its line ([script.md](../formats/script.md)), with which the map plays without its script | A Run Script wall whose tag has no `on trigger` block in the script; a script's `on trigger` no wall sets off, `on enter` for a tag no sector has, or `on killed` for one no monster has; a script's `special` or `light` for a tag no sector has, or `spawn` for one no Teleport Destination has |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
 | | A push wall not on a free-standing block, so there's nothing to push; pushed against a wall, so it can't move; meeting a wall short of its distance (how far it gets, and how far it would go); pushed by walking over or shooting it, which does nothing |
 | | In a project, a travel when no episode has floors, or to a floor beyond the most any has (a map's checks don't know which episode it's in); a travel for monsters too. A travel counts as the map's exit |

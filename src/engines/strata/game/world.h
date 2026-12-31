@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/strata/content/textures.h"
+#include "engines/strata/game/script.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/world/level.h"
 #include "engines/strata/world/specials.h"
@@ -317,6 +318,10 @@ public:
     /** How many play, and by what rules. */
     ///@{
     int players() const { return int(_players.size()); }
+    /** What's wrong with the map's script, which play goes on without: empty when nothing is, or it has none. */
+    const std::string &scriptError() const { return _scriptError; }
+    /** A script variable's value, 0 for one the script doesn't have. */
+    int scriptVariable(std::string_view name) const;
     const GameRules &rules() const { return _rules; }
     ///@}
     /** Whether actor `actor` is a player, and so their index too. */
@@ -472,6 +477,19 @@ private:
     void jumpView(int player);
     void tickProjectile(int actor);
     void tickSectors();
+    /** Starts every handler of the script for `event` with `arg` that isn't running already: whether it has one. */
+    bool fireScript(ScriptEvent event, int arg);
+    /** Starts the handlers due every so often, then takes each run of the script on until it waits or ends. */
+    void tickScripts();
+    /** Takes run `run` on: false once it has ended. */
+    bool stepScript(size_t run);
+    /**
+     * Sets off a special's action on sectors: those tagged `tag`, or with
+     * 0 the one `across` the wall, called from sector `from` (an
+     * elevator's); `byHand` is a door's opened with no tag, by a player's
+     * use, which a monster can't shut on them.
+     */
+    bool workSectors(const Special &sp, int tag, int across, int from, bool byHand);
     /** Moves what stands on a carrying floor by its scroll, as far as walls and solid things let it. */
     void carryOnFloors();
     void tickMovers();
@@ -631,6 +649,17 @@ private:
     std::vector<Comeback> _comebacks;
     std::vector<SoundEvent> _sounds;
     std::vector<int> _deaths; // tags noteDeath() found the last of, empty but within a tick: not saved
+
+    /** A handler of the script going on, perhaps waiting. */
+    struct ScriptRun {
+        int handler = 0;
+        int step = 0; // the next to take
+        int wait = 0; // ticks before it is
+    };
+    Script _script; // compiled from the level's: not saved, but checked by its text's sum
+    std::string _scriptError;
+    std::vector<int> _variables;  // by the script's
+    std::vector<ScriptRun> _runs; // in the order they began
     // Each actor and state whose act is under way: things.ini's states can lead back to one as it begins.
     std::vector<std::pair<int, int>> _beginning;
     std::vector<int> _near;            // scratch for wallsNear

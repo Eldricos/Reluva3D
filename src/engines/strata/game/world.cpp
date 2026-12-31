@@ -131,6 +131,14 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
         if (d.kind == ThingKind::kCharacter)
             ++_totalPeople;
     }
+    if (!level.script.empty()) {
+        if (const auto e = compileScript(level.script, catalog, _script)) {
+            _scriptError = "Line " + std::to_string(e->line) + ": " + e->message + ".";
+            message("This map's script is off. " + _scriptError);
+        }
+        _variables.assign(_script.variables.size(), 0);
+        fireScript(ScriptEvent::kStart, 0);
+    }
     for (int i = 0; i < players(); ++i)
         enterSector(i, _actors[size_t(i)].sector);
     keepPrevious();
@@ -483,6 +491,7 @@ void World::tick(const std::vector<TickInput> &inputs) {
     tickSectors();
     carryOnFloors();
     fireDeaths();
+    tickScripts();
     // A deathmatch's items come back where they were, and Merciless's monsters, each as it's due.
     for (size_t i = 0; i < _comebacks.size();) {
         Comeback &due = _comebacks[i];
@@ -1297,6 +1306,13 @@ uint32_t World::checksum() const {
         f.add(p.kills);
         f.add(p.frags);
     }
+    for (const int v : _variables)
+        f.add(v);
+    for (const ScriptRun &r : _runs) {
+        f.add(r.handler);
+        f.add(r.step);
+        f.add(r.wait);
+    }
     for (const Sector &s : _level.sectors) {
         // Not its light: steadied lights are a machine's own option, and only drawn.
         f.add(s.floorZ);
@@ -1655,6 +1671,31 @@ void World::sync(Serializer &s) {
         if (s.isLoading())
             p.useHeld = true;
     }
+    if (since(s, 14)) {
+        // The script's runs are kept by their steps' numbers, which only the same script's text means.
+        uint32_t sum = 2166136261u;
+        for (const char ch : _level.script)
+            sum = (sum ^ uint8_t(ch)) * 16777619u;
+        uint32_t saved = sum;
+        s.syncAsUint32(saved);
+        uint32_t vars = uint32_t(_variables.size());
+        s.syncAsUint32(vars);
+        uint32_t runs = uint32_t(_runs.size());
+        s.syncAsUint32(runs);
+        if (s.isLoading() && (saved != sum || vars != _script.variables.size() || runs > _script.handlers.size())) {
+            s.fail();
+            return;
+        }
+        for (int &v : _variables)
+            s.syncAsInt(v, 4);
+        if (s.isLoading())
+            _runs.resize(runs);
+        for (ScriptRun &r : _runs) {
+            s.syncAsInt(r.handler, 2);
+            s.syncAsInt(r.step, 4);
+            s.syncAsInt(r.wait, 4);
+        }
+    }
     s.syncAsBool(god);
     s.syncAsBool(noclip);
     if (s.isLoading() && !s.err() && !loadedInRange())
@@ -1698,6 +1739,16 @@ bool World::loadedInRange() const {
             !in(int(sp.key), 0, int(KeyColor::kCount)) || !validSpeed(sp.speed) || !validWait(sp.wait))
             return false;
     }
+    for (const ScriptRun &r : _runs) {
+        if (!in(r.handler, 0, int(_script.handlers.size())))
+            return false;
+        const ScriptHandler &h = _script.handlers[size_t(r.handler)];
+        if (!in(r.step, 0, int(h.steps.size()) + 1) || !in(r.wait, 0, 3600 * kTicRate + 1))
+            return false;
+    }
+    for (const int v : _variables)
+        if (!in(v, -rules::kScriptMost, rules::kScriptMost + 1))
+            return false;
     for (const PlayerState &p : _players) {
         if (!in(p.chosen, 0, std::max(1, int(p.pack.size()))))
             return false;

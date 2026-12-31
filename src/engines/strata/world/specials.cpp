@@ -92,6 +92,7 @@ constexpr std::array<ActionInfo, size_t(Action::kCount)> kActions = {{
     {"elevator", "Elevator", Trigger::kUseRepeat},
     {"travel", "Travel to a Floor", Trigger::kUseRepeat},
     {"push", "Push Wall", Trigger::kUseOnce},
+    {"script", "Run Script", Trigger::kUseOnce},
 }};
 
 constexpr std::array<Named, size_t(MoveTo::kCount)> kMoveTos = {{

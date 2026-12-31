@@ -51,6 +51,7 @@ enum class Action {
     kElevator,     // floor and ceiling together, to the floor of the sector it's set off from
     kTravel,       // to the episode's floor numbered the wall's tag, the map left kept; tag 0 asks which
     kPush,         // slide the free-standing block the wall is on back, away from whoever pushed it
+    kScript,       // the map script's "on trigger" handlers for the wall's tag
     kCount
 };
 

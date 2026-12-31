@@ -85,6 +85,11 @@ Error renameMap(Project &project, TextureSet &textures, const std::string &from,
     std::filesystem::rename(old, old.parent_path() / (to + kMapExtension), ec);
     if (ec)
         return Error::fail(from + " can't be renamed: " + ec.message());
+    if (isFile(scriptFile(old))) {
+        std::filesystem::rename(scriptFile(old), old.parent_path() / (to + kScriptFileExtension), ec);
+        if (ec)
+            return Error::fail("renamed, but its script can't be: " + ec.message());
+    }
 
     bool episodes = false;
     for (Episode &e : project.episodes)
@@ -122,6 +127,9 @@ Error deleteMap(Project &project, const std::string &name) {
     const std::filesystem::path file = project.mapFile(name);
     if (!isFile(file))
         return Error::fail("there's no map " + name);
+    if (isFile(scriptFile(file)))
+        if (Error e = removeFile(scriptFile(file), name + "'s script"))
+            return e;
     return removeFile(file, name);
 }
 

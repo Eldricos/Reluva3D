@@ -449,6 +449,8 @@ shooters. Add the folder to Reluva's library to play it, or choose
 
 strata.ini   the game's title, author and episodes
 maps/        the maps, as .smap text files the editor reads and writes
+             and a map's script, if it has one, beside it as a .script
+             text file, written in any text editor
 textures/    PNG pictures to use on walls, floors and ceilings, by name
 sprites/     PNG pictures replacing the built-in monsters and items
 sounds/      WAV or OGG sounds replacing the built-in ones, or new ones

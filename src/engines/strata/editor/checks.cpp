@@ -758,6 +758,83 @@ TagLinks tagLinks(const Level &level, const ThingCatalog &things, Problem::Where
     return out;
 }
 
+// The script's own problems, as play would find them; then its tags that nothing on the map has, so its
+// handler can't be set off or its step does nothing, and the walls that would set off a handler it lacks.
+void checkScript(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+    using S = Problem::Severity;
+    using W = Problem::Where;
+    Script script;
+    if (const auto e = compileScript(level.script, things, script)) {
+        out.push_back({S::kError,
+                       W::kMap,
+                       kNone,
+                       {},
+                       "The script's line " + std::to_string(e->line) + ": " + e->message +
+                           ". Play goes on without the script."});
+        return;
+    }
+    std::set<int> triggered;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.special.action != Action::kScript)
+            continue;
+        triggered.insert(w.tag);
+        const bool handled = std::any_of(script.handlers.begin(), script.handlers.end(), [&](const ScriptHandler &h) {
+            return h.event == ScriptEvent::kTrigger && h.arg == w.tag;
+        });
+        if (!handled)
+            out.push_back({S::kWarning, W::kWall, int(i), middle(level, w),
+                           "Wall " + std::to_string(i) + " runs the script's \"on trigger " + std::to_string(w.tag) +
+                               "\", which the script doesn't have."});
+    }
+    const auto sectorTagged = [&](int tag) {
+        return std::any_of(level.sectors.begin(), level.sectors.end(), [&](const Sector &s) { return s.tag == tag; });
+    };
+    const auto monsterTagged = [&](int tag) {
+        return std::any_of(level.things.begin(), level.things.end(), [&](const Thing &t) {
+            const int def = things.find(t.type);
+            return t.tag == tag && def >= 0 && things[def].kind == ThingKind::kMonster;
+        });
+    };
+    const auto destination = [&](int tag) {
+        return std::any_of(level.things.begin(), level.things.end(),
+                           [&](const Thing &t) { return t.type == "teleport_dest" && t.tag == tag; });
+    };
+    for (const ScriptHandler &h : script.handlers) {
+        const std::string where = "The script's \"on\" at line " + std::to_string(h.line);
+        const std::string tag = std::to_string(h.arg);
+        if (h.event == ScriptEvent::kTrigger && !triggered.contains(h.arg))
+            out.push_back({S::kWarning,
+                           W::kMap,
+                           kNone,
+                           {},
+                           where + " is for trigger " + tag + ", but no wall's Run Script special has that tag."});
+        else if (h.event == ScriptEvent::kEnter && !sectorTagged(h.arg))
+            out.push_back({S::kWarning,
+                           W::kMap,
+                           kNone,
+                           {},
+                           where + " is for entering tag " + tag + ", but no sector has that tag."});
+        else if (h.event == ScriptEvent::kKilled && !monsterTagged(h.arg))
+            out.push_back({S::kWarning,
+                           W::kMap,
+                           kNone,
+                           {},
+                           where + " is for tag " + tag + "'s monsters killed, but no monster has that tag."});
+        for (const ScriptStep &s : h.steps) {
+            const bool sectors = s.op == ScriptOp::kSpecial || s.op == ScriptOp::kLight;
+            if ((sectors && !sectorTagged(s.tag)) || (s.op == ScriptOp::kSpawn && !destination(s.tag)))
+                out.push_back({S::kWarning,
+                               W::kMap,
+                               kNone,
+                               {},
+                               where +
+                                   (sectors ? " works sectors tagged " : " spawns at teleport destinations tagged ") +
+                                   std::to_string(s.tag) + ", but there are none."});
+        }
+    }
+}
+
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things,
                               const ProjectFacts *project) {
     std::vector<Problem> out;
@@ -952,6 +1029,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
     checkNames(level, textures, project, out);
     checkCombinations(level, out);
     checkKilled(level, things, out);
+    checkScript(level, things, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {

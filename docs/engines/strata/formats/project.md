@@ -14,7 +14,7 @@ one file to hand out, a project is played as it is in its folder
 | In the folder | What |
 |---|---|
 | `strata.ini` | The game's title and episodes (below) |
-| `maps/` | The maps, one `.smap` file each ([smap.md](smap.md)) |
+| `maps/` | The maps, one `.smap` file each ([smap.md](smap.md)), and a map's script, if it has one, beside it as a `.script` file ([script.md](script.md)) |
 | `prefabs/` | The editor's prefabs: a few sectors each, in `.smap` files, to insert in maps ([smap.md](smap.md#prefabs)) |
 | `textures/` | PNG, TGA or BMP pictures for walls, floors and ceilings, named by their file's name; `NAME_1`, `NAME_2` and on the frames of a moving one ([content.md](../systems/content.md#textures)) |
 | `textures.ini` | Textures Strata paints, and how fast and what for a texture is ([content.md](../systems/content.md#texturesini)) |

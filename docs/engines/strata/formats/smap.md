@@ -212,7 +212,8 @@ isn't in `maps/` and music that's nowhere
 ([editor.md](../systems/editor.md#checks)). A line or a key the
 engine doesn't know is skipped, so that a map from a later version
 still reads; a typo in a key's name is skipped the same way, without a
-word.
+word. A map's script isn't in its `.smap`: it's a `.script` file of the
+same name beside it, read with it ([script.md](script.md)).
 
 ### Prefabs
 

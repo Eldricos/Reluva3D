@@ -148,6 +148,8 @@ private:
     void insertAtCursor();
     void finishPolygon();
     void runChecks();
+    /** The map's script as its file has it now: it's edited outside the editor. */
+    void rereadScript();
     void jumpTo(Vec2 at, float zoomTo = 0);
     void testPlay(bool fromCamera);
     void leave(Request then);

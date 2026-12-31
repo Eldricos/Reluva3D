@@ -227,46 +227,22 @@ int World::doorBeyond(int side, int across) const {
     return a.ceilZ > a.floorZ && s.ceilZ < a.ceilZ ? side : across;
 }
 
-bool World::activate(int wall, int actor, Trigger how, int sideSector) {
-    Wall &w = _level.walls[size_t(wall)];
-    const Special &sp = w.special;
-    if (!sp)
-        return false;
-    // Dying starts the map again, so nothing goes off for a dead player: not its body sliding over a walk
-    // trigger, a shot of its still flying, or a killed wall's monsters dying after it.
-    const bool player = isPlayer(actor);
-    if (player && _actors[size_t(actor)].health <= 0)
-        return false;
-    if (!player && !monstersCan(sp, how))
-        return false;
-    if (sp.key != KeyColor::kNone && player && how != Trigger::kKilled &&
-        !_players[size_t(actor)].keys[size_t(int(sp.key) - 1)]) {
-        tell(actor, std::string("You need the ") + keyName(sp.key) + " keycard for this.");
-        sound(Sound::kNoWay, actor);
-        return false;
-    }
-    int across = w.twoSided() ? w.other(sideSector) : kNone;
-    if (isDoorAction(sp.action))
-        across = doorBeyond(sideSector, across);
+bool World::workSectors(const Special &sp, int tag, int across, int from, bool byHand) {
     bool did = false;
     // With no tag, a special works the sector across the wall; with one, every sector tagged so.
     auto each = [&](auto fn) {
-        if (w.tag == 0) {
+        if (tag == 0) {
             if (across != kNone)
                 fn(across);
         } else {
-            eachTagged(w.tag, fn);
+            eachTagged(tag, fn);
         }
     };
     switch (sp.action) {
-    case Action::kNone:
-    case Action::kScroll:
-    case Action::kCount:
-        return false;
     case Action::kDoor:
     case Action::kDoorOpen:
     case Action::kDoorClose:
-        each([&](int s) { did |= startDoor(s, sp, player && isUse(sp.trigger) && w.tag == 0); });
+        each([&](int s) { did |= startDoor(s, sp, byHand); });
         break;
     case Action::kLift:
         each([&](int s) { did |= startLift(s, sp); });
@@ -307,7 +283,6 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         break;
     case Action::kElevator: {
         // Called from a sector, with no other place: to that sector's floor; the switch in the car has nowhere else.
-        const int from = sideSector;
         each([&](int s) {
             const Sector &sec = _level.sectors[size_t(s)];
             float to = sec.floorZ;
@@ -355,42 +330,80 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
             did = true;
         });
         break;
-    case Action::kTeleport:
-        if (sideSector == w.front)
-            did = teleport(actor, w.tag);
+    default:
         break;
-    case Action::kExit:
-        _exit = Exit::kNormal;
-        did = true;
-        break;
-    case Action::kSecretExit:
-        _exit = Exit::kSecret;
-        did = true;
-        break;
-    case Action::kPush:
-        if (sideSector == w.front)
-            did = startPush(wall, sp);
-        break;
-    case Action::kTravel:
-        _exit = Exit::kTravel;
-        _travelTo = w.tag;
-        did = true;
-        break;
-    case Action::kMessage:
-        // Used, it's the user's to read; set off otherwise, every player's, unless a player crossed it.
-        if (isUse(sp.trigger) && player) {
-            _players[size_t(actor)].terminal = std::max(1, w.tag);
-            sound(Sound::kMessage, actor);
-        } else if (w.tag >= 1 && size_t(w.tag) <= _level.info.messages.size()) {
-            const std::string &text = _level.info.messages[size_t(w.tag - 1)];
-            if (player && how != Trigger::kKilled)
-                tell(actor, text);
-            else
-                message(text);
-            sound(Sound::kMessage, player ? actor : 0);
+    }
+    return did;
+}
+
+bool World::activate(int wall, int actor, Trigger how, int sideSector) {
+    Wall &w = _level.walls[size_t(wall)];
+    const Special &sp = w.special;
+    if (!sp)
+        return false;
+    // Dying starts the map again, so nothing goes off for a dead player: not its body sliding over a walk
+    // trigger, a shot of its still flying, or a killed wall's monsters dying after it.
+    const bool player = isPlayer(actor);
+    if (player && _actors[size_t(actor)].health <= 0)
+        return false;
+    if (!player && !monstersCan(sp, how))
+        return false;
+    if (sp.key != KeyColor::kNone && player && how != Trigger::kKilled &&
+        !_players[size_t(actor)].keys[size_t(int(sp.key) - 1)]) {
+        tell(actor, std::string("You need the ") + keyName(sp.key) + " keycard for this.");
+        sound(Sound::kNoWay, actor);
+        return false;
+    }
+    int across = w.twoSided() ? w.other(sideSector) : kNone;
+    if (isDoorAction(sp.action))
+        across = doorBeyond(sideSector, across);
+    bool did = false;
+    if (worksSectors(sp.action)) {
+        did = workSectors(sp, w.tag, across, sideSector, player && isUse(sp.trigger) && w.tag == 0);
+    } else {
+        switch (sp.action) {
+        case Action::kTeleport:
+            if (sideSector == w.front)
+                did = teleport(actor, w.tag);
+            break;
+        case Action::kExit:
+            _exit = Exit::kNormal;
+            did = true;
+            break;
+        case Action::kSecretExit:
+            _exit = Exit::kSecret;
+            did = true;
+            break;
+        case Action::kPush:
+            if (sideSector == w.front)
+                did = startPush(wall, sp);
+            break;
+        case Action::kTravel:
+            _exit = Exit::kTravel;
+            _travelTo = w.tag;
+            did = true;
+            break;
+        case Action::kMessage:
+            // Used, it's the user's to read; set off otherwise, every player's, unless a player crossed it.
+            if (isUse(sp.trigger) && player) {
+                _players[size_t(actor)].terminal = std::max(1, w.tag);
+                sound(Sound::kMessage, actor);
+            } else if (w.tag >= 1 && size_t(w.tag) <= _level.info.messages.size()) {
+                const std::string &text = _level.info.messages[size_t(w.tag - 1)];
+                if (player && how != Trigger::kKilled)
+                    tell(actor, text);
+                else
+                    message(text);
+                sound(Sound::kMessage, player ? actor : 0);
+            }
+            did = true;
+            break;
+        case Action::kScript:
+            did = fireScript(ScriptEvent::kTrigger, w.tag);
+            break;
+        default:
+            return false;
         }
-        did = true;
-        break;
     }
     if (!did)
         return false;
@@ -410,7 +423,8 @@ void World::fireDeaths() {
             break;
         }
     // What these set off can kill more, a teleport's telefrag: their tags join the end.
-    for (size_t i = 0; i < _deaths.size(); ++i)
+    for (size_t i = 0; i < _deaths.size(); ++i) {
+        fireScript(ScriptEvent::kKilled, _deaths[i]);
         for (size_t wi = 0; wi < _level.walls.size(); ++wi) {
             Wall &w = _level.walls[wi];
             if (w.special.trigger != Trigger::kKilled || w.tag != _deaths[i])
@@ -419,6 +433,7 @@ void World::fireDeaths() {
             // Used up even if it did nothing, a door already open: its monsters can't die again.
             w.special = {};
         }
+    }
     _deaths.clear();
 }
 
@@ -715,6 +730,8 @@ void World::enterSector(int player, int sector) {
         tell(player, "You found a secret area!");
         sound(Sound::kSecret, player);
     }
+    if (s.tag != 0)
+        fireScript(ScriptEvent::kEnter, s.tag);
 }
 
 bool World::routePasses(const Wall &w, int from, bool flying) const {

@@ -91,7 +91,7 @@ tell when two bindings are the same input.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos), [lockstep.md](formats/lockstep.md) (lockstep play's packets), [network.md](formats/network.md) (a network game's packets), [pack.md](formats/pack.md) (a game packed into one file) |
+| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos), [lockstep.md](formats/lockstep.md) (lockstep play's packets), [network.md](formats/network.md) (a network game's packets), [pack.md](formats/pack.md) (a game packed into one file), [script.md](formats/script.md) (a map's script) |
 | [systems/](systems/) | [gameplay.md](systems/gameplay.md), [rendering.md](systems/rendering.md), [content.md](systems/content.md), [interface.md](systems/interface.md), [editor.md](systems/editor.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it leaves out, and what's added around it |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried by hand yet |

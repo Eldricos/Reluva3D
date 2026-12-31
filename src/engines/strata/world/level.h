@@ -168,6 +168,7 @@ public:
     std::vector<Wall> walls;
     std::vector<Sector> sectors;
     std::vector<Thing> things;
+    std::string script; // the text of its .script file, beside its map's: empty for none
 
     /**
      * Works out each sector's walls and bounds, and the grid of walls used

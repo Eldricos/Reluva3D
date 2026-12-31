@@ -99,6 +99,7 @@ it was drawn has none on that side.
 | `exit_secret` | Ends it to its `secretnext` |
 | `travel` | Goes to the episode's floor numbered the wall's tag, or with tag 0 asks which, keeping the map as it's left ([below](#floors)) |
 | `message` | Shows the map's message with the wall's tag: full-screen, as a terminal does, when used; as a line otherwise |
+| `script` | Runs the map script's `on trigger` block with the wall's tag; the tag is the block's, not a sector's ([script.md](../formats/script.md)) |
 | `scroll` | The wall's texture scrolls sideways, from the start: nothing sets it off, and it wants no key |
 | `push` | Used from its front, slides the block the wall belongs to straight back: 128 units, or its `by=` ([below](#push-walls)) |
 

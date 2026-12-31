@@ -18,6 +18,8 @@ class TextureSet;
 constexpr const char *kMapMagic = "strata-map 1";
 /** A map file's ending. */
 constexpr const char *kMapExtension = ".smap";
+/** A map's script file's, beside its .smap (docs/engines/strata/formats/script.md). */
+constexpr const char *kScriptFileExtension = ".script";
 
 /**
  * Reads a map from the text of a .smap file (docs/engines/strata/formats/smap.md),
@@ -31,6 +33,12 @@ std::string writeMap(const Level &level, const TextureSet &textures);
 
 /** parseMap() of a file, with the file's name in an error. */
 Error loadMap(const std::filesystem::path &file, TextureSet &textures, Level &out);
+
+/** The script file beside a map's file, which loadMap() reads into Level::script. */
+std::filesystem::path scriptFile(const std::filesystem::path &mapFile);
+
+/** The text of the script beside a map's file: empty when there's none, or it can't be read. */
+std::string readScript(const std::filesystem::path &mapFile);
 
 /** writeMap() to a file, replacing it only once the whole map is written. */
 Error saveMap(const std::filesystem::path &file, const Level &level, const TextureSet &textures);

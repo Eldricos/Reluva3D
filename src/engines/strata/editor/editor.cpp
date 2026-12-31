@@ -463,6 +463,7 @@ void Editor::finishPolygon() {
 }
 
 void Editor::runChecks() {
+    rereadScript();
     _problems = checkMapInProject(_level, _content);
     _popup = Popup::kChecks;
     _scroll = 0;
@@ -477,7 +478,15 @@ void Editor::jumpTo(Vec2 at, float zoomTo) {
     _3d = false;
 }
 
+void Editor::rereadScript() {
+    // The script is written in a text editor, not this one: what was saved to its file since is what's checked
+    // and played.
+    if (hasMap())
+        _level.script = readScript(_content.project.mapFile(_mapName));
+}
+
 void Editor::testPlay(bool fromCamera) {
+    rereadScript();
     _problems = checkMapInProject(_level, _content);
     bool start = false;
     for (const Thing &t : _level.things)
