@@ -50,11 +50,11 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
 5. **The whole game** (done): each window, menu and dialog in turn; saving,
    loading and the scenarios; music and sound effects; each disaster; a
    year of farming run by a script.
-6. **The launcher's checklist** (next): the help (its 61 topics, by the menu, F1
+6. **The launcher's checklist** (done): the help (its 61 topics, by the menu, F1
    and Alt+F1), the readme, the controls, the options, pausing, and the
    rest of
    [launcher-integration.md](../../launcher-integration.md#checklist).
-7. **Checked against the original**: played by
+7. **Checked against the original** (next): played by
    hand by [TESTING.md](TESTING.md), beside recordings of the original.
 8. **Extras**, if wanted: the CD's on-screen manual (`SIMFARM.MVB`), and a
    data viewer for the tiles, crops and scenarios.
