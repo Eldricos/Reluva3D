@@ -40,7 +40,7 @@ class Host {
 public:
     Host(System &system, const HostOptions &options)
         : _sys(system), _options(options), _folders(options.game, options.saves),
-          _gdi(_process, options.width, options.height), _controls(options.settings) {}
+          _gdi(_process, options.width, options.height), _bindings(controls(), options.settings) {}
 
     Error run() {
         const auto file = fs::findFile(_options.game, kProgram);
@@ -77,10 +77,10 @@ private:
         _user.help = [this](const std::string &path, uint16_t command, uint32_t number) {
             return showHelp(path, command, number);
         };
-        _controls.key = [this](uint8_t key, uint8_t scan, bool down, bool inShortcut) {
+        _bindings.key = [this](uint8_t key, uint8_t scan, bool down, bool inShortcut) {
             _user.key(key, scan, down, inShortcut);
         };
-        _controls.button = [this](int button, bool down) { _user.mouseButton(button, down); };
+        _bindings.button = [this](int button, bool down) { _user.mouseButton(button, down); };
         if (_options.mixer)
             _multimedia = std::make_unique<x86::Win16Multimedia>(_process, _user, *_options.mixer, _options.makeSynth);
     }
@@ -116,7 +116,7 @@ private:
             take(event);
         GamepadState pad;
         const bool hasPad = _sys.readGamepad(pad);
-        _controls.update(hasPad ? &pad : nullptr, _user.takesKeys(), _lookedAt);
+        _bindings.update(hasPad ? &pad : nullptr, _user.takesKeys(), _lookedAt);
         show();
         return _input;
     }
@@ -129,7 +129,7 @@ private:
             leave(event);
             return;
         case EventType::kFocusLost:
-            _controls.release();
+            _bindings.release();
             return;
         case EventType::kMouseMove:
         case EventType::kMouseDown:
@@ -151,7 +151,7 @@ private:
         default:
             break;
         }
-        _controls.event(event, _user.takesKeys(), _lookedAt);
+        _bindings.event(event, _user.takesKeys(), _lookedAt);
     }
 
     // True if the player does leave.
@@ -173,7 +173,7 @@ private:
             _sys.showError("SimAnt's help can't be shown", error.message);
             return false;
         }
-        _controls.release();
+        _bindings.release();
         Surface game;
         game.create(_options.width, _options.height, PixelFormat::kRGBA32);
         for (int y = 0; y < game.h; ++y)
@@ -285,7 +285,7 @@ private:
     x86::Win16Gdi _gdi;
     x86::Win16User _user{_process, _gdi};
     std::unique_ptr<x86::Win16Multimedia> _multimedia;
-    Controls _controls;
+    x86::Win16Bindings _bindings;
     Help _help;
 
     uint64_t _started = 0;

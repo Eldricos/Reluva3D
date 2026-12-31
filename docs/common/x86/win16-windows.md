@@ -10,8 +10,8 @@ by Reluva. `x86::Win16User` (`src/emulation/x86/win16_user.h`) is the one,
 
 An engine makes both, gives the player's input to `Win16User`, and shows
 `Win16Gdi`'s screen when `pump` is called. An engine that lets the player
-change a program's keys gives them as they are while `takesKeys` says a menu,
-a dialog or a box for text has them.
+change a program's keys ([win16-host.md](win16-host.md)) gives them as they
+are while `takesKeys` says a menu, a dialog or a box for text has them.
 
 ## What Reluva supports
 

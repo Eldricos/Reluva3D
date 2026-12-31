@@ -230,7 +230,7 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameId == kGameId ? actions() : std::vector<InputAction>{};
+        return gameId == kGameId ? x86::win16Actions(controls()) : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

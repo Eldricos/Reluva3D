@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The player's input as a hosted 16-bit program gets it.
+//
+//   reluva-tests common.unit.win16_bindings
+
+#include "emulation/x86/win16_bindings.h"
+#include "tests/support/test.h"
+#include "tests/support/win16_keys.h"
+
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using test::KeyPlayer;
+
+const std::vector<x86::Win16Control> kControls = {
+    {"ant", "act", "Act", {"mouse:left"}, 0, 0, 0},
+    {"ant", "menu", "Menu", {"mouse:right"}, 0, 0, 1},
+    {"ant", "left", "Left", {"key:LeftArrow"}, key::kLeft, 0, -1, true},
+    {"ant", "recruit", "Recruit", {"key:1", "key:Keypad1"}, '1'},
+    {"ant", "recruit_all", "Recruit All", {"key:Ctrl+2"}, '2', keymod::kCtrl},
+    {"ant", "recruit_more", "Recruit More", {"key:2"}, '2'},
+    {"game", "save", "Save", {"key:Ctrl+S"}, 's', keymod::kCtrl},
+    {"help", "pointer", "Help Pointer", {"key:Shift+F1", "key:Delete"}, key::kF1, keymod::kShift},
+};
+
+void testDefaults(const std::filesystem::path &) {
+    KeyPlayer p(kControls);
+    // Ctrl+S, as a keyboard gives it: the control holds on for a while.
+    p.key(key::kLCtrl, true);
+    p.key('s', true, keymod::kCtrl);
+    CHECK(p.after() == "+11 +53 ");
+    p.key('s', false, keymod::kCtrl);
+    p.key(key::kLCtrl, false);
+    CHECK(p.after(20).empty() && p.after(100) == "-53 -11 ");
+    // Letting go of Ctrl first doesn't make it another control.
+    p.key(key::kLCtrl, true);
+    p.key('2', true, keymod::kCtrl);
+    CHECK(p.after(200) == "+11 +32 ");
+    p.key(key::kLCtrl, false);
+    CHECK(p.after(200) == "-32 -11 ");
+    p.key('2', false);
+    CHECK(p.after(200).empty());
+    // A key or button that's no control goes as it is.
+    p.key(key::kF1 + 1, true);
+    p.key(key::kF1 + 1, false);
+    p.mouse(MouseButton::kMiddle, true);
+    p.mouse(MouseButton::kMiddle, false);
+    CHECK(p.after() == "+71 -71 +b2 -b2 ");
+    // The help pointer by either of its keys is Shift and F1 to the game.
+    p.key(key::kDelete, true);
+    p.key(key::kDelete, false);
+    CHECK(p.after() == "+10 +70 " && p.after(200) == "-70 -10 ");
+    p.mouse(MouseButton::kLeft, true);
+    p.mouse(MouseButton::kLeft, false);
+    p.mouse(MouseButton::kRight, true);
+    CHECK(p.after() == "+b0 -b0 +b1 ");
+    p.bindings.release();
+    CHECK(p.after() == "-b1 ");
+    // Alt alone, then for Alt+Enter, then for Alt+Tab.
+    p.key(key::kLAlt, true);
+    p.key(key::kLAlt, false);
+    CHECK(p.after() == "+12 -12 ");
+    p.key(key::kLAlt, true);
+    p.bindings.event({.type = EventType::kKeyUp, .key = key::kLAlt, .inShortcut = true}, p.plain, p.now);
+    CHECK(p.after() == "+12 -12s ");
+    p.key(key::kLAlt, true);
+    p.bindings.release();
+    CHECK(p.after() == "+12 -12s ");
+}
+
+void testRepeat(const std::filesystem::path &) {
+    KeyPlayer p(kControls);
+    p.key(key::kLeft, true);
+    p.key(key::kLeft, true, 0, true); // the keyboard's own repeats aren't added to ours
+    CHECK(p.after() == "+25 " && p.after(300).empty() && p.after(101) == "+25 " && p.after(33) == "+25 ");
+    p.key(key::kLeft, false);
+    CHECK(p.after() == "-25 " && p.after(500).empty());
+    // Recruiting once is once.
+    p.key('1', true);
+    CHECK(p.after() == "+31 " && p.after(2000).empty());
+}
+
+void testBindings(const std::filesystem::path &) {
+    KeyPlayer p(kControls, {{"binding.game.save", "key:P"}, {"binding.ant.act", "key:G;pad:a"}});
+    p.key('p', true);
+    p.key('p', false);
+    CHECK(p.after() == "+11 +53 " && p.after(200) == "-53 -11 ");
+    // The key it was does nothing, nor does the mouse's button.
+    p.key(key::kLCtrl, true);
+    p.key('s', true, keymod::kCtrl);
+    p.key('s', false, keymod::kCtrl);
+    p.key(key::kLCtrl, false);
+    p.mouse(MouseButton::kLeft, true);
+    p.mouse(MouseButton::kLeft, false);
+    CHECK(p.after(200) == "+11 -11 ");
+    p.key('g', true);
+    p.key('g', false);
+    CHECK(p.after() == "+b0 -b0 ");
+    // The help pointer on a controller, and then not on its keys.
+    KeyPlayer q(kControls, {{"binding.help.pointer", "pad:GamepadBack"}});
+    q.hasPad = true;
+    q.pad.buttons = 1u << kPadBack;
+    CHECK(q.after() == "+10 +70 ");
+    q.pad.buttons = 0;
+    CHECK(q.after(200) == "-70 -10 ");
+    q.key(key::kDelete, true);
+    CHECK(q.after(200).empty());
+
+    // In a dialog, everything is as the keyboard and mouse have it.
+    p.plain = true;
+    p.key('p', true);
+    p.key('p', false);
+    p.mouse(MouseButton::kLeft, true);
+    // Let go once the dialog has closed: still the button that was pressed.
+    p.plain = false;
+    p.mouse(MouseButton::kLeft, false);
+    CHECK(p.after() == "+50 -50 +b0 -b0 ");
+}
+
+void testActions(const std::filesystem::path &) {
+    const std::vector<input::Action> actions = x86::win16Actions(kControls);
+    CHECK(actions.size() == kControls.size() && actions[6].id == "save" && actions[6].label == "Save");
+    CHECK(actions[6].context == "game" && actions[6].defaultBindings == kControls[6].defaults);
+    // One key can't be for two, whatever headings they're under.
+    CHECK(input::actionsConflict(actions[0], actions[6]));
+}
+
+} // namespace
+
+static const test::Suite kSuite("common.unit.win16_bindings", {{"the program's own keys", testDefaults},
+                                                               {"repeating", testRepeat},
+                                                               {"changed bindings", testBindings},
+                                                               {"as actions", testActions}});

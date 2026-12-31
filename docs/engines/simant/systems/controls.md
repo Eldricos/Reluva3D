@@ -47,8 +47,12 @@ program as they are: Alt with a menu's letter, and the rest.
 
 ## In Reluva
 
-- A control is held for at least 100 ms, since the program looks at Shift
-  and Ctrl as they are when it comes to a key.
+`src/engines/simant/controls.cpp` lists the controls and the program's key
+for each; what the player has bound reaches it as
+[every such program's](../../../common/x86/win16-host.md#how-it-works) does.
+
+- The program looks at Shift and Ctrl as they are when it comes to a key,
+  so a control is held for a while.
 - A key taken from a control does nothing, unless it's given to another.
 - **In a menu, a dialog or a box for text** every key and button is itself,
   so a save's name can be typed whatever is bound. The keyboard and mouse

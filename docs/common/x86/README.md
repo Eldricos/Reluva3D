@@ -18,7 +18,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS |
 | [win16-windows.md](win16-windows.md) | Its windows, menus, dialogs and drawing: `USER` and `GDI` |
 | [win16-multimedia.md](win16-multimedia.md) | Its sound and music: `MMSYSTEM` |
-| [win16-host.md](win16-host.md) | A game's 16-bit program run for a player: its files |
+| [win16-host.md](win16-host.md) | A game's 16-bit program run for a player: its input and files |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, the C runtimes (MSVCRT, MSVCR70 and 71), USER32 and GDI32, the registry, COM, input, threads |
 | [exceptions.md](exceptions.md) | Exceptions: C++'s, C's `__try`, `longjmp`, and the program's own faults |

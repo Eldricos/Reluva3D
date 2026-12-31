@@ -10,7 +10,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `simant.unit.detection` | Recognising a made-up install, importing it, and Verify Game Files naming what's missing or damaged |
-| `simant.unit.controls` | The keys and buttons the program is given: by default, changed, repeating, and in a dialog |
+| `simant.unit.controls` | Every control: its bindings are its alone, and on another key it gives the program what its own key does |
 | `simant.unit.help` | Topics' titles without their numbers, and a help file that's missing |
 
 ### The basic engine test
