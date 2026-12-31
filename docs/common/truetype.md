@@ -29,6 +29,10 @@ and the instruction set. Then:
 - **The coverage** is raised to 1/2.2 before it's blended: Windows'
   smoothed text is heavier than the share of each pixel the outline
   covers *(seen, not traced)*: below.
+- **Unsmoothed** (`Font::drawUnsmoothed`), for GDI's text: a pixel is drawn
+  whole if the outline covers half of it. Windows' own rule, whether the
+  pixel's centre is inside, with strokes that fall between centres mended,
+  can differ along an edge *(published)*.
 
 The interpreter has the whole instruction set but for the variation
 instructions (GETVARIATION, GETDATA), which no font of the time has. It
@@ -116,6 +120,8 @@ for small sizes, so its text takes the same room but doesn't look the same.
 
 ## Used by
 
+- **A Japanese PC's GDI** in the x86 emulator, in the stand-in for MS Gothic
+  ([x86/windows.md](x86/windows.md#a-japanese-pc-setlanguage)).
 - **`ishell`**: The Crystal Key's fields, in the built-in typefaces
   ([drawing.md](../engines/ishell/games/crystalkey/systems/drawing.md#text)).
 - **`awe`**: both games' text: the dialogue, the interface, the menus

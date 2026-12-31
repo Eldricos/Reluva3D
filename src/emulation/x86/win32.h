@@ -29,6 +29,10 @@
 #include <thread>
 #include <vector>
 
+namespace reluva::ttf {
+class Font;
+}
+
 namespace reluva::x86 {
 
 /**
@@ -1105,8 +1109,33 @@ private:
     struct GdiFont {
         int height = 16; // its cell's, in pixels
         int weight = 400;
+        uint8_t charset = 0;
         std::string face;
     };
+    // A font's cell, and its characters' widths, in pixels.
+    struct FontMetrics {
+        int height = 0;
+        int ascent = 0;
+        int descent = 0;
+        int average = 0;
+        int greatest = 0;
+    };
+    bool japanese() const { return codePage() == text::CodePage::kJapanese; }
+    // The cell's height for the one a font is made with (negative: its
+    // characters'), and the characters' back from it.
+    int cellHeight(int asked) const;
+    int characterHeight(const GdiFont &font) const;
+    // A context's font: the default one's if none is selected.
+    GdiFont fontOf(const DeviceContext &dc) const;
+    FontMetrics fontMetrics(const DeviceContext &dc);
+    // Text in the PC's code page: its width in the context's font, and its
+    // cells, the letters' pixels with an alpha.
+    int textWidth(const DeviceContext &dc, std::string_view text);
+    Surface textPixels(const DeviceContext &dc, std::string_view text);
+    // A character's code as text: its lead byte first, if it has two.
+    static std::string characterText(uint32_t code);
+    ttf::Font &japaneseFont();
+    std::shared_ptr<ttf::Font> _japaneseFont; // loaded once it's needed
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;

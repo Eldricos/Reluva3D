@@ -18,6 +18,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -27,6 +28,7 @@ namespace {
 constexpr const char *kKernel = "KERNEL32.dll";
 constexpr const char *kUser = "USER32.dll";
 constexpr const char *kRegistry = "ADVAPI32.dll";
+constexpr const char *kGdi = "GDI32.dll";
 constexpr uint32_t kNone = 0xffffffffu;
 
 std::string shiftJis(std::string_view utf8) {
@@ -308,6 +310,82 @@ void testDrives(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(tmp / "w" / u8"表" / u8"記録表"));
 }
 
+// GDI's text, in the stand-in for MS Gothic: half an em or a whole one a character.
+void testGdiText() {
+    Harness h;
+    h.process.provideXpCalls();
+    h.process.useEraGdi();
+    x86::Cpu &cpu = h.cpu;
+    const uint32_t out = h.block(128);
+    // A 64 by 24 top-down DIB section of 32 bits.
+    const uint32_t info = h.block(48);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 64);
+    cpu.write32(info + 8, uint32_t(-24));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t dc = h.call(kGdi, "CreateCompatibleDC", {0});
+    h.call(kGdi, "SelectObject", {dc, h.call(kGdi, "CreateDIBSection", {dc, info, 0, out, 0, 0})});
+    const uint32_t pixels = cpu.read32(out);
+
+    const uint32_t face = h.text("ＭＳ ゴシック");
+    const uint32_t font = h.call(kGdi, "CreateFontA",
+                                 {uint32_t(-20), 0, 0, 0, 400, 0, 0, 0, 0x80 /* SHIFTJIS_CHARSET */, 0, 0, 0, 0, face});
+    h.call(kGdi, "SelectObject", {dc, font});
+    CHECK(h.call(kGdi, "GetObjectA", {font, 60, out}) == 60);
+    CHECK(int32_t(cpu.read32(out)) == -20 && cpu.read8(out + 23) == 0x80 && h.at(out + 28) == "ＭＳ ゴシック");
+    // The same made again from what it gave.
+    h.call(kGdi, "SelectObject", {dc, h.call(kGdi, "CreateFontIndirectA", {out})});
+
+    const uint32_t mixed = h.text("aソｱ表"); // 1, 2, 1 and 2 bytes
+    CHECK(h.call(kGdi, "GetTextExtentPoint32A", {dc, mixed, 6, out}) == 1);
+    CHECK(cpu.read32(out) == 60 && cpu.read32(out + 4) == 20);
+    CHECK(h.call(kGdi, "GetTextExtentPoint32W", {dc, h.wide("aソ"), 2, out}) == 1 && cpu.read32(out) == 30);
+    CHECK(h.call(kGdi, "GetCharWidthA", {dc, 'A', 'B', out}) == 1 && cpu.read32(out + 4) == 10);
+    CHECK(h.call(kGdi, "GetCharWidthA", {dc, 0x835c, 0x835c, out}) == 1 && cpu.read32(out) == 20);
+    CHECK(h.call(kGdi, "GetTextMetricsA", {dc, out}) == 1 && cpu.read32(out) == 20);
+    CHECK(cpu.read32(out + 4) + cpu.read32(out + 8) == 20 && cpu.read32(out + 20) == 10 && cpu.read32(out + 24) == 20);
+    CHECK(cpu.read8(out + 52) == 0x80);
+
+    // Drawn in whole pixels of the text's colour, a character in its own cell.
+    const auto drawn = [&](const char *name, uint32_t text, uint32_t count) {
+        h.call(kGdi, "PatBlt", {dc, 0, 0, 64, 24, 0x42 /* BLACKNESS */});
+        CHECK(h.call(kGdi, name, {dc, 20, 2, text, count}) == 1);
+        std::vector<uint32_t> all;
+        for (uint32_t i = 0; i < 64 * 24; ++i)
+            all.push_back(cpu.read32(pixels + i * 4) & 0xffffff);
+        return all;
+    };
+    h.call(kGdi, "SetBkMode", {dc, 1});
+    h.call(kGdi, "SetTextColor", {dc, 0x0000ff});
+    const auto so = drawn("TextOutA", h.text("ソ"), 2);
+    int ink = 0;
+    for (size_t i = 0; i < so.size(); ++i) {
+        CHECK(so[i] == 0 || (so[i] == 0xff0000 && i % 64 >= 20 && i % 64 < 40 && i / 64 >= 2 && i / 64 < 22));
+        ink += so[i] != 0;
+    }
+    CHECK(ink > 20);
+    CHECK(drawn("TextOutA", h.text("表"), 2) != so);
+    CHECK(drawn("TextOutW", h.wide("ソ"), 1) == so);
+
+    // Lines broken between two characters as well as at spaces, never inside one.
+    const auto rect = [&](uint32_t right) {
+        const uint32_t at = h.block(16);
+        cpu.write32(at + 8, right);
+        return at;
+    };
+    const auto lines = [&](const char *utf8, uint32_t right) {
+        const uint32_t at = rect(right);
+        CHECK(h.call(kUser, "DrawTextA", {dc, h.text(utf8), kNone, at, 0x410}) == cpu.read32(at + 12));
+        return std::pair(cpu.read32(at + 12) / 20, cpu.read32(at + 8));
+    };
+    CHECK(lines("予定表", 60) == std::pair(1u, 60u));
+    CHECK(lines("予定表", 59) == std::pair(2u, 40u));
+    CHECK(lines("予定表", 5) == std::pair(3u, 20u));
+    CHECK(lines("ab cd表", 55) == std::pair(2u, 50u));
+    CHECK(lines("ab cd", 45) == std::pair(2u, 20u));
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.windows_japanese",
@@ -319,4 +397,5 @@ static const test::Suite kSuite("common.unit.windows_japanese",
                                     {"wide_forms", [](const std::filesystem::path &) { testWideForms(); }},
                                     {"paths", [](const std::filesystem::path &) { testPaths(); }},
                                     {"drives", [](const std::filesystem::path &tmp) { testDrives(tmp); }},
+                                    {"gdi_text", [](const std::filesystem::path &) { testGdiText(); }},
                                 });

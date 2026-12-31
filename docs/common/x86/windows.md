@@ -219,8 +219,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't
+  the font's: no font of Windows is at hand. A Japanese PC has
+  [a typeface of its own](#a-japanese-pc-setlanguage). Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -493,7 +494,18 @@ locale):
   any case, and a `?` in a search stands for a whole character. The
   drives' files have Unicode names on the host.
 
-Not covered: Windows' order of Japanese text (it's by code point), and
+- **GDI's text** (`win32_gdi_text.cpp`), whatever typeface a font asks for,
+  is in BIZ UDGothic, [the stand-in for MS Gothic](../truetype.md#built-in-typefaces),
+  at the font's size, and measured in it: half an em or a whole one a
+  character, a line an em high. It's drawn in whole pixels, as Windows
+  draws text it doesn't smooth. `GetTextMetricsA` gives
+  `SHIFTJIS_CHARSET`, and a TrueType face of a fixed pitch *(inferred)*.
+  `DrawTextA` breaks a line between two characters if either has two bytes,
+  as well as at spaces *(inferred)*.
+
+Not covered: a proportional typeface (`ＭＳ Ｐゴシック`), MS Mincho's
+strokes and bold text, all drawn as the above; the marks that Japanese
+typesetting doesn't start a line with; Windows' order of Japanese text (it's by code point), and
 `LCMapString`'s kana to kana, full to half width and sort keys, which fail,
 saying so to `output`. The keyboard is still the US one, and there's no
 input method. DirectX's UTF-16 names have ASCII alone, `msvcr7*.cpp`'s
@@ -697,9 +709,10 @@ always at its end). Calling one names it as missing.
 - `tests/common/windows_japanese.cpp` (`common.unit.windows_japanese`)
   checks a Japanese PC: the code page's calls, case, kinds and steps on
   characters whose second byte looks like a backslash or a letter; the
-  locale, dates and times; UTF-16 calls' lengths; the registry; paths; and
-  files on a drive. It also checks that a PC without the setting is still a
-  Western one. No program has run on it yet.
+  locale, dates and times; UTF-16 calls' lengths; the registry; paths;
+  files on a drive; and GDI's text, its measures, pixels and lines. It also
+  checks that a PC without the setting is still a Western one. No program
+  has run on it yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
