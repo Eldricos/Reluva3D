@@ -4693,6 +4693,10 @@ Orient Express's); `awe.attwn.gamedata.content`.
 - **Code patches below the top** (carried from Phase 9): Alpha Team's
   `Bhvr.pac` DLLs and Yahtzee's RenderWare DLLs, done in
   [T43](translation.md#t43-code-patches-below-the-top-2026-12-29).
+- **Shared identical files with the real stores, and a real mod's
+  installer or signed package** (carried since Phase 6): planned in
+  [the tenth phase of translations](translation.md#the-tenth-phase-closing-the-gaps-again),
+  T64 and T65.
 - **The engines main added** (The Mystery of the Mummy, The Crystal
   Key, Scooby-Doo, SimAnt), which take no mods yet: mods and
   translations both, planned in

@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66.
 
 ## What it is
 
@@ -4626,6 +4626,66 @@ played screens' widgets use (`human15`, `human20`, `human28`).
 *Not done*: the made-up padding still runs past a page's or a box's
 edge in both games, as no line is measured against where it's drawn.
 
+### The tenth phase: closing the gaps again
+
+Planned 2026-12-31, after the ninth phase was accepted, as the owner
+chose: what the earlier phases left that needs no new hardware and no
+new scope. In translations, lines held against where they're drawn in
+the games whose checks don't yet, and the made-up packs' padding given
+places to wrap; in the content system, the two items carried since
+Phase 6. Two machines and macOS still wait for the owner's hardware.
+As in the earlier phases, a game's records change only where the run
+says what the game does, with the cause recorded.
+
+59. **T59, audit**: for every game, where its check holds a line
+    against the room it's drawn in, and where it draws text the check
+    doesn't hold: Birth of the Federation, New Worlds and Scooby-Doo
+    have no `overlong` at all, and the others' may leave places out.
+    What the made-up padding does in each game that wraps: where it
+    runs past a page because it has no space to break at. And for the
+    content system: what `dedupContentStores` was checked with (XFS
+    and synthetic files, P6.5) against the real games' stores, and
+    which real mods, installers or signed packages are to be had. A
+    second reader checks every count.
+60. **T60, the made-up padding**: made-up lines padded with words
+    rather than one run of letters, so a game that wraps a line wraps
+    the made-up one as it would a translation's; each game's
+    `translation-play` record written again with the cause. Where a
+    check already measures a line, its count is held to the new
+    padding.
+61. **T61, Birth of the Federation**: each line held against its
+    widget's box in the screens Reluva plays, in the widget's font, as
+    the game draws it (one line or wrapped, which T59 finds); the
+    Options title against `human28`'s room.
+62. **T62, New Worlds**: an objective or a message held against its
+    row, and a briefing page's text, wrapped as the game wraps it,
+    against the page's rows, in `fe5pt` and `fe8pt` as each is drawn.
+63. **T63, the rest T59 finds**: the places in the other games' checks
+    T59 finds unmeasured, Scooby-Doo's included, each where the room is
+    known from the program or the game's own data; what can't be known
+    is named in the game's page.
+64. **T64, shared identical files with the real stores**: `Share
+    Identical Files` run on a disk that clones (XFS with `reflink=1`,
+    and Btrfs), over the stores of the real games' imports and their
+    profiles: what it shares, that each game plays as before with
+    every content step's record, and that writing one file leaves its
+    twin. Windows' ReFS stays not asked.
+65. **T65, a real mod**: a real mod's installer or signed package
+    brought in through the content system end to end, for a game that
+    has one to hand: from the owner's files, or one its author
+    publishes for free. Its files found, kept as a mod, played under a
+    profile with the game's content step. If none is to be had, T59
+    says so and this round is left for the owner.
+66. **T66, acceptance with the real games**: every game's steps rerun,
+    the check's counts for each made-up pack per game, and shots of the
+    places T60 to T63 measure, with a line too long for its room
+    reported by the check.
+
+Not in this phase: two machines and macOS, which wait for the owner's
+hardware; words in pictures and films, new recordings of spoken
+lines, and right-to-left and two-byte scripts, which the owner left
+for later; the parts of games the engines don't play yet.
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -4723,6 +4783,7 @@ edge in both games, as no line is measured against where it's drawn.
 | 2026-12-30 | The eighth phase (T45 to T51) accepted | Scooby-Doo, The Mystery of the Mummy, SimAnt and The Crystal Key take mods and show a pack's text, each seen on screen with a made-up pack in each script; T51 reran every game's steps and recorded what each mismatch came from |
 | 2026-12-30 | The ninth phase: the owner's files (T52 to T58) | The owner's choice, with every supported game's files in one folder: the steps that waited for files, what T51 left for the owner, and Birth of the Federation and New Worlds |
 | 2026-12-31 | The ninth phase (T52 to T58) accepted | The steps that waited for the owner's files run against them, And Then There Were None's route found again, and Birth of the Federation and New Worlds take mods and show a pack's text, each seen on screen with a made-up pack in each script; T58 reran every game's steps and recorded what each mismatch came from |
+| 2026-12-31 | The tenth phase: closing the gaps again (T59 to T66) | The owner's choice, of four: lines held against their room where the checks don't yet, and the content system's two items carried since Phase 6, before words in pictures and films, new scripts or new recordings |
 
 ## Sources and checks
 
