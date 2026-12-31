@@ -336,6 +336,13 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     return resolve(drive->root, names);
 }
 
+stdfs::path Win32Process::ownPath(const std::string &windowsPath) const {
+    const std::string full = drivePath(windowsPath);
+    const auto drive =
+        std::find_if(_drives.begin(), _drives.end(), [&](const Drive &d) { return d.letter == full[0]; });
+    return drive == _drives.end() ? stdfs::path() : resolve(drive->root, parts(full));
+}
+
 // A mapping by name, and a view at an address: as on Windows where no
 // other program shares the name (mappings here have none), and the
 // address asked for isn't free (views go where there's room). With no
@@ -749,12 +756,10 @@ void Win32Process::addDriveStandIns() {
         auto find = std::make_shared<FindObject>();
         // The writable copies first, then the drive's, each name once.
         std::vector<stdfs::path> dirs;
-        const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = hostPath(folder + "\\", false);
-        for (const stdfs::path &d : {copy, own})
+        // hostPath(.., true) is the drive's own where nothing is written apart.
+        for (const stdfs::path &d : {hostPath(folder + "\\", true), ownPath(folder + "\\")})
             if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);
-        // A folder without a writable copy: hostPath(.., true) gave the drive's own.
         std::vector<std::string> seen;
         for (const stdfs::path &d : dirs) {
             std::error_code ec;
@@ -891,11 +896,15 @@ void Win32Process::addDriveStandIns() {
         c.writeString(c.arg(1), path, c.arg(2));
         return uint32_t(path.size());
     });
-    // GetTempPathA(size, buffer): a folder on C: that writes go to.
-    stdcall(k, "GetTempPathA", 2, [](Cpu &c) {
+    // GetTempPathA(size, buffer): a folder on C: that writes go to, there
+    // once it's asked for.
+    stdcall(k, "GetTempPathA", 2, [this, writable](Cpu &c) {
         constexpr std::string_view kTemp = "C:\\WINDOWS\\TEMP\\";
         if (c.arg(0) <= kTemp.size())
             return uint32_t(kTemp.size() + 1);
+        std::error_code ec;
+        if (writable(std::string(kTemp)))
+            stdfs::create_directories(hostPath(std::string(kTemp), true), ec);
         c.writeString(c.arg(1), std::string(kTemp), c.arg(0));
         return uint32_t(kTemp.size());
     });

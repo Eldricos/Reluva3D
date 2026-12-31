@@ -76,6 +76,18 @@ void testWin32Files() {
     std::string original;
     std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
     CHECK(original == "x");
+    // A search finds the game's files and those written, each name once.
+    std::ofstream(root / "game" / "GameData" / "Other.TXT") << "x";
+    cpu.writeString(mem, "C:\\GameData\\*.*", 64);
+    const uint32_t found = process.memory().alloc(320);
+    std::string names;
+    const uint32_t search = call("FindFirstFileA", {mem, found});
+    CHECK(search != 0xffffffffu);
+    do
+        names += cpu.string(found + 44) + " ";
+    while (call("FindNextFileA", {search, found}));
+    CHECK(call("FindClose", {search}) == 1);
+    CHECK(names == "Config.TXT exist.nam Other.TXT ");
     // A view mapped for writing goes back into its file when let go, the
     // file made as long as the mapping (Mummy's grid, pieces.tga); a view
     // only read doesn't.
@@ -94,6 +106,10 @@ void testWin32Files() {
     std::string mapped;
     std::ifstream(root / "save" / "GameData" / "mapped.bin") >> mapped;
     CHECK(mapped == "abcd");
+    // The folder for temporary files is there once a program asks for it.
+    CHECK(!stdfs::exists(root / "save" / "WINDOWS"));
+    CHECK(call("GetTempPathA", {64, mem}) == 16 && cpu.string(mem) == "C:\\WINDOWS\\TEMP\\");
+    CHECK(stdfs::is_directory(root / "save" / "WINDOWS" / "TEMP") && !stdfs::exists(root / "game" / "WINDOWS"));
     // The shell's folders: My Documents made among the writes when asked
     // to, and by SHFOLDER.DLL as by SHELL32 (Scooby.exe asks so).
     const uint32_t path = process.memory().alloc(260);

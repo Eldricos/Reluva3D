@@ -1216,6 +1216,8 @@ private:
     // A Windows path made full ("C:\\NFS3\\GameData"): "." and ".."
     // resolved, a drive's own current folder for "D:name".
     std::string drivePath(const std::string &windowsPath) const;
+    // The host file a path names among a drive's own, whatever has been written.
+    std::filesystem::path ownPath(const std::string &windowsPath) const;
     std::string driveCurrent() const; // the current folder, without its last backslash
     // Overlapped device reads left pending, by OVERLAPPED address.
     struct PendingRead {

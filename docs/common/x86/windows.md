@@ -307,8 +307,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
   and `mmioAdvance`, for reading only. SHELL32's special folders
   (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
-  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
-  engine is to make where C:'s writes go; `GetShortPathNameA` gives the
+  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, made where
+  C:'s writes go if it isn't there; without drives, making it is left to
+  the engine; `GetShortPathNameA` gives the
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
@@ -604,7 +605,8 @@ always at its end). Calling one names it as missing.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
+  paths, a search of a drive's own files and those written, a new file's
+  folder, the temporary folder, My Documents from `SHFOLDER.DLL`, and a
   serial port read plainly and overlapped.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
