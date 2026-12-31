@@ -34,6 +34,7 @@
 #include "common/headless_system.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
+#include "image/pcx.h"
 #include "common/installshield_z.h"
 #include "common/md4.h"
 #include "common/md5.h"
@@ -2302,6 +2303,47 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testPcx() {
+    // 3 by 2, its rows padded to 4 bytes.
+    std::vector<uint8_t> file(128);
+    file[0] = 10;
+    file[1] = 5;
+    file[2] = 1;
+    file[3] = 8;
+    file[8] = 2;
+    file[10] = 1;
+    file[66] = 4;
+    std::vector<uint8_t> indexed = file;
+    indexed[65] = 1;
+    for (const uint8_t v : {0xc3, 1, 0, 2, 0xc1, 0xc8, 0xc2, 0}) // 1 1 1 0, and 2 200 0 0
+        indexed.push_back(v);
+    indexed.push_back(12);
+    for (int i = 0; i < 256; ++i)
+        for (int c = 0; c < 3; ++c)
+            indexed.push_back(uint8_t(c == 0 ? i : c));
+    image::Image out;
+    std::vector<uint8_t> indices;
+    CHECK(!image::decodePcx(indexed, out, &indices));
+    CHECK(out.w == 3 && out.h == 2 && indices == std::vector<uint8_t>({1, 1, 1, 2, 200, 0}));
+    CHECK(out.pixel(1, 1)[0] == 200 && out.pixel(1, 1)[1] == 1 && out.pixel(1, 1)[2] == 2 && out.pixel(1, 1)[3] == 255);
+
+    // The same size in three planes: each row red, then green, then blue.
+    std::vector<uint8_t> planes = file;
+    planes[65] = 3;
+    for (int plane = 0; plane < 6; ++plane) {
+        planes.push_back(0xc4);
+        planes.push_back(uint8_t(10 + plane));
+    }
+    CHECK(!image::decode(planes, out) && out.w == 3 && out.h == 2);
+    CHECK(out.pixel(2, 0)[0] == 10 && out.pixel(2, 0)[2] == 12 && out.pixel(0, 1)[1] == 14);
+
+    for (const std::vector<uint8_t> &good : {indexed, planes}) {
+        for (size_t size = 0; size < good.size(); ++size)
+            CHECK(image::decodePcx({good.begin(), good.begin() + std::ptrdiff_t(size)}, out));
+        test::eachDamaged(good, 2000, [&](const std::vector<uint8_t> &damaged) { (void)image::decode(damaged, out); });
+    }
+}
+
 static void testTiff() {
     // Little-endian: two pixels across, two strips of one row.
     std::vector<uint8_t> file(200);
@@ -2342,6 +2384,7 @@ static const reluva::test::Suite
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
+                    {"pcx", [](const std::filesystem::path &) { testPcx(); }},
                     {"tiff", [](const std::filesystem::path &) { testTiff(); }},
                 });
 
