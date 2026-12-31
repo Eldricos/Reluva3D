@@ -914,6 +914,20 @@ void Win32Process::addXpFileCalls() {
         return 1u;
     });
     addWide(k, "WritePrivateProfileString", "ssss");
+    // The same of WIN.INI, as GetProfileStringA reads it.
+    addMissing(k, "GetProfileIntA", 3, [this](Cpu &c) {
+        Scratch scratch(*this);
+        return callStandIn("KERNEL32.dll", "GetPrivateProfileIntA",
+                           {c.arg(0), c.arg(1), c.arg(2), scratch.text("win.ini")});
+    });
+    addMissing(k, "WriteProfileStringA", 3, [this](Cpu &c) {
+        Scratch scratch(*this);
+        return callStandIn("KERNEL32.dll", "WritePrivateProfileStringA",
+                           {c.arg(0), c.arg(1), c.arg(2), scratch.text("win.ini")});
+    });
+    addWide(k, "GetProfileString", "ssson");
+    addWide(k, "GetProfileInt", "ss-");
+    addWide(k, "WriteProfileString", "sss");
 }
 
 // The other libraries.

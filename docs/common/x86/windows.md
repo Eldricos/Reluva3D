@@ -99,7 +99,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   - `GetPrivateProfileStringA` reads an INI file of the program's through
     `mapPath`, a name without a folder being in `C:\WINDOWS`: a key, a
     section's keys, or the sections. A key that isn't there reads as its
-    default.
+    default. `GetProfileStringA` reads `C:\WINDOWS\WIN.INI` the same way.
 - **`win32_user.cpp`: USER32 and GDI32.** Window classes and windows, kept
   as records (procedure, place, size, visibility) that the engine can show
   as it likes. Making one sends `WM_NCCREATE` and `WM_CREATE`. Showing a
@@ -448,7 +448,8 @@ executable's entry point on the main thread until it ends the process.
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
 call more than the above. `Win32Process::provideXpCalls` adds what they
 commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
-`win32_registry.cpp`). An engine asks for it, after `addDrive`,
+`win32_registry.cpp`), some of it as old as Windows 95. An
+engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
 the engine tests' records hold stay as they are. No engine asks for it yet.
@@ -471,7 +472,8 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
 - **Files:** `CopyFile`, `MoveFileEx` (not at the next start of Windows),
   `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
   `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
-  `WritePrivateProfileString`, which writes the INI file at once.
+  `WritePrivateProfileString`, which writes the INI file at once;
+  `GetProfileInt` and `WriteProfileString`, the same for `WIN.INI`.
   `SetFileTime` and `LockFile` are accepted and do nothing.
 - **Windows:** classes unregistered and their fields read and set,
   `SetWindowPlacement`, `EnumWindows`, `SendMessageTimeout` (which never
@@ -479,7 +481,7 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `WM_SETTEXT` and `WM_GETTEXT` is turned from and to UTF-16 by
   `SendMessageW`; a window procedure of the program's sees it, and the
   names in `WM_CREATE`'s structure, as code page 1252. No other message's
-  text is turned (a list box's strings, say).
+  text is turned (a list box's strings, say). `IsChild` and `PtInRect`.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to

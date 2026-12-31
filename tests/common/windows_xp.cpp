@@ -256,6 +256,12 @@ void testFiles(const std::filesystem::path &tmp, bool drives) {
     CHECK(write("Video", nullptr, nullptr) == 1);
     std::ifstream ini(tmp / "g.ini", std::ios::binary);
     CHECK(std::string(std::istreambuf_iterator<char>(ini), {}) == "[Sound]\r\nVolume=-5\r\n");
+    // WIN.INI, through the calls that name no file.
+    CHECK(h.call(kKernel, "GetProfileIntA", {h.text("Game"), h.text("Level"), 3}) == 3);
+    CHECK(h.call(kKernel, "WriteProfileStringA", {h.text("Game"), h.text("Level"), h.text("12")}) == 1);
+    CHECK(h.call(kKernel, "GetProfileIntA", {h.text("game"), h.text("level"), 3}) == 12);
+    CHECK(h.call(kKernel, "GetProfileStringW", {h.wide("Game"), h.wide("Level"), 0, out, 64}) == 2 &&
+          h.wideAt(out) == "12");
     CHECK(h.call(kKernel, "GetPrivateProfileStringW", {0, 0, 0, out, 64, h.wide("C:\\g.ini")}) >= 5 &&
           h.wideAt(out) == "Sound" && cpu.read16(out + 12) == 0);
 
@@ -382,6 +388,23 @@ void testWindows() {
     CHECK(h.call(kUser, "SetWindowPlacement", {w, place}) == 1 && h.process.window(w)->visible);
     CHECK(h.process.window(w)->x == 5 && h.process.window(w)->height == 200);
     CHECK(h.call(kUser, "MonitorFromWindow", {w, 0}) != 0);
+
+    // A child of a child is its descendant; a window owned isn't.
+    const auto make = [&](uint32_t style, uint32_t parent) {
+        return h.call(kUser, "CreateWindowExW", {0, h.wide("GameClass"), 0, style, 0, 0, 9, 9, parent, 0, 0, 0});
+    };
+    const uint32_t child = make(0x40000000, w);
+    const uint32_t grandchild = make(0x40000000, child);
+    const uint32_t owned = make(0x80000000, w);
+    CHECK(h.call(kUser, "IsChild", {w, child}) == 1 && h.call(kUser, "IsChild", {w, grandchild}) == 1);
+    CHECK(h.call(kUser, "IsChild", {child, w}) == 0 && h.call(kUser, "IsChild", {w, w}) == 0);
+    CHECK(h.call(kUser, "IsChild", {w, owned}) == 0 && h.call(kUser, "IsChild", {w, 0}) == 0);
+    h.call(kUser, "DestroyWindow", {owned});
+    const uint32_t area = h.block(16);
+    h.call(kUser, "SetRect", {area, uint32_t(-5), 10, 20, 30});
+    CHECK(h.call(kUser, "PtInRect", {area, uint32_t(-5), 10}) == 1 && h.call(kUser, "PtInRect", {area, 19, 29}) == 1);
+    CHECK(h.call(kUser, "PtInRect", {area, 20, 15}) == 0 && h.call(kUser, "PtInRect", {area, 0, 30}) == 0);
+    CHECK(h.call(kUser, "PtInRect", {area, uint32_t(-6), 15}) == 0 && h.call(kUser, "PtInRect", {0, 0, 0}) == 0);
 
     CHECK(h.call(kUser, "UnregisterClassA", {h.text("GameClass"), 0}) == 0 && h.process.lastError() == 1412);
     h.call(kUser, "DestroyWindow", {w});

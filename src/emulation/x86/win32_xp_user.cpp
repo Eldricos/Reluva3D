@@ -468,6 +468,27 @@ void Win32Process::addXpUserCalls() {
                 return 0u;
         return 1u;
     });
+    // IsChild(window, other): whether `other` is a child of it, or of one
+    // of its children. A window owned but not a child isn't.
+    addMissing(u, "IsChild", 2, [this](Cpu &c) {
+        const Window *win = window(c.arg(1));
+        for (size_t depth = 0; win && (win->style & kWsChild) && depth < _windows.size(); ++depth) {
+            if (win->parent == c.arg(0))
+                return 1u;
+            win = window(win->parent);
+        }
+        return 0u;
+    });
+    // PtInRect(RECT*, x, y): the right and bottom edges are outside.
+    addMissing(u, "PtInRect", 3, [](Cpu &c) {
+        const uint32_t area = c.arg(0);
+        if (!area || !c.valid(area, 16))
+            return 0u;
+        const auto edge = [&](uint32_t i) { return int32_t(c.read32(area + 4 * i)); };
+        const auto x = int32_t(c.arg(1));
+        const auto y = int32_t(c.arg(2));
+        return x >= edge(0) && x < edge(2) && y >= edge(1) && y < edge(3) ? 1u : 0u;
+    });
 
     // The pointer. It never leaves a window as far as the program is told,
     // so WM_MOUSELEAVE isn't sent.
