@@ -33,8 +33,12 @@ extended. The facts themselves are on their pages, each with its source.
   data segment, then for the code that takes that address.
 - **What it needs of Windows** was found by giving it to
   [the loader](../../common/x86/ne-loader.md), which names each import
-  Reluva doesn't have. It has 118 of the 270 functions the program
-  imports.
+  Reluva doesn't have, and then by running it, as one that's missing ends
+  the program with its name when it's called.
+- **The damaged instruction** ([running.md](systems/running.md#the-damaged-instruction))
+  was found by the program stopping there, and told from the same code
+  elsewhere in the segment. Whether the CD or the copy was at fault was
+  settled by the error-detecting code of its sector (2732 in the image).
 - **The pictures in the crops** were drawn in each arrangement of planes
   and sizes that fits their length, until one gave a picture in all 24.
 
@@ -46,6 +50,7 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
+| `play` | Plays the game from a script, and saves pictures of its screen |
 
 `reluva-tool ne-info` lists what the program imports, and its segments and
 resources; `reluva-tool ne-disasm` disassembles it.

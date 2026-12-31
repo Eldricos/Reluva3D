@@ -23,7 +23,15 @@ inline std::vector<IsoEntry> simfarmFiles(const std::string &folder = {}) {
     TestModule program;
     program.name = "WSIMFARM";
     program.flags = 2;
-    program.segments = {{.data = {0xc3}}};
+    program.autoData = 2;
+    program.heap = 0x200;
+    program.stack = 0x400;
+    // It starts and ends: call far InitTask; mov ax, 4C00h; int 21h
+    TestSegment code;
+    code.data = {0x9a, 0xff, 0xff, 0, 0, 0xb8, 0, 0x4c, 0xcd, 0x21};
+    code.fixups = {{.source = 3, .target = 1, .offset = 1, .first = 1, .second = 91}};
+    program.segments = {code, {.data = Bytes(0x40), .flags = 1}};
+    program.imports = {"KERNEL"};
 
     const std::vector<uint8_t> archive(30, 7);
     // One file, then the entry that says where the archive ends.

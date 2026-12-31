@@ -85,3 +85,5 @@ of Windows' whose functions are given in C++.
 
 - **`simant`**: SimAnt's music and sound effects
   ([running.md](../../engines/simant/systems/running.md#sound)).
+- **`simfarm`**: SimFarm's music and sound effects
+  ([running.md](../../engines/simfarm/systems/running.md#sound)).

@@ -202,3 +202,5 @@ one under the given edge *(inferred)*.
 
 - **`simant`**: SimAnt's windows, menus and dialogs
   ([running.md](../../engines/simant/systems/running.md)).
+- **`simfarm`**: SimFarm's windows, menus and dialogs
+  ([running.md](../../engines/simfarm/systems/running.md)).

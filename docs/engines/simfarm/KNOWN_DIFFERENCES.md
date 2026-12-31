@@ -5,17 +5,29 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **What it writes** goes in Reluva's folder for the game, not in the
+  game's own: [running.md](systems/running.md#files).
+- **Leaving from outside:** closing Reluva's window or going back to the
+  launcher asks Reluva's question, and doesn't offer to save as the game's
+  own *Exit* does.
+- **Help** opens in Reluva's own viewer, over the game, which waits until
+  it's closed. Windows' was a program with a window of its own.
+- **The settings file** is made with music and sound effects on, as setup
+  writes it, and with the name `Maxine`, which the program uses without one.
 
 ## Bugs fixed
 
-None yet. One to decide on is the
-[three sounds the program can't find](systems/game-files.md#three-sounds-it-cant-find).
+None. Two are the game's own, and are left as they are:
+
+- the [three sounds the program can't find](systems/game-files.md#three-sounds-it-cant-find);
+- the [damaged instruction](systems/running.md#the-damaged-instruction) in
+  the *Groundwater* map.
 
 ## Not yet as the original
 
-- **The game can't be played yet:** it's only recognised, imported and
-  checked. What's to come is in [PLAN.md](PLAN.md).
+- **Text** is in Reluva's own fonts where the game asks for Windows' own
+  (its menus, titles and lists), so its widths differ a little.
+- **Music** is played by Reluva's synthesizer, not a sound card's.
 - **The CD's on-screen manual isn't imported:** Reluva can't show it.
 
 ## Additions outside the game

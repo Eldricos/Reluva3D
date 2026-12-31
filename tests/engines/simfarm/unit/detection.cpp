@@ -102,18 +102,9 @@ void testVerify(const std::filesystem::path &tmp) {
     CHECK(message.find("PIG.WAV: is cut short") != std::string::npos);
 }
 
-// Starting it says why it doesn't.
-void testNotPlayable() {
-    HeadlessSystem system;
-    const Error error = engine().create(system, {})->run();
-    CHECK(error && error.message.starts_with("The game can't be played yet"));
-}
-
 } // namespace
 
-static const test::Suite kSuite("simfarm.unit.detection",
-                                {{"detection", testDetection},
-                                 {"import an install", testImportInstall},
-                                 {"import a CD", testImportCd},
-                                 {"verify game files", testVerify},
-                                 {"not playable yet", [](const std::filesystem::path &) { testNotPlayable(); }}});
+static const test::Suite kSuite("simfarm.unit.detection", {{"detection", testDetection},
+                                                           {"import an install", testImportInstall},
+                                                           {"import a CD", testImportCd},
+                                                           {"verify game files", testVerify}});

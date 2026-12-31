@@ -105,3 +105,5 @@ these.
 
 - **`simant`**: SimAnt's whole program
   ([running.md](../../engines/simant/systems/running.md)).
+- **`simfarm`**: SimFarm's whole program
+  ([running.md](../../engines/simfarm/systems/running.md)).

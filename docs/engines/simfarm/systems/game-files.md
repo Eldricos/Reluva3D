@@ -1,6 +1,6 @@
 # SimFarm: its files and settings
 
-> **Status:** partial · **Code:** `src/engines/simfarm/detection.cpp` · **Checked against:** the files and the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/simfarm/detection.cpp` · **Checked against:** the files, the code, and the program running in Reluva · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -90,9 +90,9 @@ Microsoft's documentation *(published)*.
 
 ## In Reluva
 
-The game doesn't run yet ([PLAN.md](../PLAN.md)), so none of what's above
-about its writing and its settings is done. Its files are found, imported
-and checked:
+Its files are found, imported and checked as below, and the settings made
+as setup writes them; how it's run, and where it writes, is in
+[running.md](running.md).
 
 - **Detection:** 1.0c by the size of `WSIMFARM.EXE`, `MEGADATA.EEA` and
   `MEGADATA.IDX` and a hash of their start; otherwise the three by their
@@ -117,7 +117,7 @@ and checked:
   CD's setup script (`SIMFARM.MST`), and the files of an install and a CD.
 - **How it was checked:** the install's files compared with the CD's, byte
   for byte; and an import from the install, a copy of the CD and its image,
-  each compared with the install. The program hasn't been seen running.
+  each compared with the install.
 
 ## Open questions
 
@@ -125,4 +125,4 @@ and checked:
 - Whether anything reads `simfarm.cfg`, which the program names (33:18bc)
   and no install has: perhaps left from the DOS version *(guessed)*.
 - How a scenario and a saved game are laid out, and whether they're the
-  same.
+  same: they're of one size, 139,072 bytes.

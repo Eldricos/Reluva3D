@@ -4,7 +4,9 @@ detect.empty: 0
 detect.games: 1
 import.plans: 1
 import.files: 71
-import.bytes: 143024
+import.bytes: 143135
 import.done: 1
 verify.whole: 1
-run.played: 0
+run.ended: 1
+run.width: 640
+run.height: 480
