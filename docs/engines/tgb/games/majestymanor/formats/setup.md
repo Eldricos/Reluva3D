@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: the CD (`setup.exe`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the CD's image, every file unpacked · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `detection.cpp`, `majestymanor/files.cpp` · **Checked on:** the CD's image, every file unpacked · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -39,9 +39,19 @@ first 5,000 bytes:
 
 ## In Reluva
 
-Not imported yet. Reluva's reader for these installers takes all 2,171
-files out; [the plan](../PLAN.md#phases) says where it is, and has
-importing the game in phase 3.
+- **Importing** takes the 2,168 files of the game's own out of
+  `setup.exe`, with [the reader of these installers](../../../../../common/nsis.md):
+  the two folders, the program and `main.cs`. The `setup.exe` may be on
+  the CD, in a copy of it, or on its image. The three libraries, the
+  toolbar and the uninstaller are left out.
+- **From an installed copy** it takes the same files, and what the game
+  has written in them: the settings and the players' saves.
+- **A damaged CD:** the size and CRC-32 of each of the release's files are
+  listed in `majestymanor/files.cpp`, and an import stops at one that
+  comes out different, as the installer has no checksum of each.
+- **Verify Game Files** checks every file against the same list, and names
+  each that is missing or damaged. Of an unknown release it only checks
+  that the program, `main.cs` and `ghost_hunter/main.cs.dso` are there.
 
 ## Sources and checks
 
@@ -53,6 +63,9 @@ importing the game in phase 3.
   installed to has the same names, and the two files that installing adds.
   200 of the 2,171 were compared with the folder's own and are the same;
   the encrypted pictures and the sounds were matched by name only.
+- **The import** was tried on the CD's image, on a copy of the CD and on an
+  unpacked folder: each time all 2,168 files were the same byte for byte.
+  A `setup.exe` with one bit changed in a picture was refused.
 
 ## Open questions
 

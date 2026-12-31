@@ -34,7 +34,7 @@ Each engine is a module that can run a family of games.
 | `ishell` | The Crystal Key (English 1.1, Windows, two CDs); later, perhaps other iShell titles | Imported from its CDs; plays from a new game to its ending, compared in part with a recording of the original | [docs/engines/ishell](docs/engines/ishell/README.md) |
 | `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
 | `simant` | SimAnt (1.34, English, Windows 3.1) | Partial: the retail 16-bit program hosted; the tutorial, quick, full and experimental games start and play, with music, sound effects, saving, loading and its help; none played to a win yet | [docs/engines/simant](docs/engines/simant/README.md) |
-| `tgb` | G.H.O.S.T. Hunters: The Haunting of Majesty Manor (English, Windows, one CD); later, perhaps other Torque Game Builder games | Started: its files worked out in part; it isn't recognised or run yet | [docs/engines/tgb](docs/engines/tgb/README.md) |
+| `tgb` | G.H.O.S.T. Hunters: The Haunting of Majesty Manor (English, Windows, one CD); later, perhaps other Torque Game Builder games | Started: recognised, imported from its CD, and its files checked; it can't be played yet | [docs/engines/tgb](docs/engines/tgb/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements

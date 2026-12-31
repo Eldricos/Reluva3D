@@ -9,15 +9,15 @@ program natively, for a family of games; each game's pages are in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [G.H.O.S.T. Hunters: The Haunting of Majesty Manor](games/majestymanor/README.md) | `majestymanor` | Aisle 5 Games, eGames, 2007 | Windows | None yet | Its files worked out in part; doesn't run |
+| [G.H.O.S.T. Hunters: The Haunting of Majesty Manor](games/majestymanor/README.md) | `majestymanor` | Aisle 5 Games, eGames, 2007 | Windows | English, one CD | Recognised, imported and checked; doesn't run |
 
 Many other games were made with it. None has been looked at, and later
 versions of Torque Game Builder may have other formats.
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The plan is in
+It recognises its game, imports it from its CD and checks its files.
+Starting the game only says that it can't be played yet. The plan is in
 [games/majestymanor/PLAN.md](games/majestymanor/PLAN.md).
 
 ## Using it
@@ -39,7 +39,10 @@ moves up to this folder once another game is found to share it.
 
 | Path | What |
 |---|---|
-| `tgb.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `tgb.cpp` | The `MetaEngine` (what the launcher asks of the engine) and the `Engine` |
+| `detection.cpp`, `.h` | Recognising the game, importing it, and Verify Game Files |
+| `majestymanor/` | What's this game's alone: the list of its files |
+| `metadata/` | The launcher's details of each game |
 | `tools/` | `reluva-tool tgb` commands (`reluva-tool help tgb` lists them) |
 
 ## Tests

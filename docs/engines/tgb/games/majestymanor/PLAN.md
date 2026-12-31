@@ -25,10 +25,11 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the template, in the layout for a family
    of games; the standard pages, and what's known of the game on pages of
    its own.
-2. **Shared readers** (done, but not merged), each in `src/` with a page
-   in `docs/common/` and unit tests on data made in code. Each is on a
-   `common/` branch of its own, as other engines can use them, and phase 3
-   needs the first two:
+2. **Shared readers** (done), each in `src/` with a page in
+   `docs/common/` and unit tests on data made in code. Each is on a
+   `common/` branch of its own, as other engines can use them, and is
+   merged here when a phase needs it: the first for phase 3, the second
+   for phase 4, the third for phase 8.
    - **LZMA and NSIS 2 installers** (`common/nsis-installer`), beside
      [the other installers' readers](../../../../README.md#shared-common).
      All 2,171 files come out as 7-Zip's do
@@ -40,11 +41,12 @@ Each phase ends with something that runs, is tested and is committed.
      Xiph's Vorbis I specification. All 43 sounds decode, as Xiph's own
      decoder has them
      ([sound.md](systems/sound.md#sources-and-checks)).
-3. **Detection and import** (next): `kVariants` for the CD release. *Add
-   Game...* on an install; *Import Game...* from the CD, its image or
-   `setup.exe`, taking the game and leaving the installer's browser
-   toolbar and uninstaller. Verify Game Files.
-4. **Readers and the data viewer:** scripts, pictures, fonts and the
+3. **Detection and import** (done): the CD release recognised; *Add
+   Game...* on an install; *Import Game...* from the CD, a copy or its
+   image, taking the game and leaving the installer's browser toolbar and
+   uninstaller; Verify Game Files, on every file
+   ([setup.md](formats/setup.md#in-reluva)).
+4. **Readers and the data viewer** (next): scripts, pictures, fonts and the
    particle effect. Commands to list a script's code, to check that every
    file reads and to list every class, function and method the scripts use
    that Reluva lacks. Viewer pages for scripts, pictures, fonts, sounds
@@ -76,9 +78,9 @@ Each phase ends with something that runs, is tested and is committed.
 
 | Item | For this game |
 |---|---|
-| Game details, name | Facts from the files and the ESRB's listing; the title is the screen's, not the CD label's |
-| Icon | From `GHOST Hunters.exe`, which holds one |
-| Verify Game Files | Every file by size and hash |
+| Game details, name | Done: facts from the files and the ESRB's listing; the title is the screen's, not the CD label's |
+| Icon | Done: from `GHOST Hunters.exe`, which holds one |
+| Verify Game Files | Done: every file by its size and CRC-32 |
 | Saves and backups | The original writes in its own folder (`savefiles`, `preferences`): Reluva sends both to the saves folder |
 | Remapping controls | Mouse only, but for typing a name; the game binds no keys |
 | The game's own controls | No controls menu: `kLauncherOnly` |

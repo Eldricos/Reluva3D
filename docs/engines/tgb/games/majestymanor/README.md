@@ -9,25 +9,35 @@ against the clock over 15 days, clearing its suspects one by one. Game id
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD (eGames) | Not yet | Its files are worked out in part |
+| English, Windows, one CD (eGames) | `GHOST Hunters.exe` and `ghost_hunter/main.cs.dso` | Recognised, imported and checked; doesn't run |
 
-Its files are listed in
-[setup.md](formats/setup.md#the-releases-files).
+Their sizes are in [setup.md](formats/setup.md#the-releases-files). A
+folder with other versions of these two files is taken for an unknown
+release.
 
 ## Where it stands
 
-Reluva doesn't recognise or run it yet. What's known of its files and how
-it works is in the pages here, and what comes next in [PLAN.md](PLAN.md).
+The launcher recognises it, imports it from its CD and checks its files,
+but can't play it yet. What's known of its files and how it works is in
+the pages here, and what comes next in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Nothing to use yet.
+Use *Import Game...* and choose one of these, or a folder holding it:
+
+- the CD, or a copy of it;
+- its image (`.iso`, or `.cue` with its `.bin`);
+- an installed copy.
+
+The game is unpacked from the CD's `setup.exe`, which isn't run, and the
+CD isn't needed afterwards. The import takes 89 MB. An installed copy can
+also be added as it is, with *Add Game...*.
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
-| This page | The game's releases, where it stands |
+| This page | The game's releases, where it stands, how to add it |
 | [formats/](formats/) | The game's own files, a page each: [the CD](formats/setup.md), [scripts](formats/dso.md), [pictures](formats/xpng.md), [fonts](formats/uft.md), [the particle effect](formats/eff.md), [saves](formats/xav.md) |
 | [systems/](systems/) | How it plays: [starting, pausing and its files](systems/startup.md), [scripts](systems/scripts.md), [rooms](systems/rooms.md), [sound](systems/sound.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |

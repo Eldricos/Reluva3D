@@ -10,6 +10,7 @@
 | Suite | What it checks |
 |---|---|
 | `tgb.unit.detection` | The engine is there, and doesn't take an empty folder for a game |
+| `tgb.unit.import` | Importing from an installer, a CD's image and an install; other games' installers; a file that comes out damaged; Verify Game Files; the list of the release's files |
 
 ### The basic engine test
 
@@ -23,7 +24,10 @@ Not yet.
 
 ### What the automated checks don't cover
 
-Anything of the game: it doesn't run yet.
+- Anything of the game: it doesn't run yet.
+- The import of the real CD. By hand, `reluva-tool import <folder>
+  <new folder>` does what *Import Game...* does.
+- The launcher's file dialogs.
 
 ## A playthrough by hand
 
@@ -33,4 +37,4 @@ Nothing to play yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | Nothing yet |
+| December 2026 | English, one CD | Linux | `reluva-tool import` from the CD's image, a copy of the CD and an unpacked folder. In the launcher: the icon and details, Verify Game Files on a whole copy and on one with a file missing and one damaged, and the message on starting |

@@ -55,6 +55,8 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool tgb files <folder>` | lists every file, with its size |
+| `reluva-tool tgb release <folder>` | makes the list of a release's files that `majestymanor/files.cpp` holds |
+| `reluva-tool nsis <setup.exe> [folder]` | lists or unpacks the CD's installer |
 
 ## Working files not included
 

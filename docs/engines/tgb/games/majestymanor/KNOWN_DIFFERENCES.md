@@ -13,8 +13,8 @@ None yet.
 
 ## Not yet as the original
 
-- **The game doesn't run.** Reluva doesn't recognise it yet
-  ([README.md](README.md#where-it-stands)).
+- **The game doesn't run.** Reluva recognises and imports it, and no more
+  yet ([README.md](README.md#where-it-stands)).
 
 ## Additions outside the game
 
