@@ -143,7 +143,15 @@ broken flies apart in its own picture's quarters, as a tile does; a
 bonus letter's plate has its letter drawn on it in black. A device is
 drawn to its area's size: a grey cabinet with a blue panel of running
 lights along its top and vents below, flashing white at a hit, and once
-destroyed a dark, cracked stump with a wisp of smoke rising. A found secret area's tiles fade by an ordered dither, a
+destroyed a dark, cracked stump with a wisp of smoke rising. A crusher
+([objects.md](objects.md#scripted-events)) is drawn to its area's size,
+a blue-grey steel block framed in black and a lighter edge, rivets each
+8 pixels, and a band of yellow and black stripes along its bottom. A
+rising liquid is drawn from its top to its area's bottom over the
+players and the front tiles, water a blue shade seen through, lava a
+red one nearly opaque, its top a brighter line in runs of 4 pixels a
+pixel up and down, moving along every 6 ticks. Neither has a sprite, so
+neither needs one in sprites.ini. A found secret area's tiles fade by an ordered dither, a
 quarter of their pixels at a time. An enemy with a health bar shows it
 120 pixels wide at the top of the screen, in red on dark red, shrinking
 with each shot. In a level 1,024

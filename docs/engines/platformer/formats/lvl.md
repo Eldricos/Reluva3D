@@ -235,6 +235,24 @@ walker 40 11 set=machines
 In a game without them, a box, a device, a word and a letter are read
 and kept, but not in the level when it's played, and Check names them.
 
+The scripted events ([objects.md](../systems/objects.md#scripted-events))
+are likewise in a game whose `objects` names them: a trigger area, a
+rising liquid, a crusher and an auto-scroll are areas; a spawner and a
+screen shake are tiles, a spawner's on the tile it brings its enemies
+to.
+
+```ini
+trigger 20 8 2 4 target=flood1
+flood 18 4 12 8 id=flood1 liquid=lava speed=6
+crusher 30 3 2 2 down=64 up=8 wait_top=40 wait_bottom=20
+spawner 44 11 id=wave on=on kind=hopper count=6 every=120 most=2 target=door2
+shake 1 1 id=quake ticks=60 strength=4
+scroll 50 0 80 16 id=chase dir=right speed=12
+```
+
+In a game without them they're read and kept, but not in the level when
+it's played, and Check names them.
+
 ### Other sections
 
 A section other than these four is kept, unused, and the editor writes

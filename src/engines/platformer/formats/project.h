@@ -518,18 +518,24 @@ std::string boostNames(int boosts);
 
 /**
  * Objects a game's levels can have beyond those every game has
- * (docs/engines/platformer/systems/objects.md#boxes-devices-and-letters):
- * bits of game.ini's `objects`. A game without them is offered none, and
+ * (docs/engines/platformer/systems/objects.md#boxes-devices-and-letters and
+ * #scripted-events): bits of game.ini's `objects`. A game without them is offered none, and
  * places none of them.
  */
 enum ExtraObject : int {
-    kExtraBox = 1,    // an Item Box, holding a pickup
-    kExtraDevice = 2, // a Device, shot or bombed down
-    kExtraLetter = 4, // a Bonus Word and its letters
+    kExtraBox = 1,       // an Item Box, holding a pickup
+    kExtraDevice = 2,    // a Device, shot or bombed down
+    kExtraLetter = 4,    // a Bonus Word and its letters
+    kExtraTrigger = 8,   // a Trigger Area, working its target as a player comes in
+    kExtraSpawner = 16,  // a Spawner, bringing in enemies
+    kExtraShake = 32,    // a Screen Shake
+    kExtraFlood = 64,    // a Rising Liquid, water or lava
+    kExtraCrusher = 128, // a Crusher, a block dropping and rising
+    kExtraScroll = 256,  // an Auto-Scroll, moving the view
 };
 /** How many there are, and their names in game.ini, from kExtraBox on. */
 ///@{
-constexpr int kExtraObjects = 3;
+constexpr int kExtraObjects = 9;
 extern const char *const kExtraObjectNames[kExtraObjects];
 ///@}
 /** The objects' bits, named between commas or spaces. @return false for a name that isn't one; `out` is then 0. */

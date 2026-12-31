@@ -1899,6 +1899,49 @@ void testBonusWord(const std::filesystem::path &tmp) {
     CHECK(has(c.game.statusText(), "Letters    SK_"));
 }
 
+// A game whose levels can shake has Options' Screen Shake, on at first, kept in settings.ini only when it's off; one
+// without hasn't it. A shake moves what's drawn, on, and nothing of the play; off, the picture is as without one.
+void testScreenShake(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.objects.push_back({"shake", 1, 1, 1, 1, {{"id", "q"}, {"ticks", "600"}, {"strength", "6"}}});
+    one.objects.push_back({"trigger", 2, 9, 2, 3, {{"target", "q"}}});
+    one.objects.push_back({"exit", 30, 10, 1, 2, {}});
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    const auto options = [&] {
+        Clocked c(target, 60);
+        c.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
+        c.runScript();
+        return c.game.menuText();
+    };
+    CHECK(joined(options()).find("Screen Shake") == std::string::npos);
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    project.objects = kExtraShake | kExtraTrigger;
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    CHECK(has(options(), "Screen Shake: On"));
+    std::vector<uint8_t> screens[2];
+    int x[2] = {};
+    for (const bool shake : {true, false}) {
+        Preferences prefs;
+        prefs.shake = shake;
+        savePreferences(target.savePath, prefs);
+        std::string written;
+        CHECK(readText(target.savePath / "settings.ini", written));
+        CHECK((written.find("screen_shake=0") != std::string::npos) == !shake);
+        Preferences back;
+        loadPreferences(target.savePath, back);
+        CHECK(back.shake == shake);
+        Clocked c(target, 60);
+        c.newGame();
+        c.script.hold(key::kRight, 20).wait(9);
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->shake() == 6);
+        screens[shake ? 0 : 1] = c.game.screen().pixels;
+        x[shake ? 0 : 1] = c.game.world()->player().x;
+    }
+    CHECK(x[0] == x[1] && screens[0] != screens[1]);
+}
+
 // A game with items: the Controls page has Use Item and Next Item, which a game without hasn't; a bomb picked up is
 // in the status window, Use Item puts one down, and a game saved in the level keeps what's carried, by name.
 void testItems(const std::filesystem::path &tmp) {
@@ -2642,6 +2685,7 @@ static const reluva::test::Suite
                {"abilities", [](const std::filesystem::path &tmp) { testAbilities(tmp); }},
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
                {"bonus word", [](const std::filesystem::path &tmp) { testBonusWord(tmp); }},
+               {"screen shake", [](const std::filesystem::path &tmp) { testScreenShake(tmp); }},
                {"map wanderers", [](const std::filesystem::path &tmp) { testMapWanderers(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
                {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},

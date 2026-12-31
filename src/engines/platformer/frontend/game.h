@@ -156,6 +156,7 @@ struct Preferences {
     bool levelTimer = false;        // the level's time shown over the play
     Effects effects = Effects::kOn; // how much of a level's weather and darkness is drawn
     std::string language;           // the engine's words', by code (gameLanguages); empty for English
+    bool shake = true;              // a Screen Shake moves the view
 
     /** Equal when every field is. */
     bool operator==(const Preferences &) const = default;
@@ -261,6 +262,8 @@ private:
     // Screens and their keys.
     void update();
     void draw();
+    // The view as drawn: the camera, moved by a Screen Shake unless Options turns them off.
+    Camera shaken(const World &world) const;
     void drawTitle();
     void drawMenu(const Menu &menu);
     void drawEpisodes(const Menu &menu);

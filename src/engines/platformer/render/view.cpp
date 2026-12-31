@@ -341,10 +341,34 @@ bool drawSprite(Surface &s, const Art &art, std::string_view name, int x, int y,
 void Camera::follow(const World &world, int viewW, int viewH, bool snap) {
     // Moved by a teleporter while the view is dark, the view goes with them at once.
     snap = snap || world.warpedNow();
+    const int wasX = x;
+    const int wasY = y;
     if (world.players() == 2)
         followTwo(world, viewW, viewH, snap);
     else
         followOne(world, world.player(), viewW, viewH, snap);
+    Box held;
+    bool across = false;
+    if (world.isMap() || !world.scrollView(held, across))
+        return;
+    // Its way, centred on what an auto-scroll keeps the players in: eased there as it begins, then going with it.
+    const int want = across ? pixels(held.left) + (pixels(held.right - held.left) - viewW) / 2
+                            : pixels(held.top) + (pixels(held.bottom - held.top) - viewH) / 2;
+    int &along = across ? x : y;
+    const int from = across ? wasX : wasY;
+    along = snap || std::abs(want - from) <= 8 ? want : from + (want - from) / 4;
+    if (across)
+        lead = 0;
+    keepIn(world.level(), viewW, viewH);
+}
+
+void shakeOffset(const World &world, int &dx, int &dy) {
+    // A round of six places, a step every 2 ticks, so that it reads as a shudder rather than a blur.
+    static constexpr int kRound[6][2] = {{1, 0}, {-1, 1}, {0, -1}, {1, 1}, {-1, -1}, {0, 1}};
+    const int strength = world.shake();
+    const int *at = kRound[world.ticks() / 2 % 6];
+    dx = at[0] * strength;
+    dy = at[1] * strength;
 }
 
 void Camera::followTwo(const World &world, int viewW, int viewH, bool snap) {
@@ -796,6 +820,44 @@ void drawBlast(Surface &s, const Actor &a, int camX, int camY) {
     }
 }
 
+// A crusher: a steel block, riveted, a band of warning stripes along its bottom.
+void drawCrusher(Surface &s, const Actor &a, int camX, int camY) {
+    const Box box = a.box();
+    const int x = pixels(box.left) - camX;
+    const int y = pixels(box.top) - camY;
+    const int w = pixels(box.right) - pixels(box.left);
+    const int h = pixels(box.bottom) - pixels(box.top);
+    canvas::fill(s, x, y, w, h, {85, 85, 100});
+    canvas::frame(s, x, y, w, h, {0, 0, 0});
+    canvas::frame(s, x + 1, y + 1, w - 2, h - 2, {150, 150, 165});
+    for (int ry = y + 4; ry + 2 <= y + h - 8; ry += 8)
+        for (int rx = x + 4; rx + 2 <= x + w - 3; rx += 8)
+            canvas::fill(s, rx, ry, 2, 2, {40, 40, 50});
+    const int band = std::min(5, h / 3);
+    for (int i = 0; i < w - 2; ++i)
+        canvas::fill(s, x + 1 + i, y + h - 1 - band, 1, band, (i / 4) % 2 == 0 ? Color{255, 255, 85} : Color{0, 0, 0});
+}
+
+// A rising liquid, from its top to its area's bottom: water seen through, lava not, its surface waving.
+void drawLiquid(Surface &s, const Actor &a, int camX, int camY, uint64_t ticks) {
+    const Box box = a.box();
+    const int top = pixels(a.homeY) - camY;
+    const int bottom = pixels(box.bottom) - camY;
+    const int left = pixels(box.left) - camX;
+    const int w = pixels(box.right) - pixels(box.left);
+    if (bottom <= top)
+        return;
+    const bool lava = a.kind == 1;
+    const Color body = lava ? Color{200, 60, 20} : Color{40, 100, 230};
+    const Color edge = lava ? Color{255, 200, 60} : Color{170, 220, 255};
+    canvas::shade(s, left, top + 1, w, bottom - top - 1, body, lava ? 230 : 110);
+    // The surface a pixel up or down in runs of 4 that move along.
+    for (int i = 0; i < w; ++i) {
+        const int up = (uint64_t(i) + ticks / 6) / 4 % 2 == 0 ? 0 : 1;
+        canvas::fill(s, left + i, top + up, 1, bottom - top > 1 ? 2 - up : 1, edge);
+    }
+}
+
 // A device drawn to fill its area: a panel of lights blinking while it works, dark and smoking once destroyed, white
 // a moment when hit.
 void drawDevice(Surface &s, const Actor &a, int camX, int camY, uint64_t ticks) {
@@ -1053,6 +1115,12 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
             if (near(pixels(box.left), pixels(box.top), pixels(box.right), pixels(box.bottom), 8))
                 drawDevice(s, a, camera.x, camera.y, ticks);
         }
+    for (const Actor &a : actors)
+        if (a.alive && a.type == ActorType::kCrusher) {
+            const Box box = a.box();
+            if (near(pixels(box.left), pixels(box.top), pixels(box.right), pixels(box.bottom), 0))
+                drawCrusher(s, a, camera.x, camera.y);
+        }
     // A beam's zigzag goes a few pixels past its box.
     for (const Actor &a : actors)
         if (a.alive && a.type == ActorType::kZapper && world.zapperLit(a)) {
@@ -1132,6 +1200,13 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
                                points, {255, 255, 85});
         }
     }
+    // Over what's in it, the players too.
+    for (const Actor &a : actors)
+        if (a.alive && a.type == ActorType::kFlood) {
+            const Box box = a.box();
+            if (near(pixels(box.left), pixels(a.homeY), pixels(box.right), pixels(box.bottom), 2))
+                drawLiquid(s, a, camera.x, camera.y, ticks);
+        }
     if (!level.effects.behind)
         weather();
     if (const int dark = world.dark() ? shownDark(level.effects, effects) : 0)

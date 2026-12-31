@@ -174,6 +174,7 @@ best times are each episode's.
 | Key Symbols | On, Off | Each key colour's symbol over a game's own gems, holders and doors |
 | Screen Fades | On, Off | The fade through black between screens ([below](#screen-fades)) |
 | Level Timer | Off, On | The level's time in play, at the top right ([below](#level-times)) |
+| Screen Shake | On, Off | A level's screen shakes ([objects.md](objects.md#scripted-events)); Off draws them still, the play the same. Only in a game whose game.ini's `objects` has `shake` |
 | Weather and Dark | On, Reduced, Off | A level's weather and darkness ([lvl.md](../formats/lvl.md#effects)): Reduced, the weather a quarter as thick and the dark half as deep; Off, neither, a dark level drawn as any other |
 | Language | English, then the game's others | The language of the engine's words ([below](#languages)); only in a game with a translation |
 
@@ -544,7 +545,7 @@ one, or out of developer mode, the F key is a control's as ever.
 
 | Keys | What it does | Note shown |
 |---|---|---|
-| F2 | God Mode on and off: nothing kills, not hazards, enemies, darts, zapper beams nor water without the swim ability; a fall out of the level puts the player back where a life lost would, nothing lost | God Mode: On |
+| F2 | God Mode on and off: nothing kills, not hazards, enemies, darts, zapper beams, water without the swim ability, lava, a crusher nor an auto-scroll's edge ([objects.md](objects.md#scripted-events)); a fall out of the level puts the player back where a life lost would, nothing lost | God Mode: On |
 | F3 | No-Clip on and off, in a level: through walls and floors with nothing pulling, two pixels a tick each way the controls go, kept inside the level. It still hurts, but for God Mode. Inside a wall (a tile solid on every side), it isn't turned off, which would leave the player stuck there, but says so | No-Clip: On; No-Clip stays on inside a wall |
 | F4 | A key gem of each colour, 99 shots and every ability | Every key, full shots and every ability |
 | F5 | Go to a Level: every `.lvl` in the episode's levels folder, by its name and file, sorted by file, the one played chosen. A level gone to plays as one entered from the map (back to the map after, in a game with one) or, for a map, walks it; what's carried goes with it | None |

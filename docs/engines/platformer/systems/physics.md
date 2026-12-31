@@ -137,6 +137,12 @@ flyer, the shooter, and a game's own type without gravity or that
 flies, move in water as in air. `enemy_water=0` in `[game]` has every
 enemy move in water as in air ([game-ini.md](../formats/game-ini.md#game)).
 
+A rising liquid's water ([objects.md](objects.md#scripted-events)) is
+water under its top, in its area's columns, as a water tile is, for the
+middle of the body and the head alike: the player and enemies swim and
+drown in it as in water tiles, its top as the water's top, a unit at a
+time as it moves. Its lava is a hazard, [below](#hazards).
+
 ### Poles
 
 Up beside a pole's middle (or down, standing on top of it) takes hold of
@@ -176,7 +182,12 @@ pixels narrower each side, 3 lower at the head and 1 higher at the feet,
 so that a near miss is one. A hazard tile
 that is also solid stops the body at its face, so it kills when the player
 is pressed against it: stood on, bounced on with the pogo stick, walked
-into, or bumped into from below.
+into, or bumped into from below. A rising liquid's lava hurts as a
+hazard tile does once the hurt box reaches under its top
+([objects.md](objects.md#scripted-events)).
+Caught between a crusher and the floor, or a ceiling, or pushed by an
+auto-scroll's edge into a wall, the player is crushed: the life is lost,
+with health too.
 The player is thrown up and off the screen, through everything, and after
 100 ticks the life is lost. Falling below the level's bottom loses it too,
 after 50.
@@ -253,6 +264,15 @@ stays in the view: a lead and middle that would leave them outside it
 across stop at its edge, and the falling lead stops with the head at
 the top's margin.
 
+While an auto-scroll goes ([objects.md](objects.md#scripted-events)),
+the view along its way is on the middle of the 320 x 200 pixels it keeps
+the players in, whatever the screen's size: as it begins, it eases
+there a quarter of the way each tick, then once within 8 pixels it goes
+with it; across its way the view follows as above. The world, not the
+view, keeps the players in it, so that the play is the same on any
+screen. A screen shake moves the picture alone, a few pixels from the
+view's place, which is as without it.
+
 ### Two players
 
 In a two-player game ([front-end.md](front-end.md#two-players)) both
@@ -297,7 +317,10 @@ the tiles' collisions, `floorBetween`, `moveAcross` and `moveUp`, in
 water in `World::fall` and `World::walk`, with `enemyInWater` and
 `enemyUp` (`src/engines/platformer/game/actors.cpp`); the view's
 `Camera::follow` in `src/engines/platformer/render/view.cpp`, with
-`followTwo` for two players. Two players' turns and the second brought
+`followTwo` for two players, keeping to `World::scrollView` while an
+auto-scroll goes. A crusher's walls are in `moveAcross` and `moveUp`, a
+rising liquid's top in `World::liquidAt` and `lavaIn`
+(`src/engines/platformer/game/events.cpp`). Two players' turns and the second brought
 back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
 `kApartTicks` in `src/engines/platformer/game/world.h`).
 
@@ -329,7 +352,9 @@ back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
   `enemy_water=0` tick for tick as over plain ground and air, and plays
   on the same from a game saved mid-bounce and mid-sink;
   `platformer.unit.sample` finds the cloud island's beetle thrown up by
-  its spring. `platformer.unit.health` checks the knock-back: thrown
+  its spring. `platformer.unit.events` checks swimming and drowning in a
+  rising liquid's water, its lava's hurt, being crushed, and the view on
+  an auto-scroll's on a narrow and a wide screen. `platformer.unit.health` checks the knock-back: thrown
   up and away from a walker, steering nothing, then out of reach.
 
 ## Open questions

@@ -62,6 +62,8 @@ enum class Sfx {
     kDeviceDown, // destroyed
     kLetter,     // a bonus letter taken
     kWord,       // and the last of its word, all in order
+    kCrush,      // a crusher meeting the floor
+    kRumble,     // a screen shake begun
     kCount
 };
 

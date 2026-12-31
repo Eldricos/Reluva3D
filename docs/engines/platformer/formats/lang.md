@@ -148,6 +148,7 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `options.endless` | Lives Never Run Out | 25 |
 | `options.key_symbols` | Key Symbols | 25 |
 | `options.fades` | Screen Fades | 25 |
+| `options.shake` | Screen Shake | 25 |
 | `options.timer` | Level Timer | 25 |
 | `options.effects` | Weather and Dark | 25 |
 | `options.language` | Language | 25 |

@@ -87,7 +87,7 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 | `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
 | `actors <count>` | How many things there are, those of the level's objects first |
-| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned, a bomb, whose `kind` is its item's place and `timer` its fuse left, and a blast's ring) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays. A box's pickup is a thing of the level's own, after its box, its `state` 2 while it's in the box and 1 while it hops out; a box's `on` (shut) and `health` (its hits left), a device's likewise, and a word's `on` (not yet done) and `state` (1, broken) are fields as any other, so a level is saved mid-hop, mid-hits and part spelt ([objects.md](../systems/objects.md#boxes-devices-and-letters)) |
+| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned, a bomb, whose `kind` is its item's place and `timer` its fuse left, and a blast's ring) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays. A box's pickup is a thing of the level's own, after its box, its `state` 2 while it's in the box and 1 while it hops out; a box's `on` (shut) and `health` (its hits left), a device's likewise, and a word's `on` (not yet done) and `state` (1, broken) are fields as any other, so a level is saved mid-hop, mid-hits and part spelt ([objects.md](../systems/objects.md#boxes-devices-and-letters)). An enemy a spawner brought is one made in play, of its type, its `holds` the spawner's object number + 1, as a summoned one's is its summoner's; the scripted events keep what changes in their own fields ([objects.md](../systems/objects.md#scripted-events)): a trigger's `on` (still to work) and `state` (the players in it), a spawner's `on`, `timer` and `dx` (the enemies brought), a shake's `timer`, a rising liquid's `home_y` (its top), `dy` (its way) and `on`, a crusher's `y`, `state`, `timer` and `on`, and an auto-scroll's `state`, `on` and `home_x` (its view's place), so a level is saved part way through each |
 
 Going on, the level is made afresh from its file, at the saved
 difficulty, and the state put on it. It is used only whole: if the
@@ -164,13 +164,14 @@ A `[preferences]` section:
 | `fades` | `1` Screen Fades on, `0` off |
 | `level_timer` | `1` Level Timer on, `0` off |
 | `effects` | Weather and Dark: `on`, `reduced` or `off` |
+| `screen_shake` | `1` Screen Shake on, `0` off; written only when it's off, so a game without shakes writes the file as it did |
 | `language` | The engine's words' language, by its code ([lang.md](lang.md)); written only for one other than English |
 
-All of them are written each time one changes. A volume between the
+All of them but `screen_shake` are written each time one changes. A volume between the
 levels is taken as the nearest (from 13 to 37, 25); one out of 0 to 100,
 or a speed or a flag that isn't one of these, leaves the default: the
-volumes 100, the score box, Key Symbols, Screen Fades and Weather and
-Dark on, the speed 100, and Lives Never Run Out and the Level Timer off. `sound` and `music`, each `0` or `1`, are read as Off
+volumes 100, the score box, Key Symbols, Screen Fades, Weather and
+Dark and Screen Shake on, the speed 100, and Lives Never Run Out and the Level Timer off. `sound` and `music`, each `0` or `1`, are read as Off
 and 100% where there's no `sound_volume` or `music_volume`. A `language`
 the game doesn't offer is played in English, and kept as it is.
 

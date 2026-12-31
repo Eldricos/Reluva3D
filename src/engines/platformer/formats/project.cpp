@@ -245,7 +245,8 @@ std::string boostNames(int boosts) {
     return out;
 }
 
-const char *const kExtraObjectNames[kExtraObjects] = {"box", "device", "letter"};
+const char *const kExtraObjectNames[kExtraObjects] = {"box",   "device", "letter",  "trigger", "spawner",
+                                                      "shake", "flood",  "crusher", "scroll"};
 
 bool parseExtraObjects(std::string_view names, int &out) {
     out = 0;

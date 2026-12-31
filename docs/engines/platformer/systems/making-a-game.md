@@ -392,7 +392,15 @@ last five pages change it, each on its own:
   to shoot or bomb down, for a door they open or a Collection; Bonus
   Letters, which spelt in the order of their Bonus Word give its bonus.
   A Collection counts enemies with its name as their Collection too, in
-  any game, so "beat every enemy here" opens the way on.
+  any game, so "beat every enemy here" opens the way on. The scripted
+  events: Trigger Areas, which work their target as a player comes in;
+  Spawners, bringing waves of enemies; Screen Shakes; Rising Liquids,
+  water or lava rising and falling; Crushers; and Auto-Scrolls, a view
+  that moves on its own ([objects.md](objects.md#scripted-events)).
+  Each is set off as a door is opened, so a plate, a switch, a boss
+  beaten or a place reached can flood a cave or start a chase. A game
+  that leaves them out plays in the classic way, the player alone
+  choosing where the view goes.
 
 A game can have any of them, or none, and keep the rest as they were:
 health with the one blaster, or weapons with one hit, or bombs and

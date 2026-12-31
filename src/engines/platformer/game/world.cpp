@@ -70,11 +70,23 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
     }
     placeBlocks();
     // Only made here, and their places never reused in play.
-    for (size_t i = 0; i < _actors.size(); ++i)
-        if (_actors[i].type == ActorType::kPlatform || _actors[i].type == ActorType::kFallPlatform)
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        const ActorType type = _actors[i].type;
+        // A crusher's top is a floor as a platform's is; its sides and bottom are walls too.
+        if (type == ActorType::kPlatform || type == ActorType::kFallPlatform || type == ActorType::kCrusher)
             _platforms.push_back(int(i));
+        if (type == ActorType::kCrusher)
+            _solids.push_back(int(i));
+        if (type == ActorType::kFlood)
+            _floods.push_back(int(i));
+        if (type == ActorType::kScroll)
+            _scrolls.push_back(int(i));
+    }
     startPosition(_respawnX, _respawnY);
     placePlayer(_respawnX, _respawnY);
+    for (const int i : _scrolls)
+        if (_actors[size_t(i)].on)
+            startScroll(_actors[size_t(i)]);
     _start = std::make_shared<const Start>(Start{_level.planes, _actors});
 }
 
@@ -181,6 +193,10 @@ void World::startAt(int x, int y) {
     placePlayer(x, y);
     _outcome = Outcome::kPlaying;
     _enter.clear();
+    // One going goes again from where they're put, else they'd be behind its view, or crushed at once.
+    for (const int i : _scrolls)
+        if (_actors[size_t(i)].state == kScrollGoing)
+            startScroll(_actors[size_t(i)]);
 }
 
 const Actor *World::entranceHere() const {
@@ -266,6 +282,8 @@ void World::tick(const Controls &one, const Controls &two) {
     _who = 0;
     if (_count == 2)
         keepTogether();
+    if (!_scrolls.empty())
+        holdInView();
     // Into the places of those gone, so that a long level's shots don't pile up.
     size_t free = 0;
     for (const Actor &a : _spawned) {
@@ -346,8 +364,23 @@ int World::floorBetween(int x, int halfWidth, int from, int to, int *platform, i
 }
 
 bool World::moveAcross(int &x, int y, int halfWidth, int height, int dx, int margin) const {
+    // A crusher's sides stop it as a wall's do, short of the tiles beyond.
+    bool solid = false;
+    for (const int i : _solids) {
+        const Actor &c = _actors[size_t(i)];
+        const Box b = c.box();
+        if (!c.alive || y - height >= b.bottom || y - margin <= b.top)
+            continue;
+        if (dx > 0 && x + halfWidth <= b.left && x + halfWidth + dx > b.left) {
+            dx = b.left - halfWidth - x;
+            solid = true;
+        } else if (dx < 0 && x - halfWidth >= b.right && x - halfWidth + dx < b.right) {
+            dx = b.right + halfWidth - x;
+            solid = true;
+        }
+    }
     if (dx == 0)
-        return false;
+        return solid;
     const int top = (y - height) >> 8;
     const int bottom = (y - 1 - margin) >> 8;
     if (dx > 0) {
@@ -368,11 +401,20 @@ bool World::moveAcross(int &x, int y, int halfWidth, int height, int dx, int mar
                 }
     }
     x += dx;
-    return false;
+    return solid;
 }
 
 bool World::moveUp(int x, int &y, int halfWidth, int height, int dy) const {
     const int top = y - height;
+    bool solid = false;
+    for (const int i : _solids) {
+        const Actor &c = _actors[size_t(i)];
+        const Box b = c.box();
+        if (c.alive && x + halfWidth > b.left && x - halfWidth < b.right && b.bottom <= top && top + dy < b.bottom) {
+            dy = b.bottom - top;
+            solid = true;
+        }
+    }
     const int left = (x - halfWidth) >> 8;
     const int right = (x + halfWidth - 1) >> 8;
     for (int ty = (top >> 8) - 1; ty >= (top + dy) >> 8; --ty)
@@ -382,7 +424,7 @@ bool World::moveUp(int x, int &y, int halfWidth, int height, int dy) const {
                 return true;
             }
     y += dy;
-    return false;
+    return solid;
 }
 
 Tally World::tally() const {

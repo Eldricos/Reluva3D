@@ -173,6 +173,12 @@ struct Camera {
     void keepIn(const Level &level, int viewW, int viewH);
 };
 
+/**
+ * How far a Screen Shake moves the view now, in pixels, each way: drawn so,
+ * the world changes nothing (World::shake). 0 and 0 with none.
+ */
+void shakeOffset(const World &world, int &dx, int &dy);
+
 /** A boost's item's frame, which the status bar shows it by too; empty for kBoostNone. */
 std::string_view boostFrame(int boost);
 /** An item's frame, by its use: its pickup's, which the status bar shows it by too. */

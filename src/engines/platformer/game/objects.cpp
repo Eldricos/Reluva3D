@@ -525,6 +525,101 @@ std::vector<ObjectSpec> makeSpecs() {
          "darkness",
          "While it's on, the level is as dark as it's set; a switch turns it off, lighting the whole level, and on",
          {idProp(), onProp("on")}},
+        // Scripted events, of a game whose game.ini's objects has them: each is worked as a switch's target is.
+        {"trigger",
+         "Trigger Area",
+         "Events",
+         Where::kLevel,
+         true,
+         2,
+         3,
+         "",
+         "Unseen in play: a player coming into it works its target, the first time only or each time",
+         {{"target", "Target", PropKind::kLink, ""},
+          {"repeat", "Works", PropKind::kChoice, "once", {"once", "each time"}},
+          skillProp()}},
+        {"spawner",
+         "Spawner",
+         "Events",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "",
+         "Unseen in play: while it's on, brings in enemies of its type here, one so many ticks after another; once "
+         "all it brings are beaten, works its target",
+         {idProp(),
+          onProp("off"),
+          {"kind", "Type", PropKind::kText, "walker"},
+          facingProp(),
+          {"count", "How Many", PropKind::kNumber, "5", {}, 0, 100},
+          {"every", "Ticks Between", PropKind::kNumber, "90", {}, 10, 6000},
+          {"most", "Most at Once", PropKind::kNumber, "3", {}, 1, 20},
+          {"near", "Player Within", PropKind::kNumber, "0", {}, 0, 100},
+          {"target", "Target", PropKind::kLink, ""},
+          skillProp()}},
+        {"shake",
+         "Screen Shake",
+         "Events",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "",
+         "Unseen in play: worked, the view shakes for its ticks; nothing of the play moves",
+         {idProp(),
+          {"ticks", "Ticks", PropKind::kNumber, "40", {}, 1, 600},
+          {"strength", "Strength", PropKind::kNumber, "3", {}, 1, 8}}},
+        {"flood",
+         "Rising Liquid",
+         "Events",
+         Where::kLevel,
+         true,
+         4,
+         4,
+         "",
+         "Water or lava filling its area up to a top that moves between the area's bottom and its top; worked, it "
+         "moves the other way",
+         {idProp(),
+          {"liquid", "Liquid", PropKind::kChoice, "water", {"water", "lava"}},
+          {"start", "Starts", PropKind::kChoice, "empty", {"empty", "full"}},
+          onProp("off"),
+          {"speed", "Speed", PropKind::kNumber, "4", {}, 1, 64},
+          skillProp()}},
+        {"crusher",
+         "Crusher",
+         "Events",
+         Where::kLevel,
+         true,
+         2,
+         2,
+         "",
+         "A solid block that drops till it meets the floor or its Reach, crushing what's under it, then goes back up: "
+         "over and over while it's on, or once each time it's worked",
+         {idProp(),
+          onProp("on"),
+          {"cycle", "Drops", PropKind::kChoice, "repeat", {"repeat", "once"}},
+          {"down", "Drop Speed", PropKind::kNumber, "48", {}, 1, 128},
+          {"up", "Rise Speed", PropKind::kNumber, "8", {}, 1, 64},
+          {"wait_top", "Ticks Up", PropKind::kNumber, "60", {}, 0, 6000},
+          {"wait_bottom", "Ticks Down", PropKind::kNumber, "30", {}, 0, 6000},
+          {"reach", "Reach", PropKind::kNumber, "0", {}, 0, 100},
+          skillProp()}},
+        {"scroll",
+         "Auto-Scroll",
+         "Events",
+         Where::kLevel,
+         true,
+         40,
+         13,
+         "",
+         "Worked, or on from the start, the view moves its way across its area till it reaches the area's end, "
+         "pushing the players on; one caught against a wall is crushed",
+         {idProp(),
+          onProp("off"),
+          {"dir", "Way", PropKind::kChoice, "right", {"left", "right", "up", "down"}},
+          {"speed", "Speed", PropKind::kNumber, "8", {}, 1, 64},
+          skillProp()}},
         {"entrance",
          "Level Entrance",
          "World Map",
@@ -601,6 +696,66 @@ bool stunnable(const std::string &type) {
            type == "enemy";
 }
 
+// The scripted events a target can be: each is worked as a switch's target is.
+bool eventType(const std::string &type) {
+    return type == "spawner" || type == "shake" || type == "flood" || type == "crusher" || type == "scroll";
+}
+
+// The engine's own enemies a Spawner brings by name.
+bool spawnable(const std::string &kind) {
+    return kind == "walker" || kind == "hopper" || kind == "flyer" || kind == "charger" || kind == "dropper" ||
+           kind == "guard";
+}
+
+// What's wrong with a scripted event that its line and the level's tiles tell: one that never does anything, and a
+// crusher with no room. `switched` is whether anything works it.
+std::vector<std::string> eventProblems(const Level &level, const LevelObject &o, const std::string &the,
+                                       bool switched) {
+    std::vector<std::string> problems;
+    const bool on = objectProp(o, "on") == "on";
+    int w = 0;
+    int h = 0;
+    objectSize(o, w, h);
+    if (o.type == "spawner") {
+        if (!on && !switched)
+            problems.push_back(the + " is off, and nothing works it, so it never brings any");
+        if (objectNumber(o, "count", 5) == 0 && !o.prop("target").empty())
+            problems.push_back(the + " has no end to what it brings (How Many 0), so its target is never worked");
+        if (objectProp(o, "kind") == "guard" && !o.prop("target").empty())
+            problems.push_back(the + " brings guards, which are never beaten, so its target is never worked");
+    } else if (o.type == "shake" && !switched) {
+        problems.push_back(the + " is worked by nothing, so it never shakes");
+    } else if (o.type == "flood" && !on && !switched && objectProp(o, "start") == "empty") {
+        problems.push_back(the + " starts empty and still, and nothing works it, so it's never seen");
+    } else if (o.type == "crusher") {
+        if ((objectProp(o, "cycle") == "once" || !on) && !switched)
+            problems.push_back(the + " waits to be worked, and nothing works it, so it never drops");
+        bool wall = false;
+        for (int y = o.y; y < o.y + h; ++y)
+            for (int x = o.x; x < o.x + w; ++x)
+                wall = wall || level.tile(kFrontPlane, x, y) != 0;
+        bool floor = false;
+        for (int x = o.x; x < o.x + w && o.y + h < level.height; ++x)
+            floor = floor || level.tile(kFrontPlane, x, o.y + h) != 0;
+        if (wall)
+            problems.push_back(the + " has front tiles in its area: it's drawn over them, and they may stop what it "
+                                     "should crush");
+        else if (floor)
+            problems.push_back(the + " has tiles right under it, which may leave it no room to drop");
+    } else if (o.type == "scroll") {
+        const bool across = objectProp(o, "dir") == "left" || objectProp(o, "dir") == "right";
+        const int along = across ? w * kTileSize : h * kTileSize;
+        const int levelAlong = (across ? level.width : level.height) * kTileSize;
+        if (along <= std::min(across ? 320 : 200, levelAlong))
+            problems.push_back(the + text::format("'s area is no longer than the view along its way (%d pixels), so "
+                                                  "it has nowhere to go",
+                                                  across ? 320 : 200));
+        if (!on && !switched)
+            problems.push_back(the + " is off, and nothing works it, so it never starts");
+    }
+    return problems;
+}
+
 // Whether a value is one a property can have: a choice among its own, a number in its range; any for the rest.
 bool allowed(const PropSpec &prop, const std::string &value) {
     int number = 0;
@@ -621,7 +776,7 @@ std::string switchProblem(const LevelObject &object, const ObjectSpec &spec, con
     const ObjectSpec *target = findObjectSpec(targetType);
     const std::string label = target ? target->label : targetType;
     if (targetType != "bridge" && targetType != "door" && targetType != "platform" && targetType != "zapper" &&
-        targetType != "light" && targetType != "darkness" && targetType != "exit")
+        targetType != "light" && targetType != "darkness" && targetType != "exit" && !eventType(targetType))
         return std::string("The ") + spec.label + at + "'s target is a " + label + ", which it can't switch";
     const bool back = object.type == "plate" || (object.type == "switch" && objectNumber(object, "ticks") > 0);
     if (back && targetType == "door")
@@ -714,10 +869,21 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
     if (!spec)
         return {};
     const std::string the = std::string("The ") + spec->label + at;
-    if ((object.type == "box" || object.type == "device" || object.type == "word" || object.type == "letter") &&
+    if ((object.type == "box" || object.type == "device" || object.type == "word" || object.type == "letter" ||
+         object.type == "trigger" || eventType(object.type)) &&
         !objectOffered(object.type, project)) {
-        const char *name = object.type == "box" ? "box" : object.type == "device" ? "device" : "letter";
+        const std::string name = object.type == "word" ? "letter" : object.type;
         return {the + " is in a game whose game.ini's objects hasn't " + name + ", so it isn't in the level"};
+    }
+    if (const std::string kind = objectProp(object, "kind");
+        object.type == "spawner" && !spawnable(kind) && enemyTypeIndex(project, kind) < 0) {
+        std::vector<std::string> names = {"walker", "hopper", "flyer", "charger", "dropper", "guard"};
+        for (const EnemyType &type : project.enemies)
+            names.push_back(type.name);
+        const std::string near = nearestName(kind, names);
+        return {the + " brings " + (kind.empty() ? std::string("no Type") : kind) +
+                ", which is neither the engine's enemy nor one game.ini makes, so it brings none" +
+                (near.empty() ? std::string() : " (" + near + "?)")};
     }
     // What a box holds is said of as that pickup alone would be, as the box's.
     if (object.type == "box") {
@@ -863,6 +1029,9 @@ bool objectOffered(std::string_view type, const Project &project) {
         return (project.objects & kExtraDevice) != 0;
     if (type == "word" || type == "letter")
         return (project.objects & kExtraLetter) != 0;
+    for (int i = 3; i < kExtraObjects; ++i)
+        if (type == kExtraObjectNames[i])
+            return (project.objects & (1 << i)) != 0;
     return true;
 }
 
@@ -1061,7 +1230,8 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
         if (const LevelObject pickup = object.type == "box" ? boxContents(object) : object; pickup.type == "key")
             keys.insert(objectProp(pickup, "color"));
         if (object.type == "switch" || object.type == "plate" || object.type == "holder" || object.type == "counter" ||
-            object.type == "box" || object.type == "device" || object.type == "word" || stunnable(object.type))
+            object.type == "box" || object.type == "device" || object.type == "word" || object.type == "trigger" ||
+            object.type == "spawner" || stunnable(object.type))
             worked.insert(object.prop("target"));
         if (object.type == "letter")
             letters[object.prop("word")].push_back(int(i));
@@ -1124,7 +1294,7 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             const std::string_view key = prop.key;
             if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport" && !stunnable(object.type) &&
                 key != "set" && key != "word" && object.type != "counter" && object.type != "box" &&
-                object.type != "device" && object.type != "word")
+                object.type != "device" && object.type != "word" && object.type != "spawner")
                 add(the + " has no target", index);
             const auto target = typeOf.find(value);
             const bool linked = prop.kind == PropKind::kLink && !value.empty() && target != typeOf.end();
@@ -1177,6 +1347,9 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 index);
         if (object.type == "word")
             for (const std::string &problem : wordProblems(level, object, the, letters[object.prop("id")]))
+                add(problem, index);
+        if (eventType(object.type))
+            for (const std::string &problem : eventProblems(level, object, the, switched))
                 add(problem, index);
         // A teleporter goes only to another; one without a target is where others arrive.
         if (const std::string to = object.prop("target"); object.type == "teleport" && !to.empty()) {

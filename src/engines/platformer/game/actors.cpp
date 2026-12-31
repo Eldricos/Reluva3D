@@ -366,6 +366,56 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.text = wordLetters(o);
         a.value = std::max(0, objectNumber(o, "bonus", 10000));
         a.kind = objectProp(o, "life") == "on" ? 1 : 0;
+    } else if (type == "trigger" || type == "spawner" || type == "shake" || type == "flood" || type == "crusher" ||
+               type == "scroll") {
+        if (!objectOffered(type, *_project))
+            return;
+        if (type == "trigger") {
+            area(ActorType::kTrigger);
+            a.kind = objectProp(o, "repeat") == "each time" ? 1 : 0;
+        } else if (type == "spawner") {
+            a.type = ActorType::kSpawner;
+            a.on = objectProp(o, "on") == "on";
+            a.text = objectProp(o, "kind");
+            a.value = objectNumber(o, "count", 5);
+            a.speed = objectNumber(o, "every", 90);
+            a.dy = objectNumber(o, "most", 3);
+            a.homeX = objectNumber(o, "near") * kTileUnits;
+        } else if (type == "shake") {
+            a.type = ActorType::kShake;
+            a.value = objectNumber(o, "ticks", 40);
+            a.kind = objectNumber(o, "strength", 3);
+        } else if (type == "flood") {
+            area(ActorType::kFlood);
+            a.kind = objectProp(o, "liquid") == "lava" ? 1 : 0;
+            const bool full = objectProp(o, "start") == "full";
+            a.homeY = full ? top : a.y;
+            a.dy = full ? 1 : -1;
+            a.on = objectProp(o, "on") == "on";
+            a.speed = objectNumber(o, "speed", 4);
+        } else if (type == "crusher") {
+            area(ActorType::kCrusher);
+            a.kind = objectProp(o, "cycle") == "once" ? 1 : 0;
+            a.on = a.kind == 0 && objectProp(o, "on") != "off";
+            a.speed = objectNumber(o, "down", 48);
+            a.value = objectNumber(o, "up", 8);
+            a.dx = objectNumber(o, "wait_top", 60);
+            a.dy = objectNumber(o, "wait_bottom", 30);
+            a.homeY = a.y;
+            const int reach = objectNumber(o, "reach");
+            a.homeX = reach > 0 ? a.y + reach * kTileUnits : (_level.height + 2) * kTileUnits;
+            a.timer = a.dx;
+        } else {
+            area(ActorType::kScroll);
+            Direction d;
+            if (!parseDirection(objectProp(o, "dir"), d) || (d.dx != 0 && d.dy != 0) || (d.dx == 0 && d.dy == 0))
+                d = {1, 0};
+            a.dx = d.dx;
+            a.dy = d.dy;
+            a.speed = objectNumber(o, "speed", 8);
+            // Begun once the players are placed, from where they are: World's constructor.
+            a.on = objectProp(o, "on") == "on";
+        }
     } else if (type == "counter") {
         // Its items are counted once they're all placed: World's constructor.
         a.type = ActorType::kCounter;
@@ -469,6 +519,13 @@ void World::work(const std::string &target) {
     case ActorType::kDarkness:
         a->on = !a->on;
         break;
+    case ActorType::kSpawner:
+    case ActorType::kShake:
+    case ActorType::kFlood:
+    case ActorType::kCrusher:
+    case ActorType::kScroll:
+        workEvent(*a);
+        break;
     default:
         break;
     }
@@ -485,7 +542,13 @@ void World::hold(const std::string &target) {
 
 void World::release(const std::string &target) {
     Actor *a = findById(target);
-    if (!a || a->holds == 0 || --a->holds > 0 || a->on == a->heldFrom)
+    if (!a || a->holds == 0 || --a->holds > 0)
+        return;
+    if (a->type >= ActorType::kSpawner && a->type <= ActorType::kScroll) {
+        releaseEvent(*a);
+        return;
+    }
+    if (a->on == a->heldFrom)
         return;
     // Back as it was when first held, whatever a plain switch did to it meanwhile; an opened door stays open.
     if (a->type == ActorType::kBridge)
@@ -658,8 +721,24 @@ void World::tickActor(size_t index) {
         break;
     case ActorType::kBox:
     case ActorType::kDevice:
+    case ActorType::kShake:
         if (a.timer > 0)
             --a.timer;
+        break;
+    case ActorType::kTrigger:
+        tickTrigger(a);
+        break;
+    case ActorType::kSpawner:
+        tickSpawner(index);
+        break;
+    case ActorType::kFlood:
+        tickFlood(a);
+        break;
+    case ActorType::kCrusher:
+        tickCrusher(a, int(index));
+        break;
+    case ActorType::kScroll:
+        tickScroll(a);
         break;
     default:
         if (isEnemyType(a.type)) {
@@ -775,8 +854,9 @@ bool World::enemyFalls(const Actor &a) const {
 
 bool World::enemyInWater(const Actor &a) const {
     // By the middle of its body, as the player's.
+    const int y = a.y - a.height / 2;
     return _project->enemyWater && enemyFalls(a) &&
-           tileAt(a.x >> 8, (a.y - a.height / 2) >> 8).kind == TileKind::kWater;
+           (tileAt(a.x >> 8, y >> 8).kind == TileKind::kWater || liquidAt(a.x, y) == TileKind::kWater);
 }
 
 int World::enemyUp(const Actor &a, int speed) const {
@@ -1260,6 +1340,11 @@ void World::tickShot(Actor &a) {
             hit = cy >= ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;
         }
         const bool wall = hit;
+        // A crusher stops them as a wall does, but breaks nothing behind it.
+        for (const int c : _solids) {
+            const Box b = _actors[size_t(c)].box();
+            hit = hit || (cx >= b.left && cx < b.right && cy >= b.top && cy < b.bottom);
+        }
         if (!hit && a.type == ActorType::kShot) {
             for (Actor &e : _actors) {
                 if (!e.alive || !e.box().overlaps(a.box()))

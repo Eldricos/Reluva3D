@@ -180,8 +180,9 @@ void World::tickPlayer(const Controls &given) {
 bool World::onLedgeTile() const {
     // Down and jump drop through a floor that's only a floor: one stood on, and nothing else.
     const Player &p = me();
+    // A crusher is solid all through: there's no dropping through its top.
     if (p.platform >= 0)
-        return true;
+        return _actors[size_t(p.platform)].type != ActorType::kCrusher;
     const int row = p.y >> 8;
     if (p.y != row * kTileUnits)
         return false;
@@ -203,7 +204,8 @@ TileKind World::groundKind() const {
 
 bool World::inWater() const {
     const Player &p = me();
-    return tileAt(p.x >> 8, (p.y - kPlayerHeight / 2) >> 8).kind == TileKind::kWater;
+    const int y = p.y - kPlayerHeight / 2;
+    return tileAt(p.x >> 8, y >> 8).kind == TileKind::kWater || liquidAt(p.x, y) == TileKind::kWater;
 }
 
 bool World::breakUnder(int floor) {
@@ -324,7 +326,8 @@ void World::startJump(int want) {
     Player &p = me();
     const Tuning &t = _project->tuning;
     // In water, a stroke up; with the head out of it at the top, a whole jump, to leave it.
-    if (p.water && tileAt(p.x >> 8, (p.y - kPlayerHeight) >> 8).kind == TileKind::kWater) {
+    const int head = p.y - kPlayerHeight;
+    if (p.water && (tileAt(p.x >> 8, head >> 8).kind == TileKind::kWater || liquidAt(p.x, head) == TileKind::kWater)) {
         p.vy = -t.swim;
         p.jumpTicks = 0;
         p.vx = want * t.waterWalk;
@@ -1057,7 +1060,7 @@ void World::touch(const Controls &in) {
     // would take it all at once.
     const bool health = p.health > 0;
     if (!_powers.god && !invincible && !(health && p.safeTicks > 0) &&
-        (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0))) {
+        (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0) || lavaIn(hurt))) {
         harm(_project->hazardDamage, p.x);
         return;
     }

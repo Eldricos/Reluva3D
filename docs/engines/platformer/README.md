@@ -58,7 +58,10 @@ the title in it. The engine runs any number of them.
   ([objects.md](systems/objects.md#items-to-carry)), and item boxes,
   devices to destroy and bonus letters that spell a word, with
   collections that count enemies beaten, boxes opened and devices
-  destroyed ([objects.md](systems/objects.md#boxes-devices-and-letters)). The status window, the score box, signs' messages, checkpoints,
+  destroyed ([objects.md](systems/objects.md#boxes-devices-and-letters)),
+  and scripted events a game can choose: trigger areas, spawners,
+  screen shakes, rising water and lava, crushers and auto-scrolls
+  ([objects.md](systems/objects.md#scripted-events)). The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and

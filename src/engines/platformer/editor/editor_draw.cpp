@@ -123,6 +123,14 @@ const char *arrowGlyph(const std::string &dir) {
 }
 
 Color areaColour(const LevelObject &o) {
+    if (o.type == "flood")
+        return objectProp(o, "liquid") == "lava" ? Color{255, 85, 0} : Color{85, 85, 255};
+    if (o.type == "crusher")
+        return {120, 120, 140};
+    if (o.type == "trigger")
+        return {85, 255, 85};
+    if (o.type == "scroll")
+        return {85, 255, 255};
     if (o.type == "door") {
         const int c = keyColor(objectProp(o, "color"));
         const Color colours[kKeyColors] = {{255, 85, 85}, {85, 85, 255}, {85, 255, 85}, {255, 255, 85}};
@@ -1596,7 +1604,9 @@ void Editor::drawGameProps(int x, int y, int w) {
         }
     } else if (page == 15) {
         // game.ini's objects: those the game's levels can have beyond every game's.
-        const char *const labels[kExtraObjects] = {"Item Boxes", "Devices", "Bonus Letters"};
+        const char *const labels[kExtraObjects] = {"Item Boxes",     "Devices",  "Bonus Letters",
+                                                   "Trigger Areas",  "Spawners", "Screen Shakes",
+                                                   "Rising Liquids", "Crushers", "Auto-Scrolls"};
         for (int i = 0; i < kExtraObjects; ++i)
             y = row(x, y, w, labels[i], (p.objects & (1 << i)) ? "Yes" : "No", [this, i] {
                 edit(Part::kGame);
@@ -2800,7 +2810,13 @@ void Editor::drawStatus() {
 
 void Editor::drawTest() {
     Surface &s = _testScreen;
-    drawWorld(s, *_test, _art, _testCamera);
+    Camera shaken = _testCamera;
+    int dx = 0;
+    int dy = 0;
+    shakeOffset(*_test, dx, dy);
+    shaken.x += dx;
+    shaken.y += dy;
+    drawWorld(s, *_test, _art, shaken);
     drawScoreBox(s, *_test, _art);
     drawBossBar(s, *_test, _testCamera);
     drawWordStrip(s, *_test);

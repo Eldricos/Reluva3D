@@ -54,6 +54,7 @@ enum MenuId {
     kFades,
     kTimer,
     kEffects,
+    kShake,
     kOnePlayer,
     kTwoPlayers,
     kLanguage,
@@ -448,6 +449,7 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
                          : key == "key_symbols"   ? &out.keySymbols
                          : key == "fades"         ? &out.fades
                          : key == "level_timer"   ? &out.levelTimer
+                         : key == "screen_shake"  ? &out.shake
                                                   : nullptr;
             if (flag && (value == "0" || value == "1"))
                 *flag = value == "1";
@@ -476,7 +478,9 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
                      int(prefs.keySymbols), int(prefs.fades), int(prefs.levelTimer),
                      kEffectsNames[std::clamp(int(prefs.effects), 0, 2)]) +
         // English, the language at first, isn't written: a player who never chose one has no language in the file.
-        (prefs.language.empty() ? std::string() : "language=" + prefs.language + "\n");
+        (prefs.language.empty() ? std::string() : "language=" + prefs.language + "\n") +
+        // Off alone, so that a file of a game without shakes is as it was.
+        (prefs.shake ? std::string() : "screen_shake=0\n");
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
@@ -843,6 +847,9 @@ Game::Menu Game::optionsMenu(int selected) const {
                item("options.fades", onOff(_prefs.fades), kFades),
                item("options.timer", onOff(_prefs.levelTimer), kTimer),
                item("options.effects", w.say(kEffectsLabels[int(_prefs.effects)]), kEffects)};
+    // Only in a game whose levels can shake.
+    if (_game.objects & kExtraShake)
+        m.items.push_back(item("options.shake", onOff(_prefs.shake), kShake));
     // Only where there's a language to choose.
     if (_languages.size() > 1)
         m.items.push_back(item("options.language", _languages[size_t(languageAt())].name, kLanguage));
@@ -877,6 +884,9 @@ bool Game::changeOption(int id, int by) {
         break;
     case kTimer:
         flag(_prefs.levelTimer);
+        break;
+    case kShake:
+        flag(_prefs.shake);
         break;
     case kEffects:
         _prefs.effects = Effects(stepped(int(_prefs.effects), kEffectsSteps, by));
@@ -993,6 +1003,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kFades:
     case kTimer:
     case kEffects:
+    case kShake:
     case kLanguage:
         if (changeOption(item.id, 0))
             _menus.back() = optionsMenu(menu.selected);
@@ -2073,16 +2084,27 @@ void Game::recordTime(const World &world) {
         saveTimes();
 }
 
+Camera Game::shaken(const World &world) const {
+    Camera camera = _camera;
+    int dx = 0;
+    int dy = 0;
+    if (_prefs.shake)
+        shakeOffset(world, dx, dy);
+    camera.x += dx;
+    camera.y += dy;
+    return camera;
+}
+
 void Game::draw() {
     Surface &s = _screen;
     if (_screenNow == Screen::kDemo && _demo) {
-        drawWorld(s, _demo->world(), _art, _camera, _prefs.keySymbols, _prefs.effects);
+        drawWorld(s, _demo->world(), _art, shaken(_demo->world()), _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
             drawScoreBox(s, _demo->world(), _art, _words);
         drawBossBar(s, _demo->world(), _camera);
         drawWordStrip(s, _demo->world());
     } else if (_world && _screenNow != Screen::kTitle) {
-        drawWorld(s, *_world, _art, _camera, _prefs.keySymbols, _prefs.effects);
+        drawWorld(s, *_world, _art, shaken(*_world), _prefs.keySymbols, _prefs.effects);
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art, _words);
         if (_prefs.levelTimer && !_world->isMap())

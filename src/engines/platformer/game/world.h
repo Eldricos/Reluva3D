@@ -128,6 +128,12 @@ enum class ActorType : uint8_t {
     kBox,      // an item box: solid till opened, its pickup the actor after it
     kDevice,   // a fixed machine, shot or bombed down
     kWord,     // a bonus word: its letters are the items whose Actor::target is its id
+    kTrigger,  // an area that works its target as a player comes into it
+    kSpawner,  // brings in enemies of a type, Actor::text, while it's on
+    kShake,    // shakes the view while its Actor::timer lasts
+    kFlood,    // water or lava in its area, under a top that moves: Actor::homeY
+    kCrusher,  // a solid block that drops and rises
+    kScroll,   // moves the view across its area, the players kept in it
 };
 
 /** Whether it's an enemy: the engine's own, or one of the game's types. */
@@ -168,6 +174,21 @@ enum BoxBy : uint8_t { kBoxByShot = 1, kBoxByHead = 2, kBoxByPogo = 4, kBoxByBom
 /** What harms a device: bits of an ActorType::kDevice's Actor::kind. */
 enum DeviceBy : uint8_t { kDeviceByShot = 1, kDeviceByBomb = 2 };
 
+/** Where a crusher is in its round: its Actor::state. */
+enum CrusherState : uint8_t { kCrusherUp, kCrusherDropping, kCrusherDown, kCrusherRising };
+
+/** Where an auto-scroll is: its Actor::state. */
+enum ScrollState : uint8_t { kScrollWaiting, kScrollGoing, kScrollDone };
+
+/**
+ * The part of a level an auto-scroll keeps the players in, in units: the
+ * narrowest screen's, 320 x 200, so that a wider one plays the same.
+ */
+///@{
+constexpr int kScrollViewW = 320 * kUnit;
+constexpr int kScrollViewH = 200 * kUnit;
+///@}
+
 /** What an enemy is doing: its Actor::state. */
 enum EnemyState : uint8_t {
     kMoving,
@@ -190,16 +211,19 @@ struct Actor {
     int object = -1; // its object's number in the level; -1 for one made in play (a shot)
     int x = 0;       // the world's units
     int y = 0;
-    int vx = 0; // speed; a platform's move this tick, which carries what stands on it
+    int vx = 0; // speed; a platform's or crusher's move this tick, which carries what stands on it
     int vy = 0;
     int halfWidth = 0;
     int height = 0;
     int dir = 1;    // facing: -1 left, 1 right
     int state = 0;  // an enemy's EnemyState; an item's ItemState; a plate's 1 while it holds its target; a platform's
-                    // or wanderer's tile last turned at, + 1; a word's 1 once a letter is taken out of order
+                    // or wanderer's tile last turned at, + 1; a word's 1 once a letter is taken out of order; a
+                    // trigger's players in it, bit 1 the first's, 2 the second's; a spawner's 1 once its target is
+                    // worked; a crusher's CrusherState; an auto-scroll's ScrollState
     int timer = 0;  // a switch's or plate's ticks left before its target switches back; a secret's left fading; a
                     // game's enemy's ticks to its next hop; a bomb's to blowing up; a blast's left; a box's or device's
-                    // left of shaking from a hit, or of a box's breaking
+                    // left of shaking from a hit, or of a box's breaking; a spawner's to its next enemy; a shake's
+                    // left; a crusher's left of waiting
     int health = 1; // an enemy's shots left to stun it; a box's or device's hits left
     int maxHealth = 1; // an enemy's shots to stun, whole; a box's or device's hits
     int points = 0;    // given for stunning an enemy or destroying a device; for taking a bonus letter
@@ -208,24 +232,32 @@ struct Actor {
                        // quarter of its tile; a game's enemy's type; a collection's 1 to show its count, + 2 a secret;
                        // a shot's weapon, by its place in Project::weapons, -1 the blaster; a bomb's item, by its
                        // place in Project::items; a box's BoxBy bits; a device's DeviceBy bits; a word's 1 for an
-                       // extra life
+                       // extra life; a trigger's 1 to work each time; a shake's strength, in pixels; a flood's 1 for
+                       // lava; a crusher's 1 to drop once each time it's worked
     int value = 0;     // an item's points, shots, colour or Ability bit (ItemKind); a shooter's or zapper's interval; a
                        // switch's or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a
                        // level's teleporter worked by touch; a collection's members at the start; a dart's damage, 0
                        // for 1; a door's or holder's item asked for, its place in Project::items + 1, 0 none, past
                        // them all one the game doesn't make; a blast's reach; a box's 1 to stay, empty, once
-                       // opened; a device's 1 to harm on touch; a word's bonus
-    int homeX = 0;     // where it started, for those that go back; a carried enemy's feet from its boss's, facing right
-    int homeY = 0;
-    int dx = 0; // a platform's, shooter's or wanderer's way; a game's enemy's step of its pattern, or a carried one's
-                // places back to its boss; a box's 1 when its pickup is the actor after it
-    int dy =
-        0; // a platform's, shooter's or wanderer's way down; a game's enemy's ticks left of its step, 0 to begin it
-    int speed = 0;  // a platform's or wanderer's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot;
-                    // a weapon's or a boost's item's shots or ticks
+                       // opened; a device's 1 to harm on touch; a word's bonus; a spawner's enemies to bring, 0 no
+                       // end; a shake's ticks; a crusher's speed rising
+    int homeX = 0; // where it started, for those that go back; a carried enemy's feet from its boss's, facing right;
+                   // a spawner's reach to a player, 0 any; a crusher's lowest feet; an auto-scroll's view's left
+                   // (or top, going up or down)
+    int homeY = 0; // a flood's top; a crusher's feet at rest
+    int dx = 0; // a platform's, shooter's, wanderer's or auto-scroll's way; a game's enemy's step of its pattern, or a
+                // carried one's places back to its boss; a box's 1 when its pickup is the actor after it; a
+                // spawner's enemies brought; a crusher's ticks waiting up
+    int dy = 0; // a platform's, shooter's, wanderer's or auto-scroll's way down; a game's enemy's ticks left of its
+                // step, 0 to begin it; a spawner's most alive at once; a flood's way, -1 up; a crusher's ticks waiting
+                // down
+    int speed = 0;  // a platform's, wanderer's, flood's or auto-scroll's; a zapper's ticks off; a game's enemy's ticks
+                    // left stopped by a shot; a weapon's or a boost's item's shots or ticks; a spawner's ticks between;
+                    // a crusher's dropping
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
                     // map's entrance not done, a secret not found, a light lit, a darkness dark, an exit hidden, a
-                    // collection not done, a box shut, a device working, a word not spelt
+                    // collection not done, a box shut, a device working, a word not spelt, a trigger able to work, a
+                    // spawner bringing, a flood moving, a crusher going round, an auto-scroll moving
     bool alive = true;
     bool ground = false;
     bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
@@ -236,8 +268,8 @@ struct Actor {
     std::string target;    // the id of what it works; an item's collection; a letter's word
     std::string text;      // a sign's message, an ability's, a blocker's or a collection's; an entrance's, gate's or
                            // wanderer's level; a popup's words in place of its points; an enemy's, box's or device's
-                           // collection; a word's letters; a letter's own
-    int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
+                           // collection; a word's letters; a letter's own; a spawner's enemy type
+    int areaW = 0;         // an area's: a door's, bridge's, gate's, zapper's, secret's, trigger's, flood's... in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
                                  // plane's in turn; the enemies a piercing shot has hit, by their places in actors()
@@ -544,6 +576,22 @@ public:
     /** The enemy, or device, whose health shows as a bar, inside `view` and not stunned or destroyed; null for none. */
     const Actor *bossIn(const Box &view) const;
 
+    /**
+     * How far the view shakes now, in pixels: the strongest Screen Shake
+     * going, easing off over its last ticks; 0 for none. Only what's drawn
+     * shakes, never the play.
+     */
+    int shake() const;
+    /**
+     * The part of the level an Auto-Scroll going keeps the players in, in
+     * units, the whole level's height (or width) across its way; false when
+     * none is going.
+     * @param across Set to whether it moves across, left or right.
+     */
+    bool scrollView(Box &view, bool &across) const;
+    /** Whether a level's point is under the top of a Rising Liquid: kWater, kHazard for lava, else kNone. */
+    TileKind liquidAt(int x, int y) const;
+
     /** Whether a zapper's beam is on now. */
     bool zapperLit(const Actor &a) const;
     /** A zapper's beam: the part of its area that kills. */
@@ -678,6 +726,22 @@ private:
     void openBox(Actor &box);
     bool bumpBox(int row, int by);
     void hitDevice(Actor &device, int damage);
+    // Scripted events: events.cpp.
+    void tickTrigger(Actor &a);
+    void tickSpawner(size_t index);
+    void tickFlood(Actor &a);
+    void tickCrusher(Actor &a, int index);
+    void tickScroll(Actor &a);
+    void startScroll(Actor &a);
+    void holdInView();
+    void workEvent(Actor &a);
+    void releaseEvent(Actor &a);
+    int crushStep(const Actor &a, int step) const;
+    void crushPlayers(const Actor &a, const Box &now, int step, int index);
+    void crushEnemies(const Actor &a, const Box &now, int step);
+    void squash(int which);
+    void crushed(Actor &e);
+    bool lavaIn(const Box &hurt) const;
     void addScore(int points, int x, int y);
     void popup(const std::string &words, int x, int y);
     void addPoints(int64_t points);
@@ -719,6 +783,9 @@ private:
     std::vector<int> _platforms;  // where in _actors the platforms are, for the floors they make
     std::vector<int8_t> _arrows;  // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
     std::vector<uint8_t> _blocks; // each tile's 1 while a box makes it solid; empty in a level without boxes
+    std::vector<int> _solids;     // where in _actors the crushers are, solid on every side
+    std::vector<int> _floods;     // and the Rising Liquids, for what's in them
+    std::vector<int> _scrolls;    // and the Auto-Scrolls, for who's kept in their view
     std::array<Player, 2> _players;
     std::array<Controls, 2> _was; // last tick's, for what's newly pressed
     int _count = 1;

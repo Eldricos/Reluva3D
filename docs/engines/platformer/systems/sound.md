@@ -32,6 +32,7 @@ them:
 | `hurt`, `health`, `weapon`, `boost`, `boost-end` | In a game with them ([objects.md](objects.md#health-weapons-and-boosts)): a hit that leaves health, health or a Health Up taken, a weapon taken or switched to, a boost taken, and its end |
 | `item`, `bomb`, `blast` | In a game with items ([objects.md](objects.md#items-to-carry)): an item picked up or chosen with Next Item, a bomb put down or thrown, and its blast; a bomb's fuse ticks with `tick`, as a timed switch's time does, and a blast breaking tiles and stunning enemies makes `break` and `stun` once each |
 | `box-hit`, `box-open`, `device-hit`, `device-down`, `letter`, `word` | In a game with them ([objects.md](objects.md#boxes-devices-and-letters)): an item box hit short of opening, and opened; a device hit, and destroyed; a bonus letter taken, and its word spelt in order. A box hit the wrong way makes `bump` |
+| `crush`, `rumble` | In a game with them ([objects.md](objects.md#scripted-events)): a crusher meeting the floor, and a screen shake beginning; a spawner's enemy comes in with `teleport` |
 | `menu-move`, `menu-pick` | The menus |
 
 What's in the file is read by what it holds, whatever its extension:

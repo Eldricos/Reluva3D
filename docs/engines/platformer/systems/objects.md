@@ -332,6 +332,113 @@ says so.
 In a game of two, the boxes, devices and words are the level's, so one
 player's head opens a box for both, and either takes a letter.
 
+### Scripted events
+
+A game whose game.ini's `objects` names them
+([game-ini.md](../formats/game-ini.md#game)) has six more kinds of
+thing, for a level to do something as it's played: a trigger area,
+which works its target as a player comes in, and five events a target
+can be, a spawner, a screen shake, a rising liquid, a crusher and an
+auto-scroll. As with [boxes](#boxes-devices-and-letters), each is off
+unless named: the editor doesn't offer it, a level of a game without it
+is played without it, and Check says so, so a game made before plays,
+saves and replays its demos as it did.
+
+Each event is worked as a [mechanism](#mechanisms)'s target is: a
+switch, a plate, a holder, a collection, a box, a device, a word, an
+enemy or boss beaten (a boss's target, worked as it's beaten, can
+shake the screen), a spawner's last enemy beaten, or a trigger area. A
+timed switch or a plate holds it while it's on, and lets it go after.
+
+| Type | Area | What | Properties |
+|---|---|---|---|
+| `trigger` | 2 x 3 | Trigger Area, unseen in play: a player coming into it works its target, the first time only, or each time one comes in again | `target`, `repeat` (Works: once or each time; once), `skill` |
+| `spawner` | | Spawner, unseen in play: while it's on, brings in enemies of its type on its tile, `every` ticks one after another, no more than `most` of them on their feet at once; once all `count` it has brought are beaten, it works its target, once | `id`, `on` (At First: off or on; off), `kind` (Type: `walker`, `hopper`, `flyer`, `charger`, `dropper`, `guard`, or one of game.ini's enemy types; walker), `dir` (Facing; left), `count` (How Many: 0 to 100, 0 no end; 5), `every` (Ticks Between: 10 to 6000; 90), `most` (Most at Once: 1 to 20; 3), `near` (Player Within: 0 to 100 tiles, across and up and down, 0 anywhere; 0), `target`, `skill` |
+| `shake` | | Screen Shake, unseen in play: worked, the view shakes for `ticks`, `strength` pixels each way, easing off over its last 10 ticks | `id`, `ticks` (1 to 600; 40), `strength` (1 to 8; 3) |
+| `flood` | 4 x 4 | Rising Liquid: water or lava filling its area up to a top that moves, at `speed` units a tick, between the area's bottom and its top, and stops at either; worked while still, it moves the other way from the end it's at; worked while moving, it turns back | `id`, `liquid` (water or lava; water), `start` (Starts: empty or full; empty), `on` (At First: off or on, moving from the start; off), `speed` (1 to 64; 4), `skill` |
+| `crusher` | 2 x 2 | Crusher: a solid block that waits, drops at its Drop Speed till it meets the floor or its Reach, waits, and rises at its Rise Speed back to where it was; over and over while it's on, or with `cycle=once`, once each time it's worked | `id`, `on` (At First; on), `cycle` (Drops: repeat or once; repeat), `down` (Drop Speed: 1 to 128 units a tick; 48), `up` (Rise Speed: 1 to 64; 8), `wait_top` (Ticks Up: 0 to 6000; 60), `wait_bottom` (Ticks Down: 0 to 6000; 30), `reach` (Reach: 0 to 100 tiles, 0 to the floor; 0), `skill` |
+| `scroll` | 40 x 13 | Auto-Scroll: worked, or on from the start, the view moves its way at its speed across its area, the players kept in it, till it reaches the area's end; then the view follows them again | `id`, `on` (At First; off), `dir` (Way: left, right, up or down; right), `speed` (1 to 64 units a tick; 8), `skill` |
+
+**A trigger area** counts a player coming in: in it this tick and not
+the last. Standing in it works nothing more; with `repeat=each time`,
+leaving and coming back works it again, and in a game of two either
+player coming in does, the second too while the first is in it. One
+the player starts in works as the level begins.
+
+**A spawner** brings its first enemy as soon as it's on, then one
+each `every` ticks, each made as one placed on its tile would be, at the
+difficulty's extra shots, facing its way; a game's enemy type without
+what it carries, as a boss's summons are. With `near` set, it waits
+while no player is that close. An enemy stunned or crushed counts as
+beaten, and one that falls out of the level too, so the next comes in
+its place. With `count` 0 it has no end and its target is never worked;
+Check says so, as it does of a spawner of guards, which are never
+beaten. What it brings has no target or collection of its own, and
+gives its points as any enemy does. Turned off, it stops bringing, and
+turned on again, it goes on from where it was.
+
+**A screen shake** moves only what's drawn: the world, its tiles, its
+things and the players are drawn a few pixels off in a round of six
+places, a step each 2 ticks, while the score box and the menus stay
+still. The play, the view's place and what's saved of it are as
+without it, so a level plays the same tick by tick whether it shakes
+or not, and a player who finds it hard to watch can turn it off with
+Options' Screen Shake ([front-end.md](front-end.md#options)). Several at
+once shake as hard as the strongest; worked again while shaking, it
+starts its ticks again.
+
+**A rising liquid** is drawn over what's in it: water a clear blue,
+lava an opaque red, each with a bright top waving a pixel up and down.
+Its tiles aren't changed: the water and lava are a top the play reads
+as it reads the tiles' kinds ([physics.md](physics.md#water)). Under a
+water's top, the player swims as in water tiles, and one who can't swim
+drowns once it reaches the middle of the body; an enemy that swims in
+water tiles (game.ini's `enemy_water`) swims in it too. Lava under its
+top hurts as a hazard tile does, with health a hit of `hazard_damage`
+and a moment out of reach, so a player in it is hurt again after; it
+doesn't harm enemies. A level saved part way keeps where its top is.
+
+**A crusher** is a wall on every side: the player and enemies walk
+into its sides, bump their heads on its bottom and stand on its top,
+which carries them down and up as a platform does; a shot stops at it
+and breaks nothing behind it. It drops through platforms and stops on
+tiles solid on top, a shut box too; meeting the floor, it sounds.
+Dropping, it pushes down what's under it, and crushes the player, or an
+enemy, with no room below; rising, it lifts what's on it, and crushes
+what it meets a ceiling with. A player crushed loses a life, with
+health too, since there's nowhere to be thrown back to; an enemy
+crushed is gone and counts as beaten, for its target and Collection.
+Switched off, it finishes its round and waits up; with `cycle=once`, it
+waits up till it's worked, a work while it's dropping or rising doing
+nothing.
+
+**An auto-scroll** begins with its view on the player the view
+follows, inside its area and the level, and moves it each tick till its
+leading edge is at the area's end, or the level's. Its view is the
+narrowest screen's, 320 x 200 pixels, wherever it's played, so that a
+wider screen plays the same and shows more at the sides; on its way the
+camera keeps it in the middle, easing there as it begins
+([physics.md](physics.md#the-view)). Going left or right, the trailing
+edge pushes the players on, and one pushed into a wall is crushed, as
+under a crusher; the leading edge stops one who runs ahead. Going up or
+down, a player whose body is wholly below the view is lost as one fallen
+out of the level, and going down, the top pushes them down, crushing one
+on a floor. Worked while it's going, it stops, and goes on when worked
+again; once at its end it's done for good. Back at a checkpoint, or
+tried from a place in the editor, one that's going begins again from
+where the player is put, so the view isn't left ahead of them; its area
+is best laid over where the players are when it begins.
+
+**God Mode and No-Clip** ([front-end.md](front-end.md#debug-keys)):
+with God Mode nothing crushes: a crusher stops at the player's head (or,
+rising, at their feet against the ceiling) till they move, an
+auto-scroll's edges don't hold them and the view goes on without them,
+and lava doesn't hurt. No-Clip flies through a crusher, and a crusher
+through them, and the view's edges don't hold them either.
+
+In a game of two, both players are kept in an auto-scroll's view, each
+crushed alone, and a spawner's `near` counts either.
+
 ### Enemies
 
 All but the shooter are fatal to touch while they aren't stunned, and
@@ -469,10 +576,11 @@ reaches its own.
 | `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only: the editor offers it only in a level, and Check names one set on a map) |
 | `counter` | | A collection, unseen in play: once the last of the items whose `set` is its `id` is taken (and the enemies, boxes and devices of it beaten, opened and destroyed, [above](#boxes-devices-and-letters)), it works its target, once, shows its message and sounds as a secret area found does ([below](#secrets-made-of-parts)) | `id`, `target`, `text` (Message: none unless set, up to 4096 characters), `count` (Shows Count: off or on; each item taken shows how many are, as "2/5", rising above its points), `secret` (A Secret: off or on; counted with the level's secret areas) |
 
-A switch's, plate's, holder's, collection's, enemy's, box's, device's or word's target can be a
+A switch's, plate's, holder's, collection's, enemy's, box's, device's, word's, spawner's or trigger area's target can be a
 bridge, a door, a platform (stopped and started), a zapper, a light or
-the level's darkness (each turned off and on, [below](#effects)), or a
-hidden exit (shown). A door or a holder takes one
+the level's darkness (each turned off and on, [below](#effects)), a
+hidden exit (shown), or, in a game that has them, a scripted event
+([above](#scripted-events)). A door or a holder takes one
 key gem, and each key gem is one.
 
 A switch a shot works stops the shot, as a wall does, so one can be put
@@ -785,6 +893,17 @@ around, and what would keep it from being finished. In a level:
   its word's end, which aren't in the level; an enemy, box or device
   whose Collection isn't one, and a guard or shooter in one, which is
   never beaten and so isn't counted;
+- scripted events ([above](#scripted-events)): one in a game whose
+  `objects` hasn't it, which isn't in the level; a trigger area with no
+  target; a spawner off that nothing works, one with no end (`count` 0)
+  or of guards that has a target, which is never worked, and one whose
+  type is neither the engine's enemy nor one of game.ini's (and the
+  nearest name); a screen shake nothing works; a rising liquid that
+  starts empty and still and that nothing works; a crusher that waits to
+  be worked and that nothing works, one with front tiles in its area, and
+  one with tiles right under it, which may leave it no room to drop; an
+  auto-scroll whose area is no longer than the view along its way, so
+  it goes nowhere, and one off that nothing works;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
   To when that's a map; else any map the level is played from: one with
   an entrance or a wanderer that plays it, or that plays a level whose
@@ -935,7 +1054,20 @@ items of `ItemKind::kLetter`, taken by `World::takeLetter`, and what's
 taken `World::lettersTaken`, which `drawWordStrip`
 (`src/engines/platformer/render/view.cpp`) shows. An enemy's
 Collection is its `Actor::text`, a box's and a device's too; `inSet`
-asks whether one still counts, and `countSet` counts it.
+asks whether one still counts, and `countSet` counts it. The scripted
+events are `ActorType::kTrigger` to `kScroll`, ticked and worked in
+`src/engines/platformer/game/events.cpp`: `World::workEvent` and
+`releaseEvent` are what `work` and `release` do to them; a crusher's
+sides are walls in `World::moveAcross` and `moveUp`, its top a floor as
+a platform's in `floorBetween`; a liquid's top is read by
+`World::liquidAt` and `lavaIn`; an auto-scroll's view is
+`World::scrollView`, which `Camera::follow` keeps to and `holdInView`
+keeps the players in; a shake's strength is `World::shake`, drawn by
+`shakeOffset` (`view.cpp`).
+Each keeps what changes in play in the actor's own fields, as the
+other objects do, so a level saved part way has it with nothing new in
+the state ([sav.md](../formats/sav.md#level-state)), and a game without
+them saves as it did.
 
 ## Sources and checks
 
@@ -1046,6 +1178,29 @@ asks whether one still counts, and `countSet` counts it.
   Collections counting enemies, boxes and devices let one object stand
   for "beat them all", rather than a property of each; an enemy's
   Collection is any game's, as an enemy's target is.
+  The scripted events (trigger areas, enemies brought in waves, the
+  screen shaking, water or lava rising, crushing blocks and a view that
+  moves on its own) are the genre's too; none is any game's, and the
+  names, numbers and rules were decided for this engine. Each is worked
+  as a switch's target is, so the mechanisms a level has already can set
+  them off, and the trigger area adds the one way that was missing, a
+  place reached. A rising liquid is a top the play reads, not tiles
+  rewritten, so that it moves a unit at a time, is drawn smoothly, keeps
+  the level's tiles as they were for a saved level's state, and can go
+  back down; a crusher is a solid of its own rather than a platform, as
+  it must stop the player from every side, and drops onto tiles alone,
+  so that what's under it is found the same way the player's floor is.
+  Being crushed takes a life whatever health is left: a knock-back
+  needs somewhere to go. An auto-scroll's view is the narrowest
+  screen's, as two players' distances are, so that its play doesn't
+  depend on the screen's shape; its edges kill only by crushing, as in
+  the genre, and its start follows the player, so a checkpoint inside it
+  works. A shake is the picture's alone, never the camera's place or the
+  play, so it can be turned off as a comfort setting and demos stay the
+  same; it eases off rather than stopping dead.
+  God Mode lets a maker watch an event through: what would crush them
+  stops or passes instead, rather than putting them back, so the event
+  can be seen to its end.
 - **How it was checked:** `platformer.unit.objectives` checks game.ini's
   `objects` read and written; a box a wall, opened by the head, a shot,
   the pogo stick and a bomb's blast, knocking at another way, of three
@@ -1066,6 +1221,25 @@ asks whether one still counts, and `countSet` counts it.
   problems, an empty box that breaks not one of them, a box at the
   player's start and one over a solid tile; and the editor's
   Objects page and a box's pickup changed.
+  `platformer.unit.events` checks the events' names in game.ini; a
+  trigger once and each time, with two players and left out at a
+  difficulty; a spawner's ticks between, most at once, enemies shot
+  down and its target, off till worked, waiting for a player near, a
+  game's type and an unknown one; a shake's strength tick by tick and
+  the play the same with it; water rising tick by tick and stopping,
+  swum, drowned in, and in God Mode not; lava worked up, lowered and
+  hurting with and without health; a crusher's round tick by tick, its
+  side a wall, the player crushed, God Mode stopping it and No-Clip
+  through it, a rider carried and enemies crushed and beaten, and one
+  dropping once each time; an auto-scroll pushing the player on, its
+  view and the camera's on a narrow and a wide screen, its end, a player
+  crushed against a wall, God Mode left behind, two players, its leading
+  edge, a checkpoint and a trigger beginning it; a plate holding a liquid
+  and letting it go back; each saved part way and played on the same;
+  the art; a game without them as one without; Check's problems; and the
+  editor's Objects page. The engine test's `screen shake` checks Options'
+  item, only in a game with shakes, kept in settings.ini, and the picture
+  moved and the play not.
   `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with
