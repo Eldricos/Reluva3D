@@ -162,6 +162,22 @@ void testInput(const stdfs::path &folder) {
     CHECK(player.cursorVisible() && player.cursor().empty());
 }
 
+// A button's events bring where the mouse is with them, but aren't moves.
+void testStill(const stdfs::path &folder) {
+    Game game(folder);
+    Player player;
+    player.at(100, {.type = EventType::kMouseMove, .mouseX = 30, .mouseY = 40});
+    player.click(300, 30, 40);
+    player.at(400, {.type = EventType::kMouseMove, .mouseX = 30, .mouseY = 40});
+    player.press(500, 'x');
+    CHECK(!x86::runWin16Program(player, game.options));
+    std::vector<uint16_t> messages;
+    for (const LoggedMessage &m : game.log(true))
+        if (m.message == kMouseMove || m.message == kLeftDown || m.message == kLeftDown + 1)
+            messages.push_back(m.message);
+    CHECK(messages == std::vector<uint16_t>({kMouseMove, kLeftDown, kLeftDown + 1}));
+}
+
 void testControls(const stdfs::path &folder) {
     Game game(folder);
     game.options.controls = {{"game", "write", "Write", {"key:B"}, 'b'}, {"game", "press", "Press", {}, 0, 0, 0}};
@@ -309,6 +325,7 @@ void testNoProgram(const stdfs::path &folder) {
 } // namespace
 
 static const test::Suite kSuite("common.unit.win16_host", {{"input", testInput},
+                                                           {"a still mouse", testStill},
                                                            {"controls", testControls},
                                                            {"pointer", testPointer},
                                                            {"help", testHelp},

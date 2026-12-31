@@ -136,9 +136,14 @@ private:
         case EventType::kMouseUp:
             // A button is pressed where the program put the pointer, until the mouse moves.
             if (event.type == EventType::kMouseMove || !_drawnPointer) {
-                _pointer = Point(std::clamp(event.mouseX, 0, _options.width - 1),
-                                 std::clamp(event.mouseY, 0, _options.height - 1));
-                _user.mouseMove(_pointer);
+                const Point to(std::clamp(event.mouseX, 0, _options.width - 1),
+                               std::clamp(event.mouseY, 0, _options.height - 1));
+                // Not where it is already: SimFarm draws a new field only in
+                // part if a move comes between a button's press and release.
+                if (to != _pointer) {
+                    _pointer = to;
+                    _user.mouseMove(to);
+                }
             }
             if (event.type == EventType::kMouseMove) {
                 if (_drawnPointer) {

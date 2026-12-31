@@ -40,6 +40,8 @@ options, and its table of controls.
   can't move that one, so where the program puts the pointer itself
   (`SetCursorPos`), the system's is hidden and the program's drawn in the
   picture until the mouse is next moved; buttons are pressed there.
+  A button's event isn't a move as well: the program is told of a move only
+  when the mouse is somewhere else, as Windows does *(inferred)*.
 - **Help** (`x86::Win16Help`, `src/emulation/x86/win16_help.h`): what a
   program asks of `WinHelp`, by contents or a topic's number, is shown over
   the picture in the viewer the other engines use
