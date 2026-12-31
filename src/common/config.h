@@ -36,6 +36,12 @@ public:
      */
     Error load(const std::filesystem::path &path);
     /**
+     * Reads settings from `bytes` as load() reads a file's: for settings
+     * that aren't a file of their own (one inside an archive). There's no
+     * file for save() to write back to.
+     */
+    Error loadText(const std::string &bytes);
+    /**
      * Writes the settings back to the file load() read, sections and keys
      * sorted. Comments and lines that weren't settings aren't kept.
      */
@@ -130,6 +136,9 @@ private:
     mutable bool _fileExists = false;
     mutable std::string _fileBytes;
     std::map<std::string, std::map<std::string, std::string>> _sections;
+
+    /** The sections of `bytes`, as an ini file's lines give them; false if they can't be read. */
+    static bool parseSections(const std::string &bytes, decltype(_sections) &sections);
 };
 
 } // namespace reluva

@@ -51,24 +51,8 @@ bool Config::fileUnchanged() const {
     return !_path.empty() && readConfigBytes(_path, exists, bytes) && exists == _fileExists && bytes == _fileBytes;
 }
 
-Error Config::load(const std::filesystem::path &path) {
-    bool exists = false;
-    std::string bytes;
-    if (!readConfigBytes(path, exists, bytes))
-        return Error::fail("Cannot read configuration: " + path.string());
-    if (!exists) {
-        _path = path;
-        _fileExists = false;
-        _fileBytes.clear();
-        _sections.clear();
-        _bindingSyncOutcomes.clear();
-        bindingConflictReviews.clear();
-        _bindingAuthorities.clear();
-        return Error::success();
-    }
+bool Config::parseSections(const std::string &bytes, decltype(_sections) &sections) {
     std::istringstream in(bytes);
-    decltype(_sections) sections;
-
     std::string line;
     std::string section;
     while (std::getline(in, line)) {
@@ -85,7 +69,40 @@ Error Config::load(const std::filesystem::path &path) {
             continue;
         sections[section][trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
     }
-    if (in.bad())
+    return !in.bad();
+}
+
+Error Config::loadText(const std::string &bytes) {
+    decltype(_sections) sections;
+    if (!parseSections(bytes, sections))
+        return Error::fail("Error reading settings");
+    _path.clear();
+    _fileExists = false;
+    _fileBytes.clear();
+    _sections = std::move(sections);
+    _bindingSyncOutcomes.clear();
+    bindingConflictReviews.clear();
+    _bindingAuthorities.clear();
+    return Error::success();
+}
+
+Error Config::load(const std::filesystem::path &path) {
+    bool exists = false;
+    std::string bytes;
+    if (!readConfigBytes(path, exists, bytes))
+        return Error::fail("Cannot read configuration: " + path.string());
+    if (!exists) {
+        _path = path;
+        _fileExists = false;
+        _fileBytes.clear();
+        _sections.clear();
+        _bindingSyncOutcomes.clear();
+        bindingConflictReviews.clear();
+        _bindingAuthorities.clear();
+        return Error::success();
+    }
+    decltype(_sections) sections;
+    if (!parseSections(bytes, sections))
         return Error::fail("Error reading " + path.string());
     if (_path != path) {
         _bindingSyncOutcomes.clear();
