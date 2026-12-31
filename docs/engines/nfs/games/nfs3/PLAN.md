@@ -1199,10 +1199,10 @@ Started. Done so far:
   - **The stand-in.** It does DirectInput's side: `IDirectInputEffect`
     objects for the constant, ramp, periodic and condition effects. Each
     reads `DIEFFECT` and its type-specific parameters
-    (`host/force_effects.h`: duration, gain, start delay, axes, direction
-    in cartesian, polar or spherical form, envelope). `EnumEffects`,
-    `GetEffectInfo`, `GetForceFeedbackState`, the device commands and
-    `DIPROP_AUTOCENTER` are done too.
+    (`src/emulation/x86/directx/force_effects.h`: duration, gain, start
+    delay, axes, direction in cartesian, polar or spherical form,
+    envelope). `EnumEffects`, `GetEffectInfo`, `GetForceFeedbackState`,
+    the device commands and `DIPROP_AUTOCENTER` are done too.
   - **What reaches the controller.** At any moment, what the playing
     effects add up to along X (`sumForces`) is one `GamepadForce`: a
     push, a spring, a damper and a vibration, in DirectInput's units and

@@ -12,8 +12,8 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
 #include "engines/nfs/folders.h"
-#include "engines/nfs/host/force_effects.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/directx/force_effects.h"
 #include "engines/nfs/nfs3/host/thrash_native.h"
 
 #include <cstdint>
@@ -494,7 +494,7 @@ private:
     // (DIPROP_FFGAIN), auto-centring (DIPROP_AUTOCENTER), and whether
     // SendForceFeedbackCommand has paused them or turned the motors off.
     std::mutex _forceMutex;
-    std::map<uint32_t, DiEffect> _effects;
+    std::map<uint32_t, x86::DiEffect> _effects;
     uint32_t _forceGain = 10000;
     bool _autoCentre = true;
     bool _forcePaused = false;

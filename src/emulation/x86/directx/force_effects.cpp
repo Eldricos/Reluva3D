@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/nfs/host/force_effects.h"
+#include "emulation/x86/directx/force_effects.h"
 
 #include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace reluva::nfs {
+namespace reluva::x86 {
 
 namespace {
 
@@ -221,4 +221,4 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
     return f;
 }
 
-} // namespace reluva::nfs
+} // namespace reluva::x86

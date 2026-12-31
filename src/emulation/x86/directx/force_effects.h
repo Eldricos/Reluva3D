@@ -9,10 +9,10 @@
 #include <functional>
 #include <vector>
 
-namespace reluva::nfs {
+namespace reluva::x86 {
 
 /**
- * A DirectInput force feedback effect (IDirectInputEffect) as the game
+ * A DirectInput force feedback effect (IDirectInputEffect) as a program
  * sets it: DIEFFECT and its type-specific parameters, and whether it's
  * playing. Times are in microseconds, as DirectInput has them; levels in
  * its units, 10000 the most (DI_FFNOMINALMAX).
@@ -96,4 +96,4 @@ struct DiEffect {
  */
 GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t deviceGain, uint64_t nowMs);
 
-} // namespace reluva::nfs
+} // namespace reluva::x86

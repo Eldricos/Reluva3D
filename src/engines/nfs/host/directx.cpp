@@ -9,7 +9,8 @@
 //   renderer DLL locks and draws into; a flip of the primary surface shows
 //   a frame (onFrame).
 // - DirectInput: the keyboard, the mouse and up to two joysticks, the first
-//   with force feedback effects (force_effects.h) when it can give them.
+//   with force feedback effects (emulation/x86/directx/force_effects.h) when
+//   it can give them.
 //
 // DirectSound is the shared one (emulation/x86/directx/dsound.h), set up
 // here for the sound DLL.
@@ -27,6 +28,7 @@ namespace reluva::nfs {
 namespace {
 
 using x86::Cpu;
+using x86::DiEffect;
 
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kNoInterface = 0x80004002u;
@@ -1070,7 +1072,7 @@ GamepadForce GameHost::gamepadForce() {
         std::vector<const DiEffect *> playing;
         for (const auto &[object, e] : _effects)
             playing.push_back(&e);
-        f = sumForces(playing, _forceGain, _process->now());
+        f = x86::sumForces(playing, _forceGain, _process->now());
     }
     f.autoCentre = _autoCentre;
     return f;
