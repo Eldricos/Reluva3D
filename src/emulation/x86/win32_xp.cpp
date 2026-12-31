@@ -22,6 +22,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -983,6 +984,17 @@ void Win32Process::addXpLibraryCalls() {
     addMissing(o, "OleInitialize", 1, no); // S_OK
     addMissing(o, "OleUninitialize", 0, no);
     addMissing(o, "CoFreeUnusedLibraries", 0, no);
+    // A random one (version 4), the same ones in each run with a fixed date.
+    const auto draws = std::make_shared<std::mt19937>(fixedDate ? uint32_t(fixedDate) : std::random_device()());
+    addMissing(o, "CoCreateGuid", 1, [draws](Cpu &c) {
+        if (!c.valid(c.arg(0), 16))
+            return kInvalidArgument;
+        for (uint32_t i = 0; i < 4; ++i)
+            c.write32(c.arg(0) + 4 * i, uint32_t((*draws)()));
+        c.write8(c.arg(0) + 7, uint8_t((c.read8(c.arg(0) + 7) & 0xf) | 0x40));
+        c.write8(c.arg(0) + 8, uint8_t((c.read8(c.arg(0) + 8) & 0x3f) | 0x80));
+        return 0u;
+    });
     // StringFromGUID2(guid, out, room): the characters written, the NUL's
     // among them.
     addMissing(o, "StringFromGUID2", 3, [](Cpu &c) {

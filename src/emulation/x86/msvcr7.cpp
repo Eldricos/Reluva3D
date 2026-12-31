@@ -629,7 +629,7 @@ void Crt7::addMaths() {
 
 namespace {
 
-void addVersion7(Win32Process &process, const char *dll) {
+std::shared_ptr<Crt7> addVersion7(Win32Process &process, const char *dll) {
     // Its functions keep it, and go with the process.
     const auto crt = std::make_shared<Crt7>(addCrt(process, dll));
     const std::shared_ptr<CrtState> &state = crt->s;
@@ -644,9 +644,14 @@ void addVersion7(Win32Process &process, const char *dll) {
     crt->addFiles();
     crt->addTime();
     process.provideCdecl(dll, "_set_sbh_threshold", [crt](Cpu &) { return 0u; });
+    return crt;
 }
 
 } // namespace
+
+void addMsvcrtXp(Win32Process &process) {
+    addVersion7(process, "MSVCRT.dll")->addFileTable();
+}
 
 void addMsvcr70(Win32Process &process) {
     addVersion7(process, "MSVCR70.dll");

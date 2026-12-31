@@ -3,7 +3,8 @@
 
 #pragma once
 
-// MSVCR70.dll's and MSVCR71.dll's parts beyond MSVCRT.dll's
+// MSVCR70.dll's and MSVCR71.dll's parts beyond MSVCRT.dll's of Visual C++
+// 6's time, which Windows XP's MSVCRT.dll has too
 // (msvcr7.cpp, msvcr7_text.cpp, msvcr7_files.cpp).
 
 #include "emulation/x86/crt.h"
@@ -44,6 +45,8 @@ struct Crt7 {
         bool appends = false;
     };
     std::map<uint32_t, Descriptor> descriptors;
+    /** addFileTable's, each file's entry in turn; 0 without it. */
+    uint32_t fileTable = 0;
 
     using Function = std::function<uint32_t(Cpu &)>;
     void provideCdecl(const char *name, Function fn) { p.provideCdecl(s->dll, name, std::move(fn)); }
@@ -74,6 +77,15 @@ struct Crt7 {
     void addFiles();
     void addTime();
     ///@}
+
+    /**
+     * MSVCRT.dll 7.0's `__pioinfo` and `__badioinfo`, after addFiles(). Of
+     * a file's entry only whether it's text is kept, all that msvcirt.dll
+     * reads of it.
+     */
+    void addFileTable();
+    /** Writes what's in the table for a file by its number, once that changes. */
+    void updateFileTable(uint32_t number);
 };
 
 /** Where a cdecl function's arguments after the first `fixed` are. */

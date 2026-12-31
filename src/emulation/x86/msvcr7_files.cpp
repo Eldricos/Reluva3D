@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// MSVCR70.dll's and MSVCR71.dll's files, by FILE and by number, folders,
-// the environment, and time with its 64-bit forms.
+// MSVCR70.dll's and MSVCR71.dll's files (and Windows XP's MSVCRT.dll's), by
+// FILE and by number, folders, the environment, and time with its 64-bit
+// forms.
 
 #include "emulation/x86/crt7.h"
 #include "emulation/x86/msvcrt.h"
@@ -29,6 +30,15 @@ constexpr uint32_t kCreate = 0x100;
 constexpr uint32_t kTruncate = 0x200;
 constexpr uint32_t kExclusive = 0x400;
 constexpr uint32_t kBinary = 0x8000;
+
+// The table of open files, as msvcirt.dll 7.0.2600.0 reads it (0x402949,
+// 0x405d29): pointers to runs of 32 entries, each of 36 bytes with its
+// flags in the fifth.
+constexpr uint32_t kTableRuns = 64;
+constexpr uint32_t kTableRun = 32;
+constexpr uint32_t kTableEntry = 36;
+constexpr uint32_t kTableFlags = 4;
+constexpr uint8_t kTableText = 0x80;
 
 int64_t timeAt(const Cpu &c, uint32_t at, bool wide) {
     const uint32_t low = c.read32(at);
@@ -67,6 +77,25 @@ std::string timeText(std::string format, const std::tm &tm) {
 }
 
 } // namespace
+
+void Crt7::addFileTable() {
+    fileTable = s->alloc(kTableRuns * kTableRun * kTableEntry);
+    const uint32_t runs = s->alloc(4 * kTableRuns);
+    for (uint32_t i = 0; i < kTableRuns; ++i)
+        c.write32(runs + 4 * i, fileTable + i * kTableRun * kTableEntry);
+    data("__pioinfo", runs);
+    data("__badioinfo", s->alloc(kTableEntry)); // for a file of no number
+    for (const auto &[number, d] : descriptors)
+        updateFileTable(number);
+}
+
+void Crt7::updateFileTable(uint32_t number) {
+    if (!fileTable || number >= kTableRuns * kTableRun)
+        return;
+    const auto found = descriptors.find(number);
+    const bool isText = found != descriptors.end() && found->second.isText;
+    c.write8(fileTable + number * kTableEntry + kTableFlags, isText ? kTableText : 0);
+}
 
 void Crt7::addFiles() {
     // FILEs.
@@ -218,6 +247,7 @@ void Crt7::addFiles() {
         while (descriptors.count(at))
             ++at;
         descriptors[at] = d;
+        updateFileTable(at);
         return at;
     };
     const auto hostOf = [this](uint32_t at) -> std::FILE * {
@@ -260,6 +290,7 @@ void Crt7::addFiles() {
         }
         p.closeFile(found->second.handle);
         descriptors.erase(found);
+        updateFileTable(cpu.arg(0));
         return 0u;
     });
     provideCdecl("_read", [this, hostOf](Cpu &cpu) { // (number, buffer, count)
@@ -339,6 +370,7 @@ void Crt7::addFiles() {
         if (found == descriptors.end())
             return kCrtEof;
         const bool before = std::exchange(found->second.isText, !(cpu.arg(1) & kBinary));
+        updateFileTable(cpu.arg(0));
         for (const auto &[file, handle] : s->handles)
             if (handle == found->second.handle) {
                 if (found->second.isText)
@@ -373,7 +405,9 @@ void Crt7::addFiles() {
         const auto handle = s->handles.find(cpu.arg(0));
         for (auto it = descriptors.begin(); handle != s->handles.end() && it != descriptors.end(); ++it)
             if (it->second.handle == handle->second) {
+                const uint32_t number = it->first;
                 descriptors.erase(it);
+                updateFileTable(number);
                 break;
             }
         return s->close(cpu.arg(0));

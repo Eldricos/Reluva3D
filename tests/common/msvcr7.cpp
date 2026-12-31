@@ -26,24 +26,28 @@ using namespace reluva;
 namespace {
 
 constexpr uint32_t kNone = 0xffffffffu;
+constexpr const char *kFirst = "MSVCR70.dll";
+constexpr const char *kXp = "MSVCRT.dll"; // as Windows XP has it
 
 struct Harness {
     x86::Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
-    const char *dll;
+    std::string dll;
     std::string output;
 
-    explicit Harness(bool first = false) : dll(first ? "MSVCR70.dll" : "MSVCR71.dll") {
+    explicit Harness(const char *runtime = "MSVCR71.dll") : dll(runtime) {
         process.setProgram("game.exe", "C:\\Game\\");
         process.output = [this](const std::string &text) { output += text; };
-        if (first)
+        if (dll == kXp)
+            x86::addMsvcrtXp(process);
+        else if (dll == kFirst)
             x86::addMsvcr70(process);
         else
             x86::addMsvcr71(process);
     }
     uint32_t function(const char *name) const {
-        CHECK(process.provides(dll, name));
-        return process.provided(dll, name);
+        CHECK(process.provides(dll.c_str(), name));
+        return process.provided(dll.c_str(), name);
     }
     uint32_t call(const char *name, const std::vector<uint32_t> &args) {
         uint32_t r = 0;
@@ -111,13 +115,13 @@ uint32_t high(double v) {
 
 // Everything of MSVCRT's under each name, and nothing under another's.
 void testAdding() {
-    for (const bool first : {true, false}) {
-        Harness h(first);
+    for (const std::string dll : {kFirst, "MSVCR71.dll", kXp}) {
+        Harness h(dll.c_str());
         CHECK(h.call("strlen", {h.text("four")}) == 4);
         h.call("srand", {1});
         CHECK(h.call("rand", {}) == 41);
-        CHECK(!h.process.provides("MSVCRT.dll", "strlen"));
-        CHECK(!h.process.provides(first ? "MSVCR71.dll" : "MSVCR70.dll", "strlen"));
+        for (const std::string other : {kFirst, "MSVCR71.dll", kXp})
+            CHECK(h.process.provides(other.c_str(), "strlen") == (other == dll));
     }
     // A runtime of its own for each DLL.
     Harness h;
@@ -300,7 +304,7 @@ void testText() {
     CHECK(h.call("_memicmp", {h.text("ABCx"), h.text("abcY"), 3}) == 0);
     CHECK(cpu.string(h.call("strerror", {2})) == "No such file or directory");
     // The macros' table: 'A' is upper case and a hexadecimal digit, EOF nothing.
-    const uint32_t classes = cpu.read32(h.process.provided(h.dll, "_pctype"));
+    const uint32_t classes = cpu.read32(h.process.provided(h.dll.c_str(), "_pctype"));
     CHECK(cpu.read16(classes + 2 * 'A') == 0x81 && cpu.read16(classes - 2) == 0);
 }
 
@@ -357,6 +361,33 @@ void testFiles(const std::filesystem::path &folder) {
     CHECK(cpu.string(h.call("getenv", {h.text("PATH TO")})) == "nowhere");
     h.call("_putenv", {h.text("Path to=")});
     CHECK(h.call("getenv", {h.text("Path to")}) == 0);
+}
+
+// The table of open files in Windows XP's MSVCRT.dll, by which msvcirt.dll
+// tells text from binary: an entry for each number, by runs of 32.
+void testFileTable(const std::filesystem::path &folder) {
+    CHECK(!Harness().process.provides("MSVCR71.dll", "__pioinfo"));
+    Harness h(kXp);
+    h.useFolder(folder);
+    x86::Cpu &cpu = h.cpu;
+    const uint32_t runs = h.process.provided(kXp, "__pioinfo");
+    const auto isText = [&](uint32_t number) {
+        return (cpu.read8(cpu.read32(runs + 4 * (number / 32)) + 36 * (number % 32) + 4) & 0x80) != 0;
+    };
+    CHECK(isText(1) && !isText(3) && !isText(40));
+    const uint32_t none = h.process.provided(kXp, "__badioinfo");
+    CHECK(none && cpu.read8(none + 4) == 0);
+    std::vector<uint32_t> files;
+    while (files.size() < 40)
+        files.push_back(h.call("_open", {h.text("t"), 0x4000 | 0x100 | 2, 0x180}));
+    CHECK(files.front() == 3 && files.back() == 42 && isText(3) && isText(42) && !isText(43));
+    CHECK(h.call("_setmode", {42, 0x8000}) == 0x4000 && !isText(42) && isText(41));
+    CHECK(h.call("_setmode", {42, 0x4000}) == 0x8000 && isText(42));
+    CHECK(h.call("_close", {42}) == 0 && !isText(42));
+    CHECK(h.call("_open", {h.text("t"), 0x8000 | 2}) == 42 && !isText(42));
+    const uint32_t file = h.call("fopen", {h.text("t"), h.text("rt")});
+    CHECK(h.call("_fileno", {file}) == 43 && isText(43));
+    CHECK(h.call("fclose", {file}) == 0 && !isText(43));
 }
 
 // Dated by the process where it has a date of its own, in UTC wherever it's run.
@@ -426,6 +457,7 @@ const test::Suite kSuite("common.unit.msvcr7",
                              {"types", [](const std::filesystem::path &) { testTypes(); }},
                              {"text", [](const std::filesystem::path &) { testText(); }},
                              {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "msvcr7"); }},
+                             {"file table", [](const std::filesystem::path &tmp) { testFileTable(tmp / "table"); }},
                              {"numbers", [](const std::filesystem::path &) { testNumbersAndTime(); }},
                              {"fixed date", [](const std::filesystem::path &) { testFixedDate(); }},
                          });

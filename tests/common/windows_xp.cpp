@@ -507,6 +507,28 @@ void testPaths() {
 }
 
 // The waits and names that need host threads.
+void testGuids() {
+    // Random, and marked so: version 4 of the usual variant.
+    const auto made = [](uint32_t date) {
+        Harness h;
+        h.process.fixedDate = date;
+        h.process.provideXpCalls();
+        const uint32_t guid = h.block(16);
+        std::vector<uint64_t> halves;
+        for (int i = 0; i < 2; ++i) {
+            CHECK(h.call("ole32.dll", "CoCreateGuid", {guid}) == 0);
+            CHECK(h.cpu.read8(guid + 7) >> 4 == 4 && h.cpu.read8(guid + 8) >> 6 == 2);
+            halves.push_back(h.read64(guid));
+        }
+        CHECK(h.call("ole32.dll", "CoCreateGuid", {0}) == 0x80070057u);
+        CHECK(halves[0] != halves[1]);
+        return halves;
+    };
+    CHECK(made(0) != made(0));
+    const uint32_t date = uint32_t(x86::Win32Process::kTestDate);
+    CHECK(made(date) == made(date)); // a run with a fixed date repeats
+}
+
 void testThreads() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -533,6 +555,7 @@ const test::Suite
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},
+               {"guids", [](const std::filesystem::path &) { testGuids(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
            });
 

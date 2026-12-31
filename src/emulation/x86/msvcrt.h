@@ -23,6 +23,14 @@ namespace reluva::x86 {
 void addMsvcrt(Win32Process &process);
 
 /**
+ * Stands in for MSVCRT.dll as Windows XP has it, version 7.0: addMsvcrt's
+ * and what programs find in it besides, which is addMsvcr70's below; and
+ * the table of open files that msvcirt.dll of the same version reads for
+ * itself. Not with addMsvcrt; after the process's drives and threads.
+ */
+void addMsvcrtXp(Win32Process &process);
+
+/**
  * Stand in for MSVCR70.dll and MSVCR71.dll, the C runtimes of Visual C++
  * .NET 2002 and 2003, which their programs came with: all of MSVCRT.dll's
  * above, and what these programs call besides (start-up, type information,

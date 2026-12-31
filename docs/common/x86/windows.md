@@ -66,7 +66,8 @@ C++ library have pages of their own ([directx.md](directx.md),
 
   Exceptions, and `longjmp`, are in [exceptions.md](exceptions.md).
 - **`msvcr7*.cpp`: MSVCR70.dll and MSVCR71.dll**
-  ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)).
+  ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)), and MSVCRT.dll
+  as Windows XP has it.
 - **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
@@ -514,8 +515,9 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   Text is kept as code page 1252 whichever form wrote it. The engine
   isn't told of a deletion.
 - **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
-  memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
-  there's no input method.
+  memory (`CoTaskMemAlloc`), GUIDs as text and new ones (`CoCreateGuid`,
+  random ones, version 4; the same in each run if the date is fixed), and
+  IMM32 answering that there's no input method.
 
 Not there yet: raw input, the clipboard, waitable timers and timer
 queues, completion ports, the lists of processes, files' version
@@ -529,6 +531,16 @@ from `MSVCR70.dll` or `MSVCR71.dll`, which came with each program.
 `addMsvcr70` and `addMsvcr71` (`msvcrt.h`) stand in for them; an engine
 asks for the one its program imports, after `addDrive`, `useHostThreads`
 and `provideXpCalls`. No engine asks for either yet.
+
+`addMsvcrtXp` gives the same functions under MSVCRT.dll's name, for a
+program that expects Windows XP's, which is version 7.0; not with
+`addMsvcrt`. It has one thing besides: `__pioinfo`, the runtime's table
+of open files, as a library of that runtime may read it for itself. The
+game Mysterious Journey II comes with one that does, `msvcirt.dll`
+7.0.2600.0. The table is of pointers to runs of 32 entries of 36 bytes,
+their fifth byte the flags (its code at 0x402949 and 0x405d29);
+of those only 0x80, for a file read and written as text, is kept.
+`__badioinfo` is the entry of a file with no number.
 
 Both have all of MSVCRT's stand-in, under their own names and with state
 of their own (`rand`'s seed, `errno`, the open files), and the same
@@ -643,15 +655,16 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  modes and monitor; the keyboard; paths; and GUIDs. Mysterious Journey II
+  runs on it.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
-  C++ .NET's runtimes: each under its own name and with its own state;
+  C++ .NET's runtimes and Windows XP's MSVCRT.dll: each under its own name
+  and with its own state; the last's table of open files;
   arguments; `longjmp`, in machine code; casts to
   public, private and virtual bases; text; files by number and by `FILE`;
   numbers and time. A small program compiled by clang for Windows, with
-  the same kinds of casts, files and jumps, was also run on each; no game
-  has.
+  the same kinds of casts, files and jumps, was also run on the first
+  two; no game has. Mysterious Journey II runs on the last.
 
 ## Used by
 
