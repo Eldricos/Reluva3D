@@ -2400,9 +2400,15 @@ bool Editor::duplicateLevel(const std::string &from, const std::string &typed) {
 }
 
 bool Editor::deleteLevel(const std::string &file) {
-    if (sameLevelFile(file, firstLevel())) {
-        message(_episode >= 0 ? "The first level can't be deleted: game.ini starts the episode in it"
-                              : "The first level can't be deleted: game.ini starts the game in it");
+    // Any episode's first level, not only this one's: two episodes can share a folder.
+    if (const std::vector<int> started = startedIn(_project, file, levelsFolderName()); !started.empty()) {
+        if (_episode < 0)
+            message("The first level can't be deleted: game.ini starts the game in it");
+        else if (std::find(started.begin(), started.end(), _episode) != started.end())
+            message("The first level can't be deleted: game.ini starts the episode in it");
+        else
+            message(file + " can't be deleted: it's the first level of the episode " +
+                    _project.episodes[size_t(started.front())].shownName() + ", whose levels are in this folder too");
         return false;
     }
     std::error_code ec;
@@ -2473,7 +2479,7 @@ void Editor::askDuplicate(const std::string &file) {
 }
 
 void Editor::askDelete(const std::string &file) {
-    if (sameLevelFile(file, firstLevel())) {
+    if (!startedIn(_project, file, levelsFolderName()).empty()) {
         deleteLevel(file);
         return;
     }
@@ -2575,10 +2581,29 @@ bool Editor::newEpisode(const std::string &id) {
         message(text::format("A game has %d episodes at most", kMaxEpisodes));
         return false;
     }
+    // Its folder named by its id, unless that's another episode's in any case, which the game, finding folders
+    // whatever their case, would share: then by its id and a number, a folder not there yet.
+    const auto whose = [&](const std::string &folder) -> const Episode * {
+        for (size_t i = 0; i < project.episodes.size(); ++i)
+            if (sameLevelFile(levelsFolder(project, int(i)), std::string(kLevelsFolder) + "/" + folder))
+                return &project.episodes[i];
+        return nullptr;
+    };
+    const auto there = [&](const std::string &folder) {
+        return fs::findDirectory(_dir, std::string(kLevelsFolder) + "/" + folder).has_value();
+    };
+    constexpr size_t kLongest = 32; // an id's, and so a folder's (enemyTypeName)
+    const Episode *sharing = whose(id);
+    std::string folder = id;
+    for (int n = 2; sharing && (whose(folder) || there(folder)); ++n) {
+        const std::string number = "-" + std::to_string(n);
+        folder = id.substr(0, kLongest - number.size()) + number;
+    }
+    const bool found = !sharing && there(folder);
     Episode e;
     e.id = id;
     e.title = "Episode " + std::to_string(project.episodes.size() + 1);
-    e.levels = id;
+    e.levels = folder;
     e.start = "level1.lvl";
     project.episodes.push_back(e);
     if (const Error err = writeGameIni(_dir, project)) {
@@ -2589,7 +2614,12 @@ bool Editor::newEpisode(const std::string &id) {
     _history.reset(_level, _art.tiles(), _project);
     if (!openEpisode(int(_project.episodes.size()) - 1))
         return false;
-    message("Made the episode " + id + ", its levels in " + levelsFolderName() + "/; game.ini saved");
+    std::string where = "its levels in " + levelsFolderName() + "/";
+    if (sharing)
+        where += ", as " + std::string(kLevelsFolder) + "/" + id + "/ is the episode " + sharing->shownName() + "'s";
+    else if (found)
+        where = "its levels those already in " + levelsFolderName() + "/";
+    message("Made the episode " + id + ", " + where + "; game.ini saved");
     return true;
 }
 

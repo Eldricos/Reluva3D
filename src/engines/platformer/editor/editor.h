@@ -315,7 +315,8 @@ public:
     /**
      * Adds an episode to game.ini, and saves it: the id, the title
      * "Episode <n>", its own folder in levels/ named by the id with a new
-     * level in it, its first. A game without episodes gets two, its own
+     * level in it, its first; by the id and a number, where another
+     * episode's folder has the id's name in any case. A game without episodes gets two, its own
      * levels the first's, "Episode 1", id `episode1`, so that what's made
      * so far, its saves and scores, stay as they are. game.ini must have no
      * changes not saved. The new one is opened.
@@ -337,7 +338,10 @@ public:
     bool renameLevel(const std::string &from, const std::string &to);
     /** Copies a level to a new file, as it's saved, and stays in the level open. */
     bool duplicateLevel(const std::string &from, const std::string &to);
-    /** Deletes a level's file, but not the first level's; what names it is left as it is, for Check to show. */
+    /**
+     * Deletes a level's file, but not the first level of any episode of its folder; what names it is left as it is,
+     * for Check to show.
+     */
     bool deleteLevel(const std::string &file);
     /** The places in the game that name a level, as "<file>: <what>", game.ini's first. */
     std::vector<std::string> levelReferences(const std::string &file) const;

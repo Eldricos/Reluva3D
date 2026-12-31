@@ -80,7 +80,7 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 | `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
 | `actors <count>` | How many things there are, those of the level's objects first |
-| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss |
+| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays |
 
 Going on, the level is made afresh from its file, at the saved
 difficulty, and the state put on it. It is used only whole: if the
@@ -125,6 +125,14 @@ being first its by name: a saved game without `episode` is given its
 id, and `scores.txt` and `times.txt`, while it has no files of its own,
 become `scores-<id>.txt` and `times-<id>.txt`. So the episode that's
 first after it doesn't take its saves or tables.
+
+What names no episode is whichever episode's is first, not one's by
+name: the saved games without `episode`, made before the game had
+episodes, and `scores.txt` and `times.txt` while the first has no files
+of its own. Episodes reordered by hand in game.ini, another put first,
+those go with the place, to the new first episode. Saved games made
+since the game had episodes name theirs, and the tables named by id
+stay their episode's wherever it is put.
 
 ```ini
 # The episodes finished of a Reluva platformer game.
@@ -196,9 +204,12 @@ written to a new file and then put in place. `savedGames`
 
 - **Where the facts come from:** the engine's own design. The episodes'
   files are named by the episode's id, not its place in game.ini, so
-  that an episode moved or put before another keeps its tables; the
-  first falls back to the plain files so that adding episodes to a game
-  loses nothing.
+  that an episode moved or put before another keeps the tables named by
+  it and the saves that name it; the first falls back to the plain
+  files, and a save without `episode` is the first's, so that adding
+  episodes to a game loses nothing; what that leaves to the first's
+  place follows the place when episodes are reordered by hand, and the
+  editor's Delete names it by the first's id.
 - **How it was checked:** `platformer.unit.formats` writes and reads back
   a saved game, with and without `place` and `assisted`, and the scores,
   and writes settings.ini and reads it back, reads one with the old

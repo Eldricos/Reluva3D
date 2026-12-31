@@ -575,12 +575,23 @@ std::vector<std::string> enemyTypeProblems(const EnemyType &t) {
         problems.push_back(the + "'s pattern: " + problem + ", so it's left out");
     if (!t.pattern.empty() && steps.empty() && said.empty())
         problems.push_back(the + "'s pattern has no steps");
-    if (std::any_of(steps.begin(), steps.end(), [](const PatternStep &s) { return s.action == PatternAction::kHop; }) &&
-        !falls(t))
+    const auto is = [&](PatternAction action) {
+        return std::any_of(steps.begin(), steps.end(), [&](const PatternStep &s) { return s.action == action; });
+    };
+    if (is(PatternAction::kHop) && !falls(t))
         problems.push_back(the + "'s pattern hops, but it never comes down to the ground to hop from");
-    else if (t.hop == 0 && std::any_of(steps.begin(), steps.end(),
-                                       [](const PatternStep &s) { return s.action == PatternAction::kHop; }))
+    else if (t.hop == 0 && is(PatternAction::kHop))
         problems.push_back(the + "'s pattern hops, but its hop is 0, so it doesn't leave the ground");
+    // Each of these steps lasts a tick, so a pattern of nothing else goes round every tick.
+    if (!steps.empty() && std::all_of(steps.begin(), steps.end(), [](const PatternStep &s) {
+            return s.action == PatternAction::kShoot || s.action == PatternAction::kSummon;
+        })) {
+        const bool shoots = is(PatternAction::kShoot);
+        const bool summons = is(PatternAction::kSummon);
+        const std::string does = shoots && summons ? "shoots and summons" : shoots ? "shoots" : "summons";
+        problems.push_back(the + "'s pattern only " + does + ", each step a tick long, so it " + does +
+                           " every tick: a rest step (rest 30) would space them");
+    }
     said.clear();
     parseAttached(t.attached, &said);
     for (const std::string &problem : said)
@@ -890,6 +901,12 @@ std::vector<std::string> episodeProblems(const Project &project) {
         const std::string the = "The episode " + e.id;
         if (e.needs.empty())
             continue;
+        // Alone, it's played without the menu that would lock it.
+        if (project.episodes.size() == 1) {
+            problems.push_back(the + " needs " + e.needs +
+                               ", which does nothing in a game of one episode: New Game starts it at once");
+            continue;
+        }
         if (e.needs == e.id) {
             problems.push_back(the + " needs itself finished first, so it can never be played");
             continue;

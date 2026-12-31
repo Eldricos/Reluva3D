@@ -489,7 +489,10 @@ where set, else the game's. The Open panel's Episode row switches
 between them, and Check looks at all of them, saying which episode each
 problem is in ([game-ini.md](../formats/game-ini.md#episodes)). Each
 episode keeps its own high scores and best times; the saves say which
-episode they're in.
+episode they're in. The saves and tables from before the game had
+episodes are the first's by its place: move another episode's section
+first in game.ini by hand and they become that one's
+([sav.md](../formats/sav.md#episodes)).
 
 ```sh
 reluva-tool platformer new-game trips "Three Trips" --episodes 3

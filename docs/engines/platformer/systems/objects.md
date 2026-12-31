@@ -547,7 +547,8 @@ In the game as a whole:
   hop that never leaves the ground, a phase at more shots than it takes
   or naming a type game.ini doesn't make, a summon or a carried type
   that isn't there or that carries or drops, a weak spot outside its
-  body ([game-ini.md](../formats/game-ini.md#bosses));
+  body, a pattern of only shoot and summon steps, which fires every tick
+  ([game-ini.md](../formats/game-ini.md#bosses));
 - `goal_count` is more than the goal items of all the levels together;
 - in a game with a world map (one reached from the start level, by
   `next`, a map's entrances or exits' `to`), a level finished goes back
@@ -604,7 +605,9 @@ every episode says alike, of the game's own files, is said once, as
 the game's; a folder two episodes share has its levels' problems said
 once, of the first. Then, for the episodes themselves: a `needs` that
 is no episode, the episode itself, or a round of episodes that need
-each other, so that it can never be played; a `levels` folder that
+each other, so that it can never be played; a `needs` in a game of
+one episode, which does nothing, as New Game starts it without the
+menu; a `levels` folder that
 isn't there; and a picture, a story or an ending that isn't in the
 game's folder, said once each, its story and ending also checked as
 `story.txt` is.
@@ -757,7 +760,7 @@ and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
   `platformer.unit.bosses` checks a boss's keys read and written, out of
   range refused, patterns and carried types read; a pattern played tick
   by tick, saved part way and played on the same; summoning up to its
-  most; phases by the shots left and placed in one; a weak spot hit
+  most, and what it summoned falling stunned as it's beaten; phases by the shots left and placed in one; a weak spot hit
   and missed, and mirrored; what it carries placed, turned, shot off
   for its points, guarding the boss and left stunned, and one with
   phases kept on it as it's shot; drawn at its scale and as its phase,

@@ -372,7 +372,11 @@ episode), Story and Ending (the game's text files), Lives, Shots, Goal
 Count, Goal Name and Map Music, each shown as `[game]`'s when it has none
 of its own; Id and its folder can't be changed here. New Episode asks
 for an id and makes it, with a folder in `levels/` named by it and a
-first level there; in a game of one episode it first makes that game's
+first level there (where another episode's `levels` has the id's name,
+in any case, which the game would find as the same folder, the folder
+is the id and the first number free, `peaks-2`, and the status line
+says why; a folder of that name that's no episode's, there already, is
+used with the levels in it, and the status line says so); in a game of one episode it first makes that game's
 levels `episode1`, "Episode 1", in `levels/` itself, so nothing moves.
 Delete takes the episode out of game.ini, after asking, and leaves its
 levels where they are; the first taken out keeps, by its id, the saved
@@ -405,7 +409,9 @@ or Stay), as none of these can be undone.
   copy isn't named anywhere.
 - **Delete** lists up to six of the places that name the level (and
   how many more), and asks to delete it for good. Game.ini's first
-  level can't be deleted. What named it is left as it was, for Check to
+  level can't be deleted, nor the first level of any episode whose
+  levels are in the folder, its `start` or `[game]`'s, the episode
+  named. What named it is left as it was, for Check to
   find. The level open deleted, the first level is opened.
 
 ### The Art panel
@@ -932,7 +938,12 @@ the next step.
   start follows and the first's doesn't, won't delete it, switches back,
   checks with the other's problems first after their episode and opens
   one by a click, and deletes an episode, its levels left, and the
-  first, a save without `episode` and `scores.txt` made its;
+  first, a save without `episode` and `scores.txt` made its; its
+  `shared folder` case won't delete the first level of another episode
+  of the folder, by its own `start`, by `[game]`'s, or by a `levels`
+  in another case, deletes one that's none's, and gives a new episode
+  whose id is another's folder in another case a folder of its own,
+  past one there already, and one that's no episode's its levels;
   `platformer.unit.formats` (comments kept) writes a level, a
   game.ini, a tiles.ini and a sprites.ini with comments back the same,
   and changed (keys and rows added and taken out, objects moved, swapped

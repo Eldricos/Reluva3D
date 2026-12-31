@@ -175,7 +175,8 @@ struct Actor {
     bool alive = true;
     bool ground = false;
     bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
-    int holds = 0;         // the timed switches and plates holding a target switched
+    int holds = 0;         // the timed switches and plates holding a target switched; a summoned enemy's summoner's
+                           // object + 1, 0 none (it has no id, so nothing holds it)
     bool heldFrom = false; // a target's `on` before the first of them switched it
     std::string id;        // its name, for links
     std::string target;    // the id of what it works; an item's collection

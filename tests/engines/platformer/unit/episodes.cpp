@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace reluva;
@@ -121,6 +122,15 @@ void testEpisodeProject() {
     CHECK(has(problems, "The episode e needs episodes that need each other, so it can never be played"));
     CHECK(problems.size() == 5);
     CHECK(episodeProblems(p).empty());
+    // Alone, needing even itself or one the game hasn't, it's played: its needs does nothing.
+    for (const char *needs : {"a", "nowhere"}) {
+        Project alone;
+        CHECK(!parseProject(std::string("[game]\nengine=platformer\n[episode a]\nneeds=") + needs + "\n", alone));
+        const std::vector<std::string> said = episodeProblems(alone);
+        CHECK(said.size() == 1 && has(said, std::string("The episode a needs ") + needs +
+                                                ", which does nothing in a game of one episode: New Game starts it "
+                                                "at once"));
+    }
 }
 
 // A save says its episode only in a game of them; the episodes finished and the files kept for each.
@@ -327,6 +337,63 @@ void testEditor(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(e.target.savePath / "scores.txt") &&
           std::filesystem::exists(e.target.savePath / "scores-episode1.txt"));
 }
+
+// Episodes sharing a folder: none's first level deleted from it, by whichever is edited; a new episode whose id
+// names another's folder, in any case, given a folder of its own.
+void testSharedFolder(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "game";
+    CHECK(!writeNewGame(dir, "Shared", true));
+    Project p;
+    CHECK(!loadProject(dir, p));
+    p.start = "level1.lvl";
+    p.episodes.resize(4);
+    for (const auto &[i, id, levels, start] : {std::tuple{0, "one", "", "own.lvl"},
+                                               {1, "two", "hills", "foot.lvl"},
+                                               {2, "three", "Hills", "top.lvl"},
+                                               {3, "four", "", ""}}) {
+        p.episodes[size_t(i)].id = id;
+        p.episodes[size_t(i)].levels = levels;
+        p.episodes[size_t(i)].start = start;
+    }
+    CHECK(!writeText(dir / kProjectFile, writeProject(p)));
+    std::filesystem::create_directories(dir / kLevelsFolder / "hills");
+    for (const char *file : {"own.lvl", "level1.lvl", "spare.lvl"})
+        CHECK(!saveLevel(dir / kLevelsFolder / file, level(true)));
+    for (const char *file : {"foot.lvl", "top.lvl", "other.lvl"})
+        CHECK(!saveLevel(dir / kLevelsFolder / "hills" / file, level(true)));
+
+    Editing e(tmp, true);
+    Editor &ed = e.ed();
+    CHECK(ed.episode() == 0 && ed.file() == "own.lvl");
+    // The game's own start, the first level of an episode of levels/ without its own.
+    CHECK(!ed.deleteLevel("level1.lvl"));
+    CHECK(ed.status() == "level1.lvl can't be deleted: it's the first level of the episode four, whose levels are "
+                         "in this folder too");
+    CHECK(!ed.deleteLevel("own.lvl"));
+    CHECK(ed.status() == "The first level can't be deleted: game.ini starts the episode in it");
+    CHECK(ed.deleteLevel("spare.lvl"));
+    // levels=Hills is levels/hills/ too.
+    CHECK(ed.openEpisode(1));
+    CHECK(!ed.deleteLevel("TOP.lvl"));
+    CHECK(ed.status() == "TOP.lvl can't be deleted: it's the first level of the episode three, whose levels are in "
+                         "this folder too");
+    CHECK(std::filesystem::exists(dir / kLevelsFolder / "hills" / "top.lvl"));
+    CHECK(ed.openEpisode(2));
+    CHECK(!ed.deleteLevel("foot.lvl") && ed.deleteLevel("other.lvl"));
+
+    // An id that is another's folder's name in another case: a folder of its own, by a number not taken, nor there.
+    std::filesystem::create_directories(dir / kLevelsFolder / "hills-2");
+    CHECK(ed.newEpisode("HILLS"));
+    CHECK(ed.project().episodes.back().levels == "HILLS-3");
+    CHECK(ed.status() == "Made the episode HILLS, its levels in levels/HILLS-3/, as levels/HILLS/ is the episode "
+                         "two's; game.ini saved");
+    CHECK(std::filesystem::exists(dir / kLevelsFolder / "HILLS-3" / "level1.lvl"));
+    // A folder no episode's, there already, is used as it is, and said to be.
+    std::filesystem::create_directories(dir / kLevelsFolder / "dale");
+    CHECK(!saveLevel(dir / kLevelsFolder / "dale" / "level1.lvl", level(false)));
+    CHECK(ed.newEpisode("Dale") && ed.project().episodes.back().levels == "Dale");
+    CHECK(ed.status() == "Made the episode Dale, its levels those already in levels/Dale/; game.ini saved");
+}
 #endif
 
 } // namespace
@@ -341,5 +408,6 @@ static const reluva::test::Suite
                {"verify", [](const std::filesystem::path &tmp) { testVerify(tmp); }},
 #if RELUVA_PLATFORMER_EDITOR
                {"editor", [](const std::filesystem::path &tmp) { testEditor(tmp); }},
+               {"shared folder", [](const std::filesystem::path &tmp) { testSharedFolder(tmp); }},
 #endif
            });

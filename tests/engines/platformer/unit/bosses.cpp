@@ -231,6 +231,49 @@ void testSummon() {
     CHECK(loaded.count(ActorType::kEnemy, true) == 2 && loaded.world.saveState() == play.world.saveState());
 }
 
+// What a boss summoned falls stunned as it's beaten, as what it carries does, saved in the fight or not; another's
+// summons, and one from a save made before they were linked, stay.
+void testSummonsFall() {
+    const Project project = withTypes("[enemy boss]\nshots=2\nspeed=0\npattern=summon imp, rest 20\nsummons=2\n"
+                                      "\n[enemy imp]\nspeed=0\ntouch=safe\n\n[enemy caller]\nspeed=0\nshots=0\n"
+                                      "pattern=summon sprite, rest 20\n\n[enemy sprite]\nspeed=0\ntouch=safe\n");
+    Level level = flatLevel();
+    level.objects.push_back(own("boss", 8, 11));
+    level.objects.push_back(own("caller", 35, 11));
+    // Of the boss's imps (kind 1) or the caller's sprites (kind 3).
+    const auto summoned = [](const Play &p, int kind, int state) {
+        return int(std::count_if(p.world.actors().begin(), p.world.actors().end(), [&](const Actor &a) {
+            return a.alive && a.type == ActorType::kEnemy && a.object < 0 && a.kind == kind && a.state == state;
+        }));
+    };
+    Play play(level, project);
+    play.run(22);
+    CHECK(summoned(play, 1, kMoving) == 2 && summoned(play, 3, kMoving) == 2);
+    Play loaded(level, project);
+    CHECK(loaded.world.loadState(play.world.saveState()));
+    for (Play *p : {&play, &loaded}) {
+        p->shoot();
+        p->shoot();
+        CHECK(p->enemy(0).state == kStunned);
+        CHECK(summoned(*p, 1, kStunned) == 2 && summoned(*p, 1, kMoving) == 0);
+        CHECK(summoned(*p, 3, kStunned) == 0 && summoned(*p, 3, kMoving) >= 2);
+    }
+    CHECK(loaded.world.saveState() == play.world.saveState());
+
+    // Saved before summons were linked: none of them is the boss's, so none falls.
+    Play old(level, project);
+    old.run(22);
+    std::vector<std::string> lines = old.world.saveState();
+    for (std::string &line : lines)
+        if (const size_t at = line.find(" holds="); at != std::string::npos)
+            line.erase(at, line.find(' ', at + 1) - at);
+    Play before(level, project);
+    CHECK(before.world.loadState(lines));
+    before.shoot();
+    before.shoot();
+    CHECK(before.enemy(0).state == kStunned && summoned(before, 1, kMoving) == 2);
+}
+
 // Phases by the shots left: at each it moves as its phase's type, its pattern begun again; placed with fewer shots,
 // it starts in the phase.
 void testPhases() {
@@ -449,6 +492,18 @@ void testCheck() {
                      "nothing"));
     CHECK(has(found, "game.ini: The enemy type bird's pattern hops, but it never comes down to the ground to hop "
                      "from"));
+    // A pattern of only one-tick steps fires every tick, a phase's type's as any.
+    const std::vector<std::string> hasty =
+        gameProblems(withTypes("[enemy boss]\nshots=6\npattern=walk 30, shoot 2\nphase2=3\nphase2_as=rage\n"
+                               "\n[enemy rage]\npattern=shoot 2, summon imp\n\n[enemy caller]\npattern=summon imp\n"
+                               "\n[enemy gunner]\npattern=shoot 1, shoot 3\n\n[enemy imp]\n"));
+    CHECK(has(hasty, "game.ini: The enemy type rage's pattern only shoots and summons, each step a tick long, so it "
+                     "shoots and summons every tick: a rest step (rest 30) would space them"));
+    CHECK(has(hasty, "game.ini: The enemy type caller's pattern only summons, each step a tick long, so it summons "
+                     "every tick: a rest step (rest 30) would space them"));
+    CHECK(has(hasty, "game.ini: The enemy type gunner's pattern only shoots, each step a tick long, so it shoots "
+                     "every tick: a rest step (rest 30) would space them"));
+    CHECK(hasty.size() == 3);
     // A boss whose parts are all as they should be has nothing said of it.
     const std::vector<std::string> good = gameProblems(
         withTypes("[enemy boss]\nshots=6\nhop=30\naim=player\npattern=walk 60, shoot 3, hop 20, summon imp\n"
@@ -506,6 +561,7 @@ static const reluva::test::Suite
                                          {"pattern", [](const std::filesystem::path &) { testPattern(); }},
                                          {"dropper waits", [](const std::filesystem::path &) { testDropperWaits(); }},
                                          {"summon", [](const std::filesystem::path &) { testSummon(); }},
+                                         {"summons fall", [](const std::filesystem::path &) { testSummonsFall(); }},
                                          {"phases", [](const std::filesystem::path &) { testPhases(); }},
                                          {"weak spot", [](const std::filesystem::path &) { testWeakSpot(); }},
                                          {"attached", [](const std::filesystem::path &) { testAttached(); }},

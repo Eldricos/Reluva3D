@@ -1010,7 +1010,10 @@ void World::summon(const Actor &a, const std::string &name) {
                           std::count_if(_spawned.begin(), _spawned.end(), summoned));
     if (alive >= most)
         return;
-    add(makeEnemy(kind, a.x, a.y, a.dir));
+    Actor made = makeEnemy(kind, a.x, a.y, a.dir);
+    // Its summoner's object + 1, or the one that summoned its summoner: what falls with it (World::beaten).
+    made.holds = a.object >= 0 ? a.object + 1 : a.holds;
+    add(made);
     sound(Sfx::kTeleport);
 }
 
@@ -1284,6 +1287,20 @@ bool World::hitEnemy(Actor &e, const Box *hit) {
 }
 
 void World::beaten(const Actor &enemy) {
+    // What it summoned that's still about falls stunned with it, as what it carries does.
+    if (enemy.type == ActorType::kEnemy && enemy.object >= 0 && enemy.state != kAttached) {
+        const auto fallen = [&](Actor &e) {
+            if (e.alive && e.type == ActorType::kEnemy && e.object < 0 && e.state != kStunned &&
+                e.holds == enemy.object + 1) {
+                e.state = kStunned;
+                e.speed = 0;
+                e.vy = -enemyUp(e, 24);
+                e.ground = false;
+            }
+        };
+        std::for_each(_actors.begin(), _actors.end(), fallen);
+        std::for_each(_spawned.begin(), _spawned.end(), fallen);
+    }
     if (enemy.target.empty())
         return;
     // Enemies with one target are fought together: it's worked as the last of them is beaten.

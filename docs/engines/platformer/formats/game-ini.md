@@ -240,7 +240,7 @@ last, in place of its move: `walk 120, shoot 3, rest 30, charge 60, hop
 | `charge` | Turns to the player and rushes at `charge_speed`, till a wall, an edge it turns at, or the step's end | Ticks, 1-6000 |
 | `hop` | Hops at the player, `hop` up (and a number below `hop_random`), `speed` across in the air; one off the ground waits | Ticks, 1-6000 |
 | `shoot` | Fires so many darts at once, at `dart_speed` the way its `aim` says, fanned evenly up to half a right angle either side; then the next step, the tick after | Darts, 1-9 |
-| `summon` | Brings in one of the type named at its middle, facing its way, unless `summons` of that type are about already (stunned ones not counted); then the next step | A type's name |
+| `summon` | Brings in one of the type named at its middle, facing its way, unless `summons` of that type are about already (stunned ones not counted); then the next step. What it summons, and what they summon in turn, falls stunned as it's beaten | A type's name |
 | `rest` | Stands still, shots stopping as ever | Ticks, 1-6000 |
 
 A dropper with a pattern still drops from its ceiling and climbs back
@@ -271,7 +271,10 @@ fires its darts while it's there as its `shoot` says, but neither walks
 nor has a pattern or phases of its own: it's drawn, rests a shot and
 stays on the boss as its own type whatever shots it has left. With `guarded=on` the boss
 can't be hurt while one that can be shot off is still there. Once the
-boss is beaten, what's left falls with it, stunned.
+boss is beaten, shot down or fallen out of the level, what's left falls
+with it, stunned, and so does what it summoned that's still about, and
+what those summoned in turn ([sav.md](sav.md#level-state) says how
+they're tied to it).
 
 ```ini
 [enemy warden]
@@ -323,8 +326,10 @@ in it), `phase3` at `phase2` or more, a phase whose type isn't there
 that has phases or carries of its own (they're left out), a summon or
 a carried type that isn't there, or that carries, or a carried type
 with a pattern or phases (left out), a weak spot with no height or
-outside the body, and a summon, `summons`, `guarded` or weak spot where
-it does nothing ([objects.md](../systems/objects.md#checking-a-game)).
+outside the body, a pattern of only `shoot` and `summon` steps (each a
+tick long, so it fires every tick; a `rest` between spaces them), a
+phase's type's pattern as any, and a summon, `summons`, `guarded` or
+weak spot where it does nothing ([objects.md](../systems/objects.md#checking-a-game)).
 
 What a boss can't do: steps that depend on where the player is (it
 goes round them as written, turning to the player for a charge or a
@@ -473,13 +478,23 @@ items, a game kept going by Lives Never Run Out too. The episodes
 finished are kept in the save folder's `episodes.txt`
 ([sav.md](sav.md#episodes)), and what `needs` one is open from then
 on. A saved game goes on in its episode whatever is finished, as the
-player reached it.
+player reached it. In a game of one episode New Game starts it without
+the menu, so its `needs` does nothing.
+
+Episodes are kept apart by id, but what a game had before it had
+episodes is the first's by its place: its saved games without
+`episode`, and the plain `scores.txt` and `times.txt` while the first
+has none of its own. Reordering the sections by hand gives those to the
+episode put first; saves made since, and each episode's own tables,
+stay with their episode ([sav.md](sav.md#episodes)). The editor's
+Delete of the first episode gives them its id first.
 
 A key that isn't one of these is kept as the other sections' are. A
 value out of range, a folder or a file named otherwise, an id that isn't
 one, a ninth episode or a line that isn't `key=value` refuses the file,
 with its line. Check names an episode whose `needs` is no episode, is
-itself, or goes round to itself, a `levels` folder that isn't there, and
+itself, or goes round to itself, a `needs` in a game of one episode,
+where it does nothing, a `levels` folder that isn't there, and
 a picture, story or ending that isn't
 ([objects.md](../systems/objects.md#checking-a-game)).
 

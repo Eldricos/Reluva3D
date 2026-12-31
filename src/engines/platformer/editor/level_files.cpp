@@ -89,23 +89,27 @@ int renameLevelIn(Level &level, std::string_view from, const std::string &to) {
     return changed;
 }
 
-int renameLevelIn(Project &project, std::string_view from, const std::string &to, const std::string &folder) {
+std::vector<int> startedIn(const Project &project, std::string_view file, const std::string &folder) {
+    std::vector<int> out;
     if (project.episodes.empty()) {
-        if (!sameLevelFile(project.start, from) || !sameLevelFile(folder, kLevelsFolder))
-            return 0;
-        project.start = to;
-        return 1;
+        if (sameLevelFile(project.start, file) && sameLevelFile(folder, kLevelsFolder))
+            out.push_back(-1);
+        return out;
     }
-    int changed = 0;
     for (size_t i = 0; i < project.episodes.size(); ++i) {
-        Episode &e = project.episodes[i];
-        if (!sameLevelFile(levelsFolder(project, int(i)), folder) ||
-            !sameLevelFile(e.start.empty() ? project.start : e.start, from))
-            continue;
-        e.start = to;
-        ++changed;
+        const Episode &e = project.episodes[i];
+        if (sameLevelFile(levelsFolder(project, int(i)), folder) &&
+            sameLevelFile(e.start.empty() ? project.start : e.start, file))
+            out.push_back(int(i));
     }
-    return changed;
+    return out;
+}
+
+int renameLevelIn(Project &project, std::string_view from, const std::string &to, const std::string &folder) {
+    const std::vector<int> started = startedIn(project, from, folder);
+    for (const int i : started)
+        (i < 0 ? project.start : project.episodes[size_t(i)].start) = to;
+    return int(started.size());
 }
 
 int renameLevelIn(Progress &progress, std::string_view from, const std::string &to) {

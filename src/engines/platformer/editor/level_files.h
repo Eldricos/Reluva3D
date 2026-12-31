@@ -37,6 +37,13 @@ int renameLevelIn(Progress &progress, std::string_view from, const std::string &
 ///@}
 
 /**
+ * The episodes that game.ini starts in the level file `file` of `folder`
+ * (levelsFolder): those of that folder whose start, or [game]'s for one
+ * without, it is; -1 for the game's own, for a game without episodes.
+ */
+std::vector<int> startedIn(const Project &project, std::string_view file, const std::string &folder);
+
+/**
  * The same in game.ini: the start of each episode whose levels are in
  * `folder` (levelsFolder), or of the game, for one without episodes. An
  * episode there that starts where [game] says is given its own start,
