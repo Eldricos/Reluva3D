@@ -65,7 +65,7 @@ every 200 ms, and keeps the time of the last turn at 0x4823d4.
   emulator says when a key is asked for
   ([windows.md](../../../common/x86/windows.md), `keyAsked`).
 - **Pause/Break** pauses all of it, once *Manual Pause* is on in Game
-  Settings.
+  Settings, but not in a network game ([network.md](network.md)).
 
 ## Sources and checks
 

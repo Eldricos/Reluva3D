@@ -22,6 +22,10 @@ starting again, and won it by checkmate. The computer answers a move. The
 tutorial, the stories, captures and the other two sets haven't been
 played, and nobody has yet played it by hand.
 
+Two copies play each other over a network ([network.md](systems/network.md)),
+and the certificates are kept as pictures
+([certificates.md](systems/certificates.md)).
+
 The launcher recognises the game, imports it from its CD, the CD's image
 or an install, and verifies its files ([game-files.md](systems/game-files.md)).
 What comes next is in [PLAN.md](PLAN.md#phases).
@@ -46,6 +50,11 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 - **Settings:** *Renderer* (DirectX, 3dfx Glide or Software) and
   *Resolution*, in place of the original's configuration program; *Music
   Instruments*, a sound font or DLS file for the music.
+- **Network games:** the window in the throne room. The host's firewall has
+  to let UDP port 47624 in. Both have to play in Reluva
+  ([network.md](systems/network.md)).
+- **Certificates:** printing an award in the scrapbook keeps it as a picture,
+  in `certificates` in the game's save folder (*Open Save Folder*).
 - **The data viewer:** `reluva-viewer <game folder>` shows its pictures,
   films, models, captures, puzzles and opening book, and plays its sounds
   and music.
@@ -61,6 +70,8 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 | [systems/game-files.md](systems/game-files.md) | The game's files, the CD's part in it, and how Reluva recognises, imports and verifies it |
 | [systems/running.md](systems/running.md) | What the program asks of its PC, and how Reluva runs it |
 | [systems/controls.md](systems/controls.md) | Its keys, and how Game Controls changes them |
+| [systems/network.md](systems/network.md) | Its network games |
+| [systems/certificates.md](systems/certificates.md) | Its printed certificates, kept as pictures |
 | [formats/res.md](formats/res.md) | The archives |
 | [formats/msh.md](formats/msh.md), [fmp.md](formats/fmp.md), [loc.md](formats/loc.md) | The models, their faces' looks, and the textures |
 | [formats/ani.md](formats/ani.md), [mod.md](formats/mod.md) | The models' animations, and the faces that change in them |
@@ -81,7 +92,7 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 | `controls.cpp` | The player's input as the program's own keys |
 | `play_settings.cpp` | The launcher's settings, as the program's registry holds them |
 | `formats/` | The readers of its files, and `GameData`, which finds each by the program's path for it |
-| `host/` | The program's process, the thread it plays on, and its input |
+| `host/` | The program's process, the thread it plays on, its input, and the certificates it prints |
 | `metadata/` | The game's details for the launcher |
 | `pages/` | Its data viewer |
 | `tools/` | `reluva-tool legochess` commands (`reluva-tool help legochess` lists them) |

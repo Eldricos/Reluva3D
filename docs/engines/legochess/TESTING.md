@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `legochess.unit.certificates` | A page kept as a picture, the next beside it, a gap in the numbers filled; a folder that can't be made |
 | `legochess.unit.chess` | Puzzles, the opening book and saved games read; an answer off its board, a book that isn't a tree, and damaged files refused |
 | `legochess.unit.controls` | The player's input as the program's keys: as it comes, bound to others, while a name is typed, from a controller, as focus is lost; what Game Controls lists |
 | `legochess.unit.detection` | The engine is registered, doesn't take an empty folder for the game, takes the game by its files' names, and says which archives are missing |
@@ -50,6 +51,9 @@ Its records are in `data/gamedata/english/`.
 - The game's play beyond the `play` step's: the computer as a player, the
   tutorial, the stories, captures, the other sets and renderers.
 - The engine's own part in the app: the window, sound, pausing.
+- A network game, and a certificate printed by the program. What each
+  needs of the emulator is in `common.unit.windows` and
+  `common.unit.windows_more`.
 - The data viewer's pages.
 - An import in the launcher's windows.
 - A real controller.
@@ -82,8 +86,10 @@ In the order a player meets it:
 - [ ] Two people at one computer.
 - [ ] Each story to its end, with its movies for winning and losing.
 - [ ] A game saved, left, and loaded again.
-- [ ] A certificate.
-- [ ] A network game.
+- [ ] Each certificate won, printed, and its picture looked at.
+- [ ] A network game between two computers, one found in the list and one by
+  the other's address: chat, swapping sides agreed to and refused,
+  resigning, and one of the two leaving in the middle.
 - [ ] Each renderer, and each screen size it offers.
 - [ ] A game by the keyboard alone, and one with a controller.
 - [ ] Pause/Break in a film, a move and a menu; quitting while paused.
@@ -98,3 +104,5 @@ In the order a player meets it:
 | December 2026 | English | Linux, `reluva-tool legochess run` | A move answered by the computer; the game left by its own exit. Each renderer to the board. Each key of [controls.md](systems/controls.md#the-games-keys), and a move made by keys alone |
 | December 2026 | English | Linux, the launcher's window on a virtual display, by script | *Import Game* from the CD's image and the install, *Verify Game Files*, a backup, the settings and Game Controls pages, the game started, left for the launcher and started again. In the game: a changed key, a name typed while its letters were bound, Pause/Break (picture held, no sound, both on after), a screenshot, a sound font's music, the question on leaving while paused, films skipped by a tap of Space. Not tried: a real controller, a window manager (so neither resizing nor full screen), Windows, macOS, listening to the sound |
 | December 2026 | English | Linux, `reluva-viewer` on a virtual display, with a software 3D driver, by script | Each page of the data viewer: a picture and a film; models, one of them moving; captures of both sets, through the game's camera; a puzzle; the opening book after a move. Not tried: listening to the sounds and music, dragging the view, Windows, macOS, a real 3D card |
+| December 2026 | English | Linux, two copies on one machine: `reluva-tool legochess run`, and `reluva` on virtual displays, by script | Network games: hosted, found in the list, and by the name `localhost`; played to checkmate; chat each way; resigning; one copy stopped and the other told it won. In `reluva`, a game hosted and joined, and Pause/Break doing nothing in it. Not tried: two computers, swapping sides once answered, losing focus in a network game, a saved game in one, Windows, macOS |
+| December 2026 | English | Linux, `reluva-tool` and `reluva`, by script | The three certificates printed, with the awards set by hand in the player's file; the Western one in `reluva` too. Not tried: winning an award |

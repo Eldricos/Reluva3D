@@ -34,9 +34,16 @@ The program writes a place at 0x41bc10 and reads it at 0x41bd60.
 
 ### The player
 
-`prof1.lcp` is 4,544 bytes: the name at 0, and 19 bytes of settings at
-0x11ac (read at 0x427300, written at 0x4274f4), the first two of them the
-volumes *(inferred)*. The rest isn't known.
+`prof1.lcp` is 4,544 bytes, as the program has it in memory at 0x620ac0:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | | the name |
+| 0xf2c | 4 each | the awards won, not 0 once it is: the Western story's, the Pirates story's, one not known, and the King's (0x415360) |
+| 0x11ac | 19 | the settings (read at 0x427300, written at 0x4274f4), the first two of them the volumes *(inferred)* |
+
+The rest isn't known. With all four awards set by hand, the game showed
+its three certificates ([certificates.md](../systems/certificates.md)).
 
 ## In Reluva
 

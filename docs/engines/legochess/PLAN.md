@@ -71,11 +71,12 @@ Each phase ends with something that runs, is tested and is committed.
    `reluva-tool legochess check` reads every file of the game. The
    tutorial's lessons turned out to be code, and of a player's own file
    only the start is known ([lcs.md](formats/lcs.md#open-questions)).
-7. **The network and printing** (next): network games over Reluva's
-   networking, on the DirectPlay 4 that LEGO Loco's branch adds, once
-   that's in `main`; the certificates kept as pictures in place of
-   printing.
-8. **A full playthrough,** by a checklist in `TESTING.md`: every
+7. **The network and printing** (done): two copies of Reluva play each
+   other over TCP/IP, on the emulator's DirectPlay 3
+   ([network.md](systems/network.md)); the certificates kept as pictures
+   in place of printing, on a printer the emulator now has
+   ([certificates.md](systems/certificates.md)).
+8. **A full playthrough** (next), by a checklist in `TESTING.md`: every
    mode, both stories to the end, every tutorial, each kind of capture
    animation, on each set, against recordings of the original; then
    speed, on a slower machine than the one tried.
@@ -90,7 +91,7 @@ Each phase ends with something that runs, is tested and is committed.
   each frame worked out by the emulated processor. A slower machine
   hasn't been tried.
 - **What hasn't been reached:** a capture, a story, the tutorial past its
-  first room, the Pirates and Traditional sets, and the network.
+  first room, and the Pirates and Traditional sets.
 
 ## Decisions
 
@@ -111,3 +112,7 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | The game's keys listed in Game Controls, and the program given its own key for each | They're fixed in the program, which isn't changed. *Launcher only*, as its Settings hold no keys |
 | December 2026 | An open text field known by the time its caret turned | Keys have to be themselves while a name is typed. The program says nothing outside that it's typing; reading that one number needs no change to it |
 | December 2026 | The viewer lights the models in its own way | The program's lights are in its code, and the viewer is for looking at the files. A part drawn natively for the game would need them |
+| December 2026 | Network games on the emulator's DirectPlay 3, not a fourth | The program asks for `IDirectPlay3A` and `IDirectPlayLobby2A`, which are both there; DirectPlay 4 isn't asked for |
+| December 2026 | No launcher setting for the network | The game itself asks for the other computer's name or address, and a game is only open once the player hosts or joins one |
+| December 2026 | The game can't be paused while a network game is open | The other player would be left waiting, and after 15 seconds told that this one resigned |
+| December 2026 | A certificate kept as a picture, not sent to a real printer | It's the same on every system, needs no printer, and the player can print the picture |

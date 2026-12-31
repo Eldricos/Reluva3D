@@ -17,6 +17,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([running.md](systems/running.md#the-three-renderers-compared)).
 - **Short clicks and key presses are seen.** The original misses one
   shorter than a frame; Reluva holds each for a frame.
+- **Certificates are pictures.** Printing one keeps it as a PNG instead
+  ([certificates.md](systems/certificates.md)).
+- **Network games are between two copies of Reluva,** over TCP/IP; the
+  original's modem, serial and IPX connections aren't offered, and it
+  can't join in ([network.md](systems/network.md)).
 
 ## Bugs fixed
 
@@ -24,8 +29,7 @@ None yet.
 
 ## Not yet as the original
 
-- **No printer and no network:** the certificates can't be printed, nor
-  games played over a network ([PLAN.md](PLAN.md#phases)).
+Nothing known.
 
 ## Additions outside the game
 

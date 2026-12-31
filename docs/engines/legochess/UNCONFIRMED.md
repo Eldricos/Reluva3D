@@ -19,6 +19,10 @@ Reluva's emulator. What the first look at the files left open is in
 - **What the faces' flags do** is read from the DirectX plug-in. Software
   and Glide may differ ([fmp.md](formats/fmp.md#a-surface)).
 
+- **Each award's number in the player's file** and what wins it. The
+  certificates were seen with the numbers set by hand
+  ([lcs.md](formats/lcs.md#the-player)).
+
 ## Seen running, not traced in the code
 
 - **Software's message boxes are black** (seen at 1024x768), where the other renderers' show
@@ -40,6 +44,11 @@ Reluva's emulator. What the first look at the files left open is in
 
 ## Guessed
 
+- **Network games between two machines** work as on one, where they were
+  tried ([network.md](systems/network.md)).
+- **The certificate's page** is A4 at 150 dots an inch. The program goes by
+  what the printer says, which was each player's own
+  ([certificates.md](systems/certificates.md)).
 - **The pieces' own animations play 30 frames a second** in the viewer, as
   the captures do ([ani.md](formats/ani.md#in-reluva)).
 - **The controller's defaults and the pointer's speed.** The original takes

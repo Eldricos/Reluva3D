@@ -98,7 +98,10 @@ as a MIDI stream (`midiStreamOut`, 0x4118e6, 0x411bb2).
 - **The machine** has a 3dfx card only when Glide is chosen.
 - **A thread of its own** (`Player`): the program runs on it, and the
   engine shows its last frame. Losing focus, or Pause/Break, holds the
-  program, its clock and its sound.
+  program, its clock and its sound, unless a network game is open
+  ([network.md](network.md)).
+- **A printer,** whose pages are kept as pictures
+  ([certificates.md](certificates.md)).
 - **The music's instruments** are Reluva's own General MIDI set, or a sound
   font or DLS file the player chooses (*Music Instruments*).
 - **Starting from a saved game** isn't offered: all the program's command
