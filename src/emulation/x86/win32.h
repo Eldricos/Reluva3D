@@ -418,6 +418,12 @@ public:
         uint32_t type = 3;
         std::string label;
         uint32_t serial = 0x12345678;
+        /**
+         * The folder on the drive that `root` is, for a copy of a CD's folder
+         * without those above it; empty when `root` is the whole drive.
+         * Nothing outside it is found, and it's for drives not written to.
+         */
+        std::string folder{};
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath
@@ -492,6 +498,14 @@ public:
     void useHostThreads();
     bool hostThreads() const { return _hostThreads; }
     ///@}
+    /**
+     * Has the threads the program creates begin as far down their stacks as
+     * Windows 2000 and Server 2003 begin them, for a program that reads a
+     * variable it never set: what's there then depends on it
+     * (docs/common/x86/windows.md). To be called before the program runs;
+     * without it they begin 48 bytes higher.
+     */
+    void useNtThreadStacks() { _threadStart = kNtThreadStart; }
     /**
      * Runs an executable's start-up (its entry point, which never returns)
      * on the main thread until the program ends the process, with the
@@ -1238,6 +1252,8 @@ private:
 
     // Host threads (win32_threads.cpp).
     bool _hostThreads = false;
+    static constexpr uint32_t kNtThreadStart = 0x40;
+    uint32_t _threadStart = 0x10; // how far under its stack's top a created thread's function's argument is pushed
     bool setHostEvent(uint32_t handle); // an event of theirs (setEvent)
     void addThreadStandIns();
     // Hands the processor to the next thread that can run (or keeps it).

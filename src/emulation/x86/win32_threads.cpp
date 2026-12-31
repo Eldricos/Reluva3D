@@ -111,7 +111,7 @@ std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<u
     const uint32_t stack = _arena->alloc(kThreadStack, 0x10000);
     t->stackTop = stack + kThreadStack;
     t->tib = allocTib(t->stackTop, stack, t->id);
-    t->context.reg[Cpu::ESP] = t->stackTop - 16;
+    t->context.reg[Cpu::ESP] = t->stackTop - _threadStart;
     t->context.fsBase = t->tib;
     t->context.sreg = _cpu.sreg;
     try {

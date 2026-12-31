@@ -5,14 +5,14 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "emulation/x86/registry_file.h"
 
 #include <algorithm>
 #include <chrono>
-#include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <system_error>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace reluva::sith {
@@ -135,29 +135,15 @@ Error GameProcess::load() {
     return Error::success();
 }
 
-// The registry file: a value a line, its name, type and bytes in hex,
-// separated by tabs.
 void GameProcess::loadRegistry() {
-    std::ifstream f(_registryFile);
-    std::string line;
-    while (std::getline(f, line)) {
-        const size_t a = line.find('\t');
-        const size_t b = a == std::string::npos ? a : line.find('\t', a + 1);
-        if (b == std::string::npos)
-            continue;
-        const std::string name = line.substr(0, a);
-        const uint32_t type = uint32_t(std::strtoul(line.substr(a + 1, b - a - 1).c_str(), nullptr, 10));
-        const std::string hex = line.substr(b + 1);
-        std::vector<uint8_t> data;
-        for (size_t i = 0; i + 1 < hex.size(); i += 2)
-            data.push_back(uint8_t(std::strtoul(hex.substr(i, 2).c_str(), nullptr, 16)));
-        _registryNames.push_back(name);
-        _process->setRegistryValue(_registryKey, name, type, std::move(data));
+    for (x86::RegistryEntry &entry : x86::readRegistryFile(_registryFile)) {
+        _registryNames.push_back(entry.name);
+        _process->setRegistryValue(_registryKey, entry.name, entry.type, std::move(entry.data));
     }
 }
 
 void GameProcess::saveRegistry() {
-    std::ofstream f(_registryFile);
+    std::vector<x86::RegistryEntry> entries;
     for (const std::string &name : _registryNames) {
         uint32_t type = 0;
         auto value = _process->registryValue(_registryKey, name, &type);
@@ -168,14 +154,10 @@ void GameProcess::saveRegistry() {
                 value = keptValue, type = kBinary;
         if (_widescreen && name == kWideViewSize)
             value = _process->registryValue(_registryKey, "viewSize"), type = kBinary;
-        if (!value)
-            continue;
-        f << name << '\t' << type << '\t';
-        static const char kHex[] = "0123456789abcdef";
-        for (uint8_t byte : *value)
-            f << kHex[byte >> 4] << kHex[byte & 15];
-        f << '\n';
+        if (value)
+            entries.push_back({name, type, std::move(*value)});
     }
+    x86::writeRegistryFile(_registryFile, entries);
 }
 
 bool GameProcess::insertCd(int number) {

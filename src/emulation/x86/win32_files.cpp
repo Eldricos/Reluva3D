@@ -14,6 +14,8 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/text.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -320,6 +322,14 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     if (!drive)
         return {};
     std::vector<std::string> names = parts(full);
+    if (!drive->folder.empty()) {
+        const std::vector<std::string> above = parts("D:\\" + drive->folder);
+        const bool under = names.size() >= above.size() &&
+                           std::equal(above.begin(), above.end(), names.begin(), text::equalsIgnoreCase);
+        if (!under)
+            return {};
+        names.erase(names.begin(), names.begin() + std::ptrdiff_t(above.size()));
+    }
     if (!drive->writable.empty()) {
         // The names as the drive's own files spell them, where it has them,
         // so that a copy written is the file's twin.

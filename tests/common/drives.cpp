@@ -109,6 +109,29 @@ void testWin32Files() {
     CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
+
+// A CD's folder without those above it (Win32Process::Drive::folder).
+void testDriveFolder() {
+    namespace stdfs = std::filesystem;
+    const stdfs::path root = stdfs::temp_directory_path() / "reluva_win32_drive_folder";
+    stdfs::remove_all(root);
+    stdfs::create_directories(root / "Data");
+    std::ofstream(root / "Data" / "one.bin") << "x";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive d;
+    d.letter = 'D';
+    d.root = root;
+    d.type = 5; // DRIVE_CDROM
+    d.folder = "GAME\\CD";
+    process.addDrive(d);
+    CHECK(process.hostPath("D:\\game\\cd\\DATA\\ONE.BIN", false) == root / "Data" / "one.bin");
+    CHECK(process.hostPath("D:\\Game\\cd", false) == root);
+    CHECK(process.hostPath("D:\\Game", false).empty());
+    CHECK(process.hostPath("D:\\Data\\one.bin", false).empty());
+    stdfs::remove_all(root);
+}
+
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -183,5 +206,6 @@ void testWin32SerialPort() {
 static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
+                                     {"a CD's folder", [](const std::filesystem::path &) { testDriveFolder(); }},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });

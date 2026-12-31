@@ -9,6 +9,7 @@
 
 #include "common/text.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/registry_file.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
@@ -598,6 +599,50 @@ void testThreads() {
     CHECK(h.call(kKernel, "TryEnterCriticalSection", {section}) == 1 && cpu.read32(section + 8) == 1);
 }
 
+// How far under its stack's top a created thread's function finds its
+// return address: where Windows 2000 and Server 2003 have it only if asked.
+void testThreadStacks() {
+    const auto depth = [](bool nt) {
+        Harness h;
+        h.process.useHostThreads();
+        if (nt)
+            h.process.useNtThreadStacks();
+        uint32_t under = 0;
+        h.process.provideStdcall("TEST.dll", "Thread", 1, [&](x86::Cpu &c) {
+            CHECK(c.arg(0) == 7);
+            under = h.process.currentThread()->stackTop - c.reg[x86::Cpu::ESP];
+            return 0u;
+        });
+        h.process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+            const uint32_t thread =
+                h.call(kKernel, "CreateThread", {0, 0, h.process.provided("TEST.dll", "Thread"), 7, 0, 0});
+            CHECK(thread && h.call(kKernel, "WaitForSingleObject", {thread, 1000}) == 0);
+            return 0u;
+        });
+        x86::Win32Process::Module exe;
+        exe.entry = h.process.provided("TEST.dll", "Main");
+        uint32_t exitCode = 0;
+        CHECK(!h.process.run(exe, exitCode));
+        return under;
+    };
+    CHECK(depth(false) == 0x18);
+    CHECK(depth(true) == 0x48);
+}
+
+// A registry key kept in a file, as a program that's run again finds it.
+void testRegistryFile(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    const std::filesystem::path file = tmp / "registry.txt";
+    CHECK(x86::readRegistryFile(file).empty());
+    const std::vector<x86::RegistryEntry> entries = {
+        {"Current Player", 4, {2, 0, 0, 0}}, {"Name", 1, {'A', 0xff, 0}}, {"", 3, {}}};
+    CHECK(x86::writeRegistryFile(file, entries));
+    CHECK(x86::readRegistryFile(file) == entries);
+    std::ofstream(file, std::ios::app) << "not a value\nHalf\t3\n";
+    CHECK(x86::readRegistryFile(file) == entries);
+    CHECK(!x86::writeRegistryFile(tmp / "missing" / "registry.txt", entries));
+}
+
 const test::Suite
     kSuite("common.unit.windows_xp",
            {
@@ -613,6 +658,8 @@ const test::Suite
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
+               {"thread stacks", [](const std::filesystem::path &) { testThreadStacks(); }},
+               {"registry file", [](const std::filesystem::path &tmp) { testRegistryFile(tmp / "registry"); }},
            });
 
 } // namespace

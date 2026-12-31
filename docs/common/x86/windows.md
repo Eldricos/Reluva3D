@@ -312,7 +312,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
-  values and hear of the program's writes. `RegDeleteKeyA` deletes a key
+  values and hear of the program's writes, and keep a key in a file
+  between runs (`registry_file.h`). `RegDeleteKeyA` deletes a key
   and its values as Windows NT does, not one with keys under it
   (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion.
   `CoCreateInstance` asks the engine's `createComObject`; with none, no
@@ -376,6 +377,9 @@ a host folder:
   file opened for writing that's never written isn't copied: Jedi Knight
   opens its 150 MB of archives so, and only reads them;
 - a CD drive is read-only, with its label and serial;
+- a folder that's only part of a drive, a CD's one folder copied by
+  itself, is given its place there (`Drive::folder`); nothing outside it
+  is found;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and file mappings, a view mapped
@@ -414,6 +418,21 @@ block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
 thread of time-critical priority, as WINMM's do. `run` runs an
 executable's entry point on the main thread until it ends the process.
+
+#### Where a thread's stack begins
+
+A thread the program creates finds its function's return address 24 bytes
+under the top of its stack. On Windows 2000 and Server 2003 it's 68 to 72
+bytes under, as their threads begin in a function of KERNEL32's that calls
+the program's *(published: debuggers' traces of the two at
+[dumpanalysis.org](https://www.dumpanalysis.org/blog/index.php/2007/09/),
+whose first frames are at `…ffb8` and `…ffb4`; Windows XP is taken to be
+alike)*. That matters only to a program that reads a variable it never
+set, and finds whatever an earlier call left there: Rogue Squadron 3D
+loses a new pilot's settings over it
+([controls.md](../../engines/factor5/games/rogue/systems/controls.md#a-new-pilots-setup)).
+`useNtThreadStacks` puts it 72 bytes under, for an engine that asks; the
+others stay as their tests' records have them.
 
 ### Executables
 
@@ -620,8 +639,9 @@ always at its end). Calling one names it as missing.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
-  serial port read plainly and overlapped.
+  paths, those of a drive that's one folder of a CD, a new file's folder,
+  My Documents from `SHFOLDER.DLL`, and a serial port read plainly and
+  overlapped.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
   - a message posted to another thread kept from this one's, a
@@ -635,7 +655,9 @@ always at its end). Calling one names it as missing.
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, their own bytes
   and scroll bars, the display's modes and monitor; the keyboard; and
-  paths. Rogue Squadron 3D runs on it, using few of the calls.
+  paths. Rogue Squadron 3D runs on it, using few of the calls. It also
+  checks where a created thread's stack begins, both ways, and a registry
+  key kept in a file.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
@@ -663,5 +685,5 @@ always at its end). Calling one names it as missing.
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).
 - **`factor5`**: Rogue Squadron 3D's whole program, on drives, with host
-  threads and Windows XP's calls, in a trial of how far it gets
+  threads and Windows XP's calls
   ([hosting.md](../../engines/factor5/games/rogue/systems/hosting.md)).
