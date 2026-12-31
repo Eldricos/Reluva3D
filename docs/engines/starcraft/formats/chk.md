@@ -20,7 +20,7 @@ Those Reluva reads:
 
 | Section | Bytes | What |
 |---|---|---|
-| `VER ` | 2 | The version it's for: 59, the first *(confirmed)* |
+| `VER ` | 2 | The version it's for: 59, the first; 63, for either game from 1.04 on; 205, Brood War. 1.05 with Brood War takes those and refuses 64 and 206, which are later versions' *(confirmed)* |
 | `ERA ` | 2 | [Terrain](terrain.md), in its low 3 bits: 0 badlands, 1 platform, 2 install, 3 ashworld, 4 jungle *(confirmed)* |
 | `DIM ` | 4 | Width and height in tiles *(confirmed)* |
 | `OWNR` | 12 | Each player: 0 nobody, 3 to be rescued, 5 the computer, 6 a person, 7 neutral |

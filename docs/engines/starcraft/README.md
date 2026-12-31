@@ -47,6 +47,27 @@ save folder. `cdpath`, in `reluva.ini`, names a folder with the CD's
 `INSTALL.EXE` to use in place of the import's `cd`, and `broodwarcdpath` one
 with Brood War's in place of `cdbroodwar`.
 
+### More maps
+
+Maps from elsewhere, such as ones made in the map editor on Windows, can be
+added. The game reads its save folder over its own:
+
+1. In the launcher, *More...*, then *Open Save Folder*.
+2. Make a folder there named `maps`, if there's none, and copy the `.scm` and
+   `.scx` files into it. They can be in folders of their own inside it.
+3. In the game, *Play Custom*, or a network game: they're in the list with
+   the rest. Names that don't start with a number in brackets are at its
+   end.
+
+The game folder's own `maps` works too, but goes when the game is imported
+anew. Not every map suits a game of 1999:
+
+- One made for a later version is refused, with *This scenario is intended
+  for use with a StarCraft Expansion Set*, though Brood War is installed.
+- One packed by zlib, as newer editors may do, closes the game as soon as
+  it's chosen: 1.05's `storm.dll` can't unpack it. The map has to be saved
+  without that, or taken out of the folder.
+
 ### Network games
 
 Each player needs an installed copy of their own, of the same version, and

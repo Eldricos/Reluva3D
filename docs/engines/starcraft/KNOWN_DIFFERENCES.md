@@ -21,7 +21,8 @@ None yet.
 
 - Playing by modem or by serial cable isn't done.
 - *Campaign Editor* in the main menu says the editor can't be found:
-  Reluva doesn't run `StarEdit.exe`.
+  Reluva doesn't run `StarEdit.exe`. Maps made elsewhere can be added:
+  [README](README.md#more-maps).
 - Battle.net and the map editor aren't planned: [PLAN.md](PLAN.md#goal).
 
 ## Additions outside the game
