@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 done.
 
 ## What it is
 
@@ -4646,7 +4646,8 @@ says what the game does, with the cause recorded.
     content system: what `dedupContentStores` was checked with (XFS
     and synthetic files, P6.5) against the real games' stores, and
     which real mods, installers or signed packages are to be had. A
-    second reader checks every count.
+    second reader checks every count. Done:
+    [T59](#t59-the-audit-2026-12-31).
 60. **T60, the made-up padding**: made-up lines padded with words
     rather than one run of letters, so a game that wraps a line wraps
     the made-up one as it would a translation's; each game's
@@ -4685,6 +4686,134 @@ Not in this phase: two machines and macOS, which wait for the owner's
 hardware; words in pictures and films, new recordings of spoken
 lines, and right-to-left and two-byte scripts, which the owner left
 for later; the parts of games the engines don't play yet.
+
+#### T59: the audit (2026-12-31)
+
+Each game's adapter, layout code and game-files records were read by
+three readers and checked, claim by claim, by a fourth. Everything
+here is from the code unless it says otherwise. The second reader
+corrected three details, which are given as corrected: Jedi Knight's
+room is 254 bytes less what comes before the text on its line, less
+one; MM2's network messages draw only four rows, so the rest is cut;
+and the subtitle overlay keeps only the last two rows when several
+lines show at once.
+
+**What the counts mean.** A game's `translation` record checks the
+pack the export made. Where the step doesn't fill each line with its
+English first, nothing is applied and the count can only be 0. Orient
+Express, And Then There Were None, Generations, Harbinger, Jedi
+Knight, Mysteries of the Sith and Scooby-Doo don't fill it. So
+Generations' 96 subtitles too long, given above, were a check by hand,
+not the record's. Every `translation-play` record checks a made-up
+pack.
+
+**What each check measures**, and what it leaves out:
+
+| Game | Measured | Not measured |
+| --- | --- | --- |
+| Orient Express | dialogue and films as rows wrapped in the dialogue font, against the most rows of any English line; exits in pixels, against the widest English exit | journal, items, interface (the placard among them) |
+| And Then There Were None | dialogue, as Orient Express's | items, journal, interface |
+| Clue | ticker in pixels against the larger of 558 and its English; notepad against the widest English line; dialog labels to 255 bytes, then wrapped width and, where the dialog doesn't scroll, rows | How to Play, credits, Reluva's own lines |
+| Generations | mission subtitles 630 pixels, bridge's `kWidth-8`, combat 110 letters, ending texts and credits 640 pixels | scans |
+| Harbinger | labels to 24 bytes; menu and Reluva's lines in `SHORT.FNT` against 358 and 325 pixels; credits in `HAN.FNT` against 380 | the subtitles: `overlong` is given `text()` only |
+| Jedi Knight, Mysteries of the Sith | bytes past the line the reader takes, `%` arguments, `"` | every width |
+| The Fallen | a spoken line that begins with `[` | every length |
+| Elite Force | printf conversions, `"`, 1,024 bytes a string, each file's reader's limit | every width, in each of its three fonts |
+| Midtown Madness 2 | syntax only: tunes' and rewards' line ends, `\|` in a list, trailing commas, tabs in `reluva.txt`, help markup | every line from `mmlang.dll`, and every width |
+| LEGO Alpha Team | syntax only: blank lines, `#`, `==`, carriage returns, `[` | every width |
+| Ultimate Yahtzee | dialog labels in pixels of Reluva's dialog font, after the control is widened; menu items to 99 bytes; printf conversions | the 532 strings of the string tables, the combo boxes' lines |
+| NFS III | the title font's 46 letters | every width, and the cars' table |
+| NFS II SE | nothing: `overlong` returns when `fedata/text/text.eng` isn't there | everything |
+| Birth of the Federation | no `overlong` | everything |
+| New Worlds | no `overlong` | everything |
+| Scooby-Doo | no `overlong`; its only words are spoken lines | the overlay wraps and pages; when several lines show at once it keeps the last two rows |
+| The Mystery of the Mummy | rows taken in the game's own wrap: messages against the frame (5), questions (7), items (4); `&` in a message | the tips, one line as wide as its text |
+| SimAnt | program words against the English's byte room, `%` codes, list strings to 255 bytes, the help's markup | every width the hosted program draws |
+| The Crystal Key | rows wrapped in the field's width against its height | a single word wider than its field |
+
+The tenth phase's plan named only three games with no `overlong`. NFS
+II SE has one that does nothing, and Midtown Madness 2, Alpha Team,
+Elite Force, Jedi Knight and Mysteries of the Sith measure no width.
+
+**The made-up counts.**
+
+- The Fallen's 1,948 is every spoken line. The made-up mark opens each
+  with `[` (Unreal keeps the default marks; only Alpha Team and New
+  Worlds have their own). So every made-up subtitle counts as a note,
+  and the game's dialog code doesn't show it
+  (`src/engines/unreal/vm/vm_dialog.cpp`). The made-up pack shows no
+  subtitle at all in The Fallen. The `[` rule itself isn't traced to
+  the original, as the game's UNCONFIRMED page says.
+- Orient Express's 59 is as many as its exits (59 in the export of
+  2026-12-31), so each exit label is probably too wide (inferred: the
+  record gives no names).
+- Clue 64 (2.0 and CD), 65 (UK) and 197 (2.2); Generations 87;
+  Harbinger 161; Jedi Knight 7 and Mysteries of the Sith 1; Elite
+  Force 11 (1.0 and 1.2) and 27 (Expansion). Why Clue 2.2 has so many
+  more than 2.0 is not known.
+- Every other game's made-up count is 0, because nothing in it is
+  measured.
+
+**Where a game wraps, and what the padding does.** `madeUpWith` puts
+its run of `~` right after the line's last letter, with no space. So
+in a game that wraps at spaces, the run stays with the last word.
+
+- *Cut at the edge or by bytes*, so the run is cut: Generations'
+  subtitles, Harbinger's labels.
+- *Broken inside a word*, so the run is broken across rows and counted
+  in full: the Mummy's `drawText`; Yahtzee's labels.
+- *Wrapped at spaces and cut below the room*, so a long run can push
+  the line's end out of sight: New Worlds' briefing pages (160 by 108),
+  messages (232 by 46) and objectives (244 wide, rows 42 high); Birth
+  of the Federation's empire description, its only wrapped text; MM2's
+  network messages (38 letters, four rows).
+- *Wrapped at spaces and never cut*, so a run that doesn't fit takes a
+  row of its own and runs past the right edge: the shared subtitle
+  overlay, which serves Scooby-Doo; Clue's How to Play and credits;
+  MM2's unlock message (44 letters).
+- *Wrapped at spaces and clipped to the field*, so the run is cut at
+  the field's edge: The Crystal Key.
+- *Not wrapped*, so the line runs past its box: Birth of the
+  Federation's single lines (Options, setup, Fame, Load Game, the
+  version line); New Worlds' headings, senders, the mission title and
+  the front end's list.
+- *Not known*: Elite Force, Alpha Team, NFS III and II SE, Jedi Knight
+  and Mysteries of the Sith, SimAnt, where the original program draws.
+  Clue's ticker and Jedi Knight's large fonts have no `~`, so there the
+  run may draw as nothing (seen, not traced).
+
+**The docs that disagree with the code**, corrected with their rounds:
+
+- New Worlds' page says an objective or a message too long for its row
+  runs past it. The code cuts both; what runs past are the unwrapped
+  headings, senders and titles. For T62.
+- SimAnt's page says the check tells "the help's lines that don't
+  fit". It checks only the help's markup. For T63.
+- Midtown Madness 2's lines above call its syntax checks "too long for
+  where it's drawn" and give the menus' cuts in letters (30, 24 to 26,
+  12, 20), which the check doesn't hold lines to. For T63.
+
+**The content system.** `dedupContentStores` is run only by the Mods
+window's Share Identical Files, over `managedStores()`: the packages,
+add-ons, captures and official layers. A player's install and mods in
+their own folders are never touched. No `reluva-tool` command runs it,
+so T64 needs one to run it over the real stores headless. A 1 GB XFS
+disk with `reflink=1` and a 1 GB Btrfs disk, each on a loop device in
+this container, both clone. The unit test's real-clones case passes
+on each with `RELUVA_TEST_CLONE_DIR`. Without it, the case says it
+wasn't checked, as on CI.
+
+Among the real games, the identical files are Elite Force's `pak1.pk3`
+(6,492,912 bytes) and `pak2.pk3` (12,408,486 bytes), the same in the
+Expansion's install and the patched 1.2 install. The P9.2 layers keep
+them twice: in `patch-1.2`, and in the copy of 1.2 under
+`expansion-pack`. That they are shared there is inferred, for T64 to
+measure. `pak0.pk3` (566,234,769 bytes) is in all three installs,
+which aren't stores.
+
+The owner's files hold the games and their official patches only: no
+third-party mod, installer or signed package. The owner chose to stay
+offline, so T65 waits for the owner to bring one.
 
 ### Decisions
 
