@@ -23,18 +23,20 @@ namespace {
 using x86::Cpu;
 
 // Where each release has ScriptInterfaceImp's table, the missions'
-// pass (0x419380 in 1.0, found in the others by its code), and the id
-// table (0x76705c, read by 0x485eb0).
+// pass (0x419380 in 1.0, found in the others by its code), the id
+// table (0x76705c, read by 0x485eb0), and the list of planets (0x789a90,
+// which the warp's check walks, 0x4abfd8; in the others found by its code).
 struct Addresses {
     const char *version;
     uint32_t table;
     uint32_t pass;
     uint32_t ids;
+    uint32_t planets;
 };
 constexpr Addresses kReleases[] = {
-    {"1.0", 0x6ab314, 0x419380, 0x76705c},
-    {"1.1", 0x6a9304, 0x4194c0, 0x76505c},
-    {"1.2", 0x6a930c, 0x419780, 0x76505c},
+    {"1.0", 0x6ab314, 0x419380, 0x76705c, 0x789a90},
+    {"1.1", 0x6a9304, 0x4194c0, 0x76505c, 0x787a90},
+    {"1.2", 0x6a930c, 0x419780, 0x76505c, 0x787a90},
 };
 // The id table's slots: an id's low 15 bits (0x485ebf).
 constexpr uint32_t kIdSlots = 0x8000;
@@ -58,6 +60,7 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     _table = at->table;
     _pass0 = at->pass;
     _ids = at->ids;
+    _planets = at->planets;
     _programLow = program->base;
     _programHigh = program->base + program->size;
     Cpu &cpu = game.cpu();
@@ -80,6 +83,9 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     _done = false;
     // The missions' DLLs are the program's .dsl and .drl files (0x41b029).
     x86::Win32Process *process = &game.process();
+    _process = process;
+    _given.clear();
+    process->inputTaken = [this](uint64_t input) { taken(input); };
     _place = [process](uint32_t address) -> std::string {
         const x86::Win32Process::Module *m = process->moduleContaining(address);
         if (!m || m->name.size() < 4)
@@ -114,9 +120,18 @@ bool HostedInterfaceTrace::object(const Cpu &cpu, uint32_t slot, TracedObject &o
 }
 
 // The objects in the id table, by id.
-void HostedInterfaceTrace::input(const std::string &what) const {
+void HostedInterfaceTrace::input(const std::string &what) {
+    if (!_done && _process && _process->lastInput())
+        _given[_process->lastInput()] = what;
+}
+
+void HostedInterfaceTrace::taken(uint64_t input) {
+    const auto it = _given.find(input);
+    if (it == _given.end())
+        return;
     if (!_done && line)
-        line(traceInputLine(what));
+        line(traceInputLine(it->second));
+    _given.erase(it);
 }
 
 void HostedInterfaceTrace::objects(const Cpu &cpu) const {
@@ -128,6 +143,22 @@ void HostedInterfaceTrace::objects(const Cpu &cpu) const {
     }
     for (const auto &[id, t] : found)
         line(traceObjectLine(t));
+}
+
+// The planets' turning, from the list of them (a pointer to its begin
+// and end at +4 and +8, as 0x4abfe6 walks it), by id.
+void HostedInterfaceTrace::spins(const Cpu &cpu) const {
+    const uint32_t list = cpu.read32(_planets);
+    if (!list || !cpu.valid(list, 12))
+        return;
+    std::map<int32_t, float> found;
+    for (uint32_t at = cpu.read32(list + 4), end = cpu.read32(list + 8); at < end && cpu.valid(at, 4); at += 4) {
+        const uint32_t o = cpu.read32(at);
+        if (cpu.valid(o, 0xfc))
+            found[int32_t(cpu.read32(o + 0x2c))] = asFloat(cpu.read32(o + 0xf8));
+    }
+    for (const auto &[id, spin] : found)
+        line(traceSpinLine(id, spin));
 }
 
 // The game's variables, each the static a getter gives (`mov eax, imm32`,
@@ -199,6 +230,8 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
         ++_pass;
         if (traceObjectsAt(_pass) && line)
             objects(cpu);
+        if (_pass == 1 && line)
+            spins(cpu);
         if (line) {
             variables(cpu);
             line(tracePassLine(_pass, asFloat(cpu.read32(esp + 4))));

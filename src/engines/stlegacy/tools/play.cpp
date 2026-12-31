@@ -289,6 +289,9 @@ int cmdPlay(int argc, char **argv) {
     if (hostedSpeech)
         game.replayAnswers(traceAnswers(hosted, {0x4a8, 0x4d4}));
     const Error opened = game.open(files, mission);
+    // The planets turn as the hosted program drew them, the native game's draws being its own.
+    if (!comparePath.empty())
+        game.setSpins(hosted.spins);
     const World &world = game.world();
     const World::Skipped &skipped = world.skipped();
     std::string classes;
@@ -412,7 +415,7 @@ const reluva::tool::Commands kCommands(
          "the interface and each pass to that file, as stlegacy run -interface does; -compare reads such "
          "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
          "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
-         "call by call, and the objects spawned, the hosted run's input given at the passes it came at; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
+         "call by call, and the objects spawned, the hosted run's input given at the passes the program took it and its planets turning as it drew them; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
          "answers the hosted program's trace has, there being no sound yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
          "key by its name in input.map, and says where the player's ship is at the end; -tutorial sets the options' "
          "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off)",

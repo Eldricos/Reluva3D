@@ -249,16 +249,6 @@ std::array<float, 3> besideTarget(const std::array<float, 3> &player, float play
     return {target[0] + n[0] / length * reach, target[1] + n[1] / length * reach, target[2] + n[2] / length * reach};
 }
 
-std::array<float, 3> commandOffset(const std::array<float, 3> &player, float playerRadius,
-                                   const std::array<float, 3> &target, float targetRadius) {
-    const Vec n = {player[0] - target[0], player[1] - target[1], player[2] - target[2]};
-    const float length = std::sqrt(dot(n, n));
-    if (!(length >= 1e-6f))
-        return {0, 0, 0};
-    const float reach = std::max((playerRadius + targetRadius) * 1.25f, 300.0f); // 0x6b0aa0
-    return {n[0] / length * reach, n[1] / length * reach, n[2] / length * reach};
-}
-
 bool ContextMenu::read(const xml::Element &root) {
     _buttons.clear();
     _rules = {};

@@ -270,7 +270,12 @@ a test can say what it does. 20 ms is the menus' fixed step
 (`cfg_MainMenuFakeDtPC`, 0.02, 0x74df6c, registered at 0x6a2d90,
 `ShellLoopBase.cpp`; `cfg_MainMenuUseRealDt` 0). The window runs as many
 cycles as the clock has gone 20 ms, ten at most between two frames.
-After the missions' pass the native cycle deletes the objects removed
+The native cycle runs the interface's step first, then the missions'
+pass: the program reads its input (the window's messages, the mouse's
+state and buffer) at a frame's start, before the pass, and its
+interface acts on it then (**traced**, [The player's
+commands](#the-players-commands)). After the missions' pass the native
+cycle deletes the objects removed
 ([Destroyed and gone](#destroyed-and-gone)), moves the crafts under
 orders ([Movement](#movement)), then runs the director's shot
 ([The camera's shot](#the-cameras-shot)): the rest of the world's part
@@ -460,9 +465,19 @@ both the program's to the float. A planet's is 1.5 times its `radius`
    own and another craft's sphere times that craft's
    `warpSuppressionRadiusMultiplier` (+0x288, def+0x270, read at 0x4b17fe;
    0 unless given: STL12's starbases and planets give 1), the distances
-   squared. A craft with +0x349 set is always inhibited; a third list
-   (0x7872ac) is looked through too, empty in STL12. The shuttle is
-   inhibited by newearth2 until the check of pass 365.
+   squared, from +0xe8 to +0xe8 in three dimensions. A craft with
+   +0x349 set is always inhibited; a third list (0x7872ac) is looked
+   through too, empty in STL12. The planets are the list at [0x789a90]
+   (1.1 and 1.2: [0x787a90]; the check 0x4ac060 and 0x4ac630 there).
+   The shuttle is inhibited by newearth2 until the check of pass 365.
+   Near a planet the check is made every pass: the collision step after
+   it (0x4a8560, each planet by 0x4a80c0) sets the timer to 0 while the
+   craft's node is, seen level (x and z, 0x4a822b), within the planet's
+   sphere times the multiplier and its own (0x4a84c5) (**traced**: on
+   1.0 STL12's Enterprise is checked each pass from 3,440 to 3,652, then
+   at 3,665, and starts its warp at 3,666, 0x4a7940; natively
+   `World::nearPlanets`). Nearer still, within the planet's radius and
+   its own, 0x4a8266 pushes the craft out, which isn't followed.
 3. *Starting* (0x4b7810, from the steering 0x4bf323): let warp (0x4a7820:
    not inhibited, the engines' performance 0.6 or more, its warp system
    ready, taken as always), not yet at warp, and facing the point it
@@ -497,8 +512,48 @@ the craft its order again, or another (0x4a7d32 to 0x4a7f01: of types
 0x2e and 6, by `cfg_warpStoppedSecondCommandDistance`, 1000), which
 Reluva doesn't.
 
+**The orbit** (the order of type 0x16, the AI's mode 0x34, 0x440e20;
+**read**, and traced at STL12's planet on 1.0): about the planet's node,
+at the two spheres and 700 apart (0x732c20; 2,264.8 for
+`planet_nothing`). Further than that and 100 from it, the craft makes
+for the point of the orbit towards it (0x43ff70) as for a path's end,
+short of the planet ([Orders](#orders)). Nearer, each pass (0x4431d0):
+the way from the craft's +0xe8 to the middle, seen level, as an angle
+(`fpatan`), an eighth of a turn (0x736c0c, a float) and a half turn
+(0x6b0830, a double) on, or a half turn on less the eighth for a planet
+turning backwards (its +0xf8 under 0, 0x44122b); the point that far
+round at the planet's height, kept 100 within the map's extent
+(0x482700, 0x736c30); the way to it as a unit times 10 (0x4083c0,
+0x736c14), not climbing above the extent's top nor falling below its
+bottom once past it (0x43c300). The control is given it (its +0x30,
+0x4bf450: the speed it keeps, the way's length up to 1 times the
+engines' top, +0x34, then the way, +0x2c), no faster than 50 (0x4411fb,
+0x732d18); the control holds the speed it keeps to what the AI asks,
+either way (0x4c0670). A planet gone ends the order (0x44126d). Natively
+`orbitApproach`, `orbitHeading` and `World::stepCraft`.
+
+A planet's turning (+0xf8) is drawn as it is made (0x4b8c90, from the
+planet's start 0x4ba5b5): its definition's `rotationSpeed` (def+0x4f0,
+read at 0x4c462b) times 1 + 0.3 × a draw from −1 to 1, made backwards
+when a draw from 0 to 1 is under 0.1 (0x73a950) (**read**). The draws
+are the program's own (0x62eaf0: each state the last times 0x8e1 and
+0x1f, modulo 0x19981595; seeded from the clock), about 1,250 of them by
+STL12's first pass, so the native game makes its own (`World`'s
+generator) and a comparison takes the program's: the hosted trace has
+each planet's at its first pass (`spin` lines), which `play -compare`
+gives the native planets (`Game::setSpins`). `planet_nothing`'s is
+−0.04925 on each release, backwards; the definition gives 0.015, and
+0.04925 isn't within 0.3 of it, so a scale is missing (**unconfirmed**).
+
 **What isn't made yet:**
 
+- *The orbit's turning.* Ten passes into STL12's orbit on 1.0 the native
+  ship climbs less than the program's (17 a second up where the
+  program's is at 24, twenty passes in) and goes wider; from 6 off as
+  the orbit begins it is 56 off by pass 3,399 and 200 by 3,649, so its
+  warp starts later (above). The way it is given is the program's; how
+  the control turns to a way in its mode 0 is the native one of the
+  player's keys, and where that differs from the program's isn't found.
 - *After the warp.* Put at a point and given an order at pass 454, the
   shuttle starts again at 51.7 a second, as the program's; from 456 the
   program's moves 0.2 to 0.3 a pass for four passes where Reluva's
@@ -608,23 +663,17 @@ the program's draws (the screen's places); the native game's are in
   (0x488970) or one with 0x200 and its +0x64's +0x4f6, orders the
   player's group ([0x799a20], vtable 0x6cc24c, its +0x1d8 at
   0x51bd00) to the object itself (0x4cf2b9), the order's type from
-  0x4013d0, which looks at the player's selection: **0x1c** for
-  STL12's planet and iceteroid (**traced**: EDX at 0x51bd00, and
-  0x48d570's second argument from 0x5b7cd4). For another, a point
-  beside it: the object's place moved towards the player's craft by
-  both spheres (0x4083c0, 0x485d00, 0x4055f0), given with type 5
-  (`besideTarget`; **read**, not met in STL12, not given natively yet).
-  An order of type 0x1c (0x4468f2) keeps a goal from the object
-  (+0x114): towards the player's craft by 1.25 (0x6b0aa0) times the two
-  spheres, at least 300 (0x736c1c) (**read**); natively
-  `commandOffset`, the craft then flown to it as to a path's end
-  ([Flight](#flight)), short of a planet (0x438130).
-  **What the program then does differs**: STL12's Enterprise reached
-  about 2,260 from the planet by pass 3,299 on 1.0 and then went on
-  round it, a little nearer (2,030 by pass 3,549), z rising 530 in 150
-  passes, as if orbiting (**inferred** from its track; the AI's
-  handling past 0x446af9, 0x43e660, isn't traced). The native ship
-  stops at its goal, 1,962 off, and stays.
+  0x4013d0, which looks at the player's selection: **0x16, to orbit
+  it**, for STL12's planet (**traced**: the order pending at the
+  craft's +0xa4 from pass 2,503 on 1.0, and 0x48d570's second argument
+  from 0x5b7cd4), flown as [Flight](#flight)'s orbit. Natively the
+  default command orders the orbit of a planet; what it gives another
+  object (the iceteroid's, at pass 3,432 on 1.0, isn't worked out) and
+  its point beside a craft that isn't an enemy's (the object's place
+  moved towards the player's craft by both spheres, 0x4083c0, 0x485d00,
+  0x4055f0, given with type 5; `besideTarget`, **read**, not met in
+  STL12) aren't given. Slice 4c's reading of type 0x1c for the planet
+  was wrong: the order pending at the craft is 0x16.
 - **The context menu**, once open, is at the screen's middle: its
   root's Region (160 square) as its `Opener` animation ends (0.6 s,
   340 square, sine-timed), (630, 430) to (970, 770) in the interface's
@@ -656,28 +705,58 @@ the program's draws (the screen's places); the native game's are in
   one of type 3. Natively `Game::use`; the menu's other commands aren't
   followed.
 - **Q** (`throttle_warp`, `WarpKey`, sent at 0x545417; `MODE_WARP` of
-  the free targeting mode, 0x6d03d0) gives the player's order again as
-  type **0x22** (0x48d570 from 0x5b7cd4, **traced**), and the craft's
-  smooth control starts its warp (0x4b7810 from 0x4bf323, each pass
-  from the second after Q for 16, **traced**). STL12's Enterprise warped
-  to 3,422 from the iceteroid's middle and stopped. Natively, the order
-  0x22 makes for the object itself, short of a planet, and asks to warp
-  while that's past the warp's limit, as the mission's 0x2d does
-  ([Flight](#flight); **inferred**: the AI's handling of 0x22, the
-  branch at 0x446a26, gives no goal from the object).
+  the free targeting mode, 0x6d03d0; handled from 0x540380 to 0x5404d0)
+  orders the player's craft to warp to a point **80,000 ahead** of it
+  as the key is taken: its node's forward (its matrix's third row)
+  times 80,000 (0x479c4000, at 0x540469) and its place added (0x41cf90),
+  a point order made at 0x540541 (0x404840), which the AI flies as the
+  mission's 0x2d along a path of that one point, asking to warp
+  (**traced**: 0x4a46d0 isn't called; the point on 1.0 is 53,514.7,
+  174.7, 80,246.1; the native one isn't compared, as the trace doesn't
+  have it). Whatever it was doing (STL12's ship is orbiting
+  the planet) it then turns for the point, and warps once the planet no
+  longer holds it ([Flight](#flight)): on 1.0 from pass 3,666, dropping
+  out at 3,781 by the iceteroid. Natively the warp key's point is
+  `warpKeyPoint`, taken as the interface takes the key.
+- **The flight interface chooses the player's craft.** Until the
+  opening's end no craft of the player's is chosen ([0x790f8c] 0, read
+  by 0x4da200, live and made). Each frame the flight interface
+  (0x53fb60, from the modes' loop 0x4f9320) runs uncovered (its +0x240
+  set) with none chosen, it chooses the player's ship (0x53f980 →
+  0x4da2b0(ship, 1)) and the selection (+0x1c0 of [0x791244], 0x4dc4e0,
+  its fourth argument 1) orders it to stop: an order of type 2
+  (0x404710(2), 0x48d870), which the AI takes the next pass (0x48d570)
+  (**traced** on 1.0: in the frames of the objectives' screen, +0x240
+  clear, then at the click that shuts it, after pass 2,465; [0x790f8c]
+  the ship's from 2,466). The ship, put still by `+0x3a4` at 2,465,
+  stays so until the F order (2,466 to 2,504). Natively the mission's
+  `+0x52c` (0x40e8b0, which sends the interface's command
+  `ToggleStratMapOff`, +0x600) gives the flight interface back, and the
+  interface's step chooses the ship with nothing over it, clearing its
+  order (**inferred**: which of the pass's calls starts the flight
+  interface isn't traced, `+0x52c` being the one that goes to the
+  interface; the type 2 order's own flying isn't followed, the craft
+  being still).
 
-**When**: an input the program takes at a frame goes to the interface
-then, which sends its command on at the next (0x4cf490), carried out
-at the one after (0x5b6e70, 0x48d570); the warp key's order at the
-next. On 1.0, F tapped after pass 2,500 is dispatched at 2,502 and
-ordered at 2,503; the click let go after 3,382 is `doUse` at 3,384,
-recorded at 3,385 and seen by the mission's pass at 3,386; Q after
-3,442 is ordered at 3,444 (**traced**). The native game takes the input
-the cycle after the pass it came after, and keeps those delays. On 1.1
-and 1.2 the scan is seen a pass earlier than that (2,906 for a click
-after 2,903; 3,115 after 3,112): where within a frame the hosted run's
-input fell, before or after the program read it, isn't recorded (below,
-[STL12 in the trace](#stl12-in-the-trace)).
+**When**: the program takes its input at a frame's start, before the
+missions' pass: the keys as window messages (`WM_KEYDOWN`, `WM_CHAR`,
+`WM_KEYUP`, by its message loop), the mouse's motion by DirectInput's
+`GetDeviceState` each frame and its buttons by `GetDeviceData`, with
+the `WM_MOUSE` messages too (**traced**: an input given once the frame's
+reads are done waits for the next). The interface acts on it then; a
+command is sent on at the next frame (0x4cf490) and carried out at the
+one after (0x5b6e70, 0x48d570), before that frame's pass; the warp
+key's at the next. The hosted trace records each input where the
+program first takes what it made (`Win32Process::inputTaken`: a message
+removed from its queue, or a device's state or data read;
+[windows.md](../../../common/x86/windows.md)), so its `input` line comes
+after the pass before the frame that took it. On 1.0 F tapped is taken
+at 2,501's frame and ordered at 2,503; the click let go is taken at
+3,384's and its use seen by the mission's pass at 3,386; Q is taken at
+3,443's (**traced**). The native game gives each input before the
+cycle of the pass it was taken in, its interface's step before the
+missions' pass, with the same delays: so on 1.1 and 1.2 too the scan is
+seen at the program's pass (2,906 and 3,115).
 
 #### Placing
 
@@ -846,7 +925,7 @@ also seen to give the same as the program in the comparison.
 | `+0x370` | 0x4090e0 | an object removed, through its class's +0x10; deleted by the cycle's world's part ([Destroyed and gone](#destroyed-and-gone)) | traced: every removal of STL12's opening, each gone from the objects at the program's pass |
 | `+0x3f4` | 0x409c80 | (id, flag): a live craft's +0x1b6 | read |
 | `+0x490` | 0x409d70 | (id, flag): an object's +0x28, dead or not | traced |
-| `+0x604`, `+0x608`, `+0x60c` | 0x40d130, 0x40d170, 0x40d1b0 | (id, type): whether a live object has had a use of that type made of it by the player's craft (the flag of its 20-byte record at +0x1e8+20×type), who made it (+0x1f0), or the record cleared (its flag, +0x1ec and +0x1f4 to 0, +0x1f0 to [0x6b8500], 0); 0 for an object not there or dead. The types are the interface's table at 0x72fa84: Hail, Scan, Board and three more. A use is recorded by 0x48a270 ([The player's commands](#the-players-commands)); the type isn't checked, so one past the six would read the next field, and isn't answered | traced: STL12's scan of the planet seen by `+0x604` the pass after it was made, and cleared by `+0x60c`; the native game's by hand (unit test) |
+| `+0x604`, `+0x608`, `+0x60c` | 0x40d130, 0x40d170, 0x40d1b0 | (id, type): whether a live object has had a use of that type made of it by the player's craft (the flag of its 20-byte record at +0x1e8+20×type), who made it (+0x1f0), or the record cleared (its flag, +0x1ec and +0x1f4 to 0, +0x1f0 to [0x6b8500], 0); 0 for an object not there or dead. The types are the interface's table at 0x72fa84: Hail, Scan, Board and three more. A use is recorded by 0x48a270 ([The player's commands](#the-players-commands)); the type isn't checked, so one past the six would read the next field, and isn't answered | traced: STL12's scan of the planet seen by `+0x604` at the program's pass on each release, the pass after it was made, and cleared by `+0x60c`; the native game's by hand (unit test) |
 | `+0x2b4`, `+0x2b8` | 0x408670, 0x408610 | a craft's order to an object or along a path ([Orders](#orders)) | traced: no answer; the shuttle's flight within 0.5 of the program's distance through pass 354 on 1.0 |
 | `+0x3a0`, `+0x3a4` | 0x40c310, 0x409050 | an object put at a path's point ([Placing](#placing)) | traced (no answer); the place seen in the hosted run |
 | `+0x3b8`, `+0x3bc` | 0x40c620, 0x40c540 | an object turned to face an object or a path's first point | traced (no answer) |
@@ -862,6 +941,7 @@ also seen to give the same as the program in the comparison.
 | `+0x658` | 0x40d320 | a bit of a live object's +0x10 set or cleared | read |
 | `+0x218` | 0x407bc0 | the interface's markers' flags cleared (0x402800 on [0x762510], its entries' +9); no answer, EAX left with the table's count | read: none are kept natively |
 | `+0x328` | 0x408c30 | a title shown (0x50cab0): the count of those shown before it, [0x7988f8], from 0, which only that function reads and sets | traced: STL12's two titles 0 and 1 |
+| `+0x52c` | 0x40e8b0 | the flight interface given back: the interface's command `ToggleStratMapOff` (+0x600), the teams' +0x12a set and the camera's settings (0x44fd20's +0x30 and +0x20); no answer. Natively only the interface given back, which then chooses the player's ship ([The player's commands](#the-players-commands)) | traced (no answer); what it starts inferred |
 | `+0x458` | 0x40a290 | the objectives' screen up, `ObjectivesMode` (0x525450), with 1; no answer | traced (no answer); natively it holds the pointer until a click let go on its Close (ui/objectives.xml's `ExitButton`, read at run time: (1050, 1060) to (1400, 1130)) |
 | `+0x464` | 0x40a2c0 | the objectives' file read for the screen (0x527a70); no answer | traced (no answer); its text isn't shown natively |
 | `+0x484` | 0x409ce0 | a fade of the screen (0x50cf30, the fader at 0x798b80); no answer, EAX left with the fader, as `+0x488` | traced (no answer); nothing is drawn by it natively |
@@ -1107,11 +1187,12 @@ at `STL12R.drl+0x10e0`, the action at `STL12S.dsl+0x88e0`) at pass
 3,781, 3,279 and 3,483, the same ids, definitions and places on each
 release.
 
-The native game is given the tutorial off too (`-tutorial off`), and
-the hosted run's input, each at the pass it came after
-(`stlegacy play -compare` replays the trace's `input` lines; those
-before the first pass are the shell's menus, slice 10's, and aren't
-played). This replays the run's own mapping of steps to passes rather
+The native game is given the tutorial off too (`-tutorial off`), the
+hosted run's input, each before the cycle of the pass the program took
+it in (`stlegacy play -compare` replays the trace's `input` lines;
+those before the first pass are the shell's menus, slice 10's, and
+aren't played), and the planets' turning the program drew (`spin`
+lines). This replays the run's own mapping of steps to passes rather
 than timing the script natively, because the hosted clock is the
 instruction count and each release's frames take another: the same
 script lands on other passes on each (F tapped after pass 2,500, 2,116
@@ -1120,26 +1201,18 @@ Without the speech it still first diverges at the first speech,
 `+0x4a8` (slice 8's): pass 495 on 1.0, 451 on 1.1 and 474 on 1.2. With
 `-hosted-speech` it follows the program past the HUD's calls
 ([above](#answered-so-far)), through its objectives' screen, the F
-order to the planet and the scan: on **1.0** to pass 3,781, where the
-program's ship, warped to the iceteroid, makes `+0x108` 1 and the
-ambush is spawned; on **1.1** to 2,906 and on **1.2** to 3,115, where
-the program sees the scan a pass before the native game does (above).
-**No ambusher is spawned natively** on any release, for two reasons:
-
-- the native ship stops 1,962 off the planet, where the program's goes
-  on round it ([The player's commands](#the-players-commands)); by the
-  menu its camera is turned onto the planet from another place (87.2°
-  and 7.9° on 1.0 where the program's was 94.7° and 5.1°), the same
-  pointer moves leave it 5.8° off the iceteroid, and F picks nothing, so
-  there's no order to the iceteroid and no warp;
-- and on 1.1 and 1.2 the scan comes a pass late.
-
-Given the iceteroid by hand (an experiment, not kept), the native ship
-warps there and the three ambushers are spawned with the program's ids,
-definitions and places (within 0.02), but at pass 3,995 for the
-program's 3,781: its warp begins about 150 passes later than the
-program's, held by the planet's warp suppression (twice its sphere) from
-where it stopped.
+order to orbit the planet, the scan, and Q's warp to the iceteroid,
+where the three ambushers are spawned natively too, with the program's
+ids and definitions, in its places within 0.03, but later: at pass
+3,797 for the program's 3,781 on **1.0**, 3,286 for 3,279 on **1.1**
+and 3,499 for 3,483 on **1.2**. The comparison first differs at the
+program's spawning pass, `+0x108`, the ship within 6,500 of the
+iceteroid, there for the program's ship and not yet for the native
+one. The native ship follows the program's within 4 to 5 from the
+objectives' screen to the orbit (on 1.0, 0.005 at pass 2,499 and 3.7
+by 3,199), then drifts off as it goes round ([Flight](#flight): 56 at
+3,399, 200 at 3,649), so its warp starts later; dropped out by the
+iceteroid it is 28 off at 3,799.
 
 **The screens that hold the passes.** The cycle skips the missions'
 pass and the world's while [0x765c9c] is set (0x474af5, to 0x474b6e),
@@ -1201,6 +1274,10 @@ draws one frame on SDL's offscreen driver.
   trace (`stlegacy play -compare`); the game window gives the game
   neither its pointer nor a menu to see.
 - **What isn't answered is 0**: a mission waiting on an answer waits.
+- **The planets turn by the native game's own draws**, not the
+  program's, which aren't reproduced; a comparison gives them the
+  program's ([Flight](#flight)). Which way one turns decides which way
+  a craft orbits it.
 - **The cineractive director** has only `+0x4f4`'s shot and its end;
   the eye goes straight along the path by its length, which may not be
   how the program's goes, and a skip isn't asked.
@@ -1275,15 +1352,24 @@ draws one frame on SDL's offscreen driver.
   quarter turn off and the throttle's share kept; and the player's keys
   by a made-up `input.map`, a key of no flight channel not taken, the
   throttle's press counted once, a turn held, and Control letting go
-  of it.
+  of it. Slice 4d's: the orbit's point while far off and its way round,
+  forwards and backwards, kept within the map and from climbing over
+  it, and the control holding the speed it keeps to what is asked,
+  against values worked by hand; in the made-up world the map's extent
+  by axis, the check made again near a planet whatever the height, the
+  orbit order flown round a planet the way the trace's turning says and
+  ended when the planet is gone, a planet's turning drawn within 0.3 of
+  its definition's, and `+0x52c` choosing the player's ship once,
+  ordering it to stop.
 - `stlegacy.unit.commands`: slice 4c's commands against values worked
   by hand: Regions placed and laid out through their elements and a
   template; the camera's turn and direction; the crosshair's pick; the
-  target key's timer; the commands' goal and the point beside a craft;
+  target key's timer; the warp key's point and the point beside a craft;
   a made-up context menu's boxes and rules; and a made-up game, a ship
-  and a planet, given a trace's inputs: the order of F's tap, Q's warp,
+  and a planet, given a trace's inputs: F's tap ordering the planet's
+  orbit, Q's warp to the point ahead,
   the camera turned by the pointer and held by the open menu, and
-  Scan's use, each at its cycle; a trace's `input` lines read.
+  Scan's use, each at its cycle; a trace's `input` and `spin` lines read.
 - `stlegacy.unit.data`'s key map: a file made up, as
   [formats/key-map.md](../formats/key-map.md) says.
 - `stlegacy.engine`: the engine started with **Developer: Native Game**
@@ -1301,7 +1387,8 @@ draws one frame on SDL's offscreen driver.
   of the craft the program moved are within `kTraceTolerance`, the
   objects spawned (count, pass and id, definitions' hash, places), the
   inputs given and the player's craft's order; and the calls, objects
-  and spawns again with `-hosted-speech`.
+  and spawns again with `-hosted-speech`. Each `input` line is where the
+  program took the input, and the trace has the planets' turning.
 
 ## Sources and checks
 
@@ -1315,6 +1402,12 @@ draws one frame on SDL's offscreen driver.
 
 ## Open questions
 
+- What starts the flight interface at the opening's end (`+0x52c` is
+  taken for it), and how the type 2 order flies; the type the default
+  command gives an object that isn't a planet.
+- Why the native ship climbs less than the program's going round a
+  planet; what scale makes `planet_nothing`'s turning 0.04925 of its
+  definition's 0.015.
 - How the program picks the player's ship, and its camera's; what the
   interface's events for the flight's keys do to the craft, and its
   direct control.

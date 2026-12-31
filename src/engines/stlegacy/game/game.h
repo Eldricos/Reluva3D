@@ -192,6 +192,12 @@ public:
      * with no sound yet). Empty, the game's own.
      */
     void replayAnswers(TraceAnswers answers);
+    /**
+     * Gives the planets of the ids the turning the hosted program drew for
+     * them (InterfaceTrace::spins), in place of the world's own draws,
+     * which aren't the program's: for a comparison, after open().
+     */
+    void setSpins(const std::map<int32_t, float> &spins);
 
     /** The options' Tutorial, which the missions ask of (+0x660); on, as in a fresh copy of the game. */
     bool tutorial = true;
@@ -238,6 +244,7 @@ private:
         uint64_t due = 0;
         int32_t target = 0;
         size_t type = 0;
+        std::array<float, 3> to = {0, 0, 0}; // the warp key's point, as the key found the craft
     };
     std::vector<Input> _inputs;
     std::vector<Command> _commands;
@@ -250,6 +257,8 @@ private:
     ContextMenu _menu;
     std::optional<UiBox> _objectivesClose;
     bool _objectives = false;
+    bool _flight = false; // the flight interface given back (+0x52c)
+    int32_t _chosen = 0;  // the player's craft the interface has chosen ([0x790f8c])
     int32_t _picked = 0;
     int32_t _menuTarget = 0;
     float _fovY = 0.9f;

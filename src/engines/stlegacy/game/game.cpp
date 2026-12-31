@@ -157,10 +157,13 @@ void Game::cycle(float dt) {
         for (const auto &[id, t] : objects)
             _trace(traceObjectLine(t));
     }
-    // The mission's pass comes before the world's (0x474af5, 0x474b47); the game time after both (0x474b7f).
+    // The interface takes what was given (the window's messages, the
+    // mouse's state and buffer) and acts on it before the mission's pass,
+    // which comes before the world's (0x474af5, 0x474b47); the game time
+    // after both (0x474b7f).
+    interfaceStep(dt);
     if (_mission)
         _mission->pass(dt);
-    interfaceStep(dt);
     applyKeys();
     _world.step(dt, _map.paths);
     // The cineractive director runs after the pass (0x474b69): its shot
@@ -345,6 +348,8 @@ void Game::readInterface(const GameFiles &files) {
     _camera = {};
     _objectives = false;
     _objectivesClose.reset();
+    _flight = false;
+    _chosen = 0;
     _picked = 0;
     _menuTarget = 0;
     _titles = 0;
@@ -435,17 +440,15 @@ void Game::carryOut(const Command &c) {
     GameObject *target = _world.find(c.target);
     switch (c.kind) {
     case Command::Kind::kOrder:
-        // The default command (0x4cf120) for an object that isn't a
-        // craft, as STL12's planets: an order to it, of the type
-        // 0x4013d0 gives for one craft of the player's, 0x1c (0x48d570).
-        // Its point beside a friendly craft (besideTarget) isn't given yet.
-        if (ship && !ship->dead && target && !target->dead && target != ship && target->type != ObjectClass::kCraft &&
-            target->type != ObjectClass::kStarbase) {
+        // The default command (0x4cf120) on an object that isn't a craft:
+        // the order the player's craft gives it (0x4013d0), which for a
+        // planet is to orbit it (0x16, traced). What it gives others, and
+        // its point beside a friendly craft (besideTarget), aren't followed.
+        if (ship && !ship->dead && target && !target->dead && target != ship && target->type == ObjectClass::kPlanet) {
             ship->order = {};
             ship->order.kind = CraftOrder::Kind::kObject;
-            ship->order.type = CraftOrder::kCommandOrder;
+            ship->order.type = CraftOrder::kOrbitOrder;
             ship->order.target = target->id;
-            ship->order.offset = commandOffset(ship->position(), ship->radius, target->position(), target->radius);
             ship->direct = false;
         }
         break;
@@ -453,14 +456,23 @@ void Game::carryOut(const Command &c) {
         use(c.type, c.target);
         break;
     case Command::Kind::kWarp:
-        // The warp key gives the player's order again as one to warp to its object (0x48d570, 0x22).
-        if (ship && ship->order.kind == CraftOrder::Kind::kObject && ship->order.type == CraftOrder::kCommandOrder) {
-            ship->order.type = CraftOrder::kCommandWarpOrder;
-            ship->order.offset = {0, 0, 0};
-            ship->order.planned = false;
+        // The warp key orders the player's craft to warp to a point ahead
+        // of it (0x540530), whatever it was doing.
+        if (ship && !ship->dead) {
+            ship->order = {};
+            ship->order.kind = CraftOrder::Kind::kPoint;
+            ship->order.type = CraftOrder::kWarpOrder;
+            ship->order.to = c.to;
+            ship->direct = false;
         }
         break;
     }
+}
+
+void Game::setSpins(const std::map<int32_t, float> &spins) {
+    for (const auto &[id, spin] : spins)
+        if (GameObject *o = _world.find(id); o && o->type == ObjectClass::kPlanet)
+            o->spin = spin;
 }
 
 void Game::interfaceStep(float dt) {
@@ -524,8 +536,10 @@ void Game::interfaceStep(float dt) {
             }
             break;
         case Input::Kind::kWarp:
-            if (in.down && !_objectives)
+            if (in.down && !_objectives && p) {
                 send(Command::Kind::kWarp, 0, 0, 1);
+                _commands.back().to = warpKeyPoint(p->transform);
+            }
             break;
         }
     }
@@ -541,6 +555,18 @@ void Game::interfaceStep(float dt) {
         }
     if (_objectives || _targetKey.menu())
         return;
+    // The flight interface, once the mission has given it back and with
+    // nothing over it, chooses the player's ship when none of theirs is
+    // ([0x790f8c], 0x53fb60, 0x4da200), ordering it to stop (0x4da2b0's
+    // 1, 0x4dc4e0, an order of type 2): still from +0x3a4, it stays so.
+    if (_flight && p) {
+        const GameObject *chosen = _world.find(_chosen);
+        if (!chosen || chosen->dead || chosen->removed) {
+            _chosen = p->id;
+            if (GameObject *ship = _world.find(p->id))
+                ship->order = {};
+        }
+    }
     // What the crosshair can pick: an object seen and there (HighlightFilter,
     // ui/controls.xml), not a nebula, scrap or the background's, nor the player's own.
     std::vector<Pickable> candidates;
@@ -996,6 +1022,12 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
             *use = {};
         return true;
     }
+    case 0x52c:
+        // Gives the player the flight interface back (0x40e8b0: the
+        // interface's command ToggleStratMapOff, +0x600); the teams' flags
+        // it sets (+0x12a) and the camera's settings aren't kept here.
+        _flight = true;
+        return true;
     case 0x218:
         // The interface's markers' flags cleared (0x407bc0, 0x402800): none are kept here.
     case 0x484:

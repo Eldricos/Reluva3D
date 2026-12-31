@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,32 +52,71 @@ struct CraftOrder {
     enum class Kind {
         kNone,
         kPath,   // along a path's points (0x4048b0, from +0x2b8)
-        kObject, // towards an object (0x404730, from +0x2b4; or the player's command, 0x4468f2)
+        kObject, // towards an object (0x404730, from +0x2b4; or the player's default command, 0x4cf2c3)
+        kPoint,  // to a point (0x404840; the warp key's, 0x540541)
     };
     /**
-     * The player's command to go to an object (0x48d570's type from the
-     * default command, 0x4cf2c3), to `offset` from it; and the same again
-     * with the warp key, to the object, which lets it warp (0x4489f1).
-     * Each stops before a planet as for a path's end (0x438130).
+     * The player's default command on a planet (the type the player's
+     * craft gives it from 0x4013d0, traced): to orbit it (0x43fd57, the
+     * AI's mode 0x34, 0x440e20).
      */
-    static constexpr int32_t kCommandOrder = 0x1c;
-    static constexpr int32_t kCommandWarpOrder = 0x22;
+    static constexpr int32_t kOrbitOrder = 0x16;
+    /**
+     * The warp key's order to a point (0x540530 gives it as 0x2e), which
+     * the AI carries out as a path's 0x2d (0x447f1c, 0x448071).
+     */
+    static constexpr int32_t kWarpOrder = 0x2d;
     Kind kind = Kind::kNone;
     /**
      * 5, or 0x2d with the mission's flag (0x408646): 0x2d lets the craft
-     * warp to a path's end further than its warp limit (0x4489f1); or a
-     * command's.
+     * warp to a path's end further than its warp limit (0x4489f1); or the
+     * player's, above.
      */
     int32_t type = 0;
     size_t path = 0;  // in SolMap::paths
     size_t point = 0; // the path's point it is making for (the AI's +0x168)
     int32_t target = 0;
-    /** Where it makes for from the target, for the command (+0x114). */
-    std::array<float, 3> offset = {0, 0, 0};
+    /** A point order's point (the order's +0x18), its path's one point. */
+    std::array<float, 3> to = {0, 0, 0};
     /** The way to that point the AI planned (+0x16c), when `planned`. */
     PathLeg leg;
     bool planned = false;
 };
+
+/** The middle orbits are about: a planet's node's position (0x485cf0), not +0xe8. */
+struct Orbit {
+    std::array<float, 3> centre = {0, 0, 0};
+    /** How far from the middle it goes: the two spheres and 700 more (0x732c20). */
+    float radius = 0;
+    /** Round the other way, as for a planet turning backwards (its +0xf8 under 0, 0x44122b). */
+    bool back = false;
+};
+
+/**
+ * Where a craft orbiting makes for while it is further from the middle
+ * than the orbit's radius and 100 (0x440ed1, 0x6afcd0): the orbit's
+ * radius from the middle, towards the craft's node `at`; the middle
+ * itself when the two are at one place (0x4083c0 gives no direction).
+ */
+std::array<float, 3> orbitApproach(const Orbit &orbit, const std::array<float, 3> &at);
+
+/**
+ * The way a craft at `at` (+0xe8) on its orbit steers, ten long
+ * (0x4431d0): to the orbit's point at the middle's height an eighth of a
+ * turn on from the craft about the middle, the way from +x to +z, or
+ * from +z to +x when `back`; that point kept 100 within the map's
+ * extent, `low` to `high` (0x482700, 0x736c30); and not climbing above
+ * the extent's top, nor falling below its bottom, once the craft is past
+ * it (0x43c300).
+ */
+std::array<float, 3> orbitHeading(const Orbit &orbit, const std::array<float, 3> &at, const std::array<float, 3> &low,
+                                  const std::array<float, 3> &high);
+
+/**
+ * The point the warp key sends a craft to (0x5404d0, 0x41cf90): 80000
+ * (0x540469) along its node's forward from its node's position.
+ */
+std::array<float, 3> warpKeyPoint(const std::array<float, 12> &transform);
 
 /**
  * The program's table of ids (0x767038): an entry a slot, the slot an
@@ -191,6 +231,13 @@ struct GameObject {
      * `warpSuppressionRadiusMultiplier` (0x4b17fe), 0 unless given.
      */
     float warpSuppression = 0;
+    /**
+     * A planet's turning (+0xf8): its definition's `rotationSpeed` times
+     * 0.7 to 1.3, and backwards one time in ten, as the program draws
+     * them at its making (0x4b8c90). The program's numbers aren't
+     * Reluva's: a compare takes the hosted run's (Game::setSpins).
+     */
+    float spin = 0;
     // A craft's flight (World::step), from its definitions.
     FlightDefinition flightDefinition;
     FlightState flight;
@@ -364,8 +411,22 @@ public:
      * empty in STL12, whose objects aren't known.
      */
     void checkWarp(GameObject &o, float dt) const;
+    /**
+     * A craft's collisions with the planets near it, after its check
+     * (0x4a8560, 0x4a80c0): one within the planet's warp suppression and
+     * its own radius, seen level from node to node, has the check made
+     * again the next pass (0x4a84c5). How near a planet has to be for the
+     * collisions to find it (0x487ac0), and what they do within its
+     * sphere, aren't followed.
+     */
+    void nearPlanets(GameObject &o) const;
     /** The engines' settings config.cfg gave, read by spawn(). */
     const EngineSettings &engineSettings() const { return _engineSettings; }
+    /** The map's extent, its least corner and its greatest, as spawn() read it. */
+    ///@{
+    const std::array<float, 3> &low() const { return _low; }
+    const std::array<float, 3> &high() const { return _high; }
+    ///@}
 
 private:
     std::vector<GameObject> _objects;
@@ -375,11 +436,18 @@ private:
     EngineSettings _engineSettings;
     IdTable _ids;
     bool _planetsInTeams = true;
+    // The map's extent (0x766f08, from SolMap::extent: each axis's least, then its greatest).
+    std::array<float, 3> _low = {0, 0, 0};
+    std::array<float, 3> _high = {0, 0, 0};
+    // Reluva's own random numbers, for what the program draws from its (0x62eaf0).
+    std::mt19937 _random;
     // The labels made for objects with none (0x78e6cc): from 0 here, as
     // nothing before the mission is traced to set it.
     uint32_t _labels = 0;
 
     // A craft put last in its team's list (0x4866c0, 0x481030), as the release has it.
+    // A planet's turning drawn from its definition's (GameObject::spin).
+    void drawSpin(GameObject &g);
     void joinTeam(const GameObject &o);
     void leaveTeam(const GameObject &o);
 };

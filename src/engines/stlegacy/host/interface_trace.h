@@ -22,6 +22,7 @@
 
 namespace reluva::x86 {
 class Cpu;
+class Win32Process;
 } // namespace reluva::x86
 
 namespace reluva::stlegacy {
@@ -49,11 +50,15 @@ public:
      */
     Error attach(GameProcess &game, const std::string &version);
     /**
-     * An input the run's script gave (InputScript::onInput), told where it
-     * comes among the passes, for the native game to give it at the same
-     * pass (`stlegacy play -compare`); nothing once done().
+     * An input the run's script has just given (InputScript::onInput). It
+     * is told where among the passes the program first takes it (a
+     * message from its queue, or a DirectInput device's state or data:
+     * Win32Process::inputTaken), which may be a frame or more after it was
+     * given, for the native game to give it at that pass (`stlegacy play
+     * -compare`). One the program never takes, or takes once done(), isn't
+     * told.
      */
-    void input(const std::string &what) const;
+    void input(const std::string &what);
     /** Whether the passes asked for have been traced. */
     bool done() const { return _done; }
     /** The calls traced, and those whose slot couldn't be told from their call (left out). */
@@ -72,22 +77,27 @@ private:
     };
     std::function<std::string(uint32_t)> _place; // a mission DLL's offset, for the trace
     uint32_t _table = 0;
-    uint32_t _pass0 = 0; // the missions' pass
-    uint32_t _ids = 0;   // the id table
-    uint32_t _low = 0;   // the methods' addresses, to tell one quickly
+    uint32_t _pass0 = 0;   // the missions' pass
+    uint32_t _ids = 0;     // the id table
+    uint32_t _planets = 0; // the list of planets
+    uint32_t _low = 0;     // the methods' addresses, to tell one quickly
     uint32_t _high = 0;
     std::unordered_map<uint32_t, int> _methods; // a method's address, and its slot when only one has it (else -1)
     uint32_t _programLow = 0;
     uint32_t _programHigh = 0;
     std::vector<Pending> _pending;
-    std::map<int, uint32_t> _variables; // the game's, by getter, as last told
+    x86::Win32Process *_process = nullptr;
+    std::map<uint64_t, std::string> _given; // inputs given and not yet taken, by Win32Process::lastInput()'s number
+    std::map<int, uint32_t> _variables;     // the game's, by getter, as last told
     uint64_t _pass = 0;
     uint64_t _calls = 0;
     uint64_t _untold = 0;
     bool _done = false;
 
     void transfer(x86::Cpu &cpu, uint32_t from);
+    void taken(uint64_t input);
     void objects(const x86::Cpu &cpu) const;
+    void spins(const x86::Cpu &cpu) const;
     bool object(const x86::Cpu &cpu, uint32_t slot, TracedObject &out) const;
     void variables(const x86::Cpu &cpu);
     int slotOfCall(const x86::Cpu &cpu, uint32_t from, uint32_t method) const;

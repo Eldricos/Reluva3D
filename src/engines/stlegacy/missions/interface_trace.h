@@ -108,6 +108,14 @@ std::string traceVariableLine(int offset, uint32_t value);
  */
 std::string traceInputLine(const std::string &input);
 
+/**
+ * A planet's turning (+0xf8), as the program drew it in making the planet
+ * (0x4b8c90), which a hosted trace has as its first pass begins:
+ * `spin 0x80028001 -0.0492`. The program's random numbers aren't the
+ * native game's, which takes these instead (Game::setSpins).
+ */
+std::string traceSpinLine(int32_t id, float spin);
+
 /** A trace read back. */
 struct InterfaceTrace {
     /** A call, its pass (0 for the start-up's) and its index in that pass. */
@@ -140,9 +148,11 @@ struct InterfaceTrace {
         std::string what;
     };
     std::vector<Input> inputs;
+    /** The planets' turning (traceSpinLine), by id. */
+    std::map<int32_t, float> spins;
 };
 
-/** Reads a trace's lines; those that are no pass, call, object, variable, spawn or input are left out. */
+/** Reads a trace's lines; those that are no pass, call, object, variable, spawn, input or spin are left out. */
 InterfaceTrace readTrace(std::string_view text);
 
 /** Two traces compared, pass by pass and call by call within a pass. */

@@ -592,7 +592,7 @@ constexpr uint32_t kPlanetLike = 0x80000007u;
 std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
     const std::filesystem::path game = makeGame(tmp);
     writeText(game / "odf" / "other" / "rock.odf", "classLabel = \"scrap\"\r\n");
-    writeText(game / "odf" / "other" / "moon.odf", "classLabel = \"planet\"\r\n");
+    writeText(game / "odf" / "other" / "moon.odf", "classLabel = \"planet\"\r\nrotationSpeed = 0.5\r\n");
     writeText(game / "odf" / "ships" / "flyer.odf",
               "classLabel = \"Craft\"\r\nbaseName = \"hull\"\r\nrealLength = 50\r\n"
               "PhysicsFile = \"flyer_physics.odf\"\r\nenginesLevel = 30\r\nenginesMinLevel = 10\r\n"
@@ -906,6 +906,52 @@ void testFlight(const std::filesystem::path &) {
     CHECK(f.keepSpeed == 0);
 }
 
+// The orbit's two stages, worked by hand: further off, the point on it
+// towards the craft; on it, 10 towards a point an eighth of a turn on
+// from the craft, seen level, kept 100 within the map, and never further
+// up when above the map.
+void testOrbit(const std::filesystem::path &) {
+    Orbit orbit;
+    orbit.radius = 100;
+    CHECK(near3(orbitApproach(orbit, {300, 0, 400}), 60, 0, 80));
+    CHECK(near3(orbitApproach(orbit, {0, 0, 0}), 0, 0, 0));
+    const std::array<float, 3> low = {-10000, -10000, -10000};
+    const std::array<float, 3> high = {10000, 10000, 10000};
+    auto close = [](const std::array<float, 3> &a, float x, float y, float z) {
+        return std::fabs(a[0] - x) < 1e-3f && std::fabs(a[1] - y) < 1e-3f && std::fabs(a[2] - z) < 1e-3f;
+    };
+    // From +x the point is at 225 degrees from the way to the middle: (70.7, 0, 70.7).
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high), -8.77355f, 0, 4.79841f));
+    orbit.back = true;
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high), -8.77355f, 0, -4.79841f));
+    orbit.back = false;
+    // The map's end at 150: the point held to (50, 0, 50).
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, {150, 10000, 150}), -9.48683f, 0, 3.16228f));
+    // A map 50 high: the point at its floor and 100 (the floor's rule
+    // winning), and the craft above the map at 60 goes no higher.
+    CHECK(close(orbitHeading(orbit, {200, 60, 0}, {-10000, 0, -10000}, {10000, 50, 10000}), -8.46717f, 0, 4.63085f));
+
+    // The control holds the speed it keeps to what the AI asks, either way.
+    FlightDefinition d;
+    d.found = true;
+    d.maxShipSpeed = 8;
+    d.minShipSpeed = 4;
+    d.enginesLevel = d.enginesMinLevel = d.enginesMaxLevel = 30;
+    EngineSettings s;
+    std::array<float, 12> t = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    FlightState f;
+    f.desiredSpeed = 3;
+    f.keepSpeed = 7;
+    fly(t, f, d, s, 0.1f);
+    CHECK(f.keepSpeed == 3);
+    f.keepSpeed = -7;
+    fly(t, f, d, s, 0.1f);
+    CHECK(f.keepSpeed == -3);
+    f.keepSpeed = 2;
+    fly(t, f, d, s, 0.1f);
+    CHECK(f.keepSpeed == 2);
+}
+
 // A warp's speeds and distances, and its stages flown, worked out by hand
 // with made-up figures: the engines' speed by their level is 6.
 void testWarp(const std::filesystem::path &) {
@@ -1163,6 +1209,50 @@ void testOrders(const std::filesystem::path &tmp) {
     w.checkWarp(*flyer, 1);
     CHECK(!warp.inhibited);
     base->warpSuppression = 2;
+    // Near a planet, seen level, within its sphere twice over and its own
+    // (31), the check is made again the next pass, however high it is.
+    flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 500, 29.5f};
+    warp.inhibitTimer = 0.7f;
+    w.nearPlanets(*flyer);
+    CHECK(warp.inhibitTimer == 0);
+    flyer->transform[11] = 28.5f;
+    warp.inhibitTimer = 0.7f;
+    w.nearPlanets(*flyer);
+    CHECK(warp.inhibitTimer == 0.7f);
+
+    // Ordered to orbit the planet: within its orbit, 716, and 100, round
+    // it no faster than 50, the speed kept no more than asked; the way
+    // round by its turning, which a comparison gives as the hosted
+    // program's; gone, the order with it.
+    // The map's extent, each axis's least then its greatest: the made-up map's 0 to 5.
+    CHECK(w.low() == (std::array<float, 3>{0, 2, 4}) && w.high() == (std::array<float, 3>{1, 3, 5}));
+    GameObject *planetLike = w.find(int32_t(kPlanetLike));
+    flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 29.5f};
+    flyer->order = {};
+    flyer->order.kind = CraftOrder::Kind::kObject;
+    flyer->order.type = CraftOrder::kOrbitOrder;
+    flyer->order.target = int32_t(kPlanetLike);
+    Orbit orbit;
+    orbit.centre = {0, 0, 60};
+    orbit.radius = 716;
+    g.setSpins({{int32_t(kPlanetLike), 0.25f}, {int32_t(kBase), -1}});
+    CHECK(planetLike->spin == 0.25f && w.find(int32_t(kBase))->spin == 0);
+    w.stepCraft(*flyer, 0.1f, g.map().paths);
+    CHECK(flyer->flight.steering && flyer->flight.desiredSpeed <= 50);
+    CHECK(flyer->flight.steer == orbitHeading(orbit, {0, 0, 29.5f}, w.low(), w.high()));
+    CHECK(flyer->flight.keepSpeed <= flyer->flight.desiredSpeed);
+    g.setSpins({{int32_t(kPlanetLike), -0.25f}});
+    flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 29.5f};
+    w.stepCraft(*flyer, 0.1f, g.map().paths);
+    orbit.back = true;
+    CHECK(flyer->flight.steer == orbitHeading(orbit, {0, 0, 29.5f}, w.low(), w.high()));
+    planetLike->dead = true;
+    w.stepCraft(*flyer, 0.1f, g.map().paths);
+    CHECK(flyer->order.kind == CraftOrder::Kind::kNone);
+    planetLike->dead = false;
+    // The moon's turning, 0.5 in its definition, drawn within 0.3 of it either way.
+    const float spin = std::fabs(w.find(int32_t(kMoon))->spin);
+    CHECK(spin >= 0.35f && spin <= 0.65f);
 
     // The player's keys, by the game's input.map: a key of no flight
     // channel isn't taken; one is, and from then the player's ship is
@@ -1185,6 +1275,25 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(!g.setKey('d', true));
     g.cycle(0.1f);
     CHECK(player->control.turn == 0 && g.keyPresses() == 2);
+
+    // +0x52c gives the flight interface back: the next cycle it chooses
+    // the player's ship, ordering it to stop, and only then.
+    GameObject *ship = w.find(int32_t(kA));
+    auto ordered = [&] {
+        ship->direct = false;
+        ship->order = {};
+        ship->order.kind = CraftOrder::Kind::kPath;
+        ship->order.type = 0x2d;
+    };
+    ordered();
+    g.cycle(0.1f);
+    CHECK(ship->order.kind == CraftOrder::Kind::kPath);
+    ask(h, 0x52c, {});
+    g.cycle(0.1f);
+    CHECK(ship->order.kind == CraftOrder::Kind::kNone);
+    ordered();
+    g.cycle(0.1f);
+    CHECK(ship->order.kind == CraftOrder::Kind::kPath);
 
     // +0x44c: a team's value, given back; a team past the nine not answered.
     CHECK(ask(h, 0x44c, {8, 1, 1}) == 1 && ask(h, 0x44c, {2, 3, 7}) == 7);
@@ -1384,6 +1493,7 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"a craft's motion", testMotion},
                                                                   {"the engines and the approach", testApproach},
                                                                   {"flight", testFlight},
+                                                                  {"the orbit", testOrbit},
                                                                   {"the warp", testWarp},
                                                                   {"orders, places and shots", testOrders},
                                                                   {"the ids", testIds},

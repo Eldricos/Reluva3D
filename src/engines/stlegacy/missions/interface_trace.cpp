@@ -201,6 +201,12 @@ std::string traceInputLine(const std::string &input) {
     return "input " + input;
 }
 
+std::string traceSpinLine(int32_t id, float spin) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "spin 0x%08x ", uint32_t(id));
+    return buf + number(double(spin));
+}
+
 InterfaceTrace readTrace(std::string_view text) {
     InterfaceTrace trace;
     size_t at = 0;
@@ -246,6 +252,9 @@ InterfaceTrace readTrace(std::string_view text) {
                     spawn.odf = call.substr(kCall.size(), quote - kCall.size());
             }
             trace.spawns.push_back(std::move(spawn));
+        } else if (line.rfind("spin ", 0) == 0 && line.size() > 16) {
+            const auto id = int32_t(std::strtoul(std::string(line.substr(5, 10)).c_str(), nullptr, 16));
+            trace.spins[id] = std::strtof(std::string(line.substr(16)).c_str(), nullptr);
         } else if (line.rfind("input ", 0) == 0) {
             trace.inputs.push_back({trace.passes.size(), std::string(line.substr(6))});
         } else if (line.rfind("+0x", 0) == 0) {

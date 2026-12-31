@@ -151,15 +151,6 @@ private:
 std::array<float, 3> besideTarget(const std::array<float, 3> &player, float playerRadius,
                                   const std::array<float, 3> &target, float targetRadius);
 
-/**
- * Where the command to go to an object puts its goal from the object
- * (0x446930 to 0x4469fc): towards the player's craft, the two spheres a
- * quarter more apart, at least 300 (0x736c1c); none when the two are at
- * one place.
- */
-std::array<float, 3> commandOffset(const std::array<float, 3> &player, float playerRadius,
-                                   const std::array<float, 3> &target, float targetRadius);
-
 /** What the context menu's rules ask of the object it's opened on. */
 struct MenuTarget {
     bool playerTeam = false;

@@ -186,14 +186,12 @@ void testTargetKey(const std::filesystem::path &) {
     CHECK(k.release() == TargetKey::Event::kCommand);
 }
 
-// Where the commands send the player's craft: 1.25 times the two spheres
-// from the object towards the craft, at least 300; beside a craft, the two spheres.
+// Where the commands send the player's craft: beside a craft, the two
+// spheres apart; the warp key 80000 along the craft's forward.
 void testOrderPoint(const std::filesystem::path &) {
-    std::array<float, 3> o = commandOffset({1000, 0, 0}, 50, {0, 0, 0}, 150);
-    CHECK(o == (std::array<float, 3>{300, 0, 0}));
-    o = commandOffset({0, 3000, 4000}, 64.8f, {0, 0, 0}, 1500);
-    CHECK(near(o[0], 0) && near(o[1], 1173.6f) && near(o[2], 1564.8f));
-    CHECK(commandOffset({5, 5, 5}, 1, {5, 5, 5}, 1) == (std::array<float, 3>{0, 0, 0}));
+    CHECK(warpKeyPoint({1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3}) == (std::array<float, 3>{1, 2, 80003}));
+    CHECK(warpKeyPoint({0.8f, 0, -0.6f, 0, 1, 0, 0.6f, 0, 0.8f, 10, 20, 30}) ==
+          (std::array<float, 3>{48010, 20, 64030}));
     const std::array<float, 3> b = besideTarget({0, 0, 100}, 10, {0, 0, 0}, 20);
     CHECK(b == (std::array<float, 3>{0, 0, 30}));
     CHECK(besideTarget({1, 2, 3}, 10, {1, 2, 3}, 20) == (std::array<float, 3>{1, 2, 3}));
@@ -260,16 +258,18 @@ void testDispatch(const std::filesystem::path &tmp) {
     const GameObject *ship = g.player();
     CHECK(ship && ship->order.kind == CraftOrder::Kind::kNone);
     g.cycle(0.05f);
-    CHECK(ship && ship->order.kind == CraftOrder::Kind::kObject && ship->order.type == CraftOrder::kCommandOrder &&
+    // On a planet, to orbit it.
+    CHECK(ship && ship->order.kind == CraftOrder::Kind::kObject && ship->order.type == CraftOrder::kOrbitOrder &&
           ship->order.target == rock);
-    // Its goal 1.25 times the two spheres (1500, the ship's none) towards the ship.
-    CHECK(ship && ship->order.offset == (std::array<float, 3>{0, 0, -1875}));
-    // The warp key gives it again, to warp, the next cycle.
+    // The warp key orders it to warp to a point 80000 ahead of it as the
+    // key is taken, the next cycle.
     CHECK(giveTracedInput(g, "key q down") && giveTracedInput(g, "key q up"));
     g.cycle(0.05f);
-    CHECK(ship && ship->order.type == CraftOrder::kCommandOrder);
+    CHECK(ship && ship->order.type == CraftOrder::kOrbitOrder);
+    const std::array<float, 3> ahead = ship ? warpKeyPoint(ship->transform) : std::array<float, 3>{};
     g.cycle(0.05f);
-    CHECK(ship && ship->order.type == CraftOrder::kCommandWarpOrder && ship->order.target == rock);
+    CHECK(ship && ship->order.kind == CraftOrder::Kind::kPoint && ship->order.type == CraftOrder::kWarpOrder &&
+          ship->order.to == ahead);
 
     // The pointer turns the camera from where it was: 790 across is 505
     // pixels, the planet behind it.
@@ -303,11 +303,16 @@ void testDispatch(const std::filesystem::path &tmp) {
     g.cycle(0.05f);
     CHECK(planet && planet->uses[1].made && ship && planet->uses[1].by == ship->id);
     // The menu shut by letting go gives no command.
-    CHECK(ship && ship->order.type == CraftOrder::kCommandWarpOrder);
+    CHECK(ship && ship->order.type == CraftOrder::kWarpOrder);
 }
 
-// A trace's inputs, each with the count of passes before it: 0 for the shell's.
+// A trace's inputs, each with the count of passes before it: 0 for the
+// shell's; and its planets' turning, by id.
 void testTraceInputs(const std::filesystem::path &) {
+    CHECK(traceSpinLine(int32_t(0x80028001), -0.25f) == "spin 0x80028001 -0.25");
+    const InterfaceTrace spun = readTrace("spin 0x80028001 -0.25\nspin 0x80000005 0.0526363589\npass 1 0.05\n");
+    CHECK(spun.spins.size() == 2 && spun.spins.at(int32_t(0x80028001)) == -0.25f);
+    CHECK(spun.spins.size() == 2 && spun.spins.at(int32_t(0x80000005)) == 0.0526363589f);
     CHECK(traceInputLine("key f down") == "input key f down");
     const InterfaceTrace t = readTrace("input key esc down\npass 1 0.05\ninput move 892,508\ninput button down\n"
                                        "pass 2 0.05\npass 3 0.05\ninput key q up\n");

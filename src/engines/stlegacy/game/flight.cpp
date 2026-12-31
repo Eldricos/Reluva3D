@@ -774,6 +774,11 @@ void fly(std::array<float, 12> &t, FlightState &f, const FlightDefinition &d, co
     // Its warp's stage (0x4c0642), then its speed (0x4c065c on): out of
     // warp, the speed it is set to keep (+0xfc).
     stepWarp(f, d, s, dt);
+    // The speed it keeps is held to what the AI asks, either way (0x4c0670).
+    if (!(-f.desiredSpeed < f.keepSpeed))
+        f.keepSpeed = -f.desiredSpeed;
+    else if (!(f.keepSpeed < f.desiredSpeed))
+        f.keepSpeed = f.desiredSpeed;
     Warp &w = f.warp;
     Approach a;
     a.acceleration = float(engineAcceleration(d, s, e, d.minForwardAccel, d.maxForwardAccel));

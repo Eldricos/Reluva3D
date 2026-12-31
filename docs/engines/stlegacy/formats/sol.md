@@ -81,7 +81,10 @@ and `MPNumPlayers` (else the reader sets 1 and 2), and from 3011
 The load bar's counts (written by 0x5f3a30): an integer, the number of
 pairs (2 in the maps), each a name and a count. Then, in the order the
 saver writes them (0x5f4490): an entity sequence (an integer); the
-world's extent, six numbers, and a flag (read by 0x482a60: with the flag
+world's extent, six numbers, x's least and greatest, then y's, then
+z's (0x4829d0 reads them to +0 and +0xc, +4 and +0x10, +8 and +0x14 of
+0x766f08; STL12's is 0 to 51,200, −25,600 to 25,600 and 0 to 102,400 in
+the program's memory, **traced**), and a flag (read by 0x482a60: with the flag
 set, six more follow, a new extent the objects' x and z are mapped into
 from the first, 0x4823f0; no map of the install sets it, and Reluva's
 reader doesn't read the second extent, so it refuses a map with one,

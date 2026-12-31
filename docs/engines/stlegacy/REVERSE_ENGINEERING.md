@@ -375,6 +375,28 @@ extended. The facts themselves are on their pages, each with its source.
   and `release` for the context menu, opened by a key held while the
   pointer clicks
   ([systems/native-game.md](systems/native-game.md#the-players-commands)).
+- **The orbit, the warp's hold, Q and where input is read** (phase 8's
+  slice 4d): hosted runs of STL12 on 1.0 with a temporary probe (not
+  kept) at chosen block starts, giving the registers, the stack's
+  return addresses and an object's fields each pass, and dumps of the
+  Enterprise's object every pass from 2,400 to 3,900: the order pending
+  at its +0xa4 named the orbit's type (0x16) and, at pass 2,467, the
+  stop (type 2), followed back by the probe's callers to the flight
+  interface (0x53fb60) and the selection (0x4dc4e0); the orbit's way
+  read from the AI's mode (0x440e20, 0x4431d0) into the control's
+  setters (0x4bf450 by its vtable, 0x6c0b14); the warp's hold by
+  probing the check (0x4ac4b7) and the collision step (0x4a8560) each
+  pass; the planets' list by a scratch script over the check's code
+  (not kept), and their turning from the planet's start (0x4ba5b5 to
+  0x4b8c90); the map's extent from its reader (0x4829d0) and a dump of
+  0x766f08; Q's handler from the key's mode (0x540380) to its point.
+  Where the program reads its input came from a temporary log (not
+  kept) of each input given, each window message removed, each
+  DirectInput read and each present, against the passes; it is kept
+  as `Win32Process::inputTaken`, which the trace now uses. Native
+  comparisons after each change, with the objects every 50th pass,
+  showed what each fix moved
+  ([systems/native-game.md](systems/native-game.md#flight)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

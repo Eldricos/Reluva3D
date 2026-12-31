@@ -3,6 +3,8 @@
 
 #include "engines/stlegacy/game/world.h"
 
+#include "common/maths.h"
+#include "common/random.h"
 #include "common/text.h"
 #include "engines/stlegacy/formats/m3d.h"
 #include "engines/stlegacy/formats/odf.h"
@@ -295,6 +297,10 @@ bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, W
             g.radius = odfReal(*r) * 1.5f;
     if (const std::string *m = def.table.find("warpSuppressionRadiusMultiplier"))
         g.warpSuppression = odfReal(*m);
+    // The program reads it of any definition (0x4c462b); a planet's
+    // making draws its turning from it (World::drawSpin).
+    if (const std::string *r = def.table.find("rotationSpeed"))
+        g.spin = odfReal(*r);
     g.flight.warp.radius = g.radius;
     // Its own label, read as a string (0x4c8a20), for one spawned.
     if (const std::string *own = def.table.find("label"))
@@ -303,6 +309,17 @@ bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, W
 }
 
 } // namespace
+
+void World::drawSpin(GameObject &g) {
+    if (g.type != ObjectClass::kPlanet)
+        return;
+    // 0.7 to 1.3 times its definition's (0x62ebf0, 0x6bf968), then back
+    // when a draw of 0 to 1 is under 0.1 (0x62ec20, 0x73a950).
+    const float wobble = random::between(_random, -1.0f, 1.0f);
+    g.spin = float(double(g.spin) * (1 + 0.3 * double(wobble)));
+    if (random::unit(_random) < 0.1f)
+        g.spin = -g.spin;
+}
 
 void World::joinTeam(const GameObject &o) {
     if (o.craft() && o.team >= 0 && o.team < kTeams && (_planetsInTeams || o.type != ObjectClass::kPlanet))
@@ -323,6 +340,12 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
     _ids.reset();
     _planetsInTeams = planetsInTeams;
     _labels = 0;
+    _random.seed(std::mt19937::default_seed);
+    // Each axis's least then its greatest (0x4829d0 reads them to +0 and +0xc, +4 and +0x10, +8 and +0x14).
+    for (size_t i = 0; i < 3; ++i) {
+        _low[i] = map.extent[2 * i];
+        _high[i] = map.extent[2 * i + 1];
+    }
     _engineSettings = readEngineSettings(files);
     std::map<std::string, ModelBox> boxes;
     for (size_t i = 0; i < map.objects.size(); ++i) {
@@ -335,6 +358,7 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
         g.secondTeam = o.team;
         std::copy(std::begin(o.transform), std::end(o.transform), g.transform.begin());
         g.mapIndex = i;
+        drawSpin(g);
         // Every object takes the table's next id as it's made (0x4861b8);
         // one of the map's gives it back for the map's own, which another
         // object's slot leaves it without (0x485e70, 0x4859c0). The map's
@@ -362,6 +386,7 @@ const GameObject *World::spawnObject(const GameFiles &files, const std::string &
     Skipped skipped;
     if (!makeObject(files, odf, g, skipped, boxes))
         return nullptr;
+    drawSpin(g);
     g.id = _ids.take();
     if (!g.id)
         return nullptr;
@@ -502,6 +527,7 @@ void World::step(float dt, const std::vector<SolPath> &paths) {
         else if (o.order.kind != CraftOrder::Kind::kNone)
             stepCraft(o, dt, paths);
         checkWarp(o, dt);
+        nearPlanets(o);
         // Its warp drive's own step, after the craft's (0x634210): asked
         // to start it engages, keeping the AI asking; else, not engaged,
         // the AI's asking is let go.
@@ -550,6 +576,23 @@ void World::checkWarp(GameObject &o, float dt) const {
     }
 }
 
+void World::nearPlanets(GameObject &o) const {
+    const std::array<float, 3> at = {o.transform[9], o.transform[10], o.transform[11]};
+    for (const GameObject &p : _objects) {
+        if (p.dead || p.removed || p.type != ObjectClass::kPlanet)
+            continue;
+        // Seen level, node to node (0x4a822b leaves the height out alone).
+        const float dx = at[0] - p.transform[9];
+        const float dz = at[2] - p.transform[11];
+        const float far2 = dz * dz + dx * dx;
+        const auto reach = float(double(p.radius) * double(_engineSettings.planetWarpSuppression) + double(o.radius));
+        if (reach * reach > far2) {
+            o.flight.warp.inhibitTimer = 0;
+            return;
+        }
+    }
+}
+
 std::array<float, 3> World::clearOf(const GameObject &o, const std::array<float, 3> &at,
                                     std::array<float, 3> goal) const {
     // Seen level, the way from the craft to the goal (0x438136); straight
@@ -587,6 +630,68 @@ std::array<float, 3> World::clearOf(const GameObject &o, const std::array<float,
     return goal;
 }
 
+namespace {
+
+// 0x4083c0: a vector with every part under 1e-6 gives none, else each
+// part times one over its length.
+std::array<float, 3> unitOf(const std::array<float, 3> &v) {
+    if (!(std::fabs(v[0]) >= 1e-6f) && !(std::fabs(v[1]) >= 1e-6f) && !(std::fabs(v[2]) >= 1e-6f)) // 0x6ab9a4
+        return {0, 0, 0};
+    const double length = std::sqrt(double(v[0]) * v[0] + double(v[1]) * v[1] + double(v[2]) * v[2]);
+    const double over = 1 / length;
+    return {float(over * v[0]), float(over * v[1]), float(over * v[2])};
+}
+
+// Within a least and a greatest, the least winning when they cross (0x482700).
+float within(float v, double low, float high) {
+    if (!(low < double(v)))
+        return float(low);
+    return v < high ? v : high;
+}
+
+} // namespace
+
+std::array<float, 3> orbitApproach(const Orbit &orbit, const std::array<float, 3> &at) {
+    const std::array<float, 3> &c = orbit.centre;
+    const std::array<float, 3> n = unitOf({at[0] - c[0], at[1] - c[1], at[2] - c[2]});
+    return {float(double(c[0]) + double(float(n[0] * orbit.radius))),
+            float(double(c[1]) + double(float(n[1] * orbit.radius))),
+            float(double(c[2]) + double(float(n[2] * orbit.radius)))};
+}
+
+std::array<float, 3> orbitHeading(const Orbit &orbit, const std::array<float, 3> &at, const std::array<float, 3> &low,
+                                  const std::array<float, 3> &high) {
+    const std::array<float, 3> &c = orbit.centre;
+    // The way from the middle to the craft, seen level, an eighth of a
+    // turn on: pi added as a double, the eighth as a float (0x6b0830,
+    // 0x736c0c), the sum not rounded before its cosine and sine.
+    const auto dx = float(c[0] - at[0]);
+    const auto dz = float(c[2] - at[2]);
+    constexpr double kHalfTurn = 3.14159265358979312;
+    constexpr double kEighth = 0.785398185253143311;
+    double a = maths::atan2(double(dz), double(dx));
+    a = orbit.back ? a + kHalfTurn - kEighth : a + kEighth + kHalfTurn;
+    // x as one sum; z's sine times the radius kept as a float first (0x4432af).
+    std::array<float, 3> p = {float(double(c[0]) + maths::cos(a) * double(orbit.radius)), c[1],
+                              float(double(c[2]) + double(float(maths::sin(a) * double(orbit.radius))))};
+    // Kept 100 within the map's extent (0x736c30).
+    for (size_t i = 0; i < 3; ++i)
+        p[i] = within(p[i], double(low[i]) + 100, float(double(high[i]) - 100));
+    const std::array<float, 3> n = unitOf({p[0] - at[0], p[1] - at[1], p[2] - at[2]});
+    std::array<float, 3> way = {n[0] * 10, n[1] * 10, n[2] * 10}; // 0x736c14
+    if (at[1] > high[1] && way[1] > 0)
+        way[1] = 0;
+    if (at[1] < low[1] && way[1] < 0)
+        way[1] = 0;
+    return way;
+}
+
+std::array<float, 3> warpKeyPoint(const std::array<float, 12> &t) {
+    // 0x41cf90 turns (0, 0, 80000) by the node's axes and adds its position.
+    return {float(double(t[6]) * 80000 + double(t[9])), float(double(t[7]) * 80000 + double(t[10])),
+            float(double(t[8]) * 80000 + double(t[11]))};
+}
+
 void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const {
     // The AI's steering and its flight go by the node's position, not +0xe8 (0x485cf0).
     const std::array<float, 3> at = {o.transform[9], o.transform[10], o.transform[11]};
@@ -595,12 +700,16 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
     std::array<float, 3> goal;
     FlightState &f = o.flight;
     const bool atWarp = f.engines.throttle > 1;
-    if (o.order.kind == CraftOrder::Kind::kPath) {
-        if (o.order.path >= paths.size() || paths[o.order.path].points.empty()) {
+    f.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000);
+    if (o.order.kind == CraftOrder::Kind::kPath || o.order.kind == CraftOrder::Kind::kPoint) {
+        // A point order is a path of the one point (0x48d570 makes it from the order's +0x18).
+        const std::vector<std::array<float, 3>> one = {o.order.to};
+        const bool alongPath = o.order.kind == CraftOrder::Kind::kPath;
+        if (alongPath && (o.order.path >= paths.size() || paths[o.order.path].points.empty())) {
             o.order = {};
             return;
         }
-        const std::vector<std::array<float, 3>> &points = paths[o.order.path].points;
+        const std::vector<std::array<float, 3>> &points = alongPath ? paths[o.order.path].points : one;
         // The AI asks to warp while the path's end is past the warp's
         // limit, or it is at warp, for a warp order (0x4489f1).
         const std::array<float, 3> here = o.position();
@@ -611,7 +720,7 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
         const double far2 = ex * ex + ey * ey + ez * ez;
         const float far = far2 > 0 ? float(std::sqrt(far2)) : 0;
         if (warpLimit(o.flightDefinition, _engineSettings, f.engines) < far || atWarp)
-            f.warp.asked = o.order.type == 0x2d;
+            f.warp.asked = o.order.type == CraftOrder::kWarpOrder;
         else
             f.warp.asked = false;
         o.order.point = std::min(o.order.point, points.size() - 1);
@@ -635,27 +744,47 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
         goal = clearOf(o, at, points.back());
     } else {
         const GameObject *target = find(o.order.target);
-        if (!target || target->dead || target == &o)
+        if (!target || target->dead || target == &o) {
+            // An orbit of what's gone gives way to the order to wait (0x44126d, 0x48d7d0's 4).
+            if (o.order.type == CraftOrder::kOrbitOrder)
+                o.order = {};
             return;
+        }
         point = goal = target->position();
-        // The player's command makes for its offset from the object, short
-        // of a planet; a warp command asks to warp while its goal is past
-        // the warp's limit, or it's at warp.
-        if (o.order.type == CraftOrder::kCommandOrder || o.order.type == CraftOrder::kCommandWarpOrder) {
-            for (size_t i = 0; i < 3; ++i)
-                goal[i] += o.order.offset[i];
-            point = goal = clearOf(o, at, goal);
-            const std::array<float, 3> here = o.position();
-            const double ex = float(goal[0] - here[0]);
-            const double ey = float(goal[1] - here[1]);
-            const double ez = float(goal[2] - here[2]);
-            const double far2 = ex * ex + ey * ey + ez * ez;
-            const float far = far2 > 0 ? float(std::sqrt(far2)) : 0;
-            f.warp.asked = o.order.type == CraftOrder::kCommandWarpOrder &&
-                           (warpLimit(o.flightDefinition, _engineSettings, f.engines) < far || atWarp);
+        if (o.order.type == CraftOrder::kOrbitOrder) {
+            // The AI's mode 0x34 (0x440e20): about the planet's node, the
+            // two spheres and 700 apart (0x732c20).
+            Orbit orbit;
+            orbit.centre = {target->transform[9], target->transform[10], target->transform[11]};
+            orbit.radius = float(double(o.radius) + double(target->radius) + 700);
+            orbit.back = target->spin < 0;
+            const double dx = float(at[0] - orbit.centre[0]);
+            const double dy = float(at[1] - orbit.centre[1]);
+            const double dz = float(at[2] - orbit.centre[2]);
+            const auto far = float(std::sqrt(dx * dx + dy * dy + dz * dz)); // 0x405550
+            f.warp.asked = false;
+            if (double(orbit.radius) + 100 < double(far)) {
+                // Further off, it makes for the orbit as for a path's end (0x43ff70).
+                point = goal = clearOf(o, at, orbitApproach(orbit, at));
+            } else {
+                // On it, no faster than 50 (0x4411fb, 0x732d18), round
+                // the planet the way it turns: the speed it keeps is its
+                // engines' top, which the control holds to what the AI
+                // asks (0x4bf450, 0x4c0670).
+                f.desiredSpeed = std::min(f.desiredSpeed, 50.0f);
+                f.steer = orbitHeading(orbit, o.position(), _low, _high);
+                f.steering = true;
+                f.mode = 0;
+                const double share =
+                    std::min(1.0, std::sqrt(double(f.steer[0]) * f.steer[0] + double(f.steer[1]) * f.steer[1] +
+                                            double(f.steer[2]) * f.steer[2]));
+                f.keepSpeed =
+                    float(share * double(engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000)));
+                fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
+                return;
+            }
         }
     }
-    f.desiredSpeed = engineTopSpeed(o.flightDefinition, _engineSettings, f.engines, 10000);
     if (f.warp.asked) {
         // How far the goal is, squared; passed at warp, 0 (0x4b7900).
         const std::array<float, 3> here = o.position();
@@ -671,7 +800,7 @@ void World::stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths
     fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
     // Stopped at a path's end, the order is done: what the program does
     // there (0x441897) isn't followed.
-    if (o.order.kind == CraftOrder::Kind::kPath && o.flight.velocity == std::array<float, 3>{0, 0, 0}) {
+    if (o.order.kind != CraftOrder::Kind::kObject && o.flight.velocity == std::array<float, 3>{0, 0, 0}) {
         const float dx = o.transform[9] - goal[0];
         const float dy = o.transform[10] - goal[1];
         const float dz = o.transform[11] - goal[2];

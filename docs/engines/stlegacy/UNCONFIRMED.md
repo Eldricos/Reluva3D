@@ -161,17 +161,6 @@ What Reluva does that hasn't been checked against the running original.
   across and up, starting level along +z; the program's own scale
   ([0x742850], [0x742854], set at run time, at 0x4de919) isn't read.
   Settled by a probe of those two at 0x4de919.
-- **Where in a frame a hosted run's input lands** (December 2026): a
-  trace's `input` line comes after the pass it was given after, and the
-  native game takes it the next cycle, which matches 1.0's F, scan and
-  Q, but 1.1's and 1.2's scan was seen a pass earlier. Settled by
-  recording the pass at which the program takes each input (the
-  message removed, or the device's state read).
-- **The program's ship goes round a planet after F's order**
-  (December 2026): ordered to STL12's planet (type 0x1c), the
-  Enterprise stopped about 2,260 off and then moved on round it, 2,030
-  off 250 passes later; what flies it there (past 0x446af9, 0x43e660)
-  isn't traced. Settled by probing the AI's process for the order.
 - **A tutorial dialog's pause has no way out by Enter or a click**
   (December 2026): with the tutorial on, STL12's first dialog
   (`+0x600` then `+0x674`) pauses the game (`MODE_PAUSE`, 0x5490b0,
@@ -187,10 +176,19 @@ What Reluva does that hasn't been checked against the running original.
   crosshair's eye 1.3 of the ship's sphere behind it (the game camera's
   `pivotRadius`), the background's objects left out of the pick, the
   context menu's rules each `Include` matched and no `Exclude`, a
-  `Range` middle to middle, and Q's order of type 0x22 made for the
-  object itself and let warp as the mission's 0x2d. Settled by tracing
-  the camera's mode (0x52cc70), the filter (0x546240), the rules'
-  reader and the AI's branch for 0x22 (0x446a26).
+  `Range` middle to middle. Settled by tracing the camera's mode
+  (0x52cc70), the filter (0x546240) and the rules' reader.
+- **What gives the player the flight interface back** (December 2026):
+  the flight interface first runs, and chooses the player's ship, in
+  the pass of the opening's last calls (2,465 on 1.0), and the native
+  game takes `+0x52c` for it, the call that sends the interface a
+  command (`ToggleStratMapOff`). Settled by a probe of the modes' list
+  (0x4f9320) across that pass's calls.
+- **How the type 2 order flies** (December 2026): the order the
+  flight interface gives the player's ship as it chooses it (0x4dc4e0)
+  is taken as a stop, and natively clears its order; the ship, put
+  still by `+0x3a4`, stays still until F's order in the program too.
+  Settled by tracing the AI's handling of type 2.
 - **Which of two holds stops the passes under the objectives**
   (December 2026): the objectives' mode pauses the game as it opens
   (`MODE_PAUSE`) and the objectives' display sets [0x765c9c] while
@@ -396,6 +394,12 @@ What Reluva does that hasn't been checked against the running original.
 - **Chunks' effects** are picked by their materials' textures and named
   effects as a model's groups' are (0x592e60), not traced for chunks.
 
+- **A planet's turning from its definition** (December 2026): the
+  program draws it from `rotationSpeed` within 0.3 either way (0x4b8c90),
+  but STL12's `planet_nothing` turns at 0.04925 for 0.015, so a scale is
+  missing; the native game uses the definition's as read. Settled by
+  tracing where def+0x4f0 is set (from 0x4c462b).
+
 ## Guessed
 
 - **IParser's arithmetic.** An integer divided by an integer is taken
@@ -512,6 +516,15 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Settled
 
+- **Where in a frame a hosted run's input lands** (December 2026): the
+  trace now records where the program takes each input (a message
+  removed, a DirectInput device's state or data read), at a frame's
+  start before the missions' pass; given there, the native game sees
+  the scan at the program's pass on 1.1 and 1.2 too.
+- **The program's ship goes round a planet after F's order**
+  (December 2026): the default command orders a planet's orbit (type
+  0x16, not 0x1c), flown by the AI's mode 0x34 (0x440e20, 0x4431d0), its
+  way round by the planet's turning; read and traced on 1.0.
 - **The missions' pass is the program's** (December 2026): the timers
   ticked, the changed variables telling their rules, the rules evaluated
   and every true rule's action run, then each script's next step. In
