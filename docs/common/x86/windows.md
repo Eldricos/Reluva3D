@@ -232,7 +232,25 @@ C++ library have pages of their own ([directx.md](directx.md),
   ends. `CreateFontIndirectA` makes a font from a `LOGFONTA` as
   `CreateFontA` does; `GetTextMetricsA` gives its cell, every character
   as wide, the ascent four fifths of the height. The letters' shapes
-  aren't the font's: no font of Windows is at hand. Besides:
+  aren't the font's. `GetStockObject(SYSTEM_FONT)` can be selected and
+  measured: Windows' System font is bold, sans serif and of a varying
+  pitch, a bitmap font, which the built-in font stands for. Besides:
+  - with `Win32Process::useSystemFonts`, which an engine turns on (the
+    engine tests' records are made with the built-in font, the same on
+    every computer), text is drawn and measured in the TrueType font the
+    font mapper would give: the face named, if it's Arial, Times New
+    Roman or Courier New; else the one of them the pitch and family
+    asked for cost least by the mapper's penalties, as ReactOS has them
+    (a fixed pitch asked for and not given 15,000, the wrong family
+    9,000, a variable pitch asked for and not given 350) *(inferred)*.
+    Windows' bitmap fonts named (System, MS Sans Serif, Courier...) stay
+    in the built-in font. A weight of 600 and up is the bold font. The
+    files are this computer's: Windows' own, macOS's, Linux's core fonts
+    or Liberation's, made to the same measurements
+    (`graphics/system_fonts.h`); with none found, the built-in font. A
+    pixel is set where the letter covers half of it or more, as Windows
+    draws without smoothing. `GetTextMetricsA` gives the font's own
+    ascent, descent, leading, widths and pitch;
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -467,7 +485,10 @@ executable's entry point on the main thread until it ends the process.
   raster operations and a changed colour table, stretches a 24-bit DIB
   over it, reads it back with `GetDIBits`, and checks palettes.
   `testMonochromeSection` sets and reads pixels of a 1-bit DIB section,
-  and draws text into it.
+  and draws text into it. `testTrueTypeText` measures the System font,
+  and, where this computer has the files, Arial named and a font asked
+  for by the System font's pitch and family, which is Courier New, and
+  draws in it.
   `testOddsAndEnds` checks `CompareStringA` and `CompareStringW`,
   `LocalAlloc`, `wsprintfA`, a dialog that isn't there and programs that
   fail, `RegDeleteKeyA` and `DebugBreak`. `testDialogs` makes a dialog

@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "engines/awe/formats/tables.h"
+#include "graphics/system_fonts.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -28,50 +29,13 @@ const char *fontFile(const std::string &name) {
     return "interface/fonts/arial.ttf";
 }
 
-// Where a font the game names but doesn't ship may be on this computer:
-// Windows' own file (the game takes it from Windows), the same file on
-// macOS or from Linux's core fonts packages, then Liberation's, made to the
-// same measurements, so text sets and wraps the same.
+// Times New Roman and Courier New, which the game takes from Windows; it
+// ships its Arials.
 std::vector<std::filesystem::path> systemFontFiles(const std::string &name, bool bold) {
     const std::string n = fs::toLower(name);
-    struct Names {
-        const char *win;
-        const char *mac;
-        const char *core;
-        const char *coreLower;
-        const char *liberation;
-    };
-    Names f;
-    if (n == "times new roman")
-        f = bold ? Names{"timesbd.ttf", "Times New Roman Bold.ttf", "Times_New_Roman_Bold.ttf", "timesbd.ttf",
-                         "LiberationSerif-Bold.ttf"}
-                 : Names{"times.ttf", "Times New Roman.ttf", "Times_New_Roman.ttf", "times.ttf",
-                         "LiberationSerif-Regular.ttf"};
-    else if (n == "courier new")
-        f = bold ? Names{"courbd.ttf", "Courier New Bold.ttf", "Courier_New_Bold.ttf", "courbd.ttf",
-                         "LiberationMono-Bold.ttf"}
-                 : Names{"cour.ttf", "Courier New.ttf", "Courier_New.ttf", "cour.ttf", "LiberationMono-Regular.ttf"};
-    else
+    if (n != "times new roman" && n != "courier new")
         return {};
-    std::vector<std::filesystem::path> out;
-    for (const char *var : {"WINDIR", "SystemRoot"})
-        if (const char *dir = std::getenv(var))
-            out.push_back(std::filesystem::path(dir) / "Fonts" / f.win);
-    for (const char *dir : {"/System/Library/Fonts/Supplemental", "/Library/Fonts"})
-        out.push_back(std::filesystem::path(dir) / f.mac);
-    if (const char *home = std::getenv("HOME"))
-        out.push_back(std::filesystem::path(home) / "Library/Fonts" / f.mac);
-    for (const char *dir :
-         {"/usr/share/fonts/truetype/msttcorefonts", "/usr/share/fonts/msttcore", "/usr/share/fonts/msttcorefonts"})
-        out.push_back(std::filesystem::path(dir) / f.core);
-    for (const char *dir : {"/usr/share/fonts/TTF", "/usr/share/fonts/truetype/msttcorefonts"})
-        out.push_back(std::filesystem::path(dir) / f.coreLower);
-    const bool serif = n == "times new roman";
-    for (const char *dir : {"/usr/share/fonts/truetype/liberation", "/usr/share/fonts/truetype/liberation2",
-                            serif ? "/usr/share/fonts/liberation-serif" : "/usr/share/fonts/liberation-mono",
-                            "/usr/share/fonts/liberation", "/usr/share/fonts/TTF", "/usr/local/share/fonts"})
-        out.push_back(std::filesystem::path(dir) / f.liberation);
-    return out;
+    return ttf::systemFontFiles(name, bold);
 }
 
 } // namespace

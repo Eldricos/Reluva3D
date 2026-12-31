@@ -19,7 +19,10 @@ reads the font and fills the outlines. A font with programs is hinted
 first by `graphics/truetype_hinting.cpp` (`ttf::Hinter`), Reluva's own
 interpreter of the TrueType instructions, written from the specification:
 Apple's TrueType Reference Manual and Microsoft's OpenType pages on `glyf`
-and the instruction set. Then:
+and the instruction set. A game that takes Arial, Times New Roman or
+Courier New from Windows finds them on this computer through
+`graphics/system_fonts.cpp`: Windows' own files, macOS's, Linux's core
+fonts, or Liberation's, which are made to the same measurements. Then:
 
 - **The size** is the nearest whole number of pixels to the em to the one
   asked for, as Windows scales a hinted font.

@@ -9,6 +9,7 @@
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "graphics/truetype.h"
 
 #include <array>
 #include <atomic>
@@ -279,6 +280,15 @@ public:
     uint32_t commandLineAddress() const { return _commandLine; }
     /** Replaces the command line setProgram made ("nfs3.exe -d3d"). */
     void setCommandLine(const std::string &line);
+
+    /**
+     * Draws text in the TrueType font Windows would give a font asked for
+     * (Arial, Times New Roman or Courier New), where this computer has it
+     * or Liberation's like it (graphics/system_fonts.h), with its
+     * measurements. Off, as at first, all text is in Reluva's built-in
+     * font, the same on every computer, as the engine tests' records need.
+     */
+    void useSystemFonts(bool on) { _systemFonts = on; }
 
     /** The last error, for stand-ins added from outside (SetLastError). */
     ///@{
@@ -881,10 +891,23 @@ private:
     // CreateRectRgn's rectangles: left, top, right, bottom.
     std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
-        int height = 16; // its cell's, in pixels
+        int height = 16;   // its cell's, in pixels
+        int requested = 0; // the LOGFONT's: negative for the characters' height, positive for the cell's
         int weight = 400;
+        bool italic = false;
+        uint8_t charset = 0;
+        uint8_t pitchAndFamily = 0;  // the LOGFONT's: pitch in the low bits, family in the high
+        uint8_t metricsPitch = 0x31; // GetTextMetricsA's tmPitchAndFamily, where it isn't TrueType
         std::string face;
     };
+    // The font a device context has selected: a CreateFont one, a stock
+    // one, or none.
+    const GdiFont *fontOf(const DeviceContext &dc) const;
+    // The TrueType font `f` is drawn in, and its size in ttf::Font's
+    // pixels; null where it's drawn in the built-in font.
+    ttf::Font *trueTypeFor(const GdiFont &f, float &pixels);
+    bool _systemFonts = false;
+    std::map<std::string, std::unique_ptr<ttf::Font>> _trueTypeFonts; // by face and weight; null: not found
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;

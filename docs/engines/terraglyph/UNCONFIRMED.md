@@ -15,6 +15,11 @@ None now.
 
 ## Inferred
 
+- The cheat room's names are in Courier New Bold, as Windows' font
+  mapper would choose for the font the program asks for; to settle, by
+  a screenshot of the cheat room on Windows
+  ([systems/running.md](systems/running.md#how-far-it-gets)).
+
 - The clipping at the loudest moments, in the Guest Book, is the game's
   own levels, a voice at full volume over its music, not Reluva's
   mixing; to settle, by a recording of the original on a card

@@ -23,7 +23,7 @@ None yet.
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
 | Difference | Where |
 |---|---|
-| The cheat room's room names, which the program has Windows draw, are in Reluva's own font, not the one the program asks for. | [systems/running.md](systems/running.md#how-far-it-gets) |
+| The cheat room's room names are in Liberation Mono Bold, of Courier New's measurements but not its shapes, where the computer hasn't Courier New; with neither, in Reluva's own font. | [systems/running.md](systems/running.md#how-far-it-gets) |
 
 ## Additions outside the game
 

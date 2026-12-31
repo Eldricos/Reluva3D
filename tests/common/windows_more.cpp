@@ -4,8 +4,8 @@
 // More of the Windows a program sees in the x86 emulator: atoms, INI
 // files and messages; each thread's message queue; window properties and
 // the display's mode; brushes, regions and DrawDib; MCIWnd's movies; the
-// locale, text's size, pixels, the shell's allocator, no printers and no
-// input method.
+// locale, text's size, pixels, text in Windows' TrueType fonts, the
+// shell's allocator, no printers and no input method.
 //
 //   reluva-tests common.unit.windows_more
 
@@ -13,8 +13,10 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/win32.h"
+#include "graphics/system_fonts.h"
 #include "tests/support/test.h"
 
+#include <bit>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -573,6 +575,79 @@ void testMonochromeSection() {
     CHECK(inked);
 }
 
+// Text in the TrueType fonts the font mapper would choose (useSystemFonts):
+// the System font's metrics, which programs copy into a font of their own;
+// a face named; one by its pitch and family, where a fixed pitch asked for
+// outweighs the family. The fonts' files are this computer's, so where it
+// hasn't one its checks are left out.
+void testTrueTypeText() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    h.process.useSystemFonts(true);
+    const uint32_t info = h.process.memory().alloc(48);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 256);
+    cpu.write32(info + 8, uint32_t(-64));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 1);
+    cpu.write32(info + 44, 0xffffff);
+    const uint32_t bitsOut = h.process.memory().alloc(4);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateDIBSection", {dc, info, 0, bitsOut, 0, 0})});
+    const uint32_t pixels = cpu.read32(bitsOut);
+    const uint32_t metrics = h.process.memory().alloc(56);
+    const uint32_t size = h.process.memory().alloc(8);
+
+    // The System font, a bitmap font: bold, its pitch varying (the bit is
+    // set), sans serif.
+    const uint32_t first = h.call(g, "SelectObject", {dc, h.call(g, "GetStockObject", {13})});
+    CHECK(h.call(g, "GetTextMetricsA", {dc, metrics}) == 1 && cpu.read32(metrics + 28) == 700 &&
+          cpu.read8(metrics + 51) == 0x21);
+    h.call(g, "SelectObject", {dc, first});
+
+    auto font = [&](int32_t height, uint8_t pitchAndFamily, const char *face) {
+        const uint32_t logFont = h.process.memory().alloc(60);
+        cpu.write32(logFont, uint32_t(height));
+        cpu.write32(logFont + 16, 700);
+        cpu.write8(logFont + 27, pitchAndFamily);
+        cpu.writeString(logFont + 28, face, 32);
+        return h.call(g, "CreateFontIndirectA", {logFont});
+    };
+    auto width = [&](const char *s) {
+        h.call(g, "GetTextExtentPoint32A", {dc, h.text(s), uint32_t(std::string(s).size()), size});
+        return cpu.read32(size);
+    };
+
+    if (ttf::loadSystemFont("Arial", true)) {
+        h.call(g, "SelectObject", {dc, font(-40, 0, "Arial")});
+        CHECK(width("i") < width("W") && cpu.read32(size + 4) > 40);
+        CHECK(h.call(g, "GetTextMetricsA", {dc, metrics}) == 1 && cpu.read32(metrics + 28) == 700 &&
+              cpu.read8(metrics + 51) == 0x27 &&
+              cpu.read32(metrics + 4) + cpu.read32(metrics + 8) == cpu.read32(metrics));
+    }
+    if (ttf::loadSystemFont("Courier New", true)) {
+        // A cell 60 high, asked for as the System font's metrics have it:
+        // FIXED_PITCH and FF_SWISS, so a fixed pitch over the family.
+        h.call(g, "SelectObject", {dc, font(60, 0x21, "")});
+        CHECK(width("i") == width("W") && cpu.read32(size + 4) == 60);
+        CHECK(h.call(g, "GetTextMetricsA", {dc, metrics}) == 1 && cpu.read32(metrics) == 60 &&
+              cpu.read8(metrics + 51) == 0x36);
+        const uint32_t fit = h.process.memory().alloc(4);
+        const uint32_t ends = h.process.memory().alloc(12);
+        const uint32_t w = width("i");
+        CHECK(h.call(g, "GetTextExtentExPointA", {dc, h.text("abc"), 3, w * 2, fit, ends, size}) == 1 &&
+              cpu.read32(fit) == 2 && cpu.read32(ends + 8) == w * 3);
+        h.call(g, "SetTextColor", {dc, 0xffffff});
+        h.call(g, "SetBkMode", {dc, 1});
+        CHECK(h.call(g, "TextOutA", {dc, 0, 0, h.text("W"), 1}) == 1);
+        int inked = 0;
+        for (uint32_t i = 0; i < 32 * 64; ++i)
+            inked += std::popcount(cpu.read8(pixels + i));
+        CHECK(inked > 100 && inked < int(w) * 60);
+    }
+}
+
 // The shell's IMalloc, which allocates in the process's memory; nothing to
 // open files with, and no input method.
 void testShell() {
@@ -610,6 +685,7 @@ const test::Suite kSuite("common.unit.windows_more",
                              {"locale and classes", [](const std::filesystem::path &) { testLocaleAndClasses(); }},
                              {"text and pixels", [](const std::filesystem::path &) { testTextAndPixels(); }},
                              {"a 1-bit section", [](const std::filesystem::path &) { testMonochromeSection(); }},
+                             {"TrueType text", [](const std::filesystem::path &) { testTrueTypeText(); }},
                              {"shell", [](const std::filesystem::path &) { testShell(); }},
                          });
 

@@ -49,6 +49,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _process->useHostThreads();
     _process->setProgram(kProgram, "C:\\");
     _process->timeStampFromClock();
+    // The cheat room's names are drawn by Windows (0x443d80).
+    _process->useSystemFonts(true);
     _process->screenWidth = kScreenWidth;
     _process->screenHeight = kScreenHeight;
     if (!saveDir.empty()) {

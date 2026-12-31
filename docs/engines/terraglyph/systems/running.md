@@ -462,7 +462,16 @@ through the game is the same for all of them.
   F12 from the first arena opened it, the second row's fifth
   fingerprint read `ROOM_P16_Treasury`, and a click went to the
   treasury *(confirmed)*. The name is drawn by Windows into a 1-bit
-  bitmap (0x443d80), so in Reluva it's in Reluva's own font.
+  bitmap 150 pixels high, and shrunk to its size by the program, which
+  smooths it (0x444010). The font is asked for with no face, as bold as
+  the System font and with its pitch and family, copied from its
+  metrics (0x443e4e). Those say its pitch varies by a bit that, in a
+  font asked for, means a fixed pitch, so the font mapper gives a
+  fixed-pitch font over a sans serif one: Courier New Bold
+  *(inferred)*. In Reluva it's that, or Liberation Mono Bold, made to
+  its measurements, where the computer hasn't Courier New
+  (`useSystemFonts`); the names came out so, in Liberation Mono
+  *(confirmed)*.
 - **Ewan's questions:** twelve, asked a few at a time and in no fixed
   order; the save's `[ROOM_Ewan]` keeps `CurrentQuestion` and which have
   been answered (`Question0` to `Question11`). A wrong answer is
