@@ -343,6 +343,57 @@ void testRapidFire() {
     CHECK(std::count(once.begin(), once.end(), Sfx::kShoot) == 1);
 }
 
+// A piercing shot goes through each enemy once, by its place among the actors: one that takes the place of another
+// it went through, gone since, is hit. Here a boss's summons, one gone and another made in its place.
+void testPierceReused() {
+    Project game;
+    const Error e = parseProject("[game]\nengine=platformer\n[weapon lance]\npierce=on\nunlimited=on\n"
+                                 "[enemy boss]\nspeed=0\nshots=50\npattern=summon imp, rest 2\nsummons=1\n"
+                                 "[enemy imp]\nspeed=0\nshots=5\ntouch=safe\n",
+                                 game);
+    CHECK(!e);
+    Level level = flatLevel();
+    level.objects.push_back(object("enemy", 1, 11, {{"kind", "boss"}}));
+    Play play(level, game);
+    play.world.carried().weapons = 1;
+    play.world.carried().weapon[0] = 0;
+    play.run(1);
+    const auto actor = [&](size_t at) -> Actor & { return const_cast<Actor &>(play.world.actors()[at]); };
+    const auto imp = [&]() {
+        for (size_t i = 0; i < play.world.actors().size(); ++i)
+            if (const Actor &a = play.world.actors()[i]; a.alive && a.type == ActorType::kEnemy && a.object < 0)
+                return i;
+        return play.world.actors().size();
+    };
+    const size_t first = imp();
+    CHECK(first < play.world.actors().size());
+    if (first >= play.world.actors().size())
+        return;
+    // In front of the player, then the shot through it.
+    actor(first).x = play.world.player().x + 3 * kTileUnits;
+    play.world.tick(press(&Controls::shoot));
+    const Actor *shot = play.find(ActorType::kShot);
+    for (int i = 0; i < 40 && shot && actor(first).health == 5; ++i) {
+        play.world.tick({});
+        shot = play.find(ActorType::kShot);
+    }
+    CHECK(shot && actor(first).health == 4);
+    if (!shot)
+        return;
+    const size_t shotAt = size_t(shot - play.world.actors().data());
+    // Gone, as one fallen out of the level: the next summoned takes its place, ahead of the shot.
+    actor(first).alive = false;
+    for (int i = 0; i < 4 && imp() != first; ++i)
+        play.world.tick({});
+    CHECK(imp() == first && actor(shotAt).alive);
+    if (imp() != first)
+        return;
+    actor(first).x = actor(shotAt).x + 2 * kTileUnits;
+    for (int i = 0; i < 20 && actor(first).health == 5; ++i)
+        play.world.tick({});
+    CHECK(actor(first).health == 4);
+}
+
 // Boosts: the higher jump, the speed, invincibility, double points; each for its seconds, saved with the world.
 void testBoosts() {
     Level level = flatLevel();
@@ -560,6 +611,7 @@ static const reluva::test::Suite
                {"plain state", [](const std::filesystem::path &) { testPlainState(); }},
                {"weapons", [](const std::filesystem::path &) { testWeapons(); }},
                {"rapid fire", [](const std::filesystem::path &) { testRapidFire(); }},
+               {"pierce and places reused", [](const std::filesystem::path &) { testPierceReused(); }},
                {"boosts", [](const std::filesystem::path &) { testBoosts(); }},
                {"saved game", [](const std::filesystem::path &) { testProgress(); }},
                {"check", [](const std::filesystem::path &) { testCheck(); }},

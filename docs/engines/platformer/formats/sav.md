@@ -123,7 +123,9 @@ own from then on, and leaves them as they were. A game without episodes
 reads and writes only `scores.txt` and `times.txt`, as it always did.
 
 `episodes.txt` holds a `[finished]` section, a line to each episode
-finished, by its id. A line that isn't an id, or a section's that isn't
+finished, by its id: won, with cheats or debug keys used or not
+([game-ini.md](game-ini.md#episodes)); a cheated game keeps out of the
+high scores and best times, but not out of this. A line that isn't an id, or a section's that isn't
 `[finished]`, is left out, the rest read all the same; an id the game no
 longer has is kept. A game without episodes never writes it.
 

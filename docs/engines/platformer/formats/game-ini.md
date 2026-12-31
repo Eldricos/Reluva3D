@@ -49,8 +49,8 @@ a game.ini it writes new has no comment but its own first line.
 | `abilities` | What a new game starts able to do, of `swim`, `pogo` and `shoot`, between commas or spaces; the rest are found, each by a power-up in a level ([objects.md](../systems/objects.md#abilities)). Empty for none. Written only when it isn't all three | `swim,pogo,shoot` |
 | `health` | Each player's health at each level's start, 0 to 99; 0 is a game without health, where every hit kills ([objects.md](../systems/objects.md#health)). Written only when it isn't 0 | 0 |
 | `max_health` | The most Health Ups can raise full health to, 1 to 99 | 10 |
-| `hazard_damage` | The health a hazard tile's or a zapper beam's hit takes, 1 to 99 | 1 |
-| `boosts` | The boosts the game's levels can have, of `invincible`, `jump`, `speed` and `points`, between commas or spaces ([objects.md](../systems/objects.md#boosts)); empty, the default, for none | None |
+| `hazard_damage` | The health a hazard tile's or a zapper beam's hit takes, 1 to 99. In the moment out of reach after a hit or a lost life, a hazard tile takes none ([objects.md](../systems/objects.md#health)) | 1 |
+| `boosts` | The boosts the game's levels can have, of `invincible`, `jump`, `speed` and `points` (points scored in play doubled, not the level's end bonus), between commas or spaces ([objects.md](../systems/objects.md#boosts)); empty, the default, for none | None |
 
 The two are in `[game]`, not `[player]`, as `editor` is: they say what
 the game's tiles do, and `[player]`'s numbers are the player's; the
@@ -551,7 +551,7 @@ named by it (below, and [sav.md](sav.md#episodes)).
 | `blurb` | A line on it, shown under the menu | None |
 | `picture` | A PNG in the game's folder, shown over the menu while it's chosen | None |
 | `levels` | A folder in `levels/` holding its levels, named as an id is | `levels/` itself |
-| `needs` | Another episode's id: it can't be begun till that one is finished | None: it's open |
+| `needs` | Another episode's id: it can't be begun till that one is finished, with cheats or not (below) | None: it's open |
 | `start` | Its first level or map, in its folder | `[game]`'s `start` |
 | `story`, `ending` | Text files in the game's folder, its own story and ending | `story.txt`, `ending.txt` |
 | `map_music` | Its world map's music, in `music/` | `[game]`'s |
@@ -583,7 +583,11 @@ The same file name in two folders is two levels, and the best times
 of each are kept apart (below).
 
 An episode is finished when it's won: by its last level, or its goal
-items, a game kept going by Lives Never Run Out too. The episodes
+items, a game kept going by Lives Never Run Out too, and one played
+with a cheat or a debug key too: it keeps no high score nor best time,
+but what `needs` the episode is opened all the same, a choice made so
+that a player stuck in one episode can cheat through it to the next, as
+the genre's players did. The episodes
 finished are kept in the save folder's `episodes.txt`
 ([sav.md](sav.md#episodes)), and what `needs` one is open from then
 on. A saved game goes on in its episode whatever is finished, as the

@@ -304,6 +304,7 @@ private:
     void addLives(int count);
     void skipLevel();
     Menu levelsMenu();
+    bool anyoneInWall() const; // a player in play, not dying, inside a wall, where only No-Clip keeps them
 
     // Episodes.
     void useEpisode(int episode); // played from now on: its settings, levels, scores and times

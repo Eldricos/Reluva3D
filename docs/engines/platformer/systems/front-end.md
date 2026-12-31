@@ -494,7 +494,9 @@ For players, as the genre's games had them: a word typed in a level (not
 on a map), its letters one after another, other keys between them or
 not. The words are the engine's own, of letters no default control has,
 so that typing one doesn't play; a letter bound to a control in the
-launcher still does that too.
+launcher still does that too, and one bound to a control that opens a
+menu (P to the main menu, say) keeps its word from being typed, as the
+menu opens at the letter.
 
 | Typed | What it does | Note shown |
 |---|---|---|
@@ -515,7 +517,10 @@ game is marked as cheated: its score goes in no high-score table, its
 levels keep no best time, and at its end, won or lost, a message says so
 with the score, as for Lives Never Run Out ([options](#options)). A game
 saved after keeps the mark (`cheated=1`, [sav.md](../formats/sav.md#a-saved-game)),
-so that loading it doesn't clear it; a new game starts without.
+so that loading it doesn't clear it; a new game starts without. A
+cheated game that wins its episode still finishes it, opening the
+episodes that need it ([game-ini.md](../formats/game-ini.md#episodes)):
+a choice, so that a player stuck can cheat on to the next.
 
 ### Debug keys
 
@@ -540,12 +545,20 @@ one, or out of developer mode, the F key is a control's as ever.
 | F7 | Skips the level, as the cheat `jumpover` does | None |
 
 God Mode, No-Clip, F4, Go to a Level and F7 mark the game
-as cheated, as a cheat does; the collision boxes don't, being only
+as cheated, as a cheat does, finishing an episode all the same
+([above](#cheats)); the collision boxes don't, being only
 drawn. God Mode and No-Clip stay on from level to level till turned off,
 a new game or a saved game loaded (one that can't be loaded leaves
 them on); they aren't saved, a game saved with them on going on without
-them. A menu too long for the screen, as Go to a
-Level's can be, shows the part round the item chosen.
+them. So a game isn't saved with a player inside a wall, where only
+No-Clip keeps them: Save Game says "The game can't be saved with a
+player inside a wall: they would be stuck there." and opens no slots.
+Save Game is the only way a game is saved: there's no quick save, none
+on quitting, and the launcher's Continue Game only loads one. A menu
+too long for the screen, as Go to a Level's can be, shows the part
+round the item chosen, a small yellow arrow under its title while
+there are items above, and one under its items while there are more
+below; a menu that fits has neither.
 
 Neither the debug keys nor the cheats are in the level editor's try
 (F5), which is where demos are recorded (F9,
@@ -621,8 +634,11 @@ goes by the clock, the same at any frame rate.
   key out of developer mode and in it (God Mode over spikes, No-Clip up,
   the supplies, the boxes, Go to a Level twice, a skip that wins) and see
   the game kept out of the high scores and the next game unmarked
-  (`debug keys`), see No-Clip kept on inside a wall and God Mode kept
-  by a saved game that can't be loaded (`debug keys kept`), type each cheat with the launcher's Allow Cheats off,
+  (`debug keys`), see No-Clip kept on inside a wall, the game not saved
+  there, and God Mode kept by a saved game that can't be loaded
+  (`debug keys kept`), see Go to a Level's arrows in a game of twenty
+  levels, below at its top, both in its middle and above at its end
+  (`long menu`), type each cheat with the launcher's Allow Cheats off,
   on, and with `cheats=0`, a code broken by a letter, and see the
   cheated game's end keep no best time and no high score, a cheated save
   stay so once loaded (`cheats`); and start a

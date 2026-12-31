@@ -159,6 +159,7 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `message.cant_load` | That saved game can't be loaded. | wraps |
 | `message.saved` | Game saved. | wraps |
 | `message.not_saved` | The game couldn't be saved. | wraps |
+| `message.in_wall` | The game can't be saved with a player inside a wall: they would be stuck there. | wraps |
 | `message.first_level` | This game's first level, {level}, can't be read. | wraps |
 | `message.no_level` | The level {level} can't be read. | wraps |
 | `message.no_map` | The map {map} can't be read. | wraps |

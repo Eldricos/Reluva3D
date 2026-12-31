@@ -135,7 +135,9 @@ than 1. With health:
   gives them a moment out of reach, `[player]`'s `hurt_ticks` (90, a
   second and a half), blinking as after a lost life. In it nothing hurts
   them, hazard tiles included, so that a spike can't take it all at
-  once.
+  once. The moment after a lost life is out of the hazard tiles' reach
+  too, for the same reason; in a game without health they still kill
+  in it, as they always did.
 - **The last one kills**, as a hit always did. Falling out of the level
   and deep water without swimming still kill at once, whatever health
   is left, as they're no hit to be thrown back from.
@@ -171,8 +173,10 @@ own in hand. A saved game keeps them by name (`weapons`, `weapon`,
 from it, and one added is there to find.
 
 A shot of many at once fans out across the way it's fired, `spread_step`
-units a tick apart. A piercing one hits each enemy once on its way. A
-hit worth more than an enemy's shots left is as many as it has.
+units a tick apart. A piercing one hits each enemy once on its way, a
+new one too that's summoned, as it flies, in the place of one it went
+through (`World::actors()`), gone since. A hit worth more than an
+enemy's shots left is as many as it has.
 
 #### Boosts
 
@@ -184,7 +188,7 @@ game.ini's `boosts` lets the game have (by default none):
 | `invincible` | Nothing hurts them but falling out of the level and drowning; an enemy they touch is stunned, as a shot stuns it, but a boss with a health bar isn't |
 | `jump` | Their jump is `[player]`'s `boost_jump` percent of its speed up (130) |
 | `speed` | Their walk is `boost_walk` percent (150) |
-| `points` | Every point the players get is two, while either has it |
+| `points` | Points scored in play count twice while either has it: what's picked up and what's beaten, its popup showing the sum doubled. The tally's bonus at the level's end is as ever |
 
 A player has one boost at a time: a new one takes the place of the one
 they have. It's lost with a life, and it ends with a sound; the status
@@ -870,8 +874,9 @@ card is spent by `World::spendCard`, from `touch`. `objectOffered` says which ob
   game's; the hit's throw and its moment out of reach together, so that
   a player isn't hit again before they can move off, using the moment
   after a lost life rather than a second one; hazard tiles out of reach
-  in it too, unlike after a lost life, as a player standing in spikes
-  would otherwise lose it all in a few ticks; falling out and drowning
+  in it too, and so in the moment after a lost life, as a player standing
+  in spikes would otherwise lose it all in a few ticks (a one-hit game's
+  hazard tiles still kill after a lost life, as before); falling out and drowning
   still fatal, since there's nothing to be thrown back from. Damage by
   what hits, the enemy's type its own, so a game can have weak and
   strong enemies. Weapons: the blaster kept as the weapon of every game,
@@ -886,7 +891,9 @@ card is spent by `World::spendCard`, from `touch`. `objectOffered` says which ob
   lost with a life, as a checkpoint brings the level back as it was;
   invincibility stunning what's touched, rather than going through it,
   as a hit is how the engine's enemies are beaten; double points while
-  either player has it, as the score is shared.
+  either player has it, as the score is shared, and only for what's
+  scored in play: the level's end bonus is for how it was played, which
+  a boost picked up near the exit shouldn't double.
   Items carried and used when the player chooses are an idea of the
   genre's other games too; none is any game's, and how each works was
   decided here, off unless game.ini makes one. Two controls, use and

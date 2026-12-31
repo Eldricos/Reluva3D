@@ -2367,8 +2367,8 @@ void testDebugKeys(const std::filesystem::path &tmp) {
     CHECK(c.game.world() && c.game.powers() == Powers{} && !c.game.progress().cheated);
 }
 
-// No-Clip isn't turned off inside a wall, which would leave the player stuck there, but once out of it; and a saved
-// game that can't be loaded leaves the game being played its powers.
+// No-Clip isn't turned off inside a wall, which would leave the player stuck there, but once out of it; the game isn't
+// saved there; and a saved game that can't be loaded leaves the game being played its powers.
 void testDebugKeysKept(const std::filesystem::path &tmp) {
     if (!kDeveloperKeys)
         return;
@@ -2390,6 +2390,15 @@ void testDebugKeysKept(const std::filesystem::path &tmp) {
     c.runScript();
     CHECK(c.game.world() && c.game.world()->inWall(0));
     CHECK(c.game.powers().noClip && c.game.note() == "No-Clip stays on inside a wall");
+    // Nor saved there, No-Clip not being saved: main menu, Save Game.
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn).wait(300);
+    c.runScript();
+    CHECK(joined(c.game.lines()) == "The game can't be saved with a player inside a wall: they would be stuck there.");
+    s.press(key::kReturn).press(key::kEscape).wait(300);
+    c.runScript();
+    CHECK(c.game.menuText().empty() && c.game.world()->inWall(0));
+    for (int slot = 2; slot <= kSaveSlots; ++slot)
+        CHECK(!std::filesystem::exists(saveFile(target.savePath, slot)));
     s.hold(key::kRight, 1000);
     debug(3);
     c.runScript();
@@ -2402,6 +2411,49 @@ void testDebugKeysKept(const std::filesystem::path &tmp) {
     c.runScript();
     CHECK(joined(c.game.lines()) == "That saved game can't be loaded.");
     CHECK(c.game.powers().god && c.game.world() && c.game.world()->file() == "one.lvl");
+}
+
+// A menu too long for the screen, Go to a Level's in a game of many levels, marks what's hidden above it in the line
+// under its title, and what's hidden below in a line under its items.
+void testLongMenu(const std::filesystem::path &tmp) {
+    if (!kDeveloperKeys)
+        return;
+    std::vector<std::pair<std::string, Level>> levels;
+    for (int i = 1; i <= 20; ++i) {
+        const std::string number = (i < 10 ? "0" : "") + std::to_string(i);
+        levels.push_back({"l" + number + ".lvl", flatLevel("Level " + number)});
+    }
+    const GameTarget target = writeGame(tmp, levels);
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.press(key::kF1 + 4).wait(100);
+    c.runScript();
+    CHECK(c.game.menuText().size() == 21);
+    // The panel as tall as the screen allows, its first item's line two under the title's.
+    const Surface &screen = c.game.screen();
+    const int fit = (screen.h - 16) / font::kLineHeight - 2;
+    const int top = (screen.h - ((fit + 2) * font::kLineHeight + 16)) / 2 + 9 + font::kLineHeight;
+    const int bottom = top + fit * font::kLineHeight;
+    // In the middle, where no item's mark of the one chosen is.
+    const auto marked = [&](int line) {
+        for (int y = line; y < line + font::kLineHeight; ++y)
+            for (int x = screen.w / 2 - 4; x <= screen.w / 2 + 4; ++x)
+                if (pixelAt(screen, x, y) == Color{255, 255, 85})
+                    return true;
+        return false;
+    };
+    CHECK(!marked(top) && marked(bottom));
+    for (int i = 0; i < 10; ++i)
+        s.press(key::kDown);
+    s.wait(100);
+    c.runScript();
+    CHECK(marked(top) && marked(bottom));
+    for (int i = 0; i < 9; ++i)
+        s.press(key::kDown);
+    s.wait(100);
+    c.runScript();
+    CHECK(marked(top) && !marked(bottom));
 }
 
 // The players' cheats, typed in a level: they work only built in, allowed by the launcher's Allow Cheats and by the
@@ -2566,6 +2618,7 @@ static const reluva::test::Suite
                {"episodes", [](const std::filesystem::path &tmp) { testEpisodes(tmp); }},
                {"debug keys", [](const std::filesystem::path &tmp) { testDebugKeys(tmp); }},
                {"debug keys kept", [](const std::filesystem::path &tmp) { testDebugKeysKept(tmp); }},
+               {"long menu", [](const std::filesystem::path &tmp) { testLongMenu(tmp); }},
                {"cheats", [](const std::filesystem::path &tmp) { testCheats(tmp); }},
                {"cheat letters", [](const std::filesystem::path &tmp) { testCheatLetters(tmp); }},
            });

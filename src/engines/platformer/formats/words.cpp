@@ -90,6 +90,7 @@ constexpr WordSpec kWords[] = {
     {"message.cant_load", "That saved game can't be loaded.", 0},
     {"message.saved", "Game saved.", 0},
     {"message.not_saved", "The game couldn't be saved.", 0},
+    {"message.in_wall", "The game can't be saved with a player inside a wall: they would be stuck there.", 0},
     {"message.first_level", "This game's first level, {level}, can't be read.", 0},
     {"message.no_level", "The level {level} can't be read.", 0},
     {"message.no_map", "The map {map} can't be read.", 0},

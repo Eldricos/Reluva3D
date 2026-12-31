@@ -185,7 +185,10 @@ Back at a checkpoint after a life lost (and, trying a level in the editor,
 back where they started), the player blinks for 90 ticks, a second and a
 half, in which enemies, darts and zapper beams can't kill them, so that
 what was beside the checkpoint can't take every life in turn. Hazard
-tiles and falling out still do. A checkpoint isn't lit on a tick the
+tiles and falling out still do; but in a game with health
+([objects.md](objects.md#health)) hazard tiles don't, in that moment as
+in a hit's ([below](#knock-back)), since spikes there would take its
+health at once. A checkpoint isn't lit on a tick the
 player dies. Without one, a level is started afresh.
 
 ### Knock-back

@@ -263,9 +263,13 @@ void World::tick(const Controls &one, const Controls &two) {
     for (const Actor &a : _spawned) {
         while (free < _actors.size() && (_actors[free].alive || _actors[free].object >= 0))
             ++free;
-        if (free < _actors.size())
+        if (free < _actors.size()) {
+            // What a piercing shot went through was there before: what comes in its place is hit.
+            for (Actor &shot : _actors)
+                if (shot.alive && shot.type == ActorType::kShot && !shot.saved.empty())
+                    std::erase(shot.saved, uint16_t(free));
             _actors[free] = a;
-        else
+        } else
             _actors.push_back(a);
     }
     _spawned.clear();

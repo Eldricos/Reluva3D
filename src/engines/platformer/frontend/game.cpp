@@ -108,7 +108,7 @@ constexpr int kDetailRight = 10;
 
 // A debug key's or a cheat's note shows this long over the play, in milliseconds.
 constexpr uint64_t kNoteMillis = 2000;
-// The debug keys, with Shift: F2 to F7.
+// The debug keys: F2 to F7.
 enum DebugKey { kGodKey = 2, kNoClipKey, kGiveKey, kLevelsKey, kBoxesKey, kSkipKey };
 // The players' cheats, typed in a level: the engine's own words, of letters no default control has, so that typing
 // one doesn't also play. Each is at most kCodeLength letters.
@@ -129,6 +129,12 @@ const Color kWhite = {255, 255, 255};
 const Color kYellow = {255, 255, 85};
 const Color kGrey = {170, 170, 170};
 const Color kDim = {85, 85, 255};
+
+// A long menu's sign of more items above (`up`) or below: a small triangle, its middle at x, in the text line at y.
+void drawMoreMark(Surface &s, int x, int y, bool up) {
+    for (int row = 0; row < 4; ++row)
+        canvas::fill(s, x - row, y + 2 + (up ? row : 3 - row), 2 * row + 1, 1, kYellow);
+}
 
 } // namespace
 
@@ -969,7 +975,11 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         pushMenu(slotsMenu(kLoadMenu));
         break;
     case kSave:
-        pushMenu(slotsMenu(kSaveMenu));
+        // No-Clip isn't saved: loaded, the player would be stuck in the wall.
+        if (anyoneInWall())
+            showMessage(_words.say("message.in_wall"));
+        else
+            pushMenu(slotsMenu(kSaveMenu));
         break;
     case kOptions:
         pushMenu(optionsMenu(0));
@@ -1276,6 +1286,14 @@ bool Game::cheatsOn() const {
     return cheatsAllowed() && _project.cheats;
 }
 
+bool Game::anyoneInWall() const {
+    // One dying goes through everything, and isn't stuck by it.
+    for (int i = 0; _world && i < _world->players(); ++i)
+        if (_world->standing(i) && _world->inWall(i))
+            return true;
+    return false;
+}
+
 bool Game::developerKey(const Event &ev) {
     // An F key alone, in play: no F key is a control's by default, and every Shift, Ctrl and Alt is, so a modifier
     // held for one would work its control as well.
@@ -1297,10 +1315,7 @@ bool Game::developerKey(const Event &ev) {
         break;
     case kNoClipKey: {
         // Turned off inside a wall, a player would be stuck there.
-        bool walled = false;
-        for (int i = 0; i < _world->players() && _powers.noClip; ++i)
-            walled = walled || (!_world->player(i).out && _world->inWall(i));
-        if (walled) {
+        if (_powers.noClip && anyoneInWall()) {
             showNote(_words.say("debug.no_clip_wall"));
             break;
         }
@@ -1970,7 +1985,7 @@ bool Game::loadSlot(int slot) {
 }
 
 bool Game::saveSlot(int slot, const std::string &name) {
-    if (_target.savePath.empty() || !_world)
+    if (_target.savePath.empty() || !_world || anyoneInWall())
         return false;
     // On the map, from where the player stands; in a level, as it is, with the checkpoint to go back to.
     Progress p = _progress;
@@ -2153,15 +2168,18 @@ void Game::drawMenu(const Menu &menu) {
             columns = std::max(columns, int(font::length(item.detail)) + 4);
         rows += item.detail.empty() ? 1 : 2;
     }
-    // A menu too long for the screen (the debug keys' levels) shows the part round the item chosen, a line an item.
+    // A menu too long for the screen (the debug keys' levels) shows the part round the item chosen, a line an item,
+    // and under it a line for the mark of more below; the mark of more above goes in the line under the title.
     const int fit = (s.h - 16) / font::kLineHeight - 2;
     size_t first = 0;
     size_t end = menu.items.size();
-    if (rows > fit && rows == int(menu.items.size())) {
+    const bool scrolls = rows > fit && rows == int(menu.items.size());
+    if (scrolls) {
         const int n = int(menu.items.size());
-        first = size_t(std::clamp(menu.selected - fit / 2, 0, std::max(0, n - fit)));
-        end = std::min(menu.items.size(), first + size_t(fit));
-        rows = int(end - first);
+        const int shown = fit - 1;
+        first = size_t(std::clamp(menu.selected - shown / 2, 0, std::max(0, n - shown)));
+        end = std::min(menu.items.size(), first + size_t(shown));
+        rows = int(end - first) + 1;
     }
     const int w = std::min(s.w - kMenuMargin, columns * font::kAdvance + 24);
     const int h = (rows + 2) * font::kLineHeight + 16;
@@ -2184,6 +2202,12 @@ void Game::drawMenu(const Menu &menu) {
             canvas::text(s, x + kDetailLeft, ty, item.detail, kGrey);
             ty += font::kLineHeight;
         }
+    }
+    if (scrolls) {
+        if (first > 0)
+            drawMoreMark(s, x + w / 2, y + 9 + font::kLineHeight, true);
+        if (end < menu.items.size())
+            drawMoreMark(s, x + w / 2, ty, false);
     }
 }
 

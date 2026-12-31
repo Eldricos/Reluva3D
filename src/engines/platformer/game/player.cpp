@@ -1046,14 +1046,15 @@ void World::touch(const Controls &in) {
         (body.left % kTileUnits == 0 && hazard(behind, down, behind, downEnd, side::kRight)) ||
         (body.top % kTileUnits == 0 && hazard(across, above, acrossEnd, above, side::kBottom));
     const bool invincible = boostOf(p) == kBoostInvincible;
-    // With health, a hit's moment out of reach is out of the tiles' reach too, else a spike would take it all at once.
+    // With health, the moment out of reach, a hit's or a lost life's, is out of the tiles' reach too, else a spike
+    // would take it all at once.
     const bool health = p.health > 0;
     if (!_powers.god && !invincible && !(health && p.safeTicks > 0) &&
         (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0))) {
         harm(_project->hazardDamage, p.x);
         return;
     }
-    // Back after a life lost, what moves can't kill for a while; the tiles still can.
+    // Back after a life lost, what moves can't kill for a while; without health, the tiles still can.
     const bool safe = p.safeTicks > 0 || _powers.god || invincible;
     // The feet as they were before this tick's fall, so that a fast one can't pass an enemy's top half between two
     // ticks, nor count as going up once it's bounced off the floor.
