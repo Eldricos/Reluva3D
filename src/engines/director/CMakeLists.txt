@@ -32,6 +32,7 @@ reluva_add_engine(director
         lingo/value.cpp
         player/commands.cpp
         player/dialogs.cpp
+        player/input.cpp
         player/player.cpp
         player/properties.cpp
         player/xtras.cpp

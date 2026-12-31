@@ -152,6 +152,8 @@ stick and D-pad as the left moves the pointer; native arrow repeat is
 retained. Note entry and modal menus suppress camera input, and typed text
 suppresses mapped keys. The adapter has automated build and regression
 coverage; retail game acceptance remains open.
+Battlegammon exposes the pointer's basic set alone, over its boards and the
+boxes Reluva draws; its help reads the controller itself.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,

@@ -6,6 +6,7 @@
 #include "common/events.h"
 #include "common/system.h"
 #include "common/types.h"
+#include "engines/director/player/input.h"
 #include "graphics/draw.h"
 #include "graphics/help_viewer.h"
 #include "graphics/truetype.h"
@@ -27,7 +28,8 @@ namespace reluva::director {
 class Dialogs {
 public:
     /** @param program Whose they are, for the help's title. */
-    Dialogs(System &system, std::string program) : _sys(system), _program(std::move(program)) {}
+    Dialogs(System &system, Input &input, std::string program)
+        : _sys(system), _input(input), _program(std::move(program)) {}
 
     /** Shows a message. Which button was pressed, from 1; Esc is the last one, Enter the first. */
     int ask(const Surface &stage, const std::string &title, const std::string &text,
@@ -62,6 +64,7 @@ private:
     void loadFont();
 
     System &_sys;
+    Input &_input;
     std::string _program;
     ttf::Font _font;
     float _pixels = 0;

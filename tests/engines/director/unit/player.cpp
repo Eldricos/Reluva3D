@@ -92,6 +92,7 @@ MadeHandler on(const std::string &event, const std::vector<Bytes> &code) {
 class ActingSystem : public HeadlessSystem {
 public:
     std::vector<std::pair<uint64_t, Event>> events;
+    std::vector<std::pair<uint64_t, GamepadState>> pads; ///< a controller's states, each from its time on
     uint64_t leavesAt = 5000;
     uint32_t showTakes = 0; ///< milliseconds, as with a display that is waited for
     Surface screen;
@@ -116,6 +117,12 @@ public:
     void updateScreen(const Surface &s) override {
         screen = s;
         delayMillis(showTakes);
+    }
+    bool readGamepad(GamepadState &out) override {
+        for (const auto &[from, pad] : pads)
+            if (from <= getMillis())
+                out = pad;
+        return !pads.empty();
     }
     bool pollEvent(Event &event) override {
         if (_next < events.size() && events[_next].first <= getMillis()) {
@@ -205,13 +212,16 @@ void writeMovie(const std::filesystem::path &file, const MadeMovie &made) {
 }
 
 /** Plays "a.dxr" to its end, and says what was noted. */
-Texts play(const std::filesystem::path &dir, ActingSystem &system, bool *left = nullptr) {
+Texts play(const std::filesystem::path &dir, ActingSystem &system, bool *left = nullptr,
+           const std::function<void(PlayerSetup &)> &change = {}) {
     Notes notes(system);
     PlayerSetup setup;
     setup.folder = dir;
     setup.saves = dir / "saves";
     setup.title = "Made";
     setup.libraries = {&notes};
+    if (change)
+        change(setup);
     Player player(system, std::move(setup));
     if (Error err = player.open("A.dir"))
         return {err.message};
@@ -400,6 +410,30 @@ void testNotice(const std::filesystem::path &tmp) {
     CHECK(play(tmp, leaving, &left) == Texts{""} && left);
 }
 
+void testController(const std::filesystem::path &tmp) {
+    MadeMovie made;
+    made.first = {on("mouseDown", {tell("note", {symbol("first")})})};
+    made.second = {on("mouseDown", {tell("note", {symbol("second"), the("mouseV")}), tell("quit")})};
+    made.frame = {on("exitFrame", {tell("go", {the("frame")})})};
+    writeMovie(tmp / "a.dxr", made);
+    // From the middle to the right for 60 ms, then a press.
+    GamepadState still;
+    GamepadState right;
+    right.axes[0] = 1;
+    GamepadState pressed;
+    pressed.buttons = 1u << kPadSouth;
+    const auto acts = [&](ActingSystem &system) {
+        system.pads = {{0, still}, {100, right}, {160, still}, {300, pressed}};
+    };
+    ActingSystem system;
+    acts(system);
+    CHECK(play(tmp, system, nullptr, [](PlayerSetup &setup) { setup.settings.emplace(); }) == Texts{"second 24"});
+    // Without the game's settings it does nothing.
+    ActingSystem without;
+    acts(without);
+    CHECK(play(tmp, without).empty());
+}
+
 void testSlowDisplay(const std::filesystem::path &tmp) {
     // Updates of the stage take as long as ever on a display that is waited for.
     constexpr size_t kUpdates = 100;
@@ -423,7 +457,8 @@ void testSlowDisplay(const std::filesystem::path &tmp) {
 /** Xtras over a stage of the size that Battlegammon's has. */
 struct Boxes {
     ActingSystem system;
-    director::Dialogs dialogs{system, "Made"};
+    director::Input input{system};
+    director::Dialogs dialogs{system, input, "Made"};
     Surface stage;
     director::Xtras xtras;
 
@@ -512,6 +547,7 @@ static const reluva::test::Suite kSuite("director.unit.player", {
                                                                     {"sprites", testSprites},
                                                                     {"commands", testCommands},
                                                                     {"notice", testNotice},
+                                                                    {"controller", testController},
                                                                     {"slow display", testSlowDisplay},
                                                                     {"files", testFiles},
                                                                     {"messages", testMessages},

@@ -8,6 +8,7 @@
 #include "common/system.h"
 #include "engines/director/lingo/interpreter.h"
 #include "engines/director/player/dialogs.h"
+#include "engines/director/player/input.h"
 #include "engines/director/player/library.h"
 #include "engines/director/player/xtras.h"
 #include "engines/director/stage/score_player.h"
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <random>
@@ -42,6 +44,8 @@ struct PlayerSetup {
     std::vector<ScriptLibrary *> libraries; ///< asked in this order, after Lingo's own names and the Xtras
     std::vector<Correction> corrections;    ///< to every movie's score
     uint32_t seed = 0;                      ///< for `random`
+    /** The game's settings, for the player's own controls; without them the mouse and the keys alone work. */
+    std::optional<std::map<std::string, std::string>> settings;
 };
 
 /**
@@ -134,6 +138,7 @@ private:
     System &_sys;
     PlayerSetup _setup;
     Interpreter _lingo;
+    Input _input;
     Dialogs _dialogs;
     Xtras _xtras;
     std::mt19937 _random;

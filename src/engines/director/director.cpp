@@ -33,6 +33,7 @@ public:
     Error run() override {
         audio::Mixer mixer(_sys.audioRate());
         PlayerSetup setup;
+        setup.settings = _target.settings;
         setup.folder = _target.path;
         setup.saves = _target.savePath;
         setup.title = _target.description;
@@ -123,10 +124,16 @@ public:
             return caps;
         // Its options and setup pages have no keys to set.
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "Battlegammon opens its saved games from its own options.";
         caps.pauseRestriction = kNotChecked;
         caps.fpsRestriction = kNotChecked;
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kBattlegammonId ? Input::actions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

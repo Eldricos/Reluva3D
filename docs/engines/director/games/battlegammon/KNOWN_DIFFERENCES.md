@@ -47,4 +47,9 @@ In the library ([rules.md](systems/rules.md)):
 
 ## Additions outside the game
 
-None yet.
+- **A controller can play it.** The original takes the mouse alone. The
+  left stick moves a pointer that Reluva draws, and the south button
+  clicks and drags; *Configure Game Actions...* puts the pointer, the
+  button, and the boxes' Enter and Escape on any other input. The help has
+  controls of its own for it, and a saved game's name is typed on a
+  keyboard.

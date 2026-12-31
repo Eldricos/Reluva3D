@@ -175,7 +175,7 @@ void Dialogs::draw(const Surface &stage, Box &box) {
         const Color color = i == 0 && !box.isReady() ? kShadow : kDark;
         drawText(out, x, place.top + 5 + pressed, box.buttons[i], color, place);
     }
-    _sys.updateScreen(out);
+    _input.show(out);
 }
 
 int Dialogs::run(const Surface &stage, Box &box) {
@@ -196,13 +196,13 @@ int Dialogs::run(const Surface &stage, Box &box) {
     };
     _sys.setMouseCursor(nullptr);
     if (box.hasName)
-        _sys.setTextInput(true);
+        _input.setTextInput(true);
     int answer = 0;
     while (answer == 0) {
         draw(stage, box);
         _sys.delayMillis(5);
         Event event;
-        while (answer == 0 && _sys.pollEvent(event)) {
+        while (answer == 0 && _input.poll(event)) {
             if (leaves(event)) {
                 answer = last;
             } else if (event.type == EventType::kMouseDown && event.button == MouseButton::kLeft) {
@@ -242,7 +242,7 @@ int Dialogs::run(const Surface &stage, Box &box) {
         }
     }
     if (box.hasName)
-        _sys.setTextInput(false);
+        _input.setTextInput(false);
     return answer;
 }
 
@@ -300,6 +300,7 @@ Error Dialogs::help(const Surface &stage, const std::filesystem::path &file,
     viewer.openContents();
     ++_shown;
     _sys.setMouseCursor(nullptr);
+    _sys.setMouseCursorVisible(true); // the help takes a controller itself
     // The size HelpViewer draws at.
     Surface page;
     page.create(640, 480, PixelFormat::kRGBA32);

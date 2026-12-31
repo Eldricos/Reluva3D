@@ -25,10 +25,12 @@ constexpr int kTurnsAMilli = 60;
 } // namespace
 
 Player::Player(System &system, PlayerSetup setup)
-    : _sys(system), _setup(std::move(setup)), _lingo(*this), _dialogs(system, _setup.title),
+    : _sys(system), _setup(std::move(setup)), _lingo(*this), _input(system), _dialogs(system, _input, _setup.title),
       _xtras(
           _dialogs, [this]() -> const Surface & { return _score->screen(); }, _setup.saves, _setup.folder),
       _random(_setup.seed) {
+    if (_setup.settings)
+        _input.configure(*_setup.settings);
     _setup.libraries.insert(_setup.libraries.begin(), &_xtras);
 }
 
@@ -76,12 +78,14 @@ void Player::run() {
         report();
         // Shown again now and then even if it is the same, for a window that was covered.
         constexpr uint64_t kShowAgain = 100;
-        if (score != _score || _shown != _score->drawn() || _sys.getMillis() - _shownAt >= kShowAgain)
+        if (score != _score || _input.hasMoved() || _shown != _score->drawn() ||
+            _sys.getMillis() - _shownAt >= kShowAgain)
             show();
         waitAMilli();
     }
     _score->stop();
     _sys.setMouseCursor(nullptr);
+    _sys.setMouseCursorVisible(true);
 }
 
 void Player::leave() {
@@ -102,7 +106,7 @@ void Player::afterBox(int shownBefore) {
 void Player::show() {
     _shown = _score->drawn();
     _shownAt = _sys.getMillis();
-    _sys.updateScreen(_score->screen());
+    _input.show(_score->screen());
 }
 
 void Player::report() {
@@ -247,7 +251,7 @@ void Player::sendMouse(int channel, const std::string &event) {
 
 void Player::takeEvents() {
     Event event;
-    while (_sys.pollEvent(event)) {
+    while (_input.poll(event)) {
         if (_dialogs.leaves(event)) {
             leave();
         } else if (event.type == EventType::kMouseMove) {

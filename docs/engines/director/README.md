@@ -54,7 +54,7 @@ share it.
 | `detection.cpp` | Recognising the games, importing them, checking their files |
 | `formats/` | Readers of Director's files: `movie_file.cpp`, a file's chunks; `cast.cpp`, its members; `bitmap.cpp`, `palette.cpp`, `sound.cpp`, `field.cpp`, what they hold; `score.cpp`; `script.cpp`; `transition.cpp`; `movie.cpp`, a movie with the casts it links |
 | `lingo/` | Lingo: its values, its bytecode run, the functions of values alone |
-| `player/` | A movie played with its scripts: `player.cpp`, the events and the mouse; `commands.cpp`, `properties.cpp`, what scripts ask for; `xtras.cpp`, `dialogs.cpp` |
+| `player/` | A movie played with its scripts: `player.cpp`, the events and the mouse; `commands.cpp`, `properties.cpp`, what scripts ask for; `xtras.cpp`, `dialogs.cpp`; `input.cpp`, the player's own controls |
 | `stage/` | Playing a score: `score_player.cpp`, its frames in time; `painter.cpp`, drawing one; `pictures.cpp`, `text_painter.cpp`, `film.cpp`, `dissolve.cpp`, what is drawn |
 | `battlegammon/` | Battlegammon's own library: `rules.cpp`, its commands; `game.cpp`, `board.cpp`, `computer.cpp`, the game; `places.cpp`, `save.cpp`, its files |
 | `metadata/` | Each game's details in the launcher |
