@@ -363,8 +363,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   gives the counts, with those run outside every image
   ([cpu.md](cpu.md) says how exact they are).
 - `LoadLibraryA` loads a DLL from the program's files (through
-  `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
-  can't find to `output`.
+  `mapPath`) and runs its start-up, after loading and starting the DLLs
+  it imports that nothing stands in for, as Windows does (Nightfire's
+  sound filter for Ogg Vorbis files needs three). In a loop of imports, a
+  DLL already on its way in binds as missing. `GetProcAddress` reports
+  the names it can't find to `output`.
 
 ### Drives (`addDrive`)
 

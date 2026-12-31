@@ -1327,6 +1327,52 @@ static void testX86Dll() {
           ran == kX86TestExpected[13][2]);
 }
 
+// LoadLibraryA loads the DLLs a DLL imports from the program's files
+// first, and starts them, as Windows does; one already on its way in, in a
+// loop of imports, is left to bind as missing. The test DLL's one import
+// is renamed for it, and its start-up taken away, as what it calls isn't
+// there then.
+static void testX86DllImports(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    const std::vector<uint8_t> file(std::begin(kX86TestDll), std::end(kX86TestDll));
+    const auto importing = [&](const std::string &dll) {
+        std::vector<uint8_t> changed = file;
+        const std::string was = "KERNEL32.dll";
+        auto at = std::search(changed.begin(), changed.end(), was.begin(), was.end());
+        CHECK(at != changed.end() && dll.size() == was.size());
+        if (at != changed.end() && dll.size() == was.size())
+            std::copy(dll.begin(), dll.end(), at);
+        const uint32_t peHeader = uint32_t(changed[0x3c]) | uint32_t(changed[0x3d]) << 8;
+        writeLE32(&changed[peHeader + 0x28], 0); // no entry point
+        return changed;
+    };
+    test::writeFile(tmp / "OUTER001.dll", importing("INNER001.dll"));
+    test::writeFile(tmp / "INNER001.dll", file);
+    test::writeFile(tmp / "LOOPA001.dll", importing("LOOPB001.dll"));
+    test::writeFile(tmp / "LOOPB001.dll", importing("LOOPA001.dll"));
+    x86::Cpu cpu(64u << 20);
+    x86::Win32Process process(cpu);
+    process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        const std::filesystem::path host = tmp / path.substr(path.rfind('\\') + 1);
+        return std::filesystem::exists(host) ? std::optional(host) : std::nullopt;
+    };
+    const uint32_t name = process.memory().alloc(64);
+    const auto loadLibrary = [&](const char *dll) {
+        cpu.writeString(name, dll, 64);
+        uint32_t handle = 0;
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "LoadLibraryA"), {name}, handle));
+        return handle;
+    };
+    const uint32_t outerHandle = loadLibrary("OUTER001.dll");
+    const x86::Win32Process::Module *outer = process.module("OUTER001.dll");
+    CHECK(outer && outerHandle == outer->base);
+    const x86::Win32Process::Module *inner = process.module("INNER001.dll");
+    uint32_t r = 0;
+    CHECK(inner && !cpu.call(inner->exportAddress("testdll_attached"), {}, r) && r == 0x0a280105);
+    CHECK(loadLibrary("LOOPA001.dll") != 0 && process.module("LOOPB001.dll"));
+    std::filesystem::remove_all(tmp);
+}
+
 static void testStreams(const std::filesystem::path &tmp) {
     MemoryReadStream s(std::vector<uint8_t>{0x34, 0x12, 0x78, 0x56, 0x34, 0x12, 'h', 'i', 0, 9});
     CHECK(s.readUint16LE() == 0x1234);
@@ -3028,8 +3074,10 @@ static const reluva::test::Suite kNetSuite("common.unit.net",
                                            });
 
 static const reluva::test::Suite
-    kX86Suite("common.unit.x86", {
-                                     {"instructions", [](const std::filesystem::path &) { testX86Instructions(); }},
-                                     {"test dll", [](const std::filesystem::path &) { testX86Dll(); }},
-                                     {"disassembler", [](const std::filesystem::path &) { testX86Disassembler(); }},
-                                 });
+    kX86Suite("common.unit.x86",
+              {
+                  {"instructions", [](const std::filesystem::path &) { testX86Instructions(); }},
+                  {"test dll", [](const std::filesystem::path &) { testX86Dll(); }},
+                  {"test dll's imports", [](const std::filesystem::path &tmp) { testX86DllImports(tmp / "imports"); }},
+                  {"disassembler", [](const std::filesystem::path &) { testX86Disassembler(); }},
+              });

@@ -1245,8 +1245,10 @@ private:
     std::map<uint32_t, Search> _searches;
     uint32_t bind(const std::string &dll, const std::string &function, uint32_t ordinal);
     uint32_t moduleHandle(const std::string &name) const;
-    // A DLL from the program's files, loaded and started (LoadLibraryA's).
+    // A DLL from the program's files, loaded and started (LoadLibraryA's),
+    // after the DLLs it imports.
     const Module *loadFromDisk(const std::string &name);
+    std::vector<std::string> _loadingFromDisk;     // lower-case names, outermost first
     mutable std::vector<std::string> _standInDlls; // lower-case names, by handle
     std::map<uint32_t, uint32_t> _virtualBlocks;   // VirtualAlloc's: start -> size
     void stdcall(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn);

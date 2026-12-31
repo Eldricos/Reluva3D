@@ -355,8 +355,22 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
         bytes.insert(bytes.end(), buffer, buffer + n);
     std::fclose(f);
-    const Module *m = nullptr;
     const std::string fileName = path.substr(path.rfind('\\') + 1);
+    // As Windows does, the DLLs it imports that nothing stands in for are
+    // loaded first, from the same places (Nightfire's AudioFilterogg.dll
+    // needs vorbisfile.dll, and that vorbis.dll and ogg.dll). One already
+    // on its way in, in a loop of imports, is left to bind as missing.
+    _loadingFromDisk.push_back(dllKey(fileName));
+    PeImage pe;
+    if (!parsePe(bytes, pe))
+        for (const PeImage::ImportedDll &dll : pe.imports) {
+            const std::string key = dllKey(dll.name);
+            if (!module(dll.name) && !providesAny(dll.name) &&
+                std::find(_loadingFromDisk.begin(), _loadingFromDisk.end(), key) == _loadingFromDisk.end())
+                loadFromDisk(dll.name);
+        }
+    _loadingFromDisk.pop_back();
+    const Module *m = nullptr;
     if (load(fileName, bytes, m) || !m)
         return nullptr;
     if (Error e = attach(*m)) {
