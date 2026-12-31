@@ -889,9 +889,10 @@ std::vector<std::string> World::written() {
     for (const Routines::Entry &e : Routines::kTable)
         out.emplace_back(e.name);
     // Run as their turn in the queue comes, by World::runFirstAction.
-    for (const char *name : {"ActionOpenDoor", "ActionCloseDoor", "ActionEquipItem", "ActionUnequipItem",
-                             "ActionPlayAnimation", "ActionMoveToObject", "ActionMoveToLocation",
-                             "ActionForceMoveToObject", "ActionForceMoveToLocation", "ActionStartConversation"})
+    for (const char *name :
+         {"ActionOpenDoor", "ActionCloseDoor", "ActionEquipItem", "ActionUnequipItem", "ActionPlayAnimation",
+          "ActionMoveToObject", "ActionMoveToLocation", "ActionForceMoveToObject", "ActionForceMoveToLocation",
+          "ActionStartConversation", "ActionPauseConversation", "ActionResumeConversation"})
         out.emplace_back(name);
     return out;
 }

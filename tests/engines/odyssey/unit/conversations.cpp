@@ -9,12 +9,14 @@
 #include "engines/odyssey/formats/nwscript.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/game/area_play.h"
 #include "engines/odyssey/world/objects.h"
 #include "engines/odyssey/world/world.h"
 
 #include "tests/engines/odyssey/code.h"
 #include "tests/support/test.h"
 
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -158,7 +160,9 @@ const char *const kRoutines = "void SetGlobalNumber(string sIdentifier, int nVal
                               "object GetPCSpeaker();\n"                                                        // 1
                               "int GetIsInConversation(object oObject);\n"                                      // 2
                               "void ActionStartConversation(object oObjectToConverse, string sDialogResRef);\n" // 3
-                              "object GetFirstPC();\n";                                                         // 4
+                              "object GetFirstPC();\n"                                                          // 4
+                              "void ActionPauseConversation();\n"                                               // 5
+                              "void ActionResumeConversation();\n";                                             // 6
 
 Code setG(int value) {
     Code c;
@@ -183,6 +187,8 @@ std::map<std::string, Code> worldScripts() {
     constString(out["talk"], "talk");
     action(out["talk"], 4, 0);
     action(out["talk"], 3, 2).op(NCSOp::kReturn, 0);
+    action(out["hold"], 5, 0);
+    action(out["hold"], 6, 0).op(NCSOp::kReturn, 0);
     return out;
 }
 
@@ -268,6 +274,13 @@ void testWorld() {
     CHECK(world.global("G") == 5);
     CHECK(!world.startConversation(owner, player, "talk"));
 
+    // The owner's pause holds it until the resume's turn, a tick later.
+    CHECK(world.runScript("hold", owner));
+    world.advance(0.01f);
+    CHECK(c && c->paused);
+    world.advance(0.1f);
+    CHECK(c && !c->paused);
+
     const uint64_t first = c ? c->lines : 0;
     world.chooseReply(0);
     c = world.conversation();
@@ -285,6 +298,29 @@ void testWorld() {
     CHECK(!world.conversation());
 }
 
+// The Endar Spire's camera 17, which frames Trask's first line.
+void testCameras() {
+    GFF git("GIT ");
+    GFFStruct &c = git.root().addList("CameraList").emplace_back(14);
+    c.addInt("CameraID", 17);
+    c.addFloat3("Position", {13.37f, 16.77f, -1.27f});
+    c.addFloat("Pitch", 89.2f);
+    c.addFloat4("Orientation", {0.893371403f, 0, 0, -0.449319005f});
+    c.addFloat("Height", 1.5f);
+    c.addFloat("FieldOfView", 55);
+    const std::vector<PlacedCamera> cameras = readPlacedCameras(git.root());
+    CHECK(cameras.size() == 1);
+    if (cameras.empty())
+        return;
+    // Turned 53.4 degrees anticlockwise from east, towards the module's
+    // entry, nearly level.
+    CHECK(cameras[0].id == 17 && std::abs(cameras[0].yaw - 0.9320f) < 0.001f && cameras[0].viewAngle == 55);
+    const CameraPlace v = placedView(cameras[0]);
+    CHECK(std::abs(v.eye[2] - 0.23f) < 0.001f);
+    CHECK(std::abs(v.forward[0] - 0.5962f) < 0.001f && std::abs(v.forward[1] - 0.8027f) < 0.001f &&
+          std::abs(v.forward[2] + 0.0140f) < 0.001f);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.conversations",
@@ -292,4 +328,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"read", [](const std::filesystem::path &) { testRead(); }},
                                             {"rejects", [](const std::filesystem::path &) { testRejects(); }},
                                             {"world", [](const std::filesystem::path &) { testWorld(); }},
+                                            {"cameras", [](const std::filesystem::path &) { testCameras(); }},
                                         });

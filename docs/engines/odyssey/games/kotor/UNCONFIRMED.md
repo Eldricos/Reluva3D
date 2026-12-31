@@ -474,6 +474,10 @@ rest.
 - **A conversation's voices:** a line lasting as long as its voice, the
   voice stopped when the line is ended early, and played unplaced
   ([conversations.md](systems/conversations.md#in-reluva)).
+- **Conversations' placed cameras:** `Orientation` turning clockwise
+  from east, `Pitch` from straight down, and a paused line not ended by
+  a click or a key
+  ([conversations.md](systems/conversations.md#cameras)).
 
 ## Settled
 

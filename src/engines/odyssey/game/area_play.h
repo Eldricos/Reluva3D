@@ -56,6 +56,21 @@ struct CameraPlace {
  */
 CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, float yaw);
 
+/** A camera the GIT places, for conversations' lines to look through (systems/conversations.md#cameras). */
+struct PlacedCamera {
+    int id = -1;
+    gfx::Vec3 position{}; ///< On the floor; the eye is `height` above it
+    float height = 0;
+    float yaw = 0;        ///< Radians anticlockwise from east
+    float pitch = 90;     ///< Degrees from straight down
+    float viewAngle = 55; ///< Degrees, top to bottom
+};
+
+/** A GIT's `CameraList`, in its order. */
+std::vector<PlacedCamera> readPlacedCameras(const GFFStruct &git);
+/** Where a placed camera looks from, and along. */
+CameraPlace placedView(const PlacedCamera &c);
+
 /** What the player looks like: character creation's choices. */
 struct PlayerLook {
     int portrait = -1;       ///< portraits.2da's row; -1 for none drawn
@@ -228,6 +243,8 @@ private:
     // Plays a line's voice; its length in seconds, 0 if there's none to play.
     float startVoice(const std::string &resref);
     void stopVoice();
+    // Looks through the camera the conversation's line asks for, if it's one that's made.
+    void lineCamera();
     void showAnimations();
     void startWalks();
     void walkCreatures(float seconds);
@@ -306,10 +323,12 @@ private:
     bool _keepsModule = true;                           // by modulesave.2da's IncludeInSave
     std::unique_ptr<ContainerScreen> _container;
     std::unique_ptr<DialogScreen> _dialog;
-    uint64_t _dialogLines = 0;     // the conversation's lines when the screen's was set
-    float _lineLeft = 0;           // seconds before the line ends of itself
-    audio::SoundHandle _voice = 0; // the line's voice playing, or 0
-    std::vector<Voice> _voices;    // begun since takeVoices()
+    uint64_t _dialogLines = 0; // the conversation's lines when the screen's was set
+    float _lineLeft = 0;       // seconds before the line ends of itself
+    std::vector<PlacedCamera> _placedCameras;
+    std::optional<float> _lineViewAngle; // a placed camera's, in degrees, while one is looked through
+    audio::SoundHandle _voice = 0;       // the line's voice playing, or 0
+    std::vector<Voice> _voices;          // begun since takeVoices()
     std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up

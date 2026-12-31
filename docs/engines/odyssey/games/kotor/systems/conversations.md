@@ -96,6 +96,43 @@ sit at its top left, so the program places them itself *(confirmed)*.
 - **The font.** The original draws `fnt_d16x16`, mixed case and bold
   *(seen, not traced)*.
 
+### Cameras
+
+A line's `CameraAngle` says what it's seen through. Over the 1,043
+names, entries and replies together: 0 in 41,848, 1 in 1,799, 2 in
+267, 3 in 253, 4 in 224, 5 in 40 and 6 in 3,441. The program reads a
+line's camera fields as it begins (0x59e570, called at 0x5a29c9 and
+0x5a2c32) *(from the code)*; what it does with angles 0 to 5 isn't
+traced.
+
+Angle 6 looks through the placed camera whose `CameraID` it gives, one
+of the GIT's `CameraList` *(inferred)*. The Endar Spire places 40. Each
+has these fields:
+
+| Field | Type | What it is |
+|---|---|---|
+| `CameraID` | int | Its number, as lines name it |
+| `Position` | 3 floats | A point on the floor beneath it |
+| `Height` | float | The eye's height above `Position` |
+| `Orientation` | 4 floats | Its turn: only the first and last are set |
+| `Pitch` | float | Degrees from looking straight down; 90 is level |
+| `FieldOfView` | float | Its view angle in degrees: 55 in all 40 |
+| `MicRange` | float | 0 in most; what it does isn't known |
+
+`Orientation`'s first part is taken as w and its last as z, turning
+clockwise from east *(inferred)*. The Endar Spire's camera 17 frames
+Trask's first line, entry 54 of `end_trask01`. Turned that way, it
+looks 53.4° from east, within 5° of the module's entry, where the player
+stands; turned anticlockwise it would look at a wall. `Pitch` is read
+as the follow camera's is ([camera.md](camera.md)) *(inferred)*.
+
+Entry 54 has a `Delay` of 0. Its script, `k_pend_traskdl40`, opens the
+bunk room's door, then queues `ActionPauseConversation`, a move and
+`ActionResumeConversation` for Trask *(confirmed)*. A paused
+conversation holds its line until the resume's turn comes *(published:
+`nwscript.nss`)*. The move's target is `GetObjectByTag("")`, which
+finds nothing here, so the pause is short.
+
 ## In Reluva
 
 - `World` holds the conversation going on (`World::conversation()`): its
@@ -126,7 +163,13 @@ sit at its top left, so the program places them itself *(confirmed)*.
   volume. It isn't placed in the area. The line then lasts as long as
   the voice, unless its `Delay` says otherwise. The voice stops when
   the line is ended early *(guessed)*. Replies aren't voiced.
-- Cameras and animations aren't played yet. The camera stays
+- A line of angle 6 is seen through its placed camera, with that
+  camera's view angle. The other angles keep the follow camera behind
+  the player for now, where the original shows the speaker close up.
+- `ActionPauseConversation` and `ActionResumeConversation` are run as
+  their turns in the queue come. While paused, a line doesn't end of
+  itself, and a click or key doesn't end it *(guessed)*.
+- Animations aren't played yet. The camera stays
   behind the player, where the original shows the speaker close up.
 - The text is drawn in `dialogfont16x16`, in small capitals, for the
   reason [the GUI page](../formats/gui.md#in-reluva) gives. The lines are wider than
@@ -137,6 +180,10 @@ sit at its top left, so the program places them itself *(confirmed)*.
   first in yellow. Both were set beside the original's screenshots:
   the bars, the line's places and the replies' match. The font and the
   camera don't.
+- Drawn with `... key ms:300 key ms:300 key ms:300 key ms:200`, the
+  opening's last silent beat ended, Trask's first line shows through
+  camera 17: the player before the bunk room's round door, still dark
+  from the fade. Not set beside the original.
 - `reluva-tool odyssey mainmenu` prints each voice begun. For the
   opening it printed `voice: nm01aatras02000_, 5.62 seconds` for Trask's
   first line, which lasted that long. The voices weren't listened to
@@ -161,6 +208,9 @@ sit at its top left, so the program places them itself *(confirmed)*.
   `dialog.gui`'s shape at 800 by 600. It checks the bars, the panel's
   place, the keys before and after the replies show, and the bars
   drawn.
+- `odyssey.unit.conversations` also pauses and resumes a conversation
+  by its owner's queue, and reads camera 17's fields into the place
+  and direction it looks from.
 
 ## Sources and checks
 
@@ -189,3 +239,6 @@ sit at its top left, so the program places them itself *(confirmed)*.
 - How the program reads `fnt_d16x16`, whose TXI doesn't fit its picture.
 - The values of the colours at 0x799164 and 0x7991b8, and where they're
   set.
+- What angles 0 to 5 show, and how the program places their cameras.
+- Whether `Orientation`'s turn is read as above for every placed camera,
+  and what `MicRange` does.

@@ -398,8 +398,10 @@ area to begin with.
    ([conversations.md](systems/conversations.md)); the conversation
    screen, its bars, line and replies placed as the original's, the
    replies given by clicks and keys
-   ([conversations.md](systems/conversations.md#the-screen)); and the
-   entries' voices played ([dlg.md](formats/dlg.md#the-voice)).
+   ([conversations.md](systems/conversations.md#the-screen)); the
+   entries' voices played ([dlg.md](formats/dlg.md#the-voice)); and the
+   placed cameras and pauses
+   ([conversations.md](systems/conversations.md#cameras)).
 10. **Rules and combat:** the d20 rules from the tables and the program
     (attacks, defence, saves, skills, feats, Force powers, effects), the
     combat round and its animations, the combat actions queued from the

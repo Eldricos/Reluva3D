@@ -66,7 +66,8 @@ struct Conversation {
     ObjectId listener = kInvalidObject;
     /** Into dialog->replies(), those the entry's links offer now, in order; none if it ends here. */
     std::vector<size_t> replies;
-    uint64_t lines = 0; ///< How many entries it has been on, so a new one can be told from the last
+    uint64_t lines = 0;  ///< How many entries it has been on, so a new one can be told from the last
+    bool paused = false; ///< By ActionPauseConversation, until ActionResumeConversation
 };
 
 struct GameObject;

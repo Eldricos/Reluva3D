@@ -135,6 +135,15 @@ void World::endConversation(bool aborted) {
 // ActionStartConversation, as its turn in the owner's queue comes. Its range
 // isn't walked yet: the conversation starts where they stand.
 bool World::runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a) {
+    // Pausing holds the line said until the resume's turn comes: as
+    // k_pend_traskdl40 holds Trask's first line while he walks in
+    // (published: nwscript.nss's comments on the two).
+    if (name == "ActionPauseConversation" || name == "ActionResumeConversation") {
+        o.busyUntil = _time + kTick;
+        if (_conversation)
+            _conversation->paused = name == "ActionPauseConversation";
+        return true;
+    }
     if (name != "ActionStartConversation")
         return false;
     o.busyUntil = _time + kTick;

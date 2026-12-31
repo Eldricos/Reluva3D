@@ -63,8 +63,9 @@ Three things wait. Each is done in rounds until none is left
 
 ### The routines written
 
-138 routines are written, nine of them actions the world runs as their
-turn in its queue comes: the doors', items', animations' and moves'. They cover printing, numbers and strings, the
+145 routines are written, 12 of them actions the world runs as their
+turn in its queue comes: the doors', items', animations', moves' and
+conversations' ([conversations.md](conversations.md#in-reluva)). They cover printing, numbers and strings, the
 maths, dice, vectors and locations, objects by tag, position, facing and
 distance, events, held code and actions, the variables, the party
 ([party.md](party.md)), doors' locks ([doors.md](doors.md)), items
@@ -156,7 +157,7 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   those that queue a loop and then themselves again, as Dantooine's
   kath hounds do, run less often in the 3 seconds.
 - `reluva-tool odyssey scripts` counts the routines the install's scripts
-  call: 465 of the 772, 120 of them written.
+  call: 465 of the 772, 122 of them written.
 - `odyssey.unit.scripts` starts a module built in the test: a spawn
   script setting a local boolean, sending itself an event, holding code
   for a second and queuing two animations; its user-defined script; and

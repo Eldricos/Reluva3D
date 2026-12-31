@@ -65,6 +65,33 @@ CameraPlace followCamera(const Area::CameraStyle &style, const gfx::Vec3 &feet, 
     return c;
 }
 
+// Orientation turns about z only, its first and last parts set: taken as
+// w and z, turning clockwise, from east (inferred: so the Endar Spire's
+// camera 17, which frames Trask's first line, looks within 5 degrees of
+// the module's entry, where the player stands).
+std::vector<PlacedCamera> readPlacedCameras(const GFFStruct &git) {
+    std::vector<PlacedCamera> cameras;
+    for (const GFFStruct &s : git.getList("CameraList")) {
+        PlacedCamera c;
+        c.id = s.getInt("CameraID", -1);
+        c.position = s.getFloat3("Position");
+        c.height = s.getFloat("Height");
+        const std::array<float, 4> q = s.getFloat4("Orientation", {1, 0, 0, 0});
+        c.yaw = -2 * maths::atan2(q[3], q[0]);
+        c.pitch = s.getFloat("Pitch", 90);
+        c.viewAngle = s.getFloat("FieldOfView", 55);
+        cameras.push_back(c);
+    }
+    return cameras;
+}
+
+CameraPlace placedView(const PlacedCamera &c) {
+    const float pitch = c.pitch * kRadiansPerDegree;
+    const float across = maths::sin(pitch);
+    return {{c.position[0], c.position[1], c.position[2] + c.height},
+            {maths::cos(c.yaw) * across, maths::sin(c.yaw) * across, -maths::cos(pitch)}};
+}
+
 Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Renderer3D &renderer,
                      const std::string &module, int width, int height, std::vector<int> keys, PlayerLook look,
                      const std::string &arriving) {
@@ -133,8 +160,12 @@ Error AreaPlay::open(kotor::Resources &resources, const TalkTable *talk, gfx::Re
     dress();
     GFF git;
     std::vector<uint8_t> bytes;
-    if (_mixer && !resources.read(_area->area(), resourceTypeOf("git"), bytes) && !git.read(bytes))
-        _sounds.start(*_mixer, resources, git, _camera.eye, _camera.forward);
+    _placedCameras.clear();
+    if (!resources.read(_area->area(), resourceTypeOf("git"), bytes) && !git.read(bytes)) {
+        _placedCameras = readPlacedCameras(git.root());
+        if (_mixer)
+            _sounds.start(*_mixer, resources, git, _camera.eye, _camera.forward);
+    }
     _interface.reset();
     _map.reset();
     GFF are;
@@ -628,6 +659,7 @@ void AreaPlay::update(float seconds) {
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
     _yaw += turn * _area->cameraStyle().rotation * kRadiansPerDegree * seconds;
     _camera = followCamera(_area->cameraStyle(), _feet, _yaw);
+    lineCamera();
     _sounds.update(seconds, _camera.eye, _camera.forward);
 }
 
@@ -944,8 +976,27 @@ void AreaPlay::showConversation(float seconds) {
         _dialog->setLine(std::move(text), std::move(replies));
         return;
     }
-    if (!_dialog->showingReplies() && (_lineLeft -= seconds) <= 0)
+    // A paused line waits, its time not counted (guessed).
+    if (!c->paused && !_dialog->showingReplies() && (_lineLeft -= seconds) <= 0)
         skipLine();
+}
+
+// CameraAngle 6 looks through the placed camera its CameraID names
+// (dlg.md); the other angles keep the follow camera until they're made.
+void AreaPlay::lineCamera() {
+    _lineViewAngle.reset();
+    const Conversation *c = _world && _dialog ? _world->conversation() : nullptr;
+    if (!c)
+        return;
+    const DialogNode &entry = c->dialog->entries()[c->entry];
+    if (entry.cameraAngle != 6)
+        return;
+    for (const PlacedCamera &p : _placedCameras)
+        if (p.id == entry.cameraID) {
+            _camera = placedView(p);
+            _lineViewAngle = p.viewAngle;
+            return;
+        }
 }
 
 float AreaPlay::startVoice(const std::string &resref) {
@@ -981,7 +1032,7 @@ std::vector<AreaPlay::Voice> AreaPlay::takeVoices() {
 // lines need; none ends the conversation (guessed).
 void AreaPlay::skipLine() {
     const Conversation *c = _world ? _world->conversation() : nullptr;
-    if (!c || !_dialog || _dialog->showingReplies())
+    if (!c || !_dialog || _dialog->showingReplies() || c->paused)
         return;
     // The voice stops with its line (guessed).
     stopVoice();
@@ -1466,7 +1517,7 @@ void AreaPlay::draw() {
     if (!_area || !_view)
         return;
     // VIEWANGLE taken as the height's angle (guessed).
-    const float fov = _area->cameraStyle().viewAngle * kRadiansPerDegree;
+    const float fov = _lineViewAngle.value_or(_area->cameraStyle().viewAngle) * kRadiansPerDegree;
     const gfx::Mat4 viewProj =
         gfx::multiply(gfx::perspective(fov, float(_width) / float(std::max(1, _height)), 0.1f, 2000.0f),
                       gfx::lookAlong(_camera.eye, _camera.forward, {0, 0, 1}));

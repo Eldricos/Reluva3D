@@ -79,7 +79,7 @@ An entry or a reply, read by 0x59f0c0, with its camera read by 0x59e570
 | `Comment` | string | The writer's note |
 | `Quest`, `QuestEntry` | string, dword | A journal entry set as it's said: its tag and its number *(published)* |
 | `PlotIndex`, `PlotXPPercentage` | int, float | The experience it gives: a row and a share of it *(inferred)*. −1 and 1 in all but 109 entries and 13 replies |
-| `CameraAngle` | dword | 0 to 6; 6, in 3,034 entries and 407 replies, is a placed camera |
+| `CameraAngle` | dword | 0 to 6; 6, in 3,034 entries and 407 replies, is a placed camera, one of the GIT's `CameraList` ([conversations.md](../systems/conversations.md#cameras)) |
 | `CameraID` | int | The placed camera's number, kept only when `CameraAngle` is 6 (0x59e6b7) *(from the code)*, which is the only time the files set it |
 | `CamHeightOffset`, `TarHeightOffset` | float | Heights added to the camera and its target *(inferred)* |
 | `CameraAnimation` | word | A number of the kind `Animation` holds |
