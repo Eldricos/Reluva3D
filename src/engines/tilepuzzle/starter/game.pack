@@ -36,4 +36,5 @@ after: stories/one-door-more.txt
 chapter: The Lower Halls
 needs: 6 silver
 music: music/deep.mid
-level: levels/18-the-lower-halls.txt
+level: levels/18-black-ice.txt
+level: levels/19-the-lower-halls.txt
