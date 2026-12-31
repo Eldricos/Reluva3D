@@ -10,8 +10,9 @@ and separate runtime archives. Later InstallShield installers use
 ## What Reluva supports
 
 `common/installshield_z.cpp` reads the member catalog and extracts a file
-with the shared PKWARE DCL decoder. The reader handles the single-archive
-layout found on the Ultimate Yahtzee CD. It verifies catalog and member
+with the shared PKWARE DCL decoder. The archive can be a file, or a file
+on a disc's image, read there without copying it out first. The reader
+handles the single-archive layout found on the Ultimate Yahtzee CD. It verifies catalog and member
 bounds, checks relative paths, and requires the decoded size to match the
 catalog. An engine decides which archives and members belong in its
 import layout.
@@ -66,7 +67,7 @@ unidentified or unused.
   tree's `PAINTC~1.RWX` byte for byte.
 - **Tests.** `common.unit.archives` checks a synthetic archive with a
   nested path, an invalid member extent, an incorrect decoded size and
-  unsafe paths. `yahtzee.gamedata.installer` imports all three editions
+  unsafe paths, and one on a disc's image, read and imported from. `yahtzee.gamedata.installer` imports all three editions
   from the original archives and checks their files and Classic play.
   [Yahtzee testing guide](../engines/yahtzee/TESTING.md#installer-archives)
 - **Confidence:** confirmed for the nine sampled archives.

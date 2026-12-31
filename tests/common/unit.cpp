@@ -63,6 +63,7 @@
 #include "tests/support/big_endian_writer.h"
 #include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
+#include "tests/support/installshield_z_writer.h"
 #include "tests/support/iso_writer.h"
 #include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
@@ -813,6 +814,48 @@ static void testInstallShieldZ(const std::filesystem::path &tmp) {
     bytes[kFolder + 8] = '\\';
     test::writeFile(archive, bytes);
     CHECK(readInstallShieldZ(archive, files) && files.empty());
+}
+
+// An archive that is itself a file on a disc's image: read there, and its
+// files taken out by an import.
+static void testInstallShieldZOnImage(const std::filesystem::path &tmp) {
+    std::vector<uint8_t> big(5000);
+    for (size_t i = 0; i < big.size(); ++i)
+        big[i] = uint8_t(i * 11);
+    const std::vector<uint8_t> archive =
+        test::makeInstallShieldZ({{"README.TXT", test::toBytes("hello")}, {"Data/Sub/Big.bin", big}});
+    test::writeFile(tmp / "disc.iso",
+                    test::makeIsoImage({{"FIRST.TXT", {1}}, {"MAIN.Z", archive}, {"PLAIN.TXT", {2}}}, "GAME"));
+    IsoImage image;
+    CHECK(!image.openFile(tmp / "disc.iso"));
+    const IsoFile *main = image.find("main.z");
+    const IsoFile *plain = image.find("plain.txt");
+    CHECK(main && plain);
+    if (!main || !plain)
+        return;
+    std::vector<InstallShieldZFile> files;
+    CHECK(!readInstallShieldZ(image.track(), *main, files));
+    CHECK(files.size() == 2 && files.back().path == "Data/Sub/Big.bin");
+    if (files.size() != 2)
+        return;
+    std::vector<uint8_t> out;
+    CHECK(!extractInstallShieldZFile(image.track(), main->sector, files[1], out) && out == big);
+
+    ImportPlan plan;
+    ImportPlan::File entry{image.track().file, "game/Big.bin", files[1].size};
+    entry.archiveFile = files[1];
+    entry.disc = image.track();
+    entry.discSector = main->sector;
+    plan.files.push_back(entry);
+    CHECK(!runImport(plan, tmp / "out", {}));
+    std::vector<uint8_t> copied;
+    CHECK(readFile(tmp / "out" / "game" / "Big.bin", copied) && copied == big);
+
+    // Another file there isn't an archive; one past the image's end isn't read.
+    CHECK(readInstallShieldZ(image.track(), *plain, files) && files.empty());
+    InstallShieldZFile past = *entry.archiveFile;
+    past.offset = 0x7fffffff;
+    CHECK(extractInstallShieldZFile(image.track(), main->sector, past, out) && out.empty());
 }
 
 static void testZip(const std::filesystem::path &tmp) {
@@ -2107,6 +2150,8 @@ static const reluva::test::Suite kArchivesSuite(
         {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
+        {"InstallShield .Z on a disc's image",
+         [](const std::filesystem::path &tmp) { testInstallShieldZOnImage(tmp / "is-z-image"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},

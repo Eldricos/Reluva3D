@@ -156,6 +156,23 @@ std::filesystem::path relativePath(const ImportPlan::File &f) {
     return f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end())) : std::filesystem::path(f.to);
 }
 
+// A file of the plan that's in an installer, an archive or a cabinet, whole.
+Error unpack(const ImportPlan &plan, const ImportPlan::File &f, std::vector<uint8_t> &bytes) {
+    if (f.contents) {
+        bytes = *f.contents;
+        return Error::success();
+    }
+    if (f.packed)
+        return extractWiseStream(f.from, *f.packed, bytes);
+    if (f.archiveFile && f.disc)
+        return extractInstallShieldZFile(*f.disc, f.discSector, *f.archiveFile, bytes);
+    if (f.archiveFile)
+        return extractInstallShieldZFile(f.from, *f.archiveFile, bytes);
+    if (!plan.cabinet)
+        return Error::fail("No cabinet for " + f.to);
+    return extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes);
+}
+
 // Writes one file of the plan to `part`; false from `progress` cancels.
 Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::filesystem::path &part,
                 std::vector<char> &buffer, uint64_t &done, uint64_t total,
@@ -177,12 +194,7 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
     if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
-        if (f.contents)
-            bytes = *f.contents;
-        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
-                             : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
-                             : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                             : Error::fail("No cabinet for " + f.to))
+        if (Error err = unpack(plan, f, bytes))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))

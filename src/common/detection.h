@@ -98,10 +98,12 @@ struct ImportPlan {
         std::optional<size_t> cabinetFile;
         // When importing a CD audio track as a WAV.
         std::optional<CueTrack> audioTrack;
-        // When `from` is an early InstallShield .Z archive: where.
+        // When `from`, or the file `disc` says, is an early InstallShield
+        // .Z archive: where in it.
         std::optional<InstallShieldZFile> archiveFile = {};
-        // When the file is on a disc's image: its data track (`from` is
-        // the track's image file), and the file's first sector there.
+        // When the file, or the archive it's in, is on a disc's image: its
+        // data track (`from` is the track's image file), and its first
+        // sector there.
         std::optional<IsoTrack> disc;
         uint32_t discSector = 0;
         // When it was unpacked already, from a small installer: its bytes.
