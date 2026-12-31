@@ -891,31 +891,47 @@ bool battleNotice(const Surface &frame) {
            pixel(frame, {283, 253}) == std::array<uint8_t, 3>{255, 255, 255};
 }
 
-bool turnNotice(const Surface &frame, std::string_view label) {
-    if (!handoff(frame))
-        return false;
-    constexpr Rect kText{220, 211, 415, 237};
+// Whether `label` is the black text in `area`, as the dialog font draws it.
+bool textIn(const Surface &frame, Rect area, std::string_view label) {
     Surface expected;
     expected.create(yahtzee::kDialogFont.measure(label), yahtzee::kDialogFont.inkHeight(), PixelFormat::kRGBA32);
     yahtzee::kDialogFont.draw(expected, 0, 0, label, {255, 255, 255}, {0, 0, expected.w, expected.h});
     const auto black = [&](int x, int y) { return pixel(frame, {x, y}) == std::array<uint8_t, 3>{0, 0, 0}; };
-    int left = kText.right;
-    int top = kText.bottom;
-    int right = kText.left;
-    for (int y = kText.top; y < kText.bottom; ++y)
-        for (int x = kText.left; x < kText.right; ++x)
+    int left = area.right;
+    int top = area.bottom;
+    int right = area.left;
+    for (int y = area.top; y < area.bottom; ++y)
+        for (int x = area.left; x < area.right; ++x)
             if (black(x, y)) {
                 left = std::min(left, x);
                 top = std::min(top, y);
                 right = std::max(right, x);
             }
-    if (right - left + 1 != expected.w - 1 || top + expected.h > kText.bottom)
+    // The drawn text's last inked column: most labels end in a blank one,
+    // but not one ending in ')'.
+    int inkRight = 0;
+    for (int y = 0; y < expected.h; ++y)
+        for (int x = 0; x < expected.w; ++x)
+            if (pixel(expected, {x, y}) == std::array<uint8_t, 3>{255, 255, 255})
+                inkRight = std::max(inkRight, x);
+    if (right - left != inkRight || top + expected.h > area.bottom)
         return false;
     for (int y = 0; y < expected.h; ++y)
         for (int x = 0; x < expected.w; ++x)
             if (black(left + x, top + y) != (pixel(expected, {x, y}) == std::array<uint8_t, 3>{255, 255, 255}))
                 return false;
     return true;
+}
+
+bool turnNotice(const Surface &frame, std::string_view label) {
+    return handoff(frame) && textIn(frame, {220, 211, 415, 237}, label);
+}
+
+// The human asked again to score the green dice: its click on a category
+// came before the game took the roll, and was lost.
+bool greenScoringNotice(const Surface &frame) {
+    return battleNotice(frame) &&
+           textIn(frame, {176, 218, 464, 246}, "Player One must now choose a scoring option (using green dice)");
 }
 
 bool battleHandoff(const Surface &frame, size_t player, bool leads, std::string_view language = "en") {
@@ -1245,18 +1261,42 @@ bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesys
                  system.click({271, 262});
          },
          350ms});
-    playBattleGreen(system, table, {600, 405}, "Human", scoringNotice);
-    system.add({"Battle hands off to Mr. Dumb",
-                [&](const Surface &f) {
-                    redDiceRolled = scoringNotice(f);
-                    return redDiceRolled || turnNotice(f, "Mr. Dumb is up");
-                },
-                [&] {
-                    if (!redDiceRolled)
-                        system.click({271, 262});
-                },
+    constexpr Point kChance{600, 405};
+    playBattleGreen(system, table, kChance, "Human", scoringNotice);
+    // The human's click on Chance can come before the game takes the roll
+    // and be lost: then, the red dice rolled, the game asks the human again,
+    // and is answered; the computer's own notices are left to it. Answered,
+    // the computer scores its red dice at once and hands back to the human.
+    bool chooseAgain = false;
+    bool answered = false;
+    bool handedBack = false;
+    for (int step = 0; step < 4; ++step)
+        system.add({"Battle hands off to Mr. Dumb",
+                    [&](const Surface &f) {
+                        redDiceRolled = scoringNotice(f);
+                        handedBack = answered && turnNotice(f, "Player One is up");
+                        return redDiceRolled || handedBack || greenScoringNotice(f) ||
+                               turnNotice(f, "Mr. Dumb is up") || (chooseAgain && !battleNotice(f));
+                    },
+                    [&] {
+                        const auto &frame = system.frame();
+                        if (redDiceRolled || handedBack)
+                            return;
+                        if (greenScoringNotice(frame)) {
+                            system.press(key::kReturn);
+                            chooseAgain = answered = true;
+                        } else if (chooseAgain) {
+                            system.click(kChance);
+                            chooseAgain = false;
+                        } else {
+                            system.click({271, 262});
+                        }
+                    },
+                    850ms});
+    system.add({"computer's red-dice scoring prompt",
+                [&](const Surface &f) { return handedBack || scoringNotice(f); },
+                {},
                 1ms});
-    system.add({"computer's red-dice scoring prompt", scoringNotice, {}, 1ms});
     if (!run(system, options, work / "failure.png"))
         return false;
     std::puts("Battle: Mr. Dumb took the red dice and rolled after the human green turn");

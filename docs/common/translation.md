@@ -4264,7 +4264,8 @@ change is recorded, as T44 and T51 did.
 55. **T55, Yahtzee's `battle-computer`**: the check tells the
     computer's own notices from the one it closes by their text, as it
     knows the computer's scoring prompt (the cause T44 found); the
-    step run twenty times without a failure.
+    step run twenty times without a failure. Done:
+    [T55](#t55-yahtzees-battle-computer-2026-12-31).
 56. **T56, Birth of the Federation**: mods over its files, with its
     release files, layout and choices, and a `content` step; an adapter
     for its words where T52 finds them; its fonts' letters; both by
@@ -4438,6 +4439,31 @@ route on file, each from another build's search. The rest of the
 game's steps pass as recorded. The machine was restarted during the
 search; the way to act 10B's start, kept in scratch, was what the
 search went on from.
+
+#### T55: Yahtzee's `battle-computer` (2026-12-31)
+
+T44 found the failing runs left with the human's notice "Player One must
+now choose a scoring option (using green dice)" open. The failure
+frames say more: the notice comes in Mr. Dumb's turn, once his red dice
+are rolled, so it was never seen by the green turn's own attempts. The
+human's click on Chance had come before the game took the roll, and was
+lost; the game asks for it again then.
+
+- *Whose notice it is*: the check now reads a notice's words, drawn in
+  the dialog font and held up to the screen, as it read the hand-off's
+  (`textIn`, from `turnNotice`). A label's drawing need not end in a
+  blank column (this one ends in ")"), so the width compared is its
+  ink's.
+- *The answer*: in the hand-off, the human's notice is closed and Chance
+  clicked again; the computer's own notices are left to it, as before.
+  Answered so, Mr. Dumb scores his red dice at once, without the
+  scoring prompt the check waited for, and hands back ("Player One is
+  up"), which then ends the check the same as the prompt does. Its
+  output, and so its record, is the same either way.
+
+The step passed 20 runs of 20 through ctest, and 12 of 12 run alone,
+7 of those by the lost click. Every Yahtzee game step passes as
+recorded.
 
 ### Decisions
 
