@@ -18,6 +18,11 @@ All were made by an encoder of October 2000 (`Xiphophorus libVorbis I
 20001031`), which writes the curve of each block's loudness as **floor type
 0**. Encoders since write type 1, and many decoders have only that.
 
+`thunder09.ogg` has a fault in its last block, the 165th: the second
+channel's floor names codebook 1 of a list with only a codebook 0. That
+channel is silent in the block and the first plays on. It can't be heard,
+as the thunder has faded to almost nothing by then.
+
 ### How scripts name them
 
 `audioSetup.cs` gives each file a name (`AudioProfile`) and a kind
@@ -36,19 +41,25 @@ before the player's settings.
 ## In Reluva
 
 None can be played yet. `third_party/stb`, which decodes Reluva's other Ogg
-Vorbis files, hasn't got floor type 0 and refuses all 43.
-[The plan](../PLAN.md#phases) has a decoder of our own in phase 2.
+Vorbis files, hasn't got floor type 0 and refuses all 43. A decoder of our
+own reads them; [the plan](../PLAN.md#phases) says where it is, and has the
+game's sounds in phase 8.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files' own headers, and the scripts,
   read by a script of ours. The format is published by the Xiph.Org
   Foundation, as the *Vorbis I specification*.
-- **How it was checked:** stb_vorbis was given each file. FFmpeg, run as a
-  program, decodes 42 with nothing to say, and has an error to report in
-  one, `thunder09.ogg`.
+- **How it was checked:** stb_vorbis was given each file. Our decoder's
+  output was compared with that of Xiph's own, libvorbis 1.3.7, run as a
+  program: all 43 are as long, and no sample differs by more than 1 of
+  16-bit sound, but in `theme_choir`, `theme_orchestra` and
+  `theme_creepyThumping`, where at most one in 900 differs by 2 or 3.
+  FFmpeg 6.1.1 gives the same, but leaves out 128 samples of 8 short ones.
+  The fault in `thunder09.ogg` is the only one of its kind in the 43;
+  FFmpeg reports it too.
 
 ## Open questions
 
-- **What the original does with `thunder09.ogg`.** The computer it was run
-  on had no sound.
+- **Whether the original plays `thunder09.ogg`'s last block the same way.**
+  The computer it was run on had no sound.

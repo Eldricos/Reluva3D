@@ -29,7 +29,8 @@ extended. The facts themselves are on their pages, each with its source.
   and no sound.
 - **Published standards:** AES and SHA-256 (NIST), PNG and zlib, and the
   *Vorbis I specification* (Xiph.Org).
-- **7-Zip, FFmpeg and Wine,** run as programs. Their source wasn't read.
+- **7-Zip, FFmpeg, Wine and Xiph's `oggdec`,** run as programs. Their
+  source wasn't read.
 
 ## Methods
 

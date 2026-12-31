@@ -33,9 +33,10 @@ The game's saves are encrypted the same way, with the same key
 
 ## In Reluva
 
-Not read yet: [the plan](../PLAN.md#phases) has the cipher in phase 2 and
-the pictures in phase 4. The key will be read from the player's own copy
-of the program, not written in Reluva.
+Not read yet. Reluva's AES-256 and SHA-256 decrypt them;
+[the plan](../PLAN.md#phases) says where those are, and has the pictures
+in phase 4. The key will be read from the player's own copy of the
+program, not written in Reluva.
 
 ## Sources and checks
 
@@ -43,4 +44,5 @@ of the program, not written in Reluva.
   cipher by its name and gives it the text, which 0x581ad4 hashes.
 - **How it was checked:** a script of ours decrypted all 1,928 files. Each
   starts with a PNG's signature and a header whose checksum is right, and
-  has only 0s after its end.
+  has only 0s after its end. Reluva's own AES-256 and SHA-256 give the
+  same bytes.

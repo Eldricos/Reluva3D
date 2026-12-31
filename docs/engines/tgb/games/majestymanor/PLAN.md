@@ -25,18 +25,22 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the template, in the layout for a family
    of games; the standard pages, and what's known of the game on pages of
    its own.
-2. **Shared readers** (next), each in `src/` with a page in `docs/common/`
-   and unit tests on data made in code. Each is a pull request of its own,
-   on a `common/` branch, as other engines can use them:
-   - **LZMA and NSIS 2 installers**, beside
+2. **Shared readers** (done, but not merged), each in `src/` with a page
+   in `docs/common/` and unit tests on data made in code. Each is on a
+   `common/` branch of its own, as other engines can use them, and phase 3
+   needs the first two:
+   - **LZMA and NSIS 2 installers** (`common/nsis-installer`), beside
      [the other installers' readers](../../../../README.md#shared-common).
-     Gate: all 2,171 files taken out, the same as the installed folder's.
-   - **AES-256 and SHA-256** in `src/common/crypto.h`, from FIPS 197 and
-     FIPS 180-4, with their published test values.
-   - **Ogg Vorbis with floor type 0**, from Xiph's Vorbis I
-     specification. Gate: every sound decodes, and matches FFmpeg's output
-     to within rounding, `thunder09.ogg` explained.
-3. **Detection and import:** `kVariants` for the CD release. *Add
+     All 2,171 files come out as 7-Zip's do
+     ([setup.md](formats/setup.md#sources-and-checks)).
+   - **AES-256 and SHA-256** (`common/aes-sha256`) in
+     `src/common/crypto.h`, from FIPS 197 and FIPS 180-4, with their
+     published test values. All 1,928 pictures decrypt.
+   - **Ogg Vorbis with floor type 0** (`common/vorbis-floor0`), from
+     Xiph's Vorbis I specification. All 43 sounds decode, as Xiph's own
+     decoder has them
+     ([sound.md](systems/sound.md#sources-and-checks)).
+3. **Detection and import** (next): `kVariants` for the CD release. *Add
    Game...* on an install; *Import Game...* from the CD, its image or
    `setup.exe`, taking the game and leaving the installer's browser
    toolbar and uninstaller. Verify Game Files.
@@ -86,11 +90,6 @@ Each phase ends with something that runs, is tested and is committed.
 
 ### Risks
 
-- **The sound.** All 43 sounds have floor type 0, which `third_party/stb`
-  refuses ([sound.md](systems/sound.md#the-files)), so without a decoder of
-  our own the game is silent. The format is published and FFmpeg decodes
-  42 of them with no complaint, so the work is known, but it can't be left
-  out.
 - **Fonts hold only some letters** ([uft.md](formats/uft.md#overview)). A
   player's name could need others. Reluva has TrueType drawing, but not
   the fonts the game asks Windows for.
