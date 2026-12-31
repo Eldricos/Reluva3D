@@ -59,6 +59,17 @@ void testWin32Files() {
     CHECK(h != 0xffffffffu);
     call("CloseHandle", {h});
     CHECK(stdfs::exists(root / "save" / "GameData" / "exist.nam"));
+    // A folder with a writable copy lists the drive's own files too
+    // (Nightfire's engine looks for Audio.dll so, at the drive's root).
+    std::vector<std::string> found;
+    cpu.writeString(mem, "C:\\GameData\\*.*", 64);
+    const uint32_t data = process.memory().alloc(320); // WIN32_FIND_DATAA, its name at +44
+    for (uint32_t find = call("FindFirstFileA", {mem, data}), more = find != 0xffffffffu; more;
+         more = call("FindNextFileA", {find, data}))
+        found.push_back(cpu.string(data + 44));
+    CHECK((found == std::vector<std::string>{"Config.TXT", "exist.nam"}));
+    cpu.writeString(mem, "config.txt", 64);
+    CHECK(call("FindFirstFileA", {mem, data}) != 0xffffffffu && cpu.string(data + 44) == "Config.TXT");
     // A file of the game's opened for writing is read from where it is
     // until it's written; then it's copied, with what was read kept.
     cpu.writeString(mem, "C:\\GameData\\Config.txt", 64);

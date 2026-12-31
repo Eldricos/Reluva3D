@@ -336,6 +336,15 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     return resolve(drive->root, names);
 }
 
+stdfs::path Win32Process::drivesOwnPath(const std::string &windowsPath) const {
+    const std::string full = drivePath(windowsPath);
+    const Drive *drive = nullptr;
+    for (const Drive &d : _drives)
+        if (d.letter == full[0])
+            drive = &d;
+    return drive ? resolve(drive->root, parts(full)) : stdfs::path();
+}
+
 // A mapping by name, and a view at an address: as on Windows where no
 // other program shares the name (mappings here have none), and the
 // address asked for isn't free (views go where there's room). With no
@@ -750,11 +759,10 @@ void Win32Process::addDriveStandIns() {
         // The writable copies first, then the drive's, each name once.
         std::vector<stdfs::path> dirs;
         const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = hostPath(folder + "\\", false);
+        const stdfs::path own = drivesOwnPath(folder + "\\");
         for (const stdfs::path &d : {copy, own})
             if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);
-        // A folder without a writable copy: hostPath(.., true) gave the drive's own.
         std::vector<std::string> seen;
         for (const stdfs::path &d : dirs) {
             std::error_code ec;

@@ -450,6 +450,8 @@ public:
      * isn't there).
      */
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
+    /** The host file a Windows path names in its drive's own folder, whether or not there's a writable copy. */
+    std::filesystem::path drivesOwnPath(const std::string &windowsPath) const;
     // Exceptions (win32_exceptions.cpp).
 
     /** An exception as Windows describes one (EXCEPTION_RECORD). */
