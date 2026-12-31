@@ -59,4 +59,14 @@ struct ConfigFile {
  */
 ConfigFile parseConfig(std::string_view data);
 
+/**
+ * A number's value as LConfig's reader makes it (0x671700): its whole
+ * part an integer (after a leading 0, in eights; after 0x, in sixteens),
+ * each digit after the point adding its value times 65536 over 10, 100
+ * and on, cut to an integer (0x6717ad), so the fraction is in 65536ths
+ * and short by up to a 65536th a digit: 0.3333 is 21841/65536, 0.333267;
+ * then the two added as a float. A sign before it negates it.
+ */
+float configNumber(std::string_view value);
+
 } // namespace reluva::stlegacy

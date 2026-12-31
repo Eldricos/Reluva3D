@@ -5,6 +5,8 @@
 
 #include "common/text.h"
 
+#include <cstdint>
+
 namespace reluva::stlegacy {
 
 namespace {
@@ -41,6 +43,49 @@ size_t numberLength(std::string_view s, bool &integer) {
 }
 
 } // namespace
+
+float configNumber(std::string_view value) {
+    size_t i = 0;
+    bool negative = false;
+    if (i < value.size() && (value[i] == '-' || value[i] == '+'))
+        negative = value[i++] == '-';
+    const auto digitAt = [&](size_t k) { return k < value.size() && isDigit(value[k]); };
+    // The registers' own arithmetic, 32 bits wrapping (0x671761, 0x6717b5).
+    uint32_t whole = 0;
+    uint32_t base = 10;
+    if (i < value.size() && value[i] == '0') {
+        ++i;
+        if (i < value.size() && (value[i] == 'x' || value[i] == 'X')) {
+            base = 16;
+            ++i;
+        } else if (i < value.size() && value[i] != '.') {
+            base = 8;
+        }
+    }
+    for (;; ++i) {
+        if (digitAt(i))
+            whole = whole * base + uint32_t(value[i] - '0');
+        else if (base == 16 && i < value.size() && value[i] >= 'A' && value[i] <= 'F')
+            whole = whole * 16 + uint32_t(value[i] - 'A' + 10);
+        else
+            break;
+    }
+    uint32_t fraction = 0;
+    // Only a number in tens has a fraction (0x671744).
+    if (base == 10 && i < value.size() && value[i] == '.') {
+        ++i;
+        uint32_t over = 10;
+        for (; digitAt(i); ++i) {
+            // A divisor wrapped to 0, past 31 digits, is where the program would fault.
+            if (over != 0)
+                fraction += uint32_t(int32_t(uint32_t(value[i] - '0') << 16) / int32_t(over));
+            over *= 10;
+        }
+    }
+    // The fraction's sum unsigned (0x6717ff), in 65536ths (0x6f08c4).
+    const double v = double(fraction) / 65536 + double(int32_t(whole));
+    return float(negative ? -v : v);
+}
 
 const ConfigStatement *ConfigFile::find(std::string_view name) const {
     for (size_t i = statements.size(); i-- > 0;) {

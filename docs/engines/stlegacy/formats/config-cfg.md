@@ -42,6 +42,18 @@ Each line (0x660a10) is matched against, in order:
   the variable's type *(inferred)*; how a number of the other kind is
   taken isn't traced. Of the game's settings, 170 set reals (18 of them
   written as integers) and 28 integers.
+- **Numbers** are made by LConfig's own reader (0x671700), not the C
+  runtime's: a sign; the whole part as a 32-bit integer, in eights after
+  a leading `0` not followed by the point, in sixteens after `0x` (the
+  letters `A` to `F` only); then, for one in tens, each digit after the
+  point adds its value shifted up 16 bits and divided, as integers, by
+  10, 100 and on (0x6717ad), so the fraction is in 65536ths and each
+  digit can lose most of one; the two added and stored as a float
+  (**traced**: a watch at 0x671815 as the hosted program read
+  `cfg_enginePerformanceSlope = 0.3333` saw 21,841/65,536, 0.333267,
+  stored at 0x737440 as 0x3eaaa200, where `0.3333` as a float is
+  0x3eaaa64c). Whether the reals' variables all go through it isn't
+  traced.
 - The file's own header describes `INCLUDE file` and handler prefixes
   (`LOG:`, `CAM:`, `MAP:`); the file uses none of them.
 
@@ -56,6 +68,9 @@ Each line (0x660a10) is matched against, in order:
   ([game-files.md](../systems/game-files.md#reading-the-games-data)).
 - `reluva-tool stlegacy config <game folder>` reads both, and says
   whether `db.pak` is used.
+- `stlegacy::configNumber` makes a number's value as the reader does.
+  A fraction past 31 digits, where the program's divisor wraps to
+  0, is left out; the program would fault there *(guessed)*.
 - A string's value is taken between double quotes. How the program reads
   one isn't traced, and no file of the game's sets one *(guessed)*.
 
@@ -68,7 +83,8 @@ Each line (0x660a10) is matched against, in order:
   1.2, in the game-files test's `data` step: 198 settings, 46 written as
   integers and 152 as reals, no line unread. `stlegacy.unit.data` reads a
   file made for it, with each kind of line, a name in another case, a
-  sign apart and a line it can't read.
+  sign apart and a line it can't read, and numbers made as LConfig makes
+  them, worked by hand.
 
 ## Open questions
 

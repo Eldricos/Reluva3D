@@ -367,6 +367,15 @@ void testConfig() {
         CHECK(c.statements[7].handler == "KEYS" && c.statements[7].value == "9");
     }
     CHECK(c.statements.size() > 0 && c.statements[0].number && !c.statements[0].integer);
+
+    // Numbers as the program makes them: each digit after the point its
+    // value times 65536 over 10, 100 and on, cut: 0.3333 is 19660 + 1966
+    // + 196 + 19 = 21841 65536ths, 0.9 58982, 2.25 2 and 13107 + 3276.
+    CHECK(configNumber("1.5") == 1.5f && configNumber("-2") == -2 && configNumber("0.5") == 0.5f);
+    CHECK(configNumber("0.3333") == 21841.0f / 65536 && configNumber("0.9") == 58982.0f / 65536);
+    CHECK(configNumber("2.25") == 2 + 16383.0f / 65536 && configNumber("-0.9") == -58982.0f / 65536);
+    // After a leading 0 in eights, after 0x in sixteens, neither with a fraction.
+    CHECK(configNumber("010") == 8 && configNumber("0x1A") == 26 && configNumber("05.5") == 5);
 }
 
 void testGameFiles(const std::filesystem::path &tmp) {
