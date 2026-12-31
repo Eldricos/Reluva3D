@@ -10,8 +10,9 @@
 //   reluva-tests director.engine [--update]
 //
 // The CD is made up in install.h: a movie of three frames with a member of
-// each kind, and its casts. The game is played as far as it goes without
-// its scripts, to its frame "Start"; then the data viewer shows its files.
+// each kind, and its casts. The game is played with its scripts: a button is
+// clicked in its frame "Start", which goes to the last one. Then the data
+// viewer shows its files.
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
@@ -21,7 +22,9 @@
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
+#include <iterator>
 #include <stdexcept>
+#include <utility>
 
 using namespace reluva;
 
@@ -52,15 +55,24 @@ private:
     std::vector<uint8_t> _last;
 };
 
-// With a player who watches for a second and quits.
+// With a player who watches for half a second, clicks the button, and would quit after five.
 class PlayingSystem : public WatchingSystem {
 public:
     bool pollEvent(Event &ev) override {
-        constexpr uint64_t kWatches = 1000;
+        static constexpr std::pair<uint64_t, EventType> kActs[] = {
+            {500, EventType::kMouseDown}, {600, EventType::kMouseUp}, {5000, EventType::kQuit}};
+        if (_next >= std::size(kActs) || kActs[_next].first > getMillis())
+            return false;
         ev = {};
-        ev.type = EventType::kQuit;
-        return getMillis() >= kWatches;
+        ev.type = kActs[_next++].second;
+        ev.button = MouseButton::kLeft;
+        ev.mouseX = 20;
+        ev.mouseY = 20;
+        return true;
     }
+
+private:
+    size_t _next = 0;
 };
 
 // With a viewer's keys, each at its time.
@@ -113,6 +125,7 @@ void engineTest(const std::filesystem::path &tmp) {
         const Error err = engine->create(sys, target)->run();
         rec.add("play.result", err ? "error: " + err.message : std::string("ok"));
         rec.add("play.screens", std::to_string(sys.changes) + " " + sys.screens.hex());
+        rec.add("play.milliseconds", int64_t(sys.getMillis()));
         rec.add("play.size", std::to_string(sys.width()) + "x" + std::to_string(sys.height()));
         rec.add("play.title", sys.title());
     }

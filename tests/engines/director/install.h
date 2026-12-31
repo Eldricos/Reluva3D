@@ -49,13 +49,16 @@ inline Bytes makeFilm() {
     return list("RIFF", "AVI ", body);
 }
 
-/** The places of the pieces: every one at the stage's corner. */
+/** The places of the pieces: piece 2 of line 3 at 3,2, the pieces borne off and those on the bar after line 24. */
 inline Bytes makePlaces() {
+    const char *const others[] = {"hBlack", "hWhite", "bBlack", "bWhite"};
     std::string text;
-    for (int line = 0; line < 28; ++line) {
-        text += "Line : ";
+    for (int line = 1; line <= 28; ++line) {
+        text += line <= 24 ? "Line" + std::to_string(line) + (line < 10 ? " " : "") : others[line - 25];
+        text += " : ";
         for (int piece = 1; piece <= 15; ++piece)
-            text += "p" + std::to_string(piece) + "(  0,  0)" + (piece < 15 ? ", " : ";\r\n");
+            text += "p" + std::to_string(piece) + "( " + std::to_string(line) + ",  " + std::to_string(piece) + ")" +
+                    (piece < 15 ? ", " : ";\r\n");
     }
     return {text.begin(), text.end()};
 }
@@ -105,28 +108,31 @@ inline Chunks makeSmallCast() {
 /**
  * The game's movie, small: its own cast of a picture in 32 bits, a field, a
  * sound, a film and a script; the casts it links; and three frames, the second
- * labelled, with a sprite that has a behaviour.
+ * labelled, where the movie stays until the sprite in it is clicked.
  */
 inline Bytes makeMainMovie() {
     const Bytes picture = {253, 0, 3, 250, 0, 0, 90, 3, 0, 250, 0, 60, 3, 0, 0, 250, 30}; // a row of four pixels
-    const std::vector<std::string> names = {"mouseUp", "me", "goLabel", "go"};
+    const std::vector<std::string> names = {"mouseUp", "me", "goLabel", "go", "exitFrame", "frame"};
     // on mouseUp me: go goLabel
     const Bytes script = makeScript({{0, {1}, {}, {0x4a, 2, 0x42, 1, 0x57, 3, 0x01}}}, {}, {2});
+    // on exitFrame: go the frame
+    const Bytes stay = makeScript({{4, {}, {}, {0x5f, 5, 0x42, 1, 0x57, 3, 0x01}}});
     const std::vector<MadeMember> members = {
         {1, 1, "board", bitmapDetails(4, 1, 32, 16), {{"BITD", picture}}},
         {2, 3, "Message", {}, {{"STXT", makeText("Your move")}}},
         {3, 6, "click", {}, {{"sndH", soundHeader(11025, 8, 1, 4)}, {"sndS", {0, 128, 255, 128}}}},
         {4, 10, "gothic", {}, {}, 0, "gothic.avi"},
-        {6, 11, "button", words({1}), {}, 2}};
+        {6, 11, "button", words({1}), {}, 2},
+        {7, 11, "stay", words({1}), {}, 3}};
     const Bytes score = makeScore(
         {{{spriteAt(1), makeSprite(1, 1, 32, 24, 64, 48)}, {24, makeTempo(15)}},
-         {{spriteAt(2), makeSprite(10, 1, 20, 20, 8, 8, kInkMatte, 0, 2)},
+         {{0, words({1, 7})},
+          {spriteAt(2), makeSprite(10, 1, 20, 20, 8, 8, kInkMatte, 0, 2)},
           {spriteAt(3), makeSprite(1, 2, 2, 40, 30, 6)}},
-         {{spriteAt(2), makeSprite(1, 99, 30, 30, 5, 5)}}},
-        {2},
-        {longs({2, 2, 0, 0, 7}), joined({words({1, 6}), longs({4})}), reluva::test::toBytes("[#goLabel: \"Start\"]")});
+         {{0, words({0, 0})}, {spriteAt(2), makeSprite(1, 99, 30, 30, 5, 5)}}},
+        {2}, {longs({2, 2, 0, 0, 7}), joined({words({1, 6}), longs({4})}), reluva::test::toBytes("[#goLabel: 3]")});
     const Chunks before = makeCast(members);
-    Chunks more = makeScripts(kFirstMade + uint32_t(before.size()), names, {script});
+    Chunks more = makeScripts(kFirstMade + uint32_t(before.size()), names, {makeAttached(script), makeAttached(stay)});
     more.emplace_back("VWSC", score);
     more.emplace_back("VWLB", makeLabels({{2, "Start"}}));
     more.emplace_back("MCsL", makeCastList({"backGammonAPI", "All AVI", "dCAC", "dFUT", "dGOL", "dMAR", "dSKU",

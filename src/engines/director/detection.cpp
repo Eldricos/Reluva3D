@@ -5,6 +5,7 @@
 // CD, or with an install's manual
 // (docs/engines/director/games/battlegammon/formats/files.md).
 
+#include "engines/director/battlegammon/places.h"
 #include "engines/director/detection.h"
 
 #include "common/bytes.h"
@@ -227,14 +228,9 @@ std::string testFilm(const stdfs::path &file) {
     return {};
 }
 
-/** The pieces' places: 28 lines of 15 (docs/engines/director/games/battlegammon/formats/cfg.md). */
 std::string testPlaces(const stdfs::path &file) {
-    std::vector<uint8_t> data;
-    if (!readFile(file, data))
-        return "can't be read";
-    const bool whole = std::count(data.begin(), data.end(), ';') == 28 &&
-                       std::count(data.begin(), data.end(), '(') == ptrdiff_t{28} * 15;
-    return whole ? std::string() : "hasn't a place for every piece";
+    battlegammon::Places places;
+    return battlegammon::readPlaces(file, places).message;
 }
 
 std::string testLibrary(const stdfs::path &file) {

@@ -1,8 +1,7 @@
 # Battlegammon: unconfirmed items
 
-What Reluva does that hasn't been checked against the running original. It
-plays only the opening yet, so most of these are what its pages say and a
-recording of the original would settle.
+What Reluva does that hasn't been checked against the running original,
+which a recording of it would settle.
 
 ## Read from the code, not seen running
 
@@ -14,6 +13,9 @@ recording of the original would settle.
   a board would show it.
 - **The opening's times** ([stage.md](../../systems/stage.md#tempo)): 9.7
   seconds of logos, 25.6 of film. A recording from its first frame.
+- **The order of events, and what `go` does in a handler**
+  ([lingo.md](../../systems/lingo.md#events)). The menus and boards work
+  by them.
 - **The saved games' fields** ([bbg.md](formats/bbg.md)). A few more saved
   games would, with what was on the board.
 
@@ -44,7 +46,20 @@ None yet.
   ([palettes.md](../../formats/palettes.md#where-they-are)). It matters
   only on a screen of 256 colours.
 
+- **How a field looks:** its background, and its text's size
+  ([stage.md](../../systems/stage.md#drawing-a-frame)). The names and the
+  message under a board.
+- **Where a piece stands:** its place is its registration point
+  ([cfg.md](formats/cfg.md)). A recording of any board.
+- **When a film loop goes on** in a script that updates the stage
+  ([lingo.md](../../systems/lingo.md#sprites-changed-by-scripts)). A
+  piece dying would show it.
+
 ## Guessed
+
+- **How fast the scripts' loops turn, and how long `updateStage` takes**
+  ([lingo.md](../../systems/lingo.md#in-reluva)). A piece's move, timed
+  in a recording.
 
 - **How 16-bit pictures get their full colour:** each five bits become
   eight with the top three repeated below them

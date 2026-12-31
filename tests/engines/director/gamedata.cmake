@@ -16,6 +16,11 @@
 #            its end, with a checksum of each file (director check -v)
 #   opening  the logos and the opening film to the island menu: when each
 #            frame comes, and a checksum of what it shows (director play)
+#   menus    every button of the island menu and the options, with the help,
+#            the box to open a saved game, and the film and pages at the end
+#            (director run, as the next)
+#   boards   each of the three boards opened, shown in 2-D and 3-D from both
+#            sides, a roll and a save asked for, and left
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/director/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -47,6 +52,39 @@ elseif(STEP STREQUAL "files")
     record_run(files "files read" director check "${game_dir}" -v)
 elseif(STEP STREQUAL "opening")
     record_run(opening "Start" director play "${game_dir}/Battlegammon.dxr" Start)
+elseif(STEP STREQUAL "menus")
+    # Every setting changed twice; the help read and closed; a saved game not opened, then opened.
+    record_run(menus "director run" director run "${game_dir}" "${OUTPUT}/no-saves"
+        to:Start click:75,447 to:Option
+        click:545,22 wait:100 click:545,22 wait:100
+        click:547,96 wait:100 click:547,96 wait:100 click:547,96 wait:100
+        click:547,204 wait:100 click:547,204 wait:100 click:547,283 wait:100 click:547,283 wait:100
+        click:547,406 wait:500 key:27 click:547,362 wait:500 key:27 wait:500
+        click:75,447 to:Start click:75,447 to:Option
+        click:547,362 wait:500 key:13 to:2dGothic wait:1000 click:575,19 to:Start
+        click:75,447 to:Option click:550,447 to:End wait:500 click:389,295 to:Option
+        click:550,447 to:End wait:500 click:251,295 to:credits wait:6000)
+elseif(STEP STREQUAL "boards")
+    # In the setup the view is the button at 561,53, the home zone's side the one at 563,136 and "done" at 60,19.
+    # The next board opens as the last one was seen.
+    record_run(boards "director run" director run "${game_dir}" "${OUTPUT}/no-saves"
+        to:Start click:119,117 to:2dGothic wait:1000
+        click:75,20 to:gameSetup click:561,53 wait:100 click:60,19 to:3dGothic wait:500
+        click:63,35 to:gameSetup click:563,136 wait:100 click:60,19 to:3drGothic wait:500
+        click:63,35 to:gameSetup click:561,53 wait:100 click:60,19 to:2drGothic wait:500
+        click:575,19 to:Start wait:500
+        click:332,114 to:2drDesert wait:1000
+        click:300,230 wait:500 key:13 wait:500
+        click:60,18 to:gameSetup click:561,53 wait:100 click:60,19 to:3drDesert wait:500
+        click:62,21 to:gameSetup click:563,136 wait:100 click:60,19 to:3dDesert wait:500
+        click:62,21 to:gameSetup click:561,53 wait:100 click:60,19 to:2dDesert wait:500
+        click:576,19 wait:500 key:13 to:Start wait:500
+        click:372,280 to:2dCanyon wait:1000
+        click:63,19 to:gameSetup click:561,53 wait:100 click:60,19 to:3dCanyon wait:500
+        click:61,15 to:gameSetup click:563,136 wait:100 click:60,19 to:3drCanyon wait:500
+        click:61,15 to:gameSetup click:561,53 wait:100 click:60,19 to:2drCanyon wait:500
+        click:63,19 to:gameSetup click:560,19 wait:500 key:13 wait:500 key:13 wait:500
+        click:60,444 to:2drCanyon wait:500 click:579,17 to:Start)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

@@ -6,6 +6,8 @@
 reluva_add_engine(director
     ACCESSOR directorMetaEngine
     SOURCES
+        battlegammon/places.cpp
+        battlegammon/rules.cpp
         detection.cpp
         director.cpp
         formats/bitmap.cpp
@@ -53,6 +55,7 @@ reluva_add_engine_tools(director
         tools/files.cpp
         tools/members.cpp
         tools/play.cpp
+        tools/run.cpp
         tools/scores.cpp
         tools/scripts.cpp)
 
@@ -62,6 +65,7 @@ reluva_add_engine_tools(director
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/director)
 reluva_add_engine_tests(director
     SOURCES
+        ${tests}/unit/battlegammon.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/lingo.cpp
@@ -73,7 +77,7 @@ reluva_add_engine_tests(director
         ${tests}/unit/stage.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.lingo unit.members unit.movie_file unit.player unit.score unit.script unit.stage engine)
+        unit.battlegammon unit.detection unit.import unit.lingo unit.members unit.movie_file unit.player unit.score unit.script unit.stage engine)
 
 # Its engine test with the game's own files (tests/engines/director/gamedata.cmake):
 # RELUVA_BATTLEGAMMON=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -82,4 +86,4 @@ reluva_add_gamedata_test(director
     GAME battlegammon
     ENV RELUVA_BATTLEGAMMON
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files opening)
+    STEPS release files opening menus boards)

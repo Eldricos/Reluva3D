@@ -63,14 +63,14 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    four inks and blend amounts, stretching, transitions, tempos and waits,
    film loops, the two sound channels, films on the stage. Gate: the logos
    and the opening film play through to the island menu.
-5. **Lingo** (next): the bytecode run: values, lists, properties, the order of
-   events, behaviours and their parameters, puppet sprites and sounds,
+5. **Lingo** (done): the bytecode run: values, lists, properties, the order
+   of events, behaviours and their parameters, puppet sprites and sounds,
    `updateStage` in the middle of a handler. With it, what the scripts use
    of two Macromedia Xtras: FileIO's open and save dialogs, and MUI's
    message boxes. The rest of Lingo is reported by name when a script asks
    for it, never passed over. Gate: every button of the menus and the
    options works, and each of the three boards opens.
-6. **The rules and the computer player:** `Notify.x32`'s 25 commands
+6. **The rules and the computer player** (next): `Notify.x32`'s 25 commands
    written new in C++ from its disassembly: the moves allowed, hits, the
    bar, bearing off, doubling, scoring, undo, the messages, the three
    levels, and `.bbg` files. Gate: on the same clock, thousands of

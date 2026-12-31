@@ -8,7 +8,7 @@ hit. Published by Cosmi in 1999 on one CD, for Windows. Game id
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Plays its opening, to its menu |
+| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Its menus work and its boards open; the game itself isn't there yet |
 
 A copy with other versions of these two files is taken for an unknown
 release. The United Kingdom's release installs another game of Cosmi's
@@ -19,16 +19,20 @@ This CD's installer has one too, Meteor, so it may be the same.
 
 The launcher recognises the game, imports it from its CD and checks its
 files. *Start* plays the logos and the opening film to the menu with the
-three islands, which doesn't answer yet. Everything in its movies and
-casts can be looked at in `reluva-viewer`. Its files are described on the
-pages below, and the [plan](PLAN.md) says what comes next.
+three islands. The menu, the options, the help and the setup page work,
+and each island's board opens with its pieces, in 2-D and 3-D and from
+both sides. A saved game can be opened. The dice aren't thrown yet, no
+piece moves, and nothing is saved: the game says so when it is asked.
+Everything in its movies and casts can be looked at in `reluva-viewer`.
+Its files are described on the pages below, and the [plan](PLAN.md) says
+what comes next.
 
 ## Using it
 
-Use *Import Game...* and choose the CD, a copy of it, or a folder with
-its image (`.iso`, or `.cue` with its `.bin`). The import takes 136 MB, and
-the CD isn't needed afterwards. *Add Game...* takes a whole copy of the
-CD as it is.
+Use *Import Game...* and choose the CD, a copy of it, or a folder with its
+image (`.iso`, or `.cue` with its `.bin`). The import takes 136 MB, and the
+CD isn't needed afterwards. *Add Game...* takes a whole copy of the CD as
+it is.
 
 An installed folder has only the manual and an icon
 ([files.md](formats/files.md#what-an-install-has)), so the launcher asks

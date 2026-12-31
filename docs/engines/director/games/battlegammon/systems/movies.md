@@ -1,6 +1,6 @@
 # Battlegammon: the movies, from the logos to the credits
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the game's files only · **Confidence:** inferred unless marked
+> **Status:** partial · **Code:** `src/engines/director/player/player.cpp` · **Checked against:** the game's files, played in Reluva · **Confidence:** inferred unless marked
 
 ## Overview
 
@@ -82,9 +82,23 @@ place the library gives, or lets the player drag it, then tells the
 library where it was put and asks what comes of it: the label to show,
 the double, the dice, the pieces hit, the names, scores and message.
 
+### The menus
+
+A button is a sprite with the behaviour `My Button`: it changes its
+picture as the mouse comes, presses and leaves, then goes to the label in
+its settings, or does the command there. The options' and the setup
+page's buttons go round their choices, one with each click.
+
+A board opens in the view and with the home zone last chosen. The board's
+button to the main menu asks first whether to leave without saving, once
+the player has done something.
+
 ## In Reluva
 
-Not started.
+The movies' own scripts are run ([lingo.md](../../../systems/lingo.md)),
+from `Battlegammon.dxr` on; `Start.dxr` only leads there. Nothing of the
+screens is written in C++ but the rules' library
+([rules.md](rules.md#in-reluva)).
 
 ## Sources and checks
 
@@ -93,7 +107,8 @@ Not started.
   [scripts.md](../../../formats/scripts.md)). The numbers are counts over
   every file.
 - **How it was checked:** the menu, the three boards and the setup page
-  drawn from the score. The original hasn't been seen running.
+  drawn from the score, then every button on them clicked and all 12
+  views opened. The original hasn't been seen running.
 
 ## Open questions
 

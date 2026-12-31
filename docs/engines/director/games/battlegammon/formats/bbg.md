@@ -1,6 +1,6 @@
 # Battlegammon: saved games (`.bbg`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the one on the CD, `Battlegammon.bbg` · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/director/battlegammon/rules.cpp` · **Checked on:** the one on the CD, `Battlegammon.bbg` · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -53,7 +53,10 @@ long Game" (0x100032df).
 
 ## In Reluva
 
-Not read yet.
+A saved game is opened at its last position: the board, the view, the
+players and where the pieces are. The rest of a position and the ones
+before it aren't used yet, and none is written. A file is refused if a
+player hasn't 15 pieces.
 
 ## Sources and checks
 

@@ -1,6 +1,6 @@
 # Battlegammon: the rules and the computer player
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/director/battlegammon/rules.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -87,7 +87,13 @@ move isn't worked out.
 
 ## In Reluva
 
-Not started. The library is to be written new, and its own code run in
+`Rules` answers the scripts as far as opening a board: a new game's
+opening position, a saved one's last position, where each piece stands in
+each view, the names, levels and scores. Every piece is locked and the
+dice show ones. A throw, a double, undo and saving do nothing but tell the
+player that they aren't there yet.
+
+The rest is to be written new, and the library's own code run in
 [the x86 emulator](../../../../../common/x86/README.md) to compare with.
 `random::msvcRand` is the same `rand()`
 ([random.md](../../../../../common/random.md)).

@@ -1,6 +1,6 @@
 # Battlegammon: the pieces' places (`.cfg`)
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** all 12 files of the English release · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/director/battlegammon/places.cpp` · **Checked on:** all 12 files of the English release · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -44,8 +44,10 @@ places.
 
 ## In Reluva
 
-Not read yet, but for Verify Game Files, which counts the places
-(`src/engines/director/detection.cpp`).
+`readPlaces` reads a file whole, all 28 lines of 15, or refuses it; Verify
+Game Files uses it too. A place is taken as the piece's registration point
+*(inferred)*: the pieces then stand on the points of all 12 pictures of
+the boards.
 
 ## Sources and checks
 
@@ -56,4 +58,4 @@ Not read yet, but for Verify Game Files, which counts the places
 
 ## Open questions
 
-- Whether a place is the piece's registration point or a corner of it.
+- Whether a place is the piece's registration point to the pixel.
