@@ -11,6 +11,7 @@ from a `Win16HostOptions` the engine fills in:
 | What the engine gives | |
 |---|---|
 | `name`, `program` | The game's name, for messages and the help's title, and its program's file name |
+| `arguments` | Its command line, if any: a saved game to open |
 | `game`, `saves` | The player's copy, and Reluva's folder for the game |
 | `width`, `height` | The screen's size: at least 640x480 |
 | `controls`, `settings` | The game's controls, and the player's bindings of them |
@@ -51,8 +52,7 @@ options, and its table of controls.
   its help, asks the engine and then stops the program where it is. The
   program isn't sent `WM_CLOSE`, so doesn't ask anything of its own.
 
-Not supported: a command line for the program; more than one program at a
-time.
+Not supported: more than one program at a time.
 
 ## How it works
 

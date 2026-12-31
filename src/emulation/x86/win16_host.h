@@ -23,6 +23,7 @@ namespace x86 {
 struct Win16HostOptions {
     std::string name;            ///< The game's, for its help's title and messages.
     std::string program;         ///< The program's file name.
+    std::string arguments;       ///< Its command line, without its own name.
     std::filesystem::path game;  ///< The player's copy.
     std::filesystem::path saves; ///< Where it writes; may not exist yet.
     int width = 640;             ///< The screen's size: at least 640 x 480, for the help.

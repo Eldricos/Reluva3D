@@ -50,7 +50,8 @@ public:
         if (Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8))
             return e;
         connect();
-        if (Error e = _process.load(std::move(program), std::string(Win16Folders::kGame) + "\\" + _options.program))
+        if (Error e = _process.load(std::move(program), std::string(Win16Folders::kGame) + "\\" + _options.program,
+                                    _options.arguments))
             return e;
         const Error e = _process.run();
         _sys.setMouseCursor(nullptr);
