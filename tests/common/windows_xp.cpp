@@ -9,11 +9,14 @@
 
 #include "common/text.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/msvcrt.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -475,6 +478,92 @@ void testAutomation() {
     h.call(kAutomation, "SysFreeString", {empty});
 }
 
+// A DLL of no code that imports MSVCRT's ldexp by name and OLEAUT32's
+// SysAllocString by ordinal (2): its import table at 0x1000, the two
+// functions' addresses written at kLdexpSlot and kAllocSlot.
+constexpr uint32_t kLdexpSlot = 0x10c0;
+constexpr uint32_t kAllocSlot = 0x10c8;
+
+std::vector<uint8_t> importingDll() {
+    std::vector<uint8_t> f(0x400, 0);
+    const auto put16 = [&](size_t at, uint32_t v) {
+        f[at] = uint8_t(v);
+        f[at + 1] = uint8_t(v >> 8);
+    };
+    const auto put32 = [&](size_t at, uint32_t v) {
+        put16(at, v & 0xffff);
+        put16(at + 2, v >> 16);
+    };
+    const auto text = [&](size_t at, const char *s) { std::memcpy(&f[at], s, std::strlen(s)); };
+    f[0] = 'M';
+    f[1] = 'Z';
+    put32(0x3c, 0x80);
+    put32(0x80, 0x00004550);
+    put16(0x84, 0x14c);           // i386
+    put16(0x86, 1);               // a section
+    put16(0x94, 224);             // the optional header's size
+    put16(0x96, 0x2102);          // a DLL, 32-bit, executable
+    put16(0x98, 0x10b);           // PE32
+    put32(0x98 + 28, 0x10000000); // its base
+    put32(0x98 + 32, 0x1000);     // section alignment
+    put32(0x98 + 36, 0x200);      // file alignment
+    put32(0x98 + 56, 0x2000);     // image size
+    put32(0x98 + 60, 0x200);      // headers' size
+    put32(0x98 + 92, 16);         // data directories
+    put32(0x98 + 96 + 8, 0x1000); // the import directory
+    put32(0x98 + 96 + 8 + 4, 60);
+    const size_t sec = 0x98 + 224;
+    text(sec, ".idata");
+    put32(sec + 8, 0x200);   // virtual size
+    put32(sec + 12, 0x1000); // RVA
+    put32(sec + 16, 0x200);  // raw size
+    put32(sec + 20, 0x200);  // raw offset
+    put32(sec + 36, 0xc0000040);
+    // At file offset 0x200 + (RVA - 0x1000): two descriptors, then their
+    // lookup tables, address tables, DLL names and the function's name.
+    const auto at = [](uint32_t rva) { return size_t(0x200 + rva - 0x1000); };
+    put32(at(0x1000), 0x1080), put32(at(0x1000 + 12), 0x1100), put32(at(0x1000 + 16), kLdexpSlot);
+    put32(at(0x1014), 0x1088), put32(at(0x1014 + 12), 0x1110), put32(at(0x1014 + 16), kAllocSlot);
+    put32(at(0x1080), 0x1120), put32(at(kLdexpSlot), 0x1120);
+    put32(at(0x1088), 0x80000002), put32(at(kAllocSlot), 0x80000002);
+    text(at(0x1100), "MSVCRT.dll");
+    text(at(0x1110), "OLEAUT32.dll");
+    text(at(0x1122), "ldexp");
+    return f;
+}
+
+// Bound as a program imports them: ldexp, which MSVCRT's stand-in adds
+// only then, and SysAllocString by ordinal.
+void testImports() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::addMsvcrt(h.process);
+    h.process.provideXpCalls();
+    CHECK(!h.process.provides("MSVCRT.dll", "ldexp"));
+    const x86::Win32Process::Module *m = nullptr;
+    CHECK(!h.process.load("imports.dll", importingDll(), m) && m);
+    if (!m)
+        return;
+    CHECK(h.process.missingImports().empty());
+    const uint32_t ldexp = cpu.read32(m->base + kLdexpSlot);
+    CHECK(ldexp == h.process.provided("MSVCRT.dll", "ldexp"));
+    const auto scaled = [&](double x, int32_t exponent) {
+        uint64_t bits = 0;
+        std::memcpy(&bits, &x, 8);
+        uint32_t r = 0;
+        CHECK(!cpu.call(ldexp, {uint32_t(bits), uint32_t(bits >> 32), uint32_t(exponent)}, r));
+        return cpu.fpuPop();
+    };
+    const uint32_t error = h.call("MSVCRT.dll", "_errno", {});
+    CHECK(scaled(0.75, 4) == 12 && scaled(-40, -3) == -5 && cpu.read32(error) == 0);
+    CHECK(scaled(-1, 2000) == -HUGE_VAL && cpu.read32(error) == 34);
+
+    const uint32_t alloc = cpu.read32(m->base + kAllocSlot);
+    CHECK(alloc == h.process.provided("OLEAUT32.dll", "SysAllocString"));
+    uint32_t string = 0;
+    CHECK(!cpu.call(alloc, {h.wide("By number")}, string) && h.wideAt(string) == "By number");
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -617,6 +706,7 @@ const test::Suite
                {"queue and clipboard", [](const std::filesystem::path &) { testQueueAndClipboard(); }},
                {"fatal exit", [](const std::filesystem::path &) { testFatalExit(); }},
                {"automation", [](const std::filesystem::path &) { testAutomation(); }},
+               {"imports", [](const std::filesystem::path &) { testImports(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

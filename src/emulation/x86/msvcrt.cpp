@@ -347,6 +347,16 @@ void addMsvcrt(Win32Process &process) {
     crt->exceptions->addMore([&](const std::string &name, Cpu::Native fn) {
         process.provideWhenImported("MSVCRT.dll", name, std::move(fn));
     });
+    // ldexp(x, exponent): exact, so <cmath>'s (docs/common/maths.md). One
+    // too large is HUGE_VAL, of x's sign, and ERANGE (34) in errno.
+    process.provideWhenImported("MSVCRT.dll", "ldexp", [crt](Cpu &c) {
+        const double x = argDouble(c, 0);
+        const double result = std::ldexp(x, int32_t(c.arg(2)));
+        if (std::isinf(result) && std::isfinite(x))
+            c.write32(crt->errnoAt, 34);
+        c.fpuPush(result);
+        return 0u;
+    });
 }
 
 std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) {

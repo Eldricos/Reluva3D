@@ -53,7 +53,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   - numbers, and Visual C++'s `rand` (so random choices come out as they
     did);
   - maths, including the `_CI` functions that take their operands on the
-    x87 stack, `_ftol` and `_controlfp`;
+    x87 stack, `_ftol` and `_controlfp`; `ldexp`, with `ERANGE` when the
+    result is too large, is given its address only once a program imports
+    it, so the addresses the engine tests' records hold stay as they are;
   - `printf` and `scanf` formatting, and `FILE` files over the process's
     file handles;
   - `_stat` with Visual C++ 6's structure, `remove`, and time;
@@ -638,7 +640,9 @@ always at its end). Calling one names it as missing.
   modes and monitor; the keyboard; and paths. Also the queue's status as
   messages come and are seen, the empty clipboard opened and closed, and
   `FatalAppExitA` ending a run, with host threads and without; and
-  `BSTR`s made by name and by ordinal, empty and not, and freed. No program has run on it
+  `BSTR`s made by name and by ordinal, empty and not, and freed. A
+  made-up DLL importing `ldexp` by name and `SysAllocString` by ordinal
+  has both bound, and `ldexp` scales and sets `errno` as documented. No program has run on it
   yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
