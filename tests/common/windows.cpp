@@ -3458,6 +3458,67 @@ struct PlaySide {
     }
 };
 
+// Sessions looked for at the host that the connection's address names, by
+// its IP or its name, in either character set, and nowhere else the engine
+// didn't say.
+static void testDirectPlayAddress() {
+    struct Named {
+        const char *kind;
+        std::string host;
+        bool wide;
+        bool found;
+    };
+    const char *ansi = "{c4a54da0-e0af-11cf-9c4e-00a0c905425e}"; // DPAID_INet
+    const char *unicode = "{e63232a0-9dbf-11d0-9cc1-00a0c905425e}";
+    for (const Named &n :
+         {Named{ansi, "127.0.0.1", false, true}, Named{unicode, "127.0.0.1", true, true},
+          Named{ansi, "other-pc", false, true}, Named{ansi, "nobody", false, false}, Named{ansi, "", false, false}}) {
+        auto network = net::LoopbackNetwork::create();
+        PlaySide host(network);
+        PlaySide joiner(network);
+        joiner.directPlay.network.search.clear();
+        joiner.directPlay.network.resolve = [](const std::string &name, uint32_t &ip) {
+            ip = 0x7f000001;
+            return name == "other-pc";
+        };
+        joiner.directPlay.waiting = [&] { host.directPlay.update(); };
+        CHECK(host.connect() == 1);
+        CHECK(!host.directPlay.inSession());
+        CHECK(host.call(24, {host.sessionDesc("Castle"), 2}) == 0);
+        CHECK(host.directPlay.inSession());
+
+        // The service provider's chunk, then the host's.
+        const uint32_t step = n.wide ? 2 : 1;
+        const uint32_t bytes = uint32_t(n.host.size() + 1) * step;
+        const uint32_t address = joiner.mem(36 + 20 + bytes + 20);
+        x86::ComHost::writeGuid(joiner.cpu, address, "{07d916c0-e0af-11cf-9c4e-00a0c905425e}");
+        joiner.cpu.write32(address + 16, 16);
+        x86::ComHost::writeGuid(joiner.cpu, address + 20, "{36e95ee0-8577-11cf-960c-0080c7534e82}");
+        x86::ComHost::writeGuid(joiner.cpu, address + 36, n.kind);
+        joiner.cpu.write32(address + 52, bytes);
+        for (uint32_t i = 0; i < bytes; ++i)
+            joiner.cpu.write8(address + 56 + i, i % step || i / step >= n.host.size() ? 0 : uint8_t(n.host[i / step]));
+        for (uint32_t i = 0; i < 20; ++i)
+            joiner.cpu.write8(address + 56 + bytes + i, 0); // no more chunks
+        CHECK(joiner.call(38, {address, 0}) == 0);          // InitializeConnection
+        if (n.found) {
+            joiner.join([&] { host.directPlay.update(); });
+            CHECK(joiner.directPlay.inSession());
+            CHECK(joiner.call(4, {}) == 0); // Close
+            CHECK(!joiner.directPlay.inSession());
+        } else {
+            const uint64_t before = joiner.directPlay.traffic().sent;
+            const uint32_t none = joiner.cpu.addNative("test!EnumSessions", [](x86::Cpu &c) {
+                CHECK(c.arg(0) == 0);
+                c.reg[x86::Cpu::EAX] = 0;
+                return 16u;
+            });
+            CHECK(joiner.call(13, {joiner.sessionDesc(""), 0, none, 0, 0x52}) == 0);
+            CHECK(joiner.directPlay.traffic().sent == before);
+        }
+    }
+}
+
 // DirectPlay without a network offers no connection; with the loopback
 // network, one process hosts a session, another finds it, joins and makes
 // a player; messages go both ways, to a player, to everyone and to a
@@ -7180,6 +7241,7 @@ static const test::Suite kSuite(
         {"directplay searches", [](const std::filesystem::path &) { testDirectPlaySearches(); }},
         {"directplay strange host", [](const std::filesystem::path &) { testDirectPlayStrangeHost(); }},
         {"directplay poor lines", [](const std::filesystem::path &) { testDirectPlayPoorLines(); }},
+        {"directplay address", [](const std::filesystem::path &) { testDirectPlayAddress(); }},
         {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
         {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
         {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},

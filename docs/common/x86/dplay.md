@@ -19,7 +19,10 @@ it doesn't talk to Microsoft's DirectPlay.
   for sessions. Without a network `EnumConnections` lists none, as on a
   machine without one. `InitializeConnection` takes the address
   `EnumConnections` gave, or any DirectPlay address whose service
-  provider is TCP/IP's. `Initialize` answers
+  provider is TCP/IP's. A host in it (`DPAID_INet`, `DPAID_INetW`), by
+  its IP or by a name the engine finds (`network.resolve`), is asked for
+  sessions too, besides where the engine says; a name not found is passed
+  over. `Initialize` answers
   `DPERR_ALREADYINITIALIZED`, the object having been made through COM.
 - **Sessions:** `EnumSessions`, waiting or not (`DPENUMSESSIONS_ASYNC`:
   each call lists what has answered so far, and asks again each second);
@@ -126,7 +129,8 @@ TCP/IP port; the others use any port.
 - **Finding sessions:** an enumeration request (the application's GUID,
   or none for any) goes to each address of `network.search`: the local
   networks' broadcast addresses, this machine and a host the player
-  named. A host of that application answers with its session: its
+  named; and to the host in the address `InitializeConnection` was given.
+  A host of that application answers with its session: its
   description and its players' names (the data that goes with them is
   left empty), as many as go into 1,300 bytes, so the datagram isn't
   broken up.
@@ -373,6 +377,11 @@ or by a test's one thread.
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
+  - `directplay address`: a session found at the host the connection's
+    address gives, by its IP, in ANSI and Unicode, and by its name;
+    nothing asked where the name isn't found or there's none.
+- LEGO Chess played between two copies on one machine
+  ([network.md](../../engines/legochess/systems/network.md)).
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on
   to its menus ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
@@ -382,3 +391,5 @@ or by a test's one thread.
 
 - **`sith`**: Jedi Knight's multiplayer
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`legochess`**: LEGO Chess's network games
+  ([network.md](../../engines/legochess/systems/network.md)).

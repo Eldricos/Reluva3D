@@ -45,6 +45,12 @@ public:
          * local networks' broadcast addresses (their port kDirectPlayPort).
          */
         std::vector<net::Address> search;
+        /**
+         * Finds a host by name, for one in the address InitializeConnection
+         * is given, where EnumSessions then asks too; unset, only an IP is
+         * taken.
+         */
+        std::function<bool(const std::string &host, uint32_t &ip)> resolve;
     };
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.
@@ -76,6 +82,8 @@ public:
      * Win32Process::onSlice is), or from a process's one thread.
      */
     void update();
+    /** Whether the program has a session open, as its host or having joined, or is joining one. */
+    bool inSession() const;
 
     struct State;
 

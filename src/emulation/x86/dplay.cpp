@@ -17,6 +17,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
 #include <string>
@@ -655,11 +656,13 @@ public:
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     void update();
+    bool inSession() const { return _role != Role::kNone; }
 
 private:
     enum class Role { kNone, kHost, kJoining, kJoined };
     enum class MemberKind { kPlayer, kGroup };
-    bool _connection = false; // InitializeConnection called
+    bool _connection = false;          // InitializeConnection called
+    std::optional<net::Address> _host; // the one its address named
     std::unique_ptr<net::UdpSocket> _socket;
     // A host by migration's second socket, on DirectPlay's port, where
     // those still to join look for it; null if the port can't be had.
@@ -893,17 +896,33 @@ uint32_t Play::initializeConnection(Cpu &c) {
     if (!s->owner.network.open || !c.valid(address, 20))
         return kUnavailable;
     // Its chunks: a GUID naming each, its size, its data.
+    std::string host;
     for (uint32_t at = address, n = 0; n < 8 && c.valid(at, 20); ++n) {
+        const std::string kind = ComHost::guid(c, at);
         const uint32_t size = c.read32(at + 16);
-        if (ComHost::guid(c, at) == kAddressServiceProvider && size == 16) {
-            if (ComHost::guid(c, at + 20) != kTcpIp)
+        at += 20;
+        if (!c.valid(at, size))
+            break;
+        if (kind == kAddressServiceProvider && size == 16) {
+            if (ComHost::guid(c, at) != kTcpIp)
                 return kUnavailable;
             _connection = true;
-            return kSOk;
+        } else if (kind == kAddressInet || kind == kAddressInetW) {
+            const uint32_t step = kind == kAddressInetW ? 2 : 1;
+            host.clear();
+            for (uint32_t i = 0; i + step <= size && c.read8(at + i); i += step)
+                host += char(c.read8(at + i));
         }
-        at += 20 + size;
+        at += size;
     }
-    return kUnavailable;
+    if (!_connection)
+        return kUnavailable;
+    const DirectPlay::Network &network = s->owner.network;
+    net::Address asked{0, kDirectPlayPort};
+    if (net::parseAddress(host, kDirectPlayPort, asked) ||
+        (!host.empty() && network.resolve && network.resolve(host, asked.ip)))
+        _host = asked;
+    return kSOk;
 }
 
 bool Play::openSocket(uint16_t port) {
@@ -933,8 +952,11 @@ void Play::sendTo(const net::Address &to, const Writer &w) {
 void Play::sendEnumRequests() {
     Writer w(kEnumRequest);
     w.guid(_enumApplication);
-    for (const net::Address &a : s->owner.network.search)
+    const std::vector<net::Address> &search = s->owner.network.search;
+    for (const net::Address &a : search)
         sendTo(a, w);
+    if (_host && std::find(search.begin(), search.end(), *_host) == search.end())
+        sendTo(*_host, w);
     _enumSentMs = nowMs();
 }
 
@@ -3289,6 +3311,14 @@ void DirectPlay::update() {
     for (const std::weak_ptr<ComObject> &o : _s->objects)
         if (const auto play = std::dynamic_pointer_cast<Play>(o.lock()))
             play->update();
+}
+
+bool DirectPlay::inSession() const {
+    std::lock_guard<std::recursive_mutex> guard(_s->lock);
+    return std::any_of(_s->objects.begin(), _s->objects.end(), [](const std::weak_ptr<ComObject> &o) {
+        const auto play = std::dynamic_pointer_cast<Play>(o.lock());
+        return play && play->inSession();
+    });
 }
 
 } // namespace reluva::x86
