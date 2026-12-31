@@ -57,6 +57,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -6374,6 +6375,22 @@ static void testDirectPlayLobby() {
     CHECK(call(lobby, 3, {0, out, 0}) == 0x8877042eu);     // Connect
     CHECK(call(lobby, 10, {0, out, 0, 0}) == 0x8877041au); // RunApplication: DPERR_UNKNOWNAPPLICATION
     CHECK(call(lobby, 12, {0, 7, 0}) == 0x80070057u);      // SetConnectionSettings of no application
+
+    // The service providers: TCP/IP, or without a network none.
+    std::vector<std::string> providers;
+    const uint32_t provider = cpu.addNative("test!EnumProvider", [&](x86::Cpu &c) {
+        providers.push_back(x86::ComHost::guid(c, c.arg(0)) + " " + c.string(c.arg(1)) + " " +
+                            std::to_string(c.arg(4)));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 20u;
+    });
+    const uint32_t enumerate = side.process.provided("DPLAYX.dll", "#2"); // DirectPlayEnumerateA
+    CHECK(!cpu.call(enumerate, {provider, 7}, r) && r == 0);
+    CHECK(providers ==
+          std::vector<std::string>{"{36e95ee0-8577-11cf-960c-0080c7534e82} TCP/IP (Internet and local network) 7"});
+    const auto open = std::exchange(side.directPlay.network.open, nullptr);
+    CHECK(!cpu.call(enumerate, {provider, 7}, r) && r == 0 && providers.size() == 1);
+    side.directPlay.network.open = open;
 
     // An address of TCP/IP and a host.
     const uint32_t tcpIp = side.guid("{36e95ee0-8577-11cf-960c-0080c7534e82}");

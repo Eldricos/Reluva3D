@@ -35,6 +35,8 @@ const char *const kIidDirectPlay3 = "{133efe40-32dc-11d0-9cfb-00a0c90a43cb}";
 const char *const kIidDirectPlay3A = "{133efe41-32dc-11d0-9cfb-00a0c90a43cb}";
 // The TCP/IP service provider, and the address chunks naming it.
 const char *const kTcpIp = "{36e95ee0-8577-11cf-960c-0080c7534e82}";
+const char *const kTcpIpName = "TCP/IP (Internet and local network)";
+constexpr uint32_t kProviderVersion = 5; // DirectX 5's, as the interfaces are
 const char *const kAddressTotalSize = "{1318f560-912c-11d0-9daa-00a0c90a43cb}";
 const char *const kAddressServiceProvider = "{07d916c0-e0af-11cf-9c4e-00a0c905425e}";
 const char *const kAddressInet = "{c4a54da0-e0af-11cf-9c4e-00a0c905425e}";  // the host's name or IP, ANSI
@@ -873,7 +875,7 @@ uint32_t Play::enumConnections(Cpu &c, bool wide) {
     ComHost::writeGuid(c, guid, kTcpIp);
     writeConnection(c, address, kConnectionBytes);
     MemberInfo named;
-    named.shortName = "TCP/IP (Internet and local network)";
+    named.shortName = kTcpIpName;
     const uint32_t name = writeName(c, named, wide);
     uint32_t keepGoing = 0;
     const Error e =
@@ -3237,6 +3239,26 @@ DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(proce
     process.provideStdcall("DPLAYX.dll", "#4", 5, createLobby(false));
     process.provideStdcall("DPLAYX.dll", "DirectPlayLobbyCreateA", 5, createLobby(false));
     process.provideStdcall("DPLAYX.dll", "DirectPlayLobbyCreateW", 5, createLobby(true));
+    // DirectPlayEnumerateA(callback, context): the service providers, TCP/IP
+    // where there's a network. LEGO Chess imports it by ordinal 2.
+    const auto enumerate = [s, &process](Cpu &c) -> uint32_t {
+        if (!s->owner.network.open)
+            return kSOk;
+        const std::string text = kTcpIpName;
+        const auto size = uint32_t(text.size() + 1);
+        const uint32_t guid = process.memory().alloc(16);
+        const uint32_t name = process.memory().alloc(size);
+        ComHost::writeGuid(c, guid, kTcpIp);
+        c.writeString(name, text, size);
+        uint32_t keepGoing = 0;
+        // LPDPENUMDPCALLBACKA(guid*, name, major version, minor version, context)
+        const Error e = c.call(c.arg(0), {guid, name, kProviderVersion, 0, c.arg(1)}, keepGoing);
+        process.memory().free(name);
+        process.memory().free(guid);
+        return e ? kEFail : kSOk;
+    };
+    process.provideStdcall("DPLAYX.dll", "#2", 2, enumerate);
+    process.provideStdcall("DPLAYX.dll", "DirectPlayEnumerateA", 2, enumerate);
     auto earlier = process.createComObject;
     process.createComObject = [s, &process, earlier](const std::string &clsid, const std::string &iid, uint32_t out) {
         if (clsid != kClsidDirectPlay)

@@ -106,6 +106,10 @@ it doesn't talk to Microsoft's DirectPlay.
   `CreateAddress`, `CreateCompoundAddress`, `EnumAddress`, and
   `EnumAddressTypes` (TCP/IP's is `DPAID_INet`; the other service
   providers answer `DPERR_UNAVAILABLE`, as not installed).
+- **The service providers:** `DirectPlayEnumerateA` (ordinal 2, as LEGO
+  Chess imports it) lists TCP/IP where there's a network, else none. The
+  version it gives, 5.0, is a guess *(guessed)*: LEGO Chess doesn't read
+  it.
 - **Not yet:** a secure session (`DPSESSION_SECURESERVER`, `SecureOpen`'s
   security and credentials), which needs Windows' security packages, and
   a lobby's staging areas and the starting of applications through it,
