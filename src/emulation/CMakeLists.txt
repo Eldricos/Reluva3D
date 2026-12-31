@@ -69,6 +69,7 @@ add_library(reluva_emulation STATIC
     x86/win32_files.cpp
     x86/win32_gdi.cpp
     x86/win32_gdi_era.cpp
+    x86/win32_printing.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp

@@ -1057,6 +1057,7 @@ void Win32Process::addStandIns() {
     addUserStandIns();
     addRegistryStandIns();
     addGdiStandIns();
+    addPrintingStandIns();
     addMidiStandIns();
     addMmioStandIns();
 

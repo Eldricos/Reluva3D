@@ -204,6 +204,25 @@ void testUser() {
     CHECK(modes == 9);
 }
 
+// Printing with no printer there: none listed, no context but the display's, and no document.
+void testPrinting() {
+    Harness h;
+    const char *g = "GDI32.dll";
+    const uint32_t counts = h.process.memory().alloc(8);
+    h.cpu.write32(counts, 9);
+    h.cpu.write32(counts + 4, 9);
+    CHECK(h.call("WINSPOOL.DRV", "EnumPrintersA", {1, 0, 2, h.process.memory().alloc(64), 64, counts, counts + 4}) ==
+          1);
+    CHECK(h.cpu.read32(counts) == 0 && h.cpu.read32(counts + 4) == 0);
+    CHECK(h.call(g, "CreateDCA", {0, h.text("A Printer"), 0, 0}) == 0);
+    CHECK(h.call("KERNEL32.dll", "GetLastError", {}) == 1801); // ERROR_INVALID_PRINTER_NAME
+    const uint32_t display = h.call(g, "CreateDCA", {h.text("Display"), 0, 0, 0});
+    CHECK(display != 0);
+    CHECK(h.call(g, "StartDocA", {display, 0}) == 0xffffffffu); // SP_ERROR
+    for (const char *name : {"StartPage", "EndPage", "EndDoc"})
+        CHECK(h.call(g, name, {display}) == 0xffffffffu);
+}
+
 // Brushes, FillRect and PatBlt in a clipping rectangle and a window
 // origin, and GetObjectA.
 void testGdi() {
@@ -928,6 +947,7 @@ const test::Suite
            {
                {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
                {"user", [](const std::filesystem::path &) { testUser(); }},
+               {"printing", [](const std::filesystem::path &) { testPrinting(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
                {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},

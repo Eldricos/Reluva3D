@@ -974,6 +974,7 @@ private:
     void addUserStandIns();
     void addRegistryStandIns();
     void addGdiStandIns();
+    void addPrintingStandIns();
     void addMidiStandIns();
     void addMmioStandIns();
     void addDialogStandIns();

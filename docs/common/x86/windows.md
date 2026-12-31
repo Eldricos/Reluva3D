@@ -265,6 +265,10 @@ C++ library have pages of their own ([directx.md](directx.md),
     gives them, and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
+- **`win32_printing.cpp`: a PC with no printer.** `EnumPrintersA`
+  succeeds and lists none; `CreateDCA` gives the display's context, and
+  none for a printer (`ERROR_INVALID_PRINTER_NAME`); `StartDocA`,
+  `StartPage`, `EndPage` and `EndDoc` answer `SP_ERROR`.
 - **`win32_gdi_era.cpp`: GDI as games of Windows 3.1's time use it**, for
   an engine that calls `Win32Process::useEraGdi()` before its program
   runs. Without it, everything above holds. With it:
@@ -616,7 +620,8 @@ always at its end). Calling one names it as missing.
     notification sent at once, the thread's windows listed, properties,
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
-    origin, and `GetObjectA`.
+    origin, and `GetObjectA`;
+  - no printer listed, no context for one, and no document started.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
