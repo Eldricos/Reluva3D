@@ -1,0 +1,5 @@
+# The record of lithtech.engine (tests/engines/lithtech/engine.cpp).
+# Written by `reluva-tests lithtech.engine --update`; review its diff before committing.
+detect.games: 1
+detect.game: mj2, Mysterious Journey II (unknown release)
+run.result: error: Mysterious Journey II (unknown release) can't be played yet, only recognised

@@ -271,6 +271,7 @@ void testMetadata(const fs::path &) {
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
+                                                            {"lithtech", "mj2"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
@@ -356,6 +357,7 @@ const std::vector<KnownGame> &everyGame() {
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"ishell", "crystalkey", "The Crystal Key"},
+        {"lithtech", "mj2", "Mysterious Journey II"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
         {"testbed", "testbed", "", false}};
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Its menu can change its keys; how that fits the launcher's waits until it can be played.
+        {"lithtech", "mj2", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -469,6 +473,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
                                                             {"legoisland", "legoisland"},
+                                                            {"lithtech", "mj2"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
@@ -542,8 +547,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+    const std::set<std::string> several = {"age",        "awe", "idtech3",   "ishell", "lithtech",
+                                           "netimmerse", "nfs", "phoenixvr", "sith",   "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

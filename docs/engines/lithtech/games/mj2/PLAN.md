@@ -9,78 +9,32 @@ played in Reluva's window with no CD: the logos, the menus, the opening,
 all 27 worlds with their puzzles, films and conversations, saving and
 loading, the ending and the credits.
 
-### What the files show
+### Why it can be done
 
-From a first look at the three CDs' images and an installed folder. Each
-fact moves to its own page, with its source, in phase 1.
-
-- **The game runs on LithTech Jupiter,** Monolith's engine, whose logo it
-  shows. `Lithtech.exe` (1,892,352 bytes, linked 30 October 2003) is the
-  engine: client, server and renderer in one. `MJ2.exe` only starts it,
-  with the list of archives to read.
-- **The game itself is compiled code.** `CSHELL.DLL` (1.5 MB) is its
-  screens and controls, and `OBJECT.LTO` (3 MB) its worlds' objects, with
-  about 510 classes, 23 of them puzzles (`Puzzle_P01` to `Puzzle_P33`).
-  Both are in `Game.rez`. There is no script to interpret.
-- **Nothing is in the way of running it.** No program is packed or
-  encrypted, and no copy protection or check for the CD was seen. The only
-  MMX, SSE and 3DNow! code is chosen by CPUID, but for a few MMX
-  instructions.
-- **It uses public interfaces only:** Direct3D 8, DirectInput 8,
-  DirectSound 8, the C and C++ runtimes and Ogg Vorbis's own libraries. It
-  can play Bink movies, but none are there: its films are drawn by the
-  engine.
-- **The archives (`.rez`) are simple:** a text header, a tree of folders,
-  and files stored as they are. A prototype reads all six. They hold
-  1,873 textures (`.dtx`), 275 models and render styles (`.ltb`), 27
-  worlds (`.dat`, version 85), 425 voices with 348 lip-sync files, 17 Ogg
-  Vorbis tracks and 253 sounds (PCM, one of them IMA ADPCM).
-- **The CDs hold one cabinet set,** Microsoft's format with LZX
-  compression, each byte XORed with 0x8D: `Data.gip`, `Data.001` and
-  `Data.002`. Decoded, its files are the installed ones, but for 121 bytes
-  of `Game.rez` and 100 of `Worlds.rez`. Every one of those follows an
-  `E8` byte 10 bytes before the end of a 32 KB block, where LZX's rule for
-  x86 calls applies: the installed copy has the right ones. All three
-  images' sectors match their checksums.
-
-### What a trial showed
-
-A throwaway program, not kept, ran the shipped `Lithtech.exe` in Reluva's
-x86 emulator with the stand-ins there are and about 40 small ones added.
-
-- **It plays its logos, its menu and its opening,** and each of the 27
-  worlds starts and draws, with no crash in 45 seconds each. Reluva's
-  Direct3D 8 had not been used by a game before.
-- **The emulator is fast enough.** It ran 400 to 500 million instructions
-  a second on a 2.3 GHz Xeon. Most worlds took 0.5 to 10 million a frame
-  where they start: 40 frames a second or more, if drawing cost nothing
-  *(inferred)*. The heaviest, Galeas Wrecks, took 15 million: 26 to 33.
-- **Drawing on the processor isn't.** Ansala Village ran at 13 frames a
-  second at 1024 by 768 on four cores, with 76% of the time spent filling
-  triangles. Drawn on the GPU path, by Mesa's software Vulkan, a frame of
-  it was the same to the pixel over 98% of the picture, with 74 pixels
-  more than 8 levels of 255 apart. How fast a real GPU draws it hasn't
-  been measured.
-- **What was missing:** wide text, file searches and files by number in
-  the C runtime, Visual C++'s old streams (the game's own `msvcirt.dll`
-  ran in their place), glyphs from the game's own font
-  (`GetGlyphOutline`), and more room for native functions than the usual
-  4,096.
-- **What was wrong:** characters are drawn without the blending of bones
-  their vertices ask for, which the stand-in doesn't do; and the keyboard
-  doesn't reach the game in a world (it asks DirectInput for a data format
-  with no objects, and is refused). The mouse works in the menu. The sound
-  wasn't listened to, and no puzzle or change of world was tried.
+- **The game is LithTech Jupiter, hosted whole.** The engine is one
+  program, and the game's rules and puzzles are 4.5 MB of compiled code
+  beside it ([files.md](formats/files.md#the-programs)). Nothing there is
+  packed or protected, and it uses only public interfaces.
+- **A trial ran it.** In Reluva's x86 emulator, with about 40 small
+  stand-ins added, the shipped program played its logos, menu and opening,
+  and started each of its 27 worlds
+  ([hosting-trial.md](research/hosting-trial.md)).
+- **The emulator is fast enough; drawing on the processor isn't.** Most
+  worlds would run at 40 frames a second or more if drawing cost nothing,
+  and the heaviest at 26 to 33 *(inferred)*. With it, Ansala Village ran at
+  13.
+- **The CDs can be read without the installer**
+  ([cabinets.md](formats/cabinets.md)), and the archives are simple
+  ([rez.md](formats/rez.md)).
 
 ## Phases
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template (`cmake/NewEngine.cmake`,
-   engine `lithtech`, "LithTech"), in the family layout with this game as
-   `mj2`; the standard pages; the rows in the READMEs' tables; the facts
-   above on their own pages; the build recognised by its files.
-2. **Hosting:** `Lithtech.exe` run as shipped, by a command of
+1. **The engine's start** (done): the engine `lithtech` in the family
+   layout, with this game as `mj2`; its pages; the English release
+   recognised by its files, with its icon, details and readme.
+2. **Hosting** (next): `Lithtech.exe` run as shipped, by a command of
    `reluva-tool`, with the missing stand-ins written properly in
    `src/emulation/x86/`, tested and documented there. The keyboard and the
    bones' blending are mended here. Gate: a new game goes from the menu
@@ -96,8 +50,9 @@ Each phase ends with something that runs, is tested and is committed.
    folder. Gate: an hour's play by a person from a new game.
 5. **Import:** the installed folder, or the three CDs as discs, folders or
    images. The CDs need a reader of Microsoft cabinets with LZX and MSZIP,
-   shared in `src/common/` with a page in `docs/common/`, and the `E8` rule
-   above, whose exact limit is still to be found. Gate: the CDs alone give
+   shared in `src/common/` with a page in `docs/common/`, and the rule for
+   [calls near the end of a block](formats/cabinets.md#calls-near-the-end-of-a-block),
+   whose exact limit is still to be found. Gate: the CDs alone give
    the installed files, byte for byte. *Verify Game Files* follows.
 6. **Readers and the data viewer:** archives, textures, models, worlds,
    sounds, voices with their lip-sync, and text, with commands of
