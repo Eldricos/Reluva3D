@@ -90,7 +90,12 @@ found, by the names the program has.
 A farm that can't pay its taxes is warned, then has things auctioned until
 the debt is paid, and goes on. In three farms left to themselves at *Ultra*,
 to 2007 and beyond, that happened again and again, and no game came to an
-end.
+end. A bank loan is paid each quarter; the program has messages for a farm
+that can't, much the same: three months' warning, then an auction. The
+funds never go below 0 (16:0036).
+
+`CORN`, typed in the *Edit* window, gives the farm $10,000
+([controls.md](controls.md#words)).
 
 ## In Reluva
 
@@ -106,6 +111,7 @@ sound; `reluva-tool simfarm play` runs it from a script.
 
 ## Open questions
 
-- Whether a farm can be lost for good, and what's shown then.
-- Whether the area behind the inner windows is white in the original.
+- Whether a farm can be lost for good, and what's shown then. The printed
+  manual says a bankrupt farm loses the game; the program's messages have
+  none for that.
 - How fast *Ultra* ran on a computer of the time.

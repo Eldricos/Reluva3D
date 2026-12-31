@@ -54,7 +54,8 @@ there was sound; the pictures are left in `build/gamedata/simfarm/`.
 ### What the automated checks don't cover
 
 How it sounds; how fast it is; a farm of many years; how it compares with
-the original.
+the original, which was done with pictures of it, by scripts that aren't
+kept here ([how](REVERSE_ENGINEERING.md#methods)).
 
 ## A playthrough by hand
 
@@ -89,6 +90,19 @@ The menus are the program's own.
 - [ ] *Screen Size* at each size; full screen; the window resized.
 - [ ] A year played to its end, with its evaluation and balance sheet.
 
+### What needs a person
+
+Of the list above, what a script can't tell:
+
+- [ ] By ear: the title's music, a farm's, and an effect such as a
+      disaster's, with nothing broken up or cut short.
+- [ ] The pace: that *Normal* and *Fast* are fit to play at, and *Ultra*
+      isn't too fast to follow.
+- [ ] A controller, all the way from the launcher to a crop planted.
+- [ ] The airplane by hand, landed at the airport.
+- [ ] A year played with crops sold, to the vote and the evaluation.
+- [ ] The above on Windows and on macOS.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -96,3 +110,4 @@ The menus are the program's own.
 | December 2026 | 1.0c, English | Linux | With the game's own files, an install and its CD: recognised in the install and in the CD's `SIMFARM` folder; imported from the install, a copy of the CD and its image, by `reluva-tool import`, each copy the same as the install byte for byte; Verify Game Files on each, and naming all six files spoilt or removed on purpose. In the launcher: its name, icon and details, *Verify Game Files*, and *Start* saying it can't be played yet. Not checked: the *Import Game...* window itself, a real CD drive, Windows and macOS |
 | 2026-12-31 | 1.0c, English | Linux | By scripts, looking at the pictures: every step above; every item of its menus; the help opened by its menu, F1 and Alt+F1, but its topics not read; every tool, crop and spray; the five kinds of things to buy; a crop planted, sprayed, harvested and sold; a loan; a crop loaded with *Load Crop...*; *Design Your Own*; three farms at *Ultra* past 2007; 36 games of up to 60 seconds with random clicks and keys. Not checked: in Reluva's window, or by a person; the sound, by ear |
 | 2026-12-31 | 1.0c, English | Linux | In Reluva's window, with no window manager: added; its details, options, documents and play time; *Start* and *Continue Game*; Pause/Break and losing the focus, each holding the farm still for ten seconds and letting it go on; F1; its own *Exit*. By scripts, looking at the pictures: every step above. Not checked: the sound by ear, a controller, Windows and macOS |
+| 2026-12-31 | 1.0c, English | Linux | Against pictures of the original on Windows 3.1, by scripts: every window its help shows, and a new farm, a scenario's and the Map at 800x600, pixel by pixel ([what came of it](UNCONFIRMED.md#settled)). The airplane landed at the airport; the words `ALIEN`, `LLAMA`, `FUND` and `CORN`; T and V; two farms with a loan, one paying it off in five years and one borrowing again and again for ten. Not checked: a farm that can't pay the bank; anything by a person; the original moving, or its sound |

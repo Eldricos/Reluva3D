@@ -31,7 +31,10 @@ None. Two are the game's own, and are left as they are:
 ## Not yet as the original
 
 - **Text** is in Reluva's own fonts where the game asks for Windows' own
-  (its menus, titles and lists), so its widths differ a little.
+  (its menus, titles and lists), so its widths differ a little, and so do
+  the *H* and *T* on the Map.
+- **The *About* window's text** is in the system font, larger than the
+  MS Sans Serif it asks for.
 - **Music** is played by Reluva's synthesizer, not a sound card's.
 - **The CD's on-screen manual isn't imported:** Reluva can't show it.
 

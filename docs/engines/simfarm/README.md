@@ -8,7 +8,7 @@ Engine id `simfarm`, in `src/engines/simfarm/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | 1.0c, English | Plays: new farms and the eight scenarios. It hasn't been compared with the original |
+| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | 1.0c, English | Plays: new farms and the eight scenarios. Its windows match pictures of the original |
 
 Another release of the Windows program is taken for an *unknown release*,
 by its files' names. The DOS version is another program, which this doesn't
@@ -23,8 +23,9 @@ run.
 - Its help is read whole, by its menu, F1 and Alt+F1.
 - Its keys and buttons can be changed in Game Controls, for a controller's
   too.
-- It hasn't been compared with the original running, which is the next step
-  of [the plan](PLAN.md).
+- It's been compared with pictures of the original, not yet played by a
+  person from one year to the next
+  ([TESTING.md](TESTING.md#what-needs-a-person)).
 
 ## Using it
 

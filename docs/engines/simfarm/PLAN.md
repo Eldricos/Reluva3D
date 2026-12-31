@@ -54,8 +54,12 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
    and Alt+F1), the readme, the controls, the options, pausing, and the
    rest of
    [launcher-integration.md](../../launcher-integration.md#checklist).
-7. **Checked against the original** (next): played by
-   hand by [TESTING.md](TESTING.md), beside recordings of the original.
+7. **Checked against the original** (done, but for a person's play): every
+   window compared with pictures of the original, as no recording was
+   to hand, and the printed manual read for its rules
+   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#sources)). Left for a
+   person, by [TESTING.md](TESTING.md#what-needs-a-person): the sound, the
+   pace, a controller, Windows and macOS, and a whole year played.
 8. **Extras**, if wanted: the CD's on-screen manual (`SIMFARM.MVB`), and a
    data viewer for the tiles, crops and scenarios.
 

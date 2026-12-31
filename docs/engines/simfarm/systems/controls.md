@@ -41,13 +41,23 @@ it falls at once.
 | Left, Right | Turn, an eighth of a circle |
 | Page Up, Page Down | Climb, descend |
 | Home | Start or stop spraying |
-| End | Come down. It's wrecked anywhere but at the airport *(from the code)*; a safe landing hasn't been seen |
+| End | Come down. Over the airport, at any height (5:37ee), it's put back in its place, whole; anywhere else it's wrecked |
 
 ### Words
 
 The *Edit* window's routine also knows words typed letter by letter, then
-Enter: `ALIEN`, `LLAMA`, `FUND` and `CORN`. What each does wasn't looked
-into.
+Enter (5:3d12):
+
+| Word | What it does |
+|---|---|
+| `ALIEN` | Crop circles in one of the fields, with a message and `ALIEN.MID` (29:038b). Nothing, if the field it picks isn't of a fitting crop, or while there are some already |
+| `LLAMA` | A message: a llama's picture and a saying |
+| `FUND` | $10,000 to the town, and a message |
+| `CORN` | $10,000 to the farm, shown at the next week (3e00) |
+
+T shows the version and the time it was built in the message bar, and V
+the version and copyright. Neither is in Game Controls; they reach the
+program as they are.
 
 ## In Reluva
 
@@ -67,9 +77,3 @@ for each; what the player has bound reaches it as
   addresses above, and running it.
 - `simfarm.unit.controls`, and the `controls` and `airplane` steps of the
   [game-files test](../TESTING.md#the-game-files-test).
-
-## Open questions
-
-- T and V in the *Edit* window choose tools (numbers 0x2b and 0x46) that
-  aren't in the toolbox. Nothing was seen to change; they aren't in Game
-  Controls, and reach the program as they are.
