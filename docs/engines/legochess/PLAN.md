@@ -25,10 +25,10 @@ comes first, and the readers after it.
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the engine from the template as
+1. **The engine's start** (done): the engine from the template as
    `legochess`, an engine for one game; its five pages filled in from the
-   survey; its rows in the main README and the docs' list.
-2. **Detection and import:** `kVariants` for the English release, by
+   survey; its row in the main README.
+2. **Detection and import** (next): `kVariants` for the English release, by
    `Lego Chess.exe` and `western.res`; *Import Game...* from the CD, its
    image, or an install with the CD. The shared reader
    ([installshield-z.md](../../common/installshield-z.md)) unpacks the CD's

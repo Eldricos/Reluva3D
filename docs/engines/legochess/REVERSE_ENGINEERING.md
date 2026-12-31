@@ -1,0 +1,61 @@
+# LEGO Chess: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for what may and may not
+  be used.
+
+## Sources
+
+- **The game's files:** an image of the English CD, and an install made
+  from it. Their hashes are in
+  [the first survey](research/first-survey.md#the-copy-studied).
+- **The executables:** `Lego Chess.exe` and its three plug-ins: their
+  headers, imports and exports, and the code where the survey gives an
+  address.
+- **The program running** in Reluva's x86 emulator, not on Windows.
+- **Published write-ups:** Wikipedia, for the game's history, and the Rock
+  Raiders United forum, for the fault in its CD check, which was then found
+  in the code. The forum's script for the `.res` archives isn't used
+  ([PLAN.md](PLAN.md#decisions)).
+
+## Methods
+
+- **The `.res` archives** worked out from their bytes: the directory's
+  records followed from the first to the last on all three archives, until
+  every byte of the directory was read and the files' data met end to end,
+  with no gap and no overlap.
+- **The CD against the install:** every file the CD's two `.Z` archives give
+  compared with the one the installer wrote.
+- **The trial run:** a small program of our own put the unmodified
+  executable on the emulator, listed the calls it made and the files it
+  opened, clicked and typed at set times, and kept pictures of the screen.
+  Where the program stopped on a fault, the code there was read to see what
+  it had been given.
+- **The films** each decoded whole by Reluva's decoders, counting damaged
+  frames.
+
+## The tools
+
+`reluva-tool help legochess` lists the engine's commands
+(`src/engines/legochess/tools/`).
+
+| Command | What it does |
+|---|---|
+| `files` | Lists a game folder's files, with their sizes |
+
+`reluva-tool pe-info` lists what an executable imports and exports, and
+`reluva-tool media-needs` which calls of its Windows media libraries Reluva
+lacks.
+
+## Working files not included
+
+- The unpacked archives and disassembly: made from your own copy.
+- The trial's program and its pictures: the engine's own hosting takes
+  their place ([PLAN.md](PLAN.md#phases)).

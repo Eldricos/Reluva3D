@@ -1,0 +1,3 @@
+# The record of legochess.engine (tests/engines/legochess/engine.cpp).
+# Written by `reluva-tests legochess.engine --update`; review its diff before committing.
+detect.games: 0
