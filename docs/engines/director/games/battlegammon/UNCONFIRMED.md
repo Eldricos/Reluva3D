@@ -1,8 +1,8 @@
 # Battlegammon: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original. It
-does nothing of the game yet, so these are what its pages say and a
-recording of the original would settle.
+reads the game's files and plays nothing yet, so most of these are what
+its pages say and a recording of the original would settle.
 
 ## Read from the code, not seen running
 
@@ -24,9 +24,22 @@ None yet.
 - **What the library's commands do**
   ([rules.md](systems/rules.md#the-commands)).
 
+- **Which way round a 1-bit picture is:** a set bit is black
+  ([cast-members.md](../../formats/cast-members.md#bitmaps)). The mouse
+  cursor over the dice would show it.
+- **The stage's colour,** black
+  ([movies.md](../../formats/movies.md#drcf-the-movies-settings)). Any
+  frame that leaves part of the stage empty.
+- **Which palette the score's -102 is**
+  ([palettes.md](../../formats/palettes.md#where-they-are)). It matters
+  only on a screen of 256 colours.
+
 ## Guessed
 
-None yet.
+- **How 16-bit pictures get their full colour:** each five bits become
+  eight with the top three repeated below them
+  ([cast-members.md](../../formats/cast-members.md#in-reluva)). Exact
+  colours from a recording without loss, or the player's code.
 
 ## Settled
 

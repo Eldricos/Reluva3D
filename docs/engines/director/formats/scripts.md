@@ -1,6 +1,6 @@
 # Director: scripts (`Lctx`, `Lnam`, `Lscr`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** Battlegammon's 103 scripts, 191 handlers (Director 6) · **Confidence:** layout confirmed; the instructions' meanings published unless marked
+> **Status:** partial · **Code:** `src/engines/director/formats/script.cpp` · **Checked on:** Battlegammon's 103 scripts, 191 handlers (Director 6) · **Confidence:** layout confirmed; the instructions' meanings published unless marked
 
 ## Overview
 
@@ -96,7 +96,15 @@ Operands:
 
 ## In Reluva
 
-Not read yet.
+`src/engines/director/formats/script.cpp` (`ScriptList`) reads a file's
+scripts into handlers of instructions, each operand made into what it
+stands for: a name, a literal, the instruction a jump goes to. A script is
+refused if any of these isn't there, so what runs it needn't look. An
+instruction that isn't known is kept, to be reported when a script comes
+to it. Nothing runs them yet.
+
+`reluva-tool director scripts <file> [handler]` lists them, in words of
+our own for each instruction.
 
 ## Sources and checks
 
@@ -111,7 +119,8 @@ Not read yet.
   end, which is a return in each. Every jump lands on an instruction, and
   every name, literal, parameter and local is there. Each handler then
   reads as sense; what its instructions do hasn't been checked against
-  the player.
+  the player. `director.unit.script` reads scripts made in code, whole,
+  cut at each byte and damaged.
 
 ## Open questions
 

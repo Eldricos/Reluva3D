@@ -99,6 +99,7 @@ Not started.
 
 - How long the logos stay, and what they wait for.
 - What `gameQuit` was for.
+- What a sprite off the stage in frame 36 was for: its script isn't there.
 - Where a game won with the home zone on the left goes on. The scripts
   make the label to come back to from the board's, and get
   `startrGothic`, which isn't one.

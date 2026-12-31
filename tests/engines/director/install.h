@@ -7,82 +7,20 @@
 #pragma once
 
 #include "common/bytes.h"
+#include "engines/director/formats/score.h"
+#include "tests/engines/director/movie_writer.h"
 #include "tests/support/iso_writer.h"
 #include "tests/support/setup_factory_writer.h"
+#include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace reluva::director::test {
-
-using Bytes = std::vector<uint8_t>;
-
-inline void put32(Bytes &out, uint32_t v) {
-    out.resize(out.size() + 4);
-    writeLE32(out.data() + out.size() - 4, v);
-}
-
-/** A name as a Director file made on Windows has it: backwards. */
-inline void putName(Bytes &out, const std::string &name) {
-    out.insert(out.end(), name.rbegin(), name.rend());
-}
-
-/**
- * A movie ("MV93") or a cast ("MC95") with `chunks`, a name and its bytes
- * each, after the two of the map; the last record of the map is an unused one.
- */
-inline Bytes makeMovieFile(const std::string &kind, const std::vector<std::pair<std::string, Bytes>> &chunks) {
-    constexpr uint32_t kMap = 44; // after the file's header and `imap`
-    const uint32_t records = uint32_t(chunks.size()) + 4;
-    const uint32_t mapSize = 24 + 20 * records;
-    Bytes body;
-    Bytes map;
-    const auto record = [&map](const std::string &name, uint32_t size, uint32_t at) {
-        putName(map, name);
-        for (const uint32_t v : {size, at, 0U, 0U})
-            put32(map, v);
-    };
-    for (const auto &[name, data] : chunks) {
-        record(name, uint32_t(data.size()), kMap + 8 + mapSize + uint32_t(body.size()));
-        putName(body, name);
-        put32(body, uint32_t(data.size()));
-        body.insert(body.end(), data.begin(), data.end());
-        body.resize((body.size() + 1) & ~size_t{1});
-    }
-    const uint32_t whole = kMap + 8 + mapSize + uint32_t(body.size()) - 8;
-    const Bytes theirs = std::move(map);
-    map.clear();
-    record("RIFX", whole, 0);
-    record("imap", 24, 12);
-    record("mmap", mapSize, kMap);
-    map.insert(map.end(), theirs.begin(), theirs.end());
-    record("free", 0, 0);
-
-    Bytes out;
-    putName(out, "RIFX");
-    put32(out, whole);
-    putName(out, kind);
-    putName(out, "imap");
-    put32(out, 24);
-    for (const uint32_t v : {1U, kMap, 0x4c7U, 0U, 0U, 0U})
-        put32(out, v);
-    putName(out, "mmap");
-    put32(out, mapSize);
-    out.resize(out.size() + 24);
-    uint8_t *header = out.data() + kMap + 8;
-    writeLE16(header, 24);
-    writeLE16(header + 2, 20);
-    writeLE32(header + 4, records);
-    writeLE32(header + 8, records);
-    out.insert(out.end(), map.begin(), map.end());
-    out.insert(out.end(), body.begin(), body.end());
-    return out;
-}
 
 /** An AVI of one uncompressed frame, 2 by 2. */
 inline Bytes makeFilm() {
@@ -156,14 +94,56 @@ inline const Bytes kManualBytes = {'%', 'P', 'D', 'F'};
 /** How many files of cdFiles() the game reads as it plays. */
 constexpr size_t kGameFiles = 34;
 
+/** A cast of one bitmap, 4 by 2 in 8 bits, and a film loop of it, two frames long. */
+inline Chunks makeSmallCast() {
+    const Bytes bits = {3, 6, 6, 255, 255, 253, 9}; // packed: four as they are, and four of the same
+    const Bytes loop = makeScore({{{spriteAt(1), makeSprite(-1, 1, 8, 8, 4, 2)}}, {{spriteAt(1) + 14, words({20})}}});
+    return makeCast({{1, 1, "piece", bitmapDetails(4, 2, 8, 4), {{"BITD", bits}}},
+                     {2, 2, "moves", words({7, 6, 9, 22, 0, 14, 0}), {{"SCVW", loop}}}});
+}
+
+/**
+ * The game's movie, small: its own cast of a picture in 32 bits, a field, a
+ * sound, a film and a script; the casts it links; and three frames, the second
+ * labelled, with a sprite that has a behaviour.
+ */
+inline Bytes makeMainMovie() {
+    const Bytes picture = {253, 0, 3, 250, 0, 0, 90, 3, 0, 250, 0, 60, 3, 0, 0, 250, 30}; // a row of four pixels
+    const std::vector<std::string> names = {"mouseUp", "me", "goLabel", "go"};
+    // on mouseUp me: go goLabel
+    const Bytes script = makeScript({{0, {1}, {}, {0x4a, 2, 0x42, 1, 0x57, 3, 0x01}}}, {}, {2});
+    const std::vector<MadeMember> members = {
+        {1, 1, "board", bitmapDetails(4, 1, 32, 16), {{"BITD", picture}}},
+        {2, 3, "Message", {}, {{"STXT", makeText("Your move")}}},
+        {3, 6, "click", {}, {{"sndH", soundHeader(11025, 8, 1, 4)}, {"sndS", {0, 128, 255, 128}}}},
+        {4, 10, "gothic", {}, {}, 0, "gothic.avi"},
+        {6, 11, "button", words({1}), {}, 2}};
+    const Bytes score = makeScore(
+        {{{spriteAt(1), makeSprite(1, 1, 32, 24, 64, 48)}, {24, joined({longs({0}), words({15, 0})})}},
+         {{spriteAt(2), makeSprite(10, 1, 20, 20, 8, 8, kInkMatte, 0, 2)},
+          {spriteAt(3), makeSprite(1, 2, 2, 40, 30, 6)}},
+         {{spriteAt(2), makeSprite(1, 99, 30, 30, 5, 5)}}},
+        {2},
+        {longs({2, 2, 0, 0, 7}), joined({words({1, 6}), longs({4})}), reluva::test::toBytes("[#goLabel: \"Start\"]")});
+    const Chunks before = makeCast(members);
+    Chunks more = makeScripts(kFirstMade + uint32_t(before.size()), names, {script});
+    more.emplace_back("VWSC", score);
+    more.emplace_back("VWLB", makeLabels({{2, "Start"}}));
+    more.emplace_back("MCsL", makeCastList({"backGammonAPI", "All AVI", "dCAC", "dFUT", "dGOL", "dMAR", "dSKU",
+                                            "Victory", "Dice", "dCRY"}));
+    return makeMovieFile("MV93", makeCast(members, more));
+}
+
 /** The CD's files: those the game reads, its help and icon, and others an import leaves behind. */
 inline std::vector<reluva::test::IsoEntry> cdFiles() {
     std::vector<reluva::test::IsoEntry> files;
-    for (const char *movie : {"Battlegammon", "Start", "Purge", "End"})
-        files.push_back({std::string(movie) + ".dxr", makeMovieFile("MV93", {{"VWSC", {1, 2, 3}}})});
+    files.push_back({"Battlegammon.dxr", makeMainMovie()});
+    for (const char *movie : {"Start", "Purge", "End"})
+        files.push_back(
+            {std::string(movie) + ".dxr", makeMovieFile("MV93", makeCast({}, {{"VWSC", makeScore({{}})}}))});
     for (const char *cast :
          {"backGammonAPI", "All AVI", "dCAC", "dCRY", "dFUT", "dGOL", "dMAR", "dSKU", "Dice", "Victory"})
-        files.push_back({std::string(cast) + ".cxt", makeMovieFile("MC95", {{"CASt", {4}}, {"BITD", {5, 6}}})});
+        files.push_back({std::string(cast) + ".cxt", makeMovieFile("MC95", makeSmallCast())});
     for (const char *film : {"mainmovie", "gothic", "gotback", "canyon", "canback", "Sci_fi", "sciback"})
         files.push_back({std::string("AVI/") + film + ".avi", makeFilm()});
     for (const char *view : {"2d", "2dr", "3d", "3dr"})

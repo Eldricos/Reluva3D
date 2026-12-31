@@ -8,12 +8,25 @@ reluva_add_engine(director
     SOURCES
         detection.cpp
         director.cpp
-        formats/movie_file.cpp)
+        formats/bitmap.cpp
+        formats/cast.cpp
+        formats/chunk_reader.cpp
+        formats/field.cpp
+        formats/movie.cpp
+        formats/movie_file.cpp
+        formats/palette.cpp
+        formats/score.cpp
+        formats/script.cpp
+        formats/sound.cpp)
 
 # Its reluva-tool commands (reluva-tool help director lists them).
 reluva_add_engine_tools(director
     SOURCES
-        tools/files.cpp)
+        tools/check.cpp
+        tools/files.cpp
+        tools/members.cpp
+        tools/scores.cpp
+        tools/scripts.cpp)
 
 # Its tests (tests/engines/director/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -23,15 +36,19 @@ reluva_add_engine_tests(director
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/members.cpp
         ${tests}/unit/movie_file.cpp
+        ${tests}/unit/score.cpp
+        ${tests}/unit/script.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.movie_file engine)
+        unit.detection unit.import unit.members unit.movie_file unit.score unit.script engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(director
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/director/gamedata.cmake):
+# RELUVA_BATTLEGAMMON=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
+# (Engine tests).
+reluva_add_gamedata_test(director
+    GAME battlegammon
+    ENV RELUVA_BATTLEGAMMON
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files)

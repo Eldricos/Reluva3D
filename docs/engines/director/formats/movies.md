@@ -1,6 +1,6 @@
 # Director: movies and casts (`.dxr`, `.cxt`)
 
-> **Status:** partial · **Code:** `src/engines/director/formats/movie_file.cpp` · **Checked on:** Battlegammon's 4 movies and 11 casts (Director 6) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/director/formats/movie_file.cpp`, `src/engines/director/formats/movie.cpp` · **Checked on:** Battlegammon's 4 movies and 11 casts (Director 6) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -79,6 +79,9 @@ record:
 | 4 | 4 | the chunk it belongs to |
 | 8 | 4 | the first one's name |
 
+What belongs to the movie and to no member, as the score, has 1024 for its
+owner, which is no chunk.
+
 ### `DRCF`: the movie's settings
 
 | Offset | Size | Field |
@@ -88,8 +91,11 @@ record:
 | 4 | 8 | the stage: top, left, bottom, right |
 | 12 | 2 | the first member's number |
 | 14 | 2 | the last member's number |
+| 26 | 2 | the stage's colour, by its number in the palette *(inferred)*: 255, black |
+| 28 | 2 | the bits a pixel of the screen it was made on *(inferred)*: 16 or 24 |
+| 36 | 2 | the version again |
 
-What follows isn't worked out, but for the version again at offset 36.
+What the rest is isn't worked out.
 
 ### `CAS*`: the cast's members
 
@@ -98,11 +104,29 @@ where there is no member. Numbers have gaps.
 
 ### `MCsL`: the casts a movie links
 
-In a movie with more than one cast. A table of strings and numbers: for
-each cast its name, the path its author had it at, and its first and last
-members' numbers. A cast's place in the list, from 1, is its number in
-the score and in scripts. The first is the movie's own, "Internal", with
-no path.
+In a movie with more than one cast.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | where the list of pieces starts: 12 |
+| 4 | 4 | how many casts |
+| 8 | 2 | how many pieces for each: 4 |
+| 12 | | the pieces |
+
+The pieces are kept as a member's are: how many, where each starts, then
+the pieces themselves
+([cast-members.md](cast-members.md#the-common-part)). The first is empty.
+Then each cast has four:
+
+1. its name, after a length byte;
+2. the path its author had it at, the same;
+3. 2 bytes, not worked out;
+4. its first and last members' numbers, 2 bytes each, then 4 not worked
+   out.
+
+A cast's place in the list, from 1, is its number in the score and in
+scripts. The first is the movie's own, "Internal", with no path. The
+others' files are beside the movie, under the names in the paths.
 
 ### Others
 
@@ -118,10 +142,15 @@ no path.
 
 ## In Reluva
 
-`src/engines/director/formats/movie_file.cpp` (`MovieFile`) reads the map,
-of files made on Windows alone. It checks that each chunk is where the map
-says, under the same name and size, and that the file isn't cut short;
-Verify Game Files uses it. What the chunks hold isn't read yet.
+- `src/engines/director/formats/movie_file.cpp` (`MovieFile`) reads the
+  map and `KEY*`, of files made on Windows alone. It checks that each
+  chunk is where the map says, under the same name and size, and that the
+  file isn't cut short; Verify Game Files uses it.
+- `src/engines/director/formats/movie.cpp` (`Movie`) reads a movie with
+  its score and labels, and opens the casts it links: by the file name in
+  the path, with the ending `.cxt` or `.cst`. A cast that isn't there or
+  can't be read is an error that names it.
+- `reluva-tool director chunks <file>` lists a file's chunks.
 
 ## Sources and checks
 
@@ -134,8 +163,10 @@ Verify Game Files uses it. What the chunks hold isn't read yet.
   (Director 8.5). Only their text was read, not the programs beside it.
 - **How it was checked:** every chunk of the 15 files found by the map,
   its own name and size the same as there, and every member by `CAS*`:
-  3,751 members. `director.unit.movie_file` reads files made in code,
-  whole, cut at each byte and damaged.
+  3,751 members. The 10 casts of `Battlegammon.dxr` and the one of
+  `Purge.dxr` are found by `MCsL`. `director.unit.movie_file` and
+  `director.unit.score` read files made in code, whole, cut at each byte
+  and damaged.
 
 ## Open questions
 

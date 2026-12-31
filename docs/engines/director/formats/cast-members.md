@@ -1,6 +1,6 @@
 # Director: cast members (`CASt` and their media)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** Battlegammon's 3,751 members (Director 6) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/director/formats/cast.cpp`, and a file for each kind · **Checked on:** Battlegammon's 3,751 members (Director 6) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -61,15 +61,23 @@ The sprite's place on the stage is where the registration point goes.
 `BITD` holds the rows from the top down. If it is as long as the rows
 together it is plain; if shorter, packed with PackBits. A byte `n` below
 128 is followed by `n + 1` bytes as they are; from 129 up, by one byte to
-be repeated `257 - n` times.
+be repeated `257 - n` times. 128 itself is never used.
 
-- **8-bit:** a palette index for each pixel.
-- **16-bit:** each row is all its pixels' high bytes, then all their low
-  ones. A pixel is five bits each of red, green and blue.
-- **32-bit:** each row is four planes: one not used *(published)*, then
-  red, green, blue.
+- **8-bit:** a palette index for each pixel. White is 0 and black 255
+  ([palettes.md](palettes.md)).
+- **16-bit:** two bytes a pixel, the top bit 0, then five bits each of
+  red, green and blue.
+- **32-bit:** four bytes a pixel: 0, red, green, blue. The first isn't
+  how solid the pixel is: it is 0 throughout.
 - **1-bit:** the first pixel in a byte's top bit; a set bit is black
-  *(inferred)*.
+  *(inferred)*. The three there are make a mouse cursor, two dice, and its
+  mask, which is set where the cursor covers what is under it.
+
+**In a packed picture of 16 or 32 bits the pixels' bytes are taken
+apart:** a row has the first byte of each of its pixels, then the second
+of each, and so on. In a plain one each pixel's bytes are together. 31 of
+the 16-bit pictures and two of the 32-bit ones are plain, none of more
+than 272 pixels.
 
 A member can be a bitmap of no size, with no `BITD`: eight are.
 
@@ -95,17 +103,69 @@ sounds its size is what `sndH` gives.
 ### Fields
 
 `STXT` has three 4-byte numbers: its header's size (12), the text's
-length and the styles' length. The text follows, then its fonts, sizes
-and colours by where they begin.
+length and the styles' length. The text follows, then its styles: a
+2-byte count, and for each the 20 bytes that the Macintosh's text editor
+keeps for one ("scrap" styles, *(published)* in Inside Macintosh):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | the first character it is for |
+| 4 | 2 | the line's height |
+| 6 | 2 | its ascent |
+| 8 | 2 | the font, by its number in `Fmap` |
+| 10 | 1 | 1 bold, 2 italic, 4 underlined, together |
+| 12 | 2 | the size |
+| 14 | 2 each | red, green, blue |
+
+### `Fmap`: the fonts' names
+
+One for the whole file.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | the size of the list, to where the names start less 8 |
+| 4 | 4 | the size of the names |
+| 16 | 4 | how many fonts |
+| 36 | 8 each | where its name is among the names (4), the system it is of (2) *(inferred)*, its number (2) |
+
+A name is a 4-byte length and its text.
 
 ### Film loops
 
 `SCVW` is a score in the same form as a movie's
-([score.md](score.md)).
+([score.md](score.md)). The member's own part begins with the space its
+pictures take: top, left, bottom, right, 2 bytes each, by their places on
+the stage.
+
+Its sprites name their cast as -1, the one the loop is in. In 26 of the
+101 it is 0 or 1 instead, and by those numbers the members in the loop's
+own cast aren't what is meant. The pictures of the sizes given are in
+`Victory.cxt`, or for some in `dFUT.cxt`. Only two of these loops, 2 and
+12 of `dCRY.cxt`, are in the main movie's score.
+
+### Scripts
+
+The member's own part is 2 bytes: 1 for a script of the score's, a
+behaviour, and 3 for a movie script. The script itself is found by the
+number in the common part ([scripts.md](scripts.md)).
 
 ## In Reluva
 
-Not read yet.
+In `src/engines/director/formats/`:
+
+| File | What it reads |
+|---|---|
+| `cast.cpp` | the members of a file (`Cast`), and what belongs to each |
+| `bitmap.cpp` | `BITD`. 1 and 8 bits stay numbers of a palette's colours, 16 and 32 become full colour. Five bits become eight with the top three repeated below them *(guessed)* |
+| `sound.cpp` | `sndH` and `sndS`, to 16 bits |
+| `field.cpp` | `STXT` and `Fmap` |
+| `score.cpp` | film loops |
+
+A damaged member is an error, never half read. A form that no file read
+so far has, as a picture of 4 bits, is an error that says so.
+
+`reluva-tool director members <file>` lists the members, and `extract`
+writes one as a PNG, WAV or text file.
 
 ## Sources and checks
 
@@ -114,13 +174,17 @@ Not read yet.
   `CASt`, bitmaps and `BITD` the same way. The sounds' header was worked
   out from the 27 alone.
 - **How it was checked:** all 3,569 `BITD` chunks unpack to just the size
-  their rows need, the last byte read. The three boards, the menu and the
-  setup screen drawn from them look right. The samples' form is the one
-  of each pair in which neighbouring samples lie closer, in every sound.
+  their rows need, the last byte read. That says nothing of the order of
+  the bytes, so every picture was also drawn on one sheet and looked at.
+  In the plain ones of 16 bits the top bit of each pixel's first byte is
+  0, as it is only if the bytes are together. The samples' form is the
+  one of each pair in which neighbouring samples lie closer, in every
+  sound. `director.unit.members` reads members made in code, whole and
+  damaged.
 
 ## Open questions
 
-- Director's own palettes: 3,573 bitmaps say -101 and one -100, and a
-  score's first frame -102. Which is Windows' system palette isn't
-  settled.
-- A field's styles, and most of the kinds' own parts not described above.
+- What the original shows for the 26 film loops whose members aren't in
+  their own cast.
+- A digital video's and a transition's own parts, the rest of a bitmap's
+  and a film loop's, and a field's.

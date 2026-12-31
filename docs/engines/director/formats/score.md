@@ -1,6 +1,6 @@
 # Director: the score (`VWSC`, `VWLB`, `SCVW`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** Battlegammon's 4 movies and 101 film loops (Director 6) · **Confidence:** layout confirmed; meanings inferred unless marked
+> **Status:** partial · **Code:** `src/engines/director/formats/score.cpp` · **Checked on:** Battlegammon's 4 movies and 101 film loops (Director 6) · **Confidence:** layout confirmed; meanings inferred unless marked
 
 ## Overview
 
@@ -32,7 +32,7 @@ The table is as long as the count at 16 says, not the one at 12. In
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | where the frames end |
+| 0 | 4 | where the frames end; up to 2 bytes can follow |
 | 4 | 4 | where they start: 20 |
 | 8 | 4 | 0 in every score read: not the number of frames |
 | 12 | 2 | 11 |
@@ -60,7 +60,7 @@ channels follow.
 | 1 | 1 | the ink, in the low six bits |
 | 2 | 1 | the foreground colour |
 | 3 | 1 | the background colour |
-| 4 | 2 | the member's cast, from 1 ([movies.md](movies.md#mcsl-the-casts-a-movie-links)) |
+| 4 | 2 | the member's cast, from 1 ([movies.md](movies.md#mcsl-the-casts-a-movie-links)); -1 in a film loop: its own |
 | 6 | 2 | the member |
 | 8 | 4 | the item with its span and behaviours; 0 for none |
 | 12 | 2 | y, where the registration point goes |
@@ -89,27 +89,40 @@ wherever the ink is Blend.
 
 | Record | What | Seen in it |
 |---|---|---|
-| 1 | the frame's script | a cast and a member, and the item at offset 8 |
+| 1 | the frame's script | a cast and a member |
 | 2 | the tempo | below |
 | 3 | the transition | a member that is a transition |
 | 4 | a sound channel | nothing |
 | 5 | a sound channel | a member that is a sound |
-| 6 | the palette | a cast and a member, as a bitmap's |
+| 6 | the palette | a cast and a member, as a bitmap's but one lower ([palettes.md](palettes.md#where-they-are)) |
+
+A cast and a member are the record's first 4 bytes. Each record also has
+the number of an item, as a sprite's has: at offset 4, but at 0 for the
+tempo and 16 for the palette.
 
 The tempo's record has a number at offset 4: 5, 9, 15 or 30, frames a
-second. It is -1, with 1 after it, in the frames that hold a film, to
-wait for the film's end. It is -1 or -2, with 255 or 254 after it, in two
-frames of the opening, which wait for something else.
+second. It is -1, with a byte of 1 after it, in the frames that hold a
+film, to wait for the film's end. It is -1 or -2, with 255 or 254 after
+it, in two frames of the opening, which wait for something else.
 
 ### What is attached
 
 Item 1 is a count, then that many 4-byte numbers: the items with a
-sprite's span, one for each stretch of frames it is in. A span begins
-with its first frame, its last frame, 0, 0, then its channel, counted
-with the special ones from 0 *(published)*. After it come its behaviours
-and their settings. Settings are a Lingo property list as text, by the
-names the script gives them:
+sprite's span, one for each stretch of frames it is in. Some of them no
+frame uses.
+
+| Item | What |
+|---|---|
+| the span's | 4 bytes each: its first frame, its last frame, 0, 0, its channel, counted with the special ones from 0; then more, not worked out |
+| the next | its behaviours, 8 bytes each: the script's cast (2) and member (2), and the item with its settings (4), 0 for none. Empty for none |
+
+Settings are a Lingo property list as text, with one to four zeros after
+it, by the names the script gives them:
 `[#goLabel: "Option", #goMovie: "Battlegammon", ...]`.
+
+All 953 spans that a frame uses begin and end with the frames that use
+them, in the channel given *(confirmed)*. A sprite has one behaviour or
+none, but for a few with two.
 
 ### Labels
 
@@ -120,7 +133,13 @@ don't.
 
 ## In Reluva
 
-Not read yet.
+`src/engines/director/formats/score.cpp` (`Score`) reads a movie's score
+or a film loop's into its frames, each whole, and the spans with their
+behaviours; `readLabels` its labels. A score whose records aren't of 24
+bytes, as in other versions of Director, is refused by name.
+
+`reluva-tool director score <file>` lists the frames, or what is in the
+channels of one.
 
 ## Sources and checks
 
@@ -132,7 +151,10 @@ Not read yet.
 - **How it was checked:** every frame of the 105 scores read to its end:
   154 in the main movie, 11 to 70 in a film loop. The menu, a board on
   each island, the setup screen and the dice were drawn from the score
-  and look right.
+  and look right. Every member the movies' scores name is there and of the
+  kind its place asks for, but one: a script on a sprite of frame 36 of
+  `Battlegammon.dxr` that is off the stage. `director.unit.score` reads
+  scores made in code, whole, cut at each byte and damaged.
 
 ## Open questions
 
@@ -140,4 +162,4 @@ Not read yet.
 - What the two waits of the opening wait for.
 - How Matte and Background Transparent treat a picture's edges and its
   own white, and how a blend is rounded.
-- A behaviour's own record in the attached items.
+- The rest of a span, 24 bytes or more.

@@ -19,9 +19,10 @@ Battlegammon's is version 6.
 ## Where it stands
 
 It recognises Battlegammon, imports it and checks its files, and doesn't
-play it yet. Of Director's files it reads the map of their chunks; the
-rest is worked out far enough for readers to be written
-([formats/](formats/)). What comes next is in
+play it yet. It reads all that the game's movies and casts hold: pictures,
+sounds, fields, film loops, the score and the scripts
+([formats/](formats/)), for `reluva-tool` to show.
+What comes next, the stage, is in
 [Battlegammon's plan](games/battlegammon/PLAN.md).
 
 ## Using it
@@ -34,7 +35,7 @@ Each game's page says how to add it:
 | Page | What's in it |
 |---|---|
 | This page | The engine and its games |
-| [formats/](formats/) | Director's own files: [movies and casts](formats/movies.md), [cast members](formats/cast-members.md), [the score](formats/score.md), [scripts](formats/scripts.md) |
+| [formats/](formats/) | Director's own files: [movies and casts](formats/movies.md), [cast members](formats/cast-members.md), [palettes](formats/palettes.md), [the score](formats/score.md), [scripts](formats/scripts.md) |
 | [games/](games/) | A folder per game, for what was worked out from it: [Battlegammon](games/battlegammon/README.md) |
 
 Director's files are described here, as they are Macromedia's and not one
@@ -48,7 +49,7 @@ share it.
 |---|---|
 | `director.cpp` | The `MetaEngine` (what the launcher says of each game, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising the games, importing them, checking their files |
-| `formats/` | Readers of Director's files: `movie_file.cpp`, a movie's or a cast's chunks |
+| `formats/` | Readers of Director's files: `movie_file.cpp`, a file's chunks; `cast.cpp`, its members; `bitmap.cpp`, `palette.cpp`, `sound.cpp`, `field.cpp`, what they hold; `score.cpp`; `script.cpp`; `movie.cpp`, a movie with the casts it links |
 | `metadata/` | Each game's details in the launcher |
 | `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |
 
