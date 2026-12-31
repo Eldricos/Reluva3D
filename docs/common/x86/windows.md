@@ -412,6 +412,10 @@ block; only the one holding the turn runs, and the processor's context
   instructions (`slice`), so that a thread polling a variable lets the
   others run.
 
+A thread has the priority the program asks for (`SetThreadPriority`),
+unless the host's `threadPriority` gives another, for a program that breaks
+when one of its threads is interrupted by another.
+
 `useHostThreads` puts their stand-ins in place: threads, events, mutexes
 (a named one is found again by `CreateMutexA` and `OpenMutexA`; no other
 program runs, so a name the program hasn't made isn't there), semaphores,

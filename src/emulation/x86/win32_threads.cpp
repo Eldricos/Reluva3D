@@ -490,7 +490,7 @@ void Win32Process::addThreadStandIns() {
     stdcall(k, "SetThreadPriority", 2, [this, thread](Cpu &c) {
         auto t = thread(c.arg(0));
         if (t)
-            t->priority = int32_t(c.arg(1));
+            t->priority = threadPriority ? threadPriority(*t, int32_t(c.arg(1))) : int32_t(c.arg(1));
         preempt();
         return t ? 1u : 0u;
     });

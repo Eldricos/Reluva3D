@@ -580,6 +580,10 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
+    // The priority a thread gets when the program asks for one
+    // (SetThreadPriority), for a host whose game needs a thread not to be
+    // interrupted by another. Unset, the one asked for.
+    std::function<int(const Thread &thread, int asked)> threadPriority;
     /**
      * Nonzero: the date (Unix time) the process starts at, for runs that
      * must be the same each time and on every system. Every file is dated

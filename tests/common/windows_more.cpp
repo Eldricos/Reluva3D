@@ -923,6 +923,41 @@ void testWinG(int depth) {
     CHECK(h.call(g, "DeleteObject", {bitmap}) == 1 && h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == 0);
 }
 
+// Which of two threads runs first once the second can: the one asked to be
+// idle comes last, unless the host gives it more than it asked for.
+void testThreadPriority() {
+    for (const bool raised : {false, true}) {
+        Harness h;
+        x86::Win32Process &process = h.process;
+        process.useHostThreads();
+        std::string order;
+        if (raised)
+            process.threadPriority = [](const x86::Win32Process::Thread &, int asked) {
+                return asked == -15 ? 1 : asked;
+            };
+        process.provideStdcall("TEST.dll", "Idle", 1, [&](x86::Cpu &) {
+            order += "idle ";
+            return 0u;
+        });
+        process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+            const char *k = "KERNEL32.dll";
+            const uint32_t suspended = 4;
+            const uint32_t thread =
+                h.call(k, "CreateThread", {0, 0, process.provided("TEST.dll", "Idle"), 0, suspended, 0});
+            CHECK(h.call(k, "SetThreadPriority", {thread, uint32_t(-15)}) == 1);
+            CHECK(h.call(k, "ResumeThread", {thread}) == 1);
+            order += "main ";
+            CHECK(h.call(k, "WaitForSingleObject", {thread, 5000}) == 0);
+            return 0u;
+        });
+        x86::Win32Process::Module exe;
+        exe.entry = process.provided("TEST.dll", "Main");
+        uint32_t exitCode = 1;
+        CHECK(!process.run(exe, exitCode) && exitCode == 0);
+        CHECK(order == (raised ? "idle main " : "main idle "));
+    }
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
@@ -937,6 +972,7 @@ const test::Suite
                {"wing, 32-bit display", [](const std::filesystem::path &) { testWinG(32); }},
                {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "sounds"); }},
                {"play sound waits", [](const std::filesystem::path &tmp) { testPlaySoundWaits(tmp / "waits"); }},
+               {"thread priority", [](const std::filesystem::path &) { testThreadPriority(); }},
                {"mci with threads", [](const std::filesystem::path &tmp) { testMciThreads(tmp / "mci-threads"); }},
            });
 
