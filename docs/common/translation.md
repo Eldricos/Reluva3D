@@ -14,8 +14,9 @@ emulated games' own programs draw) on 2026-12-26; the fourth (T21 to
 T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
 games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
-2026-12-29, and the eighth (T45 to T51, the new engines) accepted on
-2026-12-30. The ninth (the owner's files) planned: T52 to T58.
+2026-12-29, the eighth (T45 to T51, the new engines) accepted on
+2026-12-30, and the ninth (T52 to T58, the owner's files) on
+2026-12-31.
 
 ## What it is
 
@@ -4229,8 +4230,9 @@ so the template now gives a reason.
 ### The ninth phase: the owner's files
 
 Planned 2026-12-30, after the eighth phase was accepted, as the owner
-chose: what was waiting for files, and what T51 left for the owner,
-now that the owner's folder holds every supported game's files, the
+chose; T52 to T58 done and accepted 2026-12-31. What was waiting for
+files, and what T51 left for the owner, now that the owner's folder
+holds every supported game's files, the
 Jedi Knight and Mysteries of the Sith CDs as images with their music,
 and the saves LEGO Island's tests use. Each game's records change
 only where the run says what the game does, and the cause of each
@@ -4720,6 +4722,7 @@ edge in both games, as no line is measured against where it's drawn.
 | 2026-12-29 | Holomatch's fields draw a pack's letters past 0x7F, and the Sith games' name check takes the letters T38 found refused | The owner's choice, where the original programs very likely draw nothing and refuse them: the picture repeated in t for those fields (T39), and the check patched by Reluva, keeping what a folder's name can't hold and the trailing space (T40) |
 | 2026-12-30 | The eighth phase (T45 to T51) accepted | Scooby-Doo, The Mystery of the Mummy, SimAnt and The Crystal Key take mods and show a pack's text, each seen on screen with a made-up pack in each script; T51 reran every game's steps and recorded what each mismatch came from |
 | 2026-12-30 | The ninth phase: the owner's files (T52 to T58) | The owner's choice, with every supported game's files in one folder: the steps that waited for files, what T51 left for the owner, and Birth of the Federation and New Worlds |
+| 2026-12-31 | The ninth phase (T52 to T58) accepted | The steps that waited for the owner's files run against them, And Then There Were None's route found again, and Birth of the Federation and New Worlds take mods and show a pack's text, each seen on screen with a made-up pack in each script; T58 reran every game's steps and recorded what each mismatch came from |
 
 ## Sources and checks
 
