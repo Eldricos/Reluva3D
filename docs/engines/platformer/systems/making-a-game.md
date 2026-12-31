@@ -198,6 +198,10 @@ between spaces ("level1.lvl level2.lvl"), its Levels Done, a count of
 any levels finished, or its Goal Items. And a level can have a second,
 hidden Exit Door, with its own Marks Done, say `secret-way`: a gate
 whose Also Needs is `secret-way` opens only for a player who found it.
+Set its Hidden to Yes and it isn't there at all till something shows
+it: give it a Name, then make that a switch's Target, or a Collection's
+(Mechanisms) and give five drops that Collection, so that taking all
+five shows the way ([objects.md](objects.md#secrets-made-of-parts)).
 An exit's Leads To sends the player straight to another level or map,
 and its Arrive At, the Name (`id`) given to an entrance or teleporter on
 the map, puts them there when they come back
@@ -342,6 +346,21 @@ F5 tries it at once; Save writes the type into game.ini as an
 `[enemy <name>]` section ([game-ini.md](../formats/game-ini.md#enemy-types)).
 Its looks' Frame 0, Frame 1 and Stunned buttons draw its own frames in
 the Pixels panel, begun from those it looks like.
+
+Parts' last page, Boss, makes a fight of one. A boss that walks, fires
+a fan of darts, rests, and charges harder once half beaten:
+
+- Fighting: Shots to Stun 10, Health Bar On; Looks: Width 32, Height
+  32, Drawn Size 2;
+- Shooting: Fires Player;
+- Boss: Pattern `walk 90, shoot 5, rest 30, charge 60`, Phase 2 At 5,
+  Phase 2 As a second type, made the same way, that charges more and
+  rests less (Pattern `charge 40, shoot 7, rest 10`).
+
+Placed with a Target, the door to the way on, it opens it once beaten.
+Its Weak Spot rows make only a part of it hurt, and Attached puts other
+types on it to shoot off first
+([game-ini.md](../formats/game-ini.md#bosses)).
 
 ### 8. Tiles of its own
 

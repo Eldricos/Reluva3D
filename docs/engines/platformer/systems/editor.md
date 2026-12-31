@@ -142,6 +142,10 @@ Teleporter, in a level or a map, has its Target picked as any link is,
 by clicking the teleporter it goes to, and in a level its Worked By, Up
 or Touch; chosen, a line joins it to its target, as a switch's to what it works.
 A Gate's Ability row chooses the ability it needs, or None.
+An item's Collection is picked as a target is, by clicking the
+Collection (in the Mechanisms) that counts it; an Exit Door with Hidden
+set is drawn dimmed, with a "?" on it, as play hides it till it's shown
+([objects.md](objects.md#secrets-made-of-parts)).
 
 On a map, a Wanderer shows the beast that sends the player back,
 or with its Plays Level set, the knight who plays it; its Moving and
@@ -614,10 +618,18 @@ away. Its Parts row chooses which of its rows are shown:
 - Shooting: the ticks between darts and, once it shoots, its range, aim
   and dart speed;
 - Looks: its Label in the editor, its Sprite and the engine's enemy it's
-  drawn as without frames of its own (Looks), its body's size, and
+  drawn as without frames of its own (Looks), its body's size, how many
+  times its frames' size it's drawn (Drawn Size), and
   Frame 0, Frame 1 and Stunned, which open its frames in the Pixels
   panel ([below](#the-pixels-panel)), begun from its look's where the
-  game hasn't them.
+  game hasn't them;
+- Boss: its Pattern, Summons Up To once it summons, its phases (Phase 2
+  At and As, Phase 3 At and As) once it can be stunned, its weak spot
+  (Weak Spot W, then H, X and Y once it has one), what it carries
+  (Attached) and, once it carries, Guarded
+  ([game-ini.md](../formats/game-ini.md#bosses)). Pattern, Attached and
+  the phases' types are typed in the box, a click opening it with what's
+  there; the right button clears one, and an empty one shows None.
 
 Moves changed keeps what was set and changes what was the old move's
 default to the new one's, so a walker made a flyer is the flyer. A
@@ -874,7 +886,9 @@ the next step.
   screen, pixel for pixel; `platformer.unit.enemies` makes, changes,
   undoes, saves and deletes an enemy type on the Enemies page, by the
   calls and the mouse, places one from the Objects list, and draws its
-  frame; `platformer.unit.formats` (comments kept) writes a level, a
+  frame; `platformer.unit.bosses` sets a boss's parts by the calls,
+  undoes and saves them, and types a Pattern on the Boss page and clears
+  it, by the mouse; `platformer.unit.formats` (comments kept) writes a level, a
   game.ini, a tiles.ini and a sprites.ini with comments back the same,
   and changed (keys and rows added and taken out, objects moved, swapped
   and given a new id, a section taken out, lines alike by id or key

@@ -173,7 +173,7 @@ struct Reader {
     static bool read(const std::string &text, int64_t &out) { return parseInt(text, out, 0, int64_t(1) << 50); }
     static bool read(const std::string &text, ActorType &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(ActorType::kDarkness)))
+        if (!parseInt(text, n, 0, int(ActorType::kCounter)))
             return false;
         out = ActorType(n);
         return true;
@@ -439,9 +439,13 @@ bool World::loadState(const std::vector<std::string> &lines) {
                 return false;
             if (a.type == ActorType::kEnemy && a.kind != was.kind)
                 return false;
-        } else if (a.object != -1 || !madeInPlay(a.type) || a.areaW != 0 || a.areaH != 0 || !a.saved.empty() ||
+        } else if (a.object != -1 || !(madeInPlay(a.type) || a.type == ActorType::kEnemy) || a.areaW != 0 ||
+                   a.areaH != 0 || !a.saved.empty() ||
                    (a.type == ActorType::kPiece &&
-                    (a.kind < 0 || a.kind > 3 || a.value < 0 || a.value >= _tiles->count()))) {
+                    (a.kind < 0 || a.kind > 3 || a.value < 0 || a.value >= _tiles->count())) ||
+                   (a.type == ActorType::kEnemy &&
+                    (a.kind < 0 || size_t(a.kind) >= _project->enemies.size() || a.state == kAttached))) {
+            // Made in play: shots and the like, and a game's enemy a pattern summoned.
             return false;
         }
         if (a.saved.size() > size_t(kPlanes) * size_t(a.areaW) * size_t(a.areaH))

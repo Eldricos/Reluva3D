@@ -43,7 +43,7 @@ picture refuses the file.
 | `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned, for all but the guard and the shooter |
 | `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1`, `item.ability.swim`, `item.ability.pogo`, `item.ability.shoot` | Items (the last three the power-ups) |
-| `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done`, `wanderer0`-`1` (a wanderer that sends the player back), `wanderer.level0`-`1` (one that plays a level), `blocker`, `light` and `darkness` (the editor's marks for a light and a darkness, which play doesn't draw) | Everything else |
+| `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done`, `wanderer0`-`1` (a wanderer that sends the player back), `wanderer.level0`-`1` (one that plays a level), `blocker`, `light`, `darkness` and `counter` (the editor's marks for a light, a darkness and a collection, which play doesn't draw) | Everything else |
 
 `<colour>` is `red`, `blue`, `green` or `yellow`. An empty holder is
 `holder.empty.<colour>`, the gem's outline in the engine's own; a game

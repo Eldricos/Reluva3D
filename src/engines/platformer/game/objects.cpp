@@ -40,6 +40,10 @@ PropSpec onProp(const char *fallback) {
 PropSpec ticksProp() {
     return {"ticks", "Ticks Back", PropKind::kNumber, "0", {}, 0, 6000};
 }
+// An item's set: the Collection it counts towards.
+PropSpec setProp() {
+    return {"set", "Collection", PropKind::kLink, ""};
+}
 PropSpec stompProp() {
     return {"stomp", "Pogo Stuns", PropKind::kChoice, "off", {"off", "on"}};
 }
@@ -89,10 +93,13 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          2,
          "exit",
-         "Up at it leaves the level, finished; it can lead somewhere of its own, and mark a name done for gates",
+         "Up at it leaves the level, finished; it can lead somewhere of its own, mark a name done for gates, and be "
+         "hidden till a switch shows it",
          {{"to", "Leads To", PropKind::kLevel, "", {}, 0, 0, true},
           {"arrive", "Arrive At", PropKind::kText, ""},
-          {"mark", "Marks Done", PropKind::kText, ""}}},
+          {"mark", "Marks Done", PropKind::kText, ""},
+          idProp(),
+          {"hidden", "Hidden", PropKind::kChoice, "no", {"no", "yes"}}}},
         {"sign",
          "Message Sign",
          "Player",
@@ -113,7 +120,9 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "item.100",
          "Worth its points when collected",
-         {{"value", "Points", PropKind::kChoice, "100", {"100", "200", "500", "1000", "2000", "5000"}}, skillProp()}},
+         {{"value", "Points", PropKind::kChoice, "100", {"100", "200", "500", "1000", "2000", "5000"}},
+          skillProp(),
+          setProp()}},
         {"drop",
          "Drop",
          "Items",
@@ -123,8 +132,17 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "item.drop0",
          "Enough of them make an extra life (game.ini's drops_for_life)",
-         {skillProp()}},
-        {"life", "Extra Life", "Items", Where::kLevel, false, 1, 1, "item.life", "One more life", {skillProp()}},
+         {skillProp(), setProp()}},
+        {"life",
+         "Extra Life",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.life",
+         "One more life",
+         {skillProp(), setProp()}},
         {"ammo",
          "Ammo",
          "Items",
@@ -134,7 +152,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "item.ammo",
          "Shots for the blaster",
-         {{"amount", "Shots", PropKind::kNumber, "5", {}, 1, 99}, skillProp()}},
+         {{"amount", "Shots", PropKind::kNumber, "5", {}, 1, 99}, skillProp(), setProp()}},
         {"key",
          "Key Gem",
          "Items",
@@ -144,7 +162,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "item.key.red",
          "Opens a door of its colour, or fills a holder",
-         {colorProp("red")}},
+         {colorProp("red"), setProp()}},
         {"goal",
          "Goal Item",
          "Items",
@@ -154,7 +172,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "item.goal0",
          "Collect game.ini's goal_count of them to win; each is taken once",
-         {}},
+         {setProp()}},
         {"ability",
          "Power-Up",
          "Items",
@@ -166,7 +184,8 @@ std::vector<ObjectSpec> makeSpecs() {
          "Taken, the player can swim, use the pogo stick or shoot from then on, if game.ini's Abilities don't start "
          "with it",
          {{"ability", "Gives", PropKind::kChoice, "swim", {"swim", "pogo", "shoot"}},
-          {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true}}},
+          {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true},
+          setProp()}},
 
         {"walker", "Walker", "Enemies", Where::kLevel, false, 1, 1, "walker0",
          "Walks to and fro, turning at walls and edges; a shot stuns it", stunnedProps(true, "1", "100")},
@@ -297,6 +316,20 @@ std::vector<ObjectSpec> makeSpecs() {
          "",
          "Its tiles drawn in front that do nothing else go once the player comes in, and it counts as found",
          {}},
+        {"counter",
+         "Collection",
+         "Mechanisms",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "counter",
+         "Unseen in play: once every item whose Collection it is has been taken, it works its target, once",
+         {idProp(),
+          {"target", "Target", PropKind::kLink, ""},
+          {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true},
+          {"count", "Shows Count", PropKind::kChoice, "off", {"off", "on"}},
+          {"secret", "A Secret", PropKind::kChoice, "off", {"off", "on"}}}},
         {"holder",
          "Gem Holder",
          "Mechanisms",
@@ -448,12 +481,14 @@ std::string switchProblem(const LevelObject &object, const ObjectSpec &spec, con
     const ObjectSpec *target = findObjectSpec(targetType);
     const std::string label = target ? target->label : targetType;
     if (targetType != "bridge" && targetType != "door" && targetType != "platform" && targetType != "zapper" &&
-        targetType != "light" && targetType != "darkness")
+        targetType != "light" && targetType != "darkness" && targetType != "exit")
         return std::string("The ") + spec.label + at + "'s target is a " + label + ", which it can't switch";
     const bool back = object.type == "plate" || (object.type == "switch" && objectNumber(object, "ticks") > 0);
     if (back && targetType == "door")
         return std::string("The ") + spec.label + at +
                " opens its Door for good: a door can't shut again, but a Bridge's tiles can come back";
+    if (back && targetType == "exit")
+        return std::string("The ") + spec.label + at + " shows its Exit Door for good: once shown, it stays";
     return {};
 }
 
@@ -621,7 +656,8 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
     std::map<std::string, std::string> typeOf; // by id, the first of a name
     std::set<std::pair<int, int>> goals;
     std::set<std::string> keys;   // the colours of the level's key gems
-    std::set<std::string> worked; // the ids a switch, plate, holder or enemy works
+    std::set<std::string> worked; // the ids a switch, plate, holder, collection or enemy works
+    std::set<std::string> sets;   // the ids items name as their Collection
     int starts = 0;
     for (size_t i = 0; i < level.objects.size(); ++i) {
         const LevelObject &object = level.objects[i];
@@ -634,8 +670,11 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 int(i));
         if (object.type == "key")
             keys.insert(objectProp(object, "color"));
-        if (object.type == "switch" || object.type == "plate" || object.type == "holder" || stunnable(object.type))
+        if (object.type == "switch" || object.type == "plate" || object.type == "holder" || object.type == "counter" ||
+            stunnable(object.type))
             worked.insert(object.prop("target"));
+        if (const std::string set = object.prop("set"); !set.empty())
+            sets.insert(set);
         const std::string id = object.prop("id");
         if (!id.empty() && !ids.insert(id).second)
             add("Two objects are named " + id, int(i));
@@ -687,13 +726,20 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             }
             if (prop.kind == PropKind::kLink && !value.empty() && !ids.count(value))
                 add(the + "'s target " + value + " isn't there", index);
-            // An enemy need work nothing, and a teleporter's way may be one way.
-            if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport" && !stunnable(object.type))
+            // An enemy need work nothing, an item be in no set, and a teleporter's way may be one way; a collection's
+            // message or its being a secret can be all it's for.
+            if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport" && !stunnable(object.type) &&
+                prop.key != std::string_view("set") && object.type != "counter")
                 add(the + " has no target", index);
             const auto target = typeOf.find(value);
-            if (prop.kind == PropKind::kLink && object.type != "teleport" && !value.empty() && target != typeOf.end())
+            const bool linked = prop.kind == PropKind::kLink && !value.empty() && target != typeOf.end();
+            if (linked && prop.key == std::string_view("set")) {
+                if (target->second != "counter")
+                    add(the + "'s Collection " + value + " isn't a Collection, so taking it counts for nothing", index);
+            } else if (linked && object.type != "teleport") {
                 if (std::string problem = switchProblem(object, *spec, at, target->second); !problem.empty())
                     add(std::move(problem), index);
+            }
             if (prop.kind == PropKind::kLevel && (value.empty() ? !prop.optional : !levelExists(value)))
                 add(the + "'s level " + (value.empty() ? "isn't set" : value + " isn't in the game"), index);
         }
@@ -735,6 +781,16 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 index);
         if (object.type == "holder" && !keys.count(color))
             add(the + " takes a " + color + " key gem, but the level has none", index);
+        // A collection none of whose items is there is done as the level starts, so it might as well not be.
+        if (object.type == "counter" && !sets.count(object.prop("id")))
+            add(the + " has no items: none has it as its Collection, so it's done as the level starts", index);
+        if (object.type == "counter" && object.prop("target").empty() && objectProp(object, "text").empty() &&
+            objectProp(object, "secret") != "on")
+            add(the + " has no target, no message and isn't a secret, so it does nothing once its items are taken",
+                index);
+        if (object.type == "exit" && objectProp(object, "hidden") == "yes" &&
+            (object.prop("id").empty() || !worked.count(object.prop("id"))))
+            add(the + " is hidden, and no switch, plate, holder, collection or enemy shows it", index);
         if (object.type == "door" || object.type == "bridge" || object.type == "gate") {
             int w = 0;
             int h = 0;
@@ -780,6 +836,8 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
     for (const EnemyType &type : project.enemies)
         for (std::string &problem : enemyTypeProblems(type))
             problems.push_back({{}, "game.ini: " + problem});
+    for (std::string &problem : enemyTypesProblems(project))
+        problems.push_back({{}, "game.ini: " + problem});
 
     // What exits mark done, and the goal items and levels a gate can count.
     std::set<std::string> marks;

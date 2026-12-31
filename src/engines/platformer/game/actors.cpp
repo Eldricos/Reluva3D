@@ -68,6 +68,7 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.halfWidth = halfWidth * kUnit;
         a.height = height * kUnit;
         a.y = top + kTileUnits - 2 * kUnit;
+        a.target = o.prop("set");
         ++_items;
     };
     const auto enemy = [&](ActorType type, int halfWidth, int height) {
@@ -137,15 +138,17 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.stomp = t.shots > 0 && (stomp.empty() ? t.stomp : stomp == "on");
         a.boss = t.shots > 0 && (boss.empty() ? t.boss : boss == "on");
         a.points = t.shots > 0 ? std::max(0, objectNumber(o, "points", t.points)) : 0;
-        if (t.move == EnemyMove::kHop || t.move == EnemyMove::kWalk)
-            a.timer = t.hopEvery;
-        if (t.move == EnemyMove::kDrop) {
+        // Placed with few enough shots, it starts in a later phase, moving as that phase's type from the first tick.
+        const EnemyType &as = enemyPhase(*_project, t, a.health);
+        if (as.move == EnemyMove::kHop || as.move == EnemyMove::kWalk)
+            a.timer = as.hopEvery;
+        if (as.move == EnemyMove::kDrop) {
             a.y = top + a.height;
             a.homeY = a.y;
             a.state = kHanging;
         }
-        if (t.shoot > 0)
-            a.value = std::max(1, t.shoot * skillTuning(*_project, _skill).dartInterval / 100);
+        if (as.shoot > 0)
+            a.value = std::max(1, as.shoot * skillTuning(*_project, _skill).dartInterval / 100);
     } else if (type == "shooter") {
         a.type = ActorType::kShooter;
         Direction d;
@@ -216,7 +219,7 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.type = type == "exit" ? ActorType::kExit : ActorType::kCheckpoint;
         a.height = 2 * kTileUnits;
         a.y = top + a.height;
-        a.on = false;
+        a.on = type == "exit" && objectProp(o, "hidden") == "yes";
     } else if (type == "sign") {
         a.type = ActorType::kSign;
         a.text = objectProp(o, "text");
@@ -265,10 +268,73 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "darkness") {
         a.type = ActorType::kDarkness;
         a.on = objectProp(o, "on") != "off";
+    } else if (type == "counter") {
+        // Its items are counted once they're all placed: World's constructor.
+        a.type = ActorType::kCounter;
+        a.text = objectProp(o, "text");
+        a.kind = (objectProp(o, "count") == "on" ? 1 : 0) + (objectProp(o, "secret") == "on" ? 2 : 0);
     } else {
         return; // the start, and types the engine doesn't know (checkLevel names them)
     }
+    const bool carries = a.type == ActorType::kEnemy;
     _actors.push_back(std::move(a));
+    if (carries)
+        attach(_project->enemies[size_t(_actors.back().kind)]);
+}
+
+Actor World::makeEnemy(int kind, int x, int y, int dir) const {
+    const EnemyType &t = _project->enemies[size_t(kind)];
+    Actor a;
+    a.type = ActorType::kEnemy;
+    a.kind = kind;
+    a.x = x;
+    a.y = y;
+    a.dir = dir;
+    a.homeX = x;
+    a.homeY = y;
+    a.halfWidth = t.width * kUnit / 2;
+    a.height = t.height * kUnit;
+    a.health = std::max(1, std::max(1, t.shots) + skillTuning(*_project, _skill).extraShots);
+    a.maxHealth = a.health;
+    a.points = t.shots > 0 ? t.points : 0;
+    a.stomp = t.shots > 0 && t.stomp;
+    a.boss = t.shots > 0 && t.boss;
+    if (t.move == EnemyMove::kHop || t.move == EnemyMove::kWalk)
+        a.timer = t.hopEvery;
+    if (t.shoot > 0)
+        a.value = std::max(1, t.shoot * skillTuning(*_project, _skill).dartInterval / 100);
+    return a;
+}
+
+void World::attach(const EnemyType &type) {
+    if (type.attached.empty())
+        return;
+    // Placed straight after it, at the level's start, and never moved from there: so it's found by how far back.
+    const int at = int(_actors.size()) - 1;
+    // Taken now, as the pieces added after it move the list.
+    const int x = _actors.back().x;
+    const int y = _actors.back().y;
+    const int dir = _actors.back().dir;
+    const int object = _actors.back().object;
+    const int left = x - _actors.back().halfWidth;
+    const int top = y - _actors.back().height;
+    for (const Attachment &piece : parseAttached(type.attached)) {
+        const int kind = enemyTypeIndex(*_project, piece.type);
+        if (kind < 0)
+            continue;
+        const EnemyType &t = _project->enemies[size_t(kind)];
+        // Its middle at the place as the boss faces right, its feet half its height below.
+        const int across = left + piece.x * kUnit - x;
+        const int feet = top + piece.y * kUnit + t.height * kUnit / 2 - y;
+        Actor a = makeEnemy(kind, x + dir * across, y + feet, dir);
+        a.object = object;
+        a.state = kAttached;
+        a.homeX = across;
+        a.homeY = feet;
+        a.dx = int(_actors.size()) - at;
+        a.boss = false;
+        _actors.push_back(std::move(a));
+    }
 }
 
 Actor *World::findById(const std::string &id) {
@@ -291,6 +357,13 @@ void World::work(const std::string &target) {
     case ActorType::kDoor:
         if (a->on)
             openArea(*a);
+        break;
+    case ActorType::kExit:
+        // Shown for good, as a door opened stays open.
+        if (a->on) {
+            a->on = false;
+            sound(Sfx::kSecret);
+        }
         break;
     case ActorType::kPlatform:
     case ActorType::kZapper:
@@ -734,8 +807,13 @@ const EnemyType *World::gameEnemy(const Actor &a) const {
                                                                                        : nullptr;
 }
 
-void World::tickGameEnemy(Actor &a, const EnemyType &t) {
-    const Player &p = target(a);
+void World::tickGameEnemy(Actor &a, const EnemyType &own) {
+    if (a.state == kAttached) {
+        tickCarried(a, own);
+        return;
+    }
+    // Its phase's type moves it and shoots; its own is still what's hurt.
+    const EnemyType &t = enemyPhase(*_project, own, a.health);
     const bool falls =
         t.move == EnemyMove::kHop ||
         (t.gravity && (t.move == EnemyMove::kWalk || t.move == EnemyMove::kCharge || t.move == EnemyMove::kFixed));
@@ -746,6 +824,19 @@ void World::tickGameEnemy(Actor &a, const EnemyType &t) {
             fall(a);
         return;
     }
+    if (const auto &steps = _patterns[size_t(&t - _project->enemies.data())]; !steps.empty()) {
+        tickPattern(a, t, steps);
+        return;
+    }
+    // The player it goes for as the tick began, moving and shooting alike.
+    const Player &p = target(a);
+    moveAsType(a, t, p);
+    if (falls)
+        fall(a);
+    shootAsType(a, t, p);
+}
+
+void World::moveAsType(Actor &a, const EnemyType &t, const Player &p) {
     const auto near = [&](int tiles) { return tiles == 0 || std::abs(p.x - a.x) <= tiles * kTileUnits; };
     const int speed = t.speed > 0 ? enemySpeed(t.speed) : 0;
     switch (t.move) {
@@ -774,12 +865,13 @@ void World::tickGameEnemy(Actor &a, const EnemyType &t) {
     case EnemyMove::kFixed:
         break;
     }
-    if (falls)
-        fall(a);
+}
+
+void World::shootAsType(Actor &a, const EnemyType &t, const Player &p) {
     if (t.shoot <= 0 || --a.value > 0)
         return;
     a.value = std::max(1, t.shoot * skillTuning(*_project, _skill).dartInterval / 100);
-    if (!near(t.shootRange))
+    if (t.shootRange != 0 && std::abs(p.x - a.x) > t.shootRange * kTileUnits)
         return;
     int dx = 0;
     int dy = 0;
@@ -801,6 +893,204 @@ void World::tickGameEnemy(Actor &a, const EnemyType &t) {
         break;
     }
     fireDart(a, dx, dy, t.dartSpeed);
+}
+
+void World::tickPattern(Actor &a, const EnemyType &t, const std::vector<PatternStep> &steps) {
+    const bool falls =
+        t.move == EnemyMove::kHop ||
+        (t.gravity && (t.move == EnemyMove::kWalk || t.move == EnemyMove::kCharge || t.move == EnemyMove::kFixed));
+    // A step out of range is from a pattern since changed: begin again.
+    if (a.dx < 0 || size_t(a.dx) >= steps.size()) {
+        a.dx = 0;
+        a.dy = 0;
+    }
+    const PatternStep &step = steps[size_t(a.dx)];
+    const Player &p = target(a);
+    if (a.dy <= 0) {
+        a.dy = step.action == PatternAction::kShoot || step.action == PatternAction::kSummon ? 1 : step.amount;
+        beginStep(a, t, step);
+    }
+    // A dropper on its way down or back up, or hanging, drops as ever whatever the step, till it has landed.
+    const bool hangs = a.state == kHanging || a.state == kDropping || a.state == kRising;
+    if (step.action == PatternAction::kWalk || hangs) {
+        moveAsType(a, t, p);
+        if (falls)
+            fall(a);
+        if (step.action == PatternAction::kWalk)
+            shootAsType(a, t, p);
+    } else {
+        // At a wall or an edge a charge stops, and waits out the step.
+        if (step.action == PatternAction::kCharge && a.state == kCharging &&
+            walk(a, enemySpeed(t.chargeSpeed), t.edges))
+            a.state = kMoving;
+        if (step.action == PatternAction::kHop && !a.ground)
+            walk(a, t.speed > 0 ? enemySpeed(t.speed) : 0, false);
+        if (falls || t.move == EnemyMove::kDrop)
+            fall(a);
+    }
+    if (--a.dy > 0)
+        return;
+    // A dropper's charge ends where it lands: from there it climbs back, as from a drop.
+    if (a.state == kCharging || (t.move == EnemyMove::kDrop && a.state == kMoving))
+        a.state = t.move == EnemyMove::kDrop ? kLanded : kMoving;
+    a.dx = int((size_t(a.dx) + 1) % steps.size());
+}
+
+void World::beginStep(Actor &a, const EnemyType &t, const PatternStep &step) {
+    const Player &p = target(a);
+    // Hanging from its ceiling, or on the way down or up, a dropper does only what its own move does.
+    const bool hangs = a.state == kHanging || a.state == kDropping || a.state == kRising;
+    switch (step.action) {
+    case PatternAction::kCharge:
+        if (hangs)
+            break;
+        a.dir = p.x < a.x ? -1 : 1;
+        a.state = kCharging;
+        break;
+    case PatternAction::kHop:
+        if (hangs || !a.ground || t.hop <= 0)
+            break;
+        a.dir = p.x < a.x ? -1 : 1;
+        a.vy = -enemyUp(a, t.hop + (t.hopRandom > 0 ? int(below(uint32_t(t.hopRandom))) : 0));
+        a.ground = false;
+        break;
+    case PatternAction::kShoot:
+        fireSpread(a, t, step.amount);
+        break;
+    case PatternAction::kSummon:
+        summon(a, step.summon);
+        break;
+    default:
+        break;
+    }
+}
+
+void World::fireSpread(Actor &a, const EnemyType &t, int darts) {
+    const Player &p = target(a);
+    int dx = 0;
+    int dy = 0;
+    switch (t.aim) {
+    case EnemyAim::kAhead:
+        dx = a.dir;
+        break;
+    case EnemyAim::kPlayer:
+        dx = p.x < a.x ? -1 : 1;
+        if (t.move == EnemyMove::kFixed)
+            a.dir = dx;
+        break;
+    case EnemyAim::kUp:
+        dy = -1;
+        break;
+    case EnemyAim::kDown:
+        dy = 1;
+        break;
+    }
+    // Fanned evenly across its way, the outermost of nine at as much again sideways: half a right angle.
+    for (int i = 0; i < darts; ++i) {
+        fireDart(a, dx, dy, t.dartSpeed);
+        const int side = (2 * i - (darts - 1)) * t.dartSpeed / 8;
+        Actor &dart = _spawned.back();
+        if (dy == 0)
+            dart.vy = side;
+        else
+            dart.vx = side;
+    }
+}
+
+void World::summon(const Actor &a, const std::string &name) {
+    const int kind = enemyTypeIndex(*_project, name);
+    if (kind < 0)
+        return;
+    // The most of the type summoned alive at once, whoever summoned them: so a long fight can't fill the level.
+    const EnemyType *own = gameEnemy(a);
+    const int most = own ? enemyPhase(*_project, *own, a.health).summons : 1;
+    const auto summoned = [&](const Actor &e) {
+        return e.alive && e.type == ActorType::kEnemy && e.object < 0 && e.kind == kind && e.state != kStunned;
+    };
+    const int alive = int(std::count_if(_actors.begin(), _actors.end(), summoned) +
+                          std::count_if(_spawned.begin(), _spawned.end(), summoned));
+    if (alive >= most)
+        return;
+    add(makeEnemy(kind, a.x, a.y, a.dir));
+    sound(Sfx::kTeleport);
+}
+
+void World::tickCarried(Actor &a, const EnemyType &t) {
+    const size_t index = size_t(&a - _actors.data());
+    const Actor *boss = a.dx > 0 && size_t(a.dx) <= index ? &_actors[index - size_t(a.dx)] : nullptr;
+    // Its boss beaten or gone, it falls stunned, as the boss does.
+    if (!boss || !boss->alive || boss->state == kStunned) {
+        a.state = kStunned;
+        a.speed = 0;
+        a.vy = -enemyUp(a, 24);
+        a.ground = false;
+        return;
+    }
+    a.dir = boss->dir;
+    a.x = boss->x + boss->dir * a.homeX;
+    a.y = boss->y + a.homeY;
+    if (a.speed > 0) {
+        --a.speed;
+        return;
+    }
+    shootAsType(a, t, target(a));
+}
+
+void World::enterPhase(Actor &a, const EnemyType &t) {
+    // Its pattern from its first step, its timers as the new type's from now.
+    a.dx = 0;
+    a.dy = 0;
+    if (a.state == kCharging)
+        a.state = kMoving;
+    if (t.move == EnemyMove::kHop || t.move == EnemyMove::kWalk)
+        a.timer = t.hopEvery;
+    if (t.shoot > 0)
+        a.value = std::max(1, t.shoot * skillTuning(*_project, _skill).dartInterval / 100);
+    if (t.move == EnemyMove::kFly)
+        a.homeY = a.y;
+}
+
+bool World::guarded(const Actor &boss) const {
+    const EnemyType *own = gameEnemy(boss);
+    if (!own || !own->guarded)
+        return false;
+    const size_t at = size_t(&boss - _actors.data());
+    for (size_t i = at + 1; i < _actors.size() && i <= at + size_t(kMaxAttached); ++i) {
+        const Actor &c = _actors[i];
+        const EnemyType *t = gameEnemy(c);
+        if (c.alive && c.state == kAttached && size_t(c.dx) == i - at && t && t->shots > 0)
+            return true;
+    }
+    return false;
+}
+
+Actor *World::carriedHit(const Actor &boss, const Box &hit) {
+    if (boss.type != ActorType::kEnemy || boss.state == kAttached)
+        return nullptr;
+    const size_t at = size_t(&boss - _actors.data());
+    for (size_t i = at + 1; i < _actors.size() && i <= at + size_t(kMaxAttached); ++i) {
+        Actor &c = _actors[i];
+        if (c.alive && c.state == kAttached && size_t(c.dx) == i - at && c.box().overlaps(hit))
+            return &c;
+    }
+    return nullptr;
+}
+
+bool World::onWeakSpot(const Actor &e, const Box &hit) const {
+    const EnemyType *own = gameEnemy(e);
+    if (!own || own->weakW <= 0)
+        return true;
+    // Measured as it faces right, mirrored as it faces left.
+    const Box body = e.box();
+    const int from = own->weakX * kUnit;
+    const int to = (own->weakX + own->weakW) * kUnit;
+    Box weak = {body.left + from, body.top + own->weakY * kUnit, body.left + to,
+                body.top + (own->weakY + own->weakH) * kUnit};
+    if (e.dir < 0) {
+        weak.left = body.right - to;
+        weak.right = body.right - from;
+    }
+    return weak.overlaps(hit);
 }
 
 void World::fireDart(const Actor &s, int dx, int dy, int speed) {
@@ -856,8 +1146,11 @@ void World::tickShot(Actor &a) {
                 if (e.type == ActorType::kSwitch && (e.kind & kByShot)) {
                     workSwitch(e);
                     hit = true;
-                } else {
-                    hit = isEnemyType(e.type) && hitEnemy(e);
+                } else if (isEnemyType(e.type)) {
+                    // What a boss carries is in front of it: a shot there hits that.
+                    const Box shot = a.box();
+                    Actor *carried = carriedHit(e, shot);
+                    hit = hitEnemy(carried ? *carried : e, &shot);
                 }
                 if (hit)
                     break;
@@ -933,7 +1226,7 @@ void World::hitShot(Actor &a) {
         sound(Sfx::kShotHit);
 }
 
-bool World::hitEnemy(Actor &e) {
+bool World::hitEnemy(Actor &e, const Box *hit) {
     if (e.state == kStunned)
         return false;
     if (e.type == ActorType::kShooter)
@@ -943,13 +1236,39 @@ bool World::hitEnemy(Actor &e) {
         e.timer = 40;
         return true;
     }
-    if (const EnemyType *t = gameEnemy(e); t && (t->shots == 0 || e.health > 1)) {
+    const EnemyType *own = gameEnemy(e);
+    // Off its weak spot, or while it carries what guards it, the hit is turned away: nothing else happens.
+    if (own && own->shots > 0 && hit && (guarded(e) || !onWeakSpot(e, *hit))) {
+        sound(Sfx::kBump);
+        return true;
+    }
+    const EnemyType *t = own ? &enemyPhase(*_project, *own, e.health) : nullptr;
+    if (t && (own->shots == 0 || e.health > 1)) {
         e.speed = std::max(e.speed, t->pause);
-        if (t->shots == 0)
+        if (own->shots == 0)
             return true;
     }
     if (--e.health > 0) {
         sound(Sfx::kStun);
+        if (t)
+            if (const EnemyType &now = enemyPhase(*_project, *own, e.health); &now != t)
+                enterPhase(e, now);
+        return true;
+    }
+    if (e.state == kAttached) {
+        // Carried, it's broken off and gone, rather than stunned.
+        e.alive = false;
+        Actor zap;
+        zap.type = ActorType::kZap;
+        zap.x = e.x;
+        zap.y = e.y - e.height / 2 + 4 * kUnit;
+        zap.halfWidth = 4 * kUnit;
+        zap.height = 8 * kUnit;
+        zap.timer = kZapTicks;
+        add(zap);
+        sound(Sfx::kBreak);
+        if (e.points > 0)
+            addScore(e.points, e.x, e.y - e.height);
         return true;
     }
     e.state = kStunned;
@@ -1111,6 +1430,49 @@ void World::collect(Actor &a) {
     }
     ++_itemsTaken;
     a.alive = false;
+    if (!a.target.empty())
+        countSet(a);
+}
+
+void World::countSet(const Actor &item) {
+    Actor *c = findById(item.target);
+    if (!c || c->type != ActorType::kCounter || !c->on)
+        return;
+    const int left = int(std::count_if(_actors.begin(), _actors.end(), [&](const Actor &o) {
+        return o.alive && o.type == ActorType::kItem && o.target == item.target;
+    }));
+    // Above where a points item's own value rises, so the two don't cover each other.
+    if (c->kind & 1)
+        popup(std::to_string(c->value - left) + "/" + std::to_string(c->value), item.x,
+              item.y - item.height - 10 * kUnit);
+    if (left == 0)
+        finishSet(*c, false);
+}
+
+void World::finishSet(Actor &c, bool quietly) {
+    c.on = false;
+    if (!quietly) {
+        sound(Sfx::kSecret);
+        if (!c.text.empty())
+            _message = c.text;
+        if (c.kind & 2)
+            ++_secretsFound;
+    }
+    // Done before play, what it opens is open from the start, without a sound.
+    const size_t sounds = _sounds.size();
+    work(c.target);
+    if (quietly)
+        _sounds.resize(sounds);
+}
+
+void World::popup(const std::string &words, int x, int y) {
+    Actor popup;
+    popup.type = ActorType::kPopup;
+    popup.x = x;
+    popup.y = y;
+    popup.text = words;
+    popup.timer = kPopupTicks;
+    add(popup);
 }
 
 void World::addScore(int points, int x, int y) {

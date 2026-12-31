@@ -110,6 +110,7 @@ enum class ActorType : uint8_t {
     kBlocker,  // standing in a world map's way until it has what it needs
     kLight,    // a light with a name, which a switch turns off and on
     kDarkness, // a level's darkness, which a switch turns off and on
+    kCounter,  // a collection: works its target once every item of its set is taken
 };
 
 /** Whether it's an enemy: the engine's own, or one of the game's types. */
@@ -133,6 +134,7 @@ enum EnemyState : uint8_t {
     kDropping,
     kLanded,
     kRising,
+    kAttached, // carried by another (its boss), Actor::dx places before it in World::actors()
 };
 
 /**
@@ -151,31 +153,34 @@ struct Actor {
     int dir = 1;   // facing: -1 left, 1 right
     int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target; a platform's or wanderer's tile
                    // last turned at, + 1
-    int timer = 0; // a switch's or plate's ticks left before its target switches back; a secret's left fading
+    int timer = 0; // a switch's or plate's ticks left before its target switches back; a secret's left fading; a
+                   // game's enemy's ticks to its next hop
     int health = 1;
     int maxHealth = 1; // an enemy's shots to stun, whole
     int points = 0;    // given for stunning an enemy
     bool boss = false; // an enemy whose health shows as a bar over the play
     int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
-                       // quarter of its tile; a game's enemy's type
+                       // quarter of its tile; a game's enemy's type; a collection's 1 to show its count, + 2 a secret
     int value = 0;     // an item's points, shots, colour or Ability bit; a shooter's or zapper's interval; a switch's
                        // or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a level's
-                       // teleporter worked by touch
-    int homeX = 0;     // where it started, for those that go back
+                       // teleporter worked by touch; a collection's items at the start
+    int homeX = 0;     // where it started, for those that go back; a carried enemy's feet from its boss's, facing right
     int homeY = 0;
-    int dx = 0; // a platform's, shooter's or wanderer's way
-    int dy = 0;
+    int dx = 0; // a platform's, shooter's or wanderer's way; a game's enemy's step of its pattern, or a carried one's
+    int dy = 0; // places back to its boss; and the ticks left of that step, 0 to begin it
     int speed = 0;  // a platform's or wanderer's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
-                    // map's entrance not done, a secret not found, a light lit, a darkness dark
+                    // map's entrance not done, a secret not found, a light lit, a darkness dark, an exit hidden, a
+                    // collection not done
     bool alive = true;
     bool ground = false;
     bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
     int holds = 0;         // the timed switches and plates holding a target switched
     bool heldFrom = false; // a target's `on` before the first of them switched it
     std::string id;        // its name, for links
-    std::string target;    // the id of what it works
-    std::string text;      // a sign's message, an ability's or a blocker's; an entrance's, gate's or wanderer's level
+    std::string target;    // the id of what it works; an item's collection
+    std::string text;      // a sign's message, an ability's, a blocker's or a collection's; an entrance's, gate's or
+                           // wanderer's level; a popup's words in place of its points
     int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
@@ -495,6 +500,20 @@ private:
     void tickActor(size_t index);
     void tickEnemy(Actor &a);
     void tickGameEnemy(Actor &a, const EnemyType &type);
+    void tickPattern(Actor &a, const EnemyType &type, const std::vector<PatternStep> &steps);
+    void beginStep(Actor &a, const EnemyType &type, const PatternStep &step);
+    void moveAsType(Actor &a, const EnemyType &type, const Player &p);
+    void shootAsType(Actor &a, const EnemyType &type, const Player &p);
+    void fireSpread(Actor &a, const EnemyType &type, int darts);
+    void summon(const Actor &a, const std::string &type);
+    void tickCarried(Actor &a, const EnemyType &type);
+    void enterPhase(Actor &a, const EnemyType &type);
+    Actor makeEnemy(int kind, int x, int y, int dir) const;
+    // Puts what the last actor, an enemy of the type, carries straight after it.
+    void attach(const EnemyType &type);
+    bool guarded(const Actor &boss) const;
+    bool onWeakSpot(const Actor &e, const Box &hit) const;
+    Actor *carriedHit(const Actor &boss, const Box &hit);
     // The parts enemies are made of: the engine's own and the game's types alike.
     void hopPart(Actor &a, int up, int upRandom, int every, int everyRandom, bool face);
     void flyPart(Actor &a, int speed, int follow, int period, int wave);
@@ -509,7 +528,7 @@ private:
     void tickShot(Actor &a);
     bool walk(Actor &a, int speed, bool turnAtEdges) const;
     void fall(Actor &a) const;
-    bool hitEnemy(Actor &a);
+    bool hitEnemy(Actor &a, const Box *hit = nullptr);
     void hitShot(Actor &a);
     void beaten(const Actor &enemy);
     void breakTile(int tx, int ty);
@@ -521,7 +540,10 @@ private:
     bool enemyInWater(const Actor &a) const;
     int enemyUp(const Actor &a, int speed) const;
     void collect(Actor &a);
+    void countSet(const Actor &item);
+    void finishSet(Actor &counter, bool quietly);
     void addScore(int points, int x, int y);
+    void popup(const std::string &words, int x, int y);
     void addPoints(int64_t points);
     void addLife(int64_t count = 1);
     void work(const std::string &target);
@@ -582,6 +604,8 @@ private:
     int _respawnX = 0;
     int _respawnY = 0;
     std::shared_ptr<const Start> _start;
+    // Each of the game's enemy types' patterns as read, by its place in Project::enemies.
+    std::vector<std::vector<PatternStep>> _patterns;
 };
 
 } // namespace reluva::platformer

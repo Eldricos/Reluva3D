@@ -578,7 +578,7 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
     case ActorType::kSign:
         return "sign";
     case ActorType::kExit:
-        return "exit";
+        return a.on ? "" : "exit";
     case ActorType::kEntrance:
         return a.on ? "entrance" : "entrance.done";
     case ActorType::kTeleport:
@@ -736,8 +736,13 @@ void drawKeySymbol(Surface &s, int colour, int cx, int cy, bool hollow) {
 void drawActor(Surface &s, const Art &art, const Project &project, const Actor &a, uint64_t ticks, int camX, int camY,
                bool keySymbols) {
     std::string own;
-    if (a.type == ActorType::kEnemy && a.kind >= 0 && size_t(a.kind) < project.enemies.size())
-        own = enemyFrame(a, project.enemies[size_t(a.kind)], art, ticks);
+    int scale = 1;
+    if (a.type == ActorType::kEnemy && a.kind >= 0 && size_t(a.kind) < project.enemies.size()) {
+        // Drawn as its phase's type, at its own type's size.
+        const EnemyType &type = project.enemies[size_t(a.kind)];
+        own = enemyFrame(a, enemyPhase(project, type, a.health), art, ticks);
+        scale = std::clamp(type.scale, 1, 4);
+    }
     std::string_view name = a.type == ActorType::kEnemy ? std::string_view(own) : actorFrame(a, ticks);
     if (name.empty())
         return;
@@ -754,9 +759,9 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
     if (a.type == ActorType::kShot || a.type == ActorType::kDart || a.type == ActorType::kZap)
         y -= a.height / 2;
     const bool flip = a.type == ActorType::kShooter ? a.dx < 0 : a.dir < 0;
-    const int left = pixels(a.x) - camX - (flip ? f->w - f->handleX : f->handleX);
-    const int top = pixels(y) - camY - f->handleY;
-    canvas::picture(s, *image, f->x, f->y, f->w, f->h, left, top, flip);
+    const int left = pixels(a.x) - camX - (flip ? f->w - f->handleX : f->handleX) * scale;
+    const int top = pixels(y) - camY - f->handleY * scale;
+    canvas::picture(s, *image, f->x, f->y, f->w, f->h, left, top, flip, scale);
     if (a.state == kStunned &&
         (a.type == ActorType::kWalker || a.type == ActorType::kHopper || a.type == ActorType::kFlyer ||
          a.type == ActorType::kCharger || a.type == ActorType::kDropper || a.type == ActorType::kEnemy))
@@ -958,7 +963,7 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
                     }
         }
         if (a.type == ActorType::kPopup) {
-            const std::string points = std::to_string(a.value);
+            const std::string points = a.text.empty() ? std::to_string(a.value) : a.text;
             canvas::shadowText(s, pixels(a.x) - camera.x - canvas::textWidth(points) / 2, pixels(a.y) - camera.y - 9,
                                points, {255, 255, 85});
         }

@@ -91,7 +91,8 @@ that the frames before keep their places; then the map's wanderers, a purple
 spiny beast and a knight with a red pennant, each in two steps, and its
 blocker, a stone guard with folded arms, drawn after those for the same reason;
 a lantern, the editor's mark for a light object, and a night sky with a
-crescent moon, its mark for a darkness. Their frames are listed in
+crescent moon, its mark for a darkness; and a tick mark with three dots,
+its mark for a collection. Their frames are listed in
 [sprites-ini.md](../formats/sprites-ini.md#the-frames).
 
 ### Key colours

@@ -43,7 +43,9 @@ the title in it. The engine runs any number of them.
   their own; and levels with every object type of
   [objects.md](systems/objects.md): secret areas, points for stunning
   enemies, enemies that open doors and arenas, and health bars among
-  them. The status window, the score box, signs' messages, checkpoints,
+  them; collections that work a target once all their items are taken,
+  and exits hidden till something shows them; bosses with attack
+  patterns, phases, a weak spot and parts shot off on their own. The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and

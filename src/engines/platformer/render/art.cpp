@@ -1484,6 +1484,16 @@ void drawMapThings(SheetBuilder &b) {
                "kbbbYYbbbbbbbbbk", "kbbbbYYbbbbbbbbk", "kbwbbbYYYbbbbbbk", "kbbbbbbbbbbbbbbk", "kkkkkkkkkkkkkkkk"});
 }
 
+// The editor's mark for a collection, which play doesn't draw: three gems in a row, ticked off. After the rest, so
+// that the frames before keep their places.
+void drawSecrets(SheetBuilder &b) {
+    b.add("counter", 16, 14)
+        .grid(0, 0,
+              {"kkkkkkkkkkkkkkkk", "kWWWWWWWWWWWWWWk", "kWWWWWWWWWWWWGWk", "kWWWWWWWWWWWGGWk", "kWWWWWWWWWWGGWWk",
+               "kWWWWWWWWWGGWWWk", "kWGWWWWWWGGWWWWk", "kWGGWWWWGGWWWWWk", "kWWGGWWGGWWWWWWk", "kWWWGGGGWWWWWWWk",
+               "kWWWWGGWWWWWWWWk", "kWWWWWWWWWWWWWWk", "kWCWWWCWWWCWWWWk", "kkkkkkkkkkkkkkkk"});
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1493,6 +1503,7 @@ SpriteSheet makeSprites() {
     drawMechanisms(b);
     drawAbilities(b);
     drawMapThings(b);
+    drawSecrets(b);
     return sheet;
 }
 

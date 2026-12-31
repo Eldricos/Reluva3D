@@ -1930,6 +1930,84 @@ void testLongSign(const std::filesystem::path &tmp) {
     CHECK(c.game.world()->ticks() > ticks);
 }
 
+// A secret way out made of parts in a game: three drops taken, their collection shows its message and the exit it
+// hid, and the level's end counts it among the secrets; saved part way, the game goes on with the collection as it was.
+void testSecretWay(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    for (const int x : {4, 5, 20})
+        one.objects.push_back({"drop", x, 11, 1, 1, {{"set", "drops"}}});
+    one.objects.push_back(
+        {"counter", 1, 1, 1, 1, {{"id", "drops"}, {"target", "way"}, {"text", "A way opens."}, {"secret", "on"}}});
+    one.objects.push_back({"exit", 20, 10, 1, 2, {{"id", "way"}, {"hidden", "yes"}}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", flatLevel("Two")}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.hold(key::kRight, 4000);
+    c.runScript();
+    CHECK(joined(c.game.lines()) == "A way opens.");
+    const World *played = c.game.world();
+    CHECK(played && played->tally().secretsFound == 1);
+    CHECK(joined(c.game.statusText()).find("Secrets    1 of 1") != std::string::npos);
+    s.press(key::kReturn).press(key::kUp, 1500);
+    c.runScript();
+    const std::string said = joined(c.game.lines());
+    CHECK(said.find("Level Done") == 0 && said.find("Secrets") != std::string::npos);
+    CHECK(said.find("1 of 1") != std::string::npos);
+
+    // Saved with two of the three taken, and gone on with: the third opens the way.
+    Clocked part(target, 60);
+    part.newGame();
+    part.script.hold(key::kRight, 700).wait(300);
+    part.script.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    part.script.press(key::kReturn).type("Two").press(key::kReturn);
+    part.runScript();
+    const World *before = part.game.world();
+    if (!before)
+        return test::fail("the level didn't start");
+    const std::vector<std::string> state = before->saveState();
+    GameTarget resumed = target;
+    resumed.resumeSave = "slot1";
+    Clocked r(resumed, 60);
+    r.runTo(kClockStart + 200);
+    CHECK(r.game.world() && r.game.world()->saveState() == state);
+}
+
+// A boss fought in a game: its pattern summons, and the fight saved is gone on with as it was, what it summoned
+// among it.
+void testBossFight(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.objects.push_back({"enemy", 30, 11, 1, 1, {{"kind", "boss"}, {"dir", "left"}}});
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    CHECK(!parseProject(writeProject(project) + "\n[enemy boss]\nspeed=0\nshots=10\nboss=on\nwidth=24\n"
+                                                "height=24\nscale=2\npattern=summon imp, rest 120\nsummons=1\n"
+                                                "\n[enemy imp]\nspeed=0\ntouch=safe\n",
+                        project));
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.wait(2000);
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Boss").press(key::kReturn);
+    c.runScript();
+    const World *played = c.game.world();
+    if (!played)
+        return test::fail("the level didn't start");
+    int summoned = 0;
+    for (const Actor &a : played->actors())
+        summoned += a.alive && a.type == ActorType::kEnemy && a.object < 0 ? 1 : 0;
+    CHECK(summoned == 1);
+    const std::vector<std::string> state = played->saveState();
+    target.resumeSave = "slot1";
+    Clocked r(target, 60);
+    r.runTo(kClockStart + 200);
+    CHECK(r.game.world() && r.game.world()->saveState() == state);
+}
+
 // A game's lang/xx.txt is offered as a language at Options' end, only where there is one; chosen, the menus, the status
 // window and Level Done say the game's words in it, with English for what it leaves out, and it's kept in
 // settings.ini. English isn't written there, so that a game's settings are as they were.
@@ -2050,4 +2128,6 @@ static const reluva::test::Suite
                {"abilities", [](const std::filesystem::path &tmp) { testAbilities(tmp); }},
                {"map wanderers", [](const std::filesystem::path &tmp) { testMapWanderers(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
+               {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},
+               {"boss fight", [](const std::filesystem::path &tmp) { testBossFight(tmp); }},
            });

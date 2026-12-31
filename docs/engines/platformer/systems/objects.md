@@ -40,7 +40,7 @@ wall, and a platform past an arrow's tile. Check names each such value.
 |---|---|---|---|
 | `start` | Both | Where the player starts; one in each level and map | |
 | `checkpoint` | Level | Touched, it lights up, unless the player dies that tick; losing a life after, the player comes back at it, with the level as it was when it was touched, and a moment out of reach ([physics.md](physics.md#hazards)) | |
-| `exit` | Level | Up at it leaves the level, finished; where to after is the map, or the level's `next`, unless it says ([front-end.md](front-end.md#finishing)) | `to` (Leads To: a level or map in place of the map or `next`; unset), `arrive` (Arrive At: the `id` of an object on the map it goes back to, where the player is put), `mark` (Marks Done: a name kept with the levels finished, for gates) |
+| `exit` | Level | Up at it leaves the level, finished; where to after is the map, or the level's `next`, unless it says ([front-end.md](front-end.md#finishing)). A hidden one isn't drawn, and Up there does nothing, till a switch, plate, holder, collection or enemy works it: then it's shown, with a sound, for good ([below](#secrets-made-of-parts)) | `id`, `to` (Leads To: a level or map in place of the map or `next`; unset), `arrive` (Arrive At: the `id` of an object on the map it goes back to, where the player is put), `mark` (Marks Done: a name kept with the levels finished, for gates), `hidden` (Hidden: no or yes; no) |
 | `sign` | Both | Up at it (on a map, jump) shows its message, a page at a time ([front-end.md](front-end.md#playing)) | `text` (Message: Hello!; up to 4096 characters, line breaks kept, typed in the editor's box) |
 
 ### Items
@@ -58,7 +58,9 @@ Collected by touching. Points show their value rising from where they were.
 | `ability` | A power-up: the player can do what it gives from then on, for the rest of the game ([below](#abilities)); one the player has already isn't in the level | `ability` (Gives): swim, pogo or shoot (swim); `text` (Message: shown as a sign's is when it's taken; none unless set, up to 4096 characters, typed in the editor's box) |
 
 The score passing each multiple of game.ini's `extra_life` is an extra
-life as well; lives go up to 99.
+life as well; lives go up to 99. Each item may name a `set` (Collection):
+the `id` of a collection, which counts it
+([below](#secrets-made-of-parts)).
 
 #### Abilities
 
@@ -196,10 +198,16 @@ stunned ([sprites-ini.md](../formats/sprites-ini.md)); without them it's
 drawn as the engine's enemy its `looks` names, so a type the game hasn't
 drawn still shows where it is.
 
+A type can be a boss: an attack pattern of steps it goes round, phases
+in which it moves as another type as its shots run down, a weak spot
+only there hurt, and other types it carries, each shot off on its own
+([game-ini.md](../formats/game-ini.md#bosses)). Beaten, it works its
+`target` as any enemy does.
+
 What a game's own type can't do: anything the seven's parts don't
 (climbing walls, swimming, splitting in two, carrying the player, a
 path of its own, a dart that falls or turns); more than one way of
-moving at a time, or one at one time and another at another; a sound of
+moving at a time, but for a pattern's and its phases'; a sound of
 its own. A dropper's hang and a charger's charge come with their moves,
 not as parts of another.
 
@@ -229,10 +237,12 @@ reaches its own.
 | `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
 | `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only: the editor offers it only in a level, and Check names one set on a map) |
+| `counter` | | A collection, unseen in play: once the last of the items whose `set` is its `id` is taken, it works its target, once, shows its message and sounds as a secret area found does ([below](#secrets-made-of-parts)) | `id`, `target`, `text` (Message: none unless set, up to 4096 characters), `count` (Shows Count: off or on; each item taken shows how many are, as "2/5", rising above its points), `secret` (A Secret: off or on; counted with the level's secret areas) |
 
-A switch's, plate's, holder's or enemy's target can be a bridge, a door, a
-platform (stopped and started), a zapper, a light or the level's darkness
-(each turned off and on, [below](#effects)). A door or a holder takes one
+A switch's, plate's, holder's, collection's or enemy's target can be a
+bridge, a door, a platform (stopped and started), a zapper, a light or
+the level's darkness (each turned off and on, [below](#effects)), or a
+hidden exit (shown). A door or a holder takes one
 key gem, and each key gem is one.
 
 A switch a shot works stops the shot, as a wall does, so one can be put
@@ -293,6 +303,38 @@ in it too, and so can water, which is drawn in front as well. The status window 
 level's end gives game.ini's `secret_bonus` for each
 ([front-end.md](front-end.md#finishing)). A breakable wall
 ([tiles-ini.md](../formats/tiles-ini.md)) can close one off as well.
+
+#### Secrets made of parts
+
+A secret is made of the level's parts: what's hidden, and what shows it.
+What's hidden can be a door's room, a bridge's way, a platform that
+starts once worked, a light, or a hidden exit, a secret way out; what
+shows it can be a switch where it can hardly be seen or reached, one a
+shot works from afar, a floor plate a stunned enemy is pushed onto, a key
+gem's holder, a boss beaten (its `target`), or a collection.
+
+A collection counts the items whose `set` names it, of any kind (points,
+drops, lives, shots, key gems, goal items, power-ups), those the
+difficulty played leaves out not counted: once the last is taken it
+works its target. So a row of points high in the air can open a door,
+five drops spread over the level can show a secret exit, and three key
+gems can light a dark room. With Shows Count each item taken shows how
+many of the set are; with a message, the last shows it as a sign's is;
+with A Secret, it's one of the level's secrets, in the status window and
+at the level's end, where it gives game.ini's `secret_bonus` as a secret
+area does. One with none of its items in the level, at the difficulty
+played, is done as the level starts, without a sound or its message.
+
+A hidden exit is in the level from the start, unseen, and goes where an
+exit does: its Leads To can name a level of its own, a secret level, and
+its Marks Done a mark a gate on the map needs. Once shown it stays, so a
+timed switch or a plate shows it for good, as it opens a door; Check says
+so. The editor draws it dimmed, with a "?".
+
+What can't be made of these: a secret that a collection shows only taken
+in an order, or within a time; an exit that hides again; a collection
+counting enemies beaten (a beaten enemy's `target` works on its own, and
+an arena's on the last of its enemies).
 
 ### Effects
 
@@ -439,17 +481,22 @@ around, and what would keep it from being finished. In a level:
   the level; and one whose type is never stunned that sets `shots`,
   `points`, `stomp`, `boss` or `target`, which do nothing (a target it
   shares with others is never worked, as it's never beaten);
-- a target that isn't there or isn't set (an enemy's may be unset), a switch, plate, holder or enemy
-  whose target isn't something it can switch, and a timed switch or a
-  plate whose target is a door, which opens for good;
+- a target that isn't there or isn't set (an enemy's may be unset), a switch, plate, holder,
+  collection or enemy whose target isn't something it can switch, and a
+  timed switch or a plate whose target is a door, which opens for good,
+  or a hidden exit, which is shown for good;
+- an item whose Collection isn't a collection, so taking it counts for
+  nothing; a collection none of whose items are in the level, done as it
+  starts; one with no target, no message and not a secret, which does
+  nothing; and a hidden exit nothing shows;
 - a level that isn't in the game (the level's `next` among them), and a
   level with no exit;
 - a value a property can't have (and what the game uses instead), a
   property set where it does nothing (a teleporter's Worked By on a
   map, where it's taken by a jump; the editor offers it only in a
   level), and two goal items on one tile;
-- a door that nothing in its level opens: no switch, plate, holder or enemy
-  works it, and it takes no key (`color=none`) or the level has no key
+- a door that nothing in its level opens: no switch, plate, holder,
+  collection or enemy works it, and it takes no key (`color=none`) or the level has no key
   gem of its colour; and a holder of a colour the level has no gem of.
   Key gems aren't carried from level to level, so only the door's own
   level counts; a gem counts whatever its difficulty;
@@ -495,7 +542,12 @@ In the game as a whole:
 - an enemy type's part that does nothing as the type is, a key it
   doesn't know (and the part it's nearest), and a type that neither
   harms the player, nor shoots, nor can be stunned
-  ([game-ini.md](../formats/game-ini.md#enemy-types));
+  ([game-ini.md](../formats/game-ini.md#enemy-types)); and a boss's
+  parts that can't be as they are: a pattern's step it doesn't know, a
+  hop that never leaves the ground, a phase at more shots than it takes
+  or naming a type game.ini doesn't make, a summon or a carried type
+  that isn't there or that carries or drops, a weak spot outside its
+  body ([game-ini.md](../formats/game-ini.md#bosses));
 - `goal_count` is more than the goal items of all the levels together;
 - in a game with a world map (one reached from the start level, by
   `next`, a map's entrances or exits' `to`), a level finished goes back
@@ -574,7 +626,14 @@ and blockers walked into by `World::stopAtBlockers` (`player.cpp`); a
 named light and a darkness are `ActorType::kLight` and `kDarkness`, whose
 `on` the switches' `work` turns, asked by `World::dark` and drawn by
 `worldLights` (`src/engines/platformer/render/view.cpp`), the editor's
-from `objectLights` (`src/engines/platformer/render/effects.cpp`).
+from `objectLights` (`src/engines/platformer/render/effects.cpp`). A
+collection is `ActorType::kCounter`, its items' `Actor::target` its
+`id`, counted by `World::countSet` and done by `World::finishSet`; a
+hidden exit is a `kExit` whose `on` says so, shown by `work`. A boss's
+pattern is `World::tickPattern` and `beginStep`, its phases
+`enemyPhase` (`src/engines/platformer/formats/project.cpp`) and
+`World::enterPhase`, what it carries `World::attach` and `tickCarried`,
+and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
 
 ## Sources and checks
 
@@ -603,6 +662,18 @@ from `objectLights` (`src/engines/platformer/render/effects.cpp`).
   moment out of reach, so that the map is never a trap. A light is in
   the world only once it can be switched, and a platform's lamp not at
   all, so that every level made before plays, and saves, as it did.
+  Collect-all secrets, secret exits and bosses with patterns, phases and
+  parts shot off on their own are ideas of the genre as well; none is
+  any game's, and how each works was decided here: a collection as an
+  object of its own that items name, rather than a property of the
+  thing it opens, so one collection can work any target and Check can
+  find one with no items; its target worked once and kept so, as a
+  holder's is; one done before play quietly, so a difficulty that leaves
+  its items out leaves its way open; a hidden exit shown for good, as a
+  door opens, since an exit that comes and goes could leave the player
+  pressing Up at nothing. Each new part is in a level's or a game's
+  state only once a level or game.ini has it, so the levels and saved
+  games made before play, and save, as they did.
 - **How it was checked:** `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with
@@ -655,3 +726,21 @@ from `objectLights` (`src/engines/platformer/render/effects.cpp`).
   played on the same, Check's problems, and drawing with and without
   the game's frames; and enemies on springs and in water, each kind as
   [physics.md](physics.md#sources-and-checks) says.
+  `platformer.unit.secrets` checks a collection opening a door once its
+  last item is taken, not before, with its message and sound; items of
+  no set or another not counted; the count shown; items the difficulty
+  leaves out not counted, and one with none done quietly; a secret
+  collection in the tally and its bonus; a hidden exit not drawn nor
+  gone in at, shown by a timed switch for good, and by a collection;
+  a level saved part way played on the same; and Check's problems.
+  `platformer.unit.bosses` checks a boss's keys read and written, out of
+  range refused, patterns and carried types read; a pattern played tick
+  by tick, saved part way and played on the same; summoning up to its
+  most; phases by the shots left and placed in one; a weak spot hit
+  and missed, and mirrored; what it carries placed, turned, shot off
+  for its points, guarding the boss and left stunned; drawn at its
+  scale and as its phase; Check's problems and a boss with none; and the
+  editor's Boss page. The engine test's `secret way` plays a level whose
+  collection shows a hidden exit, gone in at, counted at the level's
+  end, and saved part way; `boss fight` saves a fight with what the
+  boss summoned and goes on with it as it was.

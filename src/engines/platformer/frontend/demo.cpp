@@ -110,14 +110,14 @@ void DemoPlay::chooseGoal(const World &world) {
     Goal goal = Goal::kRight;
     int x = world.level().width * kTileUnits;
     int y = 0;
-    // The exit furthest from the level's start: one nearer is more likely a secret way out, off the level's way.
+    // The shown exit furthest from the level's start: one nearer is more likely a secret way out, off the level's way.
     int startX = 0;
     int startY = 0;
     world.startPosition(startX, startY);
     int furthest = -1;
     for (const Actor &a : actors) {
         const int far = std::abs(a.x - startX) + std::abs(a.y - startY);
-        if (a.alive && a.type == ActorType::kExit && far > furthest) {
+        if (a.alive && a.type == ActorType::kExit && !a.on && far > furthest) {
             furthest = far;
             x = a.x;
             y = a.y;

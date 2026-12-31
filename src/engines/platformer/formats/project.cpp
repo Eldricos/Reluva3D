@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -125,6 +126,26 @@ const EnemyNumber kEnemyNumbers[] = {
     {"dart_speed", &EnemyType::dartSpeed},
     {"width", &EnemyType::width},
     {"height", &EnemyType::height},
+    {"scale", &EnemyType::scale},
+    {"summons", &EnemyType::summons},
+    {"phase2", &EnemyType::phase2},
+    {"phase3", &EnemyType::phase3},
+    {"weak_x", &EnemyType::weakX},
+    {"weak_y", &EnemyType::weakY},
+    {"weak_w", &EnemyType::weakW},
+    {"weak_h", &EnemyType::weakH},
+};
+
+// Its parts of any text.
+struct EnemyText {
+    const char *key;
+    std::string EnemyType::*field;
+};
+const EnemyText kEnemyTexts[] = {
+    {"pattern", &EnemyType::pattern},
+    {"phase2_as", &EnemyType::phase2As},
+    {"phase3_as", &EnemyType::phase3As},
+    {"attached", &EnemyType::attached},
 };
 
 // Its on-or-off parts: the first choice is false.
@@ -134,7 +155,7 @@ struct EnemyFlag {
 };
 const EnemyFlag kEnemyFlags[] = {
     {"edges", &EnemyType::edges}, {"gravity", &EnemyType::gravity}, {"touch", &EnemyType::harms},
-    {"stomp", &EnemyType::stomp}, {"boss", &EnemyType::boss},
+    {"stomp", &EnemyType::stomp}, {"boss", &EnemyType::boss},       {"guarded", &EnemyType::guarded},
 };
 
 const EnemyPart *findEnemyPart(std::string_view key) {
@@ -292,6 +313,19 @@ const std::vector<EnemyPart> &enemyParts() {
         {"width", "Width", {}, 2, 64, " px"},
         {"height", "Height", {}, 2, 64, " px"},
         {"looks", "Looks Like", {"walker", "hopper", "flyer", "charger", "dropper", "guard", "shooter"}},
+        {"scale", "Drawn Size", {}, 1, 4, "x"},
+        {"pattern", "Pattern", {}, 0, 0, "", nullptr, true},
+        {"summons", "Summons Up To", {}, 1, 16, ""},
+        {"phase2", "Phase 2 At", {}, 0, 50, " shots left", "Never"},
+        {"phase2_as", "Phase 2 As", {}, 0, 0, "", nullptr, true},
+        {"phase3", "Phase 3 At", {}, 0, 50, " shots left", "Never"},
+        {"phase3_as", "Phase 3 As", {}, 0, 0, "", nullptr, true},
+        {"weak_x", "Weak Spot X", {}, 0, 64, " px"},
+        {"weak_y", "Weak Spot Y", {}, 0, 64, " px"},
+        {"weak_w", "Weak Spot W", {}, 0, 64, " px", "None"},
+        {"weak_h", "Weak Spot H", {}, 0, 64, " px"},
+        {"attached", "Attached", {}, 0, 0, "", nullptr, true},
+        {"guarded", "Guarded", {"off", "on"}},
     };
     return kParts;
 }
@@ -310,6 +344,9 @@ std::string enemyPartValue(const EnemyType &type, const char *key) {
     for (const EnemyNumber &n : kEnemyNumbers)
         if (k == n.key)
             return std::to_string(type.*n.field);
+    for (const EnemyText &t : kEnemyTexts)
+        if (k == t.key)
+            return type.*t.field;
     return {};
 }
 
@@ -317,6 +354,12 @@ bool setEnemyPart(EnemyType &type, const char *key, const std::string &value) {
     const EnemyPart *part = findEnemyPart(key);
     if (!part)
         return false;
+    if (part->text) {
+        for (const EnemyText &t : kEnemyTexts)
+            if (std::string_view(key) == t.key)
+                type.*t.field = text::trim(value);
+        return true;
+    }
     if (part->choices.empty()) {
         int n = 0;
         if (!parseNumber(value, n, part->min, part->max))
@@ -342,31 +385,141 @@ bool setEnemyPart(EnemyType &type, const char *key, const std::string &value) {
     return true;
 }
 
+namespace {
+
+// A step's words: split at white space, none empty.
+std::vector<std::string> words(std::string_view text) {
+    std::vector<std::string> out;
+    for (const std::string &word : text::split(text, ' '))
+        if (const std::string w = text::trim(word); !w.empty())
+            out.push_back(w);
+    return out;
+}
+
+// Whether a type's pattern has a step of the action.
+bool patternDoes(const EnemyType &t, PatternAction action) {
+    const std::vector<PatternStep> steps = parsePattern(t.pattern);
+    return std::any_of(steps.begin(), steps.end(), [&](const PatternStep &s) { return s.action == action; });
+}
+
+// Whether it comes down to the ground, where a hop starts.
+bool falls(const EnemyType &t) {
+    return t.move == EnemyMove::kHop || t.move == EnemyMove::kDrop || (t.gravity && t.move != EnemyMove::kFly);
+}
+
+} // namespace
+
+const char *const kPatternActionNames[kPatternActions] = {"walk", "charge", "hop", "shoot", "summon", "rest"};
+
+std::vector<PatternStep> parsePattern(std::string_view text, std::vector<std::string> *problems) {
+    std::vector<PatternStep> steps;
+    const auto say = [&](const std::string &step, const std::string &why) {
+        if (problems)
+            problems->push_back("the step \"" + step + "\" " + why);
+    };
+    for (const std::string &part : text::split(text, ',')) {
+        const std::string step = text::trim(part);
+        const std::vector<std::string> w = words(step);
+        if (w.empty())
+            continue;
+        int action = -1;
+        for (int i = 0; i < kPatternActions; ++i)
+            if (w[0] == kPatternActionNames[i])
+                action = i;
+        if (action < 0) {
+            say(step, "isn't one: a step is walk, charge, hop, shoot, summon or rest, and its number");
+            continue;
+        }
+        PatternStep s;
+        s.action = PatternAction(action);
+        if (s.action == PatternAction::kSummon) {
+            if (w.size() != 2 || !enemyTypeName(w[1])) {
+                say(step, "needs the name of the type it summons");
+                continue;
+            }
+            s.summon = w[1];
+        } else if (s.action == PatternAction::kShoot) {
+            if (w.size() != 2 || !parseNumber(w[1], s.amount, 1, kMaxSpread)) {
+                say(step, text::format("needs how many darts it fires, 1 to %d", kMaxSpread));
+                continue;
+            }
+        } else if (w.size() != 2 || !parseNumber(w[1], s.amount, 1, kMaxStepTicks)) {
+            say(step, text::format("needs how many ticks it lasts, 1 to %d", kMaxStepTicks));
+            continue;
+        }
+        steps.push_back(std::move(s));
+    }
+    return steps;
+}
+
+std::vector<Attachment> parseAttached(std::string_view text, std::vector<std::string> *problems) {
+    std::vector<Attachment> out;
+    for (const std::string &part : text::split(text, ',')) {
+        const std::string entry = text::trim(part);
+        const std::vector<std::string> w = words(entry);
+        if (w.empty())
+            continue;
+        Attachment a;
+        if (w.size() != 3 || !enemyTypeName(w[0]) || !parseNumber(w[1], a.x, -64, 128) ||
+            !parseNumber(w[2], a.y, -64, 128)) {
+            if (problems)
+                problems->push_back("\"" + entry + "\" isn't a type's name and where it is, x and y -64 to 128");
+            continue;
+        }
+        if (int(out.size()) == kMaxAttached) {
+            if (problems)
+                problems->push_back(
+                    text::format("carries more than %d, so \"%s\" isn't carried", kMaxAttached, entry.c_str()));
+            continue;
+        }
+        a.type = w[0];
+        out.push_back(std::move(a));
+    }
+    return out;
+}
+
 bool enemyPartUsed(const EnemyType &t, const char *key) {
     const std::string_view k = key;
     const EnemyMove m = t.move;
     const bool walks = m == EnemyMove::kWalk || m == EnemyMove::kCharge;
     // A walker hops only off the ground, which it never reaches without gravity.
     const bool hops = m == EnemyMove::kHop || (m == EnemyMove::kWalk && t.gravity && t.hop > 0);
+    const auto does = [&](PatternAction action) { return !t.pattern.empty() && patternDoes(t, action); };
     if (k == "speed")
-        return m != EnemyMove::kDrop && m != EnemyMove::kFixed;
+        return (m != EnemyMove::kDrop && m != EnemyMove::kFixed) || does(PatternAction::kHop);
     if (k == "edges")
-        return walks && t.gravity;
+        return (walks && t.gravity) || (does(PatternAction::kCharge) && falls(t));
     if (k == "gravity")
         return walks || m == EnemyMove::kFixed;
     if (k == "hop")
-        return m == EnemyMove::kHop || (m == EnemyMove::kWalk && t.gravity);
-    if (k == "hop_random" || k == "hop_every" || k == "hop_every_random" || k == "hop_near")
+        return m == EnemyMove::kHop || (m == EnemyMove::kWalk && t.gravity) || does(PatternAction::kHop);
+    if (k == "hop_random")
+        return hops || does(PatternAction::kHop);
+    if (k == "hop_every" || k == "hop_every_random" || k == "hop_near")
         return hops;
     if (k == "wave" || k == "wave_ticks" || k == "follow")
         return m == EnemyMove::kFly;
-    if (k == "sight" || k == "charge_speed" || k == "charge_ticks")
+    if (k == "charge_speed")
+        return m == EnemyMove::kCharge || does(PatternAction::kCharge);
+    if (k == "sight" || k == "charge_ticks")
         return m == EnemyMove::kCharge;
     if (k == "drop_across" || k == "drop_down" || k == "drop_wait" || k == "climb")
         return m == EnemyMove::kDrop;
-    if (k == "stomp" || k == "points" || k == "boss")
+    if (k == "stomp" || k == "points" || k == "boss" || k == "phase2" || k == "phase3" || k == "weak_w")
         return t.shots > 0;
-    if (k == "shoot_range" || k == "aim" || k == "dart_speed")
+    if (k == "phase2_as")
+        return t.shots > 0 && t.phase2 > 0;
+    if (k == "phase3_as")
+        return t.shots > 0 && t.phase3 > 0;
+    if (k == "weak_x" || k == "weak_y" || k == "weak_h")
+        return t.shots > 0 && t.weakW > 0;
+    if (k == "guarded")
+        return t.shots > 0 && !t.attached.empty();
+    if (k == "summons")
+        return does(PatternAction::kSummon);
+    if (k == "aim" || k == "dart_speed")
+        return t.shoot > 0 || does(PatternAction::kShoot);
+    if (k == "shoot_range")
         return t.shoot > 0;
     return true;
 }
@@ -380,8 +533,17 @@ std::vector<std::string> enemyTypeProblems(const EnemyType &t) {
             continue;
         const std::string k = part.key;
         std::string why;
-        if (k == "stomp" || k == "points" || k == "boss")
+        if (t.shots == 0 && (k == "stomp" || k == "points" || k == "boss" || k.starts_with("phase") ||
+                             k.starts_with("weak") || k == "guarded"))
             why = "for one never stunned (shots=0)";
+        else if (k == "phase2_as" || k == "phase3_as")
+            why = "without its phase's shots left (" + k.substr(0, 6) + "=0)";
+        else if (k.starts_with("weak"))
+            why = "without a weak spot's width (weak_w=0)";
+        else if (k == "guarded")
+            why = "for one that carries nothing (attached is empty)";
+        else if (k == "summons")
+            why = "for one whose pattern summons nothing";
         else if (k == "shoot_range" || k == "aim" || k == "dart_speed")
             why = "for one that doesn't shoot (shoot=0)";
         else if (t.move == EnemyMove::kWalk && (k == "hop" || k == "edges") && !t.gravity)
@@ -396,6 +558,45 @@ std::vector<std::string> enemyTypeProblems(const EnemyType &t) {
     }
     if (t.shots == 0 && !t.harms && t.shoot == 0)
         problems.push_back(the + " neither harms the player nor can be stunned, so it does nothing");
+    std::vector<std::string> said;
+    const std::vector<PatternStep> steps = parsePattern(t.pattern, &said);
+    for (const std::string &problem : said)
+        problems.push_back(the + "'s pattern: " + problem + ", so it's left out");
+    if (!t.pattern.empty() && steps.empty() && said.empty())
+        problems.push_back(the + "'s pattern has no steps");
+    if (std::any_of(steps.begin(), steps.end(), [](const PatternStep &s) { return s.action == PatternAction::kHop; }) &&
+        !falls(t))
+        problems.push_back(the + "'s pattern hops, but it never comes down to the ground to hop from");
+    else if (t.hop == 0 && std::any_of(steps.begin(), steps.end(),
+                                       [](const PatternStep &s) { return s.action == PatternAction::kHop; }))
+        problems.push_back(the + "'s pattern hops, but its hop is 0, so it doesn't leave the ground");
+    said.clear();
+    parseAttached(t.attached, &said);
+    for (const std::string &problem : said)
+        problems.push_back(the + "'s attached: " + problem);
+    if (t.shots > 0 && t.weakW > 0) {
+        if (t.weakH == 0)
+            problems.push_back(the + "'s weak spot has no height (weak_h=0), so no shot hurts it");
+        else if (t.weakX + t.weakW > t.width || t.weakY + t.weakH > t.height)
+            problems.push_back(the + text::format("'s weak spot goes past its body, %d x %d pixels, so shots "
+                                                  "there miss it",
+                                                  t.width, t.height));
+    }
+    if (t.shots > 0)
+        for (const auto &[n, at, as] : {std::tuple{2, t.phase2, &t.phase2As}, std::tuple{3, t.phase3, &t.phase3As}}) {
+            if (at == 0)
+                continue;
+            if (as->empty())
+                problems.push_back(the + text::format(" has phase%d at %d shots left, but phase%d_as names no type, so "
+                                                      "it stays as it is",
+                                                      n, at, n));
+            else if (at >= t.shots)
+                problems.push_back(the + text::format(" has phase%d at %d shots left, but it takes %d, so it starts in "
+                                                      "phase %d",
+                                                      n, at, t.shots, n));
+        }
+    if (t.shots > 0 && t.phase2 > 0 && t.phase3 >= t.phase2)
+        problems.push_back(the + " has phase3 at as many shots left as phase2 or more, so phase 2 never comes");
     std::vector<std::string> keys = {"label", "sprite"};
     for (const EnemyPart &part : enemyParts())
         keys.push_back(part.key);
@@ -405,6 +606,71 @@ std::vector<std::string> enemyTypeProblems(const EnemyType &t) {
         keyValue(line, key, value);
         const std::string near = nearestName(key, keys);
         problems.push_back(the + " has no part called " + key + (near.empty() ? std::string() : " (" + near + "?)"));
+    }
+    return problems;
+}
+
+const EnemyType &enemyPhase(const Project &project, const EnemyType &type, int health) {
+    for (const auto &[at, as] : {std::pair{type.phase3, &type.phase3As}, std::pair{type.phase2, &type.phase2As}})
+        if (at > 0 && health <= at)
+            if (const int i = enemyTypeIndex(project, *as); i >= 0)
+                return project.enemies[size_t(i)];
+    return type;
+}
+
+std::vector<std::string> enemyTypesProblems(const Project &project) {
+    std::vector<std::string> problems;
+    std::vector<std::string> names;
+    for (const EnemyType &t : project.enemies)
+        names.push_back(t.name);
+    const auto find = [&](const std::string &name) -> const EnemyType * {
+        const int i = enemyTypeIndex(project, name);
+        return i < 0 ? nullptr : &project.enemies[size_t(i)];
+    };
+    const auto unknown = [&](const std::string &name) {
+        const std::string near = nearestName(name, names);
+        return name + ", which game.ini doesn't make" + (near.empty() ? std::string() : " (" + near + "?)");
+    };
+    for (const EnemyType &t : project.enemies) {
+        const std::string the = "The enemy type " + t.name;
+        if (t.shots > 0)
+            for (const auto &[n, at, as] :
+                 {std::tuple{2, t.phase2, &t.phase2As}, std::tuple{3, t.phase3, &t.phase3As}}) {
+                if (at == 0 || as->empty())
+                    continue;
+                const EnemyType *phase = find(*as);
+                const std::string in = text::format(" in phase %d is ", n);
+                if (!phase)
+                    problems.push_back(the + in + unknown(*as) + ", so it stays as it is");
+                else if (phase->move == EnemyMove::kDrop && t.move != EnemyMove::kDrop)
+                    problems.push_back(the + in + *as +
+                                       ", which drops from its ceiling, but it never hangs from one, so it stands");
+                else if (phase->phase2 > 0 || phase->phase3 > 0 || !phase->attached.empty())
+                    problems.push_back(the + in + *as +
+                                       ", whose own phases and attached are left out: it keeps its own");
+            }
+        for (const PatternStep &step : parsePattern(t.pattern)) {
+            if (step.action != PatternAction::kSummon)
+                continue;
+            const EnemyType *made = find(step.summon);
+            if (!made)
+                problems.push_back(the + " summons " + unknown(step.summon) + ", so the step does nothing");
+            else if (!made->attached.empty())
+                problems.push_back(the + " summons " + step.summon + ", which comes without what it carries");
+            else if (made->move == EnemyMove::kDrop)
+                problems.push_back(the + " summons " + step.summon +
+                                   ", which drops from a ceiling, but summoned it stands where it comes out");
+        }
+        for (const Attachment &a : parseAttached(t.attached)) {
+            const EnemyType *carried = find(a.type);
+            if (!carried)
+                problems.push_back(the + " carries " + unknown(a.type) + ", so it isn't there");
+            else if (!carried->attached.empty() || !carried->pattern.empty() || carried->phase2 > 0 ||
+                     carried->phase3 > 0)
+                problems.push_back(the + " carries " + a.type +
+                                   ", whose own pattern, phases and attached are left out: carried, it only rides, "
+                                   "shoots and is shot");
+        }
     }
     return problems;
 }

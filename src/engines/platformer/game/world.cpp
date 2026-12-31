@@ -43,10 +43,24 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
     if (project.extraLife > 0 && _carried.nextLife <= _carried.score)
         _carried.nextLife = (_carried.score / project.extraLife + 1) * project.extraLife;
     _arrows.assign(size_t(_level.width) * size_t(_level.height), 0);
+    for (const EnemyType &type : project.enemies)
+        _patterns.push_back(parsePattern(type.pattern));
     for (size_t i = 0; i < _level.objects.size(); ++i)
         spawn(_level.objects[i], int(i), done);
     _actors.insert(_actors.end(), _spawned.begin(), _spawned.end());
     _spawned.clear();
+    // A collection's items, those placed at the difficulty and not taken already; with none, it's done before play.
+    for (Actor &c : _actors) {
+        if (c.type != ActorType::kCounter)
+            continue;
+        c.value = int(std::count_if(_actors.begin(), _actors.end(), [&](const Actor &a) {
+            return a.alive && a.type == ActorType::kItem && !c.id.empty() && a.target == c.id;
+        }));
+        if (c.value == 0)
+            finishSet(c, true);
+        else if (c.kind & 2)
+            ++_secrets;
+    }
     // Only made here, and their places never reused in play.
     for (size_t i = 0; i < _actors.size(); ++i)
         if (_actors[i].type == ActorType::kPlatform || _actors[i].type == ActorType::kFallPlatform)

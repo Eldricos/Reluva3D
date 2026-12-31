@@ -649,7 +649,7 @@ bool World::pressUp() {
     for (Actor &a : _actors) {
         if (!a.alive || !body.overlaps(a.box()))
             continue;
-        if (a.type == ActorType::kExit) {
+        if (a.type == ActorType::kExit && !a.on) {
             _exitObject = a.object;
             me().x = a.x;
             me().vx = 0;
@@ -800,7 +800,9 @@ void World::touch(const Controls &in) {
                 !hurt.overlaps(a.box()))
                 break;
             if (a.stomp && stomping && feetBefore <= a.y - a.height / 2) {
-                hitEnemy(a);
+                // Landed on, it's its top that's hit, under the player's feet: a weak spot must reach it.
+                const Box landed = {body.left, a.y - a.height, body.right, a.y - a.height + 2 * kUnit};
+                hitEnemy(a, &landed);
                 const int top = a.y - a.height;
                 bounceFrom = bounceFrom < 0 ? top : std::min(bounceFrom, top);
                 break;

@@ -77,14 +77,15 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 | `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
 | `actors <count>` | How many things there are, those of the level's objects first |
-| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a broken tile's pieces) with its `type` and those that aren't a new thing's |
+| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss |
 
 Going on, the level is made afresh from its file, at the saved
 difficulty, and the state put on it. It is used only whole: if the
 fingerprint isn't the level's (the level has changed since, or it's
 another), or a line can't be read, or would make something the level
 can't have (a thing of the level's another type or from another object,
-its area changed, a thing made in play of a kind that isn't, a tile out
+its area changed, a thing made in play of a kind that isn't, or a
+summoned enemy of a type the game hasn't or carried, a tile out
 of the level or the tileset, the player on a thing there isn't, a
 second player in a one-player game or none in a two-player one), the
 level starts again from its beginning instead, and the player is told

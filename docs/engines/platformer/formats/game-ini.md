@@ -182,6 +182,14 @@ a tick, times in ticks, reaches in tiles across from its middle:
 | `width`, `height` | Its body, in pixels: what's touched, shot and stood on; its feet on the bottom of its tile, in its middle (a dropper's top at its tile's top) | 12 x 14; fly, drop 12 high; charge 16; fixed 16 x 16 | 2-64 |
 | `sprite` | Its frames in sprites.ini are this and `0`, `1` and `.stun` ([sprites-ini.md](sprites-ini.md)) | Its name | A file name as the game takes them |
 | `looks` | The engine's enemy it's drawn as where sprites.ini hasn't its frames: `walker`, `hopper`, `flyer`, `charger`, `dropper`, `guard`, `shooter` | Its move's | |
+| `scale` | Drawn this many times its frames' size, from its feet (its body stays `width` x `height`) | 1 | 1-4 |
+| `pattern` | Its attack pattern, steps it goes round in place of its move ([below](#bosses)) | None | Steps, `,` between |
+| `summons` | The most of each type its pattern summons alive at once | 3 | 1-16 |
+| `phase2`, `phase2_as` | With this many shots left or fewer, it moves as the type `phase2_as` names ([below](#bosses)); 0: never | 0 | 0-50; a type's name |
+| `phase3`, `phase3_as` | The same, later | 0 | 0-50; a type's name |
+| `weak_x`, `weak_y`, `weak_w`, `weak_h` | Its weak spot, in pixels from its body's top left as it faces right: only shots there hurt it; `weak_w=0`, none, all of it is | 0 | 0-64 |
+| `attached` | Other types it carries, each a type's name and where its middle is, in pixels from its body's top left as it faces right ([below](#bosses)) | None | Up to 8, `,` between |
+| `guarded` | `on`: while what it carries that can be shot off is there, shots on it do nothing | `off` | |
 
 ```ini
 [enemy puffer]
@@ -216,6 +224,110 @@ shoots, nor can be stunned ([objects.md](../systems/objects.md#checking-a-game))
 sections are written after the difficulties', in their order, each
 `label` first, then `move`, then the parts that aren't the move's
 default, in the table's order, then `sprite`.
+
+### Bosses
+
+A type is a boss by the parts above that make a fight of it; any type
+can have them, and `boss=on` shows its shots left as a bar.
+
+**Its pattern** is steps it goes round, from the first again after the
+last, in place of its move: `walk 120, shoot 3, rest 30, charge 60, hop
+40, summon imp`. Each is one of:
+
+| Step | What it does | Its number |
+|---|---|---|
+| `walk` | Moves as its `move` does, and shoots as its `shoot` says | Ticks, 1-6000 |
+| `charge` | Turns to the player and rushes at `charge_speed`, till a wall, an edge it turns at, or the step's end | Ticks, 1-6000 |
+| `hop` | Hops at the player, `hop` up (and a number below `hop_random`), `speed` across in the air; one off the ground waits | Ticks, 1-6000 |
+| `shoot` | Fires so many darts at once, at `dart_speed` the way its `aim` says, fanned evenly up to half a right angle either side; then the next step, the tick after | Darts, 1-9 |
+| `summon` | Brings in one of the type named at its middle, facing its way, unless `summons` of that type are about already (stunned ones not counted); then the next step | A type's name |
+| `rest` | Stands still, shots stopping as ever | Ticks, 1-6000 |
+
+A dropper with a pattern still drops from its ceiling and climbs back
+as its move does, the pattern waiting meanwhile. A step that can't be
+read is left out, and Check says why.
+
+**Its phases** change how it fights as its shots run down: from when it
+has `phase2` shots left or fewer, it moves, shoots, rests a shot and goes
+round its pattern as the type `phase2_as` names, from its first step,
+and drawn with that type's frames; from `phase3`, as `phase3_as`. Its
+health, its body, its points, its bar, its stomp, its touch, its weak
+spot, what it carries and its scale stay its own. One placed with fewer
+`shots` starts in the phase they give.
+
+**Its weak spot** is a box on it: a shot that meets it elsewhere stops
+with a bump, as at a wall, and does nothing. A stomp hurts only on it
+too. It's measured as the boss faces right, and mirrored as it faces
+left, so a face on its front stays on its front.
+
+**What it carries** are other types, put on it as the level starts and
+moved with it, turned as it turns: an armoured plate, a gun, a
+shield. Each is a target of its own, in front of the boss: a shot that
+meets it is its, not the boss's. One with `shots=0` can't be shot off;
+one that can is gone once it's taken its shots, with its points, and
+fires its darts while it's there as its `shoot` says, but neither walks
+nor has a pattern or phases of its own. With `guarded=on` the boss
+can't be hurt while one that can be shot off is still there. Once the
+boss is beaten, what's left falls with it, stunned.
+
+```ini
+[enemy warden]
+label=Stone Warden
+speed=6
+shots=12
+boss=on
+width=32
+height=40
+scale=2
+charge_speed=40
+hop=40
+aim=player
+pattern=walk 90, shoot 5, rest 30, charge 60, summon spark
+summons=2
+phase2=6
+phase2_as=warden_angry
+weak_x=8
+weak_y=4
+weak_w=16
+weak_h=10
+attached=shield 30 24
+guarded=on
+
+[enemy warden_angry]
+speed=12
+hop=40
+aim=player
+charge_speed=64
+pattern=charge 40, hop 30, shoot 7, rest 10
+
+[enemy shield]
+move=fixed
+shots=3
+points=500
+width=8
+height=20
+
+[enemy spark]
+move=fly
+touch=harm
+```
+
+Check names a pattern's step it can't read, a pattern of none, a hop
+that never comes off the ground (one that never comes down, or with
+`hop=0`), a phase at as many shots as the type takes or more (it starts
+in it), `phase3` at `phase2` or more, a phase whose type isn't there
+(and the nearest that is), one that drops when the boss doesn't, one
+that has phases or carries of its own (they're left out), a summon or
+a carried type that isn't there, or that carries, or a carried type
+with a pattern or phases (left out), a weak spot with no height or
+outside the body, and a summon, `summons`, `guarded` or weak spot where
+it does nothing ([objects.md](../systems/objects.md#checking-a-game)).
+
+What a boss can't do: steps that depend on where the player is (it
+goes round them as written, turning to the player for a charge or a
+hop); a step at random; more than three phases; parts that come back,
+or that carry parts in turn; a summon of more than one at a time; a
+weak spot that moves on it.
 
 ### Story and ending
 
@@ -307,7 +419,10 @@ file without any markup is one page of its text whole, as before.
 ## In Reluva
 
 `parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`),
-an enemy type an `EnemyType` there, its defaults `enemyDefaults`;
+an enemy type an `EnemyType` there, its defaults `enemyDefaults`, a
+boss's pattern read by `parsePattern`, what it carries by
+`parseAttached`, the type of its phase by `enemyPhase`, and Check's
+problems by `enemyTypeProblems` and `enemyTypesProblems`;
 `parseStory` (`src/engines/platformer/formats/story.cpp`) for the story
 and the ending.
 The launcher's detection and Verify Game Files read it
@@ -317,8 +432,18 @@ The launcher's detection and Verify Game Files read it
 
 ## Sources and checks
 
-- **Where the facts come from:** the engine's own design.
-- **How it was checked:** `platformer.unit.formats` writes it and reads
+- **Where the facts come from:** the engine's own design. A boss's
+  patterns, phases, weak spot and parts shot off on their own are ideas
+  of the genre; the steps, numbers and names here are this engine's,
+  chosen so that a boss is made of the parts an enemy has already: a
+  phase is another type, so a fight is laid out with the panel a
+  game's enemies already have; a pattern's step does what a move does,
+  for so long; and what's carried is an enemy of its own, so it's shot,
+  drawn and checked as one. A type without them plays, saves and draws
+  as it did.
+- **How it was checked:** `platformer.unit.bosses` reads and writes
+  every boss key, refuses them out of range, reads patterns and carried
+  types and names what's wrong with them, and checks what Check says; `platformer.unit.formats` writes it and reads
   it back the same, the difficulties' sections, `[view]` and the bonuses
   among it, and refuses values out of range; its `story` case reads a plain story as
   one page, and one with every kind of line, the wrong ones named;

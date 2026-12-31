@@ -200,8 +200,21 @@ struct EnemyType {
     int dartSpeed = 48;
     int width = 12; // its body, in pixels: what's touched, shot and stood on
     int height = 14;
-    std::string sprite;              // its frames in sprites.ini start with this; empty: the name
-    int looks = 0;                   // the engine's enemy it's drawn as without frames of its own, in kEnemyLookNames
+    std::string sprite;   // its frames in sprites.ini start with this; empty: the name
+    int looks = 0;        // the engine's enemy it's drawn as without frames of its own, in kEnemyLookNames
+    int scale = 1;        // its frames drawn this many times their size
+    std::string pattern;  // its attack pattern, steps between commas (parsePattern); empty: none
+    int summons = 3;      // the most of a type its pattern summons alive at once
+    int phase2 = 0;       // shots left at which it moves, fights and looks as phase2As; 0: never
+    std::string phase2As; // another type's name
+    int phase3 = 0;       // the same again, lower
+    std::string phase3As; // another type's name
+    int weakX = 0;        // its weak spot, in pixels from its top left as it faces right
+    int weakY = 0;        // (mirrored as it faces left): only shots there hurt it; weakW 0: none
+    int weakW = 0;
+    int weakH = 0;
+    std::string attached;            // other types carried on it, "<type> <x> <y>" between commas (parseAttached)
+    bool guarded = false;            // shots don't hurt it while it carries any of its attached that can be destroyed
     std::vector<std::string> unused; // its lines of keys the engine doesn't know, kept
 
     /** Its frames' names' start: `sprite`, else the name. */
@@ -230,6 +243,7 @@ struct EnemyPart {
     int max = 0;
     const char *unit = "";      // after a number, as the editor shows it
     const char *zero = nullptr; // what 0 means, where it isn't a number like the rest: "Never"
+    bool text = false;          // any text, typed: a pattern, a type's name
 };
 /** Every part but the name, label and sprite, in game.ini's order. */
 const std::vector<EnemyPart> &enemyParts();
@@ -239,6 +253,62 @@ std::string enemyPartValue(const EnemyType &type, const char *key);
 bool setEnemyPart(EnemyType &type, const char *key, const std::string &value);
 /** Whether the part does anything for a type with its other parts as they are: a flyer's waves, not a walker's. */
 bool enemyPartUsed(const EnemyType &type, const char *key);
+
+/** What a step of an enemy type's attack pattern does (docs/engines/platformer/formats/game-ini.md#bosses). */
+enum class PatternAction : uint8_t {
+    kWalk,   // moves, and fires its darts, as it does without a pattern
+    kCharge, // turned to the player, rushes at its charge speed, to a wall
+    kHop,    // turned to the player, hops at its hop speed, moving across in the air
+    kShoot,  // fires a spread of darts at once
+    kSummon, // an enemy of another type comes out of it
+    kRest,   // stays still, firing nothing
+};
+/** How many there are, and their names in a pattern. */
+///@{
+constexpr int kPatternActions = 6;
+extern const char *const kPatternActionNames[kPatternActions];
+///@}
+/** The most darts a pattern's shoot fires at once, and the longest a step lasts, in ticks. */
+///@{
+constexpr int kMaxSpread = 9;
+constexpr int kMaxStepTicks = 6000;
+///@}
+
+/** One step of an enemy type's attack pattern: "walk 120", "shoot 3", "summon imp". */
+struct PatternStep {
+    PatternAction action = PatternAction::kWalk;
+    int amount = 1;     // its ticks; for shoot, its darts, the step a tick long; for summon, a tick
+    std::string summon; // the type summon makes
+
+    /** Equal when every field is. */
+    bool operator==(const PatternStep &) const = default;
+};
+
+/**
+ * A pattern as game.ini's `pattern` has it: steps between commas, each an
+ * action and its number, or summon and a type's name. A step that isn't one
+ * is left out, and said in `problems`, a sentence each, when they're asked for.
+ */
+std::vector<PatternStep> parsePattern(std::string_view text, std::vector<std::string> *problems = nullptr);
+
+/** One of an enemy type's attached: another type carried on it, its middle at (x, y) in pixels from its top left. */
+struct Attachment {
+    std::string type;
+    int x = 0;
+    int y = 0;
+
+    /** Equal when every field is. */
+    bool operator==(const Attachment &) const = default;
+};
+/** The most a type carries. */
+constexpr int kMaxAttached = 8;
+
+/**
+ * game.ini's `attached`: "<type> <x> <y>" between commas, x and y from -64
+ * to 128. One that isn't, or past kMaxAttached, is left out, and said in
+ * `problems` when they're asked for.
+ */
+std::vector<Attachment> parseAttached(std::string_view text, std::vector<std::string> *problems = nullptr);
 
 /**
  * What's wrong with a type that game.ini can still hold: parts set that
@@ -311,6 +381,20 @@ inline const SkillTuning &skillTuning(const Project &project, int skill) {
 
 /** The place of the game's enemy type of that name in Project::enemies; -1 for none. */
 int enemyTypeIndex(const Project &project, std::string_view name);
+
+/**
+ * The type an enemy of type `type` with `health` shots left moves, fights
+ * and looks as: its lowest phase that health has reached, whose type the
+ * game has; else its own.
+ */
+const EnemyType &enemyPhase(const Project &project, const EnemyType &type, int health);
+
+/**
+ * What's wrong with the game's enemy types that only the game knows: a phase,
+ * a summon or an attached of a type it hasn't, and what those types do that
+ * where they're used they can't. A sentence each, starting "The enemy type <name>".
+ */
+std::vector<std::string> enemyTypesProblems(const Project &project);
 
 /**
  * Whether `text` is a game.ini of this engine's: a [game] section saying

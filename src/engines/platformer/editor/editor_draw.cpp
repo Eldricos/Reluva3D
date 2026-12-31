@@ -297,6 +297,12 @@ void Editor::drawMap() {
                     canvas::text(m, sx + 1, sy + 1, "H", kRed);
                 else if (ts >= kTileSize && !objectAtSkill(o, kEasy))
                     canvas::text(m, sx + 1, sy + 1, "N", kYellow);
+                // Hidden till something shows it: dimmed, as it isn't there yet in play.
+                if (o.type == "exit" && objectProp(o, "hidden") == "yes") {
+                    canvas::shade(m, sx, sy, w * ts, h * ts, kBlack, 110);
+                    if (ts >= kTileSize)
+                        canvas::text(m, sx + 1, sy + 1, "?", kWhite);
+                }
             } else {
                 const Color c = areaColour(o);
                 canvas::shade(m, sx, sy, w * ts, h * ts, c, 90);
@@ -1546,8 +1552,8 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
     }
     const int shown = _enemyShown;
     const EnemyType &type = types[size_t(shown)];
-    const char *const pages[] = {"Moving", "Fighting", "Shooting", "Looks"};
-    constexpr int kPages = 4;
+    const char *const pages[] = {"Moving", "Fighting", "Shooting", "Looks", "Boss"};
+    constexpr int kPages = 5;
     const int page = std::clamp(_enemyPage, 0, kPages - 1);
     y = row(
         x, y, w, "Parts", pages[page], [this] { _enemyPage = (_enemyPage + 1) % kPages; },
@@ -1559,7 +1565,9 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
                                                      "drop_down", "drop_wait", "climb"},
                                                     {"shots", "pause", "touch", "stomp", "points", "boss"},
                                                     {"shoot", "shoot_range", "aim", "dart_speed"},
-                                                    {"width", "height", "looks"}};
+                                                    {"width", "height", "looks", "scale"},
+                                                    {"pattern", "summons", "phase2", "phase2_as", "phase3", "phase3_as",
+                                                     "weak_w", "weak_h", "weak_x", "weak_y", "attached", "guarded"}};
     if (page == 3) {
         y = row(x, y, w, "Label", type.label.empty() ? "(" + type.name + ")" : type.label, [this, shown] {
             typeInto("What the editor calls it (empty: its name)", _project.enemies[size_t(shown)].label,
@@ -1599,7 +1607,19 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
         const std::string value = enemyPartValue(type, key);
         std::function<void()> left;
         std::function<void()> right;
-        if (part->choices.empty()) {
+        if (part->text) {
+            const std::string_view k = key;
+            const std::string ask = k == "pattern" ? "Steps between commas: walk, charge, hop or rest and its ticks, "
+                                                     "shoot and its darts, summon and a type"
+                                    : k == "attached" ? "Types carried, each with its middle's x and y in pixels from "
+                                                        "the top left, between commas: claw 4 10, eye 20 2"
+                                                      : std::string(part->label) + ": an enemy type's name";
+            left = [this, shown, key, value, ask] {
+                typeInto(ask, value, [this, shown, key](const std::string &t) { setEnemyTypePart(shown, key, t); });
+            };
+            // A text part is cleared with the right button, as a link is.
+            right = [this, shown, key] { setEnemyTypePart(shown, key, ""); };
+        } else if (part->choices.empty()) {
             left = [this, shown, key, value, label = std::string(part->label), min = part->min, max = part->max] {
                 typeInto(label + text::format(" (%d to %d)", min, max), value,
                          [this, shown, key, min, max](const std::string &t) {
@@ -1620,7 +1640,9 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
             };
         }
         std::string shown = value;
-        if (part->choices.empty())
+        if (part->text)
+            shown = value.empty() ? "None" : value;
+        else if (part->choices.empty())
             shown = value == "0" && part->zero ? part->zero : value + part->unit;
         y = row(x, y, w, part->label, shown, left, right);
     }
