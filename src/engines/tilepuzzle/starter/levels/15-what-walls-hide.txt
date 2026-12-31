@@ -1,0 +1,37 @@
+tilepuzzle level 2
+title: What Walls Hide
+hint: 
+gems: all
+time: 0
+size: 20 12
+ground:
+####################
+#..?..#dddd...#....#
+#.....#ddddddd#....#
+#.....Wdddddpd#....#
+#.....#ddddddd#....#
+#..?..#ddddddd#....#
+##########|#####D###
+#...i....i....#....#
+#...i....i...?D....#
+#........i....#...X#
+#...i.........#....#
+####################
+things:
+....................
+....................
+.................*..
+..@......O..........
+....................
+.............*......
+....................
+....................
+..*.................
+....................
+....................
+....................
+beetle 12 1 right
+sign 3 1 Some walls only look like walls. Try walking through them.
+sign 3 5 Dirt gives way to you. It holds up boulders and creatures.
+sign 13 8 A secret door opens at a push. A wall you can't see shows itself when you walk into it.
+solution: R60D10R30U10L10D10L20U10R30D20R20L30D50L50U10L30U10D10R30D10R80U20R1R30U20U1U40R10L10D70R20

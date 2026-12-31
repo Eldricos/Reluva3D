@@ -29,9 +29,10 @@ before: stories/depths.txt
 level: levels/12-the-burrows.txt
 level: levels/13-trial-by-fire.txt
 level: levels/14-hold-still.txt
-level: levels/15-the-temple.txt
+level: levels/15-what-walls-hide.txt
+level: levels/16-the-temple.txt
 after: stories/one-door-more.txt
 chapter: The Lower Halls
 needs: 6 silver
 music: music/deep.mid
-level: levels/16-the-lower-halls.txt
+level: levels/17-the-lower-halls.txt
