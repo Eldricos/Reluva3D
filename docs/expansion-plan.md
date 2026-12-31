@@ -497,7 +497,10 @@ selector and EXEC's block made of the DPMI host's functions; and the
 processor's stack instructions with an operand-size prefix and 16-bit
 addresses in 32-bit code. Transport Tycoon's demo reaches its menu,
 silent, as its real-mode sound drivers aren't run. Left: PE programs
-under TNT, segmented P3 and P2 programs, and a game's record.
+under TNT, segmented P3 and P2 programs, and a game's record. PE
+programs wait for a game: of the programs here, the one bound to
+Phar Lap's stub is the demo's P3, and what a PE under TNT asks of the
+Win32 calls TNT gives on DOS only a program shows.
 
 Settings: `dos_cpu_speed` (8088 to Pentium, or `max`), `dos_idle`,
 `dos_sound_card`, `dos_memory`, `dos_svga`, `dos_mouse`, `dos_joystick`,
