@@ -60,8 +60,10 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
    ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#sources)). Left for a
    person, by [TESTING.md](TESTING.md#what-needs-a-person): the sound, the
    pace, a controller, Windows and macOS, and a whole year played.
-8. **Extras**, if wanted: the CD's on-screen manual (`SIMFARM.MVB`), and a
-   data viewer for the tiles, crops and scenarios.
+8. **Extras** (done): the CD's on-screen manual
+   ([help.md](systems/help.md#the-users-manual)), and a
+   [data viewer](README.md#the-data-viewer) for the farms, crops, pictures
+   and texts.
 
 ## Decisions
 

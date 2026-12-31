@@ -20,7 +20,9 @@ run.
   music, the sound effects, every window and each disaster.
 - Farms are saved and loaded by the game's own menus, and *Continue Game*
   and *Saved Games...* open one from the launcher.
-- Its help is read whole, by its menu, F1 and Alt+F1.
+- Its help is read whole, by its menu, F1 and Alt+F1. The CD's User's Manual
+  opens from the launcher
+  ([help.md](systems/help.md#the-users-manual)).
 - Its keys and buttons can be changed in Game Controls, for a controller's
   too.
 - It's been compared with pictures of the original, not yet played by a
@@ -46,6 +48,17 @@ run.
   after its title: that still waits for a click. A farm with a long name or
   a space in it, which only a copy from elsewhere can have, isn't offered.
 
+### The data viewer
+
+`reluva-viewer <game folder>` shows what the game's files hold. Tab goes to
+the next page:
+
+- **Farms:** each scenario, and the player's own saved farms, drawn whole;
+  and each as the *Map* window has it.
+- **Crops:** each crop's pictures and texts.
+- **Pictures:** those of the archive and of the program.
+- **Texts:** the archive's.
+
 ## This folder
 
 | Page | What's in it |
@@ -54,10 +67,11 @@ run.
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/megadata.md](formats/megadata.md) | `MEGADATA.IDX` and `MEGADATA.EEA`, the archive of tiles, cards and texts |
 | [formats/crp.md](formats/crp.md) | `.CRP`, a crop |
+| [formats/farm.md](formats/farm.md) | `.SSM` and `.SFM`, a scenario and a saved farm |
 | [systems/running.md](systems/running.md) | How the program is run: files, screen, sound, and an instruction damaged on the CD |
 | [systems/game-files.md](systems/game-files.md) | The install, the CD, the settings, and what the program opens and writes |
 | [systems/controls.md](systems/controls.md) | Its keys and buttons, and the airplane |
-| [systems/help.md](systems/help.md) | Its help, and what opens it |
+| [systems/help.md](systems/help.md) | Its help, what opens it, and the CD's manual |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -72,6 +86,8 @@ run.
 | `controls.cpp` | Its controls, for Game Controls |
 | `saves.cpp` | The farms *Continue Game* can open |
 | `metadata/simfarm.ini` | The launcher's details of the game |
+| `formats/` | Readers of the archive, pictures, crops and farms, for the data viewer |
+| `pages/viewer.cpp` | The data viewer |
 | `tools/` | `reluva-tool simfarm` commands (`reluva-tool help simfarm` lists them) |
 
 ## Tests

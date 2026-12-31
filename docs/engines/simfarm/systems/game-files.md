@@ -20,7 +20,7 @@ packed, and an install's files match it byte for byte (confirmed).
 | `MEGADATA.EEA`, `MEGADATA.IDX` | [The archive](../formats/megadata.md) |
 | `CROPS\*.CRP` | 24 [crops](../formats/crp.md) |
 | `SOUND\*.WAV`, `SOUND\*.MID` | 25 sound effects (8-bit mono PCM) and 8 songs |
-| `SCEN0.SSM` to `SCEN7.SSM` | The scenarios, 139,072 bytes each |
+| `SCEN0.SSM` to `SCEN7.SSM` | The [scenarios](../formats/farm.md), 139,072 bytes each |
 | `SCHEDUAL.HIS` | The history the schedule is made from, 47,040 bytes, which is twice 240 by 98 (33:0094) |
 | `WSIMFARM.HLP` | The help, for Windows 3.1's viewer |
 | `README.WRI` | The readme, a Windows Write document |
@@ -126,5 +126,3 @@ as setup writes them; how it's run, and where it writes, is in
 - What the original plays for the three sounds it can't find.
 - Whether anything reads `simfarm.cfg`, which the program names (33:18bc)
   and no install has: perhaps left from the DOS version *(guessed)*.
-- How a scenario and a saved game are laid out, and whether they're the
-  same: they're of one size, 139,072 bytes.

@@ -1,6 +1,6 @@
 # SimFarm: a crop (`.CRP`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** 1.0c for Windows, English: all 24 crops · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/simfarm/formats/crop.cpp` · **Checked on:** 1.0c for Windows, English: all 24 crops · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -37,7 +37,8 @@ new line on the card *(inferred)*.
 
 ## In Reluva
 
-Not read by Reluva yet. The game's own program reads it as it runs.
+The game's own program reads it as it runs. Reluva reads it only for its
+[data viewer](../README.md#the-data-viewer).
 
 ## Sources and checks
 

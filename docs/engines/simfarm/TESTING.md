@@ -12,6 +12,7 @@ files):
 |---|---|
 | `simfarm.unit.controls` | Game Controls has the game's keys and buttons, each once |
 | `simfarm.unit.detection` | Recognising a made-up install; importing it with a player's own files, and from a CD's folders and image; Verify Game Files naming what's missing or damaged |
+| `simfarm.unit.formats` | The data viewer's readers of the archive, pictures, crops and farms, and a farm and its map drawn |
 | `simfarm.unit.saves` | Which files *Continue Game* offers |
 
 ### The basic engine test
@@ -111,3 +112,4 @@ Of the list above, what a script can't tell:
 | 2026-12-31 | 1.0c, English | Linux | By scripts, looking at the pictures: every step above; every item of its menus; the help opened by its menu, F1 and Alt+F1, but its topics not read; every tool, crop and spray; the five kinds of things to buy; a crop planted, sprayed, harvested and sold; a loan; a crop loaded with *Load Crop...*; *Design Your Own*; three farms at *Ultra* past 2007; 36 games of up to 60 seconds with random clicks and keys. Not checked: in Reluva's window, or by a person; the sound, by ear |
 | 2026-12-31 | 1.0c, English | Linux | In Reluva's window, with no window manager: added; its details, options, documents and play time; *Start* and *Continue Game*; Pause/Break and losing the focus, each holding the farm still for ten seconds and letting it go on; F1; its own *Exit*. By scripts, looking at the pictures: every step above. Not checked: the sound by ear, a controller, Windows and macOS |
 | 2026-12-31 | 1.0c, English | Linux | Against pictures of the original on Windows 3.1, by scripts: every window its help shows, and a new farm, a scenario's and the Map at 800x600, pixel by pixel ([what came of it](UNCONFIRMED.md#settled)). The airplane landed at the airport; the words `ALIEN`, `LLAMA`, `FUND` and `CORN`; T and V; two farms with a loan, one paying it off in five years and one borrowing again and again for ten. Not checked: a farm that can't pay the bank; anything by a person; the original moving, or its sound |
+| 2026-12-31 | 1.0c, English | Linux | The manual's page, made from the CD's `SIMFARM.MVB` and looked at in Chromium: all its text, links and own pictures. The data viewer, in its window: each page, and a farm moved about. Not checked: *User's Manual* clicked in the launcher's window; Windows and macOS |
