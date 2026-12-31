@@ -29,9 +29,8 @@ documents and the reasons it gives for what isn't offered.
 
 `gamepp.engine` (`tests/engines/gamepp/engine.cpp`), without the game's
 files: a small install of its own, recognised and started, whose one menu,
-a script made for it, is clicked until it starts a mission, which can't be
-played yet; then every page of the data viewer, with made-up
-files of each kind. Its record is `data/engine-record.txt`.
+a script made for it, is clicked until it ends; then every page of the
+data viewer, with made-up files of each kind. Its record is `data/engine-record.txt`.
 
 ### The game-files test
 
@@ -62,9 +61,8 @@ seconds.
   Wars: Force Commander, version 1.0, English, with its icon.
 - *Verify Game Files* passes; *Manual and Documents* opens all three.
 - Started, it shows the main menu. A player can be made with the keyboard,
-  chosen and deleted; every screen opens and goes back; *Campaign* and a
-  skirmish's start end with a message that missions can't be played yet,
-  and the launcher goes on. The player is still there the next time.
+  chosen and deleted; every screen opens and goes back; *Campaign*
+  shows the first tutorial's orders. The player is still there the next time.
 - *Import Game...* with a CD, a copy of it or its image's folder asks for
   the other CD; with both, it imports the game, which *Verify Game Files*
   then passes, and there's no *Missing Content*. *Add Game...* with a CD

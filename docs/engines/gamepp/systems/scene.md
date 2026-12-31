@@ -1,13 +1,14 @@
 # Game++: what the scripts show
 
-> **Status:** partial · **Code:** `src/engines/gamepp/scene/`, `src/engines/gamepp/commands/pictures.cpp` · **Checked against:** the hosted game's front end · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/gamepp/scene/`, `src/engines/gamepp/commands/pictures.cpp`, `src/engines/gamepp/commands/models.cpp` · **Checked against:** the hosted game's front end and first tutorial · **Confidence:** confirmed unless marked
 
 ## Overview
 
 The scripts build what's on the screen from stages, lights, models, flat
 objects and text, through the commands of RE3D's libraries. This page is
-what the front end uses of it; landscapes, fog, particles and the rest of
-a mission's aren't worked out.
+what the front end uses of it, and the first tutorial's units, effects
+and radar. The land and the sky are in [landscape.md](landscape.md);
+particles aren't worked out.
 
 ## How it works
 
@@ -58,6 +59,45 @@ solid is drawn first, then what's seen through from the furthest. Only
 triangles facing the camera are drawn, unless the material is for both
 sides ([rto.md](../formats/rto.md#a-material)).
 
+An instance can show an object (`0x220`) instead: a file's model, or a
+list of parts, each some corners, how they're joined, and a material. It
+can have further models, each from a distance of the camera on, given
+squared.
+
+What moves it is an animation (`0x222`) of up to two others: the first,
+the second, or both mixed, by how much of the second. Each has its own
+rate and start: its frame is the instance's times the one, plus the
+other. A script can turn a joint too, a unit's turret for one, before the
+animation does (0x7651d0).
+
+A mount's place is asked for in the world (`0x21f`/`0xc0005`), after the
+animation and the turns.
+
+### Shapes that scripts draw
+
+An object's corners and lines can come from the scripts, by the names of
+their own events, before each picture:
+
+| Event | What it does |
+|---|---|
+| 12 | Says whether anything has changed (`0x3ac`/`0xf0000`); if not, the last ones stay |
+| 13 | Gives a list's corners: how many, their places, colours and places in the texture |
+| 14 | Joins them: lines, triangles, squares of four, and sprites |
+
+The list's number is value 10 of the last two. Colours and places in the
+texture are one for each corner or one for all (0x5afeb0). A sprite is a
+square about a corner, turned to the camera: a width, a height and an
+angle.
+
+A material (`0x223`) has a colour, one for the light from all round, one
+of its own light, a texture, and how it's laid over what's behind: by its
+alpha, or added to it. A shape has no normals, so one that's lit takes
+only the light from all round *(inferred)*.
+
+How much of the light reaches an instance (`0x21f`/`0x140041`) is taken as
+a multiplier *(guessed)*: the scripts only ever give 0, for the black
+land beyond a map.
+
 ### Flat objects
 
 A flat object (`0x221`) is a depth, the larger the nearer, and a list of
@@ -95,7 +135,8 @@ buttons again and again, and takes none away.
 - `text_layout.cpp`: where each character goes.
 - `draw.cpp`: draws them with `gfx::Renderer3D`; `paint.cpp` without a
   GPU, for the tests, the tool, and a system without 3D.
-- `pictures.cpp`: the commands.
+- `pictures.cpp` and `models.cpp`: the commands.
+- `shape.h`: what the scripts' own shapes are made of.
 
 ## Sources and checks
 
@@ -107,9 +148,10 @@ buttons again and again, and takes none away.
   1.2, a player chosen 1.1, single player 1.3, skirmish 1.0, rebel
   missions 1.2, the multiplayer connections 1.2. The imperial missions,
   saved games, the exit question and the credits were compared by eye. The GPU's picture (Vulkan, in software) is within 0.12 of the
-  one painted without. `gamepp.unit.scene` and `gamepp.gamedata.menus`
-  keep to it.
-- **Confidence:** as marked; the front end alone was compared.
+  one painted without. The tutorial's orders before it starts were
+  compared by eye. `gamepp.unit.scene`, `gamepp.unit.models` and
+  `gamepp.gamedata.menus` keep to it.
+- **Confidence:** as marked; of a mission, only its orders were compared.
 
 ## Open questions
 

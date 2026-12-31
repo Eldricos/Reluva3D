@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <span>
 #include <string>
 #include <vector>
@@ -165,8 +166,11 @@ struct JointPose {
  * Where every joint is.
  * @param turns A frame of an animation of these joints; empty for the
  *        model at rest. A joint it doesn't have stays as it is at rest.
+ * @param first What's done to a joint before the animation turns it, in
+ *        its own space.
  */
-std::vector<JointPose> poseOf(const Model &model, std::span<const Animation::Turn> turns);
+std::vector<JointPose> poseOf(const Model &model, std::span<const Animation::Turn> turns,
+                              const std::map<uint32_t, JointPose> &first = {});
 
 /** A part's vertices placed in the model by a pose, with their normals turned. */
 struct PlacedVertex {

@@ -23,12 +23,12 @@ struct HeightMap {
     uint32_t width = 0;
     uint32_t depth = 0;
     MapBounds bounds;
-    std::vector<uint16_t> heights; ///< By rows along x, 0 at bounds.least and 65535 at bounds.most.
+    std::vector<uint16_t> heights; ///< By rows along x, 0 at bounds.least and 65536 at bounds.most.
+
+    float step() const { return (bounds.most[1] - bounds.least[1]) / 65536; }
 
     /** The height at a point of the grid. */
-    float at(uint32_t x, uint32_t z) const {
-        return bounds.least[1] + (bounds.most[1] - bounds.least[1]) * float(heights[size_t(z) * width + x]) / 65535;
-    }
+    float at(uint32_t x, uint32_t z) const { return bounds.least[1] + step() * float(heights[size_t(z) * width + x]); }
 };
 
 /** Which way the ground faces (.gmp). */

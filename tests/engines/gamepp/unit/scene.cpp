@@ -104,7 +104,7 @@ void testStages(const std::filesystem::path &) {
     CHECK(at(20, 24) == 100 && at(5, 24) == 10 && at(0, 24) == 0);
 
     scene.instance(near)->shown = false;
-    scene.keepOnly({near, other}, {}, {});
+    scene.keepOnly({.instances = {near, other}});
     views = scene.views();
     CHECK(views[0].batches.size() == 1 && views[1].batches.empty());
     CHECK(scene.instance(0) == nullptr && scene.group(99, 0) == nullptr && scene.group(1, -1) == nullptr);
@@ -112,6 +112,55 @@ void testStages(const std::filesystem::path &) {
     scene.stage(5).extends = 3;
     scene.stage(3).width = 77;
     CHECK(scene.views()[0].width == 77);
+}
+
+// A square of three dimensions, drawn by a script.
+void testShapes(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    scene.stage(1).active = true;
+    Scene::Light all;
+    all.stages = {1};
+    all.colour = {0.5f, 0.5f, 0.5f, 1};
+    scene.addLight(all);
+    Scene::Material glass;
+    glass.blended = glass.adds = glass.bothSides = true;
+    glass.colour = {1, 0, 0, 0.5f};
+    Scene::Object o;
+    o.materials = {scene.addMaterial(glass)};
+    o.parts = {{}};
+    ShapeCorners corners;
+    corners.places = {{0, 0, 5}, {1, 0, 5}, {1, 1, 5}};
+    ShapeLines lines;
+    // One that isn't there is passed over, with its triangle.
+    lines.triangles = {0, 1, 2, 0, 1, 9};
+    lines.sprites = {{.corner = 1, .width = 2, .height = 4}};
+    o.corners = {corners};
+    o.lines = {lines};
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = 1;
+    i.object = scene.addObject(o);
+    const uint32_t number = scene.addInstance(i);
+    const std::vector<SceneView> views = scene.views();
+    CHECK(views.size() == 1);
+    size_t vertices = 0;
+    float left = 9;
+    float right = -9;
+    for (const SceneBatch &b : views[0].batches) {
+        CHECK(b.adds && b.blended);
+        vertices += b.vertices.size();
+        for (const SceneVertex &v : b.vertices) {
+            left = std::min(left, v.place[0]);
+            right = std::max(right, v.place[0]);
+        }
+    }
+    CHECK(vertices == 9 && left == 0 && right == 2);
+    // What an instance shows stays while it does.
+    scene.keepOnly({.instances = {number}});
+    CHECK(!scene.object(i.object)->parts.empty());
+    scene.keepOnly({});
+    CHECK(scene.object(i.object)->parts.empty() && scene.views()[0].batches.empty());
 }
 
 // A renderer that keeps the textures, the vertices and the draws it's given.
@@ -170,10 +219,10 @@ void testDraw(const std::filesystem::path &dir) {
     GameFiles files;
     CHECK(!files.open(dir));
     const std::vector<SceneVertex> triangle(3, SceneVertex{{1, 2, 3}, {0, 1}, {0.5f, 2, -1, 1}});
-    SceneBatch plain{"half.bmp", false, false, false, triangle};
-    SceneBatch keyed{"half.bmp", false, true, false, triangle};
-    SceneBatch bright{"half.bmp", true, false, true, triangle};
-    SceneBatch missing{"none.bmp", false, false, false, triangle};
+    SceneBatch plain{.texture = "half.bmp", .vertices = triangle};
+    SceneBatch keyed{.texture = "half.bmp", .keyed = true, .vertices = triangle};
+    SceneBatch bright{.texture = "half.bmp", .blended = true, .brightAsAlpha = true, .vertices = triangle};
+    SceneBatch missing{.texture = "none.bmp", .vertices = triangle};
     SceneView first;
     first.batches = {plain, keyed};
     SceneView second;
@@ -229,5 +278,6 @@ void testFiles(const std::filesystem::path &dir) {
 
 } // namespace
 
-static const reluva::test::Suite
-    kSuite("gamepp.unit.scene", {{"text", testText}, {"stages", testStages}, {"files", testFiles}, {"draw", testDraw}});
+static const reluva::test::Suite kSuite(
+    "gamepp.unit.scene",
+    {{"text", testText}, {"stages", testStages}, {"shapes", testShapes}, {"files", testFiles}, {"draw", testDraw}});

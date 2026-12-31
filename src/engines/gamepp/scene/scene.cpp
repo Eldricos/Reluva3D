@@ -5,8 +5,10 @@
 
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/pages/picture.h"
+#include "engines/gamepp/script/angles.h"
 
 #include "common/log.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,6 +20,7 @@ namespace {
 
 constexpr float kFullColour = 127; // the files' and the scripts' colours go from 0 to it, their alpha to 255
 constexpr float kFontPicture = 256;
+constexpr float kLinesAcross = 640;
 constexpr float kLineWidth = 5; // of a flat stage's units: the original's one pixel, 640 across
 
 float dot(const Model::Vec3 &a, const Model::Vec3 &b) {
@@ -56,18 +59,9 @@ uint32_t added(std::vector<T> &list, T one) {
     return uint32_t(list.size());
 }
 
-// Part of the way from one of an animation's frames to the next.
-std::vector<Animation::Turn> turnsAt(const Animation &animation, float frame) {
-    if (animation.frames.empty())
-        return {};
-    const float last = float(animation.frames.size() - 1);
-    const float at = std::clamp(frame, 0.0f, last);
-    const auto from = size_t(at);
-    std::vector<Animation::Turn> out = animation.frames[from];
-    const float part = at - float(from);
-    if (part <= 0)
-        return out;
-    const std::vector<Animation::Turn> &to = animation.frames[from + 1];
+// Part of the way from how the joints are in one frame to another.
+std::vector<Animation::Turn> between(std::vector<Animation::Turn> out, const std::vector<Animation::Turn> &to,
+                                     float part) {
     for (size_t j = 0; j < std::min(out.size(), to.size()); ++j) {
         Animation::Turn &t = out[j];
         t.scale += (to[j].scale - t.scale) * part;
@@ -85,6 +79,17 @@ std::vector<Animation::Turn> turnsAt(const Animation &animation, float frame) {
             r /= length > 0 ? std::sqrt(length) : 1;
     }
     return out;
+}
+
+// As an animation has them at a frame, which can be part of the way to the next.
+std::vector<Animation::Turn> turnsAt(const Animation &animation, float frame) {
+    if (animation.frames.empty())
+        return {};
+    const float last = float(animation.frames.size() - 1);
+    const float at = std::clamp(frame, 0.0f, last);
+    const auto from = size_t(at);
+    const float part = at - float(from);
+    return part > 0 ? between(animation.frames[from], animation.frames[from + 1], part) : animation.frames[from];
 }
 
 } // namespace
@@ -111,7 +116,86 @@ Model::Vec3 Placed::seen(const Model::Vec3 &v) const {
 struct Scene::Shown {
     SceneBatch batch;
     float distance = 0;
+
+    /** Those of the triangles that are seen from their front. */
+    void add(const std::vector<SceneVertex> &vertices, const std::vector<uint16_t> &triangles, bool bothSides) {
+        for (size_t t = 0; t + 2 < triangles.size(); t += 3) {
+            if (std::max({triangles[t], triangles[t + 1], triangles[t + 2]}) >= vertices.size())
+                continue;
+            const std::array<const SceneVertex *, 3> corner = {&vertices[triangles[t]], &vertices[triangles[t + 1]],
+                                                               &vertices[triangles[t + 2]]};
+            if (!bothSides && turnedTo(corner[0]->place, corner[1]->place, corner[2]->place) > 0)
+                continue;
+            for (const SceneVertex *v : corner)
+                batch.vertices.push_back(*v);
+        }
+    }
+
+    /** A thin strip, as wide as a pixel of the original's 640 across. */
+    void addLine(const SceneVertex &a, const SceneVertex &b) {
+        const float dx = b.place[0] / b.place[2] - a.place[0] / a.place[2];
+        const float dy = b.place[1] / b.place[2] - a.place[1] / a.place[2];
+        const float length = std::sqrt(dx * dx + dy * dy);
+        if (a.place[2] <= 0 || b.place[2] <= 0 || length <= 0)
+            return;
+        const auto beside = [&](const SceneVertex &v, float side) {
+            SceneVertex out = v;
+            out.place[0] -= dy / length * side * v.place[2] / kLinesAcross;
+            out.place[1] += dx / length * side * v.place[2] / kLinesAcross;
+            return out;
+        };
+        addSquare({beside(a, -1), beside(b, -1), beside(a, 1), beside(b, 1)});
+    }
+
+    void addSprite(const SceneVertex &at, const ShapeLines::Sprite &sprite) {
+        const float s = sineOf(sprite.angle);
+        const float c = cosineOf(sprite.angle);
+        std::array<SceneVertex, 4> square;
+        for (size_t i = 0; i < square.size(); ++i) {
+            const float u = i % 2 ? 1 : 0;
+            const float v = i / 2 ? 1 : 0;
+            const float x = (u - 0.5f) * sprite.width;
+            const float y = (0.5f - v) * sprite.height;
+            square[i] = at;
+            square[i].uv = {u, v};
+            square[i].place[0] += x * c - y * s;
+            square[i].place[1] += x * s + y * c;
+        }
+        addSquare(square);
+    }
+
+    void addSquare(const std::array<SceneVertex, 4> &c) {
+        for (const size_t i : {0, 1, 2, 2, 1, 3})
+            batch.vertices.push_back(c[i]);
+    }
+
+    /** If there's any of it. */
+    void addTo(std::vector<Shown> &out) {
+        if (batch.vertices.empty())
+            return;
+        for (const SceneVertex &v : batch.vertices)
+            distance += v.place[2];
+        distance /= float(batch.vertices.size());
+        out.push_back(std::move(*this));
+    }
 };
+
+namespace {
+
+/** All of the picture, behind everything else. */
+SceneBatch backgroundOf(const SceneView &view, const SceneColour &colour) {
+    constexpr float kNearlyFurthest = 0.999f;
+    const float ahead = view.farZ * kNearlyFurthest;
+    const float across = view.width / 2 * (view.flat ? 1 : ahead);
+    const float up = across / Scene::kAspect;
+    SceneBatch out;
+    out.blended = true; // so that it hides nothing, whatever its depth
+    for (const auto &[x, y] : {std::pair(-1, 1), {1, 1}, {-1, -1}, {-1, -1}, {1, 1}, {1, -1}})
+        out.vertices.push_back({{float(x) * across, float(y) * up, ahead}, {}, colour});
+    return out;
+}
+
+} // namespace
 
 uint32_t Scene::addLight(Light light) {
     return added(_lights, std::move(light));
@@ -124,6 +208,12 @@ uint32_t Scene::addFlat(float depth) {
 }
 uint32_t Scene::addInstance(Instance instance) {
     return added(_instances, std::move(instance));
+}
+uint32_t Scene::addObject(Object object) {
+    return added(_objects, std::move(object));
+}
+uint32_t Scene::addMotion(Motion motion) {
+    return added(_motions, motion);
 }
 int32_t Scene::addGroup(uint32_t flat, Group group) {
     Flat *f = numbered(_flats, flat);
@@ -145,6 +235,20 @@ Scene::Group *Scene::group(uint32_t flat, int32_t number) {
 }
 Scene::Instance *Scene::instance(uint32_t number) {
     return numbered(_instances, number);
+}
+Scene::Object *Scene::object(uint32_t number) {
+    return numbered(_objects, number);
+}
+Scene::Motion *Scene::motion(uint32_t number) {
+    return numbered(_motions, number);
+}
+const Model *Scene::model(uint32_t number) const {
+    const auto *m = numbered(_models, number);
+    return m ? m->get() : nullptr;
+}
+const Animation *Scene::animation(uint32_t number) const {
+    const auto *a = numbered(_animations, number);
+    return a ? a->get() : nullptr;
 }
 const Scene::Font *Scene::font(uint32_t number) const {
     const auto *f = numbered(_fonts, number);
@@ -196,43 +300,119 @@ uint32_t Scene::fontOf(const std::string &path) {
     });
 }
 
-SceneColour Scene::lit(int32_t stage, const SceneColour &colour, const Model::Vec3 &place,
-                       const Model::Vec3 &normal) const {
-    std::array<float, 3> light{};
+SceneColour Scene::lit(const Instance &instance, const SceneColour &colour, const Material *material,
+                       const Model::Vec3 &place, const std::optional<Model::Vec3> &normal) const {
+    SceneColour out{0, 0, 0, colour[3]};
+    if (material)
+        std::copy_n(material->emissive.begin(), 3, out.begin());
     for (const Light &l : _lights) {
-        if (!l.on || std::find(l.stages.begin(), l.stages.end(), stage) == l.stages.end())
+        if (!l.on || std::find(l.stages.begin(), l.stages.end(), instance.stage) == l.stages.end())
             continue;
-        float much = 1;
-        if (l.kind == LightKind::kDirectional) {
-            much = -dot(normal, unit(l.place));
-        } else if (l.kind == LightKind::kOmni) {
+        const SceneColour *by = &colour;
+        float much = instance.light;
+        if (l.kind == LightKind::kAmbient) {
+            if (material && material->ambient)
+                by = &*material->ambient;
+        } else if (!normal) {
+            continue;
+        } else if (l.kind == LightKind::kDirectional) {
+            much *= -dot(*normal, unit(l.place));
+        } else {
             const Model::Vec3 to = less(l.place, place);
             const float squared = dot(to, to);
             if (squared > l.outer * l.outer || l.outer <= 0)
                 continue;
             // As measured on the original's own two; exactly so with an inner distance of 0.
             const float fall = 16 / (l.outer * l.outer + 3 * l.inner * l.outer);
-            much = dot(normal, unit(to)) / (1 + fall * squared);
+            much *= dot(*normal, unit(to)) / (1 + fall * squared);
         }
         for (size_t k = 0; k < 3; ++k)
-            light[k] += std::max(0.0f, much) * l.colour[k];
+            out[k] += std::max(0.0f, much) * l.colour[k] * (*by)[k];
     }
-    return {std::min(1.0f, colour[0] * light[0]), std::min(1.0f, colour[1] * light[1]),
-            std::min(1.0f, colour[2] * light[2]), colour[3]};
+    for (size_t k = 0; k < 3; ++k)
+        out[k] = std::min(1.0f, out[k]);
+    return out;
+}
+
+const Model *Scene::modelOf(const Instance &instance) const {
+    const Object *object = numbered(_objects, instance.object);
+    return model(object ? object->model : instance.model);
+}
+
+std::vector<JointPose> Scene::poseOfInstance(const Instance &instance, const Model &model) const {
+    std::vector<Animation::Turn> turns;
+    const auto of = [&](const Motion::Source &source) {
+        const Animation *a = animation(source.animation);
+        return a ? turnsAt(*a, instance.frame * source.faster + source.later) : std::vector<Animation::Turn>();
+    };
+    if (const Motion *motion = numbered(_motions, instance.motion)) {
+        turns = of(motion->of[size_t(motion->kind == Motion::Kind::kSecond)]);
+        if (motion->kind == Motion::Kind::kBlend) {
+            const std::vector<Animation::Turn> to = of(motion->of[1]);
+            turns = turns.empty() ? to : between(std::move(turns), to, motion->much);
+        }
+    } else {
+        turns = of({.animation = instance.animation});
+    }
+    std::map<uint32_t, JointPose> first;
+    for (const auto &[joint, turn] : instance.turns) {
+        JointPose &pose = first[joint];
+        // The rows of one are the columns of the other.
+        for (size_t r = 0; r < 3; ++r)
+            for (size_t c = 0; c < 3; ++c)
+                pose.axes[r * 3 + c] = turn.rows[c][r];
+        pose.place = turn.place;
+    }
+    return poseOf(model, turns, first);
+}
+
+Placed Scene::mountOf(const Instance &instance, uint32_t mount) const {
+    const Model *m = modelOf(instance);
+    if (!m)
+        return instance.placed;
+    const auto it =
+        std::find_if(m->mounts.begin(), m->mounts.end(), [&](const Model::Mount &one) { return one.number == mount; });
+    if (it == m->mounts.end())
+        return instance.placed;
+    const JointPose joint = poseOfInstance(instance, *m)[it->joint];
+    const auto onJoint = [&joint](const Model::Vec3 &v) {
+        Model::Vec3 out{};
+        for (size_t r = 0; r < 3; ++r)
+            for (size_t c = 0; c < 3; ++c)
+                out[r] += joint.axes[r * 3 + c] * v[c];
+        return out;
+    };
+    Placed out;
+    for (size_t r = 0; r < 3; ++r)
+        out.rows[r] = instance.placed.turned(onJoint({it->axes[r * 3], it->axes[r * 3 + 1], it->axes[r * 3 + 2]}));
+    Model::Vec3 place = onJoint(it->place);
+    for (size_t k = 0; k < 3; ++k)
+        place[k] += joint.place[k];
+    out.place = instance.placed.at(place);
+    return out;
 }
 
 void Scene::addModel(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const {
-    const Model &model = *_models[instance.model - 1];
-    std::vector<Animation::Turn> turns;
-    if (instance.animation && instance.animation <= _animations.size())
-        turns = turnsAt(*_animations[instance.animation - 1], instance.frame);
-    const std::vector<JointPose> pose = poseOf(model, turns);
+    const Model *near = modelOf(instance);
+    if (!near)
+        return;
+    const Object *object = numbered(_objects, instance.object);
+    const Model *shows = near;
+    const Model::Vec3 away = less(instance.placed.place, camera.place);
+    for (const Instance::Further &f : instance.further)
+        if (const Model *m = this->model(f.model);
+            m && dot(away, away) >= f.squared && m->joints.size() == near->joints.size())
+            shows = m;
+    const Model &model = *shows;
+    const std::vector<JointPose> pose = poseOfInstance(instance, model);
     for (const size_t i : drawnParts(model)) {
         const Model::Part &part = model.parts[i];
         const Model::VertexList &list = model.vertexLists[part.vertices];
         const Model::Material &material = model.materials[part.material];
         const auto by = instance.materials.find(part.material);
         const Material *instead = by != instance.materials.end() ? numbered(_materials, by->second) : nullptr;
+        if (!instead && object && part.material < object->materials.size())
+            instead = numbered(_materials, object->materials[part.material]);
 
         Shown shown;
         SceneColour colour{1, 1, 1, 1};
@@ -240,6 +420,8 @@ void Scene::addModel(const Instance &instance, const Placed &camera, std::vector
         if (instead) {
             shown.batch.texture = instead->texture;
             shown.batch.blended = instead->blended;
+            shown.batch.adds = instead->adds;
+            bothSides = instead->bothSides;
             colour = instead->colour;
         } else if (material.present) {
             shown.batch.texture = material.layers[0].texture;
@@ -261,24 +443,61 @@ void Scene::addModel(const Instance &instance, const Placed &camera, std::vector
             vertices[v].uv = list.vertices[v].uv;
             vertices[v].colour = colour;
             if (list.hasNormals)
-                vertices[v].colour = lit(instance.stage, colour, at, unit(instance.placed.turned(placed[v].normal)));
+                vertices[v].colour = lit(instance, colour, instead, at, unit(instance.placed.turned(placed[v].normal)));
         }
-        const std::vector<uint16_t> &indices = model.primitiveLists[part.primitives].triangles;
-        for (size_t t = 0; t + 2 < indices.size(); t += 3) {
-            const std::array<const SceneVertex *, 3> corner = {&vertices[indices[t]], &vertices[indices[t + 1]],
-                                                               &vertices[indices[t + 2]]};
-            if (!bothSides && turnedTo(corner[0]->place, corner[1]->place, corner[2]->place) > 0)
-                continue;
-            for (const SceneVertex *v : corner) {
-                shown.batch.vertices.push_back(*v);
-                shown.distance += v->place[2];
-            }
-        }
-        if (shown.batch.vertices.empty())
-            continue;
-        shown.distance /= float(shown.batch.vertices.size());
-        out.push_back(std::move(shown));
+        shown.add(vertices, model.primitiveLists[part.primitives].triangles, bothSides);
+        shown.addTo(out);
     }
+}
+
+void Scene::addObject(const Instance &instance, const Object &object, const Placed &camera,
+                      std::vector<Shown> &out) const {
+    for (const Object::Part &part : object.parts) {
+        if (part.corners >= object.corners.size() || part.lines >= object.lines.size())
+            continue;
+        const ShapeCorners &corners = object.corners[part.corners];
+        const ShapeLines &lines = object.lines[part.lines];
+        const auto by = instance.materials.find(part.material);
+        uint32_t number = part.material < object.materials.size() ? object.materials[part.material] : 0;
+        if (by != instance.materials.end())
+            number = by->second;
+        const Material *material = numbered(_materials, number);
+        Shown shown;
+        shown.batch.blended = instance.fade < 1 || (material && material->blended);
+        if (material) {
+            shown.batch.texture = material->texture;
+            shown.batch.adds = material->adds;
+        }
+        std::vector<SceneVertex> vertices(corners.places.size());
+        for (size_t v = 0; v < vertices.size(); ++v) {
+            SceneVertex &vertex = vertices[v];
+            const Model::Vec3 at = instance.placed.at(corners.places[v]);
+            vertex.place = camera.seen(at);
+            if (!corners.uvs.empty())
+                vertex.uv = corners.uvs[std::min(v, corners.uvs.size() - 1)];
+            if (!corners.colours.empty())
+                vertex.colour = corners.colours[std::min(v, corners.colours.size() - 1)];
+            if (material) {
+                for (size_t k = 0; k < 4; ++k)
+                    vertex.colour[k] *= material->colour[k];
+                if (material->isLit)
+                    vertex.colour = lit(instance, vertex.colour, material, at, std::nullopt);
+            }
+            vertex.colour[3] *= instance.fade;
+        }
+        shown.add(vertices, lines.triangles, material && material->bothSides);
+        for (size_t i = 0; i + 1 < lines.lines.size(); i += 2)
+            if (lines.lines[i] < vertices.size() && lines.lines[i + 1] < vertices.size())
+                shown.addLine(vertices[lines.lines[i]], vertices[lines.lines[i + 1]]);
+        for (const ShapeLines::Sprite &s : lines.sprites)
+            if (s.corner < vertices.size())
+                shown.addSprite(vertices[s.corner], s);
+        shown.addTo(out);
+    }
+}
+
+bool isAdded(const std::string &picture) {
+    return text::toLower(picture).starts_with("ad_");
 }
 
 void Scene::addGroup(const Instance &instance, const Group &group, float depth, const Placed &camera,
@@ -317,8 +536,13 @@ void Scene::addGroup(const Instance &instance, const Group &group, float depth, 
         return;
     }
     shown.batch.texture = group.texture;
-    if (const Material *m = numbered(_materials, group.material)) {
+    shown.batch.adds = isAdded(group.texture);
+    const Flat &flat = _flats[instance.flat - 1];
+    const auto sharing = size_t(group.sharing);
+    const uint32_t material = sharing < flat.groups.size() ? flat.groups[sharing].material : group.material;
+    if (const Material *m = numbered(_materials, material)) {
         shown.batch.texture = m->texture;
+        shown.batch.adds = m->adds;
         for (size_t k = 0; k < 4; ++k)
             colour[k] *= m->colour[k];
     }
@@ -331,10 +555,11 @@ void Scene::addGroup(const Instance &instance, const Group &group, float depth, 
         quad(shown.batch, {corner(ax - across, ay - down, 0, 0), corner(bx - across, by - down, 1, 0),
                            corner(ax + across, ay + down, 0, 1), corner(bx + across, by + down, 1, 1)});
     } else if (group.corners.size() == 4) {
-        quad(shown.batch, {corner(group.corners[0][0], group.corners[0][1], 0, 0),
-                           corner(group.corners[1][0], group.corners[1][1], 1, 0),
-                           corner(group.corners[2][0], group.corners[2][1], 0, 1),
-                           corner(group.corners[3][0], group.corners[3][1], 1, 1)});
+        const auto [left, top, right, bottom] = group.part;
+        quad(shown.batch, {corner(group.corners[0][0], group.corners[0][1], left, top),
+                           corner(group.corners[1][0], group.corners[1][1], right, top),
+                           corner(group.corners[2][0], group.corners[2][1], left, bottom),
+                           corner(group.corners[3][0], group.corners[3][1], right, bottom)});
     }
     if (!shown.batch.vertices.empty())
         out.push_back(std::move(shown));
@@ -347,19 +572,25 @@ void Scene::addFlat(const Instance &instance, const Placed &camera, std::vector<
             addGroup(instance, g, flat.depth, camera, out);
 }
 
-void Scene::keepOnly(const std::set<uint32_t> &instances, const std::set<uint32_t> &lights, std::set<uint32_t> flats) {
-    for (uint32_t i = 1; i <= _instances.size(); ++i) {
-        if (!instances.contains(i))
-            _instances[i - 1] = {};
-        else
-            flats.insert(_instances[i - 1].flat);
+void Scene::keepOnly(Kept kept) {
+    const auto clear = [](auto &list, const std::set<uint32_t> &keep) {
+        for (uint32_t i = 1; i <= list.size(); ++i)
+            if (!keep.contains(i))
+                list[i - 1] = {};
+    };
+    clear(_instances, kept.instances);
+    clear(_lights, kept.lights);
+    for (const Instance &i : _instances) {
+        kept.flats.insert(i.flat);
+        kept.objects.insert(i.object);
     }
-    for (uint32_t i = 1; i <= _lights.size(); ++i)
-        if (!lights.contains(i))
-            _lights[i - 1] = {};
-    for (uint32_t i = 1; i <= _flats.size(); ++i)
-        if (!flats.contains(i))
-            _flats[i - 1] = {};
+    clear(_flats, kept.flats);
+    clear(_objects, kept.objects);
+}
+
+const Scene::Stage &Scene::seenBy(const Stage &stage) const {
+    const auto from = _stages.find(stage.extends);
+    return from != _stages.end() ? from->second : stage;
 }
 
 std::vector<SceneView> Scene::views() const {
@@ -371,16 +602,19 @@ std::vector<SceneView> Scene::views() const {
                      [](const auto &a, const auto &b) { return a.second->order < b.second->order; });
     std::vector<SceneView> out;
     for (const auto &[number, stage] : stages) {
-        const auto from = _stages.find(stage->extends);
-        const Stage &seen = from != _stages.end() ? from->second : *stage;
-        SceneView view{seen.flat, seen.width, stage->nearZ, stage->farZ, {}};
+        const Stage &seen = seenBy(*stage);
+        SceneView view{.flat = seen.flat, .width = seen.width, .nearZ = stage->nearZ, .farZ = stage->farZ};
+        if (stage->background)
+            view.batches.push_back(backgroundOf(view, *stage->background));
         std::vector<Shown> shown;
         for (const Instance &i : _instances) {
             if (!i.shown || i.stage != number)
                 continue;
             if (i.flat && i.flat <= _flats.size())
                 addFlat(i, seen.camera, shown);
-            else if (i.model && i.model <= _models.size())
+            else if (const Object *object = numbered(_objects, i.object); object && !object->model)
+                addObject(i, *object, seen.camera, shown);
+            else
                 addModel(i, seen.camera, shown);
         }
         // What's solid first, then what's seen through from the furthest.

@@ -22,7 +22,9 @@ All numbers are little-endian. Cells go along x, row after row along z.
 | 12, 12 | The least and greatest x, y, z, as floats |
 | | The points |
 
-A height is 0 at the least y and 65535 at the greatest *(inferred)*. A
+A height is 0 at the least y and 65536 would be the greatest (0x6a73b0).
+One of 0 is a hole, which takes the height of the point beside it
+(0x6a8260). A
 grade is two 2-byte numbers *(inferred)*:
 
 | Field | |

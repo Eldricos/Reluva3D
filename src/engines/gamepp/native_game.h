@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "engines/gamepp/commands/landscape.h"
+#include "engines/gamepp/commands/models.h"
 #include "engines/gamepp/commands/pictures.h"
 #include "engines/gamepp/commands/session.h"
 #include "engines/gamepp/commands/settings.h"
@@ -54,8 +56,6 @@ public:
 
     ScriptMachine &machine() { return *_machine; }
     const Scene &scene() const { return *_scene; }
-    /** Whether the player has started a mission, whose own things aren't done yet. */
-    bool wantsMission() const { return _wantsMission; }
     bool ended() const { return _machine->ended(); }
 
 private:
@@ -68,7 +68,9 @@ private:
     std::unique_ptr<SessionCommands> _session;
     std::unique_ptr<Scene> _scene;
     std::unique_ptr<PictureCommands> _pictures;
-    bool _wantsMission = false;
+    std::unique_ptr<ModelCommands> _models;
+    std::unique_ptr<Landscapes> _landscapes;
+    std::unique_ptr<LandscapeCommands> _landscape;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<uint32_t, 2> _point{};
     std::array<uint32_t, 2> _buttons{};

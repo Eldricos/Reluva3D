@@ -17,7 +17,7 @@ public:
     PlayPage(System &system, std::filesystem::path game, std::filesystem::path saves)
         : _system(system), _folder(std::move(game)), _saves(std::move(saves)) {}
 
-    /** Until the player leaves; fails when they start a mission, which can't be played yet. */
+    /** Until the player leaves. */
     Error run();
 
 private:

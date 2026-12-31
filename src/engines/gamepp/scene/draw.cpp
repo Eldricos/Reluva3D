@@ -129,7 +129,7 @@ Error SceneRenderer::draw(const std::vector<SceneView> &views) {
                 call.state.alphaTest = gfx::AlphaTest::kGe128;
             if (batch.blended) {
                 call.state.src = gfx::Blend::kSrcAlpha;
-                call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+                call.state.dst = batch.adds ? gfx::Blend::kOne : gfx::Blend::kOneMinusSrcAlpha;
                 call.state.depthWrite = false;
             }
             if (call.indexCount)

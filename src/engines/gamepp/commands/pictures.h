@@ -36,7 +36,7 @@ private:
     static void give(ScriptCall &call, size_t word, uint32_t number) { *call.at(word) = number; }
     std::string fileOf(uint32_t resource) const;
     std::string pathOf(uint32_t resource) const;
-    void collect(uint32_t type, std::set<uint32_t> &out);
+    void collect(uint32_t type, std::set<uint32_t> &out, uint32_t at = 0);
 
     ScriptMachine &_machine;
     Scene &_scene;

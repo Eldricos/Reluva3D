@@ -77,6 +77,7 @@ enum : uint32_t {
     kTemplateFlags = 0x1ab,
     kPosition = 0x1ae,
     kSky = 0x1bc,
+    kLand = 0x1c4,
     kMovement = 0x1c8,
     kUnitMove = 0x1c9,
     kEmitter = 0x1ca,

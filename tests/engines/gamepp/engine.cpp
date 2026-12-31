@@ -10,7 +10,7 @@
 //   reluva-tests gamepp.engine [--update]
 //
 // What's recorded is that it finds a game, the menu of one with a script
-// of its own played with the mouse until it starts a mission, and the data
+// of its own played with the mouse until it ends, and the data
 // viewer, a page after another.
 
 #include "audio/mixer.h"
@@ -199,7 +199,7 @@ private:
 };
 
 // The game's first object: a square and a word, another colour after a
-// click, and a mission after the next.
+// click, and it ends after the next.
 std::string makeMenu() {
     using namespace gamepp;
     using namespace reluva::test;
@@ -263,7 +263,7 @@ std::string makeMenu() {
                    command(kFlat, 0xf003c, {square, group, place, colour(0xff7f4020), angle}),
                    {kEndIf, {0, 0}},
                    {kIf, join({{6, 6}, clicks, operation(kInt, 0xe6), number(1)})},
-                   command(kObjectID, 0x32, {}),
+                   command(kRun, 0x1e, {}),
                    {kEndIf, {0, 0}}}}}};
     return text(makeScript(s));
 }
@@ -300,7 +300,7 @@ void engineTest(const std::filesystem::path &tmp) {
     test::writeMadeUp(dir, {{gamepp::kMainArchive, text(menu)}});
     ClickingSystem system;
     const Error e = engine->create(system, target)->run();
-    CHECK(e.message.find("Missions can't be played yet") != std::string::npos);
+    CHECK(!e);
     CHECK(system.seen.size() == 2 && system.seen[0] != system.seen[1]);
     rec.add("play.frames", system.frames());
     for (const std::string &shown : system.seen)

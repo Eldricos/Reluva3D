@@ -3,8 +3,10 @@
 
 #include "engines/gamepp/commands/pictures.h"
 
+#include "engines/gamepp/commands/values.h"
 #include "engines/gamepp/formats/script_libraries.h"
 #include "engines/gamepp/script/angles.h"
+#include "engines/gamepp/script/members.h"
 
 #include <algorithm>
 #include <bit>
@@ -14,41 +16,25 @@ namespace reluva::gamepp {
 namespace {
 
 constexpr uint32_t kInstance = 0x21f;
+constexpr uint32_t kObject = 0x220;
 constexpr uint32_t kFlat = 0x221;
 constexpr uint32_t kMaterial = 0x223;
 constexpr uint32_t kLight = 0x225;
 constexpr uint32_t kRender = 0x389;
 constexpr uint32_t kStages = 0x3ac;
 
-constexpr size_t kPart = 3;           // the words of one
-constexpr uint32_t kBlendByAlpha = 2; // of RE3DBlendMode
+// Of RE3DBlendMode.
+constexpr uint32_t kBlendByAlpha = 2;
+constexpr uint32_t kBlendByAdding = 4;
 
 float channelOf(uint32_t packed, int which) {
     return float(packed >> (8 * which) & 0xff);
-}
-
-// Red, green and blue go to 127 (0x8703f0 is white).
-SceneColour colourOf(uint32_t packed) {
-    return {channelOf(packed, 0) / 127, channelOf(packed, 1) / 127, channelOf(packed, 2) / 127,
-            channelOf(packed, 3) / 255};
 }
 
 // Flat things are drawn in bytes: twice each number, so not quite white.
 SceneColour paintOf(uint32_t packed) {
     const auto twice = [&](int which) { return std::min(1.0f, channelOf(packed, which) * 2 / 255); };
     return {twice(0), twice(1), twice(2), channelOf(packed, 3) / 255};
-}
-
-Model::Vec3 vectorOf(const uint32_t *words) {
-    return {std::bit_cast<float>(words[0]), std::bit_cast<float>(words[1]), std::bit_cast<float>(words[2])};
-}
-
-Placed placedOf(const uint32_t *words) {
-    Placed out;
-    for (size_t r = 0; r < 3; ++r)
-        out.rows[r] = vectorOf(words + 3 * r);
-    out.place = vectorOf(words + 9);
-    return out;
 }
 
 TextRect rectOf(const uint32_t *words) {
@@ -96,9 +82,9 @@ std::string PictureCommands::fileOf(uint32_t resource) const {
 
 void PictureCommands::addStages() {
     const auto nothing = [](ScriptCall &) {};
-    // Starting and ending it, the debugging camera, the precision and the
-    // fog that no menu has.
-    for (const uint32_t command : {0xau, 0xbu, 0x50019u, 0x5001au, 0x50021u, 0x50027u, 0x5002fu, 0x50030u})
+    // Starting and ending it, the debugging camera, the precision, and the
+    // fog, which the game never turns on in Direct3D.
+    for (const uint32_t command : {0xau, 0xbu, 0x50021u, 0x50027u, 0x5002fu, 0x50030u})
         _machine.setCommand(kStages, command, nothing);
     // The older way to say where the camera is, which the sounds go by.
     for (const uint32_t command : {0x140001u, 0x14000au})
@@ -125,12 +111,13 @@ void PictureCommands::addStages() {
         s.nearZ = c.number(kPart);
         s.farZ = c.number(2 * kPart);
     });
+    _machine.setCommand(kStages, 0x50019,
+                        [this](ScriptCall &c) { _scene.stage(c.integer(0)).background = colourOf(c.bits(kPart)); });
+    _machine.setCommand(kStages, 0x5001a, [this](ScriptCall &c) { _scene.stage(c.integer(0)).background.reset(); });
     _machine.setCommand(kStages, 0x50037,
                         [this](ScriptCall &c) { _scene.stage(c.integer(0)).extends = c.integer(kPart); });
-    _machine.setCommand(kStages, 0x50046, [this](ScriptCall &c) {
-        const Model::Vec3 at = _scene.stage(c.integer(0)).camera.place;
-        std::transform(at.begin(), at.end(), c.at(kPart), [](float f) { return std::bit_cast<uint32_t>(f); });
-    });
+    _machine.setCommand(kStages, 0x50046,
+                        [this](ScriptCall &c) { putVector(c.at(kPart), _scene.stage(c.integer(0)).camera.place); });
 }
 
 void PictureCommands::addLights() {
@@ -161,6 +148,18 @@ void PictureCommands::addLights() {
         if (Scene::Light *l = _scene.light(c.bits(0)))
             l->stages.push_back(c.integer(kPart));
     });
+    _machine.setCommand(kLight, 0x5000f, [this](ScriptCall &c) {
+        if (Scene::Light *l = _scene.light(c.bits(0)))
+            std::erase(l->stages, c.integer(kPart));
+    });
+    _machine.setCommand(kLight, 0xa0005, [this](ScriptCall &c) {
+        if (Scene::Light *l = _scene.light(c.bits(0)))
+            l->colour = colourOf(c.bits(kPart));
+    });
+    _machine.setCommand(kLight, 0xa000a, [this](ScriptCall &c) {
+        if (Scene::Light *l = _scene.light(c.bits(0)))
+            l->place = vectorOf(c.at(kPart));
+    });
 }
 
 void PictureCommands::addMaterials() {
@@ -175,8 +174,10 @@ void PictureCommands::addMaterials() {
         give(c, 0, _scene.addMaterial(std::move(m)));
     });
     _machine.setCommand(kMaterial, 0x50005, [this](ScriptCall &c) {
-        if (Scene::Material *m = _scene.material(c.bits(0)))
-            m->blended = c.bits(kPart) == kBlendByAlpha;
+        if (Scene::Material *m = _scene.material(c.bits(0))) {
+            m->blended = c.bits(kPart) == kBlendByAlpha || c.bits(kPart) == kBlendByAdding;
+            m->adds = c.bits(kPart) == kBlendByAdding;
+        }
     });
 }
 
@@ -220,6 +221,12 @@ void PictureCommands::addFlats() {
             g.corners = cornersOf(rectOf(c.at(2 * kPart)), c.bits(4 * kPart));
             g.colour = paintOf(c.bits(3 * kPart));
         });
+    change(0xf0050, [](ScriptCall &c, Scene::Group &g) {
+        g.corners = cornersOf(rectOf(c.at(2 * kPart)), c.bits(4 * kPart));
+        g.colour = paintOf(c.bits(3 * kPart));
+        for (size_t i = 0; i < g.part.size(); ++i)
+            g.part[i] = c.number((5 + i) * kPart);
+    });
     change(0xf005a, [](ScriptCall &c, Scene::Group &g) {
         const uint32_t *a = c.at(2 * kPart);
         const uint32_t *b = c.at(3 * kPart);
@@ -227,6 +234,10 @@ void PictureCommands::addFlats() {
         g.colour = paintOf(c.bits(4 * kPart));
     });
     change(0xf0078, [](ScriptCall &c, Scene::Group &g) { g.shown = c.bits(2 * kPart); });
+    _machine.setCommand(kFlat, 0x14008c, [this](ScriptCall &c) {
+        if (Scene::Group *g = _scene.group(c.bits(0), c.integer(kPart)))
+            g->sharing = c.integer(2 * kPart);
+    });
     _machine.setCommand(kFlat, 0x1400a0, [this](ScriptCall &c) {
         if (Scene::Group *g = _scene.group(c.bits(0), c.integer(kPart)))
             g->material = c.bits(2 * kPart);
@@ -320,7 +331,8 @@ void PictureCommands::addInstances() {
     change(0x14001e, [](ScriptCall &c, Scene::Instance &i) { i.fade = c.number(kPart); });
 }
 
-void PictureCommands::collect(uint32_t type, std::set<uint32_t> &out) {
+void PictureCommands::collect(uint32_t type, std::set<uint32_t> &out, uint32_t at) {
+    const uint32_t each = wordsOf(type);
     for (const ScriptObject *o : _machine.objects()) {
         const auto [it, first] = _slots.try_emplace({o->is, type});
         if (first)
@@ -329,20 +341,21 @@ void PictureCommands::collect(uint32_t type, std::set<uint32_t> &out) {
             const bool many = s.kind == kArray || s.kind == kStructureArray;
             const uint32_t from = s.offset + (many ? 1 : 0);
             const uint32_t count = many ? o->data[s.offset] : 1;
-            for (uint32_t i = from; i < from + count && i < o->data.size(); ++i)
-                out.insert(o->data[i]);
+            for (uint32_t i = from; i - from < size_t(count) * each && i + at < o->data.size(); i += each)
+                out.insert(o->data[i + at]);
         }
     }
 }
 
 void PictureCommands::clearUnused() {
-    std::set<uint32_t> instances;
-    std::set<uint32_t> lights;
-    std::set<uint32_t> flats;
-    collect(kInstance, instances);
-    collect(kLight, lights);
-    collect(kFlat, flats);
-    _scene.keepOnly(instances, lights, flats);
+    Scene::Kept kept;
+    collect(kInstance, kept.instances);
+    collect(kLand, kept.instances);
+    collect(kSky, kept.instances, kSkyInstance);
+    collect(kLight, kept.lights);
+    collect(kFlat, kept.flats);
+    collect(kObject, kept.objects);
+    _scene.keepOnly(std::move(kept));
 }
 
 } // namespace reluva::gamepp

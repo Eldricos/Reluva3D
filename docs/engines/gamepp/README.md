@@ -22,8 +22,8 @@ Started, it runs the game's front end from the game's own scripts
 ([systems/scripts.md](systems/scripts.md)), as the original shows it
 ([systems/scene.md](systems/scene.md)): the main menu, making and choosing
 a player, the campaigns' and single missions' lists, a skirmish's
-settings, the credits. Starting a mission ends it, with a message that
-missions can't be played yet. The menus are silent, and the opening movies
+settings, the credits. A mission starts, and shows its orders, but can't
+be played yet. The menus are silent, and the opening movies
 aren't shown.
 
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)) and what
@@ -66,7 +66,7 @@ bring them ([PLAN.md](PLAN.md)).
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts), [rto.md](formats/rto.md) (models), [rta.md](formats/rta.md) (animations), [maps.md](formats/maps.md) (landscapes), [fnt.md](formats/fnt.md) (fonts), [gtx.md](formats/gtx.md) (texts), [pro.md](formats/pro.md) (properties), [sfe.md](formats/sfe.md) (players and options) |
-| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [scene.md](systems/scene.md) (what it shows), [mission-commands.md](systems/mission-commands.md) (what the first mission needs), [hosting.md](systems/hosting.md) (its own program, run in the emulator), [data-viewer.md](systems/data-viewer.md) (a look at its files) |
+| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [scene.md](systems/scene.md) (what it shows), [landscape.md](systems/landscape.md) (the ground and the sky), [mission-commands.md](systems/mission-commands.md) (what the first mission needs), [hosting.md](systems/hosting.md) (its own program, run in the emulator), [data-viewer.md](systems/data-viewer.md) (a look at its files) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

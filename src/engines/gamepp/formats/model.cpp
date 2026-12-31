@@ -290,7 +290,8 @@ bool Model::drawnAt(const DetailParts &parts, std::span<const uint32_t> levels) 
 }
 
 // By 0x71e880.
-std::vector<JointPose> poseOf(const Model &model, std::span<const Animation::Turn> turns) {
+std::vector<JointPose> poseOf(const Model &model, std::span<const Animation::Turn> turns,
+                              const std::map<uint32_t, JointPose> &first) {
     std::vector<JointPose> out(model.joints.size());
     for (size_t j = 0; j < out.size(); ++j) {
         const Animation::Turn turn = j < turns.size() ? turns[j] : Animation::Turn();
@@ -305,6 +306,13 @@ std::vector<JointPose> poseOf(const Model &model, std::span<const Animation::Tur
                 from[k] -= model.joints[joint.parent].place[k];
         for (size_t k = 0; k < 3; ++k)
             from[k] += turn.offset[k];
+        // 0x7651d0
+        if (const auto by = first.find(uint32_t(j)); by != first.end()) {
+            const Model::Vec3 more = turned(axes, by->second.place);
+            for (size_t k = 0; k < 3; ++k)
+                from[k] += more[k];
+            axes = multiply(axes, by->second.axes);
+        }
         // By the posing's own rule for a second root (0x71eb82).
         if (!hangs && j > 0 && model.flags[2] && !turns.empty())
             for (size_t k = 0; k < 3; ++k)

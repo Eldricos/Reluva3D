@@ -16,8 +16,6 @@ constexpr const char *kFirstObject = "Force Commander/Game/GameLoader";
 
 // Longer than this without a picture, time is let go rather than caught up with.
 constexpr uint32_t kMostTime = 250;
-constexpr uint32_t kContext = 0x230;
-constexpr uint32_t kDeleteContext = 0x32;
 constexpr uint32_t kStepsASecond = ScriptMachine::kFramesASecond * ScriptMachine::kStepsAFrame;
 
 // The events' values, by the numbers scripts ask for them by.
@@ -47,8 +45,9 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _session = std::make_unique<SessionCommands>(*_machine);
     _scene = std::make_unique<Scene>(_files);
     _pictures = std::make_unique<PictureCommands>(*_machine, *_scene);
-    // The front end does away with its own context to make way for a mission.
-    _machine->setCommand(kContext, kDeleteContext, [this](ScriptCall &) { _wantsMission = true; });
+    _models = std::make_unique<ModelCommands>(*_machine, *_scene);
+    _landscapes = std::make_unique<Landscapes>(_files);
+    _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
     _machine->boot(*first);
     return Error::success();
 }
@@ -71,6 +70,8 @@ void NativeGame::draw() {
     constexpr auto kSteps = uint32_t(ScriptMachine::kStepsAFrame);
     const auto inFrame = float(_machine->steps() % kSteps);
     _machine->draw((inFrame + float(_owed) / 1000) / float(kSteps));
+    _models->drawShapes();
+    _landscape->drawSky();
 }
 
 void NativeGame::moveMouse(float x, float y) {

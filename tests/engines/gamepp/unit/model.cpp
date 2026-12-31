@@ -71,6 +71,11 @@ void testPose(const std::filesystem::path &) {
     pose = poseOf(m, animation.frames[1]);
     CHECK(alike(pose[1].place, {0, 11, 0}) && alike(pose[2].place, {1, 11, 0}));
     CHECK(alike(placeVertices(m, m.parts[1], pose)[1].place, {1, 10, 0}));
+    // A script's own turn of a joint: half round about y.
+    JointPose half;
+    half.axes = {-1, 0, 0, 0, 1, 0, 0, 0, -1};
+    const std::map<uint32_t, JointPose> turns{{1, half}};
+    CHECK(alike(placeVertices(m, m.parts[1], poseOf(m, {}, turns)).at(1).place, {-1, 2, 0}));
 }
 
 void testWeights(const std::filesystem::path &) {

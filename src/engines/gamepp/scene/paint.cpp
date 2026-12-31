@@ -69,11 +69,11 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
                 std::vector<soft3d::ViewVertex> shape;
                 for (size_t k = i; k < i + 3; ++k) {
                     const SceneVertex &v = batch.vertices[k];
-                    shape.push_back({v.place[0], v.place[1], v.place[2], v.uv[0], v.uv[1], 1, v.colour[0], v.colour[1],
-                                     v.colour[2]});
+                    shape.push_back({v.place[0], v.place[1], v.place[2], v.uv[0], v.uv[1], v.colour[3], v.colour[0],
+                                     v.colour[1], v.colour[2]});
                 }
-                const float alpha = batch.vertices[i].colour[3];
-                const auto shade = [&](int, int, float u, float v, float, float r, float g, float b, uint8_t *out) {
+                const auto shade = [&](int, int, float u, float v, float alpha, float r, float g, float b,
+                                       uint8_t *out) {
                     std::array<float, 4> c{255, 255, 255, 255};
                     if (texture) {
                         if (batch.keyed && isKey(*texture, u, v))
@@ -86,9 +86,10 @@ void paint(Surface &screen, const std::vector<SceneView> &views, TextureStore &t
                     if (see <= 0)
                         return false;
                     const std::array<float, 3> light{r, g, b};
+                    const float behind = batch.adds ? 1 : 1 - see;
                     for (size_t k = 0; k < 3; ++k)
                         out[k] =
-                            uint8_t(std::clamp(c[k] * light[k] * see + float(out[k]) * (1 - see) + 0.5f, 0.0f, 255.0f));
+                            uint8_t(std::clamp(c[k] * light[k] * see + float(out[k]) * behind + 0.5f, 0.0f, 255.0f));
                     out[3] = 255;
                     return !batch.blended;
                 };

@@ -6,9 +6,12 @@
 reluva_add_engine(gamepp
     ACCESSOR gameppMetaEngine
     SOURCES
+        commands/landscape.cpp
+        commands/models.cpp
         commands/pictures.cpp
         commands/session.cpp
         commands/settings.cpp
+        commands/values.cpp
         detection.cpp
         formats/maps.cpp
         formats/model.cpp
@@ -32,7 +35,8 @@ reluva_add_engine(gamepp
         script/machine.cpp
         script/members.cpp
         script/operators.cpp
-        script/templates.cpp)
+        script/templates.cpp
+        world/landscapes.cpp)
 
 # Its data viewer, in reluva-viewer only (docs/engines/gamepp/systems/data-viewer.md).
 reluva_add_engine_viewers(gamepp
@@ -62,16 +66,18 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/detection.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/landscape.cpp
         ${tests}/unit/machine.cpp
         ${tests}/unit/maps.cpp
         ${tests}/unit/model.cpp
+        ${tests}/unit/models.cpp
         ${tests}/unit/rpk.cpp
         ${tests}/unit/scene.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.commands unit.detection unit.host unit.import unit.machine unit.maps unit.model unit.rpk
+        unit.commands unit.detection unit.host unit.import unit.landscape unit.machine unit.maps unit.model unit.models unit.rpk
         unit.scene unit.script unit.text engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):

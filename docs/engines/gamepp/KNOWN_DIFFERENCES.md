@@ -13,10 +13,10 @@ None yet.
 
 ## Not yet as the original
 
-- **No mission can be played.** The menus run; starting a campaign, a
-  tutorial, a single mission or a skirmish ends the game with a message
-  that says so. What's to come, and in what order, is in
-  [PLAN.md](PLAN.md).
+- **No mission can be played.** The menus run; a campaign, a tutorial, a
+  single mission or a skirmish starts, and shows its orders, but its units
+  aren't counted, so it's soon lost. What's to come, and in what order, is
+  in [PLAN.md](PLAN.md).
 - **The menus are silent**, without their music, sounds and voice, and the
   opening movies aren't shown.
 - **The options screen can't be reached.** The game itself opens it only

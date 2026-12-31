@@ -71,6 +71,9 @@ void SessionCommands::addSession() {
             return;
         send(kGameStarting, kHost, {}, 0);
     });
+    // The makers' checks that players' games agree.
+    for (const uint32_t check : {0x5a000au, 0x5a0014u})
+        _machine.setCommand(kNetwork, check, [](ScriptCall &) {});
     _machine.setCommand(kNetwork, 0x230014, [this](ScriptCall &c) { *c.at(0) = _started; });
     _machine.setCommand(kNetwork, 0x23001e, [this](ScriptCall &) {
         const bool was = _running;

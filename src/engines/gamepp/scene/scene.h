@@ -5,12 +5,14 @@
 
 #include "engines/gamepp/formats/model.h"
 #include "engines/gamepp/formats/text.h"
+#include "engines/gamepp/scene/shape.h"
 #include "engines/gamepp/scene/text_layout.h"
 
 #include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -43,10 +45,13 @@ struct SceneVertex {
 struct SceneBatch {
     std::string texture;               ///< Of the textures' folder; empty for none.
     bool blended = false;              ///< By alpha, and then its depth isn't kept.
+    bool adds = false;                 ///< To what's behind, where it's blended.
     bool keyed = false;                ///< Its magenta isn't drawn.
     bool brightAsAlpha = false;        ///< The texture is how much of the colour shows, as a font's is.
     std::vector<SceneVertex> vertices; ///< In threes.
 };
+/** Whether a picture is added to what's behind it, by how its name starts (0x67f23e). */
+bool isAdded(const std::string &picture);
 
 /** What a stage shows. The stages are drawn over one another in order, each with depths of its own. */
 struct SceneView {
@@ -54,7 +59,7 @@ struct SceneView {
     float width = 1;   ///< Of the picture: at a distance of 1, or all of it when flat.
     float nearZ = 1;
     float farZ = 1000;
-    std::vector<SceneBatch> batches;
+    std::vector<SceneBatch> batches{};
 };
 
 /**
@@ -81,7 +86,12 @@ public:
     struct Material {
         std::string texture;
         SceneColour colour{1, 1, 1, 1};
+        std::optional<SceneColour> ambient; ///< What the light from all round is by, if not the colour.
+        SceneColour emissive{0, 0, 0, 0};   ///< Whatever the light.
         bool blended = false;
+        bool adds = false; ///< To what's behind it.
+        bool bothSides = false;
+        bool isLit = false; ///< For a shape without normals: it goes dark, but for the light from all round.
     };
     /** A part of a flat object, shown by itself. */
     struct Group {
@@ -89,6 +99,8 @@ public:
         bool shown = false;
         std::string texture;
         uint32_t material = 0;
+        int32_t sharing = -1;                  ///< The group whose material it has instead.
+        std::array<float, 4> part{0, 0, 1, 1}; ///< Of its picture: left, top, right, bottom.
         uint32_t font = 0;
         SceneColour colour{1, 1, 1, 1};
         std::vector<std::array<float, 2>>
@@ -99,12 +111,46 @@ public:
         float depth = 0; ///< Larger is nearer.
         std::vector<Group> groups;
     };
+    /** What an instance shows: a file's model, or shapes that a script draws. */
+    struct Object {
+        struct Part {
+            uint32_t corners = 0;
+            uint32_t lines = 0;
+            uint32_t material = 0; ///< In `materials`.
+        };
+        uint32_t model = 0;
+        std::vector<Part> parts;
+        std::vector<uint32_t> materials; ///< The scene's.
+        std::vector<ShapeCorners> corners;
+        std::vector<ShapeLines> lines;
+    };
+    /** One animation, or two mixed. */
+    struct Motion {
+        struct Source {
+            uint32_t animation = 0;
+            float faster = 1; ///< Its frame is the instance's by this, and then
+            float later = 0;  ///< this more.
+        };
+        enum class Kind : uint8_t { kFirst, kSecond, kBlend } kind = Kind::kFirst;
+        std::array<Source, 2> of{};
+        float much = 0; ///< Of the second.
+    };
     struct Instance {
+        /** Another model to show from a distance on. */
+        struct Further {
+            float squared = 0;
+            uint32_t model = 0;
+        };
         bool shown = false;
         int32_t stage = 0;
-        uint32_t flat = 0; ///< One of the two.
+        uint32_t flat = 0; ///< One of the four.
         uint32_t model = 0;
-        uint32_t animation = 0;
+        uint32_t object = 0;
+        std::vector<Further> further; ///< Besides the one it has, the nearest first.
+        uint32_t animation = 0;       ///< One of the two.
+        uint32_t motion = 0;
+        std::map<uint32_t, Placed> turns; ///< By joint, before the animation's own.
+        float light = 1;                  ///< How much of it reaches it.
         float frame = 0;
         float fade = 1;
         bool testDepth = true;
@@ -119,6 +165,7 @@ public:
         float nearZ = 1;
         float farZ = 1000;
         Placed camera;
+        std::optional<SceneColour> background;
         int32_t extends = -1; ///< The stage whose camera and lens it has; -1 for its own.
     };
     struct Font {
@@ -135,6 +182,8 @@ public:
     uint32_t addMaterial(Material material);
     uint32_t addFlat(float depth);
     uint32_t addInstance(Instance instance);
+    uint32_t addObject(Object object);
+    uint32_t addMotion(Motion motion);
     /** From 0, in its object. */
     int32_t addGroup(uint32_t flat, Group group);
     ///@}
@@ -145,15 +194,39 @@ public:
     Flat *flat(uint32_t number);
     Group *group(uint32_t flat, int32_t number);
     Instance *instance(uint32_t number);
+    Object *object(uint32_t number);
+    Motion *motion(uint32_t number);
+    const Model *model(uint32_t number) const;
+    const Animation *animation(uint32_t number) const;
     const Font *font(uint32_t number) const;
     ///@}
     Stage &stage(int32_t number) { return _stages[number]; }
+    /** The stage whose camera a stage is seen by: its own, or the one it extends. */
+    const Stage &seenBy(const Stage &stage) const;
     uint32_t modelOf(const std::string &path);
     uint32_t animationOf(const std::string &path);
     uint32_t fontOf(const std::string &path);
 
-    /** Takes away the instances and lights not in these, and the flat objects that no instance left has either. */
-    void keepOnly(const std::set<uint32_t> &instances, const std::set<uint32_t> &lights, std::set<uint32_t> flats);
+    template<typename Do>
+    void eachShown(Do &&what) const {
+        for (const Instance &i : _instances)
+            if (i.shown)
+                what(i);
+    }
+    /** The model an instance shows from near; nullptr if it has none. */
+    const Model *modelOf(const Instance &instance) const;
+    /** Where one of an instance's model's mounts is now, in the world; its own place for one it hasn't. */
+    Placed mountOf(const Instance &instance, uint32_t mount) const;
+
+    /** What scripts still have the numbers of. */
+    struct Kept {
+        std::set<uint32_t> instances{};
+        std::set<uint32_t> lights{};
+        std::set<uint32_t> flats{};
+        std::set<uint32_t> objects{};
+    };
+    /** Takes away the rest, but for the flat and other objects of an instance that's kept. */
+    void keepOnly(Kept kept);
 
     /** Everything to draw now, the furthest stage first. */
     std::vector<SceneView> views() const;
@@ -161,11 +234,14 @@ public:
 private:
     struct Shown;
     void addModel(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const;
+    void addObject(const Instance &instance, const Object &object, const Placed &camera, std::vector<Shown> &out) const;
     void addFlat(const Instance &instance, const Placed &camera, std::vector<Shown> &out) const;
     void addGroup(const Instance &instance, const Group &group, float depth, const Placed &camera,
                   std::vector<Shown> &out) const;
-    SceneColour lit(int32_t stage, const SceneColour &colour, const Model::Vec3 &place,
-                    const Model::Vec3 &normal) const;
+    std::vector<JointPose> poseOfInstance(const Instance &instance, const Model &model) const;
+    /** What a place shows of a colour, by the lights of its stage; without a normal, by the light all round only. */
+    SceneColour lit(const Instance &instance, const SceneColour &colour, const Material *material,
+                    const Model::Vec3 &place, const std::optional<Model::Vec3> &normal) const;
 
     const GameFiles &_files;
     std::map<int32_t, Stage> _stages;
@@ -173,6 +249,8 @@ private:
     std::vector<Material> _materials;
     std::vector<Flat> _flats;
     std::vector<Instance> _instances;
+    std::vector<Object> _objects;
+    std::vector<Motion> _motions;
     std::vector<std::unique_ptr<Model>> _models;
     std::vector<std::unique_ptr<Animation>> _animations;
     std::vector<std::unique_ptr<Font>> _fonts;

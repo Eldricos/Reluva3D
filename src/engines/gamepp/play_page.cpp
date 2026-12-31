@@ -139,10 +139,6 @@ Error PlayPage::run() {
         const uint64_t now = _system.getMillis();
         _game.run(uint32_t(now - before));
         before = now;
-        if (_game.wantsMission()) {
-            failed = Error::fail("Missions can't be played yet: this version of Reluva only runs the game's menus.");
-            break;
-        }
         const std::vector<SceneView> views = _game.scene().views();
         if (scene) {
             if (failed = scene->draw(views); failed)
