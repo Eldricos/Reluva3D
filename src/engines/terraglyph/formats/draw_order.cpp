@@ -46,9 +46,10 @@ struct RoomSlot {
 };
 
 // Objects whose rooms' own code makes them, where the key or the parent
-// differ from what their kind would give. Rooms that build their screens
-// wholly in code (the menus, the knights' and the wizard's games) aren't
-// here.
+// differ from what their kind would give. The knights' and the wizard's
+// games make their own pieces in place of the file's, and aren't here.
+// Brad's armour pieces are restacked once the room has loaded, by the
+// puzzle's own rule (0x41f2f2); here they keep the file's order.
 constexpr RoomSlot kRoomSlots[] = {
     {"ROOM_P01_Drawbridge", "OBJ_P01_DRAWBRIDGE_P1", {true, 0}}, // 0x426a80
     {"ROOM_P01_Drawbridge", "OBJ_P01_DRAWBRIDGE_P2", {true, 0}},
@@ -81,7 +82,20 @@ constexpr RoomSlot kRoomSlots[] = {
     {"ROOM_P29_Princess_Bedroom", "OBJ_P29_PRINCESS_BEDROOM_HOTSPOT1", {true, 300}}, // 0x41563f
     {"ROOM_P44_Fountain_Closeup", "OBJ_PIRANHA", {true, -1}},                        // 0x429cf1
     {"ROOM_P44_Fountain_Closeup", "OBJ_SHAGGY_P44_GRAB_TOKENS", {false, 100}},       // 0x429f56
-    {"ROOM_Ghost_Spot", "OBJ_TITLE_SHAGGY", {false, 1}},                             // 0x4205f2
+    {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_BODY", {false, -10}},                        // 0x41ec08
+    {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_HEADS", {false, -9}},                        // 0x41ec70
+    {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_MOUTHS", {false, -8}},                       // 0x41ecde
+    {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_EASY", {false, 10}},                         // 0x41dafa
+    {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_BODY", {false, -10}},
+    {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_HEADS", {false, -9}},
+    {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_MOUTHS", {false, -8}},
+    {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_MED", {false, 10}},
+    {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_BODY", {false, -10}},
+    {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_HEADS", {false, -9}},
+    {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_MOUTHS", {false, -8}},
+    {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_HARD", {false, 10}},
+    {"ROOM_Options", "OBJ_OPTIONS_SWORDS", {false, 5000}}, // 0x408139
+    {"ROOM_Ghost_Spot", "OBJ_TITLE_SHAGGY", {false, 1}},   // 0x4205f2
     {"ROOM_Ghost_Spot", "OBJ_TITLE_VELMA", {false, 1}},
     {"ROOM_Ghost_Spot", "OBJ_TITLE_FRED", {false, 1}},
     {"ROOM_Ghost_Spot", "OBJ_TITLE_SCOOBY", {false, 1}},

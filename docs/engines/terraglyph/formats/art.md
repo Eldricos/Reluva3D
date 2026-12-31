@@ -194,17 +194,31 @@ The data viewer draws a room as the game first shows it, in the
 program's order (`formats/draw_order.cpp`). Each object shows the
 first step of its animation, its picture's offset from the object's
 point. The objects that rooms' own code places differently are in a
-table there, as the code was read; rooms that build their screens
-wholly in code, as the menus and the knights' and the wizard's games,
-aren't, and may differ. Drawn so, every one of the 35 rooms a longplay
+table there, as the code was read. Drawn so, every one of the 35 rooms a longplay
 of the original shows with the gang or the room's own objects is
 layered as the original draws it *(confirmed)*. Among them are the
 drawbridge, the dining room, the wizard's game, the maze's centre and
 the royal gallery. Where the pictures differ, the longplay shows a room
 later on: the flags as the puzzle has left them, Brad in the
-arena's armour pile, Maria's trays laden. The longplay doesn't show
-Brad's armour, the knights' game, Ewan's board or the hedge maze as
-the file places them, so those four are unchecked. The viewer
+arena's armour pile, Maria's trays laden.
+
+The screens built mostly in code were compared with Reluva's hosted
+game, which runs the original program, as each came up *(confirmed)*:
+the title, the Guest Book, the main menu, the options, the difficulty,
+the quit screen, the maze's map, Brad's armour, Ewan's board, the
+knights' game, the hedge maze and the credits. All are layered alike
+but two cases, which the viewer leaves as they are:
+
+- Brad's armour pieces are stacked once the room has loaded, by the
+  puzzle's own rule (0x41f2f2); the viewer keeps the file's order
+  among them, so a piece can be over another the game puts it under.
+- Some screens make their own pieces in place of the file's. The
+  knights' game makes its mugs, the options screen one sword a
+  setting, and the Guest Book doesn't draw the file's red boxes
+  where its names go. The viewer shows the file's.
+
+`ROOM_Ghost_Spot`, `ROOM_Big_Head` and `ROOM_Cheat` weren't reached,
+and are unchecked. The viewer
 plays the animations at ten steps a second, a rate of Reluva's own, as
 the file gives no times.
 
@@ -240,4 +254,4 @@ the file gives no times.
 - The outlines' layout in full, and what the program does with them.
 - Whether the hit areas are where an object can be clicked.
 - What a placed object's 136th byte is for.
-- Where the objects of rooms built wholly in code are drawn.
+- The rule Brad's armour puzzle stacks its pieces by.

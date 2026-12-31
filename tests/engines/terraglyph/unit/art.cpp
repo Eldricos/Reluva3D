@@ -244,6 +244,10 @@ void testDrawOrder() {
     CHECK(!drawSlot("ROOM_X", water, ini).inBackground);
     CHECK(drawSlot("ROOM_P23_Maze_Center", water, ini).inBackground);
     CHECK(drawSlot("ROOM_P23_Maze_Center", water, ini).key == -1500);
+    // Brad's armour over his body.
+    const ArtPlacement body{"OBJ_BRADARMOR_BODY", "", 0, 0, 0};
+    const ArtPlacement piece{"OBJ_BRADARMOR_MED", "", 431, 367, 0};
+    CHECK(drawSlot("ROOM_Brad_SPOOKIER", piece, ini).key > drawSlot("ROOM_Brad_SPOOKIER", body, ini).key);
 }
 
 } // namespace
