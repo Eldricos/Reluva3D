@@ -5,16 +5,41 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **How to use a function** isn't logged when a script calls it wrongly,
+  only that it did. The program's lines for that are its own writing. So
+  is its report beside an error in a script's text; the line number is
+  logged.
+- **Functions within one another** stop at 500 deep, and are logged. The
+  original crashes.
+- **Files written by scripts** go to a folder of Reluva's.
 
 ## Bugs fixed
 
-None yet.
+- **Text joined in a `for` whose value no one uses** makes the original's
+  compiler lose count, and every jump after it goes to the wrong place.
+  Reluva's doesn't. No script of the game is text with this.
+- **Tagged text outside a function** (`return 'x';`) makes a compiled file
+  that the original can't read back.
+- **`isFile` after `fileDelete`** still says that the file is there in the
+  original.
+- **`deleteVariables`** misses some that match in the original.
+- **Some scripts crash the original,** such as one with an object whose
+  `superClass` is a class of the program. Reluva goes on.
 
 ## Not yet as the original
 
-- **The game doesn't run.** Reluva recognises and imports it, and no more
+- **The game doesn't run.** Its scripts do, but nothing is drawn or heard
   yet ([README.md](README.md#where-it-stands)).
+- **Objects' numbers** aren't the same, as the program makes some of its
+  own first.
+- **How a name is spelled** when a script asks for it: the program uses the
+  spelling it saw first, its own names included, so `Cls` comes back as
+  `cls`. Reluva knows only the scripts'.
+- **The order of an object's own fields** when they're listed: Reluva's is
+  the order they were set in.
+- **Functions of the program that the game doesn't use** aren't there:
+  `nextToken`, `compile`, `getRealTime`, an object's `save` and `dump`, and
+  others. A script that calls one logs it.
 
 ## Additions outside the game
 

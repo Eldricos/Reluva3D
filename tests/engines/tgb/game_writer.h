@@ -26,6 +26,46 @@ namespace reluva::tgb::test {
 
 using Bytes = std::vector<uint8_t>;
 
+/** A compiled script's file. */
+inline Bytes compiledFile(const ScriptParts &parts) {
+    MemoryWriteStream out;
+    out.writeUint32LE(0x24);
+    for (const std::string *texts : {&parts.texts, &parts.functionTexts}) {
+        out.writeUint32LE(uint32_t(texts->size()));
+        out.writeString(*texts);
+    }
+    for (const std::vector<double> *numbers : {&parts.numbers, &parts.functionNumbers}) {
+        out.writeUint32LE(uint32_t(numbers->size()));
+        for (const double number : *numbers) {
+            const auto bits = std::bit_cast<uint64_t>(number);
+            out.writeUint32LE(uint32_t(bits));
+            out.writeUint32LE(uint32_t(bits >> 32));
+        }
+    }
+    out.writeUint32LE(uint32_t(parts.code.size()));
+    out.writeUint32LE(uint32_t(parts.lineMarks.size()));
+    for (const uint32_t code : parts.code) {
+        out.writeByte(uint8_t(std::min<uint32_t>(code, 0xff)));
+        if (code >= 0xff)
+            out.writeUint32LE(code);
+    }
+    for (const ScriptParts::LineMark &mark : parts.lineMarks) {
+        out.writeUint32LE(mark.line);
+        out.writeUint32LE(mark.place);
+    }
+    std::map<uint32_t, std::vector<uint32_t>> places; // by the offset of the name that goes there
+    for (const auto &[place, offset] : parts.names)
+        places[offset].push_back(place);
+    out.writeUint32LE(uint32_t(places.size()));
+    for (const auto &[offset, all] : places) {
+        out.writeUint32LE(offset);
+        out.writeUint32LE(uint32_t(all.size()));
+        for (const uint32_t place : all)
+            out.writeUint32LE(place);
+    }
+    return out.data();
+}
+
 /** Makes a compiled script, an operation at a time. */
 class ScriptWriter {
 public:
@@ -118,39 +158,13 @@ public:
     /** The file, its code ending with a return. */
     Bytes build() {
         op(Op::kReturn);
-        MemoryWriteStream out;
-        out.writeUint32LE(0x24);
-        for (const std::string *texts : {&_texts, &_functionTexts}) {
-            out.writeUint32LE(uint32_t(texts->size()));
-            out.writeString(*texts);
-        }
-        for (const std::vector<double> *numbers : {&_numbers, &_functionNumbers}) {
-            out.writeUint32LE(uint32_t(numbers->size()));
-            for (const double number : *numbers) {
-                const auto bits = std::bit_cast<uint64_t>(number);
-                out.writeUint32LE(uint32_t(bits));
-                out.writeUint32LE(uint32_t(bits >> 32));
-            }
-        }
-        out.writeUint32LE(here());
-        out.writeUint32LE(1);
-        for (const uint32_t code : _code) {
-            out.writeByte(uint8_t(std::min<uint32_t>(code, 0xff)));
-            if (code >= 0xff)
-                out.writeUint32LE(code);
-        }
-        out.writeUint32LE(0); // the line mark: the first code is from line 1
-        out.writeUint32LE(1);
-        if (!_missing.empty())
-            _names[uint32_t(_texts.size()) + 10] = _missing;
-        out.writeUint32LE(uint32_t(_names.size()));
-        for (const auto &[offset, places] : _names) {
-            out.writeUint32LE(offset);
-            out.writeUint32LE(uint32_t(places.size()));
+        ScriptParts parts = {_texts, _functionTexts, _numbers, _functionNumbers, _code, {{0, 1}}, {}};
+        for (const auto &[offset, places] : _names)
             for (const uint32_t place : places)
-                out.writeUint32LE(place);
-        }
-        return out.data();
+                parts.names[place] = offset;
+        for (const uint32_t place : _missing)
+            parts.names[place] = uint32_t(_texts.size()) + 10;
+        return compiledFile(parts);
     }
 
 private:

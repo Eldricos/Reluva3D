@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: starting, pausing and its files
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running, and its log · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/tgb/script/files.cpp` for the files · **Checked against:** the original running, and its log · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -32,7 +32,12 @@ this order:
 
 Scripts name files in capitals or not as they like: `restartATTIC.gui` is
 `restartAttic.gui.dso` on the disc. `~/` at a path's start is the top
-folder the script is in: `ghost_hunter/`, or `common/`. *(inferred)*
+folder the script is in: `ghost_hunter/`, or `common/`. `./` is the
+script's own folder.
+
+`setModPaths` says which top folders the scripts see: `main.cs` gives
+`common` and `ghost_hunter`. Files beside them, such as `main.cs`, can be
+read too, but not written with a `FileObject`.
 
 ### Losing focus
 
@@ -65,8 +70,12 @@ All in its own folder:
 
 ## In Reluva
 
-Not started. The program's two answers about a trial will be the same. The
-files will be written in Reluva's saves folder, never in the game's.
+`reluva-tool tgb run <game folder> main.cs` goes through `main.cs` and
+`common/` until a window is wanted, which is phase 6 of
+[the plan](../PLAN.md#phases). `ScriptFiles` finds files as said above,
+and keeps those that scripts write in a folder of their own, laid over the
+game's, which never changes. The program's two answers about a trial will
+be the same.
 
 ## Sources and checks
 

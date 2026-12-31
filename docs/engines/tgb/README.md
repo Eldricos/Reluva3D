@@ -17,7 +17,9 @@ versions of Torque Game Builder may have other formats.
 ## Where it stands
 
 It recognises its game, imports it from its CD and checks its files. It
-reads them all, which [the data viewer](#the-data-viewer) shows. Starting the game only says that it can't be played yet. The plan is in
+reads them all, which [the data viewer](#the-data-viewer) shows, and runs
+the game's scripts, but draws nothing yet: starting the game only says
+that it can't be played. The plan is in
 [games/majestymanor/PLAN.md](games/majestymanor/PLAN.md).
 
 ## Using it
@@ -42,6 +44,7 @@ moves up to this folder once another game is found to share it.
 | `tgb.cpp` | The `MetaEngine` (what the launcher asks of the engine) and the `Engine` |
 | `detection.cpp`, `.h` | Recognising the game, importing it, and Verify Game Files |
 | `formats/` | Readers of the game's files: scripts, encrypted pictures, fonts, the particle effect, and rooms as their scripts write them |
+| `script/` | TorqueScript: its compiler, the machine that runs it, its objects, and the program's functions for it |
 | `pages/` | The data viewer |
 | `majestymanor/` | What's this game's alone: the list of its files |
 | `metadata/` | The launcher's details of each game |

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 // A compiled TorqueScript file (.dso), and its code taken apart
@@ -121,24 +122,41 @@ struct Instruction {
     std::vector<Operand> operands;
 };
 
-/** A compiled script, as its file has it. */
+/** What a compiled script is made of. */
+struct ScriptParts {
+    /** A line of the source, and the place of the code made from it. Only statements in functions have one. */
+    struct LineMark {
+        uint32_t line;
+        uint32_t place;
+    };
+
+    std::string texts; ///< Each ended by a NUL: names, and the texts outside functions.
+    std::string functionTexts;
+    std::vector<double> numbers; ///< Those outside functions.
+    std::vector<double> functionNumbers;
+    std::vector<uint32_t> code;
+    std::vector<LineMark> lineMarks;
+    std::map<uint32_t, uint32_t> names; ///< A place in the code, and the offset in `texts` of the name that goes there.
+};
+
+/** A compiled script: from its file, or from the compiler (script/compiler.h). */
 class CompiledScript {
 public:
-    /** A place in the code, and the line of the source it's from. */
-    struct LineMark {
-        uint32_t place;
-        uint32_t line;
-    };
+    CompiledScript() = default;
+    explicit CompiledScript(ScriptParts parts) : _parts(std::move(parts)) {}
 
     /** Reads a file; fails, with nothing kept, if it isn't one or is damaged. */
     Error read(const std::vector<uint8_t> &file);
 
-    const std::vector<uint32_t> &code() const { return _code; }
-    const std::vector<LineMark> &lineMarks() const { return _lineMarks; }
+    const ScriptParts &parts() const { return _parts; }
+    const std::vector<uint32_t> &code() const { return _parts.code; }
+    const std::vector<ScriptParts::LineMark> &lineMarks() const { return _parts.lineMarks; }
     /** A text, by its offset in the functions' table or the other one; empty past the table's end. */
     std::string text(uint32_t offset, bool inFunction) const;
     /** The numbers of functions, or those outside them. */
-    const std::vector<double> &numbers(bool inFunction) const { return inFunction ? _functionNumbers : _numbers; }
+    const std::vector<double> &numbers(bool inFunction) const {
+        return inFunction ? _parts.functionNumbers : _parts.numbers;
+    }
     /** The name that goes in the code at a place; empty for none. */
     std::string nameAt(uint32_t place) const;
 
@@ -152,13 +170,7 @@ private:
     Error readParts(const std::vector<uint8_t> &file);
     bool isNameMissing(uint32_t place) const;
 
-    std::string _texts; // each ended by a NUL
-    std::string _functionTexts;
-    std::vector<double> _numbers;
-    std::vector<double> _functionNumbers;
-    std::vector<uint32_t> _code;
-    std::vector<LineMark> _lineMarks;
-    std::map<uint32_t, uint32_t> _names; // place in the code -> offset in _texts
+    ScriptParts _parts;
 };
 
 /** An operation's name, in words: "go if zero". */
@@ -166,5 +178,8 @@ const char *opName(Op op);
 
 /** The code as lines of text, for reading: a place, the operation and what follows it. */
 std::vector<std::string> listScript(const std::vector<Instruction> &code);
+/** The same, with a line of its own for each line of the text that starts there. */
+std::vector<std::string> listScript(const std::vector<Instruction> &code,
+                                    const std::vector<ScriptParts::LineMark> &lineMarks);
 
 } // namespace reluva::tgb

@@ -11,8 +11,18 @@
 |---|---|
 | `tgb.unit.detection` | The engine is there, and doesn't take an empty folder for a game |
 | `tgb.unit.scripts` | A script's code taken apart; wrong and damaged ones refused; the objects a script writes |
+| `tgb.unit.compiler` | A script of 435 pieces compiles to the original's code and line marks; messages; scripts nested very deep; damaged ones; numbers and text |
+| `tgb.unit.machine` | Six scripts log what they do in the original; scripts that never end; compiled ones; files written; damaged code run |
 | `tgb.unit.formats` | The pictures' key and pictures; fonts; the particle effect; rooms; damaged ones refused |
 | `tgb.unit.import` | Importing from an installer, a CD's image and an install; other games' installers; a file that comes out damaged; Verify Game Files; the list of the release's files |
+
+The scripts in `tests/engines/tgb/data/scripts/` are ours. Beside each is
+its log in the original (`.log`), or the code the original compiled it to
+(`compiler.txt`). They're recorded from the original, so a change in
+Reluva never calls for new ones. To record one again, run it there
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#methods)), and leave out
+empty lines, those about compiling and loading, and `usage:` lines; an
+object's number in brackets is `(id)`.
 
 ### The basic engine test
 
@@ -40,7 +50,7 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
 
 ### What the automated checks don't cover
 
-- Anything of the game: it doesn't run yet.
+- Anything of the game but its files and scripts: it can't be played yet.
 - The import of the real CD. By hand, `reluva-tool import <folder>
   <new folder>` does what *Import Game...* does.
 - The launcher's file dialogs.
@@ -55,3 +65,4 @@ Nothing to play yet.
 |---|---|---|---|
 | December 2026 | English, one CD | Linux | `reluva-tool import` from the CD's image, a copy of the CD and an unpacked folder. In the launcher: the icon and details, Verify Game Files on a whole copy and on one with a file missing and one damaged, and the message on starting |
 | December 2026 | English, one CD | Linux | `reluva-tool tgb check`: 2,167 files read, none wrong. The data viewer: each page, and the bathroom against the original's screen. Sounds weren't listened to |
+| December 2026 | English, one CD | Linux | `reluva-tool tgb run` on the game's `main.cs`: it goes through `common/`'s scripts until the window is wanted. The compiler and the machine against the original on random scripts ([scripts.md](systems/scripts.md#sources-and-checks)) |

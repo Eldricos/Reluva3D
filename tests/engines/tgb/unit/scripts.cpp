@@ -52,7 +52,7 @@ void testListing() {
 void testLineMarks() {
     CompiledScript script;
     CHECK(!script.read(ScriptWriter().build()));
-    CHECK(script.lineMarks().size() == 1 && script.lineMarks()[0].place == 0 && script.lineMarks()[0].line == 1);
+    CHECK(script.lineMarks().size() == 1 && script.lineMarks()[0].line == 0 && script.lineMarks()[0].place == 1);
 }
 
 void testWrongCode() {

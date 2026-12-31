@@ -1,0 +1,6587 @@
+     0  number 1500
+     2  make variable %a
+     4  number to variable
+     5  drop number
+     6  number 1000
+     8  make variable %a
+    10  number to variable
+    11  drop number
+    12  integer 31
+    14  make variable %a
+    16  integer to variable
+    17  drop integer
+    18  integer 2147483647
+    20  make variable %a
+    22  integer to variable
+    23  drop integer
+    24  integer 2147483647
+    26  make variable %a
+    28  integer to variable
+    29  drop integer
+    30  integer 1
+    32  make variable %a
+    34  integer to variable
+    35  drop integer
+    36  number 2
+    38  negate
+    39  make variable %a
+    41  number to variable
+    42  drop number
+    43  number 1.5
+    45  make variable %a
+    47  number to variable
+    48  drop number
+    49  number 1
+    51  make variable %b
+    53  variable to number
+    54  add
+    55  number to variable
+    56  make variable %a
+    58  number to variable
+    59  drop number
+    60  number 1
+    62  make variable %b
+    64  variable to number
+    65  add
+    66  number to variable
+    67  make variable %a
+    69  number to variable
+    70  drop number
+    71  variable %a
+    73  variable to number
+    74  go if number zero @84
+    76  start call
+    77  find and call f - 0
+    81  drop text
+    82  go @103
+    84  variable %b
+    86  variable to number
+    87  go if number zero @97
+    89  start call
+    90  find and call g - 0
+    94  drop text
+    95  go @103
+    97  start call
+    98  find and call h - 0
+   102  drop text
+   103  function f - - 0 @111 0
+   110  return
+   111  number 1
+   113  variable %a
+   115  variable to number
+   116  equal
+   117  go if zero @127
+   119  start call
+   120  find and call f - 0
+   124  drop text
+   125  go @155
+   127  number 2
+   129  variable %a
+   131  variable to number
+   132  equal
+   133  go if zero @149
+   135  start call
+   136  find and call g - 0
+   140  drop text
+   141  start call
+   142  find and call h - 0
+   146  drop text
+   147  go @155
+   149  start call
+   150  find and call i - 0
+   154  drop text
+   155  number 1
+   157  variable %a
+   159  variable to number
+   160  equal
+   161  go if zero @165
+   163  go @179
+   165  number 2
+   167  variable %a
+   169  variable to number
+   170  equal
+   171  go if zero @179
+   173  start call
+   174  find and call f - 0
+   178  drop text
+   179  number 0
+   181  variable %a
+   183  variable to number
+   184  equal
+   185  go if zero @193
+   187  start call
+   188  find and call f - 0
+   192  drop text
+   193  start call
+   194  find and call f - 0
+   198  text to number
+   199  variable %a
+   201  variable to number
+   202  equal
+   203  go if zero @211
+   205  start call
+   206  find and call f - 0
+   210  drop text
+   211  number 0
+   213  go if number zero @221
+   215  start call
+   216  find and call f - 0
+   220  drop text
+   221  number 1.5
+   223  go if number zero @231
+   225  start call
+   226  find and call f - 0
+   230  drop text
+   231  number 1
+   233  variable %a
+   235  variable to number
+   236  add
+   237  go if number zero @245
+   239  start call
+   240  find and call f - 0
+   244  drop text
+   245  start call
+   246  find and call f - 0
+   250  text to number
+   251  go if number zero @259
+   253  start call
+   254  find and call g - 0
+   258  drop text
+   259  variable %a
+   261  variable to integer
+   262  not
+   263  go if zero @271
+   265  start call
+   266  find and call g - 0
+   270  drop text
+   271  number 1
+   273  variable %a
+   275  variable to number
+   276  not equal
+   277  go if zero @285
+   279  start call
+   280  find and call g - 0
+   284  drop text
+   285  number 1
+   287  variable %a
+   289  variable to number
+   290  greater
+   291  go if zero @301
+   293  start call
+   294  find and call g - 0
+   298  drop text
+   299  go @307
+   301  start call
+   302  find and call h - 0
+   306  drop text
+   307  number 1
+   309  make variable %a
+   311  variable to number
+   312  add
+   313  number to variable
+   314  go if number zero @322
+   316  start call
+   317  find and call g - 0
+   321  drop text
+   322  variable %a
+   324  variable to number
+   325  go if number zero @331
+   327  integer 1
+   329  go @333
+   331  integer 2
+   333  go if zero @341
+   335  start call
+   336  find and call g - 0
+   340  drop text
+   341  number 1
+   343  make variable %a
+   345  variable to number
+   346  subtract
+   347  number to variable
+   348  go if number zero @365
+   350  start call
+   351  find and call f - 0
+   355  drop text
+   356  number 1
+   358  make variable %a
+   360  variable to number
+   361  subtract
+   362  number to variable
+   363  go if number not zero @350
+   365  integer 0
+   367  make variable %i
+   369  integer to variable
+   370  drop integer
+   371  integer 1
+   373  go if zero @385
+   375  start call
+   376  find and call f - 0
+   380  drop text
+   381  integer 1
+   383  go if not zero @375
+   385  integer 1
+   387  go if zero @407
+   389  start call
+   390  find and call f - 0
+   394  drop text
+   395  number 1
+   397  make variable %i
+   399  variable to number
+   400  add
+   401  number to variable
+   402  drop number
+   403  integer 1
+   405  go if not zero @389
+   407  integer 1
+   409  go if zero @415
+   411  integer 1
+   413  go if not zero @411
+   415  text "1"
+   417  return
+   418  number 1
+   420  negate
+   421  number to text
+   422  return
+   423  variable %a
+   425  variable to text
+   426  return
+   427  start call
+   428  find and call f - 0
+   432  return
+   433  integer 0
+   435  start call
+   436  name SimSet
+   438  end argument
+   439  text ""
+   441  end argument
+   442  create object - 0 @450
+   446  register object 1
+   448  finish object 1
+   450  integer to text
+   451  return
+   452  start call
+   453  variable %x
+   455  variable to text
+   456  end argument
+   457  find and call f a 0
+   461  drop text
+   462  start call
+   463  start call
+   464  find and call f - 0
+   468  end argument
+   469  call g - 1
+   473  drop text
+   474  start call
+   475  variable %a
+   477  variable to text
+   478  end argument
+   479  call f - 1
+   483  drop text
+   484  start call
+   485  text "5"
+   487  end argument
+   488  call f - 1
+   492  drop text
+   493  start call
+   494  text "5"
+   496  end argument
+   497  call f - 1
+   501  drop text
+   502  text "2"
+   504  next text
+   505  name $a
+   507  next text
+   508  text "1"
+   510  join text
+   511  named variable
+   512  variable to text
+   513  object
+   514  field b
+   516  previous text
+   517  text to field
+   518  drop text
+   519  integer 1
+   521  make variable $a:b
+   523  integer to variable
+   524  drop integer
+   525  text "a\x0d"
+   527  make variable %a
+   529  text to variable
+   530  drop text
+   531  text "a\x01\x0e\x0f\x10\x11"
+   533  make variable %a
+   535  text to variable
+   536  drop text
+   537  text "1"
+   539  next text after " "
+   541  text "2"
+   543  join text
+   544  next text after "\t"
+   546  text "3"
+   548  join text
+   549  next text after "\n"
+   551  text "4"
+   553  join text
+   554  make variable %a
+   556  text to variable
+   557  drop text
+   558  variable %b
+   560  variable to text
+   561  next text after nul
+   562  variable %c
+   564  variable to text
+   565  compare text
+   566  integer to text
+   567  next text after nul
+   568  variable %d
+   570  variable to text
+   571  compare text
+   572  make variable %a
+   574  integer to variable
+   575  drop integer
+   576  variable %b
+   578  variable to number
+   579  negate
+   580  number to text
+   581  next text after nul
+   582  variable %c
+   584  variable to text
+   585  compare text
+   586  make variable %a
+   588  integer to variable
+   589  drop integer
+   590  number 1
+   592  variable %b
+   594  variable to number
+   595  subtract
+   596  make variable %a
+   598  number to variable
+   599  drop number
+   600  start call
+   601  number 1
+   603  variable %b
+   605  variable to number
+   606  subtract
+   607  number to text
+   608  end argument
+   609  find and call f - 0
+   613  drop text
+   614  variable %b
+   616  variable to integer
+   617  not
+   618  go if zero, or take @624
+   620  variable %c
+   622  variable to integer
+   623  not
+   624  make variable %a
+   626  integer to variable
+   627  drop integer
+   628  variable %b
+   630  variable to number
+   631  negate
+   632  negate
+   633  make variable %a
+   635  number to variable
+   636  drop number
+   637  integer 1
+   639  bit not
+   640  make variable %a
+   642  integer to variable
+   643  drop integer
+   644  number 0
+   646  negate
+   647  make variable %a
+   649  number to variable
+   650  drop number
+   651  number 1
+   653  number 5
+   655  add
+   656  make variable %a
+   658  number to variable
+   659  drop number
+   660  integer 1
+   662  integer 0
+   664  bit and
+   665  make variable %a
+   667  integer to variable
+   668  drop integer
+   669  integer 3
+   671  number 2
+   673  number 1
+   675  add
+   676  number to integer
+   677  bit and
+   678  make variable %a
+   680  integer to variable
+   681  drop integer
+   682  start call
+   683  find and call g - 0
+   687  text to number
+   688  start call
+   689  find and call f - 0
+   693  text to number
+   694  add
+   695  make variable %a
+   697  number to variable
+   698  drop number
+   699  start call
+   700  find and call f - 0
+   704  text to number
+   705  go if number zero @711
+   707  integer 1
+   709  go @713
+   711  integer 2
+   713  make variable %a
+   715  integer to variable
+   716  drop integer
+   717  integer 1
+   719  variable %b
+   721  variable to integer
+   722  bit and
+   723  integer to text
+   724  next text
+   725  text "x"
+   727  join text
+   728  make variable %a
+   730  text to variable
+   731  drop text
+   732  number 1
+   734  variable %b
+   736  variable to number
+   737  equal
+   738  integer to text
+   739  next text
+   740  text "1"
+   742  join text
+   743  make variable %a
+   745  text to variable
+   746  drop text
+   747  number 1
+   749  variable %b
+   751  variable to number
+   752  add
+   753  not number
+   754  make variable %a
+   756  integer to variable
+   757  drop integer
+   758  number 1
+   760  variable %b
+   762  variable to number
+   763  add
+   764  number to integer
+   765  bit not
+   766  make variable %a
+   768  integer to variable
+   769  drop integer
+   770  number 1
+   772  variable %a
+   774  variable to number
+   775  add
+   776  make variable $x
+   778  number to variable
+   779  drop number
+   780  number 1
+   782  integer 1
+   784  make variable %b
+   786  integer to variable
+   787  integer to number
+   788  add
+   789  make variable %a
+   791  number to variable
+   792  drop number
+   793  number 1
+   795  variable %b
+   797  variable to text
+   798  next text
+   799  text "x"
+   801  join text
+   802  text to number
+   803  add
+   804  make variable %a
+   806  number to variable
+   807  drop number
+   808  integer 1
+   810  variable %b
+   812  variable to text
+   813  object
+   814  field c
+   816  field to integer
+   817  bit and
+   818  make variable %a
+   820  integer to variable
+   821  drop integer
+   822  number 1
+   824  text "1"
+   826  next text
+   827  variable %b
+   829  variable to text
+   830  object
+   831  field c
+   833  previous text
+   834  text to field
+   835  text to number
+   836  add
+   837  make variable %a
+   839  number to variable
+   840  drop number
+   841  integer 1
+   843  name %b
+   845  next text
+   846  text "1"
+   848  join text
+   849  named variable
+   850  variable to integer
+   851  bit and
+   852  make variable %a
+   854  integer to variable
+   855  drop integer
+   856  integer 1
+   858  variable %a
+   860  variable to integer
+   861  bit and
+   862  integer to text
+   863  next text
+   864  variable %b
+   866  variable to text
+   867  object
+   868  field c
+   870  previous text
+   871  text to field
+   872  drop text
+   873  start call
+   874  find and call f - 0
+   878  next text
+   879  variable %b
+   881  variable to text
+   882  object
+   883  field c
+   885  previous text
+   886  text to field
+   887  drop text
+   888  variable %j
+   890  variable to text
+   891  next text
+   892  variable %d
+   894  variable to text
+   895  object
+   896  field e
+   898  previous text
+   899  field index
+   900  field to text
+   901  next text
+   902  variable %i
+   904  variable to text
+   905  next text
+   906  variable %b
+   908  variable to text
+   909  object
+   910  field c
+   912  previous text
+   913  field index
+   914  previous text
+   915  text to field
+   916  drop text
+   917  text "1"
+   919  next text
+   920  variable %b
+   922  variable to text
+   923  object
+   924  field c
+   926  previous text
+   927  text to field
+   928  drop text
+   929  number 1
+   931  variable %b
+   933  variable to text
+   934  object
+   935  field c
+   937  field to number
+   938  add
+   939  number to field
+   940  drop number
+   941  number 1
+   943  variable %a
+   945  variable to number
+   946  add
+   947  number to text
+   948  next text
+   949  variable %i
+   951  variable to text
+   952  next text
+   953  variable %b
+   955  variable to text
+   956  object
+   957  field c
+   959  previous text
+   960  field index
+   961  previous text
+   962  text to field
+   963  drop text
+   964  number 1
+   966  variable %b
+   968  variable to number
+   969  add
+   970  name %a
+   972  next text
+   973  text "1"
+   975  join text
+   976  make named variable
+   977  number to variable
+   978  drop number
+   979  number 1
+   981  negate
+   982  name %a
+   984  next text
+   985  text "1"
+   987  join text
+   988  make named variable
+   989  number to variable
+   990  drop number
+   991  integer 1
+   993  name %a
+   995  next text
+   996  text "x"
+   998  join text
+   999  make named variable
+  1000  integer to variable
+  1001  drop integer
+  1002  integer 1
+  1004  name %a
+  1006  next text
+  1007  number 1
+  1009  variable %b
+  1011  variable to number
+  1012  add
+  1013  number to text
+  1014  join text
+  1015  make named variable
+  1016  integer to variable
+  1017  drop integer
+  1018  integer 1
+  1020  name %a
+  1022  next text
+  1023  text "1.5"
+  1025  join text
+  1026  make named variable
+  1027  integer to variable
+  1028  drop integer
+  1029  variable %b
+  1031  variable to number
+  1032  name %a
+  1034  next text
+  1035  text "1"
+  1037  join text
+  1038  make named variable
+  1039  variable to number
+  1040  add
+  1041  number to variable
+  1042  drop number
+  1043  integer 0
+  1045  start call
+  1046  name ScriptObject
+  1048  end argument
+  1049  name x
+  1051  end argument
+  1052  create object - 0 @1060
+  1056  register object 1
+  1058  finish object 1
+  1060  make variable %a
+  1062  integer to variable
+  1063  drop integer
+  1064  integer 0
+  1066  start call
+  1067  name ScriptObject
+  1069  end argument
+  1070  name x
+  1072  end argument
+  1073  create object - 0 @1081
+  1077  register object 1
+  1079  finish object 1
+  1081  drop integer
+  1082  integer 0
+  1084  start call
+  1085  name ScriptObject
+  1087  end argument
+  1088  name x
+  1090  end argument
+  1091  text "1"
+  1093  end argument
+  1094  text "2"
+  1096  end argument
+  1097  create object - 0 @1105
+  1101  register object 1
+  1103  finish object 1
+  1105  drop integer
+  1106  integer 0
+  1108  start call
+  1109  name ScriptObject
+  1111  end argument
+  1112  text "x y"
+  1114  end argument
+  1115  create object - 0 @1123
+  1119  register object 1
+  1121  finish object 1
+  1123  drop integer
+  1124  integer 0
+  1126  start call
+  1127  name ScriptObject
+  1129  end argument
+  1130  text "1"
+  1132  end argument
+  1133  create object - 0 @1141
+  1137  register object 1
+  1139  finish object 1
+  1141  drop integer
+  1142  integer 0
+  1144  start call
+  1145  start call
+  1146  find and call f - 0
+  1150  end argument
+  1151  name x
+  1153  end argument
+  1154  create object - 0 @1162
+  1158  register object 1
+  1160  finish object 1
+  1162  drop integer
+  1163  integer 0
+  1165  start call
+  1166  name ScriptObject
+  1168  end argument
+  1169  name x
+  1171  end argument
+  1172  create object - 0 @1189
+  1176  name foo
+  1178  next text
+  1179  new object
+  1180  field class
+  1182  previous text
+  1183  text to field
+  1184  drop text
+  1185  register object 1
+  1187  finish object 1
+  1189  drop integer
+  1190  integer 0
+  1192  start call
+  1193  name a
+  1195  end argument
+  1196  name b
+  1198  end argument
+  1199  create object c 1 @1216
+  1203  text "1"
+  1205  next text
+  1206  new object
+  1207  field a
+  1209  previous text
+  1210  text to field
+  1211  drop text
+  1212  register object 1
+  1214  finish object 1
+  1216  drop integer
+  1217  function f - - 1 @1253 0
+        line 91:
+  1224    integer 0
+  1226    start call
+  1227    name a
+  1229    end argument
+  1230    text ""
+  1232    end argument
+  1233    create object - 0 @1250
+  1237    text "1"
+  1239    next text
+  1240    new object
+  1241    field b
+  1243    previous text
+  1244    text to field
+  1245    drop text
+  1246    register object 1
+  1248    finish object 1
+  1250    integer to text
+  1251    return
+  1252    return
+  1253  function f - - 1 @1269 2 %a %a
+        line 92:
+  1262    integer 1
+  1264    make variable %a
+  1266    integer to variable
+  1267    drop integer
+  1268    return
+  1269  function f a - 0 @1278 1 %a
+  1277  return
+  1278  function f - - 1 @1289 0
+        line 94:
+  1285    text "1"
+  1287    return
+  1288    return
+  1289  function f - - 1 @1309 0
+        line 95:
+  1296    variable %a
+  1298    variable to number
+  1299    go if number zero @1302
+        line 95:
+  1301    return
+        line 95:
+  1302    start call
+  1303    find and call g - 0
+  1307    drop text
+  1308    return
+  1309  function f - - 1 @1324 1 %a
+        line 96:
+  1317    start call
+  1318    find and call g - 0
+  1322    drop text
+  1323    return
+  1324  function h - - 0 @1332 0
+  1331  return
+  1332  function f - P 0 @1340 0
+  1339  return
+  1340  function g a P 0 @1348 0
+  1347  return
+  1348  start call
+  1349  find and call f - 0
+  1353  drop text
+  1354  variable %b
+  1356  variable to number
+  1357  go if number zero @1363
+  1359  text "5"
+  1361  go @1365
+  1363  text "1"
+  1365  make variable %a
+  1367  text to variable
+  1368  drop text
+  1369  variable %b
+  1371  variable to number
+  1372  go if number zero @1379
+  1374  variable %c
+  1376  variable to text
+  1377  go @1382
+  1379  variable %d
+  1381  variable to text
+  1382  make variable %a
+  1384  text to variable
+  1385  drop text
+  1386  variable %b
+  1388  variable to number
+  1389  go if number zero @1399
+  1391  number 1
+  1393  variable %c
+  1395  variable to number
+  1396  add
+  1397  go @1406
+  1399  integer 1
+  1401  variable %d
+  1403  variable to integer
+  1404  bit and
+  1405  integer to number
+  1406  make variable %a
+  1408  number to variable
+  1409  drop number
+  1410  number 1
+  1412  variable %b
+  1414  variable to number
+  1415  go if number zero @1422
+  1417  variable %c
+  1419  variable to number
+  1420  go @1424
+  1422  number 2
+  1424  add
+  1425  make variable %a
+  1427  number to variable
+  1428  drop number
+  1429  variable %b
+  1431  variable to number
+  1432  go if number zero @1439
+  1434  variable %c
+  1436  variable to number
+  1437  go @1442
+  1439  variable %d
+  1441  variable to number
+  1442  go if number zero @1448
+  1444  integer 1
+  1446  go @1450
+  1448  integer 2
+  1450  make variable %a
+  1452  integer to variable
+  1453  drop integer
+  1454  integer 1
+  1456  go if zero @1462
+  1458  integer 2
+  1460  go @1464
+  1462  integer 3
+  1464  make variable %a
+  1466  integer to variable
+  1467  drop integer
+  1468  variable %d
+  1470  variable to integer
+  1471  variable %c
+  1473  variable to number
+  1474  variable %b
+  1476  variable to number
+  1477  add
+  1478  number to integer
+  1479  shift left
+  1480  make variable %a
+  1482  integer to variable
+  1483  drop integer
+  1484  variable %d
+  1486  variable to number
+  1487  variable %c
+  1489  variable to number
+  1490  equal
+  1491  variable %b
+  1493  variable to integer
+  1494  bit and
+  1495  make variable %a
+  1497  integer to variable
+  1498  drop integer
+  1499  variable %d
+  1501  variable to integer
+  1502  variable %c
+  1504  variable to integer
+  1505  bit and
+  1506  variable %b
+  1508  variable to integer
+  1509  bit xor
+  1510  make variable %a
+  1512  integer to variable
+  1513  drop integer
+  1514  variable %b
+  1516  variable to integer
+  1517  go if zero, or take @1522
+  1519  variable %c
+  1521  variable to integer
+  1522  go if not zero, or take @1527
+  1524  variable %d
+  1526  variable to integer
+  1527  make variable %a
+  1529  integer to variable
+  1530  drop integer
+  1531  variable %b
+  1533  variable to text
+  1534  next text
+  1535  variable %d
+  1537  variable to number
+  1538  variable %c
+  1540  variable to number
+  1541  add
+  1542  number to text
+  1543  join text
+  1544  make variable %a
+  1546  text to variable
+  1547  drop text
+  1548  variable %b
+  1550  variable to text
+  1551  next text
+  1552  variable %d
+  1554  variable to number
+  1555  variable %c
+  1557  variable to number
+  1558  multiply
+  1559  number to text
+  1560  join text
+  1561  make variable %a
+  1563  text to variable
+  1564  drop text
+  1565  variable %c
+  1567  variable to text
+  1568  next text
+  1569  variable %d
+  1571  variable to text
+  1572  join text
+  1573  text to number
+  1574  variable %b
+  1576  variable to number
+  1577  equal
+  1578  make variable %a
+  1580  integer to variable
+  1581  drop integer
+  1582  variable %b
+  1584  variable to text
+  1585  next text after nul
+  1586  variable %c
+  1588  variable to text
+  1589  compare text
+  1590  go if zero, or take @1595
+  1592  variable %d
+  1594  variable to integer
+  1595  make variable %a
+  1597  integer to variable
+  1598  drop integer
+  1599  variable %c
+  1601  variable to text
+  1602  next text after nul
+  1603  variable %d
+  1605  variable to text
+  1606  compare text
+  1607  integer to number
+  1608  variable %b
+  1610  variable to number
+  1611  equal
+  1612  make variable %a
+  1614  integer to variable
+  1615  drop integer
+  1616  variable %d
+  1618  variable to number
+  1619  variable %b
+  1621  variable to text
+  1622  next text after nul
+  1623  variable %c
+  1625  variable to text
+  1626  compare text
+  1627  integer to number
+  1628  less
+  1629  make variable %a
+  1631  integer to variable
+  1632  drop integer
+  1633  variable %c
+  1635  variable to integer
+  1636  variable %b
+  1638  variable to integer
+  1639  shift left
+  1640  integer to text
+  1641  next text
+  1642  variable %d
+  1644  variable to text
+  1645  join text
+  1646  make variable %a
+  1648  text to variable
+  1649  drop text
+  1650  variable %b
+  1652  variable to text
+  1653  next text after " "
+  1655  variable %c
+  1657  variable to text
+  1658  join text
+  1659  next text
+  1660  variable %d
+  1662  variable to text
+  1663  join text
+  1664  make variable %a
+  1666  text to variable
+  1667  drop text
+  1668  variable %b
+  1670  variable to text
+  1671  next text after nul
+  1672  variable %c
+  1674  variable to text
+  1675  compare text
+  1676  go if zero @1682
+  1678  integer 1
+  1680  go @1684
+  1682  integer 2
+  1684  make variable %a
+  1686  integer to variable
+  1687  drop integer
+  1688  variable %c
+  1690  variable to number
+  1691  variable %b
+  1693  variable to number
+  1694  negate
+  1695  add
+  1696  make variable %a
+  1698  number to variable
+  1699  drop number
+  1700  variable %b
+  1702  variable to text
+  1703  object
+  1704  field c
+  1706  field to integer
+  1707  not
+  1708  make variable %a
+  1710  integer to variable
+  1711  drop integer
+  1712  variable %c
+  1714  variable to number
+  1715  variable %b
+  1717  variable to integer
+  1718  not
+  1719  integer to number
+  1720  add
+  1721  make variable %a
+  1723  number to variable
+  1724  drop number
+  1725  variable %b
+  1727  variable to integer
+  1728  not
+  1729  integer to text
+  1730  next text
+  1731  variable %c
+  1733  variable to text
+  1734  join text
+  1735  make variable %a
+  1737  text to variable
+  1738  drop text
+  1739  variable %d
+  1741  variable to number
+  1742  variable %c
+  1744  variable to number
+  1745  variable %b
+  1747  variable to number
+  1748  subtract
+  1749  subtract
+  1750  make variable %a
+  1752  number to variable
+  1753  drop number
+  1754  variable %c
+  1756  variable to integer
+  1757  variable %b
+  1759  variable to integer
+  1760  remainder
+  1761  make variable %a
+  1763  integer to variable
+  1764  drop integer
+  1765  integer 2
+  1767  variable %b
+  1769  variable to integer
+  1770  remainder
+  1771  make variable %a
+  1773  integer to variable
+  1774  drop integer
+  1775  integer 1
+  1777  make variable %default
+  1779  integer to variable
+  1780  drop integer
+  1781  start call
+  1782  find and call f - 0
+  1786  drop text
+  1787  integer 2
+  1789  make variable %a1
+  1791  integer to variable
+  1792  drop integer
+  1793  start call
+  1794  find and call _a - 0
+  1798  drop text
+  1799  text "2"
+  1801  next text
+  1802  variable %a
+  1804  variable to text
+  1805  object
+  1806  field b
+  1808  previous text
+  1809  text to field
+  1810  drop text
+  1811  integer 2
+  1813  name %a
+  1815  next text
+  1816  text "1"
+  1818  join text
+  1819  make named variable
+  1820  integer to variable
+  1821  drop integer
+  1822  start call
+  1823  find and call f - 0
+  1827  drop text
+  1828  start call
+  1829  variable %x
+  1831  variable to text
+  1832  end argument
+  1833  call f - 1
+  1837  drop text
+  1838  integer 2
+  1840  make variable $a::1
+  1842  integer to variable
+  1843  drop integer
+  1844  function f - - 1 @1880 1 %this
+        line 134:
+  1852    start call
+  1853    variable %this
+  1855    variable to text
+  1856    end argument
+  1857    call a - 1
+  1861    drop text
+        line 134:
+  1862    variable %this
+  1864    variable to text
+  1865    object
+  1866    field c
+  1868    field to text
+  1869    next text
+  1870    variable %this
+  1872    variable to text
+  1873    object
+  1874    field b
+  1876    previous text
+  1877    text to field
+  1878    drop text
+  1879    return
+  1880  text "1"
+  1882  next text after _
+  1883  text "2"
+  1885  join text
+  1886  next text
+  1887  variable %b
+  1889  variable to text
+  1890  object
+  1891  field f
+  1893  previous text
+  1894  field index
+  1895  field to text
+  1896  make variable %a
+  1898  text to variable
+  1899  drop text
+  1900  text "1.5"
+  1902  next text
+  1903  text "2"
+  1905  join text
+  1906  make variable %a
+  1908  text to variable
+  1909  drop text
+  1910  text "100000000"
+  1912  next text
+  1913  text ""
+  1915  join text
+  1916  make variable %a
+  1918  text to variable
+  1919  drop text
+  1920  text "1"
+  1922  next text
+  1923  text ""
+  1925  join text
+  1926  make variable %a
+  1928  text to variable
+  1929  drop text
+  1930  text "16"
+  1932  next text
+  1933  text ""
+  1935  join text
+  1936  make variable %a
+  1938  text to variable
+  1939  drop text
+  1940  start call
+  1941  text "1.5"
+  1943  end argument
+  1944  find and call f - 0
+  1948  drop text
+  1949  start call
+  1950  text "123456789"
+  1952  end argument
+  1953  find and call f - 0
+  1957  drop text
+  1958  start call
+  1959  text "2147483647"
+  1961  end argument
+  1962  find and call f - 0
+  1966  drop text
+  1967  number 0
+  1969  number 1.5
+  1971  add
+  1972  make variable %a
+  1974  number to variable
+  1975  drop number
+  1976  number 0.5
+  1978  go if number zero @1986
+  1980  start call
+  1981  find and call f - 0
+  1985  drop text
+  1986  integer 0
+  1988  go if zero @1996
+  1990  start call
+  1991  find and call f - 0
+  1995  drop text
+  1996  integer 7
+  1998  integer 3
+  2000  bit and
+  2001  make variable %a
+  2003  integer to variable
+  2004  drop integer
+  2005  integer 0
+  2007  number 3.9000001
+  2009  negate
+  2010  number to integer
+  2011  bit or
+  2012  make variable %a
+  2014  integer to variable
+  2015  drop integer
+  2016  integer 0
+  2018  number 1
+  2020  negate
+  2021  number to integer
+  2022  bit or
+  2023  make variable %a
+  2025  integer to variable
+  2026  drop integer
+  2027  text "1"
+  2029  next text
+  2030  variable %o
+  2032  variable to text
+  2033  object
+  2034  field Parent
+  2036  previous text
+  2037  text to field
+  2038  drop text
+  2039  start call
+  2040  variable %o
+  2042  variable to text
+  2043  end argument
+  2044  call class - 1
+  2048  drop text
+  2049  start call
+  2050  name %a
+  2052  next text
+  2053  text "1"
+  2055  join text
+  2056  named variable
+  2057  variable to text
+  2058  end argument
+  2059  call f - 1
+  2063  drop text
+  2064  start call
+  2065  start call
+  2066  variable %a
+  2068  variable to text
+  2069  end argument
+  2070  text "1"
+  2072  end argument
+  2073  call f - 1
+  2077  end argument
+  2078  text "2"
+  2080  end argument
+  2081  call g - 1
+  2085  drop text
+  2086  variable %b
+  2088  variable to text
+  2089  object
+  2090  field c
+  2092  field to text
+  2093  make variable %a
+  2095  text to variable
+  2096  drop text
+  2097  text "b"
+  2099  object
+  2100  field c
+  2102  field to text
+  2103  make variable %a
+  2105  text to variable
+  2106  drop text
+  2107  text "1"
+  2109  object
+  2110  field c
+  2112  field to text
+  2113  make variable %a
+  2115  text to variable
+  2116  drop text
+  2117  start call
+  2118  find and call f - 0
+  2122  object
+  2123  field c
+  2125  field to text
+  2126  make variable %a
+  2128  text to variable
+  2129  drop text
+  2130  start call
+  2131  integer 0
+  2133  start call
+  2134  name a
+  2136  end argument
+  2137  text ""
+  2139  end argument
+  2140  create object - 0 @2148
+  2144  register object 1
+  2146  finish object 1
+  2148  integer to text
+  2149  end argument
+  2150  call c - 1
+  2154  make variable %a
+  2156  text to variable
+  2157  drop text
+  2158  start call
+  2159  integer 0
+  2161  start call
+  2162  name a
+  2164  end argument
+  2165  text ""
+  2167  end argument
+  2168  create object - 0 @2176
+  2172  register object 1
+  2174  finish object 1
+  2176  integer to text
+  2177  end argument
+  2178  call c - 1
+  2182  drop text
+  2183  text "1"
+  2185  next text
+  2186  integer 0
+  2188  start call
+  2189  name a
+  2191  end argument
+  2192  text ""
+  2194  end argument
+  2195  create object - 0 @2212
+  2199  text "1"
+  2201  next text
+  2202  new object
+  2203  field x
+  2205  previous text
+  2206  text to field
+  2207  drop text
+  2208  register object 1
+  2210  finish object 1
+  2212  integer to text
+  2213  object
+  2214  field c
+  2216  previous text
+  2217  text to field
+  2218  drop text
+  2219  variable %b
+  2221  variable to integer
+  2222  go if zero, or take @2229
+  2224  integer 1
+  2226  make variable %c
+  2228  integer to variable
+  2229  make variable %a
+  2231  integer to variable
+  2232  drop integer
+  2233  integer 1
+  2235  make variable %c
+  2237  integer to variable
+  2238  not
+  2239  make variable %a
+  2241  integer to variable
+  2242  drop integer
+  2243  number 1
+  2245  make variable %c
+  2247  variable to number
+  2248  add
+  2249  number to variable
+  2250  variable %b
+  2252  variable to number
+  2253  add
+  2254  make variable %a
+  2256  number to variable
+  2257  drop number
+  2258  number 1
+  2260  make variable %b
+  2262  variable to number
+  2263  add
+  2264  number to variable
+  2265  number to text
+  2266  next text
+  2267  text "1"
+  2269  join text
+  2270  make variable %a
+  2272  text to variable
+  2273  drop text
+  2274  number 1
+  2276  make variable %b
+  2278  variable to number
+  2279  subtract
+  2280  number to variable
+  2281  make variable %a
+  2283  number to variable
+  2284  drop number
+  2285  number 1
+  2287  number 1
+  2289  make variable %b
+  2291  variable to number
+  2292  subtract
+  2293  number to variable
+  2294  subtract
+  2295  make variable %a
+  2297  number to variable
+  2298  drop number
+  2299  variable %b
+  2301  variable to number
+  2302  go if number zero @2309
+  2304  variable %c
+  2306  variable to text
+  2307  go @2315
+  2309  integer 1
+  2311  make variable %d
+  2313  integer to variable
+  2314  integer to text
+  2315  make variable %a
+  2317  text to variable
+  2318  drop text
+  2319  variable %b
+  2321  variable to number
+  2322  go if number zero @2328
+  2324  integer 1
+  2326  go @2334
+  2328  number 3
+  2330  number 2
+  2332  add
+  2333  number to integer
+  2334  make variable %a
+  2336  integer to variable
+  2337  drop integer
+  2338  variable %b
+  2340  variable to integer
+  2341  go if not zero, or take @2346
+  2343  variable %c
+  2345  variable to integer
+  2346  go if zero @2352
+  2348  integer 1
+  2350  go @2354
+  2352  integer 2
+  2354  make variable %a
+  2356  integer to variable
+  2357  drop integer
+  2358  variable %d
+  2360  variable to number
+  2361  variable %c
+  2363  variable to number
+  2364  variable %b
+  2366  variable to number
+  2367  not equal
+  2368  integer to number
+  2369  equal
+  2370  make variable %a
+  2372  integer to variable
+  2373  drop integer
+  2374  variable %c
+  2376  variable to number
+  2377  variable %b
+  2379  variable to number
+  2380  less or equal
+  2381  make variable %a
+  2383  integer to variable
+  2384  drop integer
+  2385  variable %d
+  2387  variable to integer
+  2388  variable %c
+  2390  variable to integer
+  2391  variable %b
+  2393  variable to integer
+  2394  shift right
+  2395  shift left
+  2396  make variable %a
+  2398  integer to variable
+  2399  drop integer
+  2400  variable %d
+  2402  variable to number
+  2403  variable %c
+  2405  variable to number
+  2406  variable %b
+  2408  variable to number
+  2409  divide
+  2410  multiply
+  2411  make variable %a
+  2413  number to variable
+  2414  drop number
+  2415  variable %d
+  2417  variable to integer
+  2418  variable %c
+  2420  variable to number
+  2421  variable %b
+  2423  variable to number
+  2424  multiply
+  2425  number to integer
+  2426  remainder
+  2427  make variable %a
+  2429  integer to variable
+  2430  drop integer
+  2431  variable %d
+  2433  variable to integer
+  2434  variable %c
+  2436  variable to integer
+  2437  bit xor
+  2438  variable %b
+  2440  variable to integer
+  2441  bit or
+  2442  make variable %a
+  2444  integer to variable
+  2445  drop integer
+  2446  variable %b
+  2448  variable to integer
+  2449  go if zero, or take @2458
+  2451  variable %d
+  2453  variable to integer
+  2454  variable %c
+  2456  variable to integer
+  2457  bit or
+  2458  make variable %a
+  2460  integer to variable
+  2461  drop integer
+  2462  variable %b
+  2464  variable to integer
+  2465  go if zero, or take @2475
+  2467  variable %c
+  2469  variable to integer
+  2470  go if zero, or take @2475
+  2472  variable %d
+  2474  variable to integer
+  2475  make variable %a
+  2477  integer to variable
+  2478  drop integer
+  2479  number 1
+  2481  variable %b
+  2483  variable to integer
+  2484  go if zero, or take @2489
+  2486  variable %c
+  2488  variable to integer
+  2489  integer to number
+  2490  add
+  2491  make variable %a
+  2493  number to variable
+  2494  drop number
+  2495  number 1
+  2497  variable %b
+  2499  variable to number
+  2500  add
+  2501  number to integer
+  2502  go if zero, or take @2507
+  2504  variable %c
+  2506  variable to integer
+  2507  make variable %a
+  2509  integer to variable
+  2510  drop integer
+  2511  start call
+  2512  find and call f - 0
+  2516  text to integer
+  2517  go if not zero, or take @2525
+  2519  start call
+  2520  find and call g - 0
+  2524  text to integer
+  2525  make variable %a
+  2527  integer to variable
+  2528  drop integer
+  2529  variable %b
+  2531  variable to text
+  2532  next text
+  2533  variable %c
+  2535  variable to text
+  2536  join text
+  2537  next text after "\t"
+  2539  variable %d
+  2541  variable to text
+  2542  join text
+  2543  make variable %a
+  2545  text to variable
+  2546  drop text
+  2547  variable %b
+  2549  variable to text
+  2550  next text
+  2551  variable %c
+  2553  variable to number
+  2554  negate
+  2555  number to text
+  2556  join text
+  2557  make variable %a
+  2559  text to variable
+  2560  drop text
+  2561  variable %b
+  2563  variable to text
+  2564  next text
+  2565  variable %c
+  2567  variable to integer
+  2568  bit not
+  2569  integer to text
+  2570  join text
+  2571  make variable %a
+  2573  text to variable
+  2574  drop text
+  2575  variable %b
+  2577  variable to text
+  2578  next text after nul
+  2579  variable %c
+  2581  variable to number
+  2582  negate
+  2583  number to text
+  2584  compare text
+  2585  make variable %a
+  2587  integer to variable
+  2588  drop integer
+  2589  variable %c
+  2591  variable to integer
+  2592  not
+  2593  integer to number
+  2594  variable %b
+  2596  variable to number
+  2597  subtract
+  2598  make variable %a
+  2600  number to variable
+  2601  drop number
+  2602  start call
+  2603  find and call f - 0
+  2607  text to number
+  2608  not number
+  2609  make variable %a
+  2611  integer to variable
+  2612  drop integer
+  2613  start call
+  2614  find and call f - 0
+  2618  text to number
+  2619  bit not
+  2620  make variable %a
+  2622  integer to variable
+  2623  drop integer
+  2624  name %b
+  2626  next text
+  2627  text "1"
+  2629  join text
+  2630  named variable
+  2631  variable to number
+  2632  negate
+  2633  make variable %a
+  2635  number to variable
+  2636  drop number
+  2637  number 0.5
+  2639  not number
+  2640  make variable %a
+  2642  integer to variable
+  2643  drop integer
+  2644  variable %b
+  2646  variable to integer
+  2647  not
+  2648  make variable %a
+  2650  integer to variable
+  2651  drop integer
+  2652  number 1.5
+  2654  make variable %b
+  2656  number to variable
+  2657  not number
+  2658  make variable %a
+  2660  integer to variable
+  2661  drop integer
+  2662  variable %b
+  2664  variable to text
+  2665  next text
+  2666  text "1"
+  2668  join text
+  2669  text to number
+  2670  not number
+  2671  make variable %a
+  2673  integer to variable
+  2674  drop integer
+  2675  variable %b
+  2677  variable to number
+  2678  go if number zero @2684
+  2680  integer 1
+  2682  go @2686
+  2684  integer 2
+  2686  not
+  2687  make variable %a
+  2689  integer to variable
+  2690  drop integer
+  2691  variable %b
+  2693  variable to integer
+  2694  go if zero, or take @2698
+  2696  integer 1
+  2698  not
+  2699  make variable %a
+  2701  integer to variable
+  2702  drop integer
+  2703  integer 1
+  2705  make variable %b
+  2707  variable to integer
+  2708  bit and
+  2709  integer to variable
+  2710  not
+  2711  make variable %a
+  2713  integer to variable
+  2714  drop integer
+  2715  variable %b
+  2717  variable to number
+  2718  negate
+  2719  not number
+  2720  make variable %a
+  2722  integer to variable
+  2723  drop integer
+  2724  variable %b
+  2726  variable to integer
+  2727  not
+  2728  not
+  2729  make variable %a
+  2731  integer to variable
+  2732  drop integer
+  2733  integer 1
+  2735  variable %b
+  2737  variable to integer
+  2738  bit and
+  2739  integer to number
+  2740  negate
+  2741  make variable %a
+  2743  number to variable
+  2744  drop number
+  2745  text "x"
+  2747  make variable %b
+  2749  text to variable
+  2750  text to number
+  2751  go if number zero @2759
+  2753  start call
+  2754  find and call f - 0
+  2758  drop text
+  2759  number 1
+  2761  make variable %b
+  2763  variable to number
+  2764  add
+  2765  number to variable
+  2766  go if number zero @2774
+  2768  start call
+  2769  find and call f - 0
+  2773  drop text
+  2774  variable %b
+  2776  variable to number
+  2777  go if number zero @2784
+  2779  variable %c
+  2781  variable to number
+  2782  go @2786
+  2784  number 1
+  2786  go if number zero @2794
+  2788  start call
+  2789  find and call f - 0
+  2793  drop text
+  2794  variable %b
+  2796  variable to number
+  2797  negate
+  2798  go if number zero @2806
+  2800  start call
+  2801  find and call f - 0
+  2805  drop text
+  2806  start call
+  2807  find and call f - 0
+  2811  text to number
+  2812  not number
+  2813  go if zero @2821
+  2815  start call
+  2816  find and call g - 0
+  2820  drop text
+  2821  number 0
+  2823  go if number zero @2831
+  2825  start call
+  2826  find and call g - 0
+  2830  drop text
+  2831  text "1"
+  2833  next text
+  2834  variable %b
+  2836  variable to text
+  2837  object
+  2838  field c
+  2840  previous text
+  2841  text to field
+  2842  text to number
+  2843  go if number zero @2851
+  2845  start call
+  2846  find and call g - 0
+  2850  drop text
+  2851  integer 1
+  2853  name %b
+  2855  next text
+  2856  text "1"
+  2858  join text
+  2859  make named variable
+  2860  integer to variable
+  2861  go if zero @2869
+  2863  start call
+  2864  find and call g - 0
+  2868  drop text
+  2869  number 1
+  2871  number 0
+  2873  add
+  2874  make variable %a
+  2876  number to variable
+  2877  drop number
+  2878  variable %c
+  2880  variable to text
+  2881  next text
+  2882  name %b
+  2884  next text
+  2885  text "1"
+  2887  join text
+  2888  make named variable
+  2889  previous text
+  2890  text to variable
+  2891  make variable %a
+  2893  text to variable
+  2894  drop text
+  2895  text "x"
+  2897  next text
+  2898  name %b
+  2900  next text
+  2901  text "1"
+  2903  join text
+  2904  make named variable
+  2905  previous text
+  2906  text to variable
+  2907  make variable %a
+  2909  text to variable
+  2910  drop text
+  2911  variable %d
+  2913  variable to text
+  2914  next text
+  2915  text "1"
+  2917  next text
+  2918  variable %b
+  2920  variable to text
+  2921  object
+  2922  field c
+  2924  previous text
+  2925  field index
+  2926  previous text
+  2927  text to field
+  2928  make variable %a
+  2930  text to variable
+  2931  drop text
+  2932  text "x"
+  2934  make variable %c
+  2936  text to variable
+  2937  next text
+  2938  variable %a
+  2940  variable to text
+  2941  object
+  2942  field b
+  2944  previous text
+  2945  text to field
+  2946  drop text
+  2947  number 1
+  2949  variable %b
+  2951  variable to text
+  2952  object
+  2953  field c
+  2955  field to number
+  2956  add
+  2957  number to field
+  2958  make variable %a
+  2960  number to variable
+  2961  drop number
+  2962  number 2
+  2964  variable %b
+  2966  variable to text
+  2967  object
+  2968  field c
+  2970  field to number
+  2971  add
+  2972  number to field
+  2973  number to text
+  2974  next text
+  2975  text "1"
+  2977  join text
+  2978  make variable %a
+  2980  text to variable
+  2981  drop text
+  2982  variable %b
+  2984  variable to number
+  2985  make variable %a
+  2987  variable to number
+  2988  subtract
+  2989  number to variable
+  2990  drop number
+  2991  integer 1
+  2993  variable %b
+  2995  variable to integer
+  2996  bit and
+  2997  integer to number
+  2998  make variable %a
+  3000  variable to number
+  3001  add
+  3002  number to variable
+  3003  drop number
+  3004  integer 5
+  3006  make variable %a
+  3008  variable to integer
+  3009  bit and
+  3010  integer to variable
+  3011  drop integer
+  3012  start call
+  3013  find and call f - 0
+  3017  text to number
+  3018  make variable %a
+  3020  variable to number
+  3021  add
+  3022  number to variable
+  3023  drop number
+  3024  variable %c
+  3026  variable to integer
+  3027  variable %a
+  3029  variable to text
+  3030  object
+  3031  field b
+  3033  field to integer
+  3034  bit or
+  3035  integer to field
+  3036  drop integer
+  3037  number 1
+  3039  variable %c
+  3041  variable to text
+  3042  next text after _
+  3043  text "1"
+  3045  join text
+  3046  next text
+  3047  variable %a
+  3049  variable to text
+  3050  object
+  3051  field b
+  3053  previous text
+  3054  field index
+  3055  field to number
+  3056  subtract
+  3057  number to field
+  3058  drop number
+  3059  number 1
+  3061  make variable %b
+  3063  variable to number
+  3064  add
+  3065  number to variable
+  3066  make variable %a
+  3068  variable to number
+  3069  add
+  3070  number to variable
+  3071  drop number
+  3072  integer 1
+  3074  name %a
+  3076  next text
+  3077  number 1
+  3079  make variable %b
+  3081  variable to number
+  3082  add
+  3083  number to variable
+  3084  number to text
+  3085  join text
+  3086  make named variable
+  3087  integer to variable
+  3088  drop integer
+  3089  integer 1
+  3091  name %a
+  3093  next text
+  3094  number 1
+  3096  negate
+  3097  number to text
+  3098  join text
+  3099  make named variable
+  3100  integer to variable
+  3101  drop integer
+  3102  integer 1
+  3104  name %a
+  3106  next text
+  3107  variable %b
+  3109  variable to text
+  3110  next text
+  3111  text "2"
+  3113  join text
+  3114  next text after _
+  3115  text "3"
+  3117  join text
+  3118  join text
+  3119  make named variable
+  3120  integer to variable
+  3121  drop integer
+  3122  name $a
+  3124  next text
+  3125  text "b"
+  3127  next text after _
+  3128  text "c"
+  3130  join text
+  3131  join text
+  3132  named variable
+  3133  variable to text
+  3134  make variable %x
+  3136  text to variable
+  3137  drop text
+  3138  text "1"
+  3140  next text
+  3141  number 1
+  3143  variable %c
+  3145  variable to number
+  3146  add
+  3147  number to text
+  3148  next text
+  3149  variable %a
+  3151  variable to text
+  3152  object
+  3153  field b
+  3155  previous text
+  3156  field index
+  3157  previous text
+  3158  text to field
+  3159  drop text
+  3160  start call
+  3161  name %a
+  3163  next text
+  3164  text "1"
+  3166  next text after _
+  3167  text "2"
+  3169  join text
+  3170  join text
+  3171  named variable
+  3172  variable to text
+  3173  next text
+  3174  text "x"
+  3176  join text
+  3177  end argument
+  3178  text "1"
+  3180  next text
+  3181  variable %a
+  3183  variable to text
+  3184  object
+  3185  field b
+  3187  previous text
+  3188  field index
+  3189  field to text
+  3190  end argument
+  3191  find and call f - 0
+  3195  drop text
+  3196  start call
+  3197  variable %a
+  3199  variable to number
+  3200  go if number zero @3206
+  3202  text "1.5"
+  3204  go @3208
+  3206  text "2"
+  3208  end argument
+  3209  find and call f - 0
+  3213  drop text
+  3214  start call
+  3215  number 1
+  3217  integer 1
+  3219  make variable %a
+  3221  integer to variable
+  3222  integer to number
+  3223  add
+  3224  number to text
+  3225  end argument
+  3226  find and call f - 0
+  3230  drop text
+  3231  start call
+  3232  variable %b
+  3234  variable to text
+  3235  make variable %a
+  3237  text to variable
+  3238  end argument
+  3239  find and call f - 0
+  3243  drop text
+  3244  start call
+  3245  number 1
+  3247  make variable %a
+  3249  variable to number
+  3250  add
+  3251  number to variable
+  3252  number to text
+  3253  end argument
+  3254  find and call f - 0
+  3258  drop text
+  3259  start call
+  3260  number 1
+  3262  variable %a
+  3264  variable to text
+  3265  object
+  3266  field b
+  3268  field to number
+  3269  add
+  3270  number to field
+  3271  number to text
+  3272  end argument
+  3273  find and call f - 0
+  3277  drop text
+  3278  start call
+  3279  text "x"
+  3281  next text
+  3282  name %a
+  3284  next text
+  3285  text "1"
+  3287  join text
+  3288  make named variable
+  3289  previous text
+  3290  text to variable
+  3291  end argument
+  3292  find and call f - 0
+  3296  drop text
+  3297  variable %a
+  3299  variable to number
+  3300  go if number zero @3306
+  3302  text "1"
+  3304  go @3308
+  3306  text "2"
+  3308  return
+  3309  variable %a
+  3311  variable to text
+  3312  return
+  3313  variable %a
+  3315  variable to text
+  3316  object
+  3317  field b
+  3319  field to text
+  3320  return
+  3321  text "1"
+  3323  return
+  3324  variable %a
+  3326  variable to text
+  3327  next text
+  3328  text "1"
+  3330  join text
+  3331  return
+  3332  text "x"
+  3334  make variable %a
+  3336  text to variable
+  3337  return
+  3338  function class f - 0 @3346 0
+  3345  return
+  3346  function f - - 0 @3355 1 $a
+  3354  return
+  3355  text """
+  3357  make variable %a
+  3359  text to variable
+  3360  drop text
+  3361  text "\n\x0d\t"
+  3363  make variable %a
+  3365  text to variable
+  3366  drop text
+  3367  text "\x0f\x10\x11"
+  3369  make variable %a
+  3371  text to variable
+  3372  drop text
+  3373  text "\x41"
+  3375  make variable %a
+  3377  text to variable
+  3378  drop text
+  3379  text "\t"
+  3381  make variable %a
+  3383  text to variable
+  3384  drop text
+  3385  text "/*x*/"
+  3387  make variable %a
+  3389  text to variable
+  3390  drop text
+  3391  number 1500
+  3393  make variable %a
+  3395  number to variable
+  3396  drop number
+  3397  number 0.00100000005
+  3399  make variable %a
+  3401  number to variable
+  3402  drop number
+  3403  number 0.00150000001
+  3405  make variable %a
+  3407  number to variable
+  3408  drop number
+  3409  number 0
+  3411  make variable %a
+  3413  number to variable
+  3414  drop number
+  3415  integer 2147483648
+  3417  make variable %a
+  3419  integer to variable
+  3420  drop integer
+  3421  integer 4294967295
+  3423  make variable %a
+  3425  integer to variable
+  3426  drop integer
+  3427  start call
+  3428  text "-1"
+  3430  end argument
+  3431  find and call f - 0
+  3435  drop text
+  3436  number 1
+  3438  number -1
+  3440  multiply
+  3441  make variable %a
+  3443  number to variable
+  3444  drop number
+  3445  number 0.200000003
+  3447  number 0.100000001
+  3449  add
+  3450  make variable %a
+  3452  number to variable
+  3453  drop number
+  3454  number 0
+  3456  number 123456789
+  3458  add
+  3459  make variable %a
+  3461  number to variable
+  3462  drop number
+  3463  number 0
+  3465  number 123456792
+  3467  add
+  3468  make variable %a
+  3470  number to variable
+  3471  drop number
+  3472  number 0
+  3474  number -5
+  3476  add
+  3477  make variable %a
+  3479  number to variable
+  3480  drop number
+  3481  number 0
+  3483  number 5
+  3485  add
+  3486  make variable %a
+  3488  number to variable
+  3489  drop number
+  3490  integer 0
+  3492  integer 0
+  3494  bit or
+  3495  make variable %a
+  3497  integer to variable
+  3498  drop integer
+  3499  number 0
+  3501  number 1
+  3503  add
+  3504  make variable %a
+  3506  number to variable
+  3507  drop number
+  3508  integer 0
+  3510  integer 705032704
+  3512  bit or
+  3513  make variable %a
+  3515  integer to variable
+  3516  drop integer
+  3517  number 1
+  3519  number 0
+  3521  add
+  3522  make variable %a
+  3524  number to variable
+  3525  drop number
+  3526  number 0
+  3528  go if number zero @3536
+  3530  start call
+  3531  find and call f - 0
+  3535  drop text
+  3536  number 1
+  3538  make variable %a
+  3540  number to variable
+  3541  drop number
+  3542  number 1000000
+  3544  make variable %a
+  3546  number to variable
+  3547  drop number
+  3548  start call
+  3549  text "1.23457e+006"
+  3551  end argument
+  3552  find and call f - 0
+  3556  drop text
+  3557  start call
+  3558  text "1e-005"
+  3560  end argument
+  3561  find and call f - 0
+  3565  drop text
+  3566  start call
+  3567  number 0.5
+  3569  negate
+  3570  number to text
+  3571  end argument
+  3572  find and call f - 0
+  3576  drop text
+  3577  number 1
+  3579  variable %a
+  3581  variable to number
+  3582  equal
+  3583  go if zero @3593
+  3585  start call
+  3586  find and call f - 0
+  3590  drop text
+  3591  go @3601
+  3593  number 2
+  3595  variable %a
+  3597  variable to number
+  3598  equal
+  3599  go if zero @3601
+  3601  number 1
+  3603  variable %a
+  3605  variable to number
+  3606  equal
+  3607  go if not zero, or take @3623
+  3609  number 2
+  3611  variable %a
+  3613  variable to number
+  3614  equal
+  3615  go if not zero, or take @3623
+  3617  number 3
+  3619  variable %a
+  3621  variable to number
+  3622  equal
+  3623  go if zero @3633
+  3625  start call
+  3626  find and call f - 0
+  3630  drop text
+  3631  go @3649
+  3633  number 4
+  3635  variable %a
+  3637  variable to number
+  3638  equal
+  3639  go if zero @3643
+  3641  go @3649
+  3643  start call
+  3644  find and call g - 0
+  3648  drop text
+  3649  number 1
+  3651  variable %a
+  3653  variable to number
+  3654  equal
+  3655  go if zero @3663
+  3657  start call
+  3658  find and call f - 0
+  3662  drop text
+  3663  variable %b
+  3665  variable to number
+  3666  variable %a
+  3668  variable to number
+  3669  equal
+  3670  go if not zero, or take @3679
+  3672  variable %c
+  3674  variable to number
+  3675  variable %a
+  3677  variable to number
+  3678  equal
+  3679  go if zero @3687
+  3681  start call
+  3682  find and call f - 0
+  3686  drop text
+  3687  number 1
+  3689  variable %a
+  3691  variable to text
+  3692  object
+  3693  field b
+  3695  field to number
+  3696  equal
+  3697  go if zero @3707
+  3699  start call
+  3700  find and call f - 0
+  3704  drop text
+  3705  go @3725
+  3707  number 2
+  3709  variable %a
+  3711  variable to text
+  3712  object
+  3713  field b
+  3715  field to number
+  3716  equal
+  3717  go if zero @3725
+  3719  start call
+  3720  find and call g - 0
+  3724  drop text
+  3725  number 1
+  3727  number 1
+  3729  variable %a
+  3731  variable to number
+  3732  add
+  3733  equal
+  3734  go if zero @3742
+  3736  start call
+  3737  find and call f - 0
+  3741  drop text
+  3742  number 1
+  3744  number 0
+  3746  equal
+  3747  go if zero @3755
+  3749  start call
+  3750  find and call f - 0
+  3754  drop text
+  3755  variable %a
+  3757  variable to text
+  3758  next text after nul
+  3759  text "x"
+  3761  compare text
+  3762  go if zero @3764
+  3764  variable %a
+  3766  variable to text
+  3767  next text after nul
+  3768  text "x"
+  3770  compare text
+  3771  go if zero @3779
+  3773  start call
+  3774  find and call f - 0
+  3778  drop text
+  3779  variable %a
+  3781  variable to number
+  3782  go if number zero @3800
+  3784  variable %b
+  3786  variable to number
+  3787  go if number zero @3793
+  3789  go @3800
+  3791  go @3795
+  3793  go @3795
+  3795  variable %a
+  3797  variable to number
+  3798  go if number not zero @3784
+  3800  variable %a
+  3802  variable to number
+  3803  go if number zero @3839
+  3805  variable %b
+  3807  variable to number
+  3808  go if number zero @3821
+  3810  start call
+  3811  find and call f - 0
+  3815  drop text
+  3816  variable %b
+  3818  variable to number
+  3819  go if number not zero @3810
+  3821  variable %c
+  3823  variable to number
+  3824  go if number zero @3828
+  3826  go @3834
+  3828  start call
+  3829  find and call g - 0
+  3833  drop text
+  3834  variable %a
+  3836  variable to number
+  3837  go if number not zero @3805
+  3839  integer 1
+  3841  variable %a
+  3843  variable to integer
+  3844  bit and
+  3845  go if zero @3861
+  3847  start call
+  3848  find and call f - 0
+  3852  drop text
+  3853  integer 1
+  3855  variable %a
+  3857  variable to integer
+  3858  bit and
+  3859  go if not zero @3847
+  3861  variable %a
+  3863  variable to integer
+  3864  not
+  3865  go if zero @3879
+  3867  start call
+  3868  find and call f - 0
+  3872  drop text
+  3873  variable %a
+  3875  variable to integer
+  3876  not
+  3877  go if not zero @3867
+  3879  number 0
+  3881  go if number zero @3893
+  3883  start call
+  3884  find and call f - 0
+  3888  drop text
+  3889  number 0
+  3891  go if number not zero @3883
+  3893  variable %a
+  3895  variable to number
+  3896  go if number zero @3904
+  3898  return
+  3899  variable %a
+  3901  variable to number
+  3902  go if number not zero @3898
+  3904  integer 0
+  3906  go if zero @3918
+  3908  start call
+  3909  find and call f - 0
+  3913  drop text
+  3914  integer 0
+  3916  go if not zero @3908
+  3918  variable %a
+  3920  variable to integer
+  3921  go if zero, or take @3926
+  3923  variable %b
+  3925  variable to integer
+  3926  go if zero @3944
+  3928  start call
+  3929  find and call f - 0
+  3933  drop text
+  3934  variable %a
+  3936  variable to integer
+  3937  go if zero, or take @3942
+  3939  variable %b
+  3941  variable to integer
+  3942  go if not zero @3928
+  3944  integer 0
+  3946  make variable %i
+  3948  integer to variable
+  3949  drop integer
+  3950  number 3
+  3952  variable %i
+  3954  variable to number
+  3955  less
+  3956  go if zero @3976
+  3958  go @3976
+  3960  number 1
+  3962  make variable %i
+  3964  variable to number
+  3965  add
+  3966  number to variable
+  3967  drop number
+  3968  number 3
+  3970  variable %i
+  3972  variable to number
+  3973  less
+  3974  go if not zero @3958
+  3976  integer 0
+  3978  make variable %i
+  3980  integer to variable
+  3981  drop integer
+  3982  number 3
+  3984  variable %i
+  3986  variable to number
+  3987  less
+  3988  go if zero @4056
+  3990  integer 0
+  3992  make variable %j
+  3994  integer to variable
+  3995  drop integer
+  3996  number 3
+  3998  variable %j
+  4000  variable to number
+  4001  less
+  4002  go if zero @4040
+  4004  variable %j
+  4006  variable to number
+  4007  go if number zero @4011
+  4009  go @4024
+  4011  variable %i
+  4013  variable to number
+  4014  go if number zero @4018
+  4016  go @4040
+  4018  start call
+  4019  find and call f - 0
+  4023  drop text
+  4024  number 1
+  4026  make variable %j
+  4028  variable to number
+  4029  add
+  4030  number to variable
+  4031  drop number
+  4032  number 3
+  4034  variable %j
+  4036  variable to number
+  4037  less
+  4038  go if not zero @4004
+  4040  number 1
+  4042  make variable %i
+  4044  variable to number
+  4045  add
+  4046  number to variable
+  4047  drop number
+  4048  number 3
+  4050  variable %i
+  4052  variable to number
+  4053  less
+  4054  go if not zero @3990
+  4056  integer 1
+  4058  go if zero @4064
+  4060  integer 1
+  4062  go if not zero @4060
+  4064  integer 1
+  4066  go if zero @4078
+  4068  start call
+  4069  find and call f - 0
+  4073  drop text
+  4074  integer 1
+  4076  go if not zero @4068
+  4078  variable %a
+  4080  variable to number
+  4081  go if number zero @4102
+  4083  variable %b
+  4085  variable to number
+  4086  go if number zero @4096
+  4088  start call
+  4089  find and call f - 0
+  4093  drop text
+  4094  go @4102
+  4096  start call
+  4097  find and call g - 0
+  4101  drop text
+  4102  variable %a
+  4104  variable to number
+  4105  go if number zero @4113
+  4107  start call
+  4108  find and call f - 0
+  4112  drop text
+  4113  variable %a
+  4115  variable to number
+  4116  go if number zero @4118
+  4118  variable %a
+  4120  variable to number
+  4121  go if number zero @4137
+  4123  integer 1
+  4125  make variable %b
+  4127  integer to variable
+  4128  drop integer
+  4129  integer 2
+  4131  make variable %c
+  4133  integer to variable
+  4134  drop integer
+  4135  go @4143
+  4137  integer 3
+  4139  make variable %d
+  4141  integer to variable
+  4142  drop integer
+  4143  integer 0
+  4145  start call
+  4146  name a
+  4148  end argument
+  4149  name b
+  4151  end argument
+  4152  create object - 0 @4232
+  4156  text "1"
+  4158  next text
+  4159  new object
+  4160  field c
+  4162  previous text
+  4163  text to field
+  4164  drop text
+  4165  text "2"
+  4167  next text
+  4168  new object
+  4169  field d
+  4171  previous text
+  4172  text to field
+  4173  drop text
+  4174  register object 1
+  4176  start call
+  4177  name e
+  4179  end argument
+  4180  name f
+  4182  end argument
+  4183  create object - 0 @4215
+  4187  text "1"
+  4189  next text
+  4190  new object
+  4191  field g
+  4193  previous text
+  4194  text to field
+  4195  drop text
+  4196  register object 0
+  4198  start call
+  4199  name h
+  4201  end argument
+  4202  text ""
+  4204  end argument
+  4205  create object - 0 @4213
+  4209  register object 0
+  4211  finish object 0
+  4213  finish object 0
+  4215  start call
+  4216  name i
+  4218  end argument
+  4219  text ""
+  4221  end argument
+  4222  create object - 0 @4230
+  4226  register object 0
+  4228  finish object 0
+  4230  finish object 1
+  4232  drop integer
+  4233  integer 0
+  4235  start call
+  4236  name a
+  4238  end argument
+  4239  name b
+  4241  end argument
+  4242  create object - 0 @4265
+  4246  register object 1
+  4248  start call
+  4249  name b
+  4251  end argument
+  4252  text ""
+  4254  end argument
+  4255  create object - 0 @4263
+  4259  register object 0
+  4261  finish object 0
+  4263  finish object 1
+  4265  make variable %x
+  4267  integer to variable
+  4268  drop integer
+  4269  integer 0
+  4271  start call
+  4272  name a
+  4274  end argument
+  4275  name b
+  4277  end argument
+  4278  create object - 0 @4311
+  4282  integer 0
+  4284  start call
+  4285  name b
+  4287  end argument
+  4288  text ""
+  4290  end argument
+  4291  create object - 0 @4299
+  4295  register object 1
+  4297  finish object 1
+  4299  integer to text
+  4300  next text
+  4301  new object
+  4302  field c
+  4304  previous text
+  4305  text to field
+  4306  drop text
+  4307  register object 1
+  4309  finish object 1
+  4311  drop integer
+  4312  integer 0
+  4314  start call
+  4315  name a
+  4317  end argument
+  4318  name b
+  4320  end argument
+  4321  create object - 0 @4375
+  4325  variable %d
+  4327  variable to number
+  4328  go if number zero @4334
+  4330  text "1"
+  4332  go @4336
+  4334  text "2"
+  4336  next text
+  4337  new object
+  4338  field c
+  4340  previous text
+  4341  text to field
+  4342  drop text
+  4343  integer 3
+  4345  make variable %f
+  4347  integer to variable
+  4348  integer to text
+  4349  next text
+  4350  new object
+  4351  field e
+  4353  previous text
+  4354  text to field
+  4355  drop text
+  4356  number 1
+  4358  make variable %h
+  4360  variable to number
+  4361  add
+  4362  number to variable
+  4363  number to text
+  4364  next text
+  4365  new object
+  4366  field g
+  4368  previous text
+  4369  text to field
+  4370  drop text
+  4371  register object 1
+  4373  finish object 1
+  4375  drop integer
+  4376  integer 0
+  4378  start call
+  4379  name a
+  4381  end argument
+  4382  name b
+  4384  end argument
+  4385  create object - 0 @4411
+  4389  text "x"
+  4391  next text
+  4392  new object
+  4393  field class
+  4395  previous text
+  4396  text to field
+  4397  drop text
+  4398  name y
+  4400  next text
+  4401  new object
+  4402  field superclass
+  4404  previous text
+  4405  text to field
+  4406  drop text
+  4407  register object 1
+  4409  finish object 1
+  4411  drop integer
+  4412  integer 0
+  4414  start call
+  4415  name a
+  4417  end argument
+  4418  name b
+  4420  end argument
+  4421  text "1"
+  4423  end argument
+  4424  create object c 0 @4432
+  4428  register object 1
+  4430  finish object 1
+  4432  drop integer
+  4433  integer 0
+  4435  start call
+  4436  name a
+  4438  end argument
+  4439  variable %b
+  4441  variable to text
+  4442  end argument
+  4443  create object c 0 @4451
+  4447  register object 1
+  4449  finish object 1
+  4451  drop integer
+  4452  integer 0
+  4454  start call
+  4455  name a
+  4457  end argument
+  4458  name %b
+  4460  next text
+  4461  text "1"
+  4463  join text
+  4464  named variable
+  4465  variable to text
+  4466  end argument
+  4467  create object - 0 @4475
+  4471  register object 1
+  4473  finish object 1
+  4475  drop integer
+  4476  integer 0
+  4478  start call
+  4479  name a
+  4481  end argument
+  4482  variable %b
+  4484  variable to number
+  4485  go if number zero @4491
+  4487  text "1"
+  4489  go @4493
+  4491  text "2"
+  4493  end argument
+  4494  create object - 0 @4502
+  4498  register object 1
+  4500  finish object 1
+  4502  drop integer
+  4503  integer 0
+  4505  start call
+  4506  name a
+  4508  end argument
+  4509  text "1"
+  4511  end argument
+  4512  create object - 0 @4520
+  4516  register object 1
+  4518  finish object 1
+  4520  drop integer
+  4521  integer 0
+  4523  start call
+  4524  variable %a
+  4526  variable to text
+  4527  next text
+  4528  text "x"
+  4530  join text
+  4531  end argument
+  4532  name b
+  4534  end argument
+  4535  create object - 0 @4543
+  4539  register object 1
+  4541  finish object 1
+  4543  drop integer
+  4544  integer 0
+  4546  start call
+  4547  text "A"
+  4549  next text
+  4550  text "B"
+  4552  join text
+  4553  end argument
+  4554  text ""
+  4556  end argument
+  4557  create object - 0 @4565
+  4561  register object 1
+  4563  finish object 1
+  4565  drop integer
+  4566  integer 0
+  4568  start call
+  4569  variable %a
+  4571  variable to text
+  4572  end argument
+  4573  variable %b
+  4575  variable to text
+  4576  end argument
+  4577  variable %c
+  4579  variable to text
+  4580  end argument
+  4581  create object - 0 @4589
+  4585  register object 1
+  4587  finish object 1
+  4589  drop integer
+  4590  integer 0
+  4592  start call
+  4593  name a
+  4595  end argument
+  4596  name b
+  4598  end argument
+  4599  create object c 1 @4621
+  4603  text "1"
+  4605  next text
+  4606  text "1"
+  4608  next text
+  4609  new object
+  4610  field d
+  4612  previous text
+  4613  field index
+  4614  previous text
+  4615  text to field
+  4616  drop text
+  4617  register object 1
+  4619  finish object 1
+  4621  drop integer
+  4622  number 2
+  4624  number 1
+  4626  add
+  4627  make variable %a
+  4629  number to variable
+  4630  drop number
+  4631  variable %c
+  4633  variable to integer
+  4634  variable %b
+  4636  variable to integer
+  4637  remainder
+  4638  make variable %a
+  4640  integer to variable
+  4641  drop integer
+  4642  variable %b
+  4644  variable to text
+  4645  next text
+  4646  text "x"
+  4648  join text
+  4649  make variable %a
+  4651  text to variable
+  4652  drop text
+  4653  text "1"
+  4655  next text
+  4656  text "2"
+  4658  join text
+  4659  make variable %a
+  4661  text to variable
+  4662  drop text
+  4663  variable %b
+  4665  variable to text
+  4666  next text after " "
+  4668  text "x"
+  4670  join text
+  4671  make variable %a
+  4673  text to variable
+  4674  drop text
+  4675  integer 1
+  4677  make variable %a::b
+  4679  integer to variable
+  4680  drop integer
+  4681  text "1"
+  4683  next text
+  4684  variable $a
+  4686  variable to text
+  4687  object
+  4688  field b
+  4690  field to text
+  4691  object
+  4692  field c
+  4694  field to text
+  4695  object
+  4696  field d
+  4698  previous text
+  4699  text to field
+  4700  drop text
+  4701  integer 2
+  4703  name $Game::x
+  4705  next text
+  4706  text "1"
+  4708  join text
+  4709  make named variable
+  4710  integer to variable
+  4711  drop integer
+  4712  number 1
+  4714  make variable %a
+  4716  variable to number
+  4717  subtract
+  4718  number to variable
+  4719  drop number
+  4720  number 1
+  4722  make variable %b
+  4724  variable to number
+  4725  add
+  4726  number to variable
+  4727  drop number
+  4728  number 1
+  4730  variable %a
+  4732  variable to text
+  4733  object
+  4734  field b
+  4736  field to number
+  4737  subtract
+  4738  number to field
+  4739  drop number
+  4740  start call
+  4741  text "100"
+  4743  end argument
+  4744  text "0"
+  4746  end argument
+  4747  text "f"
+  4749  end argument
+  4750  text "1"
+  4752  end argument
+  4753  find and call schedule - 0
+  4757  drop text
+  4758  start call
+  4759  variable %this
+  4761  variable to text
+  4762  end argument
+  4763  variable %a
+  4765  variable to text
+  4766  end argument
+  4767  call f Parent 2
+  4771  drop text
+  4772  number 1
+  4774  start call
+  4775  call f Parent 2
+  4779  text to number
+  4780  add
+  4781  make variable %x
+  4783  number to variable
+  4784  drop number
+  4785  name Canvas
+  4787  object
+  4788  field c
+  4790  field to text
+  4791  next text
+  4792  name Canvas
+  4794  object
+  4795  field a
+  4797  field to text
+  4798  object
+  4799  field b
+  4801  previous text
+  4802  text to field
+  4803  drop text
+  4804  integer 1
+  4806  make variable %longName_1::x
+  4808  integer to variable
+  4809  drop integer
+  4810  start call
+  4811  text "f();"
+  4813  end argument
+  4814  find and call eval - 0
+  4818  drop text
+  4819  start call
+  4820  text "x"
+  4822  end argument
+  4823  find and call f - 0
+  4827  next text
+  4828  start call
+  4829  text "x"
+  4831  end argument
+  4832  text "x\n"
+  4834  end argument
+  4835  find and call f - 0
+  4839  join text
+  4840  make variable %a
+  4842  text to variable
+  4843  drop text
+  4844  number 1.5
+  4846  make variable %a
+  4848  number to variable
+  4849  drop number
+  4850  number 1.5
+  4852  make variable %b
+  4854  number to variable
+  4855  drop number
+  4856  number 2.5
+  4858  make variable %c
+  4860  number to variable
+  4861  drop number
+  4862  start call
+  4863  number 2.5
+  4865  number 1.5
+  4867  add
+  4868  number to text
+  4869  end argument
+  4870  find and call f - 0
+  4874  drop text
+  4875  variable %c
+  4877  variable to integer
+  4878  make variable %b
+  4880  integer to variable
+  4881  integer 1
+  4883  bit and
+  4884  make variable %a
+  4886  integer to variable
+  4887  drop integer
+  4888  number 5
+  4890  bit not
+  4891  make variable %a
+  4893  integer to variable
+  4894  drop integer
+  4895  variable %b
+  4897  variable to text
+  4898  object
+  4899  field c
+  4901  field to integer
+  4902  bit not
+  4903  make variable %a
+  4905  integer to variable
+  4906  drop integer
+  4907  number 1
+  4909  negate
+  4910  number to integer
+  4911  bit not
+  4912  make variable %a
+  4914  integer to variable
+  4915  drop integer
+  4916  text "1"
+  4918  next text
+  4919  variable %b
+  4921  variable to text
+  4922  object
+  4923  field c
+  4925  previous text
+  4926  text to field
+  4927  text to number
+  4928  bit not
+  4929  make variable %a
+  4931  integer to variable
+  4932  drop integer
+  4933  variable %b
+  4935  variable to integer
+  4936  not
+  4937  go if zero @4943
+  4939  integer 1
+  4941  go @4945
+  4943  integer 2
+  4945  make variable %a
+  4947  integer to variable
+  4948  drop integer
+  4949  variable %b
+  4951  variable to number
+  4952  go if number zero @4962
+  4954  variable %d
+  4956  variable to text
+  4957  make variable %c
+  4959  text to variable
+  4960  go @4964
+  4962  text "1"
+  4964  make variable %a
+  4966  text to variable
+  4967  drop text
+  4968  variable %b
+  4970  variable to number
+  4971  go if number zero @4983
+  4973  name %c
+  4975  next text
+  4976  text "1"
+  4978  join text
+  4979  named variable
+  4980  variable to text
+  4981  go @4985
+  4983  text "1"
+  4985  make variable %a
+  4987  text to variable
+  4988  drop text
+  4989  variable %b
+  4991  variable to number
+  4992  go if number zero @5002
+  4994  integer 1
+  4996  make variable %c
+  4998  integer to variable
+  4999  integer to text
+  5000  go @5005
+  5002  variable %d
+  5004  variable to text
+  5005  next text
+  5006  text "1"
+  5008  join text
+  5009  make variable %a
+  5011  text to variable
+  5012  drop text
+  5013  variable %d
+  5015  variable to text
+  5016  make variable %c
+  5018  text to variable
+  5019  next text
+  5020  variable %a
+  5022  variable to text
+  5023  object
+  5024  field b
+  5026  previous text
+  5027  text to field
+  5028  drop text
+  5029  variable %a
+  5031  variable to text
+  5032  object
+  5033  field b
+  5035  field to number
+  5036  go if number zero @5053
+  5038  start call
+  5039  find and call f - 0
+  5043  drop text
+  5044  variable %a
+  5046  variable to text
+  5047  object
+  5048  field b
+  5050  field to number
+  5051  go if number not zero @5038
+  5053  variable %a
+  5055  variable to integer
+  5056  not
+  5057  drop integer
+  5058  integer 1
+  5060  go if zero @5077
+  5062  start call
+  5063  find and call f - 0
+  5067  drop text
+  5068  variable %a
+  5070  variable to number
+  5071  negate
+  5072  drop number
+  5073  integer 1
+  5075  go if not zero @5062
+  5077  integer 1
+  5079  make variable %a
+  5081  integer to variable
+  5082  drop integer
+  5083  integer 1
+  5085  go if zero @5103
+  5087  start call
+  5088  find and call f - 0
+  5092  drop text
+  5093  number 1.5
+  5095  make variable %a
+  5097  number to variable
+  5098  drop number
+  5099  integer 1
+  5101  go if not zero @5087
+  5103  variable %a
+  5105  variable to text
+  5106  next text after nul
+  5107  text "1"
+  5109  compare text
+  5110  drop integer
+  5111  integer 1
+  5113  go if zero @5125
+  5115  start call
+  5116  find and call f - 0
+  5120  drop text
+  5121  integer 1
+  5123  go if not zero @5115
+  5125  variable %b
+  5127  variable to number
+  5128  go if number zero @5134
+  5130  name c
+  5132  go @5136
+  5134  name d
+  5136  make variable %a
+  5138  text to variable
+  5139  drop text
+  5140  start call
+  5141  find and call f a 0
+  5145  drop text
+  5146  function f a - 0 @5154 0
+  5153  return
+  5154  text "a\x01"
+  5156  make variable %a
+  5158  text to variable
+  5159  drop text
+  5160  number 0
+  5162  number 0
+  5164  add
+  5165  make variable %a
+  5167  number to variable
+  5168  drop number
+  5169  text "1"
+  5171  next text
+  5172  text "0"
+  5174  join text
+  5175  make variable %a
+  5177  text to variable
+  5178  drop text
+  5179  number 0
+  5181  number 5
+  5183  add
+  5184  make variable %a
+  5186  number to variable
+  5187  drop number
+  5188  number 0
+  5190  number 0
+  5192  add
+  5193  make variable %a
+  5195  number to variable
+  5196  drop number
+  5197  number 0
+  5199  number 1000
+  5201  add
+  5202  make variable %a
+  5204  number to variable
+  5205  drop number
+  5206  integer 0
+  5208  integer 3000000000
+  5210  bit or
+  5211  make variable %a
+  5213  integer to variable
+  5214  drop integer
+  5215  number inf
+  5217  make variable %a
+  5219  number to variable
+  5220  drop number
+  5221  start call
+  5222  text "3.99e+009"
+  5224  end argument
+  5225  find and call f - 0
+  5229  drop text
+  5230  start call
+  5231  text "16777217"
+  5233  end argument
+  5234  find and call f - 0
+  5238  drop text
+  5239  start call
+  5240  text "0.123457"
+  5242  end argument
+  5243  find and call f - 0
+  5247  drop text
+  5248  text "1"
+  5250  next text
+  5251  text ""
+  5253  join text
+  5254  make variable %a
+  5256  text to variable
+  5257  drop text
+  5258  number 1
+  5260  go if number zero @5268
+  5262  start call
+  5263  find and call f - 0
+  5267  drop text
+  5268  number 1
+  5270  name %a
+  5272  next text
+  5273  text "1"
+  5275  join text
+  5276  named variable
+  5277  variable to text
+  5278  object
+  5279  field b
+  5281  field to number
+  5282  add
+  5283  number to field
+  5284  drop number
+  5285  number 1
+  5287  name Name
+  5289  object
+  5290  field b
+  5292  field to number
+  5293  add
+  5294  number to field
+  5295  drop number
+  5296  number 1
+  5298  integer 0
+  5300  start call
+  5301  name a
+  5303  end argument
+  5304  name b
+  5306  end argument
+  5307  create object - 0 @5324
+  5311  text "1"
+  5313  next text
+  5314  new object
+  5315  field c
+  5317  previous text
+  5318  text to field
+  5319  drop text
+  5320  register object 1
+  5322  finish object 1
+  5324  integer to text
+  5325  object
+  5326  field d
+  5328  field to number
+  5329  add
+  5330  number to field
+  5331  drop number
+  5332  function f - - 1 @5390 2 %this %b
+        line 359:
+  5341    integer 0
+  5343    start call
+  5344    name a
+  5346    end argument
+  5347    text ""
+  5349    end argument
+  5350    create object - 0 @5368
+  5354    variable %b
+  5356    variable to text
+  5357    next text
+  5358    new object
+  5359    field c
+  5361    previous text
+  5362    text to field
+  5363    drop text
+  5364    register object 1
+  5366    finish object 1
+  5368    make variable %x
+  5370    integer to variable
+  5371    drop integer
+        line 359:
+  5372    variable %this
+  5374    variable to text
+  5375    next text
+  5376    variable %x
+  5378    variable to text
+  5379    object
+  5380    field d
+  5382    previous text
+  5383    text to field
+  5384    drop text
+        line 359:
+  5385    variable %x
+  5387    variable to text
+  5388    return
+  5389    return
+  5390  function f - - 1 @5429 1 %a
+        line 360:
+  5398    number 1
+  5400    variable %a
+  5402    variable to number
+  5403    equal
+  5404    go if zero @5414
+        line 360:
+  5406    integer 1
+  5408    make variable %b
+  5410    integer to variable
+  5411    drop integer
+  5412    go @5428
+        line 360:
+  5414    number 2
+  5416    variable %a
+  5418    variable to number
+  5419    equal
+  5420    go if zero @5428
+        line 360:
+  5422    integer 2
+  5424    make variable %b
+  5426    integer to variable
+  5427    drop integer
+  5428    return
+  5429  integer 0
+  5431  start call
+  5432  name a
+  5434  end argument
+  5435  text ""
+  5437  end argument
+  5438  create object - 0 @5488
+  5442  text "1"
+  5444  next text
+  5445  new object
+  5446  field b
+  5448  previous text
+  5449  text to field
+  5450  drop text
+  5451  text "2"
+  5453  next text
+  5454  new object
+  5455  field c
+  5457  previous text
+  5458  text to field
+  5459  drop text
+  5460  register object 1
+  5462  start call
+  5463  name d
+  5465  end argument
+  5466  text ""
+  5468  end argument
+  5469  create object - 0 @5486
+  5473  text "1"
+  5475  next text
+  5476  new object
+  5477  field e
+  5479  previous text
+  5480  text to field
+  5481  drop text
+  5482  register object 0
+  5484  finish object 0
+  5486  finish object 1
+  5488  drop integer
+  5489  number 1
+  5491  start call
+  5492  variable %a
+  5494  variable to text
+  5495  end argument
+  5496  find and call f - 0
+  5500  text to number
+  5501  add
+  5502  number to text
+  5503  return
+  5504  variable %a
+  5506  variable to text
+  5507  next text after nul
+  5508  text ""
+  5510  compare text
+  5511  integer to text
+  5512  return
+  5513  text "%s"
+  5515  make variable %a
+  5517  text to variable
+  5518  drop text
+  5519  start call
+  5520  text "%d%n"
+  5522  end argument
+  5523  find and call f - 0
+  5527  drop text
+  5528  number 2
+  5530  number 1
+  5532  add
+  5533  number to text
+  5534  next text after nul
+  5535  text "3"
+  5537  compare text
+  5538  make variable %a
+  5540  integer to variable
+  5541  drop integer
+  5542  variable %b
+  5544  variable to text
+  5545  make variable %a
+  5547  text to variable
+  5548  drop text
+  5549  number 1
+  5551  variable %b
+  5553  variable to number
+  5554  greater
+  5555  go if zero @5561
+  5557  text "a"
+  5559  go @5567
+  5561  text "b"
+  5563  next text
+  5564  text "c"
+  5566  join text
+  5567  make variable %a
+  5569  text to variable
+  5570  drop text
+  5571  variable %b
+  5573  variable to text
+  5574  next text
+  5575  variable %c
+  5577  variable to text
+  5578  join text
+  5579  text to number
+  5580  go if number zero @5586
+  5582  integer 1
+  5584  go @5588
+  5586  integer 2
+  5588  make variable %a
+  5590  integer to variable
+  5591  drop integer
+  5592  number 1
+  5594  variable %b
+  5596  variable to number
+  5597  equal
+  5598  go if not zero, or take @5606
+  5600  number 2
+  5602  variable %b
+  5604  variable to number
+  5605  equal
+  5606  go if not zero, or take @5619
+  5608  number 3
+  5610  variable %b
+  5612  variable to number
+  5613  equal
+  5614  go if zero, or take @5619
+  5616  variable %c
+  5618  variable to integer
+  5619  make variable %a
+  5621  integer to variable
+  5622  drop integer
+  5623  number 0
+  5625  number 1
+  5627  equal
+  5628  variable %b
+  5630  variable to integer
+  5631  bit and
+  5632  make variable %a
+  5634  integer to variable
+  5635  drop integer
+  5636  integer 2
+  5638  integer 1
+  5640  remainder
+  5641  integer to number
+  5642  variable %b
+  5644  variable to number
+  5645  add
+  5646  make variable %a
+  5648  number to variable
+  5649  drop number
+  5650  number 1
+  5652  number 1
+  5654  subtract
+  5655  make variable %a
+  5657  number to variable
+  5658  drop number
+  5659  start call
+  5660  number 1
+  5662  number 1
+  5664  subtract
+  5665  number to text
+  5666  end argument
+  5667  find and call f - 0
+  5671  drop text
+  5672  variable %c
+  5674  variable to number
+  5675  negate
+  5676  number to integer
+  5677  variable %b
+  5679  variable to integer
+  5680  bit and
+  5681  make variable %a
+  5683  integer to variable
+  5684  drop integer
+  5685  variable %b
+  5687  variable to integer
+  5688  not
+  5689  integer to text
+  5690  next text after nul
+  5691  text "1"
+  5693  compare text
+  5694  make variable %a
+  5696  integer to variable
+  5697  drop integer
+  5698  variable %b
+  5700  variable to text
+  5701  object
+  5702  field c
+  5704  field to integer
+  5705  not
+  5706  go if not zero, or take @5715
+  5708  variable %b
+  5710  variable to text
+  5711  object
+  5712  field d
+  5714  field to integer
+  5715  make variable %a
+  5717  integer to variable
+  5718  drop integer
+  5719  start call
+  5720  variable %d
+  5722  variable to text
+  5723  end argument
+  5724  find and call g - 0
+  5728  text to number
+  5729  start call
+  5730  variable %b
+  5732  variable to text
+  5733  end argument
+  5734  find and call f - 0
+  5738  object
+  5739  field c
+  5741  field to number
+  5742  add
+  5743  make variable %a
+  5745  number to variable
+  5746  drop number
+  5747  start call
+  5748  variable %b
+  5750  variable to text
+  5751  end argument
+  5752  find and call isObject - 0
+  5756  text to number
+  5757  not number
+  5758  go if zero @5761
+  5760  return
+  5761  name $d
+  5763  next text
+  5764  name $e
+  5766  next text
+  5767  text "1"
+  5769  join text
+  5770  named variable
+  5771  variable to text
+  5772  next text after _
+  5773  variable %f
+  5775  variable to text
+  5776  join text
+  5777  join text
+  5778  named variable
+  5779  variable to text
+  5780  next text
+  5781  name $a
+  5783  next text
+  5784  name $b
+  5786  next text
+  5787  variable %c
+  5789  variable to text
+  5790  join text
+  5791  named variable
+  5792  variable to text
+  5793  join text
+  5794  make named variable
+  5795  previous text
+  5796  text to variable
+  5797  drop text
+  5798  integer 3
+  5800  name %a
+  5802  next text
+  5803  variable %b
+  5805  variable to integer
+  5806  not
+  5807  integer to text
+  5808  join text
+  5809  make named variable
+  5810  integer to variable
+  5811  drop integer
+  5812  integer 1
+  5814  name %a
+  5816  next text
+  5817  text "1.5"
+  5819  join text
+  5820  make named variable
+  5821  integer to variable
+  5822  drop integer
+  5823  start call
+  5824  find and call f - 0
+  5828  drop text
+  5829  integer 1
+  5831  make variable %a
+  5833  integer to variable
+  5834  drop integer
+  5835  start call
+  5836  find and call f - 0
+  5840  drop text
+  5841  function f - - 1 @5855 0
+        line 388:
+  5848    start call
+  5849    find and call g - 0
+  5853    drop text
+  5854    return
+  5855  variable %b
+  5857  variable to text
+  5858  make variable %a
+  5860  text to variable
+  5861  drop text
+  5862  start call
+  5863  find and call f - 0
+  5867  drop text
+  5868  function f - - 0 @5878 2 %a %b
+  5877  return
+  5878  integer 0
+  5880  make variable %i
+  5882  integer to variable
+  5883  drop integer
+  5884  number 1
+  5886  variable %i
+  5888  variable to number
+  5889  less
+  5890  go if zero @5914
+  5892  start call
+  5893  find and call f - 0
+  5897  drop text
+  5898  number 1
+  5900  make variable %i
+  5902  variable to number
+  5903  add
+  5904  number to variable
+  5905  drop number
+  5906  number 1
+  5908  variable %i
+  5910  variable to number
+  5911  less
+  5912  go if not zero @5892
+  5914  text "x"
+  5916  return
+  5917  start call
+  5918  find and call elsef - 0
+  5922  drop text
+  5923  variable %a
+  5925  variable to text
+  5926  next text after nul
+  5927  text "x"
+  5929  compare text
+  5930  go if zero @5940
+  5932  start call
+  5933  find and call f - 0
+  5937  drop text
+  5938  go @5972
+  5940  variable %a
+  5942  variable to text
+  5943  next text after nul
+  5944  text "y"
+  5946  compare text
+  5947  go if not zero, or take @5956
+  5949  variable %a
+  5951  variable to text
+  5952  next text after nul
+  5953  text "z"
+  5955  compare text
+  5956  go if zero @5966
+  5958  start call
+  5959  find and call g - 0
+  5963  drop text
+  5964  go @5972
+  5966  start call
+  5967  find and call h - 0
+  5971  drop text
+  5972  text "a"
+  5974  next text after nul
+  5975  text "A"
+  5977  compare text
+  5978  integer to text
+  5979  next text
+  5980  text "b"
+  5982  join text
+  5983  make variable %a
+  5985  text to variable
+  5986  drop text
+  5987  text "a"
+  5989  next text after "\n"
+  5991  text "b"
+  5993  join text
+  5994  make variable %x
+  5996  text to variable
+  5997  drop text
+  5998  variable $c
+  6000  variable to text
+  6001  make variable $b
+  6003  text to variable
+  6004  make variable $a
+  6006  text to variable
+  6007  drop text
+  6008  start call
+  6009  text "~/a/b.cs"
+  6011  end argument
+  6012  find and call exec - 0
+  6016  drop text
+  6017  start call
+  6018  text "~/x"
+  6020  end argument
+  6021  find and call expandFilename - 0
+  6025  make variable $x
+  6027  text to variable
+  6028  drop text
+  6029  function f - - 1 @6056 0
+        line 402:
+  6036    variable %a
+  6038    variable to number
+  6039    go if number zero @6049
+        line 406:
+  6041    start call
+  6042    find and call f - 0
+  6046    drop text
+  6047    go @6055
+        line 409:
+  6049    start call
+  6050    find and call g - 0
+  6054    drop text
+  6055    return
+  6056  function f - - 1 @6080 0
+        line 413:
+  6063    variable %a
+  6065    variable to number
+  6066    go if number zero @6079
+        line 416:
+  6068    start call
+  6069    find and call f - 0
+  6073    drop text
+  6074    variable %a
+  6076    variable to number
+  6077    go if number not zero @6068
+  6079    return
+  6080  function f - - 1 @6118 0
+        line 420:
+  6087    integer 0
+  6089    make variable %i
+  6091    integer to variable
+  6092    drop integer
+  6093    variable %i
+  6095    variable to number
+  6096    go if number zero @6117
+        line 427:
+  6098    start call
+  6099    find and call f - 0
+  6103    drop text
+  6104    number 1
+  6106    make variable %i
+  6108    variable to number
+  6109    add
+  6110    number to variable
+  6111    drop number
+  6112    variable %i
+  6114    variable to number
+  6115    go if number not zero @6098
+  6117    return
+  6118  function f - - 1 @6164 0
+        line 435:
+  6125    number 1
+  6127    variable %a
+  6129    variable to number
+  6130    equal
+  6131    go if zero @6141
+        line 437:
+  6133    start call
+  6134    find and call f - 0
+  6138    drop text
+  6139    go @6163
+        line 438:
+  6141    number 2
+  6143    variable %a
+  6145    variable to number
+  6146    equal
+  6147    go if zero @6157
+        line 439:
+  6149    start call
+  6150    find and call g - 0
+  6154    drop text
+  6155    go @6163
+        line 442:
+  6157    start call
+  6158    find and call h - 0
+  6162    drop text
+  6163    return
+  6164  function f - - 1 @6213 0
+        line 451:
+  6171    variable %a
+  6173    variable to text
+  6174    next text after nul
+  6175    text "1"
+  6177    compare text
+  6178    go if not zero, or take @6187
+  6180    variable %a
+  6182    variable to text
+  6183    next text after nul
+  6184    text "2"
+  6186    compare text
+  6187    go if zero @6197
+        line 454:
+  6189    start call
+  6190    find and call f - 0
+  6194    drop text
+  6195    go @6212
+        line 455:
+  6197    variable %a
+  6199    variable to text
+  6200    next text after nul
+  6201    text "2"
+  6203    compare text
+  6204    go if zero @6212
+        line 456:
+  6206    start call
+  6207    find and call g - 0
+  6211    drop text
+  6212    return
+  6213  function f - - 1 @6255 0
+        line 464:
+  6220    integer 1
+  6222    make variable %a
+  6224    integer to variable
+  6225    drop integer
+        line 468:
+  6226    text "2"
+  6228    next text
+  6229    variable %a
+  6231    variable to text
+  6232    object
+  6233    field b
+  6235    previous text
+  6236    text to field
+  6237    drop text
+        line 470:
+  6238    number 1
+  6240    make variable %a
+  6242    variable to number
+  6243    add
+  6244    number to variable
+  6245    drop number
+        line 474:
+  6246    number 1
+  6248    make variable %a
+  6250    variable to number
+  6251    add
+  6252    number to variable
+  6253    drop number
+  6254    return
+  6255  function f - - 1 @6294 0
+        line 483:
+  6262    start call
+  6263    text "1"
+  6265    end argument
+  6266    text "2"
+  6268    end argument
+  6269    find and call f - 0
+  6273    drop text
+        line 490:
+  6274    start call
+  6275    variable %a
+  6277    variable to text
+  6278    end argument
+  6279    text "1"
+  6281    end argument
+  6282    call b - 1
+  6286    drop text
+        line 496:
+  6287    start call
+  6288    find and call c a 0
+  6292    drop text
+  6293    return
+  6294  function f - - 1 @6314 0
+        line 502:
+  6301    return
+        line 505:
+  6302    text "1"
+  6304    return
+        line 509:
+  6305    number 1
+  6307    variable %a
+  6309    variable to number
+  6310    add
+  6311    number to text
+  6312    return
+  6313    return
+  6314  function f - - 1 @6364 0
+        line 526:
+  6321    integer 0
+  6323    start call
+  6324    name a
+  6326    end argument
+  6327    name b
+  6329    end argument
+  6330    create object - 0 @6362
+  6334    text "1"
+  6336    next text
+  6337    new object
+  6338    field c
+  6340    previous text
+  6341    text to field
+  6342    drop text
+  6343    register object 1
+  6345    start call
+  6346    name b
+  6348    end argument
+  6349    text ""
+  6351    end argument
+  6352    create object - 0 @6360
+  6356    register object 0
+  6358    finish object 0
+  6360    finish object 1
+  6362    drop integer
+  6363    return
+  6364  function f - - 1 @6405 0
+        line 543:
+  6371    integer 0
+  6373    start call
+  6374    name a
+  6376    end argument
+  6377    name b
+  6379    end argument
+  6380    create object - 0 @6400
+  6384    start call
+  6385    find and call f - 0
+  6389    next text
+  6390    new object
+  6391    field c
+  6393    previous text
+  6394    text to field
+  6395    drop text
+  6396    register object 1
+  6398    finish object 1
+  6400    make variable %a
+  6402    integer to variable
+  6403    drop integer
+  6404    return
+  6405  function f - - 1 @6440 0
+        line 558:
+  6412    integer 0
+  6414    start call
+  6415    name a
+  6417    end argument
+  6418    name b
+  6420    end argument
+  6421    create object - 1 @6438
+  6425    text "1"
+  6427    next text
+  6428    new object
+  6429    field c
+  6431    previous text
+  6432    text to field
+  6433    drop text
+  6434    register object 1
+  6436    finish object 1
+  6438    drop integer
+  6439    return
+  6440  function f - - 1 @6468 0
+        line 562:
+  6447    variable %a
+  6449    variable to number
+  6450    go if number zero @6467
+        line 565:
+  6452    go @6467
+        line 567:
+  6454    go @6462
+        line 568:
+  6456    start call
+  6457    find and call f - 0
+  6461    drop text
+  6462    variable %a
+  6464    variable to number
+  6465    go if number not zero @6452
+  6467    return
+  6468  function f - - 1 @6508 0
+        line 573:
+  6475    variable %a
+  6477    variable to number
+  6478    go if number zero @6488
+        line 575:
+  6480    start call
+  6481    find and call f - 0
+  6485    drop text
+  6486    go @6507
+        line 577:
+  6488    variable %b
+  6490    variable to number
+  6491    go if number zero @6501
+        line 581:
+  6493    start call
+  6494    find and call g - 0
+  6498    drop text
+  6499    go @6507
+        line 585:
+  6501    start call
+  6502    find and call h - 0
+  6506    drop text
+  6507    return
+  6508  function f - - 1 @6542 0
+        line 596:
+  6515    integer 2
+  6517    name %a
+  6519    next text
+  6520    text "1"
+  6522    join text
+  6523    make named variable
+  6524    integer to variable
+  6525    drop integer
+        line 601:
+  6526    variable %b
+  6528    variable to number
+  6529    go if number zero @6535
+  6531    integer 1
+  6533    go @6537
+  6535    integer 2
+  6537    make variable %a
+  6539    integer to variable
+  6540    drop integer
+  6541    return
+  6542  function g - P 1 @6556 0
+        line 607:
+  6549    integer 1
+  6551    make variable %b
+  6553    integer to variable
+  6554    drop integer
+  6555    return
+  6556  function f - - 1 @6613 2 %a %b
+        line 618:
+  6565    start call
+  6566    variable %a
+  6568    variable to text
+  6569    end argument
+  6570    integer 0
+  6572    start call
+  6573    name b
+  6575    end argument
+  6576    text ""
+  6578    end argument
+  6579    create object - 0 @6596
+  6583    text "1"
+  6585    next text
+  6586    new object
+  6587    field c
+  6589    previous text
+  6590    text to field
+  6591    drop text
+  6592    register object 1
+  6594    finish object 1
+  6596    integer to text
+  6597    end argument
+  6598    start call
+  6599    text "1"
+  6601    end argument
+  6602    find and call g - 0
+  6606    end argument
+  6607    find and call f - 0
+  6611    drop text
+  6612    return
+  6613  function f - - 1 @6657 0
+        line 622:
+  6620    variable %a
+  6622    variable to number
+  6623    go if number zero @6628
+        line 623:
+  6625    return
+  6626    go @6631
+        line 625:
+  6628    text "1"
+  6630    return
+        line 626:
+  6631    variable %a
+  6633    variable to number
+  6634    go if number zero @6656
+        line 626:
+  6636    variable %b
+  6638    variable to number
+  6639    go if number zero @6645
+        line 627:
+  6641    go @6656
+  6643    go @6651
+        line 628:
+  6645    start call
+  6646    find and call g - 0
+  6650    drop text
+  6651    variable %a
+  6653    variable to number
+  6654    go if number not zero @6636
+  6656    return
+  6657  function f - - 1 @6671 0
+        line 634:
+  6664    start call
+  6665    find and call f - 0
+  6669    drop text
+  6670    return
+  6671  function g - - 1 @6685 0
+        line 638:
+  6678    start call
+  6679    find and call g - 0
+  6683    drop text
+  6684    return
+  6685  function f - - 1 @6722 0
+        line 644:
+  6692    start call
+  6693    text "1"
+  6695    next text
+  6696    text "2"
+  6698    join text
+  6699    end argument
+  6700    find and call f - 0
+  6704    drop text
+        line 649:
+  6705    number 1
+  6707    start call
+  6708    text "1"
+  6710    end argument
+  6711    find and call f - 0
+  6715    text to number
+  6716    add
+  6717    make variable %x
+  6719    number to variable
+  6720    drop number
+  6721    return
+  6722  function f - - 1 @6782 0
+        line 653:
+  6729    integer 1
+  6731    go if zero @6737
+  6733    integer 1
+  6735    go if not zero @6733
+        line 656:
+  6737    integer 0
+  6739    make variable %i
+  6741    integer to variable
+  6742    drop integer
+  6743    integer 1
+  6745    go if zero @6757
+        line 658:
+  6747    start call
+  6748    find and call f - 0
+  6752    drop text
+  6753    integer 1
+  6755    go if not zero @6747
+        line 659:
+  6757    variable %i
+  6759    variable to number
+  6760    go if number zero @6781
+        line 661:
+  6762    start call
+  6763    find and call f - 0
+  6767    drop text
+  6768    number 1
+  6770    make variable %i
+  6772    variable to number
+  6773    add
+  6774    number to variable
+  6775    drop number
+  6776    variable %i
+  6778    variable to number
+  6779    go if number not zero @6762
+  6781    return
+  6782  function f - - 1 @6812 0
+        line 665:
+  6789    variable %a
+  6791    variable to number
+  6792    go if number zero @6794
+        line 667:
+  6794    start call
+  6795    find and call f - 0
+  6799    drop text
+        line 668:
+  6800    variable %a
+  6802    variable to number
+  6803    go if number zero @6805
+        line 674:
+  6805    start call
+  6806    find and call f - 0
+  6810    drop text
+  6811    return
+  6812  variable %b
+  6814  variable to number
+  6815  go if number zero @6836
+  6817  integer 0
+  6819  start call
+  6820  name a
+  6822  end argument
+  6823  text ""
+  6825  end argument
+  6826  create object - 0 @6834
+  6830  register object 1
+  6832  finish object 1
+  6834  go @6838
+  6836  integer 0
+  6838  make variable %a
+  6840  integer to variable
+  6841  drop integer
+  6842  number 1
+  6844  variable %a
+  6846  variable to number
+  6847  equal
+  6848  go if not zero, or take @6865
+  6850  variable %b
+  6852  variable to number
+  6853  go if number zero @6859
+  6855  number 1
+  6857  go @6861
+  6859  number 2
+  6861  variable %a
+  6863  variable to number
+  6864  equal
+  6865  go if zero @6873
+  6867  start call
+  6868  find and call f - 0
+  6872  drop text
+  6873  variable %b
+  6875  variable to integer
+  6876  go if zero, or take @6881
+  6878  variable %c
+  6880  variable to integer
+  6881  go if zero @6893
+  6883  variable %d
+  6885  variable to integer
+  6886  go if not zero, or take @6891
+  6888  variable %e
+  6890  variable to integer
+  6891  go @6896
+  6893  variable %f
+  6895  variable to integer
+  6896  make variable %a
+  6898  integer to variable
+  6899  drop integer
+  6900  variable %b
+  6902  variable to text
+  6903  next text
+  6904  variable %d
+  6906  variable to text
+  6907  next text
+  6908  text "1"
+  6910  join text
+  6911  make variable %c
+  6913  text to variable
+  6914  join text
+  6915  make variable %a
+  6917  text to variable
+  6918  drop text
+  6919  text "1.5"
+  6921  object
+  6922  field b
+  6924  field to text
+  6925  make variable %a
+  6927  text to variable
+  6928  drop text
+  6929  start call
+  6930  start call
+  6931  variable %a
+  6933  variable to text
+  6934  object
+  6935  field b
+  6937  field to text
+  6938  end argument
+  6939  text "1"
+  6941  end argument
+  6942  call c - 1
+  6946  object
+  6947  field d
+  6949  field to text
+  6950  end argument
+  6951  text "2"
+  6953  end argument
+  6954  call e - 1
+  6958  drop text
+  6959  start call
+  6960  name a
+  6962  object
+  6963  field b
+  6965  field to text
+  6966  object
+  6967  field c
+  6969  field to text
+  6970  end argument
+  6971  name e
+  6973  object
+  6974  field f
+  6976  field to text
+  6977  end argument
+  6978  call d - 1
+  6982  drop text
+  6983  integer 0
+  6985  start call
+  6986  name ScriptObject
+  6988  end argument
+  6989  variable %this
+  6991  variable to text
+  6992  object
+  6993  field x
+  6995  field to text
+  6996  next text
+  6997  text "y"
+  6999  join text
+  7000  end argument
+  7001  create object base 0 @7019
+  7005  variable %this
+  7007  variable to text
+  7008  next text
+  7009  new object
+  7010  field a
+  7012  previous text
+  7013  text to field
+  7014  drop text
+  7015  register object 1
+  7017  finish object 1
+  7019  drop integer
+  7020  variable %b
+  7022  variable to integer
+  7023  not
+  7024  go if zero @7031
+  7026  variable %c
+  7028  variable to text
+  7029  go @7036
+  7031  variable %d
+  7033  variable to integer
+  7034  not
+  7035  integer to text
+  7036  make variable %a
+  7038  text to variable
+  7039  drop text
+  7040  variable %d
+  7042  variable to number
+  7043  variable %b
+  7045  variable to text
+  7046  next text
+  7047  variable %c
+  7049  variable to text
+  7050  join text
+  7051  text to number
+  7052  greater
+  7053  make variable %a
+  7055  integer to variable
+  7056  drop integer
+  7057  function Bar a - 0 @7067 2 %i %b
+  7066  return
+  7067  number 1
+  7069  make variable %i
+  7071  variable to number
+  7072  add
+  7073  number to variable
+  7074  drop number
+  7075  function e - - 1 @7128 2 %a %this
+        line 692:
+  7084    variable $n::m
+  7086    variable to number
+  7087    variable $g
+  7089    variable to number
+  7090    equal
+  7091    make variable %b
+  7093    variable to integer
+  7094    bit and
+  7095    integer to variable
+  7096    drop integer
+        line 692:
+  7097    variable $g
+  7099    variable to text
+  7100    next text
+  7101    variable %a
+  7103    variable to text
+  7104    object
+  7105    field f1
+  7107    previous text
+  7108    text to field
+  7109    text to number
+  7110    go if number zero @7127
+  7112    variable $g
+  7114    variable to text
+  7115    next text
+  7116    variable %a
+  7118    variable to text
+  7119    object
+  7120    field f1
+  7122    previous text
+  7123    text to field
+  7124    text to number
+  7125    go if number not zero @7112
+  7127    return
+  7128  function f1 - P 1 @7231 3 $n::m $n::m $n::m
+        line 694:
+  7138    start call
+  7139    text "0"
+  7141    next text after " "
+  7143    variable %this
+  7145    variable to text
+  7146    join text
+  7147    end argument
+  7148    variable %i
+  7150    variable to number
+  7151    number 1
+  7153    equal
+  7154    integer to text
+  7155    end argument
+  7156    call foo Parent 2
+  7160    drop text
+        line 694:
+  7161    variable %b
+  7163    variable to text
+  7164    next text after nul
+  7165    variable %i
+  7167    variable to text
+  7168    compare text
+  7169    not
+  7170    go if not zero, or take @7175
+  7172    variable %i
+  7174    variable to integer
+  7175    go if zero @7230
+        line 696:
+  7177    start call
+  7178    variable %i
+  7180    variable to text
+  7181    end argument
+  7182    text "1000"
+  7184    end argument
+  7185    variable %b
+  7187    variable to text
+  7188    end argument
+  7189    find and call echo - 0
+  7193    text to number
+  7194    go if number zero @7204
+  7196    variable $g
+  7198    variable to number
+  7199    number 0
+  7201    divide
+  7202    go @7211
+  7204    variable $g
+  7206    variable to integer
+  7207    integer 2
+  7209    shift right
+  7210    integer to number
+  7211    go if number zero @7215
+  7213    go @7230
+        line 699:
+  7215    start call
+  7216    name $g
+  7218    next text
+  7219    text "1.5"
+  7221    join text
+  7222    named variable
+  7223    variable to text
+  7224    end argument
+  7225    call f1 - 1
+  7229    drop text
+  7230    return
+  7231  function Bar - - 1 @7261 2 %i $g
+        line 701:
+  7240    return
+        line 703:
+  7241    number 1
+  7243    name %this
+  7245    next text
+  7246    variable %i
+  7248    variable to number
+  7249    variable %i
+  7251    variable to number
+  7252    less or equal
+  7253    integer to text
+  7254    join text
+  7255    make named variable
+  7256    variable to number
+  7257    subtract
+  7258    number to variable
+  7259    drop number
+  7260    return
+  7261  start call
+  7262  text "true"
+  7264  end argument
+  7265  variable %this
+  7267  variable to text
+  7268  end argument
+  7269  call foo Parent 2
+  7273  text to number
+  7274  go if number zero @7291
+  7276  variable $n::m
+  7278  variable to number
+  7279  go if number zero @7286
+  7281  variable %i
+  7283  variable to text
+  7284  go @7289
+  7286  variable %this
+  7288  variable to text
+  7289  go @7299
+  7291  variable $g
+  7293  variable to number
+  7294  variable %i
+  7296  variable to number
+  7297  subtract
+  7298  number to text
+  7299  return
+  7300  function e - - 1 @7340 0
+        line 706:
+  7307    integer 1
+  7309    integer 4294967294
+  7311    integer 1
+  7313    remainder
+  7314    integer to number
+  7315    variable %i
+  7317    variable to number
+  7318    less
+  7319    bit or
+  7320    go if zero @7339
+        line 708:
+  7322    go @7339
+  7324    integer 1
+  7326    integer 4294967294
+  7328    integer 1
+  7330    remainder
+  7331    integer to number
+  7332    variable %i
+  7334    variable to number
+  7335    less
+  7336    bit or
+  7337    go if not zero @7322
+  7339    return
+  7340  function f1 a - 1 @7513 1 %b
+        line 710:
+  7348    number -1
+  7350    negate
+  7351    number to text
+  7352    next text
+  7353    variable %this
+  7355    variable to text
+  7356    join text
+  7357    text to number
+  7358    go if number zero @7365
+  7360    variable $n::m
+  7362    variable to number
+  7363    go @7367
+  7365    number 0
+  7367    go if number zero @7381
+        line 711:
+  7369    variable $n::m
+  7371    variable to number
+  7372    negate
+  7373    make variable $g
+  7375    variable to number
+  7376    divide
+  7377    number to variable
+  7378    drop number
+  7379    go @7489
+        line 712:
+  7381    number 1
+  7383    name %b
+  7385    next text
+  7386    number 0
+  7388    make variable $n::m
+  7390    variable to number
+  7391    subtract
+  7392    number to variable
+  7393    number to text
+  7394    next text after _
+  7395    variable %i
+  7397    variable to integer
+  7398    integer 1
+  7400    bit and
+  7401    integer to text
+  7402    join text
+  7403    next text after _
+  7404    variable $g
+  7406    variable to text
+  7407    join text
+  7408    join text
+  7409    make named variable
+  7410    variable to number
+  7411    subtract
+  7412    number to variable
+  7413    drop number
+        line 713:
+  7414    text "1"
+  7416    object
+  7417    field foo
+  7419    field to text
+  7420    next text after nul
+  7421    variable %b
+  7423    variable to text
+  7424    compare text
+  7425    go if zero @7440
+        line 714:
+  7427    variable %i
+  7429    variable to number
+  7430    negate
+  7431    number to integer
+  7432    make variable %this
+  7434    variable to integer
+  7435    shift left
+  7436    integer to variable
+  7437    drop integer
+  7438    go @7489
+        line 715:
+  7440    text "1"
+  7442    object
+  7443    field foo
+  7445    field to text
+  7446    next text after nul
+  7447    variable %i
+  7449    variable to number
+  7450    number 0
+  7452    divide
+  7453    number to text
+  7454    compare text
+  7455    go if zero @7489
+        line 716:
+  7457    variable %a
+  7459    variable to number
+  7460    number -1
+  7462    equal
+  7463    name %b
+  7465    next text
+  7466    text "1.5"
+  7468    next text
+  7469    text "\x04q"
+  7471    object
+  7472    field f1
+  7474    previous text
+  7475    field index
+  7476    field to text
+  7477    join text
+  7478    make named variable
+  7479    integer to variable
+  7480    drop integer
+        line 717:
+  7481    number 1
+  7483    make variable $g
+  7485    variable to number
+  7486    add
+  7487    number to variable
+  7488    drop number
+        line 718:
+  7489    start call
+  7490    find and call echo - 0
+  7494    drop text
+  7495    integer 1
+  7497    go if zero @7512
+  7499    start call
+  7500    text "1.5"
+  7502    end argument
+  7503    find and call echo - 0
+  7507    drop text
+  7508    integer 1
+  7510    go if not zero @7499
+  7512    return
+  7513  function Name a - 1 @7589 1 %this
+        line 724:
+  7521    variable %this
+  7523    variable to text
+  7524    next text
+  7525    text "0"
+  7527    join text
+  7528    text to number
+  7529    number 10
+  7531    variable $g
+  7533    variable to number
+  7534    add
+  7535    less or equal
+  7536    go if zero @7576
+        line 728:
+  7538    variable %b
+  7540    variable to integer
+  7541    name %b
+  7543    next text
+  7544    variable %b
+  7546    variable to integer
+  7547    bit not
+  7548    integer to text
+  7549    next text after _
+  7550    text "31"
+  7552    join text
+  7553    join text
+  7554    make named variable
+  7555    variable to integer
+  7556    remainder
+  7557    integer to variable
+  7558    drop integer
+  7559    variable %this
+  7561    variable to text
+  7562    next text
+  7563    text "0"
+  7565    join text
+  7566    text to number
+  7567    number 10
+  7569    variable $g
+  7571    variable to number
+  7572    add
+  7573    less or equal
+  7574    go if not zero @7538
+        line 729:
+  7576    text "5"
+  7578    next text after "\t"
+  7580    variable %this
+  7582    variable to text
+  7583    join text
+  7584    make variable %i
+  7586    text to variable
+  7587    drop text
+  7588    return
+  7589  function e a - 1 @7714 3 $n::m $g %b
+        line 735:
+  7599    number 0
+  7601    variable %b
+  7603    variable to number
+  7604    divide
+  7605    number to integer
+  7606    name %i
+  7608    next text
+  7609    variable %b
+  7611    variable to text
+  7612    next text
+  7613    variable $g
+  7615    variable to text
+  7616    object
+  7617    field f1
+  7619    previous text
+  7620    text to field
+  7621    next text after _
+  7622    variable %b
+  7624    variable to number
+  7625    go if number zero @7632
+  7627    variable %i
+  7629    variable to text
+  7630    go @7634
+  7632    text "0"
+  7634    join text
+  7635    join text
+  7636    make named variable
+  7637    variable to integer
+  7638    bit and
+  7639    integer to variable
+  7640    drop integer
+        line 737:
+  7641    variable %i
+  7643    variable to integer
+  7644    integer 10
+  7646    remainder
+  7647    name $g
+  7649    next text
+  7650    variable %i
+  7652    variable to text
+  7653    next text after "\t"
+  7655    variable %i
+  7657    variable to text
+  7658    join text
+  7659    next text after _
+  7660    number 1.5
+  7662    go if number zero @7668
+  7664    text "q"
+  7666    go @7671
+  7668    variable $g
+  7670    variable to text
+  7671    join text
+  7672    join text
+  7673    make named variable
+  7674    integer to variable
+  7675    drop integer
+        line 741:
+  7676    variable $n::m
+  7678    variable to number
+  7679    variable %i
+  7681    variable to number
+  7682    equal
+  7683    name $g
+  7685    next text
+  7686    variable $g
+  7688    variable to text
+  7689    next text after "\t"
+  7691    variable $n::m
+  7693    variable to text
+  7694    join text
+  7695    next text after _
+  7696    variable $n::m
+  7698    variable to number
+  7699    go if number zero @7705
+  7701    text "2147483647"
+  7703    go @7708
+  7705    variable $n::m
+  7707    variable to text
+  7708    join text
+  7709    join text
+  7710    make named variable
+  7711    integer to variable
+  7712    drop integer
+  7713    return
+  7714  variable %i
+  7716  variable to text
+  7717  make variable %a
+  7719  text to variable
+  7720  next text after nul
+  7721  variable %this
+  7723  variable to number
+  7724  variable %i
+  7726  variable to number
+  7727  less or equal
+  7728  integer to text
+  7729  compare text
+  7730  go if zero @7734
+  7732  go @7802
+  7734  variable %i
+  7736  variable to text
+  7737  make variable %a
+  7739  text to variable
+  7740  next text after nul
+  7741  variable %a
+  7743  variable to text
+  7744  next text after nul
+  7745  variable %this
+  7747  variable to text
+  7748  compare text
+  7749  integer to text
+  7750  compare text
+  7751  go if zero @7755
+  7753  go @7802
+  7755  variable %i
+  7757  variable to text
+  7758  make variable %a
+  7760  text to variable
+  7761  next text after nul
+  7762  variable %i
+  7764  variable to number
+  7765  variable $g
+  7767  variable to number
+  7768  add
+  7769  number to text
+  7770  compare text
+  7771  go if not zero, or take @7786
+  7773  variable %i
+  7775  variable to text
+  7776  make variable %a
+  7778  text to variable
+  7779  next text after nul
+  7780  variable $n::m
+  7782  variable to integer
+  7783  bit not
+  7784  integer to text
+  7785  compare text
+  7786  go if zero @7802
+  7788  return
+  7789  start call
+  7790  text "1"
+  7792  object
+  7793  field foo
+  7795  field to text
+  7796  end argument
+  7797  call foo Parent 2
+  7801  drop text
+  7802  function e a - 0 @7813 3 %this $g $n::m
+  7812  return
+  7813  start call
+  7814  text "0"
+  7816  end argument
+  7817  variable $n::m
+  7819  variable to text
+  7820  end argument
+  7821  find and call echo - 0
+  7825  drop text
+  7826  integer 1
+  7828  go if zero @7847
+  7830  start call
+  7831  call foo Parent 2
+  7835  drop text
+  7836  variable %b
+  7838  variable to text
+  7839  make variable %b
+  7841  text to variable
+  7842  drop text
+  7843  integer 1
+  7845  go if not zero @7830
+  7847  integer 0
+  7849  start call
+  7850  name a
+  7852  end argument
+  7853  name b
+  7855  end argument
+  7856  create object P 1 @7883
+  7860  variable $n::m
+  7862  variable to number
+  7863  variable $g
+  7865  variable to number
+  7866  number 1
+  7868  less or equal
+  7869  integer to number
+  7870  not equal
+  7871  integer to text
+  7872  next text
+  7873  new object
+  7874  field Bar
+  7876  previous text
+  7877  text to field
+  7878  drop text
+  7879  register object 1
+  7881  finish object 1
+  7883  drop integer
+  7884  variable $n::m
+  7886  variable to number
+  7887  negate
+  7888  go if number zero @8031
+  7890  number 1
+  7892  make variable %b
+  7894  variable to number
+  7895  subtract
+  7896  number to variable
+  7897  drop number
+  7898  integer 1
+  7900  go if zero @7943
+  7902  variable $g
+  7904  variable to number
+  7905  go if number zero @7915
+  7907  number 1
+  7909  make variable %a
+  7911  variable to number
+  7912  subtract
+  7913  number to variable
+  7914  drop number
+  7915  number 0.25
+  7917  go if number zero @7923
+  7919  text "\x02\x01q"
+  7921  go @7926
+  7923  variable %a
+  7925  variable to text
+  7926  make variable $n::m
+  7928  text to variable
+  7929  drop text
+  7930  start call
+  7931  text "true"
+  7933  end argument
+  7934  call Bar - 1
+  7938  drop text
+  7939  integer 1
+  7941  go if not zero @7902
+  7943  integer 0
+  7945  start call
+  7946  name ScriptObject
+  7948  end argument
+  7949  text ""
+  7951  end argument
+  7952  create object par 0 @8028
+  7956  variable %this
+  7958  variable to number
+  7959  variable %this
+  7961  variable to number
+  7962  greater
+  7963  integer to text
+  7964  next text
+  7965  new object
+  7966  field Bar
+  7968  previous text
+  7969  text to field
+  7970  drop text
+  7971  variable %i
+  7973  variable to number
+  7974  variable %a
+  7976  variable to number
+  7977  less
+  7978  integer to text
+  7979  next text
+  7980  new object
+  7981  field e
+  7983  previous text
+  7984  text to field
+  7985  drop text
+  7986  register object 1
+  7988  start call
+  7989  name a
+  7991  end argument
+  7992  name b
+  7994  end argument
+  7995  text "1"
+  7997  end argument
+  7998  create object - 0 @8026
+  8002  variable %b
+  8004  variable to text
+  8005  next text
+  8006  new object
+  8007  field class
+  8009  previous text
+  8010  text to field
+  8011  drop text
+  8012  variable %i
+  8014  variable to text
+  8015  next text
+  8016  new object
+  8017  field Parent
+  8019  previous text
+  8020  text to field
+  8021  drop text
+  8022  register object 0
+  8024  finish object 0
+  8026  finish object 1
+  8028  drop integer
+  8029  go @8037
+  8031  text "0"
+  8033  make variable %this
+  8035  text to variable
+  8036  drop text
+  8037  function Name - - 1 @8181 1 %b
+        line 766:
+  8045    variable $n::m
+  8047    variable to number
+  8048    number 0
+  8050    less
+  8051    make variable %a
+  8053    integer to variable
+  8054    drop integer
+        line 767:
+  8055    integer 1
+  8057    go if zero @8170
+        line 768:
+  8059    variable %i
+  8061    variable to text
+  8062    make variable %this
+  8064    text to variable
+  8065    drop text
+  8066    variable %b
+  8068    variable to number
+  8069    integer 0
+  8071    start call
+  8072    name ScriptObject
+  8074    end argument
+  8075    name b
+  8077    end argument
+  8078    create object - 0 @8086
+  8082    register object 1
+  8084    finish object 1
+  8086    integer to number
+  8087    less
+  8088    go if zero, or take @8093
+  8090    variable %this
+  8092    variable to integer
+  8093    go if zero @8166
+        line 769:
+  8095    start call
+  8096    variable %i
+  8098    variable to number
+  8099    go if number zero @8106
+  8101    variable $g
+  8103    variable to text
+  8104    go @8108
+  8106    text "10"
+  8108    end argument
+  8109    number 0
+  8111    negate
+  8112    number to text
+  8113    end argument
+  8114    find and call foo a 0
+  8118    drop text
+  8119    start call
+  8120    variable $n::m
+  8122    variable to text
+  8123    end argument
+  8124    variable $g
+  8126    variable to text
+  8127    end argument
+  8128    variable %this
+  8130    variable to text
+  8131    end argument
+  8132    call Bar - 1
+  8136    drop text
+  8137    variable %b
+  8139    variable to number
+  8140    integer 0
+  8142    start call
+  8143    name ScriptObject
+  8145    end argument
+  8146    name b
+  8148    end argument
+  8149    create object - 0 @8157
+  8153    register object 1
+  8155    finish object 1
+  8157    integer to number
+  8158    less
+  8159    go if zero, or take @8164
+  8161    variable %this
+  8163    variable to integer
+  8164    go if not zero @8095
+  8166    integer 1
+  8168    go if not zero @8059
+        line 771:
+  8170    variable %a
+  8172    variable to number
+  8173    number 1
+  8175    less or equal
+  8176    make variable %b
+  8178    integer to variable
+  8179    drop integer
+  8180    return
+  8181  function foo - - 0 @8191 2 %this $n::m
+  8190  return
+  8191  integer 0
+  8193  start call
+  8194  variable %a
+  8196  variable to text
+  8197  end argument
+  8198  text "n"
+  8200  end argument
+  8201  create object - 0 @8209
+  8205  register object 1
+  8207  finish object 1
+  8209  drop integer
+  8210  number 1
+  8212  text "-1"
+  8214  object
+  8215  field f1
+  8217  field to number
+  8218  add
+  8219  number to field
+  8220  go if number zero @8224
+  8222  go @8233
+  8224  variable $n::m
+  8226  variable to integer
+  8227  make variable $n::m
+  8229  variable to integer
+  8230  shift left
+  8231  integer to variable
+  8232  drop integer
+  8233  integer 0
+  8235  start call
+  8236  name a
+  8238  end argument
+  8239  name b
+  8241  end argument
+  8242  create object P 1 @8272
+  8246  number 1.5
+  8248  go if number zero @8255
+  8250  variable %a
+  8252  variable to text
+  8253  go @8261
+  8255  integer 0
+  8257  integer 0
+  8259  bit and
+  8260  integer to text
+  8261  next text
+  8262  new object
+  8263  field e
+  8265  previous text
+  8266  text to field
+  8267  drop text
+  8268  register object 1
+  8270  finish object 1
+  8272  drop integer
+  8273  function e - - 0 @8284 3 %b %b $n::m
+  8283  return
+  8284  function foo a - 0 @8295 3 $g $g %a
+  8294  return
+  8295  function Bar a - 1 @8425 2 %a $g
+        line 783:
+  8304    start call
+  8305    variable %i
+  8307    variable to text
+  8308    end argument
+  8309    text "False"
+  8311    end argument
+  8312    call foo - 1
+  8316    drop text
+  8317    variable %b
+  8319    variable to number
+  8320    negate
+  8321    go if number zero @8332
+  8323    variable $g
+  8325    variable to number
+  8326    variable $g
+  8328    variable to number
+  8329    add
+  8330    go @8340
+  8332    variable %i
+  8334    variable to number
+  8335    variable $g
+  8337    variable to number
+  8338    less or equal
+  8339    integer to number
+  8340    go if number zero @8424
+        line 783:
+  8342    start call
+  8343    text "-1"
+  8345    end argument
+  8346    find and call echo - 0
+  8350    drop text
+  8351    integer 1
+  8353    go if zero @8377
+        line 784:
+  8355    variable %a
+  8357    variable to integer
+  8358    go if not zero, or take @8363
+  8360    variable %b
+  8362    variable to integer
+  8363    go if zero @8365
+  8365    integer 0
+  8367    make variable %i
+  8369    variable to integer
+  8370    bit and
+  8371    integer to variable
+  8372    drop integer
+  8373    integer 1
+  8375    go if not zero @8355
+  8377    start call
+  8378    variable $g
+  8380    variable to text
+  8381    end argument
+  8382    variable %b
+  8384    variable to text
+  8385    end argument
+  8386    variable %a
+  8388    variable to text
+  8389    end argument
+  8390    variable $n::m
+  8392    variable to text
+  8393    end argument
+  8394    call Bar - 1
+  8398    drop text
+  8399    variable %b
+  8401    variable to number
+  8402    negate
+  8403    go if number zero @8414
+  8405    variable $g
+  8407    variable to number
+  8408    variable $g
+  8410    variable to number
+  8411    add
+  8412    go @8422
+  8414    variable %i
+  8416    variable to number
+  8417    variable $g
+  8419    variable to number
+  8420    less or equal
+  8421    integer to number
+  8422    go if number not zero @8342
+  8424    return
+  8425  start call
+  8426  find and call foo a 0
+  8430  drop text
+  8431  function Bar - - 1 @8458 0
+        line 788:
+  8438    integer 0
+  8440    start call
+  8441    variable %a
+  8443    variable to text
+  8444    end argument
+  8445    text ""
+  8447    end argument
+  8448    create object par 0 @8456
+  8452    register object 1
+  8454    finish object 1
+  8456    drop integer
+  8457    return
+  8458  number 1.5
+  8460  go if number zero @8466
+  8462  text "False"
+  8464  go @8469
+  8466  variable $n::m
+  8468  variable to text
+  8469  make variable %b
+  8471  text to variable
+  8472  drop text
+  8473  function f1 a - 1 @8722 2 $g %a
+        line 791:
+  8482    start call
+  8483    variable $n::m
+  8485    variable to text
+  8486    end argument
+  8487    variable %this
+  8489    variable to text
+  8490    end argument
+  8491    call f1 - 1
+  8495    drop text
+  8496    integer 1
+  8498    go if zero @8657
+        line 796:
+  8500    variable %b
+  8502    variable to number
+  8503    variable %this
+  8505    variable to number
+  8506    go if number zero @8513
+  8508    variable $g
+  8510    variable to number
+  8511    go @8515
+  8513    number 1
+  8515    equal
+  8516    go if zero @8571
+        line 798:
+  8518    number 1.5
+  8520    number 1
+  8522    less
+  8523    make variable %a
+  8525    integer to variable
+  8526    drop integer
+        line 798:
+  8527    number 1
+  8529    name $g
+  8531    next text
+  8532    variable %a
+  8534    variable to text
+  8535    next text
+  8536    text "1.5"
+  8538    object
+  8539    field e
+  8541    previous text
+  8542    field index
+  8543    field to text
+  8544    next text after _
+  8545    variable %this
+  8547    variable to text
+  8548    join text
+  8549    next text after _
+  8550    number 0.25
+  8552    go if number zero @8559
+  8554    variable %a
+  8556    variable to text
+  8557    go @8562
+  8559    variable $n::m
+  8561    variable to text
+  8562    join text
+  8563    join text
+  8564    make named variable
+  8565    variable to number
+  8566    subtract
+  8567    number to variable
+  8568    drop number
+  8569    go @8643
+        line 798:
+  8571    text "1000"
+  8573    next text after " "
+  8575    variable %i
+  8577    variable to text
+  8578    join text
+  8579    text to number
+  8580    variable %this
+  8582    variable to number
+  8583    go if number zero @8590
+  8585    variable $g
+  8587    variable to number
+  8588    go @8592
+  8590    number 1
+  8592    equal
+  8593    go if not zero, or take @8618
+  8595    variable %i
+  8597    variable to text
+  8598    next text after " "
+  8600    variable %a
+  8602    variable to text
+  8603    join text
+  8604    text to number
+  8605    variable %this
+  8607    variable to number
+  8608    go if number zero @8615
+  8610    variable $g
+  8612    variable to number
+  8613    go @8617
+  8615    number 1
+  8617    equal
+  8618    go if zero @8643
+        line 800:
+  8620    text "False"
+  8622    make variable %i
+  8624    text to variable
+  8625    text to integer
+  8626    name %a
+  8628    next text
+  8629    variable %b
+  8631    variable to integer
+  8632    variable $n::m
+  8634    variable to integer
+  8635    bit or
+  8636    integer to text
+  8637    join text
+  8638    make named variable
+  8639    variable to integer
+  8640    shift right
+  8641    integer to variable
+  8642    drop integer
+  8643    start call
+  8644    variable $g
+  8646    variable to text
+  8647    end argument
+  8648    find and call foo - 0
+  8652    drop text
+  8653    integer 1
+  8655    go if not zero @8500
+        line 801:
+  8657    variable %i
+  8659    variable to integer
+  8660    variable $n::m
+  8662    variable to integer
+  8663    shift left
+  8664    integer to text
+  8665    next text after nul
+  8666    variable $n::m
+  8668    variable to number
+  8669    number 0
+  8671    not equal
+  8672    integer to text
+  8673    compare text
+  8674    go if zero @8721
+        line 802:
+  8676    variable %this
+  8678    variable to number
+  8679    make variable %b
+  8681    number to variable
+  8682    go if number zero @8697
+        line 803:
+  8684    variable $n::m
+  8686    variable to integer
+  8687    variable $g
+  8689    variable to integer
+  8690    remainder
+  8691    make variable %i
+  8693    integer to variable
+  8694    drop integer
+  8695    go @8721
+        line 803:
+  8697    text "-2.5"
+  8699    next text after nul
+  8700    text "true"
+  8702    compare text
+  8703    make variable $g
+  8705    integer to variable
+  8706    drop integer
+        line 804:
+  8707    number 1
+  8709    name %this
+  8711    next text
+  8712    variable %i
+  8714    variable to text
+  8715    join text
+  8716    make named variable
+  8717    variable to number
+  8718    add
+  8719    number to variable
+  8720    drop number
+  8721    return
+  8722  function e a - 1 @9136 2 %this %a
+        line 807:
+  8731    start call
+  8732    variable %b
+  8734    variable to text
+  8735    end argument
+  8736    variable %i
+  8738    variable to text
+  8739    end argument
+  8740    variable $g
+  8742    variable to text
+  8743    end argument
+  8744    find and call foo a 0
+  8748    drop text
+  8749    integer 1
+  8751    go if zero @8775
+  8753    start call
+  8754    variable %a
+  8756    variable to text
+  8757    end argument
+  8758    variable $g
+  8760    variable to text
+  8761    end argument
+  8762    variable %b
+  8764    variable to text
+  8765    end argument
+  8766    find and call foo a 0
+  8770    drop text
+  8771    integer 1
+  8773    go if not zero @8753
+        line 808:
+  8775    start call
+  8776    text "0"
+  8778    end argument
+  8779    variable %this
+  8781    variable to text
+  8782    end argument
+  8783    variable %this
+  8785    variable to text
+  8786    end argument
+  8787    find and call foo - 0
+  8791    text to number
+  8792    variable %a
+  8794    variable to integer
+  8795    variable %i
+  8797    variable to integer
+  8798    bit or
+  8799    integer to number
+  8800    equal
+  8801    go if not zero, or take @8834
+  8803    variable %i
+  8805    variable to text
+  8806    next text after nul
+  8807    variable $g
+  8809    variable to text
+  8810    compare text
+  8811    integer to number
+  8812    variable %a
+  8814    variable to integer
+  8815    variable %i
+  8817    variable to integer
+  8818    bit or
+  8819    integer to number
+  8820    equal
+  8821    go if not zero, or take @8834
+  8823    number 0
+  8825    variable %a
+  8827    variable to integer
+  8828    variable %i
+  8830    variable to integer
+  8831    bit or
+  8832    integer to number
+  8833    equal
+  8834    go if zero @8838
+  8836    go @9135
+        line 810:
+  8838    variable $n::m
+  8840    variable to number
+  8841    variable %a
+  8843    variable to integer
+  8844    variable %i
+  8846    variable to integer
+  8847    bit or
+  8848    integer to number
+  8849    equal
+  8850    go if not zero, or take @8867
+  8852    number 0.25
+  8854    variable %this
+  8856    variable to number
+  8857    multiply
+  8858    variable %a
+  8860    variable to integer
+  8861    variable %i
+  8863    variable to integer
+  8864    bit or
+  8865    integer to number
+  8866    equal
+  8867    go if zero @9135
+        line 810:
+  8869    variable %i
+  8871    variable to text
+  8872    next text after "\n"
+  8874    variable %b
+  8876    variable to text
+  8877    join text
+  8878    next text after nul
+  8879    variable %b
+  8881    variable to text
+  8882    compare text
+  8883    go if not zero, or take @8929
+  8885    variable %i
+  8887    variable to text
+  8888    next text after "\n"
+  8890    variable %b
+  8892    variable to text
+  8893    join text
+  8894    next text after nul
+  8895    text "x"
+  8897    next text
+  8898    variable %a
+  8900    variable to text
+  8901    object
+  8902    field f1
+  8904    previous text
+  8905    text to field
+  8906    compare text
+  8907    go if not zero, or take @8929
+  8909    variable %i
+  8911    variable to text
+  8912    next text after "\n"
+  8914    variable %b
+  8916    variable to text
+  8917    join text
+  8918    next text after nul
+  8919    variable %this
+  8921    variable to text
+  8922    next text after "\t"
+  8924    variable %this
+  8926    variable to text
+  8927    join text
+  8928    compare text
+  8929    go if zero @8952
+        line 810:
+  8931    integer 31
+  8933    go if zero @8939
+  8935    text "5"
+  8937    go @8941
+  8939    text "0"
+  8941    next text
+  8942    text "\x02\x01q"
+  8944    object
+  8945    field Bar
+  8947    previous text
+  8948    text to field
+  8949    drop text
+  8950    go @9098
+        line 811:
+  8952    variable %i
+  8954    variable to text
+  8955    next text after "\n"
+  8957    variable %b
+  8959    variable to text
+  8960    join text
+  8961    next text after nul
+  8962    variable $g
+  8964    variable to number
+  8965    variable %this
+  8967    variable to number
+  8968    not equal
+  8969    integer to text
+  8970    compare text
+  8971    go if not zero, or take @9016
+  8973    variable %i
+  8975    variable to text
+  8976    next text after "\n"
+  8978    variable %b
+  8980    variable to text
+  8981    join text
+  8982    next text after nul
+  8983    start call
+  8984    variable $g
+  8986    variable to text
+  8987    end argument
+  8988    text "2"
+  8990    end argument
+  8991    find and call echo - 0
+  8995    compare text
+  8996    go if not zero, or take @9016
+  8998    variable %i
+  9000    variable to text
+  9001    next text after "\n"
+  9003    variable %b
+  9005    variable to text
+  9006    join text
+  9007    next text after nul
+  9008    variable %b
+  9010    variable to number
+  9011    number 0
+  9013    multiply
+  9014    number to text
+  9015    compare text
+  9016    go if zero @9045
+        line 814:
+  9018    variable $n::m
+  9020    variable to number
+  9021    go if number zero @9028
+  9023    variable %b
+  9025    variable to text
+  9026    go @9030
+  9028    text "-1"
+  9030    make variable %i
+  9032    text to variable
+  9033    drop text
+        line 814:
+  9034    number 10
+  9036    negate
+  9037    make variable $n::m
+  9039    variable to number
+  9040    add
+  9041    number to variable
+  9042    drop number
+  9043    go @9098
+        line 816:
+  9045    variable %i
+  9047    variable to text
+  9048    next text after "\n"
+  9050    variable %b
+  9052    variable to text
+  9053    join text
+  9054    next text after nul
+  9055    variable %a
+  9057    variable to number
+  9058    variable %b
+  9060    variable to number
+  9061    less or equal
+  9062    integer to text
+  9063    compare text
+  9064    go if zero @9068
+  9066    go @9098
+        line 817:
+  9068    number 1
+  9070    name $n::m
+  9072    next text
+  9073    variable %this
+  9075    variable to number
+  9076    variable %a
+  9078    variable to number
+  9079    multiply
+  9080    number to text
+  9081    next text after _
+  9082    variable %a
+  9084    variable to number
+  9085    make variable $n::m
+  9087    variable to number
+  9088    subtract
+  9089    number to variable
+  9090    number to text
+  9091    join text
+  9092    join text
+  9093    make named variable
+  9094    variable to number
+  9095    subtract
+  9096    number to variable
+  9097    drop number
+        line 817:
+  9098    start call
+  9099    integer 2
+  9101    go if zero @9108
+  9103    variable %i
+  9105    variable to text
+  9106    go @9111
+  9108    variable %b
+  9110    variable to text
+  9111    end argument
+  9112    variable %a
+  9114    variable to text
+  9115    next text after "\t"
+  9117    name Name
+  9119    join text
+  9120    end argument
+  9121    variable $n::m
+  9123    variable to number
+  9124    variable $g
+  9126    variable to number
+  9127    multiply
+  9128    number to text
+  9129    end argument
+  9130    find and call foo - 0
+  9134    drop text
+  9135    return
+  9136  function foo a P 1 @9484 1 $n::m
+        line 819:
+  9144    number 1
+  9146    variable %i
+  9148    variable to text
+  9149    next text
+  9150    text "31"
+  9152    object
+  9153    field foo
+  9155    previous text
+  9156    field index
+  9157    field to number
+  9158    subtract
+  9159    number to field
+  9160    number to text
+  9161    next text
+  9162    integer 0
+  9164    start call
+  9165    variable %a
+  9167    variable to text
+  9168    end argument
+  9169    text "n"
+  9171    end argument
+  9172    create object - 0 @9180
+  9176    register object 1
+  9178    finish object 1
+  9180    integer to text
+  9181    object
+  9182    field e
+  9184    previous text
+  9185    text to field
+  9186    drop text
+        line 820:
+  9187    start call
+  9188    integer 0
+  9190    start call
+  9191    variable %a
+  9193    variable to text
+  9194    end argument
+  9195    name b
+  9197    end argument
+  9198    text "1"
+  9200    end argument
+  9201    create object - 0 @9209
+  9205    register object 1
+  9207    finish object 1
+  9209    integer to text
+  9210    end argument
+  9211    integer 0
+  9213    start call
+  9214    name ScriptObject
+  9216    end argument
+  9217    text ""
+  9219    end argument
+  9220    create object par 0 @9228
+  9224    register object 1
+  9226    finish object 1
+  9228    integer to text
+  9229    end argument
+  9230    call foo - 1
+  9234    text to number
+  9235    go if number zero @9245
+        line 822:
+  9237    start call
+  9238    find and call foo - 0
+  9242    drop text
+  9243    go @9443
+        line 824:
+  9245    text "0"
+  9247    next text
+  9248    text "1000"
+  9250    join text
+  9251    text to number
+  9252    variable %this
+  9254    variable to number
+  9255    equal
+  9256    go if zero @9289
+        line 825:
+  9258    variable %this
+  9260    variable to integer
+  9261    go if zero, or take @9266
+  9263    variable %b
+  9265    variable to integer
+  9266    make variable $n::m
+  9268    integer to variable
+  9269    drop integer
+        line 826:
+  9270    number 0.25
+  9272    variable %this
+  9274    variable to number
+  9275    equal
+  9276    integer to text
+  9277    next text
+  9278    variable %this
+  9280    variable to text
+  9281    object
+  9282    field f1
+  9284    previous text
+  9285    text to field
+  9286    drop text
+  9287    go @9301
+        line 826:
+  9289    variable $g
+  9291    variable to integer
+  9292    make variable $n::m
+  9294    integer to variable
+  9295    make variable $n::m
+  9297    variable to integer
+  9298    shift left
+  9299    integer to variable
+  9300    drop integer
+        line 827:
+  9301    variable $n::m
+  9303    variable to number
+  9304    go if number zero @9443
+        line 828:
+  9306    variable %this
+  9308    variable to number
+  9309    number 2.14748365e+09
+  9311    less or equal
+  9312    integer to text
+  9313    next text
+  9314    text "31"
+  9316    object
+  9317    field e
+  9319    previous text
+  9320    text to field
+  9321    drop text
+        line 828:
+  9322    return
+        line 829:
+  9323    variable %this
+  9325    variable to number
+  9326    variable $n::m
+  9328    variable to number
+  9329    less
+  9330    integer to text
+  9331    next text after nul
+  9332    variable %b
+  9334    variable to integer
+  9335    not
+  9336    integer to text
+  9337    compare text
+  9338    go if not zero, or take @9379
+  9340    variable %this
+  9342    variable to number
+  9343    variable $n::m
+  9345    variable to number
+  9346    less
+  9347    integer to text
+  9348    next text after nul
+  9349    variable %this
+  9351    variable to integer
+  9352    variable %i
+  9354    variable to integer
+  9355    bit xor
+  9356    integer to text
+  9357    compare text
+  9358    go if not zero, or take @9379
+  9360    variable %this
+  9362    variable to number
+  9363    variable $n::m
+  9365    variable to number
+  9366    less
+  9367    integer to text
+  9368    next text after nul
+  9369    variable %i
+  9371    variable to text
+  9372    next text after "\n"
+  9374    variable $g
+  9376    variable to text
+  9377    join text
+  9378    compare text
+  9379    go if zero @9398
+        line 832:
+  9381    variable %this
+  9383    variable to text
+  9384    make variable %a
+  9386    text to variable
+  9387    drop text
+        line 833:
+  9388    number 1
+  9390    make variable %i
+  9392    variable to number
+  9393    subtract
+  9394    number to variable
+  9395    drop number
+  9396    go @9443
+        line 834:
+  9398    variable %this
+  9400    variable to number
+  9401    variable $n::m
+  9403    variable to number
+  9404    less
+  9405    integer to text
+  9406    next text after nul
+  9407    variable $n::m
+  9409    variable to text
+  9410    compare text
+  9411    go if zero @9443
+        line 834:
+  9413    start call
+  9414    variable %this
+  9416    variable to text
+  9417    end argument
+  9418    find and call foo a 0
+  9422    make variable %a
+  9424    text to variable
+  9425    drop text
+        line 836:
+  9426    variable %i
+  9428    variable to number
+  9429    go if number zero @9436
+  9431    variable $n::m
+  9433    variable to text
+  9434    go @9439
+  9436    variable %b
+  9438    variable to text
+  9439    make variable %i
+  9441    text to variable
+  9442    drop text
+        line 837:
+  9443    variable %i
+  9445    variable to text
+  9446    next text
+  9447    variable $n::m
+  9449    variable to text
+  9450    object
+  9451    field Bar
+  9453    previous text
+  9454    field index
+  9455    field to number
+  9456    go if number zero @9469
+  9458    name %b
+  9460    next text
+  9461    variable $n::m
+  9463    variable to text
+  9464    join text
+  9465    named variable
+  9466    variable to text
+  9467    go @9482
+  9469    variable %i
+  9471    variable to integer
+  9472    variable %b
+  9474    variable to text
+  9475    object
+  9476    field foo
+  9478    field to integer
+  9479    shift left
+  9480    integer to field
+  9481    integer to text
+  9482    return
+  9483    return
+  9484  function e a P 0 @9495 3 $g %b %this
+  9494  return
+  9495  function foo - P 1 @9542 3 %b %b %this
+        line 840:
+  9505    number 1.5
+  9507    negate
+  9508    go if number zero @9514
+  9510    number 0.25
+  9512    go @9524
+  9514    variable %b
+  9516    variable to text
+  9517    next text after " "
+  9519    variable $g
+  9521    variable to text
+  9522    join text
+  9523    text to number
+  9524    go if number zero @9541
+        line 841:
+  9526    start call
+  9527    variable $n::m
+  9529    variable to number
+  9530    variable %i
+  9532    variable to number
+  9533    multiply
+  9534    number to text
+  9535    end argument
+  9536    find and call Bar - 0
+  9540    drop text
+  9541    return
+  9542  integer 0
+  9544  start call
+  9545  name a
+  9547  end argument
+  9548  text "n"
+  9550  end argument
+  9551  create object - 0 @9594
+  9555  number 0
+  9557  negate
+  9558  number to text
+  9559  next text
+  9560  text "true"
+  9562  next text
+  9563  text "2147483647"
+  9565  join text
+  9566  next text
+  9567  new object
+  9568  field e
+  9570  previous text
+  9571  field index
+  9572  previous text
+  9573  text to field
+  9574  drop text
+  9575  register object 1
+  9577  start call
+  9578  name ScriptObject
+  9580  end argument
+  9581  text ""
+  9583  end argument
+  9584  create object par 0 @9592
+  9588  register object 0
+  9590  finish object 0
+  9592  finish object 1
+  9594  drop integer
+  9595  function f1 a - 1 @9622 3 $g %i %this
+        line 845:
+  9605    number 1
+  9607    make variable $n::m
+  9609    variable to number
+  9610    add
+  9611    number to variable
+  9612    drop number
+        line 846:
+  9613    number 1
+  9615    make variable %i
+  9617    variable to number
+  9618    subtract
+  9619    number to variable
+  9620    drop number
+  9621    return
+  9622  function Bar - - 1 @9820 3 %b %b %a
+        line 848:
+  9632    variable %b
+  9634    variable to number
+  9635    go if number zero @9788
+        line 850:
+  9637    start call
+  9638    number 0
+  9640    not number
+  9641    integer to text
+  9642    end argument
+  9643    variable $g
+  9645    variable to number
+  9646    go if number zero @9653
+  9648    variable $n::m
+  9650    variable to text
+  9651    go @9656
+  9653    variable $g
+  9655    variable to text
+  9656    end argument
+  9657    find and call foo a 0
+  9661    drop text
+        line 851:
+  9662    start call
+  9663    variable $g
+  9665    variable to number
+  9666    go if number zero @9673
+  9668    variable $g
+  9670    variable to text
+  9671    go @9676
+  9673    variable $g
+  9675    variable to text
+  9676    end argument
+  9677    find and call Bar - 0
+  9681    drop text
+        line 852:
+  9682    variable %b
+  9684    variable to number
+  9685    go if number zero @9691
+  9687    number 1.5
+  9689    go @9706
+  9691    variable %a
+  9693    variable to number
+  9694    variable %i
+  9696    variable to text
+  9697    next text after " "
+  9699    variable %b
+  9701    variable to text
+  9702    join text
+  9703    text to number
+  9704    less
+  9705    integer to number
+  9706    go if number zero @9786
+        line 854:
+  9708    integer 0
+  9710    go if zero, or take @9715
+  9712    variable %b
+  9714    variable to integer
+  9715    name $g
+  9717    next text
+  9718    variable $n::m
+  9720    variable to integer
+  9721    go if zero, or take @9725
+  9723    integer 1
+  9725    integer to text
+  9726    next text after _
+  9727    variable %b
+  9729    variable to text
+  9730    next text
+  9731    variable $n::m
+  9733    variable to text
+  9734    next text
+  9735    variable $g
+  9737    variable to text
+  9738    object
+  9739    field Name
+  9741    previous text
+  9742    field index
+  9743    previous text
+  9744    text to field
+  9745    join text
+  9746    join text
+  9747    make named variable
+  9748    variable to integer
+  9749    shift right
+  9750    integer to variable
+  9751    drop integer
+        line 855:
+  9752    number 1
+  9754    make variable $n::m
+  9756    variable to number
+  9757    add
+  9758    number to variable
+  9759    drop number
+  9760    variable %b
+  9762    variable to number
+  9763    go if number zero @9769
+  9765    number 1.5
+  9767    go @9784
+  9769    variable %a
+  9771    variable to number
+  9772    variable %i
+  9774    variable to text
+  9775    next text after " "
+  9777    variable %b
+  9779    variable to text
+  9780    join text
+  9781    text to number
+  9782    less
+  9783    integer to number
+  9784    go if number not zero @9708
+  9786    go @9819
+        line 859:
+  9788    number 1
+  9790    name %a
+  9792    next text
+  9793    integer 10
+  9795    variable $g
+  9797    variable to integer
+  9798    shift left
+  9799    integer to text
+  9800    next text after _
+  9801    number 1.5
+  9803    go if number zero @9810
+  9805    variable %this
+  9807    variable to text
+  9808    go @9812
+  9810    text "-1"
+  9812    join text
+  9813    join text
+  9814    make named variable
+  9815    variable to number
+  9816    subtract
+  9817    number to variable
+  9818    drop number
+  9819    return
+  9820  function Name - - 1 @10107 3 %i %a %b
+        line 862:
+  9830    start call
+  9831    integer 0
+  9833    start call
+  9834    text "x"
+  9836    next text
+  9837    text "1"
+  9839    join text
+  9840    end argument
+  9841    name b
+  9843    end argument
+  9844    text "1"
+  9846    end argument
+  9847    create object - 0 @9855
+  9851    register object 1
+  9853    finish object 1
+  9855    integer to text
+  9856    end argument
+  9857    variable $g
+  9859    variable to text
+  9860    end argument
+  9861    call e - 1
+  9865    drop text
+        line 864:
+  9866    integer 0
+  9868    go if zero, or take @9873
+  9870    variable %i
+  9872    variable to integer
+  9873    integer to number
+  9874    start call
+  9875    variable %i
+  9877    variable to text
+  9878    end argument
+  9879    call Bar - 1
+  9883    text to number
+  9884    equal
+  9885    go if not zero, or take @9916
+  9887    text "1000"
+  9889    next text
+  9890    variable %i
+  9892    variable to text
+  9893    next text
+  9894    variable %a
+  9896    variable to text
+  9897    object
+  9898    field Name
+  9900    previous text
+  9901    field index
+  9902    previous text
+  9903    text to field
+  9904    text to number
+  9905    start call
+  9906    variable %i
+  9908    variable to text
+  9909    end argument
+  9910    call Bar - 1
+  9914    text to number
+  9915    equal
+  9916    go if zero @9974
+        line 864:
+  9918    variable %i
+  9920    variable to number
+  9921    variable $n::m
+  9923    variable to number
+  9924    greater or equal
+  9925    integer to number
+  9926    variable $n::m
+  9928    variable to text
+  9929    next text after nul
+  9930    text "1000"
+  9932    compare text
+  9933    not
+  9934    integer to number
+  9935    equal
+  9936    go if zero @9968
+        line 866:
+  9938    variable %this
+  9940    variable to integer
+  9941    integer 4294967295
+  9943    bit or
+  9944    make variable %a
+  9946    integer to variable
+  9947    drop integer
+  9948    variable %i
+  9950    variable to number
+  9951    variable $n::m
+  9953    variable to number
+  9954    greater or equal
+  9955    integer to number
+  9956    variable $n::m
+  9958    variable to text
+  9959    next text after nul
+  9960    text "1000"
+  9962    compare text
+  9963    not
+  9964    integer to number
+  9965    equal
+  9966    go if not zero @9938
+        line 866:
+  9968    start call
+  9969    find and call foo - 0
+  9973    drop text
+        line 867:
+  9974    text "true"
+  9976    next text
+  9977    text "1"
+  9979    object
+  9980    field Bar
+  9982    previous text
+  9983    text to field
+  9984    text to number
+  9985    go if number zero @10106
+        line 867:
+  9987    variable $n::m
+  9989    variable to integer
+  9990    bit not
+  9991    integer to number
+  9992    number 2
+  9994    variable $g
+  9996    variable to number
+  9997    multiply
+  9998    equal
+  9999    go if zero @10019
+        line 869:
+ 10001    variable $g
+ 10003    variable to integer
+ 10004    make variable %i
+ 10006    integer to variable
+ 10007    variable %i
+ 10009    variable to text
+ 10010    object
+ 10011    field Name
+ 10013    field to integer
+ 10014    shift left
+ 10015    integer to field
+ 10016    drop integer
+ 10017    go @10100
+        line 869:
+ 10019    variable %this
+ 10021    variable to integer
+ 10022    variable %this
+ 10024    variable to integer
+ 10025    bit xor
+ 10026    integer to number
+ 10027    number 2
+ 10029    variable $g
+ 10031    variable to number
+ 10032    multiply
+ 10033    equal
+ 10034    go if zero @10054
+        line 871:
+ 10036    number 0
+ 10038    number 0
+ 10040    add
+ 10041    number to text
+ 10042    next text
+ 10043    variable %b
+ 10045    variable to text
+ 10046    object
+ 10047    field f1
+ 10049    previous text
+ 10050    text to field
+ 10051    drop text
+ 10052    go @10100
+        line 873:
+ 10054    variable %i
+ 10056    variable to number
+ 10057    number 2
+ 10059    variable $g
+ 10061    variable to number
+ 10062    multiply
+ 10063    equal
+ 10064    go if zero @10068
+ 10066    go @10100
+        line 873:
+ 10068    number 1
+ 10070    integer 0
+ 10072    start call
+ 10073    text "x"
+ 10075    next text
+ 10076    text "1"
+ 10078    join text
+ 10079    end argument
+ 10080    variable %a
+ 10082    variable to text
+ 10083    end argument
+ 10084    create object - 0 @10092
+ 10088    register object 1
+ 10090    finish object 1
+ 10092    integer to text
+ 10093    object
+ 10094    field f1
+ 10096    field to number
+ 10097    subtract
+ 10098    number to field
+ 10099    drop number
+        line 874:
+ 10100    start call
+ 10101    find and call foo - 0
+ 10105    drop text
+ 10106    return
+ 10107  function Name - - 0 @10118 3 %a %a %a
+ 10117  return
+ 10118  return

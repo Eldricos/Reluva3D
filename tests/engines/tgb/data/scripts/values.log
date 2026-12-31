@@ -1,0 +1,706 @@
+ghost_hunter/t/values.cs (35): string always evaluates to 0.
+ghost_hunter/t/values.cs (51): string always evaluates to 0.
+ghost_hunter/t/values.cs (53): string always evaluates to 0.
+ghost_hunter/t/values.cs (53): string always evaluates to 0.
+ghost_hunter/t/values.cs (57): string always evaluates to 0.
+ghost_hunter/t/values.cs (61): string always evaluates to 0.
+ghost_hunter/t/values.cs (61): string always evaluates to 0.
+ghost_hunter/t/values.cs (65): string always evaluates to 0.
+ghost_hunter/t/values.cs (67): string always evaluates to 0.
+ghost_hunter/t/values.cs (69): string always evaluates to 0.
+ghost_hunter/t/values.cs (69): string always evaluates to 0.
+ghost_hunter/t/values.cs (71): string always evaluates to 0.
+ghost_hunter/t/values.cs (71): string always evaluates to 0.
+ghost_hunter/t/values.cs (75): string always evaluates to 0.
+ghost_hunter/t/values.cs (77): string always evaluates to 0.
+ghost_hunter/t/values.cs (79): string always evaluates to 0.
+ghost_hunter/t/values.cs (93): string always evaluates to 0.
+ghost_hunter/t/values.cs (99): string always evaluates to 0.
+ghost_hunter/t/values.cs (103): string always evaluates to 0.
+ghost_hunter/t/values.cs (107): string always evaluates to 0.
+ghost_hunter/t/values.cs (107): string always evaluates to 0.
+ghost_hunter/t/values.cs (109): string always evaluates to 0.
+ghost_hunter/t/values.cs (109): string always evaluates to 0.
+ghost_hunter/t/values.cs (111): string always evaluates to 0.
+ghost_hunter/t/values.cs (111): string always evaluates to 0.
+ghost_hunter/t/values.cs (113): string always evaluates to 0.
+ghost_hunter/t/values.cs (113): string always evaluates to 0.
+ghost_hunter/t/values.cs (115): string always evaluates to 0.
+ghost_hunter/t/values.cs (117): string always evaluates to 0.
+ghost_hunter/t/values.cs (131): string always evaluates to 0.
+ghost_hunter/t/values.cs (131): string always evaluates to 0.
+ghost_hunter/t/values.cs (133): string always evaluates to 0.
+ghost_hunter/t/values.cs (141): string always evaluates to 0.
+ghost_hunter/t/values.cs (141): string always evaluates to 0.
+ghost_hunter/t/values.cs (143): string always evaluates to 0.
+ghost_hunter/t/values.cs (145): string always evaluates to 0.
+ghost_hunter/t/values.cs (147): string always evaluates to 0.
+ghost_hunter/t/values.cs (155): string always evaluates to 0.
+ghost_hunter/t/values.cs (157): string always evaluates to 0.
+ghost_hunter/t/values.cs (157): string always evaluates to 0.
+ghost_hunter/t/values.cs (159): string always evaluates to 0.
+ghost_hunter/t/values.cs (159): string always evaluates to 0.
+ghost_hunter/t/values.cs (167): string always evaluates to 0.
+ghost_hunter/t/values.cs (169): string always evaluates to 0.
+ghost_hunter/t/values.cs (173): string always evaluates to 0.
+ghost_hunter/t/values.cs (175): string always evaluates to 0.
+ghost_hunter/t/values.cs (177): string always evaluates to 0.
+ghost_hunter/t/values.cs (177): string always evaluates to 0.
+ghost_hunter/t/values.cs (187): string always evaluates to 0.
+ghost_hunter/t/values.cs (191): string always evaluates to 0.
+ghost_hunter/t/values.cs (197): string always evaluates to 0.
+ghost_hunter/t/values.cs (199): string always evaluates to 0.
+ghost_hunter/t/values.cs (201): string always evaluates to 0.
+ghost_hunter/t/values.cs (203): string always evaluates to 0.
+ghost_hunter/t/values.cs (205): string always evaluates to 0.
+ghost_hunter/t/values.cs (209): string always evaluates to 0.
+ghost_hunter/t/values.cs (209): string always evaluates to 0.
+ghost_hunter/t/values.cs (211): string always evaluates to 0.
+ghost_hunter/t/values.cs (211): string always evaluates to 0.
+ghost_hunter/t/values.cs (213): string always evaluates to 0.
+ghost_hunter/t/values.cs (215): string always evaluates to 0.
+ghost_hunter/t/values.cs (217): string always evaluates to 0.
+ghost_hunter/t/values.cs (225): string always evaluates to 0.
+ghost_hunter/t/values.cs (225): string always evaluates to 0.
+ghost_hunter/t/values.cs (231): string always evaluates to 0.
+ghost_hunter/t/values.cs (237): string always evaluates to 0.
+ghost_hunter/t/values.cs (239): string always evaluates to 0.
+ghost_hunter/t/values.cs (241): string always evaluates to 0.
+ghost_hunter/t/values.cs (243): string always evaluates to 0.
+ghost_hunter/t/values.cs (257): string always evaluates to 0.
+ghost_hunter/t/values.cs (257): string always evaluates to 0.
+ghost_hunter/t/values.cs (257): string always evaluates to 0.
+ghost_hunter/t/values.cs (261): string always evaluates to 0.
+ghost_hunter/t/values.cs (261): string always evaluates to 0.
+ghost_hunter/t/values.cs (265): string always evaluates to 0.
+ghost_hunter/t/values.cs (265): string always evaluates to 0.
+ghost_hunter/t/values.cs (273): string always evaluates to 0.
+ghost_hunter/t/values.cs (277): string always evaluates to 0.
+ghost_hunter/t/values.cs (285): string always evaluates to 0.
+ghost_hunter/t/values.cs (285): string always evaluates to 0.
+ghost_hunter/t/values.cs (287): string always evaluates to 0.
+ghost_hunter/t/values.cs (289): string always evaluates to 0.
+ghost_hunter/t/values.cs (305): string always evaluates to 0.
+ghost_hunter/t/values.cs (305): string always evaluates to 0.
+ghost_hunter/t/values.cs (307): string always evaluates to 0.
+== 0
+1 1e+006 0 1 0
+== 1
+0100000 0 0
+== 2
+16777217 1 2147483647 0 3 0 16777216
+== 3
+3 4.7 1.5 0 1414213 3.5 841470 1732050
+== 4
+-1 -1
+1
+-1 -1
+== 5
+-1-1 1
+1
+1-1
+== 6
+01 1 0.3 0 3 -3
+== 7
+2 2 3 -1 8 4 1
+== 8
+110001
+00
+== 9
+45 5
+1e+010 1e+010 1410065408 3
+== 10
+12345678 1.23457e+007 12345678 -2147483648 -2
+1 0
+== 11
+123 0.13 0.38 -3 1.00 1000000.00
+== 12
+12345.3 100001
+12345.3
+9.53674e-007 0.000333333 33.3333 1e-007 123457 0.1 100000 1e+006 0.999999
+== 13
+[2]
+[1]
+-6|0|1e2|1|gg|0
+== 14
+[0]
+0x10|.5|0|1|gg|0
+== 15
+[0]
+[10100]
+-7|1e2|ABC|1|gg|
+== 16
+[3]
+[-1]
+[-1410065396]
+3e+010|3|3|1|gg|3
+== 17
+[0]
+[0]
+x|1e+010|1|1|gg|1
+== 18
+[1]
+0x10||5|1|gg|5
+== 19
+[1 ABC]
+[1]
+0.100|a b|1.|1|gg|0
+== 20
+[0]
+[0]
+[0]
+0|0x10|2.5|1|gg|2
+== 21
+[-1.#INF]
+.5|1.5|255|1|gg|0
+== 22
+[15432]
+-0|-1|3|1.#INF|gg|1
+== 23
+[-171.887]
+[]
+[31]
+abc|2|31|1|gg|0
+== 24
+[0]
+[-1]
+ABC|| 12|1|gg|0
+== 25
+[1]
+[0]
+[0]
+0x10|100|0|1|gg|1
+== 26
+[0]
+1|7|2147483647|1|gg|1
+== 27
+[1]
+[0]
+[1]
+1e-006|ABC||1|gg|1
+== 28
+[1]
+[1]
+[1]
+ABC||10|1|gg|1k
+== 29
+[]
+[-0]
+[1]
+x|ABC|-3000000000|1|gg|1k
+== 30
+[-1]
+[1]
+ABC||16777217|1|gg|1k
+== 31
+[1.]
+16777217|16777217|1e-006|1|gg|1
+== 32
+[1]
+-1.#INF|1e-006|-1.#INF|1|gg|1e-006
+== 33
+[-1]
+[0]
+-1.#IND|name|1.5|1|gg|0
+== 34
+[-1]
+[1]
+1e2|3|abc|1|gg|0
+== 35
+[1]
+[1]
+100|1e2|1|1|gg|1
+== 36
+[1]
+[1]
+1.|-7|0|1|gg|1
+== 37
+[0.506366]
+[1e+010]
+100|100|1e+010|1|gg|0
+== 38
+[7]
+[1]
+[1e2 -0.214286]
+0|3| 12|1|gg|12
+== 39
+[0]
+[0]
+-0|-1.#INF|100|1|gg|1
+== 40
+[-1.#IND]
+ABC|-1|64||gg|4.29497e+009
+== 41
+[0]
+[0.25]
+100|100|-0|1|gg|100
+== 42
+[64]
+[0]
+[0]
+0| 12|-3000000000|1|gg|-1073741824
+== 43
+[0]
+1|1|0|1|gg|0
+== 44
+[0]
+[33]
+10|1e2|1|1|0|100
+== 45
+[gg 2.5]
+[0]
+[5]
+33|0|gg 2.5|0|gg|0
+== 46
+[1]
+[4.29497e+009]
+[0]
+1.5|-1|2.5|1|gg|1
+== 47
+[1]
+[0]
+[1.#INF]
+|1|1.#INF||gg|1
+== 48
+[-1]
+[1]
+[1]
+1.#INF|-3||1|gg|0
+== 49
+[0]
+[99]
+99|-1|0|1|gg|0
+== 50
+[2]
+7|3000000000|2|1|gg|1
+== 51
+[255]
+ABC|31|-1|1|gg|1
+== 52
+[1]
+3|2.14748e+009|1|1|gg|1
+== 53
+[0]
+[1]
+[-1]
+1e-006|64|31|1|gg|0
+== 54
+[1]
+10|10|6|1|gg|1
+== 55
+[0]
+[0]
+[1]
+-0|1|4.29497e+009|1|gg|1
+== 56
+[0]
+[1]
+[1]
+ABC|x|-3.75|1|gg|0
+== 57
+[-2]
+1.5|1.|-7|1|gg|1
+== 58
+[3]
+[0]
+[31]
+10|1|3|1|gg|3
+== 59
+[7]
+[1]
+1|x|a b|1|gg|0
+== 60
+[1]
+[0]
+[-1481482]
+1481481|123457|1.48148e+006|1|gg|1481481
+== 61
+[10]
+[1]
+0|0|10|1|gg|1
+== 62
+[-1.#IND]
+[-2.14748e+009]
+[-1]
+1|-2.14748e+009|33|1|gg|16
+== 63
+[0]
+[-1.#INF]
+ 12|1| gg|1|gg|1
+== 64
+[1]
+[0]
+3000000000|0|gg|1|gg|0
+== 65
+[0]
+.|4|abc|1|gg|0
+== 66
+[gg]
+[1e2]
+16777217|-1|3000000000|1|gg|1073741823
+== 67
+[2.5]
+[-4]
+1e2|0|0|1|gg|0
+== 68
+[0]
+[3 4]
+0|3 4|2147483647|1|gg|0
+== 69
+[-1]
+[-11]
+-0|2147483647|1.|1|gg|1k
+== 70
+[-1]
+[0.000]
+[0]
+1.5|256|3000000000|1|gg|1
+== 71
+[0]
+[0]
+[0]
+0|0|.|0 16777217|gg|0
+== 72
+[-0]
+[1 10]
+2147483647|1|10|1|gg|1
+== 73
+[0]
+[0]
+15|255|name|1|gg|0
+== 74
+[1e21]
+0.25|1e2|1e-006|1|gg|1k
+== 75
+[-1294967294]
+[3e+009]
+3000000000|100|0|1|gg|100
+== 76
+[-100]
+[1]
+[0]
+0|1.67772e+007|0|1|gg|0
+== 77
+[0]
+[-1]
+[0]
+1000|0| 12|1|gg|12
+== 78
+[1]
+[0]
+[-2]
+123457|-1||1|gg|
+== 79
+[0]
+1.5|1e-006|a b|1|gg|0
+== 80
+[0gg]
+[]
+[0]
+-1.#INF|-1.#INF|-0|1|gg|0
+== 81
+[-59028898]
+-0|123457|-1|1|gg|-1
+== 82
+[0.25]
+[0]
+[-2.75]
+-2.75|-2.75|3|1|gg|3
+== 83
+[0]
+[0]
+[1]
+-1|2147483647|2147483647|1|gg|0
+== 84
+[1]
+[-1294967298]
+[0]
+2|3 4|1.5|1|gg|3
+== 85
+[]
+[1]
+[0]
+3 4| 12|3||gg|0
+== 86
+[1]
+[]
+[1]
+123457|0|64|1|gg|1
+== 87
+[0]
+[3]
+0|-1.#INF|a b|1|gg|1
+== 88
+[0.25]
+0.25|a b|1|1|gg|1
+== 89
+[0]
+[-0]
+1|1|10|1|gg|5
+== 90
+[-1.#IND]
+[0]
+1|-1.#IND|65536|1|gg|32768
+== 91
+[1]
+[1-1]
+[0]
+100|1|.|1|gg|0
+== 92
+[0]
+-2.75|0|1.|1|gg|0
+== 93
+[gg]
+[0]
+[0]
+7|ABC|123457|1|gg|61728
+== 94
+[]
+[1]
+[-1]
+-1.#INF|1|1410065408|1|gg|
+== 95
+[2.5]
+[0]
+[]
+0|1.5|16777217|1|gg|8388608
+== 96
+[1]
+[1]
+[0]
+65536|1000|1000|1|gg|500
+== 97
+[100]
+[.]
+.|7|1000|1|gg|0
+== 98
+[1 16777217k]
+[-7]
+[]
+-3000000000|-7|1|-3000000000|gg|0
+== 99
+[0]
+[1]
+[0]
+1|7|1410065408|1|gg|0
+== 100
+[-0]
+[1]
+-1.#INF|-7|3 4|1|gg|3
+== 101
+[1]
+-0|gg|0|1|gg|0
+== 102
+[gg]
+0|0| 12|1|gg|0
+== 103
+[0]
+[-2.5]
+-2.75|name|7|0|gg|0
+== 104
+[1]
+[0]
+[1]
+1.215e-005|gg|1|1|gg|0
+== 105
+[0]
+[1]
+[1]
+abc|abc|-1.#IND|1|gg|0
+== 106
+[0]
+[1]
+[0]
+1.|x|2|1|gg|
+== 107
+[-0]
+7|name|3|1|gg|3
+== 108
+[5.93718e-008]
+[0]
+7|1.#INF|2.14748e+009|1|gg|1k
+== 109
+[0]
+[-12345731]
+ABC|1.5|3|1|gg|0
+== 110
+[2.14748e+009]
+[1]
+2147483647|16777217|1.67772e+007|1|gg|8388608
+== 111
+[1]
+[-7]
+[-1]
+-1|abc|abc|1|gg|0
+== 112
+[0]
+[1]
+name|1e+010|33|1|gg|0
+== 113
+[2]
+[0]
+[-0]
+64| 12|-7|1|gg|64
+== 114
+[1]
+-1|x|5|1|gg|-1
+== 115
+[gg]
+10|0|ABC|1|gg|0
+== 116
+[0]
+[65]
+.|1e+010|64|1|gg|32
+== 117
+[0]
+[a b]
+[-1]
+0|-1|0|1|gg|0
+== 118
+[1]
+[0]
+[gg]
+1000|1.#INF|7|1|gg|0
+== 119
+[0]
+-3000000000|1.|0|1|gg|1
+== 120
+[]
+-1|1e-006|0|1|gg|
+== 121
+[0]
+[0]
+[-0]
+7|0|0|1|gg|1k
+== 122
+[]
+[1]
+[0]
+3|-2.75|-7|0x10|gg|1k
+== 123
+[12]
+[]
+a b|-1.#IND|-0|1|gg|1
+== 124
+[]
+[1]
+-7|20||1|gg|1
+== 125
+[]
+[2.5]
+1.5|1e-006|1.#INF|1|gg|0
+== 126
+[-1.#IND]
+[1]
+[1]
+.5|0|0|1|gg|0
+== 127
+[1]
+0|0|10|1|gg|1
+== 128
+[1]
+[31]
+31|.|2147483647|1|gg|2147483647
+== 129
+[-0.5]
+[12]
+[2.5]
+1|2147483647|1|1|gg|2.14748e+009
+== 130
+[0]
+[0.25]
+[0]
+1e+010|0.25|9.99988e+009|1|gg|704970752
+== 131
+[13]
+[]
+30|1e2|255|1|gg|1k
+== 132
+[0]
+[2.5-0]
+2|0|3|1|gg|1
+== 133
+[0]
+[0]
+0|-864198|2147483647|1|gg|1
+== 134
+[-0]
+[1]
+[1]
+1.|-1|x 10|2|gg|
+== 135
+[]
+[0]
+[2147483647]
+0|2|2147483647|1|gg|0
+== 136
+[1]
+0|name|2|1|gg|0
+== 137
+[1.0]
+[0]
+[0]
+1.|1|0.25|0|gg|0
+== 138
+[33]
+[1]
+|0|0|1|gg|0
+== 139
+[1.#INF]
+[1]
+[3.1e+011]
+31|100|2147483647|1|gg|1073741823
+== 140
+[2.5-7]
+[-2.14748e+009]
+0.1|2.5-7|100|1|gg|2.5
+== 141
+[-1294967231]
+[0]
+65536|ABC|3000000000|1|gg|65536
+== 142
+[1]
+[0]
+[0]
+0|1|16777217|1|gg|
+== 143
+[-1.#IND]
+[0]
+-1|abc-0|a b|1|gg|0
+== 144
+[]
+[65536]
+gg|-1| 12|1|gg|12
+== 145
+[1]
+33|7|1|1|gg|0
+== 146
+[1]
+[]
+[0]
+0|-1|-1.#IND|0|gg|0
+== 147
+[3]
+0x10|-1.#IND|-1|1|gg|-1
+== 148
+[]
+[1410065408]
+[2-7 64]
+1e+010|-7|7|1|gg|3
+== 149
+[-3]
+[0]
+[2.5]
+3000000000|.|0|2.5|gg|0
+== 150
+[11]
+[0]
+0|31|11|1|gg|1
+== 151
+[1]
+[ABC 1e+010]
+0|1e+010|ABC 1e+010|1|gg|0
+== 152
+[64]
+[3000000000]
+-1|a b|31|1|gg|1

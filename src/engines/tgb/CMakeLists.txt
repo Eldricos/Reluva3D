@@ -13,7 +13,21 @@ reluva_add_engine(tgb
         formats/picture.cpp
         formats/room.cpp
         formats/script.cpp
-        majestymanor/files.cpp)
+        majestymanor/files.cpp
+        script/compiler.cpp
+        script/escapes.cpp
+        script/files.cpp
+        script/functions_files.cpp
+        script/functions_numbers.cpp
+        script/functions_objects.cpp
+        script/functions_program.cpp
+        script/functions_text.cpp
+        script/machine.cpp
+        script/names.cpp
+        script/objects.cpp
+        script/parser.cpp
+        script/tokens.cpp
+        script/values.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(tgb
@@ -37,13 +51,15 @@ reluva_add_engine_tools(tgb
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/tgb)
 reluva_add_engine_tests(tgb
     SOURCES
+        ${tests}/unit/compiler.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/machine.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.import unit.scripts engine)
+        unit.compiler unit.detection unit.formats unit.import unit.machine unit.scripts engine)
 
 # Its engine test with the game's own files (tests/engines/tgb/gamedata.cmake):
 # RELUVA_MAJESTYMANOR=<the game's folder> ctest -L gamedata. See

@@ -193,30 +193,30 @@ Error CompiledScript::readParts(const std::vector<uint8_t> &file) {
     const uint32_t version = in.readUint32LE();
     if (in.err() || version != kVersion)
         return Error::fail("Not a compiled script of version " + std::to_string(kVersion));
-    if (Error err = readTexts(in, _texts))
+    if (Error err = readTexts(in, _parts.texts))
         return err;
-    if (Error err = readTexts(in, _functionTexts))
+    if (Error err = readTexts(in, _parts.functionTexts))
         return err;
-    if (Error err = readNumbers(in, _numbers))
+    if (Error err = readNumbers(in, _parts.numbers))
         return err;
-    if (Error err = readNumbers(in, _functionNumbers))
+    if (Error err = readNumbers(in, _parts.functionNumbers))
         return err;
 
     const uint32_t codes = in.readUint32LE();
     const uint32_t marks = in.readUint32LE();
     if (in.err() || codes > left(in))
         return Error::fail("The script's code is cut short");
-    _code.reserve(codes);
+    _parts.code.reserve(codes);
     for (uint32_t n = 0; n < codes; n++) {
         constexpr uint8_t kLongCode = 0xff;
         const uint8_t code = in.readByte();
-        _code.push_back(code == kLongCode ? in.readUint32LE() : code);
+        _parts.code.push_back(code == kLongCode ? in.readUint32LE() : code);
     }
     if (in.err() || marks > left(in) / 8)
         return Error::fail("The script's line marks are cut short");
     for (uint32_t n = 0; n < marks; n++) {
-        const uint32_t place = in.readUint32LE();
-        _lineMarks.push_back({place, in.readUint32LE()});
+        const uint32_t line = in.readUint32LE();
+        _parts.lineMarks.push_back({line, in.readUint32LE()});
     }
 
     const uint32_t names = in.readUint32LE();
@@ -227,9 +227,9 @@ Error CompiledScript::readParts(const std::vector<uint8_t> &file) {
             return Error::fail("The script's names are damaged");
         for (uint32_t k = 0; k < places; k++) {
             const uint32_t place = in.readUint32LE();
-            if (place >= _code.size())
+            if (place >= _parts.code.size())
                 return Error::fail("A name of the script goes past its code");
-            _names[place] = offset;
+            _parts.names[place] = offset;
         }
     }
     if (in.err())
@@ -240,34 +240,34 @@ Error CompiledScript::readParts(const std::vector<uint8_t> &file) {
 }
 
 std::string CompiledScript::text(uint32_t offset, bool inFunction) const {
-    const std::string &table = inFunction ? _functionTexts : _texts;
+    const std::string &table = inFunction ? _parts.functionTexts : _parts.texts;
     return offset < table.size() ? std::string(table.c_str() + offset) : std::string();
 }
 
 std::string CompiledScript::nameAt(uint32_t place) const {
-    const auto found = _names.find(place);
-    return found == _names.end() ? std::string() : text(found->second, false);
+    const auto found = _parts.names.find(place);
+    return found == _parts.names.end() ? std::string() : text(found->second, false);
 }
 
 bool CompiledScript::isNameMissing(uint32_t place) const {
-    const auto found = _names.find(place);
-    return found != _names.end() && found->second >= _texts.size();
+    const auto found = _parts.names.find(place);
+    return found != _parts.names.end() && found->second >= _parts.texts.size();
 }
 
 Error CompiledScript::takeApart(std::vector<Instruction> &out) const {
     out.clear();
     std::set<uint32_t> starts;
     std::vector<uint32_t> targets;
-    const auto size = uint32_t(_code.size());
+    const auto size = uint32_t(_parts.code.size());
     uint32_t functionEnd = 0;
     constexpr size_t kArguments = 5; // how many there are, in a function's declaration; their names follow
     for (uint32_t at = 0; at < size;) {
         const std::string where = " at " + std::to_string(at);
-        if (_code[at] >= kOpCount)
-            return Error::fail("No operation has the code " + std::to_string(_code[at]) + where);
+        if (_parts.code[at] >= kOpCount)
+            return Error::fail("No operation has the code " + std::to_string(_parts.code[at]) + where);
         Instruction instruction;
         instruction.place = at;
-        instruction.op = Op(_code[at]);
+        instruction.op = Op(_parts.code[at]);
         instruction.inFunction = at < functionEnd;
         starts.insert(at++);
 
@@ -275,7 +275,7 @@ Error CompiledScript::takeApart(std::vector<Instruction> &out) const {
         for (size_t n = 0; n < kinds.size(); n++, at++) {
             if (at >= size)
                 return Error::fail("The code ends within the operation" + where);
-            Operand operand{kindOf(kinds[n]), _code[at], {}};
+            Operand operand{kindOf(kinds[n]), _parts.code[at], {}};
             switch (operand.kind) {
             case Operand::Kind::kName:
                 operand.text = nameAt(at);
@@ -355,6 +355,22 @@ std::vector<std::string> listScript(const std::vector<Instruction> &code) {
             }
         }
         lines.push_back(std::move(line));
+    }
+    return lines;
+}
+
+std::vector<std::string> listScript(const std::vector<Instruction> &code,
+                                    const std::vector<ScriptParts::LineMark> &lineMarks) {
+    std::multimap<uint32_t, uint32_t> marked; // by their places in the code
+    for (const ScriptParts::LineMark &mark : lineMarks)
+        marked.emplace(mark.place, mark.line);
+    const std::vector<std::string> listing = listScript(code);
+    std::vector<std::string> lines;
+    for (size_t n = 0; n < listing.size(); n++) {
+        const auto [first, last] = marked.equal_range(code[n].place);
+        for (auto mark = first; mark != last; ++mark)
+            lines.push_back("        line " + std::to_string(mark->second) + ":");
+        lines.push_back(listing[n]);
     }
     return lines;
 }

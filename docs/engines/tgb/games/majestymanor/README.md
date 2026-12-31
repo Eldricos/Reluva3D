@@ -18,7 +18,7 @@ release.
 ## Where it stands
 
 The launcher recognises it, imports it from its CD and checks its files,
-but can't play it yet. What's known of its files and how it works is in
+but can't play it yet. Its scripts run, without anything to see. What's known of its files and how it works is in
 the pages here, and what comes next in [PLAN.md](PLAN.md).
 
 ## Using it

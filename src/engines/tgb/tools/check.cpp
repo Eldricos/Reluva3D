@@ -14,6 +14,7 @@
 #include "engines/tgb/formats/picture.h"
 #include "engines/tgb/formats/room.h"
 #include "engines/tgb/formats/script.h"
+#include "engines/tgb/script/compiler.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -59,6 +60,18 @@ Error checkScript(const std::vector<uint8_t> &file, const Key & /*key*/, Content
         return err;
     out = {std::to_string(script.code().size()) + " codes, " + std::to_string(code.size()) + " operations",
            checksum(listScript(code))};
+    return Error::success();
+}
+
+Error checkScriptText(const std::vector<uint8_t> &file, const Key & /*key*/, Contents &out) {
+    const CompiledText compiled = compileScript({reinterpret_cast<const char *>(file.data()), file.size()});
+    if (compiled.errorLine)
+        return Error::fail("Not TorqueScript at line " + std::to_string(compiled.errorLine));
+    std::vector<Instruction> code;
+    if (Error err = compiled.script.takeApart(code))
+        return err;
+    out = {std::to_string(file.size()) + " bytes, " + std::to_string(code.size()) + " operations",
+           checksum(listScript(code, compiled.script.lineMarks()))};
     return Error::success();
 }
 
@@ -126,7 +139,8 @@ const std::vector<Kind> &kinds() {
     static const std::vector<Kind> kKinds = {
         {"scripts", {".dso"}, checkScript},       {"pictures", {".xpng", ".png"}, checkPicture},
         {"fonts", {".uft"}, checkFont},           {"effects", {".eff"}, checkEffect},
-        {"sounds", {".ogg", ".wav"}, checkSound}, {"texts", {".cs", ".hfl", ".sav"}, checkText},
+        {"sounds", {".ogg", ".wav"}, checkSound}, {"script texts", {".cs"}, checkScriptText},
+        {"texts", {".hfl", ".sav"}, checkText},
     };
     return kKinds;
 }

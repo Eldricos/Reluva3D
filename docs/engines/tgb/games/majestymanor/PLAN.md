@@ -50,13 +50,14 @@ Each phase ends with something that runs, is tested and is committed.
    and to list what the scripts use of the program; and
    [viewer pages](../../README.md#the-data-viewer) for rooms, pictures,
    fonts, sounds and scripts. Every file of the game reads.
-5. **The script machine** (next): values, variables, objects, namespaces and
+5. **The script machine** (done): values, variables, objects, namespaces and
    packages, `schedule`, and the string functions; and a compiler for
    scripts that are text, which `main.cs`, the settings, the buttons'
    commands and our own test scripts all need
-   ([scripts.md](systems/scripts.md#scripts-that-are-text)). Gate: the
-   same test scripts log the same lines in Reluva and the original.
-6. **The interface:** the canvas and its dialogs, bitmaps, buttons, text
+   ([scripts.md](systems/scripts.md)). The same test scripts log the same
+   lines in Reluva and the original, but for
+   [what's known to differ](KNOWN_DIFFERENCES.md).
+6. **The interface** (next): the canvas and its dialogs, bitmaps, buttons, text
    and `GuiMLTextCtrl`'s markup, lists, sliders, the text box, fades and
    cursors. Gate: from the logos to the choice of rooms, the scripts load
    in the original's order and each screen matches its screenshot.

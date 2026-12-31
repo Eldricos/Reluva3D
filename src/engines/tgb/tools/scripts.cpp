@@ -8,6 +8,9 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/tgb/formats/script.h"
+#include "engines/tgb/script/compiler.h"
+#include "engines/tgb/script/files.h"
+#include "engines/tgb/script/machine.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -17,6 +20,7 @@
 #include <set>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -37,15 +41,36 @@ Error readCode(const std::filesystem::path &path, std::vector<Instruction> &code
 
 int cmdScript(int argc, char **argv) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: reluva-tool tgb script <file.dso>\n");
+        std::fprintf(stderr, "usage: reluva-tool tgb script <file.dso or file.cs>\n");
         return 2;
     }
+    std::vector<uint8_t> file;
+    CompiledScript script;
+    if (!readFile(argv[2], file)) {
+        std::fprintf(stderr, "%s: The file can't be read\n", argv[2]);
+        return 1;
+    }
+    if (fs::toLower(std::filesystem::path(argv[2]).extension().string()) == ".dso") {
+        if (Error err = script.read(file)) {
+            std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+            return 1;
+        }
+    } else {
+        CompiledText compiled = compileScript({reinterpret_cast<const char *>(file.data()), file.size()});
+        for (const CompiledText::Message &message : compiled.messages)
+            std::fprintf(stderr, "%s (%u): %s\n", argv[2], unsigned(message.line), message.text.c_str());
+        if (compiled.errorLine) {
+            std::fprintf(stderr, "%s (%u): This isn't TorqueScript\n", argv[2], unsigned(compiled.errorLine));
+            return 1;
+        }
+        script = std::move(compiled.script);
+    }
     std::vector<Instruction> code;
-    if (Error err = readCode(argv[2], code)) {
+    if (Error err = script.takeApart(code)) {
         std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
         return 1;
     }
-    for (const std::string &line : listScript(code))
+    for (const std::string &line : listScript(code, script.lineMarks()))
         std::printf("%s\n", line.c_str());
     return 0;
 }
@@ -162,13 +187,35 @@ int cmdUses(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("tgb",
-                         {
-                             {"script", "<file.dso>", "print a compiled script's code", cmdScript},
-                             {"uses", "<game folder> [folder in it]",
-                              "count the program's classes, functions, methods and fields that the scripts (those in "
-                              "one folder, say ghost_hunter) use",
-                              cmdUses},
-                         });
+int cmdRun(int argc, char **argv) {
+    if (argc < 4 || argc > 6) {
+        std::fprintf(stderr,
+                     "usage: reluva-tool tgb run <game folder> <script in it> [milliseconds] [folder to write to]\n");
+        return 2;
+    }
+    const std::string script = argv[3];
+    ScriptFiles files(argv[2], argc > 5 ? argv[5] : "");
+    files.setFolders(script.substr(0, script.find('/')));
+    Machine::Host host;
+    host.log = [](Machine::Tone, const std::string &line) { std::printf("%s\n", line.c_str()); };
+    Machine machine(std::move(files), std::move(host));
+    if (!machine.runFile(script))
+        return 1;
+    if (argc > 4)
+        machine.advance(uint32_t(parseNumber(argv[4])));
+    return 0;
+}
+
+const Commands
+    kCommands("tgb", {
+                         {"script", "<file.dso or file.cs>",
+                          "print a script's code: a compiled one's, or what one that is text compiles to", cmdScript},
+                         {"run", "<game folder> <script in it> [milliseconds] [folder to write to]",
+                          "run a script, and what it asks for in the time after, and print the log", cmdRun},
+                         {"uses", "<game folder> [folder in it]",
+                          "count the program's classes, functions, methods and fields that the scripts (those in "
+                          "one folder, say ghost_hunter) use",
+                          cmdUses},
+                     });
 
 } // namespace

@@ -1,0 +1,50 @@
+== 0
+[1]
+== 1
+[1]
+== 2
+exec: invalid script file ghost_hunter/t/e4.cs.
+[0]
+== 3
+exec: invalid script file name ghost_hunter/t/sub.
+Missing file: a.b/c!
+[0][0]
+5
+1
+6
+1
+== 4
+1
+8
+1
+== 5
+5pp[]
+== 6
+4
+3
+== 7
+Error: cannot change namespace parent linkage for AA from BB to ScriptObject.
+Error: cannot change namespace parent linkage for BB from CC to ScriptObject.
+cc
+cc
+ghost_hunter/t/files.cs (0): Unknown command t.
+  Object BB(id) ScriptObject -> SimObject
+cc
+Error, cannot unlink namespace parent linkage for BB for CC.
+Error, cannot unlink namespace parent linkage for BB for CC.
+== 8
+1
+1
+1
+11
+== 9
+Set::add: Object "LS" doesn't exist
+-1
+1[]
+0
+== 10
+174.51
+76
+== 11
+43
+3

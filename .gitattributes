@@ -2,3 +2,6 @@
 *.tga binary
 *.pk3 binary
 *.ttf binary
+tests/engines/tgb/data/scripts/calls.log binary
+tests/engines/tgb/data/scripts/text.cs binary
+tests/engines/tgb/data/scripts/text.log binary

@@ -1,13 +1,10 @@
 # The Haunting of Majesty Manor: unconfirmed items
 
-Reluva doesn't run the game yet, so these are what its pages say that
+Reluva doesn't play the game yet, so these are what its pages say that
 hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **The operations of scripts,** but for those tried in the original
-  ([dso.md](formats/dso.md#sources-and-checks)). Running the same scripts
-  in both would settle them.
 - **Pausing when focus is lost**
   ([startup.md](systems/startup.md#losing-focus)). Taking the focus from
   the original while in a room would settle it.
@@ -42,3 +39,5 @@ By scripts of ours run in the original, in December 2026
 
 - **Random numbers,** their generator and their ranges.
 - **Numbers and text,** and how one becomes the other.
+- **The operations of scripts,** objects, packages and calls for later: the
+  same scripts log the same lines in both.

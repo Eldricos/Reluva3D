@@ -30,7 +30,7 @@ When a script is asked for, its `.dso` is run unless its version isn't
 | u32 | Codes, how many |
 | u32 | Line marks, how many |
 | (varies) | The codes: a byte each, or 0xff and a u32 for a code of 255 or more |
-| 2 x u32 each | The line marks *(inferred)*: a place in the code, and a line of the script |
+| 2 x u32 each | The line marks: a line of the script, and the place in the code that its statement starts at. Only statements in functions have one |
 | u32 | Names, how many, then each name's record |
 
 The files together hold 603,070 codes and 5,239 line marks.
@@ -151,7 +151,8 @@ there anywhere but in a function's arguments.
 - `reluva-tool tgb script <file>` prints a script's code, with the names
   of the operations in `script.h`; the data viewer's scripts page shows
   the same.
-- Running it is phase 5 of [the plan](../PLAN.md#phases).
+- `Machine` runs it, and `compileScript` makes the same from a text
+  ([scripts.md](../systems/scripts.md#in-reluva)).
 
 ## Sources and checks
 
@@ -162,4 +163,6 @@ there anywhere but in a function's arguments.
   finds the same 442,153 operations as a separate script of ours. Every operation starts where the one before ends, and every jump
   and name falls where one can. Operations 12, 18 to 21, 24 to 26, 32, 36,
   43 and 76 were tried in the original by a script of ours, and gave what
-  the table says.
+  the table says. The rest, but for 27, 28 and 79, which the compiler
+  never makes, are used by scripts that log the same in
+  both ([scripts.md](../systems/scripts.md#sources-and-checks)).

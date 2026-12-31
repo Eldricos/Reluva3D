@@ -43,6 +43,10 @@ extended. The facts themselves are on their pages, each with its source.
   answers in `console.log`. What the code was read to do was tried this
   way. It also logs its own classes and functions, with their arguments
   (181 classes).
+- **The compiler was asked too.** It writes what it makes of a text script
+  to a `.dso`. Hundreds of scripts, each for one thing, gave its rules;
+  then random ones, compiled in both, showed what was missed. The machine
+  was done the same way, by its log.
 - **A room was drawn** from the game's scripts and pictures, and compared
   with a screenshot of the original
   ([rooms.md](systems/rooms.md#sources-and-checks)).
@@ -57,7 +61,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool tgb files <folder>` | lists every file, with its size |
 | `reluva-tool tgb release <folder>` | makes the list of a release's files that `majestymanor/files.cpp` holds |
 | `reluva-tool tgb check <folder> [-v]` | reads every file and room, and names each that's wrong |
-| `reluva-tool tgb script <file.dso>` | prints a script's code |
+| `reluva-tool tgb script <file.dso or .cs>` | prints a script's code, compiling it if it's text |
+| `reluva-tool tgb run <folder> <script> [milliseconds] [folder to write to]` | runs a script, and prints its log |
 | `reluva-tool tgb uses <folder> [folder in it]` | lists what the scripts use of the program |
 | `reluva-tool tgb picture <folder> <picture> <out.png>` | writes an encrypted picture as a plain one |
 | `reluva-tool tgb effect <file.eff>` | prints a particle effect |
