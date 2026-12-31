@@ -14,6 +14,10 @@ at a time, from a file or straight from a CD's image. `verify` checks the
 whole installer's checksum. `reluva-tool nsis <setup.exe> [folder]` lists
 or unpacks them by hand.
 
+A game's import takes them with `ImportPlan::File::installer`. An
+installer has no checksum of each file, so an engine that knows what a
+file should be gives its CRC-32 too, and the import refuses another.
+
 Left out are:
 
 - files for elsewhere: Windows's folders, or a folder in a variable that
@@ -99,4 +103,6 @@ The first text is always empty, so in UTF-16 the block starts with two 0s.
 
 ## Used by
 
-- `reluva-tool nsis` only.
+- **`tgb`**: The Haunting of Majesty Manor is imported from its CD's
+  `setup.exe` ([setup.md](../engines/tgb/games/majestymanor/formats/setup.md)).
+- `reluva-tool nsis`.

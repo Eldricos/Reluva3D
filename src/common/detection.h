@@ -7,6 +7,7 @@
 #include "common/installshield.h"
 #include "common/installshield_z.h"
 #include "common/iso9660.h"
+#include "common/nsis.h"
 #include "common/types.h"
 #include "common/wise.h"
 
@@ -100,12 +101,20 @@ struct ImportPlan {
         std::optional<CueTrack> audioTrack;
         // When `from` is an early InstallShield .Z archive: where.
         std::optional<InstallShieldZFile> archiveFile = {};
+        // When `from` is an NSIS installer, or a disc's image with one on
+        // it: the installer, opened, and which of its files.
+        std::shared_ptr<const NSISInstaller> installer;
+        NSISFile installerFile;
         // When the file is on a disc's image: its data track (`from` is
         // the track's image file), and the file's first sector there.
         std::optional<IsoTrack> disc;
         uint32_t discSector = 0;
         // When it was unpacked already, from a small installer: its bytes.
         std::shared_ptr<const std::vector<uint8_t>> contents;
+        // The CRC-32 of a file that's unpacked, where it's known: with
+        // another the import fails, as an NSIS installer has no checksum
+        // of each file to tell a damaged one by.
+        std::optional<uint32_t> crc;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is

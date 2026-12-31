@@ -1631,6 +1631,33 @@ static void testLzma() {
     CHECK(decompressLZMA(wrong.data(), wrong.size(), out, want.size()));
 }
 
+// An import from one: the file it unpacks, and the same with another
+// checksum than it has.
+static void testNsisImport(const std::filesystem::path &tmp) {
+    using Step = test::NSISStep;
+    const std::vector<uint8_t> packed(std::begin(test::kLzmaUsual), std::end(test::kLzmaUsual));
+    const std::vector<uint8_t> want = test::lzmaSample();
+    test::writeFile(tmp / "setup.exe", test::makeNSIS({{Step::kEnter, test::nsisVariable(21) + "\\data", {}},
+                                                       {Step::kPackedFile, "Caf\xe9.txt", packed}}));
+    const auto installer = std::make_shared<NSISInstaller>();
+    CHECK(!installer->open(tmp / "setup.exe") && installer->files().size() == 1);
+    if (installer->files().size() != 1)
+        return;
+    ImportPlan plan;
+    ImportPlan::File file(tmp / "setup.exe", installer->files()[0].path, want.size());
+    file.installer = installer;
+    file.installerFile = installer->files()[0];
+    file.crc = crc32(want.data(), want.size());
+    plan.files = {file};
+    CHECK(!runImport(plan, tmp / "whole", nullptr));
+    std::vector<uint8_t> got;
+    CHECK(readFile(tmp / "whole" / std::filesystem::path(u8"data/Caf\u00e9.txt"), got) && got == want);
+    *plan.files[0].crc ^= 1;
+    const Error err = runImport(plan, tmp / "damaged", nullptr);
+    CHECK(err && err.message.find("is damaged in setup.exe") != std::string::npos);
+    CHECK(!std::filesystem::exists(tmp / "damaged" / std::filesystem::path(u8"data/Caf\u00e9.txt")));
+}
+
 static void testNsis(const std::filesystem::path &tmp) {
     using Step = test::NSISStep;
     const std::string program = test::nsisVariable(21);
@@ -2211,6 +2238,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"lzma", [](const std::filesystem::path &) { testLzma(); }},
         {"nsis", [](const std::filesystem::path &tmp) { testNsis(tmp / "nsis"); }},
+        {"import from nsis", testNsisImport},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},

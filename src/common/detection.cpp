@@ -3,6 +3,7 @@
 
 #include "common/detection.h"
 #include "common/fs.h"
+#include "common/zip.h"
 
 #include <algorithm>
 #include <chrono>
@@ -150,10 +151,11 @@ bool insideFolder(const std::string &relative) {
     return true;
 }
 
-// Where a file of the plan goes, under the folder. An installer
-// archive's names are UTF-8.
+// Where a file of the plan goes, under the folder. An installer's or an
+// installer archive's names are UTF-8.
 std::filesystem::path relativePath(const ImportPlan::File &f) {
-    return f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end())) : std::filesystem::path(f.to);
+    return f.archiveFile || f.installer ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end()))
+                                        : std::filesystem::path(f.to);
 }
 
 // Writes one file of the plan to `part`; false from `progress` cancels.
@@ -174,16 +176,19 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         done += f.size;
         return Error::success();
     }
-    if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
+    if (f.contents || f.packed || f.cabinetFile || f.archiveFile || f.installer) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
         if (f.contents)
             bytes = *f.contents;
         else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
                              : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                             : f.installer   ? f.installer->extract(f.installerFile, bytes)
                              : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
                                              : Error::fail("No cabinet for " + f.to))
             return err;
+        if (f.crc && crc32(bytes.data(), bytes.size()) != *f.crc)
+            return Error::fail(f.to + " is damaged in " + f.from.filename().string());
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))
             return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");

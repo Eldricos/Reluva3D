@@ -100,6 +100,8 @@ int cmdImport(int argc, char **argv) {
                 where = " (packed at " + std::to_string(f.packed->offset) + ")";
             else if (f.archiveFile)
                 where = " (packed at " + std::to_string(f.archiveFile->offset) + ")";
+            else if (f.installer)
+                where = " (packed at " + std::to_string(f.installerFile.offset) + ")";
             else if (f.cabinetFile)
                 where = " (file " + std::to_string(*f.cabinetFile) + ")";
             std::printf("  %-28s <- %s%s\n", f.to.c_str(), f.from.generic_string().c_str(), where.c_str());
