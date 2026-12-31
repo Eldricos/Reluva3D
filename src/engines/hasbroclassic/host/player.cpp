@@ -169,6 +169,8 @@ bool Player::finished(bool &ended, std::string &error) {
 
 void Player::work() {
     GameProcess game(_dir, _saveDir, _mixer, _withCd);
+    if (_skipOpeningMovies)
+        game.setSkipOpeningMovies();
     x86::Win32Process &process = game.process();
     process.messageBox = [this](const std::string &caption, const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);

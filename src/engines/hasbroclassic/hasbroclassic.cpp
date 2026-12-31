@@ -20,6 +20,9 @@ namespace reluva::hasbroclassic {
 
 namespace {
 
+// The setting for the movies it opens with: "0" leaves them out.
+const char *const kOpeningMovies = "opening_movie";
+
 /**
  * The game running: its program played (Player), its picture shown and the
  * player's input passed on, until it exits or the player leaves.
@@ -50,6 +53,9 @@ public:
 private:
     Error play(audio::Mixer *mixer) {
         Player player(_target.path, _target.savePath, mixer);
+        if (const auto movies = _target.settings.find(kOpeningMovies);
+            movies != _target.settings.end() && movies->second == "0")
+            player.setSkipOpeningMovies();
         player.start();
         // The launcher's pause holds the program too, or its threads and
         // its clock would go on. Cleared before the player goes.
@@ -176,6 +182,17 @@ public:
 
     bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
         return hasbroclassic::addToImport(plan, source, message);
+    }
+
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path &) const override {
+        if (gameId != kClassicCardId)
+            return {};
+        GameOption movies;
+        movies.key = kOpeningMovies;
+        movies.label = "Play Opening Movies";
+        movies.tooltip =
+            "The logos and the introduction, and the movie shown to a new player. The tutorials play either way.";
+        return {movies};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

@@ -26,4 +26,5 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 
-None yet.
+- **The opening movies can be left out,** by an option
+  ([systems/running.md](systems/running.md#opening-movies)).

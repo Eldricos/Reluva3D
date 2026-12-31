@@ -42,6 +42,9 @@ What each does is in [systems/game-files.md](systems/game-files.md).
 movie. The **?** at the bottom left opens the menu to save, load, change
 the volumes and quit.
 
+**Settings:** *Play Opening Movies*, off, leaves out the two at the start
+and Ace's for a new player.
+
 **What its files hold** is shown by `reluva-viewer <the game's folder>`:
 its menus, pictures, fonts, sounds, movies and texts. Tab goes to the next
 page.

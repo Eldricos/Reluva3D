@@ -107,11 +107,19 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   clicks and keys at the times given. On a fixed clock
   (`-fixed-clock <instructions a millisecond>`) a run repeats exactly.
 
+### Opening movies
+
+With *Play Opening Movies* off, `skipOpeningMovies` has the two functions
+that play them return at once: the two at the start (0x5625ee) and Ace's
+for a new player (0x5625bf). The program does the same itself where it
+finds its developers' `nomovies.txt`. The tutorials play either way.
+
 ## Sources and checks
 
 - **Where the facts come from:** `ClassicCard.exe`'s code at the addresses
   given, and runs of it with `reluva-tool hasbroclassic play`.
-- **How it was checked:** `hasbroclassic.unit.leaving`, and with the
+- **How it was checked:** `hasbroclassic.unit.leaving` and
+  `.opening_movies`, and with the
   game's own files `hasbroclassic.gamedata.games` and `.saving`
   ([TESTING.md](../TESTING.md)).
 

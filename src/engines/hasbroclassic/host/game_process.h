@@ -41,6 +41,9 @@ public:
     explicit GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir = {},
                          audio::Mixer *mixer = nullptr, bool withCd = true);
 
+    /** Leaves out the movies it begins with. Before load(). */
+    void setSkipOpeningMovies() { _skipOpeningMovies = true; }
+
     /** Reads and loads SMACKW32.DLL, then ClassicCard.exe, from the game's folder. */
     Error load();
     /**
@@ -64,6 +67,7 @@ private:
     std::unique_ptr<x86::MediaLibraries> _media;
     const x86::Win32Process::Module *_smacker = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
+    bool _skipOpeningMovies = false;
 };
 
 } // namespace reluva::hasbroclassic

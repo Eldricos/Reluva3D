@@ -60,6 +60,8 @@ public:
     void setFixedClock(uint64_t instructionsPerMs) { _instructionsPerMs = instructionsPerMs; }
     /** Leaves the CD out, so that a run is the same with its files there or not. Before start(). */
     void setWithoutCd() { _withCd = false; }
+    /** Leaves out the movies the program begins with. Before start(). */
+    void setSkipOpeningMovies() { _skipOpeningMovies = true; }
     /**
      * Called on the game's thread each time it is about to take the input
      * queued, with the program's milliseconds and the picture: input given
@@ -119,6 +121,7 @@ private:
     std::function<void(GameProcess &)> _setup;
     uint64_t _instructionsPerMs = 0;
     bool _withCd = true;
+    bool _skipOpeningMovies = false;
     std::function<bool(uint32_t, const std::vector<uint32_t> &)> _onTurn;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     // The game thread's: the number of the frame kept last, and when.

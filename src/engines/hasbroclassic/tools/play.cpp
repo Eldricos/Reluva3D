@@ -130,6 +130,7 @@ int cmdPlay(int argc, char **argv) {
     double seconds = 60;
     uint64_t instructionsPerMs = 0;
     bool withCd = true;
+    bool skipMovies = false;
     bool log = false;
     bool sound = false;
     std::vector<Step> steps;
@@ -145,6 +146,8 @@ int cmdPlay(int argc, char **argv) {
             instructionsPerMs = std::max<uint64_t>(1, std::strtoull(args[++a].c_str(), nullptr, 0));
         } else if (arg == "-no-cd") {
             withCd = false;
+        } else if (arg == "-skip-movies") {
+            skipMovies = true;
         } else if (arg == "-log") {
             log = true;
         } else if (arg == "-sound") {
@@ -167,6 +170,8 @@ int cmdPlay(int argc, char **argv) {
     Player player(args[2], saveDir, instructionsPerMs ? nullptr : &mixer);
     if (!withCd)
         player.setWithoutCd();
+    if (skipMovies)
+        player.setSkipOpeningMovies();
     std::atomic<uint64_t> turns{0};
     player.setSetup([log, &turns](GameProcess &game) {
         // Its main loop looks for a message once a turn.
@@ -243,7 +248,8 @@ const reluva::tool::Commands kCommands(
     "hasbroclassic",
     {
         {"play",
-         "<game folder> [-save folder] [-for seconds] [-fixed-clock instructions-per-ms] [-no-cd] [-log] [-sound] "
+         "<game folder> [-save folder] [-for seconds] [-fixed-clock instructions-per-ms] [-no-cd] [-skip-movies] "
+         "[-log] [-sound] "
          "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
          "[-key seconds return|escape|backspace|f1]",
          "play the game as the engine does, with no window: input at the times given, and the picture saved "

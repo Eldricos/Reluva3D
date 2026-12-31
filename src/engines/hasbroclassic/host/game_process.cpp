@@ -5,6 +5,7 @@
 
 #include "engines/hasbroclassic/detection.h"
 #include "engines/hasbroclassic/host/leaving.h"
+#include "engines/hasbroclassic/host/opening_movies.h"
 
 #include "common/fs.h"
 #include "common/stream.h"
@@ -90,7 +91,10 @@ Error GameProcess::load() {
         if (Error e = _process->load(name, file, *module))
             return Error::fail(std::string(name) + ": " + e.message);
     }
-    mendLeaving(*_cpu); // another release's code may differ, and is left as it is
+    // Another release's code may differ, and is left as it is.
+    mendLeaving(*_cpu);
+    if (_skipOpeningMovies)
+        skipOpeningMovies(*_cpu);
     return _process->attach(*_smacker);
 }
 

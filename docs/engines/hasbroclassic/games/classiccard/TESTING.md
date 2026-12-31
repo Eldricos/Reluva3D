@@ -14,6 +14,7 @@ files):
 | `hasbroclassic.unit.import` | The game imported from a CD, its image, an install, an install with the CD added or beside it, and an earlier import; a CD with a damaged cabinet; the board games' CD refused |
 | `hasbroclassic.unit.leaving` | The slip in the program's leaving code: what it does as it is, put right, and another release's code left alone |
 | `hasbroclassic.unit.menus` | A script with its files' menus and parts, one cut short, and one whose file isn't there; which pictures a menu uses; a text's lines; the characters' voices |
+| `hasbroclassic.unit.opening_movies` | The two functions that play the opening movies made to return at once, and another release's code left alone |
 | `hasbroclassic.unit.pictures` | The palette; a picture's runs, an empty one, and ones that run off; a font's map, measuring and drawing with it |
 | `hasbroclassic.unit.sounds` | The sounds' entries, a sound unpacked, one that's a file of its own, and a file cut short |
 
