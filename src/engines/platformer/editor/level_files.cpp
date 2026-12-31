@@ -89,11 +89,23 @@ int renameLevelIn(Level &level, std::string_view from, const std::string &to) {
     return changed;
 }
 
-int renameLevelIn(Project &project, std::string_view from, const std::string &to) {
-    if (!sameLevelFile(project.start, from))
-        return 0;
-    project.start = to;
-    return 1;
+int renameLevelIn(Project &project, std::string_view from, const std::string &to, const std::string &folder) {
+    if (project.episodes.empty()) {
+        if (!sameLevelFile(project.start, from) || !sameLevelFile(folder, kLevelsFolder))
+            return 0;
+        project.start = to;
+        return 1;
+    }
+    int changed = 0;
+    for (size_t i = 0; i < project.episodes.size(); ++i) {
+        Episode &e = project.episodes[i];
+        if (!sameLevelFile(levelsFolder(project, int(i)), folder) ||
+            !sameLevelFile(e.start.empty() ? project.start : e.start, from))
+            continue;
+        e.start = to;
+        ++changed;
+    }
+    return changed;
 }
 
 int renameLevelIn(Progress &progress, std::string_view from, const std::string &to) {

@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/text.h"
+#include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/text_file.h"
 
 #include <algorithm>
@@ -42,6 +43,10 @@ Error parseDemo(std::string_view text, Demo &out) {
                     return bad("the level is a file in levels/");
                 if (key == "level")
                     d.level = value;
+                else if (key == "episode" && !value.empty() && !enemyTypeName(value))
+                    return bad("the episode is an episode's id");
+                else if (key == "episode")
+                    d.episode = value;
                 else if (key == "skill" && !parseNumber(value, d.skill, 0, 2))
                     return bad("the skill is 0, 1 or 2");
                 else if (key == "start") {
@@ -78,6 +83,8 @@ Error parseDemo(std::string_view text, Demo &out) {
 
 std::string writeDemo(const Demo &d) {
     std::string out = "# A demo of a Reluva platformer game (docs/engines/platformer/formats/demo.md).\n[demo]\n";
+    if (!d.episode.empty())
+        out += "episode=" + d.episode + "\n";
     out += "level=" + d.level + "\n" + text::format("skill=%d\n", d.skill);
     if (d.fromSpot)
         out += text::format("start=%d,%d\n", d.startX, d.startY);

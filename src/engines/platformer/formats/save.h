@@ -28,9 +28,10 @@ constexpr size_t kMaxSaveBytes = 16u << 20;
  * was when the level began.
  */
 struct Progress {
-    std::string name; // the label the player gave it
-    int skill = 1;    // a Skill
-    int players = 1;  // 1, or 2 playing together
+    std::string name;    // the label the player gave it
+    std::string episode; // the episode's id (Episode::id); empty: the game's first, or a game without episodes
+    int skill = 1;       // a Skill
+    int players = 1;     // 1, or 2 playing together
     int64_t score = 0;
     int64_t nextLife = 0; // the score that gives the next life; 0: none
     int lives = 3;
@@ -76,11 +77,29 @@ std::string skillWord(int skill, const Words &words);
  * @param characters The most it may take, its place shortened to fit and
  *     ended with "..."; 0 for no limit.
  * @param words What it says it in.
+ * @param episode The name of the episode it's in, said first: "Lost Hills, Bramble Meadow, ..."; empty for none.
  */
-std::string progressSummary(const Progress &progress, size_t characters = 0, const Words &words = Words::english());
+std::string progressSummary(const Progress &progress, size_t characters = 0, const Words &words = Words::english(),
+                            const std::string &episode = {});
 
 /** A slot's file in a game's folder of saves; slots count from 1. */
 std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot);
+
+/**
+ * A file of the save folder kept for each episode, by its name without
+ * ".txt": `scores.txt` for a game without episodes (an empty id), else
+ * `scores-<id>.txt`.
+ */
+std::filesystem::path episodeFile(const std::filesystem::path &savePath, const std::string &name,
+                                  const std::string &episode);
+
+/** The save folder's file of the episodes finished, that `needs` asks for. */
+constexpr const char *kFinishedFile = "episodes.txt";
+
+/** The episodes finished, by their ids, in an episodes.txt; what can't be read is left out. */
+std::set<std::string> parseFinished(std::string_view text);
+/** The episodes finished as parseFinished reads them back. */
+std::string writeFinished(const std::set<std::string> &episodes);
 
 /** One of the best scores, for the table of them. */
 struct HighScore {

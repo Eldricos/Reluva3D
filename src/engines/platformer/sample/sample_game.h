@@ -34,7 +34,10 @@ Demo sampleDemo();
  * Writes a new game into `dir`, which is made if it isn't there: the
  * sample game, or with `empty` just a game.ini and a small level to start
  * from. A folder that has a game.ini already is left as it is.
+ * @param episodes With `empty`, so many episodes (`episode1`, ...), each a
+ *        level in its own folder of levels/, each needing the one before;
+ *        0 for a game of one.
  */
-Error writeNewGame(const std::filesystem::path &dir, const std::string &title, bool empty);
+Error writeNewGame(const std::filesystem::path &dir, const std::string &title, bool empty, int episodes = 0);
 
 } // namespace reluva::platformer

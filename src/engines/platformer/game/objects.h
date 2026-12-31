@@ -136,14 +136,18 @@ bool parseDirection(std::string_view name, Direction &out);
 
 /** Something Check finds wrong with a game, which its author would want to know. */
 struct Problem {
-    std::string level; // the level it's in, by its file in levels/; empty: the game's own
+    std::string level; // the level it's in, by its file in its episode's folder; empty: the game's own
     std::string text;  // a sentence
     int object = -1;   // the object it's about, by its place in the level's objects; -1: none
     int x = -1;        // that object's tile; -1 with none
     int y = -1;
+    std::string episode = {}; // the episode it's of, by its id; empty: the whole game's, or a game without episodes
 
-    /** As reluva-tool prints it: its level's file, then the sentence. */
-    std::string line() const { return level.empty() ? text : level + ": " + text; }
+    /** As reluva-tool prints it: its episode, its level's file, then the sentence. */
+    std::string line() const {
+        return (episode.empty() ? std::string() : "episode " + episode + ", ") +
+               (level.empty() ? text : level + ": " + text);
+    }
 };
 
 /**
@@ -164,12 +168,15 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
  * have, a game with a world map that nothing wins, a level of a game
  * without one that leads nowhere and doesn't win, an entrance or a gate
  * whose level is a map (docs/engines/platformer/systems/objects.md#checking-a-game).
- * @param levels The game's levels and maps, by file name in levels/.
+ * @param project The game as the episode checked plays it (episodeProject).
+ * @param levels The game's levels and maps, by file name in `folder`.
  * @param hasFile Whether the game has a file, by its path in the game's
  *        folder: "levels/caves.lvl", "music/caves.mid", "sky.png".
+ * @param folder Where the levels are, as levelsFolder says: "levels", "levels/two".
  */
 std::vector<Problem> checkGame(const Project &project, const std::vector<std::pair<std::string, Level>> &levels,
-                               const std::function<bool(const std::string &)> &hasFile);
+                               const std::function<bool(const std::string &)> &hasFile,
+                               const std::string &folder = kLevelsFolder);
 
 /**
  * What would go wrong pasting a stamp in a game: its tiles past the
@@ -193,14 +200,20 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles);
  * check it: each level in levels/ named so the game can use it (.lvl in
  * any case) read, one that can't be read a problem, and the files named so
  * that it can't (badlyNamedFiles) problems too; each level's roomProblems;
- * then each stamp's, one that can't be read and stampProblems.
+ * then each stamp's, one that can't be read and stampProblems. A game of
+ * episodes has each episode's folder checked so, with the episode's
+ * settings, its problems with Problem::episode; those every episode has
+ * alike are the game's, said once. Then what's wrong with the episodes
+ * themselves: episodeProblems, and a folder, picture, story or ending
+ * that isn't there.
  * @param tiles The game's tileset.
  * @param open A level being edited, checked in place of what its file,
  *        `openFile`, holds; null for none.
  * @param levelCount Set to how many levels it found, read or not; null for none.
+ * @param openEpisode The episode whose folder the open level is in, by its place; -1 for a game without.
  */
 std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, const TileSet &tiles,
                                      const std::string &openFile = {}, const Level *open = nullptr,
-                                     int *levelCount = nullptr);
+                                     int *levelCount = nullptr, int openEpisode = -1);
 
 } // namespace reluva::platformer

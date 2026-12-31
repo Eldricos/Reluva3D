@@ -16,7 +16,7 @@ editor's, [stamp.md](stamp.md)), `tiles.png`,
 
 The same text as levels' ([lvl.md](lvl.md#layout)). A file whose `[game]`
 has no `engine=platformer` isn't one of this engine's. Keys of `[game]`,
-`[player]`, `[view]`, the difficulties' and the enemy types' sections other than those below, and other sections, whatever
+`[player]`, `[view]`, the difficulties', the enemy types' and the episodes' sections other than those below, and other sections, whatever
 lines they hold, are kept, unused: the editor writes them back as they
 were, the keys after those it knows and the sections at the end.
 The editor keeps comments with the line or section they come before, and
@@ -416,6 +416,70 @@ longer shown. A line in brackets of
 another word, `[spritely]` or `[not markup]`, is text as always, and a
 file without any markup is one page of its text whole, as before.
 
+### Episodes
+
+A game can be several episodes, each its own `[episode <id>]` section,
+after the enemy types' sections: up to 8, in the order the New Game
+menu lists them ([front-end.md](../systems/front-end.md#episodes)).
+A game with no episode section is one game, as every game before there
+were episodes; one with one section is a game of one episode, played as
+one game but for the episode named in its saves. The id is up to 32
+letters, digits, `-` and `_`, as an enemy type's, and two ids that are
+the same but for case refuse the file, as the files kept for each are
+named by it (below, and [sav.md](sav.md#episodes)).
+
+| Key | Value | If it isn't there or is empty |
+|---|---|---|
+| `title` | Its name in the menu, the saves and the high scores | Its id |
+| `blurb` | A line on it, shown under the menu | None |
+| `picture` | A PNG in the game's folder, shown over the menu while it's chosen | None |
+| `levels` | A folder in `levels/` holding its levels, named as an id is | `levels/` itself |
+| `needs` | Another episode's id: it can't be begun till that one is finished | None: it's open |
+| `start` | Its first level or map, in its folder | `[game]`'s `start` |
+| `story`, `ending` | Text files in the game's folder, its own story and ending | `story.txt`, `ending.txt` |
+| `map_music` | Its world map's music, in `music/` | `[game]`'s |
+| `goal_name` | What its goal items are called | `[game]`'s |
+| `lives`, `ammo`, `goal_count` | As `[game]`'s, in the same ranges | `[game]`'s |
+| `abilities` | As `[game]`'s; empty is none | `[game]`'s |
+
+```ini
+[episode valley]
+title=The Valley
+blurb=Where the seeds were lost.
+
+[episode peaks]
+title=The Peaks
+blurb=Up where the wind lives.
+picture=peaks.png
+levels=peaks
+needs=valley
+lives=5
+```
+
+Everything else is the game's: its tiles, sprites, sounds, the player,
+the view, the difficulties, the enemy types, the title and its music,
+the bonuses. Each episode's levels are in their own folder, so that a
+level's `next`, a map's entrances and a teleporter's level name files
+of its episode alone, as they always did, with nothing in a level to
+say which episode it is; two episodes of one folder share its levels.
+The same file name in two folders is two levels, and the best times
+of each are kept apart (below).
+
+An episode is finished when it's won: by its last level, or its goal
+items, a game kept going by Lives Never Run Out too. The episodes
+finished are kept in the save folder's `episodes.txt`
+([sav.md](sav.md#episodes)), and what `needs` one is open from then
+on. A saved game goes on in its episode whatever is finished, as the
+player reached it.
+
+A key that isn't one of these is kept as the other sections' are. A
+value out of range, a folder or a file named otherwise, an id that isn't
+one, a ninth episode or a line that isn't `key=value` refuses the file,
+with its line. Check names an episode whose `needs` is no episode, is
+itself, or goes round to itself, a `levels` folder that isn't there, and
+a picture, story or ending that isn't
+([objects.md](../systems/objects.md#checking-a-game)).
+
 ## In Reluva
 
 `parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`),
@@ -424,10 +488,13 @@ boss's pattern read by `parsePattern`, what it carries by
 `parseAttached`, the type of its phase by `enemyPhase`, and Check's
 problems by `enemyTypeProblems` and `enemyTypesProblems`;
 `parseStory` (`src/engines/platformer/formats/story.cpp`) for the story
-and the ending.
+and the ending. An episode is an `Episode` there; `episodeProject` is the
+game as an episode plays it, its settings over `[game]`'s,
+`levelsFolder` its folder, `episodeOf` the episode a save or a demo
+names, and `episodeProblems` what Check says of `needs`.
 The launcher's detection and Verify Game Files read it
 (`src/engines/platformer/platformer.cpp`); Verify Game Files also reads
-`start`'s level. The editor's Game panel sets every key
+`start`'s level, and each episode's in its folder. The editor's Game panel sets every key
 ([editor.md](../systems/editor.md#the-panels)).
 
 ## Sources and checks
@@ -441,6 +508,17 @@ The launcher's detection and Verify Game Files read it
   for so long; and what's carried is an enemy of its own, so it's shot,
   drawn and checked as one. A type without them plays, saves and draws
   as it did.
+- **Episodes:** a game sold as several parts, each begun from a menu,
+  some only once another is finished, is an idea of the genre; the
+  keys, names and rules here are this engine's own. Sections of
+  game.ini were chosen over a game folder of games, one to an
+  episode, so that an episode is only what differs, every other file
+  shared, and a game without them reads exactly as before; a folder of
+  levels to each, so that no level's links change meaning and none
+  needs a word of its episode. Locking by one episode finished, not by
+  a score or a count, keeps the rule one key and checkable. Any win
+  finishes it, Lives Never Run Out's too, as that only keeps the score
+  out of the high scores.
 - **How it was checked:** `platformer.unit.bosses` reads and writes
   every boss key, refuses them out of range, reads patterns and carried
   types and names what's wrong with them, and checks what Check says; `platformer.unit.formats` writes it and reads
@@ -458,6 +536,10 @@ The launcher's detection and Verify Game Files read it
   `platformer.unit.detection` finds games by it;
   `platformer.unit.abilities` writes and reads `abilities` (none, some,
   all by default and not written) and refuses a name that isn't one;
+  `platformer.unit.episodes` reads and writes every episode key, keeps
+  others, refuses bad ids, a second id in another case, a ninth
+  episode and bad values, works out an episode's game and folder, and
+  names what's wrong with `needs`;
   `platformer.unit.enemies` reads and writes enemy types, every part's
   every choice and each number's ends, keys kept, and refuses bad values
   with their lines.

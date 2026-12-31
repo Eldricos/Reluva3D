@@ -13,6 +13,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace reluva::platformer {
@@ -816,19 +817,19 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
 }
 
 std::vector<Problem> checkGame(const Project &project, const std::vector<std::pair<std::string, Level>> &levels,
-                               const std::function<bool(const std::string &)> &hasFile) {
+                               const std::function<bool(const std::string &)> &hasFile, const std::string &folder) {
     std::vector<Problem> problems;
-    const auto has = [&](const char *folder, const std::string &file) {
-        return plainFileName(file) && hasFile(folder[0] ? std::string(folder) + "/" + file : file);
+    const auto has = [&](std::string_view in, const std::string &file) {
+        return plainFileName(file) && hasFile(!in.empty() ? std::string(in) + "/" + file : file);
     };
-    const auto levelExists = [&](const std::string &file) { return has(kLevelsFolder, file); };
+    const auto levelExists = [&](const std::string &file) { return has(folder, file); };
     // By their names in lower case, as the game finds a level whatever the case it's named in.
     std::map<std::string, const Level *> byFile;
     for (const auto &[file, level] : levels)
         byFile.emplace(text::toLower(file), &level);
 
     if (!levelExists(project.start))
-        problems.push_back({{}, "game.ini: the start level, " + project.start + ", isn't in levels/"});
+        problems.push_back({{}, "game.ini: the start level, " + project.start + ", isn't in " + folder + "/"});
     for (const auto &[what, file] : {std::pair{"title", &project.titleMusic}, {"map", &project.mapMusic}})
         if (!file->empty() && !has(kMusicFolder, *file))
             problems.push_back({{}, std::string("game.ini: the ") + what + " music, " + *file + ", isn't in music/"});
@@ -1089,13 +1090,15 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
     return problems;
 }
 
-std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, const TileSet &tiles,
-                                     const std::string &openFile, const Level *open, int *levelCount) {
+namespace {
+
+// The levels of one folder of a game's, checked with an episode's settings: checkGame and each level's roomProblems.
+std::vector<Problem> checkLevelsFolder(const std::filesystem::path &dir, const Project &project, const TileSet &tiles,
+                                       const std::string &folder, const std::string &openFile, const Level *open,
+                                       int *levelCount) {
     std::vector<Problem> problems;
-    for (const std::string &file : badlyNamedFiles(dir))
-        problems.push_back({{}, badFileName(file)});
     std::vector<std::string> files;
-    const auto levelsDir = fs::findDirectory(dir, kLevelsFolder);
+    const auto levelsDir = fs::findDirectory(dir, folder);
     std::error_code ec;
     if (levelsDir)
         for (const auto &entry : std::filesystem::directory_iterator(*levelsDir, ec)) {
@@ -1133,17 +1136,87 @@ std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Pro
         else
             levels.emplace_back(file, std::move(level));
     }
-    const std::string openPath = std::string(kLevelsFolder) + "/" + openFile;
+    const std::string openPath = folder + "/" + openFile;
     const auto hasFile = [&](const std::string &path) {
         return fs::findFile(dir, path).has_value() || (open && text::toLower(path) == text::toLower(openPath));
     };
-    for (Problem &problem : checkGame(project, levels, hasFile))
+    for (Problem &problem : checkGame(project, levels, hasFile, folder))
         problems.push_back(std::move(problem));
     for (const auto &[file, level] : levels)
         for (Problem &problem : roomProblems(level, tiles)) {
             problem.level = file;
             problems.push_back(std::move(problem));
         }
+    return problems;
+}
+
+} // namespace
+
+std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, const TileSet &tiles,
+                                     const std::string &openFile, const Level *open, int *levelCount, int openEpisode) {
+    std::vector<Problem> problems;
+    for (const std::string &file : badlyNamedFiles(dir, &project))
+        problems.push_back({{}, badFileName(file)});
+    const int episodes = int(project.episodes.size());
+    if (episodes == 0) {
+        for (Problem &problem : checkLevelsFolder(dir, project, tiles, kLevelsFolder, openFile, open, levelCount))
+            problems.push_back(std::move(problem));
+    } else {
+        const std::string openFolder = text::toLower(levelsFolder(project, openEpisode));
+        // Each episode's, then: what every one of them says of the game is the game's, said once; the rest is theirs.
+        std::vector<std::vector<Problem>> found(static_cast<size_t>(episodes));
+        std::map<std::string, int> counted; // the game's problems by their sentences, and how many episodes say each
+        std::set<std::string> folders;
+        int count = 0;
+        for (int i = 0; i < episodes; ++i) {
+            const std::string folder = levelsFolder(project, i);
+            const bool here = open && text::toLower(folder) == openFolder;
+            int n = 0;
+            found[size_t(i)] = checkLevelsFolder(dir, episodeProject(project, i), tiles, folder, here ? openFile : "",
+                                                 here ? open : nullptr, &n);
+            if (folders.insert(text::toLower(folder)).second)
+                count += n;
+            std::set<std::string> said;
+            for (const Problem &problem : found[size_t(i)])
+                if (problem.level.empty() && said.insert(problem.text).second)
+                    ++counted[problem.text];
+        }
+        if (levelCount)
+            *levelCount = count;
+        std::set<std::string> gameSaid;
+        // Levels of a folder two episodes share are said of the first of them.
+        std::set<std::tuple<std::string, std::string, std::string, int>> levelSaid;
+        for (int i = 0; i < episodes; ++i)
+            for (Problem &problem : found[size_t(i)]) {
+                if (problem.level.empty() && counted[problem.text] == episodes) {
+                    if (gameSaid.insert(problem.text).second)
+                        problems.push_back(std::move(problem));
+                    continue;
+                }
+                if (!problem.level.empty() &&
+                    !levelSaid
+                         .insert({text::toLower(levelsFolder(project, i)), problem.level, problem.text, problem.object})
+                         .second)
+                    continue;
+                problem.episode = project.episodes[size_t(i)].id;
+                problems.push_back(std::move(problem));
+            }
+        for (std::string &problem : episodeProblems(project))
+            problems.push_back({{}, "game.ini: " + problem});
+        for (const Episode &e : project.episodes) {
+            const auto add = [&](const std::string &text) {
+                Problem problem{{}, "game.ini: the episode " + e.id + "'s " + text};
+                problem.episode = e.id;
+                problems.push_back(std::move(problem));
+            };
+            if (!e.levels.empty() && !fs::findDirectory(dir, levelsFolder(project, episodeIndex(project, e.id))))
+                add("folder, " + levelsFolder(project, episodeIndex(project, e.id)) + "/, isn't there");
+            for (const auto &[what, file] :
+                 {std::pair{"picture", &e.picture}, {"story", &e.story}, {"ending", &e.ending}})
+                if (!file->empty() && !fs::findFile(dir, *file))
+                    add(std::string(what) + ", " + *file + ", isn't in the game's folder");
+        }
+    }
     for (const std::string &file : badlyNamedStamps(dir))
         problems.push_back({{},
                             std::string(kStampsFolder) + "/" + file +

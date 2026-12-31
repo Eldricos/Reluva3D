@@ -106,9 +106,12 @@ private:
  * sprite frames, sounds and music they name that it can't show or play.
  * @param texts story.txt's and ending.txt's text, by those names, to check
  *        in place of the files: the editor's, saved or not; null for the files.
+ * @param project Its episodes' own story and ending files are checked too,
+ *        each once, from the files; null for none.
  */
 std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art,
-                                       const std::map<std::string, std::string> *texts = nullptr);
+                                       const std::map<std::string, std::string> *texts = nullptr,
+                                       const Project *project = nullptr);
 
 /**
  * The lines of a story.txt's or an ending.txt's text the game can't

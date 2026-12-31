@@ -17,6 +17,8 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <optional>
+#include <set>
 
 namespace reluva::platformer {
 
@@ -207,7 +209,7 @@ std::vector<std::string> storyProblems(const std::filesystem::path &gameDir, con
 }
 
 std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, const Art &art,
-                                       const std::map<std::string, std::string> *texts) {
+                                       const std::map<std::string, std::string> *texts, const Project *project) {
     std::vector<std::string> problems = art.frameProblems();
     for (std::string &problem : art.enemyFrameProblems())
         problems.push_back(std::move(problem));
@@ -230,6 +232,17 @@ std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, con
         for (const std::string &line : storyProblems(gameDir, art, text))
             problems.push_back(std::string(name) + ": " + line);
     }
+    // The episodes' own, each once, from their files.
+    std::set<std::string> seen = {"story.txt", "ending.txt"};
+    for (size_t i = 0; project && i < project->episodes.size(); ++i)
+        for (const std::string *name : {&project->episodes[i].story, &project->episodes[i].ending}) {
+            std::string text;
+            const auto file = name->empty() ? std::nullopt : fs::findFile(gameDir, *name);
+            if (!seen.insert(text::toLower(*name)).second || !file || !readText(*file, text, 1u << 20))
+                continue;
+            for (const std::string &line : storyProblems(gameDir, art, text))
+                problems.push_back(*name + ": " + line);
+        }
     return problems;
 }
 

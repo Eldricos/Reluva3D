@@ -2085,6 +2085,141 @@ void testLanguage(const std::filesystem::path &tmp) {
           settings.find("language") == std::string::npos);
 }
 
+// A game of two episodes, the second's levels in levels/two/ and locked till the first is finished: New Game asks
+// which, a locked one can't be started, a win finishes the episode and opens the next; saves, times and high scores
+// are each episode's, and older ones, without a word of episodes, are the first's.
+void testEpisodes(const std::filesystem::path &tmp) {
+    // Each episode a level of one name, won at its exit by the start, with points there.
+    const auto won = [](const std::string &name) {
+        Level level = flatLevel(name);
+        level.final = true;
+        level.objects.push_back({"exit", 2, 10, 1, 2, {}});
+        level.objects.push_back({"points", 2, 11, 1, 1, {{"value", "100"}}});
+        return level;
+    };
+    GameTarget target = writeGame(tmp, {{"a.lvl", won("Meadow")}});
+    std::filesystem::create_directories(target.path / kLevelsFolder / "two");
+    CHECK(!saveLevel(target.path / kLevelsFolder / "two" / "a.lvl", won("Cliffs")));
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    Episode one;
+    one.id = "one";
+    one.title = "First Trip";
+    one.blurb = "Over the meadow.";
+    one.picture = "trip.png";
+    Episode two;
+    two.id = "two";
+    two.title = "Second Trip";
+    two.levels = "two";
+    two.needs = "one";
+    two.lives = 7;
+    two.story = "cliffs.txt";
+    project.episodes = {one, two};
+    CHECK(writeFile(target.path / "trip.png", flatPicture(100, 60, {255, 0, 0})));
+    CHECK(!writeText(target.path / "cliffs.txt", "Up the cliffs."));
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    // The high scores of before the game had episodes, the first's now.
+    std::filesystem::create_directories(target.savePath);
+    CHECK(!writeText(target.savePath / "scores.txt", writeHighScores({{"Old Hand", 900, 0}})));
+
+    Clocked c(target, 60);
+    Script &s = c.script;
+    CHECK(c.game.episode() == 0);
+    s.press(key::kReturn).press(key::kReturn); // the main menu, New Game
+    c.runScript();
+    std::vector<std::string> menu = c.game.menuText();
+    CHECK(menu.size() == 3 && menu[0] == "Choose an Episode" && menu[1] == "First Trip  Over the meadow.");
+    CHECK(menu.size() == 3 && menu[2] == "Second Trip  Locked  Finish First Trip first.");
+    // The first's picture over the list; the second has none.
+    CHECK((pixelAt(c.game.screen(), 160, 30) == Color{255, 0, 0}));
+    // Locked, it's chosen but not picked.
+    s.press(key::kDown).press(key::kReturn);
+    c.runScript();
+    menu = c.game.menuText();
+    CHECK(!menu.empty() && menu[0] == "Choose an Episode");
+    CHECK((pixelAt(c.game.screen(), 160, 30) != Color{255, 0, 0}));
+    s.press(key::kUp).press(key::kReturn).press(key::kReturn).press(key::kReturn, 1800); // First, One Player, Normal
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->level().name == "Meadow" && c.game.episode() == 0);
+    CHECK(c.game.progress().episode == "one" && c.game.progress().lives == 3);
+    // Saved in it, with its episode; then won.
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Meadow").press(key::kReturn).press(key::kReturn);
+    s.press(key::kUp, 1500).press(key::kReturn).press(key::kReturn); // in at the exit, past its end and the ending
+    s.type("Ace").press(key::kReturn);
+    c.runScript();
+    std::string text;
+    Progress saved;
+    CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, saved) && saved.episode == "one");
+    CHECK(c.game.finishedEpisodes() == std::set<std::string>{"one"});
+    CHECK(readText(target.savePath / kFinishedFile, text) && parseFinished(text) == std::set<std::string>{"one"});
+    // Its high scores the old with the new, in a file of its own; scores.txt as it was.
+    CHECK(readText(target.savePath / "scores-one.txt", text) && parseHighScores(text).size() == 2);
+    CHECK(readText(target.savePath / "scores.txt", text) && parseHighScores(text).size() == 1);
+    CHECK(readText(target.savePath / "times-one.txt", text) && parseBestTimes(text).best(kNormal, "a.lvl"));
+    CHECK(!std::filesystem::exists(target.savePath / "times.txt"));
+    // The scores window shows the episode's, and Right the other's.
+    std::vector<std::string> scores = c.game.scoresText();
+    CHECK(scores.size() == 10 && scores[0].find("Old Hand") != std::string::npos &&
+          scores[1].find("Ace") != std::string::npos);
+    CHECK(scores.back() == "(left and right: the other episodes)");
+    s.press(key::kRight);
+    c.runScript();
+    scores = c.game.scoresText();
+    CHECK(scores.size() == 10 && scores[0] == " .");
+
+    // Played again: the second open now, the first marked finished; the second's lives its own, from its folder.
+    Clocked again(target, 60);
+    again.script.press(key::kReturn).press(key::kReturn);
+    again.runScript();
+    menu = again.game.menuText();
+    CHECK(menu.size() == 3 && menu[1] == "First Trip  Finished  Over the meadow." && menu[2] == "Second Trip");
+    again.script.press(key::kDown).press(key::kReturn).press(key::kReturn).press(key::kReturn, 1800);
+    again.runScript();
+    CHECK(again.game.world() && again.game.world()->level().name == "Cliffs" && again.game.episode() == 1);
+    CHECK(again.game.progress().episode == "two" && again.game.progress().lives == 7);
+    CHECK(again.game.bestTimes() == BestTimes());
+    // Its own story, in the main menu.
+    again.script.press(key::kEscape);
+    for (int i = 0; i < 6; ++i)
+        again.script.press(key::kDown);
+    again.script.press(key::kReturn);
+    again.runScript();
+    CHECK(joined(again.game.lines()) == "Up the cliffs.");
+    again.script.press(key::kEscape).press(key::kEscape);
+    again.script.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    again.script.press(key::kDown).press(key::kReturn).type("Cliffs").press(key::kReturn).press(key::kReturn);
+    again.script.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    again.runScript();
+    menu = again.game.menuText();
+    CHECK(menu.size() == 7 && menu[1].ends_with("  First Trip, Meadow, Normal, score 0"));
+    CHECK(menu.size() == 7 && menu[2].ends_with("  Second Trip, Cliffs, Normal, score 0"));
+
+    // Each gone on with in its episode, from the launcher; one older, without an episode, in the first; one of an
+    // episode the game hasn't, not at all.
+    std::vector<SavedGameInfo> listed = findEngine("platformer")->savedGames(target);
+    CHECK(listed.size() == 2 && listed[1].label == "Cliffs: Second Trip, Cliffs, Normal, score 0");
+    for (const auto &[slot, episode] : {std::pair{"slot1", 0}, {"slot2", 1}}) {
+        target.resumeSave = slot;
+        Clocked resumed(target, 60);
+        CHECK(resumed.game.episode() == episode && resumed.game.world() &&
+              resumed.game.world()->level().name == (episode == 0 ? "Meadow" : "Cliffs"));
+    }
+    Progress older;
+    older.level = "a.lvl";
+    writeSave(target, 3, older);
+    target.resumeSave = "slot3";
+    Clocked old(target, 60);
+    CHECK(old.game.episode() == 0 && old.game.progress().episode == "one" && old.game.world() &&
+          old.game.world()->level().name == "Meadow");
+    older.episode = "gone";
+    writeSave(target, 4, older);
+    target.resumeSave = "slot4";
+    Game none(old.sys, target, nullptr);
+    CHECK(none.open());
+    CHECK(findEngine("platformer")->savedGames(target).size() == 3);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2130,4 +2265,5 @@ static const reluva::test::Suite
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
                {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},
                {"boss fight", [](const std::filesystem::path &tmp) { testBossFight(tmp); }},
+               {"episodes", [](const std::filesystem::path &tmp) { testEpisodes(tmp); }},
            });

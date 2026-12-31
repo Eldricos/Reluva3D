@@ -53,7 +53,10 @@ the title in it. The engine runs any number of them.
   off in Options), lights and the darkness itself switched, and lamps
   carried by platforms, a widescreen
   choice, difficulties that change the lives, shots and enemies, the
-  ending, and high scores at the end of a game.
+  ending, and high scores at the end of a game. A game can be up to
+  eight episodes, chosen in New Game with a picture and a line on each,
+  one locked till another is finished, each with its own levels,
+  saves, high scores and best times ([front-end.md](systems/front-end.md#episodes)).
 - **Moving:** walking, jumping higher the longer jump is held (just off
   an edge, or pressed just before landing, too), the pogo stick, poles,
   grabbing ledges, slopes, ice, conveyors, springs, water to swim in
@@ -80,7 +83,8 @@ the title in it. The engine runs any number of them.
   tiles.png, made taller for new tiles, or sprites.png; the story, the
   ending and the readme typed, selected, copied, pasted and searched beside
   a preview drawn as the game shows them;
-  and a trial recorded as a demo for the title screen
+  and a trial recorded as a demo for the title screen; episodes made,
+  switched between, set and deleted, and checked all together
   ([editor.md](systems/editor.md)).
 - **Sound:** sound effects of the engine's own or the game's (WAV, Ogg
   Vorbis, FLAC, MP3 or VOC), and music: MIDI through Reluva's FM
@@ -97,7 +101,10 @@ step by step, from an empty folder to one to share.
 
 - **A new game:** `reluva-tool platformer new-game <folder> "<title>"`
   writes the sample game into a new folder (`--empty` for a game.ini and
-  one level only, which wins the game). Add the folder to Reluva's library as any game's.
+  one level only, which wins the game; `--episodes <2-8>` for an empty
+  game of so many episodes, each a level in its own folder, each needing
+  the one before). Add the folder to Reluva's library as any game's:
+  a game of episodes is one entry, its episodes chosen in its New Game.
 - **The editor:** the main menu's Level Editor, or the launcher's game
   option Start In: Level Editor. F1 in the editor lists its keys. A game
   whose game.ini says `editor=0` has neither: the main menu has no Level

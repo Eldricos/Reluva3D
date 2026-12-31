@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -207,8 +208,14 @@ public:
     const SoundPlayer &sounds() const { return _sounds; }
     /** The player's choices, as Options has them now. */
     const Preferences &preferences() const { return _prefs; }
-    /** The best times kept, as times.txt has them. */
+    /** The best times kept, as times.txt has them: the episode's, in a game of episodes. */
     const BestTimes &bestTimes() const { return _times; }
+    /** The episode being played, or the last chosen, by its place in game.ini's; -1 for a game without episodes. */
+    int episode() const { return _episode; }
+    /** The game as the episode plays it (episodeProject). */
+    const Project &project() const { return _project; }
+    /** The episodes finished, by their ids, as episodes.txt has them. */
+    const std::set<std::string> &finishedEpisodes() const { return _finished; }
     /** The engine's words, in the language Options has. */
     const Words &words() const { return _words; }
     /**
@@ -230,7 +237,8 @@ private:
         int id = 0;
         bool enabled = true;
         std::string right = {};  // at the line's right end: a saved game's date
-        std::string detail = {}; // a second line under it: where a saved game is
+        std::string detail = {}; // a second line under it: where a saved game is; an episode's blurb
+        bool locked = false;     // shown and chosen among the rest, dim, but not to be picked: a locked episode
     };
     struct Menu {
         std::string title;
@@ -244,6 +252,7 @@ private:
     void draw();
     void drawTitle();
     void drawMenu(const Menu &menu);
+    void drawEpisodes(const Menu &menu);
     void drawStatus();
     void drawWindow(const std::string &title, const std::vector<std::string> &lines, int width);
     void drawText();
@@ -276,6 +285,16 @@ private:
     void nameForSave(int slot);
     void finishName();
 
+    // Episodes.
+    void useEpisode(int episode); // played from now on: its settings, levels, scores and times
+    std::string episodeId() const;
+    std::string episodeName(const std::string &id) const; // as menus show it; empty in a game of one
+    bool episodeOpen(int episode) const;                  // not locked by its needs
+    Menu episodesMenu() const;
+    void finishEpisode();
+    std::string storyFile() const; // the episode's, else the game's
+    std::string endingFile() const;
+
     // Playing.
     void newGame(int skill);
     bool enter(const std::string &file, bool fromMap);
@@ -299,6 +318,7 @@ private:
     bool loadSlot(int slot);
     bool saveSlot(int slot, const std::string &name);
     std::optional<Progress> readSlot(int slot) const;
+    std::vector<HighScore> readScores(int episode) const;
     void loadScores();
     void saveScores();
     void loadTimes();
@@ -311,7 +331,12 @@ private:
     System &_sys;
     GameTarget _target;
     std::filesystem::path _dir;
-    Project _project;
+    Project _game;    // game.ini, every episode's settings
+    Project _project; // the game as the episode played plays it, which worlds are made with
+    int _episode = -1;
+    int _newEpisode = 0;   // chosen for the game about to start
+    int _demoEpisode = -1; // the episode before a demo of another was played
+    std::set<std::string> _finished;
     Art _art;
     SoundPlayer _sounds;
     Preferences _prefs;
@@ -342,6 +367,8 @@ private:
     int _askedSlot = 0; // the slot a question to load or save over is about
     int _scorePlace = -1;
     std::vector<HighScore> _scores;
+    int _scoresShown = -1; // the episode whose table the high scores window shows
+    std::vector<HighScore> _shownScores;
     BestTimes _times;
     uint64_t _doneTicks = 0;           // the level just finished's time
     std::optional<uint64_t> _doneBest; // the best kept before it; none for none

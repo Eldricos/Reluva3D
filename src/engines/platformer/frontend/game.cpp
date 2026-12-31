@@ -55,7 +55,8 @@ enum MenuId {
     kOnePlayer,
     kTwoPlayers,
     kLanguage,
-    kSlot = 100, // + the slot's number
+    kSlot = 100,    // + the slot's number
+    kEpisode = 200, // + the episode's place in game.ini's
 };
 
 enum MenuKind {
@@ -69,7 +70,8 @@ enum MenuKind {
     kEndMenu,
     kSaveOverMenu,
     kLoadOverMenu,
-    kPlayersMenu
+    kPlayersMenu,
+    kEpisodeMenu
 };
 enum NamePurpose { kForSave = 1, kForScore };
 
@@ -456,8 +458,9 @@ Game::Game(System &sys, const GameTarget &target, audio::Mixer *mixer, audio::Mi
 }
 
 Error Game::open() {
-    if (const Error e = loadProject(_dir, _project))
+    if (const Error e = loadProject(_dir, _game))
         return e;
+    _project = _game;
     for (const std::string &problem : _art.load(_dir))
         log::warning("Platformer: %s; the engine's own art is used for it", problem.c_str());
     _art.setEnemyTypes(_project.enemies);
@@ -465,10 +468,12 @@ Error Game::open() {
     _languages = gameLanguages(_dir);
     chooseLanguage();
     applyPreferences();
-    _hasStory = !text::trim(readGameText("story.txt")).empty();
     _input.configure(_target.settings);
-    loadScores();
-    loadTimes();
+    std::string finished;
+    if (!_target.savePath.empty() && readText(_target.savePath / kFinishedFile, finished, 1u << 16))
+        _finished = parseFinished(finished);
+    // A game of episodes is at its first until one is chosen.
+    useEpisode(_game.episodes.empty() ? -1 : 0);
     _sys.setWindowTitle(_project.title);
     if (!_target.resumeSave.empty()) {
         int slot = 0;
@@ -649,7 +654,15 @@ void Game::update() {
         break;
     }
     case Screen::kScores:
-        if (_input.anyPressed()) {
+        // In a game of episodes, Left and Right show the others' tables; any other key leaves.
+        if (const bool left = _input.pressed(MenuKey::kLeft);
+            _game.episodes.size() > 1 && (left || _input.pressed(MenuKey::kRight))) {
+            const int n = int(_game.episodes.size());
+            _scoresShown = (std::max(0, _scoresShown) + (left ? n - 1 : 1)) % n;
+            _shownScores = _scoresShown == _episode ? _scores : readScores(_scoresShown);
+            _scorePlace = -1;
+            _sounds.play(Sfx::kMenuMove);
+        } else if (_input.anyPressed()) {
             _scorePlace = -1;
             if (_menus.empty())
                 openMainMenu();
@@ -702,7 +715,7 @@ void Game::update() {
         } else if (_input.pressed(MenuKey::kAccept)) {
             const Menu chosen = menu;
             const MenuItem &item = chosen.items[size_t(chosen.selected)];
-            if (item.enabled) {
+            if (item.enabled && !item.locked) {
                 _sounds.play(Sfx::kMenuPick);
                 choose(chosen, item);
             }
@@ -873,7 +886,7 @@ Game::Menu Game::slotsMenu(int kind) const {
         }
         const int room = (_screen.w - kMenuMargin - kDetailLeft - kDetailRight) / font::kAdvance;
         m.items.push_back({p->name.empty() ? _words.say("slots.saved_game") : p->name, kSlot + slot, true,
-                           savedDate(p->saved), progressSummary(*p, size_t(room), _words)});
+                           savedDate(p->saved), progressSummary(*p, size_t(room), _words, episodeName(p->episode))});
     }
     return m;
 }
@@ -887,17 +900,25 @@ void Game::confirm(int kind, const std::string &title) {
 }
 
 void Game::choose(const Menu &menu, const MenuItem &item) {
+    const auto players = [this] {
+        Menu m;
+        m.kind = kPlayersMenu;
+        m.title = _words.say("menu.players");
+        m.items = {{_words.say("menu.one_player"), kOnePlayer}, {_words.say("menu.two_players"), kTwoPlayers}};
+        pushMenu(m);
+    };
     switch (item.id) {
     case kResume:
         _menus.clear();
         _screenNow = Screen::kPlay;
         break;
     case kNewGame: {
-        Menu m;
-        m.kind = kPlayersMenu;
-        m.title = _words.say("menu.players");
-        m.items = {{_words.say("menu.one_player"), kOnePlayer}, {_words.say("menu.two_players"), kTwoPlayers}};
-        pushMenu(m);
+        // Which episode first, where there are several to choose between.
+        _newEpisode = _episode;
+        if (_game.episodes.size() > 1)
+            pushMenu(episodesMenu());
+        else
+            players();
         break;
     }
     case kOnePlayer:
@@ -944,10 +965,12 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         showControls();
         break;
     case kStory:
-        showStory(_words.say("menu.story"), readGameText("story.txt"));
+        showStory(_words.say("menu.story"), readGameText(storyFile()));
         break;
     case kScores:
         _scorePlace = -1;
+        _scoresShown = _episode;
+        _shownScores = _scores;
         _screenNow = Screen::kScores;
         break;
     case kEditor:
@@ -1000,7 +1023,10 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         backToMap();
         break;
     default:
-        if (item.id > kSlot) {
+        if (item.id >= kEpisode) {
+            _newEpisode = item.id - kEpisode;
+            players();
+        } else if (item.id > kSlot) {
             const int slot = item.id - kSlot;
             const bool used = readSlot(slot).has_value();
             _askedSlot = slot;
@@ -1191,9 +1217,76 @@ std::string Game::readGameText(const std::string &file) const {
 std::filesystem::path Game::levelPath(const std::string &file) const {
     if (!plainFileName(file))
         return {};
-    const auto levels = fs::findDirectory(_dir, kLevelsFolder);
+    const auto levels = fs::findDirectory(_dir, levelsFolder(_game, _episode));
     const auto path = levels ? fs::findFile(*levels, file) : std::nullopt;
     return path ? *path : std::filesystem::path();
+}
+
+void Game::useEpisode(int episode) {
+    _episode = episode;
+    // The worlds hold the project by its address, so it's changed in place, and only with none being played.
+    _project = episodeProject(_game, episode);
+    _levelNames.clear();
+    _hasStory = !text::trim(readGameText(storyFile())).empty();
+    loadScores();
+    loadTimes();
+}
+
+std::string Game::episodeId() const {
+    return _episode >= 0 ? _game.episodes[size_t(_episode)].id : std::string();
+}
+
+std::string Game::episodeName(const std::string &id) const {
+    if (_game.episodes.size() < 2)
+        return {};
+    const int at = id.empty() ? 0 : episodeIndex(_game, id);
+    return at >= 0 ? _game.episodes[size_t(at)].shownName() : id;
+}
+
+bool Game::episodeOpen(int episode) const {
+    const std::string &needs = _game.episodes[size_t(episode)].needs;
+    return needs.empty() || _finished.count(needs) > 0;
+}
+
+Game::Menu Game::episodesMenu() const {
+    Menu m;
+    m.kind = kEpisodeMenu;
+    m.title = _words.say("menu.episode");
+    for (size_t i = 0; i < _game.episodes.size(); ++i) {
+        const Episode &e = _game.episodes[i];
+        const bool open = episodeOpen(int(i));
+        const int needs = episodeIndex(_game, e.needs);
+        const std::string need = needs >= 0 ? _game.episodes[size_t(needs)].shownName() : e.needs;
+        MenuItem item{e.shownName(), kEpisode + int(i)};
+        item.locked = !open;
+        item.right = !open                   ? _words.say("episode.locked")
+                     : _finished.count(e.id) ? _words.say("episode.finished")
+                                             : std::string();
+        // Why it's locked, before what it's about.
+        item.detail = open ? e.blurb : text::trim(_words.say("episode.needs", {{"episode", need}}) + " " + e.blurb);
+        m.items.push_back(std::move(item));
+    }
+    m.selected = std::max(0, _newEpisode);
+    return m;
+}
+
+void Game::finishEpisode() {
+    if (_episode < 0 || !_finished.insert(episodeId()).second || _target.savePath.empty())
+        return;
+    std::error_code ec;
+    std::filesystem::create_directories(_target.savePath, ec);
+    if (const Error e = writeText(_target.savePath / kFinishedFile, writeFinished(_finished)))
+        log::warning("Platformer: %s", e.message.c_str());
+}
+
+std::string Game::storyFile() const {
+    const std::string own = _episode >= 0 ? _game.episodes[size_t(_episode)].story : std::string();
+    return own.empty() ? "story.txt" : own;
+}
+
+std::string Game::endingFile() const {
+    const std::string own = _episode >= 0 ? _game.episodes[size_t(_episode)].ending : std::string();
+    return own.empty() ? "ending.txt" : own;
 }
 
 Carried Game::carriedFromProgress() const {
@@ -1219,7 +1312,10 @@ void Game::takeCarried(const Carried &c) {
 }
 
 void Game::newGame(int skill) {
+    if (!_game.episodes.empty())
+        useEpisode(std::clamp(_newEpisode, 0, int(_game.episodes.size()) - 1));
     _progress = {};
+    _progress.episode = episodeId();
     _progress.skill = skill;
     _progress.players = _newPlayers;
     _input.setPlayers(_newPlayers);
@@ -1297,12 +1393,16 @@ bool Game::readLevel(const std::string &file, Level &out) const {
 
 void Game::startDemo() {
     _titleTicks = 0;
-    // As the editor's try starts a level, which is where a demo is recorded.
-    Carried carried;
-    carried.lives = std::max(1, _project.lives);
-    carried.ammo = std::max(0, _project.ammo);
-    carried.nextLife = _project.extraLife;
-    carried.abilities = _project.abilities;
+    // As the editor's try starts a level, which is where a demo is recorded: in its episode, put back after it.
+    _demoEpisode = _episode;
+    const auto carried = [this] {
+        Carried c;
+        c.lives = std::max(1, _project.lives);
+        c.ammo = std::max(0, _project.ammo);
+        c.nextLife = _project.extraLife;
+        c.abilities = _project.abilities;
+        return c;
+    };
     Level level;
     // The game's own demos in turn; else the engine's player in the first level, or the first a map leads to.
     const std::vector<std::string> files = demoFiles(_dir);
@@ -1311,32 +1411,41 @@ void Game::startDemo() {
         const std::string &file = files[_demoTurn++ % files.size()];
         std::string text;
         Demo demo;
-        if (!readText(*folder / file, text, 1u << 22) || parseDemo(text, demo) || !readLevel(demo.level, level) ||
-            level.kind == LevelKind::kMap || demo.ticks.empty()) {
+        const bool read = readText(*folder / file, text, 1u << 22) && !parseDemo(text, demo);
+        const int episode = read ? episodeOf(_game, demo.episode) : kNoEpisode;
+        if (episode != kNoEpisode && episode != _episode)
+            useEpisode(episode);
+        if (episode == kNoEpisode || !readLevel(demo.level, level) || level.kind == LevelKind::kMap ||
+            demo.ticks.empty()) {
             log::warning("Platformer: the demo %s can't be played", file.c_str());
             continue;
         }
-        World world(level, demo.level, _art.tiles(), _project, demo.skill, carried);
+        World world(level, demo.level, _art.tiles(), _project, demo.skill, carried());
         if (demo.fromSpot)
             world.startAt(demo.startX, demo.startY);
         _demo.emplace(std::move(world), std::move(demo.ticks));
         break;
     }
     if (!_demo) {
+        if (!_game.episodes.empty() && _episode != 0)
+            useEpisode(0);
         std::string file = _project.start;
-        if (!readLevel(file, level))
-            return;
-        if (level.kind == LevelKind::kMap) {
+        bool playable = readLevel(file, level);
+        if (playable && level.kind == LevelKind::kMap) {
             const auto entrance = std::find_if(level.objects.begin(), level.objects.end(), [](const LevelObject &o) {
                 return o.type == "entrance" && !objectProp(o, "level").empty();
             });
-            if (entrance == level.objects.end())
-                return;
-            file = objectProp(*entrance, "level");
-            if (!readLevel(file, level) || level.kind == LevelKind::kMap)
-                return;
+            playable = entrance != level.objects.end();
+            if (playable)
+                file = objectProp(*entrance, "level");
+            playable = playable && readLevel(file, level) && level.kind != LevelKind::kMap;
         }
-        _demo.emplace(World(level, file, _art.tiles(), _project, kNormal, carried), std::vector<uint8_t>());
+        if (!playable) {
+            if (_episode != _demoEpisode)
+                useEpisode(_demoEpisode);
+            return;
+        }
+        _demo.emplace(World(level, file, _art.tiles(), _project, kNormal, carried()), std::vector<uint8_t>());
     }
     startFade();
     _camera.follow(_demo->world(), _screen.w, _screen.h, true);
@@ -1348,6 +1457,8 @@ void Game::startDemo() {
 void Game::endDemo() {
     startFade();
     _demo.reset();
+    if (_episode != _demoEpisode)
+        useEpisode(_demoEpisode);
     _titleTicks = 0;
     _sounds.music(_project.titleMusic);
     _screenNow = Screen::kTitle;
@@ -1422,11 +1533,12 @@ void Game::levelDone() {
     const bool allGoals = _project.goalCount > 0 && _progress.goals >= _project.goalCount;
     if (final || allGoals) {
         _won = true;
+        finishEpisode();
         _pending = Pending::kAfterText;
         startFade();
         _world.reset();
         _sounds.music(_project.titleMusic);
-        showStory(_words.say("ending.title"), endingText(readGameText("ending.txt"), _project.title, _words));
+        showStory(_words.say("ending.title"), endingText(readGameText(endingFile()), _project.title, _words));
         return;
     }
     // The exit's own way on first; else a game with a map goes back to it, one without on to the level's next; with
@@ -1444,6 +1556,7 @@ void Game::levelDone() {
         return;
     }
     _won = true;
+    finishEpisode();
     _pending = Pending::kAfterText;
     startFade();
     _world.reset();
@@ -1518,6 +1631,7 @@ void Game::cantRead(const std::string &message) {
 }
 
 void Game::gameOver(bool won) {
+    _scoresShown = _episode;
     startFade();
     _world.reset();
     _checkpoint.reset();
@@ -1561,8 +1675,16 @@ bool Game::loadSlot(int slot) {
     if (_target.savePath.empty() || !readText(saveFile(_target.savePath, slot), text, kMaxSaveBytes) ||
         parseProgress(text, p))
         return false;
+    // Of an episode the game has.
+    const int episode = episodeOf(_game, p.episode);
+    if (episode == kNoEpisode)
+        return false;
     const Progress before = _progress;
+    const int episodeBefore = _episode;
+    if (episode != _episode)
+        useEpisode(episode);
     _progress = p;
+    _progress.episode = episodeId();
     _input.setPlayers(p.players);
     // The world holds it from here on, and saves it afresh.
     _progress.levelState.clear();
@@ -1573,6 +1695,8 @@ bool Game::loadSlot(int slot) {
     const std::string file = p.level.empty() ? p.map : p.level;
     if (!enter(file, false)) {
         _progress = before;
+        if (_episode != episodeBefore)
+            useEpisode(episodeBefore);
         _input.setPlayers(before.players);
         _inGame = _world.has_value();
         return false;
@@ -1629,10 +1753,33 @@ bool Game::saveSlot(int slot, const std::string &name) {
     return true;
 }
 
-void Game::loadScores() {
+namespace {
+
+// An episode's file of the save folder (episodeFile); the first episode's, while it has none, the game's from
+// before it had episodes.
+std::optional<std::string> readEpisodeFile(const std::filesystem::path &savePath, const char *name,
+                                           const std::string &episode, bool first) {
     std::string text;
-    if (!_target.savePath.empty() && readText(_target.savePath / "scores.txt", text, 1u << 20))
-        _scores = parseHighScores(text);
+    if (savePath.empty())
+        return std::nullopt;
+    if (readText(episodeFile(savePath, name, episode), text, 1u << 20))
+        return text;
+    if (first && !episode.empty() && !std::filesystem::exists(episodeFile(savePath, name, episode)) &&
+        readText(episodeFile(savePath, name, ""), text, 1u << 20))
+        return text;
+    return std::nullopt;
+}
+
+} // namespace
+
+std::vector<HighScore> Game::readScores(int episode) const {
+    const std::string id = episode >= 0 ? _game.episodes[size_t(episode)].id : std::string();
+    const std::optional<std::string> text = readEpisodeFile(_target.savePath, "scores", id, episode == 0);
+    return text ? parseHighScores(*text) : std::vector<HighScore>();
+}
+
+void Game::loadScores() {
+    _scores = readScores(_episode);
 }
 
 void Game::saveScores() {
@@ -1640,14 +1787,13 @@ void Game::saveScores() {
         return;
     std::error_code ec;
     std::filesystem::create_directories(_target.savePath, ec);
-    if (const Error e = writeText(_target.savePath / "scores.txt", writeHighScores(_scores)))
+    if (const Error e = writeText(episodeFile(_target.savePath, "scores", episodeId()), writeHighScores(_scores)))
         log::warning("Platformer: %s", e.message.c_str());
 }
 
 void Game::loadTimes() {
-    std::string text;
-    if (!_target.savePath.empty() && readText(_target.savePath / "times.txt", text, 1u << 20))
-        _times = parseBestTimes(text);
+    const std::optional<std::string> text = readEpisodeFile(_target.savePath, "times", episodeId(), _episode == 0);
+    _times = text ? parseBestTimes(*text) : BestTimes();
 }
 
 void Game::saveTimes() {
@@ -1655,7 +1801,7 @@ void Game::saveTimes() {
         return;
     std::error_code ec;
     std::filesystem::create_directories(_target.savePath, ec);
-    if (const Error e = writeText(_target.savePath / "times.txt", writeBestTimes(_times)))
+    if (const Error e = writeText(episodeFile(_target.savePath, "times", episodeId()), writeBestTimes(_times)))
         log::warning("Platformer: %s", e.message.c_str());
 }
 
@@ -1743,6 +1889,10 @@ void Game::drawWindow(const std::string &title, const std::vector<std::string> &
 }
 
 void Game::drawMenu(const Menu &menu) {
+    if (menu.kind == kEpisodeMenu) {
+        drawEpisodes(menu);
+        return;
+    }
     Surface &s = _screen;
     // In characters, as the font draws them, for words of any language.
     int columns = int(font::length(menu.title));
@@ -1767,7 +1917,7 @@ void Game::drawMenu(const Menu &menu) {
         const bool here = int(i) == menu.selected;
         if (here)
             drawSprite(s, _art, _millis / 200 % 2 ? "item.drop1" : "item.drop0", x + 14, ty + 9);
-        const Color colour = !item.enabled ? kDim : here ? kWhite : kGrey;
+        const Color colour = !item.enabled || item.locked ? kDim : here ? kWhite : kGrey;
         canvas::text(s, x + 24, ty, item.label, colour);
         if (!item.right.empty())
             canvas::text(s, x + w - 10 - canvas::textWidth(item.right), ty, item.right, colour);
@@ -1776,6 +1926,62 @@ void Game::drawMenu(const Menu &menu) {
             canvas::text(s, x + kDetailLeft, ty, item.detail, kGrey);
             ty += font::kLineHeight;
         }
+    }
+}
+
+void Game::drawEpisodes(const Menu &menu) {
+    Surface &s = _screen;
+    // Each episode a line; under them the chosen one's blurb, as many lines as the longest takes (up to
+    // kBlurbLines), so that the panel stays put as the choice moves; over it, its picture.
+    constexpr int kBlurbLines = 3;
+    constexpr int kMargin = 4;
+    int columns = std::max(36, int(font::length(menu.title)));
+    for (const MenuItem &item : menu.items)
+        columns = std::max(columns, int(font::length(item.label) + font::length(item.right)) + 5);
+    const int w = std::min(s.w - kMenuMargin, columns * font::kAdvance + 24);
+    const size_t wrap = size_t((w - 20) / font::kAdvance);
+    int blurbRows = 0;
+    for (const MenuItem &item : menu.items)
+        blurbRows = std::max(blurbRows, std::min(kBlurbLines, int(wrapWords(item.detail, wrap).size())));
+    const int rows = int(menu.items.size()) + 2 + (blurbRows > 0 ? blurbRows + 1 : 0);
+    const int h = rows * font::kLineHeight + 16;
+    const int x = (s.w - w) / 2;
+    const int chosen = std::clamp(menu.selected, 0, std::max(0, int(menu.items.size()) - 1));
+    const int episode = menu.items.empty() ? -1 : menu.items[size_t(chosen)].id - kEpisode;
+    const image::Image *picture = episode >= 0 && episode < int(_game.episodes.size())
+                                      ? _art.backdrop(_game.episodes[size_t(episode)].picture)
+                                      : nullptr;
+    int y = (s.h - h) / 2;
+    if (picture) {
+        // The panel at the foot, the picture's middle in the room over it.
+        y = s.h - h - kMargin;
+        const int pw = std::min(picture->w, s.w - 2 * kMargin);
+        const int ph = std::min(picture->h, y - 2 * kMargin);
+        if (ph > 0)
+            canvas::picture(s, *picture, (picture->w - pw) / 2, (picture->h - ph) / 2, pw, ph, (s.w - pw) / 2,
+                            kMargin + (y - 2 * kMargin - ph) / 2);
+    }
+    canvas::panel(s, x, y, w, h);
+    canvas::text(s, x + (w - canvas::textWidth(menu.title)) / 2, y + 9, menu.title, kYellow);
+    int ty = y + 9 + 2 * font::kLineHeight;
+    for (size_t i = 0; i < menu.items.size(); ++i) {
+        const MenuItem &item = menu.items[i];
+        const bool here = int(i) == chosen;
+        if (here)
+            drawSprite(s, _art, _millis / 200 % 2 ? "item.drop1" : "item.drop0", x + 14, ty + 9);
+        const Color colour = item.locked ? kDim : here ? kWhite : kGrey;
+        canvas::text(s, x + 24, ty, item.label, colour);
+        if (!item.right.empty())
+            canvas::text(s, x + w - 10 - canvas::textWidth(item.right), ty, item.right, colour);
+        ty += font::kLineHeight;
+    }
+    if (menu.items.empty())
+        return;
+    ty += font::kLineHeight;
+    const std::vector<std::string> blurb = wrapWords(menu.items[size_t(chosen)].detail, wrap);
+    for (size_t i = 0; i < blurb.size() && int(i) < blurbRows; ++i) {
+        canvas::text(s, x + 10, ty, blurb[i], kGrey);
+        ty += font::kLineHeight;
     }
 }
 
@@ -1936,14 +2142,18 @@ void Game::drawEntrance() {
 }
 
 void Game::drawScores() {
-    drawWindow(_words.say("menu.scores"), scoresText(), 34);
+    const std::string episode =
+        _scoresShown >= 0 ? episodeName(_game.episodes[size_t(_scoresShown)].id) : std::string();
+    drawWindow(episode.empty() ? _words.say("menu.scores") : _words.say("scores.episode", {{"episode", episode}}),
+               scoresText(), 34);
 }
 
 std::vector<std::string> Game::scoresText() const {
     std::vector<std::string> lines;
+    const std::vector<HighScore> &scores = _scoresShown == _episode ? _scores : _shownScores;
     for (size_t i = 0; i < size_t(kHighScores); ++i) {
-        if (i < _scores.size()) {
-            const HighScore &h = _scores[i];
+        if (i < scores.size()) {
+            const HighScore &h = scores[i];
             // In letters: a language's word for a player, the name not typed, may be more bytes than letters.
             std::string name = firstLetters(h.name, kNameLength);
             name.append(kNameLength - std::min(kNameLength, font::length(name)), ' ');
@@ -1952,6 +2162,10 @@ std::vector<std::string> Game::scoresText() const {
         } else {
             lines.push_back(" .");
         }
+    }
+    if (_game.episodes.size() > 1) {
+        lines.push_back("");
+        lines.push_back(_words.say("scores.episodes"));
     }
     return lines;
 }

@@ -325,8 +325,8 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at (Try At), and, in a game with abilities to find, which it's tried with (Try Abilities, [below](#trying-a-level)) |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities, the last: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
-| Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); and the episodes (Episodes, the last, [below](#episodes)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
+| Open | The game's levels, to open (Ctrl+O), in a game of episodes the episode's, with an Episode row to switch to another ([below](#episodes)), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
 | Art | The game's sprite frames, its sounds and its music ([below](#the-art-panel)) |
@@ -341,7 +341,12 @@ To, a Gate's Opened By)
 `levels/`, `music/` and the game's own folder.
 
 Check lists the open level's problems first, then the game's own, then
-each other level's, after its file's name; Check Again looks again. The
+each other level's, after its file's name; Check Again looks again. In
+a game of episodes it checks every episode's levels with that episode's
+settings: the episode open first, then the others', each problem after
+its episode's id ("episode peaks, cliffs.lvl: It has no Exit Door"); one
+every episode would have, of the game's own files, is said once, with no
+episode. The
 wheel over the panel scrolls it a problem at a time, and PgUp and PgDn a
 panel's worth, as they do Open's list; its foot says which are shown, of
 how many. A problem in another level, or about an object, is a button:
@@ -349,6 +354,35 @@ clicked, it opens its level (asking first about changes not saved, as
 Open does), puts the object in the middle of the view, chosen on the
 Objects layer, and says the problem on the status line. The panel stays
 open for the next; closing it shows the object's properties.
+
+#### Episodes
+
+In a game of episodes ([game-ini.md](../formats/game-ini.md#episodes))
+the editor works on one at a time: its folder's levels are those Open
+lists, New Level and New Map make, and Play tries, with the episode's
+lives, shots and abilities. It opens on the first, and the Open panel's
+Episode row, or the Game panel's Episodes page, switches to another
+(asking first about changes not saved), opening its first level. A
+problem Check lists in another episode's level switches to it when
+clicked.
+
+The Episodes page has the episode's own settings: Title, Blurb,
+Picture (the game's PNGs), First Level (of its folder), Needs (another
+episode), Story and Ending (the game's text files), Lives, Shots, Goal
+Count, Goal Name and Map Music, each shown as `[game]`'s when it has none
+of its own; Id and its folder can't be changed here. New Episode asks
+for an id and makes it, with a folder in `levels/` named by it and a
+first level there; in a game of one episode it first makes that game's
+levels `episode1`, "Episode 1", in `levels/` itself, so nothing moves.
+Delete takes the episode out of game.ini, after asking, and leaves its
+levels where they are. Both save game.ini at once, so ask first to save
+any changes. Its abilities are game.ini's only, not on the page.
+
+A level renamed in an episode's folder changes the names in that
+folder's levels, the starts of the episodes there, and the saved games
+of those episodes. A demo recorded in a game of episodes is
+`demos/<episode>-<level>.txt`, saying its episode
+([demo.md](../formats/demo.md)).
 
 #### Renaming, duplicating and deleting levels
 
@@ -843,6 +877,9 @@ whole, as they're small, and for tiles added the height `tiles.png` had; `editor
 is the panel. `editor_texts.cpp` is the game's texts, its preview drawn
 by the front end's own `drawTitleScreen` and `drawTextScreen`
 (`src/engines/platformer/frontend/game.cpp`).
+The Episodes page is `drawEpisodes` (`editor_draw.cpp`), its changes
+`openEpisode`, `newEpisode` and `deleteEpisode` (`editor.cpp`); a trial
+plays a copy of game.ini as the episode has it (`episodeProject`).
 The enemy types' page is `drawEnemyTypes` (`editor_draw.cpp`), its
 changes `addEnemyType`, `setEnemyTypePart` and `deleteEnemyType`
 (`editor.cpp`), the rows made from `enemyParts()`
@@ -888,7 +925,13 @@ the next step.
   calls and the mouse, places one from the Objects list, and draws its
   frame; `platformer.unit.bosses` sets a boss's parts by the calls,
   undoes and saves them, and types a Pattern on the Boss page and clears
-  it, by the mouse; `platformer.unit.formats` (comments kept) writes a level, a
+  it, by the mouse; `platformer.unit.episodes` (editor) makes a game of
+  one two episodes and refuses a bad id and one in another case, makes
+  a level in the second's folder, renames its first level, which its
+  start follows and the first's doesn't, won't delete it, switches back,
+  checks with the other's problems first after their episode and opens
+  one by a click, and deletes an episode, its levels left;
+  `platformer.unit.formats` (comments kept) writes a level, a
   game.ini, a tiles.ini and a sprites.ini with comments back the same,
   and changed (keys and rows added and taken out, objects moved, swapped
   and given a new id, a section taken out, lines alike by id or key

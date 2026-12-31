@@ -343,6 +343,39 @@ bool parseAbilities(std::string_view names, int &out);
 /** Abilities as parseAbilities reads them back: their names between commas, in order; empty for none. */
 std::string abilityNames(int abilities);
 
+/** The most episodes a game has: the New Game page lists them all on one screen. */
+constexpr int kMaxEpisodes = 8;
+
+/**
+ * One of a game's episodes, its game.ini's `[episode <id>]`
+ * (docs/engines/platformer/formats/game-ini.md#episodes): a set of levels
+ * of its own, sharing the game's art, sounds, music and settings, chosen
+ * on New Game. What it leaves empty, or at -1, is [game]'s.
+ */
+struct Episode {
+    std::string id;      // as enemyTypeName takes names; its saves, scores and times are kept by it
+    std::string title;   // on the New Game page; empty: the id
+    std::string blurb;   // under the list there, wrapped
+    std::string picture; // a PNG in the game's folder, over the list; empty: none
+    std::string levels;  // the folder in levels/ its levels and maps are in; empty: levels/ itself
+    std::string needs;   // another episode's id, to be finished before this one is played; empty: none
+    std::string start;   // the map or level it begins in, in its folder
+    std::string story;   // in place of story.txt and ending.txt, files in the game's folder
+    std::string ending;
+    std::string mapMusic; // a file in music/
+    std::string goalName;
+    int lives = -1; // at its start, 0 to 99
+    int ammo = -1;
+    int goalCount = -1;
+    int abilities = -1;              // Ability bits it starts with
+    std::vector<std::string> unused; // its lines of keys the engine doesn't know, kept
+
+    /** Its name on the New Game page: `title`, else the id. */
+    const std::string &shownName() const { return title.empty() ? id : title; }
+    /** Equal when every field is. */
+    bool operator==(const Episode &) const = default;
+};
+
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
     std::string title = "Untitled Game";
@@ -368,6 +401,7 @@ struct Project {
     ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill
     std::vector<EnemyType> enemies;                     // the game's own, in game.ini's order
+    std::vector<Episode> episodes;                      // in game.ini's order; none for a game of one
     UnusedLines unused; // [game]'s, [player]'s and [view]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
@@ -396,6 +430,37 @@ const EnemyType &enemyPhase(const Project &project, const EnemyType &type, int h
  */
 std::vector<std::string> enemyTypesProblems(const Project &project);
 
+/** The place of the game's episode of that id in Project::episodes; -1 for none. */
+int episodeIndex(const Project &project, std::string_view id);
+
+/** What episodeOf says of an episode the game hasn't. */
+constexpr int kNoEpisode = -2;
+
+/**
+ * The episode a saved game or a demo is of, by the id it names: -1 for
+ * none named in a game without episodes; the first for none named in a
+ * game with them, as one from before it had them; kNoEpisode for one
+ * the game hasn't.
+ */
+int episodeOf(const Project &project, std::string_view id);
+
+/**
+ * The game as an episode plays it: [game]'s settings with the episode's
+ * over them, for the World and the front end; the game itself for -1, or
+ * a game without episodes.
+ */
+Project episodeProject(const Project &project, int episode);
+
+/** Where an episode's levels are, from the game's folder: "levels", or "levels/<its folder>". */
+std::string levelsFolder(const Project &project, int episode);
+
+/**
+ * What's wrong with the game's episodes that game.ini alone shows: one that
+ * needs an episode the game hasn't, or itself, or one that can never be
+ * played, its needs going round. A sentence each, starting "The episode <id>".
+ */
+std::vector<std::string> episodeProblems(const Project &project);
+
 /**
  * Whether `text` is a game.ini of this engine's: a [game] section saying
  * `engine=platformer`. Read for every folder the launcher looks in.
@@ -417,11 +482,13 @@ std::string writeProject(const Project &project);
 Error loadProject(const std::filesystem::path &dir, Project &out);
 
 /**
- * The files in a game's levels/, music/ and own folder, of the kinds it
- * reads from each (.lvl, kMusicExtensions, .png), that it can't use for their names
- * (plainFileName), each with its folder (`levels/Level 2.lvl`), in order.
+ * The files in a game's levels/ (and its episodes' folders in it), music/
+ * and own folder, of the kinds it reads from each (.lvl, kMusicExtensions,
+ * .png), that it can't use for their names (plainFileName), each with its
+ * folder (`levels/Level 2.lvl`), in order.
+ * @param project Its episodes' folders are looked in too; null for levels/ alone.
  */
-std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir);
+std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir, const Project *project = nullptr);
 
 /** Why a file can't be used for its name, as a sentence that starts with it. */
 std::string badFileName(const std::string &file);

@@ -131,6 +131,18 @@ Not applicable: there is no original.
   exit, or a key or a switch for a door in the way; it doesn't find its way
   through a maze, and gives up there. A game shows itself better with demos
   of its own ([front-end.md](systems/front-end.md#demos)).
+- **Episodes share all but their levels and a few settings.** An
+  episode has its own folder of levels, first level, lives, shots, goal
+  items, abilities, map music, story, ending, picture and blurb; its
+  tiles, sprites, sounds, title, player, view, difficulties and enemy
+  types are the game's, and one is unlocked only by another finished,
+  not by a score or several. Nothing is carried from one episode into
+  the next: each is begun afresh from New Game. A saved game goes on in
+  its episode even if that episode is locked again. The editor's Texts
+  panel edits `story.txt` and `ending.txt`, not an episode's own story
+  and ending, which are typed in another program, and an episode's
+  abilities are set in game.ini, not on the Episodes page
+  ([game-ini.md](formats/game-ini.md#episodes)).
 
 ## Additions outside the game
 

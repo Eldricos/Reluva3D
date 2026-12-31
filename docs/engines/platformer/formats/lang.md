@@ -119,6 +119,10 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `menu.one_player` | One Player | 45 |
 | `menu.two_players` | Two Players | 45 |
 | `menu.difficulty` | Choose a Difficulty | 48 |
+| `menu.episode` | Choose an Episode | 48 |
+| `episode.finished` | Finished | 12 |
+| `episode.locked` | Locked | 12 |
+| `episode.needs` | Finish {episode} first. | wraps |
 | `menu.no` | No | 45 |
 | `menu.yes` | Yes | 45 |
 | `confirm.end` | End This Game? | 48 |
@@ -132,6 +136,7 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `slots.saved_game` | Saved Game | 16 |
 | `save.summary` | {place}, {difficulty}, score {score} | 25 |
 | `save.summary_two` | {place}, {difficulty}, 2 players, score {score} | 25 |
+| `save.in_episode` | {episode}, {summary} | 4 |
 | `skill.easy` | Easy | 12 |
 | `skill.normal` | Normal | 12 |
 | `skill.hard` | Hard | 12 |
@@ -167,6 +172,8 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `prompt.scores_won` | Well done! Your names for the high scores: | 48 |
 | `prompt.scores_lost` | Game over. Your names for the high scores: | 48 |
 | `name.player` | Player | 16 |
+| `scores.episode` | High Scores: {episode} | 30 |
+| `scores.episodes` | (left and right: the other episodes) | 40 |
 | `ending.title` | The End | 48 |
 | `ending.done` | Well done: you have finished {title}! | wraps |
 | `text.pages_more` | (page {page} of {pages}, up and down to read on) | 40 |

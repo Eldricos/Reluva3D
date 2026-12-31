@@ -1201,7 +1201,7 @@ void Editor::drawLevelProps(int x, int y, int w) {
         x, y, w, "Try At", skills[_testSkill], [this] { _testSkill = (_testSkill + 1) % 3; },
         [this] { _testSkill = (_testSkill + 2) % 3; });
     // Only a game that has abilities to find: one found in an earlier level, a gate or a blocker that needs it.
-    if (_project.abilities != kAllAbilities)
+    if (episodeProject(_project, _episode).abilities != kAllAbilities)
         y = row(x, y, w, "Try Abilities", _testFound ? "All Found" : "From the Start",
                 [this] { _testFound = !_testFound; });
     y += 6;
@@ -1399,9 +1399,9 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player",  "Tiles", "Easy",   "Normal",  "Hard",
-                                 "Bonuses", "Title", "Camera", "Enemies", "Abilities"};
-    constexpr int kPages = 10;
+    const char *const pages[] = {"Player", "Tiles",  "Easy",    "Normal",    "Hard",    "Bonuses",
+                                 "Title",  "Camera", "Enemies", "Abilities", "Episodes"};
+    constexpr int kPages = 11;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1461,6 +1461,8 @@ void Editor::drawGameProps(int x, int y, int w) {
                     number(f.label, f.field, f.min, f.max));
     } else if (page == 8) {
         y = drawEnemyTypes(x, y, w);
+    } else if (page == 10) {
+        y = drawEpisodes(x, y, w);
     } else if (page == 9) {
         // game.ini's abilities: each had from the start, or found in a level by a power-up.
         const char *const labels[kAbilities] = {"Swim", "Pogo Stick", "Shoot"};
@@ -1523,6 +1525,109 @@ void Editor::drawGameProps(int x, int y, int w) {
     }
     if (_projectDirty)
         canvas::text(_screen, x, y + 4, "Save (Ctrl+S) writes game.ini too.", kLabelColour);
+}
+
+int Editor::drawEpisodes(int x, int y, int w) {
+    const int count = int(_project.episodes.size());
+    if (count > 0)
+        y = row(
+            x, y, w, "Episode", _project.episodes[size_t(_episode)].shownName(),
+            [this, count] { askEpisode((_episode + 1) % count); },
+            [this, count] { askEpisode((_episode + count - 1) % count); });
+    y += 1;
+    button(x, y, 76, "New Episode", false, [this] { askNewEpisode(); });
+    if (count > 0)
+        button(x + 80, y, 50, "Delete", false, [this] { askDeleteEpisode(); });
+    y += kRowH + 5;
+    if (count == 0) {
+        for (const std::string &line :
+             wrapText("The game is one episode. New Episode makes its levels the first of two, and a folder in "
+                      "levels/ for the second's.",
+                      w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+        return y;
+    }
+    // The episode's own settings; those left empty are [game]'s, shown as such.
+    const int at = _episode;
+    Episode &e = _project.episodes[size_t(at)];
+    const auto typed = [this, at](const std::string &label, std::string Episode::*field, bool box = false) {
+        return [this, at, label, field, box] {
+            typeInto(
+                label, _project.episodes[size_t(at)].*field,
+                [this, at, field](const std::string &t) {
+                    if (t == _project.episodes[size_t(at)].*field)
+                        return;
+                    edit(Part::kGame);
+                    _project.episodes[size_t(at)].*field = t;
+                },
+                box);
+        };
+    };
+    // A number, or nothing for [game]'s.
+    const auto number = [this, at](const std::string &label, int Episode::*field, int max) {
+        return [this, at, label, field, max] {
+            const int now = _project.episodes[size_t(at)].*field;
+            typeInto(label + text::format(" (0 to %d; empty: the game's)", max), now < 0 ? "" : std::to_string(now),
+                     [this, at, field, max](const std::string &t) {
+                         int n = -1;
+                         if (!t.empty() && !parseNumber(t, n, 0, max)) {
+                             message(text::format("A number from 0 to %d, or nothing", max));
+                             return;
+                         }
+                         edit(Part::kGame);
+                         _project.episodes[size_t(at)].*field = n;
+                     });
+        };
+    };
+    // Through a list of files, the first "" for [game]'s, or none.
+    const auto cycle = [this, at](std::vector<std::string> choices, std::string Episode::*field) {
+        choices.insert(choices.begin(), "");
+        return [this, at, choices, field](int by) {
+            std::string &value = _project.episodes[size_t(at)].*field;
+            const auto found = std::find(choices.begin(), choices.end(), value);
+            const int n = int(choices.size());
+            const int i = found == choices.end() ? 0 : int(found - choices.begin());
+            edit(Part::kGame);
+            value = choices[size_t(((i + by) % n + n) % n)];
+        };
+    };
+    const auto shown = [](const std::string &value, const char *none) { return value.empty() ? none : value; };
+    const auto ownOr = [](int value, int game) {
+        return value >= 0 ? std::to_string(value) : std::to_string(game) + " (game's)";
+    };
+    y = row(x, y, w, "Id", e.id + ", in " + levelsFolderName() + "/", {});
+    y = row(x, y, w, "Title", shown(e.title, "(its id)"), typed("The episode's title", &Episode::title));
+    y = row(x, y, w, "Blurb", shown(e.blurb, "None"), typed("What it's about, under the list", &Episode::blurb, true));
+    const auto picture = cycle(gameFiles("", ".png"), &Episode::picture);
+    y = row(x, y, w, "Picture", shown(e.picture, "None"), [picture] { picture(1); }, [picture] { picture(-1); });
+    const auto start = cycle(levelFiles(), &Episode::start);
+    y = row(
+        x, y, w, "First Level", e.start.empty() ? _project.start + " (game's)" : e.start, [start] { start(1); },
+        [start] { start(-1); });
+    std::vector<std::string> others;
+    for (const Episode &other : _project.episodes)
+        if (other.id != e.id)
+            others.push_back(other.id);
+    const auto needs = cycle(others, &Episode::needs);
+    y = row(x, y, w, "Needs", shown(e.needs, "None"), [needs] { needs(1); }, [needs] { needs(-1); });
+    const std::vector<std::string> texts = gameFiles("", ".txt");
+    const auto story = cycle(texts, &Episode::story);
+    y = row(x, y, w, "Story", shown(e.story, "story.txt"), [story] { story(1); }, [story] { story(-1); });
+    const auto ending = cycle(texts, &Episode::ending);
+    y = row(x, y, w, "Ending", shown(e.ending, "ending.txt"), [ending] { ending(1); }, [ending] { ending(-1); });
+    y = row(x, y, w, "Lives", ownOr(e.lives, _project.lives), number("Lives at the start", &Episode::lives, 99));
+    y = row(x, y, w, "Shots", ownOr(e.ammo, _project.ammo), number("Shots at the start", &Episode::ammo, 99));
+    y = row(x, y, w, "Goal Count", ownOr(e.goalCount, _project.goalCount),
+            number("Goal items that win it (0: the levels do)", &Episode::goalCount, 1000));
+    y = row(x, y, w, "Goal Name", e.goalName.empty() ? _project.goalName + " (game's)" : e.goalName,
+            typed("What its goal items are called (empty: the game's)", &Episode::goalName));
+    const auto music = cycle(musicFiles(), &Episode::mapMusic);
+    y = row(
+        x, y, w, "Map Music", e.mapMusic.empty() ? shown(_project.mapMusic, "None") + " (game's)" : e.mapMusic,
+        [music] { music(1); }, [music] { music(-1); });
+    return y;
 }
 
 int Editor::drawEnemyTypes(int x, int y, int w) {
@@ -1650,8 +1755,18 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
 }
 
 void Editor::drawOpen(int x, int y, int w, int h) {
-    canvas::text(_screen, x, y, "The Game's Levels", kYellow);
+    canvas::text(_screen, x, y, _episode >= 0 ? "The Episode's Levels" : "The Game's Levels", kYellow);
     y += kRowH + 2;
+    // Which episode's, to switch between.
+    if (_episode >= 0) {
+        const int count = int(_project.episodes.size());
+        y = row(
+            x, y, w, "Episode", _project.episodes[size_t(_episode)].shownName(),
+            [this, count] { askEpisode((_episode + 1) % count); },
+            [this, count] { askEpisode((_episode + count - 1) % count); });
+        canvas::text(_screen, x, y, clip("In " + levelsFolderName() + "/", w), kLabelColour);
+        y += kRowH + 2;
+    }
     button(x, y, 54, "New Level", false, [this] {
         typeInto("File name of the new level", "", [this](const std::string &t) {
             if (!t.empty())
@@ -1680,14 +1795,14 @@ void Editor::drawOpen(int x, int y, int w, int h) {
     button(x + 120, y, 52, "Delete", false, [this, chosen] { askDelete(chosen); });
     y += kRowH + 8;
     // Those whose names the game can't use too, to say so when clicked.
-    const std::vector<std::string> files = allFiles(kLevelsFolder, ".lvl");
+    const std::vector<std::string> files = allFiles(levelsFolderName().c_str(), ".lvl");
     const int shown = (h - (y - kMapTop)) / kRowH;
     _panelPage = std::max(1, shown);
     _openTop = std::clamp(_openTop, 0, std::max(0, int(files.size()) - shown));
     for (int i = _openTop; i < int(files.size()) && i < _openTop + shown; ++i) {
         const std::string &file = files[size_t(i)];
         const bool here = file == _file;
-        const std::string mark = !plainFileName(file) ? "(bad name)" : file == _project.start ? "first" : "";
+        const std::string mark = !plainFileName(file) ? "(bad name)" : file == firstLevel() ? "first" : "";
         if (file == chosen)
             canvas::fill(_screen, x, y, 2, kRowH, kYellow);
         y = row(
@@ -1753,8 +1868,13 @@ void Editor::drawCheck(int x, int y, int w, int h) {
     int i = _checkTop;
     for (; i < count; ++i) {
         const Problem &problem = _problems[size_t(i)];
-        const bool elsewhere = !problem.level.empty() && problem.level != _file;
-        const std::vector<std::string> lines = wrapText(elsewhere ? problem.line() : problem.text, w / font::kAdvance);
+        // Of another episode, or another level: named so.
+        const bool otherEpisode =
+            !problem.episode.empty() && (_episode < 0 || problem.episode != _project.episodes[size_t(_episode)].id);
+        const bool elsewhere =
+            (!problem.level.empty() && problem.level != _file) || (otherEpisode && !problem.level.empty());
+        const std::vector<std::string> lines =
+            wrapText(elsewhere || otherEpisode ? problem.line() : problem.text, w / font::kAdvance);
         // The first shown is drawn as far as it fits, however long.
         const int ph = std::min(int(lines.size()) * kRowH, foot - y);
         if (ph < int(lines.size()) * kRowH && i > _checkTop)

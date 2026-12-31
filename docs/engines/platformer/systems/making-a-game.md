@@ -475,6 +475,29 @@ Game.... Before then:
 - The editor's Art panel shows each sprite frame, an animation moving,
   and plays each sound and tune ([editor.md](editor.md#the-art-panel)).
 
+#### More episodes
+
+A game that grows can be split into episodes, each chosen from New
+Game, one locked till another is finished
+([front-end.md](front-end.md#episodes)). In the Game panel's Episodes
+page, New Episode asks for an id, `peaks` say: the game's levels so far
+become its first episode, where they are, and the new one has a folder
+of its own, `levels/peaks/`, with a first level in it. Its Title, Blurb
+and Picture are what the menu shows; Needs, the first episode's id,
+locks it till that one is won; its Lives, Shots and Story are its own
+where set, else the game's. The Open panel's Episode row switches
+between them, and Check looks at all of them, saying which episode each
+problem is in ([game-ini.md](../formats/game-ini.md#episodes)). Each
+episode keeps its own high scores and best times; the saves say which
+episode they're in.
+
+```sh
+reluva-tool platformer new-game trips "Three Trips" --episodes 3
+```
+
+makes an empty game of three, each a level in its own folder, each
+needing the one before.
+
 #### Releasing a game
 
 Two ways keep players out of the editor:

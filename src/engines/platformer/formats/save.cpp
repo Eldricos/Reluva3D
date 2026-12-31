@@ -84,6 +84,8 @@ Error parseProgress(std::string_view text, Progress &out) {
         bool good = true;
         if (key == "name")
             p.name = kept(value);
+        else if (key == "episode")
+            good = (p.episode = value).empty() || enemyTypeName(value);
         else if (key == "skill")
             good = parseNumber(value, p.skill, 0, 2);
         else if (key == "players")
@@ -143,6 +145,9 @@ std::string writeProgress(const Progress &p) {
     std::string out = "# A saved game of a Reluva platformer game (docs/engines/platformer/formats/sav.md).\n"
                       "[saved game]\n";
     out += "name=" + kept(p.name) + "\n";
+    // Written only in a game of episodes: one without has no word of them.
+    if (!p.episode.empty())
+        out += "episode=" + p.episode + "\n";
     out += text::format("skill=%d\nscore=%lld\nnext_life=%lld\nlives=%d\nammo=%d\ndrops=%d\ngoals=%d\n", p.skill,
                         static_cast<long long>(p.score), static_cast<long long>(p.nextLife), p.lives, p.ammo, p.drops,
                         p.goals);
@@ -184,12 +189,13 @@ std::string skillWord(int skill, const Words &words) {
     return words.say(skill == 0 ? "skill.easy" : skill == 2 ? "skill.hard" : "skill.normal");
 }
 
-std::string progressSummary(const Progress &p, size_t characters, const Words &words) {
+std::string progressSummary(const Progress &p, size_t characters, const Words &words, const std::string &episode) {
     std::string place = !p.place.empty() ? p.place : !p.level.empty() ? p.level : p.map;
     const char *key = p.players == 2 ? "save.summary_two" : "save.summary";
     const auto said = [&](const std::string &where) {
-        return words.say(
+        const std::string summary = words.say(
             key, {{"place", where}, {"difficulty", skillWord(p.skill, words)}, {"score", std::to_string(p.score)}});
+        return episode.empty() ? summary : words.say("save.in_episode", {{"episode", episode}, {"summary", summary}});
     };
     // The place gives way, so that the score, which tells the slots apart, still shows.
     const size_t rest = font::length(said(""));
@@ -201,6 +207,31 @@ std::string progressSummary(const Progress &p, size_t characters, const Words &w
 
 std::filesystem::path saveFile(const std::filesystem::path &savePath, int slot) {
     return savePath / "saves" / ("slot" + std::to_string(slot) + ".sav");
+}
+
+std::filesystem::path episodeFile(const std::filesystem::path &savePath, const std::string &name,
+                                  const std::string &episode) {
+    return savePath / (name + (episode.empty() ? std::string() : "-" + episode) + ".txt");
+}
+
+std::set<std::string> parseFinished(std::string_view text) {
+    std::set<std::string> out;
+    std::vector<TextSection> sections;
+    if (splitSections(text, sections, 1u << 16))
+        return out;
+    for (const TextSection &s : sections)
+        if (s.name == "finished")
+            for (const std::string &line : s.lines)
+                if (const std::string id = text::trim(line); enemyTypeName(id))
+                    out.insert(id);
+    return out;
+}
+
+std::string writeFinished(const std::set<std::string> &episodes) {
+    std::string out = "# The episodes of a Reluva platformer game finished, by their ids.\n[finished]\n";
+    for (const std::string &id : episodes)
+        out += id + "\n";
+    return out;
 }
 
 std::vector<HighScore> parseHighScores(std::string_view text) {

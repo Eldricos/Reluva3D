@@ -595,6 +595,20 @@ In the game as a whole:
   wrong placeholders), a file named so that it isn't used, words with
   characters the font hasn't, and words too long for their place.
 
+In a game of episodes ([game-ini.md](../formats/game-ini.md#episodes))
+each episode's folder is checked as a game of its own, with game.ini as
+that episode has it: its start, its goal count, its abilities and its
+levels' links in its folder. A problem of one episode's is said after
+its id, "episode peaks, cliffs.lvl: It has no Exit Door"; one that
+every episode says alike, of the game's own files, is said once, as
+the game's; a folder two episodes share has its levels' problems said
+once, of the first. Then, for the episodes themselves: a `needs` that
+is no episode, the episode itself, or a round of episodes that need
+each other, so that it can never be played; a `levels` folder that
+isn't there; and a picture, a story or an ending that isn't in the
+game's folder, said once each, its story and ending also checked as
+`story.txt` is.
+
 `reluva-tool platformer check` says after them how many sprite frames and
 sounds are the game's own, of how many the engine has.
 
@@ -708,6 +722,13 @@ and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
   state, and Check's problems; the engine test's `map wanderers` plays
   a wanderer's level from the map, finds it gone after, and saves on the
   map and goes on with the wanderers where they were.
+  `platformer.unit.episodes` (check) checks a game of three episodes,
+  one problem each of a level, the start, the goal count, the folder and
+  the picture and story after their episodes, the game's music once,
+  the open level in its own episode's folder alone, a folder two share
+  said once, a game of one episode as before, and a new game of three
+  with nothing to say; its episode project case names a `needs` of none,
+  of itself and of a round.
   `platformer.unit.twoplayers` checks a charger
   going for the nearer of two, the first on a tie and never one who's
   out, an exit gone in at by the second finishing the level, a key gem

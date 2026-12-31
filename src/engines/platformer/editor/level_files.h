@@ -27,16 +27,24 @@ std::vector<std::string> levelNamesIn(const Level &level, std::string_view file)
 
 /**
  * Changes each name of the level file `from` to `to` in a level (its next,
- * and its objects' levels and Also Needs), in game.ini (its start), or in
- * a saved game (its map and level, the levels done and the goal items
- * taken in it).
+ * and its objects' levels and Also Needs), or in a saved game (its map and
+ * level, the levels done and the goal items taken in it).
  * @return How many names were changed.
  */
 ///@{
 int renameLevelIn(Level &level, std::string_view from, const std::string &to);
-int renameLevelIn(Project &project, std::string_view from, const std::string &to);
 int renameLevelIn(Progress &progress, std::string_view from, const std::string &to);
 ///@}
+
+/**
+ * The same in game.ini: the start of each episode whose levels are in
+ * `folder` (levelsFolder), or of the game, for one without episodes. An
+ * episode there that starts where [game] says is given its own start,
+ * so that the others' stays as it was.
+ * @return How many names were changed.
+ */
+int renameLevelIn(Project &project, std::string_view from, const std::string &to,
+                  const std::string &folder = kLevelsFolder);
 
 /**
  * Changes each link in a level to the object named `from` (a switch's,

@@ -33,7 +33,11 @@ each in turn by its file's name; one that can't be read, or whose level
 can't, or is a map, is logged and passed over. A game with none plays the
 engine's own: its player in the game's first level (or, where that's a
 map, the level of the map's first entrance), at Normal, for twenty
-seconds, or until it's stuck.
+seconds, or until it's stuck. In a game of episodes a demo is played in
+the episode it names, with that episode's settings and folder, the
+engine's player in the first episode's first level, and the title goes
+back to the episode it had after it; a demo of an episode the game
+hasn't is passed over.
 
 That player looks ahead with the game's own physics. From where it is,
 it plays each of a few dozen moves on a copy of the level, objects and
@@ -74,7 +78,9 @@ level is made afresh and moved on by the same controls each tick
 #### The story and the ending
 
 The main menu's Story and the ending show the game's `story.txt` and
-`ending.txt`; without an ending, or with one of blank lines alone, the
+`ending.txt`, or the episode's own where game.ini gives it one
+([game-ini.md](../formats/game-ini.md#episodes)): Story the episode
+being played, or the last begun, or the first; without an ending, or with one of blank lines alone, the
 game says "Well done: you have finished" and the game's title. A plain
 file is one page, as it always was: a window of 12 lines, read on with
 Up and Down, its `\r\n` line ends read as `\n`. With `[page]` and `[picture]` lines
@@ -119,7 +125,7 @@ story or the ending, music a page started gives way to the title's again.
 | Item | What |
 |---|---|
 | Return to Game | Back to the game, while one is going |
-| New Game | One Player or Two Players ([below](#two-players)), then Easy, Normal or Hard ([objects.md](objects.md#every-object)): its lives and shots are game.ini's, with the difficulty's `extra_lives` and `extra_ammo` ([game-ini.md](../formats/game-ini.md#easy-normal-hard)) |
+| New Game | In a game of episodes, which ([below](#episodes)); then One Player or Two Players ([below](#two-players)), then Easy, Normal or Hard ([objects.md](objects.md#every-object)): its lives and shots are game.ini's, with the difficulty's `extra_lives` and `extra_ammo` ([game-ini.md](../formats/game-ini.md#easy-normal-hard)) |
 | Load Game | The six saved games ([below](#saved-games)) |
 | Save Game | While a game is going: a slot, then a name |
 | Options | Sound, music, the score box, the game's speed and its help ([below](#options)) |
@@ -132,6 +138,29 @@ story or the ending, music a page started gives way to the title's again.
 
 Up and down move through it, repeating while held; Enter picks, Esc goes
 back. Esc in play opens it. The item chosen has a drop beside it.
+
+### Episodes
+
+In a game of more than one episode ([game-ini.md](../formats/game-ini.md#episodes)),
+New Game first asks "Choose an Episode": a line to each, in game.ini's
+order, the one last begun chosen (the first at first). Under the list is
+the chosen episode's blurb, up to three lines, the panel as high as the
+longest needs so that it stays put; with a picture, the picture is over
+the panel in the room above it, its middle where it's larger. An
+episode finished says "Finished" at its right. One whose `needs` isn't
+finished says "Locked", drawn dim, and its blurb starts "Finish The
+Valley first."; it can be moved to, to read, but Enter on it does
+nothing. Esc goes back to the main menu. A game of one episode, or
+none, asks nothing.
+
+The episode chosen plays as game.ini's `[episode]` says: its levels
+from its folder, its first level, its lives, shots, goal items and
+abilities, its map's music, its story and its ending; everything else
+is the game's. Won, it's finished, kept in the save folder
+([sav.md](../formats/sav.md#episodes)), and those that need it are
+open from then on. A saved game goes on in its own episode, a save
+from before the game had episodes in the first. The high scores and the
+best times are each episode's.
 
 ### Options
 
@@ -372,6 +401,11 @@ word for it ([lang.md](../formats/lang.md)). The names make a column 16
 letters wide, counted as letters, not bytes, so that one with accents
 lines up with the rest.
 
+In a game of more than one episode the table is the episode's: its
+title says which ("High Scores: The Valley"), the episode just played,
+or the last begun; Left and Right show the other episodes' tables in
+turn, a line at the foot saying so.
+
 ### Saved games
 
 Six slots, each with a name typed as it's saved (the slot's own name
@@ -380,7 +414,8 @@ the name of the level or map played, replaced by the first key typed;
 Enter on no name does nothing). Load Game and Save Game show each used
 slot's name, and the date and time it was saved, and under it the level
 or map it was saved in, its difficulty and score: "Cave Mouth, Hard,
-score 1200". A place too long for the panel is shortened and ended with
+score 1200"; in a game of more than one episode, its episode first:
+"The Peaks, Cave Mouth, Hard, score 1200". A place too long for the panel is shortened and ended with
 "...", so that the difficulty and the score show. An empty slot is
 "Empty".
 
@@ -446,6 +481,15 @@ goes by the clock, the same at any frame rate.
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own design.
+- **Episodes:** the menu, the lock and the tables kept apart are this
+  engine's own design, from the genre's games sold in parts; see
+  [game-ini.md](../formats/game-ini.md#sources-and-checks). The engine
+  test's `episodes` case asks which of two, draws the first's picture
+  and not the second's, won't start the locked one, wins the first and
+  sees it finished, the second open and the first's high scores and
+  best time in its own files, shows the second's table with Right,
+  plays the second with its own lives from its folder and its story,
+  and lists, loads and resumes the saves of each in its episode.
 - **How it was checked:** the engine test plays from the title through a
   new game, a level, the status window and a saved game, and goes on
   with it as the launcher does (`platformer.engine`). Its other cases

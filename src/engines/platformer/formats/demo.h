@@ -36,7 +36,8 @@ enum DemoPress : uint8_t {
  * (docs/engines/platformer/formats/demo.md).
  */
 struct Demo {
-    std::string level; // its file in levels/
+    std::string level;   // its file in its episode's folder of levels
+    std::string episode; // the episode's id; empty: the game's first, or a game without episodes
     int skill = 1;
     bool fromSpot = false; // started at (startX, startY), the world's units, not the level's start
     int startX = 0;

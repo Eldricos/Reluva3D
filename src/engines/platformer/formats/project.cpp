@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -179,6 +180,16 @@ bool enemySection(const std::string &section, std::string &name) {
     if (!section.starts_with(kEnemyPrefix) || (section.size() > 5 && section[5] != ' ' && section[5] != '\t'))
         return false;
     name = text::trim(section.substr(5));
+    return true;
+}
+
+const char *const kEpisodePrefix = "episode";
+
+// Whether a section is an [episode <id>], and the id it gives.
+bool episodeSection(const std::string &section, std::string &id) {
+    if (!section.starts_with(kEpisodePrefix) || (section.size() > 7 && section[7] != ' ' && section[7] != '\t'))
+        return false;
+    id = text::trim(section.substr(7));
     return true;
 }
 
@@ -721,6 +732,93 @@ Error parseEnemy(const TextSection &section, const std::string &name, Project &p
     return Error::success();
 }
 
+// An [episode <id>]: its keys over [game]'s, as the table in game-ini.md has them.
+Error parseEpisode(const TextSection &section, const std::string &id, Project &p) {
+    if (!enemyTypeName(id))
+        return Error::fail(text::format("line %d: an episode's id is up to 32 letters, digits, - and _: [episode %s]",
+                                        section.line, id.c_str()));
+    // Its saves, scores and times are kept in files named by it, which a system may not tell apart by case.
+    for (const Episode &other : p.episodes)
+        if (text::toLower(other.id) == text::toLower(id))
+            return Error::fail(text::format("line %d: a second [episode %s]", section.line, id.c_str()));
+    if (int(p.episodes.size()) >= kMaxEpisodes)
+        return Error::fail(text::format("line %d: a game has %d episodes at most", section.line, kMaxEpisodes));
+    Episode e;
+    e.id = id;
+    for (size_t i = 0; i < section.lines.size(); ++i) {
+        const int line = section.lineNumbers[i];
+        std::string key;
+        std::string value;
+        if (!keyValue(section.lines[i], key, value))
+            return Error::fail(text::format("line %d: a setting is key=value", line));
+        const auto file = [&](std::string &field) {
+            field = value;
+            return value.empty() || plainFileName(value);
+        };
+        bool good = true;
+        if (key == "title")
+            e.title = value;
+        else if (key == "blurb")
+            e.blurb = value;
+        else if (key == "picture")
+            good = file(e.picture);
+        else if (key == "levels")
+            good = (e.levels = value).empty() || enemyTypeName(value);
+        else if (key == "needs")
+            good = (e.needs = value).empty() || enemyTypeName(value);
+        else if (key == "start")
+            good = file(e.start);
+        else if (key == "story")
+            good = file(e.story);
+        else if (key == "ending")
+            good = file(e.ending);
+        else if (key == "map_music")
+            good = file(e.mapMusic);
+        else if (key == "goal_name")
+            e.goalName = value;
+        else if (key == "lives")
+            good = parseNumber(value, e.lives, 0, 99);
+        else if (key == "ammo")
+            good = parseNumber(value, e.ammo, 0, 99);
+        else if (key == "goal_count")
+            good = parseNumber(value, e.goalCount, 0, 1000);
+        else if (key == "abilities")
+            good = parseAbilities(value, e.abilities);
+        else
+            e.unused.push_back(section.lines[i]);
+        if (!good)
+            return Error::fail(
+                text::format("line %d: \"%s\" isn't a value %s can have", line, value.c_str(), key.c_str()));
+    }
+    p.episodes.push_back(std::move(e));
+    return Error::success();
+}
+
+std::string writeEpisode(const Episode &e) {
+    std::string out = "\n[episode " + e.id + "]\n";
+    for (const auto &[key, value] : {std::pair{"title", &e.title},
+                                     {"blurb", &e.blurb},
+                                     {"picture", &e.picture},
+                                     {"levels", &e.levels},
+                                     {"needs", &e.needs},
+                                     {"start", &e.start},
+                                     {"story", &e.story},
+                                     {"ending", &e.ending},
+                                     {"map_music", &e.mapMusic},
+                                     {"goal_name", &e.goalName}})
+        if (!value->empty())
+            out += std::string(key) + "=" + *value + "\n";
+    for (const auto &[key, value] : {std::pair{"lives", e.lives}, {"ammo", e.ammo}, {"goal_count", e.goalCount}})
+        if (value >= 0)
+            out += text::format("%s=%d\n", key, value);
+    // abilities=, empty, is an episode that starts with none.
+    if (e.abilities >= 0)
+        out += "abilities=" + abilityNames(e.abilities) + "\n";
+    for (const std::string &line : e.unused)
+        out += line + "\n";
+    return out;
+}
+
 std::string writeEnemy(const EnemyType &t) {
     std::string out = "\n[enemy " + t.name + "]\n";
     if (!t.label.empty())
@@ -746,6 +844,74 @@ int enemyTypeIndex(const Project &project, std::string_view name) {
         if (project.enemies[i].name == name)
             return int(i);
     return -1;
+}
+
+int episodeIndex(const Project &project, std::string_view id) {
+    for (size_t i = 0; i < project.episodes.size(); ++i)
+        if (project.episodes[i].id == id)
+            return int(i);
+    return -1;
+}
+
+int episodeOf(const Project &project, std::string_view id) {
+    if (project.episodes.empty())
+        return id.empty() ? -1 : kNoEpisode;
+    if (id.empty())
+        return 0;
+    const int at = episodeIndex(project, id);
+    return at >= 0 ? at : kNoEpisode;
+}
+
+Project episodeProject(const Project &project, int episode) {
+    Project p = project;
+    if (episode < 0 || episode >= int(project.episodes.size()))
+        return p;
+    const Episode &e = project.episodes[size_t(episode)];
+    for (const auto &[field, value] :
+         {std::pair{&p.start, &e.start}, {&p.mapMusic, &e.mapMusic}, {&p.goalName, &e.goalName}})
+        if (!value->empty())
+            *field = *value;
+    for (const auto &[field, value] :
+         {std::pair{&p.lives, e.lives}, {&p.ammo, e.ammo}, {&p.goalCount, e.goalCount}, {&p.abilities, e.abilities}})
+        if (value >= 0)
+            *field = value;
+    return p;
+}
+
+std::string levelsFolder(const Project &project, int episode) {
+    if (episode < 0 || episode >= int(project.episodes.size()) || project.episodes[size_t(episode)].levels.empty())
+        return kLevelsFolder;
+    return std::string(kLevelsFolder) + "/" + project.episodes[size_t(episode)].levels;
+}
+
+std::vector<std::string> episodeProblems(const Project &project) {
+    std::vector<std::string> problems;
+    for (const Episode &e : project.episodes) {
+        const std::string the = "The episode " + e.id;
+        if (e.needs.empty())
+            continue;
+        if (e.needs == e.id) {
+            problems.push_back(the + " needs itself finished first, so it can never be played");
+            continue;
+        }
+        if (episodeIndex(project, e.needs) < 0) {
+            problems.push_back(the + " needs " + e.needs +
+                               ", which isn't one of the game's episodes, so it can "
+                               "never be played");
+            continue;
+        }
+        // Followed back: one that comes round to it again is never played, nor this.
+        std::set<std::string> seen = {e.id};
+        for (std::string need = e.needs; !need.empty();) {
+            if (!seen.insert(need).second) {
+                problems.push_back(the + " needs episodes that need each other, so it can never be played");
+                break;
+            }
+            const int at = episodeIndex(project, need);
+            need = at < 0 ? std::string() : project.episodes[size_t(at)].needs;
+        }
+    }
+    return problems;
 }
 
 bool isProjectText(std::string_view text) {
@@ -778,6 +944,11 @@ Error parseProject(std::string_view text, Project &out) {
         const int skill = skillSection(section.name);
         if (std::string name; enemySection(section.name, name)) {
             if (Error err = parseEnemy(section, name, p))
+                return err;
+            continue;
+        }
+        if (std::string id; episodeSection(section.name, id)) {
+            if (Error err = parseEpisode(section, id, p))
                 return err;
             continue;
         }
@@ -921,6 +1092,8 @@ std::string writeProject(const Project &p) {
     }
     for (const EnemyType &t : p.enemies)
         out += writeEnemy(t);
+    for (const Episode &e : p.episodes)
+        out += writeEpisode(e);
     return out + p.unused.writeSections();
 }
 
@@ -934,17 +1107,24 @@ Error loadProject(const std::filesystem::path &dir, Project &out) {
     return Error::success();
 }
 
-std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir) {
-    const struct {
-        const char *folder;
+std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir, const Project *project) {
+    const auto level = [](const std::filesystem::path &f) { return text::toLower(f.extension().string()) == ".lvl"; };
+    struct Kind {
+        std::string folder;
         bool (*read)(const std::filesystem::path &);
-    } kinds[] = {
-        {kLevelsFolder, [](const std::filesystem::path &f) { return text::toLower(f.extension().string()) == ".lvl"; }},
-        {kMusicFolder, [](const std::filesystem::path &f) { return hasExtensionOf(f, kMusicExtensions); }},
-        {"", [](const std::filesystem::path &f) { return text::toLower(f.extension().string()) == ".png"; }}};
+    };
+    std::vector<Kind> kinds = {{kLevelsFolder, level}};
+    // Each episode's folder once, whatever case its episodes name it in.
+    std::set<std::string> folders = {text::toLower(kLevelsFolder)};
+    for (int i = 0; project && i < int(project->episodes.size()); ++i)
+        if (folders.insert(text::toLower(levelsFolder(*project, i))).second)
+            kinds.push_back({levelsFolder(*project, i), level});
+    kinds.push_back({kMusicFolder, [](const std::filesystem::path &f) { return hasExtensionOf(f, kMusicExtensions); }});
+    kinds.push_back(
+        {"", [](const std::filesystem::path &f) { return text::toLower(f.extension().string()) == ".png"; }});
     std::vector<std::string> bad;
     for (const auto &kind : kinds) {
-        const auto dir = kind.folder[0] ? fs::findDirectory(gameDir, kind.folder) : std::optional(gameDir);
+        const auto dir = !kind.folder.empty() ? fs::findDirectory(gameDir, kind.folder) : std::optional(gameDir);
         if (!dir)
             continue;
         std::vector<std::string> files;
@@ -952,7 +1132,7 @@ std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir) {
         for (const auto &entry : std::filesystem::directory_iterator(*dir, ec)) {
             const std::string name = entry.path().filename().string();
             if (entry.is_regular_file(ec) && kind.read(entry.path()) && !plainFileName(name))
-                files.push_back((kind.folder[0] ? std::string(kind.folder) + "/" : std::string()) + name);
+                files.push_back((!kind.folder.empty() ? kind.folder + "/" : std::string()) + name);
         }
         std::stable_sort(files.begin(), files.end());
         bad.insert(bad.end(), files.begin(), files.end());

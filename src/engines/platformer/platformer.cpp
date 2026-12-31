@@ -140,15 +140,20 @@ public:
         std::string text;
         if (!file || !readText(*file, text, 1u << 20))
             return Error::fail("game.ini isn't there");
-        Project project;
-        if (const Error e = parseProject(text, project))
+        Project game;
+        if (const Error e = parseProject(text, game))
             return Error::fail("game.ini: " + e.message);
-        const auto levels = fs::findDirectory(dir, kLevelsFolder);
-        if (!levels || !plainFileName(project.start) || !fs::findFile(*levels, project.start))
-            return Error::fail("its first level, " + project.start + ", isn't in levels/");
-        Level level;
-        if (const Error e = loadLevel(*fs::findFile(*levels, project.start), level))
-            return Error::fail(project.start + ": " + e.message);
+        // Each episode's first level, or the game's.
+        for (int i = game.episodes.empty() ? -1 : 0; i < int(game.episodes.size()); ++i) {
+            const Project project = episodeProject(game, i);
+            const std::string folder = levelsFolder(game, i);
+            const auto levels = fs::findDirectory(dir, folder);
+            if (!levels || !plainFileName(project.start) || !fs::findFile(*levels, project.start))
+                return Error::fail("its first level, " + project.start + ", isn't in " + folder + "/");
+            Level level;
+            if (const Error e = loadLevel(*fs::findFile(*levels, project.start), level))
+                return Error::fail(folder + "/" + project.start + ": " + e.message);
+        }
         return Error::success();
     }
 
@@ -213,17 +218,23 @@ public:
         std::vector<SavedGameInfo> saves;
         if (target.savePath.empty())
             return saves;
-        const auto levels = fs::findDirectory(target.path, kLevelsFolder);
+        Project game;
+        readProject(target.path, game);
         for (int slot = 1; slot <= kSaveSlots; ++slot) {
             const std::filesystem::path file = saveFile(target.savePath, slot);
             std::string text;
             Progress p;
             if (!readText(file, text, kMaxSaveBytes) || parseProgress(text, p))
                 continue;
-            // Only one this game can go on with: its level or map still there.
+            // Only one this game can go on with: its episode, and its level or map in it, still there. One saved
+            // without an episode is of the first.
+            const int episode = episodeOf(game, p.episode);
             const std::string where = p.level.empty() ? p.map : p.level;
+            const auto levels =
+                episode != kNoEpisode ? fs::findDirectory(target.path, levelsFolder(game, episode)) : std::nullopt;
             if (!levels || !plainFileName(where) || !fs::findFile(*levels, where))
                 continue;
+            const std::string named = game.episodes.size() > 1 ? game.episodes[size_t(episode)].shownName() : "";
             int64_t modified = p.saved;
             if (modified == 0) {
                 std::error_code ec;
@@ -235,8 +246,10 @@ public:
                                    .count();
             }
             // The launcher shows the date beside it.
-            saves.push_back({"slot" + std::to_string(slot),
-                             (p.name.empty() ? "Saved Game" : p.name) + ": " + progressSummary(p), modified});
+            saves.push_back(
+                {"slot" + std::to_string(slot),
+                 (p.name.empty() ? "Saved Game" : p.name) + ": " + progressSummary(p, 0, Words::english(), named),
+                 modified});
         }
         return saves;
     }

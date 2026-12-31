@@ -13,6 +13,8 @@ game), never in the game's own folder:
 | `scores.txt` | The high-score table |
 | `settings.ini` | The player's choices in Options |
 | `times.txt` | Each level's best time, at each difficulty ([times.md](times.md)) |
+| `scores-<id>.txt`, `times-<id>.txt` | A game of episodes': each episode's high scores and best times ([below](#episodes)) |
+| `episodes.txt` | A game of episodes': those finished ([below](#episodes)) |
 
 ## Layout
 
@@ -25,6 +27,7 @@ One `[saved game]` section:
 | Key | What |
 |---|---|
 | `name` | The name it was saved under |
+| `episode` | The episode it's in, by its id ([game-ini.md](game-ini.md#episodes)), written only in a game of episodes; without it, the game's first |
 | `skill` | 0 Easy, 1 Normal, 2 Hard |
 | `players` | `2` for a two-player game ([front-end.md](../systems/front-end.md#two-players)), written only for one; without it, 1 |
 | `score`, `next_life` | The score, and the score of the next extra life |
@@ -50,7 +53,7 @@ saved on a map without one goes on from `map_x` and `map_y` alone.
 
 A saved game needs a `map` or a `level`; one with neither, or a value it
 can't have (a number out of its range, `assisted` other than `0` or `1`,
-an ability that isn't one, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
+an ability that isn't one, an `episode` that isn't an id, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
 isn't one. The name and the place are kept to their first 40 characters,
 as they're written and as they're read, cut between characters, not in
 one. A save without `place` is shown with its level's file name, or its
@@ -99,6 +102,28 @@ A `[scores]` section of up to eight lines, best first:
 `<score> <goals> <name>`, the name in quotes where it has spaces. A line
 that can't be read is left out.
 
+### Episodes
+
+A game of episodes keeps each episode's high scores in
+`scores-<id>.txt` and its best times in `times-<id>.txt`, as
+[scores.txt](#scorestxt) and [times.md](times.md) lay them out: the
+same file name is another level in each episode's folder, and a score
+of one episode isn't one of another's. The first episode reads
+`scores.txt` and `times.txt` while it has no file of its own yet, so
+that a game that gains episodes keeps the tables it had; it writes its
+own from then on, and leaves them as they were. A game without episodes
+reads and writes only `scores.txt` and `times.txt`, as it always did.
+
+`episodes.txt` holds a `[finished]` section, a line to each episode
+finished, by its id. A line that isn't an id is left out, and an id the
+game no longer has is kept. A game without episodes never writes it.
+
+```ini
+# The episodes finished of a Reluva platformer game.
+[finished]
+valley
+```
+
 ### settings.ini
 
 A `[preferences]` section:
@@ -141,7 +166,11 @@ Continue Game lists a saved game only while its map or level is still in
 the game, as its name (or "Saved Game") and, after a colon, its place,
 difficulty and score: "Before the cave: Cave Mouth, Hard, score 1200"; a
 two-player game's says so after the difficulty: "Cave Mouth, Hard, 2
-players, score 1200".
+players, score 1200". In a game of more than one episode the episode's
+title comes first: "Before the cave: The Peaks, Cave Mouth, Hard, score
+1200", and the level is looked for in that episode's folder. A save of
+an episode the game no longer has isn't listed, and can't be loaded; one
+without `episode`, from before the game had episodes, is the first's.
 
 ## In Reluva
 
@@ -149,13 +178,19 @@ players, score 1200".
 (`src/engines/platformer/formats/save.cpp`); `World::saveState` and
 `World::loadState` (`src/engines/platformer/game/world_state.cpp`), the
 fields of each line written and read by one list; `loadPreferences` and
-`savePreferences` (`src/engines/platformer/frontend/game.cpp`). Files are
+`savePreferences` (`src/engines/platformer/frontend/game.cpp`);
+`episodeFile`, `parseFinished` and `writeFinished` for the episodes'
+files. Files are
 written to a new file and then put in place. `savedGames`
 (`src/engines/platformer/platformer.cpp`) lists them for the launcher.
 
 ## Sources and checks
 
-- **Where the facts come from:** the engine's own design.
+- **Where the facts come from:** the engine's own design. The episodes'
+  files are named by the episode's id, not its place in game.ini, so
+  that an episode moved or put before another keeps its tables; the
+  first falls back to the plain files so that adding episodes to a game
+  loses nothing.
 - **How it was checked:** `platformer.unit.formats` writes and reads back
   a saved game, with and without `place` and `assisted`, and the scores,
   and writes settings.ini and reads it back, reads one with the old
@@ -175,6 +210,14 @@ written to a new file and then put in place. `savedGames`
   in a one-player state or saved game, and writes and reads `players=2`;
   the engine test's `two players` case saves a two-player game in a
   level and goes on with both where they were.
+  `platformer.unit.episodes` writes and reads `episode`, finds none in a
+  save without it, refuses one that isn't an id, reads and writes
+  `episodes.txt` and names the episodes' files; the engine test's
+  `episodes` case saves in each of two episodes, lists both in the menu
+  and the launcher with their episodes, goes on with each in its own, an
+  older save without `episode` in the first, refuses one of an episode
+  the game hasn't, and keeps the first's scores with the old
+  `scores.txt`'s in `scores-<id>.txt`, `scores.txt` left as it was.
   `platformer.unit.abilities` writes and reads `abilities`, finds none in
   a save without it and refuses one that isn't, and saves a level with a
   power-up taken and plays it on the same; `platformer.unit.teleport`

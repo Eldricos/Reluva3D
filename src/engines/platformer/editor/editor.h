@@ -297,8 +297,35 @@ public:
     bool openLevel(const std::string &file);
     bool newLevel(const std::string &file, LevelKind kind);
     void playtest(bool fromMouse);
-    /** The game's levels and maps whose names it can use, as levels/ has them. */
+    /** The game's levels and maps whose names it can use, as the episode's folder has them. */
     std::vector<std::string> levelFiles() const;
+    /**
+     * The episode whose levels are edited, by its place in game.ini's; -1
+     * in a game without episodes. Its folder is the one levels are opened,
+     * made, listed and tried in, and Check opens a problem of another's in it.
+     */
+    int episode() const { return _episode; }
+    /**
+     * Edits another episode's levels: its first level opened (else its
+     * folder's first, else a new one), the folder made if it isn't there.
+     * The open level must have no changes not saved.
+     * @return Whether it was done; the status line says why not.
+     */
+    bool openEpisode(int episode);
+    /**
+     * Adds an episode to game.ini, and saves it: the id, the title
+     * "Episode <n>", its own folder in levels/ named by the id with a new
+     * level in it, its first. A game without episodes gets two, its own
+     * levels the first's, "Episode 1", id `episode1`, so that what's made
+     * so far, its saves and scores, stay as they are. game.ini must have no
+     * changes not saved. The new one is opened.
+     * @return Whether it was done; the status line says why not.
+     */
+    bool newEpisode(const std::string &id);
+    /** Takes an episode out of game.ini, and saves it; its folder and levels are left. */
+    bool deleteEpisode(int episode);
+    /** The level a new game of the episode edited starts in: its own start, else game.ini's. */
+    std::string firstLevel() const;
     /**
      * Gives a level a new file name, and every name of it in the game the
      * new one: game.ini's start, levels' next, entrances', gates' and
@@ -584,6 +611,7 @@ private:
     void newStroke(); // what a held button does next is a step of its own: after an undo, a paste, a delete
 
     // Files.
+    std::string levelsFolderName() const; // the episode's: "levels", "levels/two"
     std::filesystem::path levelsDir() const;
     std::filesystem::path levelPath(const std::string &file) const;
     // A folder's files with the extension ("" for the game's own folder), sorted: all of them, or those
@@ -606,6 +634,9 @@ private:
     void askRename(const std::string &file);
     void askDuplicate(const std::string &file);
     void askDelete(const std::string &file);
+    void askEpisode(int episode); // to edit it, saving first
+    void askNewEpisode();
+    void askDeleteEpisode();
 
     // Panels, questions and typing.
     void showPanel(Panel panel);
@@ -717,6 +748,7 @@ private:
     int drawBackdropProps(int x, int y, int w, int layer);
     void drawGameProps(int x, int y, int w);
     int drawEnemyTypes(int x, int y, int w); // the Game panel's Enemies page
+    int drawEpisodes(int x, int y, int w);   // and its Episodes page
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
     void drawView(int x, int y, int w);
@@ -742,6 +774,8 @@ private:
     GameTarget _target;
     std::filesystem::path _dir;
     Project _project;
+    int _episode = -1;    // the episode edited, by its place in _project's
+    Project _testProject; // the game as the episode tried plays it, which the trial's world holds
     Art _art;
     std::vector<std::string> _artProblems;
     SoundPlayer _sounds;

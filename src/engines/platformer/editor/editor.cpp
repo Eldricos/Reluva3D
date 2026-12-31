@@ -148,10 +148,11 @@ Error Editor::open() {
         return e;
     _sys.setWindowTitle(_project.title + " - Level Editor");
     _sounds.music("");
-    if (!openLevel(_project.start)) {
+    _episode = _project.episodes.empty() ? -1 : 0;
+    if (!openLevel(firstLevel())) {
         const std::vector<std::string> files = levelFiles();
         if ((files.empty() || !openLevel(files.front())) && !newLevel("level1.lvl", LevelKind::kLevel))
-            return Error::fail("the game's levels/ folder can't be written to");
+            return Error::fail("the game's " + levelsFolderName() + "/ folder can't be written to");
     }
     message(_artProblems.empty() ? "F1 shows the editor's keys" : _artProblems.front());
     return Error::success();
@@ -1900,12 +1901,26 @@ void Editor::newStroke() {
     _moving = false;
 }
 
+std::string Editor::levelsFolderName() const {
+    return levelsFolder(_project, _episode);
+}
+
 std::filesystem::path Editor::levelsDir() const {
-    if (const auto found = fs::findDirectory(_dir, kLevelsFolder))
+    const std::string folder = levelsFolderName();
+    if (const auto found = fs::findDirectory(_dir, folder))
         return *found;
+    // levels/ as it's named, in any case, with the episode's own folder made in it.
+    const auto levels = fs::findDirectory(_dir, kLevelsFolder);
+    std::filesystem::path dir = levels ? *levels : _dir / kLevelsFolder;
+    if (_episode >= 0 && !_project.episodes[size_t(_episode)].levels.empty())
+        dir /= _project.episodes[size_t(_episode)].levels;
     std::error_code ec;
-    std::filesystem::create_directories(_dir / kLevelsFolder, ec);
-    return _dir / kLevelsFolder;
+    std::filesystem::create_directories(dir, ec);
+    return dir;
+}
+
+std::string Editor::firstLevel() const {
+    return episodeProject(_project, _episode).start;
 }
 
 std::filesystem::path Editor::levelPath(const std::string &file) const {
@@ -2115,7 +2130,7 @@ bool Editor::parseTileNumbers(const std::string &text, std::vector<uint16_t> &ou
 }
 
 std::vector<std::string> Editor::levelFiles() const {
-    return gameFiles(kLevelsFolder, ".lvl");
+    return gameFiles(levelsFolderName().c_str(), ".lvl");
 }
 
 std::vector<std::string> Editor::allFiles(const char *folder, const char *extension) const {
@@ -2155,7 +2170,7 @@ bool Editor::openLevel(const std::string &file) {
     const std::filesystem::path path = levelPath(file);
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) {
-        message(file + " isn't in levels/");
+        message(file + " isn't in " + levelsFolderName() + "/");
         return false;
     }
     if (const Error e = loadLevel(path, level, _art.tiles().count())) {
@@ -2163,7 +2178,7 @@ bool Editor::openLevel(const std::string &file) {
         return false;
     }
     _level = std::move(level);
-    // As it's named in levels/, which a name in game.ini or a link may give in another case.
+    // As it's named in its folder, which a name in game.ini or a link may give in another case.
     _file = path.filename().string();
     _dirty = false;
     ++_revision;
@@ -2257,9 +2272,9 @@ bool Editor::saveAs(const std::string &name) {
 
 std::vector<std::string> Editor::levelReferences(const std::string &file) const {
     std::vector<std::string> found;
-    if (sameLevelFile(_project.start, file))
+    if (sameLevelFile(firstLevel(), file))
         found.push_back(std::string(kProjectFile) + ": First Level");
-    for (const std::string &other : allFiles(kLevelsFolder, ".lvl")) {
+    for (const std::string &other : allFiles(levelsFolderName().c_str(), ".lvl")) {
         Level read;
         const Level *level = &_level;
         if (!sameLevelFile(other, _file)) {
@@ -2281,7 +2296,7 @@ bool Editor::renameLevel(const std::string &from, const std::string &typed) {
     std::error_code ec;
     const std::filesystem::path oldPath = levelPath(from);
     if (!plainFileName(from) || !std::filesystem::exists(oldPath, ec)) {
-        message(from + " isn't in levels/");
+        message(from + " isn't in " + levelsFolderName() + "/");
         return false;
     }
     const std::string to = newFileName(typed);
@@ -2292,7 +2307,7 @@ bool Editor::renameLevel(const std::string &from, const std::string &typed) {
     std::vector<std::string> unreadable;
     int names = 0;
     int levels = 0;
-    for (const std::string &file : allFiles(kLevelsFolder, ".lvl")) {
+    for (const std::string &file : allFiles(levelsFolderName().c_str(), ".lvl")) {
         const bool renamed = sameLevelFile(file, oldPath.filename().string());
         Level level;
         if (loadLevel(levelsDir() / file, level, _art.tiles().count())) {
@@ -2317,7 +2332,7 @@ bool Editor::renameLevel(const std::string &from, const std::string &typed) {
             return false;
         }
     Project project = _project;
-    if (const int n = renameLevelIn(project, from, to); n > 0) {
+    if (const int n = renameLevelIn(project, from, to, levelsFolderName()); n > 0) {
         const auto ini = fs::findFile(_dir, kProjectFile);
         if (const Error e = writeKeepingComments(ini ? *ini : _dir / kProjectFile, writeProject(project))) {
             message("Couldn't save game.ini: " + e.message);
@@ -2331,7 +2346,12 @@ bool Editor::renameLevel(const std::string &from, const std::string &typed) {
         const std::filesystem::path file = saveFile(_target.savePath, slot);
         std::string text;
         Progress progress;
-        if (!readText(file, text) || parseProgress(text, progress) || renameLevelIn(progress, from, to) == 0)
+        // Only those of an episode whose levels are these.
+        if (!readText(file, text) || parseProgress(text, progress) ||
+            episodeOf(_project, progress.episode) == kNoEpisode ||
+            text::toLower(levelsFolder(_project, episodeOf(_project, progress.episode))) !=
+                text::toLower(levelsFolderName()) ||
+            renameLevelIn(progress, from, to) == 0)
             continue;
         if (!writeText(file, writeProgress(progress)))
             ++saves;
@@ -2349,7 +2369,7 @@ bool Editor::renameLevel(const std::string &from, const std::string &typed) {
                                     counted(size_t(names), "name", "names").c_str());
     if (levels > 0 || saves > 0)
         said += ", in " + counted(size_t(levels), "level", "levels") +
-                (sameLevelFile(_project.start, to) ? ", game.ini" : "") + " and " +
+                (sameLevelFile(firstLevel(), to) ? ", game.ini" : "") + " and " +
                 counted(size_t(saves), "saved game", "saved games");
     if (!unreadable.empty())
         said += "; " + unreadable.front() + (unreadable.size() > 1 ? " and others" : "") + " couldn't be read";
@@ -2365,7 +2385,7 @@ bool Editor::duplicateLevel(const std::string &from, const std::string &typed) {
     std::error_code ec;
     const std::filesystem::path path = levelPath(from);
     if (!plainFileName(from) || !std::filesystem::exists(path, ec)) {
-        message(from + " isn't in levels/");
+        message(from + " isn't in " + levelsFolderName() + "/");
         return false;
     }
     const std::string to = newFileName(typed);
@@ -2380,8 +2400,9 @@ bool Editor::duplicateLevel(const std::string &from, const std::string &typed) {
 }
 
 bool Editor::deleteLevel(const std::string &file) {
-    if (sameLevelFile(file, _project.start)) {
-        message("The first level can't be deleted: game.ini starts the game in it");
+    if (sameLevelFile(file, firstLevel())) {
+        message(_episode >= 0 ? "The first level can't be deleted: game.ini starts the episode in it"
+                              : "The first level can't be deleted: game.ini starts the game in it");
         return false;
     }
     std::error_code ec;
@@ -2394,7 +2415,7 @@ bool Editor::deleteLevel(const std::string &file) {
     if (sameLevelFile(file, _file)) {
         // Its changes went with it: the first level opened in its place.
         _dirty = false;
-        if (!openLevel(_project.start)) {
+        if (!openLevel(firstLevel())) {
             const std::vector<std::string> files = levelFiles();
             if ((files.empty() || !openLevel(files.front())) && !newLevel("level1.lvl", LevelKind::kLevel))
                 return true;
@@ -2452,8 +2473,8 @@ void Editor::askDuplicate(const std::string &file) {
 }
 
 void Editor::askDelete(const std::string &file) {
-    if (sameLevelFile(file, _project.start)) {
-        message("The first level can't be deleted: game.ini starts the game in it");
+    if (sameLevelFile(file, firstLevel())) {
+        deleteLevel(file);
         return;
     }
     const std::vector<std::string> refs = levelReferences(file);
@@ -2466,6 +2487,145 @@ void Editor::askDelete(const std::string &file) {
             text += text::format("\nand %d more", int(refs.size() - 6));
     }
     confirm(text, {{"Delete", [this, file] { deleteLevel(file); }}, {"Cancel", [] {}}});
+}
+
+bool Editor::openEpisode(int episode) {
+    if (episode < 0 || episode >= int(_project.episodes.size())) {
+        message("The game has no such episode");
+        return false;
+    }
+    if (_dirty) {
+        message("Save the changes first: the level open is the episode's");
+        return false;
+    }
+    const int was = _episode;
+    _episode = episode;
+    _fileChosen.clear();
+    _openTop = 0;
+    if (!openLevel(firstLevel())) {
+        const std::vector<std::string> files = levelFiles();
+        if ((files.empty() || !openLevel(files.front())) && !newLevel("level1.lvl", LevelKind::kLevel)) {
+            _episode = was;
+            message("The episode's folder, " + levelsFolder(_project, episode) + "/, can't be written to");
+            return false;
+        }
+    }
+    message("Editing the episode " + _project.episodes[size_t(episode)].shownName() + ", in " + levelsFolderName() +
+            "/");
+    return true;
+}
+
+namespace {
+
+// game.ini written, keeping its comments.
+Error writeGameIni(const std::filesystem::path &dir, const Project &project) {
+    const auto ini = fs::findFile(dir, kProjectFile);
+    return writeKeepingComments(ini ? *ini : dir / kProjectFile, writeProject(project));
+}
+
+} // namespace
+
+bool Editor::newEpisode(const std::string &id) {
+    if (_dirty || _projectDirty) {
+        message("Save the changes first: a new episode is saved in game.ini at once");
+        return false;
+    }
+    Project project = _project;
+    // A game of one becomes the first of two, its levels where they are.
+    if (project.episodes.empty()) {
+        Episode first;
+        first.id = "episode1";
+        first.title = "Episode 1";
+        project.episodes.push_back(first);
+    }
+    if (!enemyTypeName(id)) {
+        message("An episode's id is up to 32 letters, digits, - and _");
+        return false;
+    }
+    for (const Episode &other : project.episodes)
+        if (text::toLower(other.id) == text::toLower(id)) {
+            message("The game has an episode " + other.id + " already");
+            return false;
+        }
+    if (int(project.episodes.size()) >= kMaxEpisodes) {
+        message(text::format("A game has %d episodes at most", kMaxEpisodes));
+        return false;
+    }
+    Episode e;
+    e.id = id;
+    e.title = "Episode " + std::to_string(project.episodes.size() + 1);
+    e.levels = id;
+    e.start = "level1.lvl";
+    project.episodes.push_back(e);
+    if (const Error err = writeGameIni(_dir, project)) {
+        message("Couldn't save game.ini: " + err.message);
+        return false;
+    }
+    _project = project;
+    _history.reset(_level, _art.tiles(), _project);
+    if (!openEpisode(int(_project.episodes.size()) - 1))
+        return false;
+    message("Made the episode " + id + ", its levels in " + levelsFolderName() + "/; game.ini saved");
+    return true;
+}
+
+bool Editor::deleteEpisode(int episode) {
+    if (episode < 0 || episode >= int(_project.episodes.size()))
+        return false;
+    if (_dirty || _projectDirty) {
+        message("Save the changes first: deleting an episode saves game.ini at once");
+        return false;
+    }
+    Project project = _project;
+    const Episode gone = project.episodes[size_t(episode)];
+    project.episodes.erase(project.episodes.begin() + episode);
+    if (const Error err = writeGameIni(_dir, project)) {
+        message("Couldn't save game.ini: " + err.message);
+        return false;
+    }
+    const std::string folder = levelsFolder(_project, episode);
+    _project = project;
+    _history.reset(_level, _art.tiles(), _project);
+    // On to the first that's left, or the game's own levels.
+    _episode = -1;
+    if (!_project.episodes.empty())
+        openEpisode(0);
+    else if (!openLevel(firstLevel())) {
+        const std::vector<std::string> files = levelFiles();
+        if (!files.empty())
+            openLevel(files.front());
+    }
+    message("Took the episode " + gone.id + " out of game.ini, which is saved; its levels are left in " + folder + "/");
+    return true;
+}
+
+void Editor::askEpisode(int episode) {
+    if (episode == _episode)
+        return;
+    unsavedFirst([this, episode] { openEpisode(episode); });
+}
+
+void Editor::askNewEpisode() {
+    unsavedFirst([this] {
+        const size_t n = std::max<size_t>(_project.episodes.size(), 1) + 1;
+        typeInto("Id of the new episode (letters, digits, - and _)", "episode" + std::to_string(n),
+                 [this](const std::string &t) {
+                     if (!t.empty())
+                         newEpisode(t);
+                 });
+    });
+}
+
+void Editor::askDeleteEpisode() {
+    if (_episode < 0)
+        return;
+    const int episode = _episode;
+    unsavedFirst([this, episode] {
+        const Episode &e = _project.episodes[size_t(episode)];
+        confirm("Take the episode " + e.shownName() + " out of game.ini? Its levels stay in " +
+                    levelsFolder(_project, episode) + "/; its saved games can't be gone on with.",
+                {{"Delete", [this, episode] { deleteEpisode(episode); }}, {"Cancel", [] {}}});
+    });
 }
 
 void Editor::showPanel(Panel panel) {
@@ -2482,7 +2642,7 @@ void Editor::showPanel(Panel panel) {
 
 void Editor::checkNow() {
     _art.setEnemyTypes(_project.enemies);
-    _problems = checkGameFolder(_dir, _project, _art.tiles(), _file, &_level);
+    _problems = checkGameFolder(_dir, _project, _art.tiles(), _file, &_level, nullptr, _episode);
     for (const std::string &problem : _artProblems)
         _problems.push_back({{}, problem});
     // The story and the ending as they're typed here, saved or not.
@@ -2490,11 +2650,13 @@ void Editor::checkNow() {
     for (const GameText which : {GameText::kStory, GameText::kEnding})
         if (_texts[size_t(which)].readable)
             texts[gameTextFile(which)] = _texts[size_t(which)].edit.text();
-    for (const std::string &problem : mediaProblems(_dir, _art, &texts))
+    for (const std::string &problem : mediaProblems(_dir, _art, &texts, &_project))
         _problems.push_back({{}, problem});
-    // The level being edited first, then the game's own, then each other level's.
-    const auto rank = [this](const Problem &p) {
-        return std::pair(p.level == _file ? 0 : p.level.empty() ? 1 : 2, p.level);
+    // The level being edited first, then the game's own, then each other level's, the episode's before the others'.
+    const std::string episode = _episode >= 0 ? _project.episodes[size_t(_episode)].id : std::string();
+    const auto rank = [this, episode](const Problem &p) {
+        const bool here = p.episode.empty() || p.episode == episode;
+        return std::tuple(here && p.level == _file ? 0 : p.level.empty() ? 1 : here ? 2 : 3, p.episode, p.level);
     };
     std::stable_sort(_problems.begin(), _problems.end(),
                      [&](const Problem &a, const Problem &b) { return rank(a) < rank(b); });
@@ -2510,6 +2672,17 @@ void Editor::goToProblem(const Problem &problem) {
             shownText().edit.moveTo(int(kMaxGameText) + 1, line - 1, 0);
             message(problem.text);
         }
+        return;
+    }
+    // Another episode's level: that episode's levels, then the level.
+    const int episode = problem.episode.empty() ? _episode : episodeIndex(_project, problem.episode);
+    if (episode != _episode && !problem.level.empty() && episode >= 0) {
+        unsavedFirst([this, episode, problem] {
+            if (openEpisode(episode) && problem.level != _file)
+                askOpen(problem.level, [this, problem] { showProblem(problem); });
+            else if (problem.level == _file)
+                showProblem(problem);
+        });
         return;
     }
     if (problem.level.empty() || problem.level == _file)
@@ -2955,15 +3128,18 @@ void Editor::playtest(bool fromMouse) {
     _recording = false;
     _testNotice.clear();
     startTest();
-    _sounds.music(!_level.music.empty() ? _level.music : _level.kind == LevelKind::kMap ? _project.mapMusic : "");
+    _sounds.music(!_level.music.empty()            ? _level.music
+                  : _level.kind == LevelKind::kMap ? episodeProject(_project, _episode).mapMusic
+                                                   : "");
 }
 
 int Editor::testAbilities() const {
+    const int start = episodeProject(_project, _episode).abilities;
     if (!_testFound)
-        return _project.abilities;
+        return start;
     // The level as it's edited, saved or not, in place of its file.
-    int abilities = _project.abilities | abilitiesGiven(_level);
-    for (const std::string &other : allFiles(kLevelsFolder, ".lvl")) {
+    int abilities = start | abilitiesGiven(_level);
+    for (const std::string &other : allFiles(levelsFolderName().c_str(), ".lvl")) {
         Level read;
         if (!sameLevelFile(other, _file) && !loadLevel(levelsDir() / other, read, _art.tiles().count()))
             abilities |= abilitiesGiven(read);
@@ -2972,13 +3148,14 @@ int Editor::testAbilities() const {
 }
 
 void Editor::startTest() {
-    // As the title screen's demo starts its level, so that one recorded here plays the same there.
+    // As the title screen's demo starts its level, so that one recorded here plays the same there: as its episode.
+    _testProject = episodeProject(_project, _episode);
     Carried carried;
-    carried.lives = std::max(1, _project.lives);
-    carried.ammo = std::max(0, _project.ammo);
-    carried.nextLife = _project.extraLife;
+    carried.lives = std::max(1, _testProject.lives);
+    carried.ammo = std::max(0, _testProject.ammo);
+    carried.nextLife = _testProject.extraLife;
     carried.abilities = testAbilities();
-    _test.emplace(_level, _file, _art.tiles(), _project, _testSkill, carried);
+    _test.emplace(_level, _file, _art.tiles(), _testProject, _testSkill, carried);
     if (_testFromSpot)
         _test->startAt(_testX, _testY);
     _testCamera.follow(*_test, _testScreen.w, _testScreen.h, true);
@@ -3006,7 +3183,7 @@ void Editor::recordDemo() {
         return;
     }
     // The title screen plays it with game.ini's abilities alone.
-    if (testAbilities() != _project.abilities) {
+    if (testAbilities() != episodeProject(_project, _episode).abilities) {
         _testNotice = "A demo has the abilities the game starts with: set Try Abilities to From the Start";
         return;
     }
@@ -3022,6 +3199,7 @@ std::string Editor::saveDemo() {
         return "No demo saved: nothing was played";
     Demo demo;
     demo.level = _file;
+    demo.episode = _episode >= 0 ? _project.episodes[size_t(_episode)].id : std::string();
     demo.skill = _testSkill;
     demo.fromSpot = _testFromSpot;
     demo.startX = _testX;
@@ -3032,7 +3210,9 @@ std::string Editor::saveDemo() {
     const std::filesystem::path dir = folder ? *folder : _dir / kDemosFolder;
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    const std::string name = std::filesystem::path(_file).stem().string() + ".txt";
+    // Named for its episode too, whose levels may have the names of another's.
+    const std::string name = (demo.episode.empty() ? std::string() : demo.episode + "-") +
+                             std::filesystem::path(_file).stem().string() + ".txt";
     if (const Error e = writeText(dir / name, writeDemo(demo)))
         return "The demo couldn't be saved: " + e.message;
     return std::string("Demo saved as ") + kDemosFolder + "/" + name;

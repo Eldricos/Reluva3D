@@ -867,7 +867,7 @@ std::vector<std::pair<std::string, Level>> sampleLevels() {
             {"base.lvl", base()},      {"clouds.lvl", clouds()}, {"grotto.lvl", grotto()}};
 }
 
-Error writeNewGame(const std::filesystem::path &dir, const std::string &title, bool empty) {
+Error writeNewGame(const std::filesystem::path &dir, const std::string &title, bool empty, int episodes) {
     if (fs::findFile(dir, kProjectFile))
         return Error::fail(dir.string() + " already has a game.ini: a new game isn't made over it");
     std::error_code ec;
@@ -878,6 +878,15 @@ Error writeNewGame(const std::filesystem::path &dir, const std::string &title, b
         Project p;
         p.title = title.empty() ? "Untitled Game" : title;
         p.start = "level1.lvl";
+        // Each episode's level in a folder of its own, each episode after the one before.
+        for (int i = 1; i <= episodes; ++i) {
+            Episode e;
+            e.id = "episode" + std::to_string(i);
+            e.title = "Episode " + std::to_string(i);
+            e.levels = e.id;
+            e.needs = i > 1 ? "episode" + std::to_string(i - 1) : std::string();
+            p.episodes.push_back(e);
+        }
         Level level;
         level.create(40, 15);
         level.name = "Level 1";
@@ -890,7 +899,15 @@ Error writeNewGame(const std::filesystem::path &dir, const std::string &title, b
         level.objects.push_back({"exit", 36, 10, 1, 2, {}});
         if (const Error e = writeText(dir / kProjectFile, writeProject(p)))
             return e;
-        return saveLevel(dir / kLevelsFolder / "level1.lvl", level);
+        if (p.episodes.empty())
+            return saveLevel(dir / kLevelsFolder / "level1.lvl", level);
+        for (const Episode &e : p.episodes) {
+            std::filesystem::create_directories(dir / kLevelsFolder / e.levels, ec);
+            level.name = e.title + ", Level 1";
+            if (const Error err = saveLevel(dir / kLevelsFolder / e.levels / "level1.lvl", level))
+                return err;
+        }
+        return Error::success();
     }
     std::filesystem::create_directories(dir / kMusicFolder, ec);
     if (ec)

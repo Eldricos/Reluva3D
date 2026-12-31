@@ -8,7 +8,10 @@ The best time each level has been finished in, at each difficulty, for a
 game: shown on the Level Done window, the status window and the world
 map's entrances ([front-end.md](../systems/front-end.md#level-times)).
 It's in the game's save folder, with its saved games and high scores
-([sav.md](sav.md#overview)), never in the game's own folder.
+([sav.md](sav.md#overview)), never in the game's own folder. A game of
+episodes keeps one to each episode, `times-<id>.txt`, laid out the
+same, its levels' files those of the episode's folder; the first reads
+`times.txt` till it has its own ([sav.md](sav.md#episodes)).
 
 ## Layout
 
@@ -47,7 +50,7 @@ none. The file is written whole, to a new file and then put in place.
 
 `parseBestTimes`, `writeBestTimes`, `BestTimes::record` and `timeText`
 (`src/engines/platformer/formats/times.cpp`); `Game` reads the file as a
-game opens and writes it when a time is kept
+game opens, and again as an episode is begun, and writes it when a time is kept
 (`src/engines/platformer/frontend/game.cpp`).
 
 ## Sources and checks
@@ -56,7 +59,9 @@ game opens and writes it when a time is kept
 - **How it was checked:** `platformer.unit.formats` (best times) shows
   times as the game does, keeps a time only where it's better, refuses
   levels, times and difficulties there aren't, writes times and reads
-  them back the same, writes the text above exactly, reads a file with
+  them back the same, writes the text above exactly; the engine test's
+  `episodes` case keeps the first episode's time in its own file, and
+  finds none in the second's, reads a file with
   lines it can't read among those it can, and takes damaged files as
   none; the engine test (`best times`, `level done`, `endless lives`)
   finishes levels and sees the file written, a time replaced only when

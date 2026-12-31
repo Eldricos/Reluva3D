@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace {
@@ -78,22 +79,29 @@ int cmdExportWords(int argc, char **argv) {
     return 0;
 }
 
-// A new game in a folder: the sample game, or with --empty one level to start from.
+// A new game in a folder: the sample game, or with --empty one level to start from, or with --episodes so many
+// episodes of one level each.
 int cmdNewGame(int argc, char **argv) {
     std::vector<std::string> words;
     bool empty = false;
+    int episodes = 0;
+    bool good = true;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--empty") == 0)
             empty = true;
+        else if (std::strcmp(argv[i], "--episodes") == 0)
+            good = good && i + 1 < argc && parseNumber(argv[++i], episodes, 2, kMaxEpisodes);
         else
             words.push_back(argv[i]);
     }
-    if (words.empty() || words.size() > 2) {
-        std::fprintf(stderr, "usage: reluva-tool platformer new-game <folder> [title] [--empty]\n");
+    if (!good || words.empty() || words.size() > 2) {
+        std::fprintf(stderr, "usage: reluva-tool platformer new-game <folder> [title] [--empty] [--episodes <2-%d>]\n",
+                     kMaxEpisodes);
         return 2;
     }
+    empty = empty || episodes > 0;
     const std::filesystem::path dir = words[0];
-    if (const Error e = writeNewGame(dir, words.size() > 1 ? words[1] : "", empty)) {
+    if (const Error e = writeNewGame(dir, words.size() > 1 ? words[1] : "", empty, episodes)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
@@ -127,7 +135,7 @@ int cmdCheck(int argc, char **argv) {
         std::printf("art: %s\n", problem.c_str());
         ++problems;
     }
-    for (const std::string &problem : mediaProblems(dir, art)) {
+    for (const std::string &problem : mediaProblems(dir, art, nullptr, &project)) {
         std::printf("art: %s\n", problem.c_str());
         ++problems;
     }
@@ -163,11 +171,15 @@ int cmdRender(int argc, char **argv) {
     Art art;
     art.load(dir);
     art.setEnemyTypes(project.enemies);
-    const auto levels = fs::findDirectory(dir, kLevelsFolder);
-    const auto file = levels ? fs::findFile(*levels, argv[3]) : std::nullopt;
+    // In levels/, else the first episode's folder that has it.
+    std::optional<std::filesystem::path> file;
+    for (int i = -1; i < int(project.episodes.size()) && !file; ++i) {
+        const auto levels = fs::findDirectory(dir, i < 0 ? std::string(kLevelsFolder) : levelsFolder(project, i));
+        file = levels ? fs::findFile(*levels, argv[3]) : std::nullopt;
+    }
     Level level;
     if (!file) {
-        std::fprintf(stderr, "%s isn't in %s's levels/\n", argv[3], dir.string().c_str());
+        std::fprintf(stderr, "%s isn't in %s's levels/, nor its episodes' folders\n", argv[3], dir.string().c_str());
         return 1;
     }
     if (const Error e = loadLevel(*file, level, art.tiles().count())) {
@@ -191,9 +203,10 @@ int cmdRender(int argc, char **argv) {
 
 const Commands kCommands("platformer",
                          {
-                             {"new-game", "<folder> [title] [--empty]",
+                             {"new-game", "<folder> [title] [--empty] [--episodes <n>]",
                               "write the sample game, Skyseed Valley, into a folder to play and change; with "
-                              "--empty, just a game.ini and one level to start a game of one's own from",
+                              "--empty, just a game.ini and one level to start a game of one's own from; with "
+                              "--episodes, that many episodes of one level each, each after the one before",
                               cmdNewGame},
                              {"check", "<folder>",
                               "read a game's game.ini, art and every level, and say what's wrong with them and "

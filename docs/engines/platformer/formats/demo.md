@@ -21,7 +21,8 @@ The same text as levels' ([lvl.md](lvl.md#layout)): two sections.
 
 | Key | What | If it isn't there |
 |---|---|---|
-| `level` | Its level's file in `levels/` | Needed |
+| `level` | Its level's file in `levels/`, or in its episode's folder | Needed |
+| `episode` | In a game of episodes, the episode it's of, by its id ([game-ini.md](game-ini.md#episodes)): the title plays it with that episode's settings and folder. Written only when there is one | The game's first episode |
 | `skill` | The difficulty: 0 Easy, 1 Normal, 2 Hard | 1 |
 | `start` | Where the player starts, `x,y` in the world's units (16 to a pixel, the player's feet), as the editor's Shift+F5 tries from the mouse | The level's start |
 
@@ -67,6 +68,10 @@ the level's exit. As the world is the same for the same controls
 time, as it was recorded, while the level and game.ini are as they were
 then; changed since, it plays on as the new level has it.
 
+A demo of an episode the game no longer has isn't played. The editor's
+recorded demo, in a game of episodes, is named `<episode>-<level>.txt`,
+so that two episodes' levels of one name don't write over each other's.
+
 ## In Reluva
 
 `parseDemo`, `writeDemo` and `demoFiles` (`src/engines/platformer/formats/demo.cpp`);
@@ -81,6 +86,8 @@ from the ticks it kept.
   them back the same, refuses damaged ones, plays one twice to the same
   world as ticking the level by hand, runs the engine's player through
   the sample's meadow, and records one in the editor and plays it back;
+  `platformer.unit.episodes` writes and reads `episode`, and refuses one
+  that isn't an id;
   `platformer.unit.sample` plays the sample game's own demo,
   `demos/meadow.txt`, to the meadow's exit;
   the engine test's `title demo` waits on the title for them.
