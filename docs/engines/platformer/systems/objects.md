@@ -201,8 +201,8 @@ not as parts of another.
 
 | Type | What | Properties |
 |---|---|---|
-| `platform` | Two tiles wide; moves `speed` units a tick (12) in `dir` (right), or with `on=off` waits for a switch to start it; reverses rather than leave the level, on any side, or carry the head of the player standing on it out of the level's top | `id`, `on`: off or on at first (on), `dir`: any of eight directions or stop, `speed` |
-| `arrow` | Unseen in play: a platform reaching it moves its way after; `stop` stops it | `dir` (up) |
+| `platform` | Two tiles wide; moves `speed` units a tick (12) in `dir` (right), or with `on=off` waits for a switch to start it; reverses rather than leave the level, on any side, or carry the head of the player standing on it out of the level's top | `id`, `on`: off or on at first (on), `dir`: any of eight directions or stop, `speed`, `light` (Lamp: a light it carries in a dark level, at its middle, reaching so many pixels, 0 to 256; 0, none) |
+| `arrow` | Unseen in play: a platform reaching it moves its way after; `stop` stops it. In a level or a map: on a map it turns wanderers ([below](#wanderers-and-blockers)) | `dir` (up) |
 | `fallplat` | Two tiles wide; sinks a pixel a tick while the player stands on it, to two tiles below the level at most, and rises back half a pixel a tick after. It sinks through tiles, but not those under the player's feet: it stops level with them, to rest there while the player stays | |
 
 A platform is stood on from above only, by the player and by enemies,
@@ -225,7 +225,8 @@ reaches its own.
 | `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only) |
 
 A switch's, plate's, holder's or enemy's target can be a bridge, a door, a
-platform (stopped and started) or a zapper. A door or a holder takes one
+platform (stopped and started), a zapper, a light or the level's darkness
+(each turned off and on, [below](#effects)). A door or a holder takes one
 key gem, and each key gem is one.
 
 A switch a shot works stops the shot, as a wall does, so one can be put
@@ -240,7 +241,8 @@ while its time runs, and pressed again meanwhile, its target stays as it
 is.
 
 Switching back undoes what the switch did: a bridge's tiles go or come
-back, a platform or zapper stops or starts again. A timed switch while
+back, a platform or zapper stops or starts again, a light or the darkness
+goes off or on again. A timed switch while
 on, and a plate from its press till its time runs out, hold their
 target: only the first of them to hold it switches it, so two on one
 target don't undo each other, and once the last lets go it goes back as
@@ -290,7 +292,28 @@ level's end gives game.ini's `secret_bonus` for each
 
 | Type | Area | What | Properties |
 |---|---|---|---|
-| `light` | | Lights a dark level round its tile's middle ([lvl.md](../formats/lvl.md#effects)), in a level or a map; drawn alone, it does nothing to the play and isn't in the world, so that placing one changes no level's ticks. The editor shows it as a lantern | `radius` (Reach: pixels, 8 to 256; 48) |
+| `light` | | Lights a dark level round its tile's middle ([lvl.md](../formats/lvl.md#effects)), in a level or a map. The editor shows it as a lantern | `radius` (Reach: pixels, 8 to 256; 48), `id`, `on`: off or on at first (on) |
+| `darkness` | | In a level: while it's on, the level is as dark as its `dark` says; switched off, the whole level is lit, as one that isn't dark. Play doesn't draw it; the editor shows it as a night sky | `id`, `on` (on) |
+
+A light without an `id` is never switched, so it isn't in the world: it's
+drawn from the level alone, does nothing to the play, and placing one
+changes no level's ticks or saved state; the editor names one as it's
+placed, as it does what a switch can work, and a light whose Name is
+cleared is one of these. One with an `id` is a thing in
+the level, which a switch, plate, holder or enemy turns off and on, as it
+does a zapper, timed or not; one with `on=off` lights only once it's
+switched on. A darkness works the same way, on the whole level's dark: a
+switch by the door of a dark cellar lights it, a timed one lights it only
+a while, and one that starts off has a lit level turn dark, its lights
+all that's left. With more than one darkness, the level is dark only
+while all of them are on. A moving platform with a Lamp carries a light
+with it, wherever it goes, lit always, so that the player rides a lamp
+through a dark cave; its light, as a light's without a name, is drawn
+alone and changes nothing of the platform.
+
+The player's own light is the level's `light=`, beside `dark`
+([lvl.md](../formats/lvl.md#effects)); the darkness switched off, every
+light goes with the dark, and switched on again, they're back as they were.
 
 ### The world map
 
@@ -299,6 +322,8 @@ level's end gives game.ini's `secret_bonus` for each
 | `entrance` | | Jump (or shoot, or pogo) on it to play its level; once done, it is marked, and can't be played again unless `replay=yes`; standing on it shows its level's name ([front-end.md](front-end.md#playing)) | `level`, `replay` (no), `id` |
 | `gate` | 1 x 1 | Its front tiles go as the map starts, once it has all it needs | `level` (Opened By; unset), `needs` (Also Needs: levels' files and exits' marks, between spaces or commas), `levels_done` (Levels Done: how many levels finished, 0 to 1000; 0), `goals` (Goal Items: how many collected, 0 to 10000; 0), `ability` (Ability: none, swim, pogo or shoot; none) |
 | `teleport` | | Jump on it to go to its target teleporter, at once | `id`, `target` |
+| `wanderer` | | Walks the map to and fro along a path; met, it sends the player back, or with a level plays it ([below](#wanderers-and-blockers)) | `dir` (Moving: any of eight directions or stop; right), `speed` (units a tick, 0 to 64: 0 stands; 8), `level` (Plays Level; unset) |
+| `blocker` | | Stands on its tile in the way, a wall to the player, until it has all it needs, as a gate's are ([below](#wanderers-and-blockers)) | `level` (Leaves After; unset), `needs`, `levels_done`, `goals`, `ability`, as a gate's; `text` (Message: shown at a jump beside it; none unless set, up to 4096 characters) |
 
 A gate needs each of the names in its Opened By and Also Needs finished,
 at least its Levels Done of levels finished, at least its Goal Items
@@ -316,6 +341,49 @@ level, or on to another map; with Arrive At, the player comes back
 beside the way the exit opened rather than where they went in. Marks are
 kept in a saved game with the levels finished
 ([sav.md](../formats/sav.md)).
+
+#### Wanderers and blockers
+
+A wanderer walks the map at its `speed`, a sixteenth of a pixel a unit
+(the player walks it at 20), from tile middle to tile middle along its
+`dir`. At each tile's middle it takes the way of an arrow there, as a
+platform does; then, with a solid tile ahead (any of its sides solid, a
+gate still shut among them, or the map's edge), it turns back, and walled
+in both ways it stands. So it keeps to a path: to and fro between two
+walls, or round a loop of arrows. A `stop` arrow, or a speed of 0, stands
+it on its tile for good. It walks over entrances, signs and teleporters
+as over nothing.
+
+Met, the feet of the walker on the map touching it:
+
+- **One without a level** sends the player back to the last entrance they
+  stood on, done or not, or the teleporter they last came out of, or,
+  with neither yet, where they came onto the map: its start, where a game
+  saved there was standing, the entrance of the level they came back
+  from, or an exit's Arrive At. A teleporter's sound plays.
+- **One with a level** plays it, as an entrance does; once the level is
+  done, the wanderer isn't there. A life lost there, the player is back on
+  the map where they met it.
+
+Each time the player is put on a map with wanderers (as it starts, sent
+back, or back from a level) they're out of the wanderers' reach for
+`kRespawnSafeTicks`, 90 ticks, blinking as after a lost life, so that
+one walking by isn't met again at once. Nothing else harms them: the
+map has no lives to lose. A wanderer starts at its own tile each time
+the map is shown, as gates are worked out afresh; only a game saved on
+the map keeps where they are ([sav.md](../formats/sav.md#a-saved-game)).
+
+A blocker stands in the way as a wall does, to the player's feet alone:
+it opens, as the map starts, on what a gate opens on, and is then not
+there, so that what's in the way is someone rather than a wall of tiles,
+and needs no tiles of its own. A jump beside it, side to side, shows its
+Message, as a sign's, or bumps without one: "Come back once you can
+swim." A player put where one stands walks out of it. One that needs
+nothing never goes, as a gate that needs nothing never opens.
+
+The guarded way that a level opens is a gate's or a blocker's; a
+wanderer with a level is a level in the way that moves, and once it's
+beaten it's gone, where an entrance stays.
 
 ### Two players
 
@@ -339,6 +407,8 @@ object works for either player, as for one:
   ground under either.
 - **Power-ups** give their ability to both; a **teleporter** in a level
   taken by either takes both ([above](#teleporters-in-a-level)).
+- **On a world map** the two walk as one, either steering, so a wanderer
+  meets and a blocker stops them both together.
 - **Checkpoints** are lit by either, and bring back one who's out
   ([front-end.md](front-end.md#two-players)); **secret areas** are found
   by either; the **exit** gone in at by either finishes the level.
@@ -376,19 +446,23 @@ around, and what would keep it from being finished. In a level:
   level counts; a gem counts whatever its difficulty;
 - a door, bridge or gate with no front tiles in its area, which opening
   or switching leaves as it was;
-- a gate that needs nothing, so never opens, and one that needs a name
-  that is neither a level of the game nor a mark; an exit whose Marks
-  Done can't be a mark;
-- a light in a level that isn't dark, which lights nothing;
+- a gate or a blocker that needs nothing, so never opens or leaves, and
+  one that needs a name that is neither a level of the game nor a mark;
+  an exit whose Marks Done can't be a mark;
+- a light, a darkness or a moving platform's Lamp in a level that isn't
+  dark, which does nothing; a light off at first that nothing switches
+  on, which never lights; and a darkness nothing switches, so that the
+  level stays as it starts;
 - a teleporter whose target is itself, or isn't a teleporter (one whose
   target isn't there, as any link); in a level or a map;
 - music or a backdrop that isn't in `music/` or the game's folder;
-- a gate that needs a world map: a map has no exit, so it's never
-  done, and the gate stays shut. An entrance to a map is no problem: it
-  goes from map to map, and is never marked done;
-- a gate that needs a mark no exit makes, more levels done than the game
-  has, or more goal items than its levels have;
-- abilities ([above](#abilities)): a gate that needs one the game
+- a gate or a blocker that needs a world map: a map has no exit, so it's
+  never done, and the gate stays shut. An entrance to a map is no
+  problem: it goes from map to map, and is never marked done;
+- a gate or a blocker that needs a mark no exit makes, more levels done
+  than the game has, or more goal items than its levels have; a
+  wanderer's level that isn't in the game;
+- abilities ([above](#abilities)): a gate or a blocker that needs one the game
   doesn't start with and no level's power-up gives, so it never opens; a
   switch worked by a shot alone in a game that doesn't start with
   shooting and where no power-up gives it; and a power-up of one the game
@@ -475,7 +549,13 @@ carried in `Carried::abilities` and asked by `World::can`; a level's
 teleporter is `World::startWarp` and `tickWarp`
 (`src/engines/platformer/game/player.cpp`), the player in
 `PlayerState::kWarp`, with its fade drawn by `drawWorld` and the view's
-jump made by `Camera::follow` on `World::warpedNow`.
+jump made by `Camera::follow` on `World::warpedNow`. A map's wanderers
+are `World::tickWanderer` (`actors.cpp`), met by `World::meetWanderers`
+and blockers walked into by `World::stopAtBlockers` (`player.cpp`); a
+named light and a darkness are `ActorType::kLight` and `kDarkness`, whose
+`on` the switches' `work` turns, asked by `World::dark` and drawn by
+`worldLights` (`src/engines/platformer/render/view.cpp`), the editor's
+from `objectLights` (`src/engines/platformer/render/effects.cpp`).
 
 ## Sources and checks
 
@@ -490,7 +570,20 @@ jump made by `Camera::follow` on `World::warpedNow`.
   undoes the rest of the level; a teleporter's way as long as the
   screens' own fades and dark in its middle, so that the view's jump to
   the target doesn't show; and both of two players taken, as the exit
-  finishes the level for both.
+  finishes the level for both. Things on the map that move and stand in
+  the way, and lights that are switched, are ideas of the genre too, its
+  maps' roaming creatures and guards and its dark rooms with a switch by
+  the door; how each works was decided here, to fit the engine's map and
+  its parts: a wanderer on the map's tiles and arrows, as a platform is
+  in a level, so it needs nothing new to be laid out; sent back rather
+  than harmed, as the map has no lives and nothing else on it harms, and
+  to the last entrance as the place the player last chose; a wanderer
+  with a level gone once it's beaten, as an entrance is marked; a
+  blocker with a gate's needs, rather than needs of its own, so one rule
+  opens both; a wanderer's place kept only in a saved game, and the
+  moment out of reach, so that the map is never a trap. A light is in
+  the world only once it can be switched, and a platform's lamp not at
+  all, so that every level made before plays, and saves, as it did.
 - **How it was checked:** `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with
@@ -504,6 +597,20 @@ jump made by `Camera::follow` on `World::warpedNow`.
   at once, and Check's problems; the engine test's `abilities` plays a
   game that starts without swimming through a power-up, its message, the
   status window, the next level and a saved game.
+  `platformer.unit.wanderers` checks a wanderer's walk between walls,
+  standing walled in and at speed 0, a loop of arrows and a stop arrow,
+  sending back to where the player came on and to an entrance stood on,
+  the moment out of reach, a level played and gone once done, a blocker
+  stopping the player across and from above, its message and bump, gone
+  on its needs, one needing nothing staying, the two players walking as
+  one, the map's state saved and played on the same, and Check's
+  problems; `platformer.unit.lights` checks a darkness switched, timed
+  and starting off, a dark level drawn with it off as the same level lit,
+  a named light switched and off at first, a light without a name not in
+  the world, a platform's lamp moving with it, both saved in a level's
+  state, and Check's problems; the engine test's `map wanderers` plays
+  a wanderer's level from the map, finds it gone after, and saves on the
+  map and goes on with the wanderers where they were.
   `platformer.unit.twoplayers` checks a charger
   going for the nearer of two, the first on a tie and never one who's
   out, an exit gone in at by the second finishing the level, a key gem

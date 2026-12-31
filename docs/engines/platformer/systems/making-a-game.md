@@ -216,6 +216,21 @@ Inside a level, two Teleporters (Te), each the other's Target, are a
 door between two places: Up at one goes to the other, or, with Worked By
 Touch, walking onto it does.
 
+A map can have things that move on it. A Wanderer on the path, its
+Moving down and two Platform Arrows at the path's corners, walks its
+round; met, it sends the player back to the last entrance they stood on.
+Given a Plays Level, it plays that level when met instead, and once the
+level is done it's gone: a guard to beat on the way. A Blocker on the
+path, its Leaves After level1.lvl and its Message "Finish the meadow
+first.", stands there as a gate would, and says why
+([objects.md](objects.md#wanderers-and-blockers)).
+
+In a dark level, a Darkness (in the Effects) given a Name, and a Switch
+whose Target it is, by the cellar's door: Up at the switch lights the
+whole level, and with Ticks Back, only a while. A Light with a Name and
+At First Off waits for its own switch, and a Moving Platform's Lamp
+carries a light with it ([objects.md](objects.md#effects)).
+
 ### 6. Goal items, a story and an ending
 
 Now nothing wins the game, and Check says so: "Nothing wins the game:

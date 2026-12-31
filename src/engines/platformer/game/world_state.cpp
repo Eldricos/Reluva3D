@@ -173,7 +173,7 @@ struct Reader {
     static bool read(const std::string &text, int64_t &out) { return parseInt(text, out, 0, int64_t(1) << 50); }
     static bool read(const std::string &text, ActorType &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(ActorType::kEnemy)))
+        if (!parseInt(text, n, 0, int(ActorType::kDarkness)))
             return false;
         out = ActorType(n);
         return true;

@@ -105,7 +105,11 @@ enum class ActorType : uint8_t {
     kGate,
     kTeleport,
     kSecret,
-    kEnemy, // one of the game's own enemy types: Actor::kind is its place in Project::enemies
+    kEnemy,    // one of the game's own enemy types: Actor::kind is its place in Project::enemies
+    kWanderer, // walking a world map: Actor::text is the level it plays, empty for one that sends the player back
+    kBlocker,  // standing in a world map's way until it has what it needs
+    kLight,    // a light with a name, which a switch turns off and on
+    kDarkness, // a level's darkness, which a switch turns off and on
 };
 
 /** Whether it's an enemy: the engine's own, or one of the game's types. */
@@ -145,7 +149,8 @@ struct Actor {
     int halfWidth = 0;
     int height = 0;
     int dir = 1;   // facing: -1 left, 1 right
-    int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target
+    int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target; a platform's or wanderer's tile
+                   // last turned at, + 1
     int timer = 0; // a switch's or plate's ticks left before its target switches back; a secret's left fading
     int health = 1;
     int maxHealth = 1; // an enemy's shots to stun, whole
@@ -158,11 +163,11 @@ struct Actor {
                        // teleporter worked by touch
     int homeX = 0;     // where it started, for those that go back
     int homeY = 0;
-    int dx = 0; // a platform's or shooter's way
+    int dx = 0; // a platform's, shooter's or wanderer's way
     int dy = 0;
-    int speed = 0;  // a platform's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot
+    int speed = 0;  // a platform's or wanderer's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
-                    // map's entrance not done, a secret not found
+                    // map's entrance not done, a secret not found, a light lit, a darkness dark
     bool alive = true;
     bool ground = false;
     bool stomp = false;    // an enemy landed on from above on the pogo stick takes it as a shot
@@ -170,7 +175,7 @@ struct Actor {
     bool heldFrom = false; // a target's `on` before the first of them switched it
     std::string id;        // its name, for links
     std::string target;    // the id of what it works
-    std::string text;      // a sign's message, or an ability's; an entrance's or gate's level
+    std::string text;      // a sign's message, an ability's or a blocker's; an entrance's, gate's or wanderer's level
     int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
@@ -218,7 +223,7 @@ struct Player {
     int stompFrom = 0;     // the feet before that fall
     int dropped = -1;      // the platform dropped through, no floor until the player is clear of it
     int noGrab = 0;        // ticks before a ledge or a pole can be caught again
-    int safeTicks = 0;     // left of kRespawnSafeTicks
+    int safeTicks = 0;     // left of kRespawnSafeTicks; on a map, out of its wanderers' reach
     int ledgeX = 0;        // where it ends up, climbing onto a ledge
     int ledgeY = 0;
     int fromX = 0; // where it hung from, climbing
@@ -392,6 +397,13 @@ public:
     bool takeCheckpoint();
     /** Whether a teleporter moved the players this tick: a view following them goes straight there. */
     bool warpedNow() const;
+    /** Whether the level is dark now: it has a `dark`, and no Darkness in it is switched off. */
+    bool dark() const;
+    /**
+     * Whether it's a map with wanderers: its state is then saved with the
+     * game, and the player put on it is out of their reach a moment.
+     */
+    bool wanderers() const;
     /** Whether the player can do it, by the Ability bits carried. */
     bool can(int ability) const { return (_carried.abilities & ability) != 0; }
 
@@ -488,6 +500,10 @@ private:
     void dropPart(Actor &a, int across, int down, int wait, int climb);
     const EnemyType *gameEnemy(const Actor &a) const;
     void tickPlatform(Actor &a, int index);
+    void tickWanderer(Actor &a);
+    bool pathOpen(int tx, int ty) const;
+    bool meetWanderers();
+    void stopAtBlockers(Player &p, int fromX, int fromY);
     void tickShot(Actor &a);
     bool walk(Actor &a, int speed, bool turnAtEdges) const;
     void fall(Actor &a) const;

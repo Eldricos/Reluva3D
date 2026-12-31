@@ -37,7 +37,7 @@ int renameInList(std::string &list, std::string_view from, const std::string &to
     return changed;
 }
 
-// Each of an object's properties that names a level file: its kLevel ones, and a gate's Also Needs.
+// Each of an object's properties that names a level file: its kLevel ones, and a gate's or blocker's Also Needs.
 template<typename Visit>
 void eachLevelName(LevelObject &o, Visit visit) {
     const ObjectSpec *spec = findObjectSpec(o.type);
@@ -46,7 +46,7 @@ void eachLevelName(LevelObject &o, Visit visit) {
     for (const PropSpec &prop : spec->props)
         if (const auto it = o.props.find(prop.key); it != o.props.end() && prop.kind == PropKind::kLevel)
             visit(prop, it->second, false);
-    if (const auto it = o.props.find("needs"); it != o.props.end() && o.type == "gate")
+    if (const auto it = o.props.find("needs"); it != o.props.end() && (o.type == "gate" || o.type == "blocker"))
         visit(*findPropSpec(*spec, "needs"), it->second, true);
 }
 

@@ -1865,6 +1865,44 @@ void testAbilities(const std::filesystem::path &tmp) {
     CHECK(r.game.world() && r.game.world()->file() == "two.lvl" && r.game.world()->can(kAbilitySwim));
 }
 
+// A map's wanderers in a game: one met plays its level, and is gone once the level is done; saved on the map, the
+// other walks on from where it was when the game goes on.
+void testMapWanderers(const std::filesystem::path &tmp) {
+    Level map = openMap();
+    map.objects.push_back({"wanderer", 6, 3, 1, 1, {{"level", "one.lvl"}, {"speed", "0"}}});
+    map.objects.push_back({"wanderer", 20, 5, 1, 1, {{"dir", "down"}}});
+    Level one = flatLevel("One");
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    GameTarget target = writeGame(tmp, {{"map.lvl", map}, {"one.lvl", one}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.wait(1600).hold(key::kRight, 700);
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->file() == "one.lvl");
+    s.press(key::kReturn).press(key::kUp, 1500).press(key::kReturn).wait(1000);
+    c.runScript();
+    const World *back = c.game.world();
+    if (!back || !back->isMap())
+        return test::fail("not back on the map");
+    CHECK(c.game.progress().done.count("one.lvl") && back->player().safeTicks > 0);
+    int wanderers = 0;
+    for (const Actor &a : back->actors())
+        wanderers += a.type == ActorType::kWanderer ? 1 : 0;
+    CHECK(wanderers == 1);
+    s.wait(500).press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Walk").press(key::kReturn);
+    c.runScript();
+    const uint64_t ticks = c.game.world() ? c.game.world()->ticks() : 0;
+    std::string text;
+    CHECK(readText(saveFile(target.savePath, 1), text) && text.find("\n[map state]\n") != std::string::npos);
+
+    target.resumeSave = "slot1";
+    Clocked r(target, 60);
+    r.runTo(kClockStart + 100);
+    CHECK(r.game.world() && r.game.world()->isMap() && r.game.world()->ticks() >= ticks && ticks > 0);
+}
+
 void testLongSign(const std::filesystem::path &tmp) {
     Level one = flatLevel("One");
     std::string text;
@@ -2010,5 +2048,6 @@ static const reluva::test::Suite
                {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
                {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
                {"abilities", [](const std::filesystem::path &tmp) { testAbilities(tmp); }},
+               {"map wanderers", [](const std::filesystem::path &tmp) { testMapWanderers(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
            });

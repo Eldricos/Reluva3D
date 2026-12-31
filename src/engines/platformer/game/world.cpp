@@ -83,6 +83,14 @@ void World::placePlayer(int x, int y) {
         p.teleporter = padUnder(p);
     }
     _apart = 0;
+    // On a map, where they came on is where a wanderer sends them back to, till they stand on an entrance; and put
+    // where one is walking, they have a moment to step out of its way.
+    if (isMap()) {
+        _respawnX = x;
+        _respawnY = y;
+        if (wanderers())
+            _players[0].safeTicks = kRespawnSafeTicks;
+    }
 }
 
 int World::padUnder(const Player &p) const {
@@ -161,6 +169,20 @@ void World::cancelEnter() {
     if (_outcome == Outcome::kEnter)
         _outcome = Outcome::kPlaying;
     _enter.clear();
+    // Left on a wanderer that plays a level, the player would meet it again at once.
+    if (isMap() && wanderers())
+        _players[0].safeTicks = kRespawnSafeTicks;
+}
+
+bool World::dark() const {
+    return _level.effects.dark > 0 && std::none_of(_actors.begin(), _actors.end(), [](const Actor &a) {
+               return a.alive && a.type == ActorType::kDarkness && !a.on;
+           });
+}
+
+bool World::wanderers() const {
+    return std::any_of(_actors.begin(), _actors.end(),
+                       [](const Actor &a) { return a.alive && a.type == ActorType::kWanderer; });
 }
 
 std::string World::takeMessage() {

@@ -254,6 +254,9 @@ On a world map, standing on a level's entrance shows the level's name in
 a box at the foot of the screen, read from its file (the file's name for
 one that can't be read), with "Done" after it once the level is
 finished, and its best time at the difficulty played, if it has one.
+A wanderer met sends the player back, or plays its level, and a
+blocker beside the player shows its message at a jump, as a sign does
+([objects.md](objects.md#wanderers-and-blockers)).
 
 ### Two players
 
@@ -387,7 +390,9 @@ first offered, or Esc, goes back to the slots.
 
 Saved on the map, a game goes on from there, unless the map has changed
 since so that the spot is outside it or in a wall: then from the map's
-start. Saved in a level, it goes on from where it was, the level as it
+start. A map's wanderers are where they were as it was saved, going the
+way they were ([sav.md](../formats/sav.md#a-saved-game)), unless the map
+has changed since. Saved in a level, it goes on from where it was, the level as it
 was then: its tiles, everything in it, the player, what's carried, the
 tally's clock, the secrets found and the checkpoint touched, which a
 life lost goes back to as before. A card says "Back in" and the level's

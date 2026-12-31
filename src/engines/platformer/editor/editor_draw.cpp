@@ -94,6 +94,8 @@ std::string objectIcon(const LevelObject &o, const ObjectSpec &spec, const Proje
         icon = "item.ability." + objectProp(o, "ability");
     else if (o.type == "holder")
         icon = "holder." + objectProp(o, "color");
+    else if (o.type == "wanderer" && !objectProp(o, "level").empty())
+        icon = "wanderer.level0";
     else if (o.type == "shooter" && (objectProp(o, "dir") == "up" || objectProp(o, "dir") == "down"))
         icon = "shooter." + objectProp(o, "dir");
     else if (const int kind = enemyTypeIndex(project, objectProp(o, "kind")); o.type == "enemy" && kind >= 0)

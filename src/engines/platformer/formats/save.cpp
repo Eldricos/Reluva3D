@@ -132,6 +132,8 @@ Error parseProgress(std::string_view text, Progress &out) {
             p.levelState = section.lines;
         else if (section.name == "checkpoint state" && !p.level.empty())
             p.checkpointState = section.lines;
+        else if (section.name == "map state" && p.level.empty())
+            p.mapState = section.lines;
     }
     out = std::move(p);
     return Error::success();
@@ -164,6 +166,11 @@ std::string writeProgress(const Progress &p) {
             continue;
         out += std::string("\n[") + name + "]\n";
         for (const std::string &line : *lines)
+            out += line + "\n";
+    }
+    if (p.level.empty() && !p.mapState.empty()) {
+        out += "\n[map state]\n";
+        for (const std::string &line : p.mapState)
             out += line + "\n";
     }
     return out;

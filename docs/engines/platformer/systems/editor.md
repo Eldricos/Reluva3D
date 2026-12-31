@@ -66,7 +66,7 @@ The toolbar's View opens a panel of what the view shows, each also a key:
 | Screen Frame | V | The game's screen, 320 x 200 in white and widescreen's 356 x 200 in blue, its middle at the mouse (or the view's, with the mouse elsewhere) |
 | Reach | R | Where the player can get from the tile under the mouse ([below](#reach-and-the-ruler)) |
 | Ruler | M | A drag measures in tiles ([below](#reach-and-the-ruler)) |
-| Weather, Dark | W | The level's weather and darkness as play draws them, at the view's zoom: the weather at the editor's tick, over or behind the tiles as the level has it, and the dark lit by the player as they stand at the start, the `light` objects and the tiles that light ([lvl.md](../formats/lvl.md#effects)). Off at first, so that the tiles are seen as they are |
+| Weather, Dark | W | The level's weather and darkness as play draws them, at the view's zoom: the weather at the editor's tick, over or behind the tiles as the level has it, and the dark lit by the player as they stand at the start, the `light` objects on at first, the moving platforms' Lamps where they start and the tiles that light ([lvl.md](../formats/lvl.md#effects)); the dark is shown whether or not a Darkness starts off, so that it can be seen. Off at first, so that the tiles are seen as they are |
 
 #### The backdrop
 
@@ -142,6 +142,18 @@ Teleporter, in a level or a map, has its Target picked as any link is,
 by clicking the teleporter it goes to, and in a level its Worked By, Up
 or Touch; chosen, a line joins it to its target, as a switch's to what it works.
 A Gate's Ability row chooses the ability it needs, or None.
+
+On a map, a Wanderer shows the beast that sends the player back,
+or with its Plays Level set, the knight who plays it; its Moving and
+Speed say its way, and Platform Arrows (Pl), which a map lists as well,
+turn it, so that its path is laid out as a platform's is. A Blocker
+has a Gate's rows, Leaves After for Opened By, and its Message typed in
+the box. In a level, a Darkness, in the Effects with the Light,
+is the level's dark for a switch to target, and a Light given a Name
+and At First can be switched as well; a Moving Platform's Lamp is how
+far the light it carries reaches. Tried on a map, a wanderer that plays
+a level says which, as an entrance does, and leaves the player there out
+of its reach a moment.
 
 An object's name changed (its Name row) is refused if another object in
 the level has it; otherwise every target in the level that named it
@@ -345,8 +357,8 @@ or Stay), as none of these can be undone.
 - **Rename** takes a new name, typed (`.lvl` added), not one a level
   has, and asks again, saying how many places name the level. Renamed,
   every name of it in the game follows: game.ini's first level, each
-  level's next level, entrances' and gates' levels, a gate's Also Needs,
-  and an Exit Door's Leads To; and in each saved game, its level, map,
+  level's next level, entrances', gates', wanderers' and blockers'
+  levels, a gate's or blocker's Also Needs, and an Exit Door's Leads To; and in each saved game, its level, map,
   the levels done and the items taken. Each level changed is written,
   and the level open is opened again, under its new name if it was the
   one.

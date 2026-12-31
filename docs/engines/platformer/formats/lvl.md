@@ -116,14 +116,24 @@ dark level:
 
 - the player, at the middle of their body; with two playing together,
   each, but not one out of play till they're back;
-- a `light` object, at its tile's middle, as far as its Reach
-  ([objects.md](../systems/objects.md));
+- a `light` object, at its tile's middle, as far as its Reach, while
+  it's on: one with a name a switch can turn off and on
+  ([objects.md](../systems/objects.md#effects));
+- a moving platform with a Lamp, at the platform's middle wherever it
+  has got to;
 - each tile, of either plane, that tiles.ini gives a `light`
   ([tiles-ini.md](tiles-ini.md)): in the engine's own tiles, lava 40
   pixels, torches 56, lamps 48 and crystals 24.
 
+A `darkness` object switched off lights the whole level, as if it had no
+`dark`, until it's switched on again ([objects.md](../systems/objects.md#effects)).
+The dark drawn is the world's as it is then, so a level whose darkness or
+lights are switched still plays the same, tick for tick, with Effects on
+or off.
+
 At most 96 lights are drawn at once, the players' first, then the
-objects', then the tiles' row by row; those that can't reach the view
+objects' (the lights in their order, then the platforms' lamps), then
+the tiles' row by row; those that can't reach the view
 aren't counted. The score box, the boss's bar and the level's timer are
 drawn over the dark, as they are over the play.
 

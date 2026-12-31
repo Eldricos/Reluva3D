@@ -38,6 +38,16 @@ One `[saved game]` section:
 | `assisted` | `1` when Lives Never Run Out has kept the game going, so that its score goes in no high-score table; `0` |
 | `saved` | When, in seconds since 1970, for the launcher's list |
 
+Saved on a world map with wanderers ([objects.md](../systems/objects.md#wanderers-and-blockers)),
+a `[map state]` section follows, the map as it was saved, in the lines
+a level's state has ([below](#level-state)): the wanderers where they
+were and the way each was going, the player, and where a wanderer sends
+them back to. Going on, the map is made afresh and the state put on it;
+one that isn't the map's (the map changed since) is passed over, and the
+map starts as it does, the player at `map_x` and `map_y`. A map without
+wanderers, or a game saved in a level, has no `[map state]`; a game
+saved on a map without one goes on from `map_x` and `map_y` alone.
+
 A saved game needs a `map` or a `level`; one with neither, or a value it
 can't have (a number out of its range, `assisted` other than `0` or `1`,
 an ability that isn't one, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
@@ -57,7 +67,7 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 
 | Line | What |
 |---|---|
-| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
+| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back, or on a map where a wanderer sends them (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
 | `carried score= next_life= lives= ammo= drops= goals= abilities=` | What the player has; `abilities` all the abilities had, as bits (1 swim, 2 pogo, 4 shoot), those the game starts with among them; without it, those the level began with |
 | `keys <red> <blue> <green> <yellow>` | Key gems held |
 | `taken <x>,<y> ...` | This level's goal items collected, by their tiles |
@@ -117,6 +127,7 @@ the game doesn't offer is played in English, and kept as it is.
 Saved on the map, a game goes on from where the player stood, while that
 spot is still inside the map and out of its walls (tiles solid all
 round); if the map has changed so that it isn't, from the map's start.
+A map with wanderers has them where they were, from its `[map state]`.
 Saved in a level, it goes on from where it was, the level as it was
 then, a "Back in" card first; a life lost goes back to its last
 checkpoint as it would have. An older save, without the level's state,
@@ -168,4 +179,9 @@ written to a new file and then put in place. `savedGames`
   power-up taken and plays it on the same; `platformer.unit.teleport`
   saves a level on a teleporter's way and plays it on the same; the
   engine test's `abilities` case saves a game with one found and goes on
-  with it.
+  with it. `platformer.unit.wanderers` saves a map's state with its
+  wanderers and plays it on the same, and writes `[map state]` only for
+  a game saved on a map with one; `platformer.unit.lights` saves a level
+  with its darkness and a light switched and plays it on the same; the
+  engine test's `map wanderers` case saves on a map and goes on with its
+  state.

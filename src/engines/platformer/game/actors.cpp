@@ -234,6 +234,37 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.type = ActorType::kTeleport;
         if (!isMap() && objectProp(o, "by") == "touch")
             a.value = 1;
+    } else if (type == "wanderer" && isMap()) {
+        a.text = objectProp(o, "level");
+        // One that plays a level is gone once the level is done, as an entrance is marked.
+        if (!a.text.empty() && done.count(a.text))
+            return;
+        a.type = ActorType::kWanderer;
+        a.halfWidth = 6 * kUnit;
+        a.height = 10 * kUnit;
+        a.homeX = a.x;
+        a.homeY = a.y;
+        Direction d;
+        if (parseDirection(objectProp(o, "dir"), d)) {
+            a.dx = d.dx;
+            a.dy = d.dy;
+        }
+        a.dir = a.dx < 0 ? -1 : 1;
+        a.speed = objectNumber(o, "speed", 8);
+    } else if (type == "blocker" && isMap()) {
+        if (gateOpen(o, done, _carried.goals, _carried.abilities))
+            return;
+        a.type = ActorType::kBlocker;
+        a.text = objectProp(o, "text");
+    } else if (type == "light") {
+        // Only one a switch can name is in the world: the rest are drawn from the level alone, and change no play.
+        if (a.id.empty())
+            return;
+        a.type = ActorType::kLight;
+        a.on = objectProp(o, "on") != "off";
+    } else if (type == "darkness") {
+        a.type = ActorType::kDarkness;
+        a.on = objectProp(o, "on") != "off";
     } else {
         return; // the start, and types the engine doesn't know (checkLevel names them)
     }
@@ -263,6 +294,8 @@ void World::work(const std::string &target) {
         break;
     case ActorType::kPlatform:
     case ActorType::kZapper:
+    case ActorType::kLight:
+    case ActorType::kDarkness:
         a->on = !a->on;
         break;
     default:
@@ -286,7 +319,8 @@ void World::release(const std::string &target) {
     // Back as it was when first held, whatever a plain switch did to it meanwhile; an opened door stays open.
     if (a->type == ActorType::kBridge)
         setBridge(*a, a->heldFrom);
-    else if (a->type == ActorType::kPlatform || a->type == ActorType::kZapper)
+    else if (a->type == ActorType::kPlatform || a->type == ActorType::kZapper || a->type == ActorType::kLight ||
+             a->type == ActorType::kDarkness)
         a->on = a->heldFrom;
 }
 
@@ -435,6 +469,9 @@ void World::tickActor(size_t index) {
         break;
     case ActorType::kPlate:
         tickPlate(a);
+        break;
+    case ActorType::kWanderer:
+        tickWanderer(a);
         break;
     default:
         if (isEnemyType(a.type)) {
@@ -1101,6 +1138,51 @@ void World::addPoints(int64_t points) {
 void World::addLife(int64_t count) {
     _carried.lives = int(std::min<int64_t>(99, _carried.lives + count));
     sound(Sfx::kLife);
+}
+
+bool World::pathOpen(int tx, int ty) const {
+    // Any side solid is a wall to a wanderer, as it is to the player walking down onto it.
+    return tileAt(tx, ty).solid == 0;
+}
+
+void World::tickWanderer(Actor &a) {
+    if (a.speed <= 0 || (a.dx == 0 && a.dy == 0))
+        return;
+    // From tile middle to tile middle, by its own middle: at each it takes an arrow's way, and turns back from a wall
+    // ahead, so that it keeps to a path.
+    const int gx = a.x;
+    const int gy = a.y - kTileUnits / 2;
+    const int tx = gx >> 8;
+    const int ty = gy >> 8;
+    const int dx = a.dx * a.speed;
+    const int dy = a.dy * a.speed;
+    const int cx = tx * kTileUnits + kTileUnits / 2;
+    const int cy = ty * kTileUnits + kTileUnits / 2;
+    const auto crossed = [](int from, int to, int at, int step) { return step == 0 || (from - at) * (to - at) <= 0; };
+    const int tile = _level.inside(tx, ty) ? ty * _level.width + tx : -1;
+    if (tile >= 0 && a.state != tile + 1 && crossed(gx, gx + dx, cx, dx) && crossed(gy, gy + dy, cy, dy)) {
+        a.x = cx;
+        a.y = cy + kTileUnits / 2;
+        a.state = tile + 1;
+        if (const int arrow = _arrows[size_t(tile)]; arrow != 0) {
+            a.dx = (arrow - 1) % 3 - 1;
+            a.dy = (arrow - 1) / 3 - 1;
+        }
+        if ((a.dx != 0 || a.dy != 0) && !pathOpen(tx + a.dx, ty + a.dy)) {
+            a.dx = -a.dx;
+            a.dy = -a.dy;
+            // Walled in both ways, it stands.
+            if (!pathOpen(tx + a.dx, ty + a.dy)) {
+                a.dx = 0;
+                a.dy = 0;
+            }
+        }
+        if (a.dx != 0)
+            a.dir = a.dx;
+        return;
+    }
+    a.x += dx;
+    a.y += dy;
 }
 
 } // namespace reluva::platformer

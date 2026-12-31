@@ -1567,6 +1567,7 @@ bool Game::loadSlot(int slot) {
     // The world holds it from here on, and saves it afresh.
     _progress.levelState.clear();
     _progress.checkpointState.clear();
+    _progress.mapState.clear();
     _inGame = true;
     _menus.clear();
     const std::string file = p.level.empty() ? p.map : p.level;
@@ -1576,7 +1577,13 @@ bool Game::loadSlot(int slot) {
         _inGame = _world.has_value();
         return false;
     }
-    if (_world->isMap() || p.levelState.empty())
+    // A map's wanderers where they were; a map changed since is as it starts, the player where they stood.
+    if (_world->isMap()) {
+        if (!p.mapState.empty() && _world->loadState(p.mapState))
+            _camera.follow(*_world, _screen.w, _screen.h, true);
+        return true;
+    }
+    if (p.levelState.empty())
         return true;
     // Its checkpoint first, on the level as it began, then the level as it was saved.
     const World start = *_world;
@@ -1606,6 +1613,8 @@ bool Game::saveSlot(int slot, const std::string &name) {
     if (_world->isMap()) {
         p.mapX = _world->player().x / kUnit;
         p.mapY = _world->player().y / kUnit;
+        if (_world->wanderers())
+            p.mapState = _world->saveState();
     } else if (_world->outcome() == Outcome::kPlaying) {
         p.levelState = _world->saveState();
         if (_checkpoint)

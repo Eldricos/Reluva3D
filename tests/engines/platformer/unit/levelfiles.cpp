@@ -61,8 +61,11 @@ void testRenameNames(const std::filesystem::path &) {
     level.objects.push_back({"gate", 1, 0, 1, 1, {{"level", "caves.lvl"}, {"needs", "caves.lvl, meadow.lvl secret"}}});
     level.objects.push_back({"exit", 2, 0, 1, 2, {{"to", "meadow.lvl"}, {"mark", "meadow.lvl"}}});
     level.objects.push_back({"sign", 3, 0, 1, 1, {{"text", "meadow.lvl"}}});
-    CHECK(levelNamesIn(level, "meadow.lvl").size() == 4);
-    CHECK(renameLevelIn(level, "meadow.lvl", "fields.lvl") == 4);
+    level.objects.push_back({"wanderer", 0, 1, 1, 1, {{"level", "meadow.lvl"}}});
+    level.objects.push_back({"blocker", 1, 1, 1, 1, {{"needs", "caves.lvl meadow.lvl"}}});
+    CHECK(levelNamesIn(level, "meadow.lvl").size() == 6);
+    CHECK(renameLevelIn(level, "meadow.lvl", "fields.lvl") == 6);
+    CHECK(level.objects[4].prop("level") == "fields.lvl" && level.objects[5].prop("needs") == "caves.lvl fields.lvl");
     CHECK(level.next == "fields.lvl");
     CHECK(level.objects[0].prop("level") == "fields.lvl");
     CHECK(level.objects[1].prop("level") == "caves.lvl");

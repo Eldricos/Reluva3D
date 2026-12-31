@@ -891,7 +891,10 @@ void World::tickMap(const Controls &in) {
         p.mapDx = dx;
         p.mapDy = dy;
         const int speed = dx != 0 && dy != 0 ? kMapDiagonal : kMapSpeed;
+        const int fromX = p.x;
+        const int fromY = p.y;
         moveAcross(p.x, p.y, kMapHalfWidth, kMapHeight, dx * speed, 0);
+        stopAtBlockers(p, fromX, p.y);
         if (dy < 0) {
             moveUp(p.x, p.y, kMapHalfWidth, kMapHeight, -speed);
         } else if (dy > 0) {
@@ -907,12 +910,61 @@ void World::tickMap(const Controls &in) {
             if (!blocked)
                 p.y = y;
         }
+        stopAtBlockers(p, p.x, fromY);
         ++p.walkTicks;
     } else {
         p.walkTicks = 0;
     }
+    // The last entrance stood on is where a wanderer sends the player back to.
+    const Box feet = p.box();
+    for (const Actor &a : _actors)
+        if (a.alive && a.type == ActorType::kEntrance && feet.overlaps(a.box())) {
+            _respawnX = a.x;
+            _respawnY = a.y;
+        }
+    if (meetWanderers())
+        return;
     if (pressed(in.jump, was().jump) || pressed(in.shoot, was().shoot) || pressed(in.pogo, was().pogo))
         mapAction();
+}
+
+void World::stopAtBlockers(Player &p, int fromX, int fromY) {
+    // A wall to the feet, stopped at its side: one moved in from, as when put on it, is walked out of.
+    for (const Actor &a : _actors) {
+        if (!a.alive || a.type != ActorType::kBlocker)
+            continue;
+        const Box b = a.box();
+        Player was = p;
+        was.x = fromX;
+        was.y = fromY;
+        if (!p.box().overlaps(b) || was.box().overlaps(b))
+            continue;
+        if (p.x != fromX)
+            p.x = p.x > fromX ? b.left - kMapHalfWidth : b.right + kMapHalfWidth;
+        else
+            p.y = p.y > fromY ? b.top : b.bottom + kMapHeight;
+    }
+}
+
+bool World::meetWanderers() {
+    Player &p = me();
+    if (p.safeTicks > 0)
+        return false;
+    const Box feet = p.box();
+    for (const Actor &a : _actors) {
+        if (!a.alive || a.type != ActorType::kWanderer || !feet.overlaps(a.box()))
+            continue;
+        if (!a.text.empty()) {
+            _enter = a.text;
+            _outcome = Outcome::kEnter;
+            sound(Sfx::kEnter);
+        } else {
+            placePlayer(_respawnX, _respawnY);
+            sound(Sfx::kTeleport);
+        }
+        return true;
+    }
+    return false;
 }
 
 void World::mapAction() {
@@ -935,6 +987,8 @@ void World::mapAction() {
                 if (to.alive && to.type == ActorType::kTeleport && !a.target.empty() && to.id == a.target) {
                     me().x = to.x;
                     me().y = to.y;
+                    _respawnX = to.x;
+                    _respawnY = to.y;
                     sound(Sfx::kTeleport);
                     return;
                 }
@@ -944,6 +998,16 @@ void World::mapAction() {
             return;
         }
     }
+    // A blocker is never stood on: beside it, side to side, it says its message.
+    const Box reach = {feet.left - kUnit, feet.top - kUnit, feet.right + kUnit, feet.bottom + kUnit};
+    for (const Actor &a : _actors)
+        if (a.alive && a.type == ActorType::kBlocker && reach.overlaps(a.box())) {
+            if (a.text.empty())
+                sound(Sfx::kBump);
+            else
+                _message = a.text;
+            return;
+        }
 }
 
 } // namespace reluva::platformer

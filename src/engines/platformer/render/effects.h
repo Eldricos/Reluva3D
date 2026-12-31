@@ -73,12 +73,21 @@ struct Light {
 constexpr int kMaxLights = 96;
 
 /**
- * The lights of a level in a view, in the level's pixels: its `light`
- * objects and its tiles that light (TileInfo::light), those whose light
- * reaches into the view, in the order of the objects and then the tiles
- * row by row.
+ * The lights of a level's objects as it begins, in the level's pixels:
+ * its `light` objects but those off at first, then its moving platforms'
+ * lamps, each in the order of the objects.
  */
-std::vector<Light> levelLights(const Level &level, const TileSet &tiles, int viewX, int viewY, int viewW, int viewH);
+std::vector<Light> objectLights(const Level &level);
+
+/**
+ * The lights of a level in a view, in the level's pixels: its objects'
+ * and its tiles that light (TileInfo::light), those whose light reaches
+ * into the view, in the order of the objects and then the tiles row by row.
+ * @param objects The objects' lights as they are now, in place of
+ *     objectLights' as the level begins; null for those.
+ */
+std::vector<Light> levelLights(const Level &level, const TileSet &tiles, int viewX, int viewY, int viewW, int viewH,
+                               const std::vector<Light> *objects = nullptr);
 
 /**
  * How bright a dark level's pixel is, in 256ths, `dx` and `dy` pixels

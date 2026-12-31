@@ -1450,6 +1450,40 @@ void drawAbilities(SheetBuilder &b) {
                "....kyyk......", "....kyyk......", "...kyyyk......", "...kkkkk......"});
 }
 
+// The world map's wanderers, each two steps: a spiny beast that sends the player back, and a knight with a pennant
+// who plays a level; its blocker, arms folded; and the editor's mark for a level's darkness, which play doesn't draw.
+// After the rest, so that the frames before keep their places.
+void drawMapThings(SheetBuilder &b) {
+    for (int i = 0; i < 2; ++i) {
+        Painter beast = b.add("wanderer" + std::to_string(i), 14, 12);
+        beast.grid(0, 0,
+                   {"....M....M....", "...MmM..MmM...", "..MmmmMMmmmM..", ".MmwwmmmmwwmM.", ".MmwkmmmmwkmM.",
+                    "MmmmmmmmmmmmmM", "MmmmkkkkkkmmmM", "MmmmkRRRRkmmmM", ".MmmmkkkkmmmM.", "..MmmmmmmmmM.."});
+        beast.grid(0, 10,
+                   i ? std::initializer_list<const char *>{"..kk......kk..", ".kkk......kkk."}
+                     : std::initializer_list<const char *>{"...kk....kk...", "..kkk....kkk.."});
+        Painter knight = b.add("wanderer.level" + std::to_string(i), 16, 15);
+        knight.grid(0, 0,
+                    {"...........kRR..", "...........kRRRR", "....KKKK...kRR..", "...KWWWWK..k....", "...KWkkWK..k....",
+                     "...KWWWWK..k....", "..KKKKKKKK.k....", ".KWWWWWWWWKs....", ".KWRRRRRRWKk....", ".KWRRYYRRWKk....",
+                     ".KWRRRRRRWKk....", "..KWWWWWWK.k....", "..KKKKKKKK.k...."});
+        knight.grid(0, 13,
+                    i ? std::initializer_list<const char *>{"..KK....KK.k....", "..kk....kk.k...."}
+                      : std::initializer_list<const char *>{"...KK..KK..k....", "...kk..kk..k...."});
+    }
+    b.add("blocker", 16, 16)
+        .grid(0, 0,
+              {"....KKKKKKKK....", "...KWWWWWWWWK...", "...KWkKWWKkWK...", "...KWWWWWWWWK...", "...KWWkkkkWWK...",
+               "....KKKKKKKK....", ".KKKWWWWWWWWKKK.", "KWWWKKKKKKKKWWWK", "KWWKyyyyyyyyKWWK", "KWWWKKKKKKKKWWWK",
+               ".KKKWWWWWWWWKKK.", "...KWWWWWWWWK...", "...KWWWKKWWWK...", "...KWWWKKWWWK...", "..KKKKK..KKKKK..",
+               "..kkkkk..kkkkk.."});
+    b.add("darkness", 16, 15)
+        .grid(0, 0,
+              {"kkkkkkkkkkkkkkkk", "kbbbbbbbbbbbbbbk", "kbbbbbYYYbbbwbbk", "kbbbbYYbbbbbbbbk", "kbbbYYbbbbbbbbbk",
+               "kbbbYYbbbbbwbbbk", "kbbYYbbbbbbbbbbk", "kbbYYbbbbbbbbbbk", "kbbYYbbbbbbbbbbk", "kbbbYYbbbbbbbwbk",
+               "kbbbYYbbbbbbbbbk", "kbbbbYYbbbbbbbbk", "kbwbbbYYYbbbbbbk", "kbbbbbbbbbbbbbbk", "kkkkkkkkkkkkkkkk"});
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1458,6 +1492,7 @@ SpriteSheet makeSprites() {
     drawItems(b);
     drawMechanisms(b);
     drawAbilities(b);
+    drawMapThings(b);
     return sheet;
 }
 

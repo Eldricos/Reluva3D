@@ -478,6 +478,8 @@ constexpr Two kChargerFrames = {"charger0", "charger1"};
 constexpr Two kChargingFrames = {"charger.run0", "charger.run1"};
 constexpr Two kGuardFrames = {"guard0", "guard1"};
 constexpr Two kTeleportFrames = {"teleport0", "teleport1"};
+constexpr Two kWandererFrames = {"wanderer0", "wanderer1"};
+constexpr Two kChallengerFrames = {"wanderer.level0", "wanderer.level1"};
 constexpr std::string_view kStarFrames[] = {"stars0", "stars1", "stars2"};
 
 // A frame for each key colour, as "<base><colour>".
@@ -581,6 +583,13 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
         return a.on ? "entrance" : "entrance.done";
     case ActorType::kTeleport:
         return two(kTeleportFrames, 10);
+    case ActorType::kWanderer: {
+        const bool level = !a.text.empty();
+        const size_t step = a.speed > 0 && (a.dx != 0 || a.dy != 0) ? size_t(ticks / 8 % 2) : 0;
+        return level ? kChallengerFrames[step] : kWandererFrames[step];
+    }
+    case ActorType::kBlocker:
+        return "blocker";
     default:
         return {};
     }
@@ -804,7 +813,27 @@ std::vector<Light> worldLights(const World &world, const TileSet &tiles, const C
         if (!p.out)
             lights.push_back({pixels(p.x) - camera.x, pixels(p.y - kPlayerHeight / 2) - camera.y, light});
     }
-    for (Light l : levelLights(world.level(), tiles, camera.x, camera.y, viewW, viewH)) {
+    // The objects' as they are now: a light a switch names by its actor, the rest as the level has them; then the
+    // platforms' lamps where the platforms have got to.
+    const Level &level = world.level();
+    std::vector<const Actor *> actorOf(level.objects.size(), nullptr);
+    for (const Actor &a : world.actors())
+        if (a.alive && a.object >= 0 && size_t(a.object) < actorOf.size())
+            actorOf[size_t(a.object)] = &a;
+    std::vector<Light> objects;
+    for (size_t i = 0; i < level.objects.size(); ++i) {
+        const LevelObject &o = level.objects[i];
+        const Actor *a = actorOf[i];
+        const bool lit = a && a->type == ActorType::kLight ? a->on : objectProp(o, "on") != "off";
+        if (o.type == "light" && lit)
+            objects.push_back({o.x * kTileSize + kTileSize / 2, o.y * kTileSize + kTileSize / 2,
+                               std::clamp(objectNumber(o, "radius", 48), 8, kMaxLight)});
+    }
+    for (size_t i = 0; i < level.objects.size(); ++i)
+        if (const Actor *a = actorOf[i]; a && a->type == ActorType::kPlatform)
+            if (const int radius = objectNumber(level.objects[i], "light"); radius > 0)
+                objects.push_back({pixels(a->x), pixels(a->y - a->height / 2), radius});
+    for (Light l : levelLights(level, tiles, camera.x, camera.y, viewW, viewH, &objects)) {
         if (int(lights.size()) == kMaxLights)
             break;
         l.x -= camera.x;
@@ -936,7 +965,7 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
     }
     if (!level.effects.behind)
         weather();
-    if (const int dark = shownDark(level.effects, effects))
+    if (const int dark = world.dark() ? shownDark(level.effects, effects) : 0)
         drawDarkness(s, dark, worldLights(world, tiles, camera, s.w, s.h), 0, 0, s.w, s.h);
     // A teleporter's way: out to black by its half, and back in, the two players going together.
     for (int i = 0; i < world.players(); ++i)

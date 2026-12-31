@@ -141,20 +141,30 @@ void drawWeather(Surface &s, Weather weather, const std::vector<WeatherBit> &bit
     }
 }
 
-std::vector<Light> levelLights(const Level &level, const TileSet &tiles, int viewX, int viewY, int viewW, int viewH) {
+std::vector<Light> objectLights(const Level &level) {
+    std::vector<Light> lights;
+    for (const LevelObject &o : level.objects)
+        if (o.type == "light" && objectProp(o, "on") != "off")
+            lights.push_back({o.x * kTileSize + kTileSize / 2, o.y * kTileSize + kTileSize / 2,
+                              std::clamp(objectNumber(o, "radius", 48), 8, kMaxLight)});
+    // A platform's lamp is at its middle, two tiles wide and half a tile high.
+    for (const LevelObject &o : level.objects)
+        if (const int radius = objectNumber(o, "light"); o.type == "platform" && radius > 0)
+            lights.push_back({(o.x + 1) * kTileSize, o.y * kTileSize + kTileSize / 4, radius});
+    return lights;
+}
+
+std::vector<Light> levelLights(const Level &level, const TileSet &tiles, int viewX, int viewY, int viewW, int viewH,
+                               const std::vector<Light> *objects) {
     std::vector<Light> lights;
     const auto reaches = [&](const Light &l) {
         return l.x + l.radius > viewX && l.x - l.radius < viewX + viewW && l.y + l.radius > viewY &&
                l.y - l.radius < viewY + viewH;
     };
-    for (const LevelObject &o : level.objects) {
-        if (o.type != "light")
-            continue;
-        const Light l = {o.x * kTileSize + kTileSize / 2, o.y * kTileSize + kTileSize / 2,
-                         std::clamp(objectNumber(o, "radius", 48), 8, kMaxLight)};
+    const std::vector<Light> atStart = objects ? std::vector<Light>{} : objectLights(level);
+    for (const Light &l : objects ? *objects : atStart)
         if (reaches(l) && int(lights.size()) < kMaxLights)
             lights.push_back(l);
-    }
     // Only the tiles near enough the view to light it.
     const int x0 = std::max(0, (viewX - kMaxLight) / kTileSize);
     const int y0 = std::max(0, (viewY - kMaxLight) / kTileSize);

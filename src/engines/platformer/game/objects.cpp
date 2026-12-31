@@ -226,20 +226,21 @@ std::vector<ObjectSpec> makeSpecs() {
          2,
          1,
          "platform",
-         "Moves until an arrow turns it; a switch can stop and start it",
+         "Moves until an arrow turns it; a switch can stop and start it; it can carry a lamp in a dark level",
          {idProp(),
           onProp("on"),
           {"dir", "Moving", PropKind::kChoice, "right", kDirections},
-          {"speed", "Speed", PropKind::kNumber, "12", {}, 1, 64}}},
+          {"speed", "Speed", PropKind::kNumber, "12", {}, 1, 64},
+          {"light", "Lamp", PropKind::kNumber, "0", {}, 0, kMaxLight}}},
         {"arrow",
          "Platform Arrow",
          "Platforms",
-         Where::kLevel,
+         Where::kBoth,
          false,
          1,
          1,
          "",
-         "A platform reaching it moves its way after (unseen in play)",
+         "A platform, or on a map a wanderer, reaching it moves its way after (unseen in play)",
          {{"dir", "Points", PropKind::kChoice, "up", kDirections}}},
         {"fallplat",
          "Falling Platform",
@@ -260,7 +261,8 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          1,
          "switch.off",
-         "Up at it or a shot, as set, switches its target: a bridge, a door, a platform or a zapper",
+         "Up at it or a shot, as set, switches its target: a bridge, a door, a platform, a zapper, a light or the "
+         "darkness",
          {{"target", "Target", PropKind::kLink, ""},
           {"by", "Worked By", PropKind::kChoice, "up", {"up", "shot", "either"}},
           ticksProp()}},
@@ -337,8 +339,18 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          1,
          "light",
-         "Lights a dark level round it, as far as its Reach; it's drawn alone, and does nothing to play",
-         {{"radius", "Reach", PropKind::kNumber, "48", {}, 8, kMaxLight}}},
+         "Lights a dark level round it, as far as its Reach; named, a switch turns it off and on",
+         {{"radius", "Reach", PropKind::kNumber, "48", {}, 8, kMaxLight}, idProp(), onProp("on")}},
+        {"darkness",
+         "Darkness",
+         "Effects",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "darkness",
+         "While it's on, the level is as dark as it's set; a switch turns it off, lighting the whole level, and on",
+         {idProp(), onProp("on")}},
         {"entrance",
          "Level Entrance",
          "World Map",
@@ -366,6 +378,34 @@ std::vector<ObjectSpec> makeSpecs() {
           {"levels_done", "Levels Done", PropKind::kNumber, "0", {}, 0, 1000},
           {"goals", "Goal Items", PropKind::kNumber, "0", {}, 0, 10000},
           {"ability", "Ability", PropKind::kChoice, "none", {"none", "swim", "pogo", "shoot"}}}},
+        {"wanderer",
+         "Wanderer",
+         "World Map",
+         Where::kMap,
+         false,
+         1,
+         1,
+         "wanderer0",
+         "Walks to and fro along a path, turned by arrows; met, it sends the player back to the last entrance, or "
+         "plays its level and is gone once it's done",
+         {{"dir", "Moving", PropKind::kChoice, "right", kDirections},
+          {"speed", "Speed", PropKind::kNumber, "8", {}, 0, 64},
+          {"level", "Plays Level", PropKind::kLevel, "", {}, 0, 0, true}}},
+        {"blocker",
+         "Blocker",
+         "World Map",
+         Where::kMap,
+         false,
+         1,
+         1,
+         "blocker",
+         "Stands in the way until all it needs is done, as a gate does; beside it, a jump shows its message",
+         {{"level", "Leaves After", PropKind::kLevel, "", {}, 0, 0, true},
+          {"needs", "Also Needs", PropKind::kText, ""},
+          {"levels_done", "Levels Done", PropKind::kNumber, "0", {}, 0, 1000},
+          {"goals", "Goal Items", PropKind::kNumber, "0", {}, 0, 10000},
+          {"ability", "Ability", PropKind::kChoice, "none", {"none", "swim", "pogo", "shoot"}},
+          {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true}}},
         {"teleport",
          "Teleporter",
          "Mechanisms",
@@ -406,7 +446,8 @@ std::string switchProblem(const LevelObject &object, const ObjectSpec &spec, con
                           const std::string &targetType) {
     const ObjectSpec *target = findObjectSpec(targetType);
     const std::string label = target ? target->label : targetType;
-    if (targetType != "bridge" && targetType != "door" && targetType != "platform" && targetType != "zapper")
+    if (targetType != "bridge" && targetType != "door" && targetType != "platform" && targetType != "zapper" &&
+        targetType != "light" && targetType != "darkness")
         return std::string("The ") + spec.label + at + "'s target is a " + label + ", which it can't switch";
     const bool back = object.type == "plate" || (object.type == "switch" && objectNumber(object, "ticks") > 0);
     if (back && targetType == "door")
@@ -609,6 +650,16 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 index);
         if (object.type == "light" && level.effects.dark == 0)
             add(the + " lights nothing: the level isn't dark", index);
+        if (object.type == "darkness" && level.effects.dark == 0)
+            add(the + " does nothing: the level isn't dark", index);
+        if (object.type == "platform" && objectNumber(object, "light") > 0 && level.effects.dark == 0)
+            add(the + "'s Lamp lights nothing: the level isn't dark", index);
+        // Named or not, one nothing switches stays as it starts.
+        const bool switched = !object.prop("id").empty() && worked.count(object.prop("id"));
+        if (object.type == "light" && objectProp(object, "on") == "off" && !switched)
+            add(the + " is off, and nothing switches it on, so it never lights", index);
+        if (object.type == "darkness" && !switched)
+            add(the + " is switched by nothing, so the level stays as it starts", index);
         for (const PropSpec &prop : spec->props) {
             const std::string value = object.prop(prop.key);
             if (object.props.count(prop.key) && !allowed(prop, value)) {
@@ -630,11 +681,13 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
                 add(the + "'s level " + (value.empty() ? "isn't set" : value + " isn't in the game"), index);
         }
         // A gate's other names are levels or exits' marks, which only the game as a whole knows.
-        if (object.type == "gate") {
+        if (object.type == "gate" || object.type == "blocker") {
             const std::vector<std::string> needs = gateNeeds(object);
             if (needs.empty() && objectNumber(object, "levels_done") == 0 && objectNumber(object, "goals") == 0 &&
                 abilityBit(objectProp(object, "ability")) == 0)
-                add(the + " needs nothing to open, so it never does", index);
+                add(the + (object.type == "gate" ? " needs nothing to open" : " needs nothing to leave") +
+                        ", so it never does",
+                    index);
             for (size_t n = objectProp(object, "level").empty() ? 0 : 1; n < needs.size(); ++n)
                 if (!markName(needs[n]) && !levelExists(needs[n]))
                     add(the + " needs " + needs[n] + ", which isn't a level in the game", index);
@@ -783,7 +836,11 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
                 for (std::string &problem : enemyObjectProblems(project, object))
                     add(std::move(problem), int(i));
             const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
-            const std::string the = std::string("The ") + (object.type == "gate" ? "Gate" : "Exit Door") + at;
+            const std::string the = std::string("The ") +
+                                    (object.type == "gate"      ? "Gate"
+                                     : object.type == "blocker" ? "Blocker"
+                                                                : "Exit Door") +
+                                    at;
             // An ability the game starts with is had already wherever its power-up is, so the power-up is never there.
             if (const std::string ability = objectProp(object, "ability");
                 object.type == "ability" && (project.abilities & abilityBit(ability)))
@@ -810,7 +867,7 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
                     add(the + " arrives at " + arrive + ", which isn't the name of anything on the map it goes to",
                         int(i));
             }
-            if (object.type != "gate")
+            if (object.type != "gate" && object.type != "blocker")
                 continue;
             // A map has no exit, so it's never done, and a gate it opens stays shut. An entrance to one is never
             // marked, which is right for one that goes from map to map.
@@ -828,7 +885,8 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             if (const std::string ability = objectProp(object, "ability");
                 abilityBit(ability) != 0 && !(given & abilityBit(ability)))
                 add(the + " needs the ability " + ability +
-                        ", which the game doesn't start with and no Power-Up gives, so it never opens",
+                        ", which the game doesn't start with and no Power-Up gives, so it never " +
+                        (object.type == "gate" ? "opens" : "leaves"),
                     int(i));
         }
     }

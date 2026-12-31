@@ -115,6 +115,16 @@ Not applicable: there is no original.
   wall only a bounce clears and a switch only a shot reaches are such
   doors already, and a map's gates do the rest
   ([objects.md](systems/objects.md#abilities)).
+- **A map's wanderers send back, and don't harm.** Met, one without a
+  level sends the player back to the last entrance stood on; the map has
+  no lives to lose. Each starts at its own tile again whenever the map is
+  shown, as gates are worked out afresh, and only a game saved on the map
+  keeps where they were; a wanderer follows the map's tiles and arrows,
+  not the player ([objects.md](systems/objects.md#wanderers-and-blockers)).
+- **Only a named light is switched, and the dark is the whole level's.**
+  A light is switched off and on only once it has a Name, and a platform's
+  lamp is always lit; a darkness switched off lights the whole level, not
+  a room of it, which lights do ([objects.md](systems/objects.md#effects)).
 - **The engine's own demo player looks only a little ahead.** It tries
   moves with the game's own physics for a second or two and heads for the
   exit, or a key or a switch for a door in the way; it doesn't find its way

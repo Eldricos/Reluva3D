@@ -37,7 +37,8 @@ the title in it. The engine runs any number of them.
   sound and music on cue) and be skipped to their end,
   the world map with level entrances that show their level's name, gates
   that need several levels, a count of them, goal items or an ability,
-  and teleporters; abilities (swimming, the pogo stick, shooting) a game
+  and teleporters, wanderers that walk it and send the player back or
+  play a level, and blockers in the way; abilities (swimming, the pogo stick, shooting) a game
   can make found, by power-ups; teleporters inside a level; exits that lead somewhere of their own and open a way of
   their own; and levels with every object type of
   [objects.md](systems/objects.md): secret areas, points for stunning
@@ -47,7 +48,8 @@ the title in it. The engine runs any number of them.
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and
   glowing tiles (each drawn alone, the play the same, and turned down or
-  off in Options), a widescreen
+  off in Options), lights and the darkness itself switched, and lamps
+  carried by platforms, a widescreen
   choice, difficulties that change the lives, shots and enemies, the
   ending, and high scores at the end of a game.
 - **Moving:** walking, jumping higher the longer jump is held (just off

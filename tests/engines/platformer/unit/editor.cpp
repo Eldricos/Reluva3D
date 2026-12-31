@@ -126,6 +126,15 @@ void testObjects(const std::filesystem::path &tmp) {
     const int platform = ed.placeObject("platform", 4, 6);
     ed.setProp(platform, "on", "off");
     CHECK(objectProp(e.level().objects[size_t(platform)], "on") == "off");
+    // A darkness and a light are named as they're placed, for a switch to work; a platform's Lamp is a number.
+    const int dark = ed.placeObject("darkness", 2, 2);
+    const int light = ed.placeObject("light", 3, 2);
+    CHECK(e.level().objects[size_t(dark)].prop("id") == "darkness1");
+    CHECK(!e.level().objects[size_t(light)].prop("id").empty());
+    ed.setProp(platform, "light", "64");
+    CHECK(objectNumber(e.level().objects[size_t(platform)], "light") == 64);
+    // A map's wanderer and blocker don't go in a level.
+    CHECK(ed.placeObject("wanderer", 5, 5) < 0 && ed.placeObject("blocker", 6, 5) < 0);
 }
 
 void testResizeAndSave(const std::filesystem::path &tmp) {

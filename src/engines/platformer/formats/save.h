@@ -50,6 +50,8 @@ struct Progress {
     // The level as it was saved, and as at its last checkpoint touched: World::saveState's lines; empty for none.
     std::vector<std::string> levelState;
     std::vector<std::string> checkpointState;
+    // The map as it was saved on, for one whose wanderers have walked on: World::saveState's lines; empty for none.
+    std::vector<std::string> mapState;
 
     /** Equal when every field is. */
     bool operator==(const Progress &) const = default;
