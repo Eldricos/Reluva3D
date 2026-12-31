@@ -181,7 +181,7 @@ int cmdRun(int argc, char **argv) {
         return 2;
     }
     SteppingSystem system(std::move(steps));
-    battlegammon::Rules rules(argv[2], argv[3]);
+    battlegammon::Rules rules(argv[2], argv[3], [] { return 1; });
     PlayerSetup setup;
     setup.folder = argv[2];
     setup.saves = argv[3];

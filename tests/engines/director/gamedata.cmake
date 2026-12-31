@@ -20,7 +20,10 @@
 #            the box to open a saved game, and the film and pages at the end
 #            (director run, as the next)
 #   boards   each of the three boards opened, shown in 2-D and 3-D from both
-#            sides, a roll and a save asked for, and left
+#            sides, and left
+#   play     a piece moved, taken back, moved where it can't go, then well;
+#            the computer's turn and the next throw; the game saved, left and
+#            opened again
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/director/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -54,6 +57,7 @@ elseif(STEP STREQUAL "opening")
     record_run(opening "Start" director play "${game_dir}/Battlegammon.dxr" Start)
 elseif(STEP STREQUAL "menus")
     # Every setting changed twice; the help read and closed; a saved game not opened, then opened.
+    file(REMOVE_RECURSE "${OUTPUT}/no-saves")
     record_run(menus "director run" director run "${game_dir}" "${OUTPUT}/no-saves"
         to:Start click:75,447 to:Option
         click:545,22 wait:100 click:545,22 wait:100
@@ -74,17 +78,28 @@ elseif(STEP STREQUAL "boards")
         click:63,35 to:gameSetup click:561,53 wait:100 click:60,19 to:2drGothic wait:500
         click:575,19 to:Start wait:500
         click:332,114 to:2drDesert wait:1000
-        click:300,230 wait:500 key:13 wait:500
         click:60,18 to:gameSetup click:561,53 wait:100 click:60,19 to:3drDesert wait:500
         click:62,21 to:gameSetup click:563,136 wait:100 click:60,19 to:3dDesert wait:500
         click:62,21 to:gameSetup click:561,53 wait:100 click:60,19 to:2dDesert wait:500
-        click:576,19 wait:500 key:13 to:Start wait:500
+        click:576,19 to:Start wait:500
         click:372,280 to:2dCanyon wait:1000
         click:63,19 to:gameSetup click:561,53 wait:100 click:60,19 to:3dCanyon wait:500
         click:61,15 to:gameSetup click:563,136 wait:100 click:60,19 to:3drCanyon wait:500
         click:61,15 to:gameSetup click:561,53 wait:100 click:60,19 to:2drCanyon wait:500
-        click:63,19 to:gameSetup click:560,19 wait:500 key:13 wait:500 key:13 wait:500
+        click:63,19 to:gameSetup wait:500
         click:60,444 to:2drCanyon wait:500 click:579,17 to:Start)
+elseif(STEP STREQUAL "play")
+    # The first throw is always a 1 and a 4 here. A click on a die at 274,20 throws them.
+    set(saves "${OUTPUT}/saves")
+    file(REMOVE_RECURSE "${saves}")
+    record_run(play "director run" director run "${game_dir}" "${saves}"
+        to:Start click:119,117 to:2dGothic wait:1000
+        down:57,220 wait:200 move:221,300 wait:200 up:221,300 wait:1500 click:575,462 wait:500
+        down:57,220 wait:200 move:180,240 wait:200 up:180,240 wait:500
+        down:57,220 wait:200 move:221,300 wait:200 up:221,300 wait:1500
+        click:290,250 wait:14500 click:274,20 wait:4000
+        click:75,20 to:gameSetup click:560,19 wait:500 key:13 wait:500 click:60,19 to:2dGothic wait:500
+        click:576,19 to:Start click:75,447 to:Option click:547,362 wait:500 key:13 to:2dGothic wait:1000)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

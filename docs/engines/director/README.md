@@ -10,7 +10,7 @@ first. Engine id `director`, in `src/engines/director/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | Its menus work and its boards open; the game itself isn't there yet |
+| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | It can be played; whole games haven't been checked yet |
 
 Many games of the 1990s were made with Director. No other has been looked
 at. Versions of Director differ in their files and in Lingo;
@@ -20,12 +20,12 @@ Battlegammon's is version 6.
 
 It recognises Battlegammon, imports it, checks its files and plays its
 movies with their scripts: the opening, the menu, the options and the
-three boards. It reads all that the game's movies and casts hold: pictures, sounds,
+three boards, where backgammon can be played. It reads all that the game's movies and casts hold: pictures, sounds,
 fields, film loops, the score and the scripts ([formats/](formats/)). It
 plays a score with its pictures, films, sounds and dissolves
 ([stage.md](systems/stage.md)), and runs Lingo as far as these movies use
-it ([lingo.md](systems/lingo.md)). What comes next, the rules of
-backgammon, is in [Battlegammon's plan](games/battlegammon/PLAN.md).
+it ([lingo.md](systems/lingo.md)). What comes next is in
+[Battlegammon's plan](games/battlegammon/PLAN.md).
 
 ## Using it
 
@@ -56,7 +56,7 @@ share it.
 | `lingo/` | Lingo: its values, its bytecode run, the functions of values alone |
 | `player/` | A movie played with its scripts: `player.cpp`, the events and the mouse; `commands.cpp`, `properties.cpp`, what scripts ask for; `xtras.cpp`, `dialogs.cpp` |
 | `stage/` | Playing a score: `score_player.cpp`, its frames in time; `painter.cpp`, drawing one; `pictures.cpp`, `text_painter.cpp`, `film.cpp`, `dissolve.cpp`, what is drawn |
-| `battlegammon/` | Battlegammon's own library: `rules.cpp`, `places.cpp` |
+| `battlegammon/` | Battlegammon's own library: `rules.cpp`, its commands; `game.cpp`, `board.cpp`, `computer.cpp`, the game; `places.cpp`, `save.cpp`, its files |
 | `metadata/` | Each game's details in the launcher |
 | `pages/` | The data viewer, in `reluva-viewer`: a page each for the members, the scores and the scripts |
 | `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |

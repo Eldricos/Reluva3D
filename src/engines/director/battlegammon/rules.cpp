@@ -3,7 +3,6 @@
 
 #include "engines/director/battlegammon/rules.h"
 
-#include "common/bytes.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/stream.h"
@@ -11,189 +10,263 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <cstdio>
-#include <numeric>
+#include <iterator>
 #include <optional>
+#include <system_error>
 #include <utility>
 
 namespace reluva::director::battlegammon {
 
 namespace {
 
-constexpr size_t kBar = 0;
-constexpr size_t kBorneOff = 25;
+const char *const kBoards[] = {"Canyon", "Desert", "Gothic"};
+const char *const kExtension = ".bbg";
 
-// Backgammon's opening position, as each player goes over the points.
-constexpr std::array<int, 26> opening() {
-    std::array<int, 26> pieces = {};
-    pieces[1] = 2;
-    pieces[12] = 5;
-    pieces[17] = 3;
-    pieces[19] = 5;
-    return pieces;
+/** The number of a call's argument; 0 if it isn't there. */
+int numberAt(const std::vector<Value> &arguments, size_t at) {
+    return at < arguments.size() ? arguments[at].number() : 0;
 }
 
-// A saved game (docs/engines/director/games/battlegammon/formats/bbg.md).
-constexpr uint32_t kSaveMark = 123308;
-constexpr size_t kSaveHeader = 136;
-constexpr size_t kPositionSize = 456;
-constexpr size_t kNameSize = 50;
-const char *const kBoards[] = {"Canyon", "Desert", "Gothic"};
+std::string textAt(const std::vector<Value> &arguments, size_t at) {
+    return at < arguments.size() ? arguments[at].text() : std::string();
+}
+
+/** The player a call names, by its first argument. */
+int playerAt(const std::vector<Value> &arguments) {
+    return numberAt(arguments, 0) == kWhite ? kWhite : kBlack;
+}
+
+/** Numbers as the scripts take them apart: with a space before each. */
+std::string joined(const std::vector<int> &numbers) {
+    std::string out;
+    for (const int number : numbers)
+        out += " " + std::to_string(number);
+    return out;
+}
 
 } // namespace
 
 bool Rules::call(const std::string &name, std::vector<Value> &arguments, Value &result) {
-    const auto number = [&](size_t at) { return at < arguments.size() ? arguments[at].number() : 0; };
-    const Player &asked = _players[size_t(std::clamp(number(0), 0, 1))];
-    if (name == "bgstart") {
-        start(arguments);
-    } else if (name == "bgloadgame") {
-        const Error err = load(arguments.empty() ? std::string() : arguments[0].text());
-        if (err)
-            _notice = err.message;
-        result = !err;
-    } else if (name == "bgsavegame") {
-        _notice = "Saving a game isn't there yet: no file was written.";
-    } else if (name == "bgchangeview") {
-        _is3D = number(0) != 0;
-        _homeOnTheRight = number(1) != 0;
-        putPieces();
-    } else if (name == "bgchangecourse" || name == "bgmaybedouble" || name == "bgprevstep") {
-        sayNotYet(name);
-    } else if (name == "bggetstounposition") {
-        result = pieceText(number(0), number(1));
-    } else if (name == "bggetviewtype") {
-        result = _is3D;
-    } else if (name == "bggetviewpoint") {
-        result = _homeOnTheRight;
-    } else if (name == "bggetlabel") {
-        result = label();
-    } else if (name == "bggetlevelplayer") {
-        result = asked.level;
-    } else if (name == "bggetnameplayer") {
-        result = asked.name;
-    } else if (name == "bggetscopeplayer") {
-        char text[16];
-        std::snprintf(text, sizeof text, "%03d", asked.score);
-        result = std::string(text);
-    } else if (name == "bggetmessage") {
-        result = _players[size_t(_turn)].name + " to move - click to roll dice";
-    } else if (name == "bggetrolldice") {
-        // Two dice, not thrown yet: each one's value, then the value it is dimmed with once used.
-        result = "RollDice = 1 1 1 1 0 0 0 0 0 0";
-    } else if (name == "bggetdouble") {
-        // The stake isn't doubled, nobody is asked, and either may (2).
-        result = "Double   = 0 0 0 0 2";
-    } else if (name == "bggetwins") {
-        result = "Wins     = 0 0 0";
-    } else if (name == "bggetlastmovestoun" || name == "bggetlastbeatstoun") {
-        result = " 0 0 0 0 0 0 0 0 ";
-    } else if (name == "bggetautonext" || name == "bggetundo") {
-        result = 0;
-    } else if (name != "bgstop" && name != "bgnextstep" && name != "bgsetstounposition") {
-        // With no moves, there is nothing for these three to do.
-        return false;
-    }
-    return true;
+    return act(name, arguments, result) || tell(name, arguments, result);
 }
 
 std::string Rules::takeNotice() {
     return std::exchange(_notice, {});
 }
 
-void Rules::sayNotYet(const std::string &what) {
-    log::warning("battlegammon: %s isn't done yet", what.c_str());
-    if (!_told)
-        _notice = "The boards open, but Battlegammon itself can't be played yet.";
-    _told = true;
+bool Rules::act(const std::string &name, const std::vector<Value> &arguments, Value &result) {
+    if (name == "bgstart") {
+        start(arguments);
+    } else if (name == "bgnextstep") {
+        _game.next();
+    } else if (name == "bgprevstep") {
+        // Only what the undo button offers: the scripts call it for that alone.
+        if (_game.canUndo())
+            _game.undo();
+    } else if (name == "bgchangecourse") {
+        _game.changeTurn(numberAt(arguments, 0) != 0);
+    } else if (name == "bgmaybedouble") {
+        _game.doubleStake(numberAt(arguments, 0) != 0, numberAt(arguments, 1) != 0);
+    } else if (name == "bgchangeview") {
+        _table.is3D = numberAt(arguments, 0) != 0;
+        _table.homeOnTheRight = numberAt(arguments, 1) != 0;
+        readPlacesOfView();
+        _game.refresh();
+    } else if (name == "bgsetstounposition") {
+        place(playerAt(arguments), numberAt(arguments, 1), textAt(arguments, 2));
+    } else if (name == "bgloadgame") {
+        const Error err = load(textAt(arguments, 0));
+        if (err)
+            _notice = err.message;
+        result = !err;
+    } else if (name == "bgsavegame") {
+        if (const Error err = save(textAt(arguments, 0)))
+            _notice = err.message;
+    } else {
+        // The library has nothing to do for bgStop either.
+        return name == "bgstop";
+    }
+    return true;
+}
+
+bool Rules::tell(const std::string &name, const std::vector<Value> &arguments, Value &result) const {
+    const Shown &shown = _game.shown();
+    const GamePlayer &player = _game.players()[size_t(playerAt(arguments))];
+    if (name == "bggetstounposition") {
+        result = pieceText(playerAt(arguments), numberAt(arguments, 1));
+    } else if (name == "bggetviewtype") {
+        result = _table.is3D;
+    } else if (name == "bggetviewpoint") {
+        result = _table.homeOnTheRight;
+    } else if (name == "bggetlabel") {
+        result = label();
+    } else if (name == "bggetlevelplayer") {
+        result = player.level;
+    } else if (name == "bggetnameplayer") {
+        result = player.name;
+    } else if (name == "bggetscopeplayer") {
+        result = text::format("%03d", player.score);
+    } else if (name == "bggetmessage") {
+        result = _game.message();
+    } else if (name == "bggetautonext") {
+        result = shown.goesOn;
+    } else if (name == "bggetundo") {
+        result = _game.canUndo();
+    } else if (name == "bggetrolldice") {
+        std::vector<int> numbers;
+        for (size_t i = 0; i < _game.diceLeft().size(); ++i)
+            numbers.insert(numbers.end(), {_game.diceLeft()[i], _game.diceThrown()[i]});
+        numbers.push_back(shown.isNewThrow);
+        result = "RollDice =" + joined(numbers);
+    } else if (name == "bggetdouble") {
+        const int last = shown.lastDoubler ? *shown.lastDoubler : -1;
+        result = "Double   =" + joined({shown.mayDouble, _game.doublings(), shown.isAsked, shown.asker, last});
+    } else if (name == "bggetwins") {
+        result = "Wins     =" + joined({shown.isWon, shown.turn, shown.cannotMove});
+    } else if (name == "bggetlastmovestoun") {
+        result = moveText();
+    } else if (name == "bggetlastbeatstoun") {
+        result = hitText(numberAt(arguments, 0));
+    } else {
+        return false;
+    }
+    return true;
 }
 
 void Rules::start(const std::vector<Value> &arguments) {
-    const auto at = [&](size_t i) { return i < arguments.size() ? arguments[i] : Value(); };
-    _board = at(0).text();
-    _players = {};
-    for (size_t who = 0; who < 2; ++who) {
-        _players[who].level = at(1 + 2 * who).number();
-        _players[who].name = at(2 + 2 * who).text();
-        _players[who].pieces = opening();
+    const std::string board = textAt(arguments, 0);
+    for (size_t i = 0; i < std::size(kBoards); ++i)
+        if (text::equalsIgnoreCase(board, kBoards[i]))
+            _table.board = int(i) + 1;
+    std::array<GamePlayer, kPlayers> players;
+    for (size_t who = 0; who < players.size(); ++who) {
+        players[who].level = std::clamp(numberAt(arguments, 1 + 2 * who), 0, 3);
+        players[who].name = textAt(arguments, 2 + 2 * who);
     }
-    _turn = 0;
-    putPieces();
-}
-
-std::string Rules::label() const {
-    return std::string(_is3D ? "3d" : "2d") + (_homeOnTheRight ? "" : "r") + _board;
-}
-
-void Rules::putPieces() {
-    const std::string name = label() + ".cfg";
-    const std::optional<std::filesystem::path> file = fs::findFile(_game, name);
-    Places places;
-    if (Error err = file ? readPlaces(*file, places) : Error::fail("isn't there")) {
-        log::warning("battlegammon: %s %s", name.c_str(), err.message.c_str());
-        return;
-    }
-    for (size_t who = 0; who < 2; ++who) {
-        size_t next = 0;
-        for (size_t point = 0; point < _players[who].pieces.size(); ++point) {
-            // The lines are numbered as black goes over them; white goes the other way.
-            const Pile &pile = point == kBar        ? places.bar[who]
-                               : point == kBorneOff ? places.home[who]
-                               : who == 0           ? places.points[point - 1]
-                                                    : places.points[24 - point];
-            for (int i = 0; i < _players[who].pieces[point]; ++i)
-                _pieces[who][next++] = {pile[size_t(i)], point == kBorneOff};
-        }
-    }
-}
-
-std::string Rules::pieceText(int who, int number) const {
-    const Piece &piece = _pieces[size_t(std::clamp(who, 0, 1))][size_t(std::clamp(number, 0, kPieces - 1))];
-    char text[80];
-    // Locked: nobody can move one until the dice are thrown.
-    std::snprintf(text, sizeof text, "   Stone N%-2d x= %3d y= %3d Lock= %d Home= %d", number, piece.at.x, piece.at.y,
-                  1, int(piece.isHome));
-    return text;
+    readPlacesOfView();
+    _game.start(players);
 }
 
 Error Rules::load(const std::string &name) {
     std::optional<std::filesystem::path> file = fs::findFile(_saves, name);
     if (!file)
-        file = fs::findFile(_game, name);
+        file = fs::findFile(_folder, name);
     std::vector<uint8_t> bytes;
     if (!file || !readFile(*file, bytes))
         return Error::fail("Can't read " + name + ".");
-    const Error damaged = Error::fail(name + " isn't a saved game of Battlegammon, or is damaged.");
-    const auto at = [&](size_t place) { return int32_t(readLE32(bytes.data() + place)); };
-    if (bytes.size() < kSaveHeader + kPositionSize || uint32_t(at(0)) != kSaveMark || at(4) < 1 || at(4) > 3)
-        return damaged;
-    const uint32_t positions = uint32_t(at(132));
-    if (positions < 1 || positions > (bytes.size() - kSaveHeader) / kPositionSize)
-        return damaged;
-    const size_t last = kSaveHeader + size_t(positions - 1) * kPositionSize;
-    std::array<Player, 2> players;
-    for (size_t who = 0; who < 2; ++who) {
-        const size_t theirs = 16 + who * (8 + kNameSize);
-        Player &player = players[who];
-        player.level = std::clamp(at(theirs), 0, 3);
-        player.score = std::clamp(at(theirs + 4), 0, 999);
-        const char *text = reinterpret_cast<const char *>(bytes.data() + theirs + 8);
-        player.name.assign(text, std::find(text, text + kNameSize, '\0'));
-        // Player 2's pieces come first. Both lists are as player 2 goes over the points, so player 1's is backwards.
-        for (size_t point = 0; point < player.pieces.size(); ++point)
-            player.pieces[point] = at(last + (who == 0 ? 112 + (25 - point) * 4 : 8 + point * 4));
-        if (std::any_of(player.pieces.begin(), player.pieces.end(), [](int n) { return n < 0 || n > kPieces; }) ||
-            std::accumulate(player.pieces.begin(), player.pieces.end(), 0) != kPieces)
-            return damaged;
-    }
-    _players = players;
-    _board = kBoards[at(4) - 1];
-    _is3D = at(8) != 0;
-    _homeOnTheRight = at(12) != 0;
-    _turn = at(last) == 2;
-    putPieces();
+    Save save;
+    if (const Error err = readSave(bytes, save))
+        return Error::fail(name + " " + err.message + ".");
+    _table = save.table;
+    readPlacesOfView();
+    _game.resume(save.players, std::move(save.history));
     return Error::success();
+}
+
+Error Rules::save(const std::string &name) const {
+    if (name.empty() || name.find_first_of("/\\:") != std::string::npos)
+        return Error::fail("A game can't be saved as \"" + name + "\".");
+    const bool isWhole = name.size() >= 4 && text::equalsIgnoreCase(name.substr(name.size() - 4), kExtension);
+    const std::string whole = isWhole ? name : name + kExtension;
+    // One of the name in other letters is the same file to the player.
+    const std::filesystem::path file = fs::findFile(_saves, whole).value_or(_saves / whole);
+    std::error_code ignored; // writing says it if there's no folder
+    std::filesystem::create_directories(_saves, ignored);
+    if (!writeFile(file, writeSave({_table, _game.players(), _game.history()})))
+        return Error::fail("Can't write " + whole + ". The game wasn't saved.");
+    return Error::success();
+}
+
+std::string Rules::label() const {
+    const std::string board = _table.board > 0 ? kBoards[_table.board - 1] : "";
+    return std::string(_table.is3D ? "3d" : "2d") + (_table.homeOnTheRight ? "" : "r") + board;
+}
+
+void Rules::readPlacesOfView() {
+    const std::string name = label() + ".cfg";
+    const std::optional<std::filesystem::path> file = fs::findFile(_folder, name);
+    Places places;
+    if (const Error err = file ? readPlaces(*file, places) : Error::fail("isn't there"))
+        log::warning("battlegammon: %s %s", name.c_str(), err.message.c_str());
+    else
+        _places = places;
+}
+
+Point Rules::placeOf(int who, int point, int place) const {
+    // The lines are numbered as black goes over them; white goes the other way.
+    const Pile &pile = point == kBar        ? _places.bar[size_t(who)]
+                       : point == kBorneOff ? _places.home[size_t(who)]
+                       : who == kBlack      ? _places.points[size_t(point) - 1]
+                                            : _places.points[24 - size_t(point)];
+    return pile[size_t(std::clamp(place, 0, kPieces - 1))];
+}
+
+// (0x10006dd7)
+int Rules::pointAt(int who, Point at) const {
+    // A piece is 30 by 30, or 20 wide in 3-D, and is near from half of that before a place to all of it after.
+    const int width = _table.is3D ? 20 : 30;
+    constexpr int kHeight = 30;
+    const auto isNear = [&](const Pile &pile) {
+        return std::any_of(pile.begin(), pile.end(), [&](Point place) {
+            return at.x >= place.x - width / 2 && at.x <= place.x + width && at.y >= place.y - kHeight / 2 &&
+                   at.y <= place.y + kHeight;
+        });
+    };
+    for (size_t line = 0; line < _places.points.size(); ++line)
+        if (isNear(_places.points[line]))
+            return who == kBlack ? int(line) + 1 : 24 - int(line);
+    // Anywhere else is where the pieces borne off go.
+    return isNear(_places.bar[size_t(who)]) ? kBar : kBorneOff;
+}
+
+void Rules::place(int who, int number, const std::string &at) {
+    // The scripts tell of all pieces, from black's first.
+    if (who == kBlack && number == 0)
+        _game.placed().clear();
+    Point point;
+    if (std::sscanf(at.c_str(), "%d%d", &point.x, &point.y) == 2)
+        _game.placed().add(who, pointAt(who, point));
+}
+
+// (0x100069c8)
+std::string Rules::pieceText(int who, int number) const {
+    const Counts own = _game.board().seenBy(who).own;
+    for (int point = 0; point < kPoints; ++point) {
+        const int place = number - _game.board().piecesBefore(who, point);
+        const int count = own[size_t(point)];
+        if (place < 0 || place >= count)
+            continue;
+        const bool isHome = point == kBorneOff;
+        const int line = isHome ? 25 + who : point == kBar ? 27 + who : who == kBlack ? point : kBorneOff - point;
+        const Point at = placeOf(who, point, isHome ? count - 1 - place : place);
+        const bool isLocked = isHome || _game.turnIsOver() || _game.turn() != who;
+        return text::format("   Stone N%-2d x= %3d y= %3d Lock= %d Home= %d", line, at.x, at.y, int(isLocked),
+                            int(isHome));
+    }
+    return {};
+}
+
+std::string Rules::moveText() const {
+    const Shown &shown = _game.shown();
+    if (!shown.isMoving)
+        return std::to_string(shown.turn) + " 0 ";
+    const auto &[from, to] = shown.moved;
+    const Point start = placeOf(shown.turn, from.point, from.place);
+    const Point end = placeOf(shown.turn, to.point, to.place);
+    return std::to_string(shown.turn) + joined({1, from.number, start.x, start.y, end.x, end.y}) + " ";
+}
+
+std::string Rules::hitText(int number) const {
+    const Shown &shown = _game.shown();
+    if (number < 0 || size_t(number) >= shown.hits.size())
+        return std::to_string(shown.turn) + " 0 ";
+    const Shown::Hit &hit = shown.hits[size_t(number)];
+    const ShownPiece &mover = shown.moved[1];
+    const Point end = placeOf(shown.turn, mover.point, mover.place);
+    const Point bar = placeOf(otherThan(shown.turn), kBar, hit.barPlace);
+    return std::to_string(shown.turn) +
+           joined({1, mover.number, end.x, end.y, hit.number, bar.x, bar.y, hit.isOnTheWay}) + " ";
 }
 
 } // namespace reluva::director::battlegammon

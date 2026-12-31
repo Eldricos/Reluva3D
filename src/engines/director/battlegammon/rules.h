@@ -3,11 +3,15 @@
 
 #pragma once
 
+#include "engines/director/battlegammon/game.h"
 #include "engines/director/battlegammon/places.h"
+#include "engines/director/battlegammon/save.h"
 #include "engines/director/player/library.h"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -15,50 +19,49 @@ namespace reluva::director::battlegammon {
 
 /**
  * Battlegammon's own library, as the movies' scripts call it
- * (docs/engines/director/games/battlegammon/systems/rules.md). It sets a
- * board up, shows it from each side and opens a saved game; the game itself
- * isn't played yet, so the board stays as it is.
+ * (docs/engines/director/games/battlegammon/systems/rules.md): a Game, with
+ * the pieces' places on the stage and saved games.
  */
 class Rules : public ScriptLibrary {
 public:
-    /** @param saves Where saved games are, beside the game's own. */
-    Rules(std::filesystem::path game, std::filesystem::path saves) : _game(std::move(game)), _saves(std::move(saves)) {}
+    /**
+     * @param saves Where saved games are written; those in `game` can be opened too.
+     * @param seed Gives each game the start of its random numbers.
+     */
+    Rules(std::filesystem::path game, std::filesystem::path saves, std::function<uint32_t()> seed)
+        : _folder(std::move(game)), _saves(std::move(saves)), _game(std::move(seed)) {}
 
     bool call(const std::string &name, std::vector<Value> &arguments, Value &result) override;
     std::string takeNotice() override;
 
+    const Game &game() const { return _game; }
+    /** Where a piece on a point stands on the stage, by its place in the pile. */
+    Point placeOf(int who, int point, int place) const;
+
 private:
-    /** Black, or white, as the scripts number them: 0 and 1. */
-    struct Player {
-        int level = 0; ///< 0 for a person, 1 to 3 for the computer
-        int score = 0;
-        std::string name;
-        /** How many pieces are on each point, as they go over them: 0 is the bar, 25 the pieces borne off. */
-        std::array<int, 26> pieces = {};
-    };
-    struct Piece {
-        Point at;
-        bool isHome = false;
-    };
+    bool act(const std::string &name, const std::vector<Value> &arguments, Value &result);
+    bool tell(const std::string &name, const std::vector<Value> &arguments, Value &result) const;
 
     void start(const std::vector<Value> &arguments);
     Error load(const std::string &name);
-    void putPieces();
+    Error save(const std::string &name) const;
+    void readPlacesOfView();
     /** The board's frame in the movie and its file: `2drGothic`. */
     std::string label() const;
-    std::string pieceText(int who, int number) const;
-    void sayNotYet(const std::string &what);
 
-    std::filesystem::path _game;
+    /** Puts a player's piece on the point whose pile it was let go at. */
+    void place(int who, int number, const std::string &at);
+    int pointAt(int who, Point at) const;
+    std::string pieceText(int who, int number) const;
+    std::string moveText() const;
+    std::string hitText(int number) const;
+
+    std::filesystem::path _folder;
     std::filesystem::path _saves;
-    std::string _board = "Gothic";
-    bool _is3D = false;
-    bool _homeOnTheRight = true;
-    int _turn = 0; ///< whose
-    std::array<Player, 2> _players;
-    std::array<std::array<Piece, kPieces>, 2> _pieces;
+    Game _game;
+    Table _table;
+    Places _places;
     std::string _notice;
-    bool _told = false; ///< that the game isn't played yet
 };
 
 } // namespace reluva::director::battlegammon

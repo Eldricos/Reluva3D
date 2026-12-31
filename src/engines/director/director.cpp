@@ -19,7 +19,7 @@ namespace reluva::director {
 
 namespace {
 
-const char *const kNotPlayed = "Battlegammon's boards open, but it can't be played yet";
+const char *const kNotChecked = "It hasn't been checked with whole games of Battlegammon yet.";
 
 // Battlegammon's Start.dxr does nothing but go to this one.
 const char *const kFirstMovie = "Battlegammon";
@@ -38,7 +38,7 @@ public:
         setup.masterVolume = settings::volume(_target.settings, settings::kMasterVolume);
         setup.seed = std::random_device{}();
         mixer.setMasterVolume(setup.masterVolume);
-        battlegammon::Rules rules(_target.path, _target.savePath);
+        battlegammon::Rules rules(_target.path, _target.savePath, [] { return std::random_device{}(); });
         setup.libraries = {&rules};
         const bool heard = !audio::startMixerOutput(_sys, mixer);
         setup.mixer = heard ? &mixer : nullptr;
@@ -121,9 +121,9 @@ public:
             return caps;
         // Its options and setup pages have no keys to set.
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = kNotPlayed;
-        caps.pauseRestriction = kNotPlayed;
-        caps.fpsRestriction = kNotPlayed;
+        caps.resumeRestriction = "Battlegammon opens its saved games from its own options.";
+        caps.pauseRestriction = kNotChecked;
+        caps.fpsRestriction = kNotChecked;
         return caps;
     }
 

@@ -8,7 +8,7 @@ hit. Published by Cosmi in 1999 on one CD, for Windows. Game id
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Its menus work and its boards open; the game itself isn't there yet |
+| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | It can be played; a whole game hasn't been checked on each board |
 
 A copy with other versions of these two files is taken for an unknown
 release. The United Kingdom's release installs another game of Cosmi's
@@ -21,11 +21,12 @@ The launcher recognises the game, imports it from its CD and checks its
 files. *Start* plays the logos and the opening film to the menu with the
 three islands. The menu, the options, the help and the setup page work,
 and each island's board opens with its pieces, in 2-D and 3-D and from
-both sides. A saved game can be opened. The dice aren't thrown yet, no
-piece moves, and nothing is saved: the game says so when it is asked.
-Everything in its movies and casts can be looked at in `reluva-viewer`.
-Its files are described on the pages below, and the [plan](PLAN.md) says
-what comes next.
+both sides. Backgammon is played by the game's own rules, by two people
+or against the computer at its three levels, with doubling, undo and
+saved games. What a whole game looks like on every board, with its deaths
+and victories, hasn't been checked yet. Everything in its movies and
+casts can be looked at in `reluva-viewer`. Its files are described on the
+pages below, and the [plan](PLAN.md) says what comes next.
 
 ## Using it
 

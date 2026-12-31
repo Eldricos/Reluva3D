@@ -8,8 +8,10 @@ reluva_add_engine(director
     SOURCES
         battlegammon/board.cpp
         battlegammon/computer.cpp
+        battlegammon/game.cpp
         battlegammon/places.cpp
         battlegammon/rules.cpp
+        battlegammon/save.cpp
         detection.cpp
         director.cpp
         formats/bitmap.cpp
@@ -89,4 +91,4 @@ reluva_add_gamedata_test(director
     GAME battlegammon
     ENV RELUVA_BATTLEGAMMON
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files opening menus boards)
+    STEPS release files opening menus boards play)

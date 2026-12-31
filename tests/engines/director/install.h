@@ -49,7 +49,10 @@ inline Bytes makeFilm() {
     return list("RIFF", "AVI ", body);
 }
 
-/** The places of the pieces: piece 2 of line 3 at 3,2, the pieces borne off and those on the bar after line 24. */
+/**
+ * The places of the pieces: piece 2 of line 3 at 300,2, the pieces borne off and those on the bar after line 24.
+ * No piece is near two lines.
+ */
 inline Bytes makePlaces() {
     const char *const others[] = {"hBlack", "hWhite", "bBlack", "bWhite"};
     std::string text;
@@ -57,8 +60,8 @@ inline Bytes makePlaces() {
         text += line <= 24 ? "Line" + std::to_string(line) + (line < 10 ? " " : "") : others[line - 25];
         text += " : ";
         for (int piece = 1; piece <= 15; ++piece)
-            text += "p" + std::to_string(piece) + "( " + std::to_string(line) + ",  " + std::to_string(piece) + ")" +
-                    (piece < 15 ? ", " : ";\r\n");
+            text += "p" + std::to_string(piece) + "( " + std::to_string(line * 100) + ",  " + std::to_string(piece) +
+                    ")" + (piece < 15 ? ", " : ";\r\n");
     }
     return {text.begin(), text.end()};
 }

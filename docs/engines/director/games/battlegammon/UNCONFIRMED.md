@@ -5,9 +5,6 @@ which a recording of it would settle.
 
 ## Read from the code, not seen running
 
-- **The points for a win,** 1, 2, 4 or 8, where the manual says 1, 2
-  or 3 ([rules.md](systems/rules.md#winning)). A victory over a player
-  with a piece on the bar would show it.
 - **What the inks clear, and what is blended**
   ([stage.md](../../systems/stage.md#drawing-a-frame)). Pieces dying over
   a board would show it.
@@ -16,8 +13,6 @@ which a recording of it would settle.
 - **The order of events, and what `go` does in a handler**
   ([lingo.md](../../systems/lingo.md#events)). The menus and boards work
   by them.
-- **The saved games' fields** ([bbg.md](formats/bbg.md)). A few more saved
-  games would, with what was on the board.
 
 ## Seen running, not traced in the code
 
@@ -33,8 +28,6 @@ None yet.
 - **The dissolve's pace** between the logos
   ([stage.md](../../systems/stage.md#transitions)): even over its 1.25
   seconds. The same recording, frame by frame.
-- **What the library's commands do**
-  ([rules.md](systems/rules.md#the-commands)).
 
 - **Which way round a 1-bit picture is:** a set bit is black
   ([cast-members.md](../../formats/cast-members.md#bitmaps)). The mouse

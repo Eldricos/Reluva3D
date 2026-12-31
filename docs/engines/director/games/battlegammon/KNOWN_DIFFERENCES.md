@@ -17,18 +17,34 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
-None yet. The original's faults found so far are on their pages, each to
-be kept or fixed once it is reached:
+All are in the library ([rules.md](systems/rules.md)):
 
-- a die can be a 7 ([rules.md](systems/rules.md#chance));
-- a label that isn't there is looked for after a win with the home zone
-  on the left ([movies.md](systems/movies.md#open-questions)).
+- **A die is never a 7.** The original throws one in 32,768 so; it is a 6
+  here.
+- **A victory's points are paid once.** The original pays them again when
+  the view is changed, the last move undone or the game opened, once it
+  is won.
+- **Undoing the winning move takes the victory back,** and its points. In
+  the original the game stays won.
+- **A game opened at a turn's end goes on from its own board.** The
+  original keeps the opening position as the next one: the next throw
+  records it in the history, and undo goes back to it.
+- **A very long game keeps its newest 1,600 positions for undo.** The
+  original writes past the end of its room.
+
+A fault not yet reached: a label that isn't there is looked for after a
+win with the home zone on the left
+([movies.md](systems/movies.md#open-questions)).
 
 ## Not yet as the original
 
-The game of backgammon itself ([PLAN.md](PLAN.md)): the dice, the moves,
-the double, the computer player and saving. A board says so when the dice
-are clicked, and the setup page when a game is to be saved.
+- **Which play the computer makes when it picks one that isn't there.**
+  In about one game of 600 the original makes one left in memory from an
+  earlier turn; here it picks again
+  ([rules.md](systems/rules.md#more-than-20-plays)).
+- **Whole games on every board and in every view** haven't been played
+  ([PLAN.md](PLAN.md)): the pieces' deaths and the victories may not look
+  as they should.
 
 ## Additions outside the game
 

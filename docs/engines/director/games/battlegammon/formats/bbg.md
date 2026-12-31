@@ -1,6 +1,6 @@
 # Battlegammon: saved games (`.bbg`)
 
-> **Status:** partial · **Code:** `src/engines/director/battlegammon/rules.cpp` · **Checked on:** the one on the CD, `Battlegammon.bbg` · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/director/battlegammon/save.cpp` · **Checked on:** the one on the CD, `Battlegammon.bbg` · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -35,40 +35,41 @@ What follows a name's zero is whatever was in memory.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | whose turn: 1 or 2 |
-| 4 | 4 | not known |
+| 4 | 4 | who offered a double last: 0 nobody, 1 or 2 |
 | 8 | 104 | player 2's pieces, 26 numbers |
 | 112 | 104 | player 1's pieces, 26 numbers |
-| 216 | 4 | not known |
+| 216 | 4 | 1 if the turn is over, and the dice are to be thrown |
 | 220 | 4 | how many times the stake was doubled |
-| 224 | 16 | the dice, 4 numbers *(inferred)* |
-| 240 | 16 | the dice again *(inferred)* |
+| 224 | 16 | the dice left to play, 4 numbers: 0 for one played |
+| 240 | 16 | the dice as they were thrown |
 | 256 | 200 | the message shown |
 
 Both lists number the points as player 2 goes over them. In player 2's, 0
 is the bar, 1 to 24 the points and 25 the pieces borne off; in player
 1's, who goes the other way, 25 is the bar and 0 the pieces borne off.
 
+A throw of two different numbers has 0 for the last two dice. A position
+is kept after each throw and each move.
+
 There is room for 1,600 positions. At 1,599 the library shows "It's very
 long Game" (0x100032df).
 
 ## In Reluva
 
-A saved game is opened at its last position: the board, the view, the
-players and where the pieces are. The rest of a position and the ones
-before it aren't used yet, and none is written. A file is refused if a
-player hasn't 15 pieces.
+`readSave` and `writeSave`. A file is refused if a player hasn't 15
+pieces, or a number is outside what a game can have; dice may be a 7,
+which the library can throw ([rules.md](../systems/rules.md#chance)). What
+follows a text's zero is written as zeros.
 
 ## Sources and checks
 
 - **Where the facts come from:** the library at the addresses given. The
   position's fields are those it copies when it keeps one (0x100032df)
   and when it takes one back (0x1000350c).
-- **How it was checked:** the CD's file is 592 bytes, a header and one
-  position. Its fields are what they should be: the castle in 2-D,
-  "Player 1" with 26 points against "Computer" at level 1, and
-  backgammon's opening position for both, dice 6 and 5.
+- **How it was checked:** the CD's file is 592 bytes, a header and one position: the
+  castle in 2-D, "Player 1" with 26 points against "Computer" at level
+  1, and the opening position, dice 6 and 5.
 
 ## Open questions
 
-- The two fields not known.
-- Why the dice are kept twice.
+None.

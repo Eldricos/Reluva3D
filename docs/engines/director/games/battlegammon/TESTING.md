@@ -11,7 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `director.unit.backgammon` | The moves allowed, with one die and more, from the bar and off the board; pieces hit; the computer's choices and doubles |
-| `director.unit.battlegammon` | The pieces' places read; the opening position, the names and the labels as the scripts are told them; a saved game opened, cut short and damaged |
+| `director.unit.battlegammon` | The pieces' places read; turns, doubling, undo and the points of each kind of victory, as the scripts are told them; a whole game between two computers; saved games written, opened, cut short and damaged |
 | `director.unit.detection` | Recognising the game, an unknown release of it, and no game in an empty folder |
 | `director.unit.import` | Importing from the CD, its image and an install; what is asked for; what is left behind; Verify Game Files |
 | `director.unit.lingo` | Values compared, joined and read from text; parts of a text; every instruction and function run; scripts that ask for what they can't have |
@@ -50,7 +50,8 @@ RELUVA_BATTLEGAMMON=<the game's folder> ctest --test-dir build -L gamedata -R di
 | `files` | Every member, frame and script of the 15 movies and casts read to its end (`reluva-tool director check`), with a checksum of what each file holds |
 | `opening` | The logos and the opening film played to the menu (`reluva-tool director play`): when each frame comes, and a checksum of all it shows |
 | `menus` | Every button of the menu and the options, the help, the box to open a saved game, one opened, and the way out by the credits (`reluva-tool director run`): the frame after each click, and a checksum of the stage |
-| `boards` | The same for each of the three boards: opened, shown in 2-D and 3-D from both sides, a throw and a save asked for, and left |
+| `boards` | The same for each of the three boards: opened, shown in 2-D and 3-D from both sides, and left |
+| `play` | The same on the castle's board: a piece moved, taken back, put where it can't go, then moved again; the computer's turn, the next throw; the game saved, left and opened |
 
 The records are in `tests/engines/director/data/gamedata/english/`:
 checksums and counts, nothing of the game's. The files name 27 things that
@@ -70,7 +71,7 @@ once; there is nothing of the original's to compare them with.
 
 ## A playthrough by hand
 
-To be written once the game can be played. What a recording of the
+To be written once a whole game has been played on each board. What a recording of the
 original should show is in the [plan](PLAN.md#risks).
 
 ## Last checked
