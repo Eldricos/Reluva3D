@@ -1113,14 +1113,25 @@ std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
 }
 
 // The camerahook of a creature or the player where the area places it
-// (0x6b7a53); others have none, and are shot from the follow camera.
+// (0x6b7a53); without one, 0.1 m above where it stands and its head_g's
+// height there, if above its feet (0x693e60). Others, and a creature
+// with neither, are shot from the follow camera.
 std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
     Area::Placed *p = cutPlaced(id);
-    const int hook = p && p->model ? p->model->model().find("camerahook") : -1;
-    if (hook < 0)
+    if (!p || !p->model)
         return std::nullopt;
-    const gfx::Mat4 m = gfx::multiply(p->place, p->model->nodeMatrix(hook));
-    return gfx::Vec3{m[12], m[13], m[14]};
+    const int hook = p->model->model().find("camerahook");
+    if (hook >= 0) {
+        const gfx::Mat4 m = gfx::multiply(p->place, p->model->nodeMatrix(hook));
+        return gfx::Vec3{m[12], m[13], m[14]};
+    }
+    const int head = p->model->model().find("head_g");
+    if (head < 0)
+        return std::nullopt;
+    const float height = p->model->nodeMatrix(head)[14];
+    if (height <= 0)
+        return std::nullopt;
+    return gfx::Vec3{p->place[12], p->place[13], p->place[14] + 0.1f + height};
 }
 
 // As a line begins: 5 keeps the last line's shot, of its speaker and

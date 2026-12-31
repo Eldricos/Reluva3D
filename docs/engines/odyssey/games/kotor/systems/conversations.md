@@ -141,7 +141,10 @@ The camera is chosen at 0x62a889 *(from the code)*:
 - **The shot** is placed by 0x6b5b10 between two points: the speaker's
   and the listener's `camerahook` nodes where they stand, or where the
   object has none, 0.1 m above its position and a height it gives
-  (0x6b7a3e). Conversations with `OldHitCheck` set, 23 of 712, take
+  (0x6b7a3e). A creature's is its `CAMERAHOOK`'s height in its model,
+  or without one its `HEAD_G`'s if above 0, or else a height it keeps
+  at +0x28 (the class whose table is at 0x747028: 0x60b3b0, 0x693f80,
+  0x693e60). Conversations with `OldHitCheck` set, 23 of 712, take
   another path that tests what the camera can see (0x6b5c77); the rest
   are placed as below *(from the code)*. Each frame the camera's update
   places it again (0x6b74df), so the shot follows the two as they move.
@@ -302,9 +305,9 @@ skills in the `_VAL` labels, isn't traced.
   the line is ended early *(guessed)*. Replies aren't voiced.
 - A line of angle 6 is seen through its placed camera, with that
   camera's view angle. Angles 0 to 4 are shot as the program shoots
-  them, between the speaker's and listener's camera hooks, each frame;
-  a speaker or listener with none, such as a door, leaves the follow
-  camera. Angles 0 and 4 stand where the last line's camera stood,
+  them, between the speaker's and listener's camera hooks, each frame,
+  or a creature's head without one; a speaker or listener with neither,
+  such as a door, leaves the follow camera. Angles 0 and 4 stand where the last line's camera stood,
   where the program stands at the last placed camera's eye; the two
   agree after a line of angle 6 *(guessed)*. A 5, and a 3 after a 3,
   keep the last shot. A computer's screen takes only placed cameras.
@@ -428,8 +431,8 @@ skills in the `_VAL` labels, isn't traced.
   off, and the third test of the bit, at 0x62a75d.
 
 - What the scene's sight test at +0x38 counts, the path for
-  `OldHitCheck`, and the height an object without a camera hook gives
-  (0x6b7a3e).
+  `OldHitCheck`, the height a creature keeps at +0x28, and the heights
+  doors and placeables give (0x6b7a3e).
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names
   are for, which no conversation names.
