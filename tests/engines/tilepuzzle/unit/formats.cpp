@@ -10,6 +10,7 @@
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/render/art.h"
+#include "engines/tilepuzzle/ui/pace.h"
 #include "engines/tilepuzzle/ui/progress.h"
 #include "engines/tilepuzzle/ui/unfinished.h"
 #include "tests/engines/tilepuzzle/pictures.h"
@@ -221,6 +222,24 @@ void testPack(const fs::path &tmp) {
     CHECK(listError(start + "hub: a.txt\nhub: b.txt\n").ends_with("a game has one hub"));
     CHECK(listError(start + "hub: ../a.txt\n").ends_with("has to be in the game's folder"));
     CHECK(listError(start + "level: " + file + "\nhub: missing.txt\n") == "missing.txt: can't be read");
+}
+
+void testPace() {
+    // A second is a second however often it's asked, and half as long at half speed.
+    for (const int step : {1, 7, 16, 17, 100}) {
+        Pace pace(500);
+        int ticks = 0;
+        for (int now = 500 + step; now <= 500 + 100 * step; now += step)
+            ticks += pace.ticks(uint64_t(now), 100);
+        CHECK(ticks == 100 * step * kTicksPerSecond / 1000);
+    }
+    Pace slow(0);
+    int ticks = 0;
+    for (int now = 10; now <= 2000; now += 10)
+        ticks += slow.ticks(uint64_t(now), 50);
+    CHECK(ticks == kTicksPerSecond);
+    // It doesn't rush to catch up after a wait.
+    CHECK(slow.ticks(60000, 100) == 8 && slow.ticks(60001, 100) == 0);
 }
 
 void testDetection(const fs::path &tmp) {
@@ -484,6 +503,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.formats",
                                             {"level errors", [](const auto &) { testLevelErrors(); }},
                                             {"damaged levels", [](const auto &) { testDamagedLevels(); }},
                                             {"pack", [](const auto &tmp) { testPack(tmp); }},
+                                            {"pace", [](const auto &) { testPace(); }},
                                             {"detection", [](const auto &tmp) { testDetection(tmp); }},
                                             {"tiles", [](const auto &tmp) { testTiles(tmp); }},
                                             {"progress", [](const auto &tmp) { testProgress(tmp); }},

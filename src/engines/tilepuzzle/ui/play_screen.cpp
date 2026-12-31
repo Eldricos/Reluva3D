@@ -115,6 +115,7 @@ public:
     }
 
     std::optional<std::string> tune(const Context &) const override { return _tune; }
+    bool isPlay() const override { return !isCard(); }
 
     // Goes on at once with the game left, which it has.
     void resume() {

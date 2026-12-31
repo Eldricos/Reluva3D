@@ -9,8 +9,10 @@
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/tilepuzzle/formats/starter.h"
+#include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/world.h"
 #include "engines/tilepuzzle/ui/menus.h"
+#include "engines/tilepuzzle/ui/pace.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
 
 #include <algorithm>
@@ -24,8 +26,8 @@ constexpr const char *kName = "Tile Puzzle";
 constexpr const char *kMusicVolume = "music_volume";
 constexpr const char *kColorSymbols = "color_symbols";
 constexpr size_t kMostNamed = 4; // of the files that are missing
-// After a long wait (a window being dragged), the game doesn't rush to catch up.
-constexpr uint64_t kMostTicks = 8;
+constexpr const char *kGameSpeed = "game_speed";
+constexpr int kSlowest = 50; // percent of full speed
 
 /** The game running: its screens, one over the other. */
 class TilePuzzleEngine : public Engine {
@@ -79,7 +81,8 @@ public:
         }
 
         Controls controls(_target.settings);
-        uint64_t last = clock();
+        Pace pace(_sys.getMillis());
+        const int speed = gameSpeed();
         while (!_screens.empty()) {
             controls.beginFrame();
             bool changed = false;
@@ -98,9 +101,8 @@ public:
                 _screens.back()->event(ctx, ev);
                 changed |= change(ctx);
             }
-            const uint64_t now = clock();
-            const int ticks = int(std::min(now - last, kMostTicks));
-            last = now;
+            const int ticks =
+                pace.ticks(_sys.getMillis(), !_screens.empty() && _screens.back()->isPlay() ? speed : 100);
             // Between two ticks, nothing moves unless there's an event.
             if (ticks == 0 && !touched) {
                 _sys.delayMillis(1);
@@ -126,7 +128,14 @@ public:
     }
 
 private:
-    uint64_t clock() const { return _sys.getMillis() * uint64_t(kTicksPerSecond) / 1000; }
+    // In percent.
+    int gameSpeed() const {
+        const auto speed = _target.settings.find(kGameSpeed);
+        int percent = 0;
+        return speed != _target.settings.end() && parseNumber(speed->second, percent)
+                   ? std::clamp(percent, kSlowest, 100)
+                   : 100;
+    }
 
     std::filesystem::path instruments() const {
         const auto file = _target.settings.find(settings::kMidiInstruments);
@@ -248,6 +257,13 @@ public:
                               "empty, Reluva's own instruments, which sound like a sound card of the time.";
         instruments.text = true;
         instruments.fileTypes = "sf2;dls";
+        GameOption speed;
+        speed.key = kGameSpeed;
+        speed.label = "Game Speed";
+        speed.tooltip = "How fast a level goes, for those who want longer to think or to press a key. Everything in it "
+                        "slows alike, its time limit too, so medals and best times mean the same.";
+        for (int percent = 100; percent >= kSlowest; percent -= 10)
+            speed.choices.push_back({std::to_string(percent), std::to_string(percent) + "%"});
         GameOption symbols;
         symbols.key = kColorSymbols;
         symbols.label = "Colour Symbols";
@@ -255,7 +271,7 @@ public:
             "A small shape for each colour on doors, keys, gates and all else that goes by its colour, for "
             "those who can't tell the colours apart.";
         symbols.choices = {{"on", "On"}, {"off", "Off"}};
-        return {std::move(volume), std::move(instruments), std::move(symbols)};
+        return {std::move(volume), std::move(instruments), std::move(speed), std::move(symbols)};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {

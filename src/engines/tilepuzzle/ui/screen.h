@@ -68,6 +68,8 @@ public:
     ///@}
     /** The file of the tune heard while it's on top, empty for silence; nullopt for what's playing to go on. */
     virtual std::optional<std::string> tune(const Context & /*ctx*/) const { return std::string(); }
+    /** Whether a level is being played in it now, which goes at the speed the player has chosen. */
+    virtual bool isPlay() const { return false; }
     /** Whether leaving the program now would lose something. */
     virtual bool unsaved(const Context & /*ctx*/) const { return false; }
     /** The program is about to be left, whether it's on top or not. */

@@ -33,6 +33,9 @@ top left to its bottom right, then venom, then the gates, jets and traps, then
 what fire burns, then what comes out of burrows. A creature out of a burrow
 moves in the place of one that's gone, or after all the others.
 
+A slower [game speed](play.md#the-speed) makes the ticks longer, and changes
+nothing else.
+
 ### Ground
 
 | Ground | The player | A boulder, a keg | Creatures | Venom |

@@ -127,6 +127,14 @@ The list of levels has a small arrow beside those with a game kept, and
 starts at the one left last. *Continue Game* in the launcher goes straight into
 one.
 
+### The speed
+
+*Game Speed*, in the launcher's settings for the game, slows a level and the
+hub down to half. Creatures, time limits and the player slow alike, so a level
+is the same puzzle: solutions, medals and best times, which count the game's
+own seconds, mean what they do at full speed. Menus, stories, the editor and
+the music aren't slowed, but a level tried out from the editor is.
+
 ### Medals
 
 A win in few enough moves gets a gold, silver or bronze medal, however long it

@@ -534,6 +534,34 @@ void hubTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::R
     (void)engine.create(player, target)->run();
 }
 
+// The game's speed is the player's to set, and doesn't change what a key does otherwise.
+void speedTest(const MetaEngine &engine, const std::filesystem::path &tmp) {
+    GameTarget target;
+    target.path = tmp / "speed";
+    CHECK(!createPack(target.path, "Speed"));
+    Pack pack;
+    CHECK(!Pack::load(target.path, pack));
+    pack.levels[0].level = test::levelOf({"####################", "#@...............*X#", "####################"});
+    pack.levels[0].level.title = "Long";
+    CHECK(!pack.saveLevel(0));
+    const std::pair<const char *, const char *> speeds[] = {
+        {"100", "Long, 6 moves"}, {"50", "Long, 3 moves"}, {"none", "Long, 6 moves"}};
+    for (const auto &[speed, left] : speeds) {
+        target.savePath = tmp / "speed saves" / speed;
+        target.settings["game_speed"] = speed;
+        test::Record unused;
+        Player player(unused);
+        for (int i = 0; i < 3; ++i)
+            player.press(key::kReturn, 600);
+        player.press(key::kRight, 950);
+        CHECK(!engine.create(player, target)->run());
+        const std::vector<SavedGameInfo> games = engine.savedGames(target);
+        CHECK(games.size() == 1 && games[0].label == left);
+        if (games.size() == 1 && games[0].label != left)
+            test::fail(std::string(speed) + ": " + games[0].label);
+    }
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("tilepuzzle");
@@ -768,6 +796,7 @@ void engineTest(const std::filesystem::path &tmp) {
     piecesTest(*engine, tmp, rec);
     tilesTest(*engine, tmp, rec);
     hubTest(*engine, tmp, rec);
+    speedTest(*engine, tmp);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/tilepuzzle/data/engine-record.txt", "tilepuzzle.engine",
               "tests/engines/tilepuzzle/engine.cpp");
 }

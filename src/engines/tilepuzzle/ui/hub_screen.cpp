@@ -64,6 +64,7 @@ public:
     }
 
     std::optional<std::string> tune(const Context &) const override { return _tune; }
+    bool isPlay() const override { return !_paused; }
 
     void shown(Context &ctx) override {
         _chapters = standing(ctx.pack, ctx.progress);

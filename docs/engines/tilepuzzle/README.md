@@ -62,7 +62,8 @@ keys and the mouse are fixed.
 
 The symbols on what goes by its colour
 ([rules.md](systems/rules.md#symbols)) are turned off with *Colour Symbols* in
-the launcher's settings for the game.
+the launcher's settings for the game. *Game Speed*, there
+too, slows levels down ([play.md](systems/play.md#the-speed)).
 
 ## This folder
 
