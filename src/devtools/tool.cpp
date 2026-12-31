@@ -6,8 +6,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <system_error>
 #include <utility>
 
 namespace reluva::tool {
@@ -23,8 +25,10 @@ Commands::Commands(const std::string &engine, std::vector<Command> list) {
 }
 
 bool readFile(const char *path, Bytes &out) {
+    // On Linux a folder opens too, and its first read throws.
+    std::error_code ignored;
     std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    if (!in || std::filesystem::is_directory(path, ignored)) {
         std::fprintf(stderr, "cannot open %s\n", path);
         return false;
     }
