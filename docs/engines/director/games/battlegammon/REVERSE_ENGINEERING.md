@@ -70,7 +70,7 @@ The original hasn't been seen running, and no recording of it was found.
 | `reluva-tool director extract <file> <member> <out>` | writes a picture as a PNG, a sound as a WAV, a field as text |
 | `reluva-tool director score <file> [frame]` | lists the score's frames, or one frame's channels; for a cast, `score <file> <film loop> [frame]` |
 | `reluva-tool director play <file> <label> [folder]` | plays the score without its scripts to a label, faster than real time, and lists each frame's time and a checksum of what it showed; `folder` gets each one's last picture |
-| `reluva-tool director run <game folder> <saves folder> <step>...` | plays the game with its scripts, faster than real time, with a mouse and keys given as steps (`to:Start click:75,447 wait:500 screen:a.png`), and lists each step's frame and a checksum of the stage |
+| `reluva-tool director run <game folder> <saves folder> <step>...` | plays the game with its scripts, faster than real time, with a mouse and keys given as steps (`to:Start click:75,447 wait:500 screen:a.png`), and lists each step's frame and a checksum of the stage; `game:<seed>[,<folder>]` plays a game to its end, with a picture of each piece's film in the folder, and `tour:` changes the view in play too |
 | `reluva-tool director rules <game folder> [games [first]]` | plays games by our rules and by `Notify.x32`'s own code, and says where they differ first; `first` picks other games |
 | `reluva-tool director scripts <file> [handler]` | lists the scripts' instructions |
 

@@ -58,6 +58,7 @@ reluva_add_engine_tools(director
         tools/check.cpp
         tools/compare_rules.cpp
         tools/files.cpp
+        tools/hand.cpp
         tools/members.cpp
         tools/play.cpp
         tools/run.cpp
@@ -92,4 +93,4 @@ reluva_add_gamedata_test(director
     GAME battlegammon
     ENV RELUVA_BATTLEGAMMON
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files opening menus boards play rules)
+    STEPS release files opening menus boards play gothic desert canyon rules)

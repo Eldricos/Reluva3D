@@ -10,7 +10,7 @@ first. Engine id `director`, in `src/engines/director/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | It can be played; whole games haven't been checked yet |
+| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | It can be played to the end; it hasn't been compared with the original yet |
 
 Many games of the 1990s were made with Director. No other has been looked
 at. Versions of Director differ in their files and in Lingo;

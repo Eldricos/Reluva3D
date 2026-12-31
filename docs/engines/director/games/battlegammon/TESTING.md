@@ -52,12 +52,24 @@ RELUVA_BATTLEGAMMON=<the game's folder> ctest --test-dir build -L gamedata -R di
 | `menus` | Every button of the menu and the options, the help, the box to open a saved game, one opened, and the way out by the credits (`reluva-tool director run`): the frame after each click, and a checksum of the stage |
 | `boards` | The same for each of the three boards: opened, shown in 2-D and 3-D from both sides, and left |
 | `play` | The same on the castle's board: a piece moved, taken back, put where it can't go, then moved again; the computer's turn, the next throw; the game saved, left and opened |
+| `gothic` | A whole game on the castle's board in each of its four views, one after the other, against the computer at its first level: pieces dragged, dice and the doubling cube clicked, moves undone, to the victory and the next game. After each move every piece has to be where the rules have it. In the last game the view and the home zone are changed in play |
+| `desert` | The same on the spaceship's board, at the second level |
+| `canyon` | The same on the canyon's, by two people |
 | `rules` | 32 runs of two games by our rules and by the game's own library, in the x86 emulator, compared (`reluva-tool director rules`, [rules.md](systems/rules.md#sources-and-checks)) |
 
 The records are in `tests/engines/director/data/gamedata/english/`:
 checksums and counts, nothing of the game's. The files name one thing that
 isn't there, which the record counts: a script of frame 36
 ([movies.md](systems/movies.md#open-questions)).
+
+`reluva-tool director run` plays such a game with the step
+`game:<seed>[,<folder>]`, or `tour:` to change the view in play. With a
+folder it writes a picture of each piece's film there:
+
+```bash
+build/reluva-tool director run <the game's folder> <a folder for saves> \
+    to:Start click:119,117 to:2dGothic wait:1000 game:5,<a folder>
+```
 
 ### What the automated checks don't cover
 
@@ -71,8 +83,8 @@ once; there is nothing of the original's to compare them with.
 
 ## A playthrough by hand
 
-To be written once a whole game has been played on each board. What a recording of the
-original should show is in the [plan](PLAN.md#risks).
+To be written with the launcher's checklist ([plan](PLAN.md)). What a
+recording of the original should show is among [its risks](PLAN.md#risks).
 
 ## Last checked
 
@@ -83,3 +95,4 @@ original should show is in the [plan](PLAN.md#risks).
 | 31 December 2026 | English | Linux | The opening played in a window from *Start* to the menu, without sound: both logos dissolving in and out, the film, the menu; the boards and film loops in the viewer |
 | 31 December 2026 | English | Linux | The menu, the options and the box to open a saved game used in a window, without sound; the castle's board opened from the saved game, a throw asked for, and back by its film. All 12 views of the boards looked at, drawn without a window |
 | 31 December 2026 | English | Linux | 910 runs of two games compared with the library's, by `reluva-tool director rules`; a turn each played on the castle's board, undone, saved and opened again, looked at in pictures drawn without a window |
+| 31 December 2026 | English | Linux | Whole games played by `reluva-tool` to their victory on each board in each view, by two people and against the computer at its three levels, up to a stake of 64; the deaths, returns and victories of both sides, the credits and the way out looked at in pictures drawn without a window |

@@ -38,19 +38,12 @@ In the library ([rules.md](systems/rules.md)):
 - **A very long game keeps its newest 1,600 positions for undo.** The
   original writes past the end of its room.
 
-A fault not yet reached: a label that isn't there is looked for after a
-win with the home zone on the left
-([movies.md](systems/movies.md#open-questions)).
-
 ## Not yet as the original
 
 - **Which play the computer makes when it picks one that isn't there.**
   In about one game of 600 the original makes one left in memory from an
   earlier turn; here it picks again
   ([rules.md](systems/rules.md#more-than-20-plays)).
-- **Whole games on every board and in every view** haven't been played
-  ([PLAN.md](PLAN.md)): the pieces' deaths and the victories may not look
-  as they should.
 
 ## Additions outside the game
 

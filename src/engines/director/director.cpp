@@ -20,7 +20,7 @@ namespace reluva::director {
 
 namespace {
 
-const char *const kNotChecked = "It hasn't been checked with whole games of Battlegammon yet.";
+const char *const kNotChecked = "It hasn't been checked in Battlegammon yet.";
 
 // Battlegammon's Start.dxr does nothing but go to this one.
 const char *const kFirstMovie = "Battlegammon";

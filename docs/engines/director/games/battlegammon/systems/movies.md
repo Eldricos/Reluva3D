@@ -19,8 +19,16 @@ elsewhere. Four movies follow each other.
    goes straight back to the board in `Battlegammon.dxr` and on to the
    next game. By its name it is there to empty the memory of the
    victory's pictures.
-4. The options' exit button goes to `End.dxr`, the credits. The manual
-   says it asks first.
+4. The options' exit button goes to `End.dxr`, which asks whether to quit.
+   *No* goes back to the options; *yes* shows the credits for 5 seconds,
+   and the game ends *(confirmed)*.
+
+After a win the handler that found it is still running when `Purge.dxr`
+is entered, and ends there. The frame's own script then goes to the board
+and from it to the label the library gives, before anything is drawn. So
+it doesn't matter that with the home zone on the left the label it makes
+to come back to, `startrGothic`, isn't one: `marker` gives 0, and the
+frame that it goes to, the first, is left at once *(inferred)*.
 
 ### The game's frames
 
@@ -128,12 +136,13 @@ in the scores.
   every file.
 - **How it was checked:** the menu, the three boards and the setup page
   drawn from the score, then every button on them clicked and all 12
-  views opened. The original hasn't been seen running.
+  views opened. Whole games were played to their victory with the mouse
+  alone, on each board in each view, with every piece's place compared
+  with the rules' after each move
+  ([TESTING.md](../TESTING.md#the-game-files-test)), and pictures of the
+  films looked at. The original hasn't been seen running.
 
 ## Open questions
 
 - What `gameQuit` was for.
 - What a sprite off the stage in frame 36 was for: its script isn't there.
-- Where a game won with the home zone on the left goes on. The scripts
-  make the label to come back to from the board's, and get
-  `startrGothic`, which isn't one.

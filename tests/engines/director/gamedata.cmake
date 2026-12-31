@@ -24,6 +24,11 @@
 #   play     a piece moved, taken back, moved where it can't go, then well;
 #            the computer's turn and the next throw; the game saved, left and
 #            opened again
+#   gothic   a whole game on the castle's board in each of its four views, played
+#            with the mouse, hits and doublings and all; in the last the view
+#            is changed in play
+#   desert   the same on the spaceship's board, at the second level
+#   canyon   the same on the canyon's, by two people
 #   rules    32 games by our rules and by the game's own library, run in the
 #            x86 emulator, every answer compared (director rules)
 # What each prints is checksummed, with a summary line, into a record:
@@ -102,6 +107,26 @@ elseif(STEP STREQUAL "play")
         click:290,250 wait:14500 click:274,20 wait:4000
         click:75,20 to:gameSetup click:560,19 wait:500 key:13 wait:500 click:60,19 to:2dGothic wait:500
         click:576,19 to:Start click:75,447 to:Option click:547,362 wait:500 key:13 to:2dGothic wait:1000)
+elseif(STEP STREQUAL "gothic")
+    record_run(gothic "throws and moves" director run "${game_dir}" "${OUTPUT}/no-saves"
+        to:Start click:119,117 to:2dGothic wait:1000 game:1
+        click:75,20 to:gameSetup click:561,53 wait:100 click:60,19 to:3dGothic wait:500 game:2
+        click:63,35 to:gameSetup click:563,136 wait:100 click:60,19 to:3drGothic wait:500 game:3
+        click:63,35 to:gameSetup click:561,53 wait:100 click:60,19 to:2drGothic wait:500 tour:4)
+elseif(STEP STREQUAL "desert")
+    record_run(desert "throws and moves" director run "${game_dir}" "${OUTPUT}/no-saves"
+        to:Start click:75,447 to:Option click:547,96 wait:100 click:75,447 to:Start
+        click:332,114 to:2dDesert wait:1000 game:5
+        click:60,18 to:gameSetup click:561,53 wait:100 click:60,19 to:3dDesert wait:500 game:6
+        click:62,21 to:gameSetup click:563,136 wait:100 click:60,19 to:3drDesert wait:500 game:7
+        click:62,21 to:gameSetup click:561,53 wait:100 click:60,19 to:2drDesert wait:500 tour:8)
+elseif(STEP STREQUAL "canyon")
+    record_run(canyon "throws and moves" director run "${game_dir}" "${OUTPUT}/no-saves"
+        to:Start click:75,447 to:Option click:545,22 wait:100 click:75,447 to:Start
+        click:372,280 to:2dCanyon wait:1000 game:9
+        click:63,19 to:gameSetup click:561,53 wait:100 click:60,19 to:3dCanyon wait:500 game:10
+        click:61,15 to:gameSetup click:563,136 wait:100 click:60,19 to:3drCanyon wait:500 game:11
+        click:61,15 to:gameSetup click:561,53 wait:100 click:60,19 to:2drCanyon wait:500 tour:12)
 elseif(STEP STREQUAL "rules")
     record_run(rules "games won" director rules "${game_dir}" 32)
 else()

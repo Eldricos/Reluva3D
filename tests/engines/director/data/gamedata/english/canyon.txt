@@ -1,0 +1,1 @@
+canyon: 18b7217f00901864 | 86 throws and moves, 11 hits, 2 undone, 0 refused, 4 doublings, 4 changes of view: Player 2 wins! Score 16 points.

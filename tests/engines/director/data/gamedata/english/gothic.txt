@@ -1,0 +1,1 @@
+gothic: 6e114a3291e9b5af | 128 throws and moves, 4 hits, 3 undone, 0 refused, 1 doublings, 2 changes of view: Computer wins with a backgammon! Score 8 points.

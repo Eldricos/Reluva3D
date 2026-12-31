@@ -11,6 +11,7 @@
 #include "engines/director/battlegammon/corrections.h"
 #include "engines/director/battlegammon/rules.h"
 #include "engines/director/player/player.h"
+#include "engines/director/tools/hand.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -38,15 +39,23 @@ class SteppingSystem : public HeadlessSystem {
 public:
     explicit SteppingSystem(std::vector<Step> steps) : _steps(std::move(steps)) {}
 
-    void follow(const Player &player) { _player = &player; }
+    void follow(const Player &player, battlegammon::Rules &rules) {
+        _player = &player;
+        _rules = &rules;
+    }
     bool failed() const { return _failed; }
 
     void updateScreen(const Surface &screen) override {
         HeadlessSystem::updateScreen(screen);
+        if (_screen.pixels == screen.pixels)
+            return;
         _screen = screen;
+        _changedAt = getMillis();
     }
 
     bool pollEvent(Event &event) override {
+        if (_hand)
+            return playOn(event);
         while (_events.empty() && !waits()) {
             if (_next > _steps.size())
                 return false;
@@ -69,6 +78,31 @@ public:
 private:
     // What a player's hand takes from one thing to the next.
     static constexpr uint64_t kPause = 200;
+
+    // Lets the hand play till its game is over.
+    bool playOn(Event &event) {
+        const std::optional<Event> next = _hand->next(getMillis(), _changedAt);
+        const std::string sight = _pictures.empty() ? std::string() : _hand->takeSight(getMillis());
+        if (!sight.empty())
+            write(_pictures + "/" + std::to_string(getMillis()) + "-" + sight + ".png");
+        if (next)
+            event = *next;
+        if (!_hand->isDone())
+            return next.has_value();
+        std::printf("%s\n", _hand->story().c_str());
+        if (!_hand->fault().empty()) {
+            std::printf("%s\n", _hand->fault().c_str());
+            _failed = true;
+        }
+        _hand.reset();
+        _until = getMillis() + kPause;
+        tell("");
+        return false;
+    }
+
+    void write(const std::string &file) {
+        _failed |= !writeFile(file, image::encodePng({_screen.w, _screen.h, _screen.pixels}));
+    }
 
     bool waits() {
         if (!_label.empty()) {
@@ -141,9 +175,12 @@ private:
             event.key = uint32_t(std::atoi(step.rest.c_str()));
             _events.push_back(event);
         } else if (step.what == "screen") {
-            const bool written = writeFile(step.rest, image::encodePng({_screen.w, _screen.h, _screen.pixels}));
-            _failed |= !written;
+            write(step.rest);
             _until = _began;
+        } else if (step.what == "game" || step.what == "tour") {
+            const size_t comma = std::min(step.rest.find(','), step.rest.size());
+            _pictures = step.rest.substr(std::min(comma + 1, step.rest.size()));
+            _hand.emplace(*_rules, *_player, uint32_t(std::atoi(step.rest.c_str())), step.what == "tour");
         }
     }
 
@@ -154,13 +191,17 @@ private:
     uint64_t _began = 0;
     uint64_t _until = 0;
     Surface _screen;
+    uint64_t _changedAt = 0; // when the screen last did
     const Player *_player = nullptr;
+    battlegammon::Rules *_rules = nullptr;
+    std::optional<Hand> _hand;
+    std::string _pictures; // where the hand's game leaves some
     bool _failed = false;
 };
 
 int cmdRun(int argc, char **argv) {
-    static const std::vector<std::string> kWhats = {"to",    "wait", "move", "down",  "up",
-                                                    "click", "type", "key",  "screen"};
+    static const std::vector<std::string> kWhats = {"to",   "wait", "move",   "down", "up",  "click",
+                                                    "type", "key",  "screen", "game", "tour"};
     std::vector<Step> steps;
     bool isRight = argc >= 5;
     for (int i = 4; i < argc; ++i) {
@@ -178,19 +219,25 @@ int cmdRun(int argc, char **argv) {
     if (!isRight) {
         std::fprintf(stderr, "usage: reluva-tool director run <game folder> <saves folder> <step>...\n"
                              "steps: to:<label> wait:<ms> move:<x>,<y> click:<x>,<y> down:<x>,<y> up:<x>,<y>\n"
-                             "       type:<text> key:<code> screen:<file.png>\n");
+                             "       type:<text> key:<code> screen:<file.png>\n"
+                             "       game:<seed>[,<folder>] tour:<seed>[,<folder>]\n");
         return 2;
     }
+    // The dice and the films are by the first game's number too.
+    const auto game = std::find_if(steps.begin(), steps.end(),
+                                   [](const Step &step) { return step.what == "game" || step.what == "tour"; });
+    const uint32_t seed = game == steps.end() ? 0 : uint32_t(std::atoi(game->rest.c_str()));
     SteppingSystem system(std::move(steps));
-    battlegammon::Rules rules(argv[2], argv[3], [] { return 1; });
+    battlegammon::Rules rules(argv[2], argv[3], [seed] { return seed + 1; });
     PlayerSetup setup;
     setup.folder = argv[2];
     setup.saves = argv[3];
     setup.title = "Battlegammon";
+    setup.seed = seed;
     setup.libraries = {&rules};
     setup.corrections = battlegammon::corrections();
     Player player(system, std::move(setup));
-    system.follow(player);
+    system.follow(player, rules);
     if (Error err = player.open("Battlegammon")) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
@@ -206,8 +253,10 @@ const tool::Commands kCommands(
     {
         {"run", "<game folder> <saves folder> <step>...",
          "play Battlegammon with its scripts, doing one step after another: to:<label> waits for a frame, wait:<ms>, "
-         "click:<x>,<y>, move, down and up the same, type:<text>, key:<code>, and screen:<file.png>; each is listed "
-         "with its time, the frame it came in and a checksum of the stage",
+         "click:<x>,<y>, move, down and up the same, type:<text>, key:<code>, and screen:<file.png>. "
+         "game:<seed>[,<folder>] plays a game to its end with the mouse, with pictures of the pieces' films in the "
+         "folder, and tour: the same with the view changed in play. Each step is listed with its time, the frame it "
+         "came in and a checksum of the stage",
          cmdRun},
     });
 
