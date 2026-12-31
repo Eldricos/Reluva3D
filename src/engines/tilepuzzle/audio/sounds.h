@@ -57,6 +57,7 @@ private:
         kExit,
         kTeleport,
         kSplash,
+        kBurn,
         kFuse,
         kDoor,
         kGates,

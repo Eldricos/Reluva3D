@@ -50,7 +50,7 @@ std::shared_ptr<const audio::Sound> made(std::initializer_list<Note> notes) {
 }
 
 // What the files of a game's own sounds are called, in Effect's order.
-constexpr const char *kNames[] = {"died",  "won", "blast", "exit",    "teleport", "splash", "fuse", "door",
+constexpr const char *kNames[] = {"died",  "won", "blast", "exit",    "teleport", "splash", "burn", "fuse",  "door",
                                   "gates", "gem", "key",   "crumble", "spit",     "push",   "tick", "rewind"};
 constexpr std::string_view kEndings[] = {".wav", ".ogg", ".flac", ".mp3", ".voc", ".aif", ".aiff"};
 constexpr std::uintmax_t kLargestFile = std::uintmax_t(4) << 20;
@@ -103,6 +103,7 @@ const Sounds::Effects &Sounds::engineEffects() {
         set(Effect::kWon, {{523, 90}, {659, 90}, {784, 90}, {1047, 160}, {784, 80}, {1047, 260}});
         set(Effect::kExit, {{988, 60}, {1319, 60}, {1568, 60}, {1976, 120}});
         set(Effect::kSplash, {{kNoise, 90}, {180, 20}, {140, 20}, {110, 30}});
+        set(Effect::kBurn, {{kNoise, 50}, {kRest, 15}, {kNoise, 30}, {kRest, 15}, {kNoise, 60}});
         set(Effect::kDoor, {{196, 40}, {kRest, 20}, {262, 40}, {330, 60}});
         set(Effect::kGates, {{110, 30}, {98, 30}, {110, 30}, {82, 60}});
         set(Effect::kGem, {{1319, 40}, {1760, 70}});
@@ -198,10 +199,11 @@ void Sounds::play(uint32_t happened) {
         {happening::kDied, Effect::kDied},         {happening::kWon, Effect::kWon},
         {happening::kBlast, Effect::kBlast},       {happening::kExitOpened, Effect::kExit},
         {happening::kTeleport, Effect::kTeleport}, {happening::kSplash, Effect::kSplash},
-        {happening::kFuse, Effect::kFuse},         {happening::kDoor, Effect::kDoor},
-        {happening::kGates, Effect::kGates},       {happening::kGem, Effect::kGem},
-        {happening::kKey, Effect::kKey},           {happening::kCrumble, Effect::kCrumble},
-        {happening::kSpit, Effect::kSpit},         {happening::kPush, Effect::kPush},
+        {happening::kBurn, Effect::kBurn},         {happening::kFuse, Effect::kFuse},
+        {happening::kDoor, Effect::kDoor},         {happening::kGates, Effect::kGates},
+        {happening::kGem, Effect::kGem},           {happening::kKey, Effect::kKey},
+        {happening::kCrumble, Effect::kCrumble},   {happening::kSpit, Effect::kSpit},
+        {happening::kPush, Effect::kPush},
     };
     for (const auto &[bit, effect] : kFor)
         if (happened & bit)

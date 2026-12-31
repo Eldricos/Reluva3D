@@ -138,6 +138,12 @@ enum class Tile : uint8_t {
     kLevelDoor,
     kLevelDoorShut,
     kLevelDoorBeaten,
+    kFire1,
+    kFire2,
+    kJetsOff,
+    kJetsOn1,
+    kJetsOn2,
+    kFireproofBoots,
     kCount
 };
 

@@ -259,6 +259,42 @@ constexpr const char *kHeavyBoots =
     "....7fffffff778." "....77777777778." "...888888888888."
     "...877777777778." "...888888888888." "................"
     "................";
+constexpr const char *kFire1 =
+    "0000000000000000" "0000400000000000" "0000440000000400" "0400440000004400"
+    "0400c4000400c440" "04404c4044004c40" "0c404cc04c40ccc4" "4c44cec44cc4cec4"
+    "4cc4ceec4cecceec" "4cecceec4eeceeec" "ceeceeeeceeceffe" "ceeeeffeceeeeffe"
+    "4ceeffeeeceeffec" "4cceeeec4ccceecc" "044cccc4044cccc4" "0066446006644660";
+constexpr const char *kFire2 =
+    "0000000000000000" "0000000000400000" "0040000000440000" "0044000400440004"
+    "004c400404c44004" "044c4044044c4044" "04ccc4c404ccc0c4" "4cecc4c44cec44c4"
+    "ceecc4ec4eecc4cc" "ceeececcceeececc" "effeceeceeffceec" "effeeeececffeeec"
+    "ceffeeceeeffeec4" "cceecccccceeecc4" "4cccc4404ccc4440" "0644660006446600";
+constexpr const char *kJetsHalf =
+    "00000000" "05555555" "05dddddd" "05d00000"
+    "05d08880" "05d87778" "05d87078" "05d08880"
+    "05d00000" "05d00000" "05d08880" "05d87778"
+    "05d87078" "05d08880" "05dddddd" "05555555";
+constexpr const char *kFlames1 =
+    "....4......4...." "....44....4....." "...4c4....4c4..."
+    "...4cc4..4cc4..." "..4ccc4..4ccc4.." "..4ceec4.4ceec4."
+    "..4ceeec4ceeec4." "..4ceeec4ceeec4." "..ceeeec4ceeeec."
+    "..ceefec.ceefec." "..ceffec.ceffec." "..4ceffc.cffec4."
+    "...4cec...cec4.." "................" "................"
+    "................";
+constexpr const char *kFlames2 =
+    ".....4....4....." "....4......44..." "...4c4....4c4..."
+    "..4cc4...4cc4..." "..4ccc4..4ccc4.." ".4ceec4.4ceec4.."
+    ".4ceeec4ceeec4.." ".4ceeec4ceeec4.." ".ceeeec4ceeeec.."
+    ".cefeec.ceefec.." ".ceffec.ceffec.." ".4ceffc.cffec4.."
+    "..4cec...cec4..." "................" "................"
+    "................";
+constexpr const char *kFireproofBoots =
+    "................" "................" "....1111111....."
+    "....1999991....." "....199c91......" "....199cc1......"
+    "....19cec1......" "....19ceec1....." "....19eee99111.."
+    "....19999999991." "....11111111111." "...eeeeeeeeeeee."
+    "...e66666666666." "...666666666666." "................"
+    "................";
 constexpr const char *kKegHalf =
     "........" "........" "....6666" "...6eeee"
     "...66666" "..888888" "..6e6666" ".66e6644"

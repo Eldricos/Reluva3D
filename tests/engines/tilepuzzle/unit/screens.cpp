@@ -22,6 +22,7 @@
 #include "engines/tilepuzzle/ui/screen.h"
 #include "engines/tilepuzzle/ui/story_screen.h"
 #include "graphics/draw.h"
+#include "engines/tilepuzzle/render/view.h"
 #include "tests/engines/tilepuzzle/pictures.h"
 #include "tests/support/test.h"
 
@@ -417,6 +418,23 @@ void testHub(const fs::path &tmp) {
 }
 
 // A solution played on from a place in it: left, lost, started again and won.
+void testFireShown() {
+    const Art art;
+    const auto shown = [&art](const World &world, int clock) {
+        Surface out;
+        out.create(world.width() * kTileSize, world.height() * kTileSize, PixelFormat::kCLUT8);
+        drawWorld(out, art, world, {{0, 0, out.w, out.h}, {0, 0}}, clock);
+        return out.pixels;
+    };
+    World off(test::levelOf({"###", "#@#", "#j#", "###"}));
+    const World lit(test::levelOf({"###", "#@#", "#J#", "###"}));
+    const World fire(test::levelOf({"###", "#@#", "#f#", "###"}));
+    CHECK(shown(off, 0) == shown(off, 8) && shown(off, 0) != shown(lit, 0));
+    CHECK(shown(lit, 0) != shown(lit, 6) && shown(fire, 0) != shown(fire, 8));
+    off.setOpened(1);
+    CHECK(shown(off, 0) == shown(lit, 0));
+}
+
 void testPlayingOn(const fs::path &tmp) {
     Stage stage(tmp);
     const Level level = test::levelOf({"#######", "#@.~.X#", "#.....#", "#######"});
@@ -665,6 +683,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
                                             {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
                                             {"the hub", [](const auto &tmp) { testHub(tmp); }},
+                                            {"fire", [](const auto &) { testFireShown(); }},
                                             {"playing on from a place", [](const auto &tmp) { testPlayingOn(tmp); }},
                                             {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},
                                         });

@@ -15,6 +15,8 @@ const char *deathText(Death death) {
     switch (death) {
     case Death::kDrowned:
         return "the player drowns";
+    case Death::kBurned:
+        return "the player burns";
     case Death::kFell:
         return "the player falls";
     case Death::kVenom:

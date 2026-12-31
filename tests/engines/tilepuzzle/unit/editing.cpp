@@ -10,6 +10,7 @@
 #include "engines/tilepuzzle/editor/tile_edit.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/check.h"
+#include "engines/tilepuzzle/render/text.h"
 #include "tests/engines/tilepuzzle/pictures.h"
 
 #include <algorithm>
@@ -282,6 +283,14 @@ bool finds(const Level &level, const std::string &text, bool fatal) {
                        [&](const Problem &p) { return p.fatal == fatal && p.text.find(text) != std::string::npos; });
 }
 
+// The room there is between the tools and the small map.
+void testHelp() {
+    for (int i = 0; i < int(Ground::kCount); ++i)
+        CHECK(text::wrapped(info(Ground(i)).help, 23).size() <= 4);
+    for (int i = 0; i < int(ThingKind::kCount); ++i)
+        CHECK(text::wrapped(info(ThingKind(i)).help, 23).size() <= 4);
+}
+
 void testChecks() {
     CHECK(checkLevel(levelOf({"#####", "#@*X#", "#####"})).empty());
     CHECK(finds(levelOf({"#####", "#.*X#", "#####"}), "no player", true));
@@ -311,6 +320,13 @@ void testChecks() {
     CHECK(finds(levelOf({"#####", "#@XM#", "#####"}), "Red golem: no switch", false));
     CHECK(finds(levelOf({"#####", "#@Xw#", "#####"}), "Red burrow: no switch", false));
     CHECK(checkLevel(levelOf({"#####", "#@Xm#", "#####"})).empty());
+    CHECK(finds(levelOf({"######", "#@jJX#", "######"}), "Red fire jet: no switch", false));
+    CHECK(checkLevel(levelOf({"######", "#@fXs#", "#...j#", "######"})).empty());
+    Level inFire = levelOf({"#####", "#@.X#", "#E.K#", "#####"});
+    inFire.setGround(3, 2, Ground::kFire);
+    CHECK(checkLevel(inFire).empty()); // a keg can be meant to go off
+    inFire.setGround(1, 2, Ground::kFire);
+    CHECK(finds(inFire, "What starts in a fire", false));
     CHECK(checkLevel(levelOf({"######", "#@XsM#", "######"})).empty());
     CHECK(finds(levelOf({"######", "#@mX##", "######"}), "walled off", true));
     Level sign = levelOf({"#####", "#@?X#", "#####"});
@@ -488,6 +504,7 @@ static const reluva::test::Suite
                {"arranging", [](const auto &) { testArranging(); }},
                {"keeping", [](const auto &tmp) { testKeeping(tmp / "pieces"); }},
                {"checks", [](const auto &) { testChecks(); }},
+               {"help", [](const auto &) { testHelp(); }},
                {"drawing", [](const auto &) { testDrawing(); }},
                {"ways", [](const auto &) { testWays(); }},
                {"saving pictures", [](const auto &tmp) { testSavingPictures(tmp / "tiles"); }},

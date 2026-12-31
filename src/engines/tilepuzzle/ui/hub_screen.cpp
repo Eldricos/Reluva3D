@@ -256,7 +256,7 @@ private:
                 ctx.art.drawKeyed(out, Tile(int(Tile::kKeyRed) + c), c, left, top + 5);
                 left += 18;
             }
-        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kHeavyBoots); ++k)
+        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kFireproofBoots); ++k)
             if (_world.wears(ThingKind(k))) {
                 ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), left, top + 5);
                 left += 18;

@@ -39,6 +39,10 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
     Tile tile = Art::groundTile(g);
     if (g == Ground::kWater && second(clock, 40))
         tile = Tile::kWater2;
+    else if (g == Ground::kFire && second(clock + (x * 5 + y * 3), 8))
+        tile = Tile::kFire2;
+    else if (isJets(g))
+        tile = !world.burning(x, y) ? Tile::kJetsOff : second(clock + x * 3, 6) ? Tile::kJetsOn2 : Tile::kJetsOn1;
     else if (g == Ground::kTorch && second(clock + x * 5, 12))
         tile = Tile::kTorch2;
     else if (g == Ground::kGateShut || g == Ground::kGateOpen)
@@ -227,6 +231,8 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
     switch (ground) {
     case Ground::kWater:
         return ega::kBlue;
+    case Ground::kFire:
+        return ega::kRed;
     case Ground::kIce:
         return ega::kCyan;
     case Ground::kExit:

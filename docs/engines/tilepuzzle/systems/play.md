@@ -42,9 +42,10 @@ it, and the player walks to the levels. It goes by the same
   in.
 - A door is dark blue at first, barred while its chapter is shut, and green
   once its level is beaten, with the medal won on it.
-- A chapter that opens works the gates, burrows and golems of its colour, as a
-  switch would: red for the first, then blue, green, yellow, purple and cyan.
-  Those after the sixth have no colour, and only their doors to hold anyone up.
+- A chapter that opens works the gates, burrows, jets and golems of its colour,
+  as a switch would: red for the first, then blue, green, yellow, purple and
+  cyan. Those after the sixth have no colour, and only their doors to hold
+  anyone up.
 - Leaving a level, won or not, leads back to its door; so does starting the
   game again. A won level's card has no *Next level*.
 - There's no time limit and no going back a move. After an accident the player

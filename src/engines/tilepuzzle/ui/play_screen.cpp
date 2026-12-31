@@ -85,6 +85,8 @@ const char *deathText(Death death) {
     switch (death) {
     case Death::kDrowned:
         return "You drowned.";
+    case Death::kBurned:
+        return "You burned.";
     case Death::kFell:
         return "You fell.";
     case Death::kBlast:
@@ -471,7 +473,7 @@ private:
                 text::draw(out, left + 18, top + 8, std::to_string(world.keys(c)), ega::kWhite);
             left += 28;
         }
-        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kHeavyBoots); ++k)
+        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kFireproofBoots); ++k)
             if (world.wears(ThingKind(k))) {
                 ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), left, top + 5);
                 left += 18;

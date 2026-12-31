@@ -307,6 +307,81 @@ void testKegs() {
     CHECK(venom.movers()[1].rest > 0 && venom.status() == Status::kPlaying);
 }
 
+void testFire() {
+    World burned(levelOf({"#####", "#@f.#", "#####"}));
+    walk(burned, kRight);
+    CHECK(burned.death() == Death::kBurned);
+    World booted(levelOf({"######", "#@Aff#", "######"}));
+    walk(booted, kRight, 3);
+    CHECK(booted.wears(ThingKind::kFireproofBoots) && playerAt(booted, 4, 1) && booted.status() == Status::kPlaying);
+
+    // A boulder puts it out, and stands on the floor that's left.
+    World out(levelOf({"######", "#@Of.#", "######"}));
+    walk(out, kRight);
+    CHECK((out.happened() & happening::kBurn) != 0 && out.ground(3, 1) == Ground::kFloor && !out.movers()[0].gone);
+    walk(out, kRight);
+    CHECK(out.movers()[0].x == 4 && playerAt(out, 3, 1) && out.status() == Status::kPlaying);
+
+    // It lights a keg, whose blast puts out what's around it.
+    World lit(levelOf({"#######", "#..@Kf#", "#....f#", "#######"}));
+    walk(lit, kRight);
+    CHECK(lit.movers()[0].rest > 0 && lit.ground(5, 1) == Ground::kFire);
+    walk(lit, kLeft, 3);
+    hold(lit, Direction::kNone, kFuseTicks);
+    CHECK(lit.movers()[0].gone && lit.ground(5, 1) == Ground::kFloor && lit.ground(5, 2) == Ground::kFloor);
+
+    // Creatures stay out of it; venom doesn't.
+    World kept(levelOf({"#######", "#fE.f@#", "#######"}));
+    hold(kept, Direction::kNone, 10 * kBeetleTicks);
+    CHECK(kept.status() == Status::kPlaying && !kept.movers()[0].gone);
+    World over(levelOf({"######", "#N.f@#", "######"}));
+    hold(over, Direction::kNone, 4 * kVenomTicks);
+    CHECK(over.death() == Death::kVenom);
+}
+
+void testJets() {
+    // A switch lights those that are off, and turns off the lit.
+    World world(levelOf({"######", "#@s..#", "#..jJ#", "######"}));
+    CHECK(!world.burning(3, 2) && world.burning(4, 2) && !world.burning(2, 1));
+    walk(world, kRight);
+    CHECK(world.burning(3, 2) && !world.burning(4, 2) && (world.happened() & happening::kGates) != 0);
+    walk(world, kRight);
+    walk(world, kDown);
+    CHECK(world.death() == Death::kBurned);
+
+    // They burn whatever is in them as they light: creatures for good, a keg till it blows up.
+    World nest(levelOf({"#######", "#@.s..#", "#######", "#jjEjj#", "#######"}));
+    walk(nest, kRight, 2);
+    hold(nest, Direction::kNone, kBeetleTicks);
+    CHECK(nest.movers()[0].gone && nest.status() == Status::kPlaying);
+    World keg(levelOf({"#######", "#@sKj.#", "#######"}));
+    walk(keg, kRight);
+    CHECK(keg.movers()[0].rest == 0);
+    walk(keg, kRight);
+    CHECK(keg.movers()[0].rest > 0);
+
+    // The player, too, who a plate can keep safe.
+    World plate(levelOf({"######", "#.Op.#", "#.@J.#", "######"}));
+    walk(plate, kLeft);
+    walk(plate, kUp);
+    walk(plate, kRight);
+    CHECK(plate.pressed(3, 1) && !plate.burning(3, 2));
+    walk(plate, kDown);
+    walk(plate, kRight);
+    CHECK(playerAt(plate, 3, 2) && plate.status() == Status::kPlaying);
+    World opened(levelOf({"#####", "#@j.#", "#####"}));
+    walk(opened, kRight);
+    CHECK(opened.status() == Status::kPlaying);
+    opened.setOpened(1);
+    hold(opened, Direction::kNone, 1);
+    CHECK(opened.death() == Death::kBurned);
+
+    // One that's lit keeps creatures out, and one that isn't lets them by.
+    World shut(levelOf({"########", "#.EJ..,#", "#.Ej..,#", "######@#", "########"}));
+    hold(shut, Direction::kNone, 3 * kBeetleTicks);
+    CHECK(shut.movers()[0].x < 3 && shut.movers()[1].x == 5);
+}
+
 void testBurrows() {
     // Beetles come out of one and go into the other.
     Level level = levelOf({"########", "#m....m#", "########", "#@.....#", "########"});
@@ -563,6 +638,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"crumbling", [](const auto &) { testCrumbling(); }},
                                             {"one way", [](const auto &) { testOneWay(); }},
                                             {"kegs", [](const auto &) { testKegs(); }},
+                                            {"fire", [](const auto &) { testFire(); }},
+                                            {"jets", [](const auto &) { testJets(); }},
                                             {"burrows", [](const auto &) { testBurrows(); }},
                                             {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},

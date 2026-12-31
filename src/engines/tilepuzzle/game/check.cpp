@@ -14,7 +14,7 @@ namespace reluva::tilepuzzle {
 
 namespace {
 
-// The cells the player could get to if every door, gate and stretch of
+// The cells the player could get to if every door, gate, fire and stretch of
 // water were open, and every cracked wall blown up if there's a keg: what's
 // outside is out of reach however the level is played.
 std::vector<bool> reachable(const Level &level) {
@@ -108,7 +108,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             const size_t color = size_t(level.linkColor(x, y));
             ++grounds[size_t(g)];
             controls[color] |= g == Ground::kSwitch || g == Ground::kPlate;
-            worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g);
+            worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g);
             teleporters[color] += g == Ground::kTeleporter ? 1 : 0;
             if (const Thing t = level.thing(x, y); t.kind == ThingKind::kGolem)
                 worked[t.linkColor] = true;
@@ -180,6 +180,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             const std::pair<std::vector<Cell>, const char *> idle[] = {
                 {linked([](Ground g) { return g == Ground::kGateShut || g == Ground::kGateOpen; }), " gate"},
                 {linked([](Ground g) { return g == Ground::kBurrowShut; }), " burrow"},
+                {linked(isJets), " fire jet"},
                 {cellsWhere([&](int x, int y) {
                      const Thing t = level.thing(x, y);
                      return t.kind == ThingKind::kGolem && t.linkColor == c;
@@ -196,6 +197,13 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             add(color + " teleporter: there's no other of its colour to go to.",
                 linked([](Ground g) { return g == Ground::kTeleporter; }));
     }
+    if (std::vector<Cell> burned = cellsWhere([&](int x, int y) {
+            const ThingKind kind = level.thing(x, y).kind;
+            const Ground g = level.ground(x, y);
+            return (kind == ThingKind::kPlayer || isCreature(kind)) && (g == Ground::kFire || g == Ground::kJetsOn);
+        });
+        !burned.empty())
+        add("What starts in a fire burns at once.", std::move(burned));
     if (has(Ground::kCrackedWall) && level.count(ThingKind::kKeg) == 0)
         add("There's a cracked wall, but no powder keg.", grounded(Ground::kCrackedWall));
     if (std::vector<Cell> silent = cellsWhere(

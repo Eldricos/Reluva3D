@@ -164,6 +164,9 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     case Ground::kBurrowShut:
     case Ground::kBurrowOpen:
         return gateOpen(x, y);
+    case Ground::kJetsOff:
+    case Ground::kJetsOn:
+        return !burning(x, y);
     case Ground::kOneWayUp:
     case Ground::kOneWayRight:
     case Ground::kOneWayDown:
@@ -233,6 +236,8 @@ void World::tick(Direction held) {
     if (_status == Status::kPlaying)
         moveVenom();
     updateGates();
+    if (_status == Status::kPlaying)
+        burn();
     if (_status == Status::kPlaying)
         updateBurrows();
     if (_limit > 0 && _ticks >= _limit)
@@ -374,6 +379,12 @@ void World::boulderArrives(Mover &boulder) {
             _ground[i] = _ground[i] == Ground::kWater ? Ground::kSteppingStone : Ground::kFloor;
         remove(boulder);
         return;
+    case Ground::kFire:
+        if (boulder.kind == ThingKind::kBoulder) {
+            _ground[i] = Ground::kFloor;
+            _happened |= happening::kBurn;
+        }
+        break;
     case Ground::kSwitch:
         toggle(i);
         break;
@@ -408,7 +419,7 @@ void World::blowUp(Mover &keg) {
         for (int x = keg.x - 1; x <= keg.x + 1; ++x) {
             if (!inside(x, y))
                 continue;
-            if (Ground &g = _ground[index(x, y)]; g == Ground::kCrackedWall)
+            if (Ground &g = _ground[index(x, y)]; g == Ground::kCrackedWall || g == Ground::kFire)
                 g = Ground::kFloor;
             Mover *m = occupant(x, y);
             if (m && isCreature(m->kind))
@@ -515,6 +526,21 @@ void World::updateGates() {
         return;
     _swapped = swapped;
     _happened |= happening::kGates;
+}
+
+void World::burn() {
+    if (_player.left == 0 && burning(_player.x, _player.y) && !wears(ThingKind::kFireproofBoots))
+        return die(Death::kBurned);
+    for (Mover &m : _movers) {
+        if (m.gone || m.left > 0 || !burning(m.x, m.y))
+            continue;
+        if (m.kind == ThingKind::kKeg) {
+            light(m);
+        } else if (isCreature(m.kind)) {
+            remove(m);
+            _happened |= happening::kBurn;
+        }
+    }
 }
 
 void World::updateBurrows() {

@@ -22,7 +22,7 @@ namespace reluva::test {
  */
 inline tilepuzzle::Level levelOf(const std::vector<std::string> &rows) {
     using namespace tilepuzzle;
-    constexpr std::string_view kCodes = "@*RBGYIFHOKSCENUM"; // in ThingKind's order, from the player
+    constexpr std::string_view kCodes = "@*RBGYIFHAOKSCENUM"; // in ThingKind's order, from the player
     Level level(int(rows[0].size()), int(rows.size()));
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x) {

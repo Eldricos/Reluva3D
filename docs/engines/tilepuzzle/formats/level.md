@@ -76,15 +76,16 @@ solution: R50
 | `+` | Cracked wall | `n` `)` `u` `(` | One-way doors: up, right, down, left |
 | `-` | Crumbling floor | `t` | Teleporter |
 | `_` | Pit | `w` `m` | Burrow, shut or open at the start |
+| `f` | Fire | `j` `J` | Fire jets, off or lit at the start |
 | `L` | Level door, in a hub | | |
 
 ### The link colours
 
-Gates, burrows, switches, plates and teleporters have a
-[link colour](../systems/rules.md#link-colours).
-The `colors:` grid has its first letter in their cells: `r` red, `b` blue, `g`
-green, `y` yellow, `p` purple or `c` cyan. Every other cell has a `.`; so may
-a linked one, which is then red. A level with nothing linked has no such grid.
+Gates, burrows, jets, switches, plates and teleporters have a
+[link colour](../systems/rules.md#link-colours). The `colors:` grid has its first
+letter in their cells: `r` red, `b` blue, `g` green, `y` yellow, `p` purple or
+`c` cyan. Every other cell has a `.`; so may a linked one, which is then red. A
+level with nothing linked has no such grid.
 
 ### The things' codes
 
@@ -94,7 +95,7 @@ a linked one, which is then red. A level with nothing linked has no such grid.
 | `@` | The player |
 | `*` | A gem |
 | `r` `b` `g` `y` | Keys: red, blue, green, yellow |
-| `i` `f` `h` | To wear: spiked boots, flippers, heavy boots |
+| `i` `f` `h` `a` | To wear: spiked boots, flippers, heavy boots, fireproof boots |
 | `O` | A boulder |
 | `K` | A powder keg |
 

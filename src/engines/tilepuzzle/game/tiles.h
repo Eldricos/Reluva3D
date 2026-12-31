@@ -43,6 +43,7 @@ enum class Ground : uint8_t {
     kTorch,
     kCrackedWall,
     kWater,
+    kFire,
     kSteppingStone,
     kSand,
     kIce,
@@ -67,6 +68,8 @@ enum class Ground : uint8_t {
     kTeleporter,
     kBurrowShut,
     kBurrowOpen,
+    kJetsOff,
+    kJetsOn,
     kSign,
     kExit,
     kLevelDoor,
@@ -85,6 +88,7 @@ enum class ThingKind : uint8_t {
     kSpikedBoots,
     kFlippers,
     kHeavyBoots,
+    kFireproofBoots,
     kBoulder,
     kKeg,
     kSpider,
@@ -142,11 +146,11 @@ constexpr bool isCreature(ThingKind kind) {
 }
 /** Whether it's picked up by walking over it. */
 constexpr bool isItem(ThingKind kind) {
-    return kind >= ThingKind::kGem && kind <= ThingKind::kHeavyBoots;
+    return kind >= ThingKind::kGem && kind <= ThingKind::kFireproofBoots;
 }
 /** Whether it's worn from then on, once it's picked up. */
 constexpr bool isWorn(ThingKind kind) {
-    return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kHeavyBoots;
+    return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kFireproofBoots;
 }
 /** Whether the player pushes it: boulders, and kegs, which go where a boulder can. */
 constexpr bool isPushed(ThingKind kind) {
@@ -172,6 +176,10 @@ constexpr Direction oneWayDirection(Ground ground) {
 constexpr bool isBurrow(Ground ground) {
     return ground == Ground::kBurrowShut || ground == Ground::kBurrowOpen;
 }
+/** Whether it's a floor with nozzles in it that fire comes out of, whether or not it does. */
+constexpr bool isJets(Ground ground) {
+    return ground == Ground::kJetsOff || ground == Ground::kJetsOn;
+}
 /** Whether each cell of it can have a text of its own: what a sign says, or the file of the level behind a door. */
 constexpr bool hasText(Ground ground) {
     return ground == Ground::kSign || ground == Ground::kLevelDoor;
@@ -179,7 +187,7 @@ constexpr bool hasText(Ground ground) {
 /** Whether it works with what has the same link colour. */
 ///@{
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kBurrowOpen;
+    return ground >= Ground::kGateShut && ground <= Ground::kJetsOn;
 }
 constexpr bool isLinked(ThingKind kind) {
     return kind == ThingKind::kGolem;

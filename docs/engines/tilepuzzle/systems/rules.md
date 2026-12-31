@@ -28,10 +28,10 @@ the next, and is in the new cell from the moment it sets off.
 | A keg, from lighting to its blast | 90 |
 | A keg caught in another's blast | 6 |
 
-The player moves first in a tick, then boulders and creatures from the
-level's top left to its bottom right, then venom, then the gates, then what
-comes out of burrows. A creature out of a burrow moves in the place of one
-that's gone, or after all the others.
+The player moves first in a tick, then boulders and creatures from the level's
+top left to its bottom right, then venom, then the gates and jets, then what
+fire burns, then what comes out of burrows. A creature out of a burrow moves in
+the place of one that's gone, or after all the others.
 
 ### Ground
 
@@ -40,6 +40,8 @@ that's gone, or after all the others.
 | Floor, flagstones, stepping stone | Yes | Yes | Yes | Yes |
 | Walls: stone, brick, idol, torch, cracked | No | No | No | No |
 | Water | Drowns, without flippers | A boulder makes a stepping stone of it; a keg sinks | No | Yes |
+| Fire, lit jets | Burns, without fireproof boots | A boulder puts a fire out, leaving floor, but not jets; a keg is lit | No | Yes |
+| Jets, off | Yes | Yes | Yes | Yes |
 | Pit | Falls in | A boulder fills it, leaving floor; a keg falls in | No | Yes |
 | Crumbling floor | Yes, once | Yes | No | Yes |
 | Sand | Yes | Yes | No | Yes |
@@ -57,6 +59,9 @@ that's gone, or after all the others.
 
 - **On ice** the player can't turn, without spiked boots. Stopped by something, they can set off
   any way that's free.
+- **Fire** burns what rests in it, not what's still on its way there. A boulder
+  that puts it out can be pushed on. A keg's blast puts out the fires around
+  it.
 - **Rollers** carry the player even against what's held. If their end is
   blocked, the player can walk off to a side.
 - **Crumbling floor** falls away as the player steps off it, and leaves a pit.
@@ -64,17 +69,20 @@ that's gone, or after all the others.
 - **A one-way door** can be left any way that's free.
 - **A sign** shows its own message, or the level's hint if it has none.
 - **A level door** does something only in a game's [hub](play.md#the-hub).
+- **Jets** that light burn what stands on them: the player, creatures for good,
+  and a keg's fuse. Nothing puts them out but a switch or plate.
 - **A gate** that shuts on something in it does it no harm: it can leave.
 
 ### Link colours
 
-Gates, burrows, golems, switches, plates and teleporters each have one of six
-colours: red, blue, green, yellow, purple or cyan. They work only with what has
-the same colour.
+Gates, burrows, jets, golems, switches, plates and teleporters each have one of
+six colours: red, blue, green, yellow, purple or cyan. They work only with what
+has the same colour.
 
 - **A switch** swaps the gates and burrows of its colour, open ones shut and
-  shut ones open, and wakes its golems or puts them to sleep, each time the
-  player, a boulder or a creature steps on it.
+  shut ones open, lights its jets that are off and turns off the lit, and wakes
+  its golems or puts them to sleep, each time the player, a boulder or a
+  creature steps on it.
 - **A plate** does the same for as long as something rests on it. Two held plates
   of a colour are the same as one.
 - **A burrow** is a hole in the wall. While it's open, the creature the level
@@ -111,12 +119,13 @@ top right corner of whatever goes by its colour, in the game and the editor.
   creature stops one.
 - **Things to wear** stay on for the rest of the level. With spiked boots the
   player walks on ice as on floor, with flippers they swim, and with heavy
-  boots rollers don't carry them. None helps against a pit.
+  boots rollers don't carry them. Fireproof boots keep fire and jets from
+  burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops
-  it, a keg is lit; so it is by venom. Its blast takes in the eight cells
-  around it: cracked walls become floor, creatures are gone, other kegs go off,
-  and the player dies. A lit keg can still be pushed, and water or a pit puts
-  it out.
+  it, a keg is lit; so it is by venom and by fire. Its blast takes in the eight
+  cells around it: cracked walls and fires become floor, creatures are gone,
+  other kegs go off, and the player dies. A lit keg can still be pushed, and
+  water or a pit puts it out.
 - Whatever can be picked up stops creatures and boulders, not venom.
 
 ### Creatures
@@ -137,9 +146,9 @@ shut a creature in or to hide from a snake.
 
 ### The end
 
-The player wins on reaching the open exit, and loses by drowning, falling into
-a pit, being caught, being hit by venom or a blast, or running out of time. A lost level starts
-afresh.
+The player wins on reaching the open exit, and loses by drowning, burning,
+falling into a pit, being caught, being hit by venom or a blast, or running out
+of time. A lost level starts afresh.
 
 ## In Reluva
 

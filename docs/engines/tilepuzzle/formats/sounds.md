@@ -41,11 +41,12 @@ inside `sounds/` aren't heard.
 | `gem` | A gem is picked up |
 | `key` | A key, or something to wear, is picked up |
 | `door` | A door opens |
-| `gates` | A switch or a plate changes the gates |
+| `gates` | A switch or a plate changes the gates or jets |
 | `exit` | The exit opens |
 | `teleport` | Something is teleported |
 | `splash` | Something falls into water |
 | `crumble` | A floor or a cracked wall gives way, or something falls into a pit |
+| `burn` | A boulder puts out a fire, or a creature burns |
 | `fuse` | A powder keg is lit |
 | `blast` | It goes off |
 | `spit` | A snake spits |

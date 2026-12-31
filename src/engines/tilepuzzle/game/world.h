@@ -41,7 +41,7 @@ constexpr int kBlastTicks = 24;
 /** How a game stands. */
 enum class Status { kPlaying, kWon, kDied };
 /** What the player died of. */
-enum class Death { kNone, kDrowned, kFell, kCaught, kVenom, kBlast, kTime };
+enum class Death { kNone, kDrowned, kBurned, kFell, kCaught, kVenom, kBlast, kTime };
 
 /** Bits of World::happened(): what the last tick did, for its sounds. */
 namespace happening {
@@ -59,6 +59,7 @@ constexpr uint32_t kTeleport = 1 << 10;
 constexpr uint32_t kCrumble = 1 << 11; // floor falling away, or something falling into a pit
 constexpr uint32_t kFuse = 1 << 12;
 constexpr uint32_t kBlast = 1 << 13;
+constexpr uint32_t kBurn = 1 << 14; // a fire put out by a boulder, or a creature burned
 } // namespace happening
 
 /** A keg's blast: it takes in the cells around it, too. */
@@ -146,7 +147,7 @@ public:
     ///@}
     /** Whether there's a cell there. */
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < _width && y < _height; }
-    /** What's in a cell now, which has to be inside; gates and burrows stay as the level has them (gateOpen). */
+    /** What's in a cell now, which has to be inside; gates, burrows and jets stay as the level has them (gateOpen, burning). */
     ///@{
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
     ThingKind item(int x, int y) const { return _items[index(x, y)]; }
@@ -156,7 +157,12 @@ public:
         const Ground g = ground(x, y);
         return (g == Ground::kGateOpen || g == Ground::kBurrowOpen) != worked(linkColor(x, y));
     }
-    /** Whether switches and plates have a link colour worked now: its gates swapped, its golems awake. */
+    /** Whether there's fire in that cell now, from jets or without. */
+    bool burning(int x, int y) const {
+        const Ground g = ground(x, y);
+        return g == Ground::kFire || (isJets(g) && (g == Ground::kJetsOn) != worked(linkColor(x, y)));
+    }
+    /** Whether switches and plates have a link colour worked now: its gates and jets swapped, its golems awake. */
     bool worked(int linkColor) const { return (_swapped >> linkColor & 1) != 0; }
     /** The link colour of a cell's ground (Level::linkColor). */
     int linkColor(int x, int y) const { return _colors[index(x, y)]; }
@@ -229,6 +235,8 @@ private:
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void updateGates();
     void updateBurrows();
+    // What fire does to whatever rests in it.
+    void burn();
     void die(Death death);
 
     int _width;
