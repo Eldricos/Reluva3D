@@ -9,6 +9,7 @@ reluva_add_engine(xwing
         detection.cpp
         formats/fonts.cpp
         formats/mission.cpp
+        formats/mission_words.cpp
         formats/model.cpp
         formats/music.cpp
         formats/pictures.cpp

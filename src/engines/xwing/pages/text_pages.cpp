@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "engines/xwing/formats/mission.h"
+#include "engines/xwing/formats/mission_words.h"
 #include "engines/xwing/formats/text.h"
 #include "engines/xwing/pages/pages.h"
 #include "graphics/font.h"
@@ -168,7 +169,7 @@ private:
         return it == _data.craft.end() ? "craft " + std::to_string(craft) : it->second;
     }
 
-    std::string describe(const Mission::Group &g) const {
+    std::string title(const Mission::Group &g) const {
         std::string line = std::to_string(g.count) + " " + craftName(g.craft) + " " + g.name;
         if (!g.cargo.empty())
             line += " (" + g.cargo + ")";
@@ -192,15 +193,47 @@ private:
         for (const Mission::Briefing &b : _mission.briefings)
             for (const std::string &text : b.texts)
                 words("Briefing", text);
+        teamGoals();
         heading("Messages");
-        for (const Mission::Message &m : _mission.messages)
-            _rows.push_back({"  " + m.text, kText});
+        for (const Mission::Message &m : _mission.messages) {
+            _rows.push_back({"  " + std::to_string(m.number) + ": " + m.text, kText});
+            detail("once", describe(_mission, m.when, m.either, _data.craft), m.delay);
+        }
         heading("Groups");
         for (const Mission::Group &g : _mission.groups) {
-            _rows.push_back({"  " + describe(g), sideColour(g.side)});
-            for (const std::string &goal : g.goals)
+            _rows.push_back({"  " + title(g), sideColour(g.side)});
+            detail("comes once", describe(_mission, g.arrival, g.eitherArrival, _data.craft), g.arrivalDelay);
+            if (const std::string leaves = describe(_mission, g.departure, _data.craft); leaves != "never")
+                detail("leaves once", leaves, g.departureDelay);
+            for (size_t r = 0; r < kRegions; ++r)
+                for (const Mission::Order &order : g.orders[r])
+                    if (order.command)
+                        _rows.push_back(
+                            {"    region " + std::to_string(r + 1) + ": " + describe(_mission, order, _data.craft),
+                             kText});
+            for (const Mission::Group::Goal &goal : g.goals)
+                _rows.push_back({"    " + describe(goal), kDim});
+            for (const std::string &goal : g.goalTexts)
                 _rows.push_back({"    " + goal, kText});
         }
+    }
+
+    void teamGoals() {
+        constexpr std::array<const char *, 3> kKinds = {"must have", "mustn't have", "bonus"};
+        heading("Teams' goals");
+        for (size_t t = 0; t < _mission.teamGoals.size(); ++t)
+            for (const Mission::TeamGoal &goal : _mission.teamGoals[t])
+                _rows.push_back({"  team " + std::to_string(t) + " " + kKinds[size_t(goal.kind)] + ": " +
+                                     describe(_mission, goal.when, goal.either, _data.craft),
+                                 kText});
+    }
+
+    // What something waits for, where it waits.
+    void detail(const char *what, std::string condition, int delay) {
+        if (delay)
+            condition += (condition.empty() ? "" : ", ") + std::to_string(delay) + " s";
+        if (!condition.empty())
+            _rows.push_back({"    " + (what + (" " + condition)), kText});
     }
 
     static Color sideColour(int side) { return side >= 0 && side < int(kSides.size()) ? kSides[size_t(side)] : kText; }

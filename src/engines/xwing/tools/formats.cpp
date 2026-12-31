@@ -11,6 +11,7 @@
 #include "engines/xwing/detection.h"
 #include "engines/xwing/formats/fonts.h"
 #include "engines/xwing/formats/mission.h"
+#include "engines/xwing/formats/mission_words.h"
 #include "engines/xwing/formats/model.h"
 #include "engines/xwing/formats/music.h"
 #include "engines/xwing/formats/pictures.h"
@@ -167,22 +168,40 @@ Error describeMission(const Bytes &data, std::string &line, Checksum &sum) {
     if (Error err = xwing::parseMission(data, mission))
         return err;
     size_t orders = 0;
+    size_t goals = 0;
     for (const xwing::Mission::Group &g : mission.groups) {
         sum.add(g.name + " " + std::to_string(g.craft) + " " + std::to_string(g.count));
+        sum.add(describe(mission, g.arrival, g.eitherArrival, {}) + " " + std::to_string(g.arrivalDelay));
+        sum.add(describe(mission, g.departure, {}) + " " + std::to_string(g.departureDelay));
+        for (const xwing::Mission::Group::Goal &goal : g.goals)
+            sum.add(describe(goal));
         for (const auto &region : g.orders)
-            for (const xwing::Mission::Order &o : region)
+            for (const xwing::Mission::Order &o : region) {
+                sum.add(describe(mission, o, {}));
                 orders += o.command != 0;
+            }
+        goals += g.goals.size();
     }
     for (const xwing::Mission::Message &m : mission.messages)
-        sum.add(m.text);
+        sum.add(m.text + " " + describe(mission, m.when, m.either, {}) + " " + std::to_string(m.delay));
     for (const std::string &text : mission.briefings[0].texts)
         sum.add(text);
     sum.add(mission.description);
     sum.add(mission.debriefing);
     sum.add(mission.hints);
+    for (const auto &team : mission.teamGoals) {
+        for (const xwing::Mission::TeamGoal &goal : team)
+            sum.add(describe(mission, goal.when, goal.either, {}) + " " + std::to_string(goal.points));
+        goals += team.size();
+    }
+    for (const xwing::Mission::Briefing::Event &e : mission.briefings[0].events) {
+        sum.add(std::to_string(e.time) + " " + std::to_string(e.what));
+        sum.add(e.values);
+    }
     line = std::to_string(mission.groups.size()) + " groups, " + std::to_string(orders) + " orders, " +
-           std::to_string(mission.messages.size()) + " messages, " + std::to_string(mission.briefings[0].texts.size()) +
-           " briefing texts";
+           std::to_string(goals) + " goals, " + std::to_string(mission.messages.size()) + " messages, " +
+           std::to_string(mission.briefings[0].texts.size()) + " briefing texts, " +
+           std::to_string(mission.briefings[0].events.size()) + " events";
     return Error::success();
 }
 

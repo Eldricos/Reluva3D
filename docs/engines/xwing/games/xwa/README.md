@@ -54,9 +54,8 @@ first).
 | `.IMC` | Music, in parts the game moves between | [music.md](formats/music.md) |
 | `.ABP`, `.FNT` | Fonts | [fonts.md](formats/fonts.md) |
 | `.WAV` | Sounds, and on the CDs speech | Yes, plain Windows sound |
-| `PAIPLAN.PLN`, `PAIPLAN.PLO` | The computer pilots' plans, as text and as the game made of it | No |
-| `SPEC.RCI`, `NEWPAL.ACT`, `XWAHS.TBL` | Not known, a palette of 256 colours, and the best scores *(inferred)* | No |
-| `.PLT`, `config.cfg` | A pilot, and the settings, as the game saves them | No |
+| `PAIPLAN.PLN`, `PAIPLAN.PLO`, `SPEC.RCI`, `XWAHS.TBL`, `config.cfg` | The computer pilots' plans, what each craft can do, the best times and the settings | [small-files.md](formats/small-files.md) |
+| `NEWPAL.ACT` | A palette of 256 colours | No |
 
 ## Where it stands
 
