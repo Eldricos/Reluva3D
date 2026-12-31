@@ -243,6 +243,9 @@ C++ library have pages of their own ([directx.md](directx.md),
     bitmap yet gives the desktop's depth too, where Windows would make a
     monochrome bitmap. A file mapping given to `CreateDIBSection` isn't
     shared: the pixels are in memory of their own;
+  - `CreateDIBSection` makes 1-bit bitmaps too, for text drawn as a
+    mask, to draw and blit; `GetDIBits` and the other calls that move a
+    DIB's bits as such don't take them;
   - `BitBlt`, `StretchBlt` and `StretchDIBits` (a bottom-up DIB's source
     measured from its lower left corner) convert between depths and
     colour tables, scale by the nearest pixel whatever
@@ -463,6 +466,8 @@ executable's entry point on the main thread until it ends the process.
 - `testGdi` blits an 8-bit DIB section into a 32-bit one, mirrored, with
   raster operations and a changed colour table, stretches a 24-bit DIB
   over it, reads it back with `GetDIBits`, and checks palettes.
+  `testMonochromeSection` sets and reads pixels of a 1-bit DIB section,
+  and draws text into it.
   `testOddsAndEnds` checks `CompareStringA` and `CompareStringW`,
   `LocalAlloc`, `wsprintfA`, a dialog that isn't there and programs that
   fail, `RegDeleteKeyA` and `DebugBreak`. `testDialogs` makes a dialog

@@ -541,6 +541,38 @@ void testTextAndPixels() {
     CHECK(h.call("WINSPOOL.DRV", "OpenPrinterA", {h.text("Printer"), counts, 0}) == 0);
 }
 
+// A 1-bit DIB section, as a text mask is drawn in: its two colours from
+// the table, its leftmost pixel a byte's top bit, and text drawn into it.
+void testMonochromeSection() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    const uint32_t info = h.process.memory().alloc(48);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 64);
+    cpu.write32(info + 8, uint32_t(-16));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 1);
+    cpu.write32(info + 40, 0x000000);
+    cpu.write32(info + 44, 0xffffff);
+    const uint32_t bitsOut = h.process.memory().alloc(4);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t dib = h.call(g, "CreateDIBSection", {dc, info, 0, bitsOut, 0, 0});
+    CHECK(dib != 0);
+    const uint32_t pixels = cpu.read32(bitsOut);
+    h.call(g, "SelectObject", {dc, dib});
+    CHECK(h.call(g, "SetPixel", {dc, 0, 1, 0xffffff}) == 0xffffff && cpu.read8(pixels + 8) == 0x80);
+    CHECK(h.call(g, "SetPixel", {dc, 9, 1, 0xf0f0f0}) == 0xffffff && cpu.read8(pixels + 9) == 0x40);
+    CHECK(h.call(g, "GetPixel", {dc, 1, 1}) == 0 && h.call(g, "GetPixel", {dc, 9, 1}) == 0xffffff);
+    h.call(g, "SetTextColor", {dc, 0xffffff});
+    h.call(g, "SetBkMode", {dc, 1});
+    CHECK(h.call(g, "TextOutA", {dc, 0, 4, h.text("I"), 1}) == 1);
+    bool inked = false;
+    for (uint32_t i = 4 * 8; i < 16 * 8; ++i)
+        inked = inked || cpu.read8(pixels + i) != 0;
+    CHECK(inked);
+}
+
 // The shell's IMalloc, which allocates in the process's memory; nothing to
 // open files with, and no input method.
 void testShell() {
@@ -577,6 +609,7 @@ const test::Suite kSuite("common.unit.windows_more",
                              {"ini writes", [](const std::filesystem::path &tmp) { testIniWrites(tmp / "ini"); }},
                              {"locale and classes", [](const std::filesystem::path &) { testLocaleAndClasses(); }},
                              {"text and pixels", [](const std::filesystem::path &) { testTextAndPixels(); }},
+                             {"a 1-bit section", [](const std::filesystem::path &) { testMonochromeSection(); }},
                              {"shell", [](const std::filesystem::path &) { testShell(); }},
                          });
 

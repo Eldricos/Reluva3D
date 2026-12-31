@@ -429,6 +429,27 @@ through the game is the same for all of them.
   leads out of the maze depends on the cell and how hard the game is
   (0x42c530). Its "ahead" pointer is hidden behind Shaggy, so it's
   found beside him.
+- **The ghost** (from the code, and played): a click on any of a
+  room's ordinary clickables has a chance in 30 of bringing the ghost
+  (0x401504), in the rooms that place `OBJ_GHOST`: the souvenir
+  shop, the gardener's house, the first arena, the storage room and
+  the mermaids' cavern (0x40a990 does nothing elsewhere). It plays
+  `Ghost_Appears`, and once it's done, the gang run from it down the
+  1,920-pixel corridor of `ROOM_Ghost_Spot` (0x409c9c), then come out
+  in the town. In Reluva, clicking a banner in the first arena every
+  1.5 s, it came after 23 clicks, and the ghost, the chase and the
+  town after matched the longplay's at 1,000 to 1,018 s at a median
+  difference of 6 to 7 levels *(confirmed)*.
+- **The cheat room** (from the code, and played): with `CheatRoom`
+  on in `Scooby.ini` (`On`, `on`, `ON` or 1), F12 in any room
+  (0x409cf1, through 0x4702c4's table of keys) goes to `ROOM_Cheat`,
+  the street by night under a grid of fingerprints made in code
+  (`OBJ_CHEAT_BUTTON`, 0x4046f8). Each is a room: pointed at, it
+  shows the room's name below; clicked, it goes there. In Reluva,
+  F12 from the first arena opened it, the second row's fifth
+  fingerprint read `ROOM_P16_Treasury`, and a click went to the
+  treasury *(confirmed)*. The name is drawn by Windows into a 1-bit
+  bitmap (0x443d80), so in Reluva it's in Reluva's own font.
 - **Ewan's questions:** twelve, asked a few at a time and in no fixed
   order; the save's `[ROOM_Ewan]` keeps `CurrentQuestion` and which have
   been answered (`Question0` to `Question11`). A wrong answer is
@@ -670,7 +691,8 @@ Other options:
 real time, as a player would, with no window:
 
 - `-for <seconds>` is how long, 60 unless said;
-- `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then;
+- `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then:
+  a key is `space`, `return`, `escape`, `f1` to `f12`, or a letter;
 - `-shots <folder>` writes a frame a second;
 - `-save <folder>` is where its saves go;
 - `-every <ms>` writes a screen that often instead of each second, to

@@ -19,6 +19,7 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -41,9 +42,17 @@ using namespace reluva;
 const std::map<std::string, uint32_t> kKeyNames = {
     {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
 
+// A key named, "f1" to "f12" among them, or else the key of its first letter.
 uint32_t keyCode(const std::string &name) {
     const auto found = kKeyNames.find(name);
-    return found != kKeyNames.end() ? found->second : uint32_t(uint8_t(name.empty() ? 0 : name[0]));
+    if (found != kKeyNames.end())
+        return found->second;
+    if (name.size() >= 2 && name[0] == 'f' && std::isdigit(uint8_t(name[1]))) {
+        const int n = std::atoi(name.c_str() + 1);
+        if (n >= 1 && n <= 12)
+            return key::kF1 + uint32_t(n - 1);
+    }
+    return uint32_t(uint8_t(name.empty() ? 0 : name[0]));
 }
 
 // The headless System on the real clock, as the game's own is, since its

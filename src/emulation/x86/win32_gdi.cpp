@@ -100,7 +100,10 @@ uint32_t nearest(const std::vector<uint32_t> &colors, uint32_t ref) {
     return best;
 }
 
+// A 1-bit bitmap's pixel: its leftmost is a byte's top bit.
 uint32_t readPixel(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y) {
+    if (b.bits == 1)
+        return c.read8(b.memory + uint32_t(y * b.pitch) + uint32_t(x) / 8) >> (7 - x % 8) & 1;
     const uint32_t bytes = uint32_t(b.bits / 8);
     const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) * bytes;
     uint32_t v = 0;
@@ -110,10 +113,22 @@ uint32_t readPixel(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y)
 }
 
 void writePixel(Cpu &c, const Win32Process::GdiBitmap &b, int x, int y, uint32_t v) {
+    if (b.bits == 1) {
+        const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) / 8;
+        const auto bit = uint8_t(0x80 >> (x % 8));
+        c.write8(at, uint8_t((v & 1) ? c.read8(at) | bit : c.read8(at) & ~bit));
+        return;
+    }
     const uint32_t bytes = uint32_t(b.bits / 8);
     const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) * bytes;
     for (uint32_t i = 0; i < bytes; ++i)
         c.write8(at + i, uint8_t(v >> (8 * i)));
+}
+
+// Whether a pixel's bytes are in the program's memory.
+bool pixelValid(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y) {
+    const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(b.bits == 1 ? x / 8 : x * (b.bits / 8));
+    return c.valid(at, uint32_t(std::max(b.bits / 8, 1)));
 }
 
 // Whether pixels can be copied from one bitmap to the other as they are:
@@ -124,8 +139,8 @@ bool sameFormat(const Win32Process::GdiBitmap &from, const Win32Process::GdiBitm
     if (!from.colorOf || !to.pixelOf)
         return true;
     std::vector<uint32_t> tried;
-    if (from.bits == 8) {
-        for (uint32_t i = 0; i < 256; ++i)
+    if (from.bits <= 8) {
+        for (uint32_t i = 0; i < 1u << from.bits; ++i)
             tried.push_back(i);
     } else {
         tried = {0, 0x1f, 0x3e0, 0x7c00, 0x7e0, 0xf800, 0xff, 0xff00, 0xff0000, 0xffffff};
@@ -272,6 +287,14 @@ bool supportedDib(const DibHeader &h) {
     return depth && layout && h.width > 0 && h.height != 0 && h.width <= 0x8000 && std::abs(h.height) <= 0x8000;
 }
 
+// A 1-bit DIB: only made as a DIB section, as a text mask is (0x443e01);
+// the calls that read or write DIB bits as such (GetDIBits and the like)
+// don't take one.
+bool monochromeDib(const DibHeader &h) {
+    return h.bits == 1 && h.compression == kBiRgb && h.width > 0 && h.height != 0 && h.width <= 0x8000 &&
+           std::abs(h.height) <= 0x8000;
+}
+
 } // namespace
 
 Win32Process::GdiBitmapObject Win32Process::makeBitmap(int width, int height, int bits, bool bottomUp,
@@ -289,11 +312,11 @@ Win32Process::GdiBitmapObject Win32Process::makeBitmap(int width, int height, in
     b.height = height;
     b.pitch = bottomUp ? -stride : stride;
     b.bits = bits;
-    if (bits == 8) {
-        colors.resize(256);
+    if (bits <= 8) {
+        colors.resize(size_t(1) << bits);
         o.colors = std::make_shared<std::vector<uint32_t>>(std::move(colors));
         b.pixelOf = [table = o.colors](uint32_t ref) { return nearest(*table, ref); };
-        b.colorOf = [table = o.colors](uint32_t v) { return (*table)[v & 0xff] & 0xffffff; };
+        b.colorOf = [table = o.colors](uint32_t v) { return (*table)[v % table->size()] & 0xffffff; };
     } else {
         b.pixelOf = [masks](uint32_t ref) { return pack(masks, ref); };
         b.colorOf = [masks](uint32_t v) { return unpack(masks, v); };
@@ -563,7 +586,6 @@ void Win32Process::addGdiStandIns() {
         font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
         const uint32_t ink = b.pixelOf(dc.textColor);
         const uint32_t paper = b.pixelOf(dc.backColor);
-        const int bytes = b.bits / 8;
         for (int y = 0; y < glyphs.h; ++y) {
             const int ty = y0 + y;
             if (ty < clip[1] || ty >= clip[3])
@@ -575,8 +597,7 @@ void Win32Process::addGdiStandIns() {
                 const bool set = glyphs.row(y)[x * 4 + 3] != 0;
                 if (!set && dc.backMode == kTransparent)
                     continue;
-                const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * bytes);
-                if (c.valid(at, uint32_t(bytes)))
+                if (pixelValid(c, b, tx, ty))
                     writePixel(c, b, tx, ty, set ? ink : paper);
             }
         }
@@ -641,9 +662,10 @@ void Win32Process::addGdiStandIns() {
     // or with DIB_PAL_COLORS 16-bit indices into the context's palette.
     auto dibColors = [paletteOf](Cpu &c, uint32_t info, const DibHeader &h, uint32_t usage, uint32_t dc) {
         std::vector<uint32_t> colors;
-        if (h.bits != 8)
+        if (h.bits != 8 && h.bits != 1)
             return colors;
-        const uint32_t count = h.colorsUsed && h.colorsUsed < 256 ? h.colorsUsed : 256;
+        const uint32_t most = 1u << h.bits;
+        const uint32_t count = h.colorsUsed && h.colorsUsed < most ? h.colorsUsed : most;
         const uint32_t table = info + h.size;
         const std::vector<uint32_t> *palette = paletteOf(dc);
         for (uint32_t i = 0; i < count; ++i) {
@@ -709,7 +731,7 @@ void Win32Process::addGdiStandIns() {
             return 0u;
         const DibHeader h = readDibHeader(c, info);
         const int height = std::abs(h.height);
-        if (!supportedDib(h) || int64_t(strideOf(h.width, h.bits)) * height > kLargestBitmap)
+        if (!(supportedDib(h) || monochromeDib(h)) || int64_t(strideOf(h.width, h.bits)) * height > kLargestBitmap)
             return 0u;
         GdiBitmapObject o = makeBitmap(h.width, height, h.bits, h.height > 0, dibMasks(c, info, h),
                                        dibColors(c, info, h, c.arg(2), c.arg(0)));
@@ -1015,10 +1037,7 @@ void Win32Process::addGdiStandIns() {
         if (d.clip && (x < (*d.clip)[0] || y < (*d.clip)[1] || x >= (*d.clip)[2] || y >= (*d.clip)[3]))
             return nullptr;
         const GdiBitmap &b = *d.target;
-        return c.valid(b.memory + uint32_t(y * b.pitch + x * (b.bits / 8)), uint32_t(b.bits / 8)) && b.pixelOf &&
-                       b.colorOf
-                   ? &b
-                   : nullptr;
+        return pixelValid(c, b, x, y) && b.pixelOf && b.colorOf ? &b : nullptr;
     };
     stdcall(g, "SetPixel", 4, [this, pixelAt](Cpu &c) {
         const int x = int32_t(c.arg(1));

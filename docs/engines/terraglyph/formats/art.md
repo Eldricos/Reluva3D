@@ -238,8 +238,9 @@ the culprit's clues as pictures of their own. In Reluva, Ewan's, from
 a save in the kitchen, matches the longplay's frames at a median
 difference of 4 to 5 levels, as near as the video's compression allows
 *(confirmed)*. The viewer can't show the close-ups, having nothing in
-the file to draw. `ROOM_Ghost_Spot` and `ROOM_Cheat` weren't reached
-in Reluva, and are unchecked. The viewer
+the file to draw. `ROOM_Ghost_Spot` and `ROOM_Cheat` were reached in
+Reluva too (see [running the game](../systems/running.md)): the chase
+matches the longplay's *(confirmed)*. The viewer
 plays the animations at ten steps a second, a rate of Reluva's own, as
 the file gives no times.
 
