@@ -22,6 +22,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -706,6 +707,92 @@ static void testNativesWritingCode(bool jit) {
     CHECK(!cpu.call(0x2100, {}, result) && cpu.codeEpoch() - before < 10);
 }
 
+// Instructions counted by module: the test DLL loaded twice, counting
+// turned on after the first's code has run (and been made native), the
+// second loaded after; and code outside both. The counts add up to all
+// that was run, and are the same one instruction at a time, through the
+// cache's loop and as native code.
+static std::vector<std::pair<std::string, uint64_t>> countedByModule(bool cached, bool native) {
+    x86::Cpu cpu(64u << 20);
+    cpu.cacheOn = cached;
+    cpu.jitOn = native;
+    x86::Win32Process process(cpu);
+    const std::vector<uint8_t> file(std::begin(kX86TestDll), std::end(kX86TestDll));
+    const x86::Win32Process::Module *first = nullptr;
+    CHECK(!process.load("testdll.dll", file, first));
+    if (!first)
+        return {};
+    CHECK(!process.attach(*first));
+    const uint32_t run = first->exportAddress("testdll_run");
+    uint32_t r = 0;
+    for (int i = 0; i < 4; ++i)
+        CHECK(!cpu.call(run, {0, kX86TestInputs[0][0], kX86TestInputs[0][1]}, r));
+
+    process.countByModule();
+    const uint64_t before = cpu.executed();
+    const x86::Win32Process::Module *second = nullptr;
+    CHECK(!process.load("testdll2.dll", file, second));
+    if (!second)
+        return {};
+    const int inputs = int(sizeof kX86TestInputs / sizeof kX86TestInputs[0]);
+    for (int t = 0; t < int(sizeof kX86TestExpected / sizeof kX86TestExpected[0]); ++t)
+        for (int i = 0; i < inputs; ++i) {
+            CHECK(!cpu.call(run, {uint32_t(t), kX86TestInputs[i][0], kX86TestInputs[i][1]}, r));
+            if (i % 2 == 0)
+                CHECK(!cpu.call(second->exportAddress("testdll_run"),
+                                {uint32_t(t), kX86TestInputs[i][0], kX86TestInputs[i][1]}, r));
+        }
+    // mov ecx, 50; loop: dec ecx; jnz loop; ret: 102 instructions in the heap.
+    const uint8_t loop[] = {0xb9, 50, 0, 0, 0, 0x49, 0x75, 0xfd, 0xc3};
+    const uint32_t heap = process.memory().alloc(sizeof loop);
+    for (uint32_t i = 0; i < sizeof loop; ++i)
+        cpu.write8(heap + i, loop[i]);
+    CHECK(!cpu.call(heap, {}, r));
+    // inc eax; inc eax; mov eax, [0]; inc eax; ret: a block that faults part way.
+    const uint8_t faults[] = {0x40, 0x40, 0xa1, 0, 0, 0, 0, 0x40, 0xc3};
+    const uint32_t faulting = process.memory().alloc(sizeof faults);
+    for (uint32_t i = 0; i < sizeof faults; ++i)
+        cpu.write8(faulting + i, faults[i]);
+    for (int i = 0; i < 3; ++i)
+        CHECK(cpu.call(faulting, {}, r));
+
+    const std::vector<std::pair<std::string, uint64_t>> counts = process.instructionsByModule();
+    CHECK(counts.size() == 3 && counts[0].first.empty() && counts[1].first == "testdll.dll" &&
+          counts[2].first == "testdll2.dll");
+    if (counts.size() != 3)
+        return counts;
+    CHECK(counts[0].second == 102 + 3 * 3);
+    CHECK(counts[1].second > counts[2].second && counts[2].second > 0);
+    CHECK(counts[0].second + counts[1].second + counts[2].second == cpu.executed() - before);
+    return counts;
+}
+
+static void testCountByModule() {
+    const auto oneByOne = countedByModule(false, false);
+    CHECK(countedByModule(true, false) == oneByOne);
+    CHECK(countedByModule(true, true) == oneByOne);
+    // Native code made before counting began counts once it has.
+    {
+        x86::Cpu cpu(16u << 20);
+        cpu.setStack(0x100000);
+        // mov ecx, 1000; loop: dec ecx; jnz loop; ret
+        const std::vector<uint8_t> loop = {0xb9, 0xe8, 3, 0, 0, 0x49, 0x75, 0xfd, 0xc3};
+        runX86(cpu, loop);
+        runX86(cpu, loop);
+        cpu.countAreas();
+        const uint64_t before = cpu.executed();
+        runX86(cpu, loop);
+        CHECK(cpu.areaCount(0) == 2002 && cpu.executed() - before == 2002);
+        cpu.setArea(0x2000, 1, 5);
+        runX86(cpu, loop);
+        CHECK(cpu.areaCount(5) == 2002 && cpu.areaCount(0) == 2002);
+    }
+    // Not asked for, nothing is counted.
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    CHECK(process.instructionsByModule().empty() && !cpu.countingAreas());
+}
+
 static const test::Suite kSuite(
     "common.unit.jit",
     {
@@ -724,4 +811,5 @@ static const test::Suite kSuite(
         {"natives writing code, cached", [](const std::filesystem::path &) { testNativesWritingCode(false); }},
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},
+        {"instructions counted by module", [](const std::filesystem::path &) { testCountByModule(); }},
     });

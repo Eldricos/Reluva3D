@@ -25,6 +25,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace reluva::x86 {
@@ -184,6 +185,18 @@ public:
     const Module *moduleAt(uint32_t base) const;
     /** The module an address is in, or null. */
     const Module *moduleContaining(uint32_t address) const;
+    /**
+     * Counts the instructions run in each module's image (Cpu::countAreas),
+     * from now on, for the modules loaded and those loaded after: cheap
+     * enough to leave on while measuring, with the native code too.
+     */
+    void countByModule();
+    /**
+     * The instructions run since countByModule(), by module in the order
+     * they were loaded: first those outside every image (named ""), and
+     * past the 62nd module, the rest together ("*"). Empty if not counting.
+     */
+    std::vector<std::pair<std::string, uint64_t>> instructionsByModule() const;
 
     /**
      * Supplies an import (WINMM.dll's timeGetTime, say), or replaces a
@@ -1277,6 +1290,8 @@ private:
     std::shared_ptr<Thread> _timerThread;
     uint64_t _turnStart = 0; // instructions run when the running thread's turn began
     uint32_t runTimers();
+    // The Cpu's area that counts the instructions of the module loaded `index`th.
+    static int moduleArea(size_t index);
     // The main thread made, `body` run on it, and every thread ended after
     // (run(), runWithoutExe()): the exit code, else why it stopped.
     Error runMainThread(const std::function<Error(uint32_t &result)> &body, uint32_t &exitCode);

@@ -696,6 +696,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             if (_executed + 1 > end)
                 events();
             ++_executed;
+            countArea(eip, 1);
             fault("stopped");
         }
         const uint32_t pair = slotOf(eip);
@@ -775,6 +776,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                     continue;
                 }
             }
+            // (The native code counts its own block's area.)
+            countArea(eip, b.count);
             for (;; ++e) {
                 _instructionStart = eip;
                 e->run(*this, *e);
@@ -796,6 +799,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                         break;
                 }
                 ++_executed;
+                countArea(eip, 1);
                 e->run(*this, *e);
                 if (e == last)
                     break;
@@ -969,10 +973,14 @@ void Cpu::compileBlock(Block &b) {
             o.kind = K::kCall, o.handler = reinterpret_cast<const void *>(run), o.entry = &e;
         at += e.length;
     }
-    const uint8_t *code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached));
+    // Where the block's own code adds its count, counting by area.
+    const size_t countAt = _areaOfPage.empty() ? 0
+                                               : size_t(reinterpret_cast<const char *>(&_areaCounts[areaOf(b.start)]) -
+                                                        reinterpret_cast<const char *>(this));
+    const uint8_t *code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached), countAt);
     if (!code && _jitDepth == 0) {
         _jit->reset();
-        code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached));
+        code = _jit->compile(ops, b.count, at, b.ops, sizeof(Cached), countAt);
     }
     b.jit = code;
     b.jitGeneration = code ? _jit->generation() : 0;
@@ -1034,6 +1042,8 @@ void Cpu::uncountBlock() {
     while (i < count - 1 && at != _instructionStart)
         at += ops[i++].length;
     _executed -= uint64_t(count - 1 - i);
+    if (!_areaOfPage.empty())
+        _areaCounts[areaOf(counting.start)] -= uint64_t(count - 1 - i);
 }
 
 // Makes the block that starts at `at`: its instructions up to the first

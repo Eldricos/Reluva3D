@@ -64,6 +64,12 @@ near the instruction limit.
   calling back in finds the old still under it (`Cpu::_jitDepth`), and
   runs its blocks through the loop until then.
 
+- Counting by area ([cpu.md](cpu.md)): each block's code first adds its
+  count to its area's, the area of its first instruction when the code
+  was made. Turning counting on, or changing an area, has all the code
+  made again (by the code epoch's renewal), so none counts in the wrong
+  place for long.
+
 ## How it works
 
 A block's code goes on to the next itself (`Jit` dispatch, in the

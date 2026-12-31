@@ -356,6 +356,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   - Code a thread shares with the main thread is never run by both at
     once, so the critical sections can stay no-ops. `testThreads` checks
     the turns.
+- `countByModule` counts the instructions run in each module's image,
+  those loaded already and those after, and `instructionsByModule`
+  gives the counts, with those run outside every image
+  ([cpu.md](cpu.md) says how exact they are).
 - `LoadLibraryA` loads a DLL from the program's files (through
   `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
   can't find to `output`.

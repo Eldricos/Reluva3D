@@ -326,7 +326,8 @@ Jit::~Jit() {
 #endif
 }
 
-const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize) {
+const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize,
+                            size_t countAt) {
     if (!_base)
         return nullptr;
     const size_t most = size_t(count) * 320 + 512;
@@ -346,6 +347,10 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     std::memcpy(header, &counted, sizeof counted);
     uint8_t *code = header + sizeof counted;
     Emitter w{code};
+    // Its count into its area's (Cpu::countAreas): the host's flags are
+    // free here, as each instruction's are kept in the Cpu.
+    if (countAt)
+        w.rbx({0x48, 0x81}, 0, countAt), w.u32(uint32_t(count)); // add qword [rbx + countAt], count
     auto regAt = [&](int r) { return L.reg + 4 * size_t(r); };
     // A register of `size` bytes' place: AL..BL the low bytes, AH..BH the next.
     auto reg8At = [&](int r) { return L.reg + 4 * size_t(r & 3) + size_t(r >> 2); };

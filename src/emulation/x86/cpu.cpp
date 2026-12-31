@@ -138,6 +138,23 @@ void Cpu::noteWrite(uint32_t address, uint32_t size) {
         }
 }
 
+void Cpu::countAreas() {
+    if (_areaOfPage.empty())
+        _areaOfPage.assign(_codePages.size(), 0);
+    // The native code made so far counts nowhere: it's made again, with
+    // the counts, where no native code is running (renewCodeEpoch).
+    _codeEpoch = std::max(_codeEpoch, codeEpochRenewal);
+}
+
+void Cpu::setArea(uint32_t start, uint32_t size, int area) {
+    if (_areaOfPage.empty() || area < 0 || area >= kCountedAreas || !size)
+        return;
+    const uint64_t last = std::min<uint64_t>((uint64_t(start) + size - 1) >> 12, _areaOfPage.size() - 1);
+    for (uint64_t page = start >> 12; page <= last; ++page)
+        _areaOfPage[size_t(page)] = uint8_t(area);
+    _codeEpoch = std::max(_codeEpoch, codeEpochRenewal); // the code made for these pages counted elsewhere
+}
+
 uint32_t Cpu::addNative(std::string name, Native fn) {
     if (_natives.size() >= _maxNatives) {
         log::warning("x86: no room for the native function %s", name.c_str());
@@ -203,6 +220,7 @@ bool Cpu::events() {
     }
     if (_limit && _executed + 1 > _limitAt) {
         ++_executed; // counted, as the instruction a limit stops at always was
+        countArea(eip, 1);
         fault("instruction limit reached");
     }
     return sliced;
@@ -856,6 +874,7 @@ void Cpu::step() {
     if (_executed + 1 > eventsAt()) [[unlikely]]
         events();
     ++_executed;
+    countArea(eip, 1);
     if (_stop.load(std::memory_order_relaxed))
         fault("stopped");
     execute();

@@ -137,7 +137,7 @@ int cmdX86Run(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool x86-run <file.dll> [-call Export [arg|table]...] [-table slots]\n"
                              "                           [-limit instructions] [-trace count] [-memory MB]\n"
-                             "                           [-threads]\n");
+                             "                           [-threads] [-count]\n");
         return 2;
     }
     std::string exportName;
@@ -147,6 +147,7 @@ int cmdX86Run(int argc, char **argv) {
     uint64_t limit = 2000000000ull;
     uint32_t memoryMb = 512;
     bool threads = false;
+    bool count = false;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-call" && a + 1 < argc) {
@@ -163,6 +164,8 @@ int cmdX86Run(int argc, char **argv) {
             memoryMb = uint32_t(std::atoi(argv[++a]));
         else if (arg == "-threads")
             threads = true;
+        else if (arg == "-count")
+            count = true;
     }
     Bytes file;
     if (!readFile(argv[2], file))
@@ -173,6 +176,14 @@ int cmdX86Run(int argc, char **argv) {
     process.output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
     if (threads)
         process.useHostThreads();
+    if (count)
+        process.countByModule();
+    // The instructions each module ran, when asked (-count).
+    const auto counted = [&] {
+        for (const auto &[module, instructions] : process.instructionsByModule())
+            std::printf("  %llu instructions in %s\n", (unsigned long long)instructions,
+                        module.empty() ? "no module" : module.c_str());
+    };
 
     // The last instructions run, to show where a failure happened.
     std::vector<uint32_t> recent(size_t(std::max(traceCount, 1)));
@@ -183,6 +194,7 @@ int cmdX86Run(int argc, char **argv) {
         for (size_t i = recentAt > recent.size() ? recentAt - recent.size() : 0; i < recentAt; ++i)
             std::printf(" %08x", recent[i % recent.size()]);
         std::printf("\n");
+        counted();
         return 1;
     };
 
@@ -246,6 +258,7 @@ int cmdX86Run(int argc, char **argv) {
             return failed(e);
         std::printf("start-up (DllMain)%s done on the main thread: %llu instructions\n",
                     address ? (" and " + exportName).c_str() : "", (unsigned long long)(cpu.executed() - before));
+        counted();
         if (!address)
             return 0;
         std::printf("%s returned 0x%08x\n", exportName.c_str(), result);
@@ -253,13 +266,16 @@ int cmdX86Run(int argc, char **argv) {
         if (reluva::Error e = process.attach(*m))
             return failed(e);
         std::printf("start-up (DllMain) done: %llu instructions\n", (unsigned long long)(cpu.executed() - before));
-        if (!address)
+        if (!address) {
+            counted();
             return 0;
+        }
         before = cpu.executed();
         if (reluva::Error e = cpu.call(address, args, result))
             return failed(e);
         std::printf("%s returned 0x%08x after %llu instructions\n", exportName.c_str(), result,
                     (unsigned long long)(cpu.executed() - before));
+        counted();
     }
     // If it's a pointer, what it points at (a table of the DLL's functions, say).
     if (cpu.valid(result, 4)) {

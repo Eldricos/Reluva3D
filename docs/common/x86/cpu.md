@@ -89,6 +89,29 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   stepped instruction, a native return, and entry into a host call.
   It keeps decoded-block caching and bypasses the JIT dispatcher so
   none of those boundaries are folded away.
+- **Instructions counted by where they are** (`countAreas`, `setArea`,
+  `areaCount`), for measuring which code takes the time: memory is in up
+  to 64 areas by pages (0 where none was set), and each instruction run
+  is counted in its area. `Win32Process::countByModule` makes each
+  module's image an area ([windows.md](windows.md)), and `reluva-tool
+  x86-run -count` prints them ([README.md](README.md)). How exact:
+  - the areas' counts add up to exactly what `executed()` adds while
+    they're on, one instruction at a time, through the cache's loop or as
+    native code ([jit.md](jit.md)), faults and limits included;
+  - a cached block counts in the area of its first instruction, so one
+    that runs on across a page into another area counts in the first
+    whole. Modules' images are whole pages, and code runs off the end of
+    one into the next in no program, so for modules this doesn't arise;
+  - natives (the stand-ins) are the host's code, not instructions, and
+    count nowhere; code the program made in its heap counts in area 0;
+  - native code made before counting began is made again, with the
+    counts, the next time no native code is running; until then, what a
+    native's call back into the program runs of the old code counts in
+    no area. Turned on before the program runs, nothing is left out.
+
+  The native code adds one addition to each block. On a loop of
+  four-instruction blocks that's within the measurements' noise (400
+  million instructions in 0.24 s either way).
 - **Native functions.** The engine's functions, and stand-ins for the
   system's, live at reserved addresses at the top of memory; a call there
   runs a C++ function, which reads its arguments off the stack and sets
@@ -228,6 +251,12 @@ was decoded (the test of it in `common.unit.x86_more` has the jump).
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
   thread context, and CPUID's MMX bit.
+- `common.unit.jit`'s count by module loads the test DLL twice, the
+  second after counting began, runs both, a loop in the heap and a block
+  that faults part way, and checks each module's count, that they add up
+  to all that was run, and that one at a time, the cache's loop and the
+  native code count the same; and that native code made before counting
+  counts once it's on.
 
 ## Used by
 

@@ -344,6 +344,26 @@ public:
     /** The instructions run so far. */
     uint64_t executed() const { return _executed; }
     /**
+     * The instructions run counted by where they are, for measuring which
+     * code takes the time: memory is in areas (setArea, by pages; 0 where
+     * none was set), and each instruction run is counted in the area of
+     * the first instruction of its cached block, which is its own but for
+     * a block that runs on from one area's page into another's. Once on,
+     * the counts of all areas add up to what executed() adds, with the
+     * native code (jit.h) or without; the native code has an addition
+     * more for each block. Natives aren't instructions, and count nowhere.
+     */
+    ///@{
+    static constexpr int kCountedAreas = 64;
+    /** Starts counting by area; what was counted before is kept. */
+    void countAreas();
+    bool countingAreas() const { return !_areaOfPage.empty(); }
+    /** The pages from `start` to `start + size` (rounded out) in `area`, 0 to kCountedAreas - 1. */
+    void setArea(uint32_t start, uint32_t size, int area);
+    /** The instructions run in `area` since countAreas(). */
+    uint64_t areaCount(int area) const { return area >= 0 && area < kCountedAreas ? _areaCounts[size_t(area)] : 0; }
+    ///@}
+    /**
      * The thread running, for switching between the program's threads: its
      * registers, flags, x87 unit and FS base only.
      */
@@ -389,6 +409,7 @@ public:
         kBreakpoint,
         kPrivileged,
     };
+    /** A fault that ends a run, unless onFault sees to it. */
     struct Fault {
         std::string message;
         FaultKind kind = FaultKind::kNone;
@@ -697,6 +718,16 @@ private:
         uint32_t start = 0;
     } _counting;
     void uncountBlock(); // takes back the count of its instructions not run
+    // countAreas(): each page's area (empty: not counting), and each area's count.
+    std::vector<uint8_t> _areaOfPage;
+    std::array<uint64_t, kCountedAreas> _areaCounts{};
+    RELUVA_FORCE_INLINE uint8_t areaOf(uint32_t at) const {
+        return (at >> 12) < _areaOfPage.size() ? _areaOfPage[at >> 12] : 0;
+    }
+    RELUVA_FORCE_INLINE void countArea(uint32_t at, uint64_t instructions) {
+        if (!_areaOfPage.empty()) [[unlikely]]
+            _areaCounts[areaOf(at)] += instructions;
+    }
     int _depth = 0;
     std::string _abort;
     bool _yield = false;

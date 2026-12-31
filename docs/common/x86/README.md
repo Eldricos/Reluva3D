@@ -70,6 +70,8 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
   prints the addresses of the last instructions run. With `-threads`, the
   start-up and the export run on a main thread with host threads, as a
   program of DLLs alone runs ([windows.md](windows.md#host-threads-usehostthreads)).
+  With `-count`, the instructions run in each module are printed after
+  ([cpu.md](cpu.md)).
 - **Confidence:** published unless marked.
 
 ## Used by

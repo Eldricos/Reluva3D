@@ -203,10 +203,13 @@ public:
      * handlers it calls and for the count's record: the code depends on nothing in
      * the table, so a jump to it stays good while the bytes it was made from
      * are (the code epoch).
+     * @param countAt Where in the Cpu the code adds `count` to a 64-bit
+     *        count each time it runs (Cpu::countAreas); 0 for nowhere.
      * @return The code; nullptr if there's no room (reset() makes it) or no
      *         buffer.
      */
-    const uint8_t *compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize);
+    const uint8_t *compile(const Op *ops, int count, uint32_t end, const void *entries, size_t entrySize,
+                           size_t countAt = 0);
     /** Runs code compile() made, for the Cpu. */
     void run(void *cpu, const uint8_t *code) const { _entry(cpu, code); }
     /**

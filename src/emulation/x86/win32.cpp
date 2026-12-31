@@ -580,9 +580,33 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
     _modules.push_back(std::move(m));
     out = _modules.back().get();
+    if (_cpu.countingAreas())
+        _cpu.setArea(base, size, moduleArea(_modules.size() - 1));
     if (moduleLoaded)
         moduleLoaded(*out);
     return Error::success();
+}
+
+int Win32Process::moduleArea(size_t index) {
+    return int(std::min<size_t>(index + 1, Cpu::kCountedAreas - 1));
+}
+
+void Win32Process::countByModule() {
+    _cpu.countAreas();
+    for (size_t i = 0; i < _modules.size(); ++i)
+        _cpu.setArea(_modules[i]->base, _modules[i]->size, moduleArea(i));
+}
+
+std::vector<std::pair<std::string, uint64_t>> Win32Process::instructionsByModule() const {
+    std::vector<std::pair<std::string, uint64_t>> counts;
+    if (!_cpu.countingAreas())
+        return counts;
+    counts.emplace_back("", _cpu.areaCount(0));
+    for (size_t i = 0; i < _modules.size() && moduleArea(i) < Cpu::kCountedAreas - 1; ++i)
+        counts.emplace_back(_modules[i]->name, _cpu.areaCount(moduleArea(i)));
+    if (_modules.size() >= Cpu::kCountedAreas - 1)
+        counts.emplace_back("*", _cpu.areaCount(Cpu::kCountedAreas - 1));
+    return counts;
 }
 
 uint64_t Win32Process::elapsedGuestMillis() const {
