@@ -112,6 +112,9 @@ GameProcess::GameProcess(const std::filesystem::path &install, const std::filesy
 
 void GameProcess::setController(GamepadState pad) {
     pad.name = "Reluva Controller";
+    // The game speeds up as its axis for that falls, and a hosted game's Z
+    // is the right trigger less the left.
+    std::swap(pad.axes[4], pad.axes[5]);
     directInput().setGamepad(0, &pad);
 }
 

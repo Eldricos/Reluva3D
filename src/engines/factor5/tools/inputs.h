@@ -16,7 +16,7 @@ extern const char *const kInputsHelp;
 
 /** Something a player does at a moment of a tool's run of the game (-keys). */
 struct TimedInput {
-    enum class Kind { kKey, kClick, kMove, kStickX, kStickY, kPadButton };
+    enum class Kind { kKey, kClick, kMove, kStickX, kStickY, kTriggers, kPadButton };
     Kind kind = Kind::kKey;
     double at = 0;      ///< Seconds from the start.
     double held = 0.15; ///< Seconds: a few of the game's frames.
@@ -24,7 +24,7 @@ struct TimedInput {
     int x = 0;          ///< kClick, kMove: where on the screen, or with `by`, how far.
     int y = 0;
     bool by = false;
-    float stick = 0;     ///< kStickX, kStickY: from -1 to 1.
+    float stick = 0;     ///< kStickX, kStickY, kTriggers: from -1 to 1.
     uint32_t button = 0; ///< kPadButton: a GamepadButton.
 };
 

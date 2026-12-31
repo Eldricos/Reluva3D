@@ -62,7 +62,8 @@ public:
      * The player's controller now, at rest if there's none. The game always
      * finds one, by the same name: it looks for them only as it starts, and
      * a pilot made with none has the controller off and nothing set on it,
-     * whatever is connected later. Any thread may call it.
+     * whatever is connected later. The right trigger speeds up, the left
+     * brakes. Any thread may call it.
      */
     void setController(GamepadState pad);
 

@@ -103,8 +103,10 @@ Two things go wrong there, both the original's:
   game as it is.
 - The player's controller is DirectInput's as for any hosted game
   ([joystick.md](../../../../../common/x86/joystick.md)): the left stick is X and
-  Y, the triggers together are Z, and A, B, X, Y, the shoulders, Back,
-  Start and the sticks' clicks are buttons 1 to 10.
+  Y, and A, B, X, Y, the shoulders, Back, Start and the sticks' clicks are
+  buttons 1 to 10. The triggers together are Z, but the other way round:
+  the game speeds up as Z falls, as a throttle pushed forward, and Reluva
+  has the right trigger do that and the left one brake.
 
 ## Sources and checks
 
@@ -114,6 +116,9 @@ Two things go wrong there, both the original's:
 - **The hard bank** was traced by stopping the program where it reads the
   variable. It held `0x145fc00` each time, the address of the caller's own
   frame, and with the stack 48 bytes lower it no longer ends in 0.
+- **The triggers' ways** were seen in the first mission: the ship drew
+  ahead of the camera with the right one, and fell back to it with the
+  left.
 - `factor5.unit.player` checks the pointer; `factor5.unit.host` the
   registry; `common.unit.windows_xp` where a thread's stack begins.
 

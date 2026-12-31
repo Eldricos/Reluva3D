@@ -16,7 +16,8 @@ const char *const kInputsHelp =
     "  a letter, a digit, f1 to f12, esc, enter, space, tab, backspace, ctrl, shift, up, down, left or right,\n"
     "  with /<seconds> after it to be held for;\n"
     "  click<x>x<y>, the mouse's left button; move<x>x<y>; or by<x>x<y>, the mouse moved that far from where it is;\n"
-    "  stick-x<value> or stick-y<value>, the controller's left stick from -1 to 1, or pad-a, pad-b, pad-x or pad-y,\n"
+    "  stick-x<value> or stick-y<value>, the controller's left stick from -1 to 1; triggers<value>,\n"
+    "  its left one from -1, its right one to 1; or pad-a, pad-b, pad-x or pad-y,\n"
     "  held alike.\n";
 
 namespace {
@@ -58,6 +59,8 @@ bool parseInput(std::string what, TimedInput &input) {
         input.kind = Kind::kStickX;
     } else if (std::sscanf(what.c_str(), "stick-y%f", &input.stick) == 1) {
         input.kind = Kind::kStickY;
+    } else if (std::sscanf(what.c_str(), "triggers%f", &input.stick) == 1) {
+        input.kind = Kind::kTriggers;
     } else {
         return parseKey(what, input.key);
     }
@@ -125,6 +128,10 @@ void InputScript::press(const TimedInput &input, bool down, std::vector<Event> &
     case Kind::kStickX:
         _pad.axes[0] = down ? input.stick : 0;
         return;
+    case Kind::kTriggers:
+        _pad.axes[4] = down ? std::max(0.0f, -input.stick) : 0;
+        _pad.axes[5] = down ? std::max(0.0f, input.stick) : 0;
+        break;
     case Kind::kStickY:
         _pad.axes[1] = down ? input.stick : 0;
         return;
