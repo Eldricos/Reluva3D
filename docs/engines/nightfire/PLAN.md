@@ -77,12 +77,26 @@ Each phase ends with something that runs, is tested and is committed.
      empty), MSVCRT's `ldexp` and OLEAUT32's `SysAllocString` and
      `SysFreeString`; the mouse's settings, kept for the process;
      `Win32Process::runWithoutExe`; `countByModule`; and
-     `DirectX::direct3D8Caps`' three profiles, the gate's. Left: the
-     steps below.
+     `DirectX::direct3D8Caps`' three profiles, the gate's.
    - **Every module loaded,** in order, with saves and every file the game
      writes under the save folder, the registry seeded, and Winsock made
      without a network (the engine starts it in single player too). The
-     memory layout chosen and recorded here.
+     memory layout chosen and recorded here. Done
+     ([systems/hosting.md](systems/hosting.md)): the launcher's seven
+     modules loaded in its order, each DllMain run, `Platform.dll`'s
+     memory bank and the GUI started, and the engine's start run until it
+     first calls the renderer; the install as drive C,
+     everything written going to the save folder; the registry's region
+     and display seeded from Reluva's settings; Winsock on a network of
+     none; `reluva-tool nightfire host`; and the game-files test's `host`
+     step. **The memory layout:** 2 GiB; `engine.dll` at its own base,
+     0x43000000, and `RenderD3D.dll`, which asks for a place inside it,
+     moved after it, to 0x44bb0000; the DLLs that share 0x10000000 one
+     after another from there up; the engine's heap, 64 MiB, at 0x20000000;
+     the memory bank, 128 MiB, and the process's heaps from the bottom;
+     the main stack at the top
+     ([The memory layout](systems/hosting.md#the-memory-layout)). Left:
+     the steps below.
    - **A level from the command line:** `m1_austria01`, then a map heavy
      with shaders, without the menus. The gate is measured here
      ([The gate](#the-gate)).

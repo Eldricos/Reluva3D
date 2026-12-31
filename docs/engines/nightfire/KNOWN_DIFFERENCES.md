@@ -22,6 +22,25 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   library shows `engine.dll`'s icon for it
   ([systems/game-files.md](systems/game-files.md#cd-1)).
 
+- **Where the modules go.** `engine.dll` keeps its own base, and
+  `RenderD3D.dll`, whose base its image covers, is moved; the launcher
+  loads the renderer first *(inferred)*, so on Windows `engine.dll` would
+  be the one moved. A DLL whose base is taken goes in the first room
+  above it, where Windows would put it in the first room it finds. The
+  game's own code doesn't depend on where its modules are, as every one
+  has relocations; it's so that the engine's addresses in these pages are
+  where it runs ([systems/hosting.md](systems/hosting.md#the-memory-layout)).
+- **The install at the root of drive C,** and the current folder `C:\`,
+  where the original is installed in a folder of its own: the engine
+  takes the current folder as its base folder either way. Everything the
+  game writes, in the install or in the user's folders, goes to the save
+  folder Reluva keeps for it, and the install isn't changed
+  ([systems/hosting.md](systems/hosting.md#in-reluva)).
+- **The registry is seeded from Reluva's settings** each time: the
+  region, and the display the engine's video settings keep. What the
+  engine writes there isn't kept between runs
+  ([systems/hosting.md](systems/hosting.md#in-reluva)).
+
 ## Bugs fixed
 
 <!-- The original's own bugs that Reluva doesn't reproduce. -->
@@ -31,6 +50,9 @@ None yet.
 
 - **Reluva doesn't run the game yet:** it recognises and imports it, and
   Run shows an empty screen until Escape ([PLAN.md](PLAN.md#phases)).
+  `reluva-tool nightfire host` loads its modules and starts its engine,
+  which stops when it first asks for the renderer
+  ([systems/hosting.md](systems/hosting.md#in-reluva)).
   So Continue Game, pausing by hand and the shared frame cap aren't
   offered, each with the reason that Reluva doesn't run the game's own
   program yet. There are no Game Controls, and the game's own controls
@@ -88,8 +110,11 @@ Nightfire doesn't have in Reluva, and why:
 - **Pasting into the game's console:** Reluva's stand-in is to answer
   its clipboard calls with an empty clipboard.
 - **Antialiasing:** the display's probe for it is to answer "none".
-- **A `region` other than `EN`:** the registry is to be seeded with
-  `EN` alone ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)).
+- **A `region` other than `EN`:** the registry is seeded with `EN`
+  alone ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)).
+- **A network, for now:** the host's Winsock has none, so the engine's
+  start-up of it succeeds and nothing it sends goes anywhere; network
+  play is Phase 6's ([PLAN.md](PLAN.md#phases)).
 - **macOS and ARM,** where only Reluva's x86 interpreter runs: the game
   isn't expected to run there at speed
   ([jit.md](../../common/x86/jit.md)).

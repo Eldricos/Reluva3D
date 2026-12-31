@@ -43,8 +43,8 @@ None yet.
 - **The region.** engine.dll reads `region` from
   `HKLM\SOFTWARE\GEARBOX\NIGHTFIRE` and tests it for `EN` (0x4309ffe0),
   keeping the answer (0x430a0070), but where the answer is used hasn't
-  been followed, so what another value changes isn't known. Reluva is to
-  seed the registry with `EN` alone, taking it as the English release's
+  been followed, so what another value changes isn't known. Reluva
+  seeds the registry with `EN` alone, taking it as the English release's
   own, since the code tests for it and the release is English
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported)). Settled by
   following the uses of what 0x430a0070 keeps.
@@ -60,12 +60,38 @@ None yet.
 - **The display settings.** No plain module reads the `Display*` values
   the video menu writes to `HKCU\Software\Gearbox Software\Nightfire`;
   `Bond.exe`'s readable data names them, so the launcher reads them and
-  opens the display with them. Reluva, in the launcher's place, is to do
-  the same ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
+  opens the display with them. Reluva, in the launcher's place, seeds
+  them from its own settings as DWORDs, as the engine writes them, and is
+  to open the display with them
+  ([systems/hosting.md](systems/hosting.md#in-reluva)).
   Settled by changing them in the original and seeing the display
   change.
 
+- **The launcher's order.** `Platform.dll` first, as the launcher
+  imports it; its memory bank set up before the other modules start, as
+  they allocate from it; then `RenderD3D.dll`, `GUI.dll` with
+  `GUI_api` and Init, and `engine.dll` with `Sys_EngineAPI`, the start
+  and its second stage. It comes from what the DLLs expect of their
+  caller and from the names in `Bond.exe`'s readable data, whose code
+  isn't read; Reluva follows it
+  ([systems/hosting.md](systems/hosting.md#what-the-launcher-does)).
+  Settled by a recording of the original's calls into the DLLs, or by
+  the demo's plain `Bond.exe`.
+
 ## Guessed
+
+- **The memory bank's and the engine's heap's sizes.** The launcher
+  gives `Platform.dll`'s memory bank a size, and the engine a heap and
+  its size, but how much is in its encrypted code; its readable data's
+  `-hunk` and `-heap` switches may set them. Reluva gives the bank 128 MiB and
+  the heap 64 MiB, half and a quarter of the 256 MB the readme
+  recommends; the start runs as far as the renderer with either
+  ([systems/hosting.md](systems/hosting.md#the-memory-layout)). Settled
+  by the demo's plain `Bond.exe`, or by the original's memory report,
+  `MemHunkReport.txt`, from a run on Windows.
+- **What GUI.dll's host block holds** past its first two dwords: Reluva
+  gives functions that stop the run, as nothing in it is called before
+  the engine asks for the renderer. Settled in Phase 4.
 
 - **Played without the mission movies.** Reluva adds an install without
   them and says what it lacks, rather than asking for CD 2 first (Discs

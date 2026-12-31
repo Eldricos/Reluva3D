@@ -110,9 +110,14 @@ extended. The facts themselves are on their pages, each with its source.
   ([research/emulator-imports.md](research/emulator-imports.md)).
 - **Signatures** with Reluva's own rule, the MD5 of the first 5000 bytes
   and the size, of every file but `Bond.exe`.
-- **Confidence:** nothing has run, so facts are *from the code*,
-  *inferred* or, when a survey checked every retail file of a kind,
-  *confirmed*. The working notes are in [research/](research/README.md).
+- **Running the modules:** `reluva-tool nightfire host` runs the game's
+  plain modules in the emulator, never `Bond.exe` or SafeDisc's files,
+  to see how far the engine's start goes and what it asks for first.
+- **Confidence:** facts are *from the code*, *inferred* or, when a
+  survey checked every retail file of a kind, *confirmed*. What the
+  modules do in the emulator is seen running, but in the launcher's
+  place Reluva takes, not the original's, so it confirms what the code
+  does there, not what the launcher does. The working notes are in [research/](research/README.md).
 
 ## The tools
 
@@ -125,6 +130,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `archive-list <install \| assets.007>` | Each file in the game's archive, with its size, its stored size and whether it's compressed |
 | `archive-extract <install \| assets.007> <output folder>` | The archive's files written to a folder, in its folders |
 | `archive-check <install \| assets.007>` | Every file in the archive read and inflated; the directory's MD5, the folders, the counts by extension and a checksum of all the files' contents |
+| `host <install> [-count]` | The game's modules loaded and its engine started in the x86 emulator, in the launcher's place: the modules and their bases, where it stopped and why, and with `-count` the instructions run in each module ([systems/hosting.md](systems/hosting.md#in-reluva)) |
 
 The survey scripts are in
 [tools/nightfire-re/](../../../tools/nightfire-re/README.md) (Python 3.8+,

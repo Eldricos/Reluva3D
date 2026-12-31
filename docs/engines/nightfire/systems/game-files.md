@@ -290,9 +290,15 @@ of its own:
 
 ### What it writes
 
-Reluva doesn't run the game yet, so nothing is written. Everything the
-game writes, in the install or elsewhere, is to go under the save
-folder Reluva keeps for the game ([PLAN.md](../PLAN.md#phases)).
+Hosted, the game has the install as drive C, and everything it writes,
+in the install or elsewhere, goes under a save folder, at the same path,
+and is read back from there first; the install isn't changed. Its own
+folder is then the save folder's `WINDOWS/Application Data/Gearbox
+Software/Nightfire/bond/`, the emulator's local application data, and
+the registry is seeded from Reluva's settings each run
+([hosting.md](hosting.md#in-reluva)). So far the engine stops before it
+writes a file: it only makes its own folder. Run doesn't host the game
+yet, so from the launcher nothing is written.
 
 ## Sources and checks
 

@@ -24,8 +24,11 @@ archive, `bond/assets.007` ([formats/assets.md](formats/assets.md)),
 with `bond/`'s loose files above it, as the game finds them: Verify
 Game Files reads every file in it, and `reluva-tool` lists, extracts and
 checks it. It doesn't run the game
-yet: Run shows an empty screen until Escape. What comes next, and the
-decisions it rests on, are in [PLAN.md](PLAN.md).
+yet: Run shows an empty screen until Escape. `reluva-tool nightfire
+host` loads the game's modules in its emulator, in the launcher's
+place, and starts its engine, which runs until it first calls the
+renderer, which isn't there yet ([systems/hosting.md](systems/hosting.md)).
+What comes next, and the decisions it rests on, are in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -62,7 +65,7 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases, and the decisions taken |
 | [formats/](formats/) | A page per file format: [assets.md](formats/assets.md) (the game's archive, `assets.007`) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and the two CDs hold, what Reluva needs and copies, and where the game writes) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (what the install and the two CDs hold, what Reluva needs and copies, and where the game writes), [hosting.md](systems/hosting.md) (the game's modules run in the launcher's place: what they expect of it, the memory layout, files, the registry and the network, and how far it gets) |
 | [research/](research/README.md) | Working notes from the files and the plain modules' code: the modules and how the game starts, the archive, the maps, the other formats, the imports, the discs and the install |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original, and what it doesn't support |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -77,6 +80,7 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 | `import.cpp` | Import Game: the install or CD 1, CD 2's movies, and what a copy without them lacks |
 | `formats/` | Reading the game's files: its archive, `bond/assets.007` |
 | `game_files.cpp` | The game's files as its engine finds them: `bond/`'s loose files over the archive's |
+| `host/` | The game hosted in the x86 emulator: the memory layout, the registry's seeding, a network of none, and `GameHost`, which loads and starts the modules |
 | `metadata/` | What the launcher says of the game, each fact with its source |
 | `tools/` | `reluva-tool nightfire` commands (`reluva-tool help nightfire` lists them) |
 

@@ -17,6 +17,10 @@
 #            (nightfire archive-check): the directory's MD5, its folders
 #            and depth, and the files' counts and a checksum of their
 #            contents
+#   host     the game's modules loaded and its engine started in the x86
+#            emulator, on an instruction clock (nightfire host -clock): how
+#            many modules, their bases, why it stopped, as a short code, and
+#            the instructions run, in all and a checksum of them by module
 # A command that fails fails the step. The records, in
 # tests/engines/nightfire/data/gamedata/<release>/<step>.txt, hold only
 # counts and checksums. The step passes when its record is the same as the
@@ -51,6 +55,28 @@ elseif(STEP STREQUAL "archive")
     file(READ "${OUTPUT}/${STEP}/archive.txt" out)
     string(REGEX MATCH "directory: [^\n]*" directory "${out}")
     set(record "${record}${directory}\n")
+elseif(STEP STREQUAL "host")
+    # A save folder of its own each time, so nothing of a run before is read.
+    set(save "${OUTPUT}/host/save")
+    file(REMOVE_RECURSE "${save}")
+    run_tool(out nightfire host "${game_dir}" -save "${save}" -clock 100000 -count)
+    file(MAKE_DIRECTORY "${OUTPUT}/host")
+    file(WRITE "${OUTPUT}/host/host.txt" "${out}")
+    string(REGEX MATCHALL "\n  0x[0-9a-f]+ " bases "${out}")
+    list(LENGTH bases count)
+    string(REGEX REPLACE "[\n ]" "" bases "${bases}")
+    string(REPLACE ";" " " bases "${bases}")
+    string(REGEX MATCH "stopped: ([a-z]+):" stopped "${out}")
+    set(stop "${CMAKE_MATCH_1}")
+    string(REGEX MATCH "instructions: ([0-9]+)\n$" total "${out}")
+    set(total "${CMAKE_MATCH_1}")
+    string(REGEX MATCH "instructions by module:\n.*\ninstructions:" by_module "${out}")
+    string(SHA256 sum "${by_module}")
+    string(SUBSTRING "${sum}" 0 16 sum)
+    if(count EQUAL 0 OR stop STREQUAL "" OR total STREQUAL "")
+        message(FATAL_ERROR "nightfire host's output isn't as expected:\n${out}")
+    endif()
+    set(record "${record}modules: ${count}, at ${bases}\nstop: ${stop}\ninstructions: ${total}, by module ${sum}\n")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

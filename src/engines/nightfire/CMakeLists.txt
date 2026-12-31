@@ -8,6 +8,9 @@ reluva_add_engine(nightfire
     SOURCES
         formats/assets.cpp
         game_files.cpp
+        host/game_host.cpp
+        host/layout.cpp
+        host/offline_network.cpp
         import.cpp
         nightfire.cpp)
 
@@ -15,7 +18,8 @@ reluva_add_engine(nightfire
 reluva_add_engine_tools(nightfire
     SOURCES
         tools/archive.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/host.cpp)
 
 # Its tests (tests/engines/nightfire/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -25,10 +29,11 @@ reluva_add_engine_tests(nightfire
     SOURCES
         ${tests}/unit/archive.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archive unit.detection unit.import engine)
+        unit.archive unit.detection unit.host unit.import engine)
 
 # Its engine test with the game's own files (tests/engines/nightfire/gamedata.cmake):
 # RELUVA_NIGHTFIRE=<the game's install> ctest -L gamedata. See
@@ -37,4 +42,4 @@ reluva_add_gamedata_test(nightfire
     GAME nightfire
     ENV RELUVA_NIGHTFIRE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archive)
+    STEPS release archive host)
