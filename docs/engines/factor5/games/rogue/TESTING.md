@@ -21,8 +21,11 @@ names an install or the launcher has one
 |---|---|
 | `factor5.gamedata.release` | The release recognised |
 | `factor5.gamedata.formats` | Every file of the kinds Reluva reads decoded, the same as recorded; the others counted |
+| `factor5.gamedata.mission` | The program played from empty saves: a pilot made, and in a second run the first mission begun and left by its menu |
+| `factor5.gamedata.controls` | The same with *Menu* on Q in the launcher |
 
-They don't run the program yet ([PLAN.md](PLAN.md#phases), phase 5).
+The last two take two minutes each, by the clock, and need a machine fast
+enough to play the game.
 
 ## A playthrough by hand
 

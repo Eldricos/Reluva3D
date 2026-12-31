@@ -76,4 +76,4 @@ reluva_add_gamedata_test(factor5
     GAME rogue
     ENV RELUVA_ROGUE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats)
+    STEPS release formats mission controls)

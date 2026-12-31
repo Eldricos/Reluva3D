@@ -118,11 +118,25 @@ and red and blue are swapped in the menus.
    ([gvm.md](formats/gvm.md)).
    *Done when* the game-files test reads every file of every kind, or a
    page says why not.
-5. **The launcher's checklist**
+5. **The launcher's checklist** (done, to be checked by a person)
    ([docs/launcher-integration.md](../../../../launcher-integration.md#checklist)):
-   metadata, icon, controls, saves, Continue Game, options, documents,
-   pause, files verified; and the game-files test's runs of the program.
-   F12 is the game's screenshot key as well as Reluva's, so one gives way.
+
+   | Item | State |
+   |---|---|
+   | Details, icon, name, documents | Done |
+   | Verify Game Files, Discs Needed, import | Done, in phase 1 |
+   | Saves and backups | Everything the game writes is in the save folder |
+   | Remapping controls | Every command of the flight ([controls.md](systems/controls.md#in-reluva)) |
+   | The game's own controls | Limited: they're each pilot's, and the pilot is chosen in the game |
+   | Continue Game | No: the game starts at its own list of pilots, and goes on from there |
+   | Pause | Manual, anywhere; and on losing focus |
+   | Frame rate | No choice until phase 6 |
+   | Options | None: the game's own menus have its settings, kept by pilot |
+   | Missing content, patches, expansions | None known: the release is the last one, 1.3 |
+   | Players, driving | One player, no wheel |
+   | F12 | Reluva's screenshot ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#additions-outside-the-game)) |
+
+   The game-files test plays the program too ([TESTING.md](TESTING.md)).
    *Done when* each item is done or explained.
 6. **Enhanced graphics:** the 3D on the graphics card, larger and
    smoothed, then widescreen. The game has shown no limit on its frame

@@ -16,6 +16,13 @@
 #   formats  every file in the archives of the kinds Reluva reads decoded,
 #            each kind as a checksum, and the others counted (factor5
 #            formats -hash)
+#   mission  the program played from empty saves (factor5 play): a pilot
+#            made and picked, the first mission begun, and left by its menu
+#   controls the same with Menu set in the launcher to Q, and opened by it
+#
+# The game runs on the machine's clock, so the last two record only the
+# order of what happens: the mouse the ship's in flight, the menus' once the
+# mission has been left, and given back at the end.
 #
 # A command that fails fails the step. The records, in
 # tests/engines/factor5/data/gamedata/<release>/<step>.txt, hold only
@@ -39,10 +46,29 @@ set(release "${CMAKE_MATCH_1}")
 string(TOLOWER "${release}" slug)
 string(REGEX REPLACE "[ ,]+" "-" slug "${slug}")
 
+# A pilot made, and in another run Mos Eisley, its opening skipped, to
+# Mission Failed: `menu` is the key that opens the menu in flight.
+function(play_mission menu)
+    set(saves "${OUTPUT}/${STEP}/saves")
+    file(REMOVE_RECURSE "${saves}")
+    run_tool(made factor5 play "${game_dir}" -seconds 33 -write "${saves}" -keys
+             "6:esc,9:esc,14:enter,19:enter,24:enter")
+    run_tool(played factor5 play "${game_dir}" -seconds 88 -write "${saves}" ${ARGN} -keys
+             "6:esc,9:esc,14:enter,19:enter,24:enter,29:enter,34:enter,39:enter,44:enter,50:enter,55:enter,61:${menu},64:down,66:enter,69:left,71:enter,83:enter")
+    string(REGEX MATCHALL "the mouse [a-z ]+" events "${played}")
+    list(JOIN events "\n" events)
+    file(REMOVE_RECURSE "${saves}")
+    set(record "${record}${events}\n" PARENT_SCOPE)
+endfunction()
+
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
 elseif(STEP STREQUAL "formats")
     record_run(formats "all: " factor5 formats "${game_dir}" -q -hash)
+elseif(STEP STREQUAL "mission")
+    play_mission(esc)
+elseif(STEP STREQUAL "controls")
+    play_mission(q -set binding.flight.menu key:Q)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()
