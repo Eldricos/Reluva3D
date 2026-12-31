@@ -251,19 +251,7 @@ uint32_t Win16User::staticProcedure(uint16_t window, uint16_t message, uint16_t 
             } else {
                 int y = 0;
                 const std::string shown = w->style & kNoPrefix ? w->text : withoutMnemonic(w->text);
-                std::vector<std::string> lines;
-                for (const std::string &line : text::split(shown, '\n')) {
-                    std::string row;
-                    for (const std::string &next : text::split(line, ' ')) {
-                        const std::string longer = row.empty() ? next : row + ' ' + next;
-                        if (!row.empty() && _gdi.measure(*dc, longer).x > w->client.width()) {
-                            lines.push_back(std::exchange(row, next));
-                            continue;
-                        }
-                        row = longer;
-                    }
-                    lines.push_back(row);
-                }
+                const std::vector<std::string> lines = linesOf(*dc, shown, w->client.width());
                 for (const std::string &line : lines) {
                     const Point size = _gdi.measure(*dc, line);
                     const int spare = w->client.width() - size.x;

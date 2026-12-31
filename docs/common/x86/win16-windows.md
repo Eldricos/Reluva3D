@@ -38,8 +38,10 @@ many that a plain program doesn't.
   among controls; message boxes; lists of files.
 - **Controls** (`win16_controls.cpp`): push buttons, labels, lines of text to
   edit, lists, and scroll bars.
+- **Strings** (`win16_strings.cpp`): from resources, `wsprintf`, comparing,
+  capitals, and `DrawText`.
 - **Resources and the rest** (`win16_user.cpp`): icons, cursors, shortcut
-  keys, `wsprintf`, atoms.
+  keys, atoms.
 - **Drawing** (`win16_gdi.cpp`): on the screen, or on a bitmap in memory:
   pens, brushes of a colour or a pattern, lines, rectangles and polygons,
   the raster operations, clipping and regions, where a program's points
@@ -56,6 +58,7 @@ These end the run with a message that names them:
   combo boxes, and dialogs with a menu or a class of their own;
 - menu items that are bitmaps or drawn by the program, and classes with a
   menu;
+- `DrawText` with tabs;
 - mapping modes other than a unit to a pixel, bitmaps of more than 256
   colours, those that are Windows' own, and DIBs that are compressed or have
   more colours.

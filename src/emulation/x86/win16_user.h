@@ -245,12 +245,18 @@ private:
     void provideRects();
     std::string nameAt(FarPointer at) const;
     uint16_t atomOf(const std::string &name);
-    std::string format(FarPointer format, FarPointer arguments) const;
     uint16_t loadPicture(uint16_t instance, bool cursor, FarPointer name);
     uint16_t loadAccelerators(uint16_t instance, FarPointer name);
     bool translateAccelerator(uint16_t window, uint16_t table, FarPointer message);
     static uint32_t metric(int number, const Surface &screen);
     void setSystemColors(int count, FarPointer which, FarPointer colors);
+
+    // win16_strings.cpp.
+    void provideStrings();
+    std::string format(FarPointer format, FarPointer arguments) const;
+    std::string resourceString(uint16_t instance, uint16_t id);
+    std::vector<std::string> linesOf(const Win16Gdi::DeviceContext &dc, const std::string &text, int width);
+    int drawText(Win16Gdi::DeviceContext &dc, const std::string &text, Rect &r, uint16_t flags);
 
     // win16_windows.cpp: the windows there are, and what of them is in sight.
     Window *find(uint16_t handle);

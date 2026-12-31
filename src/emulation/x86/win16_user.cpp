@@ -10,7 +10,6 @@
 #include "emulation/x86/win16_block.h"
 
 #include <algorithm>
-#include <charconv>
 #include <utility>
 
 namespace reluva::x86 {
@@ -21,7 +20,6 @@ namespace {
 
 constexpr uint16_t kAcceleratorResource = 9;
 constexpr uint16_t kFirstPicture = 0x6000; // icons' and cursors' handles, and accelerator tables'
-constexpr uint32_t kReturnAddress = 4;     // bytes of it on the stack under a call's arguments
 constexpr uint16_t kNumbered = 0x7f00;     // from here, Windows' own by number
 
 } // namespace
@@ -49,6 +47,7 @@ Win16User::Win16User(Win16Process &process, Win16Gdi &gdi) : _process(process), 
     provideRects();
     provideInput();
     provideRest();
+    provideStrings();
     provideMenus();
     provideDialogs();
     addControls();
@@ -164,93 +163,6 @@ bool Win16User::translateAccelerator(uint16_t window, uint16_t table, FarPointer
         return true;
     }
     return false;
-}
-
-// wsprintf's conversions: %[-][#][0][width][.precision][l] and one of d i u x X c s.
-std::string Win16User::format(FarPointer format, FarPointer arguments) const {
-    constexpr size_t kMost = 1024;
-    const std::string f = _cpu.string(format);
-    std::string out;
-    const auto word = [&] { return _cpu.read16(std::exchange(arguments, arguments + 2)); };
-    const auto dword = [&] { return _cpu.read32(std::exchange(arguments, arguments + 4)); };
-    for (size_t i = 0; i < f.size() && out.size() < kMost; ++i) {
-        if (f[i] != '%') {
-            out += f[i];
-            continue;
-        }
-        bool left = false;
-        bool prefix = false;
-        bool isLong = false;
-        char pad = ' ';
-        for (++i; i < f.size() && (f[i] == '-' || f[i] == '#'); ++i)
-            (f[i] == '-' ? left : prefix) = true;
-        if (i < f.size() && f[i] == '0')
-            pad = '0', ++i;
-        const auto number = [&](size_t none) {
-            size_t n = 0;
-            const size_t start = i;
-            for (; i < f.size() && f[i] >= '0' && f[i] <= '9'; ++i)
-                n = std::min<size_t>(n * 10 + size_t(f[i] - '0'), kMost);
-            return i == start ? none : n;
-        };
-        const size_t width = number(0);
-        size_t precision = std::string::npos;
-        if (i < f.size() && f[i] == '.')
-            ++i, precision = number(0);
-        if (i < f.size() && f[i] == 'l')
-            isLong = true, ++i;
-        if (i >= f.size())
-            break;
-        std::string s;
-        const char kind = f[i];
-        switch (kind) {
-        case 'd':
-        case 'i': {
-            const int64_t v = isLong ? int64_t(int32_t(dword())) : int64_t(int16_t(word()));
-            s = std::to_string(v);
-            break;
-        }
-        case 'u':
-            s = std::to_string(isLong ? dword() : uint32_t(word()));
-            break;
-        case 'x':
-        case 'X': {
-            const uint32_t v = isLong ? dword() : uint32_t(word());
-            constexpr size_t kDigits = 8;
-            s.resize(kDigits);
-            s.resize(size_t(std::to_chars(s.data(), s.data() + kDigits, v, 16).ptr - s.data()));
-            if (kind == 'X')
-                s = text::toUpper(s);
-            break;
-        }
-        case 'c':
-            s = std::string(1, char(word()));
-            break;
-        case 's':
-            s = _cpu.string(dword()).substr(0, precision);
-            break;
-        default:
-            out += kind;
-            continue;
-        }
-        const bool isNumber = kind != 'c' && kind != 's';
-        if (isNumber && precision != std::string::npos) {
-            const size_t sign = s.starts_with('-');
-            if (s.size() - sign < precision)
-                s.insert(sign, precision - (s.size() - sign), '0');
-        }
-        if (prefix && (kind == 'x' || kind == 'X'))
-            s.insert(0, kind == 'x' ? "0x" : "0X");
-        if (s.size() < width) {
-            const size_t missing = width - s.size();
-            if (left)
-                s.append(missing, ' ');
-            else
-                s.insert(pad == '0' && s.starts_with('-') ? 1 : 0, missing, pad);
-        }
-        out += s;
-    }
-    return out.substr(0, kMost);
 }
 
 uint32_t Win16User::metric(int number, const Surface &screen) {
@@ -976,25 +888,6 @@ void Win16User::provideRest() {
     // The part that's free, in hundredths, of the memory Windows keeps
     // windows and drawing objects in: here it's never short of any.
     provide(284, "GetFreeSystemResources", {2}, [](const Arguments &) { return 90u; });
-    provide(421, "wvsprintf", {4, 4, 4}, [this](const Arguments &a) -> uint32_t {
-        const std::string s = format(a.dword(1), a.dword(2));
-        if (uint8_t *to = _cpu.at(a.dword(0), uint32_t(s.size() + 1)))
-            std::copy_n(s.c_str(), s.size() + 1, to);
-        return uint32_t(s.size());
-    });
-    // wsprintf is a C function: its arguments are on the stack, for the
-    // caller to take off, the format's address after the first.
-    _process.loader().addFunction("USER", 420, "_wsprintf", [this](Cpu16 &cpu) {
-        const FarPointer stack = farPointer(cpu.segment(Cpu16::SS), cpu.get16(Cpu16::SP));
-        const std::string s = format(cpu.arg32(4), stack + kReturnAddress + 8);
-        if (uint8_t *to = cpu.at(cpu.arg32(0), uint32_t(s.size() + 1)))
-            std::copy_n(s.c_str(), s.size() + 1, to);
-        cpu.set16(Cpu16::AX, uint16_t(s.size()));
-        return uint16_t(0);
-    });
-    // The character before one, not before the string's start.
-    provide(473, "AnsiPrev", {4, 4},
-            [](const Arguments &a) -> uint32_t { return a.dword(1) > a.dword(0) ? a.dword(1) - 1 : a.dword(0); });
 }
 
 void Win16User::provideRects() {

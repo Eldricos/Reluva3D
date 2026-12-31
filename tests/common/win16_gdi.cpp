@@ -224,6 +224,30 @@ void testTextBoxes() {
     // Each character may be given its own width.
     g.gdiCall("ExtTextOut", g.dc, 10, 100, 0, Long{0}, "HH", 2, Long{g.words({50, 50})});
     CHECK(g.count(Rect(10, 100, 60, 116), kRed) == all / 2 && g.count(Rect(60, 100, 110, 116), kRed) == all / 2);
+
+    // DrawText: in lines, by words, measured, and one line in the middle.
+    const auto draw = [&g](const char *s, const Rect &r, int flags, Rect *measured = nullptr) {
+        const FarPointer at = g.rect(r.left, r.top, r.right, r.bottom);
+        const int height = g.userCall("DrawText", g.dc, s, -1, Long{at}, flags);
+        if (measured)
+            *measured = x86::readRect16(g.cpu, at);
+        return height;
+    };
+    const auto wide = [&g](const char *s) {
+        return int(g.gdiCall("GetTextExtent", g.dc, s, int(std::string(s).size())) & 0xffff);
+    };
+    Rect r;
+    CHECK(draw("Two\r\nlines", Rect(5, 5, 6, 6), 0x400, &r) == 32 && r == Rect(5, 5, 5 + wide("lines"), 37));
+    CHECK(draw("Some words", Rect(0, 0, wide("words") + 1, 0), 0x410, &r) == 32 && r.width() == wide("words"));
+    CHECK(draw("&Open", Rect(0, 0, 0, 0), 0x420, &r) == 16 && r.width() == wide("Open"));
+    CHECK(draw("&Open", Rect(0, 0, 0, 0), 0xc20, &r) == 16 && r.width() == wide("&Open"));
+    CHECK(draw("H", Rect(200, 100, 300, 200), 0x25) == 16);
+    const int left = 200 + (100 - wide("H")) / 2;
+    CHECK(g.count(Rect(left, 142, left + wide("H"), 158), kRed) == all / 2 && g.count(whole, kRed) > 0);
+    draw("HHHHHHHH", Rect(200, 200, 204, 230), 0x20);
+    CHECK(g.count(Rect(200, 200, 204, 230), kRed) > 0 && g.count(Rect(204, 200, 320, 240), kRed) == 0);
+    uint32_t result = 0;
+    CHECK(g.tryCall(result, "USER", "DrawText", g.dc, "Tab", -1, Long{g.rect(0, 0, 9, 9)}, 0x40));
 }
 
 void testPictures() {

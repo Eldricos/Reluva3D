@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The part of Windows 3.1's USER that class libraries such as MFC build on:
-// windows given other procedures and memory of their own.
+// windows given other procedures and memory of their own, and strings.
 //
 //   reluva-tests common.unit.win16_windows_more
 
@@ -161,6 +161,28 @@ void testRects() {
     CHECK(x86::readRect16(d.cpu, copy) == Rect());
 }
 
+void testStrings() {
+    test::Bytes strings;
+    for (int i = 0; i < 16; ++i)
+        test::addName(strings, i == 3 ? "Third" : i == 15 ? "Last" : "");
+    Desk d({{.type = 6, .id = 2, .data = strings}});
+    const FarPointer s = d.room(20);
+    CHECK(d.userCall("LoadString", int(d.instance()), 19, Long{s}, 20) == 5 && d.cpu.string(s) == "Third");
+    CHECK(d.userCall("LoadString", int(d.instance()), 31, Long{s}, 3) == 2 && d.cpu.string(s) == "La");
+    CHECK(!d.userCall("LoadString", int(d.instance()), 18, Long{s}, 20) && d.cpu.string(s).empty());
+    CHECK(!d.userCall("LoadString", int(d.instance()), 5, Long{s}, 20));
+
+    const auto order = [&d](const char *function, const char *a, const char *b) {
+        return x86::signedWord(d.userCall(function, a, b));
+    };
+    CHECK(order("lstrcmp", "ant", "Bee") < 0 && order("lstrcmp", "Bee", "ant") > 0);
+    CHECK(order("lstrcmp", "ant", "Ant") < 0 && order("lstrcmpi", "ANT", "ant") == 0);
+    CHECK(order("lstrcmpi", "ant", "ants") < 0 && order("lstrcmp", "ant", "ant") == 0);
+    const FarPointer word = d.text("caf\xe9 \xf7 1a");
+    CHECK(d.call("USER", "AnsiUpper", Long{word}) == word && d.cpu.string(word) == "CAF\xc9 \xf7 1A");
+    CHECK(d.call("USER", "AnsiUpper", Long{'q'}) == 'Q');
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
@@ -168,4 +190,5 @@ static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
                                             {"words", [](const stdfs::path &) { testWords(); }},
                                             {"places", [](const stdfs::path &) { testPlaces(); }},
                                             {"rectangles", [](const stdfs::path &) { testRects(); }},
+                                            {"strings", [](const stdfs::path &) { testStrings(); }},
                                         });
