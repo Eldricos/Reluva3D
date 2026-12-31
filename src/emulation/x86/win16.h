@@ -83,6 +83,8 @@ public:
     Error load(std::vector<uint8_t> file, const std::string &path, const std::string &arguments = "");
     /** The program; null before load(). */
     NeLoader::Module *program() { return _program; }
+    /** The program's task, the only one there is. */
+    uint16_t task() const { return _psp; }
     /** Runs it until it ends (exitCode()), or fails. */
     Error run();
     /** What it ended with, once it has. */
@@ -165,6 +167,7 @@ private:
     };
 
     void provideTasks();
+    void provideCatch();
     void provideStrings();
     void provideModules();
     void provideResources();
@@ -177,6 +180,7 @@ private:
 
     void initTask(Cpu16 &cpu);
     uint16_t makeEnvironment(const std::string &path);
+    uint16_t nativeHandle(const std::string &name);
     uint16_t loadLibrary(const std::string &path);
     // Whether a path is that of a DLL of Windows' whose functions are given
     // in C++: programs look for the file before they load it.
@@ -217,6 +221,7 @@ private:
     std::string _path;
     std::string _folder; // the current one, ending in a backslash
     uint16_t _psp = 0;
+    uint16_t _errorMode = 0;
     std::optional<uint8_t> _exitCode;
     std::map<uint16_t, std::string> _nativeModules; // of C++'s functions, by the handle LoadLibrary gave
     std::map<uint16_t, LoadedResource> _resources;  // by handle

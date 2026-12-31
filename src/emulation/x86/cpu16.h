@@ -158,6 +158,8 @@ public:
      * before. Fails on a fault, naming where. Natives may call back in.
      */
     Error call(FarPointer address, const std::vector<uint16_t> &arguments, uint32_t &result);
+    /** How many call()s are under way, one inside another. */
+    int callDepth() const { return _callDepth; }
     /** Runs from where the registers say until the program ends the run (abort()) or faults. */
     Error run();
     /** From native code or an interrupt's: ends the run, or the outermost call, with an error once it returns. */
@@ -268,6 +270,7 @@ private:
     Operand _rm;
 
     std::string _abort;
+    int _callDepth = 0;
     std::atomic<bool> _stop{false};
     uint64_t _executed = 0;
     uint64_t _limitAt = ~uint64_t(0);

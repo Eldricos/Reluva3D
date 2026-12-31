@@ -200,9 +200,14 @@ void Win16Process::provideFiles() {
     });
     provide("KERNEL", 86, "_lwrite", {2, 4, 2},
             [this](const Arguments &a) { return orFailed(writeFile(a.word(0), a.dword(1), a.word(2))) & kFailed; });
+    _loader.addFunction("KERNEL", 102, "DOS3Call", [this](Cpu16 &) {
+        dos(0x21);
+        return uint16_t(0);
+    });
 }
 
-// DOS. The registers are the program's, and so are the results.
+// DOS. The registers are the program's, and so are the results: the same by
+// interrupt as by KERNEL's function for programs that would rather call it.
 
 bool Win16Process::dos(uint8_t number) {
     constexpr uint8_t kDos = 0x21;

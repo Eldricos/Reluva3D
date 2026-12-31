@@ -219,6 +219,9 @@ void testFiles() {
     CHECK(m.dos(0x4400, uint16_t(h), 0, 0) >= 0 && m.cpu.get16(Cpu16::DX) == 2);
     CHECK(m.dos(0x4400, 1, 0, 0) >= 0 && (m.cpu.get16(Cpu16::DX) & 0x80));
     CHECK(m.dos(0x3e00, uint16_t(h), 0, 0) >= 0 && m.dos(0x3e00, uint16_t(h), 0, 0) == -6);
+    // KERNEL's way to them.
+    m.cpu.set16(Cpu16::AX, 0x1900);
+    CHECK((m.call16("DOS3Call", {}) & 0xff) == 2);
     // Writing nothing cuts it there.
     const auto w = uint16_t(m.dos(0x3d02, 0, 0, 0));
     CHECK(m.dos(0x4200, w, 0, 5) == 5 && m.dos(0x4000, w, 0, 0) == 0 && m.dos(0x3e00, w, 0, 0) >= 0);
@@ -317,6 +320,43 @@ void testResources() {
     CHECK(m.process.resource(instance, 10, 5) == test::Bytes(0x20, 0x11) && m.process.resource(instance, 9, 5).empty());
 }
 
+// Calls Catch with a buffer at DS:10; the first time SI is changed, words are
+// left on the stack and it's thrown 7; then SI and AX are the result.
+void testCatch() {
+    Machine m(folderFor("catch"));
+    const FarPointer toCatch = m.process.loader().procedure("KERNEL", "Catch");
+    const FarPointer toThrow = m.process.loader().procedure("KERNEL", "Throw");
+    const auto far = [](FarPointer p) {
+        return test::Bytes{0x9a, uint8_t(p), uint8_t(p >> 8), uint8_t(p >> 16), uint8_t(p >> 24)};
+    };
+    test::Bytes code = {0xbe, 0x34, 0x12, 0x1e, 0x68, 0x10, 0}; // mov si, 1234h; push ds; push 10h
+    const auto add = [&code](const test::Bytes &more) { code.insert(code.end(), more.begin(), more.end()); };
+    add(far(toCatch));
+    add({0x0b, 0xc0, 0x75, 18});                                       // or ax, ax; jnz to the end
+    add({0xbe, 0, 0, 0x6a, 1, 0x6a, 2, 0x1e, 0x68, 0x10, 0, 0x6a, 7}); // mov si, 0; push 1, 2, ds, 10h, 7
+    add(far(toThrow));
+    add({0x8b, 0xd6, 0xcb}); // mov dx, si; retf
+    const uint16_t segment = m.process.memory().allocate(uint32_t(code.size()), true);
+    std::ranges::copy(code, m.cpu.memory().begin() + m.cpu.descriptor(segment).base);
+    uint32_t result = 0;
+    CHECK(!m.cpu.call(farPointer(segment, 0), {}, result) && result == 0x12340007);
+
+    // From a window procedure to outside it, past Windows' own code.
+    const uint16_t data = m.process.program()->instance;
+    std::string message;
+    const FarPointer windows = m.cpu.addNative("windows", [&](Cpu16 &cpu) {
+        uint32_t ignored = 0;
+        CHECK(!cpu.call(toCatch, {data, 0x10}, ignored));
+        const FarPointer deeper = cpu.addNative("deeper", [&](Cpu16 &c) {
+            message = c.call(toThrow, {data, 0x10, 7}, ignored).message;
+            return uint16_t(0);
+        });
+        CHECK(!cpu.call(deeper, {}, ignored));
+        return uint16_t(0);
+    });
+    CHECK(!m.cpu.call(windows, {}, result) && message.find("outside the window procedure") != std::string::npos);
+}
+
 void testModules() {
     Machine m(folderFor("modules"));
     const uint16_t s = m.scratch;
@@ -336,6 +376,16 @@ void testModules() {
     CHECK(m.string(0x100) == "C:\\GAME\\TINY.EXE" && m.call16("GetModuleFileName", {0, s, 0x100, 8}) == 7);
     CHECK(m.string(0x100) == "C:\\GAME" && m.call16("GetWindowsDirectory", {s, 0x100, 80}) == 10);
     CHECK((m.call("GetVersion", {}) & 0xffff) == 0x0a03);
+    CHECK(m.call16("GetModuleHandle", {s, 0x30}) == 0 && m.call16("GetModuleHandle", {s, 0x100}) == 0);
+    m.text(0, "Tiny");
+    CHECK(m.call16("GetModuleHandle", {s, 0}) == m.process.program()->handle);
+    CHECK(m.call16("GetModuleHandle", {0, m.process.program()->instance}) == m.process.program()->handle);
+    m.text(0, "extra.dll");
+    CHECK(m.call16("GetModuleHandle", {s, 0}) == extra);
+
+    CHECK(m.call16("GetCurrentTask", {}) == m.process.task() && m.process.task());
+    CHECK(m.call16("GetWinFlags", {}) == uint16_t(m.process.loader().procedure("KERNEL", "__WINFLAGS")));
+    CHECK(!m.call16("SetErrorMode", {1}) && m.call16("SetErrorMode", {0}) == 1);
 
     m.text(0, "one ");
     CHECK(m.call("lstrcpy", {s, 0x200, s, 0}) == farPointer(s, 0x200) && m.call("lstrcat", {s, 0x200, s, 0x30}));
@@ -353,5 +403,6 @@ static const reluva::test::Suite kSuite("common.unit.win16",
                                             {"profile", [](const stdfs::path &) { testProfile(); }},
                                             {"private", [](const stdfs::path &) { testPrivateProfile(); }},
                                             {"resources", [](const stdfs::path &) { testResources(); }},
+                                            {"catch", [](const stdfs::path &) { testCatch(); }},
                                             {"modules", [](const stdfs::path &) { testModules(); }},
                                         });

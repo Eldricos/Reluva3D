@@ -14,10 +14,11 @@ come.
 ## What Reluva supports
 
 - **Tasks and modules** (`win16.cpp`): the program segment prefix and
-  environment, `InitTask`, `LoadLibrary`, `GetProcAddress`,
-  `MakeProcInstance`, the version (3.10, on DOS 5.0), and `WIN87EM`'s start
-  and end. `FreeLibrary` keeps the library. Only one task runs, so
-  `WaitEvent` never waits.
+  environment, `InitTask`, `LoadLibrary`, `GetModuleHandle`,
+  `GetProcAddress`, `MakeProcInstance`, the version (3.10, on DOS 5.0) and
+  the computer (`GetWinFlags`: a 386 in enhanced mode, with an x87),
+  `Catch` and `Throw`, and `WIN87EM`'s start and end. `FreeLibrary` keeps
+  the library. Only one task runs, so `WaitEvent` never waits.
 - **Resources** (`win16_resources.cpp`): `FindResource`, `LoadResource`,
   `LockResource` and `FreeResource`, by number, by name, or by a number as
   a name (`#12`). One that's loaded twice is the same block until it's freed
@@ -27,7 +28,7 @@ come.
   to 64 KB.
 - **Files** (`win16_files.cpp`): `_lopen` and its kind, and interrupt 21h's
   functions for files, folders, drives, interrupt vectors and ending the
-  program. Paths become this machine's through
+  program, which `DOS3Call` gives too. Paths become this machine's through
   `mapPath`, which [the host](win16-host.md) gives; one of the program's
   folders may be several here, listed as one (`listedFolders`). Settings are
   read from and written to `WIN.INI`, or a file of the program's own, which
@@ -43,6 +44,11 @@ Differences from Windows:
 - A drive always has 512 MB free, and interrupt vectors are kept but never
   called.
 - Setting a file's attributes does nothing.
+- `Throw` only goes back to a `Catch` in the same window procedure, or in the
+  program's code outside them all: Windows' own code in between, here C++,
+  can't be left halfway. Any other ends the run, and says so. MFC catches
+  what's thrown in a window procedure before it returns *(inferred)*, from
+  its documentation of `CWinApp::ProcessWndProcException`.
 
 ## How it works
 
@@ -55,6 +61,10 @@ writes past a block can't damage the list. A movable block's handle is the
 address of a word in the segment that holds the block's address *(guessed)*:
 some programs read it without `LocalLock`.
 
+`Catch` fills nine words, a `CATCHBUF`, whose meaning Microsoft doesn't
+publish; here they're the return address, the stack, `BP`, `SI`, `DI`, `DS`,
+and how deep the call was among window procedures.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's documentation of Windows 3.1's
@@ -62,7 +72,8 @@ some programs read it without `LocalLock`.
   [Raymond Chen's article](https://devblogs.microsoft.com/oldnewthing/20071203-00/?p=24323);
   for interrupt 21h, the lists in
   [Ralf Brown's](https://www.ctyme.com/intr/int-21.htm). Ordinals are those
-  of Open Watcom 1.9's import library, `windows.lib`.
+  of Open Watcom 1.9's import library, `windows.lib`, and `GetWinFlags`' bits
+  of its header `win16.h`.
 - `WIN87EM`'s function isn't documented. That it takes 0 to start, 2 to end
   and 3 for an error handler, and gives an error in the carry flag, is
   *(inferred)* from how Open Watcom's and Microsoft's C runtimes call it.
