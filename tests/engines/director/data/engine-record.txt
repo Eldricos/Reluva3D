@@ -1,0 +1,3 @@
+# The record of director.engine (tests/engines/director/engine.cpp).
+# Written by `reluva-tests director.engine --update`; review its diff before committing.
+detect.games: 0

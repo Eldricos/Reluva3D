@@ -1,0 +1,78 @@
+# The Director engine
+
+Macromedia Director is an authoring tool for multimedia titles. Its
+player shows a movie's score frame by frame and runs the scripts in it,
+written in Lingo. Reluva is to play the movies itself, without the
+player's program. The engine is meant for a family of games, Battlegammon
+first. Engine id `director`, in `src/engines/director/`.
+
+## Games
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | None yet | Not yet recognised |
+
+Many games of the 1990s were made with Director. No other has been looked
+at. Versions of Director differ in their files and in Lingo;
+Battlegammon's is version 6.
+
+## Where it stands
+
+It recognises nothing yet, and shows an empty screen. The files are
+worked out far enough for a reader to be written
+([formats/](formats/)). What comes next is in
+[Battlegammon's plan](games/battlegammon/PLAN.md).
+
+## Using it
+
+There is nothing to play yet. Each game's page will say how to add it:
+[Battlegammon](games/battlegammon/README.md#using-it).
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The engine and its games |
+| [formats/](formats/) | Director's own files: [movies and casts](formats/movies.md), [cast members](formats/cast-members.md), [the score](formats/score.md), [scripts](formats/scripts.md) |
+| [games/](games/) | A folder per game, for what was worked out from it: [Battlegammon](games/battlegammon/README.md) |
+
+Director's files are described here, as they are Macromedia's and not one
+game's. So far they are known from Battlegammon's alone. Everything else
+goes in a game's folder, and moves up here once another game is found to
+share it.
+
+## Code
+
+| Path | What |
+|---|---|
+| `director.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |
+
+## Tests
+
+`reluva-tests director` runs its unit tests and its engine test
+(`tests/engines/director/`). What they cover, and what to check by hand:
+[Battlegammon's TESTING.md](games/battlegammon/TESTING.md).
+
+## Terms
+
+- **Movie:** a Director file with a score, `.dir`, or `.dxr` once
+  protected ([movies.md](formats/movies.md)).
+- **Cast, cast member:** a movie's pictures, sounds, scripts and so on,
+  numbered. A movie has a cast of its own and can link others, `.cst`, or
+  `.cxt` once protected ([cast-members.md](formats/cast-members.md)).
+- **Score:** what is on the stage in each frame
+  ([score.md](formats/score.md)).
+- **Stage:** the movie's picture, in its window.
+- **Channel, sprite:** the score has numbered channels, drawn from the
+  first to the last. What a channel holds in a frame is a sprite: a
+  member, its place, its size and its ink.
+- **Ink:** how a sprite is drawn over what is behind it.
+- **Film loop:** a member that is a small score of its own, played as one
+  sprite.
+- **Lingo:** Director's script language, kept in the files as bytecode
+  ([scripts.md](formats/scripts.md)).
+- **Behaviour:** a script attached to a sprite or a frame, with settings
+  of its own there.
+- **Xtra:** a library that adds commands to Lingo, `.x32` on 32-bit
+  Windows.

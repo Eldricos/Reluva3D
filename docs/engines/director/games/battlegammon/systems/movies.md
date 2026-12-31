@@ -1,0 +1,103 @@
+# Battlegammon: the movies, from the logos to the credits
+
+> **Status:** not started · **Code:** none yet · **Checked against:** the game's files only · **Confidence:** inferred unless marked
+
+## Overview
+
+The game is a Director movie of 154 frames, most of which stand still:
+each screen is a frame or two that the score stays on until a script goes
+elsewhere. Four movies follow each other.
+
+## How it works
+
+### From one movie to the next
+
+1. The program's own movie, the same as `Start.dxr`, plays
+   `Battlegammon.dxr`, and ends when that one does.
+2. `Battlegammon.dxr` is the game.
+3. When a game is won, the scripts go to `Purge.dxr`, one frame, which
+   goes straight back to the board in `Battlegammon.dxr` and on to the
+   next game. By its name it is there to empty the memory of the
+   victory's pictures.
+4. The options' exit button goes to `End.dxr`, the credits. The manual
+   says it asks first.
+
+### The game's frames
+
+The stage is 640 x 480. By the labels of `Battlegammon.dxr`'s score:
+
+| Frames | Labels | What |
+|---|---|---|
+| 1 to 12 | | the logos |
+| 14 | | the opening film |
+| 16 | `Start` | the three islands |
+| 21 | `Option` | the options |
+| 35 | `startGothic` | the film to the castle; its end starts a game |
+| 36, 39, 42, 45 | `2dGothic`, `2drGothic`, `3dGothic`, `3drGothic` | the castle's board, in its two views, each with the home zone right and left |
+| 48 | `backGothic` | the film back |
+| 55 to 68 | `startCanyon`... | the same for the canyon |
+| 75 to 88 | `startDesert`... | the same for the spaceship |
+| 104 | `gameSetup` | the setup page, during a game |
+| 120 | `dice animations` | |
+| 236 | `gameQuit` | past the last frame |
+
+The boards' labels are the places' files' names
+([cfg.md](../formats/cfg.md#the-names)). The library makes them too, and
+the scripts go to the one it gives.
+
+The films are 320 x 240 and are stretched to the whole stage.
+
+### Casts
+
+`Battlegammon.dxr` links 10 casts. By their numbers in the score and
+scripts: 1 its own, 2 `backGammonAPI`, 3 `All AVI`, 4 `dCAC`, 5 `dFUT`,
+6 `dGOL`, 7 `dMAR`, 8 `dSKU`, 9 `Victory`, 10 `Dice`, 11 `dCRY`.
+
+### What it asks of Director
+
+- **Drawing:** 83 of the 126 channels, in four inks
+  ([score.md](../../../formats/score.md#a-sprites-record)); 101 film
+  loops, up to 70 frames long, nearly all of them pieces dying; two
+  transitions.
+- **Scripts:** 191 handlers, 11,547 bytes, 10,292 of them in
+  `backGammonAPI.cxt`.
+- **Commands and functions:** `abs`, `alert`, `chars`, `cursor`, `getAt`,
+  `getPos`, `go`, `list`, `marker`, `member`, `new`, `objectP`, `offset`,
+  `open`, `play`, `point`, `preloadMember`, `puppetSound`,
+  `puppetTransition`, `quit`, `random`, `return`, `sound`, `soundBusy`,
+  `ticks`, `unLoad`, `updateStage`, `value`, `voidP`, `xtra`; and
+  `the clickLoc`, `clickOn`, `frame`, `frameLabel`, `freeBytes`,
+  `mouseDown`, `mouseUp`, `mouseH`, `mouseV`.
+- **Two Xtras of Macromedia's:** FileIO's open and save dialogs
+  (`setFilterMask`, `displayOpen`, `displaySave`), and MUI's message
+  boxes (`alert`), for quitting, doubling and the winner.
+- **The rules' library:** its 25 commands ([rules.md](rules.md)).
+- **Windows' help,** by `open "WinHelp BG HELP.HLP"`.
+
+### The boards' pieces
+
+Each board has a sprite for every piece. A script moves the sprite to the
+place the library gives, or lets the player drag it, then tells the
+library where it was put and asks what comes of it: the label to show,
+the double, the dice, the pieces hit, the names, scores and message.
+
+## In Reluva
+
+Not started.
+
+## Sources and checks
+
+- **Where the facts come from:** the movies' scores, labels and scripts
+  ([score.md](../../../formats/score.md),
+  [scripts.md](../../../formats/scripts.md)). The numbers are counts over
+  every file.
+- **How it was checked:** the menu, the three boards and the setup page
+  drawn from the score. The original hasn't been seen running.
+
+## Open questions
+
+- How long the logos stay, and what they wait for.
+- What `gameQuit` was for.
+- Where a game won with the home zone on the left goes on. The scripts
+  make the label to come back to from the board's, and get
+  `startrGothic`, which isn't one.
