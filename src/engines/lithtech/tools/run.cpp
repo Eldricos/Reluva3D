@@ -11,6 +11,7 @@
 #include "devtools/tool.h"
 #include "emulation/x86/com.h"
 #include "engines/lithtech/host/game_process.h"
+#include "graphics/gpu_compute.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -19,12 +20,16 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <map>
+#include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -69,9 +74,44 @@ struct Options {
     size_t calls = 40;
     uint32_t memoryMb = GameProcess::kUsualMemoryMb;
     bool gpu = false;
+    bool idleGpu = false; // with one that does nothing
     bool files = false;
     bool log = false;
 };
+
+// A GPU that takes no time and draws nothing, to time all but its work.
+class IdleCompute : public gfx::Compute {
+public:
+    std::string deviceName() const override { return "one that does nothing"; }
+    Error createBuffer(uint32_t, gfx::ComputeBuffer &out) override {
+        out = ++_last;
+        return Error::success();
+    }
+    void destroyBuffer(gfx::ComputeBuffer) override {}
+    Error createKernel(const gfx::ComputeKernelCode &, gfx::ComputeKernel &out) override {
+        out = ++_last;
+        return Error::success();
+    }
+    void upload(gfx::ComputeBuffer, uint32_t, const void *, uint32_t, bool) override {}
+    void dispatch(gfx::ComputeKernel, const std::vector<gfx::ComputeBuffer> &, const std::vector<gfx::ComputeBuffer> &,
+                  const void *, uint32_t, uint32_t, uint32_t, uint32_t) override {}
+    Error download(gfx::ComputeBuffer, uint32_t, void *out, uint32_t bytes) override {
+        std::memset(out, 0, bytes);
+        return Error::success();
+    }
+    void flush() override {}
+
+private:
+    uint32_t _last = 0;
+};
+
+void drawOnGpu(GameProcess &game, bool idle) {
+    if (idle)
+        gfx::setComputeFactory([](std::string &) { return std::make_unique<IdleCompute>(); });
+    else
+        gfx::setComputeFactory(makeSdlCompute);
+    game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
+}
 
 unsigned long long number(uint64_t v) {
     return v;
@@ -119,6 +159,10 @@ bool parse(int argc, char **argv, Options &o) {
     o.game = argv[2];
     for (int a = 3; a < argc; ++a) {
         const std::string option = argv[a];
+        if (option == "-idle-gpu") {
+            o.gpu = o.idleGpu = true;
+            continue;
+        }
         if (option == "-gpu" || option == "-files" || option == "-log") {
             (option == "-gpu" ? o.gpu : option == "-files" ? o.files : o.log) = true;
             continue;
@@ -338,10 +382,8 @@ int cmdRun(int argc, char **argv) {
     Win32Process &process = game.process();
     if (o.limit)
         cpu.setInstructionLimit(o.limit);
-    if (o.gpu) {
-        gfx::setComputeFactory(makeSdlCompute);
-        game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
-    }
+    if (o.gpu)
+        drawOnGpu(game, o.idleGpu);
     process.output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
     process.messageBox = [](const std::string &caption, const std::string &text) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
@@ -443,17 +485,106 @@ int cmdRun(int argc, char **argv) {
     return e && !stopped ? 1 : 0;
 }
 
-const Commands
-    kCommands("lithtech",
-              {
-                  {"run",
-                   "<game folder> [-world name] [-set name=value]... [-save folder] [-shots folder] [-every frames] "
-                   "[-click frame@x,y]... [-key frame@key,frames]... [-look frame@x,y,frames]... [-play file or -] "
-                   "[-until frame] [-seconds seconds] [-limit instructions] [-fixed-clock instructions-per-ms] [-gpu] "
-                   "[-speed frames] [-files] [-log] [-calls count] [-at address]... [-memory MB]",
-                   "run Lithtech.exe in the x86 emulator, at a world or from its menu, with scripted input, and say "
-                   "how far it gets: what nothing stands in for, the frames shown, where a failure was",
-                   cmdRun},
-              });
+// The worlds, by their files in the archives (Worlds\\NAME.DAT).
+constexpr const char *kWorlds[] = {"AIRFIELD",
+                                   "ANSALAVILLAGE",
+                                   "ANSALAVILLAGE_NIGHT",
+                                   "BEACH",
+                                   "CHEMAYSCABIN",
+                                   "CRASHEDSPACESHIP",
+                                   "CRASHEDSPACESHIPEXTERIOR",
+                                   "EMPTYORACLEROOM",
+                                   "GALEASWRECKSLOWER",
+                                   "GALEASWRECKSUPPER",
+                                   "INTRO",
+                                   "MUSEUM",
+                                   "NEUTRALZONE",
+                                   "NEUTRALZONE_SUNSET",
+                                   "NOMAD",
+                                   "ORACLEDECOY",
+                                   "OUTRO",
+                                   "OVERRIDECHAMBER",
+                                   "PRISON",
+                                   "PROMENADE",
+                                   "SHUTTLEBAY",
+                                   "TRANSAITOWER",
+                                   "TRANSAIVILLAGE",
+                                   "UNDERWATERPORT",
+                                   "WINDMILLS",
+                                   "WINDYLABYRINTH",
+                                   "WOODS"};
+
+// Frames a second where each world starts, once it's under way.
+int cmdSpeeds(int argc, char **argv) {
+    constexpr uint64_t kFirst = 60; // frames before it's timed
+    constexpr double kSeconds = 4;
+    constexpr double kMostSeconds = 90; // for a world, its loading in it
+    const std::string option = argc > 3 ? argv[3] : "";
+    if (argc < 3 || argc > 4 || !(option.empty() || option == "-idle-gpu" || option == "-no-gpu")) {
+        std::fprintf(stderr, "usage: reluva-tool lithtech speeds <game folder> [-idle-gpu or -no-gpu]\n");
+        return 2;
+    }
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
+    using Clock = std::chrono::steady_clock;
+    const auto since = [](Clock::time_point from) {
+        return std::chrono::duration<double>(Clock::now() - from).count();
+    };
+    size_t atLeast30 = 0;
+    size_t atLeast60 = 0;
+    std::set<std::string> said; // by the DirectX stand-in, of what draws
+    for (const char *world : kWorlds) {
+        GameProcess game(argv[2], {});
+        if (option != "-no-gpu")
+            drawOnGpu(game, option == "-idle-gpu");
+        game.process().output = [&said](const std::string &text) {
+            if (text.starts_with("Reluva: ") && said.insert(text).second)
+                std::printf("%s\n", text.c_str());
+        };
+        const auto start = Clock::now();
+        auto from = start;
+        uint64_t frames = 0;
+        double speed = 0;
+        game.directX().presented = [&](const x86::DirectX::Frame &) {
+            if (++frames == kFirst)
+                from = Clock::now();
+            const double seconds = since(from);
+            if (frames > kFirst && seconds >= kSeconds)
+                speed = double(frames - kFirst) / seconds;
+            if (speed > 0 || since(start) >= kMostSeconds)
+                game.cpu().requestStop();
+        };
+        Error e = game.load(std::string("+screenwidth 1024 +screenheight 768 +runworld Worlds\\") + world);
+        uint32_t exitCode = 0;
+        if (!e)
+            e = game.run(exitCode);
+        if (speed == 0) {
+            std::printf("%-25s not measured: %s\n", world, e ? e.message.c_str() : "it was too slow, or stopped");
+            continue;
+        }
+        std::printf("%-25s %5.1f\n", world, speed);
+        atLeast30 += speed >= 30;
+        atLeast60 += speed >= 60;
+    }
+    std::printf("of %zu worlds, at 1024 by 768: %zu at 30 frames a second or more, %zu at 60 or more\n",
+                std::size(kWorlds), atLeast30, atLeast60);
+    return 0;
+}
+
+const Commands kCommands(
+    "lithtech",
+    {
+        {"run",
+         "<game folder> [-world name] [-set name=value]... [-save folder] [-shots folder] [-every frames] "
+         "[-click frame@x,y]... [-key frame@key,frames]... [-look frame@x,y,frames]... [-play file or -] "
+         "[-until frame] [-seconds seconds] [-limit instructions] [-fixed-clock instructions-per-ms] [-gpu] [-idle-gpu] "
+         "[-speed frames] [-files] [-log] [-calls count] [-at address]... [-memory MB]",
+         "run Lithtech.exe in the x86 emulator, at a world or from its menu, with scripted input, and say "
+         "how far it gets: what nothing stands in for, the frames shown, where a failure was",
+         cmdRun},
+        {"speeds", "<game folder> [-idle-gpu or -no-gpu]",
+         "the frames a second each world runs at where it starts, drawn on the GPU at 1024 by 768: a few minutes; "
+         "-idle-gpu times all but the GPU's work, -no-gpu draws on the processor",
+         cmdSpeeds},
+    });
 
 } // namespace

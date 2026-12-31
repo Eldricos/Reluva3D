@@ -11,7 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `lithtech.unit.detection` | Recognising the game's releases, an unknown one, and not another LithTech game |
-| `lithtech.unit.host` | The process the game's program runs in: a run's leftovers cleared away and nothing else, and what it says when files are missing or damaged |
+| `lithtech.unit.host` | The process the game's program runs in: a run's leftovers cleared away and nothing else, the game's folder left alone, and what it says when files are missing or damaged |
 
 ### The basic engine test
 
@@ -54,7 +54,23 @@ keeping a new record with `RELUVA_GAMEDATA_UPDATE=1`.
 - **The release's signatures** without the game's files: they are checked
   by the game-files test.
 - **The opening film,** which the test leaves by **Space**.
-- **Sound, drawing on the GPU,** and anything past the first door.
+- **Sound,** and anything past the first door.
+- **This game drawn on the GPU.** `common.unit.direct3d8` checks what it
+  draws with; its pictures are compared by hand (below).
+
+### Speed
+
+[The plan's third gate](PLAN.md#phases) is measured on an ordinary
+computer with a GPU, nothing else running:
+
+```sh
+build/reluva-tool lithtech speeds /path/to/the/game
+```
+
+It starts each of the 27 worlds at 1024 by 768 and gives the frames a second
+from the 60th frame, over at least four seconds; the first line names
+the GPU. A few minutes. `-idle-gpu` times all but the GPU's work, which tells whether the GPU or
+the processor holds a world back; `-no-gpu` draws on the processor.
 
 ## A playthrough by hand
 
@@ -79,3 +95,4 @@ build/reluva-tool lithtech run /path/to/the/game -set screenwidth=640 -set scree
 |---|---|---|---|
 | 31 December 2026 | English 1.01 | Linux | An installed copy is recognised (`reluva-tool detect`); the launcher lists it with its icon and details, and says it can't be played when started |
 | 31 December 2026 | English 1.01 | Linux | Run by `reluva-tool lithtech run`: the whole film from New Game to the first world; walking, the first door, saving, quitting, loading; the 27 worlds' first pictures looked at |
+| 31 December 2026 | English 1.01 | Linux, no GPU: Vulkan's software driver, llvmpipe | The 27 worlds at 1024 by 768 on a fixed clock, frames 1, 46 and 91 drawn on "the GPU" and by the processor: at most 0.7% of a picture's pixels differ, and 4.5% in `NOMAD`, nearly all by one or two levels of 255; the most is 55, on seven pixels or fewer |

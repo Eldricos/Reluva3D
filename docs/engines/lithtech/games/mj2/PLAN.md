@@ -41,11 +41,14 @@ Each phase ends with something that runs, is tested and is committed.
    through the opening into the first world; the player walks, opens
    something, saves, quits and loads; and every world still starts. How it
    runs: [running.md](systems/running.md).
-3. **Drawing on the GPU** (next): what this game draws that the GPU path
-   sends back to the processor: pixel shaders (one or two, in 23 of the worlds),
-   cube textures (in 17) and blended vertices. Gate, measured at 1024 by
-   768 on an ordinary computer with a GPU: 30 frames a second where each of
-   the 27 worlds starts, and 60 in most.
+3. **Drawing on the GPU** (written, its gate not measured): all this game
+   draws, pixel shaders (one or two, in 23 of the worlds) and cube textures
+   (in 17) included, is drawn on the GPU, and lighting vertices and
+   setting triangles up is shared among the processor's cores. Gate,
+   measured at 1024 by 768 on an ordinary computer with a GPU: 30 frames a
+   second where each of the 27 worlds starts, and 60 in most. How it's
+   measured: [TESTING.md](TESTING.md#speed). What's known so far:
+   [running.md](systems/running.md#in-reluva).
 4. **Playing in the launcher:** the window, mouse and keyboard, sound and
    music checked by ear, pausing, the options, and saves in the player's
    folder. Gate: an hour's play by a person from a new game.
@@ -79,9 +82,8 @@ first, if wanted. Phases 5 and 6 don't wait for 3 and 4.
   million at a steady 30. If a frame takes too long, the game's clock may
   have to be held back. The heaviest worlds may also need the engine's
   busiest functions replaced by native ones.
-- **Pixel shaders and cube textures on the GPU** are new work in shared
-  code that other games use. The processor's drawing stays as the
-  reference to check them by.
+- **Drawing on the GPU** is shared code that other games use. The
+  processor's drawing stays as the reference to check it by.
 - **The original has to be seen running,** on Windows, to know what is
   right: the water and glow effects, bump mapping, sound in space and the
   characters' lips above all. What can't be compared stays in

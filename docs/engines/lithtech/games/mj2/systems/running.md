@@ -107,15 +107,19 @@ options:
 |---|---|
 | `-world NAME` | starts in a world: `PROMENADE`, say |
 | `-set name=value` | sets a variable of the engine's |
-| `-save <folder>` | where what the program writes goes; without it, it can't write |
+| `-save <folder>` | where what the program writes goes; without it, a temporary folder that goes with the run |
 | `-play <file>` | plays a script, and stops at its end; `-` is the standard input |
 | `-click`, `-key`, `-look` | input at a frame: `-key 200@w,60` holds W for 60 frames |
 | `-shots <folder>`, `-every n` | keeps every *n*th frame as a TGA; 0, only the script's |
 | `-until n`, `-seconds s`, `-limit n` | stops at a frame, a time or a number of instructions |
 | `-fixed-clock n` | a millisecond is *n* instructions, so a run repeats exactly; the date is fixed too |
-| `-gpu` | draws on the GPU what can be |
+| `-gpu` | draws on the GPU |
+| `-idle-gpu` | the same with one that does nothing, to time all but the GPU's work; the pictures are black |
 | `-memory MB` | how much memory the program has |
 | `-files`, `-log`, `-at address`, `-calls n`, `-speed n` | to see what it does: the files opened, the calls to Windows, the registers at an address, the last calls before a failure, the speed |
+
+`reluva-tool lithtech speeds <game folder>` measures how fast the worlds
+run ([TESTING.md](../TESTING.md#speed)).
 
 A script has a step to a line: `key name,frames`, `look x,y,frames`, `click
 x,y`, `wait frames` and `shot name`; a line that begins with `#` is a
@@ -123,8 +127,26 @@ comment. `tests/engines/lithtech/playthroughs/` has two.
 
 **Speed**, drawing on the processor of a 2.3 GHz Xeon with four cores: the
 worlds at 4 to 7 frames a second at 1024 by 768 and about 18 at 640 by
-480; the menu at about 100. Drawing them on the GPU is
-[the plan's phase 3](../PLAN.md#phases).
+480; the menu at about 100.
+
+**On the GPU** everything the worlds draw is drawn there
+([directx.md](../../../../../common/x86/directx.md#drawing-on-the-gpu)):
+also the two pixel shaders, one that averages four samples of a picture
+drawn into a 256-pixel texture (`ps.1.1`, 13 worlds), and one that looks a
+cube texture up by a bump map (`ps.1.0`, 10 worlds). How fast it is on a real GPU hasn't been measured. With one that does
+nothing (`-idle-gpu`), the same Xeon runs the worlds, at 1024 by 768 where each
+starts, at:
+
+| Frames a second | Worlds |
+|---|---|
+| 15 to 20 | `GALEASWRECKSUPPER`, `WINDYLABYRINTH`, `NEUTRALZONE`, `GALEASWRECKSLOWER`, `NEUTRALZONE_SUNSET`, `NOMAD` |
+| 20 to 30 | `CRASHEDSPACESHIP`, `CRASHEDSPACESHIPEXTERIOR`, `TRANSAIVILLAGE`, `TRANSAITOWER`, `WOODS`, `SHUTTLEBAY`, `EMPTYORACLEROOM` |
+| 30 to 60 | `UNDERWATERPORT`, `AIRFIELD`, `PROMENADE`, `ANSALAVILLAGE_NIGHT`, `INTRO`, `ORACLEDECOY`, `ANSALAVILLAGE`, `MUSEUM`, `OVERRIDECHAMBER`, `OUTRO`, `WINDMILLS` |
+| over 60 | `CHEMAYSCABIN`, `BEACH`, `PRISON` |
+
+A frame is up to 1000 draws of 80,000 to 150,000 triangles. In the slowest
+worlds the game's own code, emulated, is a third to two fifths of the
+program's thread.
 
 ## Sources and checks
 
