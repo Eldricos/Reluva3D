@@ -291,6 +291,7 @@ void testStreams() {
     const auto [c, d] = h.pair();
     CHECK(h.setOption(c, 0x80, 1) && h.option(c, 0x80) == 1 && h.option(c, ~0x80u) == 0); // SO_LINGER on, 0 s
     CHECK(h.call("closesocket", {c}) == 0);
+    CHECK(h.ready(d, 5000, 1) == 1); // the reset, when it's come
     CHECK((h.ready(d) & 5) == 1 && h.receive(d) == "error 10054" && h.option(d, 0x1007) == kReset);
     CHECK(h.option(d, 0x1007) == 0 && h.fails("send", {d, from, 1, 0}, kReset));
     CHECK(h.receive(d) == "error 10054"); // not the end of what was sent
@@ -516,7 +517,7 @@ void testOverlapped() {
           h.bytes(text + 8, 2) == "de");
     CHECK(result(second, 0) == 0 && h.send(a, "fg") == 2 && result(second, 1) == 1 && h.bytes(text + 4, 2) == "fg");
     // What's there already is taken at once.
-    CHECK(h.send(a, "now") == 3 && h.ready(b) & 1);
+    CHECK(h.send(a, "now") == 3 && h.ready(b, 5000, 1) == 1);
     CHECK(h.call("WSARecv", {b, h.words({4, text}), 1, count, flags, second, 0}) == 0 && h.cpu.read32(count) == 3);
     CHECK(h.fails("WSARecv", {b, h.words({4, text}), 1, count, flags, second, 1}, 10045)); // with a routine
     // Closed under it.

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -620,7 +621,11 @@ void testSpeedLimit() {
         CHECK(m.board.now() >= kClockRate / 10);
         // A tenth of a second's at most: 100000, and the last slice's few
         // more; fewer when the host's sleep runs over and the time is gone.
-        CHECK(m.cpu.executed() - executed <= 101000 && m.cpu.executed() - executed >= 50000);
+        const uint64_t ran = m.cpu.executed() - executed;
+        if (ran > 101000 || ran < 50000)
+            std::fprintf(stderr, "speed limit: %llu instructions in %lld ms\n", static_cast<unsigned long long>(ran),
+                         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(took).count()));
+        CHECK(ran <= 101000 && ran >= 50000);
         CHECK(took >= std::chrono::milliseconds(80));
     }
 }
