@@ -13,6 +13,8 @@
 # Steps:
 #   release   what the game is (detect), and Verify Game Files, with every
 #             film (legochess verify)
+#   data      every file read by the engine's readers (legochess check), and
+#             the puzzles and the opening book as the tool lists them
 #   play      the game played by script (legochess run) with DirectX: past
 #             the films, a new player, and a game for two saved; then,
 #             started again, that game loaded and won. The pictures kept on
@@ -60,6 +62,10 @@ endfunction()
 if(STEP STREQUAL "release")
     record_run(release "legochess/legochess" detect "${game_dir}")
     record_run(verify "all there and whole" legochess verify "${game_dir}")
+elseif(STEP STREQUAL "data")
+    record_run(check "[0-9]+ files, [0-9]+ not read" legochess check "${game_dir}")
+    record_run(puzzles "puzzle" legochess puzzles "${game_dir}/tutorial/puzzles1.cdf")
+    record_run(book "moves" legochess book "${game_dir}/RCBOOK.BOK")
 elseif(STEP STREQUAL "play")
     file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
     # Times are of a computer of 20 million instructions a second, on which
