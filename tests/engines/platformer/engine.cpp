@@ -2296,7 +2296,7 @@ void testDebugKeys(const std::filesystem::path &tmp) {
     const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", two}, {"three.lvl", flatLevel("Three")}});
     Clocked c(target, 60);
     Script &s = c.script;
-    const auto debug = [&](int f) { s.press(key::kF1 + uint32_t(f) - 1, 300, keymod::kShift); };
+    const auto debug = [&](int f) { s.press(key::kF1 + uint32_t(f) - 1); };
     c.newGame();
     c.runScript();
     // Out of developer mode, as reluva has it unless the launcher's Developer Mode is on, and in a build without them.
@@ -2309,6 +2309,11 @@ void testDebugKeys(const std::filesystem::path &tmp) {
     CHECK(!c.game.progress().cheated && c.game.note().empty());
     if (!kDeveloperKeys)
         return;
+    // Held with Shift, Ctrl or Alt, each a control's, the F key is no debug key.
+    for (const uint16_t mod : {keymod::kShift, keymod::kCtrl, keymod::kAlt})
+        s.press(key::kF1 + 1, 300, mod);
+    c.runScript();
+    CHECK(c.game.powers() == Powers{} && c.game.note().empty());
 
     debug(2);
     c.runScript();
@@ -2377,7 +2382,7 @@ void testDebugKeysKept(const std::filesystem::path &tmp) {
     writeSave(target, 1, gone);
     Clocked c(target, 60);
     Script &s = c.script;
-    const auto debug = [&](int f) { s.press(key::kF1 + uint32_t(f) - 1, 300, keymod::kShift); };
+    const auto debug = [&](int f) { s.press(key::kF1 + uint32_t(f) - 1); };
     c.newGame();
     debug(3);
     s.hold(key::kRight, 400);

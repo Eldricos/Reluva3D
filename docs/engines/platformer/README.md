@@ -135,7 +135,7 @@ step by step, from an empty folder to one to share.
 - **Cheats and debug keys:** players' cheats are words typed in a level
   (`plenty`, `lively`, `jumpover`), unless the launcher's Allow Cheats, a
   game's `cheats=0` or a build with `-DRELUVA_CHEATS=OFF` turns them off.
-  The maker's debug keys, Shift+F2 to F7 (God Mode, No-Clip, every key and
+  The maker's debug keys, F2 to F7 (God Mode, No-Clip, every key and
   shot, Go to a Level, collision boxes, skip the level), are developer
   mode's alone. Either keeps the game out of the high scores
   ([front-end.md](systems/front-end.md#cheats)).

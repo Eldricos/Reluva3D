@@ -86,7 +86,7 @@ stepping the game a frame at a time on a clock of the test's own:
 | `items` | A game without items: the Controls page has no Use Item. With a bomb in game.ini: the page lists Use Item and Next Item with their keys and buttons; a bomb picked up, in the status window as "3 of 9", put down by B, and a game saved there keeping what's carried in the level's state and going on with it |
 | `secret way` | A level whose three drops' collection shows a hidden exit: its message, the status window's Secrets, the exit gone in at and the secret at the level's end; saved with two taken, going on with the level's state as it was |
 | `boss fight` | A game's boss whose pattern summons: what it summoned there, saved in the fight and gone on with as it was |
-| `debug keys` | Shift+F2 to F6 doing nothing out of developer mode (and nothing more tried in a build without the keys); in it, God Mode over spikes, No-Clip flying up, the supplies, the collision boxes, Go to a Level listing the game's three levels by name and file and going to two of them, and Shift+F7 skipping the last, a win kept out of the high scores; the next new game without the powers and unmarked |
+| `debug keys` | F2 to F6 doing nothing out of developer mode (and nothing more tried in a build without the keys); with Shift, Ctrl or Alt held, F2 doing nothing; in it, God Mode over spikes, No-Clip flying up, the supplies, the collision boxes, Go to a Level listing the game's three levels by name and file and going to two of them, and Shift+F7 skipping the last, a win kept out of the high scores; the next new game without the powers and unmarked |
 | `debug keys kept` | No-Clip left on, with its note, when turned off inside a wall, and turned off once out of it; God Mode kept on in the game being played when a saved game whose level is gone can't be loaded |
 | `cheats` | A cheat typed with the launcher's Allow Cheats off doing nothing (nor anything more in a build without cheats); then `lively` after another letter, `plenty` broken by one doing nothing and then whole, and `jumpover` on to the next level, each with its note, the game marked; its end saying it's kept out of the high scores, no best time kept; a save with `cheated=1` still marked once loaded; and a game with `cheats=0` taking none |
 | `cheat letters` | No letter of a cheat word bound to a playing control by default, the second player's included; and in a game with weapons, `plenty` then `lively` typed in play leaving the blaster in hand |
@@ -172,7 +172,7 @@ None: there are no files but the engine's own, which the tests above make.
   levels built for each.
 - The debug keys and the cheats on a real keyboard: the tests send the
   key events alone, so a key layout that types the letters otherwise,
-  or a desktop that takes Shift and an F key for itself, isn't seen.
+  or a desktop that takes an F key for itself, isn't seen.
 - [making-a-game.md](systems/making-a-game.md) followed by a person: its commands'
   output and Check's sentences are the tools' own, and its jump heights a
   test's, but its steps in the editor are checked against the code only.
@@ -208,7 +208,7 @@ None: there are no files but the engine's own, which the tests above make.
    once, try the level (F5), save, and play it from the game.
 9. A game made by [making-a-game.md](systems/making-a-game.md), each step as it
    says, then played from its title to its ending.
-10. With the launcher's Developer Mode on, in a level: Shift+F2 to F7
+10. With the launcher's Developer Mode on, in a level: F2 to F7
     each with its note at the foot (God Mode through spikes and a fall,
     No-Clip through a wall, Go to a Level, the collision boxes on the
     enemies); with it off, nothing. Type `lively` in a level: five more

@@ -556,7 +556,7 @@ Two ways keep players out of the editor:
   editor: its `check` says what the editor's Check would.
 
 The debug keys ([front-end.md](front-end.md#debug-keys)), God Mode,
-No-Clip, Go to a Level and the rest, help while making a game: Shift+F2
+No-Clip, Go to a Level and the rest, help while making a game: F2
 to F7 in play, with the launcher's Developer Mode on. A Reluva built with
 `-DRELUVA_DEVELOPER_KEYS=OFF`, as above, has none, whatever the launcher
 says; the `player-release` preset (`x64-player-release` on Windows)

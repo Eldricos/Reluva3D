@@ -524,22 +524,22 @@ For the game's maker, not its players: they work only in developer mode
 (`RELUVA_DEVELOPER_KEYS`, which a release for players turns off) and the
 launcher's *Developer Mode* switched on. They are apart from the cheats:
 neither the launcher's *Allow Cheats* nor game.ini's `cheats` turns them
-off, and a build without cheats keeps them. Each is Shift and an F key,
-in play, which no control has by default; held with Ctrl or Alt, or out
-of developer mode, the key is a control's as ever. In a game with
-weapons the Shift itself is Next Weapon's, so pressing it for a debug
-key changes the weapon in hand too.
+off, and a build without cheats keeps them. Each is an F key alone, in
+play, which no control has by default. They take no modifier, as every
+Shift, Ctrl and Alt is a control's (Jump, Pogo Stick, Next Weapon, Use
+Item), which one held for a debug key would work as well; held with
+one, or out of developer mode, the F key is a control's as ever.
 
 | Keys | What it does | Note shown |
 |---|---|---|
-| Shift+F2 | God Mode on and off: nothing kills, not hazards, enemies, darts, zapper beams nor water without the swim ability; a fall out of the level puts the player back where a life lost would, nothing lost | God Mode: On |
-| Shift+F3 | No-Clip on and off, in a level: through walls and floors with nothing pulling, two pixels a tick each way the controls go, kept inside the level. It still hurts, but for God Mode. Inside a wall (a tile solid on every side), it isn't turned off, which would leave the player stuck there, but says so | No-Clip: On; No-Clip stays on inside a wall |
-| Shift+F4 | A key gem of each colour, 99 shots and every ability | Every key, full shots and every ability |
-| Shift+F5 | Go to a Level: every `.lvl` in the episode's levels folder, by its name and file, sorted by file, the one played chosen. A level gone to plays as one entered from the map (back to the map after, in a game with one) or, for a map, walks it; what's carried goes with it | None |
-| Shift+F6 | Collision boxes on and off: each player's body in white, enemies, darts and lit zapper beams in red, the rest of the level's things in yellow | Collision Boxes: On |
-| Shift+F7 | Skips the level, as the cheat `jumpover` does | None |
+| F2 | God Mode on and off: nothing kills, not hazards, enemies, darts, zapper beams nor water without the swim ability; a fall out of the level puts the player back where a life lost would, nothing lost | God Mode: On |
+| F3 | No-Clip on and off, in a level: through walls and floors with nothing pulling, two pixels a tick each way the controls go, kept inside the level. It still hurts, but for God Mode. Inside a wall (a tile solid on every side), it isn't turned off, which would leave the player stuck there, but says so | No-Clip: On; No-Clip stays on inside a wall |
+| F4 | A key gem of each colour, 99 shots and every ability | Every key, full shots and every ability |
+| F5 | Go to a Level: every `.lvl` in the episode's levels folder, by its name and file, sorted by file, the one played chosen. A level gone to plays as one entered from the map (back to the map after, in a game with one) or, for a map, walks it; what's carried goes with it | None |
+| F6 | Collision boxes on and off: each player's body in white, enemies, darts and lit zapper beams in red, the rest of the level's things in yellow | Collision Boxes: On |
+| F7 | Skips the level, as the cheat `jumpover` does | None |
 
-God Mode, No-Clip, Shift+F4, Go to a Level and Shift+F7 mark the game
+God Mode, No-Clip, F4, Go to a Level and F7 mark the game
 as cheated, as a cheat does; the collision boxes don't, being only
 drawn. God Mode and No-Clip stay on from level to level till turned off,
 a new game or a saved game loaded (one that can't be loaded leaves
