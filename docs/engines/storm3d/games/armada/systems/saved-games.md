@@ -1317,24 +1317,39 @@ fields, and there was no saved game of the program's to check one on.
   hosted original's memory and its position watched each frame, the
   program's three ships of force 1 stop at defense area 1 by 99, about
   288 from its point, the battleship 53 from the cruiser
-  `attack_force1_2` and 2 to its east, having dived from 39 to 10 to
-  pass under it; they're sent on at 136.5, and at Sensor1 the
-  battleship stops at (923, 3371), 166 from the turret at (1011, 3512),
-  which is gone by 193. With no unit of the player's left within 400
-  of `attack_force1_target2`, the script sends it on to Sensor3
-  between 223 and 233, and it's dead by 389.4. Reluva's swings 125 east of the cruiser at
-  defense area 1, no pitched way allowed past the two turrets ahead,
-  and sets off from (1340, 2582) 2.5 seconds early; at Sensor1 its partner stops first, across
-  its way, and it goes round it to (714, 3363), where its nearest
-  hardpoint is just past 300 from the turret, which is just as far from
-  it: neither hits the other, and with the turret still within 400 of
-  the point the script never sends it on *(confirmed)*. Sizing every
-  ship by its sphere from its position, as Reluva does freighters, it
-  stops in the same place, and A Line in the Sand scores 168, Call to
-  Power 62 and Assimilation 26 *(confirmed)*. Why the program's dives
-  past the turrets, `is_starbase` as they are (`station.odf`), when its
-  steering bars pitched ways past any such unit it weighs (0x423ec8),
-  is open.
+  `attack_force1_2` and 2 to its east, 10 high where the cruiser is at
+  43; they're sent on at 136.5, and at Sensor1 the battleship stops at
+  (923, 3371), 166 from the turret at (1011, 3512), which is gone by
+  193. With no unit of the player's left within 400 of
+  `attack_force1_target2`, the script sends it on to Sensor3 between
+  223 and 233, and it's dead by 389.4. Reluva's swings 125 east of the
+  cruiser at defense area 1, no pitched way allowed past the two
+  turrets ahead, and sets off from (1340, 2582) 2.5 seconds early; at
+  Sensor1 its partner stops first, across its way, and it goes round
+  it to (714, 3363), where its nearest hardpoint is just past 300 from
+  the turret, which is just as far from it: neither hits the other,
+  and with the turret still within 400 of the point the script never
+  sends it on *(confirmed)*. Sizing every ship by its sphere from its
+  position, as Reluva does freighters, it stops in the same place, and
+  A Line in the Sand scores 168, Call to Power 62 and Assimilation 26
+  *(confirmed)*.
+
+  The program's battleship isn't steered down: from 94.4 to 96.0 its
+  steering, watched on the stack, takes the straight way, a little
+  upwards, both turrets barring the pitched ones from 94.67. It's the
+  push between overlapping ships ([movement](movement.md)) that takes
+  it down, 0.15 a frame from 94.38, its partner `attack_force1_1`
+  closing from 106 to its west: that one's point (+0x8c) was 38.210
+  high at 93.3 and its own 38.160, so it was the lower and went down,
+  the other up. It started with that point on the map's 38.5 and its
+  model's middle (+0x12c) 0.504 above, as the turrets and sensor have
+  their points on the map's, and its middle drifted by its
+  route's heights, from 39.004 to 38.59 by 92.5 and then up towards a
+  route point at 39.4 *(confirmed)*.
+  Reluva's two fly on the map's height exactly, so the push meets them
+  level, and the first of the pair, `attack_force1_3`, goes up: the
+  0.05 that sends the program's down comes of how the program's ships
+  rise and fall on their way, which Reluva doesn't follow *(inferred)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early

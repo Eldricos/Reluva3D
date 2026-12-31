@@ -179,7 +179,8 @@ program's group move below has it.
   push. Two at the same place (under 0.01) are pushed the ship's
   sphere straight up *(from the code)*. The push is along the line in
   three dimensions, 0.3 (0x5bfdfc) added to its height upwards for the
-  higher of the two or downwards for the lower, and shared by their
+  higher of the two or downwards for the lower, by their points' heights
+  (+0x8c, 0x4617d8), a tie going up for the one being moved, and shared by their
   speeds, each moved by its own speed's part of it, half each when both
   are still (below 0.01); a ship on a wormhole's curve (+0x67c) isn't
   moved, the other taking it all, and a station (+0xe0 to +0x235)
