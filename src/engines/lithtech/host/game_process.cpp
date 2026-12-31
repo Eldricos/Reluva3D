@@ -10,7 +10,9 @@
 #include "emulation/x86/msvcrt.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iterator>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -51,6 +53,28 @@ void removeUnpacked(const std::filesystem::path &folder) {
 
 } // namespace
 
+Error GameProcess::Scratch::make() {
+    std::error_code ec;
+    const std::filesystem::path all = std::filesystem::temp_directory_path(ec);
+    // By the time, and the next name if another process has it.
+    const auto now = uint64_t(std::chrono::system_clock::now().time_since_epoch().count());
+    for (uint64_t i = 0; !ec && i < 100; ++i) {
+        const std::filesystem::path folder = all / ("reluva-lithtech-" + std::to_string(now + i));
+        if (std::filesystem::create_directory(folder, ec)) {
+            path = folder;
+            return Error::success();
+        }
+    }
+    return Error::fail("Cannot make a temporary folder for what the game writes" +
+                       (ec ? ": " + ec.message() : std::string()));
+}
+
+GameProcess::Scratch::~Scratch() {
+    std::error_code ec;
+    if (!path.empty())
+        std::filesystem::remove_all(path, ec);
+}
+
 GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, uint32_t memoryMb)
     : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(memoryMb << 20, kMostNatives);
@@ -59,7 +83,10 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _process->useHostThreads();
     _process->setProgram(kProgram, "C:\\");
     _process->timeStampFromClock();
-    if (!saveDir.empty()) {
+    if (saveDir.empty()) {
+        _failed = _scratch.make();
+        saveDir = _scratch.path;
+    } else {
         std::error_code ec;
         std::filesystem::create_directories(saveDir, ec);
         removeUnpacked(saveDir / "WINDOWS" / "TEMP");
@@ -90,6 +117,8 @@ Error GameProcess::loadFile(const std::string &name, const x86::Win32Process::Mo
 }
 
 Error GameProcess::load(const std::string &arguments) {
+    if (_failed)
+        return _failed;
     _process->setCommandLine(kCommandLine + (arguments.empty() ? "" : " " + arguments));
     const x86::Win32Process::Module *library = nullptr;
     if (Error e = x86::loadMsvcp60(*_process, library))

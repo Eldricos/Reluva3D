@@ -33,7 +33,7 @@ public:
      * Sets up the process, its drive and its libraries; nothing is loaded
      * until load().
      * @param saveDir Where what the program writes goes, and is read back
-     *        from first; empty, it can write nothing.
+     *        from first; empty, a folder that goes with the process.
      */
     explicit GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir = {},
                          uint32_t memoryMb = kUsualMemoryMb);
@@ -58,7 +58,21 @@ public:
 private:
     Error loadFile(const std::string &name, const x86::Win32Process::Module *&out);
 
+    // A folder for what the program writes when it isn't to be kept: the
+    // game's own is never written to. It goes after the process, which may
+    // have files there open.
+    struct Scratch {
+        std::filesystem::path path; // empty: none
+        Scratch() = default;
+        ~Scratch();
+        Scratch(const Scratch &) = delete;
+        Scratch &operator=(const Scratch &) = delete;
+        Error make();
+    };
+
     std::filesystem::path _dir;
+    Scratch _scratch;
+    Error _failed; // of making it: load() says so
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::Winsock> _sockets;

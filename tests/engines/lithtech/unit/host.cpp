@@ -35,6 +35,20 @@ void testLeftovers(const stdfs::path &tmp) {
     CHECK(stdfs::exists(temporary / "csh.txt") && stdfs::exists(temporary / "mine.TMP"));
 }
 
+// Without a save folder, what's written goes to one that goes with the
+// process, never to the game's.
+void testNothingKept(const stdfs::path &tmp) {
+    stdfs::create_directories(tmp / "game");
+    stdfs::path written;
+    {
+        lithtech::GameProcess game(tmp / "game", {}, kMemoryMb);
+        written = game.process().hostPath("C:\\display.cfg", true);
+        CHECK(!written.empty() && written.parent_path() != tmp / "game" && stdfs::exists(written.parent_path()));
+        std::ofstream(written) << "written";
+    }
+    CHECK(!stdfs::exists(written.parent_path()) && stdfs::is_empty(tmp / "game"));
+}
+
 void testMissingFiles(const stdfs::path &tmp) {
     stdfs::create_directories(tmp / "game");
     lithtech::GameProcess game(tmp / "game", {}, kMemoryMb);
@@ -54,5 +68,6 @@ void testMissingFiles(const stdfs::path &tmp) {
 static const reluva::test::Suite
     kSuite("lithtech.unit.host", {
                                      {"leftovers", [](const stdfs::path &tmp) { testLeftovers(tmp / "a"); }},
+                                     {"nothing kept", [](const stdfs::path &tmp) { testNothingKept(tmp / "c"); }},
                                      {"missing files", [](const stdfs::path &tmp) { testMissingFiles(tmp / "b"); }},
                                  });
