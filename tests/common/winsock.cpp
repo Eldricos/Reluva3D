@@ -107,6 +107,15 @@ struct Harness {
         CHECK(call("bind", {s, address(), 16}) == 0);
         return s;
     }
+    // A port no socket holds, which a connection to is refused. macOS
+    // seems to let one to a port bound but not listening wait out its time
+    // instead, as CI's runs took 75 s more there (inferred).
+    uint32_t closedPort() {
+        const uint32_t s = bound(kTcp);
+        const uint32_t p = port(s);
+        CHECK(call("closesocket", {s}) == 0);
+        return p;
+    }
     uint32_t listener() {
         const uint32_t s = bound(kTcp);
         CHECK(call("listen", {s, 5}) == 0);
@@ -261,7 +270,9 @@ void testStreams() {
     CHECK(h.call("getpeername", {a, peer, h.words({16})}) == 0 && h.cpu.read16(peer + 2) == h.port(l));
     CHECK(h.receive(b) == "error 10035"); // as the listener, it doesn't block
 
-    CHECK(h.send(a, "hello") == 5 && h.ready(b) == 3);
+    // On loopback the bytes may come after send returns (on macOS), and
+    // select answers as soon as the socket can write: so read is waited for.
+    CHECK(h.send(a, "hello") == 5 && h.ready(b, 5000, 1) == 1 && h.ready(b) == 3);
     const uint32_t waiting = h.block(4);
     CHECK(h.call("ioctlsocket", {b, kBytesWaiting, waiting}) == 0 && h.cpu.read32(waiting) == 5);
     CHECK(h.receive(b, 2, 2) == "he" && h.receive(b, 3) == "hel" && h.receive(b) == "lo");
@@ -273,7 +284,7 @@ void testStreams() {
     // One end finishes: the other reads what's left, then the end.
     CHECK(h.send(a, "bye") == 3 && h.call("shutdown", {a, 1}) == 0 && h.fails("send", {a, from, 1, 0}, 10058));
     CHECK(h.receive(b) == "bye" && h.receive(b).empty() && h.ready(b) == 3);
-    CHECK(h.send(b, "too") == 3 && h.ready(a) & 1 && h.receive(a) == "too");
+    CHECK(h.send(b, "too") == 3 && h.ready(a, 5000, 1) == 1 && h.receive(a) == "too");
     CHECK(h.call("shutdown", {b, 0}) == 0 && h.receive(b) == "error 10058");
 
     // A connection cut off: what's said of it stays, until it's asked for.
@@ -330,13 +341,13 @@ void testLongTransfers() {
 
 void testRefused() {
     Harness h;
-    const uint32_t l = h.bound(kTcp); // a port nobody listens on
+    const uint32_t port = h.closedPort();
     const uint32_t a = h.socket(kTcp);
-    CHECK(h.fails("connect", {a, h.address(h.port(l)), 16}, kRefused));
+    CHECK(h.fails("connect", {a, h.address(port), 16}, kRefused));
     CHECK(h.receive(a) == "error 10061");
     const uint32_t b = h.socket(kTcp);
     h.nonBlocking(b);
-    CHECK(h.fails("connect", {b, h.address(h.port(l)), 16}, kWouldBlock));
+    CHECK(h.fails("connect", {b, h.address(port), 16}, kWouldBlock));
     CHECK(h.ready(b) == 4 && h.ready(b, 0) == 4); // and stays so
     CHECK(h.option(b, 0x1007) == kRefused && h.option(b, 0x1007) == 0);
 }
@@ -418,7 +429,7 @@ void testMessages() {
     // Refused; and cut off.
     const uint32_t c = h.socket(kTcp);
     CHECK(h.call("WSAAsyncSelect", {c, w, 0x500, all}) == 0);
-    CHECK(h.fails("connect", {c, h.address(h.port(h.bound(kTcp))), 16}, kWouldBlock));
+    CHECK(h.fails("connect", {c, h.address(h.closedPort()), 16}, kWouldBlock));
     CHECK(h.messages(kFdConnect) == told(c, kFdConnect, kRefused) && h.messages(0, 5).empty());
     const auto [d, e] = h.pair();
     CHECK(h.call("WSAAsyncSelect", {e, w, 0x500, kFdClose}) == 0 && h.setOption(d, 0x80, 1));
