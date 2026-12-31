@@ -1,0 +1,18 @@
+gin_rummy: 5d3fb8b341bac7e6 | stopped after 16.0 s, 2351 turns
+gin_rummy.15: 9c3827aac5ee96f0
+free_parking: f5e6b5560f91170b | stopped after 16.0 s, 3031 turns
+free_parking.15: e9ed7d0ccf82d156
+spades: 9b54940b96cf644a | stopped after 16.4 s, 3403 turns
+spades.15: 337505984f03b0f8
+rack_o: b42b2b0d0ce51cb8 | stopped after 16.0 s, 3261 turns
+rack_o.15: d73b61c477598706
+hearts: 214caa57709b9ca2 | stopped after 16.0 s, 2586 turns
+hearts.15: feedf8cae488cf6e
+rook: d0277f678388b517 | stopped after 16.0 s, 2884 turns
+rook.15: f6a0af36e691bcbd
+cribbage: c6e19a03cc8f2e7d | stopped after 16.0 s, 1961 turns
+cribbage.15: a26de3e7c8d3ff8f
+mille_bornes: 63c58b2bad8bf7d3 | stopped after 16.0 s, 2932 turns
+mille_bornes.15: ce0eae49c708b872
+solitaire: 93f06f2473e8c4d8 | stopped after 16.0 s, 1833 turns
+solitaire.15: c24f1def1e23368d

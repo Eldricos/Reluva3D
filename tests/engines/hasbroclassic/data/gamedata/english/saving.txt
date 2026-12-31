@@ -1,0 +1,6 @@
+save: d482109958118a8d | the game exited after 34.6 s, 5746 turns
+save.19: 278ec451d64a05e8
+save.27: 55cbf6f4828cae8d
+load: 73a3da737682338a | stopped after 28.0 s, 2640 turns
+load.18: c3c2f048b604f6ae
+load.27: d0e0eb71338288a3

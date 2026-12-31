@@ -16,7 +16,8 @@ reluva_add_engine(hasbroclassic
 # Its reluva-tool commands (reluva-tool help hasbroclassic lists them).
 reluva_add_engine_tools(hasbroclassic
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/play.cpp)
 
 # Its tests (tests/engines/hasbroclassic/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -38,4 +39,4 @@ reluva_add_gamedata_test(hasbroclassic
     GAME classiccard
     ENV RELUVA_CLASSICCARD
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import)
+    STEPS release files import games saving)

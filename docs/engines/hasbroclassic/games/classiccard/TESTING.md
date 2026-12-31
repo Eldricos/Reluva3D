@@ -12,6 +12,7 @@ files):
 |---|---|
 | `hasbroclassic.unit.detection` | An unknown release is recognised by its files' names, and an empty folder and the CD's root aren't; *Missing Content* tells of the movies and the music; Verify Game Files, of a whole install, a movie cut short, and another release |
 | `hasbroclassic.unit.import` | The game imported from a CD, its image, an install, an install with the CD added or beside it, and an earlier import; a CD with a damaged cabinet; the board games' CD refused |
+| `hasbroclassic.unit.leaving` | The slip in the program's leaving code: what it does as it is, put right, and another release's code left alone |
 
 Reading the cabinets themselves is `common.unit.archives`' *installshield
 5* and *import source*.
@@ -38,30 +39,50 @@ RELUVA_CLASSICCARD=<an install> RELUVA_CLASSICCARD_CD=<a copy of the CD, or its 
 | `release` | What the game is |
 | `files` | Verify Game Files |
 | `import` | The game imported from the CD, each file compared with the install's |
+| `games` | The program run once for each of the nine games: a player signed in, the game dealt, and the picture kept |
+| `saving` | Gin Rummy saved, the program quit from its own menu, then another deal and the saved game loaded |
+
+`games` and `saving` run on a fixed clock and date, without the CD's
+files, so that a run repeats exactly, from an install or an import.
 
 The records (`data/gamedata/english/`) were made on Linux from the English
 CD's image and an install made from it.
 
 ### What the automated checks don't cover
 
-Playing the game: nothing runs it yet. The launcher's own checks of it, in
-`gui.unit.library_maintenance`, take its details, its icon, its name, its
-controls' group and its reasons for what it doesn't offer.
+The sound, the movies and the speed; playing past the deal; the window,
+its pause and the way back to the launcher. The launcher's own checks of
+the game, in `gui.unit.library_maintenance`, take its details, its icon,
+its name, its controls' group and its reasons for what it doesn't offer.
 
 ## A playthrough by hand
 
-Not yet: there's nothing to play. The checklist comes with the hosted game
-([PLAN.md](PLAN.md#phases), phase 4), starting from the clicks in
-[research/trial.md](research/trial.md#the-clicks).
+From the launcher, with an import from the CD:
+
+1. **Start:** the two movies play with their sound, in step with it, and
+   Escape skips each.
+2. **Sign in:** type a name with a capital, choose OK and a character, and
+   go on. Ace's movie plays before the choice of game.
+3. **Each of the nine games:** it deals, the voices and effects are heard,
+   and the music plays on without a gap. Play one hand of each.
+4. **Speed:** the cards are dealt, and the characters move, as in a
+   recording of the original.
+5. **A tutorial:** its movie plays, and Escape leaves it.
+6. **Leave the window** during a deal, and come back: the deal waits, and
+   so does the sound.
+7. **Save** from the **?** menu, quit from it, and start again: the player
+   is there, and the saved game loads.
 
 ## Last checked
 
 31 December 2026, on Linux, with the English CD's image and an install
 made from it:
 
-- The game-files test's three steps, and an import from a copy of the
-  CD's files, the same as the image's.
-- In the launcher, with the install added: its icon, name and details,
-  *Missing Content* telling of the movies and the music, and the readme
-  offered. *Import Game...* was tried by `reluva-tool` only, not in its
-  window.
+- The game-files test's five steps, `games` and `saving` with the same
+  record from the install and from an import.
+- With `reluva-tool hasbroclassic play`, from an import: the movies, the
+  music, Ace's movie and Gin Rummy's tutorial, by their pictures and their
+  sound's length. Nobody has listened to the sound.
+- In the launcher, with the install: Gin Rummy started, a name typed, the
+  window left during the deal and come back to, and the program quit from
+  its own menu. The other eight games were started by `reluva-tool` only.

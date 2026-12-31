@@ -53,6 +53,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool hasbroclassic files <game folder>` | Lists the game folder's files, with their sizes |
 | `reluva-tool hasbroclassic verify <game folder>` | Checks the game's files as Verify Game Files does, and says what of its CD's isn't there |
+| `reluva-tool hasbroclassic play <game folder> -save <folder>` | Plays the game with no window, with clicks, keys and pictures at the times given |
 
 ## Working files not included
 
