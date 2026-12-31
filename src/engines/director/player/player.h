@@ -18,6 +18,7 @@
 #include <deque>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -106,7 +107,7 @@ private:
     void puppetSound(const Arguments &arguments);
     void setCursor(const Value &what);
     void openOther(const std::string &command);
-    Value member(const Arguments &arguments);
+    std::optional<MemberRef> member(const Arguments &arguments, std::optional<MemberKind> kind = {});
 
     // Properties.
     bool getSprite(int channel, const std::string &property, Value &out);

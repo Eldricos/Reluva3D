@@ -56,9 +56,17 @@ bool Player::callStage(const std::string &name, const Arguments &arguments, Valu
     } else if (name == "updatestage") {
         updateStage();
     } else if (name == "member") {
-        result = member(arguments);
+        if (const std::optional<MemberRef> found = member(arguments))
+            result = *found;
+        else
+            _lingo.fail("there's no member " + first.text());
+    } else if (name == "the number of member") {
+        const std::optional<MemberRef> found = member(arguments);
+        result = found ? toNumber(*found) : -1; // (0x493f08)
     } else if (name == "marker") {
-        result = frameOf(*_score, first);
+        // No label is no frame, 0 (inferred): the game asks for one it hasn't after a victory.
+        const auto *label = first.as<std::string>();
+        result = label ? _score->labelled(*label).value_or(0) : frameOf(*_score, first);
     } else if (name == "puppetsound") {
         puppetSound(arguments);
     } else if (name == "sound" && isSymbol(first, "stop")) {
@@ -163,11 +171,11 @@ void Player::updateStage() {
     show();
 }
 
-Value Player::member(const Arguments &arguments) {
+std::optional<MemberRef> Player::member(const Arguments &arguments, std::optional<MemberKind> kind) {
     const Value &what = argument(arguments, 0);
     const int cast = argument(arguments, 1).number();
-    if (what.as<MemberRef>())
-        return what;
+    if (const auto *known = what.as<MemberRef>())
+        return *known;
     const auto *name = what.as<std::string>();
     if (!name) {
         MemberRef found = fromNumber(what.number());
@@ -180,11 +188,10 @@ Value Player::member(const Arguments &arguments) {
         if (cast > 0 && size_t(cast) != i + 1)
             continue;
         for (const Member &each : casts[i].cast->members())
-            if (text::equalsIgnoreCase(each.name, *name))
+            if ((!kind || each.kind == *kind) && text::equalsIgnoreCase(each.name, *name))
                 return MemberRef{int(i) + 1, each.number};
     }
-    _lingo.fail("there's no member " + *name);
-    return {};
+    return std::nullopt;
 }
 
 void Player::puppetSound(const Arguments &arguments) {
@@ -192,9 +199,11 @@ void Player::puppetSound(const Arguments &arguments) {
     const Value &what = argument(arguments, 1);
     if (!what.as<std::string>() && what.number() == 0 && !what.as<MemberRef>())
         return _score->releaseSound(channel);
-    const Value found = member({what});
-    if (const auto *sound = found.as<MemberRef>())
-        _score->puppetSound(channel, *sound, _sys.getMillis());
+    // Of the members of a name it finds the sound (0x493f2a): a film loop has the same.
+    const std::optional<MemberRef> sound = member({what}, MemberKind::kSound);
+    if (!sound)
+        return _lingo.fail("there's no sound " + what.text());
+    _score->puppetSound(channel, *sound, _sys.getMillis());
 }
 
 void Player::setCursor(const Value &what) {
@@ -210,7 +219,9 @@ void Player::setCursor(const Value &what) {
     Bitmap pictures[2];
     for (size_t i = 0; i < 2; ++i) {
         const Movie::Found found = movie().find(fromNumber((*list)->items[i].number()));
-        if (!found.member || found.member->kind != MemberKind::kBitmap ||
+        if (!found.member) // -1, of one that isn't there: the cursor stays (inferred)
+            return;
+        if (found.member->kind != MemberKind::kBitmap ||
             readBitmap(found.member->details, found.cast->media(*found.member, "BITD"), pictures[i]) ||
             pictures[i].depth != 1)
             return _lingo.fail("a cursor's picture can't be read");

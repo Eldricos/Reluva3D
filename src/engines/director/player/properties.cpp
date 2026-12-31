@@ -157,6 +157,9 @@ bool Player::getMember(MemberRef what, const std::string &property, Value &out) 
             out = PictureValue(std::make_shared<Surface>(picture.pixels));
         else
             out = StagePoint{picture.registrationX, picture.registrationY};
+    } else if (found.member->kind == MemberKind::kFilmLoop && property == "regpoint") {
+        const LoopArea size = _score->painter().ownSize(what);
+        out = StagePoint{size.width / 2, size.height / 2};
     } else {
         return false;
     }

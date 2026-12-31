@@ -91,10 +91,16 @@ number. By their use *(inferred)*:
 | 7, the player | 26 `soundLevel` |
 | 9, a member | 10 `number`, 17 `foreColor` |
 
+A member that isn't there has the number -1 (0x493f08), which is no
+fault; asking it for anything else is one (0x491062). `marker` of a label
+that isn't there is 0 *(inferred)*.
+
 ### Sounds
 
 `puppetSound channel, member` plays a sound in one of the two channels
-and keeps the score's own out of it, until `puppetSound channel, 0`.
+and keeps the score's own out of it, until `puppetSound channel, 0`. By a
+name it takes a sound alone (0x4895cf, 0x493f2a): a film loop may have the
+same name. One that isn't there is a fault.
 `the soundLevel` goes from 0 to 7 *(published)*.
 
 ### Xtras
@@ -126,7 +132,8 @@ A game's own Xtra is a `ScriptLibrary`, asked for the names nothing else
 has.
 
 A script that asks for something that isn't done, or isn't there, ends
-there. It is logged once by its name, and the movie goes on. Handlers
+there. It is logged once by its name, and the movie goes on. A cursor
+whose picture isn't there changes nothing *(inferred)*. Handlers
 calling each other more than 64 deep are ended too.
 
 A loop in a script turns 60,000 times a second *(guessed)*, so that one

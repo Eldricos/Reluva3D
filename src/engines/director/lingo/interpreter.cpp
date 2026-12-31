@@ -413,6 +413,13 @@ void Interpreter::getNumbered(Call &call, int kind) {
         named[0] = call.pop();
         if (named[1].number() == 0) // no cast is said
             named.pop_back();
+        if (property == "number") {
+            // Asked for one that isn't there too.
+            Value found;
+            _host.call("the number of member", named, found);
+            call.push(std::move(found));
+            return;
+        }
         _host.call("member", named, of);
     } else if (kind != kOfPlayer) {
         of = SpriteRef{call.pop().number()};

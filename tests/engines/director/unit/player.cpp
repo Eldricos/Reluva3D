@@ -180,7 +180,9 @@ void writeMovie(const std::filesystem::path &file, const MadeMovie &made) {
         {4, 11, "frame", words({1}), {}, 4},
         {5, 11, "all", words({3}), {}, 5},
         {6, 3, "Message", {}, {{"STXT", makeText("one")}}},
-        {7, 6, "click", {}, {{"sndH", soundHeader(8, 8, 1, 4)}, {"sndS", {0, 128, 255, 128}}}}};
+        {7, 6, "click", {}, {{"sndH", soundHeader(8, 8, 1, 4)}, {"sndS", {0, 128, 255, 128}}}},
+        {8, 6, "first", {}, {{"sndH", soundHeader(8, 8, 1, 4)}, {"sndS", {0, 128, 255, 128}}}},
+        {9, 2, "loop", words({10, 20, 30, 80, 0, 14, 0}), {{"SCVW", makeScore({{}})}}}};
     std::vector<std::vector<Change>> frames(size_t(made.frames));
     frames[0] = {{0, joined({words({1, 4}), longs({0})})},
                  {spriteAt(1), makeSprite(1, 1, 8, 24, 16, 16, 0, 0, 2)},
@@ -346,7 +348,7 @@ void testCommands(const std::filesystem::path &tmp) {
         return noted.size() == 1 ? noted[0] : "noted " + std::to_string(noted.size());
     };
     const auto note = [](const std::vector<Bytes> &values) { return tell("note", values); };
-    const Texts texts = {"message", "two", "Last", "PIECE", "none"};
+    const Texts texts = {"message", "two", "Last", "PIECE", "none", "first"};
     CHECK(asked({note({function("member", {literal(0)}), function("marker", {literal(2)})})}, texts) ==
           "(member 6 of castLib 1) 1");
     // The field's text, and a new one.
@@ -359,8 +361,18 @@ void testCommands(const std::filesystem::path &tmp) {
     // Half a second of sound, asked of at once; then stopped.
     CHECK(asked({tell("puppetSound", {number(1), number(7)}),
                  note({function("soundBusy", {number(1)}), function("soundBusy", {number(2)})})}) == "1 0");
-    // What isn't there ends the script.
+    // A sound by its name, though a script has it too. A film loop's middle.
+    CHECK(asked({tell("puppetSound", {number(1), literal(5)}), note({function("soundBusy", {number(1)})})}, texts) ==
+          "1");
+    CHECK(asked({note({joined({function("member", {number(9)}), {0x61, uint8_t(nameOf("regPoint"))}})})}) ==
+          "point(30, 10)");
+    // What isn't there: a label, a member's number, and a cursor by it.
+    const Bytes numberOfNone = joined({literal(4), number(0), number(10), {0x5c, 9}});
+    CHECK(asked({note({function("marker", {literal(4)}), numberOfNone})}, texts) == "0 -1");
+    CHECK(asked({tell("cursor", {function("list", {numberOfNone, number(1)})}), note({number(1)})}, texts) == "1");
+    // Anything else that isn't there ends the script.
     CHECK(asked({function("member", {literal(4)}), note({number(1)})}, texts) == "noted 0");
+    CHECK(asked({tell("puppetSound", {number(1), literal(4)}), note({number(1)})}, texts) == "noted 0");
     CHECK(asked({tell("go", {literal(4)}), note({number(1)})}, texts) == "noted 0");
     CHECK(asked({tell("sing"), note({number(1)})}) == "noted 0");
     CHECK(asked({note({the("weather")})}) == "noted 0");
