@@ -184,12 +184,18 @@ void testRendererRow() {
                     test::fail(game + ": renderer " + r.value + " is another engine's");
             }
         }
-    CHECK(offered ==
-          std::set<std::string>({"legoisland/legoisland device", "nfs/nfs2se renderer", "nfs/nfs3 renderer"}));
-    CHECK(ownBy == (std::map<std::string, std::string>{{"voodoo2", "nfs"}}));
-    // NFS's values as stored before, named as the register names the shared ones.
+    // Of the engines built: a build of one engine alone has the others' rows
+    // missing.
     const MetaEngine *nfs = findEngine("nfs");
-    CHECK(nfs);
+    std::set<std::string> rowsExpected;
+    if (findEngine("legoisland"))
+        rowsExpected.insert("legoisland/legoisland device");
+    if (nfs)
+        rowsExpected.insert({"nfs/nfs2se renderer", "nfs/nfs3 renderer"});
+    CHECK(offered == rowsExpected);
+    CHECK(ownBy ==
+          (nfs ? std::map<std::string, std::string>{{"voodoo2", "nfs"}} : std::map<std::string, std::string>{}));
+    // NFS's values as stored before, named as the register names the shared ones.
     if (nfs) {
         const auto rows = launcher_parts::graphicsSettings(nfs->graphicsCapabilities("nfs3"));
         CHECK(rows[0].choices == (std::vector<std::pair<std::string, std::string>>{
