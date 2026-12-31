@@ -71,6 +71,12 @@ struct PlacedCamera {
 std::vector<PlacedCamera> readPlacedCameras(const GFFStruct &git);
 /** Where a placed camera looks from, and along. */
 CameraPlace placedView(const PlacedCamera &c);
+/**
+ * A line's words as the conversation's screen shows them: all of them
+ * with the Subtitles option on, and with it off only for a line whose
+ * voice isn't heard (conversations.md#subtitles).
+ */
+std::string subtitle(const std::string &words, bool subtitles, bool voiced);
 
 /** What the player looks like: character creation's choices. */
 struct PlayerLook {
@@ -173,6 +179,8 @@ public:
     std::vector<std::pair<std::string, gfx::Vec3>> walkers() const;
     /** The Tutorial Popups option, for the next open(). */
     void setTutorialPopups(bool on) { _tutorialPopups = on; }
+    /** The Subtitles option. */
+    void setSubtitles(bool on) { _subtitles = on; }
     /** The tutorial windows; nullptr with no painter. */
     const TutorialWindows *tutorials() const { return _tutorials.get(); }
     /** The container's screen while one is open; nullptr otherwise. */
@@ -378,6 +386,7 @@ private:
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up
     bool _tutorialPopups = true;
+    bool _subtitles = true;
     std::vector<bool> _tutorialsShown; // as the last module left them, until the windows open
     ObjectId _containerId = kInvalidObject;
     int _containerPlaceable = -1; // its index in the area's placeables

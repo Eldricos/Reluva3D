@@ -161,8 +161,10 @@ screen is made (0x6dc3de, 0x6dcc0b), for `LB_DESC`.
   choices stopping at the most they name, 8 samples, 16 times and EAX
   3, Reluva knowing nothing of the cards; and their descriptions not
   shown yet.
-- The options are kept but not yet used: the volumes, brightness and
-  the rest come in with what they change.
+- Most options are kept but not yet used: the volumes, brightness and
+  the rest come in with what they change. Tutorial Popups and Subtitles
+  are used, the second when an area opens
+  ([conversations.md](conversations.md#subtitles)).
 - `odyssey.unit.menus` checks the defaults, the reading of switches and
   bytes, the ranges and the writing. `odyssey.gamedata.menus` clicks
   through the menu: Feedback's Tutorial Popups turned off, 1024 x 768

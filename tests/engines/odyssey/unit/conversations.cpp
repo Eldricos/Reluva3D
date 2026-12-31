@@ -417,6 +417,12 @@ void testCameras() {
           std::abs(v.forward[2] + 0.0140f) < 0.001f);
 }
 
+// With Subtitles off, only a line whose voice isn't heard keeps its words.
+void testSubtitles() {
+    CHECK(subtitle("Get up!", true, true) == "Get up!" && subtitle("Get up!", true, false) == "Get up!");
+    CHECK(subtitle("Get up!", false, true).empty() && subtitle("Get up!", false, false) == "Get up!");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.conversations",
@@ -427,4 +433,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"cameras", [](const std::filesystem::path &) { testCameras(); }},
                                             {"journal", [](const std::filesystem::path &) { testJournal(); }},
                                             {"lips", [](const std::filesystem::path &) { testLips(); }},
+                                            {"subtitles", [](const std::filesystem::path &) { testSubtitles(); }},
                                         });

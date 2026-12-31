@@ -174,6 +174,19 @@ camera `m01aa_c01_cam` and the stunt `m01aa_c01_char01` for PLAYER.
   body sizes the starts choose *(inferred)*. The second stunt model,
   `m01aa_c01_char02`, is named by no conversation.
 
+### Subtitles
+
+The Subtitles option is bit 4 of the options' flags, read from
+`swkotor.ini` at 0x6743b7 *(from the code)*. As a line begins, the
+screen sets its words in the message's label only if that bit is set,
+or if it's been told to once, which it then forgets (0x6a3eb0) *(from
+the code)*. The conversation tells it when neither of the voice's two
+files opens, with `fopen` and `"r"`, but only if two other things hold,
+a value on its stack and a test of two of an object's fields that are
+equal and not 0 (0x5a4141 to 0x5a41a7) *(from the code)*. What those
+two are isn't traced. So with Subtitles off a voiced line shows no
+words, and one without a voice shows its own *(inferred)*.
+
 ### Computers
 
 A conversation of `ConversationType` 1 takes the computer screen's way
@@ -279,6 +292,11 @@ skills in the `_VAL` labels, isn't traced.
 - `odyssey.unit.conversations` also pauses and resumes a conversation
   by its owner's queue, and reads camera 17's fields into the place
   and direction it looks from.
+- With Subtitles off, a line whose voice plays is shown without its
+  words; one without a voice keeps them, the two untraced conditions
+  taken as holding, and replies always show *(guessed)*. The option is
+  read when an area opens. `odyssey.unit.conversations`'s `subtitles`
+  case checks the four ways.
 - An animated cut-scene loads its camera model and its stunts through
   the area's models. Each stunt lends its animations to the
   participant's model (`SceneModel::lend`), which stands at the area's
@@ -314,6 +332,8 @@ skills in the `_VAL` labels, isn't traced.
   disassembled with `odyssey ncs`, and `m01aa_c01` read with `odyssey gff`;
   `m01aa_c01_cam` and `m01aa_c01_char01` read with `odyssey model -keys`,
   every value of the hook's keys printed.
+- *(from the code)*: the Subtitles bit read at 0x6743b7 and tested at
+  0x6a3eb0 and 0x5a4173.
 - *(from the code)*: the cut-scenes' names at 0x620ea0, its table of
   728 cases read from the file, and the camera hung on its hook at
   0x639cf4.
@@ -326,6 +346,9 @@ skills in the `_VAL` labels, isn't traced.
 - *(guessed)*: the rest, not traced in the program.
 
 ## Open questions
+
+- The two other conditions for a voiceless line's words with Subtitles
+  off, and the third test of the bit, at 0x62a75d.
 
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names

@@ -409,7 +409,8 @@ area to begin with.
    lip-sync ([lip.md](formats/lip.md#in-reluva)); the journal's
    screen ([journal.md](systems/journal.md#the-screen)); and animated
    cut-scenes, their cameras and stunts
-   ([conversations.md](systems/conversations.md#animated-cut-scenes)).
+   ([conversations.md](systems/conversations.md#animated-cut-scenes));
+   and subtitles ([conversations.md](systems/conversations.md#subtitles)).
 10. **Rules and combat:** the d20 rules from the tables and the program
     (attacks, defence, saves, skills, feats, Force powers, effects), the
     combat round and its animations, the combat actions queued from the

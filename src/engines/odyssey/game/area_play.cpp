@@ -1004,7 +1004,7 @@ void AreaPlay::showConversation(float seconds) {
             _lineLeft = 3 + 0.05f * float(text.size());
         const bool choice = c->replies.size() > 1 ||
                             (c->replies.size() == 1 && !talkText(c->dialog->replies()[c->replies[0]].text).empty());
-        _dialog->setLine(std::move(text), std::move(replies));
+        _dialog->setLine(subtitle(text, _subtitles, voice > 0), std::move(replies));
         // A computer's screen lists its replies with its line (guessed);
         // one with none to choose waits out its line as the bars do.
         if (_dialog->computer() && choice)
@@ -1014,6 +1014,14 @@ void AreaPlay::showConversation(float seconds) {
     // A paused line waits, its time not counted (guessed).
     if (!c->paused && !_dialog->showingReplies() && (_lineLeft -= seconds) <= 0)
         skipLine();
+}
+
+// The screen sets the line's words with Subtitles on, or when it's told
+// to once (0x6a3eb0); a line whose voice files don't open tells it, but
+// for two conditions not traced (0x5a4141 to 0x5a41a7). The replies are
+// always shown (inferred: they're in a list of their own).
+std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
+    return subtitles || !voiced ? words : std::string();
 }
 
 // CameraAngle 6 looks through the placed camera its CameraID names
