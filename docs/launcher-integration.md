@@ -218,8 +218,10 @@ the CD, not broken, and how to get it.
   already in the library.
 - `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
   adds a folder's files, keeping the spelling of folders the plan has
-  already, for an install and its CD merged into one folder. The games
-  using it are in
+  already, for an install and its CD merged into one folder;
+  `addImageToImport` does the same from a disc's image, and
+  `importLookup(plan)` tells which release the plan will make, before
+  anything is copied. The games using them are in
   [Import for more games](gameplay-integration.md#import-for-more-games).
 - `addons(gameId, dir)` only reports; `addToImport` does the applying. It
   says whether the latest official patch and the expansion are

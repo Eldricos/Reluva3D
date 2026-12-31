@@ -156,6 +156,43 @@ static void testAddFolderToImport(const std::filesystem::path &tmp) {
     CHECK(addFolderToImport(plan, tmp / "missing") == 0);
 }
 
+// The same CD from its image: joined as its folder is, and copied out
+// whole. What the plan makes is recognised before it's copied, from files
+// on disk and on the disc alike.
+static void testAddImageToImport(const std::filesystem::path &tmp) {
+    test::writeFile(tmp / "install" / "GameData" / "game.exe", {1, 2, 3});
+    const std::vector<uint8_t> music(6000, 7); // longer than detection hashes, and than a sector
+    test::writeFile(tmp / "cd.iso", test::makeIsoImage({{"README.TXT", {'c', 'd'}},
+                                                        {"GAMEDATA/GAME.EXE", {9}},
+                                                        {"GAMEDATA/AUDIO/MUSIC.MUS", music},
+                                                        {"SETUP/SETUP.EXE", {4}}},
+                                                       "CD"));
+    IsoImage cd;
+    CHECK(!cd.openFile(tmp / "cd.iso"));
+    ImportPlan plan;
+    CHECK(addFolderToImport(plan, tmp / "install") == 1);
+    const auto notReadme = [](const std::string &rel) { return rel != "README.TXT"; };
+    CHECK(addImageToImport(plan, cd, {}, {"Setup"}, notReadme) == 1);
+    CHECK(plan.files.back().to == "GameData/AUDIO/MUSIC.MUS" && plan.files.back().size == music.size());
+    CHECK(addImageToImport(plan, cd, "cd", {"GameData"}) == 2 && plan.files.back().to == "cd/SETUP/SETUP.EXE");
+
+    Md5 start;
+    start.update(music.data(), size_t(kDetectionHashBytes));
+    const std::vector<GameVariant> table = {
+        {"ours", "", "", "", {{"gamedata/game.exe", "", 3}, {"GameData/Audio/music.mus", start.hexDigest(), 6000}}},
+        {"cd's", "", "", "", {{"GameData/game.exe", "", 1}}}};
+    const auto found = detectFromTable("eng", table, importLookup(plan));
+    CHECK(found.size() == 1 && found[0].gameId == "ours");
+
+    CHECK(!runImport(plan, tmp / "imported", nullptr));
+    std::vector<uint8_t> copied;
+    CHECK(readFile(tmp / "imported" / "GameData" / "AUDIO" / "MUSIC.MUS", copied) && copied == music);
+
+    // The image gone, its files aren't there to be recognised by.
+    std::filesystem::remove(tmp / "cd.iso");
+    CHECK(detectFromTable("eng", table, importLookup(plan)).empty());
+}
+
 static void testImportLanguageChoices() {
     std::vector<ImportPlan> plans(6);
     plans[0].game = {"engine", "game", "English game", "en", "windows"};
@@ -2090,6 +2127,7 @@ static const reluva::test::Suite kFilesSuite(
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
         {"import language choices", [](const std::filesystem::path &) { testImportLanguageChoices(); }},
         {"folder into an import", [](const std::filesystem::path &tmp) { testAddFolderToImport(tmp / "add"); }},
+        {"disc image into an import", [](const std::filesystem::path &tmp) { testAddImageToImport(tmp / "image"); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
         {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp / "verify"); }},

@@ -164,6 +164,17 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
 size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to = {},
                          const std::vector<std::string> &skip = {},
                          const std::function<bool(const std::string &relative)> &take = {});
+/** The same for every file on a disc's image, by the names `from` was opened with. */
+size_t addImageToImport(ImportPlan &plan, const IsoImage &from, const std::string &to = {},
+                        const std::vector<std::string> &skip = {},
+                        const std::function<bool(const std::string &relative)> &take = {});
+
+/**
+ * A FileLookup for the files a plan copies, by where they go in the
+ * import: which release it will be, before it's copied. Only files on
+ * disk or on a disc's image are found, not those still packed.
+ */
+FileLookup importLookup(const ImportPlan &plan);
 
 /**
  * Plan indices for distinct languages of the first game's platform, or empty
