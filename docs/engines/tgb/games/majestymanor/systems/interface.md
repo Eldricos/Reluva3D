@@ -24,9 +24,18 @@ layer.
 - **`pushDialog`** puts a control in front of those of its layer and
   behind those of higher ones. It wakes, and then its `onDialogPush` is
   called. It may push another as it wakes, which is then in front of it.
-  A text box that had the keys loses them without being told.
-- **`popDialog`** calls `onDialogPop`, and then the control sleeps.
+- **The keys** go to the first control in it that Tab stops at. Without
+  one they stay where they were, behind it.
+- **`popDialog`** calls `onDialogPop`, and then the control sleeps. If it
+  had the keys, they go back to what had them last in what's now in front.
+- **A text box is told** that it lost the keys, and runs its `validate`,
+  only if another control takes them: not when it's hidden, deleted, or
+  goes with its page.
 - **Waking and sleeping:** the controls in one are told before it is.
+- **Pictures and buttons with pictures** become active each time they wake,
+  even if a script had turned them off. Other controls stay as they were.
+  The game relies on it: it turns off *Hint* and *Map* as a room is done,
+  and never on again.
 - **Nothing is cleared** between frames: what no control covers stays as
   it was.
 
@@ -79,6 +88,9 @@ height.
   in [the font](../formats/uft.md#a-letter).
 - **A text box's** text is 3 from its left side if the profile gives no
   `textOffset`. It can go by the right or be in the middle, too.
+- **A window's bar** is bright if the keys go to something in it, or to
+  nothing at all, and plain if they go elsewhere. A click on it gives them
+  to the first control in it that Tab stops at.
 - **A window's title** is in the middle of what's left of its width less
   6, and then moved by `textOffset`.
 - **A button** shows its `setText` in the capitals that the scripts first

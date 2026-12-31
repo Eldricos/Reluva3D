@@ -16,6 +16,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   Reluva fits to the window. Its keys for a screenshot and the whole
   screen are Reluva's own.
 - **Web pages** that a script asks for aren't opened.
+- **A song** begins a moment after it's asked for, and the game goes on.
+  The original stops for up to a second to decode it.
+- **How loud a volume is** comes from ten points of the original's table,
+  within about a decibel but for the lowest volumes
+  ([sound.md](systems/sound.md#in-reluva)).
+- **More than 16 sounds at once** are all played. The original drops one.
+  The game never has so many.
 
 ## Bugs fixed
 
@@ -32,13 +39,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Nothing is heard**
-  ([README.md](README.md#where-it-stands)).
 - **Letters that the game's fonts haven't got** are its nearest font's
   ([uft.md](formats/uft.md#open-questions)). The original has Windows draw
   them.
 - **Some looks of controls that the game doesn't show**
   ([interface.md](systems/interface.md#open-questions)).
+- **`isActive`** says that a control is active until it's told otherwise. In
+  the original many kinds say that they aren't, though nothing shows it.
 - **Objects' numbers** aren't the same, as the program makes some of its
   own first.
 - **How a name is spelled** when a script asks for it: the program uses the

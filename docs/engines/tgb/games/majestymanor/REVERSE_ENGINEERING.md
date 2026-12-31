@@ -57,6 +57,11 @@ extended. The facts themselves are on their pages, each with its source.
   ours. Each sprite was made to log being clicked, and `xdotool` clicked
   on all of them. The original crashes if a scene is deleted while the
   pointer is on its sprites, so each stayed until the end.
+- **Sounds were asked** with an `OpenAL32.dll` of ours in the place of the
+  game's. It plays nothing, and writes down each call with its numbers.
+- **The whole game was asked:** a script added to the game's own played it
+  in both programs, with the same seed for each day, and logged what each
+  screen said. The original took about 20 minutes for it.
 
 ## The tools
 

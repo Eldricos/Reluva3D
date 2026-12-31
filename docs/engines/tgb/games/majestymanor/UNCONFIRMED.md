@@ -17,7 +17,6 @@ None.
 
 - **What the particle effect's flags do** that the game's doesn't use
   ([eff.md](formats/eff.md#an-emitter)).
-- **Which save file is which** ([xav.md](formats/xav.md)).
 - **Letters a font hasn't got** come from the computer's fonts
   ([uft.md](formats/uft.md#open-questions)). A player's name with an
   unusual letter would settle it.
@@ -38,5 +37,11 @@ By scripts of ours run in the original, in December 2026
 - **The interface,** by pages of controls shown in both
   ([interface.md](systems/interface.md)), and with it what the numbers in
   a font mean ([uft.md](formats/uft.md)).
+- **Sounds:** their numbers, when they play and how loud
+  ([sound.md](systems/sound.md)).
+- **Saves,** by going on in each program with the other's
+  ([xav.md](formats/xav.md)).
+- **The days, the attic and the ending,** by a whole game played in both
+  ([days.md](systems/days.md)).
 - **Rooms:** how all 19 are drawn, what a click finds, and how the orbs go
   ([rooms.md](systems/rooms.md), [eff.md](formats/eff.md)).

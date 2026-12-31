@@ -9,7 +9,7 @@ against the clock over 15 days, clearing its suspects one by one. Game id
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD (eGames) | `GHOST Hunters.exe` and `ghost_hunter/main.cs.dso` | Its rooms can be searched; no sound |
+| English, Windows, one CD (eGames) | `GHOST Hunters.exe` and `ghost_hunter/main.cs.dso` | Playable to its end |
 
 Their sizes are in [setup.md](formats/setup.md#the-releases-files). A
 folder with other versions of these two files is taken for an unknown
@@ -18,10 +18,9 @@ release.
 ## Where it stands
 
 The launcher recognises it, imports it from its CD and checks its files.
-It plays from the logos into the rooms, where things can be found and
-hints asked for, but without sound. What comes after the first rooms
-hasn't been tried. What's known of its
-files and how it works is in the pages here, and what comes next in
+It can be played from its logos to its credits, with sound and saves. A
+script has done so; no person has played it through yet. What's known of
+its files and how it works is in the pages here, and what comes next in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -42,7 +41,7 @@ also be added as it is, with *Add Game...*.
 |---|---|
 | This page | The game's releases, where it stands, how to add it |
 | [formats/](formats/) | The game's own files, a page each: [the CD](formats/setup.md), [scripts](formats/dso.md), [pictures](formats/xpng.md), [fonts](formats/uft.md), [the particle effect](formats/eff.md), [saves](formats/xav.md) |
-| [systems/](systems/) | How it plays: [starting, pausing and its files](systems/startup.md), [scripts](systems/scripts.md), [the interface](systems/interface.md), [rooms](systems/rooms.md), [sound](systems/sound.md) |
+| [systems/](systems/) | How it plays: [starting, pausing and its files](systems/startup.md), [scripts](systems/scripts.md), [the interface](systems/interface.md), [rooms](systems/rooms.md), [days and suspects](systems/days.md), [sound](systems/sound.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

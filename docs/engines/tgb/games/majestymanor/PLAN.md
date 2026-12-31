@@ -67,11 +67,13 @@ Each phase ends with something that runs, is tested and is committed.
    ([rooms.md](systems/rooms.md)). All 19 rooms match the original's, and
    a click on every item gives the same one. A room can be entered and its
    things found.
-8. **The whole game** (next): the sounds, hints, timer, batteries, days,
-   suspects, the attic, bonus rounds, saves, the ending and the credits.
-   Gate: played to the credits without a window by a scripted route, and
-   saves pass both ways between Reluva and the original.
-9. **The launcher checklist and a playthrough:** every item of the
+8. **The whole game** (done): the sounds, hints, timer, batteries, days,
+   suspects, the attic, bonus rounds, saves, the ending and the credits
+   ([days.md](systems/days.md), [sound.md](systems/sound.md)). A script
+   plays it to the credits without a window, in 20 seconds. Played whole
+   in both, the screens say the same, and
+   [saves](formats/xav.md#sources-and-checks) pass both ways.
+9. **The launcher checklist and a playthrough** (next): every item of the
    [checklist](../../../../launcher-integration.md#checklist); the basic engine test
    on a small made-up game; the game-files test (`RELUVA_MAJESTYMANOR`)
    with the scripted route; a whole playthrough by a person.

@@ -14,7 +14,8 @@
 | `tgb.unit.compiler` | A script of 435 pieces compiles to the original's code and line marks; messages; scripts nested very deep; damaged ones; numbers and text |
 | `tgb.unit.machine` | Six scripts log what they do in the original; scripts that never end; compiled ones; files written; damaged code run |
 | `tgb.unit.interface` | Controls and dialogs tell the scripts what they do in the original, over 41 steps of clicks and keys; fading; where text goes; pages of text; blending and stretching; letters from another font; saves encrypted; the pointer; controls of senseless sizes, and ones removed by their own scripts |
-| `tgb.unit.scene` | What scenes and sprites answer, and what the mouse tells them, as in the original; sprites turned over, rotated, tinted and off the window; graphs; particles made and moved; an effect played, mounted and stopped |
+| `tgb.unit.scene` | What scenes and sprites answer, and what the mouse tells them, as in the original; sprites turned over, rotated, tinted and off the window; graphs; particles made and moved; an effect played, mounted and stopped; pictures of the same name, and buttons that come back on, as in the original |
+| `tgb.unit.sound` | What the sounds' functions answer, as in the original; how loud they are; their length; a song heard, turned down and stopped |
 | `tgb.unit.formats` | The pictures' key and pictures; fonts; the particle effect; rooms; damaged ones refused |
 | `tgb.unit.import` | Importing from an installer, a CD's image and an install; other games' installers; a file that comes out damaged; Verify Game Files; the list of the release's files |
 
@@ -51,12 +52,13 @@ RELUVA_MAJESTYMANOR=/path/to/the/game ctest --test-dir build -L gamedata
 | `play` | The game, from its logos through a new player to the choice of rooms, the options and back, with a checksum of each screen (`data/routes/choice-of-rooms.txt`) |
 | `room` | From the logos into the bathroom: the instructions, a thing found with its orbs, a hint (`data/routes/bathroom.txt`) |
 | `rooms` | Each of the 19 rooms as its scripts make it, and one in the flashlight's darkness (`data/routes/rooms.txt`) |
+| `whole` | The whole game, by a script that looks at the screen and clicks: every day with its bonus round, the attic, the culprit, the ending and the credits. It runs out of time, clicks wrongly, asks for hints, leaves and comes back (`data/routes/whole-game.txt`) |
 
 The records are in `tests/engines/tgb/data/gamedata/english/`.
 
 ### What the automated checks don't cover
 
-- Sounds, which aren't there yet, and what comes after the first rooms.
+- How the sounds are to the ear.
 - The import of the real CD. By hand, `reluva-tool import <folder>
   <new folder>` does what *Import Game...* does.
 - The launcher's file dialogs.
@@ -70,7 +72,11 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
 4. A photograph on the page: its room comes, with a list. *Done*. A click
    on a thing of the list takes it off, with orbs. *Hint* and *Done*: the
    pointer is a wand. *Map* goes back.
-5. *Save & Exit*: the name is on the list. Leave the game and start it
+5. A theme plays on the menu, and fades in the choice of rooms, where a
+   song begins. Clicks and finds have their sounds.
+6. Find all but two of each room's things: the suspect is identified, with
+   the choice of a bonus round.
+7. *Save & Exit*: the name is on the list. Leave the game and start it
    again: it still is.
 
 ## Last checked
@@ -82,3 +88,4 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
 | December 2026 | English, one CD | Linux | `reluva-tool tgb run` on the game's `main.cs`: it goes through `common/`'s scripts until the window is wanted. The compiler and the machine against the original on random scripts ([scripts.md](systems/scripts.md#sources-and-checks)) |
 | December 2026 | English, one CD | Linux | The game from its logos to the choice of rooms, by `reluva-tool tgb play`, against the original's screens and log ([interface.md](systems/interface.md#sources-and-checks)). In Reluva's window, to the choice of rooms, *Save & Exit* and *Quit Game*: the player was saved, in the saves folder only |
 | December 2026 | English, one CD | Linux | All 19 rooms, the darkness, the orbs and 1,948 clicks against the original ([rooms.md](systems/rooms.md#sources-and-checks)). The bathroom played by `reluva-tool tgb play`: a thing found, a hint |
+| December 2026 | English, one CD | Linux | The whole game by a script, in Reluva and the original: what the screens say, what's played and 119 screens ([days.md](systems/days.md#sources-and-checks)). Saves passed from each to the other ([xav.md](formats/xav.md#sources-and-checks)). Sounds weren't listened to |

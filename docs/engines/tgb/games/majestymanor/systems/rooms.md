@@ -61,6 +61,13 @@ player's list, as its picture is.
 - **The order** is by layer, the highest first and 0 last, and within a
   layer as they came into the scene.
 
+### Names used twice
+
+The rooms of a day are all loaded at once, and many have a thing of the
+same name, each with its own picture: `BellImageMap` is one bell in the
+parlor and another in the library. A name finds the newest, but a sprite
+keeps the picture it was given, even once there's a newer one *(seen, not traced)*.
+
 ### Clicks
 
 Where the pointer is, is given in the scene's units, `"-300.144379
@@ -97,7 +104,8 @@ gone.
 
 `getSceneObject(n)` numbers a scene's objects as they came. Number 0 is a
 map of tiles that the program puts in each scene and that shows nothing.
-The game's scripts choose the player's list by these numbers.
+The game's scripts choose the player's list by these numbers
+([days.md](days.md)).
 
 An object found on the list goes to layer 0, has the orbs mounted on it,
 grows and shrinks, and fades by its `blendColor` over 2 seconds; all of it
@@ -148,6 +156,4 @@ what can be on the list.
 
 ## Open questions
 
-- **How the list, the battery's place and the room's time are chosen:** by
-  the game's scripts, to be described with phase 8 of
-  [the plan](../PLAN.md#phases).
+None.

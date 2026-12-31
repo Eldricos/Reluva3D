@@ -9,7 +9,7 @@ program natively, for a family of games; each game's pages are in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [G.H.O.S.T. Hunters: The Haunting of Majesty Manor](games/majestymanor/README.md) | `majestymanor` | Aisle 5 Games, eGames, 2007 | Windows | English, one CD | Its rooms can be searched; no sound, and not played to its end yet |
+| [G.H.O.S.T. Hunters: The Haunting of Majesty Manor](games/majestymanor/README.md) | `majestymanor` | Aisle 5 Games, eGames, 2007 | Windows | English, one CD | Playable to its end; not played through by a person yet |
 
 Many other games were made with it. None has been looked at, and later
 versions of Torque Game Builder may have other formats.
@@ -18,8 +18,8 @@ versions of Torque Game Builder may have other formats.
 
 It recognises its game, imports it from its CD and checks its files. It
 reads them all, which [the data viewer](#the-data-viewer) shows, and runs
-the game's scripts, their screens and its rooms. Sounds are still to come,
-and it hasn't been played past its first day. The plan is in
+the game's scripts, with their screens, rooms and sounds, from its logos
+to its credits. The plan is in
 [games/majestymanor/PLAN.md](games/majestymanor/PLAN.md).
 
 ## Using it
@@ -48,7 +48,7 @@ moves up to this folder once another game is found to share it.
 | `program.cpp`, `.h` | A game running: its scripts, screen, keys and mouse |
 | `interface/` | The canvas and the controls on it, and what draws them |
 | `scene/` | Rooms: scenes, sprites, particles, and the window they show in |
-| `sound.cpp`, `cipher.cpp` | The scripts' sounds, not heard yet, and the encryption of saves |
+| `sound.cpp`, `cipher.cpp` | The scripts' sounds, and the encryption of saves |
 | `pages/` | The data viewer |
 | `majestymanor/` | What's this game's alone: the list of its files |
 | `metadata/` | The launcher's details of each game |
