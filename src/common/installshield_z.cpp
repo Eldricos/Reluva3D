@@ -11,8 +11,8 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <memory>
 #include <set>
-#include <span>
 
 namespace reluva {
 
@@ -20,11 +20,6 @@ namespace {
 
 constexpr uint32_t kSignature = 0x8c655d13;
 constexpr size_t kHeaderSize = 0x3b;
-
-bool readAt(std::ifstream &in, uint64_t offset, std::span<uint8_t> bytes) {
-    in.seekg(std::streamoff(offset));
-    return bool(in.read(reinterpret_cast<char *>(bytes.data()), std::streamsize(bytes.size())));
-}
 
 bool safeComponent(std::string_view name) {
     if (name.empty() || name.back() == '.' || name.back() == ' ' || name.find_first_of("<>:\"/\\|?*") != name.npos ||
@@ -49,15 +44,15 @@ bool safeFolder(std::string_view path) {
     }
 }
 
-bool readName(std::ifstream &in, uint64_t offset, size_t size, std::string &out) {
+bool readName(const InstallShieldZSource &in, uint64_t offset, size_t size, std::string &out) {
     out.resize(size);
-    return size == 0 || readAt(in, offset, {reinterpret_cast<uint8_t *>(out.data()), size});
+    return size == 0 || in.read(offset, {reinterpret_cast<uint8_t *>(out.data()), size});
 }
 
-bool readFolders(std::ifstream &in, uint64_t at, uint64_t end, std::vector<std::string> &folders) {
+bool readFolders(const InstallShieldZSource &in, uint64_t at, uint64_t end, std::vector<std::string> &folders) {
     for (auto &name : folders) {
         std::array<uint8_t, 6> entry;
-        if (end - at < entry.size() || !readAt(in, at, entry))
+        if (end - at < entry.size() || !in.read(at, entry))
             return false;
         const auto length = readLE16(entry.data() + 2);
         const auto nameSize = readLE16(entry.data() + 4);
@@ -71,12 +66,12 @@ bool readFolders(std::ifstream &in, uint64_t at, uint64_t end, std::vector<std::
     return at == end;
 }
 
-bool readFiles(std::ifstream &in, uint64_t at, uint64_t end, uint64_t dataEnd, const std::vector<std::string> &folders,
-               std::vector<InstallShieldZFile> &files) {
+bool readFiles(const InstallShieldZSource &in, uint64_t at, uint64_t end, uint64_t dataEnd,
+               const std::vector<std::string> &folders, std::vector<InstallShieldZFile> &files) {
     std::set<std::string> names;
     for (auto &file : files) {
         std::array<uint8_t, 30> entry;
-        if (end - at < entry.size() || !readAt(in, at, entry))
+        if (end - at < entry.size() || !in.read(at, entry))
             return false;
         const auto folder = readLE16(entry.data() + 1);
         const auto length = readLE16(entry.data() + 23);
@@ -100,14 +95,24 @@ bool readFiles(std::ifstream &in, uint64_t at, uint64_t end, uint64_t dataEnd, c
 
 } // namespace
 
+InstallShieldZSource installShieldZSource(const std::filesystem::path &archive) {
+    const auto in = std::make_shared<std::ifstream>(archive, std::ios::binary | std::ios::ate);
+    const std::streamoff size = in->tellg();
+    return {archive.filename().string(), size < 0 ? 0 : uint64_t(size), [in](uint64_t offset, std::span<uint8_t> out) {
+                in->seekg(std::streamoff(offset));
+                return bool(in->read(reinterpret_cast<char *>(out.data()), std::streamsize(out.size())));
+            }};
+}
+
 Error readInstallShieldZ(const std::filesystem::path &archive, std::vector<InstallShieldZFile> &out) {
+    return readInstallShieldZ(installShieldZSource(archive), out);
+}
+
+Error readInstallShieldZ(const InstallShieldZSource &archive, std::vector<InstallShieldZFile> &out) {
     out.clear();
-    std::ifstream in(archive, std::ios::binary | std::ios::ate);
-    const auto size = in.tellg();
     std::array<uint8_t, kHeaderSize> header;
-    const auto name = archive.filename().string();
-    if (size < std::streamoff(header.size()) || !readAt(in, 0, header) || readLE32(header.data()) != kSignature)
-        return Error::fail(name + " isn't an InstallShield .Z archive");
+    if (archive.size < header.size() || !archive.read(0, header) || readLE32(header.data()) != kSignature)
+        return Error::fail(archive.name + " isn't an InstallShield .Z archive");
 
     const auto fileCount = readLE16(header.data() + 0x0c);
     const auto folderOffset = readLE32(header.data() + 0x29);
@@ -115,28 +120,31 @@ Error readInstallShieldZ(const std::filesystem::path &archive, std::vector<Insta
     const auto folderCount = readLE16(header.data() + 0x31);
     const auto fileOffset = readLE32(header.data() + 0x33);
     const uint64_t fileEnd = uint64_t(fileOffset) + readLE32(header.data() + 0x37);
-    if (folderOffset < kHeaderSize || uint64_t(folderOffset) + folderSize > fileOffset || fileEnd > uint64_t(size))
-        return Error::fail(name + " has invalid catalog offsets");
+    if (folderOffset < kHeaderSize || uint64_t(folderOffset) + folderSize > fileOffset || fileEnd > archive.size)
+        return Error::fail(archive.name + " has invalid catalog offsets");
 
     std::vector<std::string> folders(folderCount);
     std::vector<InstallShieldZFile> files(fileCount);
-    if (!readFolders(in, folderOffset, uint64_t(folderOffset) + folderSize, folders) ||
-        !readFiles(in, fileOffset, fileEnd, folderOffset, folders, files))
-        return Error::fail(name + " has an invalid folder or file catalog");
+    if (!readFolders(archive, folderOffset, uint64_t(folderOffset) + folderSize, folders) ||
+        !readFiles(archive, fileOffset, fileEnd, folderOffset, folders, files))
+        return Error::fail(archive.name + " has an invalid folder or file catalog");
     out = std::move(files);
     return Error::success();
 }
 
 Error extractInstallShieldZFile(const std::filesystem::path &archive, const InstallShieldZFile &file,
                                 std::vector<uint8_t> &out) {
+    return extractInstallShieldZFile(installShieldZSource(archive), file, out);
+}
+
+Error extractInstallShieldZFile(const InstallShieldZSource &archive, const InstallShieldZFile &file,
+                                std::vector<uint8_t> &out) {
     out.clear();
-    std::ifstream in(archive, std::ios::binary | std::ios::ate);
-    const auto size = in.tellg();
-    const auto name = archive.filename().string() + ": " + file.path;
-    if (size < 0 || uint64_t(file.offset) + file.packedSize > uint64_t(size))
+    const auto name = archive.name + ": " + file.path;
+    if (uint64_t(file.offset) + file.packedSize > archive.size)
         return Error::fail("Couldn't read " + name);
     std::vector<uint8_t> packed(file.packedSize);
-    if (!readAt(in, file.offset, packed))
+    if (!archive.read(file.offset, packed))
         return Error::fail("Couldn't read " + name);
 
     std::vector<uint8_t> decoded;
