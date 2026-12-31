@@ -5,6 +5,8 @@
 
 #include "emulation/x86/win16_block.h"
 
+#include "common/bytes.h"
+
 #include <algorithm>
 #include <cctype>
 #include <utility>
@@ -39,6 +41,55 @@ uint16_t Win16User::addMenu(Menu m) {
         return 0;
     _menus.emplace(handle, std::move(m));
     return handle;
+}
+
+// A menu's items from a resource, each flags, a number unless it's a
+// submenu, and its words, and after those the submenu's; up to the one with
+// the flag for the last. False if they aren't all there.
+bool Win16User::readMenu(Menu &out, std::span<const uint8_t> data, size_t &at) {
+    constexpr uint16_t kLast = 0x80;
+    for (bool last = false; !last;) {
+        if (at + 2 > data.size())
+            return false;
+        const uint16_t flags = readLE16(&data[at]);
+        at += 2;
+        last = flags & kLast;
+        MenuItem item;
+        item.flags = uint16_t(flags & ~kLast);
+        if (!(flags & kSubmenu)) {
+            if (at + 2 > data.size())
+                return false;
+            item.id = readLE16(&data[at]);
+            at += 2;
+        }
+        const auto end = std::find(data.begin() + ptrdiff_t(at), data.end(), uint8_t(0));
+        if (end == data.end())
+            return false;
+        item.text.assign(data.begin() + ptrdiff_t(at), end);
+        at = size_t(end - data.begin()) + 1;
+        if (flags & kSubmenu) {
+            Menu under;
+            if (!readMenu(under, data, at))
+                return false;
+            item.id = addMenu(std::move(under));
+        } else if (item.text.empty() && !item.id) {
+            item.flags |= kSeparator;
+        }
+        out.items.push_back(std::move(item));
+    }
+    return true;
+}
+
+// A resource: a version, a number of bytes to pass over, and the items.
+uint16_t Win16User::loadMenu(uint16_t instance, FarPointer name) {
+    constexpr uint16_t kMenuResource = 4;
+    constexpr size_t kHeader = 4;
+    const std::vector<uint8_t> data = _process.resource(instance, kMenuResource, name);
+    if (data.size() < kHeader)
+        return 0;
+    size_t at = kHeader + readLE16(&data[2]);
+    Menu m;
+    return readMenu(m, data, at) ? addMenu(std::move(m)) : uint16_t(0);
 }
 
 void Win16User::destroyMenu(uint16_t handle) {
@@ -95,6 +146,7 @@ void Win16User::provideMenus() {
         destroyMenu(a.word(0));
         return there;
     });
+    provide(150, "LoadMenu", {2, 4}, [this](const Arguments &a) { return loadMenu(a.word(0), a.dword(1)); });
     provide(411, "AppendMenu", {2, 2, 2, 4}, [this](const Arguments &a) -> uint32_t {
         Menu *m = findMenu(a.word(0));
         if (!m)
@@ -120,26 +172,53 @@ void Win16User::provideMenus() {
         *item = itemFrom(a.word(2), a.word(3), a.dword(4));
         return 1;
     });
-    // A submenu isn't destroyed with its item.
-    provide(412, "RemoveMenu", {2, 2, 2}, [this](const Arguments &a) -> uint32_t {
+    // RemoveMenu leaves the item's submenu, which is the program's again.
+    const auto remove = [this](const Arguments &a, bool destroys) -> uint32_t {
         Menu *m = nullptr;
         const MenuItem *item = findItem(a.word(0), a.word(1), a.word(2), &m);
         if (!item)
             return 0;
+        const uint16_t under = item->flags & kSubmenu ? item->id : uint16_t(0);
         m->items.erase(m->items.begin() + (item - m->items.data()));
+        if (destroys)
+            destroyMenu(under);
         return 1;
-    });
-    provide(154, "CheckMenuItem", {2, 2, 2}, [this](const Arguments &a) -> uint32_t {
-        MenuItem *item = findItem(a.word(0), a.word(1), a.word(2));
-        if (!item)
-            return uint32_t(-1);
-        const uint16_t before = item->flags & kChecked;
-        item->flags = uint16_t((item->flags & ~kChecked) | (a.word(2) & kChecked));
-        return before;
-    });
+    };
+    provide(412, "RemoveMenu", {2, 2, 2}, [remove](const Arguments &a) { return remove(a, false); });
+    provide(413, "DeleteMenu", {2, 2, 2}, [remove](const Arguments &a) { return remove(a, true); });
+    // Setters of some of an item's flags, which give those there were.
+    const auto setter = [this](uint16_t ordinal, const char *name, uint16_t bits) {
+        provide(ordinal, name, {2, 2, 2}, [this, bits](const Arguments &a) -> uint32_t {
+            MenuItem *item = findItem(a.word(0), a.word(1), a.word(2));
+            if (!item)
+                return uint32_t(-1);
+            const uint16_t before = item->flags & bits;
+            item->flags = uint16_t((item->flags & ~bits) | (a.word(2) & bits));
+            return before;
+        });
+    };
+    setter(154, "CheckMenuItem", kChecked);
+    setter(155, "EnableMenuItem", kGrayed | kItemDisabled);
     provide(263, "GetMenuItemCount", {2}, [this](const Arguments &a) -> uint32_t {
         const Menu *m = findMenu(a.word(0));
         return m ? uint32_t(m->items.size()) : 0xffff;
+    });
+    const auto itemOf = [this](const Arguments &a) { return findItem(a.word(0), a.word(1), kByPosition); };
+    provide(159, "GetSubMenu", {2, 2}, [itemOf](const Arguments &a) -> uint32_t {
+        const MenuItem *item = itemOf(a);
+        return item && item->flags & kSubmenu ? item->id : 0;
+    });
+    provide(264, "GetMenuItemID", {2, 2}, [itemOf](const Arguments &a) -> uint32_t {
+        const MenuItem *item = itemOf(a);
+        return !item || item->flags & kSubmenu ? 0xffff : item->id;
+    });
+    provide(157, "GetMenu", {2}, [this](const Arguments &a) -> uint32_t {
+        const Window *w = find(a.word(0));
+        return w ? w->menu : 0;
+    });
+    provide(160, "DrawMenuBar", {2}, [this](const Arguments &a) -> uint32_t {
+        setPosition(a.word(0), 0, {}, kNoMove | kNoSize | kNoOrder | kNoActivate | kFrameChanged);
+        return 0;
     });
     provide(156, "GetSystemMenu", {2, 2}, [this](const Arguments &a) -> uint32_t {
         Window *w = find(a.word(0));
@@ -505,6 +584,10 @@ uint16_t Win16User::trackMenu(uint16_t window, uint16_t popup, Point at, int bar
 
     Input i;
     bool done = false;
+    if (const MenuItem *it = chosen(); it && fromKeyboard && barItem >= 0 && _openMenus.size() == 1) {
+        choose(*it); // a command in the bar itself, by its letter
+        done = true;
+    }
     while (!done && nextInput(i) && find(window) && !_openMenus.empty()) {
         const bool pressed = i.message == kLeftDown;
         const bool released = i.message == kLeftUp || i.message == kLeftUp + 3; // the right button's too

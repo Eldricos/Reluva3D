@@ -36,7 +36,8 @@ many that a plain program doesn't.
 - **Frames** (`win16_frame.cpp`): captions, borders and scroll bars, moved,
   sized and scrolled by the player, and `DefWindowProc`.
 - **Menus** (`win16_menu.cpp`): a window's bar, popups, submenus and the
-  system menu, by mouse and by keyboard.
+  system menu, by mouse and by keyboard; made by the program, or from its
+  resources.
 - **Dialogs** (`win16_dialog.cpp`): from templates, with the keys for moving
   among controls; message boxes; lists of files.
 - **Controls** (`win16_controls.cpp`): push buttons, labels, lines of text to
@@ -59,8 +60,7 @@ These end the run with a message that names them:
 
 - buttons other than push buttons, text to edit on more than one line,
   combo boxes, and dialogs with a menu or a class of their own;
-- menu items that are bitmaps or drawn by the program, and classes with a
-  menu;
+- menu items that are bitmaps or drawn by the program;
 - hooks of other kinds: for the keyboard, the mouse and journals;
 - `DrawText` with tabs;
 - mapping modes other than a unit to a pixel, bitmaps of more than 256

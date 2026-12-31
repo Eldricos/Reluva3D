@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The part of Windows 3.1's USER that class libraries such as MFC build on:
-// windows given other procedures and memory of their own, strings, and hooks.
+// windows given other procedures and memory of their own, strings, hooks, and
+// menus from resources.
 //
 //   reluva-tests common.unit.win16_windows_more
 
@@ -254,6 +255,59 @@ void testStrings() {
     CHECK(d.call("USER", "AnsiUpper", Long{'q'}) == 'Q');
 }
 
+// A menu as resources have it.
+struct Resource {
+    test::Bytes bytes;
+    Resource &word(uint32_t v) {
+        test::add16(bytes, v);
+        return *this;
+    }
+    Resource &string(const std::string &s) {
+        bytes.insert(bytes.end(), s.c_str(), s.c_str() + s.size() + 1);
+        return *this;
+    }
+};
+
+void testMenus() {
+    constexpr uint32_t kLast = 0x80;
+    Resource menu;
+    menu.word(0).word(0);
+    menu.word(kSubmenu).string("&File").word(0).word(101).string("&Open").word(0).word(0).string("");
+    menu.word(kGrayed | kLast).word(102).string("E&xit");
+    menu.word(kLast).word(103).string("&Help");
+    Desk d({{.type = 4, .id = 5, .data = menu.bytes}});
+
+    const uint16_t m = d.userCall("LoadMenu", int(d.instance()), Long{5});
+    const uint16_t file = d.userCall("GetSubMenu", m, 0);
+    CHECK(m && d.userCall("GetMenuItemCount", m) == 2 && d.userCall("GetMenuItemCount", file) == 3);
+    CHECK(d.userCall("GetMenuItemID", m, 0) == 0xffff && d.userCall("GetMenuItemID", m, 1) == 103);
+    CHECK(d.userCall("GetMenuItemID", file, 2) == 102 && !d.userCall("GetSubMenu", m, 1));
+    CHECK(d.userCall("EnableMenuItem", m, 102, 0) == kGrayed && d.userCall("EnableMenuItem", m, 102, kGrayed) == 0);
+    CHECK(d.userCall("EnableMenuItem", m, 999, 0) == 0xffff && !d.userCall("LoadMenu", int(d.instance()), Long{6}));
+
+    // A class's menu is its windows'.
+    d.addWatched("Watched");
+    const FarPointer c = d.room(26);
+    d.userCall("GetClassInfo", 0, "Watched", Long{c});
+    d.cpu.write32(c + 18, 5);
+    d.cpu.write32(c + 22, d.text("Menus"));
+    CHECK(d.userCall("RegisterClass", Long{c}));
+    const uint16_t w = d.create("Menus", "", kFramed | kVisible, Rect(0, 0, 200, 150));
+    const uint16_t own = d.userCall("GetMenu", w);
+    CHECK(own && own != m && d.userCall("GetMenuItemID", own, 1) == 103);
+    CHECK(d.rectOf(w, "GetClientRect").height() == 150 - 2 * 4 - 19 - 19);
+    // A submenu goes with its item, and the bar's drawn again when asked.
+    const uint16_t under = d.userCall("GetSubMenu", own, 0);
+    CHECK(d.userCall("DeleteMenu", own, 0, int(kByPosition)) && d.userCall("GetMenuItemCount", under) == 0xffff);
+    d.userCall("DrawMenuBar", w);
+    d.settle();
+    d.user.key(kKeyAlt, 0, true);
+    d.press('H');
+    d.user.key(kKeyAlt, 0, false);
+    d.settle();
+    CHECK(d.last(kCommand).word == 103);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
@@ -263,4 +317,5 @@ static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
                                             {"rectangles", [](const stdfs::path &) { testRects(); }},
                                             {"hooks", [](const stdfs::path &) { testHooks(); }},
                                             {"strings", [](const stdfs::path &) { testStrings(); }},
+                                            {"menus", [](const stdfs::path &) { testMenus(); }},
                                         });

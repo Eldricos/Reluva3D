@@ -92,10 +92,8 @@ uint16_t Win16User::registerClass(FarPointer from) {
     c->cursor = _cpu.read16(from + 14);
     c->background = _cpu.read16(from + 16);
     c->name = nameAt(_cpu.read32(from + 22));
-    if (_cpu.read32(from + 18)) {
-        _cpu.abort("A window class with a menu isn't supported");
-        return 0;
-    }
+    if (const FarPointer menu = _cpu.read32(from + 18))
+        c->menu = menu >> 16 ? _cpu.string(menu) : '#' + std::to_string(menu);
     if (c->name.empty() || findClass(c->name))
         return 0;
     const uint16_t atom = atomOf(c->name);
@@ -165,6 +163,11 @@ uint16_t Win16User::createWindow(const Creation &how) {
     w.menu = how.menu;
     w.procedure = type->procedure;
     w.extra.resize(type->windowExtra);
+    if (!child && !how.menu && !type->menu.empty()) {
+        Block name(_process, uint32_t(type->menu.size() + 1));
+        copyString(_cpu, name.at(), uint32_t(type->menu.size() + 1), type->menu);
+        w.menu = loadMenu(type->instance, name.at());
+    }
     if (!type->windowExtra && type->name == "SCROLLBAR")
         w.scrollBars[0].most = 0;
 

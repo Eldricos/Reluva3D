@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -99,6 +100,7 @@ private:
         uint16_t icon = 0;
         uint16_t cursor = 0;
         uint16_t background = 0; // a brush, or a system colour's number and 1
+        std::string menu;        // a resource's name, or "#" and its number
         std::vector<uint8_t> extra;
     };
     struct ScrollBar {
@@ -370,6 +372,8 @@ private:
     void provideMenus();
     Menu *findMenu(uint16_t handle);
     uint16_t addMenu(Menu m);
+    uint16_t loadMenu(uint16_t instance, FarPointer name);
+    bool readMenu(Menu &out, std::span<const uint8_t> data, size_t &at);
     void destroyMenu(uint16_t handle);
     MenuItem *findItem(uint16_t menu, uint16_t item, uint16_t flags, Menu **owner = nullptr);
     MenuItem itemFrom(uint16_t flags, uint16_t id, FarPointer content) const;
