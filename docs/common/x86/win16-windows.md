@@ -47,6 +47,9 @@ many that a plain program doesn't.
   boxes; lists of files.
 - **Controls** (`win16_controls.cpp`): push buttons, buttons the program
   draws, labels, lines of text to edit, lists, and scroll bars.
+- **Opening and saving files** (`win16_commdlg.cpp`): `COMMDLG`'s
+  `GetOpenFileName` and `GetSaveFileName`, with the program's kinds of file,
+  its function if it gives one, and its *Help* button; and `GetFileTitle`.
 - **Strings** (`win16_strings.cpp`): from resources, `wsprintf`, comparing,
   capitals, and `DrawText`.
 - **Resources and the rest** (`win16_user.cpp`): icons, cursors, shortcut
@@ -69,6 +72,7 @@ These end the run with a message that names them:
 - menu items that are bitmaps or drawn by the program;
 - hooks of other kinds: for the keyboard, the mouse and journals;
 - tiling and cascading documents, or arranging their icons;
+- file windows with a layout of the program's own, or for many files;
 - `DrawText` with tabs;
 - mapping modes other than a unit to a pixel, bitmaps of more than 256
   colours, those that are Windows' own, and DIBs that are compressed or have
@@ -86,6 +90,10 @@ Differences from Windows:
 - A document that fills its frame has its name in the frame's caption, but
   no boxes in the menu bar to restore or close it by: the *Window* menu,
   Ctrl+F4 and Ctrl+F6 work.
+- The file window is laid out in Reluva's own way: the folders and the files
+  are two lists, the kinds of file a third in place of a combo box, and
+  there's neither a list of drives nor a *Read Only* box. Its controls have
+  Windows' numbers, but a program isn't told as its lists change.
 - `GetFreeSystemResources` always gives 90 per cent.
 - The keyboard is an American one.
 - A dialog's font is Windows' system font, whatever its template says.
@@ -167,15 +175,18 @@ one under the given edge *(inferred)*.
   functions, messages and structures, much of it still in
   [today's](https://learn.microsoft.com/en-us/windows/win32/winmsg/windowing);
   ordinals and arguments are those of Open Watcom 1.9's `windows.lib` and
-  headers. The dialog template's layout is
+  headers, and so are the numbers of the file window's controls (`dlgs.h`).
+  The dialog template's layout is
   [described by Microsoft](https://learn.microsoft.com/en-us/windows/win32/dlgbox/dlgbox-overviews)
   for its 32-bit form; the 16-bit one is *(inferred)* from it and SimAnt's.
 - The frames' measures, such as a caption of 20 pixels and a scroll bar of
   17, are those commonly given for Windows' VGA driver *(inferred)*. How
   buttons, arrows, ticks and message boxes are laid out and drawn is
   *(guessed)*: it hasn't been compared with Windows itself.
+- That the file window shows names in small letters, and gives the path so,
+  is *(guessed)*; so is what it says when a name won't do.
 - `common.unit.win16_windows`, `win16_windows_more`, `win16_documents`,
-  `win16_gdi` and `win16_bitmaps` call the functions as a
+  `win16_commdlg`, `win16_gdi` and `win16_bitmaps` call the functions as a
   program does, with a player who clicks and types; `common.unit.area`
   compares `Area` with sets of pixels.
 - **Checked by hand** with SimAnt for Windows (1.34, 1992): its title and

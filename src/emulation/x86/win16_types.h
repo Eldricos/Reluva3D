@@ -155,6 +155,10 @@ enum Style : uint32_t {
 constexpr uint32_t kModalFrameEx = 1;
 constexpr uint32_t kNoParentNotifyEx = 4;
 
+/** Selects an edit control's text from one character to another (EM_SETSEL), and a number past any. */
+constexpr uint16_t kEditSelect = kUser + 1;
+constexpr uint16_t kSelectAll = 0xffff;
+
 /** Hooks (WH_) that are called. */
 enum HookKind : int8_t {
     kHookMessageFilter = -1,

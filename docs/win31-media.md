@@ -181,7 +181,7 @@ Its steps, each ending in something tested:
    ([page](common/x86/win16.md)).
 4. **`USER` and `GDI`:** 16-bit handles, messages and structures over the
    windows and drawing there are, with Pascal calls and far pointers. Done
-   for what SimAnt calls ([page](common/x86/win16-windows.md)).
+   for what SimAnt and SimFarm call ([page](common/x86/win16-windows.md)).
 5. **`MMSYSTEM`, `MSVIDEO`, `WING.DLL`, `DISPDIB.DLL`** over phases 3 to 6.
    `MMSYSTEM` is done for what SimAnt and SimFarm call
    ([page](common/x86/win16-multimedia.md)); the others wait for a game

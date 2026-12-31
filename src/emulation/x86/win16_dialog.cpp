@@ -31,9 +31,7 @@ constexpr uint16_t kIdOk = 1;
 constexpr uint16_t kIdCancel = 2;
 constexpr uint32_t kGroup = kMinimizeBox; // the same bits, for controls
 constexpr uint32_t kTabStop = kMaximizeBox;
-constexpr Point kDialogUnit(8, 16); // the system font's: 4 units across, 8 down
-constexpr uint16_t kSelectAll = 0xffff;
-constexpr uint16_t kEditSelect = kUser + 1;
+constexpr Point kDialogUnit(8, 16);         // the system font's: 4 units across, 8 down
 constexpr uint32_t kIsDefaultButton = 0x10; // WM_GETDLGCODE's
 constexpr uint32_t kIsButton = 0x20;
 constexpr uint32_t kTakesArrows = 1;
@@ -109,9 +107,11 @@ uint16_t Win16User::dialogItem(uint16_t window, uint16_t id) const {
 
 // A template: a style, the number of controls, a place and size in dialog
 // units, a menu, a class, a title and a font; then each control. One that's
-// `modal` is a window of its own, shown by dialogLoop.
+// `modal` is a window of its own, shown by dialogLoop. `prepare` is called
+// before the procedure hears that there's a dialog.
 uint16_t Win16User::createDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure,
-                                 FarPointer parameter, bool modal) {
+                                 FarPointer parameter, bool modal,
+                                 const std::function<void(uint16_t window)> &prepare) {
     if (data.empty())
         return 0;
     Reader r(data);
@@ -190,6 +190,8 @@ uint16_t Win16User::createDialog(uint16_t instance, std::span<const uint8_t> dat
         if (find(window) && send(control, kGetDialogCode, 0, 0) & kIsDefaultButton)
             find(window)->dialog->defaultId = id;
     }
+    if (find(window) && prepare)
+        prepare(window);
     if (!find(window))
         return 0;
     const uint16_t first = nextTabStop(window, 0, false);
@@ -364,8 +366,8 @@ uint32_t Win16User::dialogProcedure(uint16_t window, uint16_t message, uint16_t 
     }
     switch (message) {
     case kCommand:
-        if (w->dialog && w->dialog->command && !(data >> 16))
-            w->dialog->command(word);
+        if (w->dialog && w->dialog->command)
+            w->dialog->command(word, uint16_t(data >> 16));
         return 0;
     case kClose:
         post(window, kCommand, kIdCancel, wordPair(dialogItem(window, kIdCancel), 0));
@@ -433,7 +435,9 @@ uint16_t Win16User::messageBox(uint16_t owner, const std::string &text, const st
     find(window)->dialog = std::make_unique<Dialog>();
     Dialog &d = *find(window)->dialog;
     d.defaultId = buttons[chosen];
-    d.command = [&d, buttons](uint16_t id) {
+    d.command = [&d, buttons](uint16_t id, uint16_t code) {
+        if (code)
+            return;
         const bool there = std::ranges::find(buttons, id) != buttons.end();
         if (!there && buttons.size() > 1)
             return; // Esc, where there's no Cancel

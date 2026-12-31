@@ -30,6 +30,7 @@ add_library(reluva_emulation STATIC
     x86/win16.cpp
     x86/win16_bindings.cpp
     x86/win16_bitmaps.cpp
+    x86/win16_commdlg.cpp
     x86/win16_controls.cpp
     x86/win16_dialog.cpp
     x86/win16_files.cpp

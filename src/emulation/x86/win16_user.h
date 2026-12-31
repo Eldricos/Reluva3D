@@ -126,8 +126,8 @@ private:
         bool ended = false;
         uint16_t defaultId = 0; // the button Enter stands for
         uint16_t font = 0;
-        Point unit;                               // a dialog unit's size: 4 across, 8 down
-        std::function<void(uint16_t id)> command; // a message box's, which has no procedure
+        Point unit;                                              // a dialog unit's size: 4 across, 8 down
+        std::function<void(uint16_t id, uint16_t code)> command; // of a dialog that's Windows' own
     };
     // What a client area of documents' windows keeps.
     struct Documents {
@@ -402,7 +402,7 @@ private:
     // win16_dialog.cpp.
     void provideDialogs();
     uint16_t createDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure,
-                          FarPointer parameter, bool modal);
+                          FarPointer parameter, bool modal, const std::function<void(uint16_t window)> &prepare = {});
     uint16_t runDialog(uint16_t instance, std::span<const uint8_t> data, uint16_t owner, FarPointer procedure);
     uint16_t dialogLoop(uint16_t window, uint16_t owner);
     bool dialogKey(uint16_t window, const Message &m);
@@ -426,6 +426,10 @@ private:
     uint32_t frameProcedure(uint16_t frame, uint16_t client, uint16_t message, uint16_t word, uint32_t data);
     uint32_t documentProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     bool translateDocumentKey(uint16_t client, const Message &m);
+
+    // win16_commdlg.cpp.
+    class FileDialog;
+    void provideCommonDialogs();
 
     // win16_controls.cpp.
     void addControls();
@@ -464,6 +468,7 @@ private:
     std::vector<Hook> _hooks; // the last added is called first
     uint32_t _lastHook = 0;
     std::map<uint16_t, std::vector<Placement>> _placements; // by BeginDeferWindowPos's number
+    uint32_t _dialogError = 0;                              // CommDlgExtendedError's
     Message _lastMessage;                                   // that the program was given
     std::optional<uint16_t> _quit;
     bool _ending = false; // the program is; nothing more is waited for
