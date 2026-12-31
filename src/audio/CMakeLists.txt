@@ -18,6 +18,7 @@ add_library(reluva_audio STATIC
     fm_instruments.cpp
     fm_synth.cpp
     general_midi.cpp
+    gsm.cpp
     ima4.cpp
     midi.cpp
     midi_file.cpp

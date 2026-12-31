@@ -4,6 +4,7 @@
 // Small self-contained tests for common/.
 
 #include "audio/aiff.h"
+#include "audio/gsm.h"
 #include "audio/ima4.h"
 #include "audio/decode.h"
 #include "audio/mixer.h"
@@ -2210,9 +2211,48 @@ static void testAiff() {
     CHECK(audio::decodeAiff(file("AIFC", other, packet), sound) && audio::decodeAiff(Bytes(50), sound));
 }
 
+// Twelve frames of made-up fields, the samples' sum as libsndfile's decoder
+// has it.
+static void testGsm() {
+    audio::GsmDecoder decoder;
+    uint32_t seed = 7;
+    const auto field = [&seed](int bits) {
+        seed = (seed * 75 + 74) % 65537;
+        return int(seed >> 4 & ((1u << bits) - 1));
+    };
+    uint32_t sum = 0;
+    for (int i = 0; i < 12; ++i) {
+        audio::GsmDecoder::Frame frame;
+        constexpr std::array<int, 8> kRatioBits = {6, 6, 5, 5, 4, 4, 3, 3};
+        for (size_t n = 0; n < 8; ++n)
+            frame.ratios[n] = field(kRatioBits[n]);
+        for (auto &sub : frame.subframes) {
+            sub.lag = field(7);
+            sub.gain = field(2);
+            sub.grid = field(2);
+            sub.peak = field(6);
+            for (int &pulse : sub.pulses)
+                pulse = field(3);
+        }
+        std::array<int16_t, audio::GsmDecoder::kFrameSamples> samples{};
+        decoder.decode(frame, samples);
+        for (const int16_t sample : samples)
+            sum = sum * 31 + uint16_t(sample);
+    }
+    CHECK(sum == 1831147584u);
+
+    // The largest peak, whose pulses aren't shifted down at all.
+    audio::GsmDecoder::Frame loud;
+    loud.subframes[0].peak = 63;
+    std::array<int16_t, audio::GsmDecoder::kFrameSamples> samples{};
+    audio::GsmDecoder().decode(loud, samples);
+    CHECK(samples[0] == -32768);
+}
+
 static const reluva::test::Suite
     kAudioSuite("common.unit.audio",
                 {
+                    {"gsm", [](const std::filesystem::path &) { testGsm(); }},
                     {"wav", [](const std::filesystem::path &) { testWav(); }},
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
                     {"aiff", [](const std::filesystem::path &) { testAiff(); }},

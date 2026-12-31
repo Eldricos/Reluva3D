@@ -377,7 +377,7 @@ src/
                      (folders, .zip/.pk3) and search sets, PKWARE DCL, Wise installers, PE files,
                      text, hashes, logging
   audio/             sound decoders, streams and the mixer: WAV (PCM, IMA ADPCM), MP3, raw PCM,
-                     EA-XA and MicroTalk; a Dolby Pro Logic decoder model
+                     EA-XA, MicroTalk and GSM 06.10; a Dolby Pro Logic decoder model
   video/             video decoders: Bink, Smacker, Cinepak and Indeo 5 in AVI
   graphics/          surfaces and 8-bit drawing, palettes, fonts (built-in and TrueType),
                      cursors, the 3D rendering interface (gfx3d.h) and software 3D (soft3d/),
