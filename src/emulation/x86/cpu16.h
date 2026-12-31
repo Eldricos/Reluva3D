@@ -235,6 +235,8 @@ private:
     void bitTest(int op, uint32_t bit, int size, bool fromRegister);
     void enter();
     void stringOp(uint8_t op);
+    uint32_t readPort(uint16_t port, int size);
+    void writePort(uint16_t port, uint32_t value, int size);
     void stringStep(uint8_t op, int size);
     void loadFar(int segment);
     void twoByte();

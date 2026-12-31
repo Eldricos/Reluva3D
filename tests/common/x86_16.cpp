@@ -175,6 +175,16 @@ void testInstructions() {
     c.portIn = [](Cpu16 &, uint16_t port, int size) { return uint32_t(port * size); };
     CHECK((m.run({0xb8, 0, 0x30, 0xcd, 0x21, 0xcb}) & 0xffff) == 0x3021);
     CHECK((m.run({0xba, 0xda, 3, 0xed, 0xcb}) & 0xffff) == 0x3da * 2);
+    // mov dx, 3dah; mov di, 40h; mov cx, 3; rep insb; mov si, 40h; mov cl, 2; rep outsb; mov ax, si; retf
+    std::string written;
+    c.portOut = [&](Cpu16 &, uint16_t port, uint32_t value, int size) {
+        written += std::to_string(port) + ":" + std::to_string(value) + ":" + std::to_string(size) + " ";
+    };
+    CHECK(c.setSegment(Cpu16::ES, m.data));
+    CHECK((m.run({0xba, 0xda, 3, 0xbf, 0x40, 0,    0xb9, 3,    0,    0xf3, 0x6c,
+                  0xbe, 0x40, 0, 0xb1, 2,    0xf3, 0x6e, 0x89, 0xf0, 0xcb}) &
+           0xffff) == 0x42);
+    CHECK(written == "986:218:1 986:218:1 " && c.memory()[0x20042] == 218);
     // cli; pushf; pop ax; sti; retf: IF is a program's to change here.
     CHECK((m.run({0xfa, 0x9c, 0x58, 0xfb, 0xcb}) & Cpu16::IF) == 0);
     // A stop asked for from another thread.

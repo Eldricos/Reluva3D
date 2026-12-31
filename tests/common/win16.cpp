@@ -126,6 +126,9 @@ void testProgram() {
     Machine m(folderFor("program"));
     const Error e = m.process.run();
     CHECK(!e && m.process.exitCode() == 7);
+    // The DMA controller's ports are Windows' own.
+    m.cpu.portOut(m.cpu, 0, 1, 1);
+    CHECK(!m.cpu.isStopping());
     const uint16_t data = m.process.program()->instance;
     // The stack starts after 40h bytes of data; the command line is in the PSP.
     CHECK(m.cpu.read16(farPointer(data, 0)) == 0x40);

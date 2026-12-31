@@ -29,8 +29,8 @@ to come.
   (`src/emulation/x86/coprocessor.cpp`), with the 16-bit form of the state
   that `FNSTENV` and `FNSAVE` store, and `FBLD` and `FBSTP`.
 - **Not supported:** real mode, 32-bit code segments, segments that expand
-  down, `INS` and `OUTS`, instructions for the system alone, and anything
-  after the 486. A program can't catch a fault: it ends the run.
+  down, instructions for the system alone, and anything after the 486. A
+  program can't catch a fault: it ends the run.
 
 ## How it works
 

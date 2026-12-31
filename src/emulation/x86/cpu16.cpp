@@ -704,12 +704,32 @@ void Cpu16::loadFar(int segment) {
     setReg(_regField, offset, _operandSize);
 }
 
+uint32_t Cpu16::readPort(uint16_t port, int size) {
+    if (!portIn)
+        fault("a read of port " + hex(port, 4));
+    return portIn(*this, port, size);
+}
+
+void Cpu16::writePort(uint16_t port, uint32_t value, int size) {
+    if (!portOut)
+        fault("a write to port " + hex(port, 4));
+    portOut(*this, port, value, size);
+}
+
 void Cpu16::stringStep(uint8_t op, int size) {
     const auto index = [&](int r) { return getReg(r, _addressSize); };
     const auto advance = [&](int r) {
         setReg(r, index(r) + (flag(DF) ? uint32_t(-size) : uint32_t(size)), _addressSize);
     };
     switch (op & 0xfe) {
+    case 0x6c: // INS
+        store(ES, index(DI), readPort(get16(DX), size), size);
+        advance(DI);
+        return;
+    case 0x6e: // OUTS
+        writePort(get16(DX), load(stringSegment(), index(SI), size), size);
+        advance(SI);
+        return;
     case 0xa4: // MOVS
         store(ES, index(DI), load(stringSegment(), index(SI), size), size);
         advance(SI);
@@ -1156,6 +1176,10 @@ void Cpu16::execute() {
     case 0xa9:
         alu(4, getReg(AX, size), fetch(size), size);
         return;
+    case 0x6c:
+    case 0x6d:
+    case 0x6e:
+    case 0x6f:
     case 0xa4:
     case 0xa5:
     case 0xa6:
@@ -1273,23 +1297,15 @@ void Cpu16::execute() {
     case 0xe4:
     case 0xe5:
     case 0xec:
-    case 0xed: {
-        const auto port = uint16_t(op < 0xe8 ? fetch(1) : reg[DX]);
-        if (!portIn)
-            fault("a read of port " + hex(port, 4));
-        setReg(AX, portIn(*this, port, size), size);
+    case 0xed:
+        setReg(AX, readPort(uint16_t(op < 0xe8 ? fetch(1) : reg[DX]), size), size);
         return;
-    }
     case 0xe6:
     case 0xe7:
     case 0xee:
-    case 0xef: {
-        const auto port = uint16_t(op < 0xe8 ? fetch(1) : reg[DX]);
-        if (!portOut)
-            fault("a write to port " + hex(port, 4));
-        portOut(*this, port, getReg(AX, size), size);
+    case 0xef:
+        writePort(uint16_t(op < 0xe8 ? fetch(1) : reg[DX]), getReg(AX, size), size);
         return;
-    }
     case 0xe8: {
         const uint32_t by = fetch(_operandSize);
         push(ip, _operandSize);

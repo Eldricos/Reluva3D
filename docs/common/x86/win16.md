@@ -34,6 +34,8 @@ come.
   folders may be several here, listed as one (`listedFolders`). Settings are
   read from and written to `WIN.INI`, or a file of the program's own, which
   is in Windows' folder if it's named without one.
+- **Ports:** what's written to those of the DMA controller (0 to 0Fh) goes
+  nowhere, as Windows runs that itself *(inferred)*.
 - **Anything else** ends the run, named, when it's called:
   `KERNEL.103 isn't supported`, or `DOS function 73h`.
 

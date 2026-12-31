@@ -28,6 +28,7 @@ constexpr uint16_t kFileNotFound = 2;
 constexpr uint16_t kSelectorShift = 3;
 constexpr const char *kWindowsFolder = "C:\\WINDOWS";
 constexpr const char *kSystemFolder = "C:\\WINDOWS\\SYSTEM";
+constexpr uint16_t kLastDmaPort = 0x0f;
 
 // `MMSYSTEM` of `C:\WINDOWS\SYSTEM\MMSYSTEM.DLL`.
 std::string moduleOfPath(std::string_view path) {
@@ -49,6 +50,12 @@ Win16Process::Arguments::Arguments(Cpu16 &cpu, const std::vector<uint8_t> &sizes
 
 Win16Process::Win16Process(Cpu16 &cpu) : _cpu(cpu), _memory(cpu), _loader(cpu, _memory) {
     _cpu.interrupt = [this](Cpu16 &, uint8_t number) { return dos(number); };
+    _cpu.portOut = [](Cpu16 &cpu, uint16_t port, uint32_t, int) {
+        // Windows runs the DMA controller, whatever a program tells it:
+        // SimFarm does by a damaged instruction (6:2789).
+        if (port > kLastDmaPort)
+            cpu.abort("a write to port " + std::to_string(port) + " isn't supported");
+    };
     provideTasks();
     provideCatch();
     provideModules();
@@ -64,6 +71,7 @@ Win16Process::Win16Process(Cpu16 &cpu) : _cpu(cpu), _memory(cpu), _loader(cpu, _
 
 Win16Process::~Win16Process() {
     _cpu.interrupt = nullptr;
+    _cpu.portOut = nullptr;
 }
 
 void Win16Process::provide(std::string_view module, uint16_t ordinal, std::string_view name,
