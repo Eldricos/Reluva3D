@@ -494,7 +494,9 @@ public:
         const uint32_t flags = c.read32(p + 8);
         const uint32_t count = c.read32(p + 16);
         const uint32_t list = c.read32(p + 20);
-        if (!c.valid(list, objSize * count))
+        // A format of no objects needs no list: Mini Golf Master 2 sets one
+        // to try each device, and drops a device that refuses it (0x1cd4391).
+        if (count && !c.valid(list, objSize * count))
             return kErrInvalidParam;
         std::vector<Object> found;
         std::vector<uint32_t> absent;

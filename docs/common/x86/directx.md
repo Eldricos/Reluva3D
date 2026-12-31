@@ -155,7 +155,9 @@ are the SDK headers' (`directx/interfaces.cpp`).
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
-    (the `c_dfDIMouse` and `c_dfDIKeyboard` kinds, or its own).
+    (the `c_dfDIMouse` and `c_dfDIKeyboard` kinds, or its own). A format
+    of no objects is taken *(inferred: Mini Golf Master 2 sets one to try
+    each device, and would have no keyboard if it were refused)*.
   - Read either as an immediate state (relative or absolute axes) or as a
     buffer of changes (`DIPROP_BUFFERSIZE`, `GetDeviceData`).
   - A key is its scan code, an extended key's with 0x80 (the up arrow,
@@ -625,9 +627,9 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   listed.
 
 - `testInputObjects` checks the objects listed, and what neither device has.
-- `testInput` checks DirectInput's mouse (its state, its movement since
-  the last read, its buffer) and keyboard. `testInput8` checks
-  DirectInput 8's: both ways to make it, the versions and interfaces
+- `testInput` checks DirectInput's mouse (a format of no objects, its
+  state, its movement since the last read, its buffer) and keyboard.
+  `testInput8` checks DirectInput 8's: both ways to make it, the versions and interfaces
   refused, the devices listed by class and type, the Unicode names, a
   buffer of 20-byte records and a key. `testInputGamepads` checks the
   controllers: listed in both versions, their objects, a data format with

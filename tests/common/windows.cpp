@@ -2177,7 +2177,14 @@ static void testInput() {
     const uint32_t fmt[6] = {24, 16, 2 /* relative axes */, 16, 7, objects};
     for (uint32_t i = 0; i < 6; ++i)
         cpu.write32(format + 4 * i, fmt[i]);
-    CHECK(call(mouse, 11, {format}) == 0); // SetDataFormat
+    // A format of nothing, with no list of objects (Mini Golf Master 2 sets
+    // one to try a device), then the real one.
+    const uint32_t nothing = process.memory().alloc(24);
+    const uint32_t empty[6] = {24, 16, 2, 0, 0, 0};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(nothing + 4 * i, empty[i]);
+    CHECK(call(mouse, 11, {nothing}) == 0); // SetDataFormat
+    CHECK(call(mouse, 11, {format}) == 0);
     const uint32_t state = process.memory().alloc(256);
     CHECK(call(mouse, 9, {16, state}) == 0x8007000cu); // GetDeviceState before Acquire
     const uint32_t prop = process.memory().alloc(20);
