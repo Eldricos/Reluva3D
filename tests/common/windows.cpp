@@ -827,6 +827,19 @@ static void testWindowsAndRegistry() {
     };
     CHECK(typed(0x10, 'Q') == 'Q' && typed(0x10, '2') == '@' && typed(0x10, 0xbf) == '?' && typed(0x10, 13) == 13);
     CHECK(typed(0x11, 'V') == 22 && typed(0x11, '2') == 0 && typed(0x11, 0xbf) == 0);
+    // By how they were as the key was pressed, though they're let go before
+    // its message is read.
+    process.key(0x10, 0, true);
+    process.key('T', 0, true);
+    process.key('T', 0, false);
+    process.key(0x10, 0, false);
+    uint32_t capital = 0;
+    while (!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1) {
+        if (cpu.read32(msg + 4) == 0x102)
+            capital = cpu.read32(msg + 8);
+        CHECK(!cpu.call(fn("USER32.dll", "TranslateMessage"), {msg}, r));
+    }
+    CHECK(capital == 'T');
     // GetMessageA takes what's queued, and says 0 for WM_QUIT.
     process.postMessage(hwnd, 0x400, 7, 0); // WM_USER
     CHECK(!cpu.call(fn("USER32.dll", "GetMessageA"), {msg, 0, 0, 0}, r) && r == 1 && cpu.read32(msg + 4) == 0x400 &&

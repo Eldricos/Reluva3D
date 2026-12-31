@@ -539,7 +539,8 @@ uint32_t Win32Process::mainWindow() const {
 
 void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
     const Window *win = this->window(window);
-    _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
+    const uint32_t modifiers = (_keysDown[0x10] ? 4u : 0u) | (_keysDown[0x11] ? 8u : 0u) | (_keysDown[0x12] ? 16u : 0u);
+    _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId(), false, modifiers});
 }
 
 void Win32Process::askMessageSources() const {
@@ -1925,6 +1926,7 @@ void Win32Process::addUserStandIns() {
         if (block || (c.arg(4) & 1)) { // PM_REMOVE
             lastMessage->time = fields[4];
             lastMessage->point = point(cursorX, cursorY);
+            _modifiersTaken = it->modifiers;
             _messages.erase(it);
         }
         return block && quit ? 0u : 1u;
@@ -1964,11 +1966,8 @@ void Win32Process::addUserStandIns() {
         }
         return sendMessage(c.read32(m), c.read32(m + 4), c.read32(m + 8), c.read32(m + 12));
     });
-    // TranslateMessage: a key that types a character (letters, digits,
-    // marks, the keypad's, space, Enter, Backspace, Escape, Tab) queues
-    // WM_CHAR for it, unshifted, as on a US keyboard.
     // TranslateMessage: what a key types on a US keyboard, by Shift and
-    // Ctrl as they are now. Caps Lock isn't followed: whether it was on
+    // Ctrl as they were when it was pressed. Caps Lock isn't followed: whether it was on
     // when the program started isn't known.
     stdcall(u, "TranslateMessage", 1, [this](Cpu &c) {
         const uint32_t m = c.arg(0);
@@ -1981,8 +1980,8 @@ void Win32Process::addUserStandIns() {
             {0xc0, "`~"}, {0xdb, "[{"}, {0xdc, "\\|"}, {0xdd, "]}"}, {0xde, "'\""}, {0x6a, "**"},
             {0x6b, "++"}, {0x6d, "--"}, {0x6e, ".."},  {0x6f, "//"},
         };
-        const bool shift = _keysDown[0x10] != 0;
-        const bool control = _keysDown[0x11] != 0;
+        const bool shift = _modifiersTaken & 4;
+        const bool control = _modifiersTaken & 8;
         uint32_t ch = 0;
         if (key >= 'A' && key <= 'Z')
             ch = control ? key - 'A' + 1 : shift ? key : key - 'A' + 'a';
@@ -2026,8 +2025,7 @@ void Win32Process::addUserStandIns() {
             return 0u;
         const uint32_t type = c.read32(message + 4);
         const uint32_t key = c.read32(message + 8);
-        const uint32_t modifiers =
-            (_keysDown[0x10] ? 4u : 0u) | (_keysDown[0x11] ? 8u : 0u) | (_keysDown[0x12] ? 16u : 0u);
+        const uint32_t modifiers = _modifiersTaken;
         for (const auto &entry : table->entries) {
             const bool matchingType =
                 (entry.flags & 1) ? type == kWmKeyDown || type == kWmSysKeyDown : type == kWmChar || type == kWmSysChar;

@@ -1147,7 +1147,13 @@ private:
         uint32_t lParam;
         uint32_t thread;   // whose queue it's in: its window's thread, or the one it was posted to
         bool seen = false; // looked at by a GetMessage or PeekMessage since it came
+        // Which of Shift, Ctrl and Alt were down when it was posted, as an
+        // accelerator's flags have them (4, 8, 16).
+        uint32_t modifiers = 0;
     };
+    // Those of the message last taken from the queue: a key's message is
+    // often handled after Shift is let go.
+    uint32_t _modifiersTaken = 0;
     // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;
     // The running thread's id: the main thread's (0x104) when none runs on a host thread.

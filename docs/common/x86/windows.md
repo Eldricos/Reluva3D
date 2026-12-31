@@ -151,7 +151,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, as on a US
     keyboard, with Shift; Ctrl with a letter gives its control character.
-    Caps Lock isn't followed);
+    Shift and Ctrl are as they were when the key was pressed, not when
+    its message is handled. Caps Lock isn't followed);
   - window timers (`SetTimer`, `KillTimer`);
   - no menu bar (`GetMenu`, `SetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
     and the window's being at the front (`SetForegroundWindow`) need
