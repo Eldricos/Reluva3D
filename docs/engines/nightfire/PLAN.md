@@ -59,14 +59,26 @@ Each phase ends with something that runs, is tested and is committed.
    `archive-check`; Verify reading the whole archive; and the game-files
    test's `release` and `archive` steps, with their records. Left: the
    maintainer's review and the merge.
-3. **A staged spike, then the gate:** time-boxed, the box fixed here when
-   the phase starts.
+3. **A staged spike, then the gate** (in progress): time-boxed. The box,
+   set by the maintainer ([Decisions](#decisions)): once every module
+   loads, the level step has three attempts to draw a frame of
+   `m1_austria01`. If the third still can't, the spike stops, and what
+   blocked it is recorded before anything else is decided.
    - **First, in the shared emulator,** each its own commit with docs and
      tests: the 8 Windows functions the game imports that Reluva lacks,
      with a new OLEAUT32 stand-in; `SystemParametersInfoA`'s mouse
      settings; a main thread started without an EXE; guest instructions
      counted by module; and a Direct3D 8 option to report fewer
-     capabilities.
+     capabilities. Done: all five
+     ([windows.md](../../common/x86/windows.md),
+     [cpu.md](../../common/x86/cpu.md),
+     [directx.md](../../common/x86/directx.md#direct3d-8)): the
+     functions, `FatalAppExitA`, `GetQueueStatus`, the clipboard (always
+     empty), MSVCRT's `ldexp` and OLEAUT32's `SysAllocString` and
+     `SysFreeString`; the mouse's settings, kept for the process;
+     `Win32Process::runWithoutExe`; `countByModule`; and
+     `DirectX::direct3D8Caps`' three profiles, the gate's. Left: the
+     steps below.
    - **Every module loaded,** in order, with saves and every file the game
      writes under the save folder, the registry seeded, and Winsock made
      without a network (the engine starts it in single player too). The
@@ -158,3 +170,4 @@ Fixed before anything is measured.
 | 2026-12-25 | **Privacy and the game's content:** nothing of the game is committed. The repository never names the maintainer's account, install dates, storage or file names: it says "a retail 1.0 install", "an image of disc 1" and "disc 2's image". `INSTALL.LOG` is never quoted | The installer's log names the account that installed the game; the game's files, text and code stay in the player's copy |
 | 2026-12-25 | **Research notes** may hold notes in our own words, addresses, offsets, sizes, counts and hashes, the standard's confidence words, and program strings quoted only to identify the code that uses them. They may not hold disassembly or byte dumps, lists of strings or console variables, the maps' entity data, the contents of menu scripts, titles, sentences or configs, anything of `Bond.exe` beyond its size and cited facts from its headers, imports, resources and `.rdata`, the installer's log, dates or paths from the install, the maintainer's storage, or scratch paths. Survey scripts are committed in a folder of their own in `tools/`, as `tools/botf-re/` is; their outputs aren't | The notes are where the pages' facts come from, so they must be fit to publish: the game's text and code aren't ours to publish |
 | 2026-12-25 | **Confidence words:** a fact found as a string or constant, its use not followed, is *inferred*; one whose use was read is *from the code*. Nothing is "seen, not traced", and [UNCONFIRMED.md](UNCONFIRMED.md)'s heading for it stays empty until recordings of the original exist | Nothing has been run: the standard's "seen" means seen running ([DOCUMENTATION_STANDARD.md](../../DOCUMENTATION_STANDARD.md#sources-and-confidence)) |
+| 2026-12-30 | **The spike's time box,** set by the maintainer: after every module loads, the level step gets three attempts to draw a frame of `m1_austria01`. If the third still can't, the spike stops, and what blocked it is recorded before anything else is decided | The plan left the box to be fixed when Phase 3 started; it is fixed before the spike's first step, so, like the gate, it doesn't move with the results |

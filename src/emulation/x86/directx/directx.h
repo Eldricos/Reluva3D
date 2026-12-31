@@ -155,6 +155,15 @@ public:
      */
     enum class Formats { kAll, kPlain } formats = Formats::kAll;
 
+    /**
+     * What Direct3D 8's device says it can do, for trying a program as on
+     * lesser cards: all it does (kAll); no pixel shaders, and no cube
+     * textures drawn into (kNoPixelShaders); or those and one texture at a
+     * time (kOneTexture). What isn't said can't be made either; a program
+     * that sets more textures than it's told of has them drawn all the same.
+     */
+    enum class Direct3D8Caps { kAll, kNoPixelShaders, kOneTexture } direct3D8Caps = Direct3D8Caps::kAll;
+
     /** A display mode offered: its size, and bits per pixel. */
     struct Mode {
         int width;

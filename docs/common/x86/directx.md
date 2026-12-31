@@ -283,6 +283,21 @@ have in their tests' records. No engine asks for it yet.
   with 8 texture stages and 8 streams. It has vertex shaders of version
   1.1 with 96 constants, and pixel shaders of version 1.4 with registers
   that hold -8 to 8.
+- **Saying less** (`DirectX::direct3D8Caps`), to see a program take the
+  paths it has for lesser cards:
+  - `kAll`, the default: all of the above;
+  - `kNoPixelShaders`: pixel shaders of version 0.0 and none made
+    (`CreatePixelShader` fails with `D3DERR_INVALIDCALL`), and no cube
+    texture drawn into (`CheckDeviceFormat` answers `D3DERR_NOTAVAILABLE`
+    and `CreateCubeTexture` with `D3DUSAGE_RENDERTARGET` fails), as on the
+    cards of the GeForce 2's time;
+  - `kOneTexture`: those, and one texture stage and one texture at a time
+    (`MaxTextureBlendStages`, `MaxSimultaneousTextures`).
+
+  These are only what's said and what can be made: a program that sets a
+  second stage anyway has it drawn, as Reluva's own choice rather than
+  fail what a card might have done. Cube textures not drawn into,
+  vertex shaders and the formats are offered in all three.
 - **Showing frames:** `CreateDevice` and `Reset` set the mode full screen,
   and the device's end puts the desktop's back. `Present` flips the
   buffers, or copies with the two COPY effects. In a window, it stretches
@@ -564,7 +579,8 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   [Murder on the Orient Express](../../engines/awe/games/motoe/REVERSE_ENGINEERING.md)
   calls them.
 - `tests/common/direct3d8.cpp` (`common.unit.direct3d8`) checks it, on one
-  thread and with the GPU: what's offered and refused; frames shown full
+  thread and with the GPU: what's offered and refused, and with each of
+  `direct3D8Caps`' profiles; frames shown full
   screen and in a window; references; each kind of format; mip levels;
   buffers, streams and layouts; vertex and pixel shaders, by each
   instruction's result as a colour drawn; cube textures, each quarter of

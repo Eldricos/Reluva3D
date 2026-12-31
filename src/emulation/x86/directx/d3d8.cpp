@@ -53,8 +53,15 @@ void writeMode(Cpu &c, uint32_t p, int width, int height, int bits) {
     c.write32(p + 12, displayFormat(bits));
 }
 
+// Whether pixel shaders and cube render targets are offered (DirectX::direct3D8Caps).
+bool pixelShadersOffered(const DirectX::State &s) {
+    return s.owner.direct3D8Caps == DirectX::Direct3D8Caps::kAll;
+}
+
 // A D3DCAPS8: what's drawn, and nothing of what isn't (docs/common/x86/directx.md).
-void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
+void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, DirectX::Direct3D8Caps offered) {
+    const bool shaders = offered == DirectX::Direct3D8Caps::kAll;
+    const uint32_t textures = offered == DirectX::Direct3D8Caps::kOneTexture ? 1 : 8;
     const uint32_t v[53] = {
         deviceType,
         0,                 // the adapter
@@ -97,8 +104,8 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
         0xff,                                                 // stencil operations: all
         8 | 0x100000,                                         // 8 texture coordinate sets, PSIZE
         0xffff | 0x1e0000 | 0x800000 | 0x1000000 | 0x2000000, // texture operations: all but PREMODULATE and bump maps
-        8,                                                    // blend stages
-        8,                                                    // simultaneous textures
+        textures,                                             // blend stages
+        textures,                                             // simultaneous textures
         0x1 | 0x2 | 0x8 | 0x10 | 0x20, // TEXGEN, MATERIALSOURCE7, directional and positional lights, LOCALVIEWER
         8,                             // active lights
         0,                             // no user clip planes
@@ -111,8 +118,8 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
         kMaxStride,
         0xfffe0101u, // vertex shaders: version 1.1
         VertexShader::kConstants,
-        0xffff0104u, // pixel shaders: version 1.4
-        asBits(PixelShader::kMostValue),
+        shaders ? 0xffff0104u : 0xffff0000u, // pixel shaders: version 1.4, or none (0.0)
+        shaders ? asBits(PixelShader::kMostValue) : 0,
     };
     for (uint32_t i = 0; i < 53; ++i)
         c.write32(p + 4 * i, v[i]);
@@ -217,7 +224,7 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
             return kDDOk;
         if (!f || (resource != 1 && resource != 3 && resource != 5))
             return kD3DErrNotAvailable;
-        if ((usage & kUsageRenderTarget) && !isTarget(c.arg(6)))
+        if ((usage & kUsageRenderTarget) && (!isTarget(c.arg(6)) || (resource == 5 && !pixelShadersOffered(*s))))
             return kD3DErrNotAvailable;
         // Depth buffers are surfaces only.
         const bool depthAsked = (usage & kUsageDepthStencil) != 0;
@@ -232,7 +239,7 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(3), 212))
             return kD3DErrInvalidCall;
-        writeCaps(c, c.arg(3), c.arg(2));
+        writeCaps(c, c.arg(3), c.arg(2), s->owner.direct3D8Caps);
         return kDDOk;
     }
     if (m == "CreateDevice") { // (adapter, type, focus window, behaviour, D3DPRESENT_PARAMETERS*, out)
@@ -473,6 +480,7 @@ uint32_t Device8::createTexture(Cpu &c, bool cube) {
     levels = levels ? levels : most;
     if (!f || isDepth(*f) || !width || !height || std::max(width, height) > kMaxTexture || levels > most ||
         (usage & kUsageDepthStencil) || ((usage & kUsageRenderTarget) && (!isTarget(format) || pool != kPoolDefault)) ||
+        (cube && (usage & kUsageRenderTarget) && !pixelShadersOffered(*s)) ||
         (f->compressed() && ((width | height) & 3)))
         return kD3DErrInvalidCall;
     const std::shared_ptr<Surface> top = makeLevels(width, height, levels, usage, format, pool);
@@ -643,7 +651,7 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(1), 212))
             return kD3DErrInvalidCall;
-        writeCaps(c, c.arg(1), deviceType);
+        writeCaps(c, c.arg(1), deviceType, s->owner.direct3D8Caps);
         return kDDOk;
     }
     if (m == "GetDisplayMode") {
@@ -1031,6 +1039,8 @@ uint32_t Device8::createPixelShader(Cpu &c) {
     if (!c.valid(c.arg(2), 4))
         return kD3DErrInvalidCall;
     c.write32(c.arg(2), 0);
+    if (!pixelShadersOffered(*s))
+        return kD3DErrInvalidCall;
     std::optional<PixelShader> shader = PixelShader::read(c, c.arg(1));
     if (!shader)
         return kD3DErrInvalidCall;

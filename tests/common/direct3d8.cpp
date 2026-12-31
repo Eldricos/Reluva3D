@@ -64,6 +64,7 @@ enum Direct3D : uint32_t {
 enum Method : uint32_t {
     kRelease = 2,
     kGetDirect3D = 6,
+    kGetDeviceCaps8 = 7,
     kReset = 14,
     kPresent = 15,
     kGetBackBuffer = 16,
@@ -272,6 +273,42 @@ void testOffered() {
     h.cpu.write32(h.params, 641);
     CHECK(h.call(h.d3d, kCreateDevice, {0, 1, 0, 0x20, h.params, h.out}) == kInvalidCall);
     CHECK(h.cpu.read32(h.out) == 0);
+}
+
+// Fewer capabilities, as lesser cards had: what the caps say, and what
+// can then be made; all of it again as it was.
+void testFewerCaps() {
+    Harness h(Threads::kOne);
+    using Caps = x86::DirectX::Direct3D8Caps;
+    const uint32_t caps = h.block(212);
+    const std::vector<uint32_t> function{0xffff0101u, 1, 0x800f0000u, 0x90e40000u, 0x0000ffffu}; // mov r0, v0
+    const auto offers = [&](Caps profile) {
+        h.dx.direct3D8Caps = profile;
+        CHECK(h.call(h.d3d, kGetDeviceCaps, {0, 1, caps}) == 0);
+        std::vector<uint32_t> told = {h.cpu.read32(caps + 4 * 37), h.cpu.read32(caps + 4 * 38),
+                                      h.cpu.read32(caps + 4 * 51), h.cpu.read32(caps + 4 * 52)};
+        // The device's own says the same.
+        CHECK(h.on(kGetDeviceCaps8, {caps}) == 0 && h.cpu.read32(caps + 4 * 51) == told[2] &&
+              h.cpu.read32(caps + 4 * 38) == told[1]);
+        CHECK(h.cpu.read32(caps + 4 * 49) == 0xfffe0101u); // vertex shaders whatever
+        told.push_back(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 1, 5, kX8R8G8B8}));
+        told.push_back(h.on(kCreateCubeTexture, {16, 1, 1, kX8R8G8B8, 0, h.out}));
+        if (h.cpu.read32(h.out))
+            h.call(h.cpu.read32(h.out), kRelease, {});
+        told.push_back(h.on(kCreatePixelShader, {h.words(function), h.out}));
+        // A cube that isn't drawn into, and a flat texture that is, are there either way.
+        CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 0, 5, kX8R8G8B8}) == 0);
+        CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 1, 3, kX8R8G8B8}) == 0);
+        return told;
+    };
+    // Blend stages, simultaneous textures, the pixel shaders' version and
+    // greatest value; and
+    // whether a cube can be drawn into and made so, and a pixel shader made.
+    CHECK((offers(Caps::kNoPixelShaders) ==
+           std::vector<uint32_t>{8, 8, 0xffff0000u, 0, kNotAvailable, kInvalidCall, kInvalidCall}));
+    CHECK((offers(Caps::kOneTexture) ==
+           std::vector<uint32_t>{1, 1, 0xffff0000u, 0, kNotAvailable, kInvalidCall, kInvalidCall}));
+    CHECK((offers(Caps::kAll) == std::vector<uint32_t>{8, 8, 0xffff0104u, bits(8), 0, 0, 0}));
 }
 
 // The display's mode, frames shown, Reset, and the desktop's mode after.
@@ -1564,27 +1601,29 @@ void testWindowed(Threads threads) {
     CHECK(h.cpu.read32(h.params) == 40 && h.cpu.read32(h.params + 4) == 20);
 }
 
-const test::Suite kSuite("common.unit.direct3d8", {
-                                                      {"offered", [](const std::filesystem::path &) { testOffered(); }},
-                                                      {"present", onBoth<testPresent>},
-                                                      {"windowed", onBoth<testWindowed>},
-                                                      {"references", onBoth<testReferences>},
-                                                      {"textures", onBoth<testTextures>},
-                                                      {"mipmaps", onBoth<testMipmaps>},
-                                                      {"buffers", onBoth<testBuffers>},
-                                                      {"output", onBoth<testOutput>},
-                                                      {"stages", onBoth<testStages>},
-                                                      {"points", onBoth<testPoints>},
-                                                      {"targets", onBoth<testTargets>},
-                                                      {"states", onBoth<testStates>},
-                                                      {"instructions", onBoth<testInstructions>},
-                                                      {"vertexshaders", onBoth<testVertexShaders>},
-                                                      {"shaderobjects", onBoth<testShaderObjects>},
-                                                      {"pixelarithmetic", onBoth<testPixelArithmetic>},
-                                                      {"pixeltextures", onBoth<testPixelTextures>},
-                                                      {"pixelversion14", onBoth<testPixelVersion14>},
-                                                      {"pixelshaders", onBoth<testPixelShaders>},
-                                                      {"cubes", onBoth<testCubes>},
-                                                  });
+const test::Suite kSuite("common.unit.direct3d8",
+                         {
+                             {"offered", [](const std::filesystem::path &) { testOffered(); }},
+                             {"fewer caps", [](const std::filesystem::path &) { testFewerCaps(); }},
+                             {"present", onBoth<testPresent>},
+                             {"windowed", onBoth<testWindowed>},
+                             {"references", onBoth<testReferences>},
+                             {"textures", onBoth<testTextures>},
+                             {"mipmaps", onBoth<testMipmaps>},
+                             {"buffers", onBoth<testBuffers>},
+                             {"output", onBoth<testOutput>},
+                             {"stages", onBoth<testStages>},
+                             {"points", onBoth<testPoints>},
+                             {"targets", onBoth<testTargets>},
+                             {"states", onBoth<testStates>},
+                             {"instructions", onBoth<testInstructions>},
+                             {"vertexshaders", onBoth<testVertexShaders>},
+                             {"shaderobjects", onBoth<testShaderObjects>},
+                             {"pixelarithmetic", onBoth<testPixelArithmetic>},
+                             {"pixeltextures", onBoth<testPixelTextures>},
+                             {"pixelversion14", onBoth<testPixelVersion14>},
+                             {"pixelshaders", onBoth<testPixelShaders>},
+                             {"cubes", onBoth<testCubes>},
+                         });
 
 } // namespace
