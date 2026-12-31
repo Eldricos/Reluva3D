@@ -30,6 +30,7 @@ them:
 | `secret`, `break`, `spring`, `splash`, `swim` | A secret area found, a breakable tile broken, a spring's throw or bounce, falling into water fast, a stroke in water |
 | `die` | Losing a life |
 | `hurt`, `health`, `weapon`, `boost`, `boost-end` | In a game with them ([objects.md](objects.md#health-weapons-and-boosts)): a hit that leaves health, health or a Health Up taken, a weapon taken or switched to, a boost taken, and its end |
+| `item`, `bomb`, `blast` | In a game with items ([objects.md](objects.md#items-to-carry)): an item picked up or chosen with Next Item, a bomb put down or thrown, and its blast; a bomb's fuse ticks with `tick`, as a timed switch's time does, and a blast breaking tiles and stunning enemies makes `break` and `stun` once each |
 | `menu-move`, `menu-pick` | The menus |
 
 What's in the file is read by what it holds, whatever its extension:
@@ -92,8 +93,11 @@ with `audio::loadInstruments` and gives it to the game and the editor.
 
 ## Sources and checks
 
-- **Where the facts come from:** the engine's own design.
-- **How it was checked:** `platformer.unit.formats` checks the sample's
+- **Where the facts come from:** the engine's own design. `item`,
+  `bomb` and `blast` were added after the others, so the engine's sound
+  names before them are where they were.
+- **How it was checked:** `platformer.unit.items` hears a bomb's `bomb`,
+  and its blast's `blast`, `break` and `stun` once each; `platformer.unit.formats` checks the sample's
   tunes are MIDI files Reluva reads, that a tune plays on the
   instruments given, and without any on the FM synthesiser, and that the
   volumes are the mixer's for effects and music, set to full again by the

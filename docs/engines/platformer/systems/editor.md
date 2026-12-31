@@ -325,7 +325,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at (Try At), and, in a game with abilities to find, which it's tried with (Try Abilities, [below](#trying-a-level)) |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After, and whether the players' cheats work, Cheats Allowed (`cheats`, [front-end.md](front-end.md#cheats)) (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); and the episodes (Episodes, [below](#episodes)); and health, the game's weapons and its boosts (Health, Weapons and Boosts, the last, [below](#the-games-own-weapons)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After, and whether the players' cheats work, Cheats Allowed (`cheats`, [front-end.md](front-end.md#cheats)) (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); and the episodes (Episodes, [below](#episodes)); and health, the game's weapons and its boosts (Health, Weapons and Boosts, [below](#the-games-own-weapons)); and the items to carry (Items, the last, [below](#the-games-own-items)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), in a game of episodes the episode's, with an Episode row to switch to another ([below](#episodes)), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -703,6 +703,24 @@ that a game in the one-hit style isn't offered them. A Weapon's Weapon
 row goes round the game's weapons, the right button back, and its Shots
 shows the weapon's own while it's unset.
 
+### The game's own items
+
+The Game panel's Items page makes the game's items to carry
+([game-ini.md](../formats/game-ini.md#items)) as the Weapons page makes
+weapons: Item shows one, clicked round; New asks for a name and makes a
+bomb, up to 8; Delete takes the one shown away, its pickups and the
+doors that ask for it left in the levels for Check to name. Its rows are
+its Label, its Use, Most Carried and Pickup Gives, then only those its
+use has: a bomb's Fuse, Blast Reach, Damage, Hurts Players (No for 0)
+and Thrown (Put Down for 0); a card's Kept; Heals; a boost's Boost and
+Seconds. Each change is a step to undo.
+
+The Objects layer lists Item to Carry only in a game with items. Its
+Item row goes round the game's items, the right button back, and its How
+Many shows the item's own while it's unset. A Door's and a Gem Holder's
+Needs Card row, in a game with items, goes round None and the game's
+cards; in a game without, it's shown only when the level sets it.
+
 ### The game's texts
 
 T, or Story, Ending, Readme at the Game panel's foot, puts the game's
@@ -916,7 +934,9 @@ changes `addEnemyType`, `setEnemyTypePart` and `deleteEnemyType`
 (`editor.cpp`), the rows made from `enemyParts()`
 (`src/engines/platformer/formats/project.cpp`); the weapons' is
 `drawWeapons`, with `addWeapon`, `setWeaponPart` and `deleteWeapon`, its
-rows from `weaponParts()`. The objects offered are those
+rows from `weaponParts()`; the items' is `drawItems`, with `addItem`,
+`setItemPart` and `deleteItem`, its rows from `itemParts()`, each shown
+as `itemPartUsed` says. The objects offered are those
 `objectOffered` allows (`src/engines/platformer/game/objects.cpp`).
 Files are saved with `writeKeepingComments` and `keepComments`
 (`src/engines/platformer/formats/text_file.cpp`), a level's sections'
@@ -963,7 +983,11 @@ the next step.
   undoes, saves and deletes a weapon, places a Weapon and sets it, goes
   to the Boosts, Weapons and Health pages by the mouse, types a health
   there, and finds Health and Weapon offered only once the game has
-  them; `platformer.unit.episodes` (editor) makes a game of
+  them; `platformer.unit.items` (editor) makes, changes, undoes, saves
+  and deletes an item, places an Item to Carry and a door that asks for
+  a card and sets them, goes to the Items page by the mouse, types a
+  Label there, and finds Item to Carry offered only once the game has
+  an item; `platformer.unit.episodes` (editor) makes a game of
   one two episodes and refuses a bad id and one in another case, makes
   a level in the second's folder, renames its first level, which its
   start follows and the first's doesn't, won't delete it, switches back,

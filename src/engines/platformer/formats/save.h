@@ -44,6 +44,8 @@ struct Progress {
     int healthUps = 0;                  // the more health Health Ups have given
     std::map<std::string, int> weapons; // the game's weapons had, by name, and each one's shots
     std::array<std::string, 2> weapon;  // each player's in hand, by name; empty: the blaster
+    std::map<std::string, int> items;   // the game's items carried, by name, and how many of each
+    std::array<std::string, 2> item;    // each player's chosen to use, by name; empty: none
     std::string map;                    // the map walked; empty in a game without one
     int mapX = 0;                       // the player's feet on it, in pixels
     int mapY = 0;

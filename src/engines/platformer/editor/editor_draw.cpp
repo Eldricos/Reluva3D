@@ -895,6 +895,34 @@ void Editor::drawObjectProps(int x, int y, int w) {
             y = row(x, y, w, prop.label, shown, left, right);
             continue;
         }
+        // An item, or the card a door or holder asks for: one of game.ini's, the doors' only in a game with items.
+        if (key == "item") {
+            const bool asks = o.type != "item";
+            if (asks && _project.items.empty() && value.empty())
+                continue;
+            std::vector<std::string> names;
+            if (asks)
+                names.emplace_back();
+            for (const ItemType &item : _project.items)
+                if (!asks || item.use == ItemUse::kCard)
+                    names.push_back(item.name);
+            const int at = itemIndex(_project, value);
+            shown = at >= 0 ? _project.items[size_t(at)].shownName() : value.empty() ? "None" : value + "?";
+            const auto found = std::find(names.begin(), names.end(), value);
+            const int i = found == names.end() ? -1 : int(found - names.begin());
+            const int count = int(names.size());
+            if (count > 0) {
+                left = [this, index, key, names, i, count] { setProp(index, key, names[size_t((i + 1) % count)]); };
+                right = [this, index, key, names, i, count] {
+                    setProp(index, key, names[size_t(i < 0 ? count - 1 : (i - 1 + count) % count)]);
+                };
+            }
+            y = row(x, y, w, prop.label, shown, left, right);
+            continue;
+        }
+        if (const int item = o.type == "item" ? itemIndex(_project, objectProp(o, "item")) : -1;
+            item >= 0 && key == "amount" && value.empty())
+            shown = std::to_string(_project.items[size_t(item)].amount);
         if (weapon >= 0 && key == "amount" && value.empty())
             shown = _project.weapons[size_t(weapon)].unlimited ? "Unlimited"
                                                                : std::to_string(_project.weapons[size_t(weapon)].ammo);
@@ -1419,9 +1447,9 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player", "Tiles",   "Easy",      "Normal",   "Hard",   "Bonuses", "Title",
-                                 "Camera", "Enemies", "Abilities", "Episodes", "Health", "Weapons", "Boosts"};
-    constexpr int kPages = 14;
+    const char *const pages[] = {"Player",  "Tiles",     "Easy",     "Normal", "Hard",    "Bonuses", "Title", "Camera",
+                                 "Enemies", "Abilities", "Episodes", "Health", "Weapons", "Boosts",  "Items"};
+    constexpr int kPages = 15;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1521,6 +1549,8 @@ void Editor::drawGameProps(int x, int y, int w) {
         }
     } else if (page == 12) {
         y = drawWeapons(x, y, w);
+    } else if (page == 14) {
+        y = drawItems(x, y, w);
     } else if (page == 13) {
         // game.ini's boosts: each one the game's levels can have, and the numbers of the jump's and the speed's.
         for (int i = 0; i < kBoosts; ++i) {
@@ -1892,6 +1922,71 @@ int Editor::drawWeapons(int x, int y, int w) {
             };
         }
         y = row(x, y, w, part.label, part.choices.empty() ? value + part.unit : value, left, right);
+    }
+    return y;
+}
+
+int Editor::drawItems(int x, int y, int w) {
+    std::vector<ItemType> &items = _project.items;
+    const int count = int(items.size());
+    _itemShown = std::clamp(_itemShown, 0, std::max(0, count - 1));
+    y = row(
+        x, y, w, "Item", count == 0 ? "None made" : items[size_t(_itemShown)].name,
+        [this, count] { _itemShown = count == 0 ? 0 : (_itemShown + 1) % count; },
+        [this, count] { _itemShown = count == 0 ? 0 : (_itemShown + count - 1) % count; });
+    y += 1;
+    button(x, y, 40, "New", false, [this] {
+        typeInto("Name of the new item (letters, digits, - and _)", "", [this](const std::string &t) { addItem(t); });
+    });
+    if (count > 0)
+        button(x + 44, y, 50, "Delete", false, [this] { deleteItem(_itemShown); });
+    y += kRowH + 5;
+    if (count == 0) {
+        for (const std::string &line :
+             wrapText("Without items, the players carry nothing to use. One made here is found by an Item to Carry "
+                      "object in a level, and used with Use Item: a bomb, a card a door asks for, health or a boost.",
+                      w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+        return y;
+    }
+    const int shown = _itemShown;
+    const ItemType &item = items[size_t(shown)];
+    y = row(x, y, w, "Label", item.label.empty() ? "(" + item.name + ")" : item.label, [this, shown] {
+        typeInto("What the status window and the editor call it (empty: its name)", _project.items[size_t(shown)].label,
+                 [this, shown](const std::string &t) { setItemPart(shown, "label", t); });
+    });
+    // Only the parts its use has.
+    for (const EnemyPart &part : itemParts()) {
+        if (!itemPartUsed(item, part.key))
+            continue;
+        const std::string value = itemPartValue(item, part.key);
+        std::function<void()> left;
+        std::function<void()> right;
+        const char *key = part.key;
+        if (part.choices.empty()) {
+            left = [this, shown, key, value, label = std::string(part.label), min = part.min, max = part.max] {
+                typeInto(label + text::format(" (%d to %d)", min, max), value,
+                         [this, shown, key, min, max](const std::string &t) {
+                             if (!setItemPart(shown, key, t))
+                                 message(text::format("A number from %d to %d", min, max));
+                         });
+            };
+        } else {
+            const std::vector<const char *> &choices = part.choices;
+            const auto at = std::find_if(choices.begin(), choices.end(), [&](const char *c) { return value == c; });
+            const int i = int(at - choices.begin());
+            const int n = int(choices.size());
+            left = [this, shown, key, next = std::string(choices[size_t((i + 1) % n)])] {
+                setItemPart(shown, key, next);
+            };
+            right = [this, shown, key, next = std::string(choices[size_t((i + n - 1) % n)])] {
+                setItemPart(shown, key, next);
+            };
+        }
+        const bool none = part.zero && part.choices.empty() && value == "0";
+        y = row(x, y, w, part.label, none ? part.zero : part.choices.empty() ? value + part.unit : value, left, right);
     }
     return y;
 }

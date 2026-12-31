@@ -24,9 +24,10 @@ struct Move {
     bool Controls::*field;
     const char *id;
 };
-const Move kMoves[] = {{&Controls::left, "left"},   {&Controls::right, "right"},  {&Controls::up, "up"},
-                       {&Controls::down, "down"},   {&Controls::jump, "jump"},    {&Controls::pogo, "pogo"},
-                       {&Controls::shoot, "shoot"}, {&Controls::weapon, "weapon"}};
+const Move kMoves[] = {{&Controls::left, "left"},         {&Controls::right, "right"},   {&Controls::up, "up"},
+                       {&Controls::down, "down"},         {&Controls::jump, "jump"},     {&Controls::pogo, "pogo"},
+                       {&Controls::shoot, "shoot"},       {&Controls::weapon, "weapon"}, {&Controls::item, "item"},
+                       {&Controls::nextItem, "next_item"}};
 
 // A gamepad's buttons by their pad: tokens, named as the README names them.
 const std::pair<const char *, const char *> kPadNames[] = {
@@ -121,6 +122,9 @@ std::vector<input::Action> controlActions() {
         {"pogo", "Pogo Stick", kPlay, {"key:LeftAlt", "key:X", "pad:GamepadFaceRight"}},
         {"shoot", "Shoot", kPlay, {"key:Space", "key:C", "pad:GamepadFaceLeft"}},
         {"weapon", "Next Weapon", kPlay, {"key:V", "key:RightShift", "pad:GamepadR1"}},
+        // B here and K and Q for the second player: letters no cheat has, so that typing one uses nothing.
+        {"item", "Use Item", kPlay, {"key:B", "key:RightCtrl", "pad:GamepadL1"}},
+        {"next_item", "Next Item", kPlay, {"key:Tab", "pad:GamepadBack"}},
         {"status", "Status Window", kPlay, {"key:Enter", "pad:GamepadFaceUp"}},
         {"menu", "Main Menu", kPlay, {"key:Escape", "pad:GamepadStart"}},
         {"menu_up", "Up", kMenu, {"key:UpArrow", "pad:GamepadDpadUp", "axis:1-"}},
@@ -138,6 +142,8 @@ std::vector<input::Action> controlActions() {
         {"pogo", "Pogo Stick", kPlayer2Context, {"key:G", "pad2:GamepadFaceRight"}},
         {"shoot", "Shoot", kPlayer2Context, {"key:H", "pad2:GamepadFaceLeft"}},
         {"weapon", "Next Weapon", kPlayer2Context, {"key:J", "pad2:GamepadR1"}},
+        {"item", "Use Item", kPlayer2Context, {"key:K", "pad2:GamepadL1"}},
+        {"next_item", "Next Item", kPlayer2Context, {"key:Q", "pad2:GamepadBack"}},
     };
 }
 

@@ -55,13 +55,14 @@ int keysHeld(const World &world) {
 
 } // namespace
 
-uint8_t demoPresses(const Controls &in) {
-    return uint8_t((in.left ? kPressLeft : 0) | (in.right ? kPressRight : 0) | (in.up ? kPressUp : 0) |
-                   (in.down ? kPressDown : 0) | (in.jump ? kPressJump : 0) | (in.pogo ? kPressPogo : 0) |
-                   (in.shoot ? kPressShoot : 0) | (in.weapon ? kPressWeapon : 0));
+DemoTick demoPresses(const Controls &in) {
+    return DemoTick((in.left ? kPressLeft : 0) | (in.right ? kPressRight : 0) | (in.up ? kPressUp : 0) |
+                    (in.down ? kPressDown : 0) | (in.jump ? kPressJump : 0) | (in.pogo ? kPressPogo : 0) |
+                    (in.shoot ? kPressShoot : 0) | (in.weapon ? kPressWeapon : 0) | (in.item ? kPressItem : 0) |
+                    (in.nextItem ? kPressNextItem : 0));
 }
 
-Controls demoControls(uint8_t presses) {
+Controls demoControls(DemoTick presses) {
     Controls in;
     in.left = (presses & kPressLeft) != 0;
     in.right = (presses & kPressRight) != 0;
@@ -71,10 +72,12 @@ Controls demoControls(uint8_t presses) {
     in.pogo = (presses & kPressPogo) != 0;
     in.shoot = (presses & kPressShoot) != 0;
     in.weapon = (presses & kPressWeapon) != 0;
+    in.item = (presses & kPressItem) != 0;
+    in.nextItem = (presses & kPressNextItem) != 0;
     return in;
 }
 
-DemoPlay::DemoPlay(World world, std::vector<uint8_t> presses)
+DemoPlay::DemoPlay(World world, std::vector<DemoTick> presses)
     : _world(std::move(world)), _presses(std::move(presses)), _own(_presses.empty()) {
     if (_own)
         chooseGoal(_world);

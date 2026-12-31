@@ -125,6 +125,13 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
             return;
         item(ItemKind::kBoost, boost, 7, 14);
         a.speed = std::max(1, objectNumber(o, "seconds", 10)) * kTicksPerSecond;
+    } else if (type == "item") {
+        // Only one of the game's items; in another, Check names it.
+        const int kind = itemIndex(*_project, objectProp(o, "item"));
+        if (kind < 0)
+            return;
+        item(ItemKind::kCarried, kind, 7, 13);
+        a.speed = std::max(1, objectNumber(o, "amount", _project->items[size_t(kind)].amount));
     } else if (type == "walker") {
         enemy(ActorType::kWalker, 6, 14);
     } else if (type == "hopper") {
@@ -224,10 +231,12 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "door") {
         area(ActorType::kDoor);
         a.kind = keyColor(objectProp(o, "color"));
+        a.value = itemIndex(*_project, objectProp(o, "item")) + 1;
     } else if (type == "holder") {
         a.type = ActorType::kHolder;
         a.kind = std::max(0, keyColor(objectProp(o, "color")));
         a.on = false;
+        a.value = itemIndex(*_project, objectProp(o, "item")) + 1;
     } else if (type == "zapper") {
         area(ActorType::kZapper);
         a.value = objectNumber(o, "on_ticks", 90);
@@ -564,6 +573,13 @@ void World::tickActor(size_t index) {
         break;
     case ActorType::kWanderer:
         tickWanderer(a);
+        break;
+    case ActorType::kBomb:
+        tickBomb(a);
+        break;
+    case ActorType::kBlast:
+        if (--a.timer <= 0)
+            a.alive = false;
         break;
     default:
         if (isEnemyType(a.type)) {
@@ -1204,6 +1220,82 @@ void World::tickShot(Actor &a) {
     }
 }
 
+void World::tickBomb(Actor &a) {
+    // Thrown, it flies on till it lands, a wall turning it back at half the speed; put down, it stays.
+    if (a.vx != 0 && moveAcross(a.x, a.y, a.halfWidth, a.height, a.vx, a.ground ? a.halfWidth + kUnit : 0))
+        a.vx = -a.vx / 2;
+    fall(a);
+    if (a.ground)
+        a.vx = 0;
+    if (!a.alive)
+        return;
+    tickTime(a.timer);
+    if (--a.timer <= 0)
+        blowUp(a);
+}
+
+void World::blowUp(Actor &a) {
+    const ItemType &type = _project->items[size_t(a.kind)];
+    a.alive = false;
+    // Round its middle: what's within its reach, of the tiles their middles, of the rest the nearest of their boxes.
+    const int cx = a.x;
+    const int cy = a.y - a.height / 2;
+    const int reach = type.radius * kTileUnits;
+    const int64_t reach2 = int64_t(reach) * reach;
+    const auto within = [&](const Box &b) {
+        const int64_t dx = std::max({b.left - cx, 0, cx - (b.right - 1)});
+        const int64_t dy = std::max({b.top - cy, 0, cy - (b.bottom - 1)});
+        return dx * dx + dy * dy <= reach2;
+    };
+    const size_t sounds = _sounds.size();
+    for (int ty = (cy - reach) >> 8; ty <= (cy + reach) >> 8; ++ty)
+        for (int tx = (cx - reach) >> 8; tx <= (cx + reach) >> 8; ++tx) {
+            if (!_level.inside(tx, ty) || _level.tile(kFrontPlane, tx, ty) == 0)
+                continue;
+            const TileKind kind = tileAt(tx, ty).kind;
+            const int64_t dx = tx * kTileUnits + kTileUnits / 2 - cx;
+            const int64_t dy = ty * kTileUnits + kTileUnits / 2 - cy;
+            if ((kind == TileKind::kBreakable || kind == TileKind::kBlast) && dx * dx + dy * dy <= reach2)
+                breakTile(tx, ty);
+        }
+    const Box blast = {cx - reach, cy - reach, cx + reach + 1, cy + reach + 1};
+    for (Actor &e : _actors) {
+        if (!e.alive || !within(e.box()))
+            continue;
+        if (isEnemyType(e.type))
+            hitEnemy(e, &blast, type.damage);
+        else if (e.type == ActorType::kSwitch && (e.kind & kByShot))
+            workSwitch(e);
+    }
+    // What it takes from a player is as from anything that moves: not while they're out of its reach.
+    const int who = _who;
+    for (int i = 0; i < _count && type.selfDamage > 0; ++i) {
+        _who = i;
+        const Player &p = me();
+        if (!p.out && p.state != PlayerState::kDead && !_powers.god && boostOf(p) != kBoostInvincible &&
+            p.safeTicks == 0 && within(p.box()))
+            harm(type.selfDamage, cx);
+    }
+    _who = who;
+    // Each sound once, however many tiles broke and enemies it reached.
+    for (size_t i = sounds; i < _sounds.size();)
+        if (std::find(_sounds.begin() + std::ptrdiff_t(sounds), _sounds.begin() + std::ptrdiff_t(i), _sounds[i]) !=
+            _sounds.begin() + std::ptrdiff_t(i))
+            _sounds.erase(_sounds.begin() + std::ptrdiff_t(i));
+        else
+            ++i;
+    Actor flash;
+    flash.type = ActorType::kBlast;
+    flash.x = cx;
+    flash.y = cy + reach;
+    flash.halfWidth = reach;
+    flash.height = 2 * reach;
+    flash.value = reach;
+    flash.timer = kBlastTicks;
+    add(flash);
+    sound(Sfx::kBlast);
+}
+
 void World::breakTile(int tx, int ty) {
     const uint16_t tile = _level.tile(kFrontPlane, tx, ty);
     _level.setTile(kFrontPlane, tx, ty, 0);
@@ -1513,6 +1605,18 @@ void World::collect(Actor &a) {
         me().boostTicks = a.speed;
         sound(Sfx::kBoost);
         break;
+    case ItemKind::kCarried: {
+        // With as many as can be carried, it's left where it is.
+        const int kind = std::clamp(a.value, 0, kMaxItems - 1);
+        const int most = kind < int(project.items.size()) ? project.items[size_t(kind)].max : 0;
+        int &count = _carried.items[size_t(kind)];
+        if (count >= most)
+            return;
+        count = std::min(most, count + a.speed);
+        chooseItems();
+        sound(Sfx::kItem);
+        break;
+    }
     }
     ++_itemsTaken;
     a.alive = false;

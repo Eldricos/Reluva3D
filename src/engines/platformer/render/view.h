@@ -175,6 +175,8 @@ struct Camera {
 
 /** A boost's item's frame, which the status bar shows it by too; empty for kBoostNone. */
 std::string_view boostFrame(int boost);
+/** An item's frame, by its use: its pickup's, which the status bar shows it by too. */
+std::string_view itemFrame(ItemUse use);
 /** A game's weapon's frame: its pickup's, or its shot's now, by its look. */
 std::string weaponFrame(const Weapon &weapon, bool item, uint64_t ticks);
 /**

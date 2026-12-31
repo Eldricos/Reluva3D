@@ -757,6 +757,11 @@ public:
         const int x = (_next % kCellsAcross) * kCell;
         const int y = (_next / kCellsAcross) * kCell;
         ++_next;
+        // A row more of cells once those there are full, below the rest, which keep their places.
+        if (y + kCell > _sheet.image.h) {
+            _sheet.image.h = y + kCell;
+            _sheet.image.rgba.resize(size_t(_sheet.image.w) * size_t(_sheet.image.h) * 4, 0);
+        }
         _sheet.frames[name] = {x, y, w, h, handleX < 0 ? w / 2 : handleX, handleY < 0 ? h : handleY};
         return Painter(_sheet.image, x, y, w, h);
     }
@@ -1558,6 +1563,36 @@ void drawHealthAndWeapons(SheetBuilder &b) {
     }
 }
 
+// What a game's items to carry look like, by their use: a bomb, a key card, a flask of health and a charm that
+// holds a boost; and a bomb put down, its spark lit and dark in turn. After the rest, so that the frames before keep
+// their places.
+void drawCarried(SheetBuilder &b) {
+    b.add("item.carry.bomb", 13, 13)
+        .grid(0, 0,
+              {".........YR..", "........kY...", ".......kk....", "....kkkkk....", "..kkKKKKkkk..", ".kKwwKKKKKkk.",
+               ".kKwKKKKKKkk.", "kkKKKKKKKKkkk", "kkKKKKKKKKkkk", "kkKKKKKKKkkkk", ".kkKKKKKkkkk.", "..kkkkkkkkk..",
+               "....kkkkk...."});
+    b.add("item.carry.card", 14, 10)
+        .grid(0, 0,
+              {"kkkkkkkkkkkkkk", "kWWWWWWWWWWWWk", "kkkkkkkkkkkkkk", "kWWWWWWWWWWWWk", "kWYYkWWWWWWWWk",
+               "kWYYkWKKKKKWWk", "kWkkkWWWWWWWWk", "kWWWWWKKKWWWWk", "kWWWWWWWWWWWWk", "kkkkkkkkkkkkkk"});
+    b.add("item.carry.heal", 10, 14)
+        .grid(0, 0,
+              {"...kkkk...", "...kyyk...", "...kkkk...", "...kWWk...", "...kWWk...", "..kWWWWk..", ".kWwRRRWk.",
+               "kWwRRRRRWk", "kWRRRRRRWk", "kWRRwwRRWk", "kWRRwwRRWk", "kWRRRRRRWk", ".kWRRRRWk.", "..kkkkkk.."});
+    b.add("item.carry.boost", 12, 14)
+        .grid(0, 0,
+              {"...kkkkkk...", "..k......k..", ".k........k.", ".k........k.", "..k......k..", "...kkYYkk...",
+               "..kYYYYYYk..", ".kYYMMMMYYk.", ".kYMMwMMMYk.", ".kYMwMMMMYk.", ".kYMMMMMMYk.", ".kYYMMMMYYk.",
+               "..kYYYYYYk..", "...kkkkkk..."});
+    for (int i = 0; i < 2; ++i)
+        b.add("bomb" + std::to_string(i), 12, 13)
+            .grid(0, 0,
+                  {i ? "........Y..." : "........R...", i ? ".......YWY.." : "............",
+                   i ? "........Y..." : "........k...", ".......kk...", "...kkkkkk...", ".kkKKKKkkk..", "kkKwwKKKKkk.",
+                   "kKKwKKKKKKk.", "kKKKKKKKKKk.", "kKKKKKKKKkk.", "kkKKKKKKkkk.", ".kkkkkkkkk..", "...kkkkk...."});
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1569,6 +1604,7 @@ SpriteSheet makeSprites() {
     drawMapThings(b);
     drawSecrets(b);
     drawHealthAndWeapons(b);
+    drawCarried(b);
     return sheet;
 }
 

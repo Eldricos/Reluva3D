@@ -100,6 +100,13 @@ void World::tickPlayer(const Controls &given) {
     if (pressed(in.weapon, was().weapon) && !_project->weapons.empty() && p.state != PlayerState::kMap &&
         p.state != PlayerState::kDead && p.state != PlayerState::kWarp && p.state != PlayerState::kDoor)
         nextWeapon();
+    if (!_project->items.empty() && p.state != PlayerState::kMap && p.state != PlayerState::kDead &&
+        p.state != PlayerState::kWarp && p.state != PlayerState::kDoor) {
+        if (pressed(in.nextItem, was().nextItem))
+            nextItem(_who);
+        if (pressed(in.item, was().item))
+            useItem();
+    }
     const PlayerState was = p.state;
     p.stomping = false;
     switch (p.state) {
@@ -658,9 +665,111 @@ void World::giveWeapons() {
         _carried.weapons |= 1 << i;
         _carried.weaponAmmo[i] = std::max(_carried.weaponAmmo[i], 99);
     }
+    for (size_t i = 0; i < _project->items.size(); ++i)
+        _carried.items[i] = std::max(_carried.items[i], _project->items[i].max);
+    chooseItems();
     for (int i = 0; i < _count; ++i)
         if (_players[size_t(i)].health > 0)
             _players[size_t(i)].health = fullHealth();
+}
+
+const ItemType *World::itemOf(int which) const {
+    const int chosen = _carried.item[size_t(which)];
+    return chosen >= 0 && chosen < int(_project->items.size()) ? &_project->items[size_t(chosen)] : nullptr;
+}
+
+void World::nextItem(int which) {
+    // Those carried, in game.ini's order, and round; with none, none is chosen.
+    int &chosen = _carried.item[size_t(which)];
+    const int count = int(_project->items.size());
+    for (int step = 1; step <= count; ++step) {
+        const int i = (std::max(chosen, -1) + step + count) % count;
+        if (_carried.items[size_t(i)] > 0) {
+            if (i != chosen) {
+                chosen = i;
+                sound(Sfx::kItem);
+            }
+            return;
+        }
+    }
+    chosen = -1;
+}
+
+void World::chooseItems() {
+    // Each player's choice is one they still carry: else the next, or the first taken by one who had none.
+    for (int i = 0; i < _count; ++i) {
+        const int chosen = _carried.item[size_t(i)];
+        if (chosen < 0 || chosen >= int(_project->items.size()) || _carried.items[size_t(chosen)] <= 0) {
+            const size_t sounds = _sounds.size();
+            nextItem(i);
+            _sounds.resize(sounds);
+        }
+    }
+}
+
+bool World::spendCard(int item) {
+    // Only a card opens what names it; one kept isn't spent.
+    if (item < 0 || item >= int(_project->items.size()) || _carried.items[size_t(item)] <= 0 ||
+        _project->items[size_t(item)].use != ItemUse::kCard)
+        return false;
+    if (!_project->items[size_t(item)].kept) {
+        --_carried.items[size_t(item)];
+        chooseItems();
+    }
+    return true;
+}
+
+void World::useItem() {
+    Player &p = me();
+    const ItemType *item = itemOf(_who);
+    const int chosen = _carried.item[size_t(_who)];
+    // A card opens what asks for it by touch alone; health is no use whole, nor in a game without it.
+    if (!item || _carried.items[size_t(chosen)] <= 0 || item->use == ItemUse::kCard ||
+        (item->use == ItemUse::kHeal && (p.health <= 0 || p.health >= fullHealth()))) {
+        sound(Sfx::kBump);
+        return;
+    }
+    switch (item->use) {
+    case ItemUse::kBomb:
+        throwBomb(chosen);
+        break;
+    case ItemUse::kHeal:
+        p.health = std::min(fullHealth(), p.health + item->heal);
+        sound(Sfx::kHealth);
+        break;
+    case ItemUse::kBoost:
+        p.boost = std::clamp(item->boost, 1, kBoosts);
+        p.boostTicks = item->seconds * kTicksPerSecond;
+        sound(Sfx::kBoost);
+        break;
+    case ItemUse::kCard:
+        break;
+    }
+    --_carried.items[size_t(chosen)];
+    chooseItems();
+}
+
+void World::throwBomb(int item) {
+    const Player &p = me();
+    const ItemType &type = _project->items[size_t(item)];
+    Actor bomb;
+    bomb.type = ActorType::kBomb;
+    bomb.kind = item;
+    bomb.halfWidth = 5 * kUnit;
+    bomb.height = 10 * kUnit;
+    bomb.dir = p.dir;
+    bomb.timer = type.fuse;
+    bomb.x = p.x;
+    bomb.y = p.y;
+    // Put down, it's at the feet, falling from there if they're in the air; thrown, from the hands, up and ahead.
+    if (type.throwSpeed > 0) {
+        bomb.y = p.y - kPlayerHeight / 2 + bomb.height / 2;
+        bomb.vx = p.dir * type.throwSpeed;
+        bomb.vy = -type.throwSpeed / 2;
+    }
+    bomb.ground = type.throwSpeed == 0 && p.state == PlayerState::kGround;
+    add(bomb);
+    sound(Sfx::kBombDown);
 }
 
 void World::kill() {
@@ -1025,14 +1134,19 @@ void World::touch(const Controls &in) {
                 pad = &a;
             break;
         case ActorType::kDoor:
-            if (a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && reach.overlaps(a.box())) {
+            if (a.on && a.value > 0 && reach.overlaps(a.box()) && spendCard(a.value - 1)) {
+                openArea(a);
+            } else if (a.on && a.value == 0 && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && reach.overlaps(a.box())) {
                 --_keys[size_t(a.kind)];
                 openArea(a);
             }
             break;
         case ActorType::kHolder:
-            if (!a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && body.overlaps(a.box())) {
-                --_keys[size_t(a.kind)];
+            // One that asks for an item takes that in place of a gem.
+            if (!a.on && body.overlaps(a.box()) &&
+                (a.value > 0 ? spendCard(a.value - 1) : a.kind >= 0 && _keys[size_t(a.kind)] > 0)) {
+                if (a.value == 0)
+                    --_keys[size_t(a.kind)];
                 a.on = true;
                 sound(Sfx::kKey);
                 work(a.target);

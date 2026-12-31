@@ -95,7 +95,7 @@ void testCapabilities() {
     CHECK(caps.localPlayers == 2);
     const auto actions = engine().inputActions("platformer");
     CHECK(actions.size() > 10);
-    CHECK(std::ranges::count_if(actions, [](const input::Action &a) { return a.context == "player_2"; }) == 8);
+    CHECK(std::ranges::count_if(actions, [](const input::Action &a) { return a.context == "player_2"; }) == 10);
     // Start In, but in a build without the editor (engine.cpp's "no editor built").
     const auto options = engine().options("platformer", {});
     CHECK(kEditorBuilt ? options.size() == 1 && options[0].key == "start_in" : options.empty());

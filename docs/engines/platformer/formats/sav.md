@@ -36,6 +36,8 @@ One `[saved game]` section:
 | `health_ups` | In a game with health, the health Health Ups have added to full ([objects.md](../systems/objects.md#health)); written only when there's some |
 | `weapons` | The game's weapons had ([objects.md](../systems/objects.md#weapons)), each `<name>:<shots>`, between commas; written only when there's one. One game.ini no longer makes is passed over |
 | `weapon`, `weapon2` | The first and second player's weapon in hand, by name; written only when it isn't the blaster |
+| `items` | The game's items carried ([objects.md](../systems/objects.md#items-to-carry)), each `<name>:<count>`, between commas; written only when there's one. One game.ini no longer makes is passed over, and a count past an item's `max` is taken as its `max` |
+| `item`, `item2` | The first and second player's item chosen, by name; written only when there's one |
 | `map`, `map_x`, `map_y` | The world map the player is on, and where (pixels, the player's feet) |
 | `level` | The level the player is in: going on goes on from its state ([below](#level-state)), or else starts it again |
 | `done` | The levels finished, and the marks of the exits they were left by ([objects.md](../systems/objects.md#the-world-map)), between commas |
@@ -57,7 +59,7 @@ saved on a map without one goes on from `map_x` and `map_y` alone.
 
 A saved game needs a `map` or a `level`; one with neither, or a value it
 can't have (a number out of its range, `assisted` or `cheated` other than `0` or `1`,
-an ability that isn't one, a weapon whose shots aren't 0 to 99 or whose name isn't one, an `episode` that isn't an id, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
+an ability that isn't one, a weapon whose shots aren't 0 to 99 or whose name isn't one, an item likewise, an `episode` that isn't an id, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
 isn't one. The name and the place are kept to their first 40 characters,
 as they're written and as they're read, cut between characters, not in
 one. A save without `place` is shown with its level's file name, or its
@@ -76,16 +78,16 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 | Line | What |
 |---|---|
 | `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back, or on a map where a wanderer sends them (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
-| `carried score= next_life= lives= ammo= drops= goals= abilities=` | What the player has; `abilities` all the abilities had, as bits (1 swim, 2 pogo, 4 shoot), those the game starts with among them; without it, those the level began with. In a game with health or weapons, after: `health_ups=`, `weapons=` (bits, by the weapons' places in game.ini), `weapon_ammo=` (8 numbers between commas) and `weapon=` (each player's in hand, by place, -1 the blaster), each only when it isn't 0 or none |
+| `carried score= next_life= lives= ammo= drops= goals= abilities=` | What the player has; `abilities` all the abilities had, as bits (1 swim, 2 pogo, 4 shoot), those the game starts with among them; without it, those the level began with. In a game with health or weapons, after: `health_ups=`, `weapons=` (bits, by the weapons' places in game.ini), `weapon_ammo=` (8 numbers between commas) and `weapon=` (each player's in hand, by place, -1 the blaster), each only when it isn't 0 or none; in a game with items, `items=` (8 counts between commas, by the items' places) and `item=` (each player's chosen, by place, -1 none), likewise |
 | `keys <red> <blue> <green> <yellow>` | Key gems held |
 | `taken <x>,<y> ...` | This level's goal items collected, by their tiles |
 | `random <numbers>` | Where the level's random numbers have got to: the generator's state as C++'s `std::mt19937` writes it |
 | `player <field>=...` | Every field of the player: place, speed, state, timers, where a teleporter puts them (`warp_x=`, `warp_y=`) and the teleporter worked by touch they're on (`teleporter=`, -1 none); with two players, `out=` after, 1 for one out of the level waiting for a checkpoint. After, only when they aren't 0: `health=`, `knock=` (the ticks a hit's throw still steers nothing), `boost=` (1 invincible, 2 jump, 3 speed, 4 points) and `boost_ticks=` (the time left). A level of a game with health saved without `health` gives the player full health |
-| `controls left= right= up= down= jump= pogo= shoot=` | The controls of the last tick, from which what's newly pressed is told; `weapon=1` after, only when it was held |
+| `controls left= right= up= down= jump= pogo= shoot=` | The controls of the last tick, from which what's newly pressed is told; `weapon=1`, `item=1` and `next_item=1` after, each only when it was held |
 | `player2 <field>=...`, `controls2 ...` | A two-player game's second player and their controls, as the first's |
 | `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
 | `actors <count>` | How many things there are, those of the level's objects first |
-| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays |
+| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a collection's count, a broken tile's pieces, an enemy a boss summoned, a bomb, whose `kind` is its item's place and `timer` its fuse left, and a blast's ring) with its `type` and those that aren't a new thing's. A collection's items' count, a hidden exit shown and a boss's step in its pattern are fields like any other, as the parts a boss carries, which are things of the level's own, after the boss. A summoned enemy's `holds` is the object number of the enemy placed in the level that summoned it (or summoned its summoner), + 1, so that it falls with it; 0, as in a save from before it was kept, ties it to none, and it stays |
 
 Going on, the level is made afresh from its file, at the saved
 difficulty, and the state put on it. It is used only whole: if the
@@ -207,8 +209,8 @@ written to a new file and then put in place. `savedGames`
 
 ## Sources and checks
 
-- **Where the facts come from:** the engine's own design. Weapons are
-  saved by name, not by place, so that a game whose `[weapon]`s are
+- **Where the facts come from:** the engine's own design. Weapons and
+  items are saved by name, not by place, so that a game whose `[weapon]`s are
   reordered or added to keeps what a player had; a level's state, made
   and loaded with the same game.ini, has them by place. The episodes'
   files are named by the episode's id, not its place in game.ini, so
@@ -230,7 +232,10 @@ written to a new file and then put in place. `savedGames`
   and weapons, writes none of them without, refuses a weapon without its
   shots, plays on the same from a level saved mid-hit and mid-boost, and
   finds no word of health, a weapon or a boost in the state of a game
-  without them;
+  without them; `platformer.unit.items` writes and reads a saved game's
+  items and each player's chosen, writes none without, refuses an item
+  without its count, plays on the same from a level saved mid-fuse, and
+  finds no word of items in the state of a game without them;
   `platformer.unit.detection` lists saves as the launcher does; the engine
   test saves in a level from the menu and goes on with it there, and sees
   settings.ini written from Options; its `save in a level` case goes on

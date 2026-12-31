@@ -879,8 +879,9 @@ void testBoxSelecting(const std::filesystem::path &tmp) {
     CHECK(sign >= 0);
     ed.setLayer(Editor::Layer::kObjects);
     ed.chooseObject(sign);
-    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [](const ObjectSpec &spec) {
-        return spec.where != Where::kMap && spec.type != std::string_view("enemy");
+    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [&](const ObjectSpec &spec) {
+        return spec.where != Where::kMap && spec.type != std::string_view("enemy") &&
+               objectOffered(spec.type, ed.project());
     });
     CHECK(ed.step());
     e.sys.click(kPanelRowX, 69 + int((inLevel + 8) / 9) * 25 + 5);
@@ -955,9 +956,10 @@ void testMessageBox(const std::filesystem::path &tmp) {
     CHECK(sign >= 0);
     ed.setLayer(Editor::Layer::kObjects);
     ed.chooseObject(sign);
-    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [](const ObjectSpec &spec) {
+    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [&](const ObjectSpec &spec) {
         // A game's enemy is placed by its type, from buttons of their own.
-        return spec.where != Where::kMap && spec.type != std::string_view("enemy");
+        return spec.where != Where::kMap && spec.type != std::string_view("enemy") &&
+               objectOffered(spec.type, ed.project());
     });
     const int firstRowY = 69 + int((inLevel + 8) / 9) * 25 + 5;
     CHECK(ed.step());

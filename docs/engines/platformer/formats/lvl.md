@@ -204,6 +204,17 @@ boost 30 8 boost=jump seconds=15
 In a game without what they're for they're read and kept, but not in
 the level when it's played, and Check names them.
 
+A game with items to carry ([objects.md](../systems/objects.md#items-to-carry))
+has the `item` object, its item by its name in game.ini; a door or a
+holder that asks for a card names it the same way. In a game without
+items, an `item` object isn't in the level when it's played, and a door
+asking for a card never opens; Check names both.
+
+```ini
+item 18 11 item=bomb amount=3
+door 30 9 1 3 item=pass color=blue
+```
+
 ### Other sections
 
 A section other than these four is kept, unused, and the editor writes

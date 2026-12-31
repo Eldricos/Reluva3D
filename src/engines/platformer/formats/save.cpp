@@ -55,8 +55,8 @@ std::set<std::string> parseList(const std::string &value, char separator, bool (
     return out;
 }
 
-// "<name>:<shots>" between commas: the weapons had.
-bool parseWeapons(const std::string &value, std::map<std::string, int> &out) {
+// "<name>:<count>" between commas: the weapons had and their shots, or the items carried and how many.
+bool parseCounts(const std::string &value, std::map<std::string, int> &out) {
     out.clear();
     for (const std::string &item : text::split(value, ',')) {
         const std::string entry = text::trim(item);
@@ -124,9 +124,13 @@ Error parseProgress(std::string_view text, Progress &out) {
         else if (key == "health_ups")
             good = parseNumber(value, p.healthUps, 0, 99);
         else if (key == "weapons")
-            good = parseWeapons(value, p.weapons);
+            good = parseCounts(value, p.weapons);
         else if (key == "weapon" || key == "weapon2")
             good = enemyTypeName(p.weapon[key == "weapon" ? 0 : 1] = value);
+        else if (key == "items")
+            good = parseCounts(value, p.items);
+        else if (key == "item" || key == "item2")
+            good = enemyTypeName(p.item[key == "item" ? 0 : 1] = value);
         else if (key == "map")
             good = (p.map = value).empty() || plainFileName(value);
         else if (key == "map_x")
@@ -193,6 +197,16 @@ std::string writeProgress(const Progress &p) {
     for (int i = 0; i < 2; ++i)
         if (!p.weapon[size_t(i)].empty())
             out += (i == 0 ? "weapon=" : "weapon2=") + p.weapon[size_t(i)] + "\n";
+    // Only in a game with items, and only once one is carried.
+    if (!p.items.empty()) {
+        std::string list;
+        for (const auto &[name, count] : p.items)
+            list += (list.empty() ? "" : ",") + text::format("%s:%d", name.c_str(), count);
+        out += "items=" + list + "\n";
+    }
+    for (int i = 0; i < 2; ++i)
+        if (!p.item[size_t(i)].empty())
+            out += (i == 0 ? "item=" : "item2=") + p.item[size_t(i)] + "\n";
     if (!p.map.empty())
         out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
     if (!p.level.empty())

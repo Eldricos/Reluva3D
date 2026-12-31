@@ -52,7 +52,10 @@ the title in it. The engine runs any number of them.
   pickups and Health Ups), weapons of its own (spread, rapid fire,
   piercing, each with its shots) and timed boosts (invincibility, a
   higher jump, speed, double points)
-  ([objects.md](systems/objects.md#health-weapons-and-boosts)). The status window, the score box, signs' messages, checkpoints,
+  ([objects.md](systems/objects.md#health-weapons-and-boosts)), and items
+  to carry and use when the player chooses: bombs that break walls and
+  stun enemies, cards that doors ask for, health and boosts
+  ([objects.md](systems/objects.md#items-to-carry)). The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and
@@ -124,8 +127,9 @@ step by step, from an empty folder to one to share.
 - **The keys, playing:** arrows to walk and look, Up to use a door, a
   switch or a sign; Ctrl (or Z) to jump, Alt (or X) for the pogo stick,
   Space (or C) to shoot, V (or Right Shift) for the next weapon in a game
-  with weapons; Enter for the status window, Esc for the menu.
-  A gamepad's D-pad, A, B, X, Y and right shoulder do the same. The launcher's Game
+  with weapons; B (or Right Ctrl) to use an item and Tab for the next in
+  a game with items; Enter for the status window, Esc for the menu.
+  A gamepad's D-pad, A, B, X, Y, shoulders and Back do the same. The launcher's Game
   Controls change any of them; the main menu's Controls shows them as
   they are.
 - **Cheats and debug keys:** players' cheats are words typed in a level
@@ -136,8 +140,8 @@ step by step, from an empty folder to one to share.
   mode's alone. Either keeps the game out of the high scores
   ([front-end.md](systems/front-end.md#cheats)).
 - **Two players:** New Game's Two Players. The second plays with W A S
-  D to walk and look, F to jump, G for the pogo stick, H to shoot and J
-  for the next weapon,
+  D to walk and look, F to jump, G for the pogo stick, H to shoot, J
+  for the next weapon, K to use an item and Q for the next,
   or Player 2's controller, which the launcher's Game Settings assigns;
   both share one screen, the score, lives and key gems
   ([front-end.md](systems/front-end.md#two-players)).

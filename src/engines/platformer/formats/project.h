@@ -430,6 +430,68 @@ bool setWeaponPart(Weapon &weapon, const char *key, const std::string &value);
 /** What's wrong with a weapon that game.ini can still hold, a sentence each, starting "The weapon <name>". */
 std::vector<std::string> weaponProblems(const Weapon &weapon);
 
+/** The most kinds of item a game makes for the players to carry and use. */
+constexpr int kMaxItems = 8;
+
+/**
+ * What an item carried does when it's used (docs/engines/platformer/formats/game-ini.md#items):
+ * an ItemType's `use`.
+ */
+enum class ItemUse : uint8_t {
+    kBomb,  // put down or thrown, it blows up once its fuse has burnt
+    kCard,  // opens a door or fills a holder that asks for it, touched
+    kHeal,  // health back, in a game with health
+    kBoost, // a boost, for its seconds
+};
+/** How many there are, and their names in game.ini. */
+///@{
+constexpr int kItemUses = 4;
+extern const char *const kItemUseNames[kItemUses];
+///@}
+
+/**
+ * An item a game makes, in its game.ini's `[item <name>]`, for the players
+ * to pick up, carry and use when they choose: found by an `item` object in
+ * a level. Which parts count depends on `use`; speeds are in units (16ths
+ * of a pixel) a tick, times in ticks.
+ */
+struct ItemType {
+    std::string name;  // as enemyTypeName takes names
+    std::string label; // in the status window and the editor; empty: the name
+    ItemUse use = ItemUse::kBomb;
+    int max = 9;        // the most carried
+    int amount = 1;     // what a pickup gives, unless the pickup says
+    int fuse = 90;      // a bomb's ticks from put down to blowing up
+    int radius = 2;     // and how far its blast reaches, in tiles
+    int damage = 3;     // and its worth to each enemy it reaches: shots to stun it takes
+    int selfDamage = 0; // and what it takes from a player it reaches: health, or with none any kills; 0: harmless
+    int throwSpeed = 0; // a bomb's speed thrown ahead; 0: put down at the feet
+    bool kept = false;  // a card isn't used up by what it opens
+    int heal = 1;       // health a heal gives back
+    int boost = 1;      // a boost's Boost: invincibility unless it says
+    int seconds = 10;   // and how long it lasts
+    std::vector<std::string> unused; // its lines of keys the engine doesn't know, kept
+
+    /** Its name in the status window and the editor: `label`, else the name. */
+    const std::string &shownName() const { return label.empty() ? name : label; }
+    /** Equal when every field is. */
+    bool operator==(const ItemType &) const = default;
+};
+
+/** An item's part as game.ini names it, for the editor and Check: as a weapon's are. */
+const std::vector<EnemyPart> &itemParts();
+/** A part's value as game.ini writes it. */
+std::string itemPartValue(const ItemType &item, const char *key);
+/** Sets a part from what game.ini would say. @return false for a key it hasn't, or a value the part can't have. */
+bool setItemPart(ItemType &item, const char *key, const std::string &value);
+/** Whether a part does anything for an item of its use: a bomb's fuse, not a card's. */
+bool itemPartUsed(const ItemType &item, const char *key);
+/**
+ * What's wrong with an item that game.ini can still hold: parts set that do
+ * nothing for its use, keys it doesn't know; a sentence each, starting "The item <name>".
+ */
+std::vector<std::string> itemTypeProblems(const ItemType &item);
+
 /**
  * What a timed boost gives the player who takes it, for its time
  * (docs/engines/platformer/systems/objects.md#boosts): a Player's
@@ -486,6 +548,7 @@ struct Project {
     std::vector<EnemyType> enemies;                     // the game's own, in game.ini's order
     std::vector<Episode> episodes;                      // in game.ini's order; none for a game of one
     std::vector<Weapon> weapons;                        // the game's own, beside the blaster, in game.ini's order
+    std::vector<ItemType> items;                        // what its players carry and use, in game.ini's order
     UnusedLines unused; // [game]'s, [player]'s and [view]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
@@ -516,6 +579,9 @@ std::vector<std::string> enemyTypesProblems(const Project &project);
 
 /** The place of the game's weapon of that name in Project::weapons; -1 for none. */
 int weaponIndex(const Project &project, std::string_view name);
+
+/** The place of the game's item of that name in Project::items; -1 for none. */
+int itemIndex(const Project &project, std::string_view name);
 
 /**
  * A player's health at a level's start, by the game, its difficulty and
@@ -565,8 +631,8 @@ bool isProjectText(std::string_view text);
 /**
  * Reads a game.ini; other keys of [game], [player], [view] and the
  * difficulties' sections, and other sections, are kept in Project::unused,
- * an [enemy]'s keys the engine doesn't know in its EnemyType::unused, and
- * a [weapon]'s in its Weapon::unused.
+ * an [enemy]'s keys the engine doesn't know in its EnemyType::unused, a
+ * [weapon]'s in its Weapon::unused, and an [item]'s in its ItemType::unused.
  * @return An error naming the line at fault.
  */
 Error parseProject(std::string_view text, Project &out);

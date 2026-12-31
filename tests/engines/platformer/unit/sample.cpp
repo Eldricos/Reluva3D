@@ -59,7 +59,7 @@ World play(const Demo &demo) {
     const Level level = sampleLevel(demo.level);
     World world(level, demo.level, builtinTiles(), project, demo.skill, startCarried(project, demo.skill));
     const std::string at = demo.level + " at " + skillName(demo.skill);
-    for (const uint8_t press : demo.ticks) {
+    for (const DemoTick press : demo.ticks) {
         world.tick(demoControls(press));
         if (world.player().state == PlayerState::kDead) {
             reluva::test::fail(at + ": the player dies at tick " + std::to_string(world.ticks()));
@@ -115,7 +115,7 @@ const std::string kGrotto = "50 R\n30 RJ\n25 R\n15 -\n15 R\n30 RJ\n25 R\n15 -\n"
 
 // A way through changed for another difficulty: `ticks` with nothing pressed put in before the tick `at`.
 Demo waited(Demo demo, size_t at, size_t ticks) {
-    demo.ticks.insert(demo.ticks.begin() + std::ptrdiff_t(at), ticks, uint8_t(0));
+    demo.ticks.insert(demo.ticks.begin() + std::ptrdiff_t(at), ticks, DemoTick(0));
     return demo;
 }
 

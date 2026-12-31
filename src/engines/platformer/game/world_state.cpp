@@ -111,6 +111,8 @@ void playerExtras(P &p, V &&v) {
 template<class C, class V>
 void controlExtras(C &c, V &&v) {
     v("weapon", c.weapon);
+    v("item", c.item);
+    v("next_item", c.nextItem);
 }
 
 template<class C, class V>
@@ -119,6 +121,8 @@ void carriedExtras(C &c, V &&v) {
     v("weapons", c.weapons);
     v("weapon_ammo", c.weaponAmmo);
     v("weapon", c.weapon);
+    v("items", c.items);
+    v("item", c.item);
 }
 
 template<class C, class V>
@@ -205,7 +209,7 @@ struct Reader {
     static bool read(const std::string &text, int64_t &out) { return parseInt(text, out, 0, int64_t(1) << 50); }
     static bool read(const std::string &text, ActorType &out) {
         int64_t n = 0;
-        if (!parseInt(text, n, 0, int(ActorType::kCounter)))
+        if (!parseInt(text, n, 0, int(ActorType::kBlast)))
             return false;
         out = ActorType(n);
         return true;
@@ -305,7 +309,8 @@ bool splitLine(const std::string &line, std::string &head, std::vector<std::stri
 
 bool madeInPlay(ActorType type) {
     return type == ActorType::kShot || type == ActorType::kDart || type == ActorType::kZap ||
-           type == ActorType::kPopup || type == ActorType::kPiece;
+           type == ActorType::kPopup || type == ActorType::kPiece || type == ActorType::kBomb ||
+           type == ActorType::kBlast;
 }
 
 } // namespace
@@ -434,6 +439,10 @@ bool World::loadState(const std::vector<std::string> &lines) {
                 r.good = r.good && ammo >= 0 && ammo <= 99;
             for (const int held : c.weapon)
                 r.good = r.good && held >= -1 && held < weapons;
+            for (const int count : c.items)
+                r.good = r.good && count >= 0 && count <= 99;
+            for (const int chosen : c.item)
+                r.good = r.good && chosen >= -1 && chosen < int(_project->items.size());
         } else if (head == "keys") {
             if (rest.size() != w._keys.size())
                 return false;
@@ -505,7 +514,8 @@ bool World::loadState(const std::vector<std::string> &lines) {
             const Actor &was = _start->actors[i];
             if (a.type != was.type || a.object != was.object || a.areaW != was.areaW || a.areaH != was.areaH)
                 return false;
-            if ((a.type == ActorType::kDoor || a.type == ActorType::kHolder) && (a.kind < -1 || a.kind >= kKeyColors))
+            if ((a.type == ActorType::kDoor || a.type == ActorType::kHolder) &&
+                (a.kind < -1 || a.kind >= kKeyColors || a.value < 0 || a.value > int(_project->items.size())))
                 return false;
             if (a.type == ActorType::kEnemy && a.kind != was.kind)
                 return false;
@@ -514,6 +524,8 @@ bool World::loadState(const std::vector<std::string> &lines) {
                    (a.type == ActorType::kShot && (a.kind < -1 || a.kind >= int(_project->weapons.size()))) ||
                    (a.type == ActorType::kPiece &&
                     (a.kind < 0 || a.kind > 3 || a.value < 0 || a.value >= _tiles->count())) ||
+                   (a.type == ActorType::kBomb && (a.kind < 0 || size_t(a.kind) >= _project->items.size())) ||
+                   (a.type == ActorType::kBlast && (a.value < 0 || a.value > 8 * kTileUnits)) ||
                    (a.type == ActorType::kEnemy &&
                     (a.kind < 0 || size_t(a.kind) >= _project->enemies.size() || a.state == kAttached))) {
             // Made in play: shots and the like, and a game's enemy a pattern summoned.

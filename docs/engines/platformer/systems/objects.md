@@ -60,6 +60,7 @@ Collected by touching. Points show their value rising from where they were.
 | `health_up` | More health for the rest of the game, up to game.ini's `max_health`; the one who takes it is made whole; only in a game with health | `amount` (More Health: 1 to 10; 1) |
 | `weapon` | One of the game's weapons and shots for it; one new to the player is put in hand ([below](#weapons)) | `weapon` (Weapon: the name of one of game.ini's `[weapon]`s; unset), `amount` (Shots: 0 to 99; unset, the weapon's `ammo`) |
 | `boost` | A boost for its seconds ([below](#boosts)); only one game.ini's `boosts` has | `boost` (Gives): invincible, jump, speed or points (invincible); `seconds` (Seconds: 1 to 120; 10) |
+| `item` | Item to Carry: some of one of the game's items, to use later ([below](#items-to-carry)); only in a game with items. With as many as its item's most, it's left where it is | `item` (Item: the name of one of game.ini's `[item]`s; unset), `amount` (How Many: 1 to 99; unset, the item's `amount`) |
 
 The score passing each multiple of game.ini's `extra_life` is an extra
 life as well; lives go up to 99. Each item may name a `set` (Collection):
@@ -189,6 +190,61 @@ A player has one boost at a time: a new one takes the place of the one
 they have. It's lost with a life, and it ends with a sound; the status
 bar counts its seconds down, blinking in the last two. A saved level
 keeps the time left. In a game of two each has their own.
+
+### Items to carry
+
+A game's `[item <name>]` sections ([game-ini.md](../formats/game-ini.md#items))
+make up to 8 items the players pick up, carry and use when they choose,
+an inventory; a game without any has none, and plays, saves and replays
+its demos as it did. Each item has one of four uses:
+
+| Use | What Use Item does |
+|---|---|
+| `bomb` | Puts one down at the player's feet, or throws it ahead and up at its `throw` speed. Its fuse burns for `fuse` ticks (90, a second and a half), blinking faster in its last second; then it blows up |
+| `card` | Nothing: a card is used by touching a door or a holder whose `item` is its name, which opens or works it. It's spent unless the item is `kept` |
+| `heal` | Gives `heal` health back (1), never past full; only does anything in a game with health |
+| `boost` | Gives its `boost` (invincible, jump, speed or points) for its `seconds`, as a [boost](#boosts) item does, but when the player chooses |
+
+The players carry up to `max` of each (9). An Item to Carry object gives
+its `amount`, or the item's own (1), up to that; with that many
+already, the pickup stays in the level for later. The first item
+picked up is the one chosen; Next Item ([front-end.md](front-end.md#controls))
+goes to the next one carried, round, and Use Item uses one of the one
+chosen. With none carried, or with a card chosen, or health whole, Use
+Item does nothing but bump. In a game of two, the items are shared, as
+the weapons are, but each player chooses their own; one used by either
+is gone for both. A saved game keeps them by name (`items`, `item`,
+[sav.md](../formats/sav.md)), and a level saved part way keeps a bomb
+with its fuse.
+
+A bomb's blast reaches `radius` tiles (2) from its middle, through walls,
+for one tick, and in it:
+
+- **tiles break:** a front tile of `kind=breakable` or of `kind=blast`
+  ([tiles-ini.md](../formats/tiles-ini.md)) whose middle is in reach
+  goes; a shot breaks only the first, so a blast tile is a wall for
+  bombs alone. The engine's own cracked tiles are breakable;
+- **enemies are hit** as by a shot worth `damage` (3) of their
+  `shots`, the shooter and the guard as a shot leaves them; a boss's
+  weak spot is reached from any side the blast's square covers, and one
+  guarded by what it carries turns it away;
+- **switches worked by a shot** are worked, as a shot works them;
+- **the players are hurt** only by `self_damage` (0, never): with
+  health, that much, as a hit is, thrown and out of reach after; without
+  health, any `self_damage` kills.
+
+Then a ring of fire shows where it reached for 24 ticks, harming
+nothing. Each sound is made once, however much one blast breaks.
+
+A door or holder asks for a card by its `item`; one asking for an item
+that isn't a card never opens, and Check says so. Its `color` is then
+only its look: a key gem doesn't open it.
+
+A grappling hook, a tool used by aiming, isn't made: it's a move of its
+own, rope and swing, rather than an item used and spent, and would need
+a part of the player's physics to itself. The uses are a list the
+engine can add to (`ItemUse`), each with its own parts, so one can
+follow without changing the files of the games made before.
 
 ### Enemies
 
@@ -321,8 +377,8 @@ reaches its own.
 | `plate` | | A floor plate: while the player stands on it, or a stunned enemy lies on it, its target is switched; once they leave, it switches back, `ticks` later | `target`, `ticks` (0: at once) |
 | `bridge` | 4 x 1 | The front tiles in its area come and go with a switch | `id`, `on`: off or on at first (off) |
 | `secret` | 3 x 2 | A secret area: once the player's body first touches it, the tiles drawn in front of the player (`front`, [tiles-ini.md](../formats/tiles-ini.md)) in its area that do nothing else (of no `kind`: not water) go, from both planes, fading out over half a second, with a sound, and it counts as found | |
-| `holder` | | Takes a key gem of its colour, touched, and works its target, once | `color`, `target` |
-| `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
+| `holder` | | Takes a key gem of its colour, touched, and works its target, once; with `item` set, that card in place of a gem ([below](#items-to-carry)) | `color`, `target`, `item` (Needs Card: one of game.ini's card items; unset, a key gem) |
+| `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key; with `item` set, it takes that card and no gem | `id`, `color` (none), `item` (Needs Card; unset) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
 | `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only: the editor offers it only in a level, and Check names one set on a map) |
 | `counter` | | A collection, unseen in play: once the last of the items whose `set` is its `id` is taken, it works its target, once, shows its message and sounds as a secret area found does ([below](#secrets-made-of-parts)) | `id`, `target`, `text` (Message: none unless set, up to 4096 characters), `count` (Shows Count: off or on; each item taken shows how many are, as "2/5", rising above its points), `secret` (A Secret: off or on; counted with the level's secret areas) |
@@ -586,6 +642,12 @@ around, and what would keep it from being finished. In a level:
 - a door that nothing in its level opens: no switch, plate, holder,
   collection or enemy works it, and it takes no key (`color=none`) or the level has no key
   gem of its colour; and a holder of a colour the level has no gem of.
+  A door or holder that asks for a card isn't one of these, as its card
+  may be carried in from another level;
+- an Item to Carry with no item, or one game.ini doesn't make (and the
+  nearest it does), which isn't in the level; a door or holder whose
+  card game.ini doesn't make, or whose item isn't a card, so it never
+  opens;
   Key gems aren't carried from level to level, so only the door's own
   level counts; a gem counts whatever its difficulty;
 - a door, bridge or gate with no front tiles in its area, which opening
@@ -637,6 +699,12 @@ In the game as a whole:
   that isn't there or that carries or drops, a weak spot outside its
   body, a pattern of only shoot and summon steps, which fires every tick
   ([game-ini.md](../formats/game-ini.md#bosses));
+- an item's part that does nothing for its use, a key it doesn't know
+  (and the nearest), and a pickup that gives more than its most; a
+  `heal` item, or a bomb's `self_damage`, in a game without health,
+  where healing does nothing and the blast kills; a door or holder
+  asking for a card that no Item to Carry in any of the game's levels
+  gives;
 - `goal_count` is more than the goal items of all the levels together;
 - in a game with a world map (one reached from the start level, by
   `next`, a map's entrances or exits' `to`), a level finished goes back
@@ -745,7 +813,12 @@ Health is `Player::health`, `World::fullHealth` and `healthAt`
 in `Carried::weapons` and `weaponAmmo`, fired by `World::shoot` and
 switched by `World::nextWeapon`; a boost is `Player::boost` and
 `boostTicks`, asked by `World::walkSpeed`, `jumpSpeed` and
-`pointsBoosted`. `objectOffered` says which objects a game's editor offers.
+`pointsBoosted`. The items are `ItemType` (`project.h`), carried in
+`Carried::items` and chosen in `Carried::item`, used by `World::useItem`
+and chosen by `World::nextItem` (`player.cpp`); a bomb is
+`ActorType::kBomb`, its fuse `World::tickBomb` and its blast
+`World::blowUp`, which leaves a `kBlast` to be drawn (`actors.cpp`); a
+card is spent by `World::spendCard`, from `touch`. `objectOffered` says which objects a game's editor offers.
 
 ## Sources and checks
 
@@ -813,6 +886,22 @@ switched by `World::nextWeapon`; a boost is `Player::boost` and
   invincibility stunning what's touched, rather than going through it,
   as a hit is how the engine's enemies are beaten; double points while
   either player has it, as the score is shared.
+  Items carried and used when the player chooses are an idea of the
+  genre's other games too; none is any game's, and how each works was
+  decided here, off unless game.ini makes one. Two controls, use and
+  next, rather than a menu, so play never stops for it, as the weapon
+  control goes round. A card used by touch, as a key gem is, rather
+  than by Use, so the door a player walks into opens as a locked door
+  does; only an item whose use is `card` opens one, so a bomb is never
+  spent by walking into a door. A pickup at the most left in the level,
+  as a player coming back for it later wants it there. A bomb harmless
+  to the players by default, so a game chooses to make it a danger; its
+  blast through walls, so it breaks the wall it's put by; a tile kind
+  only bombs break, so a level can have walls a shot can't open; its
+  sounds once a blast, as ten bricks breaking at once is one sound to
+  hear. Shared between two, each with their own chosen, as weapons are.
+  Looks by use, the engine's frames, as weapons have, so the items need
+  no names in sprites.ini.
 - **How it was checked:** `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with
@@ -907,3 +996,23 @@ switched by `World::nextWeapon`; a boost is `Player::boost` and
   points; a saved game's weapons and Health Ups; Check's problems and the
   objects a game offers; the art, the status bar's hearts and boost, a
   demo's weapon presses, and the editor's three pages.
+  `platformer.unit.items` checks game.ini's items read and written,
+  none for a game without them, and the values refused; a bomb put down
+  tick by tick, its fuse to the last tick and its blast breaking the
+  breakable and blast tiles in reach and not those past it, stunning the
+  enemy in reach and not one far off, working a shot's switch and not
+  an Up one, opening its door, each sound once, harmless to the player
+  on it; a blast tile a shot doesn't break; a bomb thrown, landing and
+  turned by a wall; the blast's harm with health, killing without, and
+  a player who ran from it safe; a card opening a door and a holder and
+  spent, a kept card opening two, a gem not opening a card's door, and
+  a door asking for a bomb staying shut; pickups and their most, the
+  pickup left, Use and Next Item, a bump for none, heal and boost used;
+  a level saved mid-fuse played on the same, a bomb of no item refused,
+  and a saved game's items by name; two players sharing and choosing
+  their own; a game without items, Use and Next pressed changing
+  nothing in its world; Check's problems; a demo's I and N; the art;
+  the status bar's box; and the editor's Items page. The engine test's
+  `items` plays a game with a bomb picked up, the status window, Use
+  Item and a saved game, and the Controls page with and without
+  items.

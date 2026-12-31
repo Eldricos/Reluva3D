@@ -35,6 +35,9 @@ constexpr int kRespawnSafeTicks = 90;
 /** How long a secret area's tiles take to fade once it's found, in ticks. */
 constexpr int kSecretFade = 30;
 
+/** How long a bomb's blast is seen, in ticks. */
+constexpr int kBlastTicks = 24;
+
 /**
  * A teleporter in a level: its whole way, in ticks, the view fading out and
  * in; the players are moved to its target half way, while it's dark.
@@ -111,6 +114,8 @@ enum class ActorType : uint8_t {
     kLight,    // a light with a name, which a switch turns off and on
     kDarkness, // a level's darkness, which a switch turns off and on
     kCounter,  // a collection: works its target once every item of its set is taken
+    kBomb,     // put down or thrown, its fuse burning: Actor::kind its item's place in Project::items
+    kBlast,    // a bomb's blast, seen a moment: Actor::value its reach, in units
 };
 
 /** Whether it's an enemy: the engine's own, or one of the game's types. */
@@ -134,6 +139,7 @@ enum class ItemKind : uint8_t {
     kHealthUp, // Actor::value more health at most
     kWeapon,   // Actor::value its place in Project::weapons, Actor::speed its shots
     kBoost,    // Actor::value its Boost, Actor::speed its ticks
+    kCarried,  // one of the game's items to carry: Actor::value its place in Project::items, Actor::speed how many
 };
 
 /** What an enemy is doing: its Actor::state. */
@@ -166,18 +172,20 @@ struct Actor {
     int state = 0; // an enemy's EnemyState; a plate's 1 while it holds its target; a platform's or wanderer's tile
                    // last turned at, + 1
     int timer = 0; // a switch's or plate's ticks left before its target switches back; a secret's left fading; a
-                   // game's enemy's ticks to its next hop
+                   // game's enemy's ticks to its next hop; a bomb's to blowing up; a blast's left
     int health = 1;
     int maxHealth = 1; // an enemy's shots to stun, whole
     int points = 0;    // given for stunning an enemy
     bool boss = false; // an enemy whose health shows as a bar over the play
     int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
                        // quarter of its tile; a game's enemy's type; a collection's 1 to show its count, + 2 a secret;
-                       // a shot's weapon, by its place in Project::weapons, -1 the blaster
+                       // a shot's weapon, by its place in Project::weapons, -1 the blaster; a bomb's item, by its
+                       // place in Project::items
     int value = 0;     // an item's points, shots, colour or Ability bit (ItemKind); a shooter's or zapper's interval; a
                        // switch's or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a
                        // level's teleporter worked by touch; a collection's items at the start; a dart's damage, 0
-                       // for 1
+                       // for 1; a door's or holder's item asked for, its place in Project::items + 1, 0 none; a
+                       // blast's reach
     int homeX = 0;     // where it started, for those that go back; a carried enemy's feet from its boss's, facing right
     int homeY = 0;
     int dx = 0; // a platform's, shooter's or wanderer's way; a game's enemy's step of its pattern, or a carried one's
@@ -279,6 +287,8 @@ struct Carried {
     int weapons = 0;                           // the game's weapons had, bits by their places in Project::weapons
     std::array<int, kMaxWeapons> weaponAmmo{}; // each one's shots
     std::array<int, 2> weapon = {-1, -1};      // each player's in hand, by its place; -1 the blaster
+    std::array<int, kMaxItems> items{};        // how many of each of the game's items, by its place in Project::items
+    std::array<int, 2> item = {-1, -1};        // each player's chosen to use, by its place; -1 none
 
     /** Equal when every field is. */
     bool operator==(const Carried &) const = default;
@@ -312,7 +322,9 @@ struct Controls {
     bool jump = false;
     bool pogo = false;
     bool shoot = false;
-    bool weapon = false; // to the next weapon had, in a game with weapons
+    bool weapon = false;   // to the next weapon had, in a game with weapons
+    bool item = false;     // uses the item chosen, in a game with items
+    bool nextItem = false; // chooses the next item carried
 };
 
 /**
@@ -468,8 +480,13 @@ public:
     const Weapon *weaponOf(int which) const;
     /** Shots left for a player's weapon in hand; -1 for one that never runs out. */
     int shotsOf(int which) const;
-    /** Gives every weapon of the game and a player's health back: the cheats' and debug keys' supplies. */
+    /**
+     * Gives every weapon of the game, as many of each item as can be carried,
+     * and a player's health back: the cheats' and debug keys' supplies.
+     */
     void giveWeapons();
+    /** A player's item chosen to use, by its place in Project::items; null for none. */
+    const ItemType *itemOf(int which) const;
 
     /** Puts the players at (x, y), standing (or walking the map), as at the level's start. */
     void placePlayer(int x, int y);
@@ -542,6 +559,11 @@ private:
     void shoot(const Controls &in, bool canShootDown);
     bool wantsShot(const Controls &in) const;
     void nextWeapon();
+    void nextItem(int which);
+    void useItem();
+    void throwBomb(int item);
+    void chooseItems();
+    bool spendCard(int item);
     void kill();
     void harm(int damage, int fromX);
     int walkSpeed() const;
@@ -592,6 +614,8 @@ private:
     bool meetWanderers();
     void stopAtBlockers(Player &p, int fromX, int fromY);
     void tickShot(Actor &a);
+    void tickBomb(Actor &a);
+    void blowUp(Actor &a);
     bool walk(Actor &a, int speed, bool turnAtEdges) const;
     void fall(Actor &a) const;
     bool hitEnemy(Actor &a, const Box *hit = nullptr, int damage = 1);

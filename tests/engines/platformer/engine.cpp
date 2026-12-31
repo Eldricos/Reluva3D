@@ -1406,7 +1406,7 @@ void testTitleDemo(const std::filesystem::path &tmp) {
     walk.level = "one.lvl";
     walk.ticks.assign(120, kPressRight);
     Demo jump = walk;
-    jump.ticks.assign(60, uint8_t(kPressRight | kPressJump));
+    jump.ticks.assign(60, DemoTick(kPressRight | kPressJump));
     CHECK(!writeText(target.path / kDemosFolder / "a-walk.txt", writeDemo(walk)));
     CHECK(!writeText(target.path / kDemosFolder / "b-jump.txt", writeDemo(jump)));
     CHECK(!writeText(target.path / kDemosFolder / "c-broken.txt", "[demo]\nlevel=gone.lvl\n[presses]\n9 R\n"));
@@ -1865,6 +1865,65 @@ void testAbilities(const std::filesystem::path &tmp) {
     Clocked r(target, 60);
     r.runTo(kClockStart + 200);
     CHECK(r.game.world() && r.game.world()->file() == "two.lvl" && r.game.world()->can(kAbilitySwim));
+}
+
+// A game with items: the Controls page has Use Item and Next Item, which a game without hasn't; a bomb picked up is
+// in the status window, Use Item puts one down, and a game saved in the level keeps what's carried, by name.
+void testItems(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.objects.push_back({"item", 4, 11, 1, 1, {{"item", "bomb"}}});
+    one.objects.push_back({"exit", 30, 10, 1, 2, {}});
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Clocked plain(target, 60);
+    plain.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    plain.runScript();
+    CHECK(has(plain.game.lines(), "Playing") && joined(plain.game.lines()).find("Use Item") == std::string::npos);
+
+    Project project;
+    CHECK(!loadProject(target.path, project));
+    ItemType bomb;
+    bomb.name = "bomb";
+    bomb.label = "Bomb";
+    bomb.fuse = 600;
+    bomb.amount = 3;
+    project.items = {bomb};
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    Clocked page(target, 60);
+    page.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    page.runScript();
+    CHECK(has(page.game.lines(), " Use Item        B, Right Ctrl, Left Shoulder"));
+    CHECK(has(page.game.lines(), " Next Item       Tab, Pad Back"));
+
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.hold(key::kRight, 400).wait(300);
+    c.runScript();
+    const World *played = c.game.world();
+    if (!played)
+        return test::fail("the game's level didn't start");
+    CHECK(played->carried().items[0] == 3 && played->itemOf(0) && has(c.game.statusText(), "Bomb       3 of 9"));
+    s.press(uint32_t('b'));
+    c.runScript();
+    CHECK(c.game.world()->carried().items[0] == 2);
+    CHECK(std::ranges::any_of(c.game.world()->actors(),
+                              [](const Actor &a) { return a.alive && a.type == ActorType::kBomb; }));
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Bombs").press(key::kReturn);
+    c.runScript();
+    std::string text;
+    // Saved in the level, what's carried is the level's state's; and the bomb put down with it.
+    Progress saved;
+    CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, saved));
+    CHECK(std::ranges::any_of(saved.levelState, [](const std::string &line) {
+        return line.rfind("carried", 0) == 0 && line.find(" items=2,") != std::string::npos &&
+               line.find(" item=0,") != std::string::npos;
+    }));
+
+    target.resumeSave = "slot1";
+    Clocked r(target, 60);
+    r.runTo(kClockStart + 200);
+    CHECK(r.game.world() && r.game.world()->carried().items[0] == 2 && r.game.world()->itemOf(0));
 }
 
 // A map's wanderers in a game: one met plays its level, and is gone once the level is done; saved on the map, the
@@ -2463,6 +2522,7 @@ static const reluva::test::Suite
                {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
                {"long sign", [](const std::filesystem::path &tmp) { testLongSign(tmp); }},
                {"abilities", [](const std::filesystem::path &tmp) { testAbilities(tmp); }},
+               {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
                {"map wanderers", [](const std::filesystem::path &tmp) { testMapWanderers(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
                {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},

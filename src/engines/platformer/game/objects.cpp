@@ -45,6 +45,10 @@ PropSpec ticksProp() {
 PropSpec setProp() {
     return {"set", "Collection", PropKind::kLink, ""};
 }
+// A door's or holder's card, one of game.ini's items, asked for in place of a key gem: offered only in a game with items.
+PropSpec itemProp() {
+    return {"item", "Needs Card", PropKind::kText, ""};
+}
 PropSpec stompProp() {
     return {"stomp", "Pogo Stuns", PropKind::kChoice, "off", {"off", "on"}};
 }
@@ -235,6 +239,20 @@ std::vector<ObjectSpec> makeSpecs() {
           {"seconds", "Seconds", PropKind::kNumber, "10", {}, 1, 120},
           skillProp(),
           setProp()}},
+        {"item",
+         "Item to Carry",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.carry.bomb",
+         "One of the game's items (game.ini's [item]): carried, up to its most, and used with Use Item",
+         {{"item", "Item", PropKind::kText, ""},
+          // Unset, the item's own Pickup Gives.
+          {"amount", "Count", PropKind::kNumber, "", {}, 1, 99},
+          skillProp(),
+          setProp()}},
 
         {"walker", "Walker", "Enemies", Where::kLevel, false, 1, 1, "walker0",
          "Walks to and fro, turning at walls and edges; a shot stuns it", stunnedProps(true, "1", "100")},
@@ -387,8 +405,8 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          1,
          "holder.empty",
-         "Takes a key gem of its colour and opens its target",
-         {colorProp("red"), {"target", "Target", PropKind::kLink, ""}}},
+         "Takes a key gem of its colour, or the card it asks for, and opens its target",
+         {colorProp("red"), {"target", "Target", PropKind::kLink, ""}, itemProp()}},
         {"door",
          "Door",
          "Mechanisms",
@@ -397,8 +415,11 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          3,
          "",
-         "The front tiles in its area open: touched with a key gem of its colour, or by a switch, a plate or a holder",
-         {idProp(), {"color", "Key", PropKind::kChoice, "none", {"none", "red", "blue", "green", "yellow"}}}},
+         "The front tiles in its area open: touched with a key gem of its colour or the card it asks for, or by a "
+         "switch, a plate or a holder",
+         {idProp(),
+          {"color", "Key", PropKind::kChoice, "none", {"none", "red", "blue", "green", "yellow"}},
+          itemProp()}},
         {"zapper",
          "Zapper Beam",
          "Mechanisms",
@@ -612,7 +633,8 @@ std::vector<std::string> playerProblems(const Project &project) {
     return problems;
 }
 
-// What's wrong with a game's health, weapon or boost in a level, which only the game knows.
+// What's wrong with a game's health, weapon, boost or item in a level, or a card a door or holder asks for, which
+// only the game knows.
 std::vector<std::string> itemProblems(const Project &project, const LevelObject &object) {
     const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
     const ObjectSpec *spec = findObjectSpec(object.type);
@@ -644,6 +666,31 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
         if (!(project.boosts & (1 << (boostByName(boost) - 1))))
             return {the + " gives " + boost + ", which game.ini's boosts doesn't have, so it isn't in the level"};
     }
+    const auto nearItem = [&](const std::string &name) {
+        std::vector<std::string> names;
+        for (const ItemType &item : project.items)
+            names.push_back(item.name);
+        const std::string near = nearestName(name, names);
+        return near.empty() ? std::string() : " (" + near + "?)";
+    };
+    if (object.type == "item") {
+        const std::string name = objectProp(object, "item");
+        if (name.empty())
+            return {the + " has no Item: it isn't in the level"};
+        if (itemIndex(project, name) < 0)
+            return {the + " is of the item " + name + ", which game.ini doesn't make, so it isn't in the level" +
+                    nearItem(name)};
+    }
+    // A door's or holder's card: one of the game's items whose use is to open what asks for it.
+    if (const std::string card = objectProp(object, "item");
+        (object.type == "door" || object.type == "holder") && !card.empty()) {
+        const int at = itemIndex(project, card);
+        if (at < 0)
+            return {the + " asks for " + card + ", which game.ini doesn't make, so it never opens" + nearItem(card)};
+        if (project.items[size_t(at)].use != ItemUse::kCard)
+            return {the + " asks for " + card + ", whose use is " + kItemUseNames[int(project.items[size_t(at)].use)] +
+                    ", not card, so it never opens"};
+    }
     return {};
 }
 
@@ -661,6 +708,8 @@ bool objectOffered(std::string_view type, const Project &project) {
         return !project.weapons.empty();
     if (type == "boost")
         return project.boosts != 0;
+    if (type == "item")
+        return !project.items.empty();
     return true;
 }
 
@@ -911,13 +960,15 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
         // A door is opened by a key gem of its colour or by what works it; a holder only by a gem.
         const std::string color = objectProp(object, "color");
         const bool workedBy = !object.prop("id").empty() && worked.count(object.prop("id"));
-        if (object.type == "door" && !workedBy && color == "none")
+        // One that asks for a card takes no gem: only the game knows its items (checkGame).
+        const bool card = !object.prop("item").empty() && (object.type == "door" || object.type == "holder");
+        if (!card && object.type == "door" && !workedBy && color == "none")
             add(the + " takes no key gem, and no switch, plate, holder or enemy opens it", index);
-        else if (object.type == "door" && !workedBy && !keys.count(color))
+        else if (!card && object.type == "door" && !workedBy && !keys.count(color))
             add(the + " takes a " + color +
                     " key gem, but the level has none, and no switch, plate, holder or enemy opens it",
                 index);
-        if (object.type == "holder" && !keys.count(color))
+        if (object.type == "holder" && !card && !keys.count(color))
             add(the + " takes a " + color + " key gem, but the level has none", index);
         // A collection none of whose items is there is done as the level starts, so it might as well not be.
         if (object.type == "counter" && !sets.count(object.prop("id")))
@@ -981,17 +1032,32 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             problems.push_back({{}, "game.ini: " + problem});
     for (std::string &problem : playerProblems(project))
         problems.push_back({{}, "game.ini: " + problem});
+    for (const ItemType &item : project.items) {
+        for (std::string &problem : itemTypeProblems(item))
+            problems.push_back({{}, "game.ini: " + problem});
+        if (project.health == 0 && item.use == ItemUse::kHeal)
+            problems.push_back(
+                {{},
+                 "game.ini: The item " + item.name + " heals, which does nothing in a game without health (health=0)"});
+        if (project.health == 0 && item.use == ItemUse::kBomb && item.selfDamage > 0)
+            problems.push_back({{},
+                                "game.ini: The item " + item.name +
+                                    " hurts players, and in a game without health (health=0) its blast kills them"});
+    }
 
     // What exits mark done, and the goal items and levels a gate can count.
     std::set<std::string> marks;
     int goals = 0;
     int playable = 0;
     int given = project.abilities; // what the game starts with, and what its levels' power-ups give
+    std::set<std::string> carried; // the items the levels' pickups give
     for (const auto &[file, level] : levels) {
         playable += level.kind == LevelKind::kLevel ? 1 : 0;
         given |= abilitiesGiven(level);
         for (const LevelObject &object : level.objects) {
             goals += object.type == "goal" ? 1 : 0;
+            if (object.type == "item" && level.kind == LevelKind::kLevel)
+                carried.insert(objectProp(object, "item"));
             if (object.type == "exit" && markName(objectProp(object, "mark")))
                 marks.insert(objectProp(object, "mark"));
         }
@@ -1052,7 +1118,15 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             if (object.type == "enemy")
                 for (std::string &problem : enemyObjectProblems(project, object))
                     add(std::move(problem), int(i));
-            for (std::string &problem : itemProblems(project, object))
+            std::vector<std::string> itemFaults = itemProblems(project, object);
+            // A card the game makes, which no level gives: what asks for it never opens.
+            if (const std::string card = objectProp(object, "item");
+                itemFaults.empty() && (object.type == "door" || object.type == "holder") && !card.empty() &&
+                !carried.count(card))
+                itemFaults.push_back(std::string("The ") + (object.type == "door" ? "Door" : "Gem Holder") + " at " +
+                                     std::to_string(object.x) + "," + std::to_string(object.y) + " asks for " + card +
+                                     ", but no Item to Carry in the game gives it, so it never opens");
+            for (std::string &problem : itemFaults)
                 add(std::move(problem), int(i));
             const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
             const std::string the = std::string("The ") +

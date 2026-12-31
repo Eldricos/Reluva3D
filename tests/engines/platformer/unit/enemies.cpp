@@ -711,8 +711,8 @@ void testEditor(const std::filesystem::path &tmp) {
     // On the Game panel's Enemies page: New, a name typed, and the type's parts there to set.
     e.sys.click(448, 10); // the toolbar's Game
     CHECK(ed.step());
-    for (int i = 0; i < 6; ++i) {
-        // Settings: back past Boosts, the last, Weapons, Health, Episodes and Abilities to Enemies.
+    for (int i = 0; i < 7; ++i) {
+        // Settings: back past Items, the last, Boosts, Weapons, Health, Episodes and Abilities to Enemies.
         e.sys.click(520, 178, MouseButton::kRight);
         CHECK(ed.step());
     }

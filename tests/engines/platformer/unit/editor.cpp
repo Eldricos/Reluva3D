@@ -703,8 +703,8 @@ void testViewSettings(const std::filesystem::path &tmp) {
     CHECK(ed.step());
     e.sys.click(kGameButtonX, kToolbarY);
     CHECK(ed.step());
-    // Back past Boosts, the last, Weapons, Health, Episodes, Abilities and Enemies, to Camera.
-    for (int i = 0; i < 7; ++i) {
+    // Back past Items, the last, Boosts, Weapons, Health, Episodes, Abilities and Enemies, to Camera.
+    for (int i = 0; i < 8; ++i) {
         e.sys.click(kPanelRowX, settingsY, MouseButton::kRight);
         CHECK(ed.step());
     }
@@ -1415,9 +1415,10 @@ void testChooseObjects(const std::filesystem::path &tmp) {
     // In the panel, the rows the walkers share; their Facing clicked, set on each, and mixed set alike.
     for (size_t i = 0; i < walkers.size(); ++i)
         ed.chooseObject(walkers[i], i > 0);
-    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [](const ObjectSpec &spec) {
+    const auto inLevel = std::count_if(objectSpecs().begin(), objectSpecs().end(), [&](const ObjectSpec &spec) {
         // A game's enemy is placed by its type, from buttons of their own.
-        return spec.where != Where::kMap && spec.type != std::string_view("enemy");
+        return spec.where != Where::kMap && spec.type != std::string_view("enemy") &&
+               objectOffered(spec.type, ed.project());
     });
     // Below the level's object types, 9 a row of 25 pixels: the heading, then the first row.
     const int firstRowY = 69 + int((inLevel + 8) / 9) * 25 + 5;
@@ -1822,8 +1823,8 @@ void testNewSettings(const std::filesystem::path &tmp) {
     click(settingsY); // Title
     setRow(firstY, "45");
     click(firstY + 11); // Cheats Allowed, No
-    for (int i = 0; i < 9; ++i)
-        click(settingsY); // Camera, Enemies, Abilities, Episodes, Health, Weapons, Boosts, Player, Tiles
+    for (int i = 0; i < 10; ++i)
+        click(settingsY); // Camera, Enemies, Abilities, Episodes, Health, Weapons, Boosts, Items, Player, Tiles
     setRow(firstY, "30");
     CHECK(ed.save());
     Project project;

@@ -1187,11 +1187,13 @@ void Game::showControls() {
     std::vector<std::string> lines;
     std::string context;
     std::vector<BoundControl> controls = boundControls(_target.settings);
-    // Changing weapons only for a game that has some to change to.
-    if (_project.weapons.empty())
-        controls.erase(
-            std::remove_if(controls.begin(), controls.end(), [](const BoundControl &c) { return c.name == "weapon"; }),
-            controls.end());
+    // Changing weapons only for a game that has some to change to, and items only for one with some.
+    controls.erase(std::remove_if(controls.begin(), controls.end(),
+                                  [&](const BoundControl &c) {
+                                      return (c.name == "weapon" && _project.weapons.empty()) ||
+                                             ((c.name == "item" || c.name == "next_item") && _project.items.empty());
+                                  }),
+                   controls.end());
     size_t column = kControlColumn;
     for (const BoundControl &control : controls)
         column = std::max(column, font::length(_words.say("control." + control.name)) + 2);
@@ -1508,6 +1510,13 @@ Carried Game::carriedFromProgress() const {
     for (size_t i = 0; i < c.weapon.size(); ++i)
         if (const int held = weaponIndex(_project, _progress.weapon[i]); held >= 0 && (c.weapons >> held & 1))
             c.weapon[i] = held;
+    // Items by name too, no more than the game now lets be carried.
+    for (const auto &[name, count] : _progress.items)
+        if (const int i = itemIndex(_project, name); i >= 0)
+            c.items[size_t(i)] = std::min(count, _project.items[size_t(i)].max);
+    for (size_t i = 0; i < c.item.size(); ++i)
+        if (const int chosen = itemIndex(_project, _progress.item[i]); chosen >= 0 && c.items[size_t(chosen)] > 0)
+            c.item[i] = chosen;
     return c;
 }
 
@@ -1528,6 +1537,14 @@ void Game::takeCarried(const Carried &c) {
         _progress.weapon[i] = c.weapon[i] >= 0 && c.weapon[i] < int(_project.weapons.size())
                                   ? _project.weapons[size_t(c.weapon[i])].name
                                   : std::string();
+    _progress.items.clear();
+    for (size_t i = 0; i < _project.items.size(); ++i)
+        if (c.items[i] > 0)
+            _progress.items[_project.items[i].name] = c.items[i];
+    for (size_t i = 0; i < c.item.size(); ++i)
+        _progress.item[i] = c.item[i] >= 0 && c.item[i] < int(_project.items.size())
+                                ? _project.items[size_t(c.item[i])].name
+                                : std::string();
 }
 
 void Game::newGame(int skill) {
@@ -1666,7 +1683,7 @@ void Game::startDemo() {
                 useEpisode(_demoEpisode);
             return;
         }
-        _demo.emplace(World(level, file, _art.tiles(), _project, kNormal, carried()), std::vector<uint8_t>());
+        _demo.emplace(World(level, file, _art.tiles(), _project, kNormal, carried()), std::vector<DemoTick>());
     }
     startFade();
     _camera.follow(_demo->world(), _screen.w, _screen.h, true);
@@ -2295,6 +2312,10 @@ std::vector<std::string> Game::statusText() const {
                          w.say("value.boost",
                                {{"boost", w.say(std::string("boost.") + kBoostNames[p.boost - 1])},
                                 {"seconds", std::to_string((p.boostTicks + kTicksPerSecond - 1) / kTicksPerSecond)}})));
+    // The game's items carried, each with how many of the most.
+    for (size_t i = 0; i < _project.items.size(); ++i)
+        if (c.items[i] > 0)
+            lines.push_back(labelled(_project.items[i].shownName(), of(c.items[i], _project.items[i].max)));
     if (_project.dropsForLife > 0)
         lines.push_back(labelled(w.say("label.drops"), of(c.drops, _project.dropsForLife)));
     if (_project.goalCount > 0) {

@@ -68,7 +68,7 @@ const std::vector<ObjectSpec> &objectSpecs();
  * Whether a game has what an object type is for, so that the editor offers
  * it and a level places it: health and Health Ups only in a game with
  * health, a weapon only in one with weapons, a boost only in one with
- * boosts; any other type in every game.
+ * boosts, an item to carry only in one with items; any other type in every game.
  */
 bool objectOffered(std::string_view type, const Project &project);
 

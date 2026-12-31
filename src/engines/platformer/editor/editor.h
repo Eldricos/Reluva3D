@@ -13,6 +13,7 @@
 #include "engines/platformer/editor/pixel_edit.h"
 #include "engines/platformer/editor/reach.h"
 #include "engines/platformer/editor/text_edit.h"
+#include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/stamp.h"
@@ -298,6 +299,15 @@ public:
     void deleteWeapon(int index);
     /** Sets a part, or its label, as game.ini would have it. @return false for a value the part can't have. */
     bool setWeaponPart(int index, const char *key, const std::string &value);
+    ///@}
+    /** Game.ini's items, as the Game panel's Items page makes and changes them, as weapons are. */
+    ///@{
+    /** A new item, a bomb; false, said why, for a name it can't have, one taken, or one too many. */
+    bool addItem(const std::string &name);
+    /** Takes an item out; the levels' pickups of it, and doors that ask for it, are left for Check to show. */
+    void deleteItem(int index);
+    /** Sets a part, or its label, as game.ini would have it. @return false for a value the part can't have. */
+    bool setItemPart(int index, const char *key, const std::string &value);
     ///@}
     void resizeLevel(int w, int h, int dx, int dy);
     void undo();
@@ -762,6 +772,7 @@ private:
     void drawGameProps(int x, int y, int w);
     int drawEnemyTypes(int x, int y, int w); // the Game panel's Enemies page
     int drawWeapons(int x, int y, int w);    // and its Weapons page
+    int drawItems(int x, int y, int w);      // and its Items page
     int drawEpisodes(int x, int y, int w);   // and its Episodes page
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
@@ -935,15 +946,16 @@ private:
     bool _testFromSpot = false; // tried from the mouse, at (_testX, _testY), the world's units
     int _testX = 0;
     int _testY = 0;
-    bool _recording = false;    // the trial's presses kept for a demo
-    std::vector<uint8_t> _demo; // a tick each, DemoPress bits
-    std::string _testNotice;    // said along the trial's foot in place of its keys
+    bool _recording = false;     // the trial's presses kept for a demo
+    std::vector<DemoTick> _demo; // a tick each
+    std::string _testNotice;     // said along the trial's foot in place of its keys
     int _testSkill = 1;
     bool _testFound = false; // tried with every ability the game gives, not only those it starts with
     int _backdrop = 0;       // the backdrop layer the Level panel shows, by its place in Level::backdrops
     int _gamePage = 0;       // which page of the Game panel's settings shows, as drawGameProps names them
     int _enemyShown = 0;     // the Enemies page's type, by its place in game.ini's
     int _weaponShown = 0;    // the Weapons page's, the same way
+    int _itemShown = 0;      // and the Items page's
     int _enemyPage = 0;      // and its page of parts, as drawEnemyTypes names them
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked

@@ -250,6 +250,8 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `control.pogo` | Pogo Stick | 20 |
 | `control.shoot` | Shoot | 20 |
 | `control.weapon` | Next Weapon | 20 |
+| `control.item` | Use Item | 20 |
+| `control.next_item` | Next Item | 20 |
 | `control.status` | Status Window | 20 |
 | `control.menu` | Main Menu | 20 |
 | `control.menu_up` | Up | 20 |

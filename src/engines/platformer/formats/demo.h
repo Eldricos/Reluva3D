@@ -19,8 +19,11 @@ constexpr const char *kDemosFolder = "demos";
 /** The longest demo read, in ticks: ten minutes. */
 constexpr int kMaxDemoTicks = 10 * 60 * 60;
 
-/** The player's controls held in a tick of a demo: bits of DemoTick. */
-enum DemoPress : uint8_t {
+/** The player's controls held in a tick of a demo, DemoPress bits. */
+using DemoTick = uint16_t;
+
+/** One control's bit in a DemoTick. */
+enum DemoPress : uint16_t {
     kPressLeft = 1,
     kPressRight = 2,
     kPressUp = 4,
@@ -29,6 +32,8 @@ enum DemoPress : uint8_t {
     kPressPogo = 32,
     kPressShoot = 64,
     kPressWeapon = 128,
+    kPressItem = 256,
+    kPressNextItem = 512,
 };
 
 /**
@@ -43,7 +48,7 @@ struct Demo {
     bool fromSpot = false; // started at (startX, startY), the world's units, not the level's start
     int startX = 0;
     int startY = 0;
-    std::vector<uint8_t> ticks; // DemoPress bits, a tick each
+    std::vector<DemoTick> ticks; // a tick each
 
     /** Equal when every field is. */
     bool operator==(const Demo &) const = default;

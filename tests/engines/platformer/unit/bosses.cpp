@@ -535,8 +535,8 @@ void testEditor(const std::filesystem::path &tmp) {
     CHECK(ed.step());
     e.sys.click(448, 10); // the toolbar's Game
     CHECK(ed.step());
-    for (int i = 0; i < 6; ++i) {
-        // Settings: back past Boosts, Weapons, Health, Episodes and Abilities to Enemies.
+    for (int i = 0; i < 7; ++i) {
+        // Settings: back past Items, Boosts, Weapons, Health, Episodes and Abilities to Enemies.
         e.sys.click(520, 178, MouseButton::kRight);
         CHECK(ed.step());
     }

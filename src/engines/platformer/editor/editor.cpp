@@ -1216,6 +1216,54 @@ bool Editor::setWeaponPart(int index, const char *key, const std::string &value)
     return true;
 }
 
+bool Editor::addItem(const std::string &name) {
+    if (!enemyTypeName(name)) {
+        message("An item's name is up to 32 letters, digits, - and _");
+        return false;
+    }
+    if (itemIndex(_project, name) >= 0) {
+        message("The game has an item called " + name + " already");
+        return false;
+    }
+    if (int(_project.items.size()) >= kMaxItems) {
+        message(text::format("A game has %d items at most", kMaxItems));
+        return false;
+    }
+    edit(Part::kGame);
+    ItemType item;
+    item.name = name;
+    _project.items.push_back(std::move(item));
+    _itemShown = int(_project.items.size()) - 1;
+    message("Made the item " + name + ": a bomb till its Use is changed; an Item to Carry object in a level gives it");
+    return true;
+}
+
+void Editor::deleteItem(int index) {
+    if (index < 0 || size_t(index) >= _project.items.size())
+        return;
+    edit(Part::kGame);
+    const std::string name = _project.items[size_t(index)].name;
+    _project.items.erase(_project.items.begin() + index);
+    _itemShown = std::clamp(_itemShown, 0, std::max(0, int(_project.items.size()) - 1));
+    message("Deleted the item " + name +
+            "; levels' pickups of it, and doors asking for it, are left for Check to show");
+}
+
+bool Editor::setItemPart(int index, const char *key, const std::string &value) {
+    if (index < 0 || size_t(index) >= _project.items.size())
+        return false;
+    ItemType item = _project.items[size_t(index)];
+    if (std::string_view(key) == "label")
+        item.label = value;
+    else if (!platformer::setItemPart(item, key, value))
+        return false;
+    if (item == _project.items[size_t(index)])
+        return true;
+    edit(Part::kGame);
+    _project.items[size_t(index)] = std::move(item);
+    return true;
+}
+
 bool Editor::setEnemyTypePart(int index, const char *key, const std::string &value) {
     if (index < 0 || size_t(index) >= _project.enemies.size())
         return false;
@@ -1850,8 +1898,9 @@ std::vector<const PropSpec *> Editor::sharedProps() const {
     if (!first)
         return shared;
     for (const PropSpec &prop : first->props) {
-        // Each object's name is its own.
-        if (std::string_view(prop.key) == "id" || !propHere(prop, _level.kind))
+        // Each object's name is its own; a card asked for, only in a game with items.
+        if (std::string_view(prop.key) == "id" || !propHere(prop, _level.kind) ||
+            (std::string_view(prop.key) == "item" && _project.items.empty()))
             continue;
         const bool everyOne = std::all_of(_chosen.begin(), _chosen.end(), [&](int i) {
             const ObjectSpec *spec = findObjectSpec(_level.objects[size_t(i)].type);

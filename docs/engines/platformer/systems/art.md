@@ -92,7 +92,10 @@ spiny beast and a knight with a red pennant, each in two steps, and its
 blocker, a stone guard with folded arms, drawn after those for the same reason;
 a lantern, the editor's mark for a light object, and a night sky with a
 crescent moon, its mark for a darkness; and a tick mark with three dots,
-its mark for a collection. Their frames are listed in
+its mark for a collection; and last, for a game with items to carry, a
+round bomb with a fuse (and its flash, lit), a key card, a flask and a
+star charm. The sheet is 16 frames across and as many rows as they take,
+9 for the engine's own. Their frames are listed in
 [sprites-ini.md](../formats/sprites-ini.md#the-frames).
 
 ### Key colours
@@ -133,7 +136,9 @@ it. The editor's map is drawn the same way, by the reach at its zoom.
 The screens are the same as if everything were drawn.
 
 A broken tile's four pieces are its own picture's quarters, flung out and
-falling. A found secret area's tiles fade by an ordered dither, a
+falling. A bomb's blast is a disc of fire as wide as its reach, rings of
+orange and yellow, its middle burning out from the inside over the last
+half of its 24 ticks. A found secret area's tiles fade by an ordered dither, a
 quarter of their pixels at a time. An enemy with a health bar shows it
 120 pixels wide at the top of the screen, in red on dark red, shrinking
 with each shot. In a level 1,024

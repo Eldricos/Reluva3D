@@ -39,6 +39,8 @@ for none:
 | `P` | Pogo |
 | `S` | Shoot |
 | `W` | Next weapon, in a game with weapons ([objects.md](../systems/objects.md#weapons)) |
+| `I` | Use item, in a game with items ([objects.md](../systems/objects.md#items-to-carry)) |
+| `N` | Next item, likewise |
 
 ```ini
 [demo]
@@ -84,13 +86,16 @@ from the ticks it kept.
 
 - **Where the facts come from:** the engine's own design. `W` was
   added with the weapon control, after the letters before it, so a demo
-  recorded before has none and plays as it did.
+  recorded before has none and plays as it did; `I` and `N` with the
+  item controls, the same way. A tick's presses are 16 bits in memory,
+  as ten don't fit in 8 (`DemoTick`).
 - **How it was checked:** `platformer.unit.demo` writes demos and reads
   them back the same, refuses damaged ones, plays one twice to the same
   world as ticking the level by hand, runs the engine's player through
   the sample's meadow, and records one in the editor and plays it back;
   `platformer.unit.episodes` writes and reads `episode`, and refuses one
   that isn't an id; `platformer.unit.health` writes and reads a `W`;
+  `platformer.unit.items` an `I` and an `N`;
   `platformer.unit.sample` plays the sample game's own demo,
   `demos/meadow.txt`, to the meadow's exit;
   the engine test's `title demo` waits on the title for them.

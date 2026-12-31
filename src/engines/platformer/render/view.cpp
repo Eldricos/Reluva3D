@@ -547,6 +547,16 @@ std::string weaponFrame(const Weapon &weapon, bool item, uint64_t ticks) {
     return base + std::to_string(ticks / 4 % 2);
 }
 
+std::string_view itemFrame(ItemUse use) {
+    static const std::array<std::string, kItemUses> kFrames = [] {
+        std::array<std::string, kItemUses> out;
+        for (int i = 0; i < kItemUses; ++i)
+            out[size_t(i)] = std::string("item.carry.") + kItemUseNames[i];
+        return out;
+    }();
+    return kFrames[size_t(std::clamp(int(use), 0, kItemUses - 1))];
+}
+
 std::string_view actorFrame(const Actor &a, uint64_t ticks) {
     const auto two = [&](const Two &frames, int every) { return frames[size_t(ticks / uint64_t(every) % 2)]; };
     const auto colour = [](int c) { return size_t(std::clamp(c, 0, kKeyColors - 1)); };
@@ -577,8 +587,13 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
             return "item.weapon.blaster";
         case ItemKind::kBoost:
             return boostFrame(a.value);
+        case ItemKind::kCarried:
+            return itemFrame(ItemUse::kBomb);
         }
         return {};
+    case ActorType::kBomb:
+        // Its spark blinks quicker in its last second.
+        return a.timer > kTicksPerSecond ? two({"bomb0", "bomb1"}, 15) : two({"bomb0", "bomb1"}, 4);
     case ActorType::kShot:
         return two(kShotFrames, 4);
     case ActorType::kDart:
@@ -754,6 +769,28 @@ void drawBeam(Surface &s, const Box &beam, int camX, int camY, uint64_t ticks) {
     }
 }
 
+// A bomb's blast: a ball of fire as far as it reached, white in the middle, shrinking to an orange ring as it goes.
+void drawBlast(Surface &s, const Actor &a, int camX, int camY) {
+    const int reach = std::max(1, pixels(a.value));
+    const int cx = pixels(a.x) - camX;
+    const int cy = pixels(a.y - a.height / 2) - camY;
+    // The fire fills less of its reach as it dies away: its inner edge moves out.
+    const int hole = reach * std::max(0, kBlastTicks / 2 - a.timer) / (kBlastTicks / 2);
+    for (int dy = -reach; dy <= reach; ++dy) {
+        if (cy + dy < 0 || cy + dy >= s.h)
+            continue;
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const int d2 = dx * dx + dy * dy;
+            if (d2 > reach * reach || d2 < hole * hole || cx + dx < 0 || cx + dx >= s.w)
+                continue;
+            // In rings by how far from the middle, each ring a little ragged.
+            const int ring = d2 * 4 / (reach * reach) + int((uint32_t(dx * 7 + dy * 13) * 2654435761u) >> 31);
+            const Color c = ring <= 1 ? Color{255, 255, 170} : ring <= 2 ? Color{255, 255, 85} : Color{255, 170, 0};
+            canvas::fill(s, cx + dx, cy + dy, 1, 1, c);
+        }
+    }
+}
+
 // A key colour's symbol centred on (cx, cy), with a black edge, over a game's own art, which may tell its colours
 // apart by nothing else; `hollow` (an empty holder's) its outline alone, as the engine's own empty holders have it.
 void drawKeySymbol(Surface &s, int colour, int cx, int cy, bool hollow) {
@@ -789,6 +826,10 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
     const int kind = a.type == ActorType::kShot ? a.kind : a.value;
     if (weapon && kind >= 0 && size_t(kind) < project.weapons.size())
         own = weaponFrame(project.weapons[size_t(kind)], a.type == ActorType::kItem, ticks);
+    // An item to carry looks as its use.
+    if (a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kCarried && a.value >= 0 &&
+        size_t(a.value) < project.items.size())
+        own = itemFrame(project.items[size_t(a.value)].use);
     std::string_view name = a.type == ActorType::kEnemy || !own.empty() ? std::string_view(own) : actorFrame(a, ticks);
     if (name.empty())
         return;
@@ -983,6 +1024,8 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
         }
         if (a.type == ActorType::kZap && inView(a))
             drawActor(s, art, world.project(), a, ticks, camera.x, camera.y, keySymbols);
+        if (a.type == ActorType::kBlast)
+            drawBlast(s, a, camera.x, camera.y);
         if (a.type == ActorType::kPiece && a.value > 0 && a.value < tiles.count() && inView(a)) {
             const int across = std::max(1, tiles.image.w / kTileSize);
             const int half = kTileSize / 2;
@@ -1149,6 +1192,18 @@ void drawScoreBox(Surface &s, const World &world, const Art &art, const Words &w
         }
         x += 39;
     }
+    // Then each player's item chosen and how many are carried, in a game with items.
+    for (int i = 0; i < world.players(); ++i) {
+        const ItemType *item = world.itemOf(i);
+        if (!item || world.player(i).out)
+            continue;
+        canvas::fill(s, x, bottom, 40, 18, {0, 0, 0});
+        canvas::frame(s, x, bottom, 40, 18, {170, 170, 170});
+        drawSprite(s, art, itemFrame(item->use), x + 10, bottom + 16);
+        canvas::text(s, x + 20, bottom + 5, std::to_string(c.items[size_t(c.item[size_t(i)])]),
+                     i == 0 ? Color{255, 255, 85} : secondPlayerColor(kFirst));
+        x += 39;
+    }
 }
 
 void drawLevelTimer(Surface &s, const World &world) {
@@ -1169,7 +1224,8 @@ void drawCollisionBoxes(Surface &s, const World &world, const Camera &camera) {
                       std::max(1, pixels(b.bottom) - pixels(b.top)), c);
     };
     for (const Actor &a : world.actors()) {
-        if (!a.alive || a.type == ActorType::kPopup || a.type == ActorType::kPiece || a.type == ActorType::kZap)
+        if (!a.alive || a.type == ActorType::kPopup || a.type == ActorType::kPiece || a.type == ActorType::kZap ||
+            a.type == ActorType::kBlast)
             continue;
         const bool harms = isEnemyType(a.type) || a.type == ActorType::kDart;
         outline(a.box(), harms ? Color{255, 85, 85} : Color{255, 255, 85});

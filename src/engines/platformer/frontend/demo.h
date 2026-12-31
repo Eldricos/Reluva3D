@@ -15,8 +15,8 @@ namespace reluva::platformer {
 
 /** A tick's controls as a demo keeps them, and back. */
 ///@{
-uint8_t demoPresses(const Controls &in);
-Controls demoControls(uint8_t presses);
+DemoTick demoPresses(const Controls &in);
+Controls demoControls(DemoTick presses);
 ///@}
 
 /** How long the engine's own demo plays, in ticks: twenty seconds. */
@@ -40,7 +40,7 @@ public:
      * @param world Its level, just made (and started at the demo's spot).
      * @param presses A recorded demo's, a tick each; empty for the engine's own player.
      */
-    DemoPlay(World world, std::vector<uint8_t> presses);
+    DemoPlay(World world, std::vector<DemoTick> presses);
 
     /**
      * Moves it on a tick. @return false once it's over: its presses or its
@@ -92,7 +92,7 @@ private:
     int distance(const Player &p) const;
 
     World _world;
-    std::vector<uint8_t> _presses;
+    std::vector<DemoTick> _presses;
     bool _own;
     size_t _at = 0;
     std::vector<Controls> _plan; // the engine's player's moves to play, from _planAt

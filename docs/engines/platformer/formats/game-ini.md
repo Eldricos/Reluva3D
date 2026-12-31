@@ -287,6 +287,52 @@ The sections are written after the enemy types', in their order, each
 `label` first, then the keys that aren't the default, in the table's
 order.
 
+### Items
+
+A game's items to carry and use ([objects.md](../systems/objects.md#items-to-carry)),
+up to 8, one to an `[item <name>]` section: a name as an enemy type's,
+which the levels' `item` objects give and doors and holders ask for.
+A game without any has no inventory. Its `use` says what it does, and
+only some keys do anything for each:
+
+| Key | What | Uses | Default | Range |
+|---|---|---|---|---|
+| `label` | What the status window and the editor call it | All | Its name | Any text |
+| `use` | `bomb`, `card`, `heal` or `boost` | All | `bomb` | |
+| `max` | The most the players carry | All | 9 | 1-99 |
+| `amount` | How many a pickup gives, unless it says | All | 1 | 1-99 |
+| `fuse` | Ticks from put down to the blast | bomb | 90 | 1-600 |
+| `radius` | The blast's reach, in tiles from its middle | bomb | 2 | 1-8 |
+| `damage` | How many of an enemy's shots the blast is | bomb | 3 | 1-50 |
+| `self_damage` | What the blast takes from a player; 0 none, and without health any kills | bomb | 0 | 0-99 |
+| `throw` | 0: put down at the feet; else thrown ahead at this speed, in units a tick, and up at half | bomb | 0 | 0-128 |
+| `kept` | `on`: it opens what asks for it and is kept | card | `off` | |
+| `heal` | The health it gives back | heal | 1 | 1-99 |
+| `boost` | `invincible`, `jump`, `speed` or `points` | boost | `invincible` | |
+| `seconds` | How long the boost lasts | boost | 10 | 1-120 |
+
+```ini
+[item bomb]
+label=Cherry Bomb
+use=bomb
+max=5
+radius=3
+
+[item pass]
+label=Pass Card
+use=card
+```
+
+A boost item works in a game whose `boosts` doesn't have its boost:
+the item is the game's choice to have it. As for a weapon, a value out
+of its range, a name an item can't have, a second section of one name,
+or a ninth refuses the file, with its line, and a key the engine doesn't
+know is kept and named by Check, with the nearest it knows. Check also
+names a key set that does nothing for its use and an `amount` more than
+`max`. The sections are written after the weapons', in their order,
+each `label` first, then `use` always, then the keys that aren't the
+default, in the table's order.
+
 ### Bosses
 
 A type is a boss by the parts above that make a fight of it; any type
@@ -565,7 +611,8 @@ a picture, story or ending that isn't
 `parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`),
 an enemy type an `EnemyType` there, its defaults `enemyDefaults`, a
 weapon a `Weapon`, its parts `weaponParts` and Check's problems
-`weaponProblems`, the boosts `parseBoosts`, full health `healthAt`, a
+`weaponProblems`, an item an `ItemType`, its parts `itemParts` and
+Check's problems `itemTypeProblems`, the boosts `parseBoosts`, full health `healthAt`, a
 boss's pattern read by `parsePattern`, what it carries by
 `parseAttached`, the type of its phase by `enemyPhase`, and Check's
 problems by `enemyTypeProblems` and `enemyTypesProblems`;
@@ -610,6 +657,12 @@ The launcher's detection and Verify Game Files read it
   defaults, so the editor makes them the same way. Each key is written
   only when it isn't the default, so a game without them reads and
   writes as before.
+- **Items:** an idea of the genre's other games too; the keys, names
+  and numbers are this engine's own. Sections as weapons are, made of
+  parts, with one `use` choosing which parts mean anything, so the
+  editor shows only those and a new use can be added with its own.
+  `use` is always written, as an item's use is what it is, so a file
+  read by an engine whose default changed still means the same.
 - **How it was checked:** `platformer.unit.bosses` reads and writes
   every boss key, refuses them out of range, reads patterns and carried
   types and names what's wrong with them, and checks what Check says; `platformer.unit.formats` writes it and reads
@@ -630,6 +683,9 @@ The launcher's detection and Verify Game Files read it
   `platformer.unit.health` writes and reads health, a weapon and the
   boosts, writes none of them for a game without, and refuses a weapon
   name with a space, a spread of 0 and a boost that isn't one;
+  `platformer.unit.items` writes and reads every item key of each use,
+  none for a game without, and refuses a name with a space, a second
+  of one name, a use that isn't one, values out of range and a ninth;
   `platformer.unit.episodes` reads and writes every episode key, keeps
   others, refuses bad ids, a second id in another case, a ninth
   episode and bad values, works out an episode's game and folder, and

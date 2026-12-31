@@ -43,6 +43,8 @@ picture refuses the file.
 | `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned, for all but the guard and the shooter |
 | `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1`, `item.ability.swim`, `item.ability.pogo`, `item.ability.shoot` | Items (the last three the power-ups) |
+| `item.health`, `item.health_up`, `item.weapon.blaster`, `item.weapon.pellet`, `item.weapon.bolt`, `shot.pellet`, `shot.bolt` | In a game with health or weapons ([objects.md](../systems/objects.md#health-weapons-and-boosts)): their pickups, by a weapon's `looks`, and its shots |
+| `item.carry.bomb`, `item.carry.card`, `item.carry.heal`, `item.carry.boost`, `bomb0`-`1` | In a game with items ([objects.md](../systems/objects.md#items-to-carry)): an Item to Carry, and the status bar's box, by its item's `use`; a bomb put down, its fuse burning (`bomb1` its flash) |
 | `platform`, `fallplat`, `switch.off`/`on`, `plate.up`/`down`, `holder.empty`, `holder.empty.<colour>`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done`, `wanderer0`-`1` (a wanderer that sends the player back), `wanderer.level0`-`1` (one that plays a level), `blocker`, `light`, `darkness` and `counter` (the editor's marks for a light, a darkness and a collection, which play doesn't draw) | Everything else |
 
 `<colour>` is `red`, `blue`, `green` or `yellow`. An empty holder is
@@ -107,3 +109,5 @@ frame's name ([editor.md](../systems/editor.md#comments)); a section other than
   draws the second player in other colours and with a game's own
   `player2.stand`, and finds `player2.stand` known to Check and
   `player3.stand` not.
+  `platformer.unit.items` finds each item frame on the engine's sheet,
+  no bigger than an item, and the frames before them where they were.

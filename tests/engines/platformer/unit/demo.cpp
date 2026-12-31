@@ -42,9 +42,9 @@ void testFile() {
     demo.level = "meadow.lvl";
     demo.skill = 2;
     demo.ticks.assign(30, kPressRight);
-    demo.ticks.insert(demo.ticks.end(), 12, uint8_t(kPressRight | kPressJump));
+    demo.ticks.insert(demo.ticks.end(), 12, DemoTick(kPressRight | kPressJump));
     demo.ticks.insert(demo.ticks.end(), 5, 0);
-    demo.ticks.push_back(uint8_t(kPressLeft | kPressUp | kPressDown | kPressPogo | kPressShoot));
+    demo.ticks.push_back(DemoTick(kPressLeft | kPressUp | kPressDown | kPressPogo | kPressShoot));
     const std::string text = writeDemo(demo);
     CHECK(text.find("[presses]\n30 R\n12 RJ\n5 -\n1 LUDPS\n") != std::string::npos);
     Demo back;
@@ -60,8 +60,8 @@ void testFile() {
                             "[demo]\nlevel=a.lvl\n[presses]\n36000 R\n36000 R\n"})
         CHECK(parseDemo(bad, back) && back == Demo());
     // The presses and the controls are one for one.
-    for (int bits = 0; bits < 128; ++bits)
-        CHECK(demoPresses(demoControls(uint8_t(bits))) == bits);
+    for (int bits = 0; bits < 1024; ++bits)
+        CHECK(demoPresses(demoControls(DemoTick(bits))) == bits);
 }
 
 World meadow(const Project &project) {
@@ -73,10 +73,10 @@ World meadow(const Project &project) {
 // level, the same each time, and stops after its twenty seconds.
 void testPlay() {
     const Project project = sampleProject("");
-    std::vector<uint8_t> presses;
+    std::vector<DemoTick> presses;
     for (int t = 0; t < 600; ++t)
-        presses.push_back(uint8_t(kPressRight | (t % 40 < 12 ? kPressJump : 0) | (t % 90 == 0 ? kPressShoot : 0)));
-    const auto run = [&](const std::vector<uint8_t> &p) {
+        presses.push_back(DemoTick(kPressRight | (t % 40 < 12 ? kPressJump : 0) | (t % 90 == 0 ? kPressShoot : 0)));
+    const auto run = [&](const std::vector<DemoTick> &p) {
         DemoPlay play(meadow(project), p);
         int ticks = 0;
         while (play.tick())
@@ -86,7 +86,7 @@ void testPlay() {
     const auto first = run(presses);
     CHECK(first.first == 600 && first == run(presses));
     World by = meadow(project);
-    for (const uint8_t p : presses) {
+    for (const DemoTick p : presses) {
         by.tick(demoControls(p));
         if (by.outcome() == Outcome::kDied)
             by.respawn();

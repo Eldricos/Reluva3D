@@ -561,6 +561,136 @@ std::vector<std::string> weaponProblems(const Weapon &w) {
     return problems;
 }
 
+const char *const kItemUseNames[kItemUses] = {"bomb", "card", "heal", "boost"};
+
+namespace {
+
+// An item's number parts, as a weapon's.
+struct ItemNumber {
+    const char *key;
+    int ItemType::*field;
+};
+const ItemNumber kItemNumbers[] = {
+    {"max", &ItemType::max},          {"amount", &ItemType::amount}, {"fuse", &ItemType::fuse},
+    {"radius", &ItemType::radius},    {"damage", &ItemType::damage}, {"self_damage", &ItemType::selfDamage},
+    {"throw", &ItemType::throwSpeed}, {"heal", &ItemType::heal},     {"seconds", &ItemType::seconds},
+};
+
+const EnemyPart *findItemPart(std::string_view key) {
+    for (const EnemyPart &part : itemParts())
+        if (key == part.key)
+            return &part;
+    return nullptr;
+}
+
+const char *const kItemPrefix = "item";
+
+// Whether a section is an [item <name>], and the name it gives.
+bool itemSection(const std::string &section, std::string &name) {
+    if (!section.starts_with(kItemPrefix) || (section.size() > 4 && section[4] != ' ' && section[4] != '\t'))
+        return false;
+    name = text::trim(section.substr(4));
+    return true;
+}
+
+} // namespace
+
+const std::vector<EnemyPart> &itemParts() {
+    static const std::vector<EnemyPart> kParts = {
+        {"use", "Use", {"bomb", "card", "heal", "boost"}},
+        {"max", "Most Carried", {}, 1, 99, ""},
+        {"amount", "Pickup Gives", {}, 1, 99, ""},
+        {"fuse", "Fuse", {}, 1, 600, " ticks"},
+        {"radius", "Blast Reach", {}, 1, 8, " tiles"},
+        {"damage", "Damage", {}, 1, 50, " hits"},
+        {"self_damage", "Hurts Players", {}, 0, 99, " health", "No"},
+        {"throw", "Thrown", {}, 0, 128, " /16 px", "Put Down"},
+        {"kept", "Kept", {"off", "on"}},
+        {"heal", "Heals", {}, 1, 99, " health"},
+        {"boost", "Boost", {"invincible", "jump", "speed", "points"}},
+        {"seconds", "Seconds", {}, 1, 120, " s"},
+    };
+    return kParts;
+}
+
+std::string itemPartValue(const ItemType &item, const char *key) {
+    const std::string_view k = key;
+    if (k == "use")
+        return kItemUseNames[std::clamp(int(item.use), 0, kItemUses - 1)];
+    if (k == "kept")
+        return item.kept ? "on" : "off";
+    if (k == "boost")
+        return kBoostNames[std::clamp(item.boost, 1, kBoosts) - 1];
+    for (const ItemNumber &n : kItemNumbers)
+        if (k == n.key)
+            return std::to_string(item.*n.field);
+    return {};
+}
+
+bool setItemPart(ItemType &item, const char *key, const std::string &value) {
+    const EnemyPart *part = findItemPart(key);
+    if (!part)
+        return false;
+    const std::string_view k = key;
+    if (part->choices.empty()) {
+        int n = 0;
+        if (!parseNumber(value, n, part->min, part->max))
+            return false;
+        for (const ItemNumber &number : kItemNumbers)
+            if (k == number.key)
+                item.*number.field = n;
+        return true;
+    }
+    const int choice = choiceIndex(*part, value);
+    if (choice < 0)
+        return false;
+    if (k == "use")
+        item.use = ItemUse(choice);
+    else if (k == "kept")
+        item.kept = choice == 1;
+    else if (k == "boost")
+        item.boost = choice + 1;
+    return true;
+}
+
+bool itemPartUsed(const ItemType &item, const char *key) {
+    const std::string_view k = key;
+    if (k == "fuse" || k == "radius" || k == "damage" || k == "self_damage" || k == "throw")
+        return item.use == ItemUse::kBomb;
+    if (k == "kept")
+        return item.use == ItemUse::kCard;
+    if (k == "heal")
+        return item.use == ItemUse::kHeal;
+    if (k == "boost" || k == "seconds")
+        return item.use == ItemUse::kBoost;
+    return true;
+}
+
+std::vector<std::string> itemTypeProblems(const ItemType &item) {
+    std::vector<std::string> problems;
+    const std::string the = "The item " + item.name;
+    const ItemType defaults;
+    for (const EnemyPart &part : itemParts())
+        if (!itemPartUsed(item, part.key) && itemPartValue(item, part.key) != itemPartValue(defaults, part.key))
+            problems.push_back(the + " sets " + part.key + ", which does nothing for one whose use is " +
+                               kItemUseNames[int(item.use)]);
+    if (item.amount > item.max)
+        problems.push_back(the + text::format(" gives %d a pickup, more than the %d carried at most: a pickup gives "
+                                              "no more than that",
+                                              item.amount, item.max));
+    std::vector<std::string> keys = {"label"};
+    for (const EnemyPart &part : itemParts())
+        keys.push_back(part.key);
+    for (const std::string &line : item.unused) {
+        std::string key;
+        std::string value;
+        keyValue(line, key, value);
+        const std::string near = nearestName(key, keys);
+        problems.push_back(the + " has no part called " + key + (near.empty() ? std::string() : " (" + near + "?)"));
+    }
+    return problems;
+}
+
 namespace {
 
 // A step's words: split at white space, none empty.
@@ -1044,6 +1174,53 @@ std::string writeWeapon(const Weapon &w) {
     return out;
 }
 
+// An [item <name>].
+Error parseItem(const TextSection &section, const std::string &name, Project &p) {
+    if (!enemyTypeName(name))
+        return Error::fail(text::format("line %d: an item's name is up to 32 letters, digits, - and _: [item %s]",
+                                        section.line, name.c_str()));
+    if (itemIndex(p, name) >= 0)
+        return Error::fail(text::format("line %d: a second [item %s]", section.line, name.c_str()));
+    if (int(p.items.size()) >= kMaxItems)
+        return Error::fail(text::format("line %d: a game has %d items at most", section.line, kMaxItems));
+    ItemType item;
+    item.name = name;
+    for (size_t i = 0; i < section.lines.size(); ++i) {
+        const int line = section.lineNumbers[i];
+        std::string key;
+        std::string value;
+        if (!keyValue(section.lines[i], key, value))
+            return Error::fail(text::format("line %d: a setting is key=value", line));
+        bool good = true;
+        if (key == "label")
+            item.label = value;
+        else if (findItemPart(key))
+            good = setItemPart(item, key.c_str(), value);
+        else
+            item.unused.push_back(section.lines[i]);
+        if (!good)
+            return Error::fail(
+                text::format("line %d: \"%s\" isn't a value %s can have", line, value.c_str(), key.c_str()));
+    }
+    p.items.push_back(std::move(item));
+    return Error::success();
+}
+
+// Its use always, so that the section says what it is; the rest where they aren't as an item just made has them.
+std::string writeItem(const ItemType &item) {
+    std::string out = "\n[item " + item.name + "]\n";
+    if (!item.label.empty())
+        out += "label=" + item.label + "\n";
+    const ItemType defaults;
+    for (const EnemyPart &part : itemParts())
+        if (const std::string value = itemPartValue(item, part.key);
+            part.key == std::string_view("use") || value != itemPartValue(defaults, part.key))
+            out += std::string(part.key) + "=" + value + "\n";
+    for (const std::string &line : item.unused)
+        out += line + "\n";
+    return out;
+}
+
 std::string writeEnemy(const EnemyType &t) {
     std::string out = "\n[enemy " + t.name + "]\n";
     if (!t.label.empty())
@@ -1074,6 +1251,13 @@ int enemyTypeIndex(const Project &project, std::string_view name) {
 int weaponIndex(const Project &project, std::string_view name) {
     for (size_t i = 0; i < project.weapons.size(); ++i)
         if (project.weapons[i].name == name)
+            return int(i);
+    return -1;
+}
+
+int itemIndex(const Project &project, std::string_view name) {
+    for (size_t i = 0; i < project.items.size(); ++i)
+        if (project.items[i].name == name)
             return int(i);
     return -1;
 }
@@ -1194,6 +1378,11 @@ Error parseProject(std::string_view text, Project &out) {
         }
         if (std::string name; weaponSection(section.name, name)) {
             if (Error err = parseWeapon(section, name, p))
+                return err;
+            continue;
+        }
+        if (std::string name; itemSection(section.name, name)) {
+            if (Error err = parseItem(section, name, p))
                 return err;
             continue;
         }
@@ -1365,6 +1554,8 @@ std::string writeProject(const Project &p) {
         out += writeEnemy(t);
     for (const Weapon &w : p.weapons)
         out += writeWeapon(w);
+    for (const ItemType &item : p.items)
+        out += writeItem(item);
     for (const Episode &e : p.episodes)
         out += writeEpisode(e);
     return out + p.unused.writeSections();

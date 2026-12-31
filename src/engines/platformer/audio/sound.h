@@ -53,6 +53,9 @@ enum class Sfx {
     kWeapon,   // a weapon taken, or another taken in hand
     kBoost,    // a boost taken
     kBoostEnd, // and its time run out
+    kItem,     // an item taken to carry, or another chosen
+    kBombDown, // a bomb put down or thrown
+    kBlast,    // and blowing up
     kCount
 };
 

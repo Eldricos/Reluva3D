@@ -368,7 +368,7 @@ A new game plays as the genre's games of one hit and one gun did: a hit
 kills, the blaster is the only weapon, and nothing gives more than a
 moment's help. That's a game of care, where every enemy is to be got
 past or shot, and the levels are laid out for one. The Settings row's
-last three pages change it, each on its own:
+last four pages change it, each on its own:
 
 - **Health:** a number over 0 is how many hits the player takes, each
   throwing them back. Health items, and Health Ups that raise it for the
@@ -379,9 +379,18 @@ last three pages change it, each on its own:
   spread, Held Fires and Fires Every for rapid fire, Pierces, Damage
   and its shots. A Weapon object in a level gives it.
 - **Boosts:** each one Yes is a Boost object's choice.
+- **Items:** New makes an item the players carry and use when they
+  choose, then its Use: a bomb (its Fuse, Blast Reach, Damage, whether
+  it Hurts Players and how far it's Thrown), a card that a door or Gem
+  Holder's Needs Card asks for (used up, or Kept), health back, or a
+  boost. An Item to Carry object in a level gives it; Use Item and Next
+  Item play it. A bomb breaks the cracked tiles, and tiles of the game's
+  own marked `kind=blast`, which nothing else breaks, so a level can
+  hide its ways behind walls only a bomb opens.
 
 A game can have any of them, or none, and keep the rest as they were:
-health with the one blaster, or weapons with one hit. What a level has
+health with the one blaster, or weapons with one hit, or bombs and
+cards in a game of one hit and one gun. What a level has
 that the game doesn't, Check names.
 
 ### 8. Tiles of its own
@@ -393,10 +402,10 @@ reluva-tool platformer export-art mygame
 writes the engine's own art into the game's folder, to draw over:
 
 ```text
-96 tiles and 101 sprite frames written to mygame
+112 tiles and 131 sprite frames written to mygame
 ```
 
-- `tiles.png`, 256 x 96: tiles of 16 x 16 pixels, 16 a row, numbered
+- `tiles.png`, 256 x 112: tiles of 16 x 16 pixels, 16 a row, numbered
   from 0 at the top left, row by row; tile 0 is always empty. With it, the
   game uses its own tiles and none of the engine's. Rows added at the
   foot are more tiles, up to 4096; a pixel with alpha under 128 is clear
@@ -452,7 +461,7 @@ reluva-tool platformer check mygame
 prints a line for each problem, after its level's file where it's in one
 ("level1.lvl: The Switch at 24,11 has no target", "art: ..." for the
 pictures and sounds), then how many sprite frames and sounds are the
-game's own (`art: 0 of 101 sprite frames and 0 of 30 sounds the game's
+game's own (`art: 0 of 131 sprite frames and 0 of 38 sounds the game's
 own, the rest the engine's; tiles the engine's`), and how many levels
 and problems it found, `3 levels, 0 problems` when there are none, and
 exits with 1 if there are any, 0 if not. What each problem means is in
