@@ -33,7 +33,7 @@ void testDetection(const std::filesystem::path &tmp) {
 }
 
 // Imports from `source`, and checks that the copy is whole, with `extra`
-// more files than an install and none of the CD's own.
+// more files than an install and, of the CD's own, its manual alone.
 void checkImport(const std::filesystem::path &source, const std::filesystem::path &copy, size_t extra, bool cd) {
     const auto plans = engine().planImport(source);
     CHECK(plans.size() == 1);
@@ -44,6 +44,7 @@ void checkImport(const std::filesystem::path &source, const std::filesystem::pat
     CHECK(plan.files.size() == test::simfarmFiles().size() + extra);
     CHECK(plan.notes.size() == (cd ? 2 : 1));
     CHECK(!runImport(plan, copy, nullptr));
+    CHECK(std::filesystem::exists(copy / "SIMFARM.MVB") == cd);
     CHECK(engine().detect(copy).size() == 1 && !engine().verifyGameFiles("simfarm", copy));
 }
 
@@ -63,13 +64,13 @@ void testImportCd(const std::filesystem::path &tmp) {
     for (const test::IsoEntry &extra : test::simfarmCdExtras())
         cd.push_back(extra);
     test::writeFiles(tmp / "cd", cd);
-    checkImport(tmp / "cd", tmp / "from-cd", 0, true);
-    checkImport(tmp / "cd" / "SIMFARM", tmp / "from-folder", 0, true);
+    checkImport(tmp / "cd", tmp / "from-cd", 1, true);
+    checkImport(tmp / "cd" / "SIMFARM", tmp / "from-folder", 1, true);
 
     test::writeFile(tmp / "image" / "simfarm.bin", test::makeIsoImage(cd, "SIMFARM", true));
     test::writeFile(tmp / "image" / "simfarm.cue", test::toBytes("FILE \"simfarm.bin\" BINARY\n  TRACK 01 MODE1/2352\n"
                                                                  "    INDEX 01 00:00:00\n"));
-    checkImport(tmp / "image", tmp / "from-image", 0, true);
+    checkImport(tmp / "image", tmp / "from-image", 1, true);
     CHECK(engine().detect(tmp / "image").empty()); // to import, not to run from
     // Another game's disc.
     test::writeFile(tmp / "other" / "disc.iso", test::makeIsoImage({{"OTHER/GAME.EXE", {1}}}, "OTHER"));

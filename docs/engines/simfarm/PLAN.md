@@ -74,5 +74,6 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
 | December 2026 | The gate after phase 4 is passed: the game stays hosted | A farm runs at *Ultra* without falling behind |
 | December 2026 | The game's own faults (three sounds, a damaged instruction) are left as they are | It plays as the original does; fixing them would be an option of its own, for later |
 | December 2026 | `WSIMFARM.INI` is made by Reluva, as the CD's installer writes it | It's in the Windows folder, so a copy of the game's folder doesn't have it, and without it the program takes music and sound effects as off and plays each sound to its end before going on |
-| December 2026 | An import leaves out the CD's manual, its viewer, its registration and the DOS tools | The program never opens them, and Reluva has nothing that shows the manual (phase 8) |
+| December 2026 | An import leaves out the CD's manual's viewer, its registration and the DOS tools | The program never opens them, and Reluva shows the manual itself |
+| December 2026 | `SIMFARM.VTI`, the manual's pictures, is left locked | It has a password its makers put there; the manual's text reads without them |
 | December 2026 | Published pages about SimFarm's files are read as references, each fact checked against the files; no extractor's code is read | [CONTRIBUTING.md](../../../CONTRIBUTING.md): every line is Reluva's own |

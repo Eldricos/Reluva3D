@@ -36,7 +36,9 @@ None. Two are the game's own, and are left as they are:
 - **The *About* window's text** is in the system font, larger than the
   MS Sans Serif it asks for.
 - **Music** is played by Reluva's synthesizer, not a sound card's.
-- **The CD's on-screen manual isn't imported:** Reluva can't show it.
+- **The CD's on-screen manual** opens as a web page, not in its own viewer,
+  and without most of its pictures
+  ([why](systems/help.md#the-users-manual)).
 
 ## Additions outside the game
 

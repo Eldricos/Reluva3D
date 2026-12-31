@@ -74,15 +74,15 @@ std::vector<DetectedGame> detectIn(const FileLookup &files) {
 }
 
 // Whether a file is the game's own, by its path in the game's folder: those
-// the program reads, with the crops and saved games a player has added. The
-// CD's folder also has the CD's manual with its viewer, its registration
-// and two DOS tools, which the program never opens.
+// the program reads, the crops and saved games a player has added, and what
+// there is to read. The CD's folder also has the manual's viewer and locked
+// pictures, its registration and two DOS tools, which aren't.
 bool isTheGames(const std::string &relative) {
     const std::string name = text::toUpper(fs::withoutIsoVersion(relative));
     for (const char *ending : {".CRP", ".SSM", ".SFM", ".WAV", ".MID"})
         if (name.ends_with(ending))
             return true;
-    return name == kProgram || name == kArchive || name == kArchiveIndex || name == kReadme ||
+    return name == kProgram || name == kArchive || name == kArchiveIndex || name == kReadme || name == kCdManual ||
            std::ranges::find(kOtherFiles, std::string_view(name)) != kOtherFiles.end();
 }
 
@@ -94,7 +94,8 @@ ImportPlan planFor(DetectedGame found, const FileLookup &files) {
     plan.addFolderLabel.clear();
     if (files(kCdManual))
         plan.notes = {"The whole game, from its CD.",
-                      "The CD's on-screen User's Manual isn't copied: Reluva can't show it yet."};
+                      "The CD's User's Manual comes with it, without most of its pictures: only "
+                      "its own viewer can open those."};
     else
         plan.notes = {"The installed game, with any crops and saved games added to it."};
     return plan;

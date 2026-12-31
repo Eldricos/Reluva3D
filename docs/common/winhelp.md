@@ -320,5 +320,7 @@ be the record before it (they all are). Those things are:
 
 - **`age`**: Midtown Madness 2's `MM2HELP.HLP` (2.7 MB: 183 topics, 135 with titles, and 24 pictures), shown by the menus' Help button ([menus.md](../engines/age/games/mm2/systems/menus.md#the-navigation-bar-and-quit)).
 - **`simant`**: `SIMANT.HLP` (Windows 3.0's: 344 topics, 66 pictures), when the game [asks for it](../engines/simant/systems/help.md).
-- **`simfarm`**: `WSIMFARM.HLP` (Windows 3.1's, not compressed: 61 topics, 47 pictures), when the game [asks for it](../engines/simfarm/systems/help.md).
+- **`simfarm`**: `WSIMFARM.HLP` (Windows 3.1's, not compressed: 61 topics, 47 pictures), when the game [asks for it](../engines/simfarm/systems/help.md); and
+  `SIMFARM.MVB`, the CD's manual, as a
+  [web page](../engines/simfarm/systems/help.md#the-users-manual).
 - **`yahtzee`** uses the English `YAHTZEE.HLP` for the game's [Help menu](../engines/yahtzee/systems/help.md).

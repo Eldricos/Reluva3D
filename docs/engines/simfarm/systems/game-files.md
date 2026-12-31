@@ -24,7 +24,7 @@ packed, and an install's files match it byte for byte (confirmed).
 | `SCHEDUAL.HIS` | The history the schedule is made from, 47,040 bytes, which is twice 240 by 98 (33:0094) |
 | `WSIMFARM.HLP` | The help, for Windows 3.1's viewer |
 | `README.WRI` | The readme, a Windows Write document |
-| `SIMFARM.VTI` | A ZIP of pictures for the CD's manual; the program doesn't name it |
+| `SIMFARM.VTI` | A ZIP of pictures for the CD's manual, behind a password; the program doesn't name it |
 | `INFO.EXE`, `UNIVBE.EXE` | DOS tools, which the program doesn't name |
 
 An install may also have `DeIsL1.isu`, its uninstaller's log.
@@ -37,7 +37,8 @@ Six of the sound effects (`BULLDOZE`, `CLICK`, `COMPBEEP`, `PLOPTOOL`,
 
 One data track and no audio, ISO 9660 without long names, its volume
 `SIMFARM` (confirmed). Beside the game's folder it has the User's Manual,
-`SIMFARM.MVB`, with the viewer it needs, and an electronic registration.
+`SIMFARM.MVB` ([help.md](help.md#the-users-manual)), with the viewer it
+needs, and an electronic registration.
 
 No check for the CD was found: the program imports nothing that tells a
 drive's kind.
@@ -101,15 +102,16 @@ as setup writes them; how it's run, and where it writes, is in
   folder, or from the same folder in a CD's image. Copied are the program,
   the archive, the help, the readme and the history, and every `.CRP`,
   `.SSM`, `.SFM`, `.WAV` and `.MID`, so a player's own crops and saved games
-  too. Left out are the on-screen manual with its viewer and `SIMFARM.VTI`,
+  too; and `SIMFARM.MVB`, from the CD. Left out are its viewer and
+  `SIMFARM.VTI`,
   the registration, `INFO.EXE`, `UNIVBE.EXE` and the uninstaller's log.
 - **Verify Game Files:** the program, the archive with its index, the
   history, the help, and each scenario, crop, effect and song by name. A
   crop is checked by its size, and in 1.0c a scenario too; an index by where
   it says the archive ends; effects and songs by being read whole. In an
   unknown release the program is checked by its code and data being there,
-  so one that lost only some of its resources passes. The readme isn't
-  needed.
+  so one that lost only some of its resources passes. The readme and
+  the manual aren't needed.
 
 ## Sources and checks
 
