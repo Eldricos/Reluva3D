@@ -94,6 +94,11 @@ titles', draws only Reluva's English.
   are there (BitmapLetters), else made from the pack's `font.ttf` fitted
   to the font. The added glyphs are drawn in rows below the font's
   image, a pixel apart. A letter the font has keeps its glyph.
+- **Small letters as capitals:** where a font's own a to z are its
+  capitals, as `fe5pt`'s are, a small letter made from `font.ttf` is
+  made as its capital: one made small, in the five rows of `fe5pt`'s
+  capitals, is too small to read, and `ğ` came out a solid block (seen
+  in T58). `fe8pt` has small letters of its own, and gets small ones.
 - **The fonts' background:** a font's cells are taken as clear where
   they hold their commonest value: 1 in `fe5pt`, not 0, so letters made
   for it fit its own (`GameFont::letters`).
@@ -103,6 +108,9 @@ titles', draws only Reluva's English.
   against both fonts. A letter drawn in its plain form, as the game's
   own curly quotes are drawn as straight ones (`GameFont::glyph`),
   counts as drawn.
+- **Sheets** (`bitmapFonts`): `translation-fonts` measures `fe5pt` and
+  `fe8pt` and draws the letters a pack's `font.ttf` makes for each, small
+  letters as the TrueType has them.
 - **Measured:** not yet: the check doesn't hold a line against where it
   is drawn. The briefing pages wrap their text; an objective or a
   message too long for its row runs past it.
@@ -121,7 +129,10 @@ titles', draws only Reluva's English.
     `level.dat`'s title, the pack's letters gathered; a script's sender
     said translated; no folder without a pack;
   - *font letters*: a font's own letters, one added in a row below its
-    image and measured, one it has left as it is.
+    image and measured, one it has left as it is;
+  - *made capitals*: `ж` made of a pack's TrueType as `Ж` for a font
+    whose small letters are its capitals, and as `ж` for one with its
+    own.
 - **With the game's files** (`newworlds.gamedata.translation`): the
   export of all 1,510 lines is made again with none new, and checked with
   nothing to report. The English as its own translation finds nothing to

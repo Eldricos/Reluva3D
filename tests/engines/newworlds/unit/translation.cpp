@@ -18,9 +18,11 @@
 #include "engines/newworlds/game_files.h"
 #include "engines/newworlds/translation.h"
 #include "engines/newworlds/ui/game_folder.h"
+#include "graphics/truetype.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -212,9 +214,61 @@ void testFontLetters(const stdfs::path & /*dir*/) {
     CHECK(font.textWidth("\xd0\x96!") == 5);
 }
 
+// A font of every glyph from ' ' to 'z', each a 2x4 cell: 'a' to 'z' the
+// capitals' one, as fe5pt's are, or a blank one of their own.
+GameFont caseFont(bool ownSmall) {
+    std::vector<uint8_t> b(std::begin("FONTPROP"), std::end("FONTPROP") - 1);
+    put16(b, 32);
+    put16(b, 'z' - 32 + 1);
+    put32(b, 2);
+    put32(b, 4);
+    put32(b, 0);
+    for (uint32_t c = 32; c <= 'z'; c++)
+        for (uint32_t v : {ownSmall && c >= 'a' ? 2u : 0u, 0u, 2u, 4u})
+            put32(b, v);
+    GameFont font;
+    CHECK(!parseFif(b, font) && !setFontImage(textureBytes(6, 4), font));
+    // The capitals' cell an I three rows high, the rest clear (1, as fe5pt's).
+    for (size_t i = 0; i < font.coverage.size(); i++)
+        font.coverage[i] = i % 6 == 0 && i / 6 < 3 ? 255 : 1;
+    return font;
+}
+
+// A letter made of the pack's font.ttf for a font whose small letters are
+// its capitals is made as its capital: ж as Ж, which the TrueType draws
+// taller.
+void testMadeCapitals(const stdfs::path & /*dir*/) {
+    std::vector<test::TestGlyph> glyphs;
+    std::vector<uint32_t> codes = test::asciiLetters();
+    codes.push_back(0x416);
+    codes.push_back(0x436);
+    for (const uint32_t c : codes) {
+        const int top = c == 0x436 ? 350 : 700;
+        glyphs.push_back({{{50, 0}, {50, top}, {450, top}, {450, 0}}, {3}, {}, 500});
+    }
+    auto ttf = std::make_shared<ttf::Font>();
+    CHECK(!ttf->load(test::testFont(glyphs, {}, {}, {}, codes, 800, -200)));
+    const TranslatedText text{true, ttf, {0x416, 0x436}};
+    for (const bool ownSmall : {false, true}) {
+        GameFont font = caseFont(ownSmall);
+        addPackLetters(font, text);
+        const auto pixels = [&font](uint32_t letter) {
+            std::vector<uint8_t> out;
+            if (const GameFont::Glyph *g = font.glyph(letter))
+                for (int y = 0; y < g->height; ++y)
+                    for (int x = 0; x < g->width; ++x)
+                        out.push_back(font.coverage[size_t(g->y + y) * size_t(font.imageWidth) + size_t(g->x + x)]);
+            return out;
+        };
+        const std::vector<uint8_t> capital = pixels(0x416);
+        CHECK(!capital.empty() && (capital == pixels(0x436)) == !ownSmall);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("newworlds.unit.translation", {{"string table", testStringTable},
                                                                        {"adapter", testAdapter},
                                                                        {"translate files", testTranslateFiles},
-                                                                       {"font letters", testFontLetters}});
+                                                                       {"font letters", testFontLetters},
+                                                                       {"made capitals", testMadeCapitals}});

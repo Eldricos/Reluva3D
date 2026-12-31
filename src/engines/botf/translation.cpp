@@ -153,6 +153,25 @@ class Adapter : public TranslationAdapter {
         return Error::success();
     }
 
+    // The fonts the screens Reluva plays draw with: their layouts' widgets'
+    // and the version line's.
+    static Error fontNames(const Archive &files, std::set<std::string> &out) {
+        out = {kVersionFont};
+        for (const char *layout : kScreenLayouts) {
+            std::vector<uint8_t> bytes;
+            WindowLayout tree;
+            if (Error e = files.read(layout, bytes))
+                return e;
+            if (Error e = tree.load(bytes))
+                return Error::fail(std::string(layout) + ": " + e.message);
+            for (const WindowLayout::Placed &placed : tree.placed())
+                for (const WidgetFont &font : placed.widget->fonts)
+                    if (!font.file.empty())
+                        out.insert(normalizeArchiveName(font.file));
+        }
+        return Error::success();
+    }
+
 public:
     std::vector<TranslatableText> text(const Archive &files) const override {
         std::vector<TranslatableText> out;
@@ -194,27 +213,16 @@ public:
         return Error::success();
     }
 
-    // The fonts the screens Reluva plays draw with: their layouts' widgets'
-    // and the version line's. Every one but the title's must draw a
-    // letter, as an entry may be shown in any of them.
+    // Every font but the title's must draw a letter, as an entry may be
+    // shown in any of them.
     Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
         out.clear();
         std::shared_ptr<ttf::Font> made;
         if (Error e = lettersFont(*this, made))
             return e;
-        std::set<std::string> names = {kVersionFont};
-        for (const char *layout : kScreenLayouts) {
-            std::vector<uint8_t> bytes;
-            WindowLayout tree;
-            if (Error e = files.read(layout, bytes))
-                return e;
-            if (Error e = tree.load(bytes))
-                return Error::fail(std::string(layout) + ": " + e.message);
-            for (const WindowLayout::Placed &placed : tree.placed())
-                for (const WidgetFont &font : placed.widget->fonts)
-                    if (!font.file.empty())
-                        names.insert(normalizeArchiveName(font.file));
-        }
+        std::set<std::string> names;
+        if (Error e = fontNames(files, names))
+            return e;
         std::vector<std::function<bool(uint32_t)>> fonts;
         for (const std::string &name : names) {
             std::function<bool(uint32_t)> has;
@@ -228,6 +236,23 @@ public:
         out.emplace(kScreensFont, [fonts](uint32_t letter) {
             return std::all_of(fonts.begin(), fonts.end(), [&](const auto &has) { return has(letter); });
         });
+        return Error::success();
+    }
+
+    Error bitmapFonts(const Archive &files, TranslationBitmapFonts &out) const override {
+        out.clear();
+        std::set<std::string> names;
+        if (Error e = fontNames(files, names))
+            return e;
+        for (const std::string &name : names) {
+            std::vector<uint8_t> bytes;
+            Font font;
+            if (Error e = files.read(name, bytes))
+                return e;
+            if (Error e = font.load(bytes))
+                return Error::fail(name + ": " + e.message);
+            out.emplace(name, TranslationBitmapFont{font.letters(), {}});
+        }
         return Error::success();
     }
 

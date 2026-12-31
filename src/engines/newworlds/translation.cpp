@@ -283,6 +283,17 @@ public:
         return Error::success();
     }
 
+    Error bitmapFonts(const Archive &files, TranslationBitmapFonts &out) const override {
+        out.clear();
+        for (const char *name : kFonts) {
+            GameFont font;
+            if (Error e = readFont(files, name, font))
+                return e;
+            out.emplace(name, TranslationBitmapFont{font.letters(), {}});
+        }
+        return Error::success();
+    }
+
     std::vector<std::string> typing() const override {
         return {"none: nothing Reluva plays of New Worlds takes typed text (its multiplayer isn't played)"};
     }
@@ -298,6 +309,17 @@ public:
 protected:
     std::shared_ptr<TranslationAdapter> copy() const override { return std::make_shared<Adapter>(*this); }
 };
+
+// Whether a font draws each small letter a to z as its capital.
+bool smallAreCapitals(const BitmapLetters &font) {
+    for (uint32_t letter = 'a'; letter <= 'z'; letter++) {
+        const BitmapGlyph *small = font.glyph(letter);
+        const BitmapGlyph *capital = font.glyph(letter - 'a' + 'A');
+        if (!small || !capital || !(*small == *capital))
+            return false;
+    }
+    return true;
+}
 
 Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
     std::error_code ec;
@@ -443,14 +465,20 @@ void addPackLetters(GameFont &font, const TranslatedText &text) {
         return;
     const std::shared_ptr<const BitmapLetters> own = font.letters();
     const std::shared_ptr<const MadeLetters> made = madeLettersFor(text.made, *own);
+    const bool capitalsOnly = smallAreCapitals(*own);
     std::map<uint32_t, BitmapGlyph> added;
     for (const uint32_t letter : text.letters) {
         if (own->has(letter) && !own->builds(letter))
             continue;
+        // fe5pt's small letters are its capitals: one made small would sit
+        // among them squeezed into five rows, too small to read.
+        const uint32_t drawn = capitalsOnly ? text::toUpperLetter(letter) : letter;
         if (const BitmapGlyph *glyph = own->glyph(letter))
             added.emplace(letter, *glyph);
-        else if (const BitmapGlyph *madeGlyph = made ? made->glyph(letter) : nullptr)
+        else if (const BitmapGlyph *madeGlyph = made ? made->glyph(drawn) : nullptr)
             added.emplace(letter, *madeGlyph);
+        else if (const BitmapGlyph *smallGlyph = made && drawn != letter ? made->glyph(letter) : nullptr)
+            added.emplace(letter, *smallGlyph);
     }
     font.addLetters(added);
 }

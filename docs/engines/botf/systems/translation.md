@@ -83,6 +83,9 @@ last for Options' title alone.
   against every font the screens draw with, as an entry may be shown in
   any, and Options' title against `human28.fnt` alone (`Options' title`).
   A space counts as drawn: the fonts move the pen for it, with no glyph.
+- **Sheets** (`bitmapFonts`): `translation-fonts` measures the fonts the
+  screens draw with and draws the letters a pack's `font.ttf` makes for
+  each.
 - **Measured:** not yet: the check doesn't hold a line against its box.
   On Options, a made-up pack's settings, a third longer than the
   English, run into their arrows.
