@@ -1,53 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Game++: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// Game++, the engine of Star Wars: Force Commander: the engine's MetaEngine
+// (what the launcher knows of it and of the game) and its Engine, which
+// can't play the game yet and says so (docs/engines/gamepp/PLAN.md).
 
 #include "engines/engine.h"
+#include "engines/gamepp/detection.h"
+
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::gamepp {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
-
-/**
- * The game running: for now an empty screen until the player quits.
- */
+/** The game asked for: for now, only told that it can't be played. */
 class GameppEngine : public Engine {
 public:
-    GameppEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
+    explicit GameppEngine(const GameTarget &target) : _target(target) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail(_target.description + " can't be played yet: this version of Reluva only recognises it.");
     }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
     GameTarget _target;
 };
 
@@ -60,16 +38,47 @@ public:
     const char *id() const override { return "gamepp"; }
     const char *name() const override { return "Game++"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<GameppEngine>(system, target);
+    // The language comes from detection; only 1.0 is known by its files.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        return {"Star Wars: Force Commander", "", knownRelease(dir) ? "1.0" : "", ""};
+    }
+
+    // The game's own icon before its launcher's.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{"Resource/focom.exe", "Force.exe"}
+                                 : std::vector<std::string>{};
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"Readme.txt", "Readme", ""},
+                {"Install/Focom.rtf", "Troubleshooting Guide", ""},
+                {"Install/CINEMATICDOC.txt", "Cutscene Script", ""}};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.resumeRestriction = "Reluva can't play the game yet, so there's nothing to continue.";
+        caps.pauseRestriction = "Reluva can't play the game yet.";
+        caps.fpsRestriction = "Reluva can't play the game yet.";
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
+        return std::make_unique<GameppEngine>(target);
     }
 };
 

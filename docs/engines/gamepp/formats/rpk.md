@@ -1,6 +1,6 @@
 # Game++: archives (`.rpk`)
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** US retail 1.0, both of its archives · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** none yet; `src/engines/gamepp/detection.cpp` checks the two ends · **Checked on:** US retail 1.0, both of its archives · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -44,7 +44,8 @@ All numbers are little-endian.
 
 ## In Reluva
 
-No reader yet: it's the plan's [second phase](../PLAN.md).
+No reader yet: it's the plan's [next phase](../PLAN.md). Verify Game Files
+checks the marks and the size.
 
 ## Sources and checks
 

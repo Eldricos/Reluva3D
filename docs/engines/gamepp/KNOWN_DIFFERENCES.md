@@ -3,27 +3,23 @@
 Where Reluva knowingly differs from the original game. What may differ but
 hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
-<!-- Each item: what the original does, what Reluva does, and why, with a
-link to the page that has the details. Say whether a setting gives back
-the original's way. -->
-
 ## By choice
 
-<!-- Deliberate: conveniences, and what the original can't do on today's
-systems (a CD check, a mode the hardware no longer has). -->
 None yet.
 
 ## Bugs fixed
 
-<!-- The original's own bugs that Reluva doesn't reproduce. -->
 None yet.
 
 ## Not yet as the original
 
-<!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+- **The game can't be played.** Reluva recognises Star Wars: Force
+  Commander and checks its files; started, it says it can't play it yet.
+  What's to come, and in what order, is in [PLAN.md](PLAN.md).
+- **The 1.1 patch and other releases** are found by their files' names,
+  as an unknown release, and nothing more is known of them
+  ([systems/game-files.md](systems/game-files.md)).
 
 ## Additions outside the game
 
-<!-- What Reluva adds around the game: viewers, tools, settings. -->
 None yet.

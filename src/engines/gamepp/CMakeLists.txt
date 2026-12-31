@@ -6,6 +6,7 @@
 reluva_add_engine(gamepp
     ACCESSOR gameppMetaEngine
     SOURCES
+        detection.cpp
         gamepp.cpp)
 
 # Its reluva-tool commands (reluva-tool help gamepp lists them).

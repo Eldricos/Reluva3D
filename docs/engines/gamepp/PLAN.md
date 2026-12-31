@@ -58,10 +58,10 @@ and the readers and the viewer stay as its reference.
 
 Each ends with something that runs, committed with its tests and pages.
 
-1. **The engine's start** (next): made from the template, the release
+1. **The engine's start** (done): made from the template, the release
    recognised by `focom.exe` and its two archives, an unknown one said to
    be so ([systems/game-files.md](systems/game-files.md)).
-2. **Import and archives:** the `.rpk` reader
+2. **Import and archives** (next): the `.rpk` reader
    ([formats/rpk.md](formats/rpk.md)) and a command that lists and
    extracts; *Import Game...* from both CDs, their images or an install;
    the cut scenes taken from disc 2, and asked for when they're missing.
@@ -113,4 +113,5 @@ Each ends with something that runs, committed with its tests and pages.
 | December 2026 | Native as the goal, after a hosted trial, with a gate at the front end | The rules are script data; the hosted game is the reference, and the way out |
 | December 2026 | Engine id `gamepp`, shown as Game++, game id `forcecommander`, laid out for one game | The program's own name for its engine; no other game on it is known |
 | December 2026 | 1.0 first, 1.1 later | 1.0 is the copy there is; the maintainer has the patch, for when it's wanted |
+| December 2026 | A folder is an install only with the speech, `Voice Lines.rpk`, in it | It's on the second CD alone, so the first CD isn't taken for one |
 | December 2026 | No other program's source is read or copied; the scripts' text stays in the player's files | [CONTRIBUTING.md](../../../CONTRIBUTING.md); the scripts and their comments are the game's |

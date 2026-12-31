@@ -1,6 +1,6 @@
 # Game++: the game's files, and telling releases apart
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the US retail release's two CDs, and an install made from them · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/gamepp/detection.cpp` · **Checked against:** the US retail release's two CDs, and an install made from them · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -69,13 +69,23 @@ only.
 
 ## In Reluva
 
-Not recognised yet: it's the plan's [first phase](../PLAN.md).
+- **An install is recognised** by `focom.exe` and the two archives, each
+  by its size and the hash of its start. With other sizes or hashes it's
+  still found, as an unknown release: Reluva says so, and doesn't promise
+  it works.
+- **The first CD isn't taken for an install:** it lacks the speech.
+  Importing from the CDs isn't done yet ([PLAN.md](../PLAN.md)).
+- **Verify Game Files** checks those three files, and that each archive
+  has its mark at both ends and is as long as it says, so a copy cut
+  short is named.
 
 ## Sources and checks
 
 - **Where the facts come from:** both CDs and the install, compared file
   by file; setup's own lists (`Install/setup.ini`) and the program's text.
-- **How it was checked:** each file the install has, against the CDs'.
+- **How it was checked:** the real install is recognised and passes Verify
+  Game Files, and a copy of the first CD isn't taken for one;
+  `gamepp.unit.detection` does the same with a made-up install.
 - **Confidence:** confirmed for the CDs' and the install's files; inferred
   and guessed where marked.
 

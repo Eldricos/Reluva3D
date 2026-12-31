@@ -1,37 +1,47 @@
 # The Game++ engine
 
-<!-- One or two sentences: what the engine runs, and whether it's meant for
-one game or a family of games (then see docs/DOCUMENTATION_STANDARD.md,
-for its games/ folders). -->
-Engine id `gamepp`, in `src/engines/gamepp/`.
+Star Wars: Force Commander (LucasArts and Ronin Entertainment, 2000), a
+real-time strategy game in 3D: an engine for this one game. Game++ is what
+its program calls Ronin's engine, which runs the game from its own scripts
+([systems/scripts.md](systems/scripts.md)). Engine id `gamepp`, in
+`src/engines/gamepp/`.
 
 ## Games
 
-<!-- A row per game. Releases are recognised by the files in `kVariants`
-(src/engines/gamepp/gamepp.cpp), made with `reluva --hash <files...>`. -->
-
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| | | | | | Not yet recognised |
+| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised; not playable yet |
 
 ## Where it stands
 
-<!-- What works now, in a few lines, kept up to date. Plans, phases and
-dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
-Started from the template: it recognises nothing yet, and shows an empty
-screen.
+It recognises an install of the English 1.0 release, checks its files, and
+shows its details, icon and documents in the launcher
+([systems/game-files.md](systems/game-files.md)). It can't play the game,
+and says so when it's started.
+
+The archives' layout is known in full ([formats/rpk.md](formats/rpk.md)),
+the scripts' in part ([formats/code-bin.md](formats/code-bin.md)). What
+comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-<!-- What a player needs: which folder to add (or import from a CD), any
-settings, the keys. On an engine for a family of games, where each game's
-README says this, a line pointing to them. -->
+*Add Game...* takes the folder the game was installed to, the one with
+`Force.exe` (`C:\Program Files\LucasArts\Force Commander` by default).
+There's no importing from the CDs yet.
+
+**In the launcher:** its details, icon (from `focom.exe`), window title,
+its readme, troubleshooting guide and cutscene script under *Manual and
+Documents*, and *Verify Game Files*, which checks the program and the two
+archives. Continue Game, manual pause and the frame cap aren't offered,
+as there's no game to use them in; the game's own controls aren't
+reviewed; saves, Game Controls, Discs Needed and Import Game wait for the
+phases that bring them ([PLAN.md](PLAN.md)).
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
-| This page | The games, where the engine stands, how to use it |
+| This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts) |
 | [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [hosting.md](systems/hosting.md) (what running its own program takes) |
@@ -40,18 +50,13 @@ README says this, a line pointing to them. -->
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-<!-- Link each folder once it has pages, and list its pages. The layout is
-described in docs/DOCUMENTATION_STANDARD.md; page templates are in
-docs/templates/. -->
-
 ## Code
-
-<!-- Where things are in src/engines/gamepp/. Keep files by topic in
-subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
-| `gamepp.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `gamepp.cpp` | The `MetaEngine` (what the launcher knows of the game) and the `Engine` |
+| `detection.cpp` | Recognising the game, and checking its files |
+| `metadata/` | The game's details in the launcher |
 | `tools/` | `reluva-tool gamepp` commands (`reluva-tool help gamepp` lists them) |
 
 ## Tests
@@ -61,12 +66,3 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 - A game-files test, when it has one: see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
-
-## Terms
-
-<!-- Words of the engine's own (its formats, its parts, the original's
-names for them) that its pages use without explaining: a line each, in a
-few words, with a link to the page that says more. Delete this section if
-there are none. -->
-
-- **<term>:** <what it is, in a few words>.
