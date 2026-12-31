@@ -70,5 +70,5 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 it belongs to says so, an item can go. -->
 | Date | Item | How |
 |---|---|---|
-| December 2026 | A room's objects drawn by their 136th byte, lower behind | Corrected: the order comes from each object's kind, key and parent, read from the code and traced, and matches a longplay in ten rooms ([formats/art.md](formats/art.md#drawing-a-room)) |
+| December 2026 | A room's objects drawn by their 136th byte, lower behind | Corrected: the order comes from each object's kind, key and parent, read from the code and traced, and matches a longplay in all 35 rooms it shows comparably ([formats/art.md](formats/art.md#drawing-a-room)) |
 | December 2026 | The second number in each `.dat` file is its sounds' count | Each file's table read, and the code that reads it (0x43d2d0) ([formats/sounds.md](formats/sounds.md#the-header)) |

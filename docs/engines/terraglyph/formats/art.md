@@ -196,11 +196,15 @@ first step of its animation, its picture's offset from the object's
 point. The objects that rooms' own code places differently are in a
 table there, as the code was read; rooms that build their screens
 wholly in code, as the menus and the knights' and the wizard's games,
-aren't, and may differ. Drawn so, ten rooms are layered as a longplay of
-the original draws them *(confirmed)*: the drawbridge, the town, the
-souvenir shop, the royal gallery, the dining room, the wizard's bedroom
-and his game, the maze's centre and well, and the balcony. The flags
-differ: the game shows them as the puzzle has left them. The viewer
+aren't, and may differ. Drawn so, every one of the 35 rooms a longplay
+of the original shows with the gang or the room's own objects is
+layered as the original draws it *(confirmed)*. Among them are the
+drawbridge, the dining room, the wizard's game, the maze's centre and
+the royal gallery. Where the pictures differ, the longplay shows a room
+later on: the flags as the puzzle has left them, Brad in the
+arena's armour pile, Maria's trays laden. The longplay doesn't show
+Brad's armour, the knights' game, Ewan's board or the hedge maze as
+the file places them, so those four are unchecked. The viewer
 plays the animations at ten steps a second, a rate of Reluva's own, as
 the file gives no times.
 
@@ -224,9 +228,10 @@ the file gives no times.
   `terraglyph.unit.art` checks the reader on a file built in the test.
   The draw order was read from `Scooby.exe`'s code, and its keys
   traced with `reluva-tool terraglyph play -trace` as the drawbridge
-  and the dining room loaded. Ten rooms, drawn so, were compared
-  with the same rooms in a longplay of the original on Windows,
-  published on YouTube (video `lOh_45DBjPo`).
+  and the dining room loaded. Each room the viewer draws so was
+  compared with the closest frame of it, found by its picture, in a
+  longplay of the original on Windows, published on YouTube (video
+  `lOh_45DBjPo`).
 
 ## Open questions
 
