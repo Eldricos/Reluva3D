@@ -8,7 +8,7 @@ The plan is for Reluva to run `client.exe` in its x86 emulator, with
 [Windows](../../../../../common/x86/windows.md) and
 [DirectX](../../../../../common/x86/directx.md) stood in for, as LEGO
 Island and Jinx at the Sphinx run. This page says how the game is started,
-what it does as it runs, and what the emulator lacks for it.
+what it does as it runs, and what it needs of the emulator.
 
 ## How it works
 
@@ -67,37 +67,54 @@ bindings are lines of the same files:
 
 All are in the game's folder.
 
-### What the emulator lacks
+### What it needs of the emulator
 
-What the throwaway host had to add or change, each in shared code:
-
-- **DirectInput: an empty data format.** The engine tries each device
-  with a `DIDATAFORMAT` of no objects before the real one (0x1cd4358 to
-  0x1cd4391). `SetDataFormat` refuses it, so the game drops the keyboard
-  and the mouse.
-- **`LoadLibraryA` by a whole path** looks for a library already loaded by
-  that path, not by its file's name, and loads it again. `object.lto` was
-  there twice, and the first copy crashed on a pointer only the second had
-  been given.
-- **`LoadLibraryExA` for a library's resources only** gives nothing for one
-  that isn't loaded yet, as `CRes.dll` and `SRes.dll` aren't.
-- **`FindFirstFileA` in a folder the saves folder also has** lists only
-  the saves folder's. From its second start the game found no
-  `MiniGolf.rez`, and quit after four frames.
-- **Calls not stood in for:** DirectPlay's ordinals 1 and 2
-  (`DirectPlayCreate` and `DirectPlayEnumerateA`); `SetPriorityClass`,
-  `HeapCompact`, `GetUserDefaultLCID`, `EnumSystemLocalesA`,
-  `FatalAppExitA` and `GetDoubleClickTime`.
+- **DirectInput: an empty data format.** The engine tries the keyboard and
+  the mouse with a `DIDATAFORMAT` of no objects before the real one, and
+  drops a device that refuses it (0x1cd4358 to 0x1cd4391).
+- **One `object.lto`.** Asked for twice by its whole path, it has to be the
+  same library both times. With two, the first crashes on a pointer only
+  the second has been given.
+- **Libraries only to be read.** `cshell.dll` and `object.lto` map
+  `CRes.dll` and `SRes.dll` for their texts, as data files
+  (`LoadLibraryExA` with flags 0xa: 0x100996a2 in `cshell.dll`, 0x10085142
+  in `object.lto`).
+- **Searches that see the game's files and the saves together.** The game
+  finds `MiniGolf.rez` with `FindFirstFileA`, in the folder it writes its
+  settings in. Without it, it quits after four frames.
 - **What a host has to ask for:** the later Windows calls
-  (`provideXpCalls`, for `GetTempFileNameA` and `LoadLibraryExA`), GDI
-  drawing (`useEraGdi`, for `Rectangle`), Winsock with no network, and
+  (`provideXpCalls`, for `GetTempFileNameA`, `LoadLibraryExA` and others),
+  GDI drawing (`useEraGdi`, for `Rectangle`), Winsock with no network, and
   `mss32.dll` loaded before `client.exe`.
+
+It imports DirectPlay's ordinals 1, 2 and 4, for games over a network, and
+called none of them in the menus or on the holes. The first two aren't
+stood in for.
+
+### A request lost between two threads
+
+Now and then the game stops as a hole loads, and waits forever. It's a
+fault of its own, which a slower machine shows more often *(inferred)*:
+
+- The main thread asks a loader thread for a file by a message, and looks
+  for the reply every 2 ms (0x1cde500). If the loader's queue holds a
+  request for that file already, or its reply is waiting, it sends none
+  and only waits (0x1d0ec60) *(from the code)*.
+- The loader sends its reply first (0x1d0edf2), and takes the request off
+  its queue after (0x1cde978) *(from the code)*.
+- A main thread that wakes between the two, and wants the same file again,
+  finds the old request still there. It sends nothing, and the reply it
+  waits for has come already.
+
+One start of 18 stopped at that place, its messages not looked at. With
+delays put in on purpose two of 19 did, and the messages went in that
+order in both.
 
 ### How fast it runs
 
 At 640 x 480, with Direct3D drawn on the processor by a four-core machine:
-about 100 to 120 frames a second in the menu, and 40 to 77 on the holes of Wood
-Ridge A with two more copies running.
+about 100 to 120 frames a second in the menu, and 40 to 77 on the holes of
+Wood Ridge A with two more copies running.
 
 ## In Reluva
 
@@ -112,7 +129,9 @@ and the phases are in [PLAN.md](../PLAN.md#phases).
 - **How it was checked:** by the pictures it drew. The main menu, the
   course selection, the nine holes of Wood Ridge A in practice, and a
   putt: the meter swings, the ball rolls, the camera follows it and the
-  next putt is set up. The keyboard and the mouse each played one.
+  next putt is set up. The keyboard and the mouse each played one. The
+  nine holes and the keyboard's putt were run with nothing stood in for by
+  the host.
 
 ## Open questions
 
@@ -120,7 +139,5 @@ and the phases are in [PLAN.md](../PLAN.md#phases).
   they change, and each of the screen's buffers keeps an older picture.
 - **The menu's pointer stays near the left edge,** though clicks reach the
   menu.
-- **One start of three stalled** as the game connected to its own server,
-  before the changes above were all made. The nine since haven't.
 - **Nobody has listened to the sound.** Buffers are filled and played.
 - **What `gameinfo.nmc` holds,** and where the hall of fame is kept.

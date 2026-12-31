@@ -635,8 +635,10 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; a fatal error's text; text; files, INI
   files and times, with and without drives; the registry's two forms;
-  windows, the display's modes and monitor; the keyboard; and paths. No
-  program has run on it yet.
+  windows, the display's modes and monitor; the keyboard; and paths. Mini
+  Golf Master 2's program has run on it, in trials
+  ([running.md](../../engines/lithtech/games/mgm2/systems/running.md)); no
+  other has.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

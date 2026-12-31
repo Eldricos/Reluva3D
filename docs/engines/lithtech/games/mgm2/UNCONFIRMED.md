@@ -16,14 +16,16 @@ None yet.
   ([running.md](systems/running.md#open-questions)).
 - **The menu's pointer stays near the screen's left edge,** in the emulator
   ([running.md](systems/running.md#open-questions)).
-- **One start stalled** as the game connected to its own local server
-  ([running.md](systems/running.md#open-questions)).
 
 ## Inferred
 
 - **The engine is KISS: Psycho Circus's version.** That game's names are
   all through this one's files. A copy of its programs would settle it
   ([files.md](formats/files.md#leftovers)).
+- **The original can lose a request between its threads too,** and stop as
+  a hole loads. The code allows it on any machine. A report of it, or many
+  starts on Windows, would settle it
+  ([running.md](systems/running.md#a-request-lost-between-two-threads)).
 - **`Music.rez` and the movies aren't missed.** They're named but not on
   the CD. The original running would show whether anything is lost
   ([files.md](formats/files.md#named-but-not-there)).

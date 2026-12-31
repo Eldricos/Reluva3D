@@ -36,7 +36,7 @@ The original hasn't been seen running on Windows.
 - **The installer** was compared with the installed folder, file by file.
 - **What the programs need of Windows** was found by running `client.exe`
   and adding what it stopped for
-  ([running.md](systems/running.md#what-the-emulator-lacks)).
+  ([running.md](systems/running.md#what-it-needs-of-the-emulator)).
 
 ## The tools
 

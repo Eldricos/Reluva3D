@@ -24,8 +24,8 @@ It's also the first game on a LithTech engine that others could join.
   ([files.md](formats/files.md#the-installer)).
 - **The game's own program runs in the x86 emulator.** A throwaway host,
   not kept, took it through the menus and nine holes and played a putt, at
-  40 to 77 frames a second. It needed a few gaps in shared code filled,
-  and left some questions open ([running.md](systems/running.md)).
+  40 to 77 frames a second, and left some questions open
+  ([running.md](systems/running.md)).
 
 ## Phases
 
@@ -36,12 +36,11 @@ Each phase ends with something that runs, is tested and is committed.
    [family layout](../../../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one)
    with this game as `mgm2`; the standard pages; the rows in the READMEs'
    tables; the facts above on their own pages.
-2. **Shared code** (next): the gaps in the Windows and DirectX stand-ins
-   ([running.md](systems/running.md#what-the-emulator-lacks)), each filled
-   with a unit test on data made in code, and its page in `docs/common/`
-   brought up to date. They change what every hosted game uses, so the
-   other engines' tests are run too.
-3. **Detection and import:** `kVariants` keyed on `client.exe`,
+2. **Shared code** (done): what the game
+   [needs of the emulator](systems/running.md#what-it-needs-of-the-emulator),
+   in the Windows and DirectX stand-ins, each with a unit test on data made
+   in code and its page in `docs/common/`.
+3. **Detection and import** (next): `kVariants` keyed on `client.exe`,
    `cshell.dll`, `object.lto` and `MINIGOLF.REZ`, not on the launcher.
    *Add Game...* on an installed folder. *Import Game...* from the CD, its
    image or an installed folder, into one folder that needs no CD. The
@@ -49,8 +48,11 @@ Each phase ends with something that runs, is tested and is committed.
 4. **The host, with a gate:** `client.exe` run by the engine as the
    launcher starts it, with the picture, keys, mouse and sound passed on.
    Gate: from the menu, a nine-hole game for two played to its score card,
-   with no flicker or stall, twice in a row with the same saves folder. If
-   it can't be met, the decision to host is looked at again.
+   with no flicker or stall, twice in a row with the same saves folder. The
+   host has to keep the loader thread from being interrupted between its
+   reply and the end of its request
+   ([running.md](systems/running.md#a-request-lost-between-two-threads)).
+   If the gate can't be met, the decision to host is looked at again.
 5. **Settings and saves:** the profiles, `autoexec.cfg`, the hall of fame
    and the unlocked courses kept under the player's saves folder, and what
    the launcher and the game's Settings menu offer as the engine's
