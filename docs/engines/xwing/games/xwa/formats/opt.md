@@ -42,12 +42,12 @@ levels of detail (62,965 faces), and textures (5,385).
 | 13 | 2 floats each | A mesh's texture vertices |
 | 20 | Below | A texture |
 | 21 | A float for each child | Levels of detail |
-| 22 | 4 bytes and 3 floats | A point on the mesh, of a kind: guns, docking *(inferred)* |
+| 22 | 4 bytes and 3 floats | A [point on the mesh](#points), of a kind |
 | 23 | 12 floats | What the mesh turns about, and three axes 32767 long |
 | 24 | | A choice of textures, its children: a squadron's markings |
-| 25 | 72 bytes | The mesh's part in the ship, by number at 0; its size, centre and box; its number as a target |
+| 25 | 72 bytes | The mesh's [part in the ship](#parts); its size, centre and box; its number as a target |
 | 26 | A byte a pixel | A texture's opacity; a child of the texture |
-| 28 | 72 bytes | An engine's glow |
+| 28 | 72 bytes | An engine's [glow](#glows) |
 
 Every root is a mesh's group, but for five that are textures. A mesh's
 group has nodes 3, 13, 11, 25, any 22 and 28, and 23; then the levels of
@@ -56,10 +56,84 @@ meshes have all their nodes in the inner group.
 
 ### Levels of detail
 
-A child for each level, the most detailed first, and a float for each:
-the smaller, the further away it's still used; the last is 0 *(inferred)*.
+A child for each level, the most detailed first, and a float for each. A
+level is used up to 1 over it away, in the model's units, so the last, 0,
+however far; the settings' detail divides it (`0x480ddf`)
+*(from the code)*.
 A level is a group of textures (20, 7 or 24) and faces (1) in turn. Faces
 use the texture before them; two runs of faces can share one.
+
+### Points
+
+By the function that takes them from a model, `0x4305e0`, and what it
+does with each *(from the code)*:
+
+| Kind | What it is |
+|---|---|
+| 1 to 6, 9 to 11, 18 | Guns: weapon number `0x117` and the kind, an ion cannon for 5. A craft has up to three such, and up to 16 guns |
+| 7, 8, 12 to 17 | Warhead launchers, up to two such |
+| 19 | One of a list that isn't used |
+| 20 | In cockpits: read apart |
+| 21 | Up to 9 places to dock at or park (`0x4b0aa1`) |
+| 22, 23 | Inside a hangar, where its craft start (`0x41800f`) |
+| 24 | Outside it, where they head |
+| 25, 26 | A smaller craft's way out of a ship and back in *(inferred)* |
+| 27, 28 | Where another docks with it, above or below |
+| 29, 30 | Where it docks with one of those: 29 with 27, 30 or 29 with 28 (`0x492ea1`) |
+| 31 | The pilot's eye (`0x493fde`) |
+| 39 | Up to 8 places in a big station or ship, near which a hit counts otherwise (`0x4ded8b`) *(inferred)* |
+
+### Parts
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | Which part, by the table below |
+| 4 | 4 | 1: it takes damage of its own (`0x40fd9c`); 2: it can be shot off *(inferred)* (`0x41d9fd`) |
+| 8 | 3 × 4 | Its size |
+| 20 | 3 × 4 | Its centre |
+| 32 | 6 × 4 | Its box |
+| 56 | 4 | Its number as a target |
+| 60 | 3 × 4 | That target's place |
+
+The parts' names are `STRINGS.TXT`'s from `KCOMPHULL` on, in their order
+*(inferred)*. How much each
+can take, out of 255, is at `0x59e2d8` *(from the code)*:
+
+| Part | Name | Takes |
+|---|---|---|
+| 0, 1, 18, 27 | Hull | 255 |
+| 2, 20 | Wing | 255 |
+| 3 | Fuselage | 255 |
+| 4, 21 | Laser turret | 24 |
+| 5 | Laser gun | 4 |
+| 6 | Engine | 255 |
+| 7 | Bridge | 255 |
+| 8 | Shield generator | 96 |
+| 9 | Energy generator | 16 |
+| 10, 22 | Warhead launcher | 32 |
+| 11, 13, 23, 25 | Communications | 48 |
+| 12, 24 | Beam | 48 |
+| 14 | Docking platform | 112 |
+| 15 | Landing platform | 255 |
+| 16 | Hangar | 255 |
+| 17 | Cargo | 255 |
+| 19 | Antenna | 255 |
+| 26 | Hatch | 16 |
+| 28, 29 | Weapons | 7, 14 |
+| 30 | Power regulator | 32 |
+| 31 | Reactor | 32 |
+
+### Glows
+
+By the code that draws them, `0x42b700` *(from the code)*:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | 0; another isn't drawn |
+| 4, 8 | 4 each | Its colours inside and at the edge: alpha, red, green, blue |
+| 12 | 3 × 4 | How wide, high and long it is |
+| 24 | 3 × 4 | Where it is |
+| 36 | 3 × 12 | Its three axes |
 
 ### Faces
 
@@ -113,6 +187,5 @@ and levels of detail (`L`). `reluva-tool xwing formats <install> -only
 
 ## Open questions
 
-- The 2 bytes at 12, the kinds of node 22's points and node 25's
-  parts, and the fields of the engine's glow.
-- How far off each level of detail is used.
+- The 2 bytes at 12.
+- What the points of kinds 19 and 39 are for.

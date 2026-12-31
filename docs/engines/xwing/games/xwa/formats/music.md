@@ -46,9 +46,39 @@ Places are bytes from the start of the first block, unpacked.
 
 ## Behaviour
 
-A jump is taken at its place if the game asked for its hook, else the
-music goes on *(inferred)*. A piece that loops has a jump of hook 0 near
-its end *(inferred)*.
+A jump is taken at its place if its hook is the one asked for, which it
+uses up, else the music goes on (`0x5853b0`) *(from the code)*. A piece that
+loops has a jump of hook 0 near its end, and none is asked for then.
+
+The game's pieces are in a table of states at `0x5f22ec`, 76 bytes each,
+and pieces between them in another at `0x5f2b40` *(from the code)*:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 32 | The piece's name |
+| `0x20` | 4 | How it's changed to |
+| `0x24` | 4 | Its number, from 1100; from 2000 for those between |
+| `0x28` | 24 | The state's name, such as `ChalReb` |
+| `0x40` | 4 | The one to go on to |
+| `0x44` | 4 | How many hooks |
+| `0x48` | 4 | How long to fade in milliseconds, 800 for 0 |
+
+A piece with hooks has jumps from its start to its other parts: six in
+the challenge's, two in the panic's, the confident's, the climax's and
+the family room's. Each time a state starts, the game asks for the next
+of them, then for none, so it begins at another part (`0x57f82a`).
+
+In flight the state follows the fight (`0x4effe0`), in the family's
+music in a family mission and in the Rebels' otherwise *(from the code)*:
+
+| State | When |
+|---|---|
+| Intro | Before any fight, or with the nearest enemy far off |
+| Waiting | No enemy left |
+| Success, failure | The mission is won or lost |
+| Panic | A missile coming, the hull nearly gone, a starship close, or far outnumbered |
+| Climax | One goal left |
+| Confident, challenge | By how the two sides' numbers compare |
 
 ## In Reluva
 
@@ -66,7 +96,3 @@ draws the sound with its parts and jumps, and plays it from start to end.
   player's output through the movies ([movies.md](movies.md)); the music
   wasn't, nor heard by anyone. `xwing.unit.formats` reads a map made in
   the test.
-
-## Open questions
-
-- Which hooks the game asks for, and when.

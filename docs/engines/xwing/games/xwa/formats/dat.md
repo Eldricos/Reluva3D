@@ -18,7 +18,7 @@ picture is known by its group and its number in it.
 | 10 | 2 | How many groups |
 | 12 | 2 | How many pictures in all |
 | 14 | 4 | How long the pictures are, in bytes |
-| 18 | 4 | Not known |
+| 18 | 4 | How many colours they have in all |
 | 22 | 8 | 0 |
 | 30 | 4 | How long the groups' table is: 24 bytes a group |
 | 34 | | The groups' table, then the pictures |
@@ -81,7 +81,3 @@ pictures. The data viewer's Resources page shows a group at a time.
 - **How it was checked:** all 38 read, every picture filling its length
   and every group its own; pictures looked at in the viewer.
   `xwing.unit.formats` reads a picture of each kind made in the test.
-
-## Open questions
-
-- The 4 bytes at 18 of the header.
