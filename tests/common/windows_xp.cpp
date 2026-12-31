@@ -452,6 +452,29 @@ void testFatalExit() {
     CHECK(e && e.message.find("out of memory") != std::string::npos && !after);
 }
 
+// OLEAUT32's strings, by name and by ordinal: the length in bytes before
+// the text, and a NUL after it.
+void testAutomation() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    constexpr const char *kAutomation = "OLEAUT32.dll";
+    h.process.provideXpCalls();
+    CHECK(h.process.provided(kAutomation, "#2") == h.process.provided(kAutomation, "SysAllocString"));
+    CHECK(h.process.provided(kAutomation, "#6") == h.process.provided(kAutomation, "SysFreeString"));
+    const uint32_t text = h.wide("Filter");
+    const uint32_t string = h.call(kAutomation, "#2", {text});
+    CHECK(string && string != text && cpu.read32(string - 4) == 12 && h.wideAt(string) == "Filter");
+    CHECK(cpu.read16(string + 12) == 0);
+    const uint32_t empty = h.call(kAutomation, "SysAllocString", {h.wide("")});
+    CHECK(empty && cpu.read32(empty - 4) == 0 && cpu.read16(empty) == 0);
+    CHECK(h.call(kAutomation, "SysAllocString", {0}) == 0);
+    CHECK(h.process.memory().size(string - 4) != 0);
+    h.call(kAutomation, "#6", {string});
+    CHECK(h.process.memory().size(string - 4) == 0);
+    h.call(kAutomation, "SysFreeString", {0});
+    h.call(kAutomation, "SysFreeString", {empty});
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -593,6 +616,7 @@ const test::Suite
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
                {"queue and clipboard", [](const std::filesystem::path &) { testQueueAndClipboard(); }},
                {"fatal exit", [](const std::filesystem::path &) { testFatalExit(); }},
+               {"automation", [](const std::filesystem::path &) { testAutomation(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

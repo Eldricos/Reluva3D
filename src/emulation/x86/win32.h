@@ -944,7 +944,8 @@ private:
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
-    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp).
+    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp,
+    // win32_oleaut.cpp).
     void addXpProcessCalls();
     void addXpTextCalls();
     void addXpFileCalls();
@@ -953,6 +954,7 @@ private:
     void addXpDisplayCalls();
     void addXpRegistryCalls();
     void addXpLibraryCalls();
+    void addXpAutomationCalls();
     // A stand-in, unless one is there already.
     void addMissing(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn);
     // `name` as another name for the stand-in `as`, where that's there and `name` isn't.

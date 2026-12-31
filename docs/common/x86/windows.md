@@ -506,11 +506,16 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
 - **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
   there's no input method.
+- **OLEAUT32's strings** (`win32_oleaut.cpp`): `SysAllocString` and
+  `SysFreeString`, by name and by their ordinals, 2 and 6. A `BSTR` is
+  UTF-16 text in the process's heap, its length in bytes in the 32 bits
+  before it, and a NUL after it that the length leaves out. Freeing 0, or
+  what isn't a `BSTR`'s, does nothing.
 
-Not there yet: raw input, the clipboard's contents, waitable timers and timer
-queues, completion ports, the lists of processes, files' version
-information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
-running a file by the shell (`ShellExecute`), and XInput.
+Not there yet: raw input, the clipboard's contents, waitable timers and
+timer queues, completion ports, the lists of processes, files' version
+information, CryptoAPI, tokens and security, `VARIANT`s and the rest of
+OLEAUT32, running a file by the shell (`ShellExecute`), and XInput.
 
 ### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
 
@@ -632,7 +637,8 @@ always at its end). Calling one names it as missing.
   and without drives; the registry's two forms; windows, the display's
   modes and monitor; the keyboard; and paths. Also the queue's status as
   messages come and are seen, the empty clipboard opened and closed, and
-  `FatalAppExitA` ending a run, with host threads and without. No program has run on it
+  `FatalAppExitA` ending a run, with host threads and without; and
+  `BSTR`s made by name and by ordinal, empty and not, and freed. No program has run on it
   yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;

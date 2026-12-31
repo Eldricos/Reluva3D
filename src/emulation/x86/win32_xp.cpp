@@ -206,6 +206,7 @@ void Win32Process::provideXpCalls() {
     addXpUserCalls();
     addXpRegistryCalls();
     addXpLibraryCalls();
+    addXpAutomationCalls();
 }
 
 // KERNEL32: the process, its memory and its threads.
