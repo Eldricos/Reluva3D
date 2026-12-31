@@ -18,6 +18,10 @@
 #include <optional>
 #include <string>
 
+namespace reluva::audio {
+class Mixer;
+}
+
 namespace reluva::tgb {
 
 class Scenes;
@@ -29,6 +33,7 @@ struct ProgramOptions {
     std::filesystem::path written; ///< Where the files go that the scripts write; empty for nowhere.
     std::optional<crypto::Key> key;
     Machine::Host host;
+    audio::Mixer *mixer = nullptr; ///< What its sounds are heard by; null for not at all.
 };
 
 /** Torque Game Builder's program: runs a game's scripts, and is their screen, keys and mouse. */

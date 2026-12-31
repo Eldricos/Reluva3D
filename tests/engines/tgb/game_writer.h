@@ -355,13 +355,13 @@ inline Bytes writeEffect(const std::vector<GraphPoints> &played = {}) {
     return out.data();
 }
 
-/** A tenth of a second of sound, as a WAV file: a square wave. */
-inline Bytes writeSound() {
+/** Some tenths of a second of sound, as a WAV file: a square wave. */
+inline Bytes writeSound(uint32_t tenths = 1) {
     constexpr uint32_t kRate = 11025;
-    constexpr uint32_t kFrames = kRate / 10;
+    const uint32_t frames = tenths * kRate / 10;
     MemoryWriteStream out;
     out.writeString("RIFF");
-    out.writeUint32LE(36 + kFrames * 2);
+    out.writeUint32LE(36 + frames * 2);
     out.writeString("WAVEfmt ");
     out.writeUint32LE(16);
     out.writeUint16LE(1);
@@ -371,9 +371,9 @@ inline Bytes writeSound() {
     out.writeUint16LE(2);
     out.writeUint16LE(16);
     out.writeString("data");
-    out.writeUint32LE(kFrames * 2);
-    for (uint32_t n = 0; n < kFrames; n++)
-        out.writeUint16LE(uint16_t(int16_t((n / 25 % 2 ? -1 : 1) * int(n * 20))));
+    out.writeUint32LE(frames * 2);
+    for (uint32_t n = 0; n < frames; n++)
+        out.writeUint16LE(uint16_t(int16_t((n / 25 % 2 ? -1 : 1) * int(n % (kRate / 10) * 20))));
     return out.data();
 }
 

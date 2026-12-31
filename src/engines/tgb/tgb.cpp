@@ -5,7 +5,9 @@
 // recognises, importing them, making an Engine to run one) and its Engine,
 // which runs the game's scripts (program.h) and shows their screen.
 
+#include "audio/mixer.h"
 #include "common/log.h"
+#include "common/settings.h"
 #include "common/system.h"
 #include "engines/engine.h"
 #include "engines/tgb/detection.h"
@@ -58,6 +60,13 @@ public:
         Surface screen;
         screen.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
 
+        audio::Mixer mixer(_system.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool isHeard = !audio::startMixerOutput(_system, mixer); // without sound it plays on silently
+        if (isHeard)
+            options.mixer = &mixer;
+        const AudioEnd audioEnd{_system, isHeard};
+
         Program program(std::move(options));
         const PointerRestore pointerRestore{_system};
         _frameStart = _system.getMillis();
@@ -90,6 +99,16 @@ private:
             system.setTextInput(false);
             system.setMouseCursor(nullptr);
             system.setMouseCursorVisible(true);
+        }
+    };
+
+    // The output stops before its mixer goes.
+    struct AudioEnd {
+        System &system;
+        bool isHeard;
+        ~AudioEnd() {
+            if (isHeard)
+                system.stopAudio();
         }
     };
 
@@ -170,8 +189,9 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = caps.pauseRestriction = caps.fpsRestriction =
-            "The game can't be played to its end yet";
+        caps.resumeRestriction = "The game keeps its own players and saves, and goes on with them from its menu.";
+        caps.pauseRestriction = "Pausing hasn't been checked with this game yet.";
+        caps.fpsRestriction = "Other frame rates haven't been checked with this game yet.";
         return caps;
     }
 

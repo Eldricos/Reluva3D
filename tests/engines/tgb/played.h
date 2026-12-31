@@ -6,6 +6,7 @@
 // A program with a small game folder, played by a test: its screen, someone
 // at its keys and mouse, and its log.
 
+#include "audio/mixer.h"
 #include "common/stream.h"
 #include "engines/tgb/program.h"
 
@@ -28,12 +29,13 @@ inline const char *const kKeyText = "made up"; // that the pictures' key is made
 /** A program with a game folder of its own, someone at its keys and mouse, and what it logs. */
 class Played {
 public:
-    explicit Played(const std::filesystem::path &tmp) : _tmp(tmp) {
+    explicit Played(const std::filesystem::path &tmp, audio::Mixer *mixer = nullptr) : _tmp(tmp) {
         add("common/data/fonts/Test 12 (ansi).uft", writeFont());
         std::filesystem::create_directories(tmp / "game/ghost_hunter"); // which is looked for when it's named
         ProgramOptions options;
         options.game = tmp / "game";
         options.written = tmp / "written";
+        options.mixer = mixer;
         options.key = crypto::sha256(reinterpret_cast<const uint8_t *>(kKeyText), std::strlen(kKeyText));
         options.host.log = [this](Machine::Tone, const std::string &line) { log += line + "\n"; };
         program = std::make_unique<Program>(std::move(options));

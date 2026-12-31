@@ -83,9 +83,11 @@ reluva_add_engine_tests(tgb
         ${tests}/unit/machine.cpp
         ${tests}/unit/scene.cpp
         ${tests}/unit/scripts.cpp
+        ${tests}/unit/sound.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.compiler unit.detection unit.formats unit.import unit.interface unit.machine unit.scene unit.scripts
+        unit.sound
         engine)
 
 # Its engine test with the game's own files (tests/engines/tgb/gamedata.cmake):
@@ -95,4 +97,4 @@ reluva_add_gamedata_test(tgb
     GAME majestymanor
     ENV RELUVA_MAJESTYMANOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files uses play room rooms)
+    STEPS release files uses play room rooms whole)

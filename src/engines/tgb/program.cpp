@@ -35,7 +35,7 @@ Program::Program(ProgramOptions options) {
     _machine = std::make_unique<Machine>(ScriptFiles(std::move(options.game), std::move(options.written)),
                                          std::move(options.host));
     _interface = std::make_unique<Interface>(*_machine, options.key);
-    _sounds = std::make_unique<SoundBoard>(*_machine);
+    _sounds = std::make_unique<SoundBoard>(*_interface, options.mixer);
     _interface->onSound = [this](const std::string &profile) { _sounds->play(profile); };
     _scenes = std::make_unique<Scenes>(*_interface);
     addCipher(*_machine, options.key);
@@ -95,6 +95,7 @@ bool Program::start() {
 void Program::advance(uint32_t milliseconds) {
     _machine->advance(milliseconds);
     _scenes->advance(milliseconds);
+    _sounds->advance(milliseconds);
     _interface->setTime(_machine->time());
 }
 
