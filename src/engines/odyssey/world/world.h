@@ -418,6 +418,7 @@ private:
     bool runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a);
     bool condition(const std::string &resref, ObjectId self);
     void enterLine(size_t entry);
+    void playLineAnimations(const DialogNode &line);
     ObjectId byTag(const std::string &tag, ObjectId otherwise);
     std::vector<std::string> *carried(ObjectId holder);
     std::map<int, std::string> *worn(ObjectId holder);

@@ -481,6 +481,9 @@ rest.
 - **The journal:** a line's quest set as it's said, with no override,
   and a state set again changing nothing
   ([journal.md](systems/journal.md#in-reluva)).
+- **Lines' animations:** `OWNER` and `PLAYER` as the two sides, and each
+  played once as the line begins
+  ([dlg.md](formats/dlg.md#animations)).
 
 ## Settled
 

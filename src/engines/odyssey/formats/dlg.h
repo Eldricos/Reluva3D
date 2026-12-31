@@ -29,7 +29,7 @@ struct DialogLink {
 
 /** A participant played an animation as a line is said. */
 struct DialogAnimation {
-    std::string participant; ///< A tag; "" for the speaker
+    std::string participant; ///< A tag, or OWNER or PLAYER
     uint16_t animation = 0;  ///< By number (dlg.md)
 };
 

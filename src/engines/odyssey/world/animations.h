@@ -11,9 +11,17 @@ namespace reluva::odyssey {
 /** What a creature plays for one of the scripts' ANIMATION_ numbers. */
 struct ScriptAnimation {
     int number;
+    int program;          ///< The program's own number, from 10000 up, as conversations name it; -1 for none
     const char *humanoid; ///< animations.2da's name, for a humanoid's model
     const char *creature; ///< the name for any other model; nullptr for none
 };
+
+/**
+ * The creature's animation the program numbers `program`, as a
+ * conversation's line names it (formats/dlg.md); nullptr for one no
+ * script's number reaches.
+ */
+const ScriptAnimation *programAnimation(int program);
 
 /** The creature's animation for `number`; nullptr for one that isn't a creature's. */
 const ScriptAnimation *scriptAnimation(int number);

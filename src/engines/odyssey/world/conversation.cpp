@@ -6,6 +6,7 @@
 // let through, and the scripts its lines and its end run.
 
 #include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/world/animations.h"
 #include "engines/odyssey/world/world.h"
 
 #include "common/text.h"
@@ -42,6 +43,27 @@ ObjectId World::byTag(const std::string &tag, ObjectId otherwise) {
         if (!o->destroyed && text::equalsIgnoreCase(o->info.tag, tag))
             return o->info.id;
     return otherwise;
+}
+
+// OWNER and PLAYER name the conversation's two sides: no object is tagged
+// either, and 1,295 and 571 lines name them (inferred). A number no
+// script's reaches, or one the object hasn't, is passed over; each plays
+// once at its own speed, as the line begins (guessed).
+void World::playLineAnimations(const DialogNode &line) {
+    const Conversation &c = *_conversation;
+    for (const DialogAnimation &a : line.animations) {
+        ObjectId id = byTag(a.participant, kInvalidObject);
+        if (text::equalsIgnoreCase(a.participant, "OWNER"))
+            id = c.owner;
+        else if (text::equalsIgnoreCase(a.participant, "PLAYER"))
+            id = c.with;
+        const ScriptAnimation *animation = programAnimation(a.animation);
+        if (id == kInvalidObject || !animation)
+            continue;
+        const float length = _animationLength ? _animationLength(id, animation->number) : 0;
+        if (length >= 0)
+            _animations.push_back({id, animation->number, 1, length});
+    }
 }
 
 bool World::startConversation(ObjectId owner, ObjectId with, const std::string &resref) {
@@ -93,6 +115,7 @@ void World::enterLine(size_t entry) {
     // Aurora conversation format's Quest and QuestEntry), as a script's
     // AddJournalQuestEntry puts it (guessed).
     setJournalState(line.quest, line.questEntry);
+    playLineAnimations(line);
     runScript(line.script, c.owner);
     if (!_conversation)
         return;
@@ -115,6 +138,7 @@ void World::chooseReply(size_t index) {
     const DialogNode &reply = _conversation->dialog->replies()[r];
     _log.push_back("conversation: reply " + std::to_string(r) + ", text " + std::to_string(reply.text.strRef));
     setJournalState(reply.quest, reply.questEntry);
+    playLineAnimations(reply);
     runScript(reply.script, _conversation->owner);
     if (!_conversation)
         return;

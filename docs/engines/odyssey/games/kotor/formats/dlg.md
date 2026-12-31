@@ -100,8 +100,19 @@ have none. A reply with no entries ends it too: 3,208 replies have none.
 An `Animation` from 10,000 up is the program's own animation number, as
 [animations.md](../systems/animations.md) gives them. 10040 is
 `tlkforce` and 10042 `tlksad`, the commonest, with 872 and 470 uses
-*(inferred)*. The rest are 35 to 70, 1200 to 1274 and 2000; what those
-name is open.
+*(inferred)*. 2,622 of the 4,032 uses are numbers a script's animation
+reaches. The rest are 35 to 70, 1200 to 1274 and 2000, and program
+numbers no script's reaches, such as 10148 (79 uses) and 10001 (39);
+what those name is open.
+
+`Participant` is never empty. `OWNER`, in 1,295, and `PLAYER`, in 571,
+name the conversation's two sides; no object is tagged either
+*(inferred)*. The rest name a tag, as `Bastila` (142) and `Carth`
+(104) do.
+
+In Reluva, each animation of a number a script's reaches plays once, at
+its own speed, as the line is said *(guessed)*. One for an object not
+found, or for any other number, is passed over.
 
 ### A link
 

@@ -169,8 +169,8 @@ finds nothing here, so the pause is short.
 - `ActionPauseConversation` and `ActionResumeConversation` are run as
   their turns in the queue come. While paused, a line doesn't end of
   itself, and a click or key doesn't end it *(guessed)*.
-- Animations aren't played yet. The camera stays
-  behind the player, where the original shows the speaker close up.
+- Each animation of a line's `AnimList` plays as the entry is said or
+  the reply given ([dlg.md](../formats/dlg.md#animations)).
 - The text is drawn in `dialogfont16x16`, in small capitals, for the
   reason [the GUI page](../formats/gui.md#in-reluva) gives. The lines are wider than
   the original's, so they break in other places.

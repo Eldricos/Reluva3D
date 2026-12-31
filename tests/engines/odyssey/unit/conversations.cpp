@@ -205,6 +205,13 @@ GFF talkTree() {
     GFFStruct &first = addNode(entries, 10, 0, "say");
     first.addString("Quest", "Escape");
     first.addDword("QuestEntry", 10);
+    std::vector<GFFStruct> &played = first.addList("AnimList");
+    for (const auto &[who, number] : {std::pair{"OWNER", 10040}, std::pair{"player", 10042}, std::pair{"nobody", 10040},
+                                      std::pair{"OWNER", 1200}}) {
+        GFFStruct &a = played.emplace_back(0);
+        a.addString("Participant", who);
+        a.addWord("Animation", uint16_t(number));
+    }
     std::vector<GFFStruct> &offered = first.addList("RepliesList");
     addLink(offered, 0, "speaking");
     addLink(offered, 1, "no");
@@ -268,6 +275,7 @@ void testWorld() {
     const WorldObject *trask = objects.findTag("trask");
     const ObjectId owner = trask ? trask->id : kInvalidObject;
 
+    world.takeAnimations();
     CHECK(world.runScript("talk", owner));
     CHECK(!world.conversation());
     world.advance(0.1f);
@@ -277,6 +285,12 @@ void testWorld() {
     CHECK(c && c->replies == std::vector<size_t>({0, 2}));
     CHECK(world.global("G") == 5);
     CHECK(world.journalState("escape") == 10);
+    // The line's tlkforce for its owner and tlksad for the player; one for no
+    // one, and a number no script's reaches, passed over.
+    const auto animations = world.takeAnimations();
+    CHECK(animations.size() == 2);
+    CHECK(animations.size() == 2 && animations[0].object == owner && animations[0].number == 7);
+    CHECK(animations.size() == 2 && animations[1].object == player && animations[1].number == 9);
     CHECK(!world.startConversation(owner, player, "talk"));
 
     // The owner's pause holds it until the resume's turn, a tick later.

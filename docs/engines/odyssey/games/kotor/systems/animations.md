@@ -98,7 +98,10 @@ the program reaches that switch for a ready creature isn't traced.
 ## In Reluva
 
 - `scriptAnimation` gives the two names for a number, and
-  `placeableAnimation` a placeable's.
+  `placeableAnimation` a placeable's. `programAnimation` finds them by
+  the program's number, as a conversation's line names it
+  ([dlg.md](../formats/dlg.md#animations)); where several numbers reach
+  the same, the first is taken, all having the same names.
 - When an object's `ActionPlayAnimation` comes up in its queue, the
   world gives the area the number, the speed and how long it plays
   (`World::takeAnimations`): an animation played once, for its length at
