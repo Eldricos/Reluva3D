@@ -106,6 +106,52 @@ void testAddedLetters() {
     CHECK(s.row(1)[3] != 0 && s.row(1)[size_t(2) * 4 + 3] != 0 && s.row(1)[size_t(3) * 4 + 3] == 0);
 }
 
+// A layout of one text box: its widget `w` by `h`, the text's room the same.
+Bytes textBoxLayout(uint32_t id, uint32_t w, uint32_t h) {
+    Bytes f;
+    put32(f, 2);
+    putWidget(f, 1, 1, 0, 0, 800, 600, "none");
+    putWindowCounts(f, {{14, 1}});
+    putWidget(f, 14, id, 10, 10, w, h, "none");
+    for (const uint32_t v : {0U, 0U, w, h})
+        put32(f, v);
+    putFont(f, 255, 255, 255, "human16.fnt");
+    return f;
+}
+
+void testOverlong() {
+    const auto adapter = translationAdapter();
+    MemoryArchive files;
+    files.files["human16.fnt"] = makeFont(16);
+    Font font;
+    CHECK(!font.load(files.files["human16.fnt"]));
+    // Options' title, one line: as wide as its box fits, a letter more doesn't.
+    std::string fits;
+    while (font.measure(fits + "A") <= 60)
+        fits += "A";
+    files.files["options.wdf"] = textBoxLayout(8122, uint32_t(font.measure(fits)), 20);
+    const TranslationKey title{"lexicon.dic", std::to_string(lex::kVolumeControl), ""};
+    CHECK(adapter->overlong(files, {}, {{title, fits}}).empty());
+    const auto wide = adapter->overlong(files, {}, {{title, fits + "A"}});
+    CHECK(wide.size() == 1 && wide[0].key == title &&
+          wide[0].detail.find(" pixels wide in options.wdf's box 8122, which has ") != std::string::npos);
+    // The empire's description wraps, cut at its box's height: two rows of 16
+    // with the 2 between them, so a third line is too many.
+    const uint32_t rows2 = uint32_t(1 + font.glyphHeight() + font.lineHeight() + 2);
+    // A word fits with the space after it (Font::wrap).
+    files.files["emppick.wdf"] = textBoxLayout(9112, uint32_t(font.measure("AAA AAA ")), rows2);
+    const TranslationKey description{"lexicon.dic", "270", ""};
+    CHECK(adapter->overlong(files, {}, {{description, "AAA AAA AAA AAA"}}).empty());
+    const auto tall = adapter->overlong(files, {}, {{description, "AAA AAA AAA AAA AAA"}});
+    CHECK(tall.size() == 1 && tall[0].detail.find("3 lines in emppick.wdf's box 9112, which holds 2") == 0);
+    // A level after its number; a level not in the lexicon's table isn't told.
+    files.files["gmesetup.wdf"] = textBoxLayout(9224, uint32_t(font.measure("1 AA")), 20);
+    const TranslationKey beginning{"lexicon.dic", std::to_string(lex::kBeginning), ""};
+    CHECK(adapter->overlong(files, {}, {{beginning, "AA"}}).empty());
+    CHECK(adapter->overlong(files, {}, {{beginning, "AAA"}}).size() == 1);
+    CHECK(adapter->overlong(files, {}, {{{"lexicon.dic", "5", ""}, std::string(80, 'A')}}).empty());
+}
+
 void testTranslateFiles(const stdfs::path &dir) {
     const stdfs::path game = dir / "game";
     writeFile(game / "stbof.res", reluva::test::buildZip({{"lexicon.dic", makeLexicon({"Accept", "Cancel"}), {}},
@@ -147,5 +193,6 @@ static const reluva::test::Suite kSuite("botf.unit.translation",
                                             {"loose members", testLooseMembers},
                                             {"lexicon", [](const stdfs::path &) { testLexicon(); }},
                                             {"added letters", [](const stdfs::path &) { testAddedLetters(); }},
+                                            {"too long", [](const stdfs::path &) { testOverlong(); }},
                                             {"translate files", testTranslateFiles},
                                         });

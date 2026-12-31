@@ -21,7 +21,8 @@
 #   translation  a pack made from the game's text (translation-export),
 #              made again, held up to the game (translation-check); and the
 #              English as its own translation held up to it
-#   translation-play  each screen Reluva plays drawn as it opens (botf
+#   translation-play  a made-up pack checked, its counts kept; each screen
+#              Reluva plays drawn as it opens (botf
 #              screens): with a made-up translation of every line, those
 #              that draw the lexicon's lines drawn otherwise; with the
 #              English as its own translation, as the game
@@ -66,6 +67,14 @@ elseif(STEP STREQUAL "translation" OR STEP STREQUAL "translation-play")
         record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
     else()
         record_run(export "made up:" translation-export "${game_dir}" "${pack}" -language qps -made-up)
+        # Checked against the screens' boxes: its counts kept, each problem
+        # in the output.
+        record_codes(out check "0;1" translation-check "${game_dir}" "${pack}" -list)
+        string(REGEX MATCHALL "(^|\n)[a-z][^\n]*: [0-9]+[^\n]*" counts "${out}")
+        foreach(line IN LISTS counts)
+            string(STRIP "${line}" line)
+            set(record "${record}check: ${line}\n")
+        endforeach()
     endif()
     # The English as its translation: each line's translation cell its English.
     file(GLOB tables RELATIVE "${pack}" "${pack}/*")

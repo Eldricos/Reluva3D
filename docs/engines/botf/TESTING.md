@@ -57,7 +57,7 @@ variable or a launcher entry the steps show as skipped.
 | `botf.gamedata.release` | What the game is (`detect`) |
 | `botf.gamedata.content` | Mod profiles over the game: the files it takes with none, an empty profile and a test mod (the main menu's picture loose, a script), a rival's `sfx.snd` chosen against, the main menu shown and the game run, safe mode, the game and mods unchanged (`botf content-check`, [content.md](systems/content.md)) |
 | `botf.gamedata.translation` | A pack made from `lexicon.dic`, made again and checked; the English as its own translation checked ([translation.md](systems/translation.md)) |
-| `botf.gamedata.translation-play` | Each screen Reluva plays drawn as it opens (`botf screens`): with a made-up translation of every line, Options, game setup and empire selection drawn otherwise; with the English as its own translation, every screen as the game's |
+| `botf.gamedata.translation-play` | A made-up pack checked, its counts kept (11 too long for their boxes); each screen Reluva plays drawn as it opens (`botf screens`): with a made-up translation of every line, Options, game setup and empire selection drawn otherwise; with the English as its own translation, every screen as the game's |
 
 Each step's output is checksummed into a record in
 `tests/engines/botf/data/gamedata/en-windows/`, made on Linux from an

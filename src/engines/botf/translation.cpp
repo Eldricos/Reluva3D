@@ -36,6 +36,69 @@ constexpr const char *kVersionFont = "human15.fnt";
 // letters' cells are blank.
 constexpr const char *kTitleFont = "human28.fnt";
 
+// Where the screens Reluva plays draw a lexicon entry (src/engines/botf/ui),
+// in the text box of a layout's widget, in its first font. A level is
+// drawn after its number ("1 BEGINNING"); setup's timers' None in capitals.
+struct TextPlace {
+    const char *layout;
+    int32_t box;
+    std::vector<int> entries;
+    std::string before; // drawn ahead of the entry
+    bool capitals = false;
+    int lineGap = -1; // wrapped, with this gap between lines; else one line
+};
+
+TextPlace at(const char *layout, int32_t box, std::vector<int> entries, std::string before = {}, bool capitals = false,
+             int lineGap = -1) {
+    return {layout, box, std::move(entries), std::move(before), capitals, lineGap};
+}
+
+const std::vector<TextPlace> &textPlaces() {
+    static const std::vector<TextPlace> kPlaces = [] {
+        const std::vector<int> levels = {lex::kBeginning, lex::kEarly, lex::kDeveloped, lex::kExpanded, lex::kAdvanced};
+        const std::vector<int> yesNo = {lex::kYes, lex::kNo};
+        const std::vector<int> combat = {lex::kManual, lex::kAutomatic};
+        std::vector<TextPlace> out = {
+            // options_screen.cpp
+            at("options.wdf", 8122, {lex::kVolumeControl}),
+            at("options.wdf", 8123, {lex::kVoice}),
+            at("options.wdf", 8124, {lex::kVideo}),
+            at("options.wdf", 8125, {lex::kMusic}),
+            at("options.wdf", 8126, {lex::kSoundEffects}),
+            at("options.wdf", 8116, {lex::kStrategicTimer}),
+            at("options.wdf", 8120, {lex::kTacticalTimer}),
+            at("options.wdf", 8160, yesNo),
+            at("options.wdf", 8162, yesNo),
+            at("options.wdf", 8163, yesNo),
+            at("options.wdf", 8161, combat),
+            at("options.wdf", 8117, {lex::kNone}),
+            at("options.wdf", 8121, {lex::kNone}),
+            // setup_screen.cpp
+            at("gmesetup.wdf", 9208, {lex::kNone, lex::kFew, lex::kSome, lex::kMany}),
+            at("gmesetup.wdf", 9210, {lex::kSimple, lex::kEasy, lex::kNormal, lex::kHard, lex::kImpossible}),
+            at("gmesetup.wdf", 9218, {lex::kOn, lex::kOff}),
+            at("gmesetup.wdf", 9220, combat),
+            at("gmesetup.wdf", 9222, {lex::kDomination, lex::kVendetta}),
+            at("gmesetup.wdf", 9206, {lex::kIrregular, lex::kElliptical, lex::kRing, lex::kSpiral}),
+            at("gmesetup.wdf", 9205, {lex::kSmall, lex::kMedium, lex::kLarge}),
+            at("gmesetup.wdf", 9213, {lex::kNone}, "", true),
+            at("gmesetup.wdf", 9216, {lex::kNone}, "", true),
+            // empire_screen.cpp: the description wraps, 2 pixels between lines.
+            at("emppick.wdf", 9112, {270, 271, 272, 273, 274}, "", false, 2),
+        };
+        // Each level's box shows any level, after its number.
+        for (size_t level = 0; level < levels.size(); ++level) {
+            const std::string number = std::to_string(level + 1) + " ";
+            for (const int32_t box : {9224, 9226, 9228, 9230, 9232})
+                out.push_back(at("gmesetup.wdf", box, {levels[level]}, number));
+            for (const int32_t box : {9114, 9115, 9116, 9117, 9118})
+                out.push_back(at("emppick.wdf", box, {levels[level]}, number));
+        }
+        return out;
+    }();
+    return kPlaces;
+}
+
 uint32_t u32(const uint8_t *p) {
     return uint32_t(p[0] | p[1] << 8 | p[2] << 16) | uint32_t(p[3]) << 24;
 }
@@ -254,6 +317,76 @@ public:
             out.emplace(name, TranslationBitmapFont{font.letters(), {}});
         }
         return Error::success();
+    }
+
+    // Each entry against the box each screen draws it in, in the box's font,
+    // as LayoutScreen::drawTextAt draws it: one line, or wrapped to the box's
+    // width and cut at its height.
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> & /*text*/,
+                                              const std::map<TranslationKey, std::string> &applied) const override {
+        std::vector<TranslationOverflow> out;
+        std::map<std::string, WindowLayout> layouts;
+        std::map<std::string, Font> fonts;
+        std::set<TranslationKey> told;
+        // Measured with the letters the game will be given, as played.
+        TranslatedLetters letters{codePage(), true, nullptr};
+        (void)lettersFont(*this, letters.made); // unreadable: measured without its letters
+
+        for (const TextPlace &place : textPlaces()) {
+            auto [layout, added] = layouts.try_emplace(place.layout);
+            std::vector<uint8_t> bytes;
+            if (added && (files.read(place.layout, bytes) || layout->second.load(bytes)))
+                continue;
+            const WindowLayout::Placed *box = nullptr;
+            const std::vector<WindowLayout::Placed> placed = layout->second.placed();
+            for (const WindowLayout::Placed &p : placed)
+                if (p.widget->id == place.box)
+                    box = &p;
+            if (!box || box->widget->fonts.empty())
+                continue;
+            const std::string fontName = normalizeArchiveName(box->widget->fonts[0].file);
+            auto [font, newFont] = fonts.try_emplace(fontName);
+            if (newFont && (files.read(fontName, bytes) || font->second.load(bytes))) {
+                fonts.erase(font);
+                continue;
+            }
+            if (newFont)
+                addPackLetters(font->second, letters);
+            const Widget &w = *box->widget;
+            for (const int entry : place.entries) {
+                const TranslationKey key{kLexiconFile, std::to_string(entry), ""};
+                const auto found = applied.find(key);
+                if (found == applied.end() || told.contains(key))
+                    continue;
+                std::string shown = place.before + found->second;
+                if (place.capitals)
+                    for (char &c : shown)
+                        if (c >= 'a' && c <= 'z')
+                            c = char(c - 'a' + 'A');
+                const Font &f = font->second;
+                const std::string where = std::string(place.layout) + "'s box " + std::to_string(place.box);
+                if (place.lineGap < 0) {
+                    if (const int width = f.measure(shown); width > w.textW) {
+                        out.push_back({key, std::to_string(width) + " pixels wide in " + where + ", which has " +
+                                                std::to_string(w.textW)});
+                        told.insert(key);
+                    }
+                    continue;
+                }
+                const std::vector<std::string> lines = f.wrap(shown, w.textW);
+                // Rows start a pixel down, each a glyph's height and then the gap.
+                const int below = w.textH - 1 - f.glyphHeight();
+                const int rows = below < 0 ? 0 : below / (f.lineHeight() + place.lineGap) + 1;
+                const bool wide = std::any_of(lines.begin(), lines.end(),
+                                              [&](const std::string &l) { return f.measure(l) > w.textW; });
+                if (int(lines.size()) > rows || wide) {
+                    out.push_back({key, std::to_string(lines.size()) + " lines in " + where + ", which holds " +
+                                            std::to_string(rows) + (wide ? ", a word wider than it" : "")});
+                    told.insert(key);
+                }
+            }
+        }
+        return out;
     }
 
     std::vector<std::string> typing() const override {

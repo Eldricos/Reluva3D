@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 and T60 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T61 done.
 
 ## What it is
 
@@ -4662,7 +4662,8 @@ says what the game does, with the cause recorded.
 61. **T61, Birth of the Federation**: each line held against its
     widget's box in the screens Reluva plays, in the widget's font, as
     the game draws it (one line or wrapped, which T59 finds); the
-    Options title against `human28`'s room.
+    Options title against `human28`'s room. Done:
+    [T61](#t61-birth-of-the-federations-boxes-2026-12-31).
 62. **T62, New Worlds**: an objective or a message held against its
     row, and a briefing page's text, wrapped as the game wraps it,
     against the page's rows, in `fe5pt` and `fe8pt` as each is drawn.
@@ -4856,6 +4857,30 @@ The rest stay 0, as T59 found nothing in them measured. NFS III's and
 NFS II SE's `translation` records and Yahtzee's change only in the
 made-up screen or line they keep. The unit tests show both paddings,
 and a line of six words padded with two.
+
+#### T61: Birth of the Federation's boxes (2026-12-31)
+
+Birth of the Federation's check now holds each lexicon entry the
+screens Reluva plays draw against the text box each draws it in: 33
+boxes on Options, game setup and Empire Selection, with the widget's
+first font and the pack's letters added. A single line is held to the
+box's width; the empire's description is wrapped as
+`LayoutScreen::drawTextAt` wraps it (a word fits with the space after
+it) and counted in rows against the box's height. A level is measured
+after its number, and setup's timers' None in capitals. Options' title
+is held to its box, 160 pixels, in `human28.fnt`
+(docs/engines/botf/systems/translation.md).
+
+The English held up as its own translation fits everywhere. The
+made-up pack has 11 lines too long: the title (176 pixels), both
+timers' labels, IMPOSSIBLE, DOMINATION and level 3 a few pixels past
+their boxes, and the five descriptions at 17 to 19 rows where the box
+holds 14. The `translation-play` step now checks the made-up pack and
+keeps its counts, as New Worlds' does; `record_codes` moved to the
+shared helpers for it. A save's description isn't measured: it is the
+player's, and no game is saved yet. The places are listed in the
+adapter from the three screens' code, which a change to a screen has
+to follow.
 
 ### Decisions
 

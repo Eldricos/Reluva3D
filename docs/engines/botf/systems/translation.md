@@ -86,9 +86,22 @@ last for Options' title alone.
 - **Sheets** (`bitmapFonts`): `translation-fonts` measures the fonts the
   screens draw with and draws the letters a pack's `font.ttf` makes for
   each.
-- **Measured:** not yet: the check doesn't hold a line against its box.
-  On Options, a made-up pack's settings, a third longer than the
-  English, run into their arrows.
+- **Measured** (T61): each entry the screens Reluva plays draw is held
+  against the text box each draws it in, in that box's first font with
+  the pack's letters added, as `LayoutScreen::drawTextAt` draws it.
+  Single lines are measured against the box's text width: Reluva draws
+  them uncut, so a longer one runs past the box. Empire
+  Selection's description is wrapped to the width and counted in rows
+  against its height, which cuts it. A level is measured after its
+  number ("1 BEGINNING"), and game setup's timers' None in capitals.
+  Options' title is held to its box in `human28.fnt`, 160 pixels. The
+  places are those of `options_screen.cpp`, `setup_screen.cpp` and
+  `empire_screen.cpp` (from the code); a save's description is the
+  player's, as no game is saved yet. The English, held up as its own
+  translation, fits everywhere. The made-up pack has 11 lines too long:
+  the title (176 pixels), the two timers' labels (155 and 138 to 131),
+  game setup's IMPOSSIBLE and DOMINATION (97 and 92 to 91), level 3
+  (96 to 95) and all five descriptions (17 to 19 rows to 14).
 - **Typed:** a typed letter is kept where the field's font draws it
   (`LayoutScreen::typeInto`), so the pack's added letters can be typed.
 
@@ -103,6 +116,10 @@ last for Options' title alone.
     letter added, drawn, measured, and one it has left as it is;
   - *translate files*: a pack's `lexicon.dic` written over the game's and
     read through `stbof.res`, and no folder without a pack.
+  - *too long*: Options' title one pixel too wide for its box told, and
+    one that fits not; the description wrapped to three rows where its box
+    holds two; a level measured after its number; an entry no screen draws
+    not told.
 - **With the game's files** (`botf.gamedata.translation`): the export of
   all 1,460 lines is made again with none new, and checked with nothing
   to report. The English as its own translation finds nothing to report.

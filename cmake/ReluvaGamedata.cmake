@@ -8,6 +8,7 @@
 #   gamedata_begin("<what the folder holds>")   game_dir, or the step skipped
 #   ... works out the release, then runs the step's commands:
 #   record_run(<name> <summary> <engine> <command> <args>...)
+#   record_codes(<var> <name> <codes> <args>...)  record_run, any exit in <codes> run
 #   gamedata_end("<release>" "<records folder>")  compares or writes the record
 #
 # Given by ctest (-D): TOOL (reluva-tool), STEP, ENGINE and GAME (the
@@ -197,6 +198,41 @@ function(run_tool var)
         endif()
         message(FATAL_ERROR "reluva-tool ${shown} failed (${rc}):\n${out}")
     endif()
+    set(${var} "${out}" PARENT_SCOPE)
+endfunction()
+
+# reluva-tool run as run_tool does, but a command ending with one of
+# `codes` (a list) counts as run: its output kept in OUTPUT/<step>/<name>.txt
+# as record_run keeps it, in <var>, and "<name>: <checksum>", with " (exit
+# <code>)" for any but 0, in the record.
+function(record_codes var name codes)
+    execute_process(COMMAND "${TOOL}" ${ARGN}
+        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 3500)
+    string(REPLACE "${game_dir}" "<game>" out "${out}")
+    string(REGEX REPLACE " in [0-9]+(\\.[0-9]+)? s" "" out "${out}")
+    if(NOT rc IN_LIST codes)
+        list(JOIN ARGN " " shown)
+        string(REPLACE "${game_dir}" "<game>" shown "${shown}")
+        string(LENGTH "${out}" length)
+        if(length GREATER 4000)
+            math(EXPR from "${length} - 4000")
+            string(SUBSTRING "${out}" ${from} 4000 out)
+        endif()
+        message(FATAL_ERROR "reluva-tool ${shown} failed (${rc}):\n${out}")
+    endif()
+    set(dir "${OUTPUT}/${STEP}")
+    file(MAKE_DIRECTORY "${dir}")
+    if(EXISTS "${dir}/${name}.txt")
+        file(RENAME "${dir}/${name}.txt" "${dir}/${name}.previous.txt")
+    endif()
+    file(WRITE "${dir}/${name}.txt" "${out}")
+    string(SHA256 sum "${out}")
+    string(SUBSTRING "${sum}" 0 16 sum)
+    set(line "${name}: ${sum}")
+    if(NOT rc EQUAL 0)
+        string(APPEND line " (exit ${rc})")
+    endif()
+    set(record "${record}${line}\n" PARENT_SCOPE)
     set(${var} "${out}" PARENT_SCOPE)
 endfunction()
 
