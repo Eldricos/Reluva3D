@@ -30,6 +30,18 @@ reluva_add_engine(factor5
         import.cpp
         verify.cpp)
 
+# Its data viewer, for reluva-viewer only: reluva, which players get,
+# doesn't link it. See docs/DEVELOPMENT.md (The data viewer).
+reluva_add_engine_viewers(factor5
+    ACCESSOR factor5MetaViewer
+    SOURCES
+        pages/viewer.cpp
+        pages/model_pages.cpp
+        pages/movie_page.cpp
+        pages/picture_pages.cpp
+        pages/sound_pages.cpp
+        pages/text_pages.cpp)
+
 # Its reluva-tool commands (reluva-tool help factor5 lists them).
 reluva_add_engine_tools(factor5
     SOURCES
@@ -37,6 +49,7 @@ reluva_add_engine_tools(factor5
         tools/formats.cpp
         tools/host.cpp
         tools/inputs.cpp
+        tools/pages.cpp
         tools/play.cpp)
 
 # Its tests (tests/engines/factor5/), in reluva-tests: the unit tests by
