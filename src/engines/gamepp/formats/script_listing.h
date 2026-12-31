@@ -50,4 +50,15 @@ struct ScriptReading {
 };
 ScriptReading readingOf(const Script &script, const ScriptWords &words);
 
+/** A command or an operator, by its library and number. */
+struct ScriptUse {
+    bool isOperator = false;
+    uint32_t library = 0;
+    uint32_t number = 0;
+
+    auto operator<=>(const ScriptUse &) const = default;
+};
+/** Adds how many lines call each command, and how often each operator is used; not in lines switched off. */
+void countUses(const Script &script, const ScriptWords &words, std::map<ScriptUse, uint64_t> &out);
+
 } // namespace reluva::gamepp

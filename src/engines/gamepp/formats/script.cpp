@@ -60,7 +60,7 @@ public:
         list(out.structures, structure);
         list(out.arrays, [this](Script::Array &a) {
             version(0);
-            a.size = _f.u32();
+            a.sizeName = _f.u32();
             a.unknown = _f.u32();
             a.flag = _f.flag();
             readData(a.data);
@@ -168,7 +168,9 @@ private:
         out.resize(n);
         for (Script::Argument &a : out)
             a.type = _f.u32();
-        _f.bytes(size_t(n) * 5); // a number and a byte for each; not worked out
+        for (Script::Argument &a : out)
+            a.number = _f.u32();
+        _f.bytes(n); // a byte for each; not worked out
         for (Script::Argument &a : out)
             a.name = _f.string();
     }
@@ -225,6 +227,14 @@ private:
 Error readScript(std::span<const uint8_t> data, Script &out) {
     out = Script();
     return Reader(data).read(out) ? Error::success() : Error::fail("its parts don't fit it");
+}
+
+std::string textIn(std::span<const uint32_t> words) {
+    std::string out;
+    const size_t length = words.empty() ? 0 : words[0] & 0xff;
+    for (size_t i = 1; i <= length && i / 4 < words.size(); ++i)
+        out += char(words[i / 4] >> (i % 4 * 8));
+    return out;
 }
 
 ScriptLine lineOf(const Script::Code &code, uint32_t line) {

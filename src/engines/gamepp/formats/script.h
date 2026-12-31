@@ -57,7 +57,7 @@ struct Script {
         Data data;
     };
     struct Array {
-        uint32_t size = 0;
+        uint32_t sizeName = 0; ///< Which name is the Int's that holds how many there are.
         uint32_t unknown = 0;
         bool flag = false;
         Data data;
@@ -82,7 +82,8 @@ struct Script {
     };
     struct Argument {
         std::string name;
-        uint32_t type = 0; ///< The library of its type.
+        uint32_t type = 0;   ///< The library of its type.
+        uint32_t number = 0; ///< What lines call it by: not always its place among them.
     };
     struct Message {
         int32_t unknown = 0;
@@ -127,6 +128,9 @@ struct ScriptLine {
 
 /** Reads a script; fails, saying how, on one that doesn't fit together. */
 Error readScript(std::span<const uint8_t> data, Script &out);
+
+/** Text in a line itself: a byte for its length, then its characters. */
+std::string textIn(std::span<const uint32_t> words);
 
 /** A line, which readScript has checked is there. */
 ScriptLine lineOf(const Script::Code &code, uint32_t line);

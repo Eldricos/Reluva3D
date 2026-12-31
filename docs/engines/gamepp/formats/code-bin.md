@@ -41,8 +41,9 @@ nothing after it, then the record.
 | Record | Version | Fields, before what all have |
 |---|---|---|
 | Variable | 0 | Its first value; a flag |
-| Structure, array of structures | 0 | How many words it takes |
-| Array | 0 | Its size; a number; a flag |
+| Structure | 0 | How many words it takes |
+| Array of structures | 0 | As an array's first |
+| Array | 0 | Which name is that of the Int with its size; a number; a flag |
 | Resource | 1 | A number; its file and folder (strings); an id |
 
 All have then: version (0); type, the library of it; offset; a number; an
@@ -57,7 +58,7 @@ with its name.
 | Record | Version | Fields, before its section |
 |---|---|---|
 | Event | 0 | 2 numbers, which event *(inferred)* |
-| Message | 2 | A number; a byte; its arguments: version (1), a count up to 8, their types, a number each, a byte each, and their names (strings) |
+| Message | 2 | A number; a byte; its arguments: version (1), a count up to 8, their types, the number lines use for each, a byte each, and their names (strings) |
 | State | 0 | A number |
 
 A section is its version (0), 3 numbers, its name (string), whether it has
@@ -108,8 +109,8 @@ own lines have where they jump instead, in lines:
 | `0xa4`, `0xa5`; `0xa8`, `0xa9` | While, EndWhile; Do, Until | 1 |
 | `0xaa` to `0xad` | Loop Var, Loop Forever, Loop, EndLoop | 1 |
 | `0xb0`, `0xb1` | For, EndFor | 1 |
-| `0xb4` | Switch | 1 |
-| `0xb5` to `0xb9` | Case, Case Range, Or Case, Or Case Range, DefaultCase | 2 |
+| `0xb4` | Switch | 1: its end and its first case, in 2 bytes each, the first case lower |
+| `0xb5` to `0xb9` | Case, Case Range, Or Case, Or Case Range, DefaultCase | 2: the next case and its own first line, in 2 bytes each, the second lower; the end |
 | `0xba` | EndSwitch | 1 |
 
 A line that sends, calls or runs something has the number of its name
@@ -122,6 +123,10 @@ after what it's sent to:
 | `0x3b` | `0x0`, `0x5`, `0xa`: Run Thread, Stop Thread, Change State | A name |
 | `0x3b` | `0x11`, `0x2a`: Boot Object Message, and Net | An object, a name, arguments |
 | `0x3b` | `0x12`, `0x2b`: Boot Template Message, and Net | A template, an object, a name, arguments |
+
+Four of Network's commands (library `0x3a8`) have a text at the end of the
+line, as a Comment has ([scripts.md](../systems/scripts.md#libraries)):
+`0x3c0000` alone, and `0x3c0001`, `0x5a0000` and `0x5a0064` after a part.
 
 ### An expression
 
@@ -146,8 +151,16 @@ A part is 3 words:
 | `0x25`, `0x26` Array, StructureArray | The number of its name | Index in the low half: with `0x8000` a number, without it a variable's name; member in the high |
 | `0x29` EventFunction | Which of the event's arguments *(inferred)* | |
 | `0x2b` Template Flag | The number of the enumeration's name | Option |
+| `0x2c` SubsystemVars | A library | Which of the program's own numbers, in the high half |
 | `0x2d` Enum | The enumeration's `enumID` ([pro.md](pro.md)) | Option |
 | `0x39` Message | Which of the message's arguments | |
+
+In a String's joining operators each part has a word before it, for what
+goes between them ([scripts.md](../systems/scripts.md#working-things-out)).
+
+Some lines, most of them switched off, were pasted from other scripts, and
+their numbers lead to no name of their kind in this one. The program then
+finds nothing and takes 0 (0x506150); the listing says `nothing`.
 
 An Angle is in 65536ths of a turn. The program writes in some of these
 words as it runs: a Const's third becomes an address.
@@ -161,8 +174,8 @@ words as it runs: a Const's third becomes an address.
   `focom.exe`, run in the emulator until its scripts start, 2 seconds.
   Without them a listing has numbers.
 - `reluva-tool gamepp script` lists one, and the data viewer has a page
-  of them ([data-viewer.md](../systems/data-viewer.md)). Running them
-  comes later ([PLAN.md](../PLAN.md)).
+  of them ([data-viewer.md](../systems/data-viewer.md)). How they run is
+  in [scripts.md](../systems/scripts.md).
 
 ## Sources and checks
 
@@ -172,18 +185,17 @@ words as it runs: a Const's third becomes an address.
   ([hosting.md](../systems/hosting.md)).
 - **How it was checked:** all 1,671 are read to their last byte, 162,970
   lines, each starting where its block says, and a separate reader
-  agrees. Every name's number leads to a name of the part's own library.
-  If and EndIf come out as many, those switched off too. In the listing,
-  75 lines have a word that's neither a part, an operator nor a small
-  number, and 95 more an operator the program doesn't register. `gamepp.gamedata.contents`
+  agrees. If and EndIf come out as many, those switched off too. In the
+  listing every word of every line is a part, an operator, text or a small
+  number. The one operator that isn't among the program's is Sky's
+  `0x11b`, on 6 lines, for which it does nothing (0x6c6d30).
+  `gamepp.gamedata.contents`
   keeps the counts and a checksum of the listing, and `gamepp.unit.script`
   tries a made-up script, whole and damaged.
 - **Confidence:** confirmed for the layout; inferred where marked.
 
 ## Open questions
 
-- Those 170 lines. Of the 75, 52 are commands of library `0x3a8`, whose
-  words may be its own, and 20 are switched off.
 - One line's header is spoilt in the game's own file (MP07's
   `Vehicle Booters/Booter`), without its length; the next line's start
   gives it. How the program takes it hasn't been seen.

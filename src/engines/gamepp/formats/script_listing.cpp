@@ -3,6 +3,8 @@
 
 #include "engines/gamepp/formats/script_listing.h"
 
+#include "engines/gamepp/formats/script_libraries.h"
+
 #include "common/bytes.h"
 #include "common/text.h"
 
@@ -15,56 +17,6 @@
 namespace reluva::gamepp {
 
 namespace {
-
-// The libraries an operand can belong to: what a part of an expression is.
-enum : uint32_t {
-    kValue = 0x20,
-    kConst = 0x21,
-    kVariable = 0x22,
-    kStructure = 0x23,
-    kResource = 0x24,
-    kArray = 0x25,
-    kStructureArray = 0x26,
-    kEventFunction = 0x29,
-    kTemplateFlag = 0x2b,
-    kEnum = 0x2d,
-    kMessageArgument = 0x39, // and, as a line's, a message sent
-};
-// The language's own lines, that need a word said of them.
-enum : uint32_t {
-    kRun = 0x3b,
-    kNoop = 0x80,
-    kComment = 0x81,
-    kCallParent = 0x83,
-    kStop = 0x84,
-    kWaitForever = 0x8b,
-    kElse = 0x9d,
-    kElseIf = 0x9e,
-    kIf = 0x9c,
-    kEndIf = 0x9f,
-    kWhile = 0xa4,
-    kEndWhile = 0xa5,
-    kDo = 0xa8,
-    kUntil = 0xa9,
-    kLoopVar = 0xaa,
-    kLoopForever = 0xab,
-    kLoop = 0xac,
-    kEndLoop = 0xad,
-    kFor = 0xb0,
-    kEndFor = 0xb1,
-    kSwitch = 0xb4,
-    kCase = 0xb5,
-    kCaseRange = 0xb6,
-    kOrCase = 0xb7,
-    kOrCaseRange = 0xb8,
-    kDefaultCase = 0xb9,
-    kEndSwitch = 0xba,
-};
-constexpr uint32_t kFirstType = 0x180; // the libraries from here on are types, and commands
-constexpr uint32_t kBool = 0x200;
-constexpr uint32_t kInt = 0x208;
-constexpr uint32_t kFloat = 0x20d;
-constexpr uint32_t kAngle = 0x212;
 
 constexpr uint32_t kOperandWords = 3;
 constexpr uint32_t kMostArguments = 0x100; // more than any event has
@@ -137,6 +89,18 @@ int operandsBeforeName(uint32_t library, uint32_t command) {
     }
 }
 
+// The network library's commands with text in the line itself (0x472e50):
+// the makers' notes to themselves, one that puts it in a String, and one
+// that looks an argument of the program's up by it.
+constexpr uint32_t kNote = 0x3c0000;
+constexpr uint32_t kNoteWithValue = 0x3c0001;
+constexpr uint32_t kTextToString = 0x5a0000;
+constexpr uint32_t kProgramArgument = 0x5a0064;
+
+bool hasText(uint32_t command) {
+    return command == kNote || command == kNoteWithValue || command == kTextToString || command == kProgramArgument;
+}
+
 class Lister {
 public:
     Lister(const Script &script, const ScriptWords &words) : _script(script), _words(words) {}
@@ -144,6 +108,8 @@ public:
     /** What the code that follows was called with: it reads them by number. */
     void setArguments(const std::vector<Script::Argument> *arguments) { _arguments = arguments; }
     uint64_t unknownWords() const { return _unknown; }
+    /** Where to count the operators of the lines read. */
+    void countIn(std::map<ScriptUse, uint64_t> *uses) { _uses = uses; }
 
     std::string library(uint32_t id) const {
         const auto it = _words.libraries.find(id);
@@ -161,6 +127,12 @@ public:
         if (w.empty())
             return library(line.library);
         const uint32_t command = w[0];
+        if (line.library == kNetwork && hasText(command)) {
+            const size_t at = command == kNote ? 1 : 1 + kOperandWords;
+            return library(line.library) + ": " + commandName(line.library, command) + " " +
+                   (at > 1 && at <= w.size() ? operand(w.subspan(1)) + ", " : "") + "\"" +
+                   textIn(w.subspan(std::min(at, w.size()))) + "\"";
+        }
         if (line.library >= kFirstType)
             return library(line.library) + ": " + commandName(line.library, command) + " " + expression(w, 1, ", ");
         std::string out = commandName(line.library, command);
@@ -176,19 +148,17 @@ public:
 
 private:
     static std::string comment(std::span<const uint32_t> words) {
-        std::string bytes(words.size() * 4, '\0');
-        for (size_t i = 0; i < words.size(); ++i)
-            writeLE32(&bytes[i * 4], words[i]);
-        // Its length in a byte, and a NUL.
-        bytes.erase(0, 1);
-        return bytes.substr(0, bytes.find('\0'));
+        const std::string text = textIn(words);
+        return text.substr(0, text.find('\0'));
     }
 
+public:
     std::string nameOf(uint32_t index) const {
         const auto &names = _script.names;
         return index < names.size() && !names[index].name.empty() ? names[index].name : text::format("#%u", index);
     }
 
+private:
     std::string commandName(uint32_t library, uint32_t command) const {
         const auto it = _words.libraries.find(library);
         if (it != _words.libraries.end()) {
@@ -205,6 +175,10 @@ private:
             return nullptr;
         const auto found = it->second.operators.find(word & 0xffff);
         return found != it->second.operators.end() ? &found->second : nullptr;
+    }
+
+    bool isNamed(uint32_t library, uint32_t name) const {
+        return name < _script.names.size() && _script.names[name].library == library;
     }
 
     // Whether an operand starts here, rather than an operator or a plain number.
@@ -224,14 +198,19 @@ private:
         case kArray:
         case kStructureArray:
         case kTemplateFlag:
-            return which < _script.names.size() && _script.names[which].library == library;
+            // Some lines were pasted from other scripts, and their numbers lead
+            // nowhere in this one's names; the program then finds nothing
+            // (0x506150). No operator's library is below the types.
+            return isNamed(library, which) || which < kFirstType;
         case kValue:
         case kConst:
             // A type's operators have these numbers too, but no such word two on.
             return which >= kFirstType && (w[2] == kUnset || w[2] == 0 || !operatorAt(w[0]));
         case kEventFunction:
         case kMessageArgument:
-            return which < kMostArguments && w[2] == 0;
+            return which < kMostArguments;
+        case kSystemVariable:
+            return which >= kFirstType && !operatorAt(w[0]);
         case kEnum:
             return which < kFirstType && (w[2] == kUnset || w[2] == 0);
         default:
@@ -245,8 +224,23 @@ private:
         const uint32_t member = w[1] >> 16;
         const std::string dotted = member ? text::format(".%u", member) : "";
         switch (w[0] & 0xfff) {
+        case kVariable:
+        case kStructure:
+        case kResource:
+        case kArray:
+        case kStructureArray:
+        case kTemplateFlag:
+            if (!isNamed(w[0] & 0xfff, which))
+                return "nothing";
+            break;
+        default:
+            break;
+        }
+        switch (w[0] & 0xfff) {
         case kValue:
             return value(which, w[1]);
+        case kSystemVariable:
+            return library(which) + text::format(" variable %u", member);
         case kConst:
             return library(which) + text::format(" constant %x", w[1]);
         case kArray:
@@ -256,9 +250,7 @@ private:
         case kEventFunction:
             return text::format("event argument %u", which) + dotted;
         case kMessageArgument:
-            return (_arguments && which < _arguments->size() ? (*_arguments)[which].name
-                                                             : text::format("argument %u", which)) +
-                   dotted;
+            return argumentName(which) + dotted;
         case kTemplateFlag:
             return nameOf(which) + "." + flagOption(which, member);
         case kEnum: {
@@ -319,6 +311,8 @@ private:
                     ++_unknown;
                 else if ((word & 0xffff) == kEndOperator)
                     continue;
+                if (_uses)
+                    ++(*_uses)[{true, word >> 16, word & 0xffff}];
                 // "Arithmetic\+": the editor's menu, then the operator.
                 std::string name = f && !f->name.empty() ? f->name.substr(f->name.find('\\') + 1)
                                                          : library(word >> 16) + text::format(".%x", word & 0xffff);
@@ -337,8 +331,17 @@ private:
 
     const Script &_script;
     const ScriptWords &_words;
+    std::string argumentName(uint32_t number) const {
+        if (_arguments)
+            for (const Script::Argument &a : *_arguments)
+                if (a.number == number)
+                    return a.name;
+        return text::format("argument %u", number);
+    }
+
     const std::vector<Script::Argument> *_arguments = nullptr;
     uint64_t _unknown = 0;
+    std::map<ScriptUse, uint64_t> *_uses = nullptr;
 };
 
 using EachSection = std::function<void(const std::string &title, const std::vector<Script::Argument> *arguments,
@@ -380,8 +383,9 @@ std::vector<std::string> listScript(const Script &script, const ScriptWords &wor
     declare(out, "variable", script.variables, [&](const Script::Variable &v) { return typed(v.data); });
     declare(out, "structure", script.structures, [&](const Script::Structure &s) { return typed(s.data); });
     declare(out, "array", script.arrays,
-            [&](const Script::Array &a) { return typed(a.data) + text::format("[%u]", a.size); });
-    declare(out, "structure array", script.structureArrays, [&](const Script::Structure &s) { return typed(s.data); });
+            [&](const Script::Array &a) { return typed(a.data) + "[" + lister.nameOf(a.sizeName) + "]"; });
+    declare(out, "structure array", script.structureArrays,
+            [&](const Script::Structure &s) { return typed(s.data) + "[" + lister.nameOf(s.words) + "]"; });
     declare(out, "resource", script.resources,
             [&](const Script::Resource &r) { return typed(r.data) + ": " + r.file; });
 
@@ -423,6 +427,22 @@ ScriptReading readingOf(const Script &script, const ScriptWords &words) {
         }
     });
     return out;
+}
+
+void countUses(const Script &script, const ScriptWords &words, std::map<ScriptUse, uint64_t> &out) {
+    Lister lister(script, words);
+    lister.countIn(&out);
+    forEachSection(script,
+                   [&](const std::string &, const std::vector<Script::Argument> *, const Script::Section &section) {
+                       for (uint32_t i = 0; section.code && i < section.code->lines; ++i) {
+                           const ScriptLine line = lineOf(*section.code, i);
+                           if (line.off)
+                               continue;
+                           lister.line(line);
+                           if (line.library >= kFirstType && !line.words.empty())
+                               ++out[{false, line.library, line.words[0]}];
+                       }
+                   });
 }
 
 } // namespace reluva::gamepp

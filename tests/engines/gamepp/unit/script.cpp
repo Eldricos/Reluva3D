@@ -38,8 +38,8 @@ void testRead(const std::filesystem::path &) {
     Script script;
     CHECK(!readScript(test::makeScript(test::madeUpLines()), script));
     CHECK(script.names.size() == 4 && script.names[1].name == "List" && script.names[1].library == 0x25);
-    CHECK(script.variables.size() == 2 && !script.variables[0] && script.variables[1]->value == 5);
-    CHECK(script.arrays.size() == 1 && script.arrays[0]->size == 4 && script.flags[0].options[1].first == "Rebels");
+    CHECK(script.variables.size() == 1 && script.variables[0]->value == 5);
+    CHECK(script.arrays.size() == 1 && script.arrays[0]->sizeName == 0 && script.flags[0].options[1].first == "Rebels");
     CHECK(script.messages.size() == 1 && script.messages[0]->arguments[0].name == "Speed");
     const Script::Code &code = *script.messages[0]->section.code;
     CHECK(code.lines == 6);
@@ -52,7 +52,7 @@ void testListing(const std::filesystem::path &) {
     CHECK(!readScript(test::makeScript(test::madeUpLines()), script));
     const std::vector<std::string> named = {"flag Side: Empire, Rebels",
                                             "variable Int Count",
-                                            "array Int List[4]",
+                                            "array Int List[Count]",
                                             "",
                                             "message Go(Int Speed)",
                                             "    // Halo",

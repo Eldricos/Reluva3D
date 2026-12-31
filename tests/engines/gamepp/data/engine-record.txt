@@ -43,8 +43,8 @@ viewer.36: 631772914a931fbf Reluva - Star Wars: Force Commander (unknown release
 viewer.37: ee0f0c64fb57347d Reluva - Star Wars: Force Commander (unknown release) - Music
 viewer.38: accd50e6e78d7c8b Reluva - Star Wars: Force Commander (unknown release) - Music
 viewer.39: accd50e6e78d7c8b Reluva - Star Wars: Force Commander (unknown release) - Music
-viewer.40: eda4ad22703076a6 Reluva - Star Wars: Force Commander (unknown release) - Script
-viewer.41: bcdaf2b2de939eee Reluva - Star Wars: Force Commander (unknown release) - Script
-viewer.42: bcdaf2b2de939eee Reluva - Star Wars: Force Commander (unknown release) - Script
+viewer.40: 9d594590d82a67ba Reluva - Star Wars: Force Commander (unknown release) - Script
+viewer.41: e40add7469cf2991 Reluva - Star Wars: Force Commander (unknown release) - Script
+viewer.42: e40add7469cf2991 Reluva - Star Wars: Force Commander (unknown release) - Script
 viewer.43: 6e294af2b78c9549 Reluva - Star Wars: Force Commander (unknown release) - Archive
 viewer.loudest: 18432

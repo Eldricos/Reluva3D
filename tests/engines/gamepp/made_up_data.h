@@ -225,40 +225,173 @@ struct MadeUpLine {
     bool off = false;
 };
 
+/** A message, an event's answer or a thread's state. */
+struct MadeUpSection {
+    std::string name;
+    std::vector<MadeUpLine> lines;
+};
+
+/** What makeScript() makes a script of. Types and libraries are by their numbers. */
+struct MadeUpScript {
+    /** What lines name things by: which kind each is, and of which type. */
+    struct Name {
+        std::string name;
+        int library = 0;
+        int type = 0;
+        int number = 1; ///< A thread's first state's name, or a state's thread's.
+    };
+    struct Variable {
+        std::string name;
+        int64_t type = 0;
+        int64_t value = 0;
+    };
+    struct Array {
+        std::string name;
+        int64_t type = 0;
+        int64_t sizeName = 0; ///< Which name is the Int's that says how many.
+    };
+    struct Resource {
+        std::string name;
+        int64_t type = 0;
+        std::string file;
+    };
+    struct Argument {
+        std::string name;
+        int64_t type = 0;
+        int64_t number = 0;
+    };
+    struct Event {
+        int32_t which = 0;
+        MadeUpSection section;
+    };
+    struct Message {
+        std::vector<Argument> arguments;
+        MadeUpSection section;
+    };
+    struct Thread {
+        std::string name;
+        std::vector<MadeUpSection> states;
+    };
+    std::vector<std::pair<std::string, std::vector<std::string>>> flags; ///< Each one's options, numbered from 1.
+    std::vector<int64_t> references;
+    std::vector<Name> names;
+    std::vector<Variable> variables;
+    std::vector<Variable> structures; ///< Of 32 words at most; they have no value.
+    std::vector<Array> arrays;
+    std::vector<Resource> resources;
+    std::vector<Event> events;
+    std::vector<Message> messages;
+    std::vector<Thread> threads;
+};
+
+inline Bytes makeScript(const MadeUpScript &s) {
+    Maker f;
+    const auto count = [&](size_t n) { f.u32({int64_t(n)}); };
+    const auto data = [&](const std::string &name, int64_t type) {
+        f.u32({0, type, 0, 0, 1, 0}).u8({0, 0}).string(name);
+    };
+    const auto section = [&](const MadeUpSection &part) {
+        f.u32({0, 0, 0, 0}).string(part.name).u32({1});
+        std::vector<uint32_t> words;
+        std::vector<uint32_t> starts;
+        for (const MadeUpLine &line : part.lines) {
+            starts.push_back(uint32_t(part.lines.size() + words.size()));
+            words.push_back(line.off << 30 | 1u << 22 | uint32_t(line.words.size() + 2) << 16 | line.indent << 12);
+            words.push_back(line.library);
+            words.insert(words.end(), line.words.begin(), line.words.end());
+        }
+        f.u32({0, int64_t(starts.size()), 0, int64_t(starts.size() + words.size()), 0});
+        for (const auto *list : {&starts, &words})
+            for (const uint32_t w : *list)
+                f.u32({w});
+    };
+    f.u32({1, 0, 0, 0});
+    count(s.flags.size());
+    for (const auto &[name, options] : s.flags) {
+        f.string(name).u32({9});
+        count(options.size());
+        for (size_t i = 0; i < options.size(); ++i)
+            f.string(options[i]).u32({int64_t(i) + 1});
+    }
+    f.u32({0});
+    count(s.references.size());
+    for (const int64_t id : s.references)
+        f.u32({id});
+    f.u32({1});
+    count(s.names.size());
+    for (const MadeUpScript::Name &n : s.names)
+        f.fixed(n.name, 22).u32({0}).u16({n.number, n.library, n.type, 1});
+    f.u32({1});
+    count(s.variables.size());
+    for (size_t i = 0; i < s.variables.size(); ++i) {
+        f.u32({int64_t(i), 0, s.variables[i].value}).u8({1});
+        data(s.variables[i].name, s.variables[i].type);
+    }
+    f.u32({1});
+    count(s.structures.size());
+    for (size_t i = 0; i < s.structures.size(); ++i) {
+        f.u32({int64_t(i), 0, 1});
+        data(s.structures[i].name, s.structures[i].type);
+    }
+    f.u32({1});
+    count(s.arrays.size());
+    for (size_t i = 0; i < s.arrays.size(); ++i) {
+        f.u32({int64_t(i), 0, s.arrays[i].sizeName, 0}).u8({0});
+        data(s.arrays[i].name, s.arrays[i].type);
+    }
+    f.u32({1, 0, 1});
+    count(s.resources.size());
+    for (size_t i = 0; i < s.resources.size(); ++i) {
+        f.u32({int64_t(i), 1, 0}).string(s.resources[i].file).string("").u32({1});
+        data(s.resources[i].name, s.resources[i].type);
+    }
+    f.u32({1});
+    count(s.events.size());
+    f.u8({0});
+    for (size_t i = 0; i < s.events.size(); ++i) {
+        f.u32({int64_t(i), 0, s.events[i].which, 0});
+        section(s.events[i].section);
+    }
+    f.u32({1});
+    count(s.messages.size());
+    f.u8({0});
+    for (size_t i = 0; i < s.messages.size(); ++i) {
+        const std::vector<MadeUpScript::Argument> &arguments = s.messages[i].arguments;
+        f.u32({int64_t(i), 2, 0}).u8({0}).u32({1});
+        count(arguments.size());
+        for (const auto &a : arguments)
+            f.u32({a.type});
+        for (const auto &a : arguments)
+            f.u32({a.number});
+        f.bytes(Bytes(arguments.size()));
+        for (const auto &a : arguments)
+            f.string(a.name);
+        section(s.messages[i].section);
+    }
+    f.u32({1});
+    count(s.threads.size());
+    f.u8({0});
+    for (size_t i = 0; i < s.threads.size(); ++i) {
+        f.u32({int64_t(i), 1});
+        count(s.threads[i].states.size());
+        f.u8({1}).u32({0, 0}).string(s.threads[i].name);
+        for (size_t k = 0; k < s.threads[i].states.size(); ++k) {
+            f.u32({int64_t(k), 0, 0});
+            section(s.threads[i].states[k]);
+        }
+    }
+    return f.data();
+}
+
 /** One message, "Go(Int Speed)", with these lines, in a script with a variable, "Count", and an array, "List". */
 inline Bytes makeScript(const std::vector<MadeUpLine> &lines) {
-    Maker f;
-    f.u32({1, 0, 0});
-    f.u32({0, 1}).string("Side").u32({9, 2}).string("Empire").u32({1}).string("Rebels").u32({2});
-    f.u32({0, 0});
-    // Names: which each is, by the library of its kind.
-    f.u32({1, 4});
-    const std::pair<const char *, int> names[] = {{"Count", 0x22}, {"List", 0x25}, {"Side", 0x2b}, {"Go", 0x39}};
-    for (const auto &[name, library] : names)
-        f.fixed(name, 22).u32({0}).u16({1, library, 0x208, 1});
-    const auto data = [&](const std::string &name) { f.u32({0, 0x208, 0, 0, 1, 0}).u8({0, 0}).string(name); };
-    f.u32({1, 2, -1, 0, 0, 5}).u8({1});
-    data("Count");
-    f.u32({1, 0, 1, 1, 0, 0, 4, 0}).u8({0});
-    data("List");
-    f.u32({1, 0, 1, 0});
-    f.u32({1, 0}).u8({0});
-    f.u32({1, 1}).u8({0}).u32({0, 2, 0}).u8({0}).u32({1, 1, 0x208, 0}).u8({0}).string("Speed");
-    f.u32({0, 0, 0, 0}).string("Go").u32({1});
-    std::vector<uint32_t> words;
-    std::vector<uint32_t> starts;
-    for (const MadeUpLine &line : lines) {
-        starts.push_back(uint32_t(lines.size() + words.size()));
-        words.push_back(line.off << 30 | 1u << 22 | uint32_t(line.words.size() + 2) << 16 | line.indent << 12);
-        words.push_back(line.library);
-        words.insert(words.end(), line.words.begin(), line.words.end());
-    }
-    f.u32({0, int64_t(lines.size()), 0, int64_t(lines.size() + words.size()), 0});
-    for (const auto *part : {&starts, &words})
-        for (const uint32_t w : *part)
-            f.u32({w});
-    f.u32({1, 0}).u8({0});
-    return f.data();
+    MadeUpScript s;
+    s.flags = {{"Side", {"Empire", "Rebels"}}};
+    s.names = {{"Count", 0x22, 0x208}, {"List", 0x25, 0x208}, {"Side", 0x2b, 0x208}, {"Go", 0x39, 0x208}};
+    s.variables = {{"Count", 0x208, 5}};
+    s.arrays = {{"List", 0x208, 0}};
+    s.messages = {{{{"Speed", 0x208, 0}}, {"Go", lines}}};
+    return makeScript(s);
 }
 
 /** Lines of most kinds a script has: what they say is in the listing test. */
