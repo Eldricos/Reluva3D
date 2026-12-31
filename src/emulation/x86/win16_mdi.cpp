@@ -98,6 +98,81 @@ void Win16User::listDocuments(uint16_t client) {
     }
 }
 
+// Gives the client window the scroll bars its style allows, each only while a
+// document reaches out of sight that way.
+void Win16User::fitDocuments(uint16_t client) {
+    Window *w = find(client);
+    if (!w || w->documents->fitting || !(w->style & (kHScrollBar | kVScrollBar)))
+        return;
+    Rect reach; // from the client area's corner
+    const Window *active = find(w->documents->active);
+    if (!active || !(active->style & kMaximized))
+        for (const uint16_t child : w->children)
+            if (const Window *c = find(child); c->style & kVisible) {
+                Rect frame = c->frame;
+                frame.translate(-w->client.left, -w->client.top);
+                reach = Rect(std::min(reach.left, frame.left), std::min(reach.top, frame.top),
+                             std::max(reach.right, frame.right), std::max(reach.bottom, frame.bottom));
+            }
+    // A bar takes room, which may make the other one needed.
+    const int bar = kScrollBarSize - (borderOf(*w) ? 1 : 0);
+    int width = w->client.width() + (hasScrollBar(*w, 1) ? bar : 0);
+    int height = w->client.height() + (hasScrollBar(*w, 0) ? bar : 0);
+    bool across = false;
+    bool down = false;
+    for (int i = 0; i < 2; ++i) {
+        if (!across && w->style & kHScrollBar && (reach.left < 0 || reach.right > width)) {
+            across = true;
+            height -= bar;
+        }
+        if (!down && w->style & kVScrollBar && (reach.top < 0 || reach.bottom > height)) {
+            down = true;
+            width -= bar;
+        }
+    }
+    w->documents->fitting = true;
+    setScroll(client, 0, std::array{0, across ? std::max(reach.right, width) - reach.left - width : 0}, -reach.left,
+              true);
+    if (find(client))
+        setScroll(client, 1, std::array{0, down ? std::max(reach.bottom, height) - reach.top - height : 0}, -reach.top,
+                  true);
+    if (w = find(client); w)
+        w->documents->fitting = false;
+}
+
+// A bar of the client window's was used: every document moves.
+void Win16User::scrollDocuments(uint16_t client, int bar, uint16_t code, int position) {
+    constexpr int kLine = kCaptionHeight;
+    const Window *w = find(client);
+    const ScrollBar &b = w->scrollBars[size_t(bar)];
+    const int page = bar ? w->client.height() : w->client.width();
+    int to = b.position;
+    switch (code) {
+    case kLineUp:
+        to -= kLine;
+        break;
+    case kLineDown:
+        to += kLine;
+        break;
+    case kPageUp:
+        to -= page;
+        break;
+    case kPageDown:
+        to += page;
+        break;
+    case kThumbPosition:
+        to = position;
+        break;
+    default:
+        return;
+    }
+    const int by = b.position - std::clamp(to, b.least, b.most);
+    if (!by)
+        return;
+    scrollWindow(client, bar ? 0 : by, bar ? by : 0, nullptr, nullptr);
+    fitDocuments(client);
+}
+
 // The one that was active is told first, and then the new one. A new one
 // fills the client area if the last did.
 void Win16User::activateDocument(uint16_t client, uint16_t document) {
@@ -183,6 +258,8 @@ uint32_t Win16User::documentsProcedure(uint16_t window, uint16_t message, uint16
         w->documents = std::make_unique<Documents>();
         w->documents->menu = _cpu.read16(about);
         w->documents->firstId = _cpu.read16(about + 2);
+        for (ScrollBar &bar : w->scrollBars) // nothing's out of reach yet
+            bar.most = 0;
         return defaultProcedure(window, message, word, data);
     }
     if (!w->documents)
@@ -267,6 +344,11 @@ uint32_t Win16User::documentsProcedure(uint16_t window, uint16_t message, uint16
             if (Window *again = find(d.active))
                 again->normal = normal;
         }
+        fitDocuments(window);
+        return 0;
+    case kHScroll:
+    case kVScroll:
+        scrollDocuments(window, message == kVScroll, word, signedWord(data));
         return 0;
     default:
         return defaultProcedure(window, message, word, data);

@@ -16,16 +16,6 @@ using namespace win16;
 
 namespace {
 
-// Scroll messages' codes, which stand for the bar's parts as well (SB_).
-enum ScrollPart {
-    kLineUp,
-    kLineDown,
-    kPageUp,
-    kPageDown,
-    kThumbPosition,
-    kThumbTrack,
-    kEndScroll = 8,
-};
 constexpr int kRepeatDelay = 250; // milliseconds a part is held before it repeats, and between
 constexpr int kRepeatEvery = 50;
 

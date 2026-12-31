@@ -134,6 +134,7 @@ private:
         uint16_t menu = 0;    // where they're listed
         uint16_t firstId = 0; // the first's number
         uint16_t active = 0;
+        bool fitting = false; // while fitDocuments() changes the client window's bars
     };
     struct Window {
         uint16_t handle = 0;
@@ -423,6 +424,8 @@ private:
     std::string captionText(const Window &w) const;
     std::vector<uint16_t> documentsIn(uint16_t client) const;
     void listDocuments(uint16_t client);
+    void fitDocuments(uint16_t client);
+    void scrollDocuments(uint16_t client, int bar, uint16_t code, int position);
     void activateDocument(uint16_t client, uint16_t document);
     uint16_t createDocument(uint16_t client, FarPointer from);
     uint32_t documentsProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);

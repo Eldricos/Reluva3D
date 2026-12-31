@@ -32,7 +32,8 @@ many that a plain program doesn't.
   made.
 - **Documents** (`win16_mdi.cpp`): a frame with windows in it (MDI), one of
   them active, switched between by mouse, keys and the menu that lists
-  them, or filling the frame.
+  them, or filling the frame. The frame's scroll bars show, and move them,
+  while one of them reaches out of sight.
 - **Messages and input** (`win16_input.cpp`): sending, posting, timers, the
   mouse with its capture and double clicks, the keyboard, who is active and
   who has the focus.
@@ -207,6 +208,9 @@ one under the given edge *(inferred)*.
   Buttons, arrows and scroll bars were compared pixel by pixel. How ticks
   and message boxes are laid out and drawn is *(guessed)*: no picture shows
   one.
+- That a frame's scroll bars for its documents come and go so is
+  *(published)*, for the client window's `WS_HSCROLL` and `WS_VSCROLL`; how
+  far a click on one scrolls is *(guessed)*.
 - That the file window shows names in small letters, and gives the path so,
   is *(guessed)*; so is what it says when a name won't do.
 - `common.unit.win16_windows`, `win16_windows_more`, `win16_documents`,

@@ -291,6 +291,17 @@ enum SystemColor : uint8_t {
     kSystemColors, // how many
 };
 
+/** Scroll messages' codes (`SB_…`), which stand for the bar's parts as well. */
+enum ScrollPart {
+    kLineUp,
+    kLineDown,
+    kPageUp,
+    kPageDown,
+    kThumbPosition,
+    kThumbTrack,
+    kEndScroll = 8,
+};
+
 /** The frame's measures, as Windows' VGA driver has them (GetSystemMetrics). */
 ///@{
 constexpr int kScrollBarSize = 17; // across, and its arrows along it

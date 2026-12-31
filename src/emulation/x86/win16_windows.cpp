@@ -599,6 +599,9 @@ bool Win16User::setPosition(uint16_t handle, uint16_t after, Rect place, uint16_
         flags &= uint16_t(~kNoMove);
     write();
     send(handle, kWindowPosChanged, 0, s);
+    if (redone || shown || hidden)
+        if (w = find(handle); w && find(w->parent)->documents)
+            fitDocuments(w->parent);
     return true;
 }
 

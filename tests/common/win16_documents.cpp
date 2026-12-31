@@ -224,6 +224,49 @@ void testOwnStyles() {
     CHECK(hidden && d.active() == one && d.listed() == 3);
 }
 
+// The client window's own bars: only while a document is partly out of sight,
+// and they bring it in.
+void testScrolling() {
+    Documents d(kHScrollBar | kVScrollBar);
+    const Rect all = d.rectOf(d.client, "GetClientRect");
+    const Rect inside = d.rectOf(d.client);
+    CHECK(all.width() == inside.width() && all.height() == inside.height());
+    const uint16_t one = d.open("Map", Rect(10, 10, 110, 90));
+    CHECK(d.rectOf(d.client, "GetClientRect") == all);
+
+    // Past the bottom: one bar, down the side.
+    const auto move = [&](int x, int y) { d.userCall("SetWindowPos", one, 0, x, y, 100, 80, 0x14); };
+    move(10, all.height() - 50);
+    CHECK(d.rectOf(d.client, "GetClientRect") == Rect(0, 0, all.width() - kScrollBarSize, all.height()));
+    CHECK(d.userCall("GetScrollPos", d.client, 1) == 0);
+    d.userCall("SendMessage", d.client, int(kVScroll), 3, Long{0}); // a page down: as far as it goes
+    CHECK(d.rectOf(one).bottom == inside.bottom && d.rectOf(one).left == inside.left + 10);
+    CHECK(d.rectOf(d.client, "GetClientRect") == all); // all in sight again
+
+    // Past the corner above: both, already part of the way along.
+    move(-30, -20);
+    CHECK(d.rectOf(d.client, "GetClientRect") ==
+          Rect(0, 0, all.width() - kScrollBarSize, all.height() - kScrollBarSize));
+    CHECK(d.userCall("GetScrollPos", d.client, 0) == 30 && d.userCall("GetScrollPos", d.client, 1) == 20);
+    d.userCall("SendMessage", d.client, int(kVScroll), 0, Long{0}); // a line up
+    CHECK(d.rectOf(one).top == inside.top && d.rectOf(one).left == inside.left - 30);
+    d.userCall("SendMessage", d.client, int(kHScroll), 4, Long{0}); // the box let go at the start
+    CHECK(d.rectOf(one).left == inside.left && d.rectOf(d.client, "GetClientRect") == all);
+
+    // Out of sight and hidden, closed or filling the client window: no bars.
+    move(-30, 10);
+    d.userCall("ShowWindow", one, 0);
+    CHECK(d.rectOf(d.client, "GetClientRect") == all);
+    d.userCall("ShowWindow", one, 5);
+    CHECK(!(d.rectOf(d.client, "GetClientRect") == all));
+    d.ask(kMdiMaximize, one);
+    CHECK(d.rectOf(d.client, "GetClientRect") == all);
+    d.ask(kMdiRestore, one);
+    CHECK(!(d.rectOf(d.client, "GetClientRect") == all));
+    d.ask(kMdiDestroy, one);
+    CHECK(d.rectOf(d.client, "GetClientRect") == all);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.win16_documents",
@@ -232,4 +275,5 @@ static const reluva::test::Suite kSuite("common.unit.win16_documents",
                                             {"switching", [](const std::filesystem::path &) { testSwitching(); }},
                                             {"filling", [](const std::filesystem::path &) { testFilling(); }},
                                             {"own styles", [](const std::filesystem::path &) { testOwnStyles(); }},
+                                            {"scrolling", [](const std::filesystem::path &) { testScrolling(); }},
                                         });
