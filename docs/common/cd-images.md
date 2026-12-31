@@ -14,6 +14,10 @@ file extents. Names come from the primary volume descriptor, or from
 Joliet's when an import asks for long ones (`IsoImage::Names::kLong`).
 Rock Ridge and multi-extent files are outside this subset.
 
+Detection can look in an image as it does in a folder (`discLookup`,
+`src/common/detection.h`), and `addDiscFolderToImport` there adds a folder
+of the disc to an import, as `addFolderToImport` adds one on the disk.
+
 ## The format
 
 CUE indices express track positions in sectors at 75 sectors per second.
@@ -41,6 +45,8 @@ big-endian UCS-2, up to 64 characters.
   Joliet by Microsoft's published *Joliet Specification*.
 - `common.unit.files` reads a disc with both trees made in code. By
   its long names, both of The Crystal Key's CDs list as Windows shows them.
+- `common.unit.files`' "a game on a disc image" recognises a game made up
+  in one folder of a disc, and imports that folder without its setup.
 - The mixed-mode import test constructs a raw Mode 1 track with a file
   crossing a sector boundary and one audio sector. It checks extracted
   bytes, WAV output and cancellation cleanup.

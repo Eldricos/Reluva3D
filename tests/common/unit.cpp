@@ -1005,6 +1005,51 @@ static void testIso(const std::filesystem::path &tmp) {
     CHECK(image.openFile(tmp / "lost.cue"));
 }
 
+// A game recognised in a folder of a disc's image, and copied from it: only
+// that folder's files, the ones asked for, spelt as the plan has them.
+static void testGameOnDisc(const std::filesystem::path &tmp) {
+    std::vector<uint8_t> program(6000); // longer than what's hashed, over several sectors
+    for (size_t i = 0; i < program.size(); ++i)
+        program[i] = uint8_t(i * 11);
+    test::writeFile(tmp / "disc.iso", test::makeIsoImage({{"GAME/PLAY.EXE", program},
+                                                          {"GAME/SOUND/A.WAV", {1, 2}},
+                                                          {"GAME/SOUND/B.WAV", {3}},
+                                                          {"GAME/SETUP.EXE", {4}},
+                                                          {"GAMES/PLAY.EXE", {5}},
+                                                          {"PLAY.EXE", {6}}},
+                                                         "DISC"));
+    const auto image = std::make_shared<IsoImage>();
+    CHECK(!image->openFile(tmp / "disc.iso"));
+    Md5 md5;
+    md5.update(program.data(), kDetectionHashBytes);
+    const std::vector<GameVariant> table = {
+        {"whole", "", "en", "windows", {{"play.exe", md5.hexDigest(), 6000}, {"Sound/a.wav", "", 2}}},
+        {"other", "", "en", "windows", {{"play.exe", std::string(32, '0'), 6000}}},
+        {"root", "", "en", "windows", {{"play.exe", "", 1}}}};
+    const auto idsIn = [&](const std::string &folder) {
+        std::vector<std::string> ids;
+        for (const DetectedGame &game : detectFromTable("engine", table, discLookup(image, folder)))
+            ids.push_back(game.gameId);
+        return ids;
+    };
+    CHECK(idsIn("Game") == std::vector<std::string>({"whole"}));
+    CHECK(idsIn("") == std::vector<std::string>({"root"}) && idsIn("missing").empty());
+
+    ImportPlan plan;
+    plan.files.push_back({tmp / "install" / "a.wav", "Sound/a.wav", 9});
+    CHECK(addDiscFolderToImport(plan, *image, "game", {}, [](const std::string &rel) { return rel != "SETUP.EXE"; }) ==
+          2);
+    CHECK(plan.files.size() == 3 && plan.files[1].to == "PLAY.EXE" && plan.files[2].to == "Sound/B.WAV");
+    CHECK(addDiscFolderToImport(plan, *image, "missing") == 0);
+    plan.files.erase(plan.files.begin());
+    CHECK(!runImport(plan, tmp / "out", nullptr));
+    std::vector<uint8_t> bytes;
+    CHECK(readFile(tmp / "out" / "PLAY.EXE", bytes) && bytes == program);
+
+    ImportPlan all;
+    CHECK(addDiscFolderToImport(all, *image, {}, "cd") == 6 && all.files.back().to == "cd/PLAY.EXE");
+}
+
 // Joliet's tree beside the primary one, naming the same file.
 static void testJoliet(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp);
@@ -2097,6 +2142,7 @@ static const reluva::test::Suite kFilesSuite(
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
+        {"a game on a disc image", [](const std::filesystem::path &tmp) { testGameOnDisc(tmp / "disc"); }},
         {"Joliet names", [](const std::filesystem::path &tmp) { testJoliet(tmp / "joliet"); }},
     });
 

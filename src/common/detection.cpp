@@ -3,6 +3,7 @@
 
 #include "common/detection.h"
 #include "common/fs.h"
+#include "common/md5.h"
 
 #include <algorithm>
 #include <chrono>
@@ -13,9 +14,16 @@
 
 namespace reluva {
 
-size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to,
-                         const std::vector<std::string> &skip,
-                         const std::function<bool(const std::string &relative)> &take) {
+namespace {
+
+// A file to add to a plan, and its path below the folder it's in.
+struct FoundToImport {
+    std::string relative;
+    ImportPlan::File file;
+};
+
+// Adds the files to the plan under `to`, as addFolderToImport says.
+size_t addFound(ImportPlan &plan, std::vector<FoundToImport> found, const std::string &to) {
     // The plan's folders and files by their lower-case paths, as it spells them.
     std::map<std::string, std::string> folders;
     std::set<std::string> files;
@@ -24,27 +32,14 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
         for (size_t slash = f.to.find('/'); slash != std::string::npos; slash = f.to.find('/', slash + 1))
             folders.emplace(fs::toLower(f.to.substr(0, slash)), f.to.substr(0, slash));
     }
-    std::vector<std::pair<std::string, std::filesystem::path>> found;
-    std::error_code ec;
-    for (std::filesystem::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
-        const std::string rel = it->path().lexically_relative(from).generic_string();
-        if (it->is_directory(ec)) {
-            if (it.depth() == 0 && std::any_of(skip.begin(), skip.end(), [&](const std::string &name) {
-                    return fs::toLower(name) == fs::toLower(rel);
-                }))
-                it.disable_recursion_pending();
-            continue;
-        }
-        if (it->is_regular_file(ec) && (!take || take(rel)))
-            found.emplace_back(rel, it->path());
-    }
-    std::stable_sort(found.begin(), found.end(),
-                     [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
+    std::stable_sort(found.begin(), found.end(), [](const FoundToImport &a, const FoundToImport &b) {
+        return fs::windowsNameLess(a.relative, b.relative);
+    });
     size_t added = 0;
-    for (const auto &[rel, path] : found) {
+    for (FoundToImport &f : found) {
         // The path in the import, one part at a time, each folder as the plan spells it.
         std::string out;
-        std::string whole = to.empty() ? rel : to + "/" + rel;
+        std::string whole = to.empty() ? f.relative : to + "/" + f.relative;
         size_t start = 0;
         for (size_t slash = whole.find('/'); slash != std::string::npos; slash = whole.find('/', start)) {
             const std::string folder = out + (out.empty() ? "" : "/") + whole.substr(start, slash - start);
@@ -55,12 +50,54 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
         out += (out.empty() ? "" : "/") + std::string(fs::withoutIsoVersion(whole.substr(start)));
         if (!files.insert(fs::toLower(out)).second)
             continue;
-        std::error_code sizeError;
-        const uint64_t size = std::filesystem::file_size(path, sizeError);
-        plan.files.push_back({path, out, sizeError ? 0 : size, std::nullopt, std::nullopt});
+        f.file.to = out;
+        plan.files.push_back(std::move(f.file));
         added++;
     }
     return added;
+}
+
+} // namespace
+
+size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to,
+                         const std::vector<std::string> &skip,
+                         const std::function<bool(const std::string &relative)> &take) {
+    std::vector<FoundToImport> found;
+    std::error_code ec;
+    for (std::filesystem::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string rel = it->path().lexically_relative(from).generic_string();
+        if (it->is_directory(ec)) {
+            if (it.depth() == 0 && std::any_of(skip.begin(), skip.end(), [&](const std::string &name) {
+                    return fs::toLower(name) == fs::toLower(rel);
+                }))
+                it.disable_recursion_pending();
+            continue;
+        }
+        if (it->is_regular_file(ec) && (!take || take(rel))) {
+            std::error_code sizeError;
+            const uint64_t size = std::filesystem::file_size(it->path(), sizeError);
+            found.push_back({rel, {it->path(), {}, sizeError ? 0 : size}});
+        }
+    }
+    return addFound(plan, std::move(found), to);
+}
+
+size_t addDiscFolderToImport(ImportPlan &plan, const IsoImage &image, const std::string &from, const std::string &to,
+                             const std::function<bool(const std::string &relative)> &take) {
+    const std::string folder = from.empty() ? std::string() : fs::toLower(from) + "/";
+    std::vector<FoundToImport> found;
+    for (const IsoFile &f : image.files()) {
+        if (!fs::toLower(f.path).starts_with(folder))
+            continue;
+        const std::string rel = f.path.substr(folder.size());
+        if (take && !take(rel))
+            continue;
+        ImportPlan::File file{image.track().file, {}, f.size};
+        file.disc = image.track();
+        file.discSector = f.sector;
+        found.push_back({rel, std::move(file)});
+    }
+    return addFound(plan, std::move(found), to);
 }
 
 std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) {
@@ -91,6 +128,24 @@ FileLookup folderLookup(const std::filesystem::path &dir) {
         if (ec)
             return std::nullopt;
         return FoundFile{size, [p = *path] { return fs::md5File(p, kDetectionHashBytes); }};
+    };
+}
+
+FileLookup discLookup(std::shared_ptr<const IsoImage> image, const std::string &folder) {
+    const std::string prefix = folder.empty() ? folder : folder + "/";
+    return [image = std::move(image), prefix](const std::string &name) -> std::optional<FoundFile> {
+        const IsoFile *found = image->find(prefix + name);
+        if (!found)
+            return std::nullopt;
+        return FoundFile{found->size, [image, file = *found]() -> std::optional<std::string> {
+                             IsoTrackReader reader;
+                             std::vector<uint8_t> bytes(size_t(std::min(file.size, kDetectionHashBytes)));
+                             if (reader.open(image->track()) || reader.read(file.sector, 0, bytes.data(), bytes.size()))
+                                 return std::nullopt;
+                             Md5 md5;
+                             md5.update(bytes.data(), bytes.size());
+                             return md5.hexDigest();
+                         }};
     };
 }
 

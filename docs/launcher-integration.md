@@ -221,6 +221,8 @@ the CD, not broken, and how to get it.
   already, for an install and its CD merged into one folder. The games
   using it are in
   [Import for more games](gameplay-integration.md#import-for-more-games).
+- `discLookup` and `addDiscFolderToImport` (the same header) do detection's
+  part and the import's for a game in a folder of a CD's image.
 - `addons(gameId, dir)` only reports; `addToImport` does the applying. It
   says whether the latest official patch and the expansion are
   `kUnsupported` (Reluva can't add it), `kAvailable` (it can, and it isn't

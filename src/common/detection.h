@@ -61,6 +61,11 @@ using FileLookup = std::function<std::optional<FoundFile>(const std::string &nam
 
 /** A FileLookup for the files under `dir`. */
 FileLookup folderLookup(const std::filesystem::path &dir);
+/**
+ * The same for a disc's image, under `folder` there ('/' between folders;
+ * empty for the whole disc).
+ */
+FileLookup discLookup(std::shared_ptr<const IsoImage> image, const std::string &folder = {});
 
 /** A game found in a folder: which engine runs it, and which release it is. */
 struct DetectedGame {
@@ -164,6 +169,13 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
 size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to = {},
                          const std::vector<std::string> &skip = {},
                          const std::function<bool(const std::string &relative)> &take = {});
+/**
+ * The same from a disc's image: the files under `from` there, in any case
+ * ('/' between folders; empty for the whole disc).
+ */
+size_t addDiscFolderToImport(ImportPlan &plan, const IsoImage &image, const std::string &from,
+                             const std::string &to = {},
+                             const std::function<bool(const std::string &relative)> &take = {});
 
 /**
  * Plan indices for distinct languages of the first game's platform, or empty
