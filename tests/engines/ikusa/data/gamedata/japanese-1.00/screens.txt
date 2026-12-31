@@ -1,0 +1,6 @@
+settings: 722139d0d4315a2b | stopped at frame 300
+settings/shots/frame_00300.tga: f63796def3a56617
+saved: 722139d0d4315a2b | stopped at frame 300
+saved/shots/frame_00300.tga: a1a0d275634b64b5
+quit: b45e1514370f15b1 | the program exited with 0 after 372 frames
+quit/shots/frame_00200.tga: 482289524b8a28bb

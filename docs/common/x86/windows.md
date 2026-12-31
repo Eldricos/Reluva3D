@@ -458,8 +458,7 @@ executable's entry point on the main thread until it ends the process.
 A program made for Japan asks Windows for its code page and locale, and
 gives it text and file names in Shift-JIS.
 `setLanguage(Language::kJapanese)`, called before anything is loaded,
-makes the PC a Japanese one; without it the PC is a Western one, as every
-engine's is now. No engine asks for it yet.
+makes the PC a Japanese one; without it the PC is a Western one.
 
 **The rule for text.** Inside the process, and to and from the functions
 an engine sets (`mapPath`, `messageBox`, `output`), text is in the PC's
@@ -531,7 +530,7 @@ commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
 `win32_registry.cpp`). An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
-the engine tests' records hold stay as they are. No engine asks for it yet.
+the engine tests' records hold stay as they are.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
   text in the PC's code page ('?' for what that lacks), so both do the
@@ -728,15 +727,18 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  modes and monitor; the keyboard; paths; rectangles, UUIDs and the
+  window at a point; a made-up file read, sought in and closed through a
+  procedure of the program's; and a timer that sets an event. Galaxy Angel
+  runs on it.
 - `tests/common/windows_japanese.cpp` (`common.unit.windows_japanese`)
   checks a Japanese PC: the code page's calls, case, kinds and steps on
   characters whose second byte looks like a backslash or a letter; the
   locale, dates and times; UTF-16 calls' lengths; the registry; paths;
-  files on a drive; and GDI's text, its measures, pixels and lines. It also
-  checks that a PC without the setting is still a Western one. No program
-  has run on it yet.
+  files on a drive; GDI's text, its measures, pixels and lines; and
+  characters' pictures, black and white against grey. It also
+  checks that a PC without the setting is still a Western one. Galaxy Angel
+  runs on it, its text right.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
@@ -758,6 +760,9 @@ always at its end). Calling one names it as missing.
 - **`sith`**: Jedi Knight's whole program, on drives, with host threads,
   in a trial of how far it gets
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`ikusa`**: Galaxy Angel's whole program, on a drive, with host threads,
+  Windows XP's calls and a Japanese PC
+  ([running.md](../../engines/ikusa/games/galaxyangel/systems/running.md)).
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with

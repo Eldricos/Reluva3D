@@ -10,7 +10,7 @@ four CDs, the first of a series. Game id `galaxyangel`, on the
 
 | Release | Program | State |
 |---|---|---|
-| Japanese 1.00, Windows, four CDs | `GA.exe`, 970,813 bytes, dated 20 July 2002 | Recognised, and imported from its CDs |
+| Japanese 1.00, Windows, four CDs | `GA.exe`, 970,813 bytes, dated 20 July 2002 | Recognised, imported from its CDs, and runs as far as its first conversation |
 
 Others are [listed](https://vndb.org/v860), and none has been looked at: an
 edition on DVD (December 2002), later ones, and unofficial translations into
@@ -20,11 +20,11 @@ either: import the game from its CDs.
 
 ## Where it stands
 
-Not playable. Reluva recognises the game, imports it from its CDs and
-checks its files, and says that it can't be played when it's started. Its
-archives, tables and the way its movies are scrambled are worked out, and
-its program has been run in the x86 emulator as far as the first
-conversation, by a trial that isn't part of Reluva. What comes next is in
+It starts, and plays from its title screen through the prologue to the
+first conversation, its text right, with the mouse. What comes after
+hasn't been tried: the battles above all. No movie is played yet, and
+the sound hasn't been checked. Reluva runs the game's own program in its
+x86 emulator ([running.md](systems/running.md)). What comes next is in
 [PLAN.md](PLAN.md).
 
 ## Using it

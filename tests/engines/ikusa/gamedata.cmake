@@ -18,8 +18,15 @@
 #   files    every file read whole and matched with its MD5 (ikusa check)
 #   import   the game imported from its CDs, with each set of movies
 #            (import), and every file of both checked the same way
+#   story    the game run on a fixed clock from a new save folder (run
+#            -fixed-clock): a new game from the title screen, its prologue
+#            and its first conversation clicked through, a frame kept
+#            every 200, and the saved game it writes
+#   screens  the title screen's others: the settings, the saved games, and
+#            the way out, said yes to, which ends the program
 # A command that fails fails the step. What each prints (paths taken out)
-# is checksummed, with a summary line, into a record:
+# is checksummed, with a summary line, into a record, with a checksum of
+# each frame kept and file saved:
 # tests/engines/ikusa/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far:
 # japanese-1.00 (made on Linux).
@@ -29,6 +36,23 @@
 # RELUVA_GAMEDATA_RECORDS.
 
 include("${HELPERS}")
+
+# The game run on a fixed clock to frame `until`, or its end, with `ARGN`
+# for its clicks and the frames kept, from a new save folder; its record's
+# lines begin with `name`.
+function(record_game name until)
+    set(dir "${OUTPUT}/${STEP}/${name}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}")
+    record_run(${name} "(after|stopped at frame) [0-9]+" ikusa run "${game_dir}" -fixed-clock 200000 -until ${until}
+               -save "${dir}/written" -shots "${dir}/shots" ${ARGN})
+    file(GLOB_RECURSE files RELATIVE "${dir}" "${dir}/written/*" "${dir}/shots/*")
+    list(SORT files)
+    foreach(file IN LISTS files)
+        record_file("${name}/${file}" "${dir}/${file}")
+    endforeach()
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
 
 if(STEP STREQUAL "import")
     set(game_dir "$ENV{${GAME_ENV}_CDS}")
@@ -65,6 +89,18 @@ else()
         set(record "${record}release: ${release}\n")
     elseif(STEP STREQUAL "files")
         record_run(files "whole" ikusa check "${game_dir}")
+    elseif(STEP STREQUAL "story")
+        # A new game, then a click every 60 frames, past the prologue's
+        # pages and the conversation's.
+        set(clicks -click 100@320,290)
+        foreach(frame RANGE 300 2400 60)
+            list(APPEND clicks -click ${frame}@320,400)
+        endforeach()
+        record_game(story 2400 -every 200 ${clicks})
+    elseif(STEP STREQUAL "screens")
+        record_game(settings 300 -every 300 -click 100@320,365)
+        record_game(saved 300 -every 300 -click 100@320,327)
+        record_game(quit 900 -every 200 -click 100@320,403 -click 300@260,247)
     else()
         message(FATAL_ERROR "Unknown step ${STEP}")
     endif()

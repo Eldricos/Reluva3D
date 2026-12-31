@@ -1,0 +1,14 @@
+story: b9ae0d7da52c3300 | stopped at frame 2400
+story/shots/frame_00200.tga: b34f18e0d1b78647
+story/shots/frame_00400.tga: cbab3a01c0335892
+story/shots/frame_00600.tga: 516cb861d9d984d8
+story/shots/frame_00800.tga: 17b4920785948779
+story/shots/frame_01000.tga: 2ee6a5bed9794d20
+story/shots/frame_01200.tga: 0c96e0cbfeef8e26
+story/shots/frame_01400.tga: f29b3ca9cf789e1c
+story/shots/frame_01600.tga: 6733678a1a7d0a5f
+story/shots/frame_01800.tga: ec1955825a91acf9
+story/shots/frame_02000.tga: e0d30413a47d8808
+story/shots/frame_02200.tga: 2312c050faf81fe7
+story/shots/frame_02400.tga: 8b01185a44546d08
+story/written/save/ga00.sav: 3ba6924c1ce61110

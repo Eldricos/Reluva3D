@@ -90,7 +90,7 @@ each one's start. *Verify Game Files* reads the whole of every file the
 game needs against the header's MD5s; a movie may be from either set, or
 [left unscrambled](movies.md#behaviour). *Missing Content* tells when the
 voices or some movies aren't there: the game starts without them, and
-reaches its first conversation *(confirmed)*, [in the trial](../systems/running.md#how-far-it-gets).
+reaches its first conversation *(confirmed)*, [in the trial](../systems/running.md#how-it-goes).
 
 ## Sources and checks
 

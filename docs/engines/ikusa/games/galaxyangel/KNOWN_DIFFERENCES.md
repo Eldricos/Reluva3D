@@ -5,8 +5,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet: the game isn't run yet. The font will be one, as MS Gothic can't
-be given away ([PLAN.md](PLAN.md#decisions)).
+- **The font:** BIZ UDGothic, as MS Gothic can't be given away
+  ([PLAN.md](PLAN.md#decisions)). Its letters take the same room, but are
+  heavier and have shapes of their own.
+- **Frames a second:** at most 60, whatever the screen's rate.
 
 ## Bugs fixed
 
@@ -14,7 +16,11 @@ None yet.
 
 ## Not yet as the original
 
-Everything: the game is recognised and imported, but isn't run yet.
+- **Movies** aren't played: each is passed over
+  ([movies.md](formats/movies.md#in-reluva)).
+- **Sound** hasn't been checked.
+- **What comes after the first conversation** hasn't been played, the
+  battles among it.
 
 ## Additions outside the game
 

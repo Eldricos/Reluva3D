@@ -2,12 +2,20 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Ikusa: the engine's MetaEngine (its name, recognising and importing its
-// games, making an Engine to run one) and its Engine. No game runs yet.
+// games, making an Engine to run one) and its Engine, which plays the game's own
+// program in the x86 emulator
+// (docs/engines/ikusa/games/galaxyangel/systems/running.md).
 
+#include "audio/mixer.h"
+#include "common/fs.h"
+#include "common/log.h"
+#include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/ikusa/galaxyangel/host/player.h"
 #include "engines/ikusa/galaxyangel/import.h"
 #include "engines/ikusa/galaxyangel/release.h"
 
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,18 +25,108 @@ namespace reluva::ikusa {
 namespace {
 
 /**
- * The game started: for now it only says that it can't be played.
+ * Galaxy Angel running: its program played (Player), its frames shown, the
+ * player's input passed on, until it ends or the player leaves.
  */
 class IkusaEngine : public Engine {
 public:
-    explicit IkusaEngine(const GameTarget &target) : _description(target.description) {}
+    IkusaEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        return Error::fail(_description + " can't be played yet, only imported and its files checked");
+        if (!fs::findFile(_target.path, "GA.exe"))
+            return Error::fail("Galaxy Angel's program, GA.exe, isn't in " + _target.path.string());
+        // Without an audio device nothing is heard; the game still plays.
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        struct AudioStop {
+            System &sys;
+            bool on;
+            ~AudioStop() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioStop{_sys, !audio::startMixerOutput(_sys, mixer)};
+        galaxyangel::Player player(_target.path, _target.savePath, audioStop.on ? &mixer : nullptr);
+        return play(player);
     }
 
 private:
-    std::string _description;
+    Error play(galaxyangel::Player &player) {
+        player.start();
+        // Losing focus stops the program and its clock, which run on a
+        // thread of their own, not only the frames shown.
+        struct PauseScope {
+            System &sys;
+            galaxyangel::Player &player;
+            ~PauseScope() {
+                sys.setPauseHandshake({});
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        setSize(640, 480);
+        _sys.updateScreen(_screen); // black while it loads
+        std::vector<uint32_t> pixels;
+        while (true) {
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                if (ev.type != EventType::kQuit && ev.type != EventType::kReturnToLauncher)
+                    player.input(ev);
+                else if (confirmQuit(ev.type == EventType::kReturnToLauncher))
+                    return Error::success();
+            }
+            int width = 0;
+            int height = 0;
+            if (player.frame(pixels, width, height))
+                show(pixels, width, height);
+            if (const std::string out = player.takeOutput(); !out.empty())
+                std::fputs(out.c_str(), stderr);
+            std::string error;
+            if (player.finished(error))
+                return error.empty() ? Error::success()
+                                     : Error::fail("The game went where Reluva can't follow it yet, and stopped "
+                                                   "(what it hadn't saved is lost): " +
+                                                   error);
+            _sys.delayMillis(5);
+        }
+    }
+
+    void setSize(int width, int height) {
+        log::warnIfFailed(_sys.initGraphics(width, height, PixelFormat::kRGBA32), "no picture");
+        _screen.create(width, height, PixelFormat::kRGBA32);
+    }
+
+    void show(const std::vector<uint32_t> &pixels, int width, int height) {
+        if (width != _screen.w || height != _screen.h)
+            setSize(width, height);
+        // 0xAARRGGBB to R, G, B, A in memory.
+        for (int y = 0; y < height; ++y) {
+            uint8_t *row = _screen.row(y);
+            for (int x = 0; x < width; ++x, row += 4) {
+                const uint32_t v = pixels[size_t(y) * size_t(width) + size_t(x)];
+                row[0] = uint8_t(v >> 16);
+                row[1] = uint8_t(v >> 8);
+                row[2] = uint8_t(v);
+                row[3] = 255;
+            }
+        }
+        _sys.updateScreen(_screen);
+    }
+
+    // Whether to leave after the window was closed (or, `toLauncher`, the
+    // launcher was asked for): the player is asked, as what the game hasn't
+    // saved would be lost.
+    bool confirmQuit(bool toLauncher) {
+        return _sys.confirmQuit(_target.description +
+                                    " is still running. What the game hasn't saved will be lost.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
+    System &_sys;
+    GameTarget _target;
+    Surface _screen;
 };
 
 /**
@@ -78,14 +176,15 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
-        caps.resumeRestriction = "Reluva can't play the game yet.";
-        caps.pauseRestriction = "Reluva can't play the game yet.";
-        caps.fpsRestriction = "Reluva can't play the game yet.";
+        caps.resumeRestriction = "The game keeps its own saved games and loads them itself.";
+        caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; losing "
+                                "focus pauses it.";
+        caps.fpsRestriction = "The game's own program sets its pace, at up to 60 frames a second.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
-        return std::make_unique<IkusaEngine>(target);
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<IkusaEngine>(system, target);
     }
 };
 

@@ -17,9 +17,8 @@ needs for that is built as shared code, for the next one too.
 - **The files:** the archives, the tables and the way the movies are
   scrambled are worked out, and the scripts' layout. A page for each is in
   [formats/](README.md#this-folder).
-- **The program** runs in Reluva's x86 emulator, with a few rough
-  stand-ins, from its title screen to the first conversation. What it
-  asks for, what the emulator lacks and how far it gets are in
+- **The program** runs in Reluva's x86 emulator, from its title screen to
+  the first conversation. What it asks for and how far it gets are in
   [running.md](systems/running.md).
 - **The text** needs a Japanese code page and font
   ([text.md](systems/text.md)).
@@ -56,12 +55,12 @@ Each phase ends with something that runs, is tested and is committed.
 3. **Detection and import** (done): version 1.00 recognised, and
    [imported from its four CDs](formats/files.md#in-reluva), asking for
    those not added yet, with either set of movies; its files verified.
-4. **The program in the engine** (next): the calls the trial lacked, written
-   properly, each with its page and test; the engine's host, its frames
-   shown and mouse and keys passed on; `reluva-tool` running it with
-   clicks by frame, as LEGO Island's does. Gate: from the title screen
-   through the first conversation, text right, in Reluva's window.
-5. **The archives, scripts and tables**: readers and a data viewer, which
+4. **The program in the engine** (done): the Windows calls it lacked, each
+   with its page and test; [the engine's host](systems/running.md#in-reluva),
+   its frames shown and mouse and keys passed on; `reluva-tool ikusa run`,
+   with clicks by frame. It plays from the title screen through the first
+   conversation, text right, in Reluva's window.
+5. **The archives, scripts and tables** (next): readers and a data viewer, which
    also list every scene, movie and battle, for the later phases to be
    checked against.
 6. **Sound**: music, effects and voices, through DirectSound 8 and the
@@ -86,7 +85,7 @@ Each phase ends with something that runs, is tested and is committed.
 
 - **The battles are untried.** They're where most of the 3D is expected
   *(inferred)*, so it's there that Direct3D 8's stand-in may fall short.
-  Trying a battle early, from a save, is worth it once phase 4 is done.
+  Trying a battle early, from a save, is worth it.
 - **MPEG-1 is the largest new piece**, and the only one nothing in Reluva
   can stand in for. Until it's there a movie is skipped, so the later
   phases don't wait for it.

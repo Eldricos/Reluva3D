@@ -1,13 +1,13 @@
 # Galaxy Angel: running the game's own code
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the program, run by a trial host in Reluva's x86 emulator · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/ikusa/galaxyangel/host/` · **Checked against:** the program, run in Reluva's x86 emulator · **Confidence:** confirmed unless marked
 
 ## Overview
 
-How the game is to be run: its own program, `GA.exe`, and the engine's
+How the game is run: its own program, `GA.exe`, and the engine's
 five libraries, in Reluva's x86 emulator, with Windows and DirectX stood
 in for ([PLAN.md](../PLAN.md#decisions)). This page says what the code
-is, what it asks of Windows, and how far it gets.
+is, what it asks of Windows, what Reluva gives it, and how far it gets.
 
 ## How it works
 
@@ -45,47 +45,60 @@ From the import tables, and the names looked up as it runs:
 Nothing in what it imports, or in its text, looks for a CD
 *(seen, not traced)*.
 
-### What the emulator lacks
-
-| Part | Missing |
-|---|---|
-| Text | a Japanese code page: `GetACP`, `IsDBCSLeadByte`, `IsDBCSLeadByteEx`, `CharNextExA`, `CharPrevExA`, `CharLowerBuffA` |
-| Fonts | `GetGlyphOutlineA`, with the font's size, its `GetObjectA` and its `GetTextMetricsA` in agreement |
-| Files | `mmioInstallIOProcA`, `mmioSendMessage`, and opening a file through such a procedure |
-| Timers | setting an event: the event's handle is called as a function, so the program stops or faults |
-| Movies | MPEG-1 |
-| Models | `DirectXFileCreate`; not called as far as the trial went |
-| Small calls | `UuidCreate`, `UuidCompare`, `PtInRect`, `UnionRect`, `SetFileAttributesA`, `CreateDirectoryA`, `GetObjectType`, `SetMapMode` |
-| Not called in the trial | `FatalAppExitA`, `GetTempPathA`, `ReadProcessMemory`, `SetLastErrorEx`, `WindowFromPoint` |
-
-It also needs what the emulator has but gives only when asked: a host
-thread for each of the program's, Windows XP's calls, Direct3D 8 and
-DirectSound 8.
-
-### How far it gets
-
-With rough stand-ins for the above in the trial host:
+### How it goes
 
 - It shows its title screen about two seconds after starting, and
-  answers the mouse.
+  answers the mouse. The screens behind its four buttons work: a new game,
+  the saved games, the settings, and the way out, which asks first and then
+  ends the program with exit code 0.
 - A new game plays its prologue and gets to the first conversation, its
-  portrait and background drawn. It writes `save\ga00.sav` on the way.
-- It draws 60 to 160 frames a second on a computer with four processors.
+  portrait and background drawn. It writes `save\ga00.sav` on the way, by
+  way of `save\ga00.tmp`.
+- It draws 80 to 180 frames a second on a computer with four processors, with
+  nothing holding it back.
 - Without the voices' files, or without the movies' (`gadat100.pak` apart),
   it goes just as far.
-- Nothing was played aloud, no movie was shown, and no battle was reached.
+- With DirectShow missing, a movie is passed over, and its file isn't
+  opened.
 
 ## In Reluva
 
-Not done yet: the engine recognises the game and imports it, and doesn't run it.
+`GameProcess` sets up a PC and runs the program on it; `Player` runs that
+on a thread of its own, and the engine shows its frames and passes the mouse
+and keys on. The PC is:
+
+- [a Japanese one](../../../../../common/x86/windows.md#a-japanese-pc-setlanguage),
+  whatever the real one is, with Windows XP's calls, a host thread for each
+  of the program's, [Direct3D 8](../../../../../common/x86/directx.md#direct3d-8)
+  and DirectSound 8;
+- with the game's folder as its drive C:. What the program writes goes to
+  Reluva's folder for the game's saves, and is read back from there first, so
+  the imported files are never changed;
+- without DirectShow, so no [movie](../formats/movies.md) is played, and
+  with a `DirectXFileCreate` that fails: nothing has called it yet.
+
+Frames are held to 60 a second, a screen's usual rate. When Reluva's window
+loses focus the program stops, its clock with it. Closing the window asks
+first, as what the game hasn't saved is lost.
+
+The game's sound card is there, and its output goes to Reluva's mixer, but
+how it sounds hasn't been checked.
+
+`reluva-tool ikusa run <game folder>` runs the game with no window, clicking
+and pressing keys at the frames given. With `-fixed-clock` the time goes by
+the instructions run, and 1/60 of a second for each frame, so a run repeats
+exactly.
 
 ## Sources and checks
 
 - **Where the facts come from:** the import tables and code of version
-  1.00's program and libraries; the trial.
-- **How it was checked:** the trial host was thrown away, as its stand-ins
-  were too rough to keep. Its pictures were looked at by eye, not compared
-  with the original running.
+  1.00's program and libraries; the program as Reluva runs it. Running it
+  without the voices or the movies was tried in an earlier trial.
+- **How it was checked:** played with the mouse in Reluva's window, from the
+  title screen to the first conversation, and paused, gone on with and left.
+  The same way is recorded, a picture every 200 frames, by the
+  [game-files test](../TESTING.md#the-game-files-test). The pictures were
+  looked at by eye, not compared with the original running.
 
 ## Open questions
 

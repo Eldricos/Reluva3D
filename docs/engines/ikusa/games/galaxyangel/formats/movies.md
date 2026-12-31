@@ -54,8 +54,9 @@ stopped during a movie leaves it restored.
 
 ## In Reluva
 
-Not played yet: Reluva has no MPEG-1 decoder. The host mustn't let the
-game change an imported file ([PLAN.md](../PLAN.md#risks)).
+Not played yet: Reluva has no MPEG-1 decoder. The game finds no DirectShow
+and passes each movie over, without opening its file. Once they play, the
+game mustn't change an imported file ([PLAN.md](../PLAN.md#risks)).
 
 ## Sources and checks
 

@@ -1,6 +1,6 @@
 # Galaxy Angel: text
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the program, run by a trial host in Reluva's x86 emulator · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/emulation/x86/win32_gdi_text.cpp`, `win32_gdi_era.cpp` and `win32_japanese.cpp` · **Checked against:** the program, run in Reluva's x86 emulator · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -40,25 +40,30 @@ In `Iks2DGrp.dll`, 0x62084f90. Each character's shape comes from
 `GetGlyphOutlineA`, in 65 levels of grey (`GGO_GRAY8_BITMAP`) or in black
 and white, from the font of twice the size, and every four of its dots are
 made into one. So letters are smooth even where Windows wouldn't smooth
-them.
+them. The matrix it gives is 1 and 1/65536 across and down, both halves of
+each number being 1, which neither turns nor stretches a letter
+*(confirmed)*.
 
 In a conversation, lines are 24 pixels apart *(seen, not traced)*.
 
 ## In Reluva
 
-The shared parts are there: the emulated PC can be a Japanese one, with
+The emulated PC is a Japanese one, with
 [code page 932](../../../../../common/code-pages.md) and
-[a font](../../../../../common/truetype.md) in MS Gothic's place. The
-engine doesn't run the game yet. In the trial, with code page 932 and a
-free font the same width as MS Gothic, the text was right and in its
-place *(confirmed)*. The choice of font is in [PLAN.md](../PLAN.md#decisions).
+[a free font](../../../../../common/truetype.md#built-in-typefaces) in MS
+Gothic's place, of the same widths but with shapes of its own
+([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)). The game's own
+code draws the text, from `GetGlyphOutlineA`'s pictures. The prologue and the
+first conversation read right, with every line in its box *(confirmed)*. The
+choice of font is in [PLAN.md](../PLAN.md#decisions).
 
 ## Sources and checks
 
 - **Where the facts come from:** version 1.00's `GA.exe`, `IksBase.dll` and
   `Iks2DGrp.dll`, at the addresses given; code page 932 from Microsoft's
   published table.
-- **How it was checked:** the trial ran the same moments with the Japanese
+- **How it was checked:** the prologue and first conversation, read on the
+  screen in Reluva. An earlier trial ran the same moments with the Japanese
   and the Western code page, and their screens were compared.
 
 ## Open questions

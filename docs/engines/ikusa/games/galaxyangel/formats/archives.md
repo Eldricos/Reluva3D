@@ -89,7 +89,9 @@ behind Windows' own file calls.
 
 ## In Reluva
 
-Not read yet.
+The game's own code reads them, through Windows' file calls, which
+[ask its procedure](../../../../../common/x86/windows.md#windows-xps-calls-providexpcalls).
+Reluva has no reader of its own yet.
 
 ## Sources and checks
 
