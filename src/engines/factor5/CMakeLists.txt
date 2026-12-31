@@ -30,6 +30,7 @@ reluva_add_engine(factor5
         host/player.cpp
         host/widescreen.cpp
         import.cpp
+        picture.cpp
         verify.cpp)
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,
@@ -45,7 +46,7 @@ reluva_add_engine_viewers(factor5
         pages/text_pages.cpp)
 
 # Its reluva-tool commands (reluva-tool help factor5 lists them).
-reluva_add_engine_tools(factor5
+reluva_add_engine_tools(factor5 WITH_SDL
     SOURCES
         tools/files.cpp
         tools/formats.cpp
@@ -66,11 +67,12 @@ reluva_add_engine_tests(factor5
         ${tests}/unit/formats.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/picture.cpp
         ${tests}/unit/player.cpp
         ${tests}/unit/widescreen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.controls unit.detection unit.formats unit.host unit.import unit.player unit.widescreen
+        unit.archives unit.controls unit.detection unit.formats unit.host unit.import unit.picture unit.player unit.widescreen
         engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,

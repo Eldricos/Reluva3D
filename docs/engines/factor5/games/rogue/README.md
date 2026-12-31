@@ -81,6 +81,10 @@ half of the sound library and the front end's scripts
   game's *settings* ([controls.md](systems/controls.md#a-new-pilots-setup)),
   or for every pilot in the launcher's *Game Controls*, which come first.
   Escape opens the menu in flight.
+- **Its picture:** the launcher's options draw its 3D on the graphics
+  card, larger and smoothed, and fly it in widescreen
+  ([widescreen.md](systems/widescreen.md)). The game's own *settings*
+  have the size it flies at, 640 by 480 to begin with.
 - **To look at its files:** `reluva-viewer` with the game's name or its
   folder. Left and Right go through what a page has:
 

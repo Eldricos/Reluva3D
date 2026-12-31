@@ -21,13 +21,16 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **640 by 480 only** was tried, drawn on the processor
-  ([PLAN.md](PLAN.md#phases)).
 - **No force feedback:** the library for it answers, and does nothing
   ([systems/hosting.md](systems/hosting.md)).
 
 ## Additions outside the game
 
+- **The 3D on the graphics card**, larger and smoothed, as the player
+  chooses. A few pixels in ten thousand differ from software's at the same
+  size ([widescreen.md](systems/widescreen.md#in-reluva)).
+- **Widescreen:** flight on a wider screen, its gauges at the edges. The
+  menus stay 4:3. Only for version 1.3.
 - **The launcher's pause** stops the game anywhere, its menus too.
 - **Game Controls:** any of the flight's actions on any key, mouse or
   controller input, for every pilot, in place of the pilot's own

@@ -12,6 +12,7 @@
 #include "engines/factor5/host/flight_controls.h"
 #include "engines/factor5/host/player.h"
 #include "engines/factor5/import.h"
+#include "engines/factor5/picture.h"
 #include "engines/factor5/verify.h"
 
 #include <chrono>
@@ -69,17 +70,19 @@ public:
         // The game draws its own pointer, which is free to leave the window.
         _sys.setMouseCursorVisible(false);
         _sys.setMouseConfinementAllowed(false);
-        if (Error e = resize(640, 480))
+        Picture picture(_sys, _target.settings);
+        if (Error e = picture.open())
             return e;
-        _sys.updateScreen(_screen); // black while it starts
-        Error e = play(player);
+        player.keepScenes(picture.onCard());
+        player.setWidescreen(picture.wideWidth());
+        Error e = play(player, picture);
         // Before the player goes: the handshake calls it.
         _sys.setPauseHandshake({});
         return e;
     }
 
 private:
-    Error play(Player &player) {
+    Error play(Player &player, Picture &picture) {
         bool steering = false; // the mouse is the ship's stick, held by the window
         bool focused = true;
         player.start();
@@ -99,13 +102,14 @@ private:
                 }
                 if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained)
                     focused = ev.type == EventType::kFocusGained;
+                picture.toGame(ev);
                 player.input(ev);
             }
             GamepadState pad;
             if (!focused || !_sys.readGamepad(0, pad))
                 pad = {};
             player.controller(pad);
-            if (Error e = show(player))
+            if (Error e = show(player, picture))
                 return e;
             if (const std::string out = player.takeOutput(); !out.empty())
                 std::fputs(out.c_str(), stderr);
@@ -117,32 +121,13 @@ private:
         }
     }
 
-    Error show(Player &player) {
+    Error show(Player &player, Picture &picture) {
         int width = 0;
         int height = 0;
-        if (!player.frame(_pixels, width, height) || width <= 0 || height <= 0)
+        std::shared_ptr<const x86::DirectX::Scene> scene;
+        if (!player.frame(_pixels, width, height, scene) || width <= 0 || height <= 0)
             return Error::success();
-        if (width != _screen.w || height != _screen.h)
-            if (Error e = resize(width, height))
-                return e;
-        // 0xAARRGGBB to R, G, B, A in memory.
-        for (int y = 0; y < height; ++y) {
-            uint8_t *row = _screen.row(y);
-            const uint32_t *from = &_pixels[size_t(y) * size_t(width)];
-            for (int x = 0; x < width; ++x, row += 4) {
-                row[0] = uint8_t(from[x] >> 16);
-                row[1] = uint8_t(from[x] >> 8);
-                row[2] = uint8_t(from[x]);
-                row[3] = 255;
-            }
-        }
-        _sys.updateScreen(_screen);
-        return Error::success();
-    }
-
-    Error resize(int width, int height) {
-        _screen.create(width, height, PixelFormat::kRGBA32);
-        return _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+        return picture.show(_pixels, width, height, scene.get());
     }
 
     // Whether to leave after the window was closed (or, `toLauncher`,
@@ -155,7 +140,6 @@ private:
 
     System &_sys;
     GameTarget _target;
-    Surface _screen;
     std::vector<uint32_t> _pixels;
 };
 
@@ -207,6 +191,37 @@ public:
 
     bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
         return factor5::addToImport(plan, source, message);
+    }
+
+    // The first choice of each is the default.
+    std::vector<GameOption> engineOptions() const override {
+        GameOption drawing;
+        drawing.key = "drawing";
+        drawing.label = "3D Drawing";
+        drawing.tooltip = "The game's Direct3D drawn in software, one pixel for each of its own; or on the graphics "
+                          "card, which can draw it larger and smoother.";
+        drawing.choices = {{"software", "In Software"}, {"gpu", "On the Graphics Card"}};
+        GameOption size;
+        size.key = "renderscale";
+        size.label = "Picture Size";
+        size.tooltip = "With the 3D on the graphics card, the game's 640x480 (wider in widescreen) drawn at this many "
+                       "times its size: the same picture with finer 3D. The text and gauges are enlarged as they are.";
+        size.choices = {
+            {"2", "2x (1280x960)"}, {"1", "1x (640x480)"}, {"3", "3x (1920x1440)"}, {"4", "4x (2560x1920)"}};
+        GameOption smoothing;
+        smoothing.key = "antialiasing";
+        smoothing.label = "Anti-aliasing";
+        smoothing.tooltip = "With the 3D on the graphics card, the edges of its polygons smoothed by multisampling, as "
+                            "far as the card can.";
+        smoothing.choices = {{"4", "4x"}, {"2", "2x"}, {"off", "Off"}};
+        GameOption widescreen;
+        widescreen.key = "widescreen";
+        widescreen.label = "Widescreen";
+        widescreen.tooltip =
+            "Flight on a wider screen, seeing more at the sides, as tall as it is at 4:3, its gauges at "
+            "the edges. The menus between missions stay 4:3 in the middle.";
+        widescreen.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
+        return {drawing, size, smoothing, widescreen};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

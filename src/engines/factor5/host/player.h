@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "common/frame_pacer.h"
+#include "emulation/x86/directx/directx.h"
 #include "engines/factor5/host/flight_controls.h"
 #include "engines/factor5/host/menu_pointer.h"
 
@@ -15,6 +16,7 @@
 #include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -47,6 +49,14 @@ public:
     /** In flight closes the game's window, as Windows would, and stops it if it hasn't ended in a few seconds. */
     ~Player();
 
+    /**
+     * Whether the game's 3D comes with its frames, to be drawn on the
+     * graphics card, rather than drawn in them
+     * (x86::DirectX::SceneCapture::kInstead). Before start().
+     */
+    void keepScenes(bool keep) { _keepScenes = keep; }
+    /** Flies `width` by 480 (GameProcess::flyWide); 0 for the game's own 4:3. Before start(). */
+    void setWidescreen(int width) { _wideWidth = width; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Stops the game where it is, or lets it go on; false if it didn't stop in time. */
@@ -60,10 +70,12 @@ public:
     /** The player's controller now, at rest if there's none; the game always has one connected. */
     void controller(const GamepadState &pad);
     /**
-     * The newest frame shown, as 0xAARRGGBB.
+     * The newest frame shown, as 0xAARRGGBB, and the 3D to draw under it
+     * where its alpha is less than 255 (keepScenes); null if it has none.
      * @return False, leaving the arguments alone, if none was shown since the last asked for.
      */
-    bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
+    bool frame(std::vector<uint32_t> &pixels, int &width, int &height,
+               std::shared_ptr<const x86::DirectX::Scene> &scene);
     /** Waits for a frame not yet taken (frame()) or the game's end, for at most `most`. */
     void waitForFrame(std::chrono::milliseconds most);
     /**
@@ -92,6 +104,8 @@ private:
     std::filesystem::path _cdData;
     std::filesystem::path _saveFolder;
     std::string _commandLine;
+    bool _keepScenes = false;
+    int _wideWidth = 0;
     audio::Mixer *_mixer;
     std::thread _thread;
     std::mutex _mutex;            // guards what follows, up to the game thread's own
@@ -99,6 +113,7 @@ private:
     std::deque<Event> _events;
     GamepadState _pad;
     std::vector<uint32_t> _frame;
+    std::shared_ptr<const x86::DirectX::Scene> _scene; // the frame's
     int _width = 0;
     int _height = 0;
     bool _frameWaiting = false;

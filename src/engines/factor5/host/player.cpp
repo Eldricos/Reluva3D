@@ -83,12 +83,14 @@ void Player::controller(const GamepadState &pad) {
     _pad = pad;
 }
 
-bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
+bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height,
+                   std::shared_ptr<const x86::DirectX::Scene> &scene) {
     std::lock_guard<std::mutex> lock(_mutex);
     if (!_frameWaiting)
         return false;
     _frameWaiting = false;
     pixels.swap(_frame);
+    scene = std::move(_scene);
     width = _width;
     height = _height;
     return true;
@@ -126,6 +128,8 @@ void Player::work() {
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) { write(text); };
     process.messageBox = [this](const std::string &caption, const std::string &text) { write(caption + ": " + text); };
+    if (_keepScenes)
+        game.directX().sceneCapture = x86::DirectX::SceneCapture::kInstead;
     game.directX().presented = [this](const x86::DirectX::Frame &f) {
         using namespace std::chrono;
         const auto now = [] {
@@ -137,6 +141,7 @@ void Player::work() {
         {
             std::lock_guard<std::mutex> lock(_mutex);
             _frame = f.pixels;
+            _scene = f.scene;
             _width = f.width;
             _height = f.height;
             _frameWaiting = true;
@@ -159,6 +164,8 @@ void Player::work() {
         _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
     uint32_t exitCode = 0;
     Error e = game.load();
+    if (!e && _wideWidth && !game.flyWide(_wideWidth))
+        write("Widescreen: only for release 1.3, so it's flown at 4:3.");
     if (!e)
         e = game.run(exitCode);
     if (_mixer)

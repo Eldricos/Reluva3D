@@ -68,14 +68,15 @@ heed).
   game its input as the game looks for it, and stops it where it is for
   the launcher's pause.
 - **`Factor5Engine`** (`factor5.cpp`) is the window's side: the frames
-  shown, the sound mixed at the player's volume, and the player asked
+  shown (by `Picture`, `picture.cpp`), the sound mixed at the player's volume, and the player asked
   before leaving. Leaving closes the game's window in flight, and stops
   the program in its menus. The controls are in [controls.md](controls.md).
 - **The target's setting `commandline`** is given to the program.
 - **`reluva-tool factor5 host`** runs the program for some seconds without
   a window, with keys, clicks, the mouse and a controller at set times. It
   keeps pictures (`-frames`), the sound (`-wav`), the log (`-log`) and the
-  files opened (`-files`), and flies wide (`-wide`). Run by itself it lists the rest.
+  files opened (`-files`), flies wide (`-wide`) and draws on the graphics
+  card (`-gpu`, `-gpuplay`). Run by itself it lists the rest.
 - **`reluva-tool factor5 play`** does the same with the whole engine, as
   the launcher starts it, and can pause it (`-pause`) and give it a setting
   as the launcher keeps it (`-set binding.flight.menu key:Q`).

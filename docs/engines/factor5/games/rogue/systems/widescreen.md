@@ -1,6 +1,6 @@
 # Rogue Squadron 3D: the screen's shape
 
-> **Status:** partial · **Code:** `src/engines/factor5/host/widescreen.cpp` · **Checked against:** the retail `Rogue Squadron.EXE`, version 1.3, run in Reluva's x86 emulator with these numbers changed, and its code · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/factor5/host/widescreen.cpp`, `src/engines/factor5/picture.cpp` · **Checked against:** the retail `Rogue Squadron.EXE`, version 1.3, run in Reluva's x86 emulator with these numbers changed, and its code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -57,7 +57,19 @@ changed, the ground ends short of the screen's sides.
   changes none if one isn't as in release 1.3. The three modes from
   640x480 up become as wide as the shape asked for: 854, 768 or 1120 by
   480, and the same at 600 and 768 lines.
-- **`reluva-tool factor5 host`** flies wide with `-wide 16:9`.
+- **`Picture`** (`src/engines/factor5/picture.cpp`) shows the frames: the
+  menus in the middle of the wide window, flight over all of it. It has
+  the 3D drawn by the graphics card when `drawing` is `gpu`
+  ([directx.md](../../../../../common/x86/directx.md#scenes-for-the-gpu)),
+  at `renderscale` times the size and with `antialiasing`. Without a card
+  it's drawn in software.
+- **`reluva-tool factor5 host`** has `-wide 16:9`. With `-gpu <folder>` it
+  compares the graphics card's drawing with software's, and with
+  `-gpuplay <folder>` it draws as in play, with `-scale` and `-samples`.
+
+On the graphics card at 640 by 480, 1,577 frames of the opening, the menus
+and the first mission differed from software's in 0.053% of their pixels,
+and the worst in 0.47%.
 
 ## Sources and checks
 
@@ -68,6 +80,8 @@ changed, the ground ends short of the screen's sides.
   model still fills the sides.
 - `factor5.unit.widescreen` checks what's changed, in memory holding those
   numbers alone, and that another program is left as it is.
+  `factor5.unit.picture` checks the frames in the window, with a graphics
+  card and without.
 - **Confidence:** confirmed unless marked. The other missions
   and craft, and a mission's end, haven't been seen wide.
 

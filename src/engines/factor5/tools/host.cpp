@@ -10,6 +10,7 @@
 #include "audio/wav.h"
 #include "common/events.h"
 #include "common/stream.h"
+#include "devtools/scene_check.h"
 #include "devtools/tool.h"
 #include "engines/factor5/detection.h"
 #include "engines/factor5/host/game_process.h"
@@ -66,6 +67,7 @@ struct Options {
     std::filesystem::path install;
     std::filesystem::path writable = std::filesystem::temp_directory_path() / "reluva-rogue-host";
     std::filesystem::path framesFolder;
+    SceneCheck::Options gpu;
     std::string cd;
     std::string args;
     std::string wide;
@@ -82,7 +84,7 @@ bool parseOptions(int argc, char **argv, Options &out) {
         std::fprintf(stderr,
                      "usage: reluva-tool factor5 host <install> [-seconds N] [-args \"...\"] [-cd folder] [-files] "
                      "[-log] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder] "
-                     "[-wide 16:9]\n");
+                     "[-wide 16:9] [-gpu folder | -gpuplay folder] [-scale N] [-samples N]\n");
         return false;
     }
     out.install = argv[2];
@@ -99,6 +101,13 @@ bool parseOptions(int argc, char **argv, Options &out) {
             out.seconds = std::atof(argv[++i]);
         } else if (a == "-args") {
             out.args = argv[++i];
+        } else if (a == "-gpu" || a == "-gpuplay") {
+            out.gpu.folder = argv[++i];
+            out.gpu.play = a == "-gpuplay";
+        } else if (a == "-scale") {
+            out.gpu.scale = std::clamp(std::atoi(argv[++i]), 1, 4);
+        } else if (a == "-samples") {
+            out.gpu.samples = std::clamp(std::atoi(argv[++i]), 1, 4);
         } else if (a == "-wide") {
             out.wide = argv[++i];
         } else if (a == "-cd") {
@@ -198,12 +207,20 @@ int cmdHost(int argc, char **argv) {
 
     if (options.framesEvery > 0)
         std::filesystem::create_directories(options.framesFolder);
+    // With -gpu, the scenes drawn on the graphics card and in software, compared.
+    SceneCheck gpuCheck;
+    if (!options.gpu.folder.empty())
+        if (Error err = gpuCheck.open(options.gpu, game.directX())) {
+            std::fprintf(stderr, "-gpu: %s\n", err.message.c_str());
+            return 1;
+        }
     uint64_t frames = 0;
     uint64_t framesSaid = 0;
     double said = 0;
     double nextSaved = 0;
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         ++frames;
+        gpuCheck.shown(f);
         const double now = elapsed();
         if (options.framesEvery <= 0 || now < nextSaved || f.width <= 0)
             return;
@@ -233,6 +250,8 @@ int cmdHost(int argc, char **argv) {
         if (!reluva::writeFile(options.wav, reluva::audio::encodePcmWav(recorded)))
             std::fprintf(stderr, "can't write %s\n", options.wav.c_str());
     }
+    if (!options.gpu.folder.empty())
+        std::printf("%s\n", gpuCheck.summary().c_str());
     if (err) {
         std::printf("stopped: %s\n", err.message.c_str());
         static const char *const kRegisters[] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
@@ -246,13 +265,13 @@ int cmdHost(int argc, char **argv) {
     return err ? 1 : 0;
 }
 
-const Commands
-    kCommands("factor5",
-              {
-                  {"host",
-                   "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-keys \"s:key,...\"] "
-                   "[-frames N folder] [-wav file] [-write folder] [-wide 16:9]",
-                   "run Rogue Squadron 3D's program in the x86 emulator: how far it gets", cmdHost},
-              });
+const Commands kCommands(
+    "factor5",
+    {
+        {"host",
+         "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-keys \"s:key,...\"] "
+         "[-frames N folder] [-wav file] [-write folder] [-wide 16:9] [-gpu folder | -gpuplay folder] [-scale N] [-samples N]",
+         "run Rogue Squadron 3D's program in the x86 emulator: how far it gets", cmdHost},
+    });
 
 } // namespace
