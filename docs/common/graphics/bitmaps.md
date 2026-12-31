@@ -28,6 +28,11 @@ pixels (at 10), then the DIB: its header, its palette, its pixels.
 | `BITMAPCOREHEADER` | 12 | 16 bits each, at 4 and 6 | at 10 | blue, green, red; always all of them |
 | `BITMAPINFOHEADER` | 40 | 32 bits each, at 4 and 8 | at 14 | blue, green, red, 0; as many as the count at 32 says, 0 for all |
 
+The offset may leave unused bytes before the pixels, two in most of LEGO
+Chess's bitmaps. `image::decode`, which reads bitmaps with `stb_image`,
+closes such a gap first: `stb_image` skips it twice in one of 16 bits a
+pixel or more, which shifts its colours.
+
 Rows are padded to 4 bytes and stored from the bottom up, unless the
 height is negative.
 

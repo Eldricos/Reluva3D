@@ -3,6 +3,7 @@
 
 #include "image/image.h"
 
+#include "common/bytes.h"
 #include "common/zip.h"
 #include "image/tiff.h"
 
@@ -19,12 +20,44 @@
 
 namespace reluva::image {
 
+namespace {
+
+/**
+ * Where a true-colour BMP's pixels start and its headers end, if there are
+ * unused bytes between them: stb_image skips those twice. False if not.
+ */
+bool findBmpGap(const std::vector<uint8_t> &data, size_t &headersEnd, size_t &pixels) {
+    constexpr size_t kFileHeader = 14;
+    constexpr uint32_t kInfoHeader = 40;
+    constexpr uint32_t kBitFields = 3;
+    if (data.size() < kFileHeader + kInfoHeader || data[0] != 'B' || data[1] != 'M')
+        return false;
+    const uint32_t headerSize = readLE32(&data[kFileHeader]);
+    if (headerSize < kInfoHeader || headerSize > data.size() || readLE16(&data[28]) < 16)
+        return false;
+    // The first such header has the colours' masks after it, if it says so.
+    const bool masks = headerSize == kInfoHeader && readLE32(&data[30]) == kBitFields;
+    headersEnd = kFileHeader + headerSize + (masks ? 12 : 0);
+    pixels = readLE32(&data[10]);
+    return pixels > headersEnd && pixels <= data.size();
+}
+
+} // namespace
+
 Error decode(const std::vector<uint8_t> &data, Image &out) {
     out = Image{};
     if (data.empty() || data.size() > static_cast<size_t>(INT_MAX))
         return Error::fail("Not an image");
     if (isTiff(data))
         return decodeTiff(data, out);
+    size_t headersEnd = 0;
+    size_t start = 0;
+    if (findBmpGap(data, headersEnd, start)) {
+        std::vector<uint8_t> closed(data.begin(), data.begin() + std::ptrdiff_t(headersEnd));
+        closed.insert(closed.end(), data.begin() + std::ptrdiff_t(start), data.end());
+        writeLE32(&closed[10], uint32_t(headersEnd));
+        return decode(closed, out);
+    }
     int w = 0;
     int h = 0;
     int channels = 0;

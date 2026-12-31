@@ -1987,6 +1987,13 @@ static void testBmp() {
     // 24-bit: B, G, R as RGBA32.
     CHECK(!image::decodeBmp(make(1, 1, 24, 0, 0, {30, 20, 10, 0}, true), bmp));
     CHECK(!bmp.indexed() && bmp.surface.row(0)[0] == 10 && bmp.surface.row(0)[2] == 30 && bmp.surface.row(0)[3] == 255);
+    // With unused bytes before the pixels, by either reader: LEGO Chess's have two.
+    Bytes gap = make(1, 1, 24, 0, 0, {30, 20, 10, 0}, true);
+    gap.insert(gap.begin() + 54, {0, 0});
+    gap[10] += 2;
+    CHECK(!image::decodeBmp(gap, bmp) && bmp.surface.row(0)[0] == 10 && bmp.surface.row(0)[2] == 30);
+    image::Image colors;
+    CHECK(!image::decode(gap, colors) && colors.rgba == Bytes({10, 20, 30, 255}));
     // A DIB: the pixels right after the palette.
     const Bytes dib = make(2, 1, 8, 0, 2, {1, 0, 0, 0}, false);
     CHECK(!image::decodeDib(dib.data(), dib.size(), bmp) && bmp.surface.row(0)[0] == 1 && bmp.palette.data()[3] == 10);
