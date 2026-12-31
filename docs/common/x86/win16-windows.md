@@ -39,8 +39,8 @@ The functions SimAnt for Windows calls, and a few that go with them:
   the raster operations, clipping and regions, where a program's points
   start from, and [palettes](../graphics/system-palette.md).
 - **Bitmaps** (`win16_bitmaps.cpp`): of two colours or as the screen's, made,
-  and copied from context to context by any raster operation; and
-  `SetDIBitsToDevice` for pictures of 1, 4 and 8 bits.
+  loaded, and copied from context to context by any raster operation; and
+  DIBs of 1, 4 and 8 bits, copied, stretched or made into bitmaps.
 - **Text** (`win16_text.cpp`): fonts, their measures, and text.
 
 These end the run with a message that names them:
@@ -50,7 +50,8 @@ These end the run with a message that names them:
 - menu items that are bitmaps or drawn by the program, and classes with a
   menu;
 - mapping modes other than a unit to a pixel, bitmaps of more than 256
-  colours, and DIBs that are compressed or have more colours.
+  colours, those that are Windows' own, and DIBs that are compressed or have
+  more colours.
 
 Differences from Windows:
 
@@ -112,6 +113,11 @@ bitmap of two colours has a byte to a pixel here all the same, 0 or 1. As
 it's copied to one of many, 0 gets the target's text colour and 1 its
 background's; the other way, the source's background becomes 1 and
 everything else 0. Programs cut pictures out of their background with that.
+
+**DIBs turned over.** `StretchDIBits` may be given a source whose height is
+below 0. SimFarm gives its pictures so (`4:0x21a2`): from a row one above the
+picture's top, which comes out whole if the first row that's taken is the
+one under the given edge *(inferred)*.
 
 ## Sources and checks
 

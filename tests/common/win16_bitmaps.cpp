@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Windows 3.1's bitmaps for 16-bit programs: contexts in memory that draw on
-// them, copies between those and the screen, and patterns.
+// them, copies between those and the screen, patterns, DIBs, and bitmaps from
+// a program's resources.
 //
 //   reluva-tests common.unit.win16_bitmaps
 
@@ -153,6 +154,88 @@ void testPatterns() {
     CHECK(e && e.message.find("4 planes of 1 bits") != std::string::npos);
 }
 
+// 4 by 2, a byte each, the bottom row first: red and blue, and below white and black.
+struct Picture {
+    FarPointer header;
+    FarPointer bits;
+    explicit Picture(Canvas &g) : header(g.header(4, 2, 8, 4)), bits(g.words({0x0202, 0x0303, 0x0000, 0x0101})) {
+        const uint32_t colors[] = {0xff0000, 0x0000ff, 0xffffff, 0}; // as a DIB has them, blue lowest
+        for (uint32_t i = 0; i < 4; ++i)
+            g.cpu.write32(header + 40 + i * 4, colors[i]);
+    }
+};
+
+void testDibs() {
+    Canvas g;
+    const Picture p(g);
+    const auto made =
+        uint16_t(g.gdiCall("CreateDIBitmap", g.dc, Long{p.header}, Long{4}, Long{p.bits}, Long{p.header}, 0));
+    const auto memory = uint16_t(g.gdiCall("CreateCompatibleDC", g.dc));
+    CHECK(made && g.gdiCall("SelectObject", memory, made));
+    g.show(memory, 10, 10, 4, 2);
+    CHECK(g.count(Rect(10, 10, 12, 11), kRed) == 2 && g.count(Rect(12, 10, 14, 11), kBlue) == 2);
+    CHECK(g.count(Rect(10, 11, 12, 12), kWhite) == 2 && g.count(Rect(12, 11, 14, 12), 0) == 2);
+
+    // One row of it, the second from the bottom, into a bitmap of the program's.
+    const auto [other, bitmap] = g.inMemory(4, 2, false);
+    g.fill(other, Rect(0, 0, 4, 2), kGray);
+    const FarPointer second = p.bits + 4;
+    CHECK(g.gdiCall("SetDIBits", g.dc, bitmap, 1, 1, Long{second}, Long{p.header}, 0) == 1);
+    g.show(other, 20, 10, 4, 2);
+    CHECK(g.count(Rect(20, 10, 22, 11), kRed) == 2 && g.count(Rect(20, 11, 24, 12), kGray) == 4);
+
+    // Twice as large; then only its right half, by its place from the bottom.
+    const auto stretch = [&](const Rect &to, const Rect &from) {
+        return g.gdiCall("StretchDIBits", g.dc, to.left, to.top, to.width(), to.height(), from.left, from.top,
+                         from.width(), from.height(), Long{p.bits}, Long{p.header}, 0, Long{kCopy});
+    };
+    CHECK(stretch(Rect(40, 40, 48, 44), Rect(0, 0, 4, 2)) == 2);
+    CHECK(g.count(Rect(40, 40, 44, 42), kRed) == 8 && g.count(Rect(44, 42, 48, 44), 0) == 8);
+    stretch(Rect(60, 40, 62, 41), Rect(2, 1, 4, 2));
+    CHECK(g.count(Rect(60, 40, 62, 41), kBlue) == 2 && g.count(Rect(60, 40, 64, 44), kGray) == 14);
+
+    // Turned over, from the row above its top one down, as SimFarm asks.
+    stretch(Rect(80, 40, 84, 42), Rect(0, 3, 4, 1));
+    CHECK(g.count(Rect(80, 40, 82, 41), kWhite) == 2 && g.count(Rect(82, 40, 84, 41), 0) == 2);
+    CHECK(g.count(Rect(80, 41, 82, 42), kRed) == 2 && g.count(Rect(82, 41, 84, 42), kBlue) == 2);
+    CHECK(g.count(Rect(78, 38, 86, 44), kGray) == 48 - 8);
+}
+
+// Resources: a DIB without its file header.
+test::Bytes resourceOf(uint32_t first, uint32_t second) {
+    test::Bytes b(40);
+    b[0] = 40;
+    b[4] = 8;
+    b[8] = 1;
+    b[12] = 1;
+    b[14] = 1;
+    for (const uint32_t color : {first, second})
+        for (int shift = 0; shift < 32; shift += 8)
+            b.push_back(uint8_t(color >> shift));
+    b.insert(b.end(), {0x0f, 0, 0, 0});
+    return b;
+}
+
+void testResources() {
+    constexpr uint16_t kBitmap = 2;
+    Canvas g({{kBitmap, 7, resourceOf(0, 0xffffff)}, {kBitmap, 8, resourceOf(0xff0000, 0xffffff)}});
+    const auto memory = uint16_t(g.gdiCall("CreateCompatibleDC", g.dc));
+    g.gdiCall("SetTextColor", g.dc, Long{kBlue});
+    const auto show = [&](int id) {
+        const uint16_t bitmap = g.userCall("LoadBitmap", int(g.instance()), Long{uint32_t(id)});
+        CHECK(bitmap && g.gdiCall("SelectObject", memory, bitmap));
+        g.show(memory, 0, 0, 8, 1);
+    };
+    // Black and white take the context's colours; any others are their own.
+    show(7);
+    CHECK(g.count(Rect(0, 0, 4, 1), kBlue) == 4 && g.count(Rect(4, 0, 8, 1), kWhite) == 4);
+    show(8);
+    CHECK(g.count(Rect(0, 0, 4, 1), kRed) == 4 && g.count(Rect(4, 0, 8, 1), kWhite) == 4);
+    CHECK(!g.userCall("LoadBitmap", int(g.instance()), Long{9}));
+    uint32_t result = 0;
+    CHECK(g.tryCall(result, "USER", "LoadBitmap", 0, Long{32754})); // Windows' own
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.win16_bitmaps",
@@ -160,4 +243,6 @@ static const reluva::test::Suite kSuite("common.unit.win16_bitmaps",
                                             {"in memory", [](const std::filesystem::path &) { testInMemory(); }},
                                             {"copies", [](const std::filesystem::path &) { testCopies(); }},
                                             {"patterns", [](const std::filesystem::path &) { testPatterns(); }},
+                                            {"DIBs", [](const std::filesystem::path &) { testDibs(); }},
+                                            {"resources", [](const std::filesystem::path &) { testResources(); }},
                                         });

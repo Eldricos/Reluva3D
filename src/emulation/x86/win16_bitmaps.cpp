@@ -61,6 +61,39 @@ void Win16Gdi::copyBits(Bitmap &to, FarPointer bits) const {
     }
 }
 
+// One of a program's resources. One of two colours, black and white, stays
+// so; any other gets the nearest of Windows' own.
+uint16_t Win16Gdi::loadBitmap(uint16_t instance, FarPointer name) {
+    if (!instance) {
+        _process.cpu().abort("Windows' own bitmap " + std::to_string(uint16_t(name)) + " isn't supported");
+        return 0;
+    }
+    const std::vector<uint8_t> data = _process.resource(instance, kResourceBitmap, name);
+    image::Bitmap file;
+    if (data.empty() || image::decodeDib(data.data(), data.size(), file))
+        return 0;
+    if (!file.indexed()) {
+        _process.cpu().abort("A bitmap of more than 256 colours isn't supported");
+        return 0;
+    }
+    std::array<uint8_t, 256> slots{};
+    std::array<uint32_t, 256> colors{};
+    const std::array<Color, 256> table = file.palette.colors();
+    for (size_t i = 0; i < slots.size(); ++i) {
+        colors[i] = uint32_t(table[i].r | table[i].g << 8 | table[i].b << 16);
+        slots[i] = ownSlot(colors[i]);
+    }
+    const uint32_t both = colors[0] | colors[1];
+    Bitmap b;
+    b.mono = file.paletteColors == 2 && both == 0xffffff && !(colors[0] & colors[1]);
+    if (b.mono)
+        slots = {uint8_t(colors[0] != 0), uint8_t(colors[1] != 0)};
+    b.pixels = std::move(file.surface);
+    for (uint8_t &p : b.pixels.pixels)
+        p = slots[p];
+    return addObject(std::move(b));
+}
+
 // DIBs.
 
 // Memory from a far pointer that goes on through the selectors after it.
@@ -167,6 +200,46 @@ uint32_t Win16Gdi::setDibitsToDevice(const Win16Process::Arguments &a) {
     return uint32_t(std::max(rows, 0));
 }
 
+// The rows go in the bitmap from its bottom up.
+uint32_t Win16Gdi::setDibits(const DeviceContext &dc, Bitmap &to, const Dib &dib, int firstRow, int rows) {
+    const std::vector<uint8_t> slots = slotsOf(dc, dib, to.mono);
+    std::vector<uint8_t> row;
+    for (int i = 0; i < rows; ++i) {
+        const int y = to.pixels.h - 1 - (firstRow + i);
+        if (y < 0 || y >= to.pixels.h)
+            continue;
+        if (!dibRow(dib, i, slots, row))
+            return uint32_t(i);
+        std::copy_n(row.begin(), std::min(dib.width, to.pixels.w), to.pixels.row(y));
+    }
+    return uint32_t(rows);
+}
+
+uint32_t Win16Gdi::stretchDibits(const Win16Process::Arguments &a) {
+    DeviceContext *dc = context(a.word(0));
+    Dib dib;
+    if (!dc || !readDib(dib, a.dword(10), a.dword(9), a.word(11) != 0))
+        return 0;
+    const auto number = [&a](size_t i) { return signedWord(a.word(i)); };
+    const Point to = toTarget(*dc, Point(number(1), number(2)));
+    // The part's place is from the bottom row, as the rows are stored.
+    const int top = dib.height - number(6) - number(8);
+    const Rect part(number(5), top, number(5) + number(7), top + number(8));
+    const int first = std::min(part.top, part.bottom + 1); // it may be turned over
+    const int last = std::max(part.top, part.bottom - 1);
+    Surface whole;
+    whole.create(dib.width, dib.height, PixelFormat::kCLUT8);
+    const std::vector<uint8_t> slots = slotsOf(*dc, dib, isMono(*dc));
+    std::vector<uint8_t> row;
+    for (int y = std::max(0, first); y <= std::min(dib.height - 1, last); ++y) {
+        if (!dibRow(dib, dib.height - 1 - y, slots, row))
+            return 0;
+        std::ranges::copy(row, whole.row(y));
+    }
+    put(*dc, Rect(to.x, to.y, to.x + number(3), to.y + number(4)), whole, part, uint8_t(a.dword(12) >> 16));
+    return uint32_t(dib.height);
+}
+
 // Copying.
 
 // Puts part of some pixels on a context's, stretched to fill `where`, by a
@@ -268,8 +341,37 @@ void Win16Gdi::provideBitmaps() {
         const DeviceContext *dc = context(a.word(0));
         return dc ? makeBitmap(signedWord(a.word(1)), signedWord(a.word(2)), isMono(*dc)) : 0;
     });
+    // Its size from one header, and with CBM_INIT its pixels from the other.
+    _process.provide(kGdi, 442, "CreateDIBitmap", {2, 4, 4, 4, 4, 2}, [this](const Arguments &a) -> uint32_t {
+        constexpr uint32_t kInitialize = 4;
+        const DeviceContext *dc = context(a.word(0));
+        const FarPointer header = a.dword(1);
+        if (!dc || _process.cpu().read32(header) != kHeaderSize)
+            return 0;
+        const auto width = int32_t(_process.cpu().read32(header + 4));
+        const auto height = int32_t(_process.cpu().read32(header + 8));
+        if (width > kLargest || height > kLargest)
+            return 0;
+        const uint16_t handle = makeBitmap(width, height, isMono(*dc));
+        Dib dib;
+        if (handle && a.dword(2) & kInitialize && readDib(dib, a.dword(4), a.dword(3), a.word(5) != 0))
+            setDibits(*dc, *object<Bitmap>(handle), dib, 0, dib.height);
+        return handle;
+    });
+    _process.provide("USER", 175, "LoadBitmap", {2, 4},
+                     [this](const Arguments &a) -> uint32_t { return loadBitmap(a.word(0), a.dword(1)); });
+    _process.provide(kGdi, 440, "SetDIBits", {2, 2, 2, 2, 4, 4, 2}, [this](const Arguments &a) -> uint32_t {
+        const DeviceContext *dc = context(a.word(0));
+        Bitmap *to = object<Bitmap>(a.word(1));
+        Dib dib;
+        if (!dc || !to || !readDib(dib, a.dword(5), a.dword(4), a.word(6) != 0))
+            return 0;
+        return setDibits(*dc, *to, dib, a.word(2), std::min<int>(a.word(3), dib.height - a.word(2)));
+    });
     _process.provide(kGdi, 443, "SetDIBitsToDevice", {2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 2},
                      [this](const Arguments &a) { return setDibitsToDevice(a); });
+    _process.provide(kGdi, 439, "StretchDIBits", {2, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 2, 4},
+                     [this](const Arguments &a) { return stretchDibits(a); });
     _process.provide(kGdi, 34, "BitBlt", {2, 2, 2, 2, 2, 2, 2, 2, 4}, [this](const Arguments &a) -> uint32_t {
         DeviceContext *to = context(a.word(0));
         const auto op = uint8_t(a.dword(8) >> 16);

@@ -232,12 +232,15 @@ private:
 
     // win16_bitmaps.cpp.
     uint16_t makeBitmap(int width, int height, bool mono);
+    uint16_t loadBitmap(uint16_t instance, FarPointer name);
     void copyBits(Bitmap &to, FarPointer bits) const;
     bool readHuge(FarPointer from, uint32_t offset, std::span<uint8_t> out) const;
     bool readDib(Dib &out, FarPointer info, FarPointer bits, bool indices);
     std::vector<uint8_t> slotsOf(const DeviceContext &dc, const Dib &dib, bool mono);
     bool dibRow(const Dib &dib, int row, const std::vector<uint8_t> &slots, std::vector<uint8_t> &out) const;
     uint32_t setDibitsToDevice(const Win16Process::Arguments &a);
+    uint32_t setDibits(const DeviceContext &dc, Bitmap &to, const Dib &dib, int firstRow, int rows);
+    uint32_t stretchDibits(const Win16Process::Arguments &a);
     void put(DeviceContext &to, const Rect &where, const Surface &from, const Rect &part, uint8_t op);
     void blit(DeviceContext &to, const Rect &where, const DeviceContext &from, const Rect &part, uint8_t op);
 
