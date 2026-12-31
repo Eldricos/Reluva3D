@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// James Bond 007: Nightfire's gate measurements, without the game: the
+// frame times' percentiles, the options' values, and the report's text
+// from made-up counts.
+//
+//   reluva-tests nightfire.unit.gate
+
+#include "engines/nightfire/host/gate.h"
+#include "tests/support/test.h"
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace reluva;
+using Caps = x86::DirectX::Direct3D8Caps;
+using Threads = x86::DirectX::DrawThreads;
+using Split = x86::TimeSplit;
+
+namespace {
+
+void testPercentile() {
+    const std::vector<double> five = {5, 1, 4, 2, 3};
+    CHECK(nightfire::percentile(five, 0) == 1 && nightfire::percentile(five, 0.2) == 1);
+    CHECK(nightfire::percentile(five, 0.21) == 2 && nightfire::percentile(five, 0.5) == 3);
+    CHECK(nightfire::percentile(five, 0.95) == 5 && nightfire::percentile(five, 1) == 5);
+    CHECK(nightfire::percentile(five, 2) == 5 && nightfire::percentile(five, -1) == 1);
+    CHECK(nightfire::percentile({}, 0.5) == 0);
+    CHECK(nightfire::percentile({7}, 0.99) == 7);
+}
+
+void testOptions() {
+    CHECK((nightfire::parseMode("1024x768") == std::pair<uint32_t, uint32_t>{1024, 768}));
+    CHECK((nightfire::parseMode("4096x1") == std::pair<uint32_t, uint32_t>{4096, 1}));
+    for (const char *bad : {"1024x", "x768", "0x480", "640x0", "4097x480", "10a4x768", "1024X768", "1024x768x32", "",
+                            "+640x480", "00640x480"})
+        CHECK(!nightfire::parseMode(bad));
+    for (const Caps caps : {Caps::kAll, Caps::kNoPixelShaders, Caps::kOneTexture})
+        CHECK(nightfire::parseCaps(nightfire::capsName(caps)) == caps);
+    CHECK(std::string(nightfire::capsName(Caps::kNoPixelShaders)) == "no-pixel-shaders");
+    CHECK(!nightfire::parseCaps("none") && !nightfire::parseCaps("All"));
+    for (const Threads threads : {Threads::kOne, Threads::kAuto, Threads::kGpu})
+        CHECK(nightfire::parseDrawThreads(nightfire::drawThreadsName(threads)) == threads);
+    CHECK(std::string(nightfire::drawThreadsName(Threads::kAlways)) == "auto");
+    CHECK(!nightfire::parseDrawThreads("two"));
+}
+
+void testReport() {
+    nightfire::GateRun run;
+    run.map = "made_up";
+    run.caps = Caps::kNoPixelShaders;
+    run.drawThreads = Threads::kOne;
+    run.nativeBlocks = false;
+    run.sound = true;
+    nightfire::GateResult result;
+    // Only the settings, before anything has run.
+    CHECK(nightfire::gateReport(run, result) ==
+          "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, "
+          "sound on\n");
+    nightfire::GateSnapshot map;
+    map.nanoseconds = 1'000'000'000;
+    map.instructions = 1000;
+    result.mapCommand = map;
+    CHECK(nightfire::gateReport(run, result).ends_with("  load: no frame drawn\n"));
+    nightfire::GateSnapshot drawn = map;
+    drawn.nanoseconds += 2'500'000'000;
+    drawn.instructions += 2'500'000'000;
+    result.firstDrawn = drawn;
+    result.firstDrawnFrame = 7;
+    nightfire::GateSnapshot from;
+    from.nanoseconds = 10'000'000'000;
+    from.instructions = 10'000'000'000;
+    from.byModule = {{"a.dll", 100}, {"b.dll", 50}};
+    from.underruns = 1;
+    from.staleAudible = 1;
+    from.split[Split::kGuest] = 3'000'000'000;
+    from.draws = 100;
+    nightfire::GateSnapshot to = from;
+    to.nanoseconds += 2'000'000'000;
+    to.instructions += 400'000'000;
+    to.byModule = {{"a.dll", 500}, {"b.dll", 50}, {"", 4}};
+    to.split[Split::kGuest] += 1'000'000'000;
+    to.split[Split::kDrawing] = 400'000'000;
+    to.drawThreadNanoseconds = 600'000'000;
+    to.mixNanoseconds = 20'000'000;
+    to.draws += 800;
+    to.pixelShaderDraws = 4;
+    to.cubeTargetDraws = 2;
+    to.underruns = 3;
+    to.staleAudible = 5;
+    result.from = from;
+    result.to = to;
+    result.fromFrame = 9;
+    result.frameMs = {10, 30, 20, 40};
+    result.sound = true;
+    result.frameWidth = 640;
+    result.frameHeight = 480;
+    const std::string want =
+        "made_up, 640x480, capabilities no-pixel-shaders, draw threads one, native code for the blocks off, sound on\n"
+        "  load, from the map command to the first frame drawn (frame 7): 2.50 seconds, 2.50 billion instructions\n"
+        "  4 frames from frame 9: 2.00 seconds, 2.0 frames a second, 200 million instructions a second, "
+        "100000000 a frame\n"
+        "  frames presented at 640x480\n"
+        "  frame times, ms: median 20.0, 95th 40.0, 99th 40.0, worst 40.0\n"
+        "  a frame's wall clock, ms:\n"
+        "       0.00 the host\n"
+        "     250.00 the program's code\n"
+        "       0.00 other stand-ins\n"
+        "       0.00 Direct3D, the rest\n"
+        "       0.00 vertices\n"
+        "     100.00 drawing\n"
+        "       0.00 waiting for drawing\n"
+        "       0.00 presenting\n"
+        "       0.00 sound\n"
+        "       0.00 every thread waiting\n"
+        "  beside it, ms a frame: the draw threads 150.00, added up; the sound's mixing 5.00\n"
+        "  draws a frame: 200.0; drawn only by the processor: 1.0 with a pixel shader, 0.0 from a cube, "
+        "0.5 into a cube\n"
+        "  sound underruns: 2 (stale blocks heard: 4)\n"
+        "  guest instructions a frame, by module:\n"
+        "             100 a.dll\n"
+        "               1 (no module)\n";
+    CHECK(nightfire::gateReport(run, result) == want);
+    result.sound = false;
+    CHECK(nightfire::gateReport(run, result).find("  sound underruns: not counted, the sound off\n") !=
+          std::string::npos);
+    // A GPU asked for and not found.
+    run.drawThreads = Threads::kGpu;
+    CHECK(nightfire::gateReport(run, result)
+              .find("draw threads gpu, native code for the blocks off, sound on\n"
+                    "  no GPU: drawn on the draw threads (auto)\n") != std::string::npos);
+    result.drewOn = Threads::kGpu;
+    CHECK(nightfire::gateReport(run, result).find("no GPU") == std::string::npos);
+}
+
+void testLists() {
+    CHECK(nightfire::refusalsReport({}) == "  DirectX's methods refused: none\n");
+    CHECK(nightfire::refusalsReport({{"IDirect3DDevice8::CreateTexture 0x8876086c", 3}, {"IDirect3D8::B 0x1", 1}}) ==
+          "  DirectX's methods refused, and how often:\n"
+          "           1 IDirect3D8::B 0x1\n"
+          "           3 IDirect3DDevice8::CreateTexture 0x8876086c\n");
+    CHECK(nightfire::techniquesReport({{"FVF 0x144, 1 stage", 2}, {"FVF 0x152, pixel shader 3", 9}, {"b", 2}}) ==
+          "  the run's draws, loading's too, by how they were made (Direct3D 8's states):\n"
+          "             9 FVF 0x152, pixel shader 3\n"
+          "             2 FVF 0x144, 1 stage\n"
+          "             2 b\n");
+}
+
+const test::Suite kSuite("nightfire.unit.gate",
+                         {
+                             {"percentile", [](const std::filesystem::path &) { testPercentile(); }},
+                             {"options", [](const std::filesystem::path &) { testOptions(); }},
+                             {"report", [](const std::filesystem::path &) { testReport(); }},
+                             {"lists", [](const std::filesystem::path &) { testLists(); }},
+                         });
+
+} // namespace

@@ -3,6 +3,7 @@
 
 #include "engines/nightfire/host/game_host.h"
 
+#include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/stream.h"
 #include "emulation/x86/cpu.h"
@@ -10,11 +11,13 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/msvcrt.h"
+#include "emulation/x86/time_split.h"
 #include "emulation/x86/win32.h"
 #include "emulation/x86/winsock.h"
 #include "engines/nightfire/host/offline_network.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -103,6 +106,12 @@ constexpr uint32_t kPlatformWindow = 0x20;
 // The renderer's: Direct3D made, the features taken, the device made.
 constexpr uint32_t kRenderStart = 0x04;
 constexpr uint32_t kRenderSetFeatures = 0x08;
+// The features' setters of the display's width and height, which the
+// demo's launcher's fallback to 640 by 480 tells apart (0x401a57-0x401aa4).
+constexpr uint32_t kFeaturesSetWidth = 0x1c;
+constexpr uint32_t kFeaturesSetHeight = 0x24;
+constexpr uint32_t kFeaturesWidth = 640;
+constexpr uint32_t kFeaturesHeight = 480;
 constexpr uint32_t kRenderOpen = 0x10;
 // Slots of the renderer's virtual base, which the engine calls through
 // too (0x43051fd9-0x43052003): its table is at 0x44092ad0.
@@ -111,6 +120,8 @@ constexpr uint32_t kDrawLists = 6;
 constexpr uint32_t kRenderBaseCheckDevice = 0x0c;
 constexpr uint32_t kRenderBaseEndCounts = 0x10;
 constexpr const char *kWindowClass = "Reluva Nightfire";
+// The sound's mixing rate, a device's usual.
+constexpr int kSoundRate = 44100;
 constexpr uint32_t kPopupVisible = 0x90000000u; // WS_POPUP | WS_VISIBLE
 
 std::string hex(uint32_t v) {
@@ -146,11 +157,28 @@ GameHost::GameHost(Options options) : _options(std::move(options)) {
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     x86::DirectX &directX = _media->directX();
     directX.provideDirect3D8();
-    // Audio.dll's DirectSoundCreate8, with no mixer: silent for now.
-    if (x86::DirectSound *sound = _media->directSound())
+    directX.direct3D8Caps = _options.caps;
+    directX.drawThreads = _options.drawThreads;
+    if (!_options.nativeBlocks)
+        _cpu->jitOn = false;
+    if (_options.measure) {
+        _split = std::make_unique<x86::TimeSplit>();
+        _cpu->split = _split.get();
+        directX.measure();
+    }
+    // Audio.dll's DirectSoundCreate8: silent unless the sound is asked for.
+    if (x86::DirectSound *sound = _media->directSound()) {
         sound->provideVersion8();
+        if (_options.sound) {
+            _mixer = std::make_unique<audio::Mixer>(kSoundRate);
+            _mixer->playOutput(sound->output(), audio::SoundType::kEffects);
+            // Counts underruns, the stale blocks heard as silence.
+            sound->silenceStale();
+        }
+    }
     directX.presented = [this](const x86::DirectX::Frame &frame) {
         ++_presented;
+        const x86::TimeSplit::Scope timed(_split.get(), x86::TimeSplit::kHost);
         if (_options.presented)
             _options.presented(frame);
     };
@@ -158,6 +186,11 @@ GameHost::GameHost(Options options) : _options(std::move(options)) {
     _winsock = std::make_unique<x86::Winsock>(p, _network);
     p.provideXpCalls();
     seedRegistry(p, _options.display);
+    // The renderer makes its device windowed, in a window of the display's
+    // size, which a desktop smaller than it would cut down: one at least
+    // as large, as the player's would be.
+    p.screenWidth = std::max(p.screenWidth, int(_options.display.width));
+    p.screenHeight = std::max(p.screenHeight, int(_options.display.height));
     p.placeMoved = [this](const std::string &, uint32_t wanted, uint32_t size) {
         return placeAbove(_process->memory(), wanted, size, _cpu->nativeBase() & ~0xffffu);
     };
@@ -177,7 +210,11 @@ GameHost::GameHost(Options options) : _options(std::move(options)) {
     p.countByModule();
 }
 
-GameHost::~GameHost() = default;
+GameHost::~GameHost() {
+    endSound();
+    // The split goes before the stand-ins, which may still use it as they go.
+    _cpu->split = nullptr;
+}
 
 Error GameHost::load() {
     // engine.dll's place kept for it, so RenderD3D.dll, loaded first, is moved.
@@ -354,6 +391,15 @@ bool GameHost::openRenderer(const Module &render) {
         stop("api", "the renderer couldn't start Direct3D 8");
         return false;
     }
+    // The display's size, on the features before they're given, as the
+    // demo's launcher sets it from the registry (0x40197b-0x401988). The
+    // features start at 640 by 480 (the frames' size without it), which is
+    // left as it is, so a run of the usual size calls nothing more.
+    const Display &display = _options.display;
+    if ((display.width != kFeaturesWidth || display.height != kFeaturesHeight) &&
+        (!callMethod(_features, kFeaturesSetWidth, {display.width}, result) ||
+         !callMethod(_features, kFeaturesSetHeight, {display.height}, result)))
+        return false;
     if (!callMethod(_render, kRenderSetFeatures, {_features}, result) ||
         !callMethod(_render, kRenderOpen, {_platform}, result))
         return false;
@@ -518,6 +564,8 @@ bool GameHost::startEngine() {
         return false;
     // The command line's "+" commands, each as console text, as the demo's
     // launcher does (0x402d40): the engine runs them at its next frame.
+    if (_options.measure && !_options.map.empty())
+        _mapCommand = snapshot();
     if (!_options.map.empty() &&
         !callGuest(engineEntry(kConsoleTextEntry), {text("map " + _options.map + "\n")}, result))
         return false;
@@ -565,7 +613,9 @@ GameHost::Stop GameHost::start() {
         return 0u;
     });
     uint32_t exitCode = 0;
+    startSound();
     const Error e = _process->runWithoutExe({}, launcher, {}, exitCode);
+    endSound();
     if (!_stop.code.empty())
         return _stop;
     if (_process->exited)
@@ -604,6 +654,66 @@ size_t GameHost::datagramsLost() const {
 
 std::pair<uint32_t, uint32_t> GameHost::heap() const {
     return {_heapBase, _heapSize};
+}
+
+GateSnapshot GameHost::snapshot() const {
+    GateSnapshot now;
+    now.nanoseconds = uint64_t(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count());
+    now.instructions = _cpu->executed();
+    now.byModule = instructionsByModule();
+    if (_split)
+        now.split = _split->spent();
+    if (const x86::DirectX::Measures *m = direct3D()) {
+        now.drawThreadNanoseconds = m->drawThreadNanoseconds;
+        now.draws = m->draws;
+        now.pixelShaderDraws = m->pixelShaderDraws;
+        now.cubeDraws = m->cubeDraws;
+        now.cubeTargetDraws = m->cubeTargetDraws;
+    }
+    now.mixNanoseconds = _mixNanoseconds;
+    if (x86::DirectSound *sound = _media->directSound(); sound && _mixer) {
+        const x86::DirectSound::Freshness f = sound->freshness();
+        now.underruns = f.underruns;
+        now.staleAudible = f.staleAudible;
+    }
+    return now;
+}
+
+x86::DirectX::DrawThreads GameHost::drawThreads() const {
+    return _media->directX().drawThreads;
+}
+
+const x86::DirectX::Measures *GameHost::direct3D() const {
+    return _media->directX().measures();
+}
+
+void GameHost::startSound() {
+    if (_mixer && !_soundDevice.joinable())
+        _soundDevice = std::thread([this] { takeSound(); });
+}
+
+void GameHost::endSound() {
+    _soundEnds = true;
+    if (_soundDevice.joinable())
+        _soundDevice.join();
+}
+
+void GameHost::takeSound() {
+    // A device's buffer's worth at a time, when it's due.
+    constexpr auto kPeriod = std::chrono::milliseconds(10);
+    constexpr int kFrames = kSoundRate / 100;
+    std::vector<int16_t> buffer(size_t(kFrames) * 2);
+    auto due = std::chrono::steady_clock::now();
+    while (!_soundEnds) {
+        due += kPeriod;
+        std::this_thread::sleep_until(due);
+        const auto from = std::chrono::steady_clock::now();
+        _mixer->mix(buffer.data(), kFrames);
+        _mixNanoseconds += uint64_t(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - from).count());
+    }
 }
 
 } // namespace reluva::nightfire

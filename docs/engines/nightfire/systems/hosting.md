@@ -200,7 +200,7 @@ The reasons:
   makes the process: 2 GiB, the install as drive C and the current
   folder (`C:\`), the program named `Bond.exe` there, its threads on host
   threads, the C runtime, the media libraries with Direct3D 8 and a
-  silent DirectSound 8, Winsock and Windows XP's calls. It maps the
+  DirectSound 8 that's silent unless asked otherwise, Winsock and Windows XP's calls. It maps the
   launcher's modules (`launcherModules()`,
   `src/engines/nightfire/host/layout.cpp`) where
   [The memory layout](#the-memory-layout) puts them, then on the main
@@ -228,6 +228,18 @@ The reasons:
   those the demo does nothing in do nothing; a game's launch is always
   let go ahead; a movie is skipped, as if it had ended; the CD key is
   the player's. The menus' manager is GUI.dll's.
+- **For the gate** ([PLAN.md](../PLAN.md#the-gate)), asked for in
+  `GameHost::Options` and off unless asked: Direct3D 8's capability
+  profile and draw threads; native code for the x86 blocks off; the
+  sound card's output mixed as it plays and taken every 10 ms at real
+  time, as a device would take it, with nothing heard, its underruns
+  counted; and what's measured (`GameHost::snapshot()`): the
+  processor's time split, Direct3D's draws and refusals
+  ([directx.md](../../../common/x86/directx.md)), the sound's mixing and
+  underruns, and the moment of the map's command, for the load. The
+  display's size goes to the engine through the registry, as Reluva's
+  settings would. `reluva-tool nightfire host` gives them its options
+  ([TESTING.md](../TESTING.md#how-to-run-the-gate)).
 - **What it doesn't give yet** stops the run, saying what was asked for:
   the rest of the host block's functions, and the renderer's calls back
   when its window ends or becomes active.

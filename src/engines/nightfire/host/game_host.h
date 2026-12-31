@@ -6,15 +6,23 @@
 #include "common/types.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/win32.h"
+#include "engines/nightfire/host/gate.h"
 #include "engines/nightfire/host/layout.h"
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
+
+namespace reluva::audio {
+class Mixer;
+} // namespace reluva::audio
 
 namespace reluva::x86 {
 class Cpu;
@@ -79,6 +87,21 @@ public:
         std::function<void(const std::string &line)> log;
         // Each frame the renderer presents, as Direct3D 8's stand-in shows it.
         std::function<void(const x86::DirectX::Frame &frame)> presented;
+        // Reluva's Direct3D 8: what its device says it can do, and where
+        // its triangles are drawn.
+        x86::DirectX::Direct3D8Caps caps = x86::DirectX::Direct3D8Caps::kAll;
+        x86::DirectX::DrawThreads drawThreads = x86::DirectX::DrawThreads::kAuto;
+        // Native code for the x86 blocks (x86::Cpu::jitOn); off, every
+        // instruction is interpreted.
+        bool nativeBlocks = true;
+        // The sound card's output mixed as it plays and taken at real time,
+        // as a device would take it, nothing heard, and its underruns
+        // counted: for the wall clock (instructionsPerMs 0). Off, the
+        // sound is never mixed.
+        bool sound = false;
+        // What the gate records (snapshot()), which costs a little time
+        // at every native call; off, nothing is measured.
+        bool measure = false;
     };
 
     /** Why start() stopped, as a short code and in words. */
@@ -124,6 +147,20 @@ public:
     size_t datagramsLost() const;
     /** Where the engine's heap is, and its size (the engine's start's second and third arguments). */
     std::pair<uint32_t, uint32_t> heap() const;
+    /**
+     * The counts the gate's records are made of, now (gate.h): with
+     * Options::measure, where the time went and Direct3D's draws; with
+     * Options::sound, the sound's mixing and underruns.
+     */
+    GateSnapshot snapshot() const;
+    /** The snapshot as the map command was given, with Options::measure; nothing before. */
+    std::optional<GateSnapshot> mapCommand() const { return _mapCommand; }
+    /** Where Direct3D's triangles are drawn: Options::drawThreads, kAuto once there's no GPU for kGpu. */
+    x86::DirectX::DrawThreads drawThreads() const;
+    /** What Direct3D's stand-in measured (Options::measure); null without. */
+    const x86::DirectX::Measures *direct3D() const;
+    /** Ends the run once the engine's frame running now returns, as if Options::frames were reached. */
+    void endAfterThisFrame() { _options.frames = _presented; }
 
     /** The processor and the Windows process the game runs in. */
     ///@{
@@ -197,6 +234,18 @@ private:
     uint32_t _windowHandle = 0; // where the window's handle is, for the engine
     uint32_t _presented = 0;    // frames the renderer presented
     uint64_t _engineFrames = 0; // the engine's frame entry's calls
+
+    // Options::measure's and Options::sound's.
+    std::unique_ptr<x86::TimeSplit> _split;
+    std::optional<GateSnapshot> _mapCommand;
+    std::unique_ptr<audio::Mixer> _mixer;
+    std::thread _soundDevice;
+    std::atomic<bool> _soundEnds{false};
+    std::atomic<uint64_t> _mixNanoseconds{0};
+    // The sound device's thread: the mix taken every few milliseconds, at real time.
+    void takeSound();
+    void startSound();
+    void endSound();
 };
 
 } // namespace reluva::nightfire

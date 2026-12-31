@@ -9,8 +9,11 @@
 //   reluva-tests nightfire.unit.host
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/directx.h"
+#include "emulation/x86/time_split.h"
 #include "emulation/x86/win32.h"
 #include "engines/nightfire/host/game_host.h"
+#include "engines/nightfire/host/gate.h"
 #include "engines/nightfire/host/layout.h"
 #include "engines/nightfire/host/offline_network.h"
 #include "tests/common/data/x86_testdll.h"
@@ -145,6 +148,37 @@ void testCdKey(const std::filesystem::path &tmp) {
     }
 }
 
+// The gate's options: nothing measured unless asked for; asked for, the
+// time split and Direct3D's counts, the sound's device started and ended
+// with the run, and native code for the blocks off.
+void testMeasured(const std::filesystem::path &tmp) {
+    {
+        GameHost host(options(tmp));
+        CHECK(!host.direct3D() && !host.mapCommand() && host.cpu().jitOn);
+        CHECK(!host.load());
+        host.start();
+        const nightfire::GateSnapshot now = host.snapshot();
+        CHECK(now.instructions == host.instructions() && now.byModule == host.instructionsByModule());
+        for (const uint64_t spent : now.split)
+            CHECK(spent == 0);
+    }
+    GameHost::Options o = options(tmp);
+    o.measure = true;
+    o.sound = true;
+    o.nativeBlocks = false;
+    o.caps = x86::DirectX::Direct3D8Caps::kOneTexture;
+    o.drawThreads = x86::DirectX::DrawThreads::kOne;
+    GameHost host(o);
+    CHECK(host.direct3D() && host.direct3D()->draws == 0 && !host.cpu().jitOn);
+    CHECK(!host.load());
+    const GameHost::Stop stop = host.start();
+    CHECK(stop.code == "api");
+    const nightfire::GateSnapshot now = host.snapshot();
+    // The made-up DLLs' DllMains ran in the program's code.
+    CHECK(now.split[x86::TimeSplit::kGuest] > 0 && now.instructions > 0);
+    CHECK(now.underruns == 0 && !host.mapCommand());
+}
+
 // A module that isn't in the install: nothing is started.
 void testModuleMissing(const std::filesystem::path &tmp) {
     GameHost::Options o = options(tmp);
@@ -176,6 +210,8 @@ void testRegistry(const std::filesystem::path &tmp) {
     CHECK(dword("DisplayWidth") == 1024 && dword("DisplayHeight") == 768 && dword("DisplayDepth") == 32);
     CHECK(dword("DisplayRefreshRate") == 60 && dword("DisplayMultisampleCount") == 0 && dword("DisplayVSYNC") == 0);
     CHECK(nightfire::displayFrom({}).vsync);
+    // A desktop with room for the window, which the renderer makes windowed.
+    CHECK(p.screenWidth >= 1024 && p.screenHeight >= 768);
     // As the engine reads the region (0x4309ffe0).
     const uint32_t key = block(host, 4);
     CHECK(call(host, "ADVAPI32.dll", "RegOpenKeyExA",
@@ -326,6 +362,7 @@ static const reluva::test::Suite
                {"layout", [](const std::filesystem::path &tmp) { testLayout(tmp); }},
                {"cd key", [](const std::filesystem::path &tmp) { testCdKey(tmp); }},
                {"module missing", [](const std::filesystem::path &tmp) { testModuleMissing(tmp); }},
+               {"measured", [](const std::filesystem::path &tmp) { testMeasured(tmp); }},
                {"registry", [](const std::filesystem::path &tmp) { testRegistry(tmp); }},
                {"save folder", [](const std::filesystem::path &tmp) { testSaveFolder(tmp); }},
                {"winsock", [](const std::filesystem::path &tmp) { testWinsock(tmp); }},

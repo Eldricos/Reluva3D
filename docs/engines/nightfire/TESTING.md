@@ -12,7 +12,8 @@ files):
 |---|---|
 | `nightfire.unit.archive` | The game's archive, on archives built in the test: a two-level tree with a stored file, a compressed one (a zlib stream of two stored deflate blocks) and an empty folder, every file read back, with its offset, the folders, the depth and the directory's digest; names in any case, with `/` or `\` between folders, folders not taken for files; refused with the reason given: a bad header, a file too short for one, a byte of a name changed (the digest), a trailer not giving 16, cut short in the data and in the directory, a name running past the end of the file and into the trailer, a name over 255 characters, a stored file's sizes differing, stored sizes not filling the data, a wrong name pool, a compressed flag of 2, an unpacked size deflate can't reach, a folder without a name, names `..` and with a `\`, folders nested 33 deep (32 opens); opened but its compressed file refused, named: a bad zlib header, a changed byte (the Adler-32), a reserved block type, an unpacked size one more and one less than the stream's; the game's files from an install (`Bond/Assets.007` in capitals), a loose file winning over the archive's of the same name in another case, the archive's own and a loose one alone read, the archive itself among the loose files, the loose files alone without the archive, and a damaged archive or no `bond` folder failing with nothing left open; and 300 damaged copies refused or read without harm |
 | `nightfire.unit.detection` | Recognising the game's releases: the engine registered; nothing in an empty folder; the four key files with made-up contents found as an unknown release, not as 1.0; nothing found with any one of the four left out, `Bond.exe` there; nothing found a folder down, or with `bond/`'s files laid out at the top; names in any letter case, folders' too; its icon candidates, `Bond.exe` then `engine.dll`, and none for another game |
-| `nightfire.unit.host` | The host, on made-up DLLs (the emulator's test DLL at the bases the game's modules ask for): the placement rule, the first room at or above a base in 64 KB steps, a base off a boundary taken to the next, no room before the end; the launcher's seven modules mapped in its order, `engine.dll` at 0x43000000, `RenderD3D.dll` moved past its image to 0x44bb0000, the three that share 0x10000000 with `Platform.dll` one after another from 0x10010000, `GUI.dll` at its own base, in a 2 GiB space; the start stopping, as the made-up `Platform.dll` has no memory bank, before the renderer, a map asked for or any frame, with the engine's heap at 0x20000000; a module missing from the install refused, naming it; the CD key: one of 1 to 255 characters with no blank at either end taken, an empty one, a blank one, one of 256 and one with a blank at an end not, and the game not started without one, saying why, before any instruction runs; the registry's region, `EN` as text, and the six display values as DWORDs, the size given, vertical sync off from Reluva's setting and on without it, and the region read as the engine reads it; files written to the install's `bond/`, the current folder and the drive's root, and to the per-user folder, all in the save folder and none in the install, the current folder the drive's root, an install's file read in another letter case, and a copy written over it read back first, the install's own unchanged; Winsock started as the engine starts it (version 1.1), a socket made, bound and set not to block, a datagram sent and lost, nothing to receive, the machine's own name found at 127.0.0.1 and another name not, a connection refused, the sockets closed and Winsock stopped; and the offline network itself: a port taken, an address no interface has, a port given for port 0, the bytes lost counted, a closed socket refused |
+| `nightfire.unit.gate` | The gate's sums, on made-up measurements: percentiles by the nearest rank, of values out of order, the smallest at 0 and the largest at 1, fractions outside them taken to them, 0 of none, a single value at every rank; `-mode`'s sizes, 1 to 4096 by 1 to 4096, refused with a side missing, 0, over 4096, a letter, a sign, a leading 0, a capital X, a third side or nothing; the capability profiles and the draw threads by name, both ways, and unknown ones refused; the report's text whole: the run's settings, the load on both clocks, the window's frames a second and instructions, the frames' size, the percentiles and worst, each part of the split a frame from the window's first snapshot to its last, the draw threads and mixing, the draws, the underruns and stale blocks, the instructions a frame by module, a module that ran none left out; without sound, underruns not counted; a GPU asked for and not found said so, and not when it was; the refusals by name, and none; the techniques most first, ties by name |
+| `nightfire.unit.host` | The host, on made-up DLLs (the emulator's test DLL at the bases the game's modules ask for): the placement rule, the first room at or above a base in 64 KB steps, a base off a boundary taken to the next, no room before the end; the launcher's seven modules mapped in its order, `engine.dll` at 0x43000000, `RenderD3D.dll` moved past its image to 0x44bb0000, the three that share 0x10000000 with `Platform.dll` one after another from 0x10010000, `GUI.dll` at its own base, in a 2 GiB space; the start stopping, as the made-up `Platform.dll` has no memory bank, before the renderer, a map asked for or any frame, with the engine's heap at 0x20000000; a module missing from the install refused, naming it; the CD key: one of 1 to 255 characters with no blank at either end taken, an empty one, a blank one, one of 256 and one with a blank at an end not, and the game not started without one, saying why, before any instruction runs; the registry's region, `EN` as text, and the six display values as DWORDs, the size given, vertical sync off from Reluva's setting and on without it, a desktop with room for the window, and the region read as the engine reads it; files written to the install's `bond/`, the current folder and the drive's root, and to the per-user folder, all in the save folder and none in the install, the current folder the drive's root, an install's file read in another letter case, and a copy written over it read back first, the install's own unchanged; Winsock started as the engine starts it (version 1.1), a socket made, bound and set not to block, a datagram sent and lost, nothing to receive, the machine's own name found at 127.0.0.1 and another name not, a connection refused, the sockets closed and Winsock stopped; and the offline network itself: a port taken, an address no interface has, a port given for port 0, the bytes lost counted, a closed socket refused; measuring: nothing measured unless asked, the split empty and the snapshot's instructions the host's; asked, with the sound, native code for the blocks off, one texture and one thread, Direct3D's measures there and the DllMains' time the program's code's, no underruns and no map's command |
 | `nightfire.unit.import` | Import Game from an install (the files kept and left out, the readme kept, the copy recognised again); with a copy of CD 2's files; with an image of CD 2 built in the test, with 8.3 names in its primary tree and the long ones in its Joliet tree, as the disc has (its movies taken by their long names, its bytes read off it, an install's own spelling of its movies folder kept, the image given as the file); an install named `Nightfire` beside CD 2's image; CD 2 alone incomplete, then completed by the install; a copy of CD 1's files, from it and from the folder it's in (only its `Nightfire/` and the readme planned, not the setup, `Support/`'s other files, the autorun and SafeDisc files or any other folder; the mission movies noted; the copy recognised again, with its readme); an image of CD 1 built the same way, as the file and beside CD 2's (the same taken off it); an image shaped like CD 1's but without `engine.dll` taken for neither CD, so its front-end movie isn't planned beside an install; CD 1 and CD 2 together complete; CD 1 and its image each added to CD 2's plan, and CD 2 to CD 1's, and either added twice refused; a copy of CD 2's own `Nightfire`, `Nightfire/bond` or `Nightfire/bond/movies` folder, in any letter case, and the last also with a trailing separator, taken for CD 2, alone and added to an install's plan, but not another folder of CD 2's copy, a `bond` folder at its top among them, nor another folder's `bond/movies`; the release the first part's, an install added to CD 1's plan leaving it as it was; the notes claiming no more than the plan holds (a disc's movies folder with no mission movie not said to hold CD 2's, and a plan with `engine.dll` but nothing of `bond/` saying the game's `bond` folder couldn't be read); unrelated folders and a part added twice refused; an `.mds` and `.mdf` pair not taken; Missing Content with none, one (said in the singular, as in the plan's note) and all of the mission movies missing; a path that isn't there, beside an install or inside it, planned as nothing, and refused when added to CD 2's plan, and CD 2's own `Nightfire` folder named in another case planned as nothing where the file system tells cases apart; the readme in an added and an imported install; the files the import leaves out |
 
 ### The basic engine test
@@ -116,6 +117,90 @@ With a retail install, both CDs or their images:
    `game.dll` too, the loading screen, black frames, then from the 59th
    frame the level, the castle in the snow, the pistol and the HUD (see
    [Attempt 2](#attempt-2)).
+
+### How to run the gate
+
+`reluva-tool nightfire host` measures what [the gate](PLAN.md#the-gate)
+records. Its `-gate` runs the whole set and ends with a summary; each
+part can also be run alone with the options below. Nothing in its
+output names the install's folder (it's "the install") or shows the CD
+key.
+
+**On Windows, with the Clang preset:** in the **x64 Native Tools Command
+Prompt for VS 2022**, with **C++ Clang Compiler for Windows** and
+**MSBuild support for LLVM (clang-cl) toolset** installed (Visual
+Studio Installer, *Individual components*), in a clone of the
+repository:
+
+```bat
+git fetch
+git checkout engine/nightfire-spike
+git pull
+cmake --preset x64-clang-release
+cmake --build out\build\x64-clang-release --target reluva-tool
+out\build\x64-clang-release\reluva-tool.exe nightfire host "<the install>" -save "%TEMP%\nightfire-gate" -cdkey AAAAAAAAAAAAAAAAAAAA -gate > gate.txt
+```
+
+The preset builds with Ninja, which the prompt has on its path, into
+`out\build\x64-clang-release`. For Visual Studio's own compiler, the
+same with `x64-release` in place of `x64-clang-release`. `<the install>`
+is the folder holding `Bond.exe`, which isn't opened. The save folder
+takes everything the game writes; delete it to start afresh. The whole
+set took about 13 minutes in a container, so less on the reference
+machine; `gate.txt` is what to send back.
+
+What `-gate` runs, each with sound on and 300 frames measured with no
+input (`m1_austria01` from its 41st frame, `m4_infiltrate05` from its
+200th, where each level is drawn):
+
+1. both maps under each of the three capability profiles, at 640 by
+   480, the draw threads Reluva's default;
+2. both at 1024 by 768;
+3. both with the triangles drawn on the GPU (`-draw gpu`), where there's
+   one;
+4. the load times of `m1_austria01` and `m7_island03`, with native code
+   for the blocks and without.
+
+The options, for a run of one's own (`-map`, `-frames`, `-from` and
+`-cdkey` as before):
+
+| Option | What it does |
+|---|---|
+| `-measure` | Measures the frames from `-from` (or from the first frame drawn), without changing the usual output's lines: the frames' times, median, 95th and 99th percentiles and worst, in ms; each frame's wall clock split by where it went (below); the draw threads' time; the draws, and those only the processor draws, with a pixel shader, from a cube and into one; the underruns; the instructions a frame by module; and every DirectX method refused, or ending the run, by its result, with how often |
+| `-mode WxH` | The display's size, as Reluva's settings give it to the engine; 640x480 without it |
+| `-caps all\|no-pixel-shaders\|one-texture` | Direct3D 8's capability profile ([directx.md](../../common/x86/directx.md)) |
+| `-draw one\|auto\|gpu` | Where the triangles are drawn: on the game's thread, on the draw threads (Reluva's default), or on the GPU, falling back to the draw threads where there's none (the report says so) |
+| `-interpret` | Native code for the x86 blocks off |
+| `-sound` | The sound card's output mixed and taken every 10 ms, at real time, as a device would take it, nothing heard; underruns counted. Not with `-clock`, whose time isn't real |
+| `-techniques` | With `-measure`, every draw of the run, the loading screen's too, by how it was made, by Direct3D 8's states |
+| `-load` | Ends at the first frame drawn, after the map's command, and gives the load's time on both clocks |
+| `-gate` | The whole set above |
+
+- **The wall clock's split** (`x86::TimeSplit`,
+  [cpu.md](../../common/x86/cpu.md)), in ms a frame: the host's own; the
+  program's code; the other stand-ins; Direct3D: vertices (transformed,
+  lit or shaded on the processor), drawing (draws set up, queued or
+  drawn on the game's thread), waiting for the draw threads, presenting,
+  and the rest of its methods; sound (DirectSound's methods); and every
+  thread waiting. The draw threads' own time, added up over them, is
+  beside it, as they run alongside.
+- **The first frame drawn** is the first, after the map's command, with
+  a draw through a vertex shader: the loading screen draws only with
+  FVFs, the level's world with vertex shaders. In `m1_austria01` that's
+  its 41st frame, in `m4_infiltrate05` its 39th, in `m7_island03` its
+  48th. `m1_austria01`'s frames at 1024 by 768 were looked at, and are
+  the level at that size.
+- **Techniques by material can't be listed:** the gate asks for the
+  technique each material gets, but materials are `RenderD3D.dll`'s own
+  objects, which Direct3D 8 never sees, and the renderer logs nothing of
+  them. Reading them out of its memory would need its structures
+  followed, which they aren't. What `-techniques` lists is what the
+  materials become: each draw by its FVF or vertex shader and its pixel
+  shader or texture stages, under each profile.
+- **Sound** is mixed as a device would take it, but not played: the
+  container has no output, and a run heard would be the same work. An
+  underrun is a stale block heard of a buffer the game streams into
+  ([dsound.md](../../common/x86/dsound.md)).
 
 ## Last checked
 
@@ -271,3 +356,5 @@ Reluva's Direct3D 8 as it is, `-count` on, an obviously made-up CD key;
   the other two capability profiles, the load times (`m1_austria01`'s
   and `m7_island03`'s, with native code for the blocks and without),
   and a build with Clang, which the README calls the fastest.
+  `reluva-tool nightfire host -gate` records them
+  ([How to run the gate](#how-to-run-the-gate)).
