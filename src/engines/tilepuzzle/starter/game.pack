@@ -38,4 +38,5 @@ needs: 6 silver
 music: music/deep.mid
 level: levels/18-black-ice.txt
 level: levels/19-the-watchers.txt
-level: levels/20-the-lower-halls.txt
+level: levels/20-the-toll.txt
+level: levels/21-the-lower-halls.txt
