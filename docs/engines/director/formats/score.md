@@ -139,7 +139,8 @@ behaviours; `readLabels` its labels. A score whose records aren't of 24
 bytes, as in other versions of Director, is refused by name.
 
 `reluva-tool director score <file>` lists the frames, or what is in the
-channels of one.
+channels of one, and `reluva-viewer` draws them. Its drawing is a sketch
+to find one's way by: it doesn't have the original's rules for inks.
 
 ## Sources and checks
 

@@ -103,8 +103,8 @@ refused if any of these isn't there, so what runs it needn't look. An
 instruction that isn't known is kept, to be reported when a script comes
 to it. Nothing runs them yet.
 
-`reluva-tool director scripts <file> [handler]` lists them, in words of
-our own for each instruction.
+`reluva-tool director scripts <file> [handler]` lists them, and
+`reluva-viewer` shows them, in words of our own for each instruction.
 
 ## Sources and checks
 

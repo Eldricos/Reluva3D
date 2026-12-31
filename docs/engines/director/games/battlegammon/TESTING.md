@@ -25,8 +25,10 @@ Reading the installer's archive is tested with the shared code, in
 ### The basic engine test
 
 `director.engine` (`tests/engines/director/engine.cpp`), without the
-game's files. So far it only checks that an empty install isn't taken for
-a game, against its record (`data/engine-record.txt`).
+game's files. It goes through the data viewer on a made-up CD: every
+member of a small movie, a film loop, the frames of its score and its
+script. Counts and checksums of the screens are compared with its record
+(`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -63,4 +65,4 @@ original should show is in the [plan](PLAN.md#risks).
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 31 December 2026 | English | Linux | Imported from the CD's image and from a copy of it, every file compared with the CD's; Verify Game Files on the import, then with files missing, cut short and overwritten, each named; the icon, details and *Start*'s message in the launcher |
-| 31 December 2026 | English | Linux | All 15 movies and casts read, from an import of the CD's image and one of a copy, with the same checksums; every picture looked at, small |
+| 31 December 2026 | English | Linux | All 15 movies and casts read, from an import of the CD's image and one of a copy, with the same checksums; every picture looked at, small; the viewer's three pages on the game |

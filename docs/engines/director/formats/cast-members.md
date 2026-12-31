@@ -165,7 +165,7 @@ A damaged member is an error, never half read. A form that no file read
 so far has, as a picture of 4 bits, is an error that says so.
 
 `reluva-tool director members <file>` lists the members, and `extract`
-writes one as a PNG, WAV or text file.
+writes one as a PNG, WAV or text file. `reluva-viewer` shows them.
 
 ## Sources and checks
 

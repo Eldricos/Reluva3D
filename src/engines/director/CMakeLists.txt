@@ -19,6 +19,16 @@ reluva_add_engine(director
         formats/script.cpp
         formats/sound.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(director
+    ACCESSOR directorMetaViewer
+    SOURCES
+        pages/cast_viewer.cpp
+        pages/score_viewer.cpp
+        pages/script_viewer.cpp
+        pages/sketch.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help director lists them).
 reluva_add_engine_tools(director
     SOURCES

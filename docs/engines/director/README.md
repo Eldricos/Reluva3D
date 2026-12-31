@@ -21,7 +21,7 @@ Battlegammon's is version 6.
 It recognises Battlegammon, imports it and checks its files, and doesn't
 play it yet. It reads all that the game's movies and casts hold: pictures,
 sounds, fields, film loops, the score and the scripts
-([formats/](formats/)), for `reluva-tool` to show.
+([formats/](formats/)), for `reluva-viewer` and `reluva-tool` to show.
 What comes next, the stage, is in
 [Battlegammon's plan](games/battlegammon/PLAN.md).
 
@@ -51,6 +51,7 @@ share it.
 | `detection.cpp` | Recognising the games, importing them, checking their files |
 | `formats/` | Readers of Director's files: `movie_file.cpp`, a file's chunks; `cast.cpp`, its members; `bitmap.cpp`, `palette.cpp`, `sound.cpp`, `field.cpp`, what they hold; `score.cpp`; `script.cpp`; `movie.cpp`, a movie with the casts it links |
 | `metadata/` | Each game's details in the launcher |
+| `pages/` | The data viewer, in `reluva-viewer`: a page each for the members, the scores and the scripts |
 | `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |
 
 ## Tests

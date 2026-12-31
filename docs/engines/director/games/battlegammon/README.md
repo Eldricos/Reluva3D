@@ -18,7 +18,8 @@ This CD's installer has one too, Meteor, so it may be the same.
 ## Where it stands
 
 The launcher recognises the game, imports it from its CD and checks its
-files. It isn't played yet: *Start* says so. Its files are described on the
+files. It isn't played yet: *Start* says so. Everything in its movies and
+casts can be looked at in `reluva-viewer`. Its files are described on the
 pages below, and the [plan](PLAN.md) says what comes next.
 
 ## Using it
@@ -51,6 +52,7 @@ A CD copied to a folder has to keep its long file names
 Director's own files are described in the engine's folder:
 [movies and casts](../../formats/movies.md),
 [cast members](../../formats/cast-members.md),
+[palettes](../../formats/palettes.md),
 [the score](../../formats/score.md) and
 [scripts](../../formats/scripts.md).
 

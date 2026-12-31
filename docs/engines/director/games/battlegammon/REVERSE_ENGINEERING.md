@@ -66,6 +66,9 @@ The original hasn't been seen running, and no recording of it was found.
 | `reluva-tool director score <file> [frame]` | lists the score's frames, or one frame's channels; for a cast, `score <file> <film loop> [frame]` |
 | `reluva-tool director scripts <file> [handler]` | lists the scripts' instructions |
 
+`reluva-viewer <folder>` shows the same in a window: *Tab* goes from the
+members to the scores and the scripts, *Enter* to the next file.
+
 ## Working files not included
 
 - The disassembly of `Notify.x32`:

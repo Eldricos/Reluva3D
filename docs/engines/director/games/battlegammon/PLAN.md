@@ -52,16 +52,17 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    manual out of `_SETUP.1`. The installed folder alone has no game in it,
    so `missingParts` asks for the CD. Gate: the game imported from its
    image, and Verify Game Files naming a missing and a damaged file.
-3. **Readers and the data viewer** (next): Director 6's container, casts,
-   bitmaps, sounds, fields, film loops, score, labels and scripts, each
-   with a page in the engine's own `formats/`, unit tests on data made in
-   code, and `reluva-tool` commands that list, extract and disassemble.
-   Viewer pages for casts, the score and scripts. Gate: every member,
-   frame and script of all 15 files read to its end.
-4. **The stage:** the score played without scripts: channels, the four
-   inks and blend amounts, stretching, transitions, tempos and waits, film
-   loops, the two sound channels, films on the stage. Gate: the logos and
-   the opening film play through to the island menu.
+3. **Readers and the data viewer** (done): Director 6's container, casts,
+   bitmaps, palettes, sounds, fields, film loops, score, labels and
+   scripts, each with a page in the engine's own `formats/`, unit tests on
+   data made in code, and `reluva-tool` commands that list, extract and
+   disassemble. Viewer pages for casts, the score and scripts. Gate: every
+   member, frame and script of all 15 files read to its end, which the
+   game-files test (`RELUVA_BATTLEGAMMON`) repeats.
+4. **The stage** (next): the score played without scripts: channels, the
+   four inks and blend amounts, stretching, transitions, tempos and waits,
+   film loops, the two sound channels, films on the stage. Gate: the logos
+   and the opening film play through to the island menu.
 5. **Lingo:** the bytecode run: values, lists, properties, the order of
    events, behaviours and their parameters, puppet sprites and sounds,
    `updateStage` in the middle of a handler. With it, what the scripts use
@@ -82,8 +83,8 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    board, in each view.
 8. **The launcher checklist and a playthrough:** every item of the
    [launcher checklist](../../../../launcher-integration.md#checklist);
-   the basic engine test on a small made-up movie; the game-files test
-   (`RELUVA_BATTLEGAMMON`); then a game on each board played by a person
+   the basic engine test playing a small made-up movie; the game-files
+   test playing whole games; then a game on each board played by a person
    and compared with the original.
 
 ### Risks
