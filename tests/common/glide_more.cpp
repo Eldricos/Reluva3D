@@ -608,6 +608,7 @@ void testVideoFilter() {
                 frame[size_t(y * w + x)] = to565(colour[0], colour[1], colour[2], x, y, mode);
         int worstRaw = 0;
         int worst = 0;
+        int worstAt = 0;
         videoFilter(frame.data(), w, h, mode, kVideoFilterDelta, same, out);
         for (int y = 0; y + 1 < h; ++y)
             for (int x = 0; x + 1 < w; ++x) {
@@ -615,14 +616,26 @@ void testVideoFilter() {
                 const int rawChannels[3] = {raw.r, raw.g, raw.b};
                 for (int ch = 0; ch < 3; ++ch) {
                     worstRaw = std::max(worstRaw, std::abs(rawChannels[ch] - colour[ch]));
-                    worst = std::max(worst, std::abs(out.row(y)[x * 4 + ch] - colour[ch]));
+                    const int off = std::abs(out.row(y)[x * 4 + ch] - colour[ch]);
+                    if (off > worst) {
+                        worst = off;
+                        worstAt = (y * w + x) * 4 + ch;
+                    }
                 }
             }
         // Dithered, a 5-bit channel is a step (8 levels) off; filtered, a
         // 2x2 window holds the whole 2x2 matrix, and a quarter of the 4x4.
         if (worstRaw < 4 || worst > (mode == kDither2x2 ? 1 : 2)) {
-            std::fprintf(stderr, "video filter, mode %d: dithered %d off, filtered %d\n", mode, worstRaw, worst);
-            // The first 4x4 block, dithered and filtered, to compare with a system it passes on.
+            std::fprintf(stderr, "video filter, mode %d: dithered %d off, filtered %d, at (%d,%d) channel %d\n", mode,
+                         worstRaw, worst, worstAt / 4 % w, worstAt / 4 / w, worstAt % 4);
+            // The 2x2 block the worst pixel is filtered from, and the rows' first
+            // block, dithered and filtered, to compare with a system it passes on.
+            const int wx = worstAt / 4 % w;
+            const int wy = worstAt / 4 / w;
+            for (int y = wy; y < wy + 2; ++y)
+                for (int x = wx; x < wx + 2; ++x)
+                    std::fprintf(stderr, "  worst's (%d,%d) %04x -> %d %d %d\n", x, y, frame[size_t(y * w + x)],
+                                 out.row(y)[x * 4], out.row(y)[x * 4 + 1], out.row(y)[x * 4 + 2]);
             for (int y = 0; y < 4; ++y)
                 for (int x = 0; x < 4; ++x)
                     std::fprintf(stderr, "  (%d,%d) %04x -> %d %d %d\n", x, y, frame[size_t(y * w + x)],

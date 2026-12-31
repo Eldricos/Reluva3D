@@ -179,6 +179,11 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
         const Error e = _cpu->run(_pace.instructionsFor(to - now + owed), end);
         _running = false;
         catchUp();
+        // A run the host took longer over than its time (CI's Macs do, for a
+        // short slice) took time its instructions must still have, as a
+        // sleep that ran over does.
+        if (_pace.limit() && scheduler.now() > to)
+            _owed = std::min(_owed + (scheduler.now() - to), kClockRate / 20);
         if (e)
             return e;
         if (end == x86::Cpu::RunEnd::kYield)
