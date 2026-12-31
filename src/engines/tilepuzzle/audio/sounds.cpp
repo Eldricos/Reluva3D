@@ -50,9 +50,9 @@ std::shared_ptr<const audio::Sound> made(std::initializer_list<Note> notes) {
 }
 
 // What the files of a game's own sounds are called, in Effect's order.
-constexpr const char *kNames[] = {"died", "won",  "blast", "exit",  "teleport", "splash", "burn", "fuse",
-                                  "door", "snap", "gates", "light", "treasure", "gem",    "key",  "crumble",
-                                  "spit", "dart", "dig",   "push",  "tick",     "rewind"};
+constexpr const char *kNames[] = {"died",    "won",  "blast", "exit",  "teleport", "splash", "burn",  "fuse",
+                                  "door",    "snap", "gates", "light", "treasure", "goal",   "gem",   "key",
+                                  "crumble", "spit", "dart",  "dig",   "push",     "tick",   "rewind"};
 constexpr std::string_view kEndings[] = {".wav", ".ogg", ".flac", ".mp3", ".voc", ".aif", ".aiff"};
 constexpr std::uintmax_t kLargestFile = std::uintmax_t(4) << 20;
 constexpr size_t kMostFrames = size_t(10) * 48000; // ten seconds at the usual rates
@@ -108,6 +108,7 @@ const Sounds::Effects &Sounds::engineEffects() {
         set(Effect::kDoor, {{196, 40}, {kRest, 20}, {262, 40}, {330, 60}});
         set(Effect::kSnap, {{1400, 8}, {kNoise, 12}, {220, 20}, {kRest, 20}, {165, 30}});
         set(Effect::kGates, {{110, 30}, {98, 30}, {110, 30}, {82, 60}});
+        set(Effect::kPlaced, {{392, 40}, {523, 40}, {784, 90}});
         set(Effect::kGem, {{1319, 40}, {1760, 70}});
         set(Effect::kTreasure, {{988, 40}, {1319, 40}, {1661, 40}, {1976, 90}});
         set(Effect::kLight, {{kNoise, 60}, {220, 40}, {330, 40}, {440, 40}, {660, 120}});
@@ -208,10 +209,11 @@ void Sounds::play(uint32_t happened) {
         {happening::kBurn, Effect::kBurn},         {happening::kFuse, Effect::kFuse},
         {happening::kDoor, Effect::kDoor},         {happening::kSnap, Effect::kSnap},
         {happening::kGates, Effect::kGates},       {happening::kLight, Effect::kLight},
-        {happening::kTreasure, Effect::kTreasure}, {happening::kGem, Effect::kGem},
-        {happening::kKey, Effect::kKey},           {happening::kCrumble, Effect::kCrumble},
-        {happening::kSpit, Effect::kSpit},         {happening::kDart, Effect::kDart},
-        {happening::kDig, Effect::kDig},           {happening::kPush, Effect::kPush},
+        {happening::kTreasure, Effect::kTreasure}, {happening::kPlaced, Effect::kPlaced},
+        {happening::kGem, Effect::kGem},           {happening::kKey, Effect::kKey},
+        {happening::kCrumble, Effect::kCrumble},   {happening::kSpit, Effect::kSpit},
+        {happening::kDart, Effect::kDart},         {happening::kDig, Effect::kDig},
+        {happening::kPush, Effect::kPush},
     };
     for (const auto &[bit, effect] : kFor)
         if (happened & bit)

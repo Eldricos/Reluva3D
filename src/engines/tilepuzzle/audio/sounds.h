@@ -64,6 +64,7 @@ private:
         kGates,
         kLight,
         kTreasure,
+        kPlaced,
         kGem,
         kKey,
         kCrumble,

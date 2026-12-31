@@ -144,6 +144,8 @@ constexpr const char *kNames[] = {
     "Dart going right",
     "Dart going down",
     "Dart going left",
+    "Goal square",
+    "Boulder on a goal square",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -178,7 +180,7 @@ bool isLinked(Tile tile) {
 bool isOfGround(Tile tile) {
     return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) ||
            isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2) ||
-           isIn(tile, Tile::kIceCornerUpLeft, Tile::kIceCornerDownLeft);
+           isIn(tile, Tile::kIceCornerUpLeft, Tile::kIceCornerDownLeft) || tile == Tile::kGoal;
 }
 
 Tile otherFrame(Tile tile) {

@@ -223,11 +223,16 @@ Art::Art() {
     set(Tile::kPlate, readHalf(pic::kPlateHalf));
     set(Tile::kPlateDown, readHalf(pic::kPlateDownHalf));
     set(Tile::kSign, read(pic::kSign));
+    set(Tile::kGoal, readHalf(pic::kGoalHalf));
     set(Tile::kExitShut, readHalf(pic::kExitShutHalf));
     set(Tile::kExitOpen, readHalf(pic::kExitOpenHalf));
     set(Tile::kGem1, read(pic::kGem1));
     set(Tile::kGem2, read(pic::kGem2));
     set(Tile::kBoulder, read(pic::kBoulder));
+    TilePixels boulder = read(pic::kBoulder);
+    std::replace(boulder.begin(), boulder.end(), ega::kGrey, ega::kLightGreen);
+    std::replace(boulder.begin(), boulder.end(), ega::kDarkGrey, ega::kGreen);
+    set(Tile::kBoulderPlaced, boulder);
     set(Tile::kVenom, read(pic::kVenom));
 
     // Seen from the front or behind, the other foot forward is the mirror image.
@@ -327,6 +332,7 @@ Art::Art() {
     outline(Tile::kTreasure1, Tile::kLantern);
     outline(Tile::kGolemUp, Tile::kGolemRestLeft);
     outline(Tile::kSnakeUp, Tile::kDartLeft);
+    outline(Tile::kBoulderPlaced, Tile::kBoulderPlaced);
 }
 
 Error Art::loadSheet(const std::filesystem::path &file) {
@@ -494,6 +500,7 @@ Tile Art::groundTile(Ground ground) {
         Tile::kMine1,
         Tile::kSteppingStone,
         Tile::kBrazier,
+        Tile::kGoal,
         Tile::kSand,
         Tile::kIce,
         Tile::kIceCornerUpLeft,

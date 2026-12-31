@@ -225,6 +225,9 @@ void testBreakage() {
     b = broken(level);
     CHECK(b.kind == Kind::kExitShut && b.move == 5 && b.cell == Cell({6, 1}) && b.gems == 1);
     CHECK(breakageText(b) == "At move 5 the exit is shut: 1 gem is still to be found.");
+    level.setThing(3, 2, {});
+    level.setGround(3, 2, Ground::kGoal);
+    CHECK(breakageText(broken(level)) == "At move 5 the exit is shut: 1 goal square has no boulder.");
 
     level = worked;
     level.setGround(4, 1, Ground::kWater);
@@ -269,6 +272,10 @@ void testSolver() {
 
     CHECK(solve(levelOf({"#####", "#@~X#", "#####"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"######", "#@O.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
+    // A boulder in a corner can't be got to its goal square.
+    CHECK(solve(levelOf({"######", "#O@.X#", "#..0.#", "######"}), 50000).outcome == Outcome::kUnsolvable);
+    CHECK(solve(levelOf({"#######", "#@....#", "#.O.O.#", "#.0..0#", "#...X.#", "#######"}), 50000).outcome ==
+          Outcome::kSolved);
     CHECK(solve(levelOf({"######", "#@(.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
     // A step at a time, it's the same search.
     const Level small = levelOf({"########", "#@.O.~X#", "#..#.~##", "########"});

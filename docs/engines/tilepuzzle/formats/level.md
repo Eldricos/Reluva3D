@@ -83,7 +83,7 @@ solution: R50
 | `T` `l` | Trap, set or open at the start | `x` | Mine |
 | `d` | Dirt | `W` | Fake wall |
 | `D` | Secret door | `i` | Invisible wall |
-| `z` | Brazier | | |
+| `z` | Brazier | `0` | Goal square |
 | `$` | Gem gate | `L` | Level door, in a hub |
 
 ### The link colours

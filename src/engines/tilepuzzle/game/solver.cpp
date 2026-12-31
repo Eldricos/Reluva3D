@@ -6,6 +6,7 @@
 #include "engines/tilepuzzle/game/solution.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <queue>
 #include <utility>
@@ -29,6 +30,33 @@ int play(World &world, Direction held) {
     while (world.status() == Status::kPlaying && (!world.ready() || waiting()) && world.ticks() - start < kLongestMove)
         world.tick(held);
     return world.ticks() - start;
+}
+
+// Whether it's a boulder that a goal square could do with.
+bool isLooseBoulder(const World &world, const Mover &m) {
+    return !m.gone && m.kind == ThingKind::kBoulder && world.ground(m.x, m.y) != Ground::kGoal;
+}
+
+// How far the boulders are from the goal squares without one, in pushes, as if nothing were in the way.
+int goalsToDo(const World &world) {
+    constexpr int kEachGoal = 6;
+    constexpr int kNoBoulder = 1000;
+    if (world.goalsLeft() == 0)
+        return 0;
+    int all = 0;
+    for (int y = 0; y < world.height(); ++y)
+        for (int x = 0; x < world.width(); ++x) {
+            if (world.ground(x, y) != Ground::kGoal)
+                continue;
+            int nearest = kNoBoulder;
+            for (const Mover &m : world.movers()) {
+                const int far = std::abs(m.x - x) + std::abs(m.y - y);
+                if (!m.gone && m.kind == ThingKind::kBoulder && (far == 0 || isLooseBoulder(world, m)))
+                    nearest = std::min(nearest, far);
+            }
+            all += nearest == 0 ? 0 : nearest + kEachGoal;
+        }
+    return all;
 }
 
 // How much of a level is still to do, in moves, roughly: which positions to
@@ -64,7 +92,12 @@ int stillToDo(const World &world) {
     for (int y = 0; y < world.height(); ++y)
         for (int x = 0; x < w; ++x)
             errands += keyColor(world.item(x, y)) >= 0 || isWorn(world.item(x, y)) ? kEachKey : 0;
-    // Dijkstra's shortest way to the nearest gem, or to the exit once it's open.
+    errands += goalsToDo(world);
+    // Dijkstra's shortest way to the nearest gem, then to a boulder that's wanted, or to the exit once it's open.
+    std::vector<bool> isLoose(size_t(w) * size_t(world.height()));
+    for (const Mover &m : world.movers())
+        if (isLooseBoulder(world, m))
+            isLoose[size_t(m.y * w + m.x)] = true;
     std::vector<int> best(size_t(w) * size_t(world.height()), kFar);
     using Place = std::pair<int, int>; // the way so far, and the cell's index
     std::priority_queue<Place, std::vector<Place>, std::greater<>> open;
@@ -78,7 +111,9 @@ int stillToDo(const World &world) {
             continue;
         const int x = at % w;
         const int y = at / w;
-        if (world.exitOpen() ? world.ground(x, y) == Ground::kExit : world.item(x, y) == ThingKind::kGem)
+        if (world.exitOpen()       ? world.ground(x, y) == Ground::kExit
+            : world.gemsLeft() > 0 ? world.item(x, y) == ThingKind::kGem
+                                   : isLoose[size_t(at)])
             return far + errands;
         int toX = 0;
         int toY = 0;

@@ -209,7 +209,8 @@ When a change to the level breaks its solution, the editor says so, and at
 which move. F7 then opens there, with the cell framed. It's one of these:
 
 - the player can't go into a cell that could be entered before;
-- the exit is shut, with gems still to be found;
+- the exit is shut, with gems still to be found or goal squares without a
+  boulder;
 - the player comes to another cell than before: over ice, a roller or a
   teleporter;
 - the player dies;
@@ -256,6 +257,7 @@ After each change the level is looked over, and its solution is played again:
 - no player, or several, or no exit;
 - a solution that [doesn't work any more](#watching-the-solution);
 - the exit, or gems it needs, walled off from the player;
+- more goal squares than boulders, or one walled off from the player;
 - treasures walled off from the player, and a lantern where it isn't dark;
 - a gem gate that takes more gems than can be found before it;
 - doors without a key, keys without a door;

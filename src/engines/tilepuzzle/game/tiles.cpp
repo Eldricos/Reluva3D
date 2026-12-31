@@ -25,6 +25,7 @@ constexpr TileInfo kGrounds[] = {
     {'x', nullptr, "Mine", "Blows up whatever steps on it: you, a creature or a boulder."},
     {'o', nullptr, "Stepping Stone", "Plain floor, where a boulder filled the water."},
     {'z', nullptr, "Brazier", "Plain floor. In a dark level, stepping on it lights everything."},
+    {'0', nullptr, "Goal Square", "The exit stays shut until each has a boulder on it."},
     {',', nullptr, "Sand", "You and boulders cross it. Creatures won't."},
     {'=', nullptr, "Ice", "You and boulders slide until something stops you."},
     {'7', nullptr, "Ice Corner", "Ice with a wall on two sides. What slides in slides out of the other side."},

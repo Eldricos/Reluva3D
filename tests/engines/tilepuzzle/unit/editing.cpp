@@ -318,6 +318,8 @@ void testChecks() {
     CHECK(checkLevel(colors).empty());
     colors.setGround(3, 1, Ground::kGateShut, 1);
     CHECK(finds(colors, "Blue gate", false) && finds(colors, "Red switch", false));
+    CHECK(finds(levelOf({"######", "#@O0X#", "#...0#", "######"}), "more goal squares than boulders", true));
+    CHECK(finds(levelOf({"#######", "#@.OX##", "#...#0#", "#######"}), "goal squares are walled off", false));
     // What's behind a teleporter, a one-way door or a cracked wall is in reach only the right way.
     CHECK(checkLevel(levelOf({"#######", "#@t#tX#", "#######"})).empty());
     CHECK(checkLevel(levelOf({"######", "#@).X#", "######"})).empty());

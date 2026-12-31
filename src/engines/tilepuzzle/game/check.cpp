@@ -179,6 +179,15 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             gemsOut, true);
     else if (players.size() == 1 && !gemsOut.empty())
         add("Some gems are walled off from the player.", gemsOut);
+    if (const std::vector<Cell> goals = grounded(Ground::kGoal);
+        wanted && int(goals.size()) > level.count(ThingKind::kBoulder))
+        add("There are more goal squares than boulders.", goals, true);
+    if (std::vector<Cell> out = cellsWhere([&](int x, int y) {
+            return level.ground(x, y) == Ground::kGoal && level.thing(x, y).kind != ThingKind::kBoulder &&
+                   !inReach(x, y);
+        });
+        players.size() == 1 && !out.empty())
+        add("Some goal squares are walled off from the player.", std::move(out));
     if (std::vector<Cell> out =
             cellsWhere([&](int x, int y) { return level.thing(x, y).kind == ThingKind::kTreasure && !inReach(x, y); });
         players.size() == 1 && !out.empty())

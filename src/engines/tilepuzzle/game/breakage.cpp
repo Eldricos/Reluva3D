@@ -34,8 +34,14 @@ const char *deathText(Death death) {
     }
 }
 
-std::string gemsText(int gems) {
-    return std::to_string(gems) + (gems == 1 ? " gem is" : " gems are") + " still to be found";
+// What the exit still asks for; empty for nothing.
+std::string wantedText(const Breakage &breakage) {
+    if (breakage.gems > 0)
+        return std::to_string(breakage.gems) + (breakage.gems == 1 ? " gem is" : " gems are") + " still to be found";
+    if (breakage.goals > 0)
+        return std::to_string(breakage.goals) + (breakage.goals == 1 ? " goal square has" : " goal squares have") +
+               " no boulder";
+    return {};
 }
 
 } // namespace
@@ -51,7 +57,7 @@ Breakage findBreakage(const Level &level, const std::string &run, const Level *w
     const int dx = now.player().x - before.player().x;
     const int dy = now.player().y - before.player().y;
     const auto found = [&now](Breakage::Kind kind, int ticks, int move, Cell cell) {
-        return Breakage{kind, ticks, move, cell, std::max(0, now.gemsLeft()), now.death()};
+        return Breakage{kind, ticks, move, cell, std::max(0, now.gemsLeft()), now.goalsLeft(), now.death()};
     };
     Recording::Place at;
     int lastMoved = 0;
@@ -83,18 +89,18 @@ Breakage findBreakage(const Level &level, const std::string &run, const Level *w
 
 std::string breakageText(const Breakage &breakage) {
     const std::string at = "At move " + std::to_string(breakage.move) + " ";
+    const std::string wanted = wantedText(breakage);
     switch (breakage.kind) {
     case Breakage::Kind::kBlocked:
         return at + "the player can't go on.";
     case Breakage::Kind::kExitShut:
-        return at + "the exit is shut: " + gemsText(breakage.gems) + ".";
+        return at + "the exit is shut: " + wanted + ".";
     case Breakage::Kind::kElsewhere:
         return at + "the player goes another way than before.";
     case Breakage::Kind::kDied:
         return at + deathText(breakage.death) + ".";
     case Breakage::Kind::kUnfinished:
-        return "After its last move, " +
-               (breakage.gems > 0 ? gemsText(breakage.gems) : std::string("the player isn't at the exit")) + ".";
+        return "After its last move, " + (wanted.empty() ? "the player isn't at the exit" : wanted) + ".";
     default:
         return {};
     }

@@ -4,9 +4,9 @@
 
 ## Overview
 
-The player walks a level from above, collects gems until the exit opens, and
-gets to it. Boulders, doors, water and ice are in the way, and creatures.
-Nothing is random: the same moves always end the same way.
+The player walks a level from above, collects gems and moves boulders until the
+exit opens, and gets to it. Boulders, doors, water and ice are in the way, and
+creatures. Nothing is random: the same moves always end the same way.
 
 ## How it works
 
@@ -42,7 +42,7 @@ nothing else.
 
 | Ground | The player | A boulder, a keg | Creatures | Venom, darts |
 |---|---|---|---|---|
-| Floor, flagstones, stepping stone | Yes | Yes | Yes | Yes |
+| Floor, flagstones, stepping stone, goal square | Yes | Yes | Yes | Yes |
 | Walls: stone, brick, idol, torch, cracked | No | No | No | No |
 | Dirt | Digs it away, leaving floor | No | No | No |
 | Fake wall | Yes | No | No | No |
@@ -79,6 +79,9 @@ nothing else.
   of the others is turned, and slides out by the last. If something is in the
   way there, the player can walk back, and a boulder stays for good. With
   spiked boots the player isn't turned, but the walls are as solid.
+- **Goal squares** keep the exit shut, however many gems the player has, until
+  each has a boulder resting on it. A keg won't do. A boulder can be pushed off
+  again, which shuts the exit.
 - **A brazier** is plain floor, but the player's step on it lights a
   [dark level](#the-dark).
 - **Rollers** carry the player even against what's held. If their end is
@@ -158,19 +161,19 @@ top right corner of whatever goes by its colour, in the game and the editor.
 
 ### Things
 
-- **Gems** open the exit once the player has as many as the level asks for.
+- **Gems** open the exit once the player has as many as the level asks for, and
+  every goal square has its boulder.
 - **Keys** each open one door.
 - **Boulders** are pushed one at a time, and never pulled. A gem, a key or a
   creature stops one.
-- **Things to wear** stay on for the rest of the level. With spiked boots the
-  player walks on ice as on floor, with flippers they swim, and with heavy
-  boots rollers don't carry them. Fireproof boots keep fire and jets from
-  burning them. None helps against a pit.
+- **Things to wear** stay on for the rest of the level. With spiked boots the player walks on ice as on floor, with flippers
+  they swim, and with heavy boots rollers don't carry them. Fireproof boots
+  keep fire and jets from burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops
-  it, a keg is lit; so it is by venom, by a dart and by fire. Its blast takes in the eight
-  cells around it: cracked walls, dirt, fires and mines become floor, creatures
-  are gone, other kegs go off, and the player dies. A lit keg can still be
-  pushed, and water or a pit puts it out.
+  it, a keg is lit; so it is by venom, by a dart and by fire. Its blast takes
+  in the eight cells around it: cracked walls, dirt, fires and mines become
+  floor, creatures are gone, other kegs go off, and the player dies. A lit keg
+  can still be pushed, and water or a pit puts it out.
 - Whatever can be picked up stops creatures and boulders, not venom or darts.
 
 ### Creatures

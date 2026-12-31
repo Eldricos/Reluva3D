@@ -16,7 +16,7 @@ struct Breakage {
     enum class Kind {
         kNone,      // nothing: it beats the level
         kBlocked,   // the player can't make the move into `cell`
-        kExitShut,  // as kBlocked, for want of `gems`
+        kExitShut,  // as kBlocked, for want of `gems` or `goals`
         kElsewhere, // the player comes to another cell than before
         kDied,
         kUnfinished, // every move is made, and the exit not reached
@@ -26,6 +26,7 @@ struct Breakage {
     int move = 0;  // which move that is, from 1
     Cell cell;     // where to look
     int gems = 0;  // still to be found
+    int goals = 0; // still without a boulder
     Death death = Death::kNone;
 };
 

@@ -174,6 +174,8 @@ enum class Tile : uint8_t {
     kDartRight,
     kDartDown,
     kDartLeft,
+    kGoal,
+    kBoulderPlaced,
     kCount
 };
 

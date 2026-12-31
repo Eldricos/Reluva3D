@@ -51,6 +51,7 @@ enum class Ground : uint8_t {
     kMine,
     kSteppingStone,
     kBrazier,
+    kGoal,
     kSand,
     kIce,
     kIceCornerUpLeft, // named for where its walls are, clockwise
@@ -168,7 +169,7 @@ constexpr bool isShooter(ThingKind kind) {
 constexpr bool isItem(ThingKind kind) {
     return kind >= ThingKind::kGem && kind <= ThingKind::kLantern;
 }
-/** Whether it's worn from then on, once it's picked up. */
+/** Whether it's worn, once it's picked up. */
 constexpr bool isWorn(ThingKind kind) {
     return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kLantern;
 }

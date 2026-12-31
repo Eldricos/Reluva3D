@@ -470,7 +470,7 @@ private:
         draw::fillRect(out, 0, top, out.w, kStatusHeight, ega::kBlue);
         draw::fillRect(out, 0, top, out.w, 1, ega::kLightBlue);
         ctx.art.draw(out, Tile::kGem1, 4, top + 5);
-        const std::string gems = world.exitOpen() ? "Exit open" : std::to_string(world.gemsLeft());
+        const std::string gems = world.exitOpen() ? "Exit open" : std::to_string(std::max(0, world.gemsLeft()));
         text::draw(out, 24, top + 8, gems, world.exitOpen() ? ega::kLightGreen : ega::kWhite);
         int left = 88;
         if (const int all = _level.count(ThingKind::kTreasure); all > 0) {
@@ -478,6 +478,12 @@ private:
             const std::string found = std::to_string(world.treasures()) + "/" + std::to_string(all);
             text::draw(out, left + 18, top + 8, found, world.treasures() == all ? ega::kLightGreen : ega::kWhite);
             left += 18 + text::width(found) + 6;
+        }
+        if (const int all = world.goals(); all > 0) {
+            ctx.art.draw(out, Tile::kGoal, left, top + 5);
+            const std::string placed = std::to_string(all - world.goalsLeft()) + "/" + std::to_string(all);
+            text::draw(out, left + 18, top + 8, placed, world.goalsLeft() == 0 ? ega::kLightGreen : ega::kWhite);
+            left += 18 + text::width(placed) + 6;
         }
         // Room for 9999 moves, so that the title stays where it is.
         const int right = out.w - 6 - text::width("9999 moves") - 10;
@@ -554,8 +560,12 @@ private:
             c.heading = "Level " + std::to_string(*_index + 1);
             c.lines = text::wrapped(_level.title, 34);
             // What a game that's under way has left to do is seen in it, and the card has no room for more.
-            if (!_left && _level.gemsToOpen() > 0)
-                c.lines.push_back("Gems to find: " + std::to_string(_level.gemsToOpen()));
+            if (const int gems = _level.gemsToOpen(), goals = _game.world().goals(); !_left && goals > 0)
+                c.lines.push_back((gems > 0 ? "Gems: " + std::to_string(gems) + ", boulders to place: "
+                                            : std::string("Boulders to place: ")) +
+                                  std::to_string(goals));
+            else if (!_left && gems > 0)
+                c.lines.push_back("Gems to find: " + std::to_string(gems));
             if (const int all = _level.count(ThingKind::kTreasure); !_left && all > 0)
                 c.lines.push_back(_best.ticks < 0 ? "Treasures: " + std::to_string(all)
                                                   : treasuresText(_best.treasures, _level) + " found");

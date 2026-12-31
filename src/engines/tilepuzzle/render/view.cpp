@@ -163,6 +163,8 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
             tile = Tile::kSpider2;
         else if (m.kind == ThingKind::kMummy && second(clock, kMummyTicks))
             tile = Tile::kMummy2;
+        else if (m.kind == ThingKind::kBoulder && m.left == 0 && world.ground(m.x, m.y) == Ground::kGoal)
+            tile = Tile::kBoulderPlaced;
         else if (m.kind == ThingKind::kKeg && m.rest > 0)
             tile = second(clock, 4) ? Tile::kKegLit2 : Tile::kKegLit1;
         drawMover(m, tile);
@@ -354,6 +356,8 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
         return ega::kCyan;
     case Ground::kExit:
         return ega::kLightGreen;
+    case Ground::kGoal:
+        return ega::kGreen;
     case Ground::kLevelDoor:
         return ega::kPink;
     case Ground::kFloor:
@@ -369,7 +373,10 @@ void drawLevel(Surface &out, const Art &art, const Level &level, const View &vie
         art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);
         if (level.ground(x, y) == Ground::kGemGate)
             drawSmallNumber(out, level.gateGems(x, y), px + kTileSize / 2, py + kGateNumberY, ega::kWhite);
-        if (const Thing t = level.thing(x, y); t.kind != ThingKind::kNone)
+        const Thing t = level.thing(x, y);
+        if (t.kind == ThingKind::kBoulder && level.ground(x, y) == Ground::kGoal)
+            art.draw(out, Tile::kBoulderPlaced, px, py);
+        else if (t.kind != ThingKind::kNone)
             art.drawThing(out, t, px, py);
     });
 }

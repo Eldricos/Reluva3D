@@ -75,6 +75,7 @@ constexpr uint32_t kDig = 1 << 16;
 constexpr uint32_t kTreasure = 1 << 17;
 constexpr uint32_t kLight = 1 << 18; // a dark level lit by a brazier
 constexpr uint32_t kDart = 1 << 19;
+constexpr uint32_t kPlaced = 1 << 20; // a boulder on a goal square
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */
@@ -201,12 +202,17 @@ public:
     bool leadsTo(int x, int y, int &toX, int &toY) const;
     /** Whether something rests on that cell, holding a plate down. */
     bool pressed(int x, int y) const;
-    /** Whether the player has the gems the exit asks for. */
-    bool exitOpen() const { return _gemsLeft <= 0; }
-    /** How many more gems the exit asks for (0 or less: open), and the keys held by colour. */
+    /** Whether the player has the gems the exit asks for, and every goal square its boulder. */
+    bool exitOpen() const { return _gemsLeft <= 0 && _goalsLeft == 0; }
+    /** How many more gems the exit asks for (0 or less: enough), and the keys held by colour. */
     ///@{
     int gemsLeft() const { return _gemsLeft; }
     int keys(int color) const { return _keys[size_t(color)]; }
+    ///@}
+    /** How many goal squares there are, and how many of them have no boulder resting on them. */
+    ///@{
+    int goals() const { return int(_goals.size()); }
+    int goalsLeft() const { return _goalsLeft; }
     ///@}
     /** Whether the player has that on (isWorn). */
     bool wears(ThingKind kind) const { return (_worn >> (int(kind) - int(ThingKind::kSpikedBoots)) & 1) != 0; }
@@ -291,6 +297,7 @@ private:
     // Something has stepped on a switch.
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void updateGates();
+    void updateGoals();
     void updateBurrows();
     // What fire does to whatever rests in it.
     void burn();
@@ -303,6 +310,7 @@ private:
     std::vector<ThingKind> _items;
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
+    std::vector<size_t> _goals;
     std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
     std::vector<std::pair<size_t, int>> _gemGates;         // by cell, the _gemsLeft each opens at
     std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell
@@ -316,6 +324,7 @@ private:
     std::array<int, kKeyColors> _keys{};
     uint8_t _worn = 0; // a bit for each, from kSpikedBoots
     int _gemsLeft = 0;
+    int _goalsLeft = 0;
     int _treasures = 0;
     bool _dark = false;
     int _limit = 0;

@@ -57,6 +57,8 @@ World::World(const Level &level)
                 _gemGates.emplace_back(i, _gemsLeft - level.gateGems(x, y));
             if (_ground[i] == Ground::kPlate)
                 _plates.push_back(i);
+            if (_ground[i] == Ground::kGoal)
+                _goals.push_back(i);
             int toX = 0;
             int toY = 0;
             if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
@@ -87,6 +89,7 @@ World::World(const Level &level)
         _seen.resize(_ground.size());
     look();
     updateGates();
+    updateGoals();
     _happened = 0;
 }
 
@@ -219,6 +222,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     case Ground::kFlagstones:
     case Ground::kSteppingStone:
     case Ground::kBrazier:
+    case Ground::kGoal:
     case Ground::kMine:
     case Ground::kSwitch:
     case Ground::kPlate:
@@ -287,6 +291,7 @@ void World::tick(Direction held) {
     if (_status != Status::kPlaying)
         return;
     ++_ticks;
+    const bool wasOpen = exitOpen();
     std::erase_if(_blasts, [](Blast &b) { return --b.left == 0; });
     movePlayer(held);
     for (size_t i = 0; i < _movers.size() && _status == Status::kPlaying; ++i) {
@@ -303,6 +308,9 @@ void World::tick(Direction held) {
     if (_status == Status::kPlaying)
         moveShots();
     updateGates();
+    updateGoals();
+    if (exitOpen() && !wasOpen)
+        _happened |= happening::kExitOpened;
     if (_status == Status::kPlaying)
         burn();
     if (_status == Status::kPlaying)
@@ -379,8 +387,7 @@ void World::pickUp() {
     ThingKind &item = _items[index(_player.x, _player.y)];
     if (item == ThingKind::kGem) {
         _happened |= happening::kGem;
-        if (--_gemsLeft == 0)
-            _happened |= happening::kExitOpened;
+        --_gemsLeft;
         if (std::any_of(_gemGates.begin(), _gemGates.end(),
                         [this](const auto &gate) { return gate.second == _gemsLeft; }))
             _happened |= happening::kGates;
@@ -664,6 +671,16 @@ void World::updateGates() {
     _happened |= happening::kGates;
 }
 
+void World::updateGoals() {
+    const auto left = std::count_if(_goals.begin(), _goals.end(), [this](size_t cell) {
+        const uint16_t i = _occupants[cell];
+        return i == 0 || _movers[size_t(i - 1)].kind != ThingKind::kBoulder || _movers[size_t(i - 1)].left > 0;
+    });
+    if (left < _goalsLeft)
+        _happened |= happening::kPlaced;
+    _goalsLeft = int(left);
+}
+
 void World::burn() {
     if (_player.left == 0 && burning(_player.x, _player.y) && !wears(ThingKind::kFireproofBoots))
         return die(Death::kBurned);
@@ -731,8 +748,8 @@ LevelDoor World::levelDoor(int x, int y) const {
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) +
-           bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
+           bytes(_goals) + bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) +
+           bytes(_burrows) + bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {

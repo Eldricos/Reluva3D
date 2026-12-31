@@ -913,6 +913,34 @@ void testStatue() {
     CHECK((keg.happened() & happening::kDied) == 0 && keg.movers()[1].rest > 0);
 }
 
+void testGoals() {
+    // The exit wants its gems and a boulder on every goal square; a keg won't do.
+    World world(levelOf({"#########", "#@O0..*X#", "#.K0....#", "#########"}));
+    CHECK(world.goalsLeft() == 2 && !world.exitOpen());
+    walk(world, kRight);
+    CHECK(world.goalsLeft() == 1 && !world.exitOpen());
+    World both(levelOf({"#########", "#@O0.*X.#", "#########"}));
+    hold(both, kRight, kWalkTicks - 1);
+    CHECK(both.goalsLeft() == 1);
+    both.tick(kRight);
+    CHECK(both.goalsLeft() == 0 && (both.happened() & happening::kPlaced) != 0 && !both.exitOpen());
+    // Pushed on, it leaves the square empty.
+    walk(both, kRight);
+    CHECK(both.goalsLeft() == 1 && playerAt(both, 3, 1));
+
+    World gemFirst(levelOf({"#######", "#*@O0X#", "#.....#", "#######"}));
+    walk(gemFirst, kLeft);
+    CHECK(gemFirst.gemsLeft() == 0 && !gemFirst.exitOpen());
+    CHECK((gemFirst.happened() & happening::kExitOpened) == 0);
+    walk(gemFirst, kRight);
+    hold(gemFirst, kRight, kWalkTicks);
+    CHECK(gemFirst.exitOpen() && (gemFirst.happened() & happening::kExitOpened) != 0);
+
+    World keg(levelOf({"######", "#@K0X#", "######"}));
+    walk(keg, kRight);
+    CHECK(keg.goalsLeft() == 1 && !keg.exitOpen());
+}
+
 void testNoPlayer() {
     World world(levelOf({"###", "#.#", "###"}));
     hold(world, kRight, 50);
@@ -955,6 +983,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"caught", [](const auto &) { testCaught(); }},
                                             {"snake", [](const auto &) { testSnake(); }},
                                             {"statue", [](const auto &) { testStatue(); }},
+                                            {"goals", [](const auto &) { testGoals(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
                                             {"level door", [](const auto &) { testLevelDoor(); }},
                                         });

@@ -44,9 +44,10 @@ public:
         draw::fillRect(out, 0, top, out.w, kBarHeight, ega::kBlue);
         draw::fillRect(out, 0, top, out.w, 1, ega::kLightBlue);
         const bool open = _world.exitOpen();
-        const std::string about = !_about.empty() ? _about
-                                  : open          ? "Exit open"
-                                                  : "Gems to find: " + std::to_string(_world.gemsLeft());
+        const std::string about = !_about.empty()         ? _about
+                                  : open                  ? "Exit open"
+                                  : _world.gemsLeft() > 0 ? "Gems to find: " + std::to_string(_world.gemsLeft())
+                                                          : "Boulders to place: " + std::to_string(_world.goalsLeft());
         text::drawCentred(out, out.w / 2, top + 4, about, open ? ega::kLightGreen : ega::kWhite);
         const int room = (out.w - text::width(about)) / 2 - 20;
         text::draw(out, 8, top + 4, text::fitted(_title, room), ega::kLightCyan);
