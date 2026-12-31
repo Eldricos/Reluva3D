@@ -468,10 +468,13 @@ void Win32Process::addXpProcessCalls() {
                [this](Cpu &c) { return callStandIn("KERNEL32.dll", "WaitForSingleObject", {c.arg(0), c.arg(1)}); });
 
     // The console, of which there's none.
-    addMissing(k, "GetConsoleMode", 2, [this](Cpu &) {
+    const auto noConsole = [this](Cpu &) {
         _lastError = kErrorInvalidHandle;
         return 0u;
-    });
+    };
+    addMissing(k, "GetConsoleMode", 2, noConsole);
+    addMissing(k, "SetConsoleMode", 2, noConsole);
+    addMissing(k, "ReadConsoleInputA", 4, noConsole);
     addMissing(k, "GetConsoleCP", 0, no);
     addMissing(k, "GetConsoleOutputCP", 0, no);
     addMissing(k, "WriteConsoleW", 5, [this](Cpu &c) {
@@ -732,6 +735,42 @@ void Win32Process::addXpFileCalls() {
             }
             return length;
         });
+    // SearchPath(folders, file, extension, size, out, filePart*): the first
+    // of the folders (separated by ';') that has the file; without any, of
+    // those Windows looks in itself: the program's, the current one, the
+    // system's and Windows' own. A name with a folder is looked for there alone.
+    addMissing(k, "SearchPathA", 6, [this](Cpu &c) {
+        constexpr const char *kSystem = "C:\\WINDOWS\\SYSTEM";
+        std::string name = c.string(c.arg(1));
+        const size_t file = name.find_last_of("\\/:") + 1;
+        if (c.arg(2) && name.find('.', file) == std::string::npos)
+            name += c.string(c.arg(2));
+        std::vector<std::string> folders;
+        if (file)
+            folders = {""};
+        else if (c.arg(0))
+            folders = text::split(c.string(c.arg(0)), ';');
+        else
+            folders = {_programFolder, _currentFolder, kSystem, "C:\\WINDOWS"};
+        for (const std::string &folder : folders) {
+            const std::string path =
+                fullPath(folder.empty() || folder.back() == '\\' ? folder + name : folder + '\\' + name);
+            Scratch scratch(*this);
+            const uint32_t attributes = callStandIn("KERNEL32.dll", "GetFileAttributesA", {scratch.text(path)});
+            // A library stood in for has no file, but is one of the system's.
+            const bool library = folder == kSystem && name.find('.') != std::string::npos && providesAny(name);
+            if (!library && (attributes == kInvalid || (attributes & kDirectoryAttribute)))
+                continue;
+            if (c.arg(3) <= path.size())
+                return uint32_t(path.size() + 1);
+            c.writeString(c.arg(4), path, c.arg(3));
+            if (c.arg(5))
+                c.write32(c.arg(5), c.arg(4) + uint32_t(path.rfind('\\') + 1));
+            return uint32_t(path.size());
+        }
+        _lastError = kErrorFileNotFound;
+        return 0u;
+    });
     // GetTempFileName(folder, prefix, number, out): folder\preNNNN.TMP, the
     // number in hexadecimal. Without one, the first of a name not there,
     // from the clock's on, and the file is made.

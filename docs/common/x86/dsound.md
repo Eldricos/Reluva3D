@@ -15,8 +15,9 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   only on a card that has them: the first buffers made take them, but those
   that ask for software, and one that insists on hardware fails
   (`DSERR_ALLOCATED`) when none is left. They sound the same.
-  `DirectSoundCreate` makes it (also bound by its ordinal, 1), and so does
-  `CoCreateInstance`; `DirectSoundEnumerateA` and `W` list it.
+  `DirectSoundCreate` makes it, and so does `CoCreateInstance`;
+  `DirectSoundEnumerateA` and `W` list it. The three are there by number
+  too, 1 to 3, as programs linked by the SDK's import library take them.
 - **A3D 1:** on a card an engine says has it (`offerA3d`), Aureal's class
   makes this same object with [A3D's interfaces](a3d.md) added.
 - **Buffers** (`IDirectSoundBuffer`): PCM, in the program's memory, which
@@ -172,7 +173,8 @@ threads, as one of them waits (`Win32Process::addEventSource`).
   program streaming by waiting on two of them in turn; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
   they leave free; an environment; EAX 2.0's properties, and what's heard
-  of them; stale blocks; and capture and the classes.
+  of them; stale blocks; capture and the classes; and the card listed by
+  the functions' numbers.
 - `nfs.unit.host` ("sound") makes the calls eacsnd.dll makes, and checks
   each frame of its stream, the silence when it stalls, and a 3D sound and
   its duplicate.

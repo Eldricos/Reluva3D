@@ -446,7 +446,8 @@ commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
 `win32_registry.cpp`). An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
-the engine tests' records hold stay as they are. No engine asks for it yet.
+the engine tests' records hold stay as they are. Rogue Squadron 3D's host
+asks for it.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
   text in code page 1252 ('?' for what that lacks), so both do the same.
@@ -467,7 +468,12 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
   `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
   `WritePrivateProfileString`, which writes the INI file at once.
-  `SetFileTime` and `LockFile` are accepted and do nothing.
+  `SetFileTime` and `LockFile` are accepted and do nothing. `SearchPathA`
+  looks in the folders it's given; without any, in the program's, the
+  current one, `C:\WINDOWS\SYSTEM` and `C:\WINDOWS`, there being no
+  `PATH`. A library that's stood in for is found in the system's folder,
+  though no file is there: a program may ask so whether Glide is
+  installed.
 - **Windows:** classes unregistered and their fields read and set,
   `SetWindowPlacement`, `EnumWindows`, `SendMessageTimeout` (which never
   times out), `MsgWaitForMultipleObjectsEx`, `wsprintfW`. The text of
@@ -475,6 +481,16 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `SendMessageW`; a window procedure of the program's sees it, and the
   names in `WM_CREATE`'s structure, as code page 1252. No other message's
   text is turned (a list box's strings, say).
+- **Windows' own bytes and scroll bars:** `GetWindowWord` and
+  `SetWindowWord` on the bytes a class keeps with each window
+  (`cbWndExtra`), which `GetWindowLongA` doesn't reach yet. A scroll bar's
+  range, page and position are kept (`SetScrollInfo`, `SetScrollPos`), the
+  position within the range as Microsoft documents it, and
+  `ShowScrollBar` sets the window's style; nothing draws a bar, takes room
+  for it or hides one the page makes needless. `DefMDIChildProcA` is
+  `DefWindowProcA`: there's no MDI client window.
+- **The console:** there's none, so its modes and its input
+  (`ReadConsoleInputA`) fail with `ERROR_INVALID_HANDLE`.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
@@ -506,7 +522,7 @@ Programs built with Visual C++ .NET 2002 and 2003 import their C runtime
 from `MSVCR70.dll` or `MSVCR71.dll`, which came with each program.
 `addMsvcr70` and `addMsvcr71` (`msvcrt.h`) stand in for them; an engine
 asks for the one its program imports, after `addDrive`, `useHostThreads`
-and `provideXpCalls`. No engine asks for either yet.
+and `provideXpCalls`. No engine asks for either runtime yet.
 
 Both have all of MSVCRT's stand-in, under their own names and with state
 of their own (`rand`'s seed, `errno`, the open files), and the same
@@ -617,9 +633,9 @@ always at its end). Calling one names it as missing.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
-  and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  and without drives; the registry's two forms; windows, their own bytes
+  and scroll bars, the display's modes and monitor; the keyboard; and
+  paths. Rogue Squadron 3D runs on it, using few of the calls.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

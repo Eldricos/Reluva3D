@@ -679,6 +679,16 @@ public:
         uint32_t controlId = 0;
         uint32_t checkState = 0;
         uint32_t thread = 0x104; // the thread that made it, which gets its messages
+        /** A scroll bar's state, which SetScrollInfo sets; nothing draws it. */
+        struct ScrollBar {
+            int least = 0;
+            int most = 0;
+            int page = 0; // how much of the range is in sight, at the position
+            int position = 0;
+        };
+        // Its own across and down, whose range is 100 until it's set, and as a scroll bar control.
+        std::array<ScrollBar, 3> scrollBars = {{{0, 100}, {0, 100}, {}}};
+        std::vector<uint8_t> ownBytes; // its class's cbWndExtra, once one is set; zeros until then
         // List and combo box state for dialogs answered by the host.
         std::vector<std::string> items; // a list box's or combo box's
         int selection = -1;             // which item is chosen, -1 none
@@ -949,6 +959,7 @@ private:
     void addXpTextCalls();
     void addXpFileCalls();
     void addXpUserCalls();
+    void addXpScrollCalls();
     void addXpKeyboardCalls();
     void addXpDisplayCalls();
     void addXpRegistryCalls();

@@ -27,10 +27,13 @@ namespace {
 constexpr const char *kUser = "USER32.dll";
 constexpr uint32_t kErrorNotSupported = 50;
 constexpr uint32_t kErrorInvalidParameter = 87;
+constexpr uint32_t kErrorInvalidWindow = 1400;   // ERROR_INVALID_WINDOW_HANDLE
 constexpr uint32_t kErrorClassMissing = 1411;    // ERROR_CLASS_DOES_NOT_EXIST
 constexpr uint32_t kErrorClassHasWindows = 1412; // ERROR_CLASS_HAS_WINDOWS
+constexpr uint32_t kErrorInvalidIndex = 1413;
 constexpr uint32_t kWsChild = 0x40000000;
-constexpr uint32_t kMaxFormatted = 1024; // wsprintf's most characters, its NUL among them
+constexpr uint32_t kMaxOwnBytes = 0x10000; // more than a class would ask for
+constexpr uint32_t kMaxFormatted = 1024;   // wsprintf's most characters, its NUL among them
 
 // Keys.
 
@@ -457,6 +460,38 @@ void Win32Process::addXpUserCalls() {
         callStandIn(kUser, "ShowWindow", {c.arg(0), c.read32(in + 8)});
         return 1u;
     });
+    // GetWindowWord(window, index), SetWindowWord(window, index, value): two
+    // of the bytes its class keeps with each of its windows.
+    const auto ownWord = [this](uint32_t handle, uint32_t index) -> uint8_t * {
+        const auto win = _windows.find(handle);
+        if (win == _windows.end()) {
+            setLastError(kErrorInvalidWindow);
+            return nullptr;
+        }
+        const auto cls = _classes.find(text::toLower(win->second.className));
+        const uint32_t size = cls == _classes.end() ? 0 : cls->second.fields[3]; // cbWndExtra
+        if (size > kMaxOwnBytes || size < 2 || index > size - 2) {
+            setLastError(kErrorInvalidIndex);
+            return nullptr;
+        }
+        win->second.ownBytes.resize(size);
+        return win->second.ownBytes.data() + index;
+    };
+    addMissing(u, "GetWindowWord", 2, [ownWord](Cpu &c) {
+        const uint8_t *word = ownWord(c.arg(0), c.arg(1));
+        return word ? uint32_t(word[0] | word[1] << 8) : 0u;
+    });
+    addMissing(u, "SetWindowWord", 3, [ownWord](Cpu &c) {
+        uint8_t *word = ownWord(c.arg(0), c.arg(1));
+        if (!word)
+            return 0u;
+        const uint32_t before = uint32_t(word[0] | word[1] << 8);
+        word[0] = uint8_t(c.arg(2));
+        word[1] = uint8_t(c.arg(2) >> 8);
+        return before;
+    });
+    // There's no MDICLIENT window, whose children this would arrange.
+    addSame(u, "DefMDIChildProcA", "DefWindowProcA");
     // EnumWindows(callback, data): the top-level windows, until it says 0.
     addMissing(u, "EnumWindows", 2, [this](Cpu &c) {
         std::vector<uint32_t> found;
@@ -575,11 +610,81 @@ void Win32Process::addXpUserCalls() {
             return callStandIn(g, name + "A", {c.arg(0), scratch.text(text), uint32_t(text.size()), c.arg(3)});
         });
 
+    addXpScrollCalls();
     addXpDisplayCalls();
     addXpKeyboardCalls();
 }
 
 // The display: one, with the modes most have, and one monitor showing it.
+
+// Scroll bars, each window's own two and one as a control. Their state is
+// kept and given back; nothing draws them, or takes room from the window.
+void Win32Process::addXpScrollCalls() {
+    const char *u = kUser;
+    const auto barOf = [this](uint32_t handle, uint32_t bar) -> Window::ScrollBar * {
+        const auto win = _windows.find(handle);
+        if (win == _windows.end() || bar >= win->second.scrollBars.size()) {
+            setLastError(win == _windows.end() ? kErrorInvalidWindow : kErrorInvalidParameter);
+            return nullptr;
+        }
+        return &win->second.scrollBars[bar];
+    };
+    // The furthest a page goes is with its end at the range's.
+    const auto moveTo = [](Window::ScrollBar &bar, int64_t position) {
+        const int64_t last = int64_t(bar.most) - std::max(bar.page - 1, 0);
+        bar.position = int(std::max<int64_t>(bar.least, std::min(position, last)));
+        return uint32_t(bar.position);
+    };
+    // SetScrollPos(window, bar, position, redraw): where it was.
+    addMissing(u, "SetScrollPos", 4, [barOf, moveTo](Cpu &c) {
+        Window::ScrollBar *bar = barOf(c.arg(0), c.arg(1));
+        if (!bar)
+            return 0u;
+        const uint32_t before = uint32_t(bar->position);
+        moveTo(*bar, int32_t(c.arg(2)));
+        return before;
+    });
+    // SetScrollInfo(window, bar, SCROLLINFO*, redraw): where it is now. The
+    // structure's size, what's to be set, the range (+8), page and position.
+    addMissing(u, "SetScrollInfo", 4, [this, barOf, moveTo](Cpu &c) {
+        constexpr uint32_t kRange = 1;
+        constexpr uint32_t kPage = 2;
+        constexpr uint32_t kPosition = 4;
+        Window::ScrollBar *bar = barOf(c.arg(0), c.arg(1));
+        const uint32_t info = c.arg(2);
+        if (!bar)
+            return 0u;
+        if (!c.valid(info, 24) || c.read32(info) < 24) {
+            setLastError(kErrorInvalidParameter);
+            return 0u;
+        }
+        const uint32_t set = c.read32(info + 4);
+        if (set & kRange) {
+            bar->least = int32_t(c.read32(info + 8));
+            bar->most = std::max(int32_t(c.read32(info + 12)), bar->least);
+        }
+        if (set & kPage)
+            bar->page = int(std::min<int64_t>({c.read32(info + 16), int64_t(bar->most) - bar->least + 1, INT32_MAX}));
+        return moveTo(*bar, set & kPosition ? int32_t(c.read32(info + 20)) : bar->position);
+    });
+    // ShowScrollBar(window, bar, show): 3 is both of the window's own. A
+    // window that has one says so in its style.
+    addMissing(u, "ShowScrollBar", 3, [this](Cpu &c) {
+        constexpr uint32_t kStyles[] = {0x00100000, 0x00200000, 0, 0x00300000}; // WS_HSCROLL, WS_VSCROLL
+        const auto win = _windows.find(c.arg(0));
+        if (win == _windows.end() || c.arg(1) >= std::size(kStyles)) {
+            setLastError(win == _windows.end() ? kErrorInvalidWindow : kErrorInvalidParameter);
+            return 0u;
+        }
+        if (c.arg(1) == 2) { // a control: the window is the bar
+            callStandIn(kUser, "ShowWindow", {c.arg(0), c.arg(2) ? 5u : 0u});
+            return 1u;
+        }
+        const uint32_t style = kStyles[c.arg(1)];
+        win->second.style = c.arg(2) ? win->second.style | style : win->second.style & ~style;
+        return 1u;
+    });
+}
 
 void Win32Process::addXpDisplayCalls() {
     const char *u = kUser;

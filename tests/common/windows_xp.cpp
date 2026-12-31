@@ -124,6 +124,12 @@ void testProcess() {
     CHECK(h.call(kKernel, "InterlockedFlushSList", {list}) == first);
     CHECK(h.call(kKernel, "InterlockedPopEntrySList", {list}) == 0);
 
+    // Neither a console nor anything typed into one.
+    CHECK(h.call(kKernel, "SetConsoleMode", {3, 0}) == 0 && h.process.lastError() == 6);
+    cpu.write32(word, 7);
+    CHECK(h.call(kKernel, "ReadConsoleInputA", {3, word, 1, word + 4}) == 0 && cpu.read32(word) == 7);
+    CHECK(h.call(kKernel, "SetEnvironmentVariableW", {h.wide("PATH"), h.wide("C:\\")}) == 1);
+
     // One processor.
     CHECK(h.call(kKernel, "GetProcessAffinityMask", {kNone, word, word + 4}) == 1 && cpu.read32(word) == 1);
     CHECK(h.call(kKernel, "SetThreadAffinityMask", {0xfffffffe, 1}) == 1);
@@ -203,7 +209,7 @@ void testFiles(const std::filesystem::path &tmp, bool drives) {
             return tmp / path.substr(slash + 1);
         };
     }
-    h.process.setCurrentFolder("C:\\");
+    h.process.setProgram("game.exe", "C:\\");
     h.process.provideXpCalls();
 
     const uint32_t file = h.call(kKernel, "CreateFileW", {h.wide("C:\\a.txt"), 0x80000000u, 0, 0, 3, 0, 0});
@@ -258,6 +264,25 @@ void testFiles(const std::filesystem::path &tmp, bool drives) {
     CHECK(std::string(std::istreambuf_iterator<char>(ini), {}) == "[Sound]\r\nVolume=-5\r\n");
     CHECK(h.call(kKernel, "GetPrivateProfileStringW", {0, 0, 0, out, 64, h.wide("C:\\g.ini")}) >= 5 &&
           h.wideAt(out) == "Sound" && cpu.read16(out + 12) == 0);
+
+    // SearchPath: the folder and name, where the name starts, and the room it needs.
+    const auto searched = [&](const char *folders, const char *name, const char *extension, uint32_t size) {
+        return h.call(
+            kKernel, "SearchPathA",
+            {folders ? h.text(folders) : 0, h.text(name), extension ? h.text(extension) : 0, size, out, out + 256});
+    };
+    CHECK(searched(nullptr, "a", ".txt", 64) == 8 && cpu.string(out) == "C:\\a.txt");
+    CHECK(cpu.read32(out + 256) == out + 3);
+    CHECK(searched("C:\\", "a.txt", ".dat", 8) == 9 && searched(nullptr, "C:\\a.txt", nullptr, 9) == 8);
+    // A library that's stood in for is one of the system's, though it has no file.
+    h.process.provideStdcall("glide2x.dll", "_grGlideInit@0", 0, [](x86::Cpu &) { return 0u; });
+    if (drives) {
+        CHECK(searched(nullptr, "none.txt", nullptr, 64) == 0 && h.process.lastError() == 2);
+        CHECK(searched("C:\\none;C:\\", "a.txt", nullptr, 64) == 8 && searched("C:\\none", "a.txt", nullptr, 64) == 0);
+        CHECK(searched(nullptr, "glide3x.dll", nullptr, 64) == 0 && searched(nullptr, "glide2x", nullptr, 64) == 0);
+        CHECK(searched(nullptr, "glide2x.dll", nullptr, 64) == 29 &&
+              cpu.string(out) == "C:\\WINDOWS\\SYSTEM\\glide2x.dll");
+    }
 
     // Times.
     const uint32_t time = h.block(16);
@@ -389,6 +414,59 @@ void testWindows() {
     CHECK(h.call(kUser, "UnregisterClassW", {h.wide("GameClass"), 0}) == 0 && h.process.lastError() == 1411);
     CHECK(h.call(kUser, "LoadImageW", {0, 32512, 2, 0, 0, 0x8000}) == h.call(kUser, "LoadCursorA", {0, 32512}));
     CHECK(h.call(kUser, "LoadImageA", {0, 101, 0, 0, 0, 0}) == 0);
+}
+
+// The bytes a class keeps with each window, and scroll bars, which are kept but not drawn.
+void testWindowWords() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    const uint32_t cls = h.block(40);
+    cpu.write32(cls + 4, h.process.provided(kUser, "DefMDIChildProcA"));
+    cpu.write32(cls + 12, 6); // cbWndExtra
+    cpu.write32(cls + 36, h.text("Child"));
+    CHECK(h.call(kUser, "RegisterClassA", {cls}) != 0);
+    const auto make = [&] {
+        return h.call(kUser, "CreateWindowExA", {0, h.text("Child"), 0, 0, 0, 0, 300, 200, 0, 0, 0, 0});
+    };
+    const uint32_t w = make();
+    const uint32_t other = make();
+    CHECK(w && other);
+    CHECK(h.call(kUser, "GetWindowWord", {w, 0}) == 0);
+    CHECK(h.call(kUser, "SetWindowWord", {w, 4, 0x12345}) == 0 && h.call(kUser, "GetWindowWord", {w, 4}) == 0x2345);
+    CHECK(h.call(kUser, "SetWindowWord", {w, 4, 7}) == 0x2345 && h.call(kUser, "GetWindowWord", {other, 4}) == 0);
+    CHECK(h.call(kUser, "SetWindowWord", {w, 5, 7}) == 0 && h.process.lastError() == 1413);
+    CHECK(h.call(kUser, "GetWindowWord", {w, kNone}) == 0 && h.call(kUser, "GetWindowWord", {1, 0}) == 0 &&
+          h.process.lastError() == 1400);
+
+    enum Bar : uint32_t { kAcross, kDown, kControl, kBoth };
+    const auto moved = [&](Bar bar, int to) {
+        return int32_t(h.call(kUser, "SetScrollPos", {w, bar, uint32_t(to), 1}));
+    };
+    CHECK(moved(kDown, 500) == 0 && moved(kDown, 60) == 100); // the range until it's set
+    CHECK(moved(kAcross, 5) == 0 && moved(kControl, 5) == 0 && moved(kControl, 0) == 0);
+    const uint32_t info = h.block(28);
+    const auto set = [&](uint32_t what, int least, int most, uint32_t page, int position) {
+        const uint32_t fields[] = {28, what, uint32_t(least), uint32_t(most), page, uint32_t(position), 0};
+        for (uint32_t i = 0; i < 7; ++i)
+            cpu.write32(info + 4 * i, fields[i]);
+        return int32_t(h.call(kUser, "SetScrollInfo", {w, kDown, info, 1}));
+    };
+    // A page of 10 lines out of 50 starts at the 41st at the latest.
+    CHECK(set(3, 1, 50, 10, 0) == 41 && moved(kDown, 0) == 41 && moved(kDown, 20) == 1);
+    CHECK(set(4, 0, 0, 0, 30) == 30 && set(2, 0, 0, 500, 0) == 1);
+    CHECK(set(3, INT32_MIN, INT32_MAX, 1, 0) == 1 && set(4, 0, 0, 0, -5) == -5);
+    cpu.write32(info, 4);
+    CHECK(h.call(kUser, "SetScrollInfo", {w, kDown, info, 1}) == 0 && h.process.lastError() == 87);
+
+    const auto style = [&] { return h.call(kUser, "GetWindowLongA", {w, uint32_t(-16)}) & 0x00300000; };
+    CHECK(h.call(kUser, "ShowScrollBar", {w, kBoth, 1}) == 1 && style() == 0x00300000);
+    CHECK(h.call(kUser, "ShowScrollBar", {w, kAcross, 0}) == 1 && style() == 0x00200000);
+    CHECK(h.call(kUser, "ShowScrollBar", {w, 4, 1}) == 0);
+
+    // As any other window's: closed, it's destroyed.
+    h.call(kUser, "SendMessageA", {w, 0x10, 0, 0});
+    CHECK(!h.process.window(w) && h.process.window(other));
 }
 
 void testDisplay() {
@@ -530,6 +608,7 @@ const test::Suite
                {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
                {"registry", [](const std::filesystem::path &) { testRegistry(); }},
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"window words", [](const std::filesystem::path &) { testWindowWords(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

@@ -1430,6 +1430,8 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
     for (ComInterface &f : s->a3d)
         s->com->define(f);
     const char *dll = "DSOUND.dll";
+    // Programs linked by the SDK's import library take these three by their
+    // numbers, 1 to 3.
     // DirectSoundCreate(guid, out, outer): the one card.
     const auto create = [s](Cpu &c) {
         if (!c.valid(c.arg(1), 4))
@@ -1439,26 +1441,28 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
         c.write32(c.arg(1), s->com->pointer(device, s->directSound));
         return kOk;
     };
-    process.provideStdcall(dll, "DirectSoundCreate", 3, create);
-    // Programs linked to it by number import it as DSOUND's first export.
-    process.provideStdcall(dll, "#1", 3, create);
+    for (const char *name : {"DirectSoundCreate", "#1"})
+        process.provideStdcall(dll, name, 3, create);
     // DirectSoundEnumerateA(callback(guid, description, module, context), context)
     const uint32_t names = process.memory().alloc(64);
     process.cpu().writeString(names, "Primary Sound Driver", 32);
     process.cpu().writeString(names + 32, "", 32);
-    process.provideStdcall(dll, "DirectSoundEnumerateA", 2, [names](Cpu &c) {
-        uint32_t keepGoing = 0;
-        (void)c.call(c.arg(0), {0, names, names + 32, c.arg(1)}, keepGoing); // its fault ends the outer call
-        return kOk;
-    });
+    for (const char *name : {"DirectSoundEnumerateA", "#2"})
+        process.provideStdcall(dll, name, 2, [names](Cpu &c) {
+            uint32_t keepGoing = 0;
+            (void)c.call(c.arg(0), {0, names, names + 32, c.arg(1)}, keepGoing); // its fault ends the outer call
+            return kOk;
+        });
     const uint32_t wideNames = process.memory().alloc(128);
     for (uint32_t i = 0; i < 64; ++i)
         process.cpu().write16(wideNames + 2 * i, process.cpu().read8(names + i));
-    process.provideStdcall(dll, "DirectSoundEnumerateW", 2, [wideNames](Cpu &c) {
-        uint32_t keepGoing = 0;
-        (void)c.call(c.arg(0), {0, wideNames, wideNames + 64, c.arg(1)}, keepGoing); // its fault ends the outer call
-        return kOk;
-    });
+    for (const char *name : {"DirectSoundEnumerateW", "#3"})
+        process.provideStdcall(dll, name, 2, [wideNames](Cpu &c) {
+            uint32_t keepGoing = 0;
+            (void)c.call(c.arg(0), {0, wideNames, wideNames + 64, c.arg(1)},
+                         keepGoing); // its fault ends the outer call
+            return kOk;
+        });
 
     // Nothing to record from: no device is listed, and none made.
     process.provideStdcall(dll, "DirectSoundCaptureCreate", 3, [](Cpu &c) {

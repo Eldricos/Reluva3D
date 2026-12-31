@@ -333,6 +333,15 @@ void testClasses() {
     CHECK(p.function("DSOUND.dll", "DirectSoundCaptureEnumerateA", {callback, 0}) == 0 && listed == 0);
     CHECK(p.function("DSOUND.dll", "DirectSoundEnumerateW", {callback, 0}) == 0 && listed == 1);
     CHECK(description == "Primary Sound Driver");
+    // By their numbers, as the SDK's import library has them.
+    CHECK(p.function("DSOUND.dll", "#3", {callback, 0}) == 0 && listed == 2);
+    std::string narrow;
+    p.process.provideStdcall("TEST.dll", "Named", 4, [&](x86::Cpu &c) {
+        narrow = c.string(c.arg(1)) + (c.arg(3) == 77 ? "!" : "");
+        return 1u;
+    });
+    CHECK(p.function("DSOUND.dll", "#2", {p.process.provided("TEST.dll", "Named"), 77}) == 0);
+    CHECK(narrow == "Primary Sound Driver!");
     CHECK(make("{b0210780-89cd-11d0-af08-00a0c925cd16}", "{b0210781-89cd-11d0-af08-00a0c925cd16}") == 0);
     CHECK(p.call(p.cpu.read32(p.out), "Initialize", {0}) == 0x88780078u);
 }
