@@ -1,0 +1,8 @@
+# The record of factor5.engine (tests/engines/factor5/engine.cpp).
+# Written by `reluva-tests factor5.engine --update`; review its diff before committing.
+import.plans: 1
+import.files: 14
+detect.games: 1
+detect.rogue: Star Wars: Rogue Squadron 3D (unknown release)
+discs.missing: 
+verify: 

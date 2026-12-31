@@ -87,15 +87,13 @@ and red and blue are swapped in the menus.
 
 ## Phases
 
-1. **Skeleton, detection and import** (next): the engine from the
+1. **Skeleton, detection and import** (done): the engine from the
    template, the release recognised, *Import Game...* from the CD or its
    image, which keeps `ROGUE/DATA`'s two bundles beside the install's
-   files, and *Discs Needed* for an install without them. The template
-   refuses a docs folder that exists, so these pages are set aside while
-   it runs.
-   *Done when* an install made from the image has the retail one's files
-   and the CD's two bundles, and is recognised.
-2. **The emulator's gaps:** the calls above, each with a unit test, and
+   files, and *Discs Needed* for an install without them
+   ([README.md](README.md#using-it)). An install made from the image is
+   recognised, and every file the game has in the retail one is the same.
+2. **The emulator's gaps** (next): the calls above, each with a unit test, and
    the other hosted games' tests still passing.
    *Done when* a `host` command in `reluva-tool` repeats the trial from
    the repository's code alone.
@@ -142,8 +140,6 @@ frame; and other versions of the program, which a player may well have
 and which hosting has to be fitted to one by one.
 
 ## Decisions
-
-Proposed with this plan, and settled once it's accepted:
 
 | Date | Decision | Why |
 |---|---|---|

@@ -1,14 +1,14 @@
 # Star Wars: Rogue Squadron 3D
 
-Game id `rogue`, on the [Factor 5 engine](../../README.md). Nothing is
-built yet; the plan is in [PLAN.md](PLAN.md).
+Game id `rogue`, on the [Factor 5 engine](../../README.md); its code is in
+`src/engines/factor5/`.
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| English retail, version 1.3, one CD (Windows); `Rogue Squadron.EXE` linked 28 June 1999 | Not yet | The copy studied |
-| Versions 1.0, 1.2 and 1.21, and the one sold online *(published)* | Not yet | Not seen |
+| English retail, version 1.3, one CD (Windows); `Rogue Squadron.EXE` linked 28 June 1999 | `Rogue Squadron.EXE` and `DATA/OUT/DATA.HDR` (`detectionTable`, `src/engines/factor5/detection.cpp`) | Recognised, and imported from its CD or its image; not played yet |
+| Versions 1.0, 1.2 and 1.21, and the one sold online *(published)* | The same two files present (`fallbackTable`): "unknown release" | Not seen |
 
 The version is the readme's. The program's own log says "Version 1.000,
 (US_Build 59)", so the number can't be read from the program.
@@ -19,6 +19,7 @@ Signatures, for detection (MD5 of the first 5000 bytes, size):
 |---|---|---|
 | `Rogue Squadron.EXE` (the game) | `e8ca13d7e99b0ea4874c72563f470e98` | 2492928 |
 | `ROGUE.EXE` (the launcher) | `8b30ed881ba8277b8f7648dbd405243f` | 643072 |
+| `DATA/OUT/DATA.HDR` (the list of the data's sections) | `c9472903de434457413a4bde4eb9871e` | 96 |
 | `IFORCE2.DLL` (force feedback) | `d98a75d860f4c2bd737ee47db8d8f35f` | 75264 |
 
 ### The install and the CD
@@ -51,13 +52,22 @@ X-Wing Alliance has too, not the `ANIM` kind
 
 ## Where it stands
 
-Planned. A trial outside the repository ran the retail program in
-Reluva's x86 emulator through its opening, its front end and minutes of
-flight in the first mission ([PLAN.md](PLAN.md#the-gate)).
+It's recognised, imported from its CD and its files verified; starting it
+says it can't be played yet. A trial outside the repository ran the
+retail program in Reluva's x86 emulator through its opening, its front
+end and minutes of flight in the first mission
+([PLAN.md](PLAN.md#the-gate)).
 
 ## Using it
 
-Nothing to use yet.
+- **From the CD:** *Import Game...* on the CD, a copy of it, its image
+  (an `.iso`, or a cue sheet) or the folder that's in. It takes about
+  70 MB: the installer's files, and the CD's two bundles in `ROGUE/DATA/`,
+  where the CD has them.
+- **From an install:** it doesn't have those two bundles, so *Add
+  Game...* asks for the CD (*Discs Needed*) unless they're in the
+  install's folder, in a copy of the CD in it or beside it, or in one the
+  setting `cdpath` names.
 
 ## This folder
 

@@ -2073,7 +2073,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Six games are:
+library as it is. Seven games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2106,6 +2106,12 @@ library as it is. Six games are:
   Asked for while a copy of either CD isn't found where the engine finds
   them (`sith::findFolders`): the entry's `cd1path`/`cd2path`, in the
   folder (an import's `cd1/` and `cd2/`) or beside it.
+- **Rogue Squadron 3D** checks for its CD as it starts and reads its
+  menus' pictures from it, in two bundles the installer doesn't copy
+  ([README.md](engines/factor5/games/rogue/README.md#using-it)). A folder
+  passes with both under `ROGUE/DATA/` or `DATA/` (an import, or a copy
+  of the CD's `ROGUE` folder), or with a copy of the CD in it, beside it
+  or where the entry's `cdpath=` says (`factor5::findCdData`).
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 
@@ -2242,6 +2248,10 @@ be recorded where an install has it, not guessed.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **Rogue Squadron 3D:** `README.TXT` and `License.txt`, in the install
+    and in the CD's `INSTALL` folder (the same files, by their hashes),
+    and `ROGUE.DOC`, the troubleshooting guide, on the CD only; the import
+    copies all three.
   - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
     Reluva shows in the game.
   - **Star Trek: Generations:** `readme.txt`, the European release's

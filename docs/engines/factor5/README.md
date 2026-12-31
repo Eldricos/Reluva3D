@@ -2,14 +2,12 @@
 
 Engine id `factor5`. It's meant for the Windows games Factor 5 made with
 LucasArts, starting with the first of them, Star Wars: Rogue Squadron 3D.
-Nothing is built yet: these pages hold the plan and what a first survey
-found.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars: Rogue Squadron 3D](games/rogue/README.md) | `rogue` | LucasArts, 1998 | Windows | None yet | Planned: [PLAN.md](games/rogue/PLAN.md) |
+| [Star Wars: Rogue Squadron 3D](games/rogue/README.md) | `rogue` | LucasArts, 1998 | Windows | English 1.3, one CD | Recognised and imported from its CD; not played yet ([PLAN.md](games/rogue/PLAN.md)) |
 
 Star Wars: Episode I - Battle for Naboo is the natural next one: the same
 studios, and a later game of the same kind. That it's the same engine
@@ -17,14 +15,16 @@ underneath is a guess until a copy has been looked at.
 
 ## Where it stands
 
-Planned. The engine has no code, and isn't in `engines.cfg`. A trial
+Rogue Squadron 3D's install is recognised, or made from its CD, and its
+files are verified. It can't be played yet: starting it says so. A trial
 outside the repository ran the retail program in Reluva's x86 emulator
 as far as flying the first mission
 ([games/rogue/PLAN.md](games/rogue/PLAN.md#the-gate)).
 
 ## Using it
 
-Nothing to use yet.
+*Import Game...* makes an install from the CD or its image
+([games/rogue/README.md](games/rogue/README.md#using-it)).
 
 ## This folder
 
@@ -38,9 +38,19 @@ second game is found to share it (docs/DOCUMENTATION_STANDARD.md).
 
 ## Code
 
-None yet. The first phase makes it from the template
-([games/rogue/PLAN.md](games/rogue/PLAN.md#phases)).
+In `src/engines/factor5/`:
+
+| Path | What |
+|---|---|
+| `factor5.cpp` | The `MetaEngine` and, until the game is played, an `Engine` that says it can't be |
+| `detection.cpp` | The releases, and finding the CD's files for an install |
+| `import.cpp` | Making an install from the CD, a copy of it or its image |
+| `verify.cpp` | Checking the data files are whole |
+| `metadata/` | The game's record for the launcher |
+| `tools/` | `reluva-tool factor5` commands (`reluva-tool help factor5` lists them) |
 
 ## Tests
 
-None yet: [games/rogue/TESTING.md](games/rogue/TESTING.md).
+`reluva-tests factor5` runs its unit tests and its engine test
+(`tests/engines/factor5/`). What they cover:
+[games/rogue/TESTING.md](games/rogue/TESTING.md).

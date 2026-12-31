@@ -179,8 +179,8 @@ would fail later, and leads them to a copy that works.
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
 - **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight,
-  Mysteries of the Sith and Need for Speed II SE. The rules
-  are in
+  Mysteries of the Sith, Need for Speed II SE and Rogue Squadron 3D. The
+  rules are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
 ### Missing content
@@ -261,8 +261,9 @@ viewer, or says where the game shows the document itself. Tested by
   inferred is marked so in the game's UNCONFIRMED.md.
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
-  Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
-  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
+  Mysteries of the Sith, Need for Speed III, New Worlds, Rogue Squadron 3D,
+  SimAnt, Star Trek: Generations, Harbinger, The Fallen and Ultimate
+  Yahtzee. What other
   games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
