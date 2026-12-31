@@ -1,53 +1,43 @@
 # The SimFarm engine
 
-<!-- One or two sentences: what the engine runs, and whether it's meant for
-one game or a family of games (then see docs/DOCUMENTATION_STANDARD.md,
-for its games/ folders). -->
+Runs SimFarm's own 16-bit Windows program, from the player's copy, on
+Reluva's [Windows 3.1](../../common/x86/win16.md). It's for this one game.
 Engine id `simfarm`, in `src/engines/simfarm/`.
 
 ## Games
 
-<!-- A row per game. Releases are recognised by the files in `kVariants`
-(src/engines/simfarm/simfarm.cpp), made with `reluva --hash <files...>`. -->
-
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| | | | | | Not yet recognised |
+| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | None yet | Not yet recognised |
+
+The release being worked on is 1.0c, English. The DOS version is another
+program, which this doesn't run.
 
 ## Where it stands
 
-<!-- What works now, in a few lines, kept up to date. Plans, phases and
-dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
-Started from the template: it recognises nothing yet, and shows an empty
-screen.
+Nothing plays yet: the engine recognises no release, and shows an empty
+screen. [PLAN.md](PLAN.md) has what's to come, and in what order.
 
 ## Using it
 
-<!-- What a player needs: which folder to add (or import from a CD), any
-settings, the keys. On an engine for a family of games, where each game's
-README says this, a line pointing to them. -->
+There's nothing to use yet. What an install holds, and what's on the CD, is
+in [systems/game-files.md](systems/game-files.md).
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
-| `research/` | Working notes: address maps, raw findings, notes on recordings |
+| [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
+| [formats/megadata.md](formats/megadata.md) | `MEGADATA.IDX` and `MEGADATA.EEA`, the archive of tiles, cards and texts |
+| [formats/crp.md](formats/crp.md) | `.CRP`, a crop |
+| [systems/game-files.md](systems/game-files.md) | The install, the CD, the settings, and what the program opens and writes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-<!-- Link each folder once it has pages, and list its pages. The layout is
-described in docs/DOCUMENTATION_STANDARD.md; page templates are in
-docs/templates/. -->
-
 ## Code
-
-<!-- Where things are in src/engines/simfarm/. Keep files by topic in
-subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
@@ -58,15 +48,13 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 - `reluva-tests simfarm` runs its unit tests and its engine test
   (`tests/engines/simfarm/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 
 ## Terms
 
-<!-- Words of the engine's own (its formats, its parts, the original's
-names for them) that its pages use without explaining: a line each, in a
-few words, with a link to the page that says more. Delete this section if
-there are none. -->
-
-- **<term>:** <what it is, in a few words>.
+- **Crop definition:** a `.CRP` file, one crop. The program comes with 24
+  and plays with 16 at a time; *Load Crop...* swaps one in.
+- **Farm Expert:** the game's own pages of advice, a window with a picture
+  and a text for each subject.
+- **MFC:** the Microsoft Foundation Classes, the C++ library between the
+  game's code and Windows, linked into the program.

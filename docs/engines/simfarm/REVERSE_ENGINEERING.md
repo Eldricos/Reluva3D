@@ -13,23 +13,44 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## Sources
 
-<!-- Which were used, and for what: the game's files (which release), the
-executables (which, and with what tools), the original running
-(recordings, a virtual machine), published write-ups. -->
+- **The game's files,** 1.0c for Windows, English: an install, and the CD
+  it came from. Its program, `WSIMFARM.EXE`, is a 16-bit NE executable with
+  no names of its routines. Addresses are given as segment and offset
+  (`35:0000`), the segments numbered from 1 as in the file.
+- **The CD's installer script,** `SIMFARM.MST`, plain text: what's copied
+  where, and the settings it writes.
+- **Published pages,** as references, each fact checked in the files: a
+  player's [table of crops](https://www.oocities.org/timessquare/3806/simfarm/sfcrop.htm),
+  and [notes on the DOS version's MEGADATA](https://davidgow.net/hacks/sf_megaextract.html),
+  whose program's code wasn't read.
 
 ## Methods
 
-<!-- How each source was read, and how the results were checked. -->
+- **The program** has 88 segments and 531,720 bytes of code. Segments 1 to
+  57, about 417 KB, are the game's, and 58 to 68, about 114 KB, are MFC and
+  the C runtime, by what they call *(inferred)*.
+- **Which file a routine opens** was found by looking for its name in the
+  data segment, then for the code that takes that address.
+- **What it needs of Windows** was found by giving it to
+  [the loader](../../common/x86/ne-loader.md), which names each import
+  Reluva doesn't have. It has 118 of the 270 functions the program
+  imports.
+- **The pictures in the crops** were drawn in each arrangement of planes
+  and sizes that fits their length, until one gave a picture in all 24.
 
 ## The tools
 
 `reluva-tool help simfarm` lists the engine's commands
 (`src/engines/simfarm/tools/`).
 
-<!-- A table: command, what it does. Research scripts that aren't part of
-Reluva go in tools/simfarm-re/, with a README. -->
+| Command | What it does |
+|---|---|
+| `files` | Lists a game folder's files, with their sizes |
+
+`reluva-tool ne-info` lists what the program imports, and its segments and
+resources; `reluva-tool ne-disasm` disassembles it.
 
 ## Working files not included
 
-<!-- What the notes mention but the repository leaves out (disassembly
-dumps, extracted assets), and how to make each again from your own copy. -->
+The disassembly, and the crops' pictures as drawn: both can be made again
+from a copy of the game.
