@@ -50,8 +50,9 @@ std::shared_ptr<const audio::Sound> made(std::initializer_list<Note> notes) {
 }
 
 // What the files of a game's own sounds are called, in Effect's order.
-constexpr const char *kNames[] = {"died", "won",   "blast", "exit", "teleport", "splash", "burn", "fuse", "door",
-                                  "snap", "gates", "gem",   "key",  "crumble",  "spit",   "push", "tick", "rewind"};
+constexpr const char *kNames[] = {"died", "won",  "blast", "exit",  "teleport", "splash", "burn",
+                                  "fuse", "door", "snap",  "gates", "gem",      "key",    "crumble",
+                                  "spit", "dig",  "push",  "tick",  "rewind"};
 constexpr std::string_view kEndings[] = {".wav", ".ogg", ".flac", ".mp3", ".voc", ".aif", ".aiff"};
 constexpr std::uintmax_t kLargestFile = std::uintmax_t(4) << 20;
 constexpr size_t kMostFrames = size_t(10) * 48000; // ten seconds at the usual rates
@@ -110,6 +111,7 @@ const Sounds::Effects &Sounds::engineEffects() {
         set(Effect::kGem, {{1319, 40}, {1760, 70}});
         set(Effect::kKey, {{880, 40}, {1109, 40}, {1319, 60}});
         set(Effect::kSpit, {{kNoise, 40}, {600, 15}, {400, 15}});
+        set(Effect::kDig, {{kNoise, 18}, {kRest, 12}, {kNoise, 25}});
         set(Effect::kPush, {{70, 25}, {60, 25}});
         set(Effect::kTeleport, {{330, 20}, {494, 20}, {740, 20}, {1109, 20}, {1661, 40}});
         set(Effect::kCrumble, {{kNoise, 30}, {90, 20}, {kNoise, 30}, {65, 40}});
@@ -204,7 +206,8 @@ void Sounds::play(uint32_t happened) {
         {happening::kDoor, Effect::kDoor},         {happening::kSnap, Effect::kSnap},
         {happening::kGates, Effect::kGates},       {happening::kGem, Effect::kGem},
         {happening::kKey, Effect::kKey},           {happening::kCrumble, Effect::kCrumble},
-        {happening::kSpit, Effect::kSpit},         {happening::kPush, Effect::kPush},
+        {happening::kSpit, Effect::kSpit},         {happening::kDig, Effect::kDig},
+        {happening::kPush, Effect::kPush},
     };
     for (const auto &[bit, effect] : kFor)
         if (happened & bit)

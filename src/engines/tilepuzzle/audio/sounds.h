@@ -66,6 +66,7 @@ private:
         kKey,
         kCrumble,
         kSpit,
+        kDig,
         kPush,
         kTick,
         kRewind,

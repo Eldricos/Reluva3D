@@ -61,6 +61,7 @@ constexpr uint32_t kFuse = 1 << 12;
 constexpr uint32_t kBlast = 1 << 13;
 constexpr uint32_t kBurn = 1 << 14; // a fire put out by a boulder, or a creature burned
 constexpr uint32_t kSnap = 1 << 15; // a trap that has caught something
+constexpr uint32_t kDig = 1 << 16;
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */
@@ -154,6 +155,11 @@ public:
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
     ThingKind item(int x, int y) const { return _items[index(x, y)]; }
     ///@}
+    /**
+     * What a cell's ground is seen as: a secret door or a fake wall as the stone or brick nearest to it, and an
+     * invisible wall as the plain floor that is.
+     */
+    Ground looksLike(int x, int y) const;
     /** Whether the gate or burrow in that cell is open now. */
     bool gateOpen(int x, int y) const {
         const Ground g = ground(x, y);
@@ -228,6 +234,10 @@ private:
     void playerGoes(Direction d, int ticks);
     void playerArrives();
     void pickUp();
+    // The player has walked into what's there.
+    void touch(int x, int y);
+    // The nearest of the two up, right, down or left of a cell; `first` if there's neither.
+    Ground nearest(int x, int y, Ground first, Ground second) const;
     void teleportPlayer();
     // Kegs, too.
     void moveBoulder(Mover &boulder);
@@ -256,6 +266,7 @@ private:
     std::vector<size_t> _plates;
     std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
     std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell
+    std::vector<std::pair<size_t, Ground>> _disguises;     // of each hidden ground, by cell
     std::vector<Burrow> _burrows;
     std::vector<Mover> _movers;
     std::vector<Mover> _venom;

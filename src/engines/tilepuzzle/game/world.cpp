@@ -72,6 +72,14 @@ World::World(const Level &level)
                 _occupants[i] = uint16_t(_movers.size());
             }
         }
+    for (size_t i = 0; i < _ground.size(); ++i)
+        if (isHidden(_ground[i])) {
+            const int x = int(i % size_t(_width));
+            const int y = int(i / size_t(_width));
+            _disguises.emplace_back(i, _ground[i] == Ground::kInvisibleWall
+                                           ? nearest(x, y, Ground::kFloor, Ground::kFlagstones)
+                                           : nearest(x, y, Ground::kWall, Ground::kBrick));
+        }
     updateGates();
     _happened = 0;
 }
@@ -94,6 +102,26 @@ bool World::leadsTo(int x, int y, int &toX, int &toY) const {
             return true;
         }
     return false;
+}
+
+Ground World::nearest(int x, int y, Ground first, Ground second) const {
+    for (int far = 1; far < std::max(_width, _height); ++far)
+        for (const Direction d : kDirections) {
+            const int atX = x + far * stepX(d);
+            const int atY = y + far * stepY(d);
+            if (inside(atX, atY) && (ground(atX, atY) == first || ground(atX, atY) == second))
+                return ground(atX, atY);
+        }
+    return first;
+}
+
+Ground World::looksLike(int x, int y) const {
+    const Ground g = ground(x, y);
+    if (!isHidden(g))
+        return g;
+    const auto at = std::find_if(_disguises.begin(), _disguises.end(),
+                                 [cell = index(x, y)](const auto &known) { return known.first == cell; });
+    return at == _disguises.end() ? g : at->second;
 }
 
 bool World::pressed(int x, int y) const {
@@ -123,7 +151,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
-    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && !hasText(g) && g != Ground::kExit;
+    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && !hasText(g) && !isPlayersOnly(g) && g != Ground::kExit;
 }
 
 bool World::playerCanGo(Direction d) const {
@@ -189,7 +217,7 @@ bool World::venomPasses(int x, int y, Direction d) const {
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
-    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && !hasText(g) && g != Ground::kExit;
+    return !isWall(g) && !isBurrow(g) && doorColor(g) < 0 && !hasText(g) && !isPlayersOnly(g) && g != Ground::kExit;
 }
 
 bool World::ready() const {
@@ -263,6 +291,8 @@ void World::movePlayer(Direction held) {
             } else if (Mover *m = inside(x, y) && !holds(_player.x, _player.y) ? occupant(x, y) : nullptr;
                        m && m->kind == ThingKind::kKeg && m->left == 0) {
                 light(*m);
+            } else if (inside(x, y) && !holds(_player.x, _player.y)) {
+                touch(x, y);
             }
         }
     }
@@ -282,6 +312,10 @@ void World::playerGoes(Direction d, int ticks) {
         _ground[index(x, y)] = Ground::kFloor;
         _happened |= happening::kDoor;
     }
+    if (Ground &dirt = _ground[index(x, y)]; dirt == Ground::kDirt) {
+        dirt = Ground::kFloor;
+        _happened |= happening::kDig;
+    }
     if (Ground &left = _ground[index(_player.x, _player.y)]; left == Ground::kCrumbling) {
         left = Ground::kPit;
         _happened |= happening::kCrumble;
@@ -293,6 +327,16 @@ void World::playerGoes(Direction d, int ticks) {
     for (const Mover &v : _venom)
         if (v.x == x && v.y == y)
             die(Death::kVenom);
+}
+
+void World::touch(int x, int y) {
+    Ground &g = _ground[index(x, y)];
+    if (g == Ground::kSecretDoor) {
+        g = Ground::kFloor;
+        _happened |= happening::kDoor;
+    } else if (g == Ground::kInvisibleWall) {
+        g = nearest(x, y, Ground::kWall, Ground::kBrick);
+    }
 }
 
 void World::pickUp() {
@@ -436,7 +480,8 @@ void World::blowUp(Mover &keg) {
         for (int x = keg.x - 1; x <= keg.x + 1; ++x) {
             if (!inside(x, y))
                 continue;
-            if (Ground &g = _ground[index(x, y)]; g == Ground::kCrackedWall || g == Ground::kFire || g == Ground::kMine)
+            if (Ground &g = _ground[index(x, y)];
+                g == Ground::kCrackedWall || g == Ground::kFire || g == Ground::kMine || g == Ground::kDirt)
                 g = Ground::kFloor;
             Mover *m = occupant(x, y);
             if (m && isCreature(m->kind))
@@ -622,7 +667,8 @@ LevelDoor World::levelDoor(int x, int y) const {
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_teleports) + bytes(_levelDoors) + bytes(_burrows) + bytes(_movers) + bytes(_venom) + bytes(_blasts);
+           bytes(_teleports) + bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) + bytes(_movers) +
+           bytes(_venom) + bytes(_blasts);
 }
 
 uint64_t World::hash() const {

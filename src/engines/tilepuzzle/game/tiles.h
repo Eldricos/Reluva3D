@@ -42,6 +42,10 @@ enum class Ground : uint8_t {
     kIdol,
     kTorch,
     kCrackedWall,
+    kSecretDoor,
+    kInvisibleWall,
+    kFakeWall,
+    kDirt,
     kWater,
     kFire,
     kMine,
@@ -159,9 +163,17 @@ constexpr bool isWorn(ThingKind kind) {
 constexpr bool isPushed(ThingKind kind) {
     return kind == ThingKind::kBoulder || kind == ThingKind::kKeg;
 }
-/** The walls, whatever they look like. */
+/** The walls, whatever they look like; a secret door is one until it's opened, a fake wall isn't. */
 constexpr bool isWall(Ground ground) {
-    return ground >= Ground::kWall && ground <= Ground::kCrackedWall;
+    return ground >= Ground::kWall && ground <= Ground::kInvisibleWall;
+}
+/** Whether it's drawn as something else in the game: only the editor shows it for what it is. */
+constexpr bool isHidden(Ground ground) {
+    return ground >= Ground::kSecretDoor && ground <= Ground::kFakeWall;
+}
+/** Whether the player goes through it, but nothing else does. */
+constexpr bool isPlayersOnly(Ground ground) {
+    return ground == Ground::kFakeWall || ground == Ground::kDirt;
 }
 /** The way a roller carries what's on it; kNone for other ground. */
 constexpr Direction rollerDirection(Ground ground) {

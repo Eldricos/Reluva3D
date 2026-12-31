@@ -39,6 +39,10 @@ moves in the place of one that's gone, or after all the others.
 |---|---|---|---|---|
 | Floor, flagstones, stepping stone | Yes | Yes | Yes | Yes |
 | Walls: stone, brick, idol, torch, cracked | No | No | No | No |
+| Dirt | Digs it away, leaving floor | No | No | No |
+| Fake wall | Yes | No | No | No |
+| Secret door | Opens it for good, leaving floor | No | No | No |
+| Invisible wall | No | No | No | No |
 | Water | Drowns, without flippers | A boulder makes a stepping stone of it; a keg sinks | No | Yes |
 | Fire, lit jets | Burns, without fireproof boots | A boulder puts a fire out, leaving floor, but not jets; a keg is lit | No | Yes |
 | Jets, off | Yes | Yes | Yes | Yes |
@@ -68,6 +72,12 @@ moves in the place of one that's gone, or after all the others.
   blocked, the player can walk off to a side.
 - **Crumbling floor** falls away as the player steps off it, and leaves a pit.
   Boulders don't break it.
+- **Fake walls and secret doors** look like the stone or brick wall nearest to
+  them, up, right, down or left. A push is enough to open a secret door, and
+  isn't counted as a move; only the player's opens it.
+- **An invisible wall** looks like the floor or flagstones nearest to it, until
+  the player walks into it: then it's a wall that anyone can see. That isn't a
+  move either.
 - **A one-way door** can be left any way that's free.
 - **A sign** shows its own message, or the level's hint if it has none.
 - **A level door** does something only in a game's [hub](play.md#the-hub).
@@ -130,9 +140,9 @@ top right corner of whatever goes by its colour, in the game and the editor.
   burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops
   it, a keg is lit; so it is by venom and by fire. Its blast takes in the eight
-  cells around it: cracked walls, fires and mines become floor, creatures are
-  gone, other kegs go off, and the player dies. A lit keg can still be pushed,
-  and water or a pit puts it out.
+  cells around it: cracked walls, dirt, fires and mines become floor, creatures
+  are gone, other kegs go off, and the player dies. A lit keg can still be
+  pushed, and water or a pit puts it out.
 - Whatever can be picked up stops creatures and boulders, not venom.
 
 ### Creatures

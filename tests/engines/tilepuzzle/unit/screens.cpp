@@ -440,6 +440,8 @@ void testGroundsShown() {
     CHECK(shown(open, 0) != shown(set, 0));
     open.setOpened(1);
     CHECK(shown(open, 0) == shown(set, 0));
+    CHECK(shown(World(test::levelOf({"####", "#@D#", "#iW#", "####"})), 0) ==
+          shown(World(test::levelOf({"####", "#@##", "#.##", "####"})), 0));
 }
 
 void testPlayingOn(const fs::path &tmp) {

@@ -78,6 +78,8 @@ solution: R50
 | `_` | Pit | `w` `m` | Burrow, shut or open at the start |
 | `f` | Fire | `j` `J` | Fire jets, off or lit at the start |
 | `T` `l` | Trap, set or open at the start | `x` | Mine |
+| `d` | Dirt | `W` | Fake wall |
+| `D` | Secret door | `i` | Invisible wall |
 | `L` | Level door, in a hub | | |
 
 ### The link colours

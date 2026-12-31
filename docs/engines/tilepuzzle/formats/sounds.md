@@ -40,7 +40,7 @@ inside `sounds/` aren't heard.
 | `push` | A boulder or a keg is pushed |
 | `gem` | A gem is picked up |
 | `key` | A key, or something to wear, is picked up |
-| `door` | A door opens |
+| `door` | A door opens, secret or not |
 | `gates` | A switch or a plate changes the gates, jets or traps |
 | `snap` | A trap catches something |
 | `exit` | The exit opens |
@@ -50,6 +50,7 @@ inside `sounds/` aren't heard.
 | `burn` | A boulder puts out a fire, or a creature burns |
 | `fuse` | A powder keg is lit |
 | `blast` | It goes off, or a mine does |
+| `dig` | The player digs through dirt |
 | `spit` | A snake spits |
 | `tick` | Another line of a menu is picked |
 | `rewind` | A move is taken back |

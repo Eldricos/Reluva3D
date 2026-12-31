@@ -25,7 +25,7 @@ std::vector<bool> reachable(const Level &level) {
         if (!level.inside(x, y))
             return;
         const Ground g = level.ground(x, y);
-        if (isBurrow(g) || (isWall(g) && !(g == Ground::kCrackedWall && kegs)))
+        if (isBurrow(g) || (isWall(g) && g != Ground::kSecretDoor && !(g == Ground::kCrackedWall && kegs)))
             return;
         if (const Direction way = oneWayDirection(g); d != Direction::kNone && way != Direction::kNone && way != d)
             return;

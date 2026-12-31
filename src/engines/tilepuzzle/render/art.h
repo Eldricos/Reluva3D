@@ -148,6 +148,10 @@ enum class Tile : uint8_t {
     kMine2,
     kTrapSet,
     kTrapOpen,
+    kDirt,
+    kSecretDoor,
+    kInvisibleWall,
+    kFakeWall,
     kCount
 };
 

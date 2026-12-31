@@ -32,6 +32,8 @@ which is that of the picture the command writes.
 - A level door has three pictures: open, shut and beaten. The medal won there is
   drawn over the bottom of it.
 - Creatures have a picture for each way they face, or for each foot.
+- The pictures of secret doors, invisible walls and fake walls are only seen in
+  the editor. In the game they are drawn as the wall or floor around them.
 - The last places aren't used.
 
 ### The palette

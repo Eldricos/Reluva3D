@@ -31,7 +31,7 @@ bool second(int clock, int ticks) {
 }
 
 void drawGround(Surface &out, const Art &art, const World &world, int x, int y, int px, int py, int clock) {
-    const Ground g = world.ground(x, y);
+    const Ground g = world.looksLike(x, y);
     if (const Direction way = rollerDirection(g); way != Direction::kNone) {
         art.drawRolling(out, way, clock / 6 % 8, px, py);
         return;
@@ -199,7 +199,7 @@ void drawMap(Surface &out, const Art &art, const World &world, const Rect &area,
         out, area, world.width(), world.height(),
         [&](Surface &to, const View &view) { drawWorld(to, art, world, view, clock); },
         [&world](int x, int y) {
-            const Ground g = world.ground(x, y);
+            const Ground g = world.looksLike(x, y);
             return isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
         });
     if (scale < kTileSize / 2) {
@@ -228,7 +228,7 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
         return ega::kGrey;
     if (thing != ThingKind::kNone || doorColor(ground) >= 0)
         return ega::kYellow;
-    if (isWall(ground))
+    if (isWall(ground) || ground == Ground::kFakeWall)
         return ega::kBrown;
     if (isLinked(ground))
         return ega::kMagenta;

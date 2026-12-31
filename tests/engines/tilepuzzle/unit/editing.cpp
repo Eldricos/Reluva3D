@@ -322,6 +322,8 @@ void testChecks() {
     CHECK(checkLevel(levelOf({"#####", "#@Xm#", "#####"})).empty());
     CHECK(finds(levelOf({"######", "#@jJX#", "######"}), "Red fire jet: no switch", false));
     CHECK(finds(levelOf({"######", "#@TlX#", "######"}), "Red trap: no switch", false));
+    CHECK(checkLevel(levelOf({"#######", "#@DWdX#", "#######"})).empty());
+    CHECK(finds(levelOf({"#####", "#@iX#", "#####"}), "walled off", true));
     CHECK(checkLevel(levelOf({"######", "#@lXs#", "#.x..#", "######"})).empty());
     CHECK(checkLevel(levelOf({"######", "#@fXs#", "#...j#", "######"})).empty());
     Level inFire = levelOf({"#####", "#@.X#", "#E.K#", "#####"});

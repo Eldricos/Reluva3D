@@ -41,8 +41,9 @@ constexpr int kPanelWidth = 144;
 constexpr Rect kMap{0, kBarHeight, kEditorWidth - kPanelWidth, kEditorHeight - kStatusHeight};
 
 constexpr int kPanelLeft = kMap.right + 1;
-constexpr int kCell = 18; // a palette's: a tile with a pixel around it
-constexpr int kPaletteColumns = 7;
+constexpr int kCell = 17; // a palette's: a tile, and a pixel to the next
+constexpr int kPaletteLeft = kPanelLeft + 4;
+constexpr int kPaletteColumns = 8;
 constexpr int kGroundsTop = kBarHeight + 14;
 constexpr int kGroundRows = (int(Ground::kCount) + kPaletteColumns - 1) / kPaletteColumns;
 constexpr int kThingsTop = kGroundsTop + kGroundRows * kCell + 14;
@@ -74,7 +75,7 @@ constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Game", "F4 Check
                                     "F7 Watch", "F8 Solve", "Undo",    "Redo",     "Save"};
 
 Rect paletteCell(int top, int i) {
-    const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
+    const int x = kPaletteLeft + i % kPaletteColumns * kCell;
     const int y = top + i / kPaletteColumns * kCell;
     return {x, y, x + kCell, y + kCell};
 }
@@ -99,7 +100,7 @@ Rect pieceButtonArea(int i) {
 constexpr const char *kPaintLabel = "F9 Draw them";
 Rect paintArea() {
     const int width = text::width(kPaintLabel) + 6;
-    const int right = kPanelLeft + 8 + kPaletteColumns * kCell;
+    const int right = kPaletteLeft + kPaletteColumns * kCell;
     return {right - width, kGroundsTop - 13, right, kGroundsTop - 1};
 }
 
@@ -983,9 +984,11 @@ private:
         const Rect paint = paintArea();
         draw::fillRect(out, paint.left, paint.top, paint.width(), paint.height(), ega::kCyan);
         text::draw(out, paint.left + 3, paint.top + 2, kPaintLabel, ega::kWhite);
+        Rect picked;
         const auto cell = [&](const Rect &r, bool chosen) {
-            draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kYellow : ega::kBlack);
-            draw::fillRect(out, r.left + 1, r.top + 1, kTileSize, kTileSize, ega::kBlack);
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), ega::kBlack);
+            if (chosen)
+                picked = r;
         };
         const TileInfo *about = nullptr;
         for (int i = 0; i < int(Ground::kCount); ++i) {
@@ -1008,6 +1011,8 @@ private:
             if (r.contains(_mouse))
                 about = &info(ThingKind(i));
         }
+        // Last, for its right and lower edges are on the tiles beside it.
+        draw::frameRect(out, picked.left, picked.top, kTileSize + 2, kTileSize + 2, ega::kYellow);
         for (int i = 0; i < kLinkColors; ++i) {
             const Rect r = colorArea(i);
             const bool chosen = _brush.linkColor == i;

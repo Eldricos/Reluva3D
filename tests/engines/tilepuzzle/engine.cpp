@@ -122,15 +122,15 @@ private:
     Surface _screen;
 };
 
-// Where the editor's palettes, seven to a row, have a ground and a thing.
+// Where the editor's palettes, eight to a row, have a ground and a thing.
 Point swatch(int top, int i) {
-    return {505 + i % 7 * 18 + 8, top + i / 7 * 18 + 8};
+    return {501 + i % 8 * 17 + 8, top + i / 8 * 17 + 8};
 }
 Point swatch(Ground ground) {
     return swatch(32, int(ground));
 }
 Point swatch(ThingKind kind) {
-    return swatch(32 + (int(Ground::kCount) + 6) / 7 * 18 + 14, int(kind));
+    return swatch(32 + (int(Ground::kCount) + 7) / 8 * 17 + 14, int(kind));
 }
 
 // The middle of a level's cell in the editor, with the view at the level's top left.

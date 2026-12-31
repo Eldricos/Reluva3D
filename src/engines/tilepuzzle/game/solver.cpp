@@ -42,6 +42,8 @@ int stillToDo(const World &world) {
         const Ground g = world.ground(x, y);
         if (g == Ground::kCrackedWall)
             return 40;
+        if (g == Ground::kSecretDoor)
+            return 1;
         if (isWall(g) || isBurrow(g) || (g == Ground::kExit && !world.exitOpen()))
             return kFar;
         if (const Direction way = oneWayDirection(g); way != Direction::kNone && way != d)

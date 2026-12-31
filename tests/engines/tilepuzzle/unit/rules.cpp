@@ -443,6 +443,74 @@ void testTraps() {
     CHECK(playerAt(held, 2, 1) && held.movers()[0].x == 3 && held.movers()[0].rest == 0);
 }
 
+void testDirt() {
+    World world(levelOf({"#######", "#@d*d.#", "#######"}));
+    walk(world, kRight);
+    CHECK(world.ground(2, 1) == Ground::kFloor && world.ground(4, 1) == Ground::kDirt && playerAt(world, 2, 1));
+    walk(world, kRight, 2);
+    CHECK(world.ground(4, 1) == Ground::kFloor && playerAt(world, 4, 1));
+
+    // Boulders, creatures and venom are held up by it; a blast clears it.
+    World boulder(levelOf({"######", "#@Od.#", "######"}));
+    walk(boulder, kRight);
+    CHECK(playerAt(boulder, 1, 1) && boulder.ground(3, 1) == Ground::kDirt);
+    World beetle(levelOf({"#######", "#.Ed.@#", "#######"}));
+    hold(beetle, Direction::kNone, 6 * kBeetleTicks);
+    CHECK(beetle.movers()[0].x <= 2 && beetle.status() == Status::kPlaying);
+    World snake(levelOf({"######", "#Nd.@#", "######"}));
+    hold(snake, Direction::kNone, kSnakeRestTicks);
+    CHECK(snake.venom().empty() && snake.status() == Status::kPlaying);
+    World keg(levelOf({"#######", "#..@K##", "#...dd#", "#######"}));
+    walk(keg, kRight);
+    walk(keg, kLeft, 2);
+    hold(keg, Direction::kNone, kFuseTicks);
+    CHECK(keg.ground(4, 2) == Ground::kFloor && keg.ground(5, 2) == Ground::kFloor);
+}
+
+void testHiddenWalls() {
+    // A fake wall lets the player through, and nothing else.
+    World fake(levelOf({"######", "#@W..#", "######"}));
+    walk(fake, kRight, 2);
+    CHECK(playerAt(fake, 3, 1) && fake.ground(2, 1) == Ground::kFakeWall);
+    World boulder(levelOf({"######", "#@OW.#", "######"}));
+    walk(boulder, kRight);
+    CHECK(playerAt(boulder, 1, 1));
+    World snake(levelOf({"######", "#NW.@#", "######"}));
+    hold(snake, Direction::kNone, kSnakeRestTicks);
+    CHECK(snake.venom().empty() && snake.status() == Status::kPlaying);
+
+    // A secret door is a wall until the player walks into it; that isn't a move.
+    World door(levelOf({"######", "#@D.*#", "######"}));
+    hold(door, kRight, 1);
+    CHECK(playerAt(door, 1, 1) && door.moves() == 0 && door.ground(2, 1) == Ground::kFloor);
+    CHECK((door.happened() & happening::kDoor) != 0);
+    walk(door, kRight);
+    CHECK(playerAt(door, 2, 1));
+    World shut(levelOf({"######", "#@OD.#", "######"}));
+    walk(shut, kRight);
+    CHECK(shut.ground(3, 1) == Ground::kSecretDoor);
+    World held(levelOf({"#####", "#@TD#", "#####"}));
+    walk(held, kRight, 2);
+    CHECK(held.ground(3, 1) == Ground::kSecretDoor);
+
+    // An invisible wall stays one, and is seen from then on.
+    World unseen(levelOf({"#####", "#@i.#", "#####"}));
+    walk(unseen, kRight);
+    CHECK(playerAt(unseen, 1, 1) && unseen.ground(2, 1) == Ground::kWall);
+
+    // Each looks like what's nearest to it, however that changes later.
+    const World looks(levelOf({"#######", "#.@.d.#", "%W:i..#", "%%D%###", "%.WW.##", "%%%%%##"}));
+    CHECK(looks.looksLike(1, 2) == Ground::kBrick && looks.looksLike(3, 2) == Ground::kFloor);
+    CHECK(looks.looksLike(2, 3) == Ground::kBrick && looks.looksLike(4, 1) == Ground::kDirt);
+    CHECK(looks.looksLike(3, 4) == Ground::kBrick);
+    World paved(levelOf({"#######", "#@d:i.#", "#######"}));
+    CHECK(paved.looksLike(4, 1) == Ground::kFloor);
+    World tiled(levelOf({"#######", "#@d:id#", "#######"}));
+    CHECK(tiled.looksLike(4, 1) == Ground::kFlagstones);
+    const World alone(levelOf({"@W", "i="}));
+    CHECK(alone.looksLike(1, 0) == Ground::kWall && alone.looksLike(0, 1) == Ground::kFloor);
+}
+
 void testBurrows() {
     // Beetles come out of one and go into the other.
     Level level = levelOf({"########", "#m....m#", "########", "#@.....#", "########"});
@@ -703,6 +771,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"jets", [](const auto &) { testJets(); }},
                                             {"mines", [](const auto &) { testMines(); }},
                                             {"traps", [](const auto &) { testTraps(); }},
+                                            {"dirt", [](const auto &) { testDirt(); }},
+                                            {"hidden walls", [](const auto &) { testHiddenWalls(); }},
                                             {"burrows", [](const auto &) { testBurrows(); }},
                                             {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},
