@@ -23,8 +23,13 @@
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
+#include <iostream>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -49,6 +54,7 @@ struct Options {
     bool files = false;
     bool calls = false;
     bool network = false;
+    bool control = false;
 };
 
 // How long a scripted button or key is held: the program can take a third
@@ -105,6 +111,10 @@ bool parse(int argc, char **argv, Options &out) {
             out.network = true;
             continue;
         }
+        if (arg == "-control") {
+            out.control = true;
+            continue;
+        }
         if (arg == "-calls") {
             out.calls = true;
             continue;
@@ -142,6 +152,80 @@ void writePicture(const std::filesystem::path &file, const x86::DirectX::Frame &
         for (const uint32_t part : {v >> 16, v >> 8, v, 0xffu})
             picture.rgba.push_back(uint8_t(part));
     writeFile(file, image::encodeTga(picture));
+}
+
+// Lines from standard input, read on a thread of their own so that waiting
+// for one doesn't hold the program.
+class Commands {
+public:
+    void start() {
+        // The thread may wait for a line for ever, so it keeps what it uses.
+        std::thread([lines = _lines] {
+            std::string line;
+            while (std::getline(std::cin, line)) {
+                const std::lock_guard<std::mutex> lock(lines->mutex);
+                lines->waiting.push_back(line);
+            }
+            const std::lock_guard<std::mutex> lock(lines->mutex);
+            lines->waiting.emplace_back("quit");
+        }).detach();
+    }
+    bool take(std::string &line) {
+        const std::lock_guard<std::mutex> lock(_lines->mutex);
+        if (_lines->waiting.empty())
+            return false;
+        line = _lines->waiting.front();
+        _lines->waiting.pop_front();
+        return true;
+    }
+
+private:
+    struct Lines {
+        std::mutex mutex;
+        std::deque<std::string> waiting;
+    };
+    std::shared_ptr<Lines> _lines = std::make_shared<Lines>();
+};
+
+// One of -control's commands, at `now` of the program's clock, and its
+// answer in a line starting "= ". What it presses goes into `script`.
+// False for "quit".
+bool command(const std::string &line, uint32_t now, GameProcess &game, const x86::DirectX::Frame &last,
+             std::vector<Timed> &script) {
+    std::istringstream in(line);
+    std::string name;
+    std::string text;
+    in >> name >> text;
+    const std::string at = std::to_string(now) + "@" + text;
+    std::string answer;
+    if (name == "quit") {
+        std::printf("= %u\n", now);
+        return false;
+    }
+    if (name == "read") {
+        uint32_t size = 0;
+        in >> std::dec >> size;
+        const uint32_t address = uint32_t(std::strtoul(text.c_str(), nullptr, 16));
+        char digits[4];
+        for (uint32_t i = 0; i < size; ++i) {
+            std::snprintf(digits, sizeof digits, "%02x", game.cpu().read8(address + i));
+            answer += digits;
+        }
+    } else if (name == "shot") {
+        writePicture(text, last);
+    } else if (name == "move") {
+        Event ev;
+        ev.type = EventType::kMouseMove;
+        if (std::sscanf(text.c_str(), "%d,%d", &ev.mouseX, &ev.mouseY) == 2)
+            script.push_back({now, ev});
+        else
+            answer = "?";
+    } else if (!(name == "click" && addClick(at.c_str(), script)) && !(name == "key" && addKey(at.c_str(), script)) &&
+               name != "time") {
+        answer = "?";
+    }
+    std::printf("= %u %s\n", now, answer.c_str());
+    return true;
 }
 
 // Has the program's clock follow its instructions, and its date stand
@@ -215,7 +299,19 @@ int cmdRun(int argc, char **argv) {
     bool reached = false;
     InputQueue input;
     x86::DirectX::Frame last;
+    Commands commands;
+    if (options.control)
+        commands.start();
     const auto due = [&](uint32_t now) {
+        for (std::string line; options.control && !reached && commands.take(line);) {
+            if (!command(line, now, game, last, options.script)) {
+                reached = true;
+                game.cpu().requestStop();
+            }
+            // What was given already stays at the front, being the earlier.
+            std::stable_sort(options.script.begin(), options.script.end(),
+                             [](const Timed &a, const Timed &b) { return a.ms < b.ms; });
+        }
         for (; given < options.script.size() && options.script[given].ms <= now; ++given)
             input.push(options.script[given].event);
         if (options.until && now >= options.until) {
@@ -283,9 +379,11 @@ const reluva::tool::Commands kCommands(
     {
         {"run",
          "<game folder> [-save folder] [-set setting=value]... [-click ms@x,y]... [-key ms@key]... "
-         "[-until ms] [-fixed-clock instructions-per-ms] [-shots folder] [-every ms] [-files] [-calls] [-network]",
+         "[-until ms] [-fixed-clock instructions-per-ms] [-shots folder] [-every ms] [-files] [-calls] [-network] [-control]",
          "run the game's program in the x86 emulator, with clicks and keys at times "
-         "of its clock, and keep the pictures it shows",
+         "of its clock, and keep the pictures it shows; -control takes commands from "
+         "standard input as it runs, each answered: click x,y, move x,y, key name, "
+         "shot file, read hex-address size, time, quit",
          cmdRun},
     });
 
