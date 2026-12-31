@@ -2209,25 +2209,30 @@ RELUVA_PIXEL_STEP uint32_t Draw::sampleFrom(const Sampler &sm, float u, float v,
     const int ix = floorInt(gx);
     const int iy = floorInt(gy);
     // 8-bit weights
-    const int ax = int((gx - float(ix)) * 256);
-    const int ay = int((gy - float(iy)) * 256);
+    const int ax = truncateInt((gx - float(ix)) * 256);
+    const int ay = truncateInt((gy - float(iy)) * 256);
     // Two channels at a time (0x00ff00ff masks), weights out of 256.
     auto mix = [](uint32_t p, uint32_t q, int w) {
-        const uint32_t rb = ((p & 0xff00ff) * uint32_t(256 - w) + (q & 0xff00ff) * uint32_t(w)) >> 8 & 0xff00ff;
-        const uint32_t ag = ((p >> 8 & 0xff00ff) * uint32_t(256 - w) + (q >> 8 & 0xff00ff) * uint32_t(w)) & 0xff00ff00;
+        const uint32_t rb = ((p & 0xff00ff) * (256 - uint32_t(w)) + (q & 0xff00ff) * uint32_t(w)) >> 8 & 0xff00ff;
+        const uint32_t ag =
+            ((p >> 8 & 0xff00ff) * (256 - uint32_t(w)) + (q >> 8 & 0xff00ff) * uint32_t(w)) & 0xff00ff00;
         return rb | ag;
     };
-    if (!keyed && ix >= 0 && iy >= 0 && ix + 1 < sm.width && iy + 1 < sm.height) { // all four inside: no addressing
+    // All four inside: no addressing. Compared without adding to ix or iy,
+    // which floorInt makes the highest int of a float below the lowest.
+    if (!keyed && ix >= 0 && iy >= 0 && ix < sm.width - 1 && iy < sm.height - 1) {
         const uint32_t *p = sm.argb + size_t(iy) * size_t(sm.width) + size_t(ix);
         return mix(mix(p[0], p[1], ax), mix(p[sm.width], p[sm.width + 1], ax), ay);
     }
+    const int ix1 = int(uint32_t(ix) + 1);
+    const int iy1 = int(uint32_t(iy) + 1);
     if (!keyed && sm.wrapPow2) { // wrapping across an edge: the texel's addressing, by masks
         const int mx = sm.width - 1;
         const int my = sm.height - 1;
         const size_t x0 = size_t(ix & mx);
-        const size_t x1 = size_t((ix + 1) & mx);
+        const size_t x1 = size_t(ix1 & mx);
         const uint32_t *r0 = sm.argb + size_t(iy & my) * size_t(sm.width);
-        const uint32_t *r1 = sm.argb + size_t((iy + 1) & my) * size_t(sm.width);
+        const uint32_t *r1 = sm.argb + size_t(iy1 & my) * size_t(sm.width);
         return mix(mix(r0[x0], r0[x1], ax), mix(r1[x0], r1[x1], ax), ay);
     }
     bool k00 = false;
@@ -2235,9 +2240,9 @@ RELUVA_PIXEL_STEP uint32_t Draw::sampleFrom(const Sampler &sm, float u, float v,
     bool k01 = false;
     bool k11 = false;
     const uint32_t t00 = texel(ix, iy, k00);
-    const uint32_t t10 = texel(ix + 1, iy, k10);
-    const uint32_t t01 = texel(ix, iy + 1, k01);
-    const uint32_t t11 = texel(ix + 1, iy + 1, k11);
+    const uint32_t t10 = texel(ix1, iy, k10);
+    const uint32_t t01 = texel(ix, iy1, k01);
+    const uint32_t t11 = texel(ix1, iy1, k11);
     // The colour key keys the nearest texel's colour.
     if (keyed)
         *keyed = ax < 128 ? (ay < 128 ? k00 : k01) : (ay < 128 ? k10 : k11);

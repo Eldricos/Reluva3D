@@ -1984,6 +1984,19 @@ static void testDirectX() {
     drawnAs(scene(x86::DirectX::DrawThreads::kOne), "5b701c7ef7109522");
     CHECK(call(device, 37, {0, 5, 2}) == 0);
     CHECK(call(device, 37, {0, 16, 2}) == 0);
+    // Texture coordinates no int holds, as a perspective's divide can give
+    // near its horizon: filtered from texels of the texture all the same,
+    // wrapped and clamped.
+    dx.drawThreads = x86::DirectX::DrawThreads::kOne;
+    for (const uint32_t mode : {3u, 1u}) {
+        CHECK(call(device, 37, {0, 12, mode}) == 0); // ADDRESS
+        for (const float far : {-1e30f, 1e30f, -3e9f}) {
+            vertex(0, 0, 0, 0.5f, 0xffffffffu, far, far);
+            vertex(1, 40, 0, 0.5f, 0xffffffffu, far, far);
+            vertex(2, 0, 40, 0.5f, 0xffffffffu, far, far);
+            CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
+        }
+    }
     // On the GPU (where there's one: else on one thread), the same but for
     // a little rounding: the values' planes are worked out at each pixel,
     // not stepped along the row. 565 pixels, each channel a step at most.
