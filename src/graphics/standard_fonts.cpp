@@ -5,30 +5,48 @@
 
 #include "graphics/truetype.h"
 
+#include <bit>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace reluva::ttf {
 
-// Written by the build from third_party/liberation (cmake/EmbedFiles.cmake).
+static_assert(std::endian::native == std::endian::little); // the words' order in the arrays
+
+// Written by the build from third_party/liberation and the downloaded BIZ
+// UDGothic (cmake/EmbedFiles.cmake).
 namespace embedded {
-extern const unsigned char kSansRegular[];
+extern const std::uint64_t kSansRegular[];
 extern const std::size_t kSansRegularSize;
-extern const unsigned char kSansBold[];
+extern const std::uint64_t kSansBold[];
 extern const std::size_t kSansBoldSize;
-extern const unsigned char kSerifRegular[];
+extern const std::uint64_t kSerifRegular[];
 extern const std::size_t kSerifRegularSize;
+extern const std::uint64_t kGothicRegular[];
+extern const std::size_t kGothicRegularSize;
 } // namespace embedded
 
-Error loadStandardFont(StandardFont which, Font &out) {
+std::span<const uint8_t> standardFontFile(StandardFont which) {
+    const auto file = [](const std::uint64_t *words, std::size_t size) {
+        return std::span(reinterpret_cast<const uint8_t *>(words), size);
+    };
     switch (which) {
     case StandardFont::kArial:
-        return out.load({embedded::kSansRegular, embedded::kSansRegular + embedded::kSansRegularSize});
+        return file(embedded::kSansRegular, embedded::kSansRegularSize);
     case StandardFont::kArialBold:
-        return out.load({embedded::kSansBold, embedded::kSansBold + embedded::kSansBoldSize});
+        return file(embedded::kSansBold, embedded::kSansBoldSize);
+    case StandardFont::kMsGothic:
+        return file(embedded::kGothicRegular, embedded::kGothicRegularSize);
     case StandardFont::kTimesNewRoman:
         break;
     }
-    return out.load({embedded::kSerifRegular, embedded::kSerifRegular + embedded::kSerifRegularSize});
+    return file(embedded::kSerifRegular, embedded::kSerifRegularSize);
+}
+
+Error loadStandardFont(StandardFont which, Font &out) {
+    const std::span<const uint8_t> file = standardFontFile(which);
+    return out.load({file.begin(), file.end()});
 }
 
 } // namespace reluva::ttf

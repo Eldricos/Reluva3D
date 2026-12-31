@@ -2,7 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "emulation/x86/win32.h"
+#include "emulation/x86/wide_text.h"
 
+#include "common/code_page.h"
+#include "common/fs.h"
 #include "common/text.h"
 
 #include <algorithm>
@@ -339,15 +342,15 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     if (!mapPath)
         return nullptr;
     std::string path = name;
-    if (path.find('\\') == std::string::npos && path.find(':') == std::string::npos)
+    if (text::firstOf(codePage(), path, '\\') == std::string::npos && path.find(':') == std::string::npos)
         path = _programFolder + path;
     path = fullPath(path);
-    if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
+    if (path.find('.', text::lastOf(codePage(), path, '\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
     const auto file = mapPath(path, false);
     if (!file)
         return nullptr;
-    std::FILE *f = std::fopen(file->string().c_str(), "rb");
+    std::FILE *f = fs::open(*file, "rb");
     if (!f)
         return nullptr;
     std::vector<uint8_t> bytes;
@@ -356,7 +359,7 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
         bytes.insert(bytes.end(), buffer, buffer + n);
     std::fclose(f);
     const Module *m = nullptr;
-    const std::string fileName = path.substr(path.rfind('\\') + 1);
+    const std::string fileName = path.substr(text::lastOf(codePage(), path, '\\') + 1);
     if (load(fileName, bytes, m) || !m)
         return nullptr;
     if (Error e = attach(*m)) {
@@ -1051,9 +1054,9 @@ void Win32Process::addStandIns() {
     addMidiStandIns();
     addMmioStandIns();
 
-    // Text: code page 1252, mapped to Unicode's first 256 characters (the
-    // C runtime's locale tables are built from these; the "C" locale only
-    // looks at ASCII).
+    // A Western PC's text: code page 1252, mapped to Unicode's first 256
+    // characters (the C runtime's locale tables are built from these; the
+    // "C" locale only looks at ASCII).
     stdcall(k, "GetACP", 0, [](Cpu &) { return 1252u; });
     stdcall(k, "GetOEMCP", 0, [](Cpu &) { return 437u; });
     stdcall(k, "IsValidCodePage", 1, [](Cpu &c) { return c.arg(0) == 1252 || c.arg(0) == 437 ? 1u : 0u; });
@@ -1066,41 +1069,18 @@ void Win32Process::addStandIns() {
         c.write8(p + 4, '?'); // DefaultChar
         return 1u;
     });
-    auto ctype = [](uint32_t ch) -> uint16_t {
-        if (ch > 0x7f)
-            return 0;
-        const int i = int(ch);
-        uint16_t t = 0;
-        if (std::isupper(i))
-            t |= 0x1 | 0x100;
-        if (std::islower(i))
-            t |= 0x2 | 0x100;
-        if (std::isdigit(i))
-            t |= 0x4;
-        if (std::isspace(i))
-            t |= 0x8;
-        if (std::ispunct(i))
-            t |= 0x10;
-        if (std::iscntrl(i))
-            t |= 0x20;
-        if (i == ' ' || i == '\t')
-            t |= 0x40;
-        if (std::isxdigit(i))
-            t |= 0x80;
-        return t;
-    };
     // GetStringTypeA(locale, type, text, length, out), GetStringTypeW(type, text, length, out)
-    stdcall(k, "GetStringTypeA", 5, [ctype](Cpu &c) {
+    stdcall(k, "GetStringTypeA", 5, [](Cpu &c) {
         if (c.arg(1) != 1) // CT_CTYPE1 only
             return 0u;
         int32_t n = int32_t(c.arg(3));
         if (n < 0)
             n = int32_t(c.string(c.arg(2)).size()) + 1;
         for (int32_t i = 0; i < n; ++i)
-            c.write16(c.arg(4) + 2 * uint32_t(i), ctype(c.read8(c.arg(2) + uint32_t(i))));
+            c.write16(c.arg(4) + 2 * uint32_t(i), asciiType(c.read8(c.arg(2) + uint32_t(i))));
         return 1u;
     });
-    stdcall(k, "GetStringTypeW", 4, [ctype](Cpu &c) {
+    stdcall(k, "GetStringTypeW", 4, [](Cpu &c) {
         if (c.arg(0) != 1)
             return 0u;
         int32_t n = int32_t(c.arg(2));
@@ -1108,7 +1088,7 @@ void Win32Process::addStandIns() {
             for (n = 0; c.read16(c.arg(1) + 2 * uint32_t(n)); ++n)
                 ;
         for (int32_t i = 0; i < n; ++i)
-            c.write16(c.arg(3) + 2 * uint32_t(i), ctype(c.read16(c.arg(1) + 2 * uint32_t(i))));
+            c.write16(c.arg(3) + 2 * uint32_t(i), asciiType(c.read16(c.arg(1) + 2 * uint32_t(i))));
         return 1u;
     });
     // LCMapString(locale, flags, source, length, out, outLength): case only.

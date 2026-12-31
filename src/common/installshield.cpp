@@ -29,6 +29,7 @@ constexpr uint64_t kMostDeflated = 1032; // times smaller deflate can make anyth
 
 struct Bytes {
     const std::vector<uint8_t> &d;
+    text::CodePage codePage = text::CodePage::kWestern; // text()'s
     bool bad = false;
 
     uint32_t u8(size_t at) {
@@ -47,7 +48,7 @@ struct Bytes {
             s.push_back(char(d[at]));
         if (at >= d.size())
             bad = true;
-        return text::windows1252ToUtf8(s);
+        return text::toUtf8(codePage, s);
     }
 };
 
@@ -120,13 +121,14 @@ long InstallShieldCabinet::find(const InstallShieldGroup &group, std::string_vie
     return -1;
 }
 
-Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out) {
+Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out,
+                               text::CodePage codePage) {
     out = {};
     out.header = header;
     std::vector<uint8_t> d;
     if (!readFile(header, d, size_t(64) << 20))
         return Error::fail("Couldn't read " + header.string());
-    Bytes b{d};
+    Bytes b{d, codePage};
     const std::string name = header.filename().string();
     if (b.u32(0) != kSignature)
         return Error::fail(name + " isn't an InstallShield cabinet");

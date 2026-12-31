@@ -122,6 +122,8 @@ the installed expansion, and the version and language where known.
 - Keep version and language out of the name: the library list shows the
   name and expansion only, beside its own Version and Language columns,
   and the player chooses which the window title shows.
+- A name can be in Japanese, in UTF-8: the launcher has every character of
+  code page 932 ([truetype.md](common/truetype.md#built-in-typefaces)).
 - Return the name from `gameId` even when `dir` has none of the game's
   files: the list still shows a game whose folder has gone.
 - Elite Force (`src/engines/idtech3/idtech3.cpp`) is an example, with its

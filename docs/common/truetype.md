@@ -29,6 +29,10 @@ and the instruction set. Then:
 - **The coverage** is raised to 1/2.2 before it's blended: Windows'
   smoothed text is heavier than the share of each pixel the outline
   covers *(seen, not traced)*: below.
+- **Unsmoothed** (`Font::drawUnsmoothed`), for GDI's text: a pixel is drawn
+  whole if the outline covers half of it. Windows' own rule, whether the
+  pixel's centre is inside, with strokes that fall between centres mended,
+  can differ along an edge *(published)*.
 
 The interpreter has the whole instruction set but for the variation
 instructions (GETVARIATION, GETDATA), which no font of the time has. It
@@ -55,10 +59,23 @@ IEEE 754 fixes to the bit (fused multiply-adds are off,
 
 Many games draw text in a typeface that came with Windows and can't be
 given away. `loadStandardFont` (`src/graphics/standard_fonts.h`) loads a
-free one with the same widths, Liberation Sans for Arial and Liberation
-Serif for Times New Roman (`third_party/liberation/`). The build writes
-them into the program (`cmake/EmbedFiles.cmake`), so text looks the same
-on every platform.
+free one with the same widths:
+
+| Windows' | Reluva's | From |
+| --- | --- | --- |
+| Arial, regular and bold | Liberation Sans | `third_party/liberation/` |
+| Times New Roman | Liberation Serif | `third_party/liberation/` |
+| MS Gothic (`ＭＳ ゴシック`), Japanese | BIZ UDGothic | downloaded by the build (`third_party/bizud_gothic/README.md`) |
+
+The build writes them into the program (`cmake/EmbedFiles.cmake`), so text
+looks the same on every platform.
+
+BIZ UDGothic is laid out as MS Gothic is: a half-width letter is half an em
+wide, a full-width one a whole em, and a line, from ascent to descent, is
+exactly an em high. It has every character of code page 932 but the ones
+left for a program's own use (U+E000 to U+F8FF). Its strokes are heavier
+and its shapes its own, and it has none of the bitmaps that MS Gothic has
+for small sizes, so its text takes the same room but doesn't look the same.
 
 ## Sources and checks
 
@@ -93,12 +110,21 @@ on every platform.
   function, IF and ELSE on the size, and LOOPCALL; a DELTAP at one size;
   and a point shifted along a vector set to (3, 4), its 2.14 values.
 
+- **The built-in typefaces** (`common.unit.standard_fonts`): the width of a
+  letter of each, BIZ UDGothic's half and whole ems at four sizes, and a
+  glyph in it for every character of [code page 932](code-pages.md).
+
 - **Confidence:** published (the specification) for the instructions,
   confirmed against FreeType's interpreter and the original's screen;
   the smoothing's 1/2.2 seen, not traced.
 
 ## Used by
 
+- **The launcher** (`src/gui/launcher_fonts.cpp`), for the characters its
+  own font lacks: Japanese titles, messages and paths. Dear ImGui draws
+  them from the font's file, unhinted (`gui.unit.fonts`).
+- **A Japanese PC's GDI** in the x86 emulator, in the stand-in for MS Gothic
+  ([x86/windows.md](x86/windows.md#a-japanese-pc-setlanguage)).
 - **`ishell`**: The Crystal Key's fields, in the built-in typefaces
   ([drawing.md](../engines/ishell/games/crystalkey/systems/drawing.md#text)).
 - **`awe`**: both games' text: the dialogue, the interface, the menus

@@ -40,6 +40,9 @@ public:
     /** Whether a font was loaded. */
     bool loaded() const { return !_data.empty(); }
 
+    /** Whether the font has a glyph for a character. */
+    bool has(uint32_t codepoint) const;
+
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;
     /**
@@ -65,6 +68,12 @@ public:
     int draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha, Rect clip);
 
     /**
+     * The same in whole pixels, as Windows draws text it doesn't smooth: a
+     * pixel is drawn if the glyph covers half of it or more.
+     */
+    int drawUnsmoothed(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color);
+
+    /**
      * The text broken into lines no wider than `maxWidth`, at spaces where
      * it can be (a word too long for a line is left whole), and at line
      * ends.
@@ -81,6 +90,10 @@ private:
         std::vector<uint8_t> coverage;
     };
     const Glyph &glyph(uint32_t codepoint, float pixels);
+    // draw() and drawUnsmoothed(): with `least`, a pixel covered less isn't
+    // drawn and any other is whole; 0 smooths.
+    int drawText(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha, Rect clip,
+                 uint8_t least);
     // The glyph hinted, if the hinter can: false to draw it as scaled.
     bool hintedGlyph(uint32_t codepoint, float pixels, Glyph &out);
     float scale(float pixels) const;

@@ -12,7 +12,6 @@
 #include "emulation/x86/win32_gdi_era.h"
 
 #include "common/bytes.h"
-#include "graphics/font.h"
 
 #include <algorithm>
 #include <array>
@@ -47,11 +46,6 @@ constexpr uint32_t kWhiteBrush = 0x28000;
 constexpr uint32_t kWhitePen = 0x28006;
 constexpr uint32_t kBlackPen = 0x28007;
 constexpr uint32_t kNullPen = 0x28008;
-
-// The built-in font's scale for a font whose cell is `height` pixels high.
-int scaleFor(int height) {
-    return std::max(1, (height + font::kLineHeight / 2) / font::kLineHeight);
-}
 
 } // namespace
 
@@ -497,23 +491,6 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
     return true;
 }
 
-Win32Process::Glyph Win32Process::glyph(uint32_t dc, uint32_t character) {
-    const auto it = _fonts.find(deviceContext(dc).font);
-    const int scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
-    Glyph g;
-    g.width = font::kAdvance * scale;
-    g.height = font::kLineHeight * scale;
-    g.descent = (font::kLineHeight - font::kCapHeight) * scale;
-    Surface cell;
-    cell.create(g.width, g.height, PixelFormat::kRGBA32);
-    const char text = char(character);
-    font::drawText(cell, 0, 0, {&text, 1}, {255, 255, 255}, scale);
-    for (int y = 0; y < g.height; ++y)
-        for (int x = 0; x < g.width; ++x)
-            g.set.push_back(cell.pixels[size_t(y * g.width + x) * 4 + 3] != 0);
-    return g;
-}
-
 uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
     const uint32_t dc = _nextGdiObject++;
     _deviceContexts[dc].target = std::move(bitmap);
@@ -576,10 +553,10 @@ void Win32Process::addGdiStandIns() {
     // pitch and family, face): a negative height is the characters', a
     // positive one the cell's; 0 is a default.
     stdcall(g, "CreateFontA", 14, [this](Cpu &c) {
-        const int32_t h = int32_t(c.arg(0));
         GdiFont f;
-        f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.height = cellHeight(int32_t(c.arg(0)));
         f.weight = int(c.arg(4));
+        f.charset = uint8_t(c.arg(8));
         f.face = c.arg(13) ? c.string(c.arg(13)) : std::string();
         const uint32_t handle = _nextGdiObject++;
         _fonts[handle] = f;
@@ -652,46 +629,39 @@ void Win32Process::addGdiStandIns() {
     });
     stdcall(g, "GdiFlush", 0, [](Cpu &) { return 1u; });
 
-    auto fontScale = [this](const DeviceContext &dc) {
-        auto it = _fonts.find(dc.font);
-        return scaleFor(it == _fonts.end() ? 16 : it->second.height);
-    };
     // GetTextExtentPoint32A and GetTextExtentPointA(dc, text, count, SIZE*)
-    auto extent = [this, fontScale](Cpu &c) {
-        const int scale = fontScale(deviceContext(c.arg(0)));
-        if (!c.valid(c.arg(3), 8))
+    auto extent = [this](Cpu &c) {
+        const DeviceContext &dc = deviceContext(c.arg(0));
+        const uint32_t count = std::min(c.arg(2), 0x10000u);
+        if (!c.valid(c.arg(3), 8) || (count && !c.valid(c.arg(1), count)))
             return 0u;
-        c.write32(c.arg(3), c.arg(2) * uint32_t(font::kAdvance * scale));
-        c.write32(c.arg(3) + 4, uint32_t(font::kLineHeight * scale));
+        const std::string text(reinterpret_cast<const char *>(c.bytes() + c.arg(1)), count);
+        c.write32(c.arg(3), uint32_t(textWidth(dc, text)));
+        c.write32(c.arg(3) + 4, uint32_t(fontMetrics(dc).height));
         return 1u;
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
-    auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
-                                      std::array<int, 4> clip) {
+    auto drawText = [this](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
+                           std::array<int, 4> clip) {
         count = std::min(count, 4096u);
         if (!dc.target || !c.valid(text, count))
             return;
         const GdiBitmap &b = *dc.target;
         clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
-        const int scale = fontScale(dc);
+        const std::string chars(reinterpret_cast<const char *>(c.bytes() + text), count);
         if (_era) {
-            const Point at = EraGdi::placeText(dc, x0, y0, int(count) * font::kAdvance * scale,
-                                               font::kLineHeight * scale, font::kCapHeight * scale);
+            const FontMetrics m = fontMetrics(dc);
+            const Point at = EraGdi::placeText(dc, x0, y0, textWidth(dc, chars), m.height, m.ascent);
             x0 = at.x;
             y0 = at.y;
             const Rect area = EraGdi::area(dc);
             clip = {std::max(clip[0], area.left), std::max(clip[1], area.top), std::min(clip[2], area.right),
                     std::min(clip[3], area.bottom)};
         }
-        std::string chars(count, '\0');
-        std::memcpy(chars.data(), c.bytes() + text, count);
-        Surface glyphs;
-        glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
-                      PixelFormat::kRGBA32);
-        font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
+        const Surface glyphs = textPixels(dc, chars);
         const uint32_t ink = _era ? _era->pixelFor(dc, b, dc.textColor) : b.pixelOf(dc.textColor);
         const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
         for (int y = 0; y < glyphs.h; ++y) {
@@ -1336,12 +1306,15 @@ void Win32Process::addGdiStandIns() {
         } else if (const auto pal = _palettes.find(handle); pal != _palettes.end()) {
             put16(uint32_t(pal->second.size()));
         } else if (const auto font = _fonts.find(handle); font != _fonts.end()) {
-            put32(uint32_t(-font->second.height * 4 / 5));
+            put32(uint32_t(-characterHeight(font->second)));
             for (int i = 0; i < 3; ++i)
                 put32(0); // width, escapement, orientation
             put32(uint32_t(font->second.weight));
-            for (int i = 0; i < 8; ++i)
-                bytes.push_back(0); // italic to pitch and family
+            for (int i = 0; i < 3; ++i)
+                bytes.push_back(0); // italic, underlined, struck out
+            bytes.push_back(font->second.charset);
+            for (int i = 0; i < 4; ++i)
+                bytes.push_back(0); // precisions, quality, pitch and family
             std::string face = font->second.face.substr(0, 31);
             face.resize(32, '\0');
             bytes.insert(bytes.end(), face.begin(), face.end());

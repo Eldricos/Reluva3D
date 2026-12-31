@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/code_page.h"
 #include "common/types.h"
 
 #include <array>
@@ -15,7 +16,7 @@ namespace reluva {
 
 /** One file of an InstallShield cabinet. */
 struct InstallShieldFile {
-    std::string path;        ///< its folder and name, '/' between, as installed
+    std::string path;        ///< its folder and name in UTF-8, '/' between, as installed
     uint64_t size = 0;       ///< unpacked
     uint64_t packedSize = 0; ///< in the volumes, all its parts together
     uint64_t offset = 0;     ///< of its data in its first volume
@@ -64,8 +65,12 @@ struct InstallShieldCabinet {
     long find(const InstallShieldGroup &group, std::string_view path) const;
 };
 
-/** Reads `header` (data1.hdr), and the volumes beside it; fails if it isn't a cabinet header Reluva reads. */
-Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out);
+/**
+ * Reads `header` (data1.hdr), and the volumes beside it; fails if it isn't a cabinet header Reluva reads.
+ * @param codePage What its names are written in: that of the Windows it was made on.
+ */
+Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out,
+                               text::CodePage codePage = text::CodePage::kWestern);
 /** Adds the cabinet's volumes found in `dir` (another CD's); returns how many weren't found before. */
 int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesystem::path &dir);
 /** One file unpacked, its MD5 checked; fails if a volume it needs isn't found. */

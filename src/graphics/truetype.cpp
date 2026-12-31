@@ -75,6 +75,10 @@ float Font::scale(float pixels) const {
     return _info ? stbtt_ScaleForPixelHeight(&_info->font, pixels) : 0;
 }
 
+bool Font::has(uint32_t codepoint) const {
+    return _info && stbtt_FindGlyphIndex(&_info->font, int(codepoint)) != 0;
+}
+
 int Font::lineHeight(float pixels) const {
     return int(std::ceil(float(_ascent - _descent + _lineGap) * scale(pixels)));
 }
@@ -231,6 +235,15 @@ int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, 
 }
 
 int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha, Rect clip) {
+    return drawText(dst, x, y, utf8, pixels, color, alpha, clip, 0);
+}
+
+int Font::drawUnsmoothed(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color) {
+    return drawText(dst, x, y, utf8, pixels, color, 255, {0, 0, dst.w, dst.h}, smoothed(128));
+}
+
+int Font::drawText(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha,
+                   Rect clip, uint8_t least) {
     clip.clip({0, 0, dst.w, dst.h});
     if (dst.format != PixelFormat::kRGBA32)
         return x;
@@ -249,7 +262,8 @@ int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, 
                 const int dx = gx + c;
                 if (dx < clip.left || dx >= clip.right)
                     continue;
-                const int a = g.coverage[size_t(r) * size_t(g.width) + size_t(c)] * alpha / 255;
+                const uint8_t coverage = g.coverage[size_t(r) * size_t(g.width) + size_t(c)];
+                const int a = least ? (coverage >= least ? alpha : 0) : coverage * alpha / 255;
                 if (!a)
                     continue;
                 uint8_t *p = row + dx * 4;

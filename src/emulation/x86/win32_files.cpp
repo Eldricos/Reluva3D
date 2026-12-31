@@ -14,6 +14,9 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/code_page.h"
+#include "common/fs.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -42,13 +45,36 @@ std::string upper(std::string s) {
     return s;
 }
 
+// A name's characters in lower case, for matching.
+std::u32string folded(text::CodePage page, std::string_view name) {
+    std::u32string out;
+    for (size_t i = 0; i < name.size();)
+        out.push_back(char32_t(text::lowerCase(text::nextCharacter(page, name, i))));
+    return out;
+}
+
+// One name of a path as the host's, and the other way. A Western PC's are
+// the host's own bytes; the others' are Unicode there.
+std::filesystem::path hostName(text::CodePage page, const std::string &name) {
+    if (page == text::CodePage::kWestern)
+        return name;
+    const std::string utf8 = text::toUtf8(page, name);
+    return std::u8string(utf8.begin(), utf8.end());
+}
+std::string guestName(text::CodePage page, const std::filesystem::path &name) {
+    if (page == text::CodePage::kWestern)
+        return name.string();
+    const std::u8string utf8 = name.u8string();
+    return text::fromUtf8(page, std::string(utf8.begin(), utf8.end()));
+}
+
 // Whether `name` matches a Windows wildcard (* and ?), ignoring case. "*.*"
 // matches names without a dot too, as Windows' does.
-bool wildcard(const std::string &pattern, const std::string &name) {
+bool wildcard(text::CodePage page, const std::string &pattern, const std::string &name) {
     if (pattern == "*.*" || pattern == "*")
         return true;
-    const std::string p = upper(pattern);
-    const std::string n = upper(name);
+    const std::u32string p = folded(page, pattern);
+    const std::u32string n = folded(page, name);
     size_t pi = 0;
     size_t ni = 0;
     size_t star = std::string::npos;
@@ -99,12 +125,6 @@ constexpr uint32_t kDirectory = 0x10;
 constexpr uint32_t kArchive = 0x20;
 constexpr uint32_t kReadOnly = 0x01;
 
-std::string lower(std::string s) {
-    for (char &c : s)
-        c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
 struct FileObject : KernelObject {
     std::FILE *file = nullptr;
     std::string path; // the Windows path
@@ -154,15 +174,15 @@ struct MappedView {
     bool write = false; // FILE_MAP_WRITE asked for, on a mapping that allows it
 };
 
-// "*.viv" and "tr0?.frd" against a name, ignoring case.
-bool matches(const char *pattern, const char *name) {
+// "*.viv" and "tr0?.frd" against a name, both folded.
+bool matches(const char32_t *pattern, const char32_t *name) {
     if (!*pattern)
         return !*name;
     if (*pattern == '*') {
         // "*.*" matches names without a dot too, as on Windows.
-        if (std::strcmp(pattern, "*.*") == 0)
+        if (std::u32string_view(pattern) == U"*.*")
             return true;
-        for (const char *n = name;; ++n) {
+        for (const char32_t *n = name;; ++n) {
             if (matches(pattern + 1, n))
                 return true;
             if (!*n)
@@ -171,18 +191,17 @@ bool matches(const char *pattern, const char *name) {
     }
     if (!*name)
         return false;
-    if (*pattern != '?' &&
-        std::tolower(static_cast<unsigned char>(*pattern)) != std::tolower(static_cast<unsigned char>(*name)))
+    if (*pattern != '?' && *pattern != *name)
         return false;
     return matches(pattern + 1, name + 1);
 }
 
 // A path's parts after "X:\".
-std::vector<std::string> parts(const std::string &full) {
+std::vector<std::string> parts(text::CodePage page, const std::string &full) {
     std::vector<std::string> out;
     size_t at = 3;
     while (at < full.size()) {
-        const size_t slash = full.find('\\', at);
+        const size_t slash = text::firstOf(page, full, '\\', at);
         const size_t end = slash == std::string::npos ? full.size() : slash;
         if (end > at)
             out.push_back(full.substr(at, end - at));
@@ -193,28 +212,29 @@ std::vector<std::string> parts(const std::string &full) {
 
 // The host path for `names` under `base`, each found ignoring case where
 // there is one; the rest as given.
-stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &names) {
+stdfs::path resolve(text::CodePage page, const stdfs::path &base, const std::vector<std::string> &names) {
     stdfs::path p = base;
     bool exists = true;
     for (std::string n : names) {
         // A drive's letter inside a path would be a path of its own to
         // Windows; no name has a colon there.
         std::ranges::replace(n, ':', '_');
+        const stdfs::path given = hostName(page, n);
         if (exists) {
             std::error_code ec;
             stdfs::path found;
 #if !defined(_WIN32) && !defined(__APPLE__)
             // A case-sensitive file system has the name as given, if at all.
-            if (stdfs::exists(p / n, ec)) {
-                found = p / n;
+            if (stdfs::exists(p / given, ec)) {
+                found = p / given;
             } else
 #endif
             {
                 // On Windows and macOS exists() ignores case too, so the folder
                 // is read for the name as it is spelled there.
-                const std::string want = lower(n);
+                const std::string want = text::toLower(page, n);
                 for (const auto &e : stdfs::directory_iterator(p, ec))
-                    if (lower(e.path().filename().string()) == want) {
+                    if (text::toLower(page, guestName(page, e.path().filename())) == want) {
                         found = e.path();
                         break;
                     }
@@ -225,7 +245,7 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
             }
             exists = false;
         }
-        p /= n;
+        p /= given;
     }
     return p;
 }
@@ -295,7 +315,7 @@ std::string Win32Process::drivePath(const std::string &windowsPath) const {
     }
     // ".", ".." and doubled separators.
     std::vector<std::string> kept;
-    for (const std::string &part : parts(full)) {
+    for (const std::string &part : parts(codePage(), full)) {
         if (part == ".")
             continue;
         if (part == "..") {
@@ -319,21 +339,22 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
             drive = &d;
     if (!drive)
         return {};
-    std::vector<std::string> names = parts(full);
+    const text::CodePage page = codePage();
+    std::vector<std::string> names = parts(page, full);
     if (!drive->writable.empty()) {
         // The names as the drive's own files spell them, where it has them,
         // so that a copy written is the file's twin.
         std::vector<std::string> spelled;
-        for (const auto &part : resolve(drive->root, names).lexically_relative(drive->root))
-            spelled.push_back(part.string());
+        for (const auto &part : resolve(page, drive->root, names).lexically_relative(drive->root))
+            spelled.push_back(guestName(page, part));
         if (spelled.size() == names.size())
             names = spelled;
-        const stdfs::path copy = resolve(drive->writable, names);
+        const stdfs::path copy = resolve(page, drive->writable, names);
         std::error_code ec;
         if (forWriting || stdfs::exists(copy, ec))
             return copy;
     }
-    return resolve(drive->root, names);
+    return resolve(page, drive->root, names);
 }
 
 // A mapping by name, and a view at an address: as on Windows where no
@@ -402,7 +423,7 @@ void Win32Process::addDriveStandIns() {
         // NUL, in any folder and with any extension, is the null device:
         // an empty file nothing written to lasts in.
         {
-            std::string base = full.substr(full.find_last_of('\\') + 1);
+            std::string base = full.substr(text::lastOf(codePage(), full, '\\') + 1);
             base = base.substr(0, base.find('.'));
             std::transform(base.begin(), base.end(), base.begin(),
                            [](unsigned char ch) { return char(std::tolower(ch)); });
@@ -440,7 +461,7 @@ void Win32Process::addDriveStandIns() {
         // A new file only in a folder that's there (NFS III tells whether a
         // folder exists by creating a file in it).
         if (!exists) {
-            const size_t slash = full.find_last_of('\\');
+            const size_t slash = text::lastOf(codePage(), full, '\\');
             if (slash != std::string::npos && slash > 2 &&
                 !stdfs::is_directory(hostPath(full.substr(0, slash), false), ec)) {
                 _lastError = kPathNotFound;
@@ -460,16 +481,14 @@ void Win32Process::addDriveStandIns() {
             if (exists && !truncate && hostPath(name, true) != existing) {
                 // Programs open files for writing that they only read (Jedi
                 // Knight its archives): the copy waits for the first write.
-                f->file = std::fopen(existing.string().c_str(), "rb");
-                f->makeWritable = [writableCopy, name] {
-                    return std::fopen(writableCopy(name, true).string().c_str(), "r+b");
-                };
+                f->file = fs::open(existing, "rb");
+                f->makeWritable = [writableCopy, name] { return fs::open(writableCopy(name, true), "r+b"); };
             } else {
                 const stdfs::path host = writableCopy(name, !truncate);
-                f->file = std::fopen(host.string().c_str(), truncate || !stdfs::exists(host, ec) ? "w+b" : "r+b");
+                f->file = fs::open(host, truncate || !stdfs::exists(host, ec) ? "w+b" : "r+b");
             }
         } else {
-            f->file = std::fopen(existing.string().c_str(), "rb");
+            f->file = fs::open(existing, "rb");
         }
         if (!f->file) {
             _lastError = kAccessDenied;
@@ -743,7 +762,7 @@ void Win32Process::addDriveStandIns() {
     };
     stdcall(k, "FindFirstFileA", 2, [this, fillFind](Cpu &c) {
         const std::string full = drivePath(c.string(c.arg(0)));
-        const size_t slash = full.rfind('\\');
+        const size_t slash = text::lastOf(codePage(), full, '\\');
         const std::string folder = full.substr(0, slash);
         const std::string pattern = full.substr(slash + 1);
         auto find = std::make_shared<FindObject>();
@@ -754,21 +773,22 @@ void Win32Process::addDriveStandIns() {
         for (const stdfs::path &d : {copy, own})
             if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);
+        const std::u32string wanted = folded(codePage(), pattern);
         // A folder without a writable copy: hostPath(.., true) gave the drive's own.
         std::vector<std::string> seen;
         for (const stdfs::path &d : dirs) {
             std::error_code ec;
             for (const auto &e : stdfs::directory_iterator(d, ec)) {
-                const std::string name = e.path().filename().string();
-                if (!matches(pattern.c_str(), name.c_str()) ||
-                    std::find(seen.begin(), seen.end(), lower(name)) != seen.end())
+                const std::string name = guestName(codePage(), e.path().filename());
+                if (!matches(wanted.c_str(), folded(codePage(), name).c_str()) ||
+                    std::find(seen.begin(), seen.end(), lowerText(name)) != seen.end())
                     continue;
-                seen.push_back(lower(name));
+                seen.push_back(lowerText(name));
                 find->entries.push_back({name, e.path()});
             }
         }
         std::stable_sort(find->entries.begin(), find->entries.end(),
-                         [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
+                         [this](const auto &a, const auto &b) { return lowerText(a.name) < lowerText(b.name); });
         if (find->entries.empty()) {
             _lastError = kFileNotFound;
             return kInvalidHandle;
@@ -874,7 +894,7 @@ void Win32Process::addDriveStandIns() {
             return uint32_t(full.size() + 1);
         c.writeString(c.arg(2), full, size);
         if (c.arg(3))
-            c.write32(c.arg(3), c.arg(2) + uint32_t(full.rfind('\\') + 1));
+            c.write32(c.arg(3), c.arg(2) + uint32_t(text::lastOf(codePage(), full, '\\') + 1));
         return uint32_t(full.size());
     });
     // GetShortPathNameA(long, short, size): the drives keep no short names, so
@@ -1129,23 +1149,23 @@ std::string Win32Process::fullPath(const std::string &path) const {
         p.erase(0, 1);
     } else {
         full = _currentFolder;
-        if (!full.empty() && full.back() != '\\')
+        if (!full.empty() && !text::endsWith(codePage(), full, '\\'))
             full += '\\';
         root = 3;
     }
     // ".\" and "..\" as Windows resolves them, whatever comes before: where
     // the program's files may be (mapPath) is told by how its path starts.
     while (!p.empty()) {
-        const size_t slash = p.find('\\');
+        const size_t slash = text::firstOf(codePage(), p, '\\');
         const std::string part = p.substr(0, slash);
         p = slash == std::string::npos ? std::string() : p.substr(slash + 1);
-        if (part == "." || (part.empty() && full.ends_with('\\')))
+        if (part == "." || (part.empty() && text::endsWith(codePage(), full, '\\')))
             continue;
         if (part == "..") {
             if (full.size() > root) {
-                if (full.back() == '\\')
+                if (text::endsWith(codePage(), full, '\\'))
                     full.pop_back();
-                full.erase(std::max(full.rfind('\\') + 1, root));
+                full.erase(std::max(text::lastOf(codePage(), full, '\\') + 1, root));
             }
             continue;
         }
@@ -1158,7 +1178,7 @@ std::string Win32Process::fullPath(const std::string &path) const {
 
 void Win32Process::setCurrentFolder(const std::string &folder) {
     _currentFolder = fullPath(folder);
-    if (_currentFolder.empty() || _currentFolder.back() != '\\')
+    if (!text::endsWith(codePage(), _currentFolder, '\\'))
         _currentFolder += '\\';
 }
 
@@ -1172,7 +1192,7 @@ uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode
     const std::string full = fullPath(windowsPath);
     const bool writing = std::strpbrk(mode, "wa+") != nullptr;
     const auto host = mapPath ? mapPath(full, writing) : std::nullopt;
-    std::FILE *f = host ? std::fopen(host->string().c_str(), mode) : nullptr;
+    std::FILE *f = host ? fs::open(*host, mode) : nullptr;
     if (fileOpened)
         fileOpened(full, f != nullptr);
     if (!host) {
@@ -1435,11 +1455,11 @@ void Win32Process::addFileStandIns() {
             c.write32(data + 8 + 8 * i, uint32_t(t >> 32));
         }
         c.write32(data + 32, dir ? 0 : uint32_t(e.file_size(ec)));
-        c.writeString(data + 44, e.path().filename().string(), 260);
+        c.writeString(data + 44, guestName(codePage(), e.path().filename()), 260);
     };
     stdcall(k, "FindFirstFileA", 2, [this, fill](Cpu &c) {
         const std::string full = fullPath(c.string(c.arg(0)));
-        const size_t slash = full.rfind('\\');
+        const size_t slash = text::lastOf(codePage(), full, '\\');
         const std::string folder = full.substr(0, slash + 1);
         const std::string pattern = full.substr(slash + 1);
         const auto host = mapPath ? mapPath(folder, false) : std::nullopt;
@@ -1447,7 +1467,7 @@ void Win32Process::addFileStandIns() {
         std::error_code ec;
         if (host)
             for (std::filesystem::directory_iterator it(*host, ec), end; !ec && it != end; it.increment(ec))
-                if (wildcard(pattern, it->path().filename().string()))
+                if (wildcard(codePage(), pattern, guestName(codePage(), it->path().filename())))
                     s.entries.push_back(*it);
         std::sort(s.entries.begin(), s.entries.end());
         if (s.entries.empty()) {

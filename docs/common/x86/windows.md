@@ -24,7 +24,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     block's handle is its address) and zeroed;
   - the version: Windows XP, so the runtime uses the system's heap;
   - the command line, environment and start-up details;
-  - text conversion for code page 1252;
+  - text conversion for code page 1252 (932 on
+    [a Japanese PC](#a-japanese-pc-setlanguage));
   - `CompareStringA` and `CompareStringW`, character by character
     rather than by Windows' word sort: the locale is ignored, and of the
     flags only `NORM_IGNORECASE` (Latin-1's letters) counts, so "abc"
@@ -87,6 +88,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
   no debugger. Besides:
+  - the locale, English (United States): its values (`GetLocaleInfoA`),
+    dates and times (`GetDateFormatA`, `GetTimeFormatA`);
   - code page 1252 has no lead bytes (`IsDBCSLeadByte`);
   - the global atom table (`GlobalAddAtomA`, `GlobalFindAtomA`,
     `GlobalDeleteAtom`): names from 0xc000, matched ignoring case and
@@ -216,8 +219,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't
+  the font's: no font of Windows is at hand. A Japanese PC has
+  [a typeface of its own](#a-japanese-pc-setlanguage). Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -438,6 +442,76 @@ executable's entry point on the main thread until it ends the process.
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
 
+### A Japanese PC (`setLanguage`)
+
+A program made for Japan asks Windows for its code page and locale, and
+gives it text and file names in Shift-JIS.
+`setLanguage(Language::kJapanese)`, called before anything is loaded,
+makes the PC a Japanese one; without it the PC is a Western one, as every
+engine's is now. No engine asks for it yet.
+
+**The rule for text.** Inside the process, and to and from the functions
+an engine sets (`mapPath`, `messageBox`, `output`), text is in the PC's
+code page (`codePage()`, `Cpu::codePage`), as the program itself has it. An
+engine turns it into UTF-8 to show it or to name a file
+([code-pages.md](../code-pages.md)). Only the drives, which find the host's
+files themselves, do that on their own.
+
+What's different (`win32_japanese.cpp`, and `win32_system.cpp` for the
+locale):
+
+- **The code page** is 932, both ANSI's and OEM's: `GetACP`, `GetOEMCP`,
+  `GetCPInfo`, `IsDBCSLeadByte`. 1252 is there too for calls that name it;
+  any other is refused.
+- **Conversions** (`MultiByteToWideChar`, `WideCharToMultiByte`): two bytes
+  that stand for nothing become `・` (U+30FB), or fail the call with
+  `ERROR_NO_UNICODE_TRANSLATION` where it asks for that.
+- **Stepping** through text by one or two bytes: `CharNextA`, `CharPrevA`,
+  `CharNextExA`, `CharPrevExA`.
+- **Case** (`CharLowerA`, `CharLowerBuffA`, `LCMapStringA`, `lstrcmpiA`,
+  `CompareStringA` and their UTF-16 forms) of every letter the code page
+  has, not just ASCII's.
+- **Kinds of character** (`GetStringTypeA`, `GetStringTypeW`): kana and
+  kanji are letters without case. A full-width digit is a digit, a
+  full-width space a space, any other sign punctuation *(inferred)*.
+- **The locale** is Japanese (0x411), with English (United States) there
+  as well:
+
+  | What | Value |
+  |---|---|
+  | short date | `yyyy/MM/dd` |
+  | long date | `yyyy'年'M'月'd'日'` |
+  | time | `H:mm:ss` |
+  | morning, afternoon | `午前`, `午後` |
+  | days | `日曜日`, `月曜日`…, in short `日`, `月`… |
+  | months | `1月`, `2月`…, in short `1`, `2`… |
+  | currency | `\` (0x5c, a yen sign in Japanese fonts), no decimals, `JPY` |
+
+- **Resources** are taken in Japanese first, then in the first language
+  there is.
+- **File names** may have characters whose second byte is a backslash
+  (`C:\表\ソ.txt`): paths are taken apart by character, names matched in
+  any case, and a `?` in a search stands for a whole character. The
+  drives' files have Unicode names on the host.
+
+- **GDI's text** (`win32_gdi_text.cpp`), whatever typeface a font asks for,
+  is in BIZ UDGothic, [the stand-in for MS Gothic](../truetype.md#built-in-typefaces),
+  at the font's size, and measured in it: half an em or a whole one a
+  character, a line an em high. It's drawn in whole pixels, as Windows
+  draws text it doesn't smooth. `GetTextMetricsA` gives
+  `SHIFTJIS_CHARSET`, and a TrueType face of a fixed pitch *(inferred)*.
+  `DrawTextA` breaks a line between two characters if either has two bytes,
+  as well as at spaces *(inferred)*.
+
+Not covered: a proportional typeface (`ＭＳ Ｐゴシック`), MS Mincho's
+strokes and bold text, all drawn as the above; the marks that Japanese
+typesetting doesn't start a line with; Windows' order of Japanese text (it's by code point), and
+`LCMapString`'s kana to kana, full to half width and sort keys, which fail,
+saying so to `output`. The keyboard is still the US one, and there's no
+input method. DirectX's UTF-16 names have ASCII alone, `msvcr7*.cpp`'s
+multibyte functions are code page 1252's, and 16-bit Windows has no
+Japanese form.
+
 ### Windows XP's calls (`provideXpCalls`)
 
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
@@ -449,7 +523,8 @@ program. Unasked, an import still says it's missing, and the addresses
 the engine tests' records hold stay as they are. No engine asks for it yet.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
-  text in code page 1252 ('?' for what that lacks), so both do the same.
+  text in the PC's code page ('?' for what that lacks), so both do the
+  same.
   A form whose twin isn't there isn't added: without drives there's no
   `GetFullPathNameW`.
 - **The C runtime's start-up:** `GetStartupInfoW`, `GetCommandLineW`,
@@ -473,7 +548,7 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   times out), `MsgWaitForMultipleObjectsEx`, `wsprintfW`. The text of
   `WM_SETTEXT` and `WM_GETTEXT` is turned from and to UTF-16 by
   `SendMessageW`; a window procedure of the program's sees it, and the
-  names in `WM_CREATE`'s structure, as code page 1252. No other message's
+  names in `WM_CREATE`'s structure, in the PC's code page. No other message's
   text is turned (a list box's strings, say).
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
@@ -489,7 +564,7 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   gives `MapVirtualKey` the key it is without Num Lock *(inferred)*.
 - **The registry:** keys enumerated and described (`RegEnumKeyEx`,
   `RegQueryInfoKey`), in the order of their names, and values deleted.
-  Text is kept as code page 1252 whichever form wrote it. The engine
+  Text is kept in the PC's code page whichever form wrote it. The engine
   isn't told of a deletion.
 - **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
@@ -520,7 +595,7 @@ additions, though a few of them are in only one of the real DLLs:
   the decoration of plain classes, structures, unions and enumerations,
   nested ones too, and gives any other type's as it is.
 - **Text:** UTF-16's functions, whose cases and classes are ASCII's alone;
-  `%S` and `%ls`, in code page 1252; the multibyte functions, for code
+  `%S` and `%ls`, in the PC's code page; the multibyte functions, for code
   page 1252, where a character is one byte. The only locale is "C".
 - **Files:** by number (`_open`, `_read`...), from and to a `FILE`;
   `fscanf`, which looks at no more than 4096 characters in one call;
@@ -547,6 +622,17 @@ always at its end). Calling one names it as missing.
   are from its headers. The keys' names are facts read from the US layout
   in Microsoft's published driver samples (`kbdus.c`, of about 2000);
   Windows XP's own haven't been compared.
+- **The Japanese locale:** the short date and `午`, `午後` are from the
+  examples in Microsoft's .NET documentation (standard and custom date and
+  time format strings), and the other names, the long date and the time
+  from the Unicode CLDR's `ja` data, which agrees with those. That the short
+  month names lack their `月` is from a report to Cygwin's mailing list (14
+  May 2010, "strftime %b is broken on ja_JP locale"). The currency's place
+  and sign (`LOCALE_ICURRENCY`, `LOCALE_INEGCURR`) are *(inferred)*. None
+  of it has been compared with a Japanese Windows of the time.
+- **Japanese text:** that kana and kanji count as letters is in Microsoft's
+  page for `GetStringTypeW`, and `・` for what stands for nothing in its
+  own table for the code page (`bestfit932.txt`).
 - **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
   reference. Which names each DLL exports was checked against mingw-w64's
   lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type
@@ -620,6 +706,13 @@ always at its end). Calling one names it as missing.
   and without drives; the registry's two forms; windows, the display's
   modes and monitor; the keyboard; and paths. No program has run on it
   yet.
+- `tests/common/windows_japanese.cpp` (`common.unit.windows_japanese`)
+  checks a Japanese PC: the code page's calls, case, kinds and steps on
+  characters whose second byte looks like a backslash or a letter; the
+  locale, dates and times; UTF-16 calls' lengths; the registry; paths;
+  files on a drive; and GDI's text, its measures, pixels and lines. It also
+  checks that a PC without the setting is still a Western one. No program
+  has run on it yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

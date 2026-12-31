@@ -17,7 +17,9 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
+and takes a file out, its MD5 checked. Names are given in UTF-8, read by
+the [code page](code-pages.md) the import says the CD was made for,
+Western if it says none. Only version 7's header is read
 (InstallShield 7's; the only one seen yet). An engine's import says which
 groups are the game's, and takes them as setup would install them:
 Murder on the Orient Express's and And Then There Were None's (`awe`).
@@ -50,7 +52,7 @@ every volume:
 
 **The file table** starts with an offset for each folder's name (from the
 table), then the names: NUL-terminated, `\` between folders, the top one
-empty. The file entries follow, 0x57 bytes each, a file's index its place:
+empty, in the code page of the PC the cabinet was made on. The file entries follow, 0x57 bytes each, a file's index its place:
 
 | Offset | Size | What |
 |---|---|---|

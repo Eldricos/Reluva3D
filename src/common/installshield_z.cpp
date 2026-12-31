@@ -49,19 +49,24 @@ bool safeFolder(std::string_view path) {
     }
 }
 
-bool readName(std::ifstream &in, uint64_t offset, size_t size, std::string &out) {
-    out.resize(size);
-    return size == 0 || readAt(in, offset, {reinterpret_cast<uint8_t *>(out.data()), size});
+bool readName(std::ifstream &in, uint64_t offset, size_t size, text::CodePage codePage, std::string &out) {
+    std::string raw(size, '\0');
+    if (size && !readAt(in, offset, {reinterpret_cast<uint8_t *>(raw.data()), size}))
+        return false;
+    out = text::toUtf8(codePage, raw);
+    return true;
 }
 
-bool readFolders(std::ifstream &in, uint64_t at, uint64_t end, std::vector<std::string> &folders) {
+bool readFolders(std::ifstream &in, uint64_t at, uint64_t end, text::CodePage codePage,
+                 std::vector<std::string> &folders) {
     for (auto &name : folders) {
         std::array<uint8_t, 6> entry;
         if (end - at < entry.size() || !readAt(in, at, entry))
             return false;
         const auto length = readLE16(entry.data() + 2);
         const auto nameSize = readLE16(entry.data() + 4);
-        if (length < entry.size() + nameSize || length > end - at || !readName(in, at + entry.size(), nameSize, name))
+        if (length < entry.size() + nameSize || length > end - at ||
+            !readName(in, at + entry.size(), nameSize, codePage, name))
             return false;
         std::replace(name.begin(), name.end(), '\\', '/');
         if (!safeFolder(name))
@@ -71,8 +76,8 @@ bool readFolders(std::ifstream &in, uint64_t at, uint64_t end, std::vector<std::
     return at == end;
 }
 
-bool readFiles(std::ifstream &in, uint64_t at, uint64_t end, uint64_t dataEnd, const std::vector<std::string> &folders,
-               std::vector<InstallShieldZFile> &files) {
+bool readFiles(std::ifstream &in, uint64_t at, uint64_t end, uint64_t dataEnd, text::CodePage codePage,
+               const std::vector<std::string> &folders, std::vector<InstallShieldZFile> &files) {
     std::set<std::string> names;
     for (auto &file : files) {
         std::array<uint8_t, 30> entry;
@@ -86,11 +91,10 @@ bool readFiles(std::ifstream &in, uint64_t at, uint64_t end, uint64_t dataEnd, c
         file.offset = readLE32(entry.data() + 11);
         if (folder >= folders.size() || length < entry.size() + nameSize || length > end - at ||
             file.offset < kHeaderSize || uint64_t(file.offset) + file.packedSize > dataEnd || file.packedSize < 2 ||
-            !readName(in, at + entry.size(), nameSize, file.path) || !safeComponent(file.path))
+            !readName(in, at + entry.size(), nameSize, codePage, file.path) || !safeComponent(file.path))
             return false;
         if (!folders[folder].empty())
             file.path = folders[folder] + '/' + file.path;
-        file.path = text::windows1252ToUtf8(file.path);
         if (!names.insert(fs::toLower(file.path)).second)
             return false;
         at += length;
@@ -100,7 +104,8 @@ bool readFiles(std::ifstream &in, uint64_t at, uint64_t end, uint64_t dataEnd, c
 
 } // namespace
 
-Error readInstallShieldZ(const std::filesystem::path &archive, std::vector<InstallShieldZFile> &out) {
+Error readInstallShieldZ(const std::filesystem::path &archive, std::vector<InstallShieldZFile> &out,
+                         text::CodePage codePage) {
     out.clear();
     std::ifstream in(archive, std::ios::binary | std::ios::ate);
     const auto size = in.tellg();
@@ -120,8 +125,8 @@ Error readInstallShieldZ(const std::filesystem::path &archive, std::vector<Insta
 
     std::vector<std::string> folders(folderCount);
     std::vector<InstallShieldZFile> files(fileCount);
-    if (!readFolders(in, folderOffset, uint64_t(folderOffset) + folderSize, folders) ||
-        !readFiles(in, fileOffset, fileEnd, folderOffset, folders, files))
+    if (!readFolders(in, folderOffset, uint64_t(folderOffset) + folderSize, codePage, folders) ||
+        !readFiles(in, fileOffset, fileEnd, folderOffset, codePage, folders, files))
         return Error::fail(name + " has an invalid folder or file catalog");
     out = std::move(files);
     return Error::success();

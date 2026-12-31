@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -26,6 +27,9 @@ std::string toLower(std::string_view s);
  * give it the same order.
  */
 bool windowsNameLess(std::string_view a, std::string_view b);
+
+/** std::fopen for a path in any script: on Windows a narrow name can't hold them all. */
+std::FILE *open(const stdfs::path &file, const char *mode);
 
 /** A name without the ";1" version some CD mounts show ("DEEP.EXE;1"). */
 std::string_view withoutIsoVersion(std::string_view name);

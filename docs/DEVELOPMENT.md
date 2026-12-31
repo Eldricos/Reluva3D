@@ -24,6 +24,9 @@ Notes for developers. Building and running are covered in the
   needs internet access and takes a few minutes; later ones reuse them.
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through
   its CMake package (e.g. via `CMAKE_PREFIX_PATH`).
+- **BIZ UDGothic**, the Japanese font built in (`third_party/bizud_gothic/`),
+  is downloaded by the first configure too, and its SHA-256 checked. For
+  another version, change its address and hash together in `CMakeLists.txt`.
 
 ## Update checks and Discord presence
 
@@ -632,8 +635,9 @@ from `common/random.h` ([random.md](common/random.md)).
 
 ## Troubleshooting
 
-- **The first configure fails while downloading.** CMake fetches SDL and
-  ImGui from GitHub, so it needs internet access the first time.
+- **The first configure fails while downloading.** CMake fetches SDL,
+  ImGui and the Japanese font from GitHub, so it needs internet access the
+  first time.
 - **"Does not match the generator used previously".** The build folder was
   configured with another generator. Delete it, or use a new folder name.
 - **Linux: "Couldn't find dependency package for ...".** One of SDL's `-dev`

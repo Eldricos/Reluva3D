@@ -116,8 +116,9 @@ Error IsoTrackReader::read(uint32_t sector, uint64_t at, void *out, size_t n) {
     return Error::success();
 }
 
-Error IsoImage::open(const IsoTrack &track, Names names) {
+Error IsoImage::open(const IsoTrack &track, Names names, text::CodePage codePage) {
     _track = track;
+    _codePage = codePage;
     _volume.clear();
     _files.clear();
     IsoTrackReader reader;
@@ -136,7 +137,7 @@ Error IsoImage::open(const IsoTrack &track, Names names) {
             std::memcpy(chosen, d, sizeof d);
             std::string volume(reinterpret_cast<const char *>(d + 40), 32);
             volume.erase(volume.find_last_not_of(' ') + 1);
-            _volume = volume;
+            _volume = text::toUtf8(_codePage, volume);
             if (names == Names::kPrimary)
                 break;
         } else if (names == Names::kLong && isJoliet(d)) {
@@ -185,7 +186,7 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
         p += length;
         if (raw.size() == 1 && (raw[0] == 0 || raw[0] == 1)) // the folder itself, its parent
             continue;
-        const std::string name = plainName(_joliet ? jolietName(raw) : raw);
+        const std::string name = plainName(_joliet ? jolietName(raw) : text::toUtf8(_codePage, raw));
         const uint32_t recordSector = readLE32(r + 2);
         const uint32_t lengthBytes = readLE32(r + 10);
         if (name.empty() || name == "." || name == ".." ||
@@ -207,11 +208,11 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
     return Error::success();
 }
 
-Error IsoImage::openFile(const stdfs::path &cueOrIso, Names names) {
+Error IsoImage::openFile(const stdfs::path &cueOrIso, Names names, text::CodePage codePage) {
     if (fs::toLower(cueOrIso.extension().string()) != ".cue") {
         IsoTrack track;
         track.file = cueOrIso;
-        return open(track, names);
+        return open(track, names, codePage);
     }
     std::vector<CueTrack> tracks;
     if (Error e = readCueSheet(cueOrIso, tracks))
@@ -230,7 +231,7 @@ Error IsoImage::openFile(const stdfs::path &cueOrIso, Names names) {
                                ", isn't beside it");
         if (track.dataOffset < 0)
             return Error::fail(cueOrIso.filename().string() + "'s data track is " + t.mode + ", which isn't read");
-        return open(track, names);
+        return open(track, names, codePage);
     }
     return Error::fail(cueOrIso.filename().string() + " has no data track");
 }

@@ -96,6 +96,14 @@ else()
     FetchContent_MakeAvailable(SDL3)
 endif()
 
+# --- BIZ UDGothic, built in for Windows' MS Gothic (third_party/bizud_gothic) ---
+FetchContent_Declare(bizud_gothic
+    URL https://raw.githubusercontent.com/googlefonts/morisawa-biz-ud-gothic/v1.051/fonts/ttf/BIZUDGothic-Regular.ttf
+    URL_HASH SHA256=7d2b48d84ef4e65c9f85bcf65fb1fb41c92b134be641fab6a7141d597c9a92b0
+    DOWNLOAD_NO_EXTRACT TRUE)
+FetchContent_MakeAvailable(bizud_gothic)
+set(RELUVA_JAPANESE_FONT ${bizud_gothic_SOURCE_DIR}/BIZUDGothic-Regular.ttf)
+
 # --- Dear ImGui (no CMake support upstream, so build it here) -----------------
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
@@ -170,6 +178,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/exceptions.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/msvcr7.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_xp.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/windows_japanese.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/winsock.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/direct3d.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/direct3d8.cpp
@@ -227,13 +236,15 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/crypto.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/standard_fonts.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/code_page.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/maths.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/random.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.damaged unit.windows unit.windows_more unit.windows_xp unit.msvcr7 unit.exceptions unit.winsock unit.direct3d unit.direct3d8 unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
+        unit.jit unit.damaged unit.windows unit.windows_more unit.windows_xp unit.windows_japanese unit.msvcr7 unit.exceptions unit.winsock unit.direct3d unit.direct3d8 unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.sockets unit.sdl_controller unit.input_actions
-        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
+        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.standard_fonts unit.code_page unit.crypto unit.meeting unit.maths
         unit.random unit.quicktime)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools
@@ -241,12 +252,13 @@ reluva_add_tests(devtools
     TOPICS unit.test_runs)
 reluva_add_tests(gui
     SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/binding_capture.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/fonts.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/labels.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_maintenance.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_move.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_scan.cpp
         ${PROJECT_SOURCE_DIR}/tests/gui/library_view.cpp
-    TOPICS unit.binding_capture unit.labels unit.library_maintenance unit.library_move unit.library_scan unit.library_view)
+    TOPICS unit.binding_capture unit.fonts unit.labels unit.library_maintenance unit.library_move unit.library_scan unit.library_view)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)

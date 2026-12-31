@@ -78,6 +78,8 @@ Laid out as `src/common/` is, a page per component:
   last bit on every system, and what can still differ between them.
 - **[random.md](common/random.md):** random numbers, the same from one seed
   on every system.
+- **[code-pages.md](common/code-pages.md):** Windows' Western and Japanese
+  code pages (1252 and 932, Shift-JIS), to UTF-8 and back.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[ms-compress.md](common/ms-compress.md):** setup disks' compressed
   files (SZDD and KWAJ: `SETUP.EX_`).

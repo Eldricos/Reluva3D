@@ -36,7 +36,7 @@ bytes. The record count and byte length delimit each catalog.
 |---|---|---|
 | `0x02` | 2 | Record size |
 | `0x04` | 2 | Folder name byte length |
-| `0x06` | Variable | Folder name in Windows-1252. An empty name is the archive root. |
+| `0x06` | Variable | Folder name in Windows-1252, or the code page the import says. An empty name is the archive root. |
 
 | File record offset | Size | Meaning |
 |---|---|---|
@@ -46,12 +46,13 @@ bytes. The record count and byte length delimit each catalog.
 | `0x0b` | 4 | Compressed member offset from the start of the archive |
 | `0x17` | 2 | Record size |
 | `0x1d` | 1 | Filename byte length |
-| `0x1e` | Variable | Filename in Windows-1252 |
+| `0x1e` | Variable | Filename, the same |
 
 Each observed payload is an independent DCL stream. The first payload
 starts at `0xff` on the sampled disc. Reluva takes the offset from the
 file record. The observed filenames use ASCII. The reader interprets
-names as Windows-1252. Other header fields and file metadata remain
+names as Windows-1252 unless an import gives another
+[code page](code-pages.md). Other header fields and file metadata remain
 unidentified or unused.
 
 ## Sources and checks

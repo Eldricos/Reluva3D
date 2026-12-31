@@ -12,6 +12,8 @@ numbered 44.1 kHz, 16-bit stereo WAVs. The data reader accepts the
 primary ISO 9660 tree in MODE1/2048 and MODE1/2352 tracks with contiguous
 file extents. Names come from the primary volume descriptor, or from
 Joliet's when an import asks for long ones (`IsoImage::Names::kLong`).
+They're given in UTF-8, the primary volume's read by the
+[code page](code-pages.md) the import says, Western if it says none.
 Rock Ridge and multi-extent files are outside this subset.
 
 ## The format
@@ -28,6 +30,10 @@ length, flags and identifier. The reader checks the two byte orders for
 the extent and length and removes the identifier's ISO version suffix
 for the imported filename.
 
+The primary volume's names should be ASCII. Discs made in Japan can have
+Shift-JIS there all the same, some of its characters ending in the byte
+of a backslash.
+
 **Joliet** is a second tree over the same files. Its volume descriptor
 is a supplementary one (type 2) with an escape sequence of `%/@`, `%/C` or
 `%/E` at byte 88, and is laid out as the primary one. Its names are
@@ -39,8 +45,10 @@ big-endian UCS-2, up to 64 characters.
 - The Mode 1 sector layout is specified by ECMA-130. The primary
   volume descriptor and directory records are specified by ECMA-119,
   Joliet by Microsoft's published *Joliet Specification*.
-- `common.unit.files` reads a disc with both trees made in code. By
-  its long names, both of The Crystal Key's CDs list as Windows shows them.
+- `common.unit.files` reads a disc with both trees made in code, and one
+  with Japanese names. Galaxy Angel's first CD has such a name, and no
+  Joliet tree. By its long names, both of The Crystal Key's CDs list as
+  Windows shows them.
 - The mixed-mode import test constructs a raw Mode 1 track with a file
   crossing a sector boundary and one audio sector. It checks extracted
   bytes, WAV output and cancellation cleanup.

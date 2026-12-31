@@ -4,12 +4,22 @@
 # reluva_common: the platform-independent core every other library builds
 # on (files, streams, archives, settings, logging, hashes, the System
 # interface the backends implement). No SDL here. Includes are from src/
-# ("common/fs.h"), for everything that links it.
+# ("common/fs.h"), for everything that links it. Windows' Japanese code
+# page is built in (code_page.h).
+set(unicode ${PROJECT_SOURCE_DIR}/third_party/unicode)
+set(embedded_code_page ${CMAKE_CURRENT_BINARY_DIR}/embedded_code_page.cpp)
+add_custom_command(OUTPUT ${embedded_code_page}
+    COMMAND ${CMAKE_COMMAND} -DOUTPUT=${embedded_code_page} -DINPUT=${unicode}/CP932.TXT
+        -P ${PROJECT_SOURCE_DIR}/cmake/EmbedCodePage.cmake
+    DEPENDS ${unicode}/CP932.TXT ${PROJECT_SOURCE_DIR}/cmake/EmbedCodePage.cmake
+    VERBATIM)
 add_library(reluva_common STATIC
+    ${embedded_code_page}
     input_actions.cpp
     native_binding_sync.cpp
     native_key_translation.cpp
     archive.cpp
+    code_page.cpp
     config.cpp
     cue.cpp
     iso9660.cpp

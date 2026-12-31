@@ -13,17 +13,31 @@
 
 namespace reluva::x86 {
 
-/** The UTF-16 text at `address`, to its NUL or `max` characters, as Windows-1252 ('?' for what that lacks). */
+/**
+ * The UTF-16 text at `address`, to its NUL or `max` characters, in the PC's
+ * code page (Cpu::codePage; '?' for what that lacks).
+ */
 std::string wideString(const Cpu &cpu, uint32_t address, size_t max = 4096);
 /**
- * Writes Windows-1252 text as UTF-16, cut to fit `size` characters with its
- * NUL. False if there's no room at all.
+ * Writes text in the PC's code page as UTF-16, cut to fit `size` characters
+ * with its NUL. False if there's no room at all.
  */
 bool writeWide(Cpu &cpu, uint32_t address, std::string_view text, uint32_t size);
 
+/** Text in the PC's code page as UTF-16: a unit for each of its characters, U+FFFD for bytes that stand for none. */
+std::u16string wideUnits(const Cpu &cpu, std::string_view text);
+/** UTF-16 as text in the PC's code page, '?' for each unit that lacks. */
+std::string narrowText(const Cpu &cpu, std::u16string_view units);
+
+/** GetStringType's CT_CTYPE1 flags for an ASCII character, 0 for any other. */
+uint16_t asciiType(uint32_t ch);
+
+/** The bytes that text of `characters` in the PC's code page may take. */
+uint32_t narrowRoom(const Cpu &cpu, uint32_t characters);
+
 /**
  * A printf format applied as formatPrintf does, whose arguments may be
- * UTF-16 text (%ls, %S, %lc...), taken as Windows-1252. In a `wide`
+ * UTF-16 text (%ls, %S, %lc...), taken in the PC's code page. In a `wide`
  * function's format %s and %c are UTF-16 and %S and %C aren't; in a narrow
  * one's, the other way round.
  */

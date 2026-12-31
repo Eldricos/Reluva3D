@@ -78,11 +78,6 @@ std::string atomClass(uint32_t atom) {
     }
 }
 
-std::string lowerText(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-    return s;
-}
-
 // A template's sz_Or_Ord at `at`: nothing (0), an ordinal (0xffff and a
 // word, as "#n" or by atomClass), or a string of 16-bit characters, taken
 // as Latin-1. Moves `at` past it.

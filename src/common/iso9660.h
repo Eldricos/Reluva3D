@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/code_page.h"
 #include "common/types.h"
 
 #include <cstdint>
@@ -29,7 +30,7 @@ struct IsoTrack {
 
 /** A file on a disc's data track. */
 struct IsoFile {
-    std::string path; // from the disc's root, '/' between folders, without ";1"
+    std::string path; // from the disc's root, in UTF-8, '/' between folders, without ";1"
     uint64_t size = 0;
     uint32_t sector = 0; // its first, counted from the track's
 };
@@ -67,17 +68,23 @@ public:
         kLong,    ///< Joliet's, as Windows 95 and later show them; the primary's on a disc without.
     };
 
-    /** Reads the file system of `track`. */
-    Error open(const IsoTrack &track, Names names = Names::kPrimary);
+    /**
+     * Reads the file system of `track`.
+     * @param codePage What the primary volume's names are written in: ISO 9660 allows them ASCII alone, but a
+     *        Japanese disc can have its own characters there. Joliet's need none.
+     */
+    Error open(const IsoTrack &track, Names names = Names::kPrimary,
+               text::CodePage codePage = text::CodePage::kWestern);
     /**
      * The same, of the first data track of a cue sheet (.cue) whose
      * images are beside it, or of an image of 2048-byte sectors (.iso).
      */
-    Error openFile(const std::filesystem::path &cueOrIso, Names names = Names::kPrimary);
+    Error openFile(const std::filesystem::path &cueOrIso, Names names = Names::kPrimary,
+                   text::CodePage codePage = text::CodePage::kWestern);
 
     /** The data track it was opened on (a .cue's or .iso's, as found). */
     const IsoTrack &track() const { return _track; }
-    /** The volume's name ("SITH"). */
+    /** The volume's name ("SITH"), in UTF-8. */
     const std::string &volume() const { return _volume; }
     /** Every file, folders left out, in the order of the disc's folders. */
     const std::vector<IsoFile> &files() const { return _files; }
@@ -100,7 +107,8 @@ private:
 
     IsoTrack _track;
     std::string _volume;
-    bool _joliet = false; // the names being read are Joliet's
+    bool _joliet = false;                                // the names being read are Joliet's
+    text::CodePage _codePage = text::CodePage::kWestern; // the primary volume's names'
     std::vector<IsoFile> _files;
 };
 

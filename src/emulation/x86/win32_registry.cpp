@@ -10,10 +10,9 @@
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
-#include "common/text.h"
+#include "common/code_page.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -31,12 +30,6 @@ constexpr uint32_t kErrorMoreData = 234;
 constexpr uint32_t kErrorNoMoreItems = 259;
 constexpr uint32_t kRegSz = 1;
 constexpr uint32_t kClassNotRegistered = 0x80040154u; // REGDB_E_CLASSNOTREG
-
-std::string lower(std::string s) {
-    for (char &c : s)
-        c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
 
 const char *rootName(uint32_t key) {
     switch (key) {
@@ -75,11 +68,12 @@ bool isText(uint32_t type) {
 void Win32Process::setRegistryValue(const std::string &key, const std::string &name, uint32_t type,
                                     std::vector<uint8_t> data) {
     // The key and those above it come into being.
-    for (size_t at = key.find('\\'); at != std::string::npos; at = key.find('\\', at + 1))
-        _registry.emplace(lower(key.substr(0, at)), RegistryKey{key.substr(0, at), {}});
-    RegistryKey &k = _registry.emplace(lower(key), RegistryKey{key, {}}).first->second;
+    for (size_t at = text::firstOf(codePage(), key, '\\'); at != std::string::npos;
+         at = text::firstOf(codePage(), key, '\\', at + 1))
+        _registry.emplace(lowerText(key.substr(0, at)), RegistryKey{key.substr(0, at), {}});
+    RegistryKey &k = _registry.emplace(lowerText(key), RegistryKey{key, {}}).first->second;
     for (auto &[n, v] : k.values)
-        if (lower(n) == lower(name)) {
+        if (lowerText(n) == lowerText(name)) {
             v = {type, std::move(data)};
             return;
         }
@@ -94,11 +88,11 @@ void Win32Process::setRegistryString(const std::string &key, const std::string &
 
 std::optional<std::vector<uint8_t>> Win32Process::registryValue(const std::string &key, const std::string &name,
                                                                 uint32_t *type) const {
-    auto it = _registry.find(lower(key));
+    auto it = _registry.find(lowerText(key));
     if (it == _registry.end())
         return std::nullopt;
     for (const auto &[n, v] : it->second.values)
-        if (lower(n) == lower(name)) {
+        if (lowerText(n) == lowerText(name)) {
             if (type)
                 *type = v.first;
             return v.second;
@@ -127,7 +121,7 @@ void Win32Process::addRegistryStandIns() {
         else
             return {};
         std::string rest = sub ? c.string(sub) : std::string();
-        while (!rest.empty() && rest.back() == '\\')
+        while (text::endsWith(codePage(), rest, '\\'))
             rest.pop_back();
         while (!rest.empty() && rest.front() == '\\')
             rest.erase(0, 1);
@@ -136,12 +130,12 @@ void Win32Process::addRegistryStandIns() {
     auto open = [this](const std::string &path) {
         const uint32_t handle = _nextKey;
         _nextKey += 4;
-        _openKeys[handle] = lower(path);
+        _openKeys[handle] = lowerText(path);
         return handle;
     };
     auto keyOf = [this](uint32_t handle) -> RegistryKey * {
         if (const char *root = rootName(handle)) {
-            auto it = _registry.emplace(lower(root), RegistryKey{root, {}}).first;
+            auto it = _registry.emplace(lowerText(root), RegistryKey{root, {}}).first;
             return &it->second;
         }
         auto it = _openKeys.find(handle);
@@ -154,10 +148,10 @@ void Win32Process::addRegistryStandIns() {
         if (path.empty())
             return kErrorInvalidHandle;
         const char *root = rootName(c.arg(0));
-        const bool isRoot = root && lower(path) == lower(root); // a root is always there
-        if (!_registry.count(lower(path)) && !isRoot)
+        const bool isRoot = root && lowerText(path) == lowerText(root); // a root is always there
+        if (!_registry.count(lowerText(path)) && !isRoot)
             return kErrorFileNotFound;
-        _registry.emplace(lower(path), RegistryKey{path, {}});
+        _registry.emplace(lowerText(path), RegistryKey{path, {}});
         c.write32(c.arg(4), open(path));
         return 0u;
     });
@@ -165,7 +159,7 @@ void Win32Process::addRegistryStandIns() {
         const std::string path = pathOf(c, c.arg(0), c.arg(1));
         if (path.empty())
             return kErrorInvalidHandle;
-        if (!_registry.count(lower(path)))
+        if (!_registry.count(lowerText(path)))
             return kErrorFileNotFound;
         c.write32(c.arg(2), open(path));
         return 0u;
@@ -176,11 +170,12 @@ void Win32Process::addRegistryStandIns() {
         const std::string path = pathOf(c, c.arg(0), c.arg(1));
         if (path.empty())
             return kErrorInvalidHandle;
-        const bool existed = _registry.count(lower(path)) != 0;
+        const bool existed = _registry.count(lowerText(path)) != 0;
         if (!existed) {
-            for (size_t at = path.find('\\'); at != std::string::npos; at = path.find('\\', at + 1))
-                _registry.emplace(lower(path.substr(0, at)), RegistryKey{path.substr(0, at), {}});
-            _registry.emplace(lower(path), RegistryKey{path, {}});
+            for (size_t at = text::firstOf(codePage(), path, '\\'); at != std::string::npos;
+                 at = text::firstOf(codePage(), path, '\\', at + 1))
+                _registry.emplace(lowerText(path.substr(0, at)), RegistryKey{path.substr(0, at), {}});
+            _registry.emplace(lowerText(path), RegistryKey{path, {}});
         }
         c.write32(c.arg(7), open(path));
         if (c.arg(8))
@@ -195,8 +190,8 @@ void Win32Process::addRegistryStandIns() {
         const std::string path = pathOf(c, c.arg(0), c.arg(1));
         if (path.empty())
             return kErrorInvalidHandle;
-        const std::string key = lower(path);
-        if (rootName(c.arg(0)) && key == lower(rootName(c.arg(0))))
+        const std::string key = lowerText(path);
+        if (rootName(c.arg(0)) && key == lowerText(rootName(c.arg(0))))
             return kErrorAccessDenied; // a root can't be deleted
         auto it = _registry.find(key);
         if (it == _registry.end())
@@ -306,7 +301,7 @@ void Win32Process::addRegistryStandIns() {
 }
 
 // provideXpCalls' part: the UTF-16 forms, and what else is asked of keys.
-// A value's text is kept as Windows-1252, as the narrow calls write it.
+// A value's text is kept in the PC's code page, as the narrow calls write it.
 void Win32Process::addXpRegistryCalls() {
     const char *a = "ADVAPI32.dll";
     addWide(a, "RegOpenKey", "-s-");
@@ -330,10 +325,10 @@ void Win32Process::addXpRegistryCalls() {
         const std::string path = pathOf(c.arg(0));
         if (path.empty())
             return kErrorInvalidHandle;
-        const std::string name = c.arg(1) ? lower(c.string(c.arg(1))) : std::string();
-        const auto key = _registry.find(lower(path));
+        const std::string name = c.arg(1) ? lowerText(c.string(c.arg(1))) : std::string();
+        const auto key = _registry.find(lowerText(path));
         if (key == _registry.end() ||
-            !std::erase_if(key->second.values, [&](const auto &value) { return lower(value.first) == name; }))
+            !std::erase_if(key->second.values, [&](const auto &value) { return lowerText(value.first) == name; }))
             return kErrorFileNotFound;
         return 0u;
     });
@@ -342,9 +337,9 @@ void Win32Process::addXpRegistryCalls() {
     // The names of the keys straight under a key.
     const auto keysUnder = [this](const std::string &path) {
         std::vector<std::string> names;
-        const std::string prefix = lower(path) + "\\";
+        const std::string prefix = lowerText(path) + "\\";
         for (auto it = _registry.lower_bound(prefix); it != _registry.end() && it->first.starts_with(prefix); ++it)
-            if (it->first.find('\\', prefix.size()) == std::string::npos)
+            if (text::firstOf(codePage(), it->first, '\\', prefix.size()) == std::string::npos)
                 names.push_back(it->second.path.substr(prefix.size()));
         return names;
     };
@@ -357,7 +352,7 @@ void Win32Process::addXpRegistryCalls() {
         if (c.arg(1) >= names.size())
             return kErrorNoMoreItems;
         const std::string &name = names[c.arg(1)];
-        length = uint32_t(name.size());
+        length = uint32_t(wide ? wideUnits(c, name).size() : name.size());
         if (room <= length || !(wide ? writeWide(c, out, name, room) : c.writeString(out, name, room)))
             return kErrorMoreData;
         return 0u;
@@ -403,7 +398,7 @@ void Win32Process::addXpRegistryCalls() {
             uint32_t count = 0;
             uint32_t longestName = 0;
             uint32_t longestData = 0;
-            if (const auto key = _registry.find(lower(path)); key != _registry.end())
+            if (const auto key = _registry.find(lowerText(path)); key != _registry.end())
                 for (const auto &[name, value] : key->second.values) {
                     ++count;
                     longestName = std::max(longestName, uint32_t(name.size()));
@@ -435,26 +430,32 @@ void Win32Process::addXpRegistryCalls() {
         uint32_t data = c.arg(4);
         uint32_t size = c.arg(5);
         if (isText(c.arg(3)) && c.valid(data, size)) {
-            size /= 2;
-            const uint32_t narrow = scratch.block(size);
-            for (uint32_t i = 0; i < size; ++i)
-                c.write8(narrow + i, text::toWindows1252(c.read16(data + 2 * i)));
-            data = narrow;
+            std::u16string units;
+            for (uint32_t i = 0; i < size / 2; ++i)
+                units.push_back(char16_t(c.read16(data + 2 * i)));
+            const std::string narrow = narrowText(c, units);
+            size = uint32_t(narrow.size());
+            data = scratch.text(narrow);
         }
         return callStandIn(a, "RegSetValueExA", {c.arg(0), name, c.arg(2), c.arg(3), data, size});
     });
     const auto giveData = [](Cpu &c, uint32_t type, uint32_t narrow, uint32_t size, uint32_t out, uint32_t sizeAt) {
-        const uint32_t unit = isText(type) ? 2 : 1;
+        std::string data(size, '\0');
+        for (uint32_t i = 0; i < size; ++i)
+            data[i] = char(c.read8(narrow + i));
+        const std::u16string units = isText(type) ? wideUnits(c, data) : std::u16string();
+        const uint32_t bytes = isText(type) ? uint32_t(2 * units.size()) : size;
         const uint32_t room = sizeAt ? c.read32(sizeAt) : 0;
         if (sizeAt)
-            c.write32(sizeAt, size * unit);
+            c.write32(sizeAt, bytes);
         if (!out)
             return 0u;
-        if (room < size * unit || !c.valid(out, size * unit))
+        if (room < bytes || !c.valid(out, bytes))
             return kErrorMoreData;
-        for (uint32_t i = 0; i < size; ++i)
-            unit == 2 ? c.write16(out + 2 * i, text::fromWindows1252(c.read8(narrow + i)))
-                      : c.write8(out + i, c.read8(narrow + i));
+        for (uint32_t i = 0; i < units.size(); ++i)
+            c.write16(out + 2 * i, units[i]);
+        for (uint32_t i = 0; units.empty() && i < size; ++i)
+            c.write8(out + i, uint8_t(data[i]));
         return 0u;
     };
     addMissing(a, "RegQueryValueExW", 6, [this, a, giveData](Cpu &c) {
@@ -489,9 +490,11 @@ void Win32Process::addXpRegistryCalls() {
                 callStandIn(a, "RegEnumValueA", {c.arg(0), c.arg(1), name, length, 0, type, data, size}))
             return error;
         const uint32_t room = c.read32(c.arg(3));
-        if (room <= c.read32(length) || !writeWide(c, c.arg(2), c.string(name, kNameRoom), room))
+        const std::string narrow = c.string(name, kNameRoom);
+        const uint32_t characters = uint32_t(wideUnits(c, narrow).size());
+        if (room <= characters || !writeWide(c, c.arg(2), narrow, room))
             return kErrorMoreData;
-        c.write32(c.arg(3), c.read32(length));
+        c.write32(c.arg(3), characters);
         if (c.arg(5))
             c.write32(c.arg(5), c.read32(type));
         return c.arg(7) || c.arg(6) ? giveData(c, c.read32(type), data, c.read32(size), c.arg(6), c.arg(7)) : 0u;

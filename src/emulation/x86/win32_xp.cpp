@@ -5,12 +5,13 @@
 // Windows 95's to 98's (Win32Process::provideXpCalls), as Microsoft
 // documents them: here KERNEL32's, and the shell's and other libraries'
 // small ones; win32_xp_user.cpp has USER32's. A call with UTF-16 text is
-// its narrow twin's stand-in, called with the text in code page 1252, so
+// its narrow twin's stand-in, called with the text in the PC's code page, so
 // both do the same whichever stand-ins the engine has put in place.
 
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
+#include "common/code_page.h"
 #include "common/text.h"
 
 #include <algorithm>
@@ -42,9 +43,8 @@ constexpr uint32_t kErrorInvalidParameter = 87;
 constexpr uint32_t kErrorInsufficientBuffer = 122;
 constexpr uint32_t kErrorOldWinVersion = 1150;
 constexpr uint32_t kInvalidArgument = 0x80070057u; // E_INVALIDARG
-constexpr uint32_t kEnglishUs = 0x0409;
-constexpr uint32_t kTicksPerMinute = 600000000; // FILETIME's, of 100 ns
-constexpr uint32_t kFindDataSize = 320;         // WIN32_FIND_DATAA
+constexpr uint32_t kTicksPerMinute = 600000000;    // FILETIME's, of 100 ns
+constexpr uint32_t kFindDataSize = 320;            // WIN32_FIND_DATAA
 constexpr uint32_t kDirectoryAttribute = 0x10;
 
 uint64_t read64(const Cpu &c, uint32_t address) {
@@ -92,8 +92,8 @@ constexpr size_t kGuidLength = 38;
 
 // An INI file's lines with a key set, or taken out where there's no value,
 // or its whole section where there's no key.
-std::vector<std::string> withProfileValue(std::vector<std::string> lines, const std::string &section,
-                                          const std::optional<std::string> &key,
+std::vector<std::string> withProfileValue(text::CodePage page, std::vector<std::string> lines,
+                                          const std::string &section, const std::optional<std::string> &key,
                                           const std::optional<std::string> &value) {
     const auto trim = [](std::string_view s) {
         while (!s.empty() && std::isspace(uint8_t(s.front())))
@@ -102,10 +102,12 @@ std::vector<std::string> withProfileValue(std::vector<std::string> lines, const 
             s.remove_suffix(1);
         return std::string(s);
     };
+    const auto same = [page](std::string_view a, std::string_view b) {
+        return text::toLower(page, a) == text::toLower(page, b);
+    };
     const auto isSection = [&](const std::string &line) { return trim(line).starts_with('['); };
-    const auto start = std::find_if(lines.begin(), lines.end(), [&](const std::string &line) {
-        return text::equalsIgnoreCase(trim(line), "[" + section + "]");
-    });
+    const auto start = std::find_if(lines.begin(), lines.end(),
+                                    [&](const std::string &line) { return same(trim(line), "[" + section + "]"); });
     if (start == lines.end()) {
         if (key && value) {
             lines.push_back("[" + section + "]");
@@ -120,7 +122,7 @@ std::vector<std::string> withProfileValue(std::vector<std::string> lines, const 
     }
     const auto found = std::find_if(start + 1, end, [&](const std::string &line) {
         const size_t equals = line.find('=');
-        return equals != std::string::npos && text::equalsIgnoreCase(trim(line.substr(0, equals)), *key);
+        return equals != std::string::npos && same(trim(line.substr(0, equals)), *key);
     });
     if (found != end) {
         if (value)
@@ -177,25 +179,40 @@ void Win32Process::addWide(const std::string &dll, const std::string &base, cons
         const size_t outAt = shape.find_first_of("ol");
         const size_t sizeAt = shape.find('n');
         const uint32_t out = outAt == std::string::npos ? 0 : args[outAt];
-        uint32_t room = 0;
+        uint32_t room = 0; // in characters
         for (size_t i = 0; i < shape.size(); ++i)
             if (shape[i] == 's' && args[i] >= 0x10000) // below, a resource's number or an atom
                 args[i] = scratch.text(wideString(c, args[i]));
         if (out && int32_t(args[sizeAt]) > 0) {
             room = std::min(args[sizeAt], 0x10000u);
+            args[sizeAt] = narrowRoom(c, room);
+            args[outAt] = scratch.block(args[sizeAt] + 1);
+        }
+        uint32_t result = callStandIn(dll, narrow, args);
+        if (!room)
+            return result;
+        const auto units = [&] {
+            const auto *text = reinterpret_cast<const char *>(c.bytes() + args[outAt]);
+            return wideUnits(c, std::string_view(text, result));
+        };
+        // Text that fits as two bytes a character but not as so many
+        // characters is asked for again in the room there is, for the call's
+        // own answer: the text cut short, or the room it needs.
+        if (args[sizeAt] > room && (result > args[sizeAt] || units().size() >= room)) {
             args[sizeAt] = room;
-            args[outAt] = scratch.block(room + 1);
+            result = callStandIn(dll, narrow, args);
         }
-        const uint32_t result = callStandIn(dll, narrow, args);
         // A result above the room is what's needed, and nothing was written.
-        if (room && result <= room && c.valid(out, 2 * room)) {
-            for (uint32_t i = 0; i < result; ++i)
-                c.write16(out + 2 * i, text::fromWindows1252(c.read8(args[outAt] + i)));
-            // A list of strings ends with two NULs.
-            for (uint32_t i = result; i < std::min(result + (shape.find('l') == std::string::npos ? 1 : 2), room); ++i)
-                c.write16(out + 2 * i, 0);
-        }
-        return result;
+        if (result > args[sizeAt] || !c.valid(out, 2 * room))
+            return result;
+        const std::u16string text = units();
+        const uint32_t length = uint32_t(text.size());
+        for (uint32_t i = 0; i < length; ++i)
+            c.write16(out + 2 * i, text[i]);
+        // A list of strings ends with two NULs.
+        for (uint32_t i = length; i < std::min(length + (shape.find('l') == std::string::npos ? 1 : 2), room); ++i)
+            c.write16(out + 2 * i, 0);
+        return length;
     });
 }
 
@@ -492,23 +509,28 @@ void Win32Process::addXpProcessCalls() {
 
 void Win32Process::addXpTextCalls() {
     const char *k = "KERNEL32.dll";
-    const auto english = [](Cpu &) { return kEnglishUs; };
+    const auto locale = [this](Cpu &) { return localeId(); };
     for (const char *name : {"GetUserDefaultLCID", "GetSystemDefaultLCID", "GetThreadLocale", "GetUserDefaultLangID",
                              "GetSystemDefaultLangID", "GetUserDefaultUILanguage", "GetSystemDefaultUILanguage"})
-        addMissing(k, name, 0, english);
-    // EnumSystemLocales(callback, flags): the one there is (IsValidLocale).
-    addMissing(k, "EnumSystemLocalesA", 2, [this](Cpu &c) {
-        Scratch scratch(*this);
-        callGuest(c.arg(0), {scratch.text("00000409")});
+        addMissing(k, name, 0, locale);
+    // EnumSystemLocales(callback, flags): those there are (IsValidLocale),
+    // until the callback says to stop.
+    const auto enumLocales = [this](Cpu &c, bool wide) {
+        for (const char *name : {"00000409", "00000411"}) {
+            const uint32_t id = uint32_t(std::strtoul(name, nullptr, 16));
+            if (!callStandIn("KERNEL32.dll", "IsValidLocale", {id, 1})) // LCID_INSTALLED
+                continue;
+            Scratch scratch(*this);
+            const uint32_t text = wide ? scratch.block(18) : scratch.text(name);
+            if (wide)
+                writeWide(c, text, name, 9);
+            if (!callGuest(c.arg(0), {text}))
+                break;
+        }
         return 1u;
-    });
-    addMissing(k, "EnumSystemLocalesW", 2, [this](Cpu &c) {
-        Scratch scratch(*this);
-        const uint32_t name = scratch.block(18);
-        writeWide(c, name, "00000409", 9);
-        callGuest(c.arg(0), {name});
-        return 1u;
-    });
+    };
+    addMissing(k, "EnumSystemLocalesA", 2, [enumLocales](Cpu &c) { return enumLocales(c, false); });
+    addMissing(k, "EnumSystemLocalesW", 2, [enumLocales](Cpu &c) { return enumLocales(c, true); });
 
     // The strings are compared and copied as they are, whatever is in them.
     const auto units = [](const Cpu &c, uint32_t address) {
@@ -534,7 +556,7 @@ void Win32Process::addXpTextCalls() {
     });
     const auto compare = [this](Cpu &c, uint32_t flags) {
         const uint32_t order =
-            callStandIn("KERNEL32.dll", "CompareStringW", {kEnglishUs, flags, c.arg(0), kInvalid, c.arg(1), kInvalid});
+            callStandIn("KERNEL32.dll", "CompareStringW", {localeId(), flags, c.arg(0), kInvalid, c.arg(1), kInvalid});
         return order - 2; // CSTR_EQUAL
     };
     addMissing(k, "lstrcmpW", 2, [compare](Cpu &c) { return compare(c, 0); });
@@ -549,11 +571,11 @@ void Win32Process::addXpTextCalls() {
         Scratch scratch(*this);
         const uint32_t source = flags & kFromString ? scratch.text(wideString(c, c.arg(1))) : c.arg(1);
         const uint32_t text = scratch.block(kRoom);
-        const uint32_t length =
-            callStandIn("KERNEL32.dll", "FormatMessageA",
-                        {flags & ~kAllocateBuffer, source, c.arg(2), c.arg(3), text, kRoom, c.arg(6)});
-        if (!length)
+        if (!callStandIn("KERNEL32.dll", "FormatMessageA",
+                         {flags & ~kAllocateBuffer, source, c.arg(2), c.arg(3), text, kRoom, c.arg(6)}))
             return 0u;
+        const std::string made = c.string(text, kRoom);
+        const uint32_t length = uint32_t(wideUnits(c, made).size());
         uint32_t to = c.arg(4);
         if (flags & kAllocateBuffer) {
             const uint32_t block = _arena->alloc(2 * std::max(length + 1, std::min(c.arg(5), kRoom)));
@@ -568,7 +590,7 @@ void Win32Process::addXpTextCalls() {
             _lastError = kErrorInsufficientBuffer;
             return 0u;
         }
-        return writeWide(c, to, c.string(text, kRoom), length + 1) ? length : 0u;
+        return writeWide(c, to, made, length + 1) ? length : 0u;
     });
 }
 
@@ -603,7 +625,7 @@ void Win32Process::addXpFileCalls() {
             return callStandIn("KERNEL32.dll", name, args);
         };
         // Making the copy would empty the file still to be read.
-        if (text::equalsIgnoreCase(fullPath(c.string(c.arg(0))), fullPath(c.string(c.arg(1))))) {
+        if (samePath(c.string(c.arg(0)), c.string(c.arg(1)))) {
             _lastError = c.arg(2) ? kErrorFileExists : kErrorSharingViolation;
             return 0u;
         }
@@ -642,7 +664,7 @@ void Win32Process::addXpFileCalls() {
             return 0u;
         }
         // A file given another case, or its own name, isn't in its own way.
-        const bool itself = text::equalsIgnoreCase(fullPath(c.string(c.arg(0))), fullPath(c.string(c.arg(1))));
+        const bool itself = samePath(c.string(c.arg(0)), c.string(c.arg(1)));
         const bool there = !itself && callStandIn("KERNEL32.dll", "GetFileAttributesA", {c.arg(1)}) != kInvalid;
         const bool source = callStandIn("KERNEL32.dll", "GetFileAttributesA", {c.arg(0)}) != kInvalid;
         if (there && source) {
@@ -721,14 +743,16 @@ void Win32Process::addXpFileCalls() {
             Scratch scratch(*this);
             const uint32_t name = scratch.text(wideString(c, c.arg(0)));
             const uint32_t full = scratch.block(4096);
-            const uint32_t length = callStandIn("KERNEL32.dll", "GetFullPathNameA", {name, 4096, full, 0});
+            callStandIn("KERNEL32.dll", "GetFullPathNameA", {name, 4096, full, 0});
+            const std::string path = c.string(full);
+            const std::u16string units = wideUnits(c, path);
+            const uint32_t length = uint32_t(units.size());
             if (length >= c.arg(1))
                 return length + 1;
-            const std::string path = c.string(full);
             writeWide(c, c.arg(2), path, c.arg(1));
             if (c.arg(3)) {
-                const size_t file = path.rfind('\\') + 1;
-                c.write32(c.arg(3), file < path.size() ? c.arg(2) + 2 * uint32_t(file) : 0);
+                const uint32_t file = uint32_t(units.rfind(u'\\') + 1);
+                c.write32(c.arg(3), file < length ? c.arg(2) + 2 * file : 0);
             }
             return length;
         });
@@ -737,7 +761,7 @@ void Win32Process::addXpFileCalls() {
     // from the clock's on, and the file is made.
     addMissing(k, "GetTempFileNameA", 4, [this](Cpu &c) {
         std::string folder = c.string(c.arg(0));
-        if (!folder.empty() && folder.back() != '\\')
+        if (!folder.empty() && !text::endsWith(codePage(), folder, '\\'))
             folder += '\\';
         const std::string prefix = folder + c.string(c.arg(1), 3);
         const uint32_t given = c.arg(2) & 0xffff;
@@ -882,7 +906,7 @@ void Win32Process::addXpFileCalls() {
         if (!c.arg(0) || !c.arg(3))
             return 0u;
         std::string name = c.string(c.arg(3));
-        if (name.find_first_of("\\/:") == std::string::npos)
+        if (!hasFolder(name))
             name = "C:\\WINDOWS\\" + name;
         const std::string full = fullPath(name);
         const auto from = mapPath ? mapPath(full, false) : std::nullopt;
@@ -897,7 +921,7 @@ void Win32Process::addXpFileCalls() {
             }
         }
         const auto given = [&](int i) { return c.arg(i) ? std::optional(c.string(c.arg(i))) : std::nullopt; };
-        lines = withProfileValue(std::move(lines), c.string(c.arg(0)), given(1), given(2));
+        lines = withProfileValue(codePage(), std::move(lines), c.string(c.arg(0)), given(1), given(2));
         std::ofstream out;
         if (to) {
             std::error_code ignored;
@@ -1068,20 +1092,28 @@ void Win32Process::addXpLibraryCalls() {
     const char *p = "SHLWAPI.dll";
     for (const bool wide : {false, true}) {
         const std::string suffix = wide ? "W" : "A";
-        const uint32_t unit = wide ? 2 : 1;
         const auto attributes = [this, wide](Cpu &c) {
             Scratch scratch(*this);
             return callStandIn("KERNEL32.dll", "GetFileAttributesA", {scratch.text(readText(c, c.arg(0), wide))});
         };
         // Where a path's last part starts, and its extension (its end if none).
-        const auto fileAt = [](const std::string &path) {
-            const size_t slash = path.find_last_of("\\/:");
-            return slash == std::string::npos || slash + 1 == path.size() ? size_t(0) : slash + 1;
+        const auto lastOf = [this](const std::string &path, const char *of) {
+            size_t after = 0;
+            for (; *of; ++of)
+                after = std::max(after, text::lastOf(codePage(), path, *of) + 1);
+            return after; // 0 if there's none
         };
-        const auto extensionAt = [](const std::string &path) {
-            const size_t dot = path.rfind('.');
-            const size_t slash = path.find_last_of("\\ ");
-            return dot == std::string::npos || (slash != std::string::npos && slash > dot) ? path.size() : dot;
+        const auto fileAt = [lastOf](const std::string &path) {
+            const size_t after = lastOf(path, "\\/:");
+            return after == path.size() ? size_t(0) : after;
+        };
+        const auto extensionAt = [lastOf](const std::string &path) {
+            const size_t dot = lastOf(path, ".");
+            return !dot || lastOf(path, "\\ ") > dot ? path.size() : dot - 1;
+        };
+        // How far into the program's text, in bytes, a place in it read narrow is.
+        const auto offset = [wide](const Cpu &c, const std::string &path, size_t at) {
+            return wide ? uint32_t(2 * wideUnits(c, path.substr(0, at)).size()) : uint32_t(at);
         };
         addMissing(p, "PathFileExists" + suffix, 1,
                    [attributes](Cpu &c) { return attributes(c) != kInvalid ? 1u : 0u; });
@@ -1089,11 +1121,13 @@ void Win32Process::addXpLibraryCalls() {
             const uint32_t found = attributes(c);
             return found != kInvalid ? found & kDirectoryAttribute : 0u;
         });
-        addMissing(p, "PathFindFileName" + suffix, 1, [wide, unit, fileAt](Cpu &c) {
-            return c.arg(0) + unit * uint32_t(fileAt(readText(c, c.arg(0), wide)));
+        addMissing(p, "PathFindFileName" + suffix, 1, [wide, offset, fileAt](Cpu &c) {
+            const std::string path = readText(c, c.arg(0), wide);
+            return c.arg(0) + offset(c, path, fileAt(path));
         });
-        addMissing(p, "PathFindExtension" + suffix, 1, [wide, unit, extensionAt](Cpu &c) {
-            return c.arg(0) + unit * uint32_t(extensionAt(readText(c, c.arg(0), wide)));
+        addMissing(p, "PathFindExtension" + suffix, 1, [wide, offset, extensionAt](Cpu &c) {
+            const std::string path = readText(c, c.arg(0), wide);
+            return c.arg(0) + offset(c, path, extensionAt(path));
         });
         addMissing(p, "PathStripPath" + suffix, 1, [wide, fileAt](Cpu &c) {
             const std::string path = readText(c, c.arg(0), wide);
@@ -1112,7 +1146,7 @@ void Win32Process::addXpLibraryCalls() {
                                 : path.size() > 1 && path[1] == ':'                  ? 2
                                 : path.starts_with('\\')                             ? 1
                                                                                      : 0;
-            const size_t slash = path.rfind('\\');
+            const size_t slash = text::lastOf(c.codePage, path, '\\');
             const size_t end = std::max(root, slash == std::string::npos ? 0 : slash);
             if (end >= path.size())
                 return 0u;
@@ -1120,13 +1154,13 @@ void Win32Process::addXpLibraryCalls() {
             return 1u;
         });
         // The new end of the path; 0 if it would be too long.
-        addMissing(p, "PathAddBackslash" + suffix, 1, [wide, unit](Cpu &c) {
+        addMissing(p, "PathAddBackslash" + suffix, 1, [wide, offset](Cpu &c) {
             std::string path = readText(c, c.arg(0), wide);
-            if (!path.empty() && path.back() != '\\')
+            if (!path.empty() && !text::endsWith(c.codePage, path, '\\'))
                 path += '\\';
             if (path.size() >= kMaxPath || !writeText(c, c.arg(0), path, uint32_t(path.size() + 1), wide))
                 return 0u;
-            return c.arg(0) + unit * uint32_t(path.size());
+            return c.arg(0) + offset(c, path, path.size());
         });
         addMissing(p, "PathIsRelative" + suffix, 1, [wide](Cpu &c) {
             const std::string path = readText(c, c.arg(0), wide);
@@ -1136,7 +1170,7 @@ void Win32Process::addXpLibraryCalls() {
         // with one backslash, and "." and ".." worked out.
         const auto join = [this, wide](Cpu &c, uint32_t out, const std::string &folder, const std::string &file) {
             std::string path = folder;
-            if (!path.empty() && path.back() != '\\' && !file.empty() && !file.starts_with('\\'))
+            if (!path.empty() && !text::endsWith(codePage(), path, '\\') && !file.empty() && !file.starts_with('\\'))
                 path += '\\';
             path += file;
             std::vector<std::string> parts;
@@ -1144,7 +1178,7 @@ void Win32Process::addXpLibraryCalls() {
                                 : path.starts_with('\\')                             ? 1
                                                                                      : 0;
             for (size_t at = root; at < path.size();) {
-                const size_t slash = std::min(path.find('\\', at), path.size());
+                const size_t slash = std::min(text::firstOf(codePage(), path, '\\', at), path.size());
                 const std::string part = path.substr(at, slash - at);
                 if (part == "..") {
                     if (!parts.empty())
