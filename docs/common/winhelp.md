@@ -50,13 +50,23 @@ leaf, then along the leaves.
 **`|SYSTEM`**: magic `0x036C`, the minor version (33 here: help
 compiler 4), major (1), the date compiled and flags. Flags 4 or 8:
 the topics are compressed, in 4 KB or 2 KB blocks. Minor 16 and before
-is [Windows 3.0's](#windows-30).
+is [Windows 3.0's](#windows-30). Then, from Windows 3.1 on, records of a
+type and a size (16-bit each) and their data. Type 3 is the topic offset
+the contents are at; without one, they're the first topic.
 
 **`|TOPIC`**: blocks, each a 12-byte header (the last topic link, the
 first, the last topic header) and then the records. Compressed blocks
 are LZ77, unpacked to up to 16 KB. A record's place is its block's
 number times 0x4000 plus its offset in the unpacked block, header
-counted. The first record is at 12.
+counted. The first record is at 12. In a file that isn't compressed a
+block is 4 KB long and holds its records as they are, but the places are
+still counted by 0x4000 a block.
+
+**`|FONT`** in help compiler 3's form: how many names and fonts, where the
+names and the fonts start (16-bit each), the names, each as long as the
+others, and the fonts, 11 bytes each, the name's number the fourth. Only
+one thing is taken from it: which fonts are Symbol, whose 0xBE is a long
+line, and is read as a dash.
 
 **LZ77** (the help compiler's): a flag byte, then eight items, its bits
 lowest first. A 0 bit is a byte as it is. A 1 bit is a 16-bit word:
@@ -127,7 +137,7 @@ LinkData2:
 | low bits `1111` | byte / 16 + 1 zeros |
 
 Windows 3.1's own compiler packed its `|Phrases` in another form, which
-isn't read: neither file has it.
+isn't read: no file seen has it.
 
 **Text.** Reluva decodes the Western Windows-1252 character set into UTF-8
 and keeps the accented letters in titles, body text, contents and keywords.
@@ -259,6 +269,9 @@ be the record before it (they all are). Those things are:
   title has that number in it. `|TTLBTREE` has 339 of its 344 topics. All 66
   pictures are read, and the 28 pages with any were looked at.
 
+- **Windows 3.1's, not compressed,** was checked on SimFarm's
+  `WSIMFARM.HLP`: its 61 topics read as English to their ends, each link
+  leads to a topic, and its 47 pictures were looked at.
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md).
 - **Yahtzee pictures.** Checked the type 8 wrapper and record bounds
   against the English `YAHTZEE.HLP`. The record fields are documented in

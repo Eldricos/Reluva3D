@@ -45,6 +45,35 @@ inline Bytes oneLeafTree(int entries, const Bytes &leaf) {
     return tree;
 }
 
+// The file around its internal files.
+class Archive {
+public:
+    Archive() { _file.u32(0x00035f3f).u32(0).u32(~0u).u32(0); }
+    /** In the order of their names. */
+    void add(const std::string &name, const Bytes &body) {
+        _names.text(name).u8(0).u32(uint32_t(_file.data.size()));
+        ++_count;
+        put(body);
+    }
+    std::vector<uint8_t> finish() {
+        const auto directory = uint32_t(_file.data.size());
+        put(oneLeafTree(_count, _names));
+        const Bytes ends = Bytes{}.u32(directory).u32(~0u).u32(uint32_t(_file.data.size()));
+        std::copy(ends.data.begin(), ends.data.end(), _file.data.begin() + 4);
+        return _file.data;
+    }
+
+private:
+    void put(const Bytes &body) {
+        _file.u32(uint32_t(body.data.size()) + 9).u32(uint32_t(body.data.size())).u8(0);
+        _file.data.insert(_file.data.end(), body.data.begin(), body.data.end());
+    }
+
+    Bytes _file;
+    Bytes _names;
+    int _count = 0;
+};
+
 } // namespace helpfile
 
 /** A file of Windows 3.0's: three topics, the second with no title and longer than a block. */
@@ -114,50 +143,83 @@ inline std::vector<uint8_t> makeOldHelp() {
     Bytes map;
     map.u32(topics[0]).text(std::string(15 * 4, '\0')).u32(topics[0]).u32(topics[1]).u32(topics[2]);
 
-    Bytes file;
-    file.u32(0x00035f3f).u32(0).u32(~0u).u32(0);
-    Bytes names;
-    int count = 0;
-    const auto add = [&](const std::string &name, const Bytes &body) {
-        names.text(name).u8(0).u32(uint32_t(file.data.size()));
-        ++count;
-        file.u32(uint32_t(body.data.size()) + 9).u32(uint32_t(body.data.size())).u8(0);
-        file.data.insert(file.data.end(), body.data.begin(), body.data.end());
-    };
+    helpfile::Archive file;
     // Two pixels square, black but for one; 3.0's names for pictures have no bar.
-    add("bm0", Bytes{}
-                   .u16(0x706c)
-                   .u16(1)
-                   .u32(8)
-                   .u8(5)
-                   .u8(0)
-                   .u16(0)
-                   .u16(0)
-                   .u8(2)
-                   .u8(2)
-                   .u16(4)
-                   .u16(4)
-                   .u16(0)
-                   .u16(0)
-                   .u16(8)
-                   .u16(0)
-                   .u32(28)
-                   .u32(0)
-                   .u16(0x40)
-                   .u16(0));
-    add("|CTXOMAP", Bytes{}.u16(2).u32(0x100).u32(topics[0]).u32(0x200).u32(topics[2]));
-    add("|Phrases", Bytes{}.u16(2).u16(0x100).u16(6).u16(9).u16(13).text("theants"));
-    add("|SYSTEM", Bytes{}.u16(0x036c).u16(15).u16(1).u32(0).u16(8).text("Ants"s + '\0'));
-    add("|TOMAP", map);
-    add("|TOPIC", topicFile);
-    add("|TTLBTREE", oneLeafTree(2, Bytes{}.u32(topics[0]).text("Ants\0"s).u32(topics[2]).text("Nest\0"s)));
-    const auto directory = uint32_t(file.data.size());
-    const Bytes tree = oneLeafTree(count, names);
-    file.u32(uint32_t(tree.data.size()) + 9).u32(uint32_t(tree.data.size())).u8(0);
-    file.data.insert(file.data.end(), tree.data.begin(), tree.data.end());
-    const Bytes ends = Bytes{}.u32(directory).u32(~0u).u32(uint32_t(file.data.size()));
-    std::copy(ends.data.begin(), ends.data.end(), file.data.begin() + 4);
-    return file.data;
+    file.add("bm0", Bytes{}
+                        .u16(0x706c)
+                        .u16(1)
+                        .u32(8)
+                        .u8(5)
+                        .u8(0)
+                        .u16(0)
+                        .u16(0)
+                        .u8(2)
+                        .u8(2)
+                        .u16(4)
+                        .u16(4)
+                        .u16(0)
+                        .u16(0)
+                        .u16(8)
+                        .u16(0)
+                        .u32(28)
+                        .u32(0)
+                        .u16(0x40)
+                        .u16(0));
+    file.add("|CTXOMAP", Bytes{}.u16(2).u32(0x100).u32(topics[0]).u32(0x200).u32(topics[2]));
+    file.add("|Phrases", Bytes{}.u16(2).u16(0x100).u16(6).u16(9).u16(13).text("theants"));
+    file.add("|SYSTEM", Bytes{}.u16(0x036c).u16(15).u16(1).u32(0).u16(8).text("Ants"s + '\0'));
+    file.add("|TOMAP", map);
+    file.add("|TOPIC", topicFile);
+    file.add("|TTLBTREE", oneLeafTree(2, Bytes{}.u32(topics[0]).text("Ants\0"s).u32(topics[2]).text("Nest\0"s)));
+    return file.finish();
+}
+
+/** One of Windows 3.1's whose text isn't compressed: two topics, a block each, the second the contents. */
+inline std::vector<uint8_t> makePlainHelp() {
+    using helpfile::Bytes;
+    using namespace std::string_literals;
+    constexpr uint32_t kBlock = 4096;
+    constexpr uint32_t kSecondBlock = 0x4000; // a place in the second block starts from here
+    constexpr uint32_t kFirst = 12;
+    Bytes topicFile;
+    const auto topic = [&](uint32_t place, const std::string &title, const Bytes &layout, const std::string &words,
+                           bool last) {
+        topicFile.u32(~0u).u32(place).u32(~0u);
+        const Bytes regions = Bytes{}.text(std::string(16, '\0')).u32(~0u).u32(~0u).u32(~0u);
+        const uint32_t size1 = 21 + uint32_t(regions.data.size());
+        const uint32_t text = place + size1 + uint32_t(title.size());
+        topicFile.u32(size1 + uint32_t(title.size())).u32(uint32_t(title.size())).u32(~0u).u32(text).u32(size1).u8(2);
+        topicFile.data.insert(topicFile.data.end(), regions.data.begin(), regions.data.end());
+        topicFile.text(title);
+        const uint32_t size2 = 21 + uint32_t(layout.data.size());
+        topicFile.u32(size2 + uint32_t(words.size())).u32(uint32_t(words.size())).u32(place);
+        topicFile.u32(last ? ~0u : kSecondBlock + kFirst).u32(size2).u8(0x20);
+        topicFile.data.insert(topicFile.data.end(), layout.data.begin(), layout.data.end());
+        topicFile.text(words);
+    };
+    const auto start = [] { return Bytes{}.u16(0).u8(0).u32(0).u16(0); };
+    // The same byte in the Symbol font and in another.
+    topic(kFirst, "Farm", start().u8(0x80).u16(1).u8(0x80).u16(0).u8(0x82).u8(0xff), "now\0\xbe\0later, 1\xbe\0\0"s,
+          false);
+    topicFile.data.resize(kBlock);
+    topic(kSecondBlock + kFirst, "Contents", start().u8(0x82).u8(0xff), "Here\0\0"s, true);
+
+    helpfile::Archive file;
+    const auto font = [](Bytes &to, uint32_t name) {
+        to.text(std::string(3, '\0')).u8(name).text(std::string(7, '\0'));
+    };
+    Bytes fonts;
+    fonts.u16(2).u16(2).u16(8).u16(8 + 2 * 8).text("Helv\0\0\0\0Symbol\0\0"s);
+    font(fonts, 0);
+    font(fonts, 1);
+    file.add("|FONT", fonts);
+    file.add("|SYSTEM",
+             Bytes{}.u16(0x036c).u16(21).u16(1).u32(0).u16(0).u16(1).u16(5).text("Farm\0"s).u16(3).u16(4).u32(
+                 kSecondBlock + kFirst));
+    file.add("|TOPIC", topicFile);
+    file.add("|TTLBTREE", helpfile::oneLeafTree(
+                              2, Bytes{}.u32(kFirst).text("Farm\0"s).u32(kSecondBlock + kFirst).text("Contents\0"s)));
+    return file.finish();
 }
 
 } // namespace reluva::test

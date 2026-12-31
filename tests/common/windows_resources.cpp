@@ -511,6 +511,18 @@ void testWinHelp() {
     CHECK(winhelp::readHelp(f, topics)); // not a help file
 }
 
+// Windows 3.1's, not compressed: its blocks' places are as far apart as a compressed file's.
+void testPlainHelp(const std::filesystem::path &) {
+    std::vector<winhelp::Topic> topics;
+    winhelp::Navigation navigation;
+    CHECK(!winhelp::readHelp(test::makePlainHelp(), topics, &navigation));
+    CHECK(topics.size() == 2 && navigation.contentsTopic == 1);
+    if (topics.size() == 2) {
+        CHECK(topics[0].title == "Farm" && topics[0].text == "now-later, 1¾");
+        CHECK(topics[1].title == "Contents" && topics[1].text == "Here");
+    }
+}
+
 void testOldHelp(const std::filesystem::path &) {
     const std::vector<uint8_t> file = test::makeOldHelp();
     std::vector<winhelp::Topic> topics;
@@ -626,4 +638,5 @@ static const reluva::test::Suite
                {"dialog resource", [](const std::filesystem::path &) { testDialogResource(); }},
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
                {"Windows 3.0's help file", testOldHelp},
+               {"Windows 3.1 help, not compressed", testPlainHelp},
            });

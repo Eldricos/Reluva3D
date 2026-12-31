@@ -10,6 +10,7 @@
 #include <cstring>
 #include <functional>
 #include <map>
+#include <set>
 #include <span>
 
 namespace reluva::winhelp {
@@ -23,8 +24,8 @@ constexpr size_t kFileHeader = 9;
 constexpr size_t kTreeHeader = 38;
 constexpr size_t kLinkHeader = 21;
 constexpr size_t kBlockHeader = 12;
-constexpr uint32_t kDecompressedBlock = 0x4000; // a compressed topic block, unpacked
-constexpr uint16_t kLastOldMinor = 16;          // |SYSTEM's minor version, of Windows 3.0's help and before
+constexpr uint32_t kBlockPlaces = 0x4000; // the places in a topic block, however long it is
+constexpr uint16_t kLastOldMinor = 16;    // |SYSTEM's minor version, of Windows 3.0's help and before
 enum : uint8_t { kOldDisplay = 0x01, kTopicHeader = 0x02, kDisplay = 0x20, kTable = 0x23 };
 
 uint16_t le16(const uint8_t *p) {
@@ -317,16 +318,18 @@ void skipParagraph(Reader &r) {
     }
 }
 
-// The topic a link goes to, or -1.
-struct LinkTargets {
+// What a text record refers to.
+struct References {
+    // The topic a link goes to, or -1.
     std::function<int(uint32_t hash)> byHash;     // of its context's name
     std::function<int(uint32_t number)> byNumber; // Windows 3.0's
+    std::set<int> symbolFonts;                    // whose letters aren't Windows' own
 };
 
 // A text record's words: LinkData2's strings, each followed by the next of
 // LinkData1's commands (a paragraph's end, a tab, a picture...).
 std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::string &ld2,
-                       const LinkTargets &targets) {
+                       const References &references) {
     Reader r{ld1, ld1 + n1};
     r.longWord(); // the topic's size so far
     if (type != kOldDisplay)
@@ -340,12 +343,16 @@ std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::s
     }
     std::string out;
     bool inLink = false;
-    size_t at = 0; // in ld2
+    bool symbols = false; // the font is one of symbols
+    size_t at = 0;        // in ld2
     auto nextString = [&] {
         if (at > ld2.size())
             return;
         const size_t end = std::min(ld2.find('\0', at), ld2.size());
-        out += ld2.substr(at, end - at);
+        std::string piece = ld2.substr(at, end - at);
+        if (symbols) // its long line, used as a dash
+            std::replace(piece.begin(), piece.end(), '\xBE', '\x97');
+        out += piece;
         at = end + 1;
     };
     while (!r.bad) {
@@ -376,8 +383,8 @@ std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::s
                 r.skip(2);
                 break;
             case 0x80:
-                r.skip(2);
-                break; // a font
+                symbols = references.symbolFonts.contains(r.u16());
+                break;
             case 0x81:
                 out += '\n';
                 break;
@@ -433,7 +440,7 @@ std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::s
             case 0xE6:
             case 0xE7: { // a pop-up or a jump: the hash of the topic's context name
                 const uint32_t to = r.u32();
-                const int target = c <= 0xE1 ? targets.byNumber(to) : targets.byHash(to);
+                const int target = c <= 0xE1 ? references.byNumber(to) : references.byHash(to);
                 if (target >= 0 && !inLink) {
                     out += std::string(1, kLinkMark) + std::to_string(target) + kLinkMark;
                     inLink = true;
@@ -619,6 +626,52 @@ void readKeywords(const HelpFile &help, const auto &topicAt, Navigation &navigat
     });
 }
 
+// The numbers of the Symbol fonts in |FONT: how many names and fonts, where
+// each start, the names, each as long as the others, and the fonts. Only the
+// help compiler 3's form, of 11 bytes a font.
+std::set<int> readSymbolFonts(const HelpFile &help) {
+    constexpr size_t kHeader = 8;
+    constexpr size_t kFontSize = 11;
+    constexpr size_t kNameAt = 3; // in a font: its name's number
+    std::set<int> out;
+    const uint8_t *data = nullptr;
+    size_t size = 0;
+    if (!help.get("|FONT", data, size) || size < kHeader)
+        return out;
+    const size_t names = le16(data);
+    const size_t fonts = le16(data + 2);
+    const size_t namesAt = le16(data + 4);
+    const size_t fontsAt = le16(data + 6);
+    if (namesAt != kHeader || names == 0 || fontsAt < namesAt || fontsAt > size)
+        return out;
+    const size_t nameSize = (fontsAt - namesAt) / names;
+    for (size_t i = 0; i < fonts && fontsAt + (i + 1) * kFontSize <= size; ++i) {
+        const size_t name = data[fontsAt + i * kFontSize + kNameAt];
+        if (name >= names)
+            continue;
+        const std::string_view text(reinterpret_cast<const char *>(data + namesAt + name * nameSize), nameSize);
+        if (text.substr(0, text.find('\0')) == "Symbol")
+            out.insert(int(i));
+    }
+    return out;
+}
+
+// The contents' topic offset, from |SYSTEM's records after its header (a type
+// and a size, 16-bit each, and the data): the first topic's if none says.
+uint32_t contentsOffset(std::span<const uint8_t> system) {
+    constexpr size_t kSystemHeader = 12;
+    constexpr uint16_t kContentsRecord = 3;
+    for (size_t at = kSystemHeader; at + 4 <= system.size();) {
+        const uint16_t type = le16(&system[at]);
+        const size_t size = le16(&system[at + 2]);
+        at += 4;
+        if (type == kContentsRecord && size >= 4 && at + 4 <= system.size())
+            return le32(&system[at]);
+        at += size;
+    }
+    return 0;
+}
+
 // |CTXOMAP: how many, then each one's number and its topic's offset.
 void readContexts(const HelpFile &help, const auto &topicAt, Navigation &navigation) {
     const uint8_t *data = nullptr;
@@ -689,7 +742,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         const uint32_t offset = le32(map + size_t(number) * 4);
         return offset ? topicAt(offset) : -1;
     };
-    const LinkTargets targets{linkTarget, numberedTopic};
+    const References references{linkTarget, numberedTopic, readSymbolFonts(help)};
 
     // |SYSTEM: the version, and whether the topics are compressed.
     const uint8_t *system = nullptr;
@@ -707,7 +760,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
 
     // |TOPIC: blocks, each a header and (compressed) records. A record's
     // place is its block's number times 0x4000 plus its offset in the
-    // unpacked block, header counted.
+    // unpacked block, header counted, also in a file that isn't compressed.
     const uint8_t *topic = nullptr;
     size_t topicSize = 0;
     if (!help.get("|TOPIC", topic, topicSize) || topicSize < kBlockHeader)
@@ -724,7 +777,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
             stream.insert(stream.end(), topic + at + kBlockHeader, topic + at + kBlockHeader + n);
         }
     }
-    const uint32_t perBlock = compressed ? kDecompressedBlock : uint32_t(blockSize);
+    const uint32_t perBlock = old ? uint32_t(blockSize) : kBlockPlaces;
     auto offsetOf = [&](uint32_t pos, size_t &at) {
         const size_t block = pos / perBlock;
         const size_t offset = pos % perBlock;
@@ -780,7 +833,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
             scrollFrom = nonScroll != -1 ? int32_t(le32(&ld1[20])) : -1;
         } else if ((type == kDisplay || type == kTable || type == kOldDisplay) && !out.empty()) {
             if (scrollFrom == -1 || int64_t(pos) >= scrollFrom)
-                out.back().text += recordText(type, ld1.data(), ld1.size(), ld2, targets);
+                out.back().text += recordText(type, ld1.data(), ld1.size(), ld2, references);
         }
     });
     for (Topic &t : out)
@@ -789,8 +842,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         readContents(contents, linkTarget, *navigation);
         readKeywords(help, topicAt, *navigation);
         readContexts(help, topicAt, *navigation);
-        if (old)
-            navigation->contentsTopic = numberedTopic(0);
+        navigation->contentsTopic = old ? numberedTopic(0) : topicAt(contentsOffset({system, systemSize}));
     }
     return out.empty() ? Error::fail("no topics") : Error::success();
 }
