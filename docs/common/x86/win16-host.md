@@ -76,6 +76,14 @@ a processor busy; while it runs, input is looked for every 5.
 - When the window loses the keyboard, and as the help opens, everything is
   let go.
 
+**From a script.** `src/devtools/play_script.h` has a `play` command for an
+engine's `reluva-tool` commands: it plays the game with no window from a
+list of times and what to do at each (keys, clicks, a controller's
+buttons), prints a checksum of the picture where it's asked to, and keeps
+the pictures. The clock moves only as the program waits or looks at it, so
+a script always gives the same. An engine's game-files test is made of
+these.
+
 ## Sources and checks
 
 - `common.unit.win16_host` runs a program of our own, in machine code
