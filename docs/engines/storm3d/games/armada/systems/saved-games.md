@@ -1307,6 +1307,34 @@ fields, and there was no saved game of the program's to check one on.
   fewer; Unholy Alliances from 180, lost by 543 with three player
   units left; Assimilation from 270, with the same units at the end
   *(confirmed)*.
+
+  The program's saves hold the Borg's four transwarp gates
+  (`wborgate`, open for 20 seconds from 387.9 in Reluva) among their
+  wormholes, not their units; counted as units, they made 4 of the 5
+  differences before 422.8. Without them the score is 138, and the one
+  left is `attack_force1_3`, a battleship of `frontal_assault`'s first
+  force, the program's dead by 389.4 and Reluva's alive. Read in the
+  hosted original's memory and its position watched each frame, the
+  program's three ships of force 1 stop at defense area 1 by 99, about
+  288 from its point, the battleship 53 from the cruiser
+  `attack_force1_2` and 2 to its east, having dived from 39 to 10 to
+  pass under it; they're sent on at 136.5, and at Sensor1 the
+  battleship stops at (923, 3371), 166 from the turret at (1011, 3512),
+  which is gone by 193. With no unit of the player's left within 400
+  of `attack_force1_target2`, the script sends it on to Sensor3
+  between 223 and 233, and it's dead by 389.4. Reluva's swings 125 east of the cruiser at
+  defense area 1, no pitched way allowed past the two turrets ahead,
+  and sets off from (1340, 2582) 2.5 seconds early; at Sensor1 its partner stops first, across
+  its way, and it goes round it to (714, 3363), where its nearest
+  hardpoint is just past 300 from the turret, which is just as far from
+  it: neither hits the other, and with the turret still within 400 of
+  the point the script never sends it on *(confirmed)*. Sizing every
+  ship by its sphere from its position, as Reluva does freighters, it
+  stops in the same place, and A Line in the Sand scores 168, Call to
+  Power 62 and Assimilation 26 *(confirmed)*. Why the program's dives
+  past the turrets, `is_starbase` as they are (`station.odf`), when its
+  steering bars pitched ways past any such unit it weighs (0x423ec8),
+  is open.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
