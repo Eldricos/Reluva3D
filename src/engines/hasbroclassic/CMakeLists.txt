@@ -9,6 +9,11 @@ reluva_add_engine(hasbroclassic
         classiccard_files.cpp
         detection.cpp
         hasbroclassic.cpp
+        formats/fonts.cpp
+        formats/menus.cpp
+        formats/pictures.cpp
+        formats/sounds.cpp
+        formats/texts.cpp
         host/game_process.cpp
         host/leaving.cpp
         host/player.cpp)
@@ -28,9 +33,12 @@ reluva_add_engine_tests(hasbroclassic
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/leaving.cpp
+        ${tests}/unit/menus.cpp
+        ${tests}/unit/pictures.cpp
+        ${tests}/unit/sounds.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.leaving engine)
+        unit.detection unit.import unit.leaving unit.menus unit.pictures unit.sounds engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_CLASSICCARD=<its folder>, and for the import step
