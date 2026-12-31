@@ -298,6 +298,8 @@ constexpr const char *kWindowsVersion = "windows_version"; // "legacy" (default)
                                                            // numbers and no loader's; a version's id
 // "legacy" (default): DirectX's generic card; a card's id (x86::graphicsCards)
 constexpr const char *kGraphicsCard = "graphics_card";
+// "" (default) or "off": as Reluva shows frames; "on": a 16-bit frame through the card's video filter
+constexpr const char *kCardVideoFilter = "card_video_filter";
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)

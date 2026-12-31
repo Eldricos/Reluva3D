@@ -8,6 +8,7 @@
 #include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/internal.h"
+#include "graphics/glide/video_filter.h"
 
 #include <algorithm>
 #include <cstring>
@@ -1240,6 +1241,8 @@ void DirectX::State::presentShown() {
     frame.drawn.clear();
     if ((owner.presentDetail || owner.markDrawn) && gpu && !scenes.count(p->d.memory))
         fineFrame(*p, x0, y0, w, h, convert);
+    if (frame.fine.empty() && !scenes.count(p->d.memory))
+        filterFrame(*p, x0, y0, w, h);
     // The scene drawn into this buffer, if one was kept: shown through
     // where the buffer still has the colour it was covered with.
     frame.scene.reset();
@@ -1265,6 +1268,39 @@ void DirectX::State::presentShown() {
     ++frame.number;
     if (owner.presented)
         owner.presented(frame);
+}
+
+// The card's video filter over the whole primary, so the dither's pattern
+// is where it was drawn, then the window's part of it.
+void DirectX::State::filterFrame(const dx::Surface &p, int x0, int y0, int w, int h) {
+    const dx::PixelFormat &f = p.d.format;
+    if (!owner.videoFilter || !owner.card || !owner.card->videoFilter || f.bits != 16 || f.r != 0xf800 ||
+        f.g != 0x07e0 || f.b != 0x001f)
+        return;
+    const int width = p.d.width;
+    const int height = p.d.height;
+    if (!cpu.valid(p.d.memory, uint32_t(height - 1) * p.d.pitch + uint32_t(width) * 2))
+        return;
+    std::vector<uint16_t> pixels(size_t(width) * size_t(height));
+    for (int y = 0; y < height; ++y)
+        std::memcpy(pixels.data() + size_t(y) * size_t(width),
+                    cpu.memory().data() + p.d.memory + uint32_t(y) * p.d.pitch, size_t(width) * 2);
+    // The ramp is applyGamma's, after.
+    glide::Pipeline::GammaTables identity{};
+    for (auto &table : identity)
+        for (size_t i = 0; i < table.size(); ++i)
+            table[i] = uint8_t(i);
+    // The dither drawn is the 4x4 one Glide's 4x4 mode is (ditherAt), and
+    // only where the player let the game have it.
+    Surface out;
+    glide::videoFilter(pixels.data(), width, height, owner.dither ? glide::kDither4x4 : glide::kDitherDisable,
+                       glide::kVideoFilterDelta, identity, out);
+    for (int y = std::max(0, -y0); y < std::min(h, height - y0); ++y)
+        for (int x = std::max(0, -x0); x < std::min(w, width - x0); ++x) {
+            const uint8_t *c = out.row(y0 + y) + size_t(x0 + x) * 4;
+            frame.pixels[size_t(y) * size_t(w) + size_t(x)] =
+                0xff000000u | uint32_t(c[0]) << 16 | uint32_t(c[1]) << 8 | c[2];
+        }
 }
 
 // The window's part of the primary's samples, if the GPU has any, and

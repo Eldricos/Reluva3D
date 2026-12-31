@@ -233,7 +233,7 @@ int cmdAtSweep(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool netimmerse at-sweep <game folder> <out folder> [-jobs n] [-quit frame] [-shots] "
-            "[-solved] [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID] [mission...]\n");
+            "[-solved] [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID] [-video-filter on|off] [mission...]\n");
         return 2;
     }
     const std::filesystem::path game = argv[2];
@@ -243,7 +243,7 @@ int cmdAtSweep(int argc, char **argv) {
     bool shots = false;
     bool solved = false;
     std::vector<std::string> missions;
-    // -cpu, -mhz, -windows, -ram and -card, checked here and given to each at-run.
+    // -cpu, -mhz, -windows, -ram, -card and -video-filter, checked here and given to each at-run.
     std::string machineArgs;
     reluva::HostedMachine machine;
     for (int a = 4; a < argc; ++a) {
@@ -362,7 +362,7 @@ int cmdAtRun(int argc, char **argv) {
             "[-memory MB] [-log] [-files] [-save folder] [-from frame] [-profile from-to] [-profile-addresses] [-present-late] [-shots folder] [-every frames] [-click frame[@x,y]]... [-move frame@dx,dy]... "
             "[-key frame@vk]... [-quit frame] [-fixed-clock] [-clock-rate frame@n] [-watch dll!export]... [-point frame@x,y]... "
             "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] "
-            "[-moremodes] [-desktop WIDTHxHEIGHT] [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID]\n");
+            "[-moremodes] [-desktop WIDTHxHEIGHT] [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID] [-video-filter on|off]\n");
         return 2;
     }
     bool verbose = false;
@@ -414,8 +414,8 @@ int cmdAtRun(int argc, char **argv) {
     // -moremodes: the display modes of later monitors too, to 1920x1200 or
     // to -desktop's size (x86::moreDisplayModes).
     reluva::x86::DisplayModeChoice modes;
-    // -cpu, -mhz, -windows, -ram and -card: the machine the program is told of, as
-    // the cpu, cpu_mhz, windows_version, memory and graphics_card settings give it.
+    // -cpu, -mhz, -windows, -ram, -card and -video-filter: the machine the program is told of, as
+    // the cpu, cpu_mhz, windows_version, memory, graphics_card and card_video_filter settings give it.
     reluva::HostedMachine machine;
     bool log = false;
     std::string shots;

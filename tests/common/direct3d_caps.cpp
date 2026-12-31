@@ -5,17 +5,20 @@
 // asks for them, recorded byte for byte (docs/common/x86/directx.md, The
 // card): what's said of its caps, formats, memory and name. The record is
 // the generic card's, so a card profile can't change it unasked; 3dfx's
-// cards are checked by what their specifications say.
+// cards are checked by what their specifications say, and their video
+// filter on what the program shows.
 //
 //   reluva-tests common.unit.direct3d_caps [--update]
 
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/graphics_card.h"
 #include "emulation/x86/media_libraries.h"
+#include "graphics/glide/video_filter.h"
 #include "tests/common/com_program.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -374,6 +377,93 @@ void testVoodoo(const char *id, uint32_t device, uint32_t textures) {
     CHECK(a.call(dev8, "CreateCubeTexture", {64, 1, 0, 23, 1, a.out}) != 0);
 }
 
+// A 16-bit primary written through Lock, as a game's Direct3D drew it: a
+// grey dithered as Direct3D's 16-bit targets are (ditherAt) on the left, black and white on the
+// right. Shown through the card's filter only with the player's say and a
+// card that has one, as glide::videoFilter gives it, the grey smoother and
+// the edge kept.
+void testVideoFilter() {
+    constexpr int kOrder[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    constexpr uint32_t kWidth = 640;
+    constexpr uint32_t kHeight = 480;
+    std::vector<uint16_t> drawn(size_t(kWidth) * kHeight);
+    for (uint32_t y = 0; y < kHeight; ++y)
+        for (uint32_t x = 0; x < kWidth; ++x) {
+            const double t = (kOrder[y & 3][x & 3] + 0.5) / 16;
+            const auto level = [&](double max) { return uint32_t(132.0 / 255 * max + t); };
+            drawn[size_t(y) * kWidth + x] = x < 320   ? uint16_t(level(31) << 11 | level(63) << 5 | level(31))
+                                            : x < 480 ? uint16_t(0)
+                                                      : uint16_t(0xffff);
+        }
+    const auto shown = [&](const char *card, bool filter, bool dither) {
+        Asker a(card);
+        x86::DirectX &dx = a.media.directX();
+        dx.useCard(dx.card, filter);
+        dx.dither = dither;
+        const uint32_t primary = a.surface(0x200, 0, 0); // DDSCAPS_PRIMARYSURFACE
+        const uint32_t desc = a.sized(124);
+        CHECK(a.call(primary, "Lock", {0, desc, 1, 0}) == 0);
+        const uint32_t pitch = a.cpu.read32(desc + 16);
+        const uint32_t bits = a.cpu.read32(desc + 36);
+        for (uint32_t y = 0; y < kHeight; ++y)
+            for (uint32_t x = 0; x < kWidth; ++x)
+                a.cpu.write16(bits + y * pitch + x * 2, drawn[size_t(y) * kWidth + x]);
+        CHECK(a.call(primary, "Unlock", {0}) == 0);
+        const x86::DirectX::Frame &f = dx.frame();
+        CHECK(f.width == int(kWidth) && f.height == int(kHeight));
+        return f.pixels;
+    };
+    const auto expected = [&](int ditherMode) {
+        glide::Pipeline::GammaTables identity{};
+        for (auto &table : identity)
+            for (size_t i = 0; i < table.size(); ++i)
+                table[i] = uint8_t(i);
+        Surface out;
+        glide::videoFilter(drawn.data(), int(kWidth), int(kHeight), ditherMode, glide::kVideoFilterDelta, identity,
+                           out);
+        std::vector<uint32_t> p(size_t(kWidth) * kHeight);
+        for (uint32_t y = 0; y < kHeight; ++y)
+            for (uint32_t x = 0; x < kWidth; ++x) {
+                const uint8_t *c = out.row(int(y)) + size_t(x) * 4;
+                p[size_t(y) * kWidth + x] = 0xff000000u | uint32_t(c[0]) << 16 | uint32_t(c[1]) << 8 | c[2];
+            }
+        return p;
+    };
+    const std::vector<uint32_t> plain = shown("voodoo3", false, true);
+    CHECK(shown(nullptr, true, true) == plain); // the generic card has no filter
+    CHECK(shown("voodoo3", true, true) == expected(glide::kDither4x4));
+    CHECK(shown("banshee", true, true) == expected(glide::kDither4x4));
+    // Where the game's dither wasn't let through, none is taken out.
+    const std::vector<uint32_t> filtered = shown("voodoo3", true, false);
+    CHECK(filtered == expected(glide::kDitherDisable) && filtered != plain);
+    // The grey's green, inside it: spread over fewer levels, its mean kept
+    // within a level; the edge's pixels each side not averaged across it,
+    // though the dither taken out moves them by a few levels.
+    const std::vector<uint32_t> smooth = shown("voodoo3", true, true);
+    const auto spread = [&](const std::vector<uint32_t> &p, double &mean) {
+        uint32_t low = 255;
+        uint32_t high = 0;
+        double sum = 0;
+        int n = 0;
+        for (uint32_t y = 8; y < 64; ++y)
+            for (uint32_t x = 8; x < 64; ++x, ++n) {
+                const uint32_t g = p[size_t(y) * kWidth + x] >> 8 & 0xff;
+                low = std::min(low, g), high = std::max(high, g), sum += g;
+            }
+        mean = sum / n;
+        return high - low;
+    };
+    double before = 0;
+    double after = 0;
+    const uint32_t wide = spread(plain, before);
+    const uint32_t narrow = spread(smooth, after);
+    CHECK(narrow < wide && std::abs(after - before) <= 1);
+    for (uint32_t y = 0; y < kHeight; ++y) {
+        CHECK((smooth[size_t(y) * kWidth + 479] >> 8 & 0xff) < 8);
+        CHECK((smooth[size_t(y) * kWidth + 480] >> 8 & 0xff) > 247);
+    }
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.direct3d_caps",
@@ -381,4 +471,5 @@ static const test::Suite kSuite("common.unit.direct3d_caps",
                                     {"generic", [](const std::filesystem::path &) { testGeneric(); }},
                                     {"voodoo3", [](const std::filesystem::path &) { testVoodoo("voodoo3", 5, 2); }},
                                     {"banshee", [](const std::filesystem::path &) { testVoodoo("banshee", 3, 1); }},
+                                    {"video filter", [](const std::filesystem::path &) { testVideoFilter(); }},
                                 });

@@ -702,6 +702,8 @@ struct DirectX::State {
     void applyGamma();
     // With presentDetail, Frame::fine: the part (x0, y0, w, h) of p's samples.
     void fineFrame(const dx::Surface &p, int x0, int y0, int w, int h, const dx::ArgbConverter &convert);
+    // frame.pixels as the card's video output shows them, where DirectX::videoFilter says.
+    void filterFrame(const dx::Surface &p, int x0, int y0, int w, int h);
     ///@}
     /**
      * With DirectX::presentLate: shows the frame before, once the draws

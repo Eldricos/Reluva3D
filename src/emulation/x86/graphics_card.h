@@ -36,7 +36,11 @@ struct GraphicsCard {
     // makes no device with hardware vertex processing on it.
     bool noTransform = false;
     bool cubeTextures = false;
-    // The texture formats it takes, as D3DFORMATs, in the order listed.
+    // Its video output filters 16-bit frames as 3dfx's later boards' does
+    // (DirectX::videoFilter).
+    bool videoFilter = false;
+    // The texture formats it takes, as D3DFORMATs; the lists Direct3D gives
+    // keep their own order.
     std::span<const uint32_t> textureFormats;
 };
 

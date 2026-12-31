@@ -1016,7 +1016,9 @@ their picture its smoother look.
   sampling, "2x2 dither subtract followed by 2x2 box filter (for 3d only)",
   "4x4 dither subtract followed by 4x1 tap filter (for 3d only)", or
   bilinear scaling; `vidMaxRgbDelta`). The Voodoo Graphics and Voodoo Rush
-  specifications have no filter.
+  specifications have no filter. Direct3D on a hosted Banshee or Voodoo3
+  shows its 16-bit frames through the same filter
+  ([directx.md](../x86/directx.md#the-cards-video-filter)).
 - **When** (`Board::videoFilter`, `boardByName`'s `filter=`, the
   `glide_video_filter` setting): `off`, the
   default, as Reluva has always shown the frame; `on`, every frame; `game`,

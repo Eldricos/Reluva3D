@@ -332,12 +332,12 @@ the setup writes it, whose writes go to the game's save folder, so its
 saved games are kept with it.
 
 The machine the program is told of is the engine's *Processor*,
-*Processor Clock (MHz)*, *Windows Version*, *Memory* and *Graphics Card* settings (`cpu`,
-`cpu_mhz`, `windows_version`, `memory` and `graphics_card`): a
+*Processor Clock (MHz)*, *Windows Version*, *Memory*, *Graphics Card* and *Card's Video Filter* settings (`cpu`,
+`cpu_mhz`, `windows_version`, `memory`, `graphics_card` and `card_video_filter`): a
 [processor profile](../../../common/x86/cpu-profiles.md), the clock in
 whole MHz, 1 to 4000, a
 [release of Windows](../../../common/x86/windows.md#windows-versions),
-a [memory](../../../common/x86/windows.md#memory-under-a-profile) and a [graphics card](../../../common/x86/directx.md#the-card) for its Direct3D,
+a [memory](../../../common/x86/windows.md#memory-under-a-profile) and a [graphics card](../../../common/x86/directx.md#the-card) for its Direct3D, with its video filter,
 with which the process has 2 GB rather than its usual 512 MB, which
 `GameProcess` gives the process as it's made, before either module
 loads. Unset, it's told Reluva's usual: a processor of no profile at 1000

@@ -64,7 +64,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _media = std::make_unique<x86::MediaLibraries>(*_process, x86::MediaLibraries::Machine{});
     // Checked with these alone; what it would choose among them all isn't known.
     _media->directX().formats = x86::DirectX::Formats::kPlain;
-    _media->directX().useCard(machine.card);
+    _media->directX().useCard(machine.card, machine.videoFilter);
 }
 
 Error GameProcess::load() {

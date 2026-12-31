@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The machine a game hosted on Reluva's Windows is told it runs on: the
-// launcher's rows for the cpu, cpu_mhz, windows_version, memory and
-// graphics_card settings
+// launcher's rows for the cpu, cpu_mhz, windows_version, memory,
+// graphics_card and card_video_filter settings
 // (common/settings.h), the same in every engine that offers them, and what
 // a game's settings ask of them (docs/launcher-integration.md#options).
 
@@ -31,7 +31,7 @@ namespace reluva {
  * The processor, its clock, the release of Windows, the memory and the
  * graphics card a hosted program is told of, for Win32Process::setCpuProfile,
  * setWindowsVersion and setMemoryProfile, the emulated memory sized by
- * x86::memorySizeFor, and DirectX::useCard. A host leaves those calls out
+ * x86::memorySizeFor, and DirectX::useCard with the card's video filter. A host leaves those calls out
  * for the defaults, so CPUID, the version calls, the loader, the memory's
  * and DirectX's answers stay as they are without them
  * (docs/common/x86/cpu-profiles.md, windows.md, directx.md).
@@ -50,6 +50,7 @@ struct HostedMachine {
     const x86::WindowsVersion *windows = nullptr; // null: no version, so Windows XP's numbers and Loader{}
     const x86::MemoryProfile *memory = nullptr;   // null: no profile, so 256 MB and the host's own memory size
     const x86::GraphicsCard *card = nullptr;      // null: DirectX's generic card
+    bool videoFilter = false;                     // DirectX::videoFilter: the card's, where it has one
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -88,14 +89,15 @@ inline HostedMachine hostedMachine(const std::map<std::string, std::string> &set
     machine.windows = x86::findWindowsVersion(value(settings::kWindowsVersion));
     machine.memory = x86::findMemoryProfile(value(settings::kMemory));
     machine.card = x86::findGraphicsCard(value(settings::kGraphicsCard));
+    machine.videoFilter = value(settings::kCardVideoFilter) == "on";
     return machine;
 }
 
 /**
  * The launcher's rows for the machine, for MetaEngine::engineOptions: the
  * processor, its clock (a line typed in), the release of Windows, the
- * memory and the graphics card, each first with Reluva's usual. Their tooltips say what `count`
- * lets the clock reach.
+ * memory, the graphics card and its video filter, each first with Reluva's
+ * usual. Their tooltips say what `count` lets the clock reach.
  */
 inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     const bool byClock = count == TimeStampCount::kByClock;
@@ -178,22 +180,39 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     GameOption card;
     card.key = settings::kGraphicsCard;
     card.label = "Graphics Card";
-    card.tooltip = "The graphics card the game is told it has, for its Direct3D: the name and PCI ids DirectDraw and "
-                   "Direct3D 8 give, its video memory, its largest textures, the texture formats it takes, how many "
-                   "textures it draws at once, and, for 3dfx's, that it draws only in 16 bits, with no stencil and "
-                   "no transform and lighting of its own; Direct3D then refuses what the card couldn't do. What's "
-                   "drawn is drawn as before. Reluva's Usual is a card of 32 MB that takes everything Reluva draws. "
-                   "How the game plays with any other hasn't been tried.";
+    card.tooltip =
+        "The graphics card the game is told it has, for its Direct3D: the name and PCI ids DirectDraw and "
+        "Direct3D 8 give, its video memory, its largest textures, the texture formats it takes, how many "
+        "textures it draws at once, and, for 3dfx's, that it draws only in 16 bits, with no stencil and "
+        "no transform and lighting of its own; Direct3D then refuses what the card couldn't do. What's "
+        "drawn is drawn as before, and shown so unless the Card's Video Filter says. Reluva's Usual is a card of 32 MB that takes everything Reluva draws. "
+        "How the game plays with any other hasn't been tried.";
     card.choices = {{std::string(x86::kLegacyCard), "Reluva's Usual"}};
     for (const x86::GraphicsCard &profile : x86::graphicsCards())
         card.choices.emplace_back(profile.id, profile.name);
+    GameOption filter;
+    filter.key = settings::kCardVideoFilter;
+    filter.label = "Card's Video Filter";
+    filter.tooltip =
+        "With a Graphics Card of 3dfx's chosen, the game's 16-bit frames shown as that card's video "
+        "output scanned them out: the dither it drew with taken back out, then each pixel averaged with "
+        "its neighbours short of an edge, so dithered shading looks smooth, a little softer. It's Reluva's "
+        "reading of 3dfx's documents, not a copy of a card's picture. Off, each frame is shown as drawn. "
+        "How each game looks with it hasn't been tried.";
+    filter.choices = {{"off", "Off"}, {"on", "On"}};
+    filter.requirement = GameOption::Requirement{settings::kGraphicsCard,
+                                                 std::string(x86::kLegacyCard),
+                                                 {std::string(x86::kLegacyCard)},
+                                                 "Reluva's Usual card has no video filter. Choose a Graphics Card "
+                                                 "first."};
     // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
-    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = true;
-    return {cpu, mhz, windows, memory, card};
+    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = filter.advanced = true;
+    return {cpu, mhz, windows, memory, card, filter};
 }
 
 /**
- * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory) or -card ID, at
+ * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory), -card ID
+ * or -video-filter on|off, at
  * `argv[a]`, into `machine`, as the settings would give it, moving `a`
  * onto its value.
  * @return False if `argv[a]` is none of them. True if it is, with `error`
@@ -201,7 +220,8 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
  */
 inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
     const std::string arg = argv[a];
-    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram" && arg != "-card")
+    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram" && arg != "-card" &&
+        arg != "-video-filter")
         return false;
     if (a + 1 >= argc) {
         error = arg + ": needs a value";
@@ -230,6 +250,11 @@ inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &
         known = std::string(x86::kLegacyCard);
         for (const x86::GraphicsCard &card : x86::graphicsCards())
             known += ", " + std::string(card.id);
+    } else if (arg == "-video-filter") {
+        machine.videoFilter = value == "on";
+        if (value == "on" || value == "off")
+            return true;
+        known = "on, off";
     } else if (arg == "-ram") {
         machine.memory = x86::findMemoryProfile(value);
         if (machine.memory || value == x86::kLegacyMemory)

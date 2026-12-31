@@ -915,7 +915,8 @@ from 3dfx's specifications of the two chips:
   vertex processing, in its `Check` calls and its making of devices,
   swap chains, textures and surfaces alike.
 - **What isn't changed:** what's drawn, and how; a 16-bit card's
-  dithering is [Into 16 bits](#into-16-bits)'s setting. The other caps
+  dithering is [Into 16 bits](#into-16-bits)'s setting, and its video
+  output's filter [The card's video filter](#the-cards-video-filter)'s. The other caps
   (filters, blends, raster caps) stay the generic card's *(guessed)*, the
   W buffer among them unoffered. The display modes keep 32 bits, as both
   chips' 2D draws 8, 15, 16, 24 or 32 bits per pixel *(published)*.
@@ -924,8 +925,50 @@ from 3dfx's specifications of the two chips:
   (Voodoo4 and 5) documents are marked confidential, for internal use, so
   nothing is taken from them, and there's no Voodoo4 or 5.
 
+### The card's video filter
+
+The Banshee's and Voodoo3's video output can filter the 16-bit frame as
+it's scanned out to the monitor, its `vidProcCfg` filter mode 1, "2x2
+dither subtract followed by 2x2 box filter (for 3d only)" *(published)*:
+it's what Glide's board does with the same filter
+([glide.md](../graphics/glide.md#video-filter), `glide::videoFilter`). With
+the player's *Card's Video Filter* (`card_video_filter`, `-video-filter
+on`, `DirectX::videoFilter`), and a card that has it, each frame of a
+primary of R5G6B5 is shown that way:
+
+- **The dither taken out** is the 4x4 one, which is Glide's 4x4 matrix and
+  thresholds, (2k + 1) / 32 of a step, exactly: where the player lets the
+  game dither ([Into 16 bits](#into-16-bits)) the pattern drawn is taken
+  back out, and where not nothing is, as there's none to take
+  *(inferred)*. A frame with dithering let through but not asked for has
+  the pattern taken out all the same, as the card can't tell; that it did
+  so for Direct3D too *(guessed)*, as 3dfx's documents give the filter
+  for the 3D, not which API drew it.
+- **The whole primary** is filtered, so the pattern's where it was drawn,
+  and then a window's part of it is shown. Where the frame has its samples
+  (supersampling) or a scene to be drawn under it, it's shown unfiltered;
+  the gamma ramp comes after, as the card's own did *(inferred)*.
+- **Where it isn't:** 32-bit and 8-bit primaries, which the cards'
+  3D doesn't draw into, the generic card, and the `vidMaxRgbDelta` and
+  whether the driver turned the filter on, which aren't known: the delta
+  is Glide's 16 levels *(guessed)*, and the filter is the player's choice,
+  off by default.
+
 ## Sources and checks
 
+- **The card's video filter:** `common.unit.direct3d_caps`'s *video
+  filter* writes a 16-bit primary through `Lock` as a program does, a
+  grey in the 4x4 dither of [Into 16 bits](#into-16-bits) and a black and white edge, and reads the frame
+  shown: as drawn with the generic card or without the player's say;
+  with a Voodoo3 or Banshee and the filter, exactly what
+  `glide::videoFilter` gives, its grey's green over fewer levels with its
+  mean kept, the edge not averaged across, and no dither taken out where
+  none was let through. The filter on every card, or the dither taken out
+  whatever the player says, fails it. LEGO Island, run with `reluva-tool
+  legoisland run -card voodoo3 -set dither=game` to the island with and
+  without `-video-filter on`, runs the same instructions to the same state
+  by frame 5100; the island frame's dither grain is smoothed, its edges
+  and text kept.
 - **Cards:** 3dfx's *Banshee High Performance Graphics Engine*, revision
   1.1 (November 1998, updated December 1999), and *Avenger (a.k.a.
   Voodoo3)*, revision 1.0 (November 1999), whose notices let them be

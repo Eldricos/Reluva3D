@@ -198,7 +198,7 @@ int cmdPlay(int argc, char **argv) {
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
             "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE] "
-            "[-fixed-clock instructions-per-ms] [-watch address]... [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID]\n");
+            "[-fixed-clock instructions-per-ms] [-watch address]... [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID] [-video-filter on|off]\n");
         return 2;
     }
     std::string saveDir;
@@ -210,8 +210,8 @@ int cmdPlay(int argc, char **argv) {
     uint64_t instructionsPerMs = 0;
     Preferences preferences;
     std::vector<Step> steps;
-    // -cpu, -mhz, -windows, -ram and -card: the machine the program is told of, as
-    // the cpu, cpu_mhz, windows_version, memory and graphics_card settings give it.
+    // -cpu, -mhz, -windows, -ram, -card and -video-filter: the machine the program is told of, as
+    // the cpu, cpu_mhz, windows_version, memory, graphics_card and card_video_filter settings give it.
     HostedMachine machine;
     const std::vector<std::string> args(argv, argv + argc);
     for (int a = 3; a < argc; ++a) {

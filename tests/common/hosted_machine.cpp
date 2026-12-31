@@ -29,12 +29,17 @@ void testDefaults() {
     Settings defaults;
     for (const GameOption &row : hostedMachineOptions(TimeStampCount::kByClock))
         defaults[row.key] = row.text ? std::string() : row.choices.front().first;
-    CHECK(defaults.size() == 5 && hostedMachine(defaults) == HostedMachine{});
+    CHECK(defaults.size() == 6 && hostedMachine(defaults) == HostedMachine{});
     CHECK(hostedMachine({{"cpu", "legacy"},
                          {"cpu_mhz", ""},
                          {"windows_version", "legacy"},
                          {"memory", "legacy"},
-                         {"graphics_card", "legacy"}}) == HostedMachine{});
+                         {"graphics_card", "legacy"},
+                         {"card_video_filter", "off"}}) == HostedMachine{});
+    // The filter only as "on" says.
+    for (const char *other : {"", "On", "game", "1"})
+        CHECK(!hostedMachine({{"card_video_filter", other}}).videoFilter);
+    CHECK(hostedMachine({{"card_video_filter", "on"}}).videoFilter);
     // Ids are exact: another case, a space, a processor or Windows not offered.
     for (const char *unknown : {"", "Pentium", "pentium ", "pentium-5", "athlon-64", "xp", "98"})
         CHECK(!hostedMachine({{"cpu", unknown}}).cpu);
@@ -81,8 +86,8 @@ void testClockOverEngine() {
 // keep to theirs.
 void testRows() {
     const std::vector<GameOption> rows = hostedMachineOptions(TimeStampCount::kByClock);
-    CHECK(rows.size() == 5);
-    if (rows.size() != 5)
+    CHECK(rows.size() == 6);
+    if (rows.size() != 6)
         return;
     const GameOption &cpu = rows[0];
     const GameOption &mhz = rows[1];
@@ -149,8 +154,8 @@ void testCounts() {
             if (row->tooltip.find("hasn't been tried") == std::string::npos)
                 test::fail(row->label + "'s tooltip doesn't say it's untried");
     }
-    if (clock.size() == 5 && instructions.size() == 5) {
-        CHECK(clock[4].tooltip == instructions[4].tooltip);
+    if (clock.size() == 6 && instructions.size() == 6) {
+        CHECK(clock[4].tooltip == instructions[4].tooltip && clock[5].tooltip == instructions[5].tooltip);
         CHECK(clock[1].tooltip.find("RDTSC") != std::string::npos);
         CHECK(instructions[1].tooltip.find("counts the instructions run") != std::string::npos);
         CHECK(clock[0].tooltip != instructions[0].tooltip && clock[1].tooltip != instructions[1].tooltip);
@@ -172,8 +177,8 @@ void testCounts() {
 void testLauncherFields() {
     for (const TimeStampCount count : {TimeStampCount::kByClock, TimeStampCount::kByInstructions}) {
         const std::vector<GameOption> rows = hostedMachineOptions(count);
-        CHECK(rows.size() == 5);
-        if (rows.size() != 5)
+        CHECK(rows.size() == 6);
+        if (rows.size() != 6)
             return;
         for (const GameOption &row : rows)
             CHECK(row.advanced && !row.slider);
@@ -181,6 +186,16 @@ void testLauncherFields() {
         CHECK(rows[2].choiceTooltips.empty() && !rows[0].requirement && !rows[2].requirement);
         CHECK(rows[3].choiceTooltips.empty() && !rows[3].requirement);
         CHECK(rows[4].choiceTooltips.empty() && !rows[4].requirement);
+        // The filter drawn off without a card, which alone has one.
+        const GameOption &filter = rows[5];
+        CHECK(filter.key == settings::kCardVideoFilter && filter.label == "Card's Video Filter");
+        CHECK(filter.choices == (std::vector<std::pair<std::string, std::string>>{{"off", "Off"}, {"on", "On"}}));
+        CHECK(filter.requirement.has_value());
+        if (filter.requirement) {
+            const GameOption::Requirement &r = *filter.requirement;
+            CHECK(r.key == settings::kGraphicsCard && r.whenUnset == "legacy");
+            CHECK(r.offWhen == std::vector<std::string>{"legacy"} && !r.reason.empty());
+        }
         const bool byClock = count == TimeStampCount::kByClock;
         CHECK(rows[1].requirement.has_value() == !byClock);
         if (rows[1].requirement) {
@@ -198,7 +213,7 @@ void testLauncherFields() {
     CHECK(tips.at("pentium-ii").find("CMOV, MMX") != std::string::npos);
 }
 
-// A tool's -cpu, -mhz, -windows, -ram and -card, from the argument before the value.
+// A tool's -cpu, -mhz, -windows, -ram, -card and -video-filter, from the argument before the value.
 void testArguments() {
     auto take = [](std::vector<std::string> words, HostedMachine &machine, std::string &error, int &at) {
         std::vector<char *> argv;
@@ -226,6 +241,9 @@ void testArguments() {
     CHECK(machine.card == x86::findGraphicsCard("voodoo3"));
     CHECK(take({"-card", "legacy"}, machine, error, at) && error.empty() && !machine.card);
     CHECK(take({"-card", "voodoo2"}, machine, error, at) && error.find("banshee") != std::string::npos);
+    CHECK(take({"-video-filter", "on"}, machine, error, at) && error.empty() && at == 1 && machine.videoFilter);
+    CHECK(take({"-video-filter", "off"}, machine, error, at) && error.empty() && !machine.videoFilter);
+    CHECK(take({"-video-filter", "yes"}, machine, error, at) && error.find("on, off") != std::string::npos);
     // A value it doesn't take says what it takes.
     CHECK(take({"-cpu", "486"}, machine, error, at) && error.find("pentium-mmx") != std::string::npos &&
           error.find("486") != std::string::npos);

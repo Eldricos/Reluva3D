@@ -18,12 +18,13 @@ constexpr std::array<uint32_t, 10> kVoodooTextures = {23, 25, 26, 27, 28, 29, 41
 // From 3dfx's specifications of Banshee (r1.1) and Avenger, the Voodoo3
 // (r1.0): vendor 0x121a, each its device, 4 to 16 MB, textures of 256 down
 // to 1 a side at up to 8 to 1, 16-bit colour and depth only, no geometry
-// of their own; Banshee has one texture unit, Voodoo3 two.
+// of their own; Banshee has one texture unit, Voodoo3 two; the video
+// output's vidProcCfg filter modes on both.
 constexpr std::array kCards = {
     GraphicsCard{"banshee", "3dfx Voodoo Banshee (16 MB)", "3dfx Voodoo Banshee", 0x121a, 0x0003, 16, 256, 8, 1, true,
-                 true, true, false, kVoodooTextures},
+                 true, true, false, true, kVoodooTextures},
     GraphicsCard{"voodoo3", "3dfx Voodoo3 (16 MB)", "3dfx Voodoo3", 0x121a, 0x0005, 16, 256, 8, 2, true, true, true,
-                 false, kVoodooTextures},
+                 false, true, kVoodooTextures},
 };
 
 } // namespace

@@ -223,9 +223,22 @@ public:
      * tests record.
      */
     const GraphicsCard *card = nullptr;
-    /** Describes `with` from now on, and its video memory; null keeps the generic card and videoMemory. */
-    void useCard(const GraphicsCard *with) {
+    /**
+     * With a card whose video output filters (GraphicsCard::videoFilter), a
+     * 16-bit primary shown through that filter, as 3dfx's boards scanned it
+     * out (glide::videoFilter): the dither taken back out where `dither`
+     * drew it, then each pixel averaged with its neighbours short of an
+     * edge. Off as Reluva has always shown the frame; the player's say
+     * (docs/common/x86/directx.md#the-cards-video-filter).
+     */
+    bool videoFilter = false;
+    /**
+     * Describes `with` from now on, and its video memory; null keeps the
+     * generic card and videoMemory. `filter` is videoFilter.
+     */
+    void useCard(const GraphicsCard *with, bool filter = false) {
         card = with;
+        videoFilter = filter;
         if (with)
             videoMemory = with->videoMemoryMb << 20;
     }

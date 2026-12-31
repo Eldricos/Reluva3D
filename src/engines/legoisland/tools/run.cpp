@@ -52,7 +52,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool legoisland run <game folder> [-log] [-files] [-limit instructions] "
-            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-set setting=value]... [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID]\n");
+            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-set setting=value]... [-cpu ID] [-mhz N] [-windows ID] [-ram ID] [-card ID] [-video-filter on|off]\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -128,8 +128,8 @@ int cmdRun(int argc, char **argv) {
     // -set: an engine setting, as the launcher's (playSettings), for trying
     // each: those of the registry, the joystick, turning and who draws.
     std::map<std::string, std::string> settings;
-    // -cpu, -mhz, -windows, -ram and -card: the machine the program is told of, as
-    // the cpu, cpu_mhz, windows_version, memory and graphics_card settings give it.
+    // -cpu, -mhz, -windows, -ram, -card and -video-filter: the machine the program is told of, as
+    // the cpu, cpu_mhz, windows_version, memory, graphics_card and card_video_filter settings give it.
     HostedMachine machine;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];

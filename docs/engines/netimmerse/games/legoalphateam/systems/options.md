@@ -60,13 +60,13 @@ screen. A mode outside those bounds, typed into `Game.txt`, is still
 refused; what the game does then hasn't been tried.
 
 The machine the program is told of: the engine's **Processor**,
-**Processor Clock (MHz)**, **Windows Version**, **Memory** and **Graphics Card** settings
-(`cpu`, `cpu_mhz`, `windows_version`, `memory` and `graphics_card`), for all its games,
+**Processor Clock (MHz)**, **Windows Version**, **Memory**, **Graphics Card** and **Card's Video Filter** settings
+(`cpu`, `cpu_mhz`, `windows_version`, `memory`, `graphics_card` and `card_video_filter`), for all its games,
 which are this one: a
 [processor profile](../../../../../common/x86/cpu-profiles.md), the
 clock in whole MHz, 1 to 4000, a
 [release of Windows](../../../../../common/x86/windows.md#windows-versions),
-a [memory](../../../../../common/x86/windows.md#memory-under-a-profile) and a [graphics card](../../../../../common/x86/directx.md#the-card) for its Direct3D,
+a [memory](../../../../../common/x86/windows.md#memory-under-a-profile) and a [graphics card](../../../../../common/x86/directx.md#the-card) for its Direct3D, with its video filter,
 with which the process has 2 GB rather than its usual 1 GB.
 Unset, it's told Reluva's usual: a processor of no profile at 1000 MHz,
 Windows XP's numbers and 256 MB. `GameProcess` gives them to the process as it's

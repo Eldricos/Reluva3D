@@ -250,7 +250,7 @@ program to start, each fact from the game's files.
 | C5 | The shared "Graphics API / 3D card" choice for hosted games, offered only where a game's record says it has more than one; NFS and LEGO Island moved onto it with their records unchanged. Done ([graphics-options.md](common/graphics/graphics-options.md#how-it-works)): the Graphics page's *Renderer* row, from `GraphicsCapabilities::renderers`; NFS III and NFS II SE (`renderer`, their stored values) and LEGO Island (its *3D Device*, `device`) on it, what each game is told unchanged. UT2003, the one hosted game [C4](#c-choosing-the-graphics-api-and-the-voodoo-look) finds two for, needs its `.ini` written to choose OpenGL, and isn't offered it yet | L | C3, C4, B1 |
 | C6 | Direct3D's own 16-bit look: `D3DRENDERSTATE_DITHERENABLE` as an ordered dither into 16-bit targets, the same on the processor's paths and the GPU's. Done ([directx.md](common/x86/directx.md#into-16-bits)): `dither=game` (*16-Bit Dithering*), off by default; Retained Mode's `SetDither` reaches it, so LEGO Island offers it. OpenGL's `GL_DITHER`, and the windows engine's games, which aren't known to draw in 16 bits, wait | M | |
 | C7 | Direct3D card profiles: identity, caps, texture limits and video memory. 3dfx's cards from 3dfx's documents; others only once a datasheet, or a DirectX Caps Viewer dump from an owned card, is recorded. A test of every caps answer's bytes comes first, so "generic" stays today's. Done ([directx.md](common/x86/directx.md#the-card)): `common.unit.direct3d_caps` records every caps answer of the generic card; `graphics_card` (*Graphics Card*, `-card`, with the other machine rows) offers the Voodoo Banshee and Voodoo3 from 3dfx's public specifications: name, PCI ids, 16 MB, 256-texel textures at 8 to 1, one or two textures, 16 bits only, no stencil, cube textures or transform, their texture formats, and Direct3D's refusals of what they couldn't draw. Voodoo4 and 5 wait, as 3dfx's documents of them are confidential; the cards' own driver strings aren't known | L | B3 |
-| C8 | The board's video filter on hosted 16-bit frames (Direct3D on a "Voodoo3", say) | S | C1 |
+| C8 | The board's video filter on hosted 16-bit frames (Direct3D on a "Voodoo3", say). Done ([directx.md](common/x86/directx.md#the-cards-video-filter)): with *Card's Video Filter* (`card_video_filter`, `-video-filter on`, off by default) and a Banshee or Voodoo3 chosen, a 16-bit primary is shown through `glide::videoFilter`, the 4x4 dither taken out where the player let the game have it; not under supersampling | S | C1 |
 | C9 | An approximate Voodoo look for 32-bit hosted frames and native engines: 5:6:5 with the Voodoo's ordered dither, then the video filter, as a pass in A11's slot | M | A11, C1 |
 | C10 | MiniGL's identity (`3dfxgl.dll`: its strings, pixel formats, texture limit) and its 16-bit look | M | |
 | C11 | OpenGL drawn by the Glide pipeline, for exact Voodoo pixels from MiniGL games, if those games prove worth it | L | C10 |
@@ -689,7 +689,7 @@ whole beside its code page 1252 form, and `TextOutW`, `ExtTextOutW` and
 TrueType fonts. `DrawTextW`, and text in messages beyond the title's,
 stay in code page 1252.
 
-Settings: `cpu`, `cpu_mhz`, `windows_version`, `memory`, `graphics_card`; `program` and
+Settings: `cpu`, `cpu_mhz`, `windows_version`, `memory`, `graphics_card`, `card_video_filter`; `program` and
 `arguments` for records; `program_faults` and `exact_simd` for developers.
 
 Sources: Intel's SDM; AMD's 3DNow! technology manual; Microsoft's Win32

@@ -229,7 +229,7 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     if (setup.parts & kDirectShow)
         pc.directShowMixer = setup.mixer;
     x86::MediaLibraries media(process, pc);
-    media.directX().useCard(machine.card);
+    media.directX().useCard(machine.card, machine.videoFilter);
     media.directX().textureDetail = setup.textures;
     if (setup.parts & kPalettized)
         media.directX().offerPalettized();

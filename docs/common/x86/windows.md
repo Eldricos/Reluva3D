@@ -1480,8 +1480,9 @@ whose hosts give it to `setMemoryProfile` after `setWindowsVersion` and
 make their `Cpu` with `memorySizeFor`; their tools take it as `-ram`
 (LEGO Island's has a `-memory` of its own, the size in MB without a
 profile). How each game plays with any profile hasn't been tried. The
-same games offer a *Graphics Card* (`graphics_card`, `-card`), which
-their hosts give to `DirectX::useCard`
+same games offer a *Graphics Card* (`graphics_card`, `-card`) and its
+*Card's Video Filter* (`card_video_filter`, `-video-filter`), which their
+hosts give to `DirectX::useCard`
 ([directx.md](directx.md#the-card)).
 
 [gms]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalmemorystatus
