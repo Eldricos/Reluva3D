@@ -64,7 +64,8 @@ heed).
 - **`GameProcess`** (`src/engines/factor5/host/game_process.cpp`): the
   process, its drives, registry and devices.
 - **`Player`** (`host/player.cpp`) runs it on a thread of its own, at up
-  to 60 frames a second, as a display of its time showed. It gives the
+  to 60 frames a second, as a display of its time showed, or in flight at
+  the rate the player chose ([widescreen.md](widescreen.md)). It gives the
   game its input as the game looks for it, and stops it where it is for
   the launcher's pause.
 - **`Factor5Engine`** (`factor5.cpp`) is the window's side: the frames

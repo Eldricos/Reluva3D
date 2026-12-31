@@ -1,11 +1,12 @@
-# Rogue Squadron 3D: the screen's shape
+# Rogue Squadron 3D: the screen's shape and the frame rate
 
-> **Status:** partial · **Code:** `src/engines/factor5/host/widescreen.cpp`, `src/engines/factor5/picture.cpp` · **Checked against:** the retail `Rogue Squadron.EXE`, version 1.3, run in Reluva's x86 emulator with these numbers changed, and its code · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/factor5/host/widescreen.cpp`, `src/engines/factor5/picture.cpp`, `src/engines/factor5/host/player.cpp` · **Checked against:** the retail `Rogue Squadron.EXE`, version 1.3, run in Reluva's x86 emulator with these numbers changed, and its code · **Confidence:** confirmed unless marked
 
 ## Overview
 
 The game was made for screens of 4:3. This page says which of its
-numbers depend on that, and what each becomes on a wider screen.
+numbers depend on that, what each becomes on a wider screen, and how its
+flight goes by the frame.
 
 ## How it works
 
@@ -50,6 +51,30 @@ far each edge moves: half of W - 640.
 The landscape is drawn for the view alone: with only the view's shape
 changed, the ground ends short of the screen's sides.
 
+### The time of a frame
+
+The game times each frame by the processor's counter (`0x56a010`), and
+moves by that time. One of no measured time counts as 1/60 of a second
+(`0x431c20`) *(from the code)*.
+
+One flight of the first mission was flown at six rates, the player's
+craft read from memory (`0x704fb8`, three floats) at each frame. It flew
+straight, then banked left for a second, then was left alone:
+
+| Frames a second | Speed before, after | Turned by | Climb at the end |
+|---|---|---|---|
+| 20 | 2.640, 2.641 | 117.9° | -21.8° |
+| 30 | 2.632, 2.630 | 109.5° | -21.1° |
+| 50 | 2.624, 2.620 | 111.6° | -21.1° |
+| 70 | 2.614, 2.614 | 109.3° | -20.9° |
+| 119 | 2.637, 2.637 | 110.8° | -20.9° |
+| 138 | 2.625, 2.625 | 108.7° | -20.5° |
+
+The speeds, in the game's units a second, are within 1%. The craft turns
+about 110° in a second, so a key held one frame more or less at 30 is
+4°, and at 20 5.5°, which is most of what differs. So flight is taken to
+be the same at each *(inferred)*: it's one path, in one craft.
+
 ## In Reluva
 
 - **`widen`** (`src/engines/factor5/host/widescreen.cpp`) puts those
@@ -63,6 +88,8 @@ changed, the ground ends short of the screen's sides.
   ([directx.md](../../../../../common/x86/directx.md#scenes-for-the-gpu)),
   at `renderscale` times the size and with `antialiasing`. Without a card
   it's drawn in software.
+- **`Player`** paces flight by `framerate`: 60 frames a second, 30, 120 or
+  144. The menus keep to 60, as only flight has been checked at others.
 - **`reluva-tool factor5 host`** has `-wide 16:9`. With `-gpu <folder>` it
   compares the graphics card's drawing with software's, and with
   `-gpuplay <folder>` it draws as in play, with `-scale` and `-samples`.
@@ -87,5 +114,7 @@ and the worst in 0.47%.
 
 ## Open questions
 
+- **The menus at other rates:** whether their movement goes by the frame
+  isn't known.
 - **What's drawn only near the 4:3 view:** a craft or a building at the
   sides may appear late. None was seen to.

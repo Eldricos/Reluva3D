@@ -1780,7 +1780,7 @@ remains open.
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No (the game has no saves) | Local gameplay | 30–60 |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
-| Factor 5 (Rogue Squadron 3D, hosted) | No | Everywhere | Its program's pace, to 60 |
+| Factor 5 (Rogue Squadron 3D, hosted) | No | Everywhere | Its program's pace, to 60; in flight the engine's own Frame Rate setting |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |

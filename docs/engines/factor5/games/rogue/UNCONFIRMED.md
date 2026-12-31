@@ -24,11 +24,10 @@ running original.
   Windows.** It depends on where a thread's stack begins
   ([controls.md](systems/controls.md#a-new-pilots-setup)). A pilot made on
   Windows 98 and one on Windows XP, their files compared, would settle it.
-- **Flight the same at any frame rate.** The game measures each frame's
-  time, which suggests it; flying one path at two rates would settle it.
-- **Nothing's missing at the sides in widescreen**
-  ([widescreen.md](systems/widescreen.md#open-questions)). Flying past
-  the edge of a town would show it.
+- **Flight the same at any frame rate.** One path was, at six rates from
+  20 to 138 ([widescreen.md](systems/widescreen.md#the-time-of-a-frame)).
+  Other craft, the enemies, and flying low over the ground weren't
+  compared. A mission flown by hand at 30 and at 144 would settle it.
 - **Nothing's missing at the sides in widescreen**
   ([widescreen.md](systems/widescreen.md#open-questions)). Flying past
   the edge of a town would show it.

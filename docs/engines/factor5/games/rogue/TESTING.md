@@ -11,7 +11,7 @@
 | `factor5.unit.host` | The machine the program runs on: its drives, the CD's label, the save folder, the registry kept, the libraries that answer it, and what's said when it can't be started |
 | `factor5.unit.import` | Imported from a copy of the CD, from its image, from the folder it's in, and from an install; what's made compared file by file |
 | `factor5.unit.picture` | The frames in the window: in software, on a made-up graphics card at its size and smoothing, without one, and the menus in the middle of a wide window; the mouse's place in each |
-| `factor5.unit.player` | The menus' pointer brought to the player's, movement the game loses given again, and what the player's told when the game stops |
+| `factor5.unit.player` | The menus' pointer brought to the player's, movement the game loses given again, what the player's told when the game stops, and the frame rates offered |
 | `factor5.unit.widescreen` | What's changed for a wider screen, in memory holding those numbers alone, and another program left as it is |
 | `factor5.engine` | A made-up CD's image imported, recognised, complete and verified |
 
@@ -53,6 +53,8 @@ Nobody has done this yet:
    anti-aliasing, and widescreen as your screen is. Fly the first two
    missions, from each view. Look for gauges out of place, ground missing
    at the sides, and craft that appear late there.
+10. Fly the first mission at 30 frames a second and at 144 (or your
+    screen's most), and check that the ship and the enemies are as fast.
 
 ## Last checked
 
@@ -64,4 +66,4 @@ Nobody has done this yet:
 | December 2026 | English 1.3 | Linux, in a window on a virtual display, no loudspeaker | `reluva` and `reluva-tool factor5 play`: pilots made; the menus by mouse; the first mission steered by keyboard, mouse and controller, paused, gone on with and aborted; a setting changed and kept; left from flight, from the menus and by *Quit* |
 | December 2026 | English 1.3 | Linux, no sound | `reluva-tool factor5 formats`: 940 files read, none failed, 71 of kinds not read; the data viewer's pages looked at as pictures, and the speech compared with libsndfile's ([speech.md](formats/speech.md#sources-and-checks)) |
 | December 2026 | English 1.3 | Linux, no sound or window | `reluva-tool factor5 play`: every view, the turns and the climb in the first mission; controls set in the launcher ([controls.md](systems/controls.md#sources-and-checks)); the mission aborted, and gone back from its score to the choice of level |
-| December 2026 | English 1.3 | Linux, in a window on a virtual display, no graphics card (llvmpipe) | `reluva`, into the first mission and its menu: on the graphics card at 2x with 4x anti-aliasing at 16:9; at 1x at 21:9; in software at 16:10. `reluva-tool factor5 host`: software's drawing and the card's compared, and the larger modes wide ([widescreen.md](systems/widescreen.md)) |
+| December 2026 | English 1.3 | Linux, in a window on a virtual display, no graphics card (llvmpipe) | `reluva`, into the first mission and its menu: on the graphics card at 2x with 4x anti-aliasing, 16:9 and 120 frames a second; at 1x, 21:9 and 60; in software, 16:10 and 30. `reluva-tool factor5 host`: software's drawing and the card's compared, the larger modes wide, and one flight at six frame rates ([widescreen.md](systems/widescreen.md)) |

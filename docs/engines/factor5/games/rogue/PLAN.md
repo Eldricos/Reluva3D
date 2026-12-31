@@ -130,18 +130,19 @@ and red and blue are swapped in the menus.
    | The game's own controls | Limited: they're each pilot's, and the pilot is chosen in the game |
    | Continue Game | No: the game starts at its own list of pilots, and goes on from there |
    | Pause | Manual, anywhere; and on losing focus |
-   | Frame rate | No choice until phase 6 |
-   | Options | None: the game's own menus have its settings, kept by pilot |
+   | Frame rate | Flight's, by the engine's own option ([widescreen.md](systems/widescreen.md#in-reluva)); no shared cap |
+   | Options | The picture's, from phase 6; the game's own menus have its settings, kept by pilot |
    | Missing content, patches, expansions | None known: the release is the last one, 1.3 |
    | Players, driving | One player, no wheel |
    | F12 | Reluva's screenshot ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#additions-outside-the-game)) |
 
    The game-files test plays the program too ([TESTING.md](TESTING.md)).
    *Done when* each item is done or explained.
-6. **Enhanced graphics:** the 3D on the graphics card, larger and
-   smoothed, then widescreen. The game has shown no limit on its frame
-   rate, so one is offered, once flight has been checked to be the same
-   at each. Glide's faults, only if someone wants it.
+6. **Enhanced graphics** (built, to be flown by a person): the 3D on the
+   graphics card, larger and smoothed; widescreen; and flight at 30 to 144
+   frames a second, one path having come out the same at each
+   ([widescreen.md](systems/widescreen.md)). Scripted runs flew the first
+   mission with each. Glide's faults, only if someone wants it.
    *Done when* the card's drawing matches software's at 640 by 480, and
    each option has been flown.
 7. **Force feedback:** a stand-in for `IFORCE2.DLL` that plays
@@ -154,8 +155,7 @@ and red and blue are swapped in the menus.
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
 
 The largest risks are the missions past the first, which nothing has
-tried; flight that may depend on the frame rate, as the game times each
-frame; and other versions of the program, which a player may well have
+tried; and other versions of the program, which a player may well have
 and which hosting has to be fitted to one by one.
 
 ## Decisions

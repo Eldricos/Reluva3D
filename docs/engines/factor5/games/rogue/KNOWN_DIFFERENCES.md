@@ -31,6 +31,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   size ([widescreen.md](systems/widescreen.md#in-reluva)).
 - **Widescreen:** flight on a wider screen, its gauges at the edges. The
   menus stay 4:3. Only for version 1.3.
+- **Flight's frame rate:** 30, 60, 120 or 144 a second at most.
 - **The launcher's pause** stops the game anywhere, its menus too.
 - **Game Controls:** any of the flight's actions on any key, mouse or
   controller input, for every pilot, in place of the pilot's own

@@ -221,7 +221,13 @@ public:
             "Flight on a wider screen, seeing more at the sides, as tall as it is at 4:3, its gauges at "
             "the edges. The menus between missions stay 4:3 in the middle.";
         widescreen.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
-        return {drawing, size, smoothing, widescreen};
+        GameOption rate;
+        rate.key = "framerate";
+        rate.label = "Frame Rate";
+        rate.tooltip = "How many frames a second flight is shown at, at most; the menus keep to 60. A display slower "
+                       "than the rate shows no more than its own.";
+        rate.choices = {{"60", "60"}, {"30", "30"}, {"120", "120"}, {"144", "144"}};
+        return {drawing, size, smoothing, widescreen, rate};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
@@ -237,8 +243,9 @@ public:
                                     "flight for every pilot, in place of theirs; the others stay as the pilot has "
                                     "them. The game's menus have their own fixed keys.";
         caps.resumeRestriction = "The game asks for a pilot in its own menus as it starts, and goes on from there.";
-        caps.fpsRestriction = "The game is shown at up to 60 frames a second, as on a display of its time. It times "
-                              "its flight by each frame, which hasn't been checked at other rates.";
+        caps.fpsRestriction =
+            "The engine's own Frame Rate setting paces flight, and keeps the menus, which haven't been "
+            "checked at other rates, to 60 frames a second.";
         return caps;
     }
 

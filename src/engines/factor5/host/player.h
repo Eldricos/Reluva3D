@@ -20,6 +20,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <string_view>
 #include <vector>
 
 namespace reluva::audio {
@@ -29,6 +30,9 @@ class Mixer;
 namespace reluva::factor5 {
 
 class GameProcess;
+
+/** The frames a second flight is shown at, at most, for the `framerate` setting; 60 if it isn't one of its choices. */
+int flightRate(std::string_view setting);
 
 /**
  * The game played: its program (GameProcess) run on a thread of its own,
@@ -42,7 +46,7 @@ public:
      * What the game writes (its pilots and settings) goes to `saveFolder`;
      * its sound card plays through `mixer`, if there's one, which must
      * outlive the player.
-     * @param settings The game's: its `commandline`, and the controls set in the launcher.
+     * @param settings The game's: its `commandline`, its `framerate` in flight, and the controls set in the launcher.
      */
     Player(std::filesystem::path install, std::filesystem::path cdData, std::filesystem::path saveFolder,
            audio::Mixer *mixer, const std::map<std::string, std::string> &settings);
@@ -106,6 +110,7 @@ private:
     std::string _commandLine;
     bool _keepScenes = false;
     int _wideWidth = 0;
+    int _flightRate = 60; // frames a second
     audio::Mixer *_mixer;
     std::thread _thread;
     std::mutex _mutex;            // guards what follows, up to the game thread's own

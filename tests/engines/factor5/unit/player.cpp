@@ -111,10 +111,17 @@ void testProblems(const std::filesystem::path &tmp) {
     CHECK(error.rfind("Rogue Squadron.EXE: ", 0) == 0);
 }
 
+// Only the rates flight has been checked at.
+void testFlightRate(const std::filesystem::path & /*tmp*/) {
+    CHECK(flightRate("30") == 30 && flightRate("60") == 60 && flightRate("120") == 120 && flightRate("144") == 144);
+    CHECK(flightRate("") == 60 && flightRate("1000") == 60);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("factor5.unit.player", {
                                                                    {"menu pointer", testMenuPointer},
                                                                    {"lost movement", testLostMovement},
                                                                    {"problems", testProblems},
+                                                                   {"flight rate", testFlightRate},
                                                                });

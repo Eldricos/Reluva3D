@@ -82,8 +82,8 @@ half of the sound library and the front end's scripts
   or for every pilot in the launcher's *Game Controls*, which come first.
   Escape opens the menu in flight.
 - **Its picture:** the launcher's options draw its 3D on the graphics
-  card, larger and smoothed, and fly it in widescreen
-  ([widescreen.md](systems/widescreen.md)). The game's own *settings*
+  card, larger and smoothed, fly it in widescreen, and set flight's frame
+  rate ([widescreen.md](systems/widescreen.md)). The game's own *settings*
   have the size it flies at, 640 by 480 to begin with.
 - **To look at its files:** `reluva-viewer` with the game's name or its
   folder. Left and Right go through what a page has:
@@ -116,5 +116,5 @@ half of the sound library and the front end's scripts
 | | [other-files.md](formats/other-files.md): what isn't read, and why |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [systems/controls.md](systems/controls.md) | The keyboard, the mouse and the controller, and what a new pilot gets |
-| [systems/widescreen.md](systems/widescreen.md) | Its modes, and what depends on 4:3 |
+| [systems/widescreen.md](systems/widescreen.md) | Its modes, what depends on 4:3, and flight by the frame |
 | [research/](research/README.md) | Working notes: the first survey |

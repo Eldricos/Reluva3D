@@ -15,19 +15,29 @@ namespace reluva::factor5 {
 
 namespace {
 
-// The display's: the game's flips waited for its vertical blank.
-constexpr int kFramesPerSecond = 60;
+// The display's: the game's flips waited for its vertical blank. Only
+// flight has been checked at other rates.
+constexpr int kMenuFramesPerSecond = 60;
 constexpr uint32_t kWmClose = 0x10;
 constexpr int kWheelDelta = 120; // a notch of the wheel
 constexpr size_t kMostOutput = 1u << 20;
 
 } // namespace
 
+int flightRate(std::string_view setting) {
+    for (const auto &[name, rate] : {std::pair{"30", 30}, {"120", 120}, {"144", 144}})
+        if (setting == name)
+            return rate;
+    return 60;
+}
+
 Player::Player(std::filesystem::path install, std::filesystem::path cdData, std::filesystem::path saveFolder,
                audio::Mixer *mixer, const std::map<std::string, std::string> &settings)
     : _install(std::move(install)), _cdData(std::move(cdData)), _saveFolder(std::move(saveFolder)), _mixer(mixer) {
     if (const auto commandLine = settings.find("commandline"); commandLine != settings.end())
         _commandLine = commandLine->second;
+    if (const auto rate = settings.find("framerate"); rate != settings.end())
+        _flightRate = flightRate(rate->second);
     _controls.configure(settings);
 }
 
@@ -135,7 +145,8 @@ void Player::work() {
         const auto now = [] {
             return uint64_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count());
         };
-        if (const uint64_t wait = _pacer.wait(now(), kFramesPerSecond))
+        const int rate = _game->flying() ? _flightRate : kMenuFramesPerSecond;
+        if (const uint64_t wait = _pacer.wait(now(), rate))
             std::this_thread::sleep_for(nanoseconds(wait));
         _pacer.submitted(now());
         {
