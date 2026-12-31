@@ -640,6 +640,12 @@ void testVideoFilter() {
                 for (int x = 0; x < 4; ++x)
                     std::fprintf(stderr, "  (%d,%d) %04x -> %d %d %d\n", x, y, frame[size_t(y * w + x)],
                                  out.row(y)[x * 4], out.row(y)[x * 4 + 1], out.row(y)[x * 4 + 2]);
+            // Where else it's off, to see the places' pattern.
+            for (int y = 0; y + 1 < h; ++y)
+                for (int x = 0; x + 1 < w; ++x)
+                    for (int ch = 0; ch < 3; ++ch)
+                        if (std::abs(out.row(y)[x * 4 + ch] - colour[ch]) > (mode == kDither2x2 ? 1 : 2))
+                            std::fprintf(stderr, "  off at (%d,%d) channel %d: %d\n", x, y, ch, out.row(y)[x * 4 + ch]);
         }
         CHECK(worstRaw >= 4 && worst <= (mode == kDither2x2 ? 1 : 2));
     }

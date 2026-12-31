@@ -98,10 +98,13 @@ limit a second. A sleep that runs over (macOS's often do, by
 milliseconds), or a run the host takes longer over than its slice's
 time, leaves that time's instructions owed, and the next slices run
 them, a twentieth of a second's at most, so a stall doesn't come back
-as a burst *(from the code)*. On CI's Macs a 1 MHz processor ran a
-quarter of its instructions in a tenth of a second with the sleep's
-alone, under both processors; whether slow runs were the rest isn't
-known yet. `resume` (the board's
+as a burst. What's owed when the run has reached its time is run
+before it returns, as that time has passed *(from the code)*. On CI's
+Macs a 1 MHz processor, run for a tenth of a second, ran its first two
+slices' instructions (27,457 on Linux) to within twenty, every time and
+under both processors, and none after: the machine's time was past the
+run's end after the second, with what was owed for it left unrun
+*(seen, not traced)*. `resume` (the board's
 too) starts it again from now, for a host that stopped running the
 machine a while (a window being moved, a dialog asking to quit): the
 time away isn't the program's, so it doesn't run to catch it up.

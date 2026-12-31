@@ -208,6 +208,21 @@ Error Board::run(uint64_t cycles, x86::Cpu::RunEnd &end) {
             }
         }
     }
+    // What a sleep or a run past the target left owed is run before the
+    // run ends: its time has passed, so the next run doesn't have to.
+    if (_pace.limit() && _owed && !_cpu->halted()) {
+        const uint64_t owed = std::min(_owed, kClockRate / 20);
+        _owed -= owed;
+        _running = true;
+        _runEndsAt = scheduler.now();
+        const Error e = _cpu->run(_pace.instructionsFor(owed), end);
+        _running = false;
+        catchUp();
+        if (e)
+            return e;
+        if (end == x86::Cpu::RunEnd::kYield)
+            return Error::success();
+    }
     end = _cpu->halted() ? x86::Cpu::RunEnd::kHalted : x86::Cpu::RunEnd::kSlice;
     return Error::success();
 }

@@ -22,19 +22,24 @@ constexpr int kSub = 16;
 // to565 added (2k + 1) / (2n) of a step before truncating, which keeps half
 // a step on average, so (2k + 1 - n) / (2n) of a step comes off.
 void undither(const uint16_t *row, int width, int y, int ditherMode, std::vector<std::array<int, 3>> &out) {
-    for (int x = 0; x < width; ++x) {
-        const Rgba c = from565(row[x]);
-        std::array<int, 3> &v = out[size_t(x)];
-        v = {c.r * kSub, c.g * kSub, c.b * kSub};
-        if (ditherMode != kDither4x4 && ditherMode != kDither2x2)
-            continue;
+    // What comes off at each of the row's four places in the matrix (the
+    // 2x2 one's two repeated), worked out once for the row.
+    std::array<std::array<int, 3>, 4> off{};
+    if (ditherMode == kDither4x4 || ditherMode == kDither2x2) {
         const bool four = ditherMode == kDither4x4;
         const int n = four ? 16 : 4;
-        const int k = four ? kBayer4x4[(y & 3) * 4 + (x & 3)] : kBayer2x2[(y & 1) * 2 + (x & 1)];
-        for (int ch = 0; ch < 3; ++ch) {
-            const int steps = ch == 1 ? 63 : 31;
-            v[size_t(ch)] -= (2 * k + 1 - n) * 255 * kSub / (2 * n * steps);
+        for (int at = 0; at < 4; ++at) {
+            const int k = four ? kBayer4x4[(y & 3) * 4 + at] : kBayer2x2[(y & 1) * 2 + (at & 1)];
+            for (int ch = 0; ch < 3; ++ch) {
+                const int steps = ch == 1 ? 63 : 31;
+                off[size_t(at)][size_t(ch)] = (2 * k + 1 - n) * 255 * kSub / (2 * n * steps);
+            }
         }
+    }
+    for (int x = 0; x < width; ++x) {
+        const Rgba c = from565(row[x]);
+        const std::array<int, 3> &o = off[size_t(x & 3)];
+        out[size_t(x)] = {c.r * kSub - o[0], c.g * kSub - o[1], c.b * kSub - o[2]};
     }
 }
 

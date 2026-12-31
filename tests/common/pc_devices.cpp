@@ -619,13 +619,16 @@ void testSpeedLimit() {
         CHECK(m.run(kClockRate / 10));
         const auto took = std::chrono::steady_clock::now() - host;
         CHECK(m.board.now() >= kClockRate / 10);
-        // A tenth of a second's at most: 100000, and the last slice's few
-        // more; fewer when the host's sleep runs over and the time is gone.
+        // No more than the limit's for the time it took, and the last
+        // slice's few more: a sleep past the end leaves instructions owed,
+        // which the run pays before it ends. Half the tenth of a second's
+        // at least: owed time is a twentieth of a second's at most.
         const uint64_t ran = m.cpu.executed() - executed;
-        if (ran > 101000 || ran < 50000)
-            std::fprintf(stderr, "speed limit: %llu instructions in %lld ms\n", static_cast<unsigned long long>(ran),
-                         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(took).count()));
-        CHECK(ran <= 101000 && ran >= 50000);
+        const auto ms = uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(took).count());
+        if (ran > (ms + 1) * 1000 + 1000 || ran < 50000)
+            std::fprintf(stderr, "speed limit: %llu instructions in %llu ms\n", static_cast<unsigned long long>(ran),
+                         static_cast<unsigned long long>(ms));
+        CHECK(ran <= (ms + 1) * 1000 + 1000 && ran >= 50000);
         CHECK(took >= std::chrono::milliseconds(80));
     }
 }
