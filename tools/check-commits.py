@@ -42,7 +42,7 @@ GAME_EXTENSIONS = {
 }
 SIZE_MAX = 1024 * 1024
 # Files over SIZE_MAX that are the project's own, by path prefix.
-SIZE_ALLOWED = ("tests/render/",)
+SIZE_ALLOWED = ("tests/render/", "src/emulation/x86/directx/shaders/dx_kernels.h")
 
 problems = []
 
