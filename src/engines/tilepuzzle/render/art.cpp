@@ -224,6 +224,7 @@ Art::Art() {
     set(Tile::kPlateDown, readHalf(pic::kPlateDownHalf));
     set(Tile::kSign, read(pic::kSign));
     set(Tile::kGoal, readHalf(pic::kGoalHalf));
+    set(Tile::kThief, read(pic::kThief));
     set(Tile::kExitShut, readHalf(pic::kExitShutHalf));
     set(Tile::kExitOpen, readHalf(pic::kExitOpenHalf));
     set(Tile::kGem1, read(pic::kGem1));
@@ -534,6 +535,7 @@ Tile Art::groundTile(Ground ground) {
         Tile::kTrapSet,
         Tile::kTrapOpen,
         Tile::kSign,
+        Tile::kThief,
         Tile::kExitShut,
         Tile::kLevelDoor,
     };

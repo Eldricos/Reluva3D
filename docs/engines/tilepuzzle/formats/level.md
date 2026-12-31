@@ -84,6 +84,7 @@ solution: R50
 | `d` | Dirt | `W` | Fake wall |
 | `D` | Secret door | `i` | Invisible wall |
 | `z` | Brazier | `0` | Goal square |
+| `q` | Thief | | |
 | `$` | Gem gate | `L` | Level door, in a hub |
 
 ### The link colours

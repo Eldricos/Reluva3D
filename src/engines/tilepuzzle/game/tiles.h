@@ -85,6 +85,7 @@ enum class Ground : uint8_t {
     kTrapSet,
     kTrapOpen,
     kSign,
+    kThief,
     kExit,
     kLevelDoor,
     kCount
@@ -187,7 +188,7 @@ constexpr bool isHidden(Ground ground) {
 }
 /** Whether the player goes through it, but nothing else does. */
 constexpr bool isPlayersOnly(Ground ground) {
-    return ground == Ground::kFakeWall || ground == Ground::kDirt;
+    return ground == Ground::kFakeWall || ground == Ground::kDirt || ground == Ground::kThief;
 }
 /** Whether what's on it slides. */
 constexpr bool isIce(Ground ground) {

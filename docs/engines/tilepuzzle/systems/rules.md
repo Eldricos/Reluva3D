@@ -67,6 +67,7 @@ nothing else.
 | Burrow | No | No | While open: it goes in, and is gone | No |
 | Teleporter | Taken to another | Taken to another | No | Yes |
 | Sign | Yes, and reads it | No | No | No |
+| Thief | Yes, and loses all they wear | No | No | No |
 | Level door | Yes | No | No | No |
 | Exit | Once it's open | No | No | No |
 
@@ -82,6 +83,9 @@ nothing else.
 - **Goal squares** keep the exit shut, however many gems the player has, until
   each has a boulder resting on it. A keg won't do. A boulder can be pushed off
   again, which shuts the exit.
+- **The thief** takes boots, flippers and the lantern, all at once, and leaves
+  gems, treasures and keys. He takes from everyone who comes by, as often as
+  they do.
 - **A brazier** is plain floor, but the player's step on it lights a
   [dark level](#the-dark).
 - **Rollers** carry the player even against what's held. If their end is
@@ -166,7 +170,8 @@ top right corner of whatever goes by its colour, in the game and the editor.
 - **Keys** each open one door.
 - **Boulders** are pushed one at a time, and never pulled. A gem, a key or a
   creature stops one.
-- **Things to wear** stay on for the rest of the level. With spiked boots the player walks on ice as on floor, with flippers
+- **Things to wear** stay on for the rest of the level, or until a thief takes
+  them. With spiked boots the player walks on ice as on floor, with flippers
   they swim, and with heavy boots rollers don't carry them. Fireproof boots
   keep fire and jets from burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops

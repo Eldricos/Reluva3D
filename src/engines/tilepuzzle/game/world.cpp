@@ -441,6 +441,10 @@ void World::playerArrives() {
         if (std::exchange(_dark, false))
             _happened |= happening::kLight;
         break;
+    case Ground::kThief:
+        if (std::exchange(_worn, uint8_t(0)) != 0)
+            _happened |= happening::kRobbed;
+        break;
     case Ground::kExit:
         _status = Status::kWon;
         _happened |= happening::kWon;

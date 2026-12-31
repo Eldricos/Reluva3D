@@ -246,6 +246,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         add("What starts in a fire burns at once.", std::move(burned));
     if (!level.dark && level.count(ThingKind::kLantern) > 0)
         add("There's a lantern, but the level isn't dark.", holding(ThingKind::kLantern));
+    if (has(Ground::kThief) && cellsWhere([&](int x, int y) { return isWorn(level.thing(x, y).kind); }).empty())
+        add("There's a thief, but nothing to wear that he could take.", grounded(Ground::kThief));
     if (has(Ground::kCrackedWall) && level.count(ThingKind::kKeg) == 0)
         add("There's a cracked wall, but no powder keg.", grounded(Ground::kCrackedWall));
     if (std::vector<Cell> silent = cellsWhere(

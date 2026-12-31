@@ -76,6 +76,7 @@ constexpr uint32_t kTreasure = 1 << 17;
 constexpr uint32_t kLight = 1 << 18; // a dark level lit by a brazier
 constexpr uint32_t kDart = 1 << 19;
 constexpr uint32_t kPlaced = 1 << 20; // a boulder on a goal square
+constexpr uint32_t kRobbed = 1 << 21;
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */

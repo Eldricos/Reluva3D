@@ -43,6 +43,7 @@ inside `sounds/` aren't heard.
 | `goal` | A boulder comes to rest on a goal square |
 | `gem` | A gem is picked up |
 | `key` | A key, a lantern or something to wear is picked up |
+| `thief` | The thief takes what the player wears |
 | `door` | A door opens, secret or not |
 | `gates` | A switch or a plate changes the gates, jets or traps, or a gem gate opens |
 | `snap` | A trap catches something |

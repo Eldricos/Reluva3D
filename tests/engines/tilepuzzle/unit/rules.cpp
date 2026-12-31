@@ -941,6 +941,31 @@ void testGoals() {
     CHECK(keg.goalsLeft() == 1 && !keg.exitOpen());
 }
 
+void testThief() {
+    World world(levelOf({"#######", "#@IFq~#", "#######"}));
+    walk(world, kRight, 2);
+    CHECK(world.wears(ThingKind::kSpikedBoots) && world.wears(ThingKind::kFlippers));
+    walk(world, kRight);
+    CHECK(playerAt(world, 4, 1) && (world.happened() & happening::kRobbed) != 0);
+    CHECK(!world.wears(ThingKind::kSpikedBoots) && !world.wears(ThingKind::kFlippers));
+    walk(world, kRight);
+    CHECK(world.death() == Death::kDrowned);
+    // Nothing worn, nothing taken; keys and gems he leaves.
+    World poor(levelOf({"#######", "#@R*q.#", "#######"}));
+    walk(poor, kRight, 3);
+    CHECK((poor.happened() & happening::kRobbed) == 0 && poor.keys(0) == 1 && poor.gemsLeft() == 0);
+    // Boulders, creatures and venom stop at him.
+    World boulder(levelOf({"######", "#@Oq.#", "######"}));
+    walk(boulder, kRight);
+    CHECK(playerAt(boulder, 1, 1));
+    World beetle(levelOf({"######", "#Eq.@#", "######"}));
+    hold(beetle, kStill, 10 * kBeetleTicks);
+    CHECK(beetle.status() == Status::kPlaying);
+    World snake(levelOf({"######", "#Nq.@#", "######"}));
+    hold(snake, kStill, kSnakeRestTicks);
+    CHECK(snake.shots().empty());
+}
+
 void testNoPlayer() {
     World world(levelOf({"###", "#.#", "###"}));
     hold(world, kRight, 50);
@@ -984,6 +1009,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"snake", [](const auto &) { testSnake(); }},
                                             {"statue", [](const auto &) { testStatue(); }},
                                             {"goals", [](const auto &) { testGoals(); }},
+                                            {"thief", [](const auto &) { testThief(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
                                             {"level door", [](const auto &) { testLevelDoor(); }},
                                         });

@@ -59,6 +59,7 @@ constexpr TileInfo kGrounds[] = {
     {'T', nullptr, "Trap, Set", "Holds what steps in it, until the switches and plates of its colour open it."},
     {'l', nullptr, "Trap, Open", "Plain floor, until the switches and plates of its colour set it."},
     {'?', nullptr, "Sign", "Shows its message while you stand on it: the level's hint, if it has none."},
+    {'q', nullptr, "Thief", "Takes all you wear as you pass. Nothing else can pass."},
     {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},
     {'L', nullptr, "Level Door", "In the game's hub: leads to one of its levels. Click it to pick which."},
 };

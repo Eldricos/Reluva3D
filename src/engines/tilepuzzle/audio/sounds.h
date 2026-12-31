@@ -63,6 +63,7 @@ private:
         kSnap,
         kGates,
         kLight,
+        kRobbed,
         kTreasure,
         kPlaced,
         kGem,

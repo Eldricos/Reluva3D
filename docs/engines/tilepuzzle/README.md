@@ -21,7 +21,7 @@ game id, and each is listed under the title its own file gives.
 
 The game plays from its title to its last level: walking, boulders, keys and
 doors, water, fire, ice and its corners, rollers, gates, gem gates, dark
-levels, treasures, fire jets, traps, goal squares for boulders, mines,
+levels, treasures, fire jets, traps, goal squares for boulders, a thief, mines,
 teleporters, things to wear, crumbling floors, dirt, hidden walls, powder kegs,
 burrows, signs, time limits and seven creatures, with music and sound effects,
 chapters that open as one plays, stories, going back a move at a time, medals

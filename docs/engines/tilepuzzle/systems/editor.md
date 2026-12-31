@@ -265,6 +265,7 @@ After each change the level is looked over, and its solution is played again:
   their colour, and the other way round;
 - the player, or a creature, that starts in a fire;
 - a teleporter that's the only one of its colour;
+- a thief in a level with nothing to wear;
 - a cracked wall in a level without a powder keg;
 - a sign with nothing to say, and a hint without a sign;
 - things inside a wall;
