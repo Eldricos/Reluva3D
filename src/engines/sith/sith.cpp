@@ -21,7 +21,7 @@
 #include "engines/sith/action_keys.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
-#include "engines/sith/render/scene_gpu.h"
+#include "emulation/x86/directx/scene_gpu.h"
 #include "graphics/gfx3d.h"
 
 #include <algorithm>
@@ -226,7 +226,7 @@ private:
         };
         screen();
         struct RendererGone {
-            SceneGpu &scenes;
+            x86::SceneGpu &scenes;
             ~RendererGone() { scenes.setRenderer(nullptr); }
         } rendererGone{_scenes};
         // Asked for once: the game can't change how it's drawn as it goes.
@@ -411,7 +411,7 @@ private:
     ActionKeys _actionKeys;
     std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
-    SceneGpu _scenes;
+    x86::SceneGpu _scenes;
 };
 
 /**

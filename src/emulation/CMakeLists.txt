@@ -111,6 +111,7 @@ add_library(reluva_emulation STATIC
     x86/directx/legacy.cpp
     x86/directx/palettes.cpp
     x86/directx/raster.cpp
+    x86/directx/scene_gpu.cpp
     x86/directx/vertex_shader.cpp
     x86/directx/sound3d.cpp
     x86/directx/retained_animation.cpp

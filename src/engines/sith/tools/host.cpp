@@ -12,6 +12,7 @@
 #include "backends/networking/sockets/socket_net.h"
 #include "common/fs.h"
 #include "common/stream.h"
+#include "devtools/scene_check.h"
 #include "devtools/tool.h"
 #include "common/pe.h"
 #include "emulation/x86/cpu.h"
@@ -23,7 +24,6 @@
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/game_process.h"
-#include "engines/sith/render/scene_gpu.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -133,10 +133,7 @@ int cmdHost(int argc, char **argv) {
     double framesEvery = 0;
     std::filesystem::path framesFolder;
     std::filesystem::path writable = std::filesystem::temp_directory_path() / "reluva-sith-host";
-    std::filesystem::path gpuFolder;
-    bool gpuPlay = false;
-    int gpuScale = 1;           // the GPU's picture this many times the game's
-    int gpuSamples = 1;         // multisampling, as the device has it
+    SceneCheck::Options gpu;
     double framesPerSecond = 0; // the most frames a second shown; 0: as fast as they come
     bool everyFrame = false;
     int wideWidth = 0; // widescreen, the mode this wide
@@ -177,13 +174,13 @@ int cmdHost(int argc, char **argv) {
         else if (a == "-write" && i + 1 < argc)
             writable = argv[++i];
         else if (a == "-gpu" && i + 1 < argc)
-            gpuFolder = argv[++i];
+            gpu.folder = argv[++i];
         else if (a == "-gpuplay" && i + 1 < argc)
-            gpuFolder = argv[++i], gpuPlay = true;
+            gpu.folder = argv[++i], gpu.play = true;
         else if (a == "-gpuscale" && i + 1 < argc)
-            gpuScale = std::clamp(std::atoi(argv[++i]), 1, 4);
+            gpu.scale = std::clamp(std::atoi(argv[++i]), 1, 4);
         else if (a == "-gpuaa" && i + 1 < argc)
-            gpuSamples = std::clamp(std::atoi(argv[++i]), 1, 4);
+            gpu.samples = std::clamp(std::atoi(argv[++i]), 1, 4);
         else if (a == "-fps" && i + 1 < argc)
             framesPerSecond = std::atof(argv[++i]);
         else if (a == "-everyframe")
@@ -482,168 +479,14 @@ int cmdHost(int argc, char **argv) {
         }
         reluva::writeFile(path, reluva::image::encodePng(img));
     };
-    // With -gpu, the scenes drawn in software and on the GPU, compared.
-    std::unique_ptr<reluva::SdlSystem> window;
-    sith::SceneGpu sceneGpu;
-    reluva::Surface clear;
-    struct Compared {
-        uint64_t frames = 0;
-        uint64_t pixels = 0;
-        uint64_t differing = 0; // a channel more than a step of the game's 16 bits apart
-        double worst = -1;      // the share of a frame's pixels differing
-        uint64_t worstFrame = 0;
-    } compared;
-    if (!gpuFolder.empty()) {
-        window = std::make_unique<reluva::SdlSystem>();
-        reluva::gfx::Renderer3D *renderer = nullptr;
-        if (Error e = window->init(); !e)
-            e = window->init3D(640 * gpuScale, 480 * gpuScale, renderer);
-        if (!renderer) {
-            std::fprintf(stderr, "-gpu: no GPU renderer\n");
+    // With -gpu, the scenes drawn in software and on the GPU, compared;
+    // -gpuplay, each frame drawn as the engine draws it with `drawing` gpu.
+    SceneCheck gpuCheck;
+    if (!gpu.folder.empty())
+        if (Error e = gpuCheck.open(gpu, directX)) {
+            std::fprintf(stderr, "-gpu: %s\n", e.message.c_str());
             return 1;
         }
-        std::printf("GPU: %s, %d samples a pixel\n", renderer->deviceName().c_str(),
-                    renderer->setMultisampling(gpuSamples));
-        sceneGpu.setRenderer(renderer);
-        clear.create(640, 480, reluva::PixelFormat::kRGBA32);
-        std::filesystem::create_directories(gpuFolder);
-        directX.sceneCapture = gpuPlay ? x86::DirectX::SceneCapture::kInstead : x86::DirectX::SceneCapture::kAlso;
-    }
-    auto writeRgba = [](const std::filesystem::path &path, int w, int h, std::vector<uint8_t> rgba) {
-        reluva::image::Image img;
-        img.w = w;
-        img.h = h;
-        img.rgba = std::move(rgba);
-        reluva::writeFile(path, reluva::image::encodePng(img));
-    };
-    auto compare = [&](const x86::DirectX::Scene &scene) {
-        if (scene.width != 640 || scene.height != 480 || scene.software.size() != size_t(640 * 480))
-            return;
-        sceneGpu.captureNext();
-        sceneGpu.draw(&scene, clear);
-        std::vector<uint8_t> gpu;
-        if (!sceneGpu.capture(gpu) || gpu.size() != scene.software.size() * 4 * size_t(gpuScale * gpuScale))
-            return;
-        // Drawn larger: each of the game's pixels the average of its own.
-        if (gpuScale > 1) {
-            std::vector<uint8_t> small(scene.software.size() * 4);
-            const int n = gpuScale * gpuScale;
-            for (int y = 0; y < 480; ++y)
-                for (int x = 0; x < 640; ++x)
-                    for (int k = 0; k < 4; ++k) {
-                        int sum = 0;
-                        for (int dy = 0; dy < gpuScale; ++dy)
-                            for (int dx = 0; dx < gpuScale; ++dx)
-                                sum += gpu[(size_t(y * gpuScale + dy) * size_t(640 * gpuScale) +
-                                            size_t(x * gpuScale + dx)) *
-                                               4 +
-                                           size_t(k)];
-                        small[(size_t(y) * 640 + size_t(x)) * 4 + size_t(k)] = uint8_t((sum + n / 2) / n);
-                    }
-            gpu = std::move(small);
-        }
-        // Only where the scene draws, by its triangles' bounds (as
-        // SceneCapture::kInstead covers): around them the buffer has what
-        // the game left there.
-        std::vector<uint8_t> inside(scene.software.size(), 0);
-        auto mark = [&](int x0, int y0, int x1, int y1, const int *vp) {
-            for (int y = std::max({0, y0, vp[1]}); y <= std::min({479, y1, vp[1] + vp[3] - 1}); ++y)
-                for (int x = std::max({0, x0, vp[0]}); x <= std::min({639, x1, vp[0] + vp[2] - 1}); ++x)
-                    inside[size_t(y) * 640 + size_t(x)] = 1;
-        };
-        for (const x86::DirectX::Scene::Step &st : scene.steps) {
-            if (st.clearColor)
-                mark(0, 0, 639, 479, st.viewport);
-            for (uint32_t t = st.first; t + 2 < st.first + st.count && t + 2 < scene.vertices.size(); t += 3) {
-                const x86::DirectX::Scene::Vertex *v = &scene.vertices[t];
-                const auto [x0, x1] = std::minmax({v[0].x, v[1].x, v[2].x});
-                const auto [y0, y1] = std::minmax({v[0].y, v[1].y, v[2].y});
-                mark(int(std::ceil(x0)), int(std::ceil(y0)), int(std::floor(x1)), int(std::floor(y1)), st.viewport);
-            }
-        }
-        std::vector<uint8_t> cpu(gpu.size());
-        std::vector<uint8_t> diff(gpu.size());
-        uint64_t differing = 0;
-        uint64_t pixels = 0;
-        for (size_t i = 0; i < scene.software.size(); ++i) {
-            const uint32_t p = scene.software[i];
-            const uint8_t c[3] = {uint8_t(p >> 16), uint8_t(p >> 8), uint8_t(p)};
-            // In the steps of JK.EXE's 16-bit buffer (5, 6 and 5 bits):
-            // more than one apart is a difference, not rounding.
-            constexpr int kDrop[3] = {3, 2, 3};
-            int most = 0;
-            for (int k = 0; k < 3; ++k) {
-                cpu[4 * i + size_t(k)] = c[k];
-                most = std::max(most, std::abs((int(c[k]) >> kDrop[k]) - (int(gpu[4 * i + size_t(k)]) >> kDrop[k])));
-            }
-            cpu[4 * i + 3] = gpu[4 * i + 3] = diff[4 * i + 3] = 255;
-            if (!inside[i])
-                continue;
-            ++pixels;
-            diff[4 * i] = diff[4 * i + 1] = diff[4 * i + 2] = uint8_t(std::min(255, most * 64));
-            differing += most > 1;
-        }
-        if (!pixels)
-            return;
-        ++compared.frames;
-        compared.pixels += pixels;
-        compared.differing += differing;
-        const double share = double(differing) / double(pixels);
-        const bool worst = share > compared.worst;
-        if (worst)
-            compared.worst = share, compared.worstFrame = compared.frames;
-        // The first of every 20, and the worst so far.
-        if (compared.frames % 20 == 1 || worst) {
-            char name[32];
-            std::snprintf(name, sizeof name, "%s%05llu", worst ? "worst-" : "", (unsigned long long)compared.frames);
-            writeRgba(gpuFolder / (std::string(name) + "-cpu.png"), 640, 480, cpu);
-            writeRgba(gpuFolder / (std::string(name) + "-gpu.png"), 640, 480, gpu);
-            writeRgba(gpuFolder / (std::string(name) + "-diff.png"), 640, 480, diff);
-        }
-    };
-    // -gpuplay: each frame drawn as the engine draws it with `drawing` gpu,
-    // the scene on the GPU under the 2D; one in 60 written.
-    reluva::Surface overlay;
-    uint64_t played = 0;
-    uint64_t playedScenes = 0;
-    auto play = [&](const x86::DirectX::Frame &f) {
-        if (f.width != 640 || f.height != 480)
-            return;
-        overlay.create(640, 480, reluva::PixelFormat::kRGBA32);
-        for (int y = 0; y < 480; ++y) {
-            uint8_t *row = overlay.row(y);
-            for (int x = 0; x < 640; ++x, row += 4) {
-                const uint32_t v = f.pixels[size_t(y) * 640 + size_t(x)];
-                row[0] = uint8_t(v >> 16), row[1] = uint8_t(v >> 8), row[2] = uint8_t(v);
-                row[3] = f.scene ? uint8_t(v >> 24) : 255;
-            }
-        }
-        playedScenes += f.scene != nullptr;
-        const bool keep = ++played % 60 == 0;
-        if (keep)
-            sceneGpu.captureNext();
-        sceneGpu.draw(f.scene.get(), overlay);
-        std::vector<uint8_t> rgba;
-        const int w = 640 * gpuScale;
-        const int h = 480 * gpuScale;
-        if (!keep || !sceneGpu.capture(rgba) || rgba.size() != size_t(w) * size_t(h) * 4)
-            return;
-        // The capture is without the overlay: put over it as the renderer
-        // does, enlarged as SceneGpu enlarges it.
-        for (int y = 0; y < h; ++y) {
-            const uint8_t *row = overlay.row(y / gpuScale);
-            for (int x = 0; x < w; ++x) {
-                const uint8_t *o = row + size_t(x / gpuScale) * 4;
-                uint8_t *p = &rgba[(size_t(y) * size_t(w) + size_t(x)) * 4];
-                for (int k = 0; k < 3; ++k)
-                    p[k] = uint8_t((o[k] * o[3] + p[k] * (255 - o[3]) + 127) / 255);
-                p[3] = 255;
-            }
-        }
-        char name[32];
-        std::snprintf(name, sizeof name, "play-%05llu.png", (unsigned long long)played);
-        writeRgba(gpuFolder / name, w, h, std::move(rgba));
-    };
     uint64_t frames = 0;
     // Frames that differ from the one before: the game's world moved.
     uint64_t changed = 0;
@@ -673,10 +516,7 @@ int cmdHost(int argc, char **argv) {
             hash = (hash ^ px) * 1099511628211ull;
         changed += hash != lastHash;
         lastHash = hash;
-        if (window && gpuPlay)
-            play(f);
-        else if (f.scene && window)
-            compare(*f.scene);
+        gpuCheck.shown(f);
         const double now = elapsed();
         if (framesEvery > 0 && now >= nextSaved && f.width > 0) {
             char name[32];
@@ -722,16 +562,8 @@ int cmdHost(int argc, char **argv) {
     for (const auto &[w, h] : sizes)
         std::printf(" %dx%d", w, h);
     std::printf("\n");
-    if (window && gpuPlay)
-        std::printf("frames drawn on the GPU: %llu, %llu with a scene\n", (unsigned long long)played,
-                    (unsigned long long)playedScenes);
-    else if (window) {
-        std::printf("scenes compared: %llu; pixels differing: %.4f%%; the worst, scene %llu: %.4f%%\n",
-                    (unsigned long long)compared.frames,
-                    compared.pixels ? 100.0 * double(compared.differing) / double(compared.pixels) : 0.0,
-                    (unsigned long long)compared.worstFrame, 100.0 * std::max(0.0, compared.worst));
-    }
-    sceneGpu.setRenderer(nullptr);
+    if (!gpu.folder.empty())
+        std::printf("%s\n", gpuCheck.summary().c_str());
     if (!png.empty() && frame.width > 0)
         savePng(png, frame);
     if (err) {

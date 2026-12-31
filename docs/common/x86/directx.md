@@ -482,6 +482,10 @@ use.
   (`Frame::pixels`) has alpha 0 where the key is left, and `Frame::scene`
   is the scene, for the engine to draw under the frame. A frame with no
   key left has no scene.
+- **Drawing it:** `x86::SceneGpu` (`directx/scene_gpu.cpp`) draws a scene
+  with the graphics card, under its frame at
+  any size. `common.unit.scene_gpu` checks where its
+  vertices land.
 - **Comparing:** with `kAlso` the scene is kept and drawn in software
   too, and at `EndScene` the target as drawn goes into the scene
   (`Scene::software`), for the GPU's picture to be checked against.
