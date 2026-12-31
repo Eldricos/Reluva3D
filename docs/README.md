@@ -98,8 +98,9 @@ Laid out as `src/common/` is, a page per component:
   readmes, shown as web pages.
 - **[x-files.md](common/x-files.md):** DirectX's model files (`.x`), as
   text and as binary.
-- **[crypto.md](common/crypto.md):** encryption for network play: X25519
-  key agreement and ChaCha20-Poly1305.
+- **[crypto.md](common/crypto.md):** encryption: X25519 key agreement and
+  ChaCha20-Poly1305 for network play, AES-256 and SHA-256 for games'
+  encrypted files.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server
   for network play, for players who can't reach each other.
 

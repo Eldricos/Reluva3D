@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Network play's encryption, against the published test vectors: X25519
-// (RFC 7748, section 6.1) and ChaCha20, Poly1305 and their sealed box
-// (RFC 8439, sections 2.3.2, 2.5.2 and 2.8.2).
+// Encryption, against the published test vectors: X25519 (RFC 7748,
+// section 6.1); ChaCha20, Poly1305 and their sealed box (RFC 8439,
+// sections 2.3.2, 2.5.2 and 2.8.2); SHA-256 (NIST's examples for FIPS
+// 180-4); and AES-256 in CBC mode (NIST SP 800-38A, F.2.5 and F.2.6).
 //
 //   reluva-tests common.unit.crypto
 
@@ -102,6 +103,44 @@ void testChaCha20Poly1305() {
     CHECK(!open(aeadKey, nonce, otherAad.data(), otherAad.size(), sealed.data(), sealed.size(), back));
 }
 
+void testSha256() {
+    const auto digest = [](const std::string &text) {
+        return hexOf(crypto::sha256(reinterpret_cast<const uint8_t *>(text.data()), text.size()));
+    };
+    CHECK(digest("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
+          "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    // Around where the size no longer fits in the last block; by Python's hashlib.
+    CHECK(digest("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(digest(std::string(55, 'a')) == "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318");
+    CHECK(digest(std::string(56, 'a')) == "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a");
+    CHECK(digest(std::string(64, 'a')) == "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb");
+    CHECK(digest(std::string(1000, 'a')) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+}
+
+void testAes256() {
+    using namespace reluva::crypto;
+    const Key key = arrayOf<32>("603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4");
+    const Block start = arrayOf<16>("000102030405060708090a0b0c0d0e0f");
+    const std::vector<uint8_t> plain = fromHex("6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51"
+                                               "30c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710");
+    const std::vector<uint8_t> sealed = fromHex("f58c4c04d6e5f1ba779eabfb5f7bfbd69cfc4e967edb808d679f777bc6702c7d"
+                                                "39f23369a9d9bacfa530e26304231461b2eb05e2c39be9fcda6c19078c6a9d1b");
+    std::vector<uint8_t> data = plain;
+    CHECK(encryptAes256Cbc(key, start, data.data(), data.size()) && data == sealed);
+    CHECK(decryptAes256Cbc(key, start, data.data(), data.size()) && data == plain);
+    // Every byte there is, back as it was.
+    std::vector<uint8_t> all(256);
+    for (size_t i = 0; i < all.size(); ++i)
+        all[i] = uint8_t(i);
+    data = all;
+    CHECK(encryptAes256Cbc(key, {}, data.data(), data.size()) && data != all);
+    CHECK(decryptAes256Cbc(key, {}, data.data(), data.size()) && data == all);
+    // Only whole blocks.
+    CHECK(!encryptAes256Cbc(key, start, data.data(), 17) && !decryptAes256Cbc(key, start, data.data(), 15));
+    CHECK(data == all && decryptAes256Cbc(key, start, data.data(), 0));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -109,4 +148,6 @@ static const reluva::test::Suite
            {
                {"x25519", [](const std::filesystem::path &) { testX25519(); }},
                {"chacha20-poly1305", [](const std::filesystem::path &) { testChaCha20Poly1305(); }},
+               {"sha-256", [](const std::filesystem::path &) { testSha256(); }},
+               {"aes-256", [](const std::filesystem::path &) { testAes256(); }},
            });
