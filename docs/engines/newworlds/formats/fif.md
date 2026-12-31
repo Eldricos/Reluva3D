@@ -76,7 +76,11 @@ shows each font's characters and sample text: **Left/Right** picks a
 font, **+/-** change the size and **B** outlines each glyph's box; on the
 strings page **F** switches between Reluva's built-in font and the game's.
 `reluva-tool newworlds fif-info <file.fif | archive.cat>` prints a glyph
-table, or lists an archive's fonts.
+table, or lists an archive's fonts. A translation pack's letters a font
+lacks are added below its image as it is loaded (`GameFont::addLetters`),
+and a letter it has neither way is drawn in its plain form, then as `?`.
+Its cells' commonest value is taken as their clear: 1 in `fe5pt`
+([translation.md](../systems/translation.md#how-its-drawn)).
 
 ## Sources and checks
 

@@ -26,6 +26,12 @@ colonies on alien planets. An engine for this one game. Engine id
   moved to other keys, buttons or a controller), the launcher's pause, 30 to
   60 frames a second, Verify Game Files, and no saves, as the game has none
   ([saves.md](systems/saves.md)).
+- **Mods and translations:** a mod's files are read in place of the
+  game's, a member of the archives among them
+  ([content.md](systems/content.md)); a translation pack gives the
+  briefings, objectives, mission titles and messages in another
+  language, in any script, the fonts given the letters they lack
+  ([translation.md](systems/translation.md)).
 - **Not yet:** multiplayer; what each script can't express yet
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 - **The data viewer** (`reluva-viewer`, or Tab on the main menu) shows the
@@ -210,6 +216,8 @@ which the data files don't:
 - [rendering.md](systems/rendering.md): drawing the planet.
 - [sound.md](systems/sound.md): sound.
 - [saves.md](systems/saves.md): saves and savestates.
+- [content.md](systems/content.md): mods.
+- [translation.md](systems/translation.md): translations.
 
 ## Code
 

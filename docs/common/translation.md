@@ -4274,7 +4274,8 @@ change is recorded, as T44 and T51 did.
     [T56](#t56-birth-of-the-federation-2026-12-31).
 57. **T57, New Worlds**: the same for New Worlds: mods, release files,
     layout, choices and a `content` step; its words and fonts' letters
-    in the campaign and tutorials the engine plays.
+    in the campaign and tutorials the engine plays. Done:
+    [T57](#t57-new-worlds-2026-12-31).
 58. **T58, acceptance with the real games**: each round seen on screen
     with the made-up packs in each script, with shots; each engine's
     `content`, `translation` and `translation-play` steps, and every
@@ -4511,6 +4512,49 @@ current build. Its four game-files steps pass as recorded
 - *Not done*: lines aren't measured against their boxes (a made-up
   setting runs into its arrows on Options); no game is saved, so a
   typed description isn't written.
+
+#### T57: New Worlds (2026-12-31)
+
+Measured with the English retail install, the CD's six movies in its
+`MOVIES` folder, and the current build. Its 11 game-files steps pass as
+recorded ([TESTING.md](../engines/newworlds/TESTING.md)).
+
+- *Mods* ([content.md](../engines/newworlds/systems/content.md)): a mod's
+  files are found before the game's, a layer's `.cat` archives are
+  opened with the game's, and a file at a member's name is read in place
+  of the member, by name and by number (`CatArchive::setFiles`). The
+  release's 661 files are signed; `game.ini`, `Uninst.isu` and
+  `SHRINKER.ERR` are the player's own. The content check passes: the
+  same 658 files with an empty profile as with none, a test mod's
+  `fnt/fe8pt.fif` opened by the front end, a rival's `level.dat` taken
+  from the release.
+- *Words* ([translation.md](../engines/newworlds/systems/translation.md)):
+  1,510 lines in three tables: the 44 mission string tables' 858
+  strings, by id, written back as UTF-16; the 50 titles of `level.dat`
+  and `kapla.rse`, written into copies of the lists; and the 602 lines
+  of Reluva's own mission scripts, the messages and their senders. The
+  game's text is UTF-16, so any pack's letters go in as they are. The
+  panels' labels and `STNW.exe`'s words stay English; the briefings'
+  voices have their pages on screen, so no subtitles.
+- *Letters*: each font, as it is loaded, gets the pack's letters it
+  lacks, built of its own or made from the pack's `font.ttf`, in rows
+  below its image. `fe5pt`'s cells hold 1 where nothing is drawn: with
+  0 taken as their clear, the letters made for it came out with no ink.
+  Its clear is now its cells' commonest value.
+- *Made-up lines*: a briefing page's `~HEADING~` is read only where it
+  opens its string, so New Worlds' made-up lines open with no bracket;
+  with one, F1's pages weren't drawn.
+- *Drawn*: `game-run` over C4 and F1. With the English as its own
+  translation, every point is the game's. With a made-up pack, C4's
+  message and F1's briefing pages are drawn made up. By hand,
+  `briefing-shots -p` with the made-up Cyrillic pack and DejaVu Sans as
+  its `font.ttf` draws F1's pages in Cyrillic, and the check finds
+  nothing to report. The Latin made-up pack's 1,358 lines with Latin
+  Extended-A letters can't be built of the fonts' own, as no glyph has
+  a breve or a stroke to lend.
+- *Not done*: lines aren't measured against where they're drawn; the
+  made-up padding runs past a page's edge, having no spaces to wrap at.
+  Nothing Reluva plays takes typed text.
 
 ### Decisions
 

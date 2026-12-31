@@ -80,7 +80,9 @@ built-in font (`src/graphics/font.cpp`), or the game's (**F**).
 **Left/Right** picks a table, **Up/Down**, **PageUp/PageDown** and
 **Home/End** scroll, **+/-** change the text size.
 `reluva-tool newworlds stb-dump <file.stb | archive.cat>` prints one, or
-lists an archive's tables.
+lists an archive's tables. `StringTable::write` writes a table back as
+it was laid out, for a translation pack's strings
+([translation.md](../systems/translation.md)).
 
 ## Sources and checks
 

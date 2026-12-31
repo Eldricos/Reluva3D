@@ -20,6 +20,9 @@ files):
 | `newworlds.unit.scripts` | The mission scripts and what they react to |
 | `newworlds.unit.world` | The world: movement, paths, combat, placement, fog, repairs, orders, ticks and savestates |
 | `newworlds.unit.render` | Drawing: the rasterizer, model poses, briefing models, what is drawn between ticks |
+| `newworlds.unit.robustness` | Every reader of the game's files and of a savestate fed broken input: an error, never a crash or hang |
+| `newworlds.unit.content` | Mods: a layer's files and archive members read in place of the game's, the release's files, the layout |
+| `newworlds.unit.translation` | Translations: string tables written back, the adapter's tables, a pack's files as a layer, letters added to a font |
 
 ### The basic engine test
 
@@ -59,7 +62,15 @@ gamedata/english/, one per step:
   C4 through the game's `Mission` with a fixed clock and seeded input,
   hashing screen, sound and state at named points. Its hashes hold for
   one compiler and build type, since drawing uses floating point;
-  `--shots` and `--log` help find where two builds part.
+  `--shots` and `--log` help find where two builds part;
+- `content`: `reluva-tool newworlds content-check`, the game started
+  through a profile's layers as the launcher does
+  ([content.md](systems/content.md#sources-and-checks));
+- `translation`: the export of every line, made again and checked, and
+  the English checked as its own translation;
+- `translation-play`: `game-run` over C4 and F1 with the English and a
+  made-up translation, against the game's
+  ([translation.md](systems/translation.md#sources-and-checks)).
 
 The records were made with the English retail install. After a change
 that alters them on purpose, make them again and review the diff:
@@ -100,5 +111,6 @@ Otherwise, `ctest --test-dir build -L gamedata
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-31 | English retail (STNW.exe of 17 Aug 2000), the CD's movies | Linux, headless | All 11 game-files steps, `content`, `translation` and `translation-play` new among them |
 | 2026-12-24 | English retail (STNW.exe of 17 Aug 2000) | Linux, headless | The game-files test made and run against its records: detection and Verify Game Files, all 24 archives, 969 models, the exe tables (224, no differences), `play-check -r` for 600 s of every mission and side (all 59 savestates the same at the end; one unit held up in F1, F3 and J4 each, as before the move), and `game-run` over F1, K2, R8, J1 and C4 |
 | 2026-12-04 | English retail (STNW.exe of 17 Aug 2000) | Linux, headless | `play-check -r` over every mission and side, 600 s and 900 s ([research/traces-2026-11-29-to-12-04.md](research/traces-2026-11-29-to-12-04.md)) |

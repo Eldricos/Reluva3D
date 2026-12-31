@@ -18,7 +18,7 @@ Each engine is a module that can run a family of games.
 |---|---|---|---|
 | `idtech3` | Star Trek: Voyager - Elite Force (1.0, 1.2, Expansion Pack); later, other Quake III engine games | Playable: single player, Holomatch (multiplayer, LAN and Internet), mods | [docs/engines/idtech3](docs/engines/idtech3/README.md) |
 | `stharbinger` | Star Trek: Deep Space Nine - Harbinger (DOS, two CDs) | Every part of the game runs; being checked against the original | [docs/engines/stharbinger](docs/engines/stharbinger/README.md) |
-| `newworlds` | Star Trek: New Worlds | Partial: the single-player campaign and tutorials playable from the game's front end, with Game Controls and the launcher's pause (the game has no saves); no multiplayer yet; a data viewer of its files | [docs/engines/newworlds](docs/engines/newworlds/README.md) |
+| `newworlds` | Star Trek: New Worlds | Partial: the single-player campaign and tutorials playable from the game's front end, with Game Controls and the launcher's pause (the game has no saves); no multiplayer yet; mods and translations; a data viewer of its files | [docs/engines/newworlds](docs/engines/newworlds/README.md) |
 | `stgenerations` | Star Trek: Generations (Windows, two CDs) | Every part of the game runs; a full playthrough to come | [docs/engines/stgenerations](docs/engines/stgenerations/README.md) |
 | `awe` | Agatha Christie: Murder on the Orient Express (English 1.0) and And Then There Were None (English); later, AWE's other Agatha Christie games | Playable from a new game to the credits; being checked against the original | [docs/engines/awe](docs/engines/awe/README.md) |
 | `clue` | Clue: Murder at Boddy Mansion, and in the UK Cluedo: Murder at Blackwell Grange (Windows, 2.0 and 2.2) | Playable: against computer players at three levels, hot seat, network play; being checked against the original | [docs/engines/clue](docs/engines/clue/README.md) |
@@ -311,7 +311,7 @@ What each game's keys are is in its engine's docs.
 ### Mods
 
 **Mods...**, beside **Start**, opens the selected game's mods. Every game
-in the table above has them but New Worlds.
+in the table above has them.
 
 - **Add Mod Folder...** uses a mod where it is, copying and changing
   nothing. **Add Mod Package...** unpacks a mod's `.zip`, `.7z` or

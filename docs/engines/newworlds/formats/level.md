@@ -152,7 +152,8 @@ viewer's missions page goes through `level.dat`'s missions in its order,
 commented-out ones included (marked "not listed"), and the map page's
 title names each map's mission. `reluva-tool newworlds level-info
 <level.dat> [planet.cat...]` lists the missions, with the archives holding
-their maps.
+their maps. A translation pack's titles are written into copies of the
+lists, the rest of each line kept ([translation.md](../systems/translation.md)).
 
 ## Sources and checks
 
