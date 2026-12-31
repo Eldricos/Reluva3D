@@ -89,6 +89,9 @@ Laid out as `src/common/` is, a page per component:
   `.Z` archives with PKWARE DCL compression.
 - **[setup-factory.md](common/setup-factory.md):** Setup Factory 5
   installers, taken apart without running them.
+- **[nsis.md](common/nsis.md):** NSIS 2 installers, taken apart without
+  running them.
+- **[lzma.md](common/lzma.md):** LZMA compression, as NSIS uses it.
 - **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.

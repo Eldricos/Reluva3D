@@ -12,6 +12,7 @@
 #include "audio/stream.h"
 #include "audio/adpcm.h"
 #include "audio/wav.h"
+#include "tests/common/data/lzma_samples.h"
 #include "tests/common/data/smacker_videos.h"
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_mp3.h"
@@ -25,6 +26,7 @@
 #include "common/iso9660.h"
 #include "common/setup_factory.h"
 #include "common/log.h"
+#include "common/lzma.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
 #include "common/detection.h"
@@ -38,6 +40,7 @@
 #include "common/md4.h"
 #include "common/md5.h"
 #include "common/net.h"
+#include "common/nsis.h"
 #include "graphics/palette.h"
 #include "common/serializer.h"
 #include "common/settings.h"
@@ -64,6 +67,7 @@
 #include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/nsis_writer.h"
 #include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
@@ -1601,6 +1605,102 @@ static void testSetupFactory(const std::filesystem::path &tmp) {
     CHECK(unpackSetupFactory(std::vector<uint8_t>(200), files) && unpackSetupFactory({}, files));
 }
 
+static void testLzma() {
+    const std::vector<uint8_t> want = test::lzmaSample();
+    const std::vector<std::vector<uint8_t>> samples = {
+        {std::begin(test::kLzmaUsual), std::end(test::kLzmaUsual)},
+        {std::begin(test::kLzmaPlaced), std::end(test::kLzmaPlaced)},
+    };
+    std::vector<uint8_t> out;
+    for (const std::vector<uint8_t> &packed : samples) {
+        CHECK(!decompressLZMA(packed.data(), packed.size(), out, want.size()) && out == want);
+        CHECK(decompressLZMA(packed.data(), packed.size(), out, want.size() - 1) && out.size() < want.size());
+        for (size_t size = 0; size < packed.size(); ++size)
+            CHECK(decompressLZMA(packed.data(), size, out, want.size()));
+        // One changed bit may still unpack, to something else: only that it ends is sure.
+        for (size_t i = 0; i < packed.size(); ++i) {
+            std::vector<uint8_t> damaged = packed;
+            damaged[i] ^= uint8_t(1u << i % 8);
+            (void)decompressLZMA(damaged.data(), damaged.size(), out, want.size());
+            CHECK(out.size() <= want.size());
+        }
+    }
+    // Properties no stream has.
+    std::vector<uint8_t> wrong = samples[0];
+    wrong[0] = 225;
+    CHECK(decompressLZMA(wrong.data(), wrong.size(), out, want.size()));
+}
+
+static void testNsis(const std::filesystem::path &tmp) {
+    using Step = test::NSISStep;
+    const std::string program = test::nsisVariable(21);
+    const std::string current = test::nsisVariable(22);
+    const std::string saved = test::nsisVariable(31);
+    const std::vector<uint8_t> packed(std::begin(test::kLzmaUsual), std::end(test::kLzmaUsual));
+    const std::vector<uint8_t> installer = test::makeNSIS({
+        {Step::kFile, "Nowhere.txt", {1}}, // before any folder is given
+        {Step::kEnter, program + "\\data", {}},
+        {Step::kPackedFile, "Rooms.txt", packed},
+        {Step::kMakeFolder, program + "\\empty", {}},
+        {Step::kFile, "Caf\xe9\xfc\xfd.txt", {2, 3}}, // 0xfc: the next is itself, not a variable's mark
+        {Step::kSave, current, {}},
+        {Step::kEnter, saved + "\\audio", {}},
+        {Step::kFile, "Empty.ogg", {}},
+        {Step::kEnter, test::nsisVariable(26) + "\\elsewhere", {}},
+        {Step::kFile, "Plugin.dll", {4}},
+        {Step::kFile, program + "\\Game.exe", {5}}, // a path of its own, wherever the installer is
+        {Step::kEnter, "C:\\", {}},
+        {Step::kFile, "Root.txt", {6}},
+    });
+    test::writeFile(tmp / "setup.exe", installer);
+    NSISInstaller nsis;
+    CHECK(!nsis.open(tmp / "setup.exe") && !nsis.verify());
+    const std::vector<std::pair<std::string, std::vector<uint8_t>>> want = {
+        {"data/Rooms.txt", test::lzmaSample()},
+        {"data/Caf\xc3\xa9\xc3\xbd.txt", {2, 3}},
+        {"data/audio/Empty.ogg", {}},
+        {"Game.exe", {5}},
+    };
+    CHECK(nsis.files().size() == want.size());
+    std::vector<uint8_t> bytes;
+    for (size_t i = 0; i < want.size() && i < nsis.files().size(); ++i)
+        CHECK(nsis.files()[i].path == want[i].first && !nsis.extract(nsis.files()[i], bytes) &&
+              bytes == want[i].second);
+
+    // Straight from the game's CD.
+    test::writeFile(tmp / "Disc.iso", test::makeIsoImage({{"SETUP.EXE", installer}}, "GAME"));
+    IsoImage disc;
+    CHECK(!disc.openFile(tmp / "Disc.iso"));
+    const IsoFile *onDisc = disc.find("setup.exe");
+    CHECK(onDisc && !nsis.open(disc.track(), *onDisc) && !nsis.verify() && nsis.files().size() == want.size());
+    CHECK(!nsis.files().empty() && !nsis.extract(nsis.files()[0], bytes) && bytes == want[0].second);
+
+    const auto opens = [&](const std::vector<uint8_t> &file) {
+        test::writeFile(tmp / "other.exe", file);
+        return !nsis.open(tmp / "other.exe");
+    };
+    CHECK(opens(test::makeNSIS({{Step::kFile, program + "\\a", {1}}}, false)) && !nsis.verify());
+    CHECK(!opens({}) && !opens(std::vector<uint8_t>(4096)));
+    CHECK(opens(installer) && nsis.open(tmp / "missing.exe") && nsis.files().empty());
+    // NSIS 3's variables have a mark of their own, and its files may be in UTF-16.
+    CHECK(!opens(test::makeNSIS({{Step::kFile, "\x03\x95\x80\\a", {1}}})) && nsis.files().empty());
+    CHECK(!opens(test::makeNSIS({{Step::kFile, "Nowhere.txt", {1}}})));
+
+    std::vector<uint8_t> damaged = installer;
+    damaged[damaged.size() - 5] ^= 1; // the last file's only byte
+    CHECK(opens(damaged) && nsis.verify());
+    for (size_t size = 1; size < installer.size(); size += 7)
+        CHECK(!opens({installer.begin(), installer.begin() + ptrdiff_t(size)}));
+    // Any byte of the header may be wrong, and nothing outside the file be read.
+    for (size_t at = 1024; at < installer.size(); at += 3) {
+        damaged = installer;
+        damaged[at] = 0xff;
+        if (opens(damaged))
+            for (const NSISFile &file : nsis.files())
+                CHECK(file.offset + file.packedSize <= damaged.size());
+    }
+}
+
 static void testDrawAndPalette() {
     Surface dst;
     Surface src;
@@ -2109,6 +2209,8 @@ static const reluva::test::Suite kArchivesSuite(
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
+        {"lzma", [](const std::filesystem::path &) { testLzma(); }},
+        {"nsis", [](const std::filesystem::path &tmp) { testNsis(tmp / "nsis"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},

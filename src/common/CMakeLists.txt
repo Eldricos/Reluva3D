@@ -21,6 +21,7 @@ add_library(reluva_common STATIC
     installshield.cpp
     installshield_z.cpp
     log.cpp
+    lzma.cpp
     md4.cpp
     crypto.cpp
     meeting.cpp
@@ -28,6 +29,7 @@ add_library(reluva_common STATIC
     ms_compress.cpp
     ne.cpp
     net.cpp
+    nsis.cpp
     pe.cpp
     portmap.cpp
     riff.cpp
