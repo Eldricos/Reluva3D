@@ -131,8 +131,8 @@ byte of eleven is `\`, 0x5c, 502 times in all, so a reader that looks for
 
 ## In Reluva
 
-The game's own code plays them. Reluva's reader is for
-`reluva-tool ikusa`, whose
+The game's own code plays them. Reluva's reader is for the
+[data viewer](../TESTING.md#the-data-viewer) and `reluva-tool ikusa`, whose
 `scenes` lists every block, with what it shows, says and leads to.
 
 ## Sources and checks

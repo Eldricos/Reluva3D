@@ -11,7 +11,7 @@ for.
   scrambled again ([movies.md](formats/movies.md#behaviour)). Reluva plays
   none yet.
 - **How pictures and animations are drawn** from their files
-  ([pictures.md](formats/pictures.md)): the decoded pictures haven't
+  ([pictures.md](formats/pictures.md)): the data viewer's pictures haven't
   been compared with the original's.
 - **How text is made smooth**, from shapes of twice the size
   ([text.md](systems/text.md#drawing-a-character)).

@@ -96,8 +96,8 @@ behind Windows' own file calls.
 
 The game's own code reads them, through Windows' file calls, which
 [ask its procedure](../../../../../common/x86/windows.md#windows-xps-calls-providexpcalls).
-Reluva's own reader is for
-`reluva-tool ikusa`, which also gather the entries' names.
+Reluva's own reader is for the [data viewer](../TESTING.md#the-data-viewer)
+and `reluva-tool ikusa`, which also gather the entries' names.
 
 ## Sources and checks
 

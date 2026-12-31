@@ -21,6 +21,7 @@
 #   data     every entry of the archives read and decoded (archives), and
 #            the lists of scenes, movies and battles (scenes, movies,
 #            battles)
+#   viewer   each of the data viewer's pages, a few keys pressed (page)
 #   story    the game run on a fixed clock from a new save folder (run
 #            -fixed-clock): a new game from the title screen, its prologue
 #            and its first conversation clicked through, a frame kept
@@ -97,6 +98,13 @@ else()
         record_run(scenes "[0-9]+ scenes" ikusa scenes "${game_dir}")
         record_run(movies "[0-9]+ movies" ikusa movies "${game_dir}")
         record_run(battles "[0-9]+ battles" ikusa battles "${game_dir}")
+    elseif(STEP STREQUAL "viewer")
+        set(dir "${OUTPUT}/${STEP}")
+        file(MAKE_DIRECTORY "${dir}")
+        foreach(page scenes movies battles pictures animations sounds scripts tables models)
+            record_run(${page} "Galaxy Angel" ikusa page "${game_dir}" ${page} "${dir}/${page}.png" pgdn down down right)
+            record_file("${page}.png" "${dir}/${page}.png")
+        endforeach()
     elseif(STEP STREQUAL "story")
         # A new game, then a click every 60 frames, past the prologue's
         # pages and the conversation's.

@@ -66,6 +66,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `archives <game folder>` | reads and decodes every entry of the archives |
 | `list`, `show`, `extract` | an archive's entries; one as text; one as a file, or a picture as a PNG |
 | `scenes`, `movies`, `battles` | the lists of each |
+| `page <game folder> <page> <out.png>` | draws a page of the data viewer |
 
 The scripts used for the above were short ones of our own, in Python, and
 aren't kept: each page gives the rules they followed.

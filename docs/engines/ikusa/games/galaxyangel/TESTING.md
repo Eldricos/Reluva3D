@@ -41,6 +41,7 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 | `files` | Every file the game needs, whole, by its MD5 (`reluva-tool ikusa check`) |
 | `import` | The game imported from its four CDs, folders or images, with each set of movies, and every file of both checked the same way. It needs 2 GB free in the build's folder |
 | `data` | Every entry of the archives read and decoded, and the lists of scenes, movies and battles |
+| `viewer` | Each page of the data viewer, a few keys pressed |
 | `story` | The game run on a fixed clock from a new save folder: a new game, its prologue and first conversation clicked through to frame 2,400, a picture every 200, and the saved game (about half a minute) |
 | `screens` | The settings, the list of saved games, and the way out, which ends the program |
 
@@ -54,8 +55,8 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
   who can't read it. A checksum of a screen says that it changed, not that
   it's right.
 
-- **Whether the decoded pictures are the game's.** They were looked at,
-  not compared with it.
+- **Whether the data viewer's pictures are the game's.** They were looked
+  at, not compared with it, and the viewer's sound hasn't been heard.
 
 ## A playthrough by hand
 
@@ -69,6 +70,22 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
    goes on.
 5. Close the window: Reluva asks first.
 6. Start again and leave by 終了, answering はい.
+
+### The data viewer
+
+`reluva-viewer <game folder>`. Tab goes from page to page, and Esc leaves:
+
+| Page | What it shows |
+|---|---|
+| Scenes | Every block of the scripts: what it says, shows and leads to, and where on the map it waits |
+| Movies, Battles | Each, with the scenes that start it |
+| Pictures | Each where it goes on the screen, over a checkerboard where it's clear |
+| Animations | Their objects and keys, as text |
+| Sounds | Music, voices and effects: Space plays or stops one |
+| Scripts, Tables, Models | As text; of a model, its parts |
+
+Up, Down, Page Up, Page Down, Home and End choose; Left and Right go
+through a long text.
 
 ## Last checked
 

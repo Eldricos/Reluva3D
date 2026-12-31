@@ -23,7 +23,15 @@ reluva_add_engine_tools(ikusa
     SOURCES
         tools/data.cpp
         tools/files.cpp
+        tools/pages.cpp
         tools/run.cpp)
+
+# Its data viewer, in reluva-viewer (pages/viewer.cpp).
+reluva_add_engine_viewers(ikusa
+    ACCESSOR ikusaMetaViewer
+    SOURCES
+        pages/pages.cpp
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/ikusa/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -48,4 +56,4 @@ reluva_add_gamedata_test(ikusa
     GAME galaxyangel
     ENV RELUVA_GALAXYANGEL
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import data story screens)
+    STEPS release files import data viewer story screens)

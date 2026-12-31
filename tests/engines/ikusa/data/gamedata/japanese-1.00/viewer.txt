@@ -1,0 +1,18 @@
+scenes: f743a5feaf1db552 | Galaxy Angel: Scenes: IDS0224  0241.scn  5 texts
+scenes.png: b8012dc2aafc2457
+movies: 068a85589347126e | Galaxy Angel: Movies: 32  gadat132.pak
+movies.png: 511a788180fa06f8
+battles: 6f72f6932ad00310 | Galaxy Angel: Battles: 1111  mp11_1_1.tbl
+battles.png: 62cc8e1564aa49f3
+pictures: 0ecd2cde7e02845f | Galaxy Angel: Pictures: gadat020  ob30m_1.bmp
+pictures.png: e263fda3651d97ce
+animations: fac67531764e7499 | Galaxy Angel: Animations: gadat032  paiscr07.rat
+animations.png: c0189f132543ea5c
+sounds: 9505363c5f452bce | Galaxy Angel: Sounds: gadat010  bgm_s01.wav
+sounds.png: f296d7e90eb9d059
+scripts: 8b51cc85e0c0db43 | Galaxy Angel: Scripts: gadat001  0322.scn
+scripts.png: d14b1433b4336f6e
+tables: fdc60f1f8982b018 | Galaxy Angel: Tables: gadat001  s_offset.tbl
+tables.png: 6542bd3bb222f323
+models: 0e17892ae692b399 | Galaxy Angel: Models: gadat002  au01_1_1.x
+models.png: 14b0bc8a22984149

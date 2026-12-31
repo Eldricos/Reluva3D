@@ -116,8 +116,8 @@ section often gives the archive its files are in as one value,
 
 ## In Reluva
 
-The game's own code reads them. Reluva's reader is for
-`reluva-tool ikusa`. It
+The game's own code reads them. Reluva's reader is for the
+[data viewer](../TESTING.md#the-data-viewer) and `reluva-tool ikusa`. It
 reads a table whole, checks every hash, and gives its text as UTF-8.
 
 ## Sources and checks

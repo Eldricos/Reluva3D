@@ -60,12 +60,12 @@ Each phase ends with something that runs, is tested and is committed.
    its frames shown and mouse and keys passed on; `reluva-tool ikusa run`,
    with clicks by frame. It plays from the title screen through the first
    conversation, text right, in Reluva's window.
-5. **The archives, scripts and tables** (next): readers of
-   [each format](README.md#this-folder), the pictures and animations too
-   (done), and a data viewer. They list all 786
+5. **The archives, scripts and tables** (done): readers of
+   [each format](README.md#this-folder), the pictures and animations too,
+   and [a data viewer](TESTING.md#the-data-viewer). They list all 786
    scenes, 30 movies and 22 battles, for the later phases to be checked
    against.
-6. **Sound**: music, effects and voices, through DirectSound 8 and the
+6. **Sound** (next): music, effects and voices, through DirectSound 8 and the
    Audio Compression Manager.
 7. **Movies**: a shared MPEG-1 decoder in `src/video/`, from the published
    standard (ISO/IEC 11172), and DirectShow playing its files by content,

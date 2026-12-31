@@ -139,8 +139,8 @@ colour *(inferred)*.
 
 ## In Reluva
 
-The game's own code draws them. Reluva's reader is for
-`reluva-tool ikusa`: it
+The game's own code draws them. Reluva's reader is for the
+[data viewer](../TESTING.md#the-data-viewer) and `reluva-tool ikusa`: it
 decodes every still picture and frame, and reads the animations but
 doesn't play them. It doesn't decode the six `DDS ` textures.
 
