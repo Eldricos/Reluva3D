@@ -66,6 +66,7 @@ enum class Ground : uint8_t {
     kDoorBlue,
     kDoorGreen,
     kDoorYellow,
+    kGemGate,
     kGateShut,
     kGateOpen,
     kSwitch,
@@ -199,9 +200,16 @@ constexpr bool isJets(Ground ground) {
 constexpr bool isTrap(Ground ground) {
     return ground == Ground::kTrapSet || ground == Ground::kTrapOpen;
 }
-/** Whether each cell of it can have a text of its own: what a sign says, or the file of the level behind a door. */
+/** Whether it lets everything through while it's open, and nothing else. */
+constexpr bool isGate(Ground ground) {
+    return ground >= Ground::kGemGate && ground <= Ground::kGateOpen;
+}
+/**
+ * Whether each cell of it can have a text of its own: what a sign says, the file of the level behind a door, or
+ * how many gems a gem gate takes.
+ */
 constexpr bool hasText(Ground ground) {
-    return ground == Ground::kSign || ground == Ground::kLevelDoor;
+    return ground == Ground::kSign || ground == Ground::kLevelDoor || ground == Ground::kGemGate;
 }
 /** Whether it works with what has the same link colour. */
 ///@{

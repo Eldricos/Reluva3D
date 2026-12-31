@@ -52,6 +52,8 @@ World::World(const Level &level)
             const size_t i = index(x, y);
             _ground[i] = level.ground(x, y);
             _colors[i] = uint8_t(level.linkColor(x, y));
+            if (_ground[i] == Ground::kGemGate)
+                _gemGates.emplace_back(i, _gemsLeft - level.gateGems(x, y));
             if (_ground[i] == Ground::kPlate)
                 _plates.push_back(i);
             int toX = 0;
@@ -124,6 +126,12 @@ Ground World::looksLike(int x, int y) const {
     return at == _disguises.end() ? g : at->second;
 }
 
+int World::gateGemsLeft(int x, int y) const {
+    const auto at = std::find_if(_gemGates.begin(), _gemGates.end(),
+                                 [cell = index(x, y)](const auto &known) { return known.first == cell; });
+    return at == _gemGates.end() ? 0 : _gemsLeft - at->second;
+}
+
 bool World::pressed(int x, int y) const {
     if (playerAt(x, y) && _player.left == 0)
         return true;
@@ -147,7 +155,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
         item(x, y) != ThingKind::kNone)
         return false;
     const Ground g = ground(x, y);
-    if (g == Ground::kGateShut || g == Ground::kGateOpen)
+    if (isGate(g))
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
@@ -162,7 +170,7 @@ bool World::playerCanGo(Direction d) const {
     const Ground g = ground(x, y);
     if (isWall(g) || isBurrow(g) || (g == Ground::kExit && !exitOpen()))
         return false;
-    if ((g == Ground::kGateShut || g == Ground::kGateOpen) && !gateOpen(x, y))
+    if (isGate(g) && !gateOpen(x, y))
         return false;
     if (const int color = doorColor(g); color >= 0 && keys(color) == 0)
         return false;
@@ -191,6 +199,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     case Ground::kTrapSet:
     case Ground::kTrapOpen:
         return true;
+    case Ground::kGemGate:
     case Ground::kGateShut:
     case Ground::kGateOpen:
     case Ground::kBurrowShut:
@@ -213,7 +222,7 @@ bool World::venomPasses(int x, int y, Direction d) const {
     if (!inside(x, y) || occupant(x, y))
         return false;
     const Ground g = ground(x, y);
-    if (g == Ground::kGateShut || g == Ground::kGateOpen)
+    if (isGate(g))
         return gateOpen(x, y);
     if (const Direction way = oneWayDirection(g); way != Direction::kNone)
         return way == d;
@@ -345,6 +354,9 @@ void World::pickUp() {
         _happened |= happening::kGem;
         if (--_gemsLeft == 0)
             _happened |= happening::kExitOpened;
+        if (std::any_of(_gemGates.begin(), _gemGates.end(),
+                        [this](const auto &gate) { return gate.second == _gemsLeft; }))
+            _happened |= happening::kGates;
     } else if (const int color = keyColor(item); color >= 0) {
         ++_keys[size_t(color)];
         _happened |= happening::kKey;
@@ -667,8 +679,8 @@ LevelDoor World::levelDoor(int x, int y) const {
 size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
-           bytes(_teleports) + bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) + bytes(_movers) +
-           bytes(_venom) + bytes(_blasts);
+           bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) +
+           bytes(_movers) + bytes(_venom) + bytes(_blasts);
 }
 
 uint64_t World::hash() const {

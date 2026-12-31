@@ -41,7 +41,7 @@ inside `sounds/` aren't heard.
 | `gem` | A gem is picked up |
 | `key` | A key, or something to wear, is picked up |
 | `door` | A door opens, secret or not |
-| `gates` | A switch or a plate changes the gates, jets or traps |
+| `gates` | A switch or a plate changes the gates, jets or traps, or a gem gate opens |
 | `snap` | A trap catches something |
 | `exit` | The exit opens |
 | `teleport` | Something is teleported |

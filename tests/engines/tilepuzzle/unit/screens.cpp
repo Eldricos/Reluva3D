@@ -440,6 +440,12 @@ void testGroundsShown() {
     CHECK(shown(open, 0) != shown(set, 0));
     open.setOpened(1);
     CHECK(shown(open, 0) == shown(set, 0));
+    Level two = test::levelOf({"####", "#@$#", "#**#", "####"});
+    const Level one = test::levelOf({"####", "#@$#", "#*.#", "####"});
+    CHECK(shown(World(two), 0) != shown(World(one), 0));
+    two.setGateGems(2, 1, 1);
+    two.setThing(2, 2, {});
+    CHECK(shown(World(two), 0) == shown(World(one), 0));
     CHECK(shown(World(test::levelOf({"####", "#@D#", "#iW#", "####"})), 0) ==
           shown(World(test::levelOf({"####", "#@##", "#.##", "####"})), 0));
 }

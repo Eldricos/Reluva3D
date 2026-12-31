@@ -195,6 +195,8 @@ Art::Art() {
         set(Tile(int(Tile::kDoorRed) + c), read(pic::kDoor, kDoors[c]));
         set(Tile(int(Tile::kKeyRed) + c), read(pic::kKey, kKeys[c]));
     }
+    set(Tile::kGemGateShut, readHalf(pic::kGemGateShutHalf));
+    set(Tile::kGemGateOpen, readHalf(pic::kGemGateOpenHalf));
     set(Tile::kGateShut, readHalf(pic::kGateShutHalf));
     set(Tile::kGateOpen, readHalf(pic::kGateOpenHalf));
     const TilePixels jets = readHalf(pic::kJetsHalf);
@@ -448,9 +450,10 @@ Tile Art::groundTile(Ground ground) {
         Tile::kSand,        Tile::kIce,         Tile::kCrumbling,  Tile::kPit,           Tile::kRollerUp,
         Tile::kRollerRight, Tile::kRollerDown,  Tile::kRollerLeft, Tile::kOneWayUp,      Tile::kOneWayRight,
         Tile::kOneWayDown,  Tile::kOneWayLeft,  Tile::kDoorRed,    Tile::kDoorBlue,      Tile::kDoorGreen,
-        Tile::kDoorYellow,  Tile::kGateShut,    Tile::kGateOpen,   Tile::kSwitch,        Tile::kPlate,
-        Tile::kTeleporter1, Tile::kBurrowShut,  Tile::kBurrowOpen, Tile::kJetsOff,       Tile::kJetsOn1,
-        Tile::kTrapSet,     Tile::kTrapOpen,    Tile::kSign,       Tile::kExitShut,      Tile::kLevelDoor,
+        Tile::kDoorYellow,  Tile::kGemGateShut, Tile::kGateShut,   Tile::kGateOpen,      Tile::kSwitch,
+        Tile::kPlate,       Tile::kTeleporter1, Tile::kBurrowShut, Tile::kBurrowOpen,    Tile::kJetsOff,
+        Tile::kJetsOn1,     Tile::kTrapSet,     Tile::kTrapOpen,   Tile::kSign,          Tile::kExitShut,
+        Tile::kLevelDoor,
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];
@@ -461,6 +464,24 @@ void drawColorSymbol(Surface &out, int linkColor, int x, int y) {
     for (int v = std::max(0, -y); v < std::min(kColorSymbolSize, out.h - y); ++v)
         for (int u = std::max(0, -x); u < std::min(kColorSymbolSize, out.w - x); ++u)
             out.row(y + v)[x + u] = symbol[v * kColorSymbolSize + u] == 'f' ? ega::kWhite : ega::kBlack;
+}
+
+void drawSmallNumber(Surface &out, int number, int x, int y, uint8_t color) {
+    constexpr int kWidth = 3;
+    constexpr int kHeight = 5;
+    const std::string digits = std::to_string(std::clamp(number, 0, 999));
+    const int left = x - (int(digits.size()) * (kWidth + 1) - 1) / 2;
+    const int top = y - kHeight / 2;
+    for (int v = -1; v <= kHeight; ++v)
+        for (int u = -1; u < int(digits.size()) * (kWidth + 1); ++u) {
+            if (left + u < 0 || left + u >= out.w || top + v < 0 || top + v >= out.h)
+                continue;
+            const bool within = v >= 0 && v < kHeight && u >= 0 && u % (kWidth + 1) < kWidth;
+            const bool lit =
+                within &&
+                pictures::kSmallDigits[digits[size_t(u / (kWidth + 1))] - '0'][v * kWidth + u % (kWidth + 1)] == 'f';
+            out.row(top + v)[left + u] = lit ? color : ega::kBlack;
+        }
 }
 
 void drawMedal(Surface &out, Medal medal, int x, int y) {

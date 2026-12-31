@@ -57,6 +57,7 @@ solution: R50
 | `things:` | The next lines are what lies on it |
 | `spider 1 3 right` | A creature: its kind, column, row (from 0), and the way it faces |
 | `sign 4 1 Hurry...` | What the sign in that column and row says, to the end of the line |
+| `gate 9 4 12` | How many gems the gem gate in that column and row takes, 1 to 999; without such a line, as many as the exit |
 | `door 6 2 levels/...` | The file of the level behind the level door in that column and row, as [game.pack](pack.md#the-hub) has it, to the end of the line |
 | `solution:` | The recorded moves; long ones go on in more such lines |
 
@@ -80,7 +81,7 @@ solution: R50
 | `T` `l` | Trap, set or open at the start | `x` | Mine |
 | `d` | Dirt | `W` | Fake wall |
 | `D` | Secret door | `i` | Invisible wall |
-| `L` | Level door, in a hub | | |
+| `$` | Gem gate | `L` | Level door, in a hub |
 
 ### The link colours
 
@@ -125,10 +126,10 @@ editor saves them as version 2.
 ### Pieces
 
 A piece the editor keeps (`pieces/<name>.txt`,
-[editor.md](../systems/editor.md#pieces)) is written the same way, with only the
-lines about its cells: `size:`, the grids, creatures, signs and level doors. It can be as
-small as one cell, and its first line is `tilepuzzle piece 1`. The game itself
-doesn't read them.
+[editor.md](../systems/editor.md#pieces)) is written the same way, with only
+the lines about its cells: `size:`, the grids, creatures, signs, level doors
+and gem gates. It can be as small as one cell, and its first line is
+`tilepuzzle piece 1`. The game itself doesn't read them.
 
 ```text
 tilepuzzle piece 1

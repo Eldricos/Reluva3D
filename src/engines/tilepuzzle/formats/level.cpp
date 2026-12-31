@@ -65,6 +65,23 @@ Error readText(const LineReader &in, const std::vector<std::string_view> &words,
     return Error::success();
 }
 
+// "gate <column> <row> <gems>".
+Error readGate(const LineReader &in, const std::vector<std::string_view> &words, Level &level) {
+    int x = 0;
+    int y = 0;
+    int gems = 0;
+    if (words.size() != 4 || !parseNumber(words[1], x) || !parseNumber(words[2], y) || !parseNumber(words[3], gems) ||
+        gems < 1 || gems > kMostGateGems)
+        return in.fail("a gem gate's gems are written as gate <column> <row> <1 to " + std::to_string(kMostGateGems) +
+                       ">");
+    if (!level.inside(x, y) || level.ground(x, y) != Ground::kGemGate)
+        return in.fail("there's no gem gate in that cell");
+    if (level.ownGateGems(x, y) > 0)
+        return in.fail("this gem gate has a number already");
+    level.setGateGems(x, y, gems);
+    return Error::success();
+}
+
 Error readCreature(const LineReader &in, const std::vector<std::string_view> &words, Level &level) {
     ThingKind kind;
     if (!creatureFromWord(words[0], kind))
@@ -132,6 +149,16 @@ void Level::setText(int x, int y, Ground of, const std::string &text) {
 std::string Level::signText(int x, int y) const {
     const std::string own = message(x, y);
     return own.empty() ? hint : own;
+}
+
+int Level::ownGateGems(int x, int y) const {
+    int gems = 0;
+    return ground(x, y) == Ground::kGemGate && parseNumber(text(x, y), gems) ? gems : 0;
+}
+
+int Level::gateGems(int x, int y) const {
+    const int own = ownGateGems(x, y);
+    return own > 0 ? own : gemsToOpen();
 }
 
 bool Level::leadsTo(int x, int y, int &toX, int &toY) const {
@@ -229,6 +256,7 @@ Error parseLines(LineReader &in, bool piece, Level &out) {
             if (words.empty())
                 continue;
             if (Error err = words[0] == "sign" || words[0] == "door" ? readText(in, words, level)
+                            : words[0] == "gate"                     ? readGate(in, words, level)
                                                                      : readCreature(in, words, level))
                 return err;
         } else if (piece && !isOfCells(key)) {
@@ -337,6 +365,8 @@ std::string writeCells(const Level &level) {
                 texts += "sign " + std::to_string(x) + " " + std::to_string(y) + " " + message + "\n";
             if (const std::string file = level.door(x, y); !file.empty())
                 texts += "door " + std::to_string(x) + " " + std::to_string(y) + " " + file + "\n";
+            if (const int gems = level.ownGateGems(x, y); gems > 0)
+                texts += "gate " + std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(gems) + "\n";
             const Thing t = level.thing(x, y);
             things += info(isCreature(t.kind) ? ThingKind::kNone : t.kind).code;
             if (isCreature(t.kind))

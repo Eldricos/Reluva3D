@@ -606,6 +606,18 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("problems");
         player.press(key::kEscape);
         player.press('z', 40, keymod::kCtrl);
+        // A gem gate, which asks for its gems: more than it can take, then fewer.
+        player.click(swatch(Ground::kGemGate).x, swatch(Ground::kGemGate).y);
+        player.click(cell(5, 5).x, cell(5, 5).y);
+        player.type("1000");
+        player.press(key::kReturn);
+        player.look("too many gems");
+        for (int i = 0; i < 2; ++i)
+            player.press(key::kBackspace);
+        player.press(key::kReturn);
+        player.look("a gem gate");
+        player.press('z', 40, keymod::kCtrl);
+        player.press('z', 40, keymod::kCtrl);
         // Watched to its end, a move at a time and from a place on the line.
         player.press(key::kF1 + 6, 500);
         player.press(key::kSpace);

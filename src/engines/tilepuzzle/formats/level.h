@@ -20,6 +20,9 @@ constexpr int kMinLevelSize = 3;
 constexpr int kMaxLevelSize = 128;
 ///@}
 
+/** The most gems a gem gate can take. */
+constexpr int kMostGateGems = 999;
+
 /** A place in a level: its column and row, from 0. */
 struct Cell {
     int x = 0;
@@ -65,7 +68,7 @@ public:
     ///@{
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
     void setGround(int x, int y, Ground ground,
-                   int linkColor = 0); // over the same, a sign or level door keeps its text
+                   int linkColor = 0); // over the same, what has a text keeps it
     Thing thing(int x, int y) const { return _things[index(x, y)]; }
     void setThing(int x, int y, Thing thing);
     ///@}
@@ -81,6 +84,14 @@ public:
     ///@{
     std::string door(int x, int y) const { return ground(x, y) == Ground::kLevelDoor ? text(x, y) : std::string(); }
     void setDoor(int x, int y, const std::string &file) { setText(x, y, Ground::kLevelDoor, file); }
+    ///@}
+    /** How many gems a gem gate takes: its own number (0 if it has none), and what it goes by, which is then the exit's. */
+    ///@{
+    int ownGateGems(int x, int y) const;
+    int gateGems(int x, int y) const;
+    void setGateGems(int x, int y, int gems) {
+        setText(x, y, Ground::kGemGate, gems > 0 ? std::to_string(gems) : std::string());
+    }
     ///@}
     /** Where a teleporter leads: the next of its colour, line by line, the last to the first; false if it's alone. */
     bool leadsTo(int x, int y, int &toX, int &toY) const;

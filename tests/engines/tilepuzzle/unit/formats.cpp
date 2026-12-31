@@ -43,6 +43,10 @@ void testLevelRoundTrip() {
     level.setGround(51, 1, Ground::kSign);
     level.setMessage(50, 1, "  gems: 3 of them, // and more ");
     CHECK(level.signText(50, 1) == "gems: 3 of them, // and more" && level.signText(51, 1) == "gems: 3");
+    level.setGround(52, 1, Ground::kGemGate);
+    level.setGround(53, 1, Ground::kGemGate);
+    level.setGateGems(52, 1, 12);
+    CHECK(level.gateGems(52, 1) == 12 && level.gateGems(53, 1) == level.gemsToOpen());
     for (Direction d : kDirections)
         level.setThing(1 + int(d), 3, {ThingKind::kSpider, d});
     level.setThing(6, 3, {ThingKind::kSnake, Direction::kLeft});
@@ -108,7 +112,7 @@ void testLevelErrors() {
     CHECK(levelError(start + "ground:\n").starts_with("line 2: \"size:\" has to come"));
     CHECK(levelError(start + "size: 3 3\nground:\n###\n#.\n").starts_with("line 5: ground: this row has 2"));
     CHECK(levelError(start + "size: 3 3\nground:\n###\n").ends_with("ground has too few rows"));
-    CHECK(levelError(start + "size: 3 3\nground:\n###\n#$#\n###\n").ends_with("unknown code '$' at column 1"));
+    CHECK(levelError(start + "size: 3 3\nground:\n###\n#@#\n###\n").ends_with("unknown code '@' at column 1"));
     CHECK(levelError(start + "size: 3 3\nground:\n###\n#.#\n###\n").ends_with("no \"things:\" grid"));
     CHECK(levelError(start + "colour: red\n").ends_with("unknown name \"colour\""));
     CHECK(levelError(start + "gems: some\n").ends_with("\"all\" or a number"));
@@ -136,6 +140,12 @@ void testLevelErrors() {
     CHECK(levelError(linked + rest + "sign 1 1 Hello\n").ends_with("there's no sign in that cell"));
     CHECK(levelError(linked + rest + "sign 9 1 Hello\n").ends_with("there's no sign in that cell"));
     CHECK(levelError(linked + rest + "sign 2 1 Hello\nsign 2 1 Bye\n").ends_with("has a message already"));
+    const std::string gate = start + "size: 3 3\nground:\n###\n#$#\n###\nthings:\n...\n...\n...\n";
+    CHECK(levelError(gate + "gate 1 1 999\n").empty());
+    for (const char *bad : {"1 1", "1 1 0", "1 1 1000", "1 1 -2", "1 1 all", "1 1 2 3"})
+        CHECK(levelError(gate + "gate " + bad + "\n").starts_with("line 11: a gem gate's gems are written as"));
+    CHECK(levelError(gate + "gate 0 1 2\n").ends_with("there's no gem gate in that cell"));
+    CHECK(levelError(gate + "gate 1 1 2\ngate 1 1 3\n").ends_with("has a number already"));
     CHECK(levelError(linked + rest + "sign 2 1\n").ends_with("sign <column> <row> <message>"));
 }
 

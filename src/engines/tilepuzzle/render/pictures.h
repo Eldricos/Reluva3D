@@ -335,6 +335,21 @@ constexpr const char *kFakeMarkHalf =
     "...a...." "......00" "...a..00" "......00"
     "...a..00" "......00" "...a..00" "......00"
     "...a...." "........" "...a.a.a" "........";
+constexpr const char *kGemGateShutHalf =
+    "33333333" "3bbbbbbb" "330f78bf" "000f7bff"
+    "000f7bbb" "330f73bb" "3b0f783b" "330f7833"
+    "000f7800" "000f7800" "000f7800" "330f7833"
+    "3b0f78bb" "330f7833" "000f7800" "00033000";
+constexpr const char *kGemGateOpenHalf =
+    "33333333" "3bbbbbbb" "330f78bf" "000330bf"
+    "00000bbb" "000003bb" "0000003b" "00000083"
+    "00000000" "00000000" "00000000" "08000000"
+    "00000000" "00000000" "000f7800" "00033000";
+// Three pixels by five.
+constexpr const char *kSmallDigits[] = {
+    "ffff.ff.ff.ffff", ".f.ff..f..f.fff", "fff..fffff..fff", "fff..ffff..ffff", "f.ff.ffff..f..f",
+    "ffff..fff..ffff", "ffff..ffff.ffff", "fff..f..f..f..f", "ffff.fffff.ffff", "ffff.ffff..ffff",
+};
 constexpr const char *kKegHalf =
     "........" "........" "....6666" "...6eeee"
     "...66666" "..888888" "..6e6666" ".66e6644"

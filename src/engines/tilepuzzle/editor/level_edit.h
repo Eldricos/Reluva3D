@@ -66,6 +66,8 @@ public:
     void fill(int x, int y, const Brush &brush);
     /** Turns the creature in a cell to face the next way. */
     void turn(int x, int y);
+    /** Says how many gems a gem gate takes; 0 for as many as the exit. */
+    void setGateGems(int x, int y, int gems);
     /** Writes a sign's own message. */
     void setMessage(int x, int y, const std::string &message);
     /** The level behind a level door, by its file. */

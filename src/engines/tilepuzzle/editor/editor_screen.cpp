@@ -454,10 +454,12 @@ private:
         if (done == Stroke::kPaint || done == Stroke::kErase) {
             _edit.commit();
             keep(ctx);
-            // A click with a sign or a level door, on a new one or one that's there: what does it say, where does it lead?
+            // A click with what has a text, on a new one or one that's there: what does it say, or lead to, or take?
             if (done == Stroke::kPaint && _tool == Tool::kDraw && !_brush.isThing && hasText(_brush.ground) &&
                 _from == _last && !_dragged)
-                ctx.push(_brush.ground == Ground::kSign ? signForm(_from) : doorForm(ctx, _from));
+                ctx.push(_brush.ground == Ground::kSign      ? signForm(_from)
+                         : _brush.ground == Ground::kGemGate ? gateForm(_from)
+                                                             : doorForm(ctx, _from));
         } else if (done == Stroke::kSelect) {
             if (const std::optional<Level> piece = _edit.copy(_from, _last)) {
                 takeUp(*piece);
@@ -780,6 +782,21 @@ private:
         });
     }
 
+    std::unique_ptr<Screen> gateForm(Point at) {
+        const int own = level().ownGateGems(at.x, at.y);
+        std::vector<Field> fields = {{"Gems it takes", own > 0 ? std::to_string(own) : std::string(),
+                                      "The gems found by then, not spent. Empty: as many as the exit.",
+                                      Field::Kind::kNumber}};
+        return makeForm("Gem gate", std::move(fields),
+                        [this, at](Context &c, const std::vector<Field> &f) -> std::string {
+                            int gems = 0;
+                            if (!f[0].text.empty() && (!parseNumber(f[0].text, gems) || gems > kMostGateGems))
+                                return "A gem gate takes " + std::to_string(kMostGateGems) + " gems at most.";
+                            change(c, [&](LevelEdit &edit) { edit.setGateGems(at.x, at.y, gems); });
+                            return {};
+                        });
+    }
+
     std::unique_ptr<Screen> doorForm(const Context &ctx, Point at) {
         std::string file = level().door(at.x, at.y);
         // A new one is likely for a level that no door leads to yet.
@@ -1097,6 +1114,8 @@ private:
             const Point c = cellAt(_mouse);
             if (level().ground(c.x, c.y) == Ground::kSign)
                 text = "The sign says: " + level().signText(c.x, c.y);
+            else if (level().ground(c.x, c.y) == Ground::kGemGate)
+                text = "Gems the gate takes: " + std::to_string(level().gateGems(c.x, c.y));
             else if (const std::optional<size_t> to = ctx.pack.levelIn(level().door(c.x, c.y)))
                 text = "The door leads to " + std::to_string(*to + 1) + ". " + ctx.pack.levels[*to].level.title;
         }

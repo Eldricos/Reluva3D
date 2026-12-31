@@ -40,6 +40,7 @@ constexpr TileInfo kGrounds[] = {
     {'b', nullptr, "Blue Door", "Opens with a blue key, and uses it up."},
     {'g', nullptr, "Green Door", "Opens with a green key, and uses it up."},
     {'y', nullptr, "Yellow Door", "Opens with a yellow key, and uses it up."},
+    {'$', nullptr, "Gem Gate", "Opens for good once you have its gems. Click it to say how many."},
     {'|', nullptr, "Gate, Shut", "Opens and shuts with the switches and plates of its colour."},
     {'/', nullptr, "Gate, Open", "Starts open. The switches and plates of its colour shut it."},
     {'s', nullptr, "Switch", "Each step on it works its colour: gates, jets, burrows, traps and golems."},

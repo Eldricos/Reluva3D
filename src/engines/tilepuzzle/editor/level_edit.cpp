@@ -134,6 +134,11 @@ void LevelEdit::setMessage(int x, int y, const std::string &message) {
         _now.level.setMessage(x, y, message);
 }
 
+void LevelEdit::setGateGems(int x, int y, int gems) {
+    if (_now.level.inside(x, y))
+        _now.level.setGateGems(x, y, gems);
+}
+
 void LevelEdit::setDoor(int x, int y, const std::string &file) {
     if (_now.level.inside(x, y))
         _now.level.setDoor(x, y, file);

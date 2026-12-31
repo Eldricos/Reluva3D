@@ -14,10 +14,16 @@ namespace reluva::tilepuzzle {
 
 namespace {
 
+struct Reach {
+    std::vector<bool> cells;
+    std::vector<Cell> shut; // gem gates that the gems before them don't open
+};
+
 // The cells the player could get to if every door, gate, fire and stretch of
 // water were open, and every cracked wall blown up if there's a keg: what's
-// outside is out of reach however the level is played.
-std::vector<bool> reachable(const Level &level) {
+// outside is out of reach however the level is played. Gem gates only open
+// for the gems that can be got before them.
+Reach reachable(const Level &level) {
     std::vector<bool> seen(size_t(level.width()) * size_t(level.height()));
     std::vector<std::pair<int, int>> open;
     const bool kegs = level.count(ThingKind::kKeg) > 0;
@@ -39,9 +45,24 @@ std::vector<bool> reachable(const Level &level) {
         for (int x = 0; x < level.width(); ++x)
             if (level.thing(x, y).kind == ThingKind::kPlayer)
                 visit(x, y, Direction::kNone);
-    while (!open.empty()) {
+    int gems = 0;
+    std::vector<Cell> gates; // come to, but still shut
+    while (true) {
+        if (open.empty()) {
+            const auto next = std::find_if(gates.begin(), gates.end(),
+                                           [&](const Cell &c) { return level.gateGems(c.x, c.y) <= gems; });
+            if (next == gates.end())
+                break;
+            open.emplace_back(next->x, next->y);
+            gates.erase(next);
+        }
         const auto [x, y] = open.back();
         open.pop_back();
+        if (level.ground(x, y) == Ground::kGemGate && level.gateGems(x, y) > gems) {
+            gates.push_back({x, y});
+            continue;
+        }
+        gems += level.thing(x, y).kind == ThingKind::kGem ? 1 : 0;
         for (Direction d : kDirections)
             visit(x + stepX(d), y + stepY(d), d);
         int toX = 0;
@@ -49,7 +70,7 @@ std::vector<bool> reachable(const Level &level) {
         if (level.ground(x, y) == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
             visit(toX, toY, Direction::kNone);
     }
-    return seen;
+    return {std::move(seen), std::move(gates)};
 }
 
 // What a hub belongs to.
@@ -100,8 +121,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
     std::array<bool, kLinkColors> controls{};
     std::array<bool, kLinkColors> worked{}; // has something to work
     std::array<int, kLinkColors> teleporters{};
-    const std::vector<bool> reach = reachable(level);
-    const auto inReach = [&](int x, int y) { return reach[size_t(y) * size_t(level.width()) + size_t(x)]; };
+    const Reach reach = reachable(level);
+    const auto inReach = [&](int x, int y) { return reach.cells[size_t(y) * size_t(level.width()) + size_t(x)]; };
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x) {
             const Ground g = level.ground(x, y);
@@ -137,7 +158,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         add("There's more than one player.", players, true);
     const std::vector<Cell> exits = grounded(Ground::kExit);
     if (hub != nullptr)
-        checkDoors(level, *hub, reach, problems);
+        checkDoors(level, *hub, reach.cells, problems);
     else if (has(Ground::kLevelDoor))
         add("A level door leads nowhere here: only those in the game's hub do.", grounded(Ground::kLevelDoor));
     if (exits.empty() && hub == nullptr)
@@ -155,6 +176,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             gemsOut, true);
     else if (players.size() == 1 && !gemsOut.empty())
         add("Some gems are walled off from the player.", gemsOut);
+    if (players.size() == 1 && !reach.shut.empty())
+        add("A gem gate takes more gems than there are to find before it.", reach.shut);
     if (std::vector<Cell> buried = cellsWhere(
             [&](int x, int y) { return level.thing(x, y).kind != ThingKind::kNone && isWall(level.ground(x, y)); });
         !buried.empty())

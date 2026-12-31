@@ -54,7 +54,7 @@ int stillToDo(const World &world) {
             return 12;
         if (const int color = doorColor(g); color >= 0)
             return world.keys(color) > 0 ? 1 : 20;
-        if (g == Ground::kGateShut || g == Ground::kGateOpen)
+        if (isGate(g))
             return world.gateOpen(x, y) ? 1 : 12;
         return 1;
     };

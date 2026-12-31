@@ -192,6 +192,7 @@ Level everything() {
         thing.linkColor = uint8_t(i % kLinkColors);
         piece.setThing(i % 7, i / 7, thing);
         piece.setMessage(i % 7, i / 7, "Sign " + std::to_string(i));
+        piece.setGateGems(i % 7, i / 7, i + 1);
         piece.setDoor(i % 7, i / 7, "levels/" + std::to_string(i) + ".txt");
     }
     return piece;
@@ -324,6 +325,11 @@ void testChecks() {
     CHECK(finds(levelOf({"######", "#@TlX#", "######"}), "Red trap: no switch", false));
     CHECK(checkLevel(levelOf({"#######", "#@DWdX#", "#######"})).empty());
     CHECK(finds(levelOf({"#####", "#@iX#", "#####"}), "walled off", true));
+    // A gem gate opens for what's before it alone.
+    Level gate = levelOf({"#######", "#@*$*X#", "#######"});
+    CHECK(finds(gate, "gem gate takes more", false) && finds(gate, "walled off", true));
+    gate.setGateGems(3, 1, 1);
+    CHECK(checkLevel(gate).empty());
     CHECK(checkLevel(levelOf({"######", "#@lXs#", "#.x..#", "######"})).empty());
     CHECK(checkLevel(levelOf({"######", "#@fXs#", "#...j#", "######"})).empty());
     Level inFire = levelOf({"#####", "#@.X#", "#E.K#", "#####"});

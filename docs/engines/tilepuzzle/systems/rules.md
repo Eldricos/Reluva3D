@@ -56,6 +56,7 @@ moves in the place of one that's gone, or after all the others.
 | One-way door | Only the way it points | Only the way it points | Only the way it points | Only the way it points |
 | Door | With a key of its colour, which is used up | No | No | No |
 | Gate | While open | While open | While open | While open |
+| Gem gate | Once it's open | Once it's open | Once it's open | Once it's open |
 | Switch, plate | Yes | Yes | Yes | Yes |
 | Burrow | No | No | While open: it goes in, and is gone | No |
 | Teleporter | Taken to another | Taken to another | No | Yes |
@@ -89,6 +90,10 @@ moves in the place of one that's gone, or after all the others.
   can't walk off or push from it, creatures wait, and boulders and kegs can't be
   pushed on. A creature that's held still harms whoever touches it.
 - **A gate** that shuts on something in it does it no harm: it can leave.
+- **A gem gate** opens for good once the player has found as many gems as it
+  takes. They aren't used up: they count for the exit, and for other gem gates.
+  The number on it is how many are still to be found. One without a number of
+  its own takes as many as the exit.
 
 ### Link colours
 

@@ -1,24 +1,26 @@
 # The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
-screen.editor: 640x480 4d715f5fc7d0e169
+screen.editor: 640x480 135a724f9d88b366
 screen.setup: 640x480 ee9b74ad46fcbf54
-screen.drawn: 640x480 761ceeb1dde83fc4
+screen.drawn: 640x480 48c4331f1cc9805b
 screen.found: 640x480 772579677038d776
 screen.found and watched: 640x480 5da738861eddf022
-screen.found and kept: 640x480 72ae1e3482e23ad6
+screen.found and kept: 640x480 18d77bea50958889
 screen.beaten: 320x200 dedf5923fb6399eb
-screen.proven: 640x480 48ed64aad27b8bea
-screen.problems: 640x480 f2d069f37f93eb50
+screen.proven: 640x480 62d441f2086bfe7d
+screen.problems: 640x480 e956e672eb742a7b
+screen.too many gems: 640x480 958d75ea2fcc18d3
+screen.a gem gate: 640x480 a4c09e2e4f785dd9
 screen.watched: 640x480 4c48977feb9850a4
 screen.a move on: 640x480 9b4ab299129dbf1d
 screen.back by the mouse: 640x480 6e0ec7d12925102d
 screen.watched to the end: 640x480 743abcd18e62e40b
-screen.solution broken: 640x480 801739b77581ea2d
+screen.solution broken: 640x480 6def48a53e9a0c2e
 screen.where it breaks: 640x480 b68a195954155162
 screen.played on: 320x200 0a82669b135954be
 screen.beaten from there: 320x200 b134f796ff3dfd7b
-screen.mended: 640x480 4a09e7fd480b0683
+screen.mended: 640x480 554ddc53205fcd0c
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
 editor.questions: 0
@@ -81,27 +83,27 @@ screen.levels and the ending: 320x200 eb885d65cfde656a
 screen.the ending again: 320x200 2763cf00a4429a13
 screen.a level with a story: 320x200 61582636996b032f
 screen.taken off unsaved?: 640x480 2b3888612f49ed52
-screen.another in its place: 640x480 bf1e2ff8538d4fc2
+screen.another in its place: 640x480 741573eb06c84df1
 levels.questions: 0
 levels.second: new
 levels.third: new
 screen.no pieces yet: 640x480 0846e3fcee303525
 screen.a piece kept: 640x480 a828ad9f8988cc57
-screen.a piece about to be put down: 640x480 5cfd5583bd0c5c73
+screen.a piece about to be put down: 640x480 e115a57de6784868
 screen.deleted?: 640x480 dbfc01c9e60b919d
 screen.no pieces any more: 640x480 0846e3fcee303525
 pieces.ended: well
-screen.the engine's wall: 640x480 1f61ac197029b636
-screen.a wall of the game's own: 640x480 409354c639338bee
+screen.the engine's wall: 640x480 4d08b87052308d7e
+screen.a wall of the game's own: 640x480 0b45494cf96e744e
 screen.pictures not saved: 640x480 d267610fb7af268b
-screen.a level drawn with it: 640x480 1416721c0291405c
+screen.a level drawn with it: 640x480 cba2609c93669d6b
 screen.played with it: 320x200 c8112d6f15277994
 tiles.ended: well
 tiles.file: there
 screen.a hub?: 640x480 7bbc49bf74421bac
 screen.the game with a hub: 640x480 cad84861e149252c
 screen.a level door's form: 640x480 3781a1564f19b9c6
-screen.the hub in the editor: 640x480 0c607f97a5c7d9b1
+screen.the hub in the editor: 640x480 06dcd68edac37634
 screen.the hub's form: 640x480 dcddfe5202013aa0
 screen.the hub tried out: 320x200 fbb8eb3769f66f8f
 hub.ended: well

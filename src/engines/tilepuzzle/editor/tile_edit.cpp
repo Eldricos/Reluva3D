@@ -122,6 +122,8 @@ constexpr const char *kNames[] = {
     "Secret door, in the editor",
     "Invisible wall, in the editor",
     "Fake wall, in the editor",
+    "Gem gate, shut",
+    "Gem gate, open",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 

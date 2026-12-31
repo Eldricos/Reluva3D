@@ -152,6 +152,8 @@ enum class Tile : uint8_t {
     kSecretDoor,
     kInvisibleWall,
     kFakeWall,
+    kGemGateShut,
+    kGemGateOpen,
     kCount
 };
 
@@ -235,6 +237,9 @@ private:
 constexpr int kColorSymbolSize = 7;
 /** Draws a link colour's symbol with its top left at (x, y). */
 void drawColorSymbol(Surface &out, int linkColor, int x, int y);
+
+/** Draws a number of up to three digits, small, on black, with its middle at (x, y). */
+void drawSmallNumber(Surface &out, int number, int x, int y, uint8_t color);
 
 /** A medal's width and height in pixels; it's no tile, and the same in every game. */
 constexpr int kMedalSize = 9;

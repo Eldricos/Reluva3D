@@ -73,6 +73,7 @@ Level arranged(const Level &piece, const Placing &placing) {
             out.setThing(to.x, to.y, placed(piece.thing(x, y), placing));
             out.setMessage(to.x, to.y, piece.message(x, y));
             out.setDoor(to.x, to.y, piece.door(x, y));
+            out.setGateGems(to.x, to.y, piece.ownGateGems(x, y));
         }
     return out;
 }

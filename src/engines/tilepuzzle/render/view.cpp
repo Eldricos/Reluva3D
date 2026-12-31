@@ -25,6 +25,8 @@ void eachCell(const View &view, int width, int height, const DrawCell &drawCell)
             drawCell(x, y, view.origin.x + x * kTileSize, view.origin.y + y * kTileSize);
 }
 
+constexpr int kGateNumberY = 11; // of a gem gate's number, its middle
+
 // Two pictures in turn, each for `ticks`.
 bool second(int clock, int ticks) {
     return clock / ticks % 2 != 0;
@@ -59,6 +61,13 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kTeleporter2;
     else if (g == Ground::kExit && world.exitOpen())
         tile = Tile::kExitOpen;
+    if (g == Ground::kGemGate) {
+        const int left = world.gateGemsLeft(x, y);
+        art.draw(out, left > 0 ? Tile::kGemGateShut : Tile::kGemGateOpen, px, py);
+        if (left > 0)
+            drawSmallNumber(out, left, px + kTileSize / 2, py + kGateNumberY, ega::kWhite);
+        return;
+    }
     if (g == Ground::kLevelDoor) {
         const LevelDoor door = world.levelDoor(x, y);
         art.draw(out, !door.open ? Tile::kLevelDoorShut : door.beaten ? Tile::kLevelDoorBeaten : tile, px, py);
@@ -238,6 +247,8 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
     case Ground::kFire:
     case Ground::kMine:
         return ega::kRed;
+    case Ground::kGemGate:
+        return ega::kLightBlue;
     case Ground::kIce:
         return ega::kCyan;
     case Ground::kExit:
@@ -255,6 +266,8 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {
     eachCell(view, level.width(), level.height(), [&](int x, int y, int px, int py) {
         art.drawGround(out, level.ground(x, y), level.linkColor(x, y), px, py);
+        if (level.ground(x, y) == Ground::kGemGate)
+            drawSmallNumber(out, level.gateGems(x, y), px + kTileSize / 2, py + kGateNumberY, ega::kWhite);
         if (const Thing t = level.thing(x, y); t.kind != ThingKind::kNone)
             art.drawThing(out, t, px, py);
     });

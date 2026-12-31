@@ -160,9 +160,13 @@ public:
      * invisible wall as the plain floor that is.
      */
     Ground looksLike(int x, int y) const;
+    /** How many more gems the gem gate in that cell takes (0 or less: it's open). */
+    int gateGemsLeft(int x, int y) const;
     /** Whether the gate or burrow in that cell is open now. */
     bool gateOpen(int x, int y) const {
         const Ground g = ground(x, y);
+        if (g == Ground::kGemGate)
+            return gateGemsLeft(x, y) <= 0;
         return (g == Ground::kGateOpen || g == Ground::kBurrowOpen) != worked(linkColor(x, y));
     }
     /** Whether there's fire in that cell now, from jets or without. */
@@ -265,6 +269,7 @@ private:
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
     std::vector<std::pair<size_t, size_t>> _teleports;     // each teleporter's cell, and that it leads to
+    std::vector<std::pair<size_t, int>> _gemGates;         // by cell, the _gemsLeft each opens at
     std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell
     std::vector<std::pair<size_t, Ground>> _disguises;     // of each hidden ground, by cell
     std::vector<Burrow> _burrows;

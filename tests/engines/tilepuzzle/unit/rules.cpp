@@ -443,6 +443,36 @@ void testTraps() {
     CHECK(playerAt(held, 2, 1) && held.movers()[0].x == 3 && held.movers()[0].rest == 0);
 }
 
+void testGemGates() {
+    Level level = levelOf({"########", "#@*$*$X#", "########"});
+    level.setGateGems(3, 1, 1);
+    World world(level);
+    CHECK(!world.gateOpen(3, 1) && world.gateGemsLeft(3, 1) == 1 && world.gateGemsLeft(5, 1) == 2);
+    walk(world, kRight);
+    CHECK(world.gateOpen(3, 1) && !world.gateOpen(5, 1) && world.gateGemsLeft(5, 1) == 1);
+    // Without a number, it goes by the exit; the first gate's gem counts here too.
+    walk(world, kRight, 2);
+    CHECK(world.gateOpen(5, 1) && world.exitOpen());
+    walk(world, kRight, 2);
+    CHECK(world.status() == Status::kWon);
+
+    World heard(level);
+    uint32_t happened = 0;
+    for (int i = 0; i < 2 * kWalkTicks; ++i) {
+        heard.tick(kRight);
+        happened |= heard.happened();
+    }
+    CHECK((happened & happening::kGates) != 0);
+
+    // While it's shut nothing gets through; then everything does.
+    World boulder(levelOf({"#######", "#*@O$.#", "#######"}));
+    walk(boulder, kRight);
+    CHECK(playerAt(boulder, 2, 1));
+    walk(boulder, kLeft);
+    walk(boulder, kRight, 2);
+    CHECK(playerAt(boulder, 3, 1) && boulder.gateOpen(4, 1));
+}
+
 void testDirt() {
     World world(levelOf({"#######", "#@d*d.#", "#######"}));
     walk(world, kRight);
@@ -771,6 +801,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"jets", [](const auto &) { testJets(); }},
                                             {"mines", [](const auto &) { testMines(); }},
                                             {"traps", [](const auto &) { testTraps(); }},
+                                            {"gem gates", [](const auto &) { testGemGates(); }},
                                             {"dirt", [](const auto &) { testDirt(); }},
                                             {"hidden walls", [](const auto &) { testHiddenWalls(); }},
                                             {"burrows", [](const auto &) { testBurrows(); }},
