@@ -46,6 +46,9 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 - **Settings:** *Renderer* (DirectX, 3dfx Glide or Software) and
   *Resolution*, in place of the original's configuration program; *Music
   Instruments*, a sound font or DLS file for the music.
+- **The data viewer:** `reluva-viewer <game folder>` shows its pictures,
+  films, models, captures, puzzles and opening book, and plays its sounds
+  and music.
 - **Saves** are the game's own, by player, in its folder in Reluva's data,
   and go into a backup. The game loads them from its own menu.
 
@@ -58,6 +61,11 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 | [systems/game-files.md](systems/game-files.md) | The game's files, the CD's part in it, and how Reluva recognises, imports and verifies it |
 | [systems/running.md](systems/running.md) | What the program asks of its PC, and how Reluva runs it |
 | [systems/controls.md](systems/controls.md) | Its keys, and how Game Controls changes them |
+| [formats/res.md](formats/res.md) | The archives |
+| [formats/msh.md](formats/msh.md), [fmp.md](formats/fmp.md), [loc.md](formats/loc.md) | The models, their faces' looks, and the textures |
+| [formats/ani.md](formats/ani.md), [mod.md](formats/mod.md) | The models' animations, and the faces that change in them |
+| [formats/cut.md](formats/cut.md) | The captures: camera, models and sounds |
+| [formats/cdf.md](formats/cdf.md), [bok.md](formats/bok.md), [lcs.md](formats/lcs.md) | The tutorial's puzzles, the opening book, and the saved games |
 | [research/](research/README.md) | Working notes: [the first survey](research/first-survey.md) of the CD, an install and the program |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -72,8 +80,10 @@ What comes next is in [PLAN.md](PLAN.md#phases).
 | `detection.cpp` | The releases, importing, what's missing, and verifying |
 | `controls.cpp` | The player's input as the program's own keys |
 | `play_settings.cpp` | The launcher's settings, as the program's registry holds them |
+| `formats/` | The readers of its files, and `GameData`, which finds each by the program's path for it |
 | `host/` | The program's process, the thread it plays on, and its input |
 | `metadata/` | The game's details for the launcher |
+| `pages/` | Its data viewer |
 | `tools/` | `reluva-tool legochess` commands (`reluva-tool help legochess` lists them) |
 
 ## Tests

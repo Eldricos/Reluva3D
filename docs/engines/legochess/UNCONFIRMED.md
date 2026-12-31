@@ -16,6 +16,9 @@ Reluva's emulator. What the first look at the files left open is in
   hasn't been reached. Reluva passes the button on
   ([controls.md](systems/controls.md#the-games-keys)).
 
+- **What the faces' flags do** is read from the DirectX plug-in. Software
+  and Glide may differ ([fmp.md](formats/fmp.md#a-surface)).
+
 ## Seen running, not traced in the code
 
 - **Software's message boxes are black** (seen at 1024x768), where the other renderers' show
@@ -30,8 +33,15 @@ Reluva's emulator. What the first look at the files left open is in
 - **`Video Settings`' first number** is a window in place of the full
   screen. Reluva leaves it 0, as the program's own dialog does.
 
+- **What the opening book's numbers mean** is told by their values
+  ([bok.md](formats/bok.md)).
+- **How far a capture's camera is rolled:** 65536 to a turn, by the few
+  values there are ([cut.md](formats/cut.md#the-camera)).
+
 ## Guessed
 
+- **The pieces' own animations play 30 frames a second** in the viewer, as
+  the captures do ([ani.md](formats/ani.md#in-reluva)).
 - **The controller's defaults and the pointer's speed.** The original takes
   no controller, and none was there to try.
 - **The music's loudness against the effects'.** The effects are recorded

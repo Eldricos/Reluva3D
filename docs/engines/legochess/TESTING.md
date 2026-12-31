@@ -10,11 +10,15 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `legochess.unit.chess` | Puzzles, the opening book and saved games read; an answer off its board, a book that isn't a tree, and damaged files refused |
 | `legochess.unit.controls` | The player's input as the program's keys: as it comes, bound to others, while a name is typed, from a controller, as focus is lost; what Game Controls lists |
 | `legochess.unit.detection` | The engine is registered, doesn't take an empty folder for the game, takes the game by its files' names, and says which archives are missing |
+| `legochess.unit.game_data` | An archive read, damaged ones refused; files found loose and in the archives; a texture number's page, with its key colour or its alpha |
 | `legochess.unit.import` | The game imported from a copy of the CD, from its image (names in capitals, another disc beside it), from an install and then the CD, and from an install alone; another game's `main.z` refused; what each import leaves is the game with nothing missing; *Verify Game Files* |
+| `legochess.unit.models` | Models, their parts' places, faces' looks, animations and changes, damaged files too |
 | `legochess.unit.play_settings` | The launcher's settings: defaults, choices, the size Glide goes to; the registry values made of them |
 | `legochess.unit.input_queue` | A click and a key each last a frame; what's held where the program waits, and in a slow frame; everything let go of as focus is lost |
+| `legochess.unit.scenes` | Texture lists, a capture's camera and sounds, and lists of models |
 
 ### The basic engine test
 
@@ -36,6 +40,7 @@ RELUVA_LEGOCHESS=<the import's folder> ctest --test-dir build -L gamedata -R leg
 | Step | What it checks |
 |---|---|
 | `release` | The release recognised, and *Verify Game Files* with every film |
+| `data` | Every file of the game read (`legochess check`), with the 18 leftovers that can't be; the puzzles and the opening book as listed |
 | `play` | The program run, DirectX at 640x480, on a clock that repeats exactly: past the films, a new player, a game for two of three moves saved; then, started again, loaded, the square moved by the arrows, and mated. The saves and a picture every ten seconds are compared. About 45 seconds |
 
 Its records are in `data/gamedata/english/`.
@@ -45,6 +50,7 @@ Its records are in `data/gamedata/english/`.
 - The game's play beyond the `play` step's: the computer as a player, the
   tutorial, the stories, captures, the other sets and renderers.
 - The engine's own part in the app: the window, sound, pausing.
+- The data viewer's pages.
 - An import in the launcher's windows.
 - A real controller.
 
@@ -91,3 +97,4 @@ In the order a player meets it:
 | December 2026 | English | Linux, `reluva` on a virtual display, by script | Started as `reluva <game>`, not from the launcher's window. DirectX at 640x480 and Software at 1024x768: a saved game loaded and mated. Glide at 640x480: the films, two skipped, a new player made, the throne room. Losing focus held the picture and the sound, and both went on after. Sound came out, effects and music, measured but not listened to. Not tried: Windows, macOS |
 | December 2026 | English | Linux, `reluva-tool legochess run` | A move answered by the computer; the game left by its own exit. Each renderer to the board. Each key of [controls.md](systems/controls.md#the-games-keys), and a move made by keys alone |
 | December 2026 | English | Linux, the launcher's window on a virtual display, by script | *Import Game* from the CD's image and the install, *Verify Game Files*, a backup, the settings and Game Controls pages, the game started, left for the launcher and started again. In the game: a changed key, a name typed while its letters were bound, Pause/Break (picture held, no sound, both on after), a screenshot, a sound font's music, the question on leaving while paused, films skipped by a tap of Space. Not tried: a real controller, a window manager (so neither resizing nor full screen), Windows, macOS, listening to the sound |
+| December 2026 | English | Linux, `reluva-viewer` on a virtual display, with a software 3D driver, by script | Each page of the data viewer: a picture and a film; models, one of them moving; captures of both sets, through the game's camera; a puzzle; the opening book after a move. Not tried: listening to the sounds and music, dragging the view, Windows, macOS, a real 3D card |

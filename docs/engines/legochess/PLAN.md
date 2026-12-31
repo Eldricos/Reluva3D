@@ -63,13 +63,15 @@ Each phase ends with something that runs, is tested and is committed.
    instruments. *Continue Game* and a frame cap aren't offered, each with
    its reason. Importing, verifying, backing up, starting and coming back
    were tried in the launcher's window.
-6. **Readers and the data viewer** (next): the archives first (their layout is
-   known and checked), then the pictures and sounds, which are ordinary
-   files, then the models: meshes, faces, animations, texture changes
-   and cameras, drawn and played in 3D; then the tutorials, puzzles, the
-   opening book and the saves. Each format gets its page, and
-   `reluva-tool` commands to list and check it.
-7. **The network and printing:** network games over Reluva's
+6. **Readers and the data viewer** (done): the archives; the models, with
+   their textures, animations and changes; the captures; the puzzles, the
+   opening book and the saved games, each with its page
+   ([README.md](README.md#this-folder)). The viewer shows the pictures,
+   films, models and boards, and plays the sounds, music and captures;
+   `reluva-tool legochess check` reads every file of the game. The
+   tutorial's lessons turned out to be code, and of a player's own file
+   only the start is known ([lcs.md](formats/lcs.md#open-questions)).
+7. **The network and printing** (next): network games over Reluva's
    networking, on the DirectPlay 4 that LEGO Loco's branch adds, once
    that's in `main`; the certificates kept as pictures in place of
    printing.
@@ -108,3 +110,4 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | The renderer chosen through the program's own registry values | It then needs no patch, and the program checks the choice as it always did |
 | December 2026 | The game's keys listed in Game Controls, and the program given its own key for each | They're fixed in the program, which isn't changed. *Launcher only*, as its Settings hold no keys |
 | December 2026 | An open text field known by the time its caret turned | Keys have to be themselves while a name is typed. The program says nothing outside that it's typing; reading that one number needs no change to it |
+| December 2026 | The viewer lights the models in its own way | The program's lights are in its code, and the viewer is for looking at the files. A part drawn natively for the game would need them |

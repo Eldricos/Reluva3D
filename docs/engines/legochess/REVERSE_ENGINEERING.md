@@ -31,6 +31,13 @@ extended. The facts themselves are on their pages, each with its source.
   records followed from the first to the last on all three archives, until
   every byte of the directory was read and the files' data met end to end,
   with no gap and no overlap.
+- **The models and captures:** the program's loaders read for each file's
+  layout, then every file read by it, with each offset, count and number
+  checked; the faces' flags followed into the DirectX plug-in. What was
+  drawn was then looked at: a face the wrong way round or a colour out of
+  place shows at once.
+- **The opening book** by its values: a move from square to square, the
+  numbers that point to others, and a count that agrees with them all.
 - **The CD against the install:** every file the CD's two `.Z` archives give
   compared with the one the installer wrote.
 - **The trial run:** a small program of our own put the unmodified
@@ -52,6 +59,12 @@ extended. The facts themselves are on their pages, each with its source.
 
 | Command | What it does |
 |---|---|
+| `archive` | Lists an archive's files, or writes them to a folder |
+| `check` | Reads every file of the game, and names those it can't |
+| `model` | What a model has: its parts, and its faces by their textures |
+| `puzzles` | The tutorial's puzzles, or one's board and answers |
+| `book` | The opening moves the computer knows, after others |
+| `saves` | A player's saved games, and their moves |
 | `files` | Lists a game folder's files, with their sizes |
 | `run` | Runs the program with clicks and keys at set times, and keeps pictures ([running.md](systems/running.md#trying-it)) |
 
