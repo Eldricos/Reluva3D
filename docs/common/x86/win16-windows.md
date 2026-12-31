@@ -34,9 +34,10 @@ The functions SimAnt for Windows calls, and a few that go with them:
   edit, lists, and scroll bars.
 - **Resources and the rest** (`win16_user.cpp`): icons, cursors, shortcut
   keys, `wsprintf`, atoms.
-- **Drawing** (`win16_gdi.cpp`): pens, solid brushes, polygons, text, clipping
-  and regions, [palettes](../graphics/system-palette.md), and
-  `SetDIBitsToDevice` for pictures of 1, 4 and 8 bits.
+- **Drawing** (`win16_gdi.cpp`): pens, solid brushes, polygons, clipping and
+  regions, [palettes](../graphics/system-palette.md), and
+  `SetDIBitsToDevice` for pictures of 1, 4 and 8 bits; text
+  (`win16_text.cpp`).
 
 These end the run with a message that names them:
 
