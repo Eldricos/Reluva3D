@@ -12,7 +12,8 @@
 namespace reluva::audio {
 
 /**
- * An Ogg Vorbis file, decoded with stb_vorbis (third_party/stb) to 16-bit
+ * An Ogg Vorbis file, decoded with stb_vorbis (third_party/stb), or by
+ * decodeVorbisFloor0 (vorbis_floor0.h) if that can't open it, to 16-bit
  * samples. A damaged one is decoded as far as it can be read; fails if it
  * isn't one, or no sound in it can be.
  */

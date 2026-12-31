@@ -64,6 +64,7 @@
 #include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/ogg_writer.h"
 #include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
@@ -414,12 +415,10 @@ static void testVorbisAndFlac() {
     CHECK(bool(decodeVorbis(junk, t)) && bool(decodeFlac(junk, t)));
 }
 
-using Packet = std::vector<uint8_t>;
-
 // The Ogg Vorbis tone's packets: what it is, the comments and the set-up, then its sound's.
-static std::vector<Packet> tonePackets() {
+static std::vector<test::Packet> tonePackets() {
     const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
-    std::vector<Packet> packets(1);
+    std::vector<test::Packet> packets(1);
     for (long at = 0; at < long(ogg.size());) {
         const long sizes = at + 27;
         at = sizes + ogg[size_t(at) + 26];
@@ -435,42 +434,12 @@ static std::vector<Packet> tonePackets() {
     return packets;
 }
 
-// Adds packets to an Ogg file, on as many pages as they take: 255 lacing
-// values a page, the position -1 on one where no packet ends. `flags`: 2 a
-// stream's first page, 4 its last. The numbers of the stream, the page and
-// its check are left 0: stb_vorbis reads none of them.
-static void addPages(std::vector<uint8_t> &ogg, const std::vector<Packet> &packets, int64_t position, int flags = 0) {
-    std::vector<uint8_t> body;
-    std::vector<uint8_t> lacing;
-    for (const Packet &p : packets) {
-        body.insert(body.end(), p.begin(), p.end());
-        lacing.insert(lacing.end(), p.size() / 255, uint8_t(255));
-        lacing.push_back(uint8_t(p.size() % 255));
-    }
-    long at = 0;
-    for (size_t i = 0; i < lacing.size(); i += 255) {
-        const auto from = lacing.begin() + long(i);
-        const auto to = lacing.begin() + long(std::min(i + 255, lacing.size()));
-        const bool ends = std::any_of(from, to, [](uint8_t v) { return v < 255; });
-        const bool goesOn = i > 0 && lacing[i - 1] == 255;
-        ogg.insert(ogg.end(), {'O', 'g', 'g', 'S', 0, uint8_t(flags | (goesOn ? 1 : 0))});
-        for (int byte = 0; byte < 8; ++byte)
-            ogg.push_back(uint8_t(uint64_t(ends ? position : -1) >> (8 * byte)));
-        ogg.insert(ogg.end(), 12, uint8_t(0));
-        ogg.push_back(uint8_t(to - from));
-        ogg.insert(ogg.end(), from, to);
-        const long size = std::accumulate(from, to, 0L);
-        ogg.insert(ogg.end(), body.begin() + at, body.begin() + at + size);
-        at += size;
-    }
-}
-
-static std::vector<uint8_t> toneWithComments(const Packet &comments) {
-    const std::vector<Packet> tone = tonePackets();
+static std::vector<uint8_t> toneWithComments(const test::Packet &comments) {
+    const std::vector<test::Packet> tone = tonePackets();
     std::vector<uint8_t> ogg;
-    addPages(ogg, {tone[0]}, 0, 2);
-    addPages(ogg, {comments, tone[2]}, 0);
-    addPages(ogg, {tone.begin() + 3, tone.end()}, 4410, 4);
+    test::addPages(ogg, {tone[0]}, 0, 2);
+    test::addPages(ogg, {comments, tone[2]}, 0);
+    test::addPages(ogg, {tone.begin() + 3, tone.end()}, 4410, 4);
     return ogg;
 }
 
@@ -520,16 +489,16 @@ static void testVorbisDamaged() {
 static void testVorbisCutAndJoined() {
     using namespace reluva::audio;
     const std::vector<uint8_t> ogg(std::begin(kTone440Ogg), std::end(kTone440Ogg));
-    std::vector<Packet> packets = tonePackets();
+    std::vector<test::Packet> packets = tonePackets();
     Sound tone;
     CHECK(!decodeVorbis(ogg, tone) && tone.frames() == 4410);
 
     // Pages from before the cut have positions below 0.
     std::vector<uint8_t> cut;
-    addPages(cut, {packets[0]}, 0, 2);
-    addPages(cut, {packets[1], packets[2]}, 0);
-    addPages(cut, {packets.begin() + 3, packets.begin() + 7}, -272);
-    addPages(cut, {packets.begin() + 7, packets.end()}, 4410, 4);
+    test::addPages(cut, {packets[0]}, 0, 2);
+    test::addPages(cut, {packets[1], packets[2]}, 0);
+    test::addPages(cut, {packets.begin() + 3, packets.begin() + 7}, -272);
+    test::addPages(cut, {packets.begin() + 7, packets.end()}, 4410, 4);
     Sound s;
     CHECK(!decodeVorbis(cut, s) && s.frames() >= 4410);
 
@@ -555,11 +524,11 @@ static void testVorbisCutAndJoined() {
     for (size_t i = 0; i < bits.size(); ++i)
         packets[2][i / 8] |= uint8_t(int(bits[i]) << (i % 8));
     std::vector<uint8_t> blocks;
-    addPages(blocks, {packets[0]}, 0, 2);
-    addPages(blocks, {packets[1], packets[2]}, 0);
-    std::vector<Packet> silence(21, Packet{0}); // bits: sound, the short mode, then nothing in it
-    silence[0] = {2};                           // the long one, with short ones on both sides
-    addPages(blocks, silence, -1);
+    test::addPages(blocks, {packets[0]}, 0, 2);
+    test::addPages(blocks, {packets[1], packets[2]}, 0);
+    std::vector<test::Packet> silence(21, test::Packet{0}); // bits: sound, the short mode, then nothing in it
+    silence[0] = {2};                                       // the long one, with short ones on both sides
+    test::addPages(blocks, silence, -1);
     CHECK(!decodeVorbis(blocks, s) && s.frames() > 2000 && s.frames() <= 20 * 128);
 
     std::vector<uint8_t> joined = ogg;
