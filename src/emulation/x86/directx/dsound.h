@@ -80,12 +80,15 @@ public:
      * of 256 bytes: those played, those played again without having been
      * written since, and of these the ones with something in them, and when
      * (by the process's clock, the first thousand). 3D buffers aren't
-     * counted, as each holds a sound to be played again.
+     * counted, as each holds a sound to be played again. Of the stale ones
+     * with something in them, `underruns` are those of a buffer streamed
+     * into (written past its size): where the program didn't keep up.
      */
     struct Freshness {
         uint64_t blocks = 0;
         uint64_t stale = 0;
         uint64_t staleAudible = 0;
+        uint64_t underruns = 0;
         std::vector<uint64_t> staleAudibleMs;
     };
     /**
@@ -94,6 +97,7 @@ public:
      * as they are, heard as a stutter when the program stalls.
      */
     void silenceStale();
+    /** What's been counted since silenceStale(); nothing before it. */
     Freshness freshness() const;
     /** Where the listener is: what 3D buffers' sounds are reflected by (null, nothing). */
     void setEnvironment(const audio::Environment *environment);

@@ -62,7 +62,10 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   classes of `EAX.DLL`, which gave EAX to cards without it.
 - **A program that falls behind:** a card plays what a streamed buffer last
   held again, heard as a stutter. An engine can have it silent instead, and
-  count it (`silenceStale`), by blocks of 256 bytes.
+  count it (`silenceStale`), by blocks of 256 bytes. Of the stale blocks
+  with something in them, those of a buffer streamed into (written past
+  its size) are the underruns (`Freshness::underruns`); a sound written
+  once and played again is stale, but no underrun.
 - **Capture:** none, as on a machine with nothing to record from.
   `DirectSoundCaptureEnumerateA` and `W` list no device;
   `DirectSoundCaptureCreate`, and `Initialize` on an object made by

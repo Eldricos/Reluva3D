@@ -20,6 +20,7 @@
 #include "emulation/x86/com_values.h"
 #include "emulation/x86/directx/eax.h"
 #include "emulation/x86/directx/sound3d.h"
+#include "emulation/x86/time_split.h"
 
 #include <algorithm>
 #include <array>
@@ -307,7 +308,9 @@ struct DirectSound::State {
     bool silencesStale = false;
     DirectSound::Freshness freshness;
     State(Win32Process &p, std::shared_ptr<SoundLines> l)
-        : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)), lines(std::move(l)) {}
+        : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)), lines(std::move(l)) {
+        com->timedAs = TimeSplit::kSound;
+    }
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void read(int16_t *out, int frames, int rate);
     // Sets the events of the notifications play has passed.
@@ -827,6 +830,7 @@ public:
             const int v = eight ? (int(s->cpu.read8(p)) - 128) << 8 : int16_t(s->cpu.read16(p));
             if (std::abs(v) > kQuiet) {
                 ++f.staleAudible;
+                f.underruns += staleBlock ? 1 : 0;
                 if (f.staleAudibleMs.size() < 1000)
                     f.staleAudibleMs.push_back(at);
                 return;

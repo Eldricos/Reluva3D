@@ -466,9 +466,13 @@ void testStale() {
         const x86::DirectSound::Freshness f = p.sound.freshness();
         CHECK(silence ? f.staleAudible > 0 && f.staleAudibleMs.size() == f.staleAudible && f.stale < f.blocks
                       : f.blocks == 0);
+        CHECK(silence ? f.underruns > 0 && f.underruns == f.staleAudible : f.underruns == 0);
         CHECK(p.fill(once, 2000, 4000) == 0 && p.call(once, "Play", {0, 0, 1}) == 0);
         for (int i = 0; i < 6; ++i)
             CHECK(tenth() == 4000);
+        // Played again, it's stale, but no underrun.
+        const x86::DirectSound::Freshness again = p.sound.freshness();
+        CHECK(!silence || (again.staleAudible > f.staleAudible && again.underruns == f.underruns));
     }
 }
 
