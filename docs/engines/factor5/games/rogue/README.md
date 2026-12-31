@@ -1,0 +1,73 @@
+# Star Wars: Rogue Squadron 3D
+
+Game id `rogue`, on the [Factor 5 engine](../../README.md). Nothing is
+built yet; the plan is in [PLAN.md](PLAN.md).
+
+## Releases
+
+| Release | Recognised by | State |
+|---|---|---|
+| English retail, version 1.3, one CD (Windows); `Rogue Squadron.EXE` linked 28 June 1999 | Not yet | The copy studied |
+| Versions 1.0, 1.2 and 1.21, and the one sold online *(published)* | Not yet | Not seen |
+
+The version is the readme's. The program's own log says "Version 1.000,
+(US_Build 59)", so the number can't be read from the program.
+
+Signatures, for detection (MD5 of the first 5000 bytes, size):
+
+| File | MD5 (first 5000 bytes) | Size |
+|---|---|---|
+| `Rogue Squadron.EXE` (the game) | `e8ca13d7e99b0ea4874c72563f470e98` | 2492928 |
+| `ROGUE.EXE` (the launcher) | `8b30ed881ba8277b8f7648dbd405243f` | 643072 |
+| `IFORCE2.DLL` (force feedback) | `d98a75d860f4c2bd737ee47db8d8f35f` | 75264 |
+
+### The install and the CD
+
+An install, and an image of the CD (`ROGUE_1_000`, 86,286,336 bytes),
+compared by the MD5 of each file *(confirmed)*:
+
+| On the CD | In the install | Notes |
+|---|---|---|
+| `ROGUE.EXE` | The same | The launcher |
+| `ROGUE/`, but its `DATA/BUNDLE.*` | The same paths, without `ROGUE/` | The same bytes |
+| `ROGUE/DATA/BUNDLE.000`, `BUNDLE.001` | Not there | Read from the CD: the front end's pictures and scripts |
+| `INSTALL/`, the setup program, DirectX | A few of its files | Not needed to play |
+
+So the CD alone makes a complete install, and an install alone lacks the
+front end's pictures.
+
+### Its files
+
+| File | What it holds |
+|---|---|
+| `DATA/OUT/DATA.HDR`, `DATA.DAT` | The game's data: models, levels, sound, music, speech. [data-dat.md](formats/data-dat.md) |
+| `BUNDLE.000` to `BUNDLE.002`, `DATA/BUNDLE.*` | The front end's files: pictures, scripts, fonts, sounds, movies. [bundle.md](formats/bundle.md) |
+| `BUNDLE.003` | Force feedback effects, starting `ifpr`. Not a bundle |
+| `PlayerProfiles/` | The players' saves and the high scores, as the game writes them |
+
+The front end's movies (`.SNM`, starting `SANM`) are the kind of SMUSH
+X-Wing Alliance has too, not the `ANIM` kind
+[Reluva reads](../../../../common/video/smush.md).
+
+## Where it stands
+
+Planned. A trial outside the repository ran the retail program in
+Reluva's x86 emulator through its opening, its front end and minutes of
+flight in the first mission ([PLAN.md](PLAN.md#the-gate)).
+
+## Using it
+
+Nothing to use yet.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The release, the CD and the files |
+| [PLAN.md](PLAN.md) | The goal, native or hosted, the phases, the decisions |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
+| [formats/](formats/) | The two containers: [data-dat.md](formats/data-dat.md), [bundle.md](formats/bundle.md) |
+| [research/](research/README.md) | Working notes: the first survey |
