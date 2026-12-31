@@ -190,6 +190,8 @@ skills in the `_VAL` labels, isn't traced.
   itself, and a click or key doesn't end it *(guessed)*.
 - Each animation of a line's `AnimList` plays as the entry is said or
   the reply given ([dlg.md](../formats/dlg.md#animations)).
+- The speaker's mouth moves with its voice, by the LIP of the voice's
+  name ([lip.md](../formats/lip.md#in-reluva)).
 - A conversation of type 1 shows on the computer's screen in the middle
   of the window, with no bars. Its line shows with its replies at once,
   and they're chosen as on the bars, the highlighted one yellow

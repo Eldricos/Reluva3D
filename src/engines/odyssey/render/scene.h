@@ -209,6 +209,13 @@ public:
      * -1 for its rest pose.
      */
     void pose(int index, float time);
+    /**
+     * Sets its face, over the pose, between two of lip-sync's 16 mouth
+     * shapes: `talk`, a model's animation of that name, has one shape a
+     * frame, a fifteenth of its length apart (formats/lip.md). Only the
+     * nodes it keys move; `talk` may be another model's.
+     */
+    void poseFace(const MDLAnimation &talk, int from, int to, float blend);
     /** A node's place in the model, as posed; the identity for -1. */
     gfx::Mat4 nodeMatrix(int node) const;
     /** The rest pose's box: least then greatest corner; zero for no meshes. */
@@ -304,9 +311,10 @@ private:
     std::vector<Animation> _animations;
     std::vector<Mesh> _meshes;
     std::vector<Emitter> _emitters;
-    bool _hiddenCasters = false;   // has casting meshes that aren't drawn, which alone cast
-    std::vector<gfx::Mat4> _rest;  // each node's place in the model, at rest
-    std::vector<gfx::Mat4> _posed; // as posed
+    bool _hiddenCasters = false;    // has casting meshes that aren't drawn, which alone cast
+    std::vector<gfx::Mat4> _rest;   // each node's place in the model, at rest
+    std::vector<gfx::Mat4> _posed;  // as posed
+    std::vector<gfx::Mat4> _locals; // as posed, each in its parent's space
     std::array<gfx::Vec3, 2> _bounds{};
     gfx::Renderer3D *_renderer = nullptr;
 };

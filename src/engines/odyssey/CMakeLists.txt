@@ -11,6 +11,7 @@ reluva_add_engine(odyssey
         formats/erf_archive.cpp
         formats/dlg.cpp
         formats/jrl.cpp
+        formats/lip.cpp
         formats/gff.cpp
         formats/gui.cpp
         formats/key.cpp

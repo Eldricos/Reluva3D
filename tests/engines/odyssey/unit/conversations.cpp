@@ -7,6 +7,7 @@
 #include "engines/odyssey/formats/dlg.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/jrl.h"
+#include "engines/odyssey/formats/lip.h"
 #include "engines/odyssey/formats/nwscript.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/two_da.h"
@@ -18,6 +19,7 @@
 #include "tests/support/test.h"
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -352,6 +354,43 @@ void testJournal() {
     CHECK(world.journalState("end_attack") == 0 && world.journal().empty());
 }
 
+// A LIP of four keys, two at one time; the mouth between them, and silent
+// outside; a bad signature, a short file and a shape past 15 refused.
+void testLips() {
+    std::vector<uint8_t> lip{'L', 'I', 'P', ' ', 'V', '1', '.', '0'};
+    auto add = [&lip](uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            lip.push_back(uint8_t(v >> (8 * i)));
+    };
+    auto addFloat = [&add](float f) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &f, 4);
+        add(bits);
+    };
+    addFloat(1);
+    add(4);
+    for (const auto &[time, shape] : {std::pair{0.0f, 0}, std::pair{0.5f, 2}, std::pair{0.5f, 4}, std::pair{1.0f, 0}}) {
+        addFloat(time);
+        lip.push_back(uint8_t(shape));
+    }
+    LipSync lips;
+    CHECK(!lips.read(lip.data(), lip.size()));
+    CHECK(lips.length() == 1 && lips.keys().size() == 4);
+    const LipSync::Mouth early = lips.at(0.25f);
+    CHECK(early.from == 0 && early.to == 2 && std::fabs(early.blend - 0.5f) < 1e-6f);
+    const LipSync::Mouth late = lips.at(0.75f);
+    CHECK(late.from == 4 && late.to == 0 && std::fabs(late.blend - 0.5f) < 1e-6f);
+    CHECK(lips.at(-1).from == 0 && lips.at(-1).to == 0 && lips.at(1).to == 0);
+
+    CHECK(lips.read(lip.data(), lip.size() - 1) && lips.keys().empty());
+    std::vector<uint8_t> bad = lip;
+    bad[20] = 16;
+    CHECK(lips.read(bad.data(), bad.size()));
+    bad = lip;
+    bad[5] = '2';
+    CHECK(lips.read(bad.data(), bad.size()));
+}
+
 // The Endar Spire's camera 17, which frames Trask's first line.
 void testCameras() {
     GFF git("GIT ");
@@ -384,4 +423,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"world", [](const std::filesystem::path &) { testWorld(); }},
                                             {"cameras", [](const std::filesystem::path &) { testCameras(); }},
                                             {"journal", [](const std::filesystem::path &) { testJournal(); }},
+                                            {"lips", [](const std::filesystem::path &) { testLips(); }},
                                         });

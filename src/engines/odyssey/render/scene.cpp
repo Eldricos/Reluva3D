@@ -121,6 +121,36 @@ std::array<float, 4> sample(const MDLController &c, float time, size_t count) {
     return out;
 }
 
+// A node's place in its parent's space `time` seconds into an animation
+// that keys it as `keyed`, or at rest for nullptr.
+struct NodePose {
+    std::array<float, 3> position{};
+    std::array<float, 4> orientation{};
+    float scale = 1;
+};
+
+NodePose nodePose(const MDLNode &n, const MDLNode *keyed, float time) {
+    NodePose p{n.position, n.orientation, 1};
+    if (keyed)
+        for (const MDLController &c : keyed->controllers) {
+            if (c.type == kMDLPosition) {
+                // Added to the node's own place: of 84,411 such keys in the
+                // models' own animations, 79,050 start near nothing, not
+                // near the place (inferred).
+                const auto v = sample(c, time, 3);
+                p.position = {n.position[0] + v[0], n.position[1] + v[1], n.position[2] + v[2]};
+            } else if (c.type == kMDLOrientation) {
+                const auto v = sample(c, time, 4);
+                p.orientation = {v[3], v[0], v[1], v[2]};
+            } else if (c.type == kMDLScale) {
+                p.scale = sample(c, time, 1)[0];
+            }
+        }
+    if (p.scale <= 0)
+        p.scale = 1;
+    return p;
+}
+
 bool sameName(const std::string &a, const std::string &b) {
     return fs::toLower(a) == fs::toLower(b);
 }
@@ -517,6 +547,50 @@ int SceneModel::findAnimation(const std::string &name) const {
     return -1;
 }
 
+void SceneModel::poseFace(const MDLAnimation &talk, int from, int to, float blend) {
+    const std::vector<MDLNode> &nodes = _model.nodes();
+    if (_locals.size() != nodes.size()) {
+        _locals.resize(nodes.size());
+        for (size_t i = 0; i < nodes.size(); ++i)
+            _locals[i] = local(nodes[i].position, nodes[i].orientation, 1);
+    }
+    const float frame = talk.length / 15;
+    bool moved = false;
+    for (const MDLNode &an : talk.nodes) {
+        const int i = _model.find(an.name);
+        if (i < 0 || an.controllers.empty())
+            continue;
+        const NodePose a = nodePose(nodes[size_t(i)], &an, float(from) * frame);
+        const NodePose b = nodePose(nodes[size_t(i)], &an, float(to) * frame);
+        std::array<float, 3> position{};
+        for (size_t k = 0; k < 3; ++k)
+            position[k] = a.position[k] + (b.position[k] - a.position[k]) * blend;
+        // The nearer way round, then made a unit again.
+        const float dot = a.orientation[0] * b.orientation[0] + a.orientation[1] * b.orientation[1] +
+                          a.orientation[2] * b.orientation[2] + a.orientation[3] * b.orientation[3];
+        const float sign = dot < 0 ? -1.0f : 1.0f;
+        std::array<float, 4> orientation{};
+        float length = 0;
+        for (size_t k = 0; k < 4; ++k) {
+            orientation[k] = a.orientation[k] + (sign * b.orientation[k] - a.orientation[k]) * blend;
+            length += orientation[k] * orientation[k];
+        }
+        length = std::sqrt(length);
+        if (length > 0)
+            for (float &v : orientation)
+                v /= length;
+        _locals[size_t(i)] = local(position, orientation, a.scale);
+        moved = true;
+    }
+    if (!moved)
+        return;
+    for (size_t i = 0; i < nodes.size(); ++i)
+        _posed[i] = nodes[i].parent >= 0 ? gfx::multiply(_posed[size_t(nodes[i].parent)], _locals[i]) : _locals[i];
+    for (Mesh &m : _meshes)
+        if (m.skinned)
+            skin(m);
+}
+
 void SceneModel::pose(int index, float time) {
     stepEmitters(index, time);
     const std::vector<MDLNode> &nodes = _model.nodes();
@@ -537,28 +611,11 @@ void SceneModel::pose(int index, float time) {
             if (i >= 0)
                 keyed[size_t(i)] = &an;
         }
+        _locals.resize(nodes.size());
         for (size_t i = 0; i < nodes.size(); ++i) {
-            const MDLNode &n = nodes[i];
-            std::array<float, 3> position = n.position;
-            std::array<float, 4> orientation = n.orientation;
-            float scale = 1;
-            if (keyed[i])
-                for (const MDLController &c : keyed[i]->controllers) {
-                    if (c.type == kMDLPosition) {
-                        // Added to the node's own place: of 84,411 such
-                        // keys in the models' own animations, 79,050 start
-                        // near nothing, not near the place (inferred).
-                        const auto v = sample(c, time, 3);
-                        position = {n.position[0] + v[0], n.position[1] + v[1], n.position[2] + v[2]};
-                    } else if (c.type == kMDLOrientation) {
-                        const auto v = sample(c, time, 4);
-                        orientation = {v[3], v[0], v[1], v[2]};
-                    } else if (c.type == kMDLScale) {
-                        scale = sample(c, time, 1)[0];
-                    }
-                }
-            const Mat4 l = local(position, orientation, scale > 0 ? scale : 1);
-            _posed[i] = n.parent >= 0 ? gfx::multiply(_posed[size_t(n.parent)], l) : l;
+            const NodePose p = nodePose(nodes[i], keyed[i], time);
+            _locals[i] = local(p.position, p.orientation, p.scale);
+            _posed[i] = nodes[i].parent >= 0 ? gfx::multiply(_posed[size_t(nodes[i].parent)], _locals[i]) : _locals[i];
         }
     }
     for (Mesh &m : _meshes)

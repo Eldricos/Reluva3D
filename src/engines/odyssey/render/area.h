@@ -15,6 +15,7 @@
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/formats/vis.h"
 #include "engines/odyssey/kotor/resources.h"
+#include "engines/odyssey/formats/lip.h"
 #include "engines/odyssey/render/scene.h"
 
 #include "graphics/gfx3d.h"
@@ -73,7 +74,9 @@ public:
         int hook = -1;
         ObjectLighting lighting;
         bool creature = false;
-        TextureCache::Texture texture; // a creature's body texture, in place of its model's; id 0: none
+        TextureCache::Texture texture;      // a creature's body texture, in place of its model's; id 0: none
+        const MDLAnimation *talk = nullptr; // the face's shapes while it speaks, on its head or else its body
+        LipSync::Mouth mouth;
     };
     /** A room's walkmesh as a see-through mesh. */
     struct WalkmeshMesh {

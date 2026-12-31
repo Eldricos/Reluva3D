@@ -1,6 +1,6 @@
 # Knights of the Old Republic: lip-sync (`.lip`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** US 1.0, all 18,206 LIP files (946,460 keys), their voice lines and `visemes.2da` · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/odyssey/formats/lip.cpp` · **Checked on:** US 1.0, all 18,206 LIP files (946,460 keys), their voice lines and `visemes.2da` · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -77,14 +77,52 @@ numbers them 0 to 15, as a key's shape is numbered *(inferred)*.
 | 14 | Cage | 16,609 |
 | 15 | Earth | 18,903 |
 
+### The face's shapes
+
+The program has a creature's models play an animation named `talk`,
+handing it the LIP (0x696140, called on two of the creature's models)
+*(from the code)*. 26 of the 2,832 models have one. It's half a second
+long, rooted at `talkdummy`, and keys the face's nodes: `f_um_g`,
+`f_lmc_g`, `f_rmc_g`, `f_jaw_g`, `f_Rlm_g`, `f_Llm_g` and
+`f_tonguetip_g` in `S_Female03` and `S_Male02`. Each node's place has 16
+keys a thirtieth of a second apart; its turn has 11 to 16 of those
+times. The 16 times are the 16 shapes, shape n at n thirtieths of a
+second *(inferred: as many as there are shapes, and time 0, silence,
+close to the rest pose)*.
+
+Of the heads, only six of the party's (`p_bastilah`, `p_candh`,
+`p_carthbbh`, `p_juhanih`, `p_missionh`, `p_hk47`) have a `talk` of
+their own. The others, such as `n_traskh`, have none in their
+supermodels either, but have the same face's nodes. Their body's
+supermodel has it: `S_Male02` for Trask *(inferred)*.
+
 ## In Reluva
 
-Not read yet: [phase 9](../PLAN.md#phases).
+- `LipSync` reads a LIP file: its length and keys. A bad signature, a
+  file too short for its keys or a shape past 15 is refused. `at` gives
+  the mouth at a time: the shapes of the keys either side and how far
+  it is from one to the other, silence outside the keys. It goes from
+  shape to shape in a straight line, and of two keys at one time takes
+  the later *(guessed)*.
+- As an entry's voice starts, its LIP of the same name is found, and
+  the speaker's `talk`: its head's, else its body's. Each frame, the
+  head is posed in `pause1`, then the nodes `talk` keys are set between
+  the two shapes' frames, their turns by the nearer way round
+  (`SceneModel::poseFace`). The mouth stops with the voice.
+- `reluva-tool odyssey mainmenu` prints the keys and the model, as
+  `voice: nm01aatras02000_, 5.62 seconds, 51 lip keys on S_Male02's
+  talk`. All nine of Trask's voiced lines found theirs. Trask is out of
+  the camera's sight as he speaks, so the mouth's moving wasn't seen.
+- `odyssey.unit.conversations`' `lips` case reads a LIP built in the
+  test, the mouth between its keys and silent outside them, and refuses
+  three bad ones.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files and `visemes.2da`; the two
-  strings and the version in `swkotor.exe` at the addresses given.
+  strings, the version and the call that plays `talk` in `swkotor.exe` at
+  the addresses given; every model's animations read with `odyssey
+  model`.
 - **How it was checked:** a throwaway reader over every LIP in the 123
   archives: the signature, the size against the key count, each key's
   time and shape, the first and last times against the length, the
@@ -93,7 +131,9 @@ Not read yet: [phase 9](../PLAN.md#phases).
 
 ## Open questions
 
-- How the program blends from one shape to the next, and how the shapes
-  map to a head's model: `animname` is empty.
+- How the program blends from one shape to the next, and whether the
+  shapes are `talk`'s frames as taken here: `animname` is empty.
+- Which of a creature's two models' `talk` the program takes, when both
+  have one.
 - Which of two keys at the same time the program shows.
 - Why `visemes.2da` numbers its rows from 1 but its shapes from 0.

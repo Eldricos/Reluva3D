@@ -487,6 +487,9 @@ rest.
 - **Computers' screens:** the line and its replies shown at once, the
   highlight yellow, the skills' cover drawn unless `ComputerType` is 1
   ([conversations.md](systems/conversations.md#computers)).
+- **Lip-sync:** the 16 shapes as `talk`'s frames, a head without one
+  taking its body's, and a straight line from shape to shape
+  ([lip.md](formats/lip.md#the-faces-shapes)).
 
 ## Settled
 

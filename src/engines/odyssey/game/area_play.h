@@ -184,6 +184,8 @@ public:
     struct Voice {
         std::string resref;
         float seconds = 0;
+        size_t lipKeys = 0;   ///< The keys of the LIP moving the speaker's mouth; 0 for none
+        std::string talkFrom; ///< The model whose talk animation gives the mouth's shapes
     };
     /** The voices the conversation's lines began since last asked, in order; cleared. */
     std::vector<Voice> takeVoices();
@@ -249,6 +251,9 @@ private:
     // Plays a line's voice; its length in seconds, 0 if there's none to play.
     float startVoice(const std::string &resref);
     void stopVoice();
+    // Moves the speaker's mouth by the voice's LIP of the same name, if both are found.
+    void startLips(const std::string &resref, ObjectId speaker);
+    void moveLips(float seconds);
     // Looks through the camera the conversation's line asks for, if it's one that's made.
     void lineCamera();
     void showAnimations();
@@ -334,6 +339,9 @@ private:
     std::vector<PlacedCamera> _placedCameras;
     std::optional<float> _lineViewAngle; // a placed camera's, in degrees, while one is looked through
     audio::SoundHandle _voice = 0;       // the line's voice playing, or 0
+    LipSync _lips;                       // its mouth's shapes
+    size_t _lipsPlaced = SIZE_MAX;       // the speaker, by index in the area's placed(); SIZE_MAX for none
+    float _lipsTime = 0;                 // seconds into the voice
     std::vector<Voice> _voices;          // begun since takeVoices()
     std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;

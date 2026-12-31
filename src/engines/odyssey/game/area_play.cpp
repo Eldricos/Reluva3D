@@ -667,6 +667,7 @@ void AreaPlay::update(float seconds) {
     follow(seconds);
     walkCreatures(seconds);
     playAnimations(seconds);
+    moveLips(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
     const float turn = float(int(held("camera_left")) - int(held("camera_right")));
@@ -982,7 +983,10 @@ void AreaPlay::showConversation(float seconds) {
         for (const size_t r : c->replies)
             replies.push_back(std::to_string(replies.size() + 1) + ". " + talkText(c->dialog->replies()[r].text));
         std::string text = talkText(entry.text);
-        const float voice = startVoice(entry.sound.empty() ? entry.voice : entry.sound);
+        const std::string &voiceName = entry.sound.empty() ? entry.voice : entry.sound;
+        const float voice = startVoice(voiceName);
+        if (voice > 0)
+            startLips(voiceName, c->speaker);
         if (entry.delay != 0xffffffff)
             _lineLeft = float(entry.delay);
         else
@@ -1042,6 +1046,44 @@ void AreaPlay::stopVoice() {
     if (_mixer && _voice)
         _mixer->stop(_voice);
     _voice = 0;
+    if (_lipsPlaced != SIZE_MAX && _area)
+        _area->placedAt(_lipsPlaced).talk = nullptr;
+    _lipsPlaced = SIZE_MAX;
+}
+
+// The program asks the creature's models to play "talk" with the LIP
+// (0x696140); the shapes are that animation's frames (formats/lip.md). A
+// head without one takes its body's, which has the same face's nodes
+// (inferred: of the heads, only six of the party's have one).
+void AreaPlay::startLips(const std::string &resref, ObjectId speaker) {
+    const auto at =
+        std::find_if(_creatureIds.begin(), _creatureIds.end(), [&](const auto &c) { return c.first == speaker; });
+    std::vector<uint8_t> bytes;
+    if (at == _creatureIds.end() || _resources->read(resref, resourceTypeOf("lip"), bytes) ||
+        _lips.read(bytes.data(), bytes.size()))
+        return;
+    Area::Placed &p = _area->placedAt(at->second);
+    for (SceneModel *m : {p.head, p.model}) {
+        const int talk = m ? m->findAnimation("talk") : -1;
+        if (talk >= 0) {
+            p.talk = m->animations()[size_t(talk)].animation;
+            p.mouth = _lips.at(0);
+            if (!_voices.empty()) {
+                _voices.back().lipKeys = _lips.keys().size();
+                _voices.back().talkFrom = m->animations()[size_t(talk)].owner->name();
+            }
+            _lipsPlaced = at->second;
+            _lipsTime = 0;
+            return;
+        }
+    }
+}
+
+void AreaPlay::moveLips(float seconds) {
+    if (_lipsPlaced == SIZE_MAX)
+        return;
+    _lipsTime += seconds;
+    _area->placedAt(_lipsPlaced).mouth = _lips.at(_lipsTime);
 }
 
 std::vector<AreaPlay::Voice> AreaPlay::takeVoices() {

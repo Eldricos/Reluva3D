@@ -82,11 +82,15 @@ AreaViewDrawn AreaView::draw(const Area &area, const gfx::Mat4 &viewProj, const 
                 if (p.creature != creatures || !p.model)
                     continue;
                 p.model->pose(p.animation, p.animationTime >= 0 ? p.animationTime : time);
+                if (p.talk && !p.head)
+                    p.model->poseFace(*p.talk, p.mouth.from, p.mouth.to, p.mouth.blend);
                 objectOptions.lighting = &p.lighting;
                 objectOptions.texture = &p.texture;
                 p.model->draw(_renderer, p.place, objectOptions);
                 if (p.head) {
                     p.head->pose(p.head->findAnimation("pause1"), time);
+                    if (p.talk)
+                        p.head->poseFace(*p.talk, p.mouth.from, p.mouth.to, p.mouth.blend);
                     objectOptions.texture = nullptr;
                     p.head->draw(_renderer, gfx::multiply(p.place, p.model->nodeMatrix(p.hook)), objectOptions);
                 }
