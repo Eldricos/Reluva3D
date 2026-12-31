@@ -138,11 +138,10 @@ void testPlacing(const std::filesystem::path &tmp) {
     CHECK(paint(2, {{}, {}, {1, nullptr}}).empty() && row(out, 6, 5, 6) == "000000000000");
     CHECK(paint(2, {{}, {}, {2, nullptr}}).empty() && row(out, 6, 5, 6) == "000101020200");
     const std::vector<director::Undrawn> undrawn = paint(3);
-    if (undrawn.size() != 2)
-        return test::fail("two sprites can't be drawn");
+    if (undrawn.size() != 1)
+        return test::fail("one sprite can't be drawn");
     CHECK(undrawn[0].what.member == 9 && undrawn[0].why == "isn't there" && undrawn[0].left == 7 &&
           undrawn[0].width == 2);
-    CHECK(undrawn[1].why == "is a field, which isn't drawn yet" && undrawn[1].left == 2 && undrawn[1].top == 3);
 }
 
 void testLoopInItself(const std::filesystem::path &tmp) {

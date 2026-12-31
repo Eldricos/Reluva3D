@@ -5,12 +5,12 @@ play.none: Battlegammon.dxr isn't there
 viewer.none: refused
 detect: battlegammon: Battlegammon (unknown release)
 play.result: ok
-play.screens: 2 4c9a4744270f2c05
+play.screens: 2 18b46a16aaff431d
 play.size: 64x48
 play.title: Reluva - Battlegammon
 viewer.members.result: ok
 viewer.members.screens: 13 795cb4d660ca812f
 viewer.score.result: ok
-viewer.score.screens: 8 927576f871c52b85
+viewer.score.screens: 8 1ce9c13978589945
 viewer.scripts.result: ok
 viewer.scripts.screens: 5 2b5a4c3bc75ded13

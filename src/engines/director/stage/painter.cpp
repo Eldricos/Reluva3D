@@ -60,6 +60,17 @@ void drawStretched(const Surface &picture, const LoopArea &to, const Look &look,
     }
 }
 
+void fill(const LoopArea &area, Color color, Surface &out) {
+    for (int y = std::max(0, area.top); y < std::min(out.h, area.top + area.height); ++y) {
+        for (int x = std::max(0, area.left); x < std::min(out.w, area.left + area.width); ++x) {
+            uint8_t *pixel = out.row(y) + ptrdiff_t(x) * 4;
+            pixel[0] = color.r;
+            pixel[1] = color.g;
+            pixel[2] = color.b;
+        }
+    }
+}
+
 /** Where something at `area` goes, `from` being stretched to `to`. */
 LoopArea moved(const LoopArea &area, const LoopArea &from, const LoopArea &to) {
     if (from.width <= 0 || from.height <= 0)
@@ -93,22 +104,16 @@ void Painter::paintScore(const Frame &frame, std::span<const Moving> moving, con
 void Painter::paintSprite(const Sprite &sprite, const Moving &moving, const Cast *own, const Placing *placing,
                           int depth, Surface &out) {
     const Movie::Found found = _find(sprite.what, own);
-    // A film and a film loop are placed by their middle, a field by its corner.
-    LoopArea at = {sprite.x - sprite.width / 2, sprite.y - sprite.height / 2, sprite.width, sprite.height};
-    if (found.member && found.member->kind == MemberKind::kField) {
-        at.left = sprite.x;
-        at.top = sprite.y;
-    }
-    const auto place = [&] { return placing ? moved(at, placing->from, placing->to) : at; };
+    const LoopArea at = place(sprite, found);
+    const LoopArea to = placing ? moved(at, placing->from, placing->to) : at;
     const auto undrawn = [&](const std::string &why) {
-        const LoopArea to = place();
         _undrawn.push_back({sprite.what, why, to.left, to.top, to.width, to.height});
     };
     if (!found.member)
         return undrawn("isn't there");
     if (found.member->kind == MemberKind::kDigitalVideo) {
         if (moving.film)
-            drawStretched(*moving.film, place(), {}, out);
+            drawStretched(*moving.film, to, {}, out);
         else
             undrawn("is a film that isn't playing");
         return;
@@ -118,9 +123,18 @@ void Painter::paintSprite(const Sprite &sprite, const Moving &moving, const Cast
         if (!loop.problem.empty() || depth >= kDeepestLoop)
             return undrawn(loop.problem.empty() ? "is a film loop in too many others" : loop.problem);
         const std::vector<Frame> &frames = loop.score.frames();
-        const Placing inside = {loop.area, place()};
+        const Placing inside = {loop.area, to};
         const std::vector<Moving> all(frames.front().sprites.size(), Moving{moving.loopFrame, nullptr});
         paintScore(frames[moving.loopFrame % frames.size()], all, found.cast, &inside, depth + 1, out);
+        return;
+    }
+    if (found.member->kind == MemberKind::kField) {
+        // Copied, it hides what is behind it with its background.
+        if (sprite.ink == kInkCopy)
+            fill(to, backgroundOf(sprite), out);
+        const std::string problem = _text.draw(field(found), to, out);
+        if (!problem.empty())
+            undrawn(problem);
         return;
     }
     if (found.member->kind != MemberKind::kBitmap)
@@ -130,8 +144,6 @@ void Painter::paintSprite(const Sprite &sprite, const Moving &moving, const Cast
         return undrawn(picture.problem);
     if (picture.pixels.w < 1 || picture.pixels.h < 1)
         return;
-    at.left = sprite.x - picture.registrationX * sprite.width / picture.pixels.w;
-    at.top = sprite.y - picture.registrationY * sprite.height / picture.pixels.h;
     Look look;
     look.clears = whatIsCleared(sprite);
     look.background = backgroundOf(sprite);
@@ -139,7 +151,64 @@ void Painter::paintSprite(const Sprite &sprite, const Moving &moving, const Cast
         look.outside = &picture.outside();
     if (sprite.blends())
         look.solid = 255 - sprite.blend;
-    drawStretched(picture.pixels, place(), look, out);
+    drawStretched(picture.pixels, to, look, out);
+}
+
+LoopArea Painter::place(const Sprite &sprite, const Movie::Found &found) {
+    // A film and a film loop are placed by their middle, a field by its corner.
+    LoopArea at = {sprite.x - sprite.width / 2, sprite.y - sprite.height / 2, sprite.width, sprite.height};
+    if (found.member && found.member->kind == MemberKind::kField) {
+        at.left = sprite.x;
+        at.top = sprite.y;
+        // The score has the height it was drawn at, and the text can have more lines now.
+        at.height = _text.height(field(found), sprite.width);
+    } else if (found.member && found.member->kind == MemberKind::kBitmap) {
+        const Picture &picture = _pictures.get(found);
+        if (picture.pixels.w > 0 && picture.pixels.h > 0) {
+            at.left = sprite.x - picture.registrationX * sprite.width / picture.pixels.w;
+            at.top = sprite.y - picture.registrationY * sprite.height / picture.pixels.h;
+        }
+    }
+    return at;
+}
+
+LoopArea Painter::ownSize(MemberRef what) {
+    const Movie::Found found = _find(what, nullptr);
+    if (!found.member)
+        return {};
+    if (found.member->kind == MemberKind::kFilmLoop)
+        return loop(found).area;
+    LoopArea size;
+    if (found.member->kind == MemberKind::kBitmap) {
+        const Surface &pixels = _pictures.get(found).pixels;
+        size.width = pixels.w;
+        size.height = pixels.h;
+    }
+    return size;
+}
+
+bool Painter::covers(const Sprite &sprite, int x, int y) {
+    const Movie::Found found = _find(sprite.what, nullptr);
+    if (!found.member)
+        return false;
+    const LoopArea at = place(sprite, found);
+    if (x < at.left || y < at.top || x >= at.left + at.width || y >= at.top + at.height)
+        return false;
+    if (found.member->kind != MemberKind::kBitmap || sprite.ink != kInkMatte)
+        return true;
+    const Picture &picture = _pictures.get(found);
+    const int column = int(int64_t(x - at.left) * picture.pixels.w / at.width);
+    const int row = int(int64_t(y - at.top) * picture.pixels.h / at.height);
+    const size_t pixel = size_t(row) * size_t(picture.pixels.w) + size_t(column);
+    return pixel < picture.outside().size() && picture.outside()[pixel] == 0;
+}
+
+Field &Painter::field(const Movie::Found &field) {
+    const auto [entry, isNew] = _fields.try_emplace(field.member);
+    // One that can't be read stays empty.
+    if (isNew && readField(field.cast->media(*field.member, "STXT"), entry->second))
+        entry->second = {};
+    return entry->second;
 }
 
 const Painter::Loop &Painter::loop(const Movie::Found &found) {

@@ -53,6 +53,8 @@ const std::vector<uint8_t> &Picture::outside() const {
 }
 
 const Picture &Pictures::get(const Movie::Found &bitmap) {
+    if (const auto given = _given.find(bitmap.member); given != _given.end())
+        return given->second;
     const auto [entry, isNew] = _pictures.try_emplace(bitmap.member);
     Picture &picture = entry->second;
     if (!isNew)
@@ -66,6 +68,15 @@ const Picture &Pictures::get(const Movie::Found &bitmap) {
     picture.registrationY = read.registrationY;
     _bytes += picture.pixels.pixels.size();
     return picture;
+}
+
+void Pictures::set(const Movie::Found &bitmap, const Surface &pixels) {
+    // The registration point stays the member's own.
+    Picture picture;
+    picture.registrationX = get(bitmap).registrationX;
+    picture.registrationY = get(bitmap).registrationY;
+    picture.pixels = pixels;
+    _given.insert_or_assign(bitmap.member, std::move(picture));
 }
 
 void Pictures::trim() {

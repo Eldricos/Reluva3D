@@ -36,11 +36,14 @@ class Pictures {
 public:
     /** The picture of a bitmap member, which stays valid until trim(). */
     const Picture &get(const Movie::Found &bitmap);
-    /** Lets go of them all once they take too much room. */
+    /** Lets go of them all once they take too much room, but for those that set() gave. */
     void trim();
+    /** Gives a member another picture, in full colour, for as long as this is there. */
+    void set(const Movie::Found &bitmap, const Surface &pixels);
 
 private:
     std::unordered_map<const Member *, Picture> _pictures;
+    std::unordered_map<const Member *, Picture> _given;
     size_t _bytes = 0;
 };
 

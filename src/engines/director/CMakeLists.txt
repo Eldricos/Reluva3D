@@ -28,7 +28,8 @@ reluva_add_engine(director
         stage/film.cpp
         stage/painter.cpp
         stage/pictures.cpp
-        stage/score_player.cpp)
+        stage/score_player.cpp
+        stage/text_painter.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(director
