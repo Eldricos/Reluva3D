@@ -3,45 +3,127 @@
 
 // Hasbro Classic Games: the engine's MetaEngine (its name, the releases it
 // recognises, importing them, making an Engine to run one) and its Engine,
-// which so far shows an empty screen
-// (docs/engines/hasbroclassic/games/classiccard/PLAN.md).
+// which runs the game's own program (host/player.h).
 
+#include "audio/mixer.h"
+#include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/hasbroclassic/detection.h"
+#include "engines/hasbroclassic/host/player.h"
+
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::hasbroclassic {
 
 namespace {
 
 /**
- * The game running: for now an empty screen until the player quits.
+ * The game running: its program played (Player), its picture shown and the
+ * player's input passed on, until it exits or the player leaves.
  */
 class HasbroClassicEngine : public Engine {
 public:
     HasbroClassicEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
+        // Without an audio device nothing is heard; the game still plays.
+        _mixer = std::make_unique<audio::Mixer>(_sys.audioRate());
+        _mixer->setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool audioOut = !audio::startMixerOutput(_sys, *_mixer);
+        struct AudioStop {
+            System &sys;
+            bool on;
+            ~AudioStop() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioStop{_sys, audioOut};
+        if (Error err = _sys.initGraphics(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32))
             return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        return play(audioOut ? _mixer.get() : nullptr);
     }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
+    Error play(audio::Mixer *mixer) {
+        Player player(_target.path, _target.savePath, mixer);
+        player.start();
+        // The launcher's pause holds the program too, or its threads and
+        // its clock would go on. Cleared before the player goes.
+        _sys.setPauseHandshake([&player](bool suspend) {
+            if (suspend)
+                return player.suspend(std::chrono::milliseconds(500));
+            player.resume();
+            return true;
+        });
+        struct HandshakeClear {
+            System &sys;
+            ~HandshakeClear() { sys.setPauseHandshake({}); }
+        } handshakeClear{_sys};
+        Surface screen;
+        screen.create(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32);
+        _sys.updateScreen(screen); // black while it loads
+        std::vector<uint32_t> pixels;
+        bool pointerShown = true;
+        while (true) {
+            if (const bool shown = player.pointerShown(); shown != pointerShown) {
+                pointerShown = shown;
+                _sys.setMouseCursorVisible(shown);
+            }
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
+                    if (confirmQuit(ev.type == EventType::kReturnToLauncher))
+                        return Error::success();
+                    continue;
+                }
+                player.input(ev);
+            }
+            if (player.frame(pixels)) {
+                show(pixels, screen);
+                _sys.updateScreen(screen);
+            }
+            bool ended = false;
+            std::string error;
+            if (player.finished(ended, error)) {
+                if (error.empty())
+                    return Error::success();
+                return Error::fail(ended ? error
+                                         : "The game went where Reluva can't follow it yet, and stopped: " + error);
+            }
+            _sys.delayMillis(5);
+        }
+    }
+
+    static void show(const std::vector<uint32_t> &pixels, Surface &screen) {
+        size_t i = 0;
+        for (int y = 0; y < Player::kHeight; ++y) {
+            uint8_t *row = screen.row(y);
+            for (int x = 0; x < Player::kWidth; ++x, row += 4, ++i) {
+                row[0] = uint8_t(pixels[i] >> 16);
+                row[1] = uint8_t(pixels[i] >> 8);
+                row[2] = uint8_t(pixels[i]);
+                row[3] = 255;
+            }
+        }
+    }
+
+    // Whether to leave after the window was closed (or, `toLauncher`, the
+    // launcher was asked for): the player is asked, as what the game hasn't
+    // saved would be lost.
+    bool confirmQuit(bool toLauncher) {
+        return _sys.confirmQuit(_target.description +
+                                    " is still running. What the game hasn't saved will be lost.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
     System &_sys;
     GameTarget _target;
+    std::unique_ptr<audio::Mixer> _mixer;
 };
 
 /**
@@ -101,9 +183,11 @@ public:
         if (gameId != kClassicCardId)
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = "Parker Brothers Classic Card Games isn't played yet";
-        caps.pauseRestriction = "Parker Brothers Classic Card Games isn't played yet";
-        caps.fpsRestriction = "Parker Brothers Classic Card Games isn't played yet";
+        caps.resumeRestriction = "A saved game is loaded from the game's own menu, once a game of its kind is started.";
+        caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
+                                "hasn't been tried with it yet.";
+        caps.fpsRestriction = "The game's animations move on by how often its program draws, so a frame limit would "
+                              "slow them down.";
         return caps;
     }
 

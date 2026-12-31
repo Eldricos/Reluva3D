@@ -69,7 +69,7 @@ Only the English CD has been seen.
   CD's image, or an install, and from a folder holding some of these side
   by side. The game's files go to the top of the game's folder, laid out
   as an install. The CD's twelve movies, its music and `Classic.pal` go to
-  `cd/`, from which the CD's drive is to be played, so that the two `Wav`
+  `cd/`, which the program is given as its CD drive, so that the two `Wav`
   folders stay apart. From the CD or its image the files come straight
   out of the cabinets, and the release is known before anything is
   copied.
@@ -80,7 +80,7 @@ Only the English CD has been seen.
 - **A copy of the CD that isn't whole**, with a cabinet that can't be
   read, isn't imported until the CD, its image or an install is added.
 - **Missing Content:** an install alone is enough to play, without the
-  movies and the music. The launcher says which of the two aren't in
+  movies and the music ([running.md](running.md#without-the-cds-files)). The launcher says which of the two aren't in
   `cd/`, or aren't all there, and how to add them.
 - **Verify Game Files** checks the size of each of the 324 files the game
   uses of an install of the English release, and of the CD's files that
@@ -102,6 +102,4 @@ Only the English CD has been seen.
 
 ## Open questions
 
-- What the program does when a movie or a tune isn't there: to be seen
-  once it runs in the engine ([PLAN.md](../PLAN.md#phases), phase 4).
 - Whether other releases' files are the same.

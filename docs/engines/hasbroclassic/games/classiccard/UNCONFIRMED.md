@@ -9,20 +9,25 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/game-files.md](systems/game-files.md#the-movies-it-plays)). Only
   these are imported. A playthrough should see that it asks for no other.
 
+- **The animations' speed:** they move on every 26 ms, the fastest the
+  program's code allows. A PC of 1999 may have been slower
+  ([systems/running.md](systems/running.md#the-main-loop-and-its-clock)).
+
 ## Seen running, not traced in the code
 
-None yet.
+- **Pasting a name** with Ctrl+V does nothing in the box for a player's
+  name ([research/trial.md](research/trial.md#again-with-the-stand-ins)).
 
 ## Inferred
 
-None yet.
+- **That the original quits cleanly on Windows,** in spite of the slip
+  Reluva puts right ([systems/running.md](systems/running.md#quitting)).
 
 ## Guessed
 
-- **That the game plays on without its movies and music,** as the launcher
-  says of an install alone. With no `nomovies.txt` and a movie missing, the
-  program hasn't been tried.
+None yet.
 
 ## Settled
 
-None yet.
+- **The game plays on without its movies and music** (31 December 2026):
+  an install alone went through the menus and all nine deals.

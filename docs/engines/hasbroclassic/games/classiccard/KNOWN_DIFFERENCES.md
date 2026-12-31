@@ -8,15 +8,21 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Not everything is imported:** the board games' movies on the CD, which
   this game never plays, and what's only for Windows
   ([systems/game-files.md](systems/game-files.md#in-reluva)).
+- **It plays without its CD:** an install alone starts, where the original
+  asks for the CD ([systems/running.md](systems/running.md#without-the-cds-files)).
+- **Full screen DirectDraw, 800 by 600 in 256 colours,** whatever an
+  install was set to.
 
 ## Bugs fixed
 
-None yet.
+- **Quitting:** as it leaves, the program looks for a picture before it
+  has read which one, and could stop with an error
+  ([systems/running.md](systems/running.md#quitting)).
 
 ## Not yet as the original
 
-- **It isn't played yet:** starting it shows an empty screen
-  ([PLAN.md](PLAN.md)).
+- **No network play:** under *Multiplayer* only Hot Seat can be chosen
+  ([PLAN.md](PLAN.md#phases), phase 8).
 
 ## Additions outside the game
 

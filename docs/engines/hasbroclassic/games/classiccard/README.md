@@ -11,16 +11,17 @@ Interactive in 1999. Game id `classiccard`, on the
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows CD (`ClassicCard.exe` linked 9 March 1999) | `ClassicCard.exe` and `Menu/ClassicCard.mnu`, by hash and size ([systems/game-files.md](systems/game-files.md#telling-a-release-apart)) | Recognised and imported; not played yet |
+| English, Windows CD (`ClassicCard.exe` linked 9 March 1999) | `ClassicCard.exe` and `Menu/ClassicCard.mnu`, by hash and size ([systems/game-files.md](systems/game-files.md#telling-a-release-apart)) | Imported and played |
 | Any other | The names of the same two files | Shown as "(unknown release)"; none has been seen |
 
 ## Where it stands
 
 Reluva recognises the game and imports it from its CD, the CD's image or an
-install. It doesn't play it yet: starting it shows an empty screen, which
-Escape closes. In a trial of its program outside the engine, the menus and
-all nine games start in the x86 emulator, once a few things it lacks are
-filled in ([research/trial.md](research/trial.md)). The plan is in
+install, and plays it by running its own program
+([systems/running.md](systems/running.md)). The movies, the menus, the
+tutorials, all nine games' deals, and saving, loading and quitting have
+been seen to work. No game has been played to its end yet, nobody has
+listened to the sound, and there's no network play. The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -37,6 +38,10 @@ filled in ([research/trial.md](research/trial.md)). The plan is in
 
 What each does is in [systems/game-files.md](systems/game-files.md).
 
+**Playing:** with the mouse; the keyboard types names. Escape skips a
+movie. The **?** at the bottom left opens the menu to save, load, change
+the volumes and quit.
+
 ## This folder
 
 | Page | What's in it |
@@ -44,6 +49,7 @@ What each does is in [systems/game-files.md](systems/game-files.md).
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The phases of the work, and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | Where its files are, on the CD and in an install; recognising and importing it |
+| [systems/running.md](systems/running.md) | Its program in the emulator: its loop and clock, the movies, what it writes, quitting |
 | [formats/obj.md](formats/obj.md) | The pictures (`.obj`, `.spr`) |
 | [formats/col.md](formats/col.md) | The palette (`Classic.col`) |
 | [formats/ds.md](formats/ds.md) | The sound effects (`classic.ds`) |

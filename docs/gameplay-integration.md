@@ -1346,7 +1346,7 @@ The titles, and why each is where it is:
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
-| Parker Brothers Classic Card Games | Launcher only | its Preferences (`Menu/options.inc`) hold volumes and animation speed, no keys ([its PLAN.md](engines/hasbroclassic/games/classiccard/PLAN.md#the-launchers-checklist)). Not played in Reluva yet |
+| Parker Brothers Classic Card Games | Launcher only | its Preferences (`Menu/options.inc`) hold volumes and animation speed, no keys ([its PLAN.md](engines/hasbroclassic/games/classiccard/PLAN.md#the-launchers-checklist)) |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 The testbed diagnostic has no group.
