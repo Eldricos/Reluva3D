@@ -62,6 +62,8 @@ private:
         kDoor,
         kSnap,
         kGates,
+        kLight,
+        kTreasure,
         kGem,
         kKey,
         kCrumble,

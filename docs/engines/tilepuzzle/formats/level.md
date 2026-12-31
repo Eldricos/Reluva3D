@@ -51,6 +51,7 @@ solution: R50
 | `gems:` | How many gems open the exit, or `all` |
 | `time:` | The time limit in seconds; 0 for none |
 | `medals:` | The most moves for gold, silver and bronze, as `30 36 45`; may be left out ([play.md](../systems/play.md#medals)) |
+| `dark:` | `yes` for a [dark level](../systems/rules.md#the-dark), `no` or left out for any other |
 | `size:` | The width and height in cells, 3 to 128 each; before the grids |
 | `ground:` | The next lines, one for each row, are the ground |
 | `colors:` | The next lines are the link colours, after the ground; may be left out |
@@ -81,6 +82,7 @@ solution: R50
 | `T` `l` | Trap, set or open at the start | `x` | Mine |
 | `d` | Dirt | `W` | Fake wall |
 | `D` | Secret door | `i` | Invisible wall |
+| `z` | Brazier | | |
 | `$` | Gem gate | `L` | Level door, in a hub |
 
 ### The link colours
@@ -98,8 +100,10 @@ then red. A level with nothing linked has no such grid.
 | `.` | Nothing |
 | `@` | The player |
 | `*` | A gem |
+| `$` | A treasure |
 | `r` `b` `g` `y` | Keys: red, blue, green, yellow |
 | `i` `f` `h` `a` | To wear: spiked boots, flippers, heavy boots, fireproof boots |
+| `l` | A lantern |
 | `O` | A boulder |
 | `K` | A powder keg |
 

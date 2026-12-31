@@ -830,6 +830,11 @@ private:
         return {};
     }
 
+    static Field darkField(const Level &l) {
+        return {"Dark", l.dark ? "yes" : "", "Then only what's near the player, or a light, is seen as it's played.",
+                Field::Kind::kYes, "no"};
+    }
+
     std::unique_ptr<Screen> hubForm(const Context &ctx) {
         const Level &l = level();
         std::vector<Field> fields = {
@@ -837,6 +842,7 @@ private:
             {"Hint", l.hint, "What its signs say, but for those with a message of their own."},
             sizeField(true, l),
             sizeField(false, l),
+            darkField(l),
             {"Music", ctx.pack.hub.music, kTuneHelp, Field::Kind::kTune, "the game's", ctx.pack.titleTune()},
         };
         return makeForm("The hub", std::move(fields), [this](Context &c, const std::vector<Field> &f) -> std::string {
@@ -846,8 +852,8 @@ private:
                 return problem;
             change(c, [&](LevelEdit &edit) {
                 const Level &now = edit.level();
-                edit.setDetails(f[0].text, f[1].text, now.gemsNeeded, now.timeLimit, now.medals);
-                edit.setMusic(f[4].text);
+                edit.setDetails(f[0].text, f[1].text, now.gemsNeeded, now.timeLimit, !f[4].text.empty(), now.medals);
+                edit.setMusic(f[5].text);
                 edit.resize(w, h);
             });
             return {};
@@ -869,6 +875,7 @@ private:
              "The most moves for gold, silver and bronze: 30 36 45. Empty: from its solution."},
             sizeField(true, l),
             sizeField(false, l),
+            darkField(l),
             {"Music", ctx.pack.levels[_index].music, kTuneHelp, Field::Kind::kTune,
              chapters ? "the chapter's" : "the game's", ctx.pack.chapterTune(chapter)},
         };
@@ -886,8 +893,8 @@ private:
             if (std::string problem = readSize(f[5], f[6], w, h); !problem.empty())
                 return problem;
             change(c, [&](LevelEdit &edit) {
-                edit.setDetails(f[0].text, f[1].text, gems, time, medals);
-                edit.setMusic(f[7].text);
+                edit.setDetails(f[0].text, f[1].text, gems, time, !f[7].text.empty(), medals);
+                edit.setMusic(f[8].text);
                 edit.resize(w, h);
             });
             return {};

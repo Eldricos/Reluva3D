@@ -147,7 +147,7 @@ level's size, the last ones are left out. From then on it's drawn as any level i
 - Levels added to the game later get no door by themselves: the line at the
   bottom and F3 say which has none. A new door is for the first of those, unless
   another is picked.
-- F2 has its title, hint, size and music.
+- F2 has its title, hint, size and music, and whether it's dark.
 - F5 and F6 walk around in it as a player would, with every chapter open. The
   levels can be gone into, but nothing won there is kept.
 - It isn't won, so F7 and F8 have nothing to do in it.
@@ -174,7 +174,8 @@ away.
 
 ### Setting a level up
 
-F2 holds its title, hint, gems, time limit, [medals](play.md#medals), size and
+F2 holds its title, hint, gems, time limit, [medals](play.md#medals), size,
+whether it's [dark](rules.md#the-dark), which the editor itself never is, and
 music. When the size changes, cells come or go at the right and the bottom,
 and a wall along those edges stays at the edge.
 
@@ -256,6 +257,7 @@ After each change the level is looked over, and its solution is played again:
 - no player, or several, or no exit;
 - a solution that [doesn't work any more](#watching-the-solution);
 - the exit, or gems it needs, walled off from the player;
+- treasures walled off from the player, and a lantern where it isn't dark;
 - a gem gate that takes more gems than can be found before it;
 - doors without a key, keys without a door;
 - gates, jets, traps, shut burrows and golems without a switch or plate of

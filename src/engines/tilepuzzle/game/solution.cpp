@@ -84,7 +84,7 @@ Proof proveRun(const Level &level, const std::string &run) {
     Recording::Place at;
     for (int i = moves.ticks() + kTicksAfter; i > 0 && world.status() == Status::kPlaying; --i)
         world.tick(moves.next(at));
-    return {world.status() == Status::kWon, world.ticks(), world.moves()};
+    return {world.status() == Status::kWon, world.ticks(), world.moves(), world.treasures()};
 }
 
 Proof prove(const Level &level) {

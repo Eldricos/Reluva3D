@@ -124,6 +124,12 @@ constexpr const char *kNames[] = {
     "Fake wall, in the editor",
     "Gem gate, shut",
     "Gem gate, open",
+    "Brazier, in the dark",
+    "Brazier lit, first picture",
+    "Brazier lit, second picture",
+    "Treasure, first picture",
+    "Treasure, second picture",
+    "Lantern",
 };
 static_assert(std::size(kNames) == size_t(Tile::kCount));
 
@@ -157,14 +163,14 @@ bool isLinked(Tile tile) {
 
 bool isOfGround(Tile tile) {
     return tile < Tile::kGem1 || isIn(tile, Tile::kCrackedWall, Tile::kBurrowOpen) ||
-           isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || tile >= Tile::kMine1;
+           isIn(tile, Tile::kLevelDoor, Tile::kJetsOn2) || isIn(tile, Tile::kMine1, Tile::kBrazierLit2);
 }
 
 Tile otherFrame(Tile tile) {
-    constexpr Tile kFirst[] = {Tile::kTorch1,    Tile::kWater1,       Tile::kGem1,        Tile::kPlayerDown1,
-                               Tile::kPlayerUp1, Tile::kPlayerRight1, Tile::kPlayerLeft1, Tile::kSpider1,
-                               Tile::kMummy1,    Tile::kTeleporter1,  Tile::kKegLit1,     Tile::kBlast1,
-                               Tile::kFire1,     Tile::kJetsOn1,      Tile::kMine1};
+    constexpr Tile kFirst[] = {
+        Tile::kTorch1,      Tile::kWater1,  Tile::kGem1,   Tile::kPlayerDown1, Tile::kPlayerUp1, Tile::kPlayerRight1,
+        Tile::kPlayerLeft1, Tile::kSpider1, Tile::kMummy1, Tile::kTeleporter1, Tile::kKegLit1,   Tile::kBlast1,
+        Tile::kFire1,       Tile::kJetsOn1, Tile::kMine1,  Tile::kBrazierLit1, Tile::kTreasure1};
     for (const Tile first : kFirst) {
         const Tile second = Tile(int(first) + 1);
         if (tile == first)

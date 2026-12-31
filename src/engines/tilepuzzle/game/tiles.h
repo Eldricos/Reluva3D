@@ -50,6 +50,7 @@ enum class Ground : uint8_t {
     kFire,
     kMine,
     kSteppingStone,
+    kBrazier,
     kSand,
     kIce,
     kCrumbling,
@@ -89,6 +90,7 @@ enum class ThingKind : uint8_t {
     kNone,
     kPlayer,
     kGem,
+    kTreasure,
     kKeyRed,
     kKeyBlue,
     kKeyGreen,
@@ -97,6 +99,7 @@ enum class ThingKind : uint8_t {
     kFlippers,
     kHeavyBoots,
     kFireproofBoots,
+    kLantern,
     kBoulder,
     kKeg,
     kSpider,
@@ -154,11 +157,11 @@ constexpr bool isCreature(ThingKind kind) {
 }
 /** Whether it's picked up by walking over it. */
 constexpr bool isItem(ThingKind kind) {
-    return kind >= ThingKind::kGem && kind <= ThingKind::kFireproofBoots;
+    return kind >= ThingKind::kGem && kind <= ThingKind::kLantern;
 }
 /** Whether it's worn from then on, once it's picked up. */
 constexpr bool isWorn(ThingKind kind) {
-    return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kFireproofBoots;
+    return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kLantern;
 }
 /** Whether the player pushes it: boulders, and kegs, which go where a boulder can. */
 constexpr bool isPushed(ThingKind kind) {

@@ -176,6 +176,10 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             gemsOut, true);
     else if (players.size() == 1 && !gemsOut.empty())
         add("Some gems are walled off from the player.", gemsOut);
+    if (std::vector<Cell> out =
+            cellsWhere([&](int x, int y) { return level.thing(x, y).kind == ThingKind::kTreasure && !inReach(x, y); });
+        players.size() == 1 && !out.empty())
+        add("Some treasures are walled off from the player.", std::move(out));
     if (players.size() == 1 && !reach.shut.empty())
         add("A gem gate takes more gems than there are to find before it.", reach.shut);
     if (std::vector<Cell> buried = cellsWhere(
@@ -228,6 +232,8 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
         });
         !burned.empty())
         add("What starts in a fire burns at once.", std::move(burned));
+    if (!level.dark && level.count(ThingKind::kLantern) > 0)
+        add("There's a lantern, but the level isn't dark.", holding(ThingKind::kLantern));
     if (has(Ground::kCrackedWall) && level.count(ThingKind::kKeg) == 0)
         add("There's a cracked wall, but no powder keg.", grounded(Ground::kCrackedWall));
     if (std::vector<Cell> silent = cellsWhere(

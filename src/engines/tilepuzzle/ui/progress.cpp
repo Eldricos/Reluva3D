@@ -15,7 +15,8 @@ namespace reluva::tilepuzzle {
 
 namespace {
 
-constexpr std::string_view kFirstLine = "tilepuzzle progress 2";
+constexpr std::string_view kFirstLine = "tilepuzzle progress 3";
+constexpr std::string_view kSecondFirstLine = "tilepuzzle progress 2"; // from before treasures
 constexpr std::string_view kHubFirstLine = "tilepuzzle hub 1";
 constexpr std::string_view kUnknown = "-";
 
@@ -39,12 +40,14 @@ Progress::Progress(const std::filesystem::path &folder) : _file(folder / "progre
     if (readTextFile(_file, text))
         return;
     LineReader in(text);
-    // "<ticks> <moves> <run> <level's file>": the file may have spaces in
-    // its name. Without the first line, it's from before moves were kept.
+    // "<ticks> <moves> <treasures> <run> <level's file>": the file may have
+    // spaces in its name. Without the first line, it's from before moves were kept.
     bool old = true;
+    bool treasures = false;
     while (in.next()) {
         std::string_view line = in.line();
-        if (line == kFirstLine) {
+        if (line == kFirstLine || line == kSecondFirstLine) {
+            treasures = line == kFirstLine;
             old = false;
             continue;
         }
@@ -53,6 +56,8 @@ Progress::Progress(const std::filesystem::path &folder) : _file(folder / "progre
             continue;
         if (!old) {
             if (const std::string_view moves = takeWord(line); !parseNumber(moves, best.moves) && moves != kUnknown)
+                continue;
+            if (treasures && !parseNumber(takeWord(line), best.treasures))
                 continue;
             if (const std::string_view run = takeWord(line); run != kUnknown)
                 best.run = run;
@@ -85,6 +90,10 @@ Error Progress::won(const std::string &file, const Level &level, const std::stri
         best.ticks = win.ticks;
         better = true;
     }
+    if (win.treasures > best.treasures) {
+        best.treasures = win.treasures;
+        better = true;
+    }
     if (!better)
         return Error::success();
     _best[file] = best;
@@ -92,7 +101,7 @@ Error Progress::won(const std::string &file, const Level &level, const std::stri
     text += '\n';
     for (const auto &[name, b] : _best)
         text += std::to_string(b.ticks) + " " + (b.moves < 0 ? std::string(kUnknown) : std::to_string(b.moves)) + " " +
-                (b.run.empty() ? std::string(kUnknown) : b.run) + " " + name + "\n";
+                std::to_string(b.treasures) + " " + (b.run.empty() ? std::string(kUnknown) : b.run) + " " + name + "\n";
     return writeTextFile(_file, text);
 }
 
@@ -112,6 +121,12 @@ std::string timeText(int ticks) {
 
 std::string movesText(int moves) {
     return std::to_string(moves) + (moves == 1 ? " move" : " moves");
+}
+
+std::string treasuresText(int found, const Level &level) {
+    const int all = level.count(ThingKind::kTreasure);
+    return std::to_string(std::min(found, all)) + " of " + std::to_string(all) +
+           (all == 1 ? " treasure" : " treasures");
 }
 
 std::string bestText(const Progress::Best &best) {

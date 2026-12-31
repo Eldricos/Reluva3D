@@ -102,7 +102,10 @@ int stillToDo(const World &world) {
 } // namespace
 
 Solver::Solver(const Level &level) : _steps{{0, Direction::kNone, 0}} {
-    World world(level);
+    // The dark changes nothing but what's seen, and remembering that would only take room.
+    Level lit = level;
+    lit.dark = false;
+    World world(lit);
     _worldSize = world.size();
     _seen.insert(world.hash());
     _open[0].push_back({std::move(world), 0, 0});

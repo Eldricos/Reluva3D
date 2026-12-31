@@ -34,7 +34,8 @@ struct NeedsWord {
 constexpr NeedsWord kNeeds[] = {{&Winnings::levels, "levels", " level beaten", " levels beaten"},
                                 {&Winnings::medals, "medals", " medal", " medals"},
                                 {&Winnings::silver, "silver", " silver medal", " silver medals"},
-                                {&Winnings::gold, "gold", " gold medal", " gold medals"}};
+                                {&Winnings::gold, "gold", " gold medal", " gold medals"},
+                                {&Winnings::treasures, "treasures", " treasure", " treasures"}};
 
 const NeedsWord &wordFor(const Needs &needs) {
     return *std::find_if(std::begin(kNeeds), std::end(kNeeds), [&](const NeedsWord &w) { return w.of == needs.of; });
@@ -116,7 +117,7 @@ Error parseList(std::string_view text, Pack &out) {
             if (out.chapters.empty() || out.chapters.back().first != out.levels.size())
                 return in.fail("what a chapter needs goes under its title, before its levels");
             if (!parseNeeds(value, out.chapters.back().needs))
-                return in.fail("a chapter needs a number of levels, medals, silver or gold");
+                return in.fail("a chapter needs a number of levels, medals, silver, gold or treasures");
         } else {
             return in.fail("unknown name \"" + std::string(key) + "\"");
         }
@@ -151,8 +152,9 @@ std::string firstTune(std::initializer_list<std::string> tunes) {
 
 } // namespace
 
-void Winnings::add(Medal medal) {
+void Winnings::add(Medal medal, int found) {
     ++levels;
+    treasures += found;
     medals += medal >= Medal::kBronze ? 1 : 0;
     silver += medal >= Medal::kSilver ? 1 : 0;
     gold += medal == Medal::kGold ? 1 : 0;

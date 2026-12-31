@@ -33,6 +33,7 @@ which is that of the picture the command writes.
   drawn over the bottom of it.
 - A gem gate has two pictures: shut and open. Its number is drawn over the lower
   half of the shut one.
+- A brazier has three pictures: with embers, and two alight.
 - Creatures have a picture for each way they face, or for each foot.
 - The pictures of secret doors, invisible walls and fake walls are only seen in
   the editor. In the game they are drawn as the wall or floor around them.

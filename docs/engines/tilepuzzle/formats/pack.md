@@ -75,6 +75,7 @@ one.
 | `5 levels` | Levels beaten |
 | `8 medals` | Levels with a [medal](../systems/play.md#medals) of any kind |
 | `6 silver` | Levels with a silver medal or better |
+| `4 treasures` | [Treasures](../systems/play.md#treasures) found |
 | `3 gold` | Levels with a gold medal |
 | None, or a number of 0 | Nothing: it's open from the start |
 

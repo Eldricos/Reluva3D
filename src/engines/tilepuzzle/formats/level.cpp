@@ -276,6 +276,10 @@ Error parseLines(LineReader &in, bool piece, Level &out) {
         } else if (key == "medals") {
             if (!parseMedals(value, level.medals))
                 return in.fail("\"medals:\" is the most moves for gold, silver and bronze, the fewest first");
+        } else if (key == "dark") {
+            if (value != "yes" && value != "no")
+                return in.fail("\"dark:\" is \"yes\" or \"no\"");
+            level.dark = value == "yes";
         } else if (key == "size") {
             const std::vector<std::string_view> words = splitWords(value);
             int w = 0;
@@ -393,6 +397,8 @@ std::string writeLevel(const Level &level) {
     out += "\ntime: " + std::to_string(level.timeLimit);
     if (level.medals.gold > 0)
         out += "\nmedals: " + medalText(level.medals);
+    if (level.dark)
+        out += "\ndark: yes";
     out += "\n" + writeCells(level);
     for (size_t at = 0; at < level.solution.size(); at += kSolutionLine)
         out += "solution: " + level.solution.substr(at, kSolutionLine) + "\n";

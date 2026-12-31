@@ -20,6 +20,7 @@ struct ChapterStanding {
     size_t end = 0;
     int beaten = 0;
     int medals = 0;
+    int treasures = 0;
     bool open = true;
     std::string missing; // of a shut one: what it needs, and what the player has
 };

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 namespace reluva::tilepuzzle {
 
@@ -44,7 +45,7 @@ int stepTicks(ThingKind creature) {
 World::World(const Level &level)
     : _width(level.width()), _height(level.height()), _ground(size_t(_width) * size_t(_height)),
       _colors(_ground.size()), _items(_ground.size()), _occupants(_ground.size()), _gemsLeft(level.gemsToOpen()),
-      _limit(level.timeLimit * kTicksPerSecond) {
+      _dark(level.dark), _limit(level.timeLimit * kTicksPerSecond) {
     _player.kind = ThingKind::kPlayer;
     _player.facing = Direction::kDown;
     for (int y = 0; y < _height; ++y)
@@ -82,6 +83,9 @@ World::World(const Level &level)
                                            ? nearest(x, y, Ground::kFloor, Ground::kFlagstones)
                                            : nearest(x, y, Ground::kWall, Ground::kBrick));
         }
+    if (_dark)
+        _seen.resize(_ground.size());
+    look();
     updateGates();
     _happened = 0;
 }
@@ -130,6 +134,22 @@ int World::gateGemsLeft(int x, int y) const {
     const auto at = std::find_if(_gemGates.begin(), _gemGates.end(),
                                  [cell = index(x, y)](const auto &known) { return known.first == cell; });
     return at == _gemGates.end() ? 0 : _gemsLeft - at->second;
+}
+
+bool World::sees(int x, int y) const {
+    const int dx = 2 * (x - _player.x);
+    const int dy = 2 * (y - _player.y);
+    return !_dark || dx * dx + dy * dy <= sight() * sight();
+}
+
+void World::look() {
+    if (!_dark)
+        return;
+    const int far = sight() / 2;
+    for (int y = std::max(0, _player.y - far); y <= std::min(_height - 1, _player.y + far); ++y)
+        for (int x = std::max(0, _player.x - far); x <= std::min(_width - 1, _player.x + far); ++x)
+            if (sees(x, y))
+                _seen[index(x, y)] = true;
 }
 
 bool World::pressed(int x, int y) const {
@@ -193,6 +213,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     case Ground::kFloor:
     case Ground::kFlagstones:
     case Ground::kSteppingStone:
+    case Ground::kBrazier:
     case Ground::kMine:
     case Ground::kSwitch:
     case Ground::kPlate:
@@ -330,6 +351,7 @@ void World::playerGoes(Direction d, int ticks) {
         _happened |= happening::kCrumble;
     }
     setOff(_player, d, ticks);
+    look();
     // Caught now, not once both have moved: they'd pass through each other.
     if (occupant(x, y))
         die(Death::kCaught);
@@ -357,12 +379,16 @@ void World::pickUp() {
         if (std::any_of(_gemGates.begin(), _gemGates.end(),
                         [this](const auto &gate) { return gate.second == _gemsLeft; }))
             _happened |= happening::kGates;
+    } else if (item == ThingKind::kTreasure) {
+        ++_treasures;
+        _happened |= happening::kTreasure;
     } else if (const int color = keyColor(item); color >= 0) {
         ++_keys[size_t(color)];
         _happened |= happening::kKey;
     } else if (isWorn(item)) {
         _worn |= uint8_t(1 << (int(item) - int(ThingKind::kSpikedBoots)));
         _happened |= happening::kKey;
+        look();
     }
     item = ThingKind::kNone;
 }
@@ -392,6 +418,10 @@ void World::playerArrives() {
     case Ground::kTeleporter:
         teleportPlayer();
         break;
+    case Ground::kBrazier:
+        if (std::exchange(_dark, false))
+            _happened |= happening::kLight;
+        break;
     case Ground::kExit:
         _status = Status::kWon;
         _happened |= happening::kWon;
@@ -410,6 +440,7 @@ void World::teleportPlayer() {
     _player.x = _player.fromX = int16_t(x);
     _player.y = _player.fromY = int16_t(y);
     _happened |= happening::kTeleport;
+    look();
     for (const Mover &v : _venom)
         if (v.x == x && v.y == y)
             die(Death::kVenom);
@@ -680,7 +711,7 @@ size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
            bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) +
-           bytes(_movers) + bytes(_venom) + bytes(_blasts);
+           bytes(_movers) + bytes(_venom) + bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {

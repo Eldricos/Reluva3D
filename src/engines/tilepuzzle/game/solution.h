@@ -60,6 +60,7 @@ struct Proof {
     bool solved = false;
     int ticks = 0;
     int moves = 0;
+    int treasures = 0; // found on the way
 };
 /** How long a game goes on once its recording has ended: its last move may still be under way, or ice carrying the player. */
 constexpr int kTicksAfter = 10 * kTicksPerSecond;

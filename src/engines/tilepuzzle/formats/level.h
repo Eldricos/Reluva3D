@@ -111,6 +111,7 @@ public:
     int gemsNeeded = -1; // -1: all of them
     int timeLimit = 0;   // seconds; 0 for none
     MedalMoves medals;
+    bool dark = false;    // only what's near the player or a light is seen
     std::string solution; // the moves that beat it (game/solution.h), empty if nobody has
 
 private:

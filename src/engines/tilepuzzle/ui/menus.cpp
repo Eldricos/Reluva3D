@@ -202,6 +202,8 @@ public:
             std::string line = std::to_string(c.beaten) + " of " + std::to_string(levels) + " beaten";
             if (c.medals > 0)
                 line += ", " + std::to_string(c.medals) + (c.medals == 1 ? " medal" : " medals");
+            if (c.treasures > 0)
+                line += ", " + std::to_string(c.treasures) + (c.treasures == 1 ? " treasure" : " treasures");
             if (!c.open)
                 line = "Needs " + c.missing;
             text::draw(out, r.left + 26, r.top + 13, line, c.open ? ega::kLightGreen : ega::kLightRed);

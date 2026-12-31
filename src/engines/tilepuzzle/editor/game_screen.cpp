@@ -407,7 +407,7 @@ private:
         std::vector<Field> fields = {
             {"Title", c.title, "Shown where players pick a chapter."},
             {"Needs", writeNeeds(c.needs),
-             "What opens it: 5 levels, 8 medals, 6 silver or 3 gold, say. Empty: it's open from the start."},
+             "What opens it: 5 levels, 8 medals, 6 silver, 3 gold or 4 treasures, say. Empty: it's open from the start."},
             {"Music", c.music, kTuneHelp, Field::Kind::kTune, "the game's", ctx.pack.titleTune()},
         };
         const auto done = [chosen = std::move(chosen)](Context &c, const std::vector<Field> &f) -> std::string {
@@ -415,7 +415,7 @@ private:
             if (f[0].text.empty())
                 return "A chapter has a title.";
             if (!parseNeeds(f[1].text, needs))
-                return "That's a number and one of these words: levels, medals, silver, gold.";
+                return "That's a number and one of these words: levels, medals, silver, gold, treasures.";
             Pack::Chapter &chapter = chosen(c);
             chapter.title = f[0].text;
             chapter.needs = needs;

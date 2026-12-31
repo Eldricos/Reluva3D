@@ -69,6 +69,8 @@ moves in the place of one that's gone, or after all the others.
 - **Fire** burns what rests in it, not what's still on its way there. A boulder
   that puts it out can be pushed on. A keg's blast puts out the fires around
   it.
+- **A brazier** is plain floor, but the player's step on it lights a
+  [dark level](#the-dark).
 - **Rollers** carry the player even against what's held. If their end is
   blocked, the player can walk off to a side.
 - **Crumbling floor** falls away as the player steps off it, and leaves a pit.
@@ -94,6 +96,17 @@ moves in the place of one that's gone, or after all the others.
   takes. They aren't used up: they count for the exit, and for other gem gates.
   The number on it is how many are still to be found. One without a number of
   its own takes as many as the exit.
+
+### The dark
+
+In a dark level the player sees only what's within two and a half cells, or
+four and a half with a lantern. Torches, fires, lit jets and fuses, blasts and
+an open exit are seen from anywhere with what's close around them, and so are
+the embers of a brazier. Of creatures further off there are only the eyes; a
+golem at rest has none to be seen, nor do boulders.
+
+A brazier lights the whole level for good once the player steps on it. The dark
+changes nothing but what's seen: creatures go about as they do in the light.
 
 ### Link colours
 

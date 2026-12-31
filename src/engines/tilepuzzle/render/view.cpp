@@ -4,6 +4,8 @@
 #include "engines/tilepuzzle/render/view.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <vector>
 
 namespace reluva::tilepuzzle {
 
@@ -39,7 +41,9 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         return;
     }
     Tile tile = Art::groundTile(g);
-    if (g == Ground::kWater && second(clock, 40))
+    if (g == Ground::kBrazier && !world.dark())
+        tile = second(clock + x * 5, 9) ? Tile::kBrazierLit2 : Tile::kBrazierLit1;
+    else if (g == Ground::kWater && second(clock, 40))
         tile = Tile::kWater2;
     else if (g == Ground::kFire && second(clock + (x * 5 + y * 3), 8))
         tile = Tile::kFire2;
@@ -96,6 +100,11 @@ Tile playerTile(const Mover &p) {
     return Tile(int(first) + (other ? 1 : 0));
 }
 
+// Whether a creature can't be seen on the map: it's in the dark, wherever it's gone since the player saw it.
+bool isLost(const World &world, const Mover &m) {
+    return isCreature(m.kind) && !world.sees(m.x, m.y);
+}
+
 } // namespace
 
 View View::around(const Rect &area, int width, int height, Point focus) {
@@ -111,12 +120,17 @@ Point placeOf(const Mover &mover) {
     return {along(mover.fromX, mover.x), along(mover.fromY, mover.y)};
 }
 
-void drawWorld(Surface &out, const Art &art, const World &world, const View &view, int clock) {
+namespace {
+
+// With `map`, without the creatures that are lost.
+void drawAll(Surface &out, const Art &art, const World &world, const View &view, int clock, bool map) {
     eachCell(view, world.width(), world.height(), [&](int x, int y, int px, int py) {
         drawGround(out, art, world, x, y, px, py, clock);
         const ThingKind item = world.item(x, y);
         if (item == ThingKind::kGem && second(clock + (x + y) * 7, 30))
             art.draw(out, Tile::kGem2, px, py);
+        else if (item == ThingKind::kTreasure && second(clock + (x + y) * 11, 40))
+            art.draw(out, Tile::kTreasure2, px, py);
         else if (item != ThingKind::kNone)
             art.drawThing(out, {item, Direction::kNone}, px, py);
     });
@@ -135,7 +149,7 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
     else if (world.death() != Death::kDrowned && world.death() != Death::kFell)
         drawMover(p, player);
     for (const Mover &m : world.movers()) {
-        if (m.gone)
+        if (m.gone || (map && isLost(world, m)))
             continue;
         if (m.kind == ThingKind::kGolem) {
             const Tile first = m.left > 0 || world.worked(m.linkColor) ? Tile::kGolemUp : Tile::kStatueUp;
@@ -161,6 +175,80 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
                 if (world.inside(x, y))
                     art.draw(out, b.left * 2 > kBlastTicks ? Tile::kBlast1 : Tile::kBlast2,
                              view.origin.x + x * kTileSize, view.origin.y + y * kTileSize);
+}
+
+// How far light reaches from the middle of a cell, in pixels.
+int lightOf(const World &world, int x, int y) {
+    const Ground g = world.ground(x, y);
+    if (g == Ground::kTorch)
+        return 28;
+    if (world.burning(x, y))
+        return 24;
+    if (g == Ground::kExit && world.exitOpen())
+        return 20;
+    return g == Ground::kBrazier ? 10 : 0; // its embers
+}
+
+} // namespace
+
+void drawWorld(Surface &out, const Art &art, const World &world, const View &view, int clock) {
+    drawAll(out, art, world, view, clock, false);
+}
+
+void drawDark(Surface &out, const World &world, const View &view, int clock) {
+    constexpr int kDim = 8;      // how wide the edge of a light is, where every second pixel is seen
+    constexpr int kFarthest = 2; // cells from a light to what it shows
+    const Rect &area = view.area;
+    enum : uint8_t { kUnlit, kDimmed, kLit };
+    std::vector<uint8_t> light(size_t(area.width()) * size_t(area.height()));
+    const auto lightAt = [&](int x, int y) -> uint8_t & {
+        return light[size_t(y - area.top) * size_t(area.width()) + size_t(x - area.left)];
+    };
+    // Around the middle of the tile at (x, y) in the level, in pixels.
+    const auto shine = [&](Point tile, int reach) {
+        const int midX = view.origin.x + tile.x + kTileSize / 2;
+        const int midY = view.origin.y + tile.y + kTileSize / 2;
+        const int bright = std::max(0, reach - kDim);
+        for (int y = std::max(area.top, midY - reach); y < std::min(area.bottom, midY + reach); ++y)
+            for (int x = std::max(area.left, midX - reach); x < std::min(area.right, midX + reach); ++x) {
+                const int far = (x - midX) * (x - midX) + (y - midY) * (y - midY);
+                const uint8_t here = far < bright * bright ? kLit : far < reach * reach ? kDimmed : kUnlit;
+                lightAt(x, y) = std::max(lightAt(x, y), here);
+            }
+    };
+    shine(placeOf(world.player()), world.sight() * kTileSize / 2);
+    const Rect cells{(area.left - view.origin.x) / kTileSize - kFarthest,
+                     (area.top - view.origin.y) / kTileSize - kFarthest,
+                     (area.right - view.origin.x) / kTileSize + kFarthest + 1,
+                     (area.bottom - view.origin.y) / kTileSize + kFarthest + 1};
+    for (int y = std::max(0, cells.top); y < std::min(world.height(), cells.bottom); ++y)
+        for (int x = std::max(0, cells.left); x < std::min(world.width(), cells.right); ++x)
+            if (const int reach = lightOf(world, x, y); reach > 0)
+                shine({x * kTileSize, y * kTileSize}, reach);
+    for (const Mover &m : world.movers())
+        if (!m.gone && m.kind == ThingKind::kKeg && m.rest > 0)
+            shine(placeOf(m), 24);
+    for (const Blast &b : world.blasts())
+        shine({b.x * kTileSize, b.y * kTileSize}, (b.reach + 1) * kTileSize);
+    for (int y = area.top; y < area.bottom; ++y)
+        for (int x = area.left; x < area.right; ++x)
+            // By the level's pixels, so that the edge doesn't flicker as the view moves.
+            if (const uint8_t here = lightAt(x, y);
+                here == kUnlit || (here == kDimmed && ((x - view.origin.x + y - view.origin.y) & 1) != 0))
+                out.row(y)[x] = ega::kBlack;
+
+    int which = 0;
+    for (const Mover &m : world.movers()) {
+        const bool blinks = (clock + ++which * 37) % 150 < 8;
+        if (m.gone || blinks || !isCreature(m.kind) || (m.kind == ThingKind::kGolem && !world.worked(m.linkColor)))
+            continue;
+        const Point at = placeOf(m);
+        const int eyesY = view.origin.y + at.y + 6;
+        for (const int side : {5, 9})
+            for (int x = view.origin.x + at.x + side; x < view.origin.x + at.x + side + 2; ++x)
+                if (area.contains(x, eyesY) && lightAt(x, eyesY) == kUnlit)
+                    out.row(eyesY)[x] = m.kind == ThingKind::kGolem ? ega::kLightRed : ega::kYellow;
+    }
 }
 
 void drawGhost(Surface &out, const Art &art, const Mover &player, const View &view) {
@@ -206,14 +294,22 @@ Fit drawFitted(Surface &out, const Rect &area, int w, int h, const Whole &whole,
 void drawMap(Surface &out, const Art &art, const World &world, const Rect &area, int clock) {
     const auto [scale, left, top] = drawFitted(
         out, area, world.width(), world.height(),
-        [&](Surface &to, const View &view) { drawWorld(to, art, world, view, clock); },
+        [&](Surface &to, const View &view) {
+            drawAll(to, art, world, view, clock, true);
+            eachCell(view, world.width(), world.height(), [&](int x, int y, int px, int py) {
+                if (!world.hasSeen(x, y))
+                    draw::fillRect(to, px, py, kTileSize, kTileSize, ega::kBlack);
+            });
+        },
         [&world](int x, int y) {
+            if (!world.hasSeen(x, y))
+                return ega::kBlack;
             const Ground g = world.looksLike(x, y);
             return isLinked(g) ? linkBright(world.linkColor(x, y)) : mapColor(g, world.item(x, y));
         });
     if (scale < kTileSize / 2) {
         for (const Mover &m : world.movers())
-            if (!m.gone)
+            if (!m.gone && world.hasSeen(m.x, m.y) && !isLost(world, m))
                 draw::fillRect(out, left + m.x * scale, top + m.y * scale, scale, scale,
                                mapColor(Ground::kFloor, m.kind));
         draw::fillRect(out, left + world.player().x * scale, top + world.player().y * scale, scale, scale, ega::kWhite);

@@ -97,9 +97,11 @@ recording, nor in the count of moves.
 ### The map
 
 *Level Map* shows the whole level as it stands, with a flashing frame around
-the player. The game stands still meanwhile, and until the player moves
-afterwards. It works from the card at the start too, while paused and after
-losing; *Select*, *Menu* or a click goes back. A paused game offers it as well.
+the player. Of a [dark level](rules.md#the-dark) it has only what the player
+has seen so far, without the creatures they don't see now. The game stands
+still meanwhile, and until the player moves afterwards. It works from the card
+at the start too, while paused and after losing; *Select*, *Menu* or a click
+goes back. A paused game offers it as well.
 
 It's drawn at twice the game's resolution: with whole tiles up to 40 by 24
 cells, half of each pixel row and column up to 80 by 48, and beyond that a
@@ -136,6 +138,14 @@ rounded up. A level without either has no medals.
 The card at a level's start says what the next medal takes, and the list of
 levels shows the best one won, the fewest moves and the best time.
 
+### Treasures
+
+A level can have treasures, which its exit doesn't ask for. The status bar and
+the card at the end say how many of them were found, and the card at the start
+the most in any one win so far. That needn't be the best run: with every
+treasure, it's seldom the shortest. A chapter can
+[need](../formats/pack.md#chapters) a number of them.
+
 ### The best run
 
 The game keeps the moves of the win with the fewest, or of the faster of two
@@ -150,25 +160,26 @@ The run just won can be watched from the card at the end.
 
 ### What's kept
 
-`progress.txt` in the game's save folder: a first line `tilepuzzle progress 2`,
+`progress.txt` in the game's save folder: a first line `tilepuzzle progress 3`,
 then a line for each level beaten.
 
 ```text
-tilepuzzle progress 2
-205 16 D10W1R20W37R50D10R66W1D10 levels/small-room.txt
+tilepuzzle progress 3
+205 16 2 D10W1R20W37R50D10R66W1D10 levels/small-room.txt
 ```
 
 | Field | What |
 |---|---|
 | `205` | The fastest win, in ticks |
 | `16` | The fewest moves of a win |
+| `2` | The most treasures found in a win |
 | `D10W1...` | That win's moves, written as a [solution](../formats/level.md#the-solution) is |
 | `levels/...` | The level's file, to the end of the line |
 
-The fastest win and the one with the fewest moves needn't be the same. Files
-without the first line are from before moves were counted, and have only the
-time and the level; once they're written again, a `-` stands for what isn't
-known.
+The three needn't be the same win. Files from before there were treasures start
+with `tilepuzzle progress 2`, and have no number of them. Files without the
+first line are from before moves were counted, and have only the time and the
+level; once they're written again, a `-` stands for what isn't known.
 
 `hub.txt`, beside it, has the player's place in the hub: a first line
 `tilepuzzle hub 1`, then the file of the level gone in to last.

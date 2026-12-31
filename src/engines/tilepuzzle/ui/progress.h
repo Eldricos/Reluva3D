@@ -17,9 +17,10 @@ class Progress {
 public:
     /** How well a level has been beaten. */
     struct Best {
-        int ticks = -1;  // the fastest win; -1 if there's none
-        int moves = -1;  // the win with the fewest; -1 if that's not known
-        std::string run; // that win's recording (game/solution.h), the faster of two with as many moves
+        int ticks = -1;    // the fastest win; -1 if there's none
+        int moves = -1;    // the win with the fewest; -1 if that's not known
+        int treasures = 0; // the most found in a win
+        std::string run;   // that win's recording (game/solution.h), the faster of two with as many moves
     };
 
     /** Reads what's there; a file that can't be read counts as no progress. */
@@ -50,6 +51,8 @@ private:
 std::string timeText(int ticks);
 std::string movesText(int moves);
 ///@}
+/** Of a level's treasures, how many were found, "2 of 3 treasures"; no more than it has now. */
+std::string treasuresText(int found, const Level &level);
 /** How well a level has been beaten, "Best: 12 moves, 1:05". */
 std::string bestText(const Progress::Best &best);
 

@@ -224,12 +224,13 @@ void LevelEdit::shift(Direction d) {
             _now.level.copyCell((x + stepX(d) + w) % w, (y + stepY(d) + h) % h, from, x, y);
 }
 
-void LevelEdit::setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit,
+void LevelEdit::setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit, bool dark,
                            const MedalMoves &medals) {
     _now.level.title = title;
     _now.level.hint = hint;
     _now.level.gemsNeeded = gemsNeeded;
     _now.level.timeLimit = timeLimit;
+    _now.level.dark = dark;
     _now.level.medals = medals;
 }
 

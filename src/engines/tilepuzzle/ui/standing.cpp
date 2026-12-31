@@ -33,7 +33,9 @@ std::vector<ChapterStanding> standing(const Pack &pack, const Progress &progress
             if (best.ticks < 0)
                 continue;
             const Medal medal = medalFor(medalMoves(pack.levels[i].level), best.moves);
-            all.add(medal);
+            const int found = std::min(best.treasures, pack.levels[i].level.count(ThingKind::kTreasure));
+            all.add(medal, found);
+            chapter.treasures += found;
             ++chapter.beaten;
             chapter.medals += medal != Medal::kNone ? 1 : 0;
         }

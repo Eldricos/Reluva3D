@@ -325,6 +325,11 @@ void testChecks() {
     CHECK(finds(levelOf({"######", "#@TlX#", "######"}), "Red trap: no switch", false));
     CHECK(checkLevel(levelOf({"#######", "#@DWdX#", "#######"})).empty());
     CHECK(finds(levelOf({"#####", "#@iX#", "#####"}), "walled off", true));
+    CHECK(finds(levelOf({"######", "#@X#V#", "######"}), "treasures are walled off", false));
+    Level lantern = levelOf({"#####", "#@PX#", "#####"});
+    CHECK(finds(lantern, "level isn't dark", false));
+    lantern.dark = true;
+    CHECK(checkLevel(lantern).empty());
     // A gem gate opens for what's before it alone.
     Level gate = levelOf({"#######", "#@*$*X#", "#######"});
     CHECK(finds(gate, "gem gate takes more", false) && finds(gate, "walled off", true));

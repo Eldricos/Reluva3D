@@ -107,7 +107,7 @@ private:
 
     static bool isPicked(const Field &field) {
         return field.kind == Field::Kind::kTune || field.kind == Field::Kind::kPicture ||
-               field.kind == Field::Kind::kLevel;
+               field.kind == Field::Kind::kLevel || field.kind == Field::Kind::kYes;
     }
 
     // Finds what there is to pick from: the folder may have more in it by now.
@@ -125,6 +125,9 @@ private:
     }
 
     const std::vector<std::string> &files(const Field &field) const {
+        static const std::vector<std::string> kYes = {"yes"};
+        if (field.kind == Field::Kind::kYes)
+            return kYes;
         return field.kind == Field::Kind::kTune ? _tunes : field.kind == Field::Kind::kLevel ? _levels : _pictures;
     }
 

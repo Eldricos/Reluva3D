@@ -25,6 +25,7 @@ namespace {
 constexpr int kStatusHeight = 24;
 constexpr int kCardLines = 23; // from the card's top to its first line
 constexpr int kCardLineHeight = 13;
+constexpr int kLeastTitle = 24; // of the status bar: less has no room for any of it
 constexpr int kDoorWidth = 204; // of a line about a chapter
 // A replay goes this much faster while a way is held.
 constexpr int kFastReplay = 4;
@@ -207,6 +208,8 @@ public:
         const View view =
             View::around(area, world.width(), world.height(), {at.x + kTileSize / 2, at.y + kTileSize / 2});
         drawWorld(out, ctx.art, world, view, _clock);
+        if (world.dark())
+            drawDark(out, world, view, _clock);
         if (_state != State::kWatching && size_t(world.ticks()) < _ghost.size())
             drawGhost(out, ctx.art, _ghost[size_t(world.ticks())], view);
         drawStatus(ctx, out);
@@ -467,19 +470,15 @@ private:
         const std::string gems = world.exitOpen() ? "Exit open" : std::to_string(world.gemsLeft());
         text::draw(out, 24, top + 8, gems, world.exitOpen() ? ega::kLightGreen : ega::kWhite);
         int left = 88;
-        for (int c = 0; c < kKeyColors; ++c) {
-            if (world.keys(c) == 0)
-                continue;
-            ctx.art.drawKeyed(out, Tile(int(Tile::kKeyRed) + c), c, left, top + 5);
-            if (world.keys(c) > 1)
-                text::draw(out, left + 18, top + 8, std::to_string(world.keys(c)), ega::kWhite);
-            left += 28;
+        if (const int all = _level.count(ThingKind::kTreasure); all > 0) {
+            ctx.art.draw(out, Tile::kTreasure1, left, top + 5);
+            const std::string found = std::to_string(world.treasures()) + "/" + std::to_string(all);
+            text::draw(out, left + 18, top + 8, found, world.treasures() == all ? ega::kLightGreen : ega::kWhite);
+            left += 18 + text::width(found) + 6;
         }
-        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kFireproofBoots); ++k)
-            if (world.wears(ThingKind(k))) {
-                ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), left, top + 5);
-                left += 18;
-            }
+        // Room for 9999 moves, so that the title stays where it is.
+        const int right = out.w - 6 - text::width("9999 moves") - 10;
+        left = drawCarried(ctx, out, left, right);
         // The seconds still to come are rounded up: 0:00 is the end.
         const bool limited = world.ticksLeft() >= 0;
         const std::string time = timeText(limited ? world.ticksLeft() + kTicksPerSecond - 1 : world.ticks());
@@ -487,13 +486,45 @@ private:
         text::draw(out, out.w - 6 - text::width(time), top + 3, time, hurry ? ega::kLightRed : ega::kWhite);
         const std::string moves = movesText(world.moves());
         text::draw(out, out.w - 6 - text::width(moves), top + 13, moves, ega::kGrey);
-        // Room for 9999 moves, so that the title stays where it is.
-        const int right = out.w - 6 - text::width("9999 moves") - 10;
         const std::string message = _state == State::kWaiting    ? "Move to go on"
                                     : _state == State::kWatching ? "Replay"
                                                                  : "";
         const std::string title = text::fitted(message.empty() ? _level.title : message, right - left);
-        text::draw(out, right - text::width(title), top + 8, title, message.empty() ? ega::kLightCyan : ega::kYellow);
+        if (right - left >= kLeastTitle)
+            text::draw(out, right - text::width(title), top + 8, title,
+                       message.empty() ? ega::kLightCyan : ega::kYellow);
+    }
+
+    // The keys, and what's worn; gives where the next thing goes. They're closer together if there's no room else.
+    int drawCarried(const Context &ctx, Surface &out, int left, int right) const {
+        constexpr int kKeyWidth = 28; // with how many there are
+        constexpr int kWornWidth = 18;
+        const World &world = shown();
+        const int top = out.h - kStatusHeight;
+        int wide = 0;
+        for (int c = 0; c < kKeyColors; ++c)
+            wide += world.keys(c) > 0 ? kKeyWidth : 0;
+        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kLantern); ++k)
+            wide += world.wears(ThingKind(k)) ? kWornWidth : 0;
+        const int room = right - left;
+        int used = 0;
+        const auto place = [&](int width) {
+            const int at = left + (wide > room ? used * room / wide : used);
+            used += width;
+            return at;
+        };
+        for (int c = 0; c < kKeyColors; ++c) {
+            if (world.keys(c) == 0)
+                continue;
+            const int x = place(kKeyWidth);
+            ctx.art.drawKeyed(out, Tile(int(Tile::kKeyRed) + c), c, x, top + 5);
+            if (world.keys(c) > 1)
+                text::draw(out, x + 18, top + 8, std::to_string(world.keys(c)), ega::kWhite);
+        }
+        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kLantern); ++k)
+            if (world.wears(ThingKind(k)))
+                ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), place(kWornWidth), top + 5);
+        return left + std::min(wide, room);
     }
 
     // At the bottom if the player is near the top, so as not to cover them.
@@ -522,6 +553,9 @@ private:
             // What a game that's under way has left to do is seen in it, and the card has no room for more.
             if (!_left && _level.gemsToOpen() > 0)
                 c.lines.push_back("Gems to find: " + std::to_string(_level.gemsToOpen()));
+            if (const int all = _level.count(ThingKind::kTreasure); !_left && all > 0)
+                c.lines.push_back(_best.ticks < 0 ? "Treasures: " + std::to_string(all)
+                                                  : treasuresText(_best.treasures, _level) + " found");
             if (!_left && _level.timeLimit > 0)
                 c.lines.push_back("Time: " + timeText(_level.timeLimit * kTicksPerSecond));
             if (_best.ticks >= 0)
@@ -552,6 +586,9 @@ private:
         default:
             c.heading = "Level complete!";
             c.lines = {movesText(_game.world().moves()) + ", " + timeText(_game.world().ticks())};
+            if (const int all = _level.count(ThingKind::kTreasure); all > 0)
+                c.lines[0] += ", " + std::to_string(_game.world().treasures()) + "/" + std::to_string(all) +
+                              (all == 1 ? " treasure" : " treasures");
             if (_index && _before.ticks >= 0)
                 c.lines.push_back(bestText(_before) + " before");
             c.medal = medalFor(_medals, _game.world().moves());

@@ -102,7 +102,7 @@ void testFile(const fs::path &tmp) {
     CHECK(read("chapter: One\nlevel: a.txt\nneeds: 1 level\n", pack) ==
           start + "6: what a chapter needs goes under its title, before its levels");
     CHECK(read("chapter: One\nneeds: many\nlevel: a.txt\n", pack) ==
-          start + "5: a chapter needs a number of levels, medals, silver or gold");
+          start + "5: a chapter needs a number of levels, medals, silver, gold or treasures");
     CHECK(read("chapter: One\n", pack) == start + "4: the game has no levels");
     CHECK(read("chapter:\nlevel: a.txt\n", pack).empty() && pack.chapters[0].title == "Untitled");
 }
@@ -113,10 +113,25 @@ void testNeeds() {
         CHECK(parseNeeds(text, needs) && writeNeeds(needs) == text);
     CHECK(parseNeeds(" 1  level ", needs) && writeNeeds(needs) == "1 levels" && needsText(needs) == "1 level beaten");
     CHECK(parseNeeds("6 silver", needs) && needsText(needs) == "6 silver medals");
+    CHECK(parseNeeds("1 treasure", needs) && needsText(needs) == "1 treasure" && writeNeeds(needs) == "1 treasures");
     CHECK(parseNeeds("", needs) && needs == Needs() && writeNeeds(needs).empty());
     CHECK(parseNeeds("0 gold", needs) && needs == Needs());
     for (const char *text : {"levels", "5", "5 bronze", "-1 levels", "5 gold medals", "9999999 levels"})
         CHECK(!parseNeeds(text, needs));
+}
+
+// A chapter opened by treasures, of which a level can't count more than it has now.
+void testTreasuresOpen(const fs::path &tmp) {
+    Pack pack = packOf("ab1cd");
+    pack.levels[1].level = test::levelOf({"######", "#@..X#", "#V.V.#", "######"});
+    pack.chapters[0].needs = {2, &Winnings::treasures};
+    Progress progress(tmp / "treasures");
+    CHECK(!progress.won("b.txt", pack.levels[1].level, "R30") && !standing(pack, progress).back().open);
+    CHECK(standing(pack, progress).back().missing == "2 treasures, you have none");
+    CHECK(!progress.won("b.txt", pack.levels[1].level, "D10R30U10") && standing(pack, progress).back().open);
+    CHECK(standing(pack, progress)[0].treasures == 2);
+    pack.levels[1].level.setThing(1, 2, {});
+    CHECK(!standing(pack, progress).back().open);
 }
 
 void testStanding(const fs::path &tmp) {
@@ -390,6 +405,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.chapters",
                                         {
                                             {"the file", [](const auto &tmp) { testFile(tmp); }},
                                             {"what a chapter needs", [](const auto &) { testNeeds(); }},
+                                            {"opened by treasures", [](const auto &tmp) { testTreasuresOpen(tmp); }},
                                             {"how a player stands", [](const auto &tmp) { testStanding(tmp); }},
                                             {"where the lists start", [](const auto &tmp) { testPlace(tmp); }},
                                             {"the editor's list", [](const auto &) { testList(); }},

@@ -38,6 +38,7 @@ void testLevelRoundTrip() {
     for (int c = 0; c < kLinkColors; ++c)
         level.setGround(40 + c, 1, Ground::kPlate, c);
     level.medals = {30, 36, 45};
+    level.dark = true;
     level.setThing(40, 2, {ThingKind::kGolem, Direction::kLeft, 4});
     level.setGround(50, 1, Ground::kSign);
     level.setGround(51, 1, Ground::kSign);
@@ -122,6 +123,8 @@ void testLevelErrors() {
     CHECK(levelError(whole + "snake 1 1 up\n").ends_with("a snake looks left or right"));
     CHECK(levelError(whole + "spider 1 1\n").starts_with("line 11: a creature is written"));
 
+    CHECK(levelError(start + "dark: yes\n" + whole.substr(start.size())).empty());
+    CHECK(levelError(start + "dark: very\n").starts_with("line 2: \"dark:\""));
     CHECK(levelError(start + "medals: 3 4 4\n" + whole.substr(start.size())).empty());
     for (const char *bad : {"3 4", "3 4 5 6", "0 4 5", "4 3 5", "a b c", ""})
         CHECK(levelError(start + "medals: " + bad + "\n").starts_with("line 2: \"medals:\" is the most moves"));
@@ -324,6 +327,18 @@ void testProgress(const fs::path &tmp) {
     const Progress updated(tmp / "saves");
     CHECK(updated.best("a.txt").ticks == 90 && updated.best("a.txt").moves == 3);
     CHECK(updated.best("with a space.txt").ticks == 90 && updated.best("with a space.txt").moves == -1);
+
+    // The most treasures of any win, whichever is the best run.
+    const Level rich = test::levelOf({"######", "#@..X#", "#V.V.#", "######"});
+    Progress finder(tmp / "saves");
+    CHECK(!finder.won("d.txt", rich, "D10R30U10") && finder.best("d.txt").treasures == 2);
+    CHECK(!finder.won("d.txt", rich, direct) && finder.best("d.txt").run == direct);
+    CHECK(Progress(tmp / "saves").best("d.txt").treasures == 2 && Progress(tmp / "saves").best("d.txt").moves == 3);
+    CHECK(treasuresText(1, rich) == "1 of 2 treasures" && treasuresText(5, rich) == "2 of 2 treasures");
+    // From before treasures were kept.
+    CHECK(!writeTextFile(tmp / "saves" / "progress.txt", "tilepuzzle progress 2\n30 3 R30 a.txt\n"));
+    const Progress second(tmp / "saves");
+    CHECK(second.best("a.txt").run == "R30" && second.best("a.txt").treasures == 0);
 
     CHECK(timeText(600) == "0:10" && timeText(65 * 60) == "1:05");
     CHECK(movesText(1) == "1 move" && movesText(12) == "12 moves");

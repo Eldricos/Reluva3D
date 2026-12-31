@@ -4,6 +4,7 @@
 // The game's rules (docs/engines/tilepuzzle/systems/rules.md), one small
 // level each.
 
+#include "engines/tilepuzzle/game/solution.h"
 #include "tests/engines/tilepuzzle/pictures.h"
 
 using namespace reluva;
@@ -443,6 +444,45 @@ void testTraps() {
     CHECK(playerAt(held, 2, 1) && held.movers()[0].x == 3 && held.movers()[0].rest == 0);
 }
 
+void testTheDark() {
+    Level level = levelOf({"##########", "#@..P..zX#", "#........#", "#........#", "##########"});
+    CHECK(!World(level).dark() && World(level).hasSeen(8, 3));
+    level.dark = true;
+    World world(level);
+    CHECK(world.dark() && world.sees(3, 1) && !world.sees(4, 1) && !world.sees(3, 3) && !world.hasSeen(4, 1));
+    walk(world, kRight, 2);
+    CHECK(world.hasSeen(1, 3) && world.hasSeen(5, 1) && !world.hasSeen(6, 1));
+    // The lantern shows more from the moment it's picked up; what's behind stays known.
+    walk(world, kRight);
+    CHECK(world.sight() == kLanternSight && world.hasSeen(8, 1) && world.sees(8, 1) && !world.sees(9, 3));
+    walk(world, kRight, 2);
+    CHECK(!world.sees(1, 1) && world.hasSeen(1, 1) && world.dark());
+    hold(world, kRight, kWalkTicks);
+    CHECK(!world.dark() && (world.happened() & happening::kLight) != 0 && world.sees(1, 1) && world.hasSeen(1, 3));
+
+    // Nothing but the player lights a brazier, and the dark changes nothing else.
+    Level boulder = levelOf({"#######", "#@Oz..#", "#######"});
+    boulder.dark = true;
+    World pushed(boulder);
+    walk(pushed, kRight);
+    CHECK(pushed.dark() && pushed.movers()[0].x == 3);
+    walk(pushed, kRight);
+    CHECK(!pushed.dark());
+}
+
+void testTreasures() {
+    World world(levelOf({"#######", "#@V*VX#", "#######"}));
+    walk(world, kRight);
+    CHECK(world.treasures() == 1 && world.gemsLeft() == 1 && !world.exitOpen());
+    CHECK((world.happened() & happening::kTreasure) != 0);
+    walk(world, kRight);
+    CHECK(world.treasures() == 1 && world.exitOpen());
+    // The exit doesn't ask for them.
+    const Level level = levelOf({"#####", "#@.X#", "#V..#", "#####"});
+    CHECK(proveRun(level, "R20").solved && proveRun(level, "R20").treasures == 0);
+    CHECK(proveRun(level, "D10R20U10").solved && proveRun(level, "D10R20U10").treasures == 1);
+}
+
 void testGemGates() {
     Level level = levelOf({"########", "#@*$*$X#", "########"});
     level.setGateGems(3, 1, 1);
@@ -801,6 +841,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"jets", [](const auto &) { testJets(); }},
                                             {"mines", [](const auto &) { testMines(); }},
                                             {"traps", [](const auto &) { testTraps(); }},
+                                            {"the dark", [](const auto &) { testTheDark(); }},
+                                            {"treasures", [](const auto &) { testTreasures(); }},
                                             {"gem gates", [](const auto &) { testGemGates(); }},
                                             {"dirt", [](const auto &) { testDirt(); }},
                                             {"hidden walls", [](const auto &) { testHiddenWalls(); }},

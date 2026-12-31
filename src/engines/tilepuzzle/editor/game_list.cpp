@@ -45,7 +45,8 @@ Winnings mostWinnings(const Pack &pack, std::vector<bool> &open) {
     Winnings all;
     const auto win = [&](size_t first, size_t end) {
         for (size_t i = first; i < end; ++i)
-            all.add(medalMoves(pack.levels[i].level).gold > 0 ? Medal::kGold : Medal::kNone);
+            all.add(medalMoves(pack.levels[i].level).gold > 0 ? Medal::kGold : Medal::kNone,
+                    pack.levels[i].level.count(ThingKind::kTreasure));
     };
     win(0, pack.chapters.empty() ? pack.levels.size() : pack.chapters.front().first);
     open.assign(pack.chapters.size(), false);

@@ -154,6 +154,12 @@ enum class Tile : uint8_t {
     kFakeWall,
     kGemGateShut,
     kGemGateOpen,
+    kBrazier,
+    kBrazierLit1,
+    kBrazierLit2,
+    kTreasure1,
+    kTreasure2,
+    kLantern,
     kCount
 };
 

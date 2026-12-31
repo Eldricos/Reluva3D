@@ -83,7 +83,7 @@ public:
     void shift(Direction d);
     /** Changes its title, hint and the rest; and its tune. */
     ///@{
-    void setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit,
+    void setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit, bool dark,
                     const MedalMoves &medals);
     void setMusic(const std::string &file) { _now.music = file; }
     ///@}

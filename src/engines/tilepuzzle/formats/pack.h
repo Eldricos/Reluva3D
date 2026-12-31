@@ -28,11 +28,12 @@ struct Winnings {
     int medals = 0; // of any kind
     int silver = 0; // or gold
     int gold = 0;
-    /** Counts a level beaten, and its medal. */
-    void add(Medal medal);
+    int treasures = 0;
+    /** Counts a level beaten, its medal and the treasures found in it. */
+    void add(Medal medal, int found);
 };
 
-/** What opens a chapter: so many levels beaten, or medals won, in the whole game. */
+/** What opens a chapter: so many levels beaten, medals won or treasures found, in the whole game. */
 struct Needs {
     int count = 0; // 0: it's open from the start
     int Winnings::*of = &Winnings::levels;

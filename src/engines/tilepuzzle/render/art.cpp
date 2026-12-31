@@ -197,6 +197,13 @@ Art::Art() {
     }
     set(Tile::kGemGateShut, readHalf(pic::kGemGateShutHalf));
     set(Tile::kGemGateOpen, readHalf(pic::kGemGateOpenHalf));
+    const TilePixels brazier = readHalf(pic::kBrazierHalf);
+    set(Tile::kBrazier, over(brazier, read(pic::kEmbers)));
+    set(Tile::kBrazierLit1, over(brazier, read(pic::kBrazierFlames1)));
+    set(Tile::kBrazierLit2, over(brazier, read(pic::kBrazierFlames2)));
+    set(Tile::kTreasure1, read(pic::kTreasure1));
+    set(Tile::kTreasure2, read(pic::kTreasure2));
+    set(Tile::kLantern, readHalf(pic::kLanternHalf));
     set(Tile::kGateShut, readHalf(pic::kGateShutHalf));
     set(Tile::kGateOpen, readHalf(pic::kGateOpenHalf));
     const TilePixels jets = readHalf(pic::kJetsHalf);
@@ -300,6 +307,7 @@ Art::Art() {
     outline(Tile::kGem1, Tile::kMummy2);
     outline(Tile::kSpikedBoots, Tile::kKegLit2);
     outline(Tile::kFireproofBoots, Tile::kFireproofBoots);
+    outline(Tile::kTreasure1, Tile::kLantern);
     outline(Tile::kGolemUp, Tile::kStatueLeft);
 }
 
@@ -420,6 +428,10 @@ Tile Art::thingTile(Thing thing) {
         return Tile::kHeavyBoots;
     case ThingKind::kFireproofBoots:
         return Tile::kFireproofBoots;
+    case ThingKind::kTreasure:
+        return Tile::kTreasure1;
+    case ThingKind::kLantern:
+        return Tile::kLantern;
     case ThingKind::kBoulder:
         return Tile::kBoulder;
     case ThingKind::kKeg:
@@ -444,16 +456,16 @@ Tile Art::thingTile(Thing thing) {
 Tile Art::groundTile(Ground ground) {
     // In Ground's order.
     constexpr Tile kTiles[] = {
-        Tile::kFloor,       Tile::kFlagstones,  Tile::kWall,       Tile::kBrick,         Tile::kIdol,
-        Tile::kTorch1,      Tile::kCrackedWall, Tile::kSecretDoor, Tile::kInvisibleWall, Tile::kFakeWall,
-        Tile::kDirt,        Tile::kWater1,      Tile::kFire1,      Tile::kMine1,         Tile::kSteppingStone,
-        Tile::kSand,        Tile::kIce,         Tile::kCrumbling,  Tile::kPit,           Tile::kRollerUp,
-        Tile::kRollerRight, Tile::kRollerDown,  Tile::kRollerLeft, Tile::kOneWayUp,      Tile::kOneWayRight,
-        Tile::kOneWayDown,  Tile::kOneWayLeft,  Tile::kDoorRed,    Tile::kDoorBlue,      Tile::kDoorGreen,
-        Tile::kDoorYellow,  Tile::kGemGateShut, Tile::kGateShut,   Tile::kGateOpen,      Tile::kSwitch,
-        Tile::kPlate,       Tile::kTeleporter1, Tile::kBurrowShut, Tile::kBurrowOpen,    Tile::kJetsOff,
-        Tile::kJetsOn1,     Tile::kTrapSet,     Tile::kTrapOpen,   Tile::kSign,          Tile::kExitShut,
-        Tile::kLevelDoor,
+        Tile::kFloor,       Tile::kFlagstones,  Tile::kWall,        Tile::kBrick,         Tile::kIdol,
+        Tile::kTorch1,      Tile::kCrackedWall, Tile::kSecretDoor,  Tile::kInvisibleWall, Tile::kFakeWall,
+        Tile::kDirt,        Tile::kWater1,      Tile::kFire1,       Tile::kMine1,         Tile::kSteppingStone,
+        Tile::kBrazier,     Tile::kSand,        Tile::kIce,         Tile::kCrumbling,     Tile::kPit,
+        Tile::kRollerUp,    Tile::kRollerRight, Tile::kRollerDown,  Tile::kRollerLeft,    Tile::kOneWayUp,
+        Tile::kOneWayRight, Tile::kOneWayDown,  Tile::kOneWayLeft,  Tile::kDoorRed,       Tile::kDoorBlue,
+        Tile::kDoorGreen,   Tile::kDoorYellow,  Tile::kGemGateShut, Tile::kGateShut,      Tile::kGateOpen,
+        Tile::kSwitch,      Tile::kPlate,       Tile::kTeleporter1, Tile::kBurrowShut,    Tile::kBurrowOpen,
+        Tile::kJetsOff,     Tile::kJetsOn1,     Tile::kTrapSet,     Tile::kTrapOpen,      Tile::kSign,
+        Tile::kExitShut,    Tile::kLevelDoor,
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];

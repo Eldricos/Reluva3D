@@ -109,6 +109,8 @@ public:
         const View view =
             View::around(area, _world.width(), _world.height(), {at.x + kTileSize / 2, at.y + kTileSize / 2});
         drawWorld(out, ctx.art, _world, view, _clock);
+        if (_world.dark())
+            drawDark(out, _world, view, _clock);
         drawStatus(ctx, out);
         const Mover &p = _world.player();
         const bool low = view.origin.y + at.y < area.height() / 2;
@@ -233,6 +235,8 @@ private:
             const Medal medal = medalFor(medalMoves(e.level), best.moves);
             lines.push_back(bestText(best) +
                             (medal == Medal::kNone ? "" : ", " + std::string(medalName(medal)) + " medal"));
+            if (e.level.count(ThingKind::kTreasure) > 0)
+                lines.push_back(treasuresText(best.treasures, e.level) + " found");
         }
         const bool left = !_test && ctx.unfinished.find(e.file, e.level) != nullptr;
         lines.emplace_back(left ? "Select: go on where you left" : "Select: go in");
@@ -256,7 +260,7 @@ private:
                 ctx.art.drawKeyed(out, Tile(int(Tile::kKeyRed) + c), c, left, top + 5);
                 left += 18;
             }
-        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kFireproofBoots); ++k)
+        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kLantern); ++k)
             if (_world.wears(ThingKind(k))) {
                 ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), left, top + 5);
                 left += 18;

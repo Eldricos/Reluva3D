@@ -418,6 +418,40 @@ void testHub(const fs::path &tmp) {
 }
 
 // A solution played on from a place in it: left, lost, started again and won.
+// In a dark level, what's drawn is near the player, or a light, or the eyes of a creature.
+void testDarkShown() {
+    const Art art;
+    Level level =
+        test::levelOf({"####################", "#@................E#", "#..................#", "####################"});
+    level.dark = true;
+    const auto lit = [&](const Level &shown, Rect area, bool map) {
+        const World world(shown);
+        Surface out;
+        out.create(world.width() * kTileSize, world.height() * kTileSize, PixelFormat::kCLUT8);
+        const Rect all(0, 0, out.w, out.h);
+        if (map) {
+            drawMap(out, art, world, all, kTicksPerSecond / 3);
+        } else {
+            drawWorld(out, art, world, {all, {0, 0}}, 0);
+            drawDark(out, world, {all, {0, 0}}, 0);
+        }
+        int count = 0;
+        for (int y = area.top * kTileSize; y < area.bottom * kTileSize; ++y)
+            for (int x = area.left * kTileSize; x < area.right * kTileSize; ++x)
+                count += out.row(y)[x] != ega::kBlack ? 1 : 0;
+        return count;
+    };
+    CHECK(lit(level, {1, 1, 2, 2}, false) > 50 && lit(level, {6, 0, 18, 4}, false) == 0);
+    CHECK(lit(level, {18, 1, 19, 2}, false) == 4);
+    CHECK(lit(level, {1, 1, 2, 2}, true) > 50 && lit(level, {6, 0, 20, 4}, true) == 0);
+    level.setGround(12, 0, Ground::kTorch);
+    level.setGround(9, 2, Ground::kFire);
+    CHECK(lit(level, {12, 0, 13, 1}, false) > 50 && lit(level, {9, 2, 10, 3}, false) > 50);
+    CHECK(lit(level, {12, 0, 13, 1}, true) == 0);
+    level.dark = false;
+    CHECK(lit(level, {18, 1, 19, 2}, true) > 50);
+}
+
 void testGroundsShown() {
     const Art art;
     const auto shown = [&art](const World &world, int clock) {
@@ -698,6 +732,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
                                             {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
                                             {"the hub", [](const auto &tmp) { testHub(tmp); }},
+                                            {"the dark", [](const auto &) { testDarkShown(); }},
                                             {"grounds that change", [](const auto &) { testGroundsShown(); }},
                                             {"playing on from a place", [](const auto &tmp) { testPlayingOn(tmp); }},
                                             {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},

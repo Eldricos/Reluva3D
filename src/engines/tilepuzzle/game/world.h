@@ -38,6 +38,12 @@ constexpr int kChainTicks = 6;
 constexpr int kBlastTicks = 24;
 ///@}
 
+/** How far the player sees in the dark, in half cells, without a lantern and with one. */
+///@{
+constexpr int kSight = 5;
+constexpr int kLanternSight = 9;
+///@}
+
 /** How a game stands. */
 enum class Status { kPlaying, kWon, kDied };
 /** What the player died of. */
@@ -62,6 +68,8 @@ constexpr uint32_t kBlast = 1 << 13;
 constexpr uint32_t kBurn = 1 << 14; // a fire put out by a boulder, or a creature burned
 constexpr uint32_t kSnap = 1 << 15; // a trap that has caught something
 constexpr uint32_t kDig = 1 << 16;
+constexpr uint32_t kTreasure = 1 << 17;
+constexpr uint32_t kLight = 1 << 18; // a dark level lit by a brazier
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */
@@ -197,6 +205,19 @@ public:
     /** Whether the player has that on (isWorn). */
     bool wears(ThingKind kind) const { return (_worn >> (int(kind) - int(ThingKind::kSpikedBoots)) & 1) != 0; }
 
+    /** How many treasures the player has found. */
+    int treasures() const { return _treasures; }
+
+    /** Whether it's a dark level that hasn't been lit. It's for the eye alone: nothing else in the game goes by it. */
+    bool dark() const { return _dark; }
+    /** How far the player sees in the dark, in half cells. */
+    int sight() const { return wears(ThingKind::kLantern) ? kLanternSight : kSight; }
+    /** Whether the player sees a cell now, by their own light; and whether they've ever seen it. */
+    ///@{
+    bool sees(int x, int y) const;
+    bool hasSeen(int x, int y) const { return !_dark || _seen[index(x, y)]; }
+    ///@}
+
     /** Everything that moves; those `gone` aren't there any more. */
     ///@{
     const Mover &player() const { return _player; }
@@ -238,6 +259,8 @@ private:
     void playerGoes(Direction d, int ticks);
     void playerArrives();
     void pickUp();
+    // Remembers what the player sees in the dark from where they are.
+    void look();
     // The player has walked into what's there.
     void touch(int x, int y);
     // The nearest of the two up, right, down or left of a cell; `first` if there's neither.
@@ -272,6 +295,7 @@ private:
     std::vector<std::pair<size_t, int>> _gemGates;         // by cell, the _gemsLeft each opens at
     std::vector<std::pair<size_t, LevelDoor>> _levelDoors; // by cell
     std::vector<std::pair<size_t, Ground>> _disguises;     // of each hidden ground, by cell
+    std::vector<bool> _seen;                               // of each cell, in a dark level
     std::vector<Burrow> _burrows;
     std::vector<Mover> _movers;
     std::vector<Mover> _venom;
@@ -280,6 +304,8 @@ private:
     std::array<int, kKeyColors> _keys{};
     uint8_t _worn = 0; // a bit for each, from kSpikedBoots
     int _gemsLeft = 0;
+    int _treasures = 0;
+    bool _dark = false;
     int _limit = 0;
     int _ticks = 0;
     int _moves = 0;
