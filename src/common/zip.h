@@ -4,9 +4,11 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/iso9660.h"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -38,6 +40,8 @@ public:
 
     /** Reads the archive's directory; fails if it isn't a zip archive Reluva reads. */
     Error open(const std::filesystem::path &path);
+    /** The same, of an archive that's a file on a disc's image. */
+    Error open(const IsoImage &image, const IsoFile &file);
 
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
@@ -58,7 +62,18 @@ public:
     Error readUnchecked(const Entry &entry, std::vector<uint8_t> &out, bool &crcOk) const;
 
 private:
-    std::filesystem::path _path;
+    /** Where an archive's bytes are: a file on disk, or one on a disc's image. */
+    struct Place {
+        std::filesystem::path file; // the disc image's data track, for one on an image
+        std::optional<IsoTrack> disc;
+        uint32_t sector = 0;
+        uint64_t size = 0; // of a file on an image
+    };
+    class Reader;
+    Error openAt(Place place);
+
+    Place _place;
+    std::filesystem::path _path; // for messages
     std::vector<Entry> _entries;
     std::unordered_map<std::string, size_t> _byName; // normalized name -> index in _entries
 };

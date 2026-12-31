@@ -854,6 +854,27 @@ static void testZip(const std::filesystem::path &tmp) {
     test::writeFile(tmp / "good.zip", test::buildZip({{"a.txt", toBytes("abc"), {}}}));
     CHECK(!zip.open(tmp / "good.zip") && !zip.readUnchecked(*zip.entry("a.txt"), data, crcOk) && crcOk &&
           data == toBytes("abc"));
+    // The same archive as a file on a disc's image of raw sectors, its
+    // bytes over several of them, and its import from there.
+    const std::string big(5000, 'z');
+    const auto onDisc = test::buildZip({{"big.txt", toBytes(big), {}}});
+    test::writeFile(tmp / "cd.bin", test::makeIsoImage({{"SETUP.EXE", onDisc}}, "DISC", true));
+    test::writeFile(tmp / "cd.cue", toBytes("FILE \"cd.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"));
+    IsoImage image;
+    CHECK(!image.openFile(tmp / "cd.cue"));
+    const auto fromDisc = std::make_shared<ZipArchive>();
+    if (const IsoFile *setup = image.find("setup.exe"); setup && !fromDisc->open(image, *setup)) {
+        CHECK(!fromDisc->read("BIG.TXT", data) && data == toBytes(big));
+        ImportPlan plan;
+        plan.files.push_back({tmp / "cd.bin", "data/big.txt", big.size()});
+        plan.files[0].zip = fromDisc;
+        plan.files[0].zipEntry = *fromDisc->entry("big.txt");
+        CHECK(!runImport(plan, tmp / "imported", nullptr));
+        CHECK(std::filesystem::file_size(tmp / "imported" / "data" / "big.txt") == big.size());
+    } else {
+        test::fail("the archive on the disc's image wasn't opened");
+    }
+
     test::writeFile(path, toBytes("definitely not a zip archive"));
     CHECK(zip.open(path));
     std::filesystem::remove_all(tmp);

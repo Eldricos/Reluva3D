@@ -33,13 +33,40 @@ uint32_t le32(const uint8_t *p) {
     return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
 }
 
-bool readAt(std::ifstream &in, uint64_t offset, uint8_t *out, size_t size) {
-    in.clear();
-    in.seekg(static_cast<std::streamoff>(offset));
-    return static_cast<bool>(in.read(reinterpret_cast<char *>(out), static_cast<std::streamsize>(size)));
-}
-
 } // namespace
+
+class ZipArchive::Reader {
+public:
+    bool open(const Place &place) {
+        _sector = place.sector;
+        _size = place.size;
+        if (place.disc) {
+            _disc.emplace();
+            return !_disc->open(*place.disc);
+        }
+        _in.open(place.file, std::ios::binary | std::ios::ate);
+        if (!_in)
+            return false;
+        _size = static_cast<uint64_t>(_in.tellg());
+        return true;
+    }
+    uint64_t size() const { return _size; }
+    bool read(uint64_t offset, uint8_t *out, size_t size) {
+        if (offset > _size || size > _size - offset)
+            return false;
+        if (_disc)
+            return !_disc->read(_sector, offset, out, size);
+        _in.clear();
+        _in.seekg(static_cast<std::streamoff>(offset));
+        return static_cast<bool>(_in.read(reinterpret_cast<char *>(out), static_cast<std::streamsize>(size)));
+    }
+
+private:
+    std::ifstream _in;
+    std::optional<IsoTrackReader> _disc;
+    uint32_t _sector = 0;
+    uint64_t _size = 0;
+};
 
 uint32_t crc32(const uint8_t *data, size_t size, uint32_t crc) {
     static const std::array<uint32_t, 256> kTable = [] {
@@ -95,14 +122,24 @@ Error inflateZlib(const uint8_t *data, size_t dataSize, size_t size, std::vector
 
 Error ZipArchive::open(const std::filesystem::path &path) {
     _path = path;
+    return openAt({path, std::nullopt, 0, 0});
+}
+
+Error ZipArchive::open(const IsoImage &image, const IsoFile &file) {
+    _path = image.track().file / file.path;
+    return openAt({image.track().file, image.track(), file.sector, file.size});
+}
+
+Error ZipArchive::openAt(Place place) {
+    _place = std::move(place);
     _entries.clear();
     _byName.clear();
-    const std::string where = path.string();
+    const std::string where = _path.string();
 
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in)
+    Reader in;
+    if (!in.open(_place))
         return Error::fail("Cannot open " + where);
-    const uint64_t fileSize = static_cast<uint64_t>(in.tellg());
+    const uint64_t fileSize = in.size();
     if (fileSize < kEndSize)
         return Error::fail(where + " is too small to be a zip archive");
 
@@ -110,7 +147,7 @@ Error ZipArchive::open(const std::filesystem::path &path) {
     // comment of up to 64 KiB: search backwards for its signature.
     const size_t tail = static_cast<size_t>(std::min<uint64_t>(fileSize, kEndSize + kMaxComment));
     std::vector<uint8_t> buf(tail);
-    if (!readAt(in, fileSize - tail, buf.data(), tail))
+    if (!in.read(fileSize - tail, buf.data(), tail))
         return Error::fail("Cannot read " + where);
     const uint8_t *end = nullptr;
     for (size_t i = tail - kEndSize + 1; i-- > 0;) {
@@ -132,7 +169,7 @@ Error ZipArchive::open(const std::filesystem::path &path) {
         return Error::fail(where + ": central directory runs past the end of the file");
 
     std::vector<uint8_t> dir(dirSize);
-    if (dirSize && !readAt(in, dirOffset, dir.data(), dirSize))
+    if (dirSize && !in.read(dirOffset, dir.data(), dirSize))
         return Error::fail("Cannot read " + where);
     size_t at = 0;
     for (uint16_t n = 0; n < count; ++n) {
@@ -204,15 +241,15 @@ Error ZipArchive::readUnchecked(const Entry &e, std::vector<uint8_t> &out, bool 
     crcOk = true;
     const std::string where = _path.string() + ": " + e.name;
     // Opened per read so a const archive can be read from several threads.
-    std::ifstream in(_path, std::ios::binary);
+    Reader in;
     uint8_t local[kLocalSize];
-    if (!in || !readAt(in, e.localHeader, local, kLocalSize) || le32(local) != kLocalSig)
+    if (!in.open(_place) || !in.read(e.localHeader, local, kLocalSize) || le32(local) != kLocalSig)
         return Error::fail(where + ": damaged local header");
     // The local header's name and extra field can differ in length from the
     // central directory's; the data follows the local ones.
     const uint64_t dataAt = uint64_t(e.localHeader) + kLocalSize + le16(local + 26) + le16(local + 28);
     std::vector<uint8_t> raw(e.compressedSize);
-    if (e.compressedSize && !readAt(in, dataAt, raw.data(), raw.size()))
+    if (e.compressedSize && !in.read(dataAt, raw.data(), raw.size()))
         return Error::fail(where + ": truncated");
 
     if (e.method == 0) {

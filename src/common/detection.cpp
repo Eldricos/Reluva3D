@@ -174,12 +174,13 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         done += f.size;
         return Error::success();
     }
-    if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
+    if (f.contents || f.zip || f.packed || f.cabinetFile || f.archiveFile) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
         if (f.contents)
             bytes = *f.contents;
-        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
+        else if (Error err = f.zip           ? f.zip->read(f.zipEntry, bytes)
+                             : f.packed      ? extractWiseStream(f.from, *f.packed, bytes)
                              : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
                              : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
                                              : Error::fail("No cabinet for " + f.to))

@@ -14,6 +14,10 @@ file extents. Names come from the primary volume descriptor, or from
 Joliet's when an import asks for long ones (`IsoImage::Names::kLong`).
 Rock Ridge and multi-extent files are outside this subset.
 
+A zip archive on an image, or an installer that's one, is read where it is
+(`ZipArchive::open` with an `IsoImage`), and an import takes files out of
+it (`ImportPlan::File::zip`).
+
 ## The format
 
 CUE indices express track positions in sectors at 75 sectors per second.
@@ -44,6 +48,9 @@ big-endian UCS-2, up to 64 characters.
 - The mixed-mode import test constructs a raw Mode 1 track with a file
   crossing a sector boundary and one audio sector. It checks extracted
   bytes, WAV output and cancellation cleanup.
+- `common.unit.files` opens a zip archive on a raw Mode 1 track, over
+  several sectors, and imports a file from it. Mini Golf Master 2's
+  installer was read so from its CD's image.
 - Ultimate Yahtzee's primary volume descriptor puts XA metadata in the
   root record after its extent fields. The reader uses those extent
   fields and checks interleave and extent flags on entries in the
@@ -53,4 +60,5 @@ big-endian UCS-2, up to 64 characters.
 ## Used by
 
 - Ultimate Yahtzee [imports CD images and plays their tracks](../engines/yahtzee/systems/audio.md).
+- Mini Golf Master 2 [imports its CD's installer](../engines/lithtech/games/mgm2/formats/files.md#importing-it) from an image.
 - The Crystal Key [imports its CDs](../engines/ishell/games/crystalkey/README.md#using-it) by their long names.

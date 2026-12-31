@@ -9,6 +9,7 @@
 #include "common/iso9660.h"
 #include "common/types.h"
 #include "common/wise.h"
+#include "common/zip.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -106,6 +107,10 @@ struct ImportPlan {
         uint32_t discSector = 0;
         // When it was unpacked already, from a small installer: its bytes.
         std::shared_ptr<const std::vector<uint8_t>> contents;
+        // When it's in a zip archive (as some installers are): that, and
+        // which of its files.
+        std::shared_ptr<const ZipArchive> zip;
+        ZipArchive::Entry zipEntry;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is
