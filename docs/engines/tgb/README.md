@@ -16,8 +16,8 @@ versions of Torque Game Builder may have other formats.
 
 ## Where it stands
 
-It recognises its game, imports it from its CD and checks its files.
-Starting the game only says that it can't be played yet. The plan is in
+It recognises its game, imports it from its CD and checks its files. It
+reads them all, which [the data viewer](#the-data-viewer) shows. Starting the game only says that it can't be played yet. The plan is in
 [games/majestymanor/PLAN.md](games/majestymanor/PLAN.md).
 
 ## Using it
@@ -41,9 +41,25 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `tgb.cpp` | The `MetaEngine` (what the launcher asks of the engine) and the `Engine` |
 | `detection.cpp`, `.h` | Recognising the game, importing it, and Verify Game Files |
+| `formats/` | Readers of the game's files: scripts, encrypted pictures, fonts, the particle effect, and rooms as their scripts write them |
+| `pages/` | The data viewer |
 | `majestymanor/` | What's this game's alone: the list of its files |
 | `metadata/` | The launcher's details of each game |
 | `tools/` | `reluva-tool tgb` commands (`reluva-tool help tgb` lists them) |
+
+## The data viewer
+
+`reluva-viewer <game folder>` shows a game's data
+([DEVELOPMENT.md](../../DEVELOPMENT.md#the-data-viewer)). Tab goes to the
+next page, Left and Right to the next thing on it, Esc leaves.
+
+| Page | What it shows | Its keys |
+|---|---|---|
+| Rooms | Each room, as its scripts lay it out | D: the flashlight's darkness. O: the outlines of what can be on the list |
+| Pictures | Every picture, on grey squares where it's see-through | |
+| Fonts | Every letter a font has, with its number | |
+| Sounds | A sound's shape and length | Space: play, stop |
+| Scripts | A script's code, or a particle effect, as text | Up, Down, Space: scroll |
 
 ## Tests
 

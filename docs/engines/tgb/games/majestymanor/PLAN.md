@@ -28,8 +28,7 @@ Each phase ends with something that runs, is tested and is committed.
 2. **Shared readers** (done), each in `src/` with a page in
    `docs/common/` and unit tests on data made in code. Each is on a
    `common/` branch of its own, as other engines can use them, and is
-   merged here when a phase needs it: the first for phase 3, the second
-   for phase 4, the third for phase 8.
+   merged here.
    - **LZMA and NSIS 2 installers** (`common/nsis-installer`), beside
      [the other installers' readers](../../../../README.md#shared-common).
      All 2,171 files come out as 7-Zip's do
@@ -46,12 +45,12 @@ Each phase ends with something that runs, is tested and is committed.
    image, taking the game and leaving the installer's browser toolbar and
    uninstaller; Verify Game Files, on every file
    ([setup.md](formats/setup.md#in-reluva)).
-4. **Readers and the data viewer** (next): scripts, pictures, fonts and the
-   particle effect. Commands to list a script's code, to check that every
-   file reads and to list every class, function and method the scripts use
-   that Reluva lacks. Viewer pages for scripts, pictures, fonts, sounds
-   and rooms. Gate: every file of the game reads.
-5. **The script machine:** values, variables, objects, namespaces and
+4. **Readers and the data viewer** (done): scripts, pictures, fonts and the
+   particle effect; commands to list a script's code, to read every file,
+   and to list what the scripts use of the program; and
+   [viewer pages](../../README.md#the-data-viewer) for rooms, pictures,
+   fonts, sounds and scripts. Every file of the game reads.
+5. **The script machine** (next): values, variables, objects, namespaces and
    packages, `schedule`, and the string functions; and a compiler for
    scripts that are text, which `main.cs`, the settings, the buttons'
    commands and our own test scripts all need

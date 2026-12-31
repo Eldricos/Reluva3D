@@ -29,7 +29,7 @@ extended. The facts themselves are on their pages, each with its source.
   and no sound.
 - **Published standards:** AES and SHA-256 (NIST), PNG and zlib, and the
   *Vorbis I specification* (Xiph.Org).
-- **7-Zip, FFmpeg, Wine and Xiph's `oggdec`,** run as programs. Their
+- **7-Zip, FFmpeg, Wine, Pillow and Xiph's `oggdec`,** run as programs. Their
   source wasn't read.
 
 ## Methods
@@ -43,8 +43,8 @@ extended. The facts themselves are on their pages, each with its source.
   answers in `console.log`. What the code was read to do was tried this
   way. It also logs its own classes and functions, with their arguments
   (181 classes).
-- **A room was drawn** by a script of ours from the game's scripts and
-  pictures, and compared with a screenshot of the original
+- **A room was drawn** from the game's scripts and pictures, and compared
+  with a screenshot of the original
   ([rooms.md](systems/rooms.md#sources-and-checks)).
 
 ## The tools
@@ -56,11 +56,17 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool tgb files <folder>` | lists every file, with its size |
 | `reluva-tool tgb release <folder>` | makes the list of a release's files that `majestymanor/files.cpp` holds |
+| `reluva-tool tgb check <folder> [-v]` | reads every file and room, and names each that's wrong |
+| `reluva-tool tgb script <file.dso>` | prints a script's code |
+| `reluva-tool tgb uses <folder> [folder in it]` | lists what the scripts use of the program |
+| `reluva-tool tgb picture <folder> <picture> <out.png>` | writes an encrypted picture as a plain one |
+| `reluva-tool tgb effect <file.eff>` | prints a particle effect |
+| `reluva-viewer <folder>` | shows the game's data ([its pages](../../README.md#the-data-viewer)) |
 | `reluva-tool nsis <setup.exe> [folder]` | lists or unpacks the CD's installer |
 
 ## Working files not included
 
 - **The disassembly** of `GHOST Hunters.exe`: any disassembler makes it.
 - **The installer's files:** 7-Zip unpacks `setup.exe`.
-- **The research scripts** that read the files. Reluva's own readers will
-  take their place ([PLAN.md](PLAN.md#phases)).
+- **The research scripts** that first read the files. Reluva's own readers
+  have taken their place.

@@ -23,7 +23,9 @@ hasn't been checked against the running original.
 - **What a sprite's fields mean** ([rooms.md](systems/rooms.md#sprites)).
 - **What the numbers in a font mean** ([uft.md](formats/uft.md)). Text
   drawn beside the original's would settle it.
-- **What the particle effect's graphs do** ([eff.md](formats/eff.md)).
+- **What the particle effect's graphs and flags do**
+  ([eff.md](formats/eff.md)). The orbs beside the original's would settle
+  it.
 - **Which save file is which** ([xav.md](formats/xav.md)).
 - **Letters a font hasn't got** come from the computer's fonts
   ([uft.md](formats/uft.md#open-questions)). A player's name with an

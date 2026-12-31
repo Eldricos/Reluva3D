@@ -1,3 +1,17 @@
 # The record of tgb.engine (tests/engines/tgb/engine.cpp).
 # Written by `reluva-tests tgb.engine --update`; review its diff before committing.
-detect.games: 0
+detect.empty: 0
+detect: majestymanor: G.H.O.S.T. Hunters: The Haunting of Majesty Manor (unknown release)
+play: Reluva can't play The Haunting of Majesty Manor yet: so far it only recognises and imports it.
+viewer.room: 8eda43ddf301ab1a
+viewer.room.outlines: 8505fa5f1bd4b1fe
+viewer.picture: 3d4c5c404fd06f61
+viewer.picture.next: fa2484dca56463f7
+viewer.font: 05be120f7defc58f
+viewer.sound: 8f1f51af5e22e19d
+viewer.sound.played: 8f1f51af5e22e19d
+viewer.effect: cfce5a46f2992a77
+viewer.script: 3ca36a164124c47d
+viewer.script.scrolled: 3ca36a164124c47d
+viewer.result: ok
+viewer.empty: nothing to show

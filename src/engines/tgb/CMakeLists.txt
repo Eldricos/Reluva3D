@@ -15,6 +15,15 @@ reluva_add_engine(tgb
         formats/script.cpp
         majestymanor/files.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(tgb
+    ACCESSOR tgbMetaViewer
+    SOURCES
+        pages/media_viewer.cpp
+        pages/room_viewer.cpp
+        pages/script_viewer.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help tgb lists them).
 reluva_add_engine_tools(tgb
     SOURCES

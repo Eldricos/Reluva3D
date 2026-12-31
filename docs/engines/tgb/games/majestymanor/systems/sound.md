@@ -40,10 +40,11 @@ before the player's settings.
 
 ## In Reluva
 
-None can be played yet. `third_party/stb`, which decodes Reluva's other Ogg
-Vorbis files, hasn't got floor type 0 and refuses all 43. A decoder of our
-own reads them; [the plan](../PLAN.md#phases) says where it is, and has the
-game's sounds in phase 8.
+The data viewer's sounds page plays them, and `reluva-tool tgb check`
+decodes them all. `third_party/stb`, which decodes Reluva's other Ogg
+Vorbis files, hasn't got floor type 0 and refuses all 43, so
+[a decoder of our own](../../../../../common/audio/vorbis.md) reads them.
+The game's use of them is phase 8 of [the plan](../PLAN.md#phases).
 
 ## Sources and checks
 

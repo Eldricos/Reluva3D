@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: rooms
 
-> **Status:** partial · **Code:** none yet · **Checked against:** one room, the bathroom, in the original · **Confidence:** inferred unless marked
+> **Status:** partial · **Code:** `src/engines/tgb/formats/room.cpp`, `src/engines/tgb/pages/room_viewer.cpp`, for the data viewer · **Checked against:** one room, the bathroom, in the original · **Confidence:** inferred unless marked
 
 ## Overview
 
@@ -41,33 +41,43 @@ What a sprite's fields say, and how many of the 1,687 have them:
 Confirmed in the bathroom:
 
 - **The window** is 845 x 768, from 179 across; a panel is to its left.
-- **The scene** is 844 x 768 around its middle, 0, 0, in every room, so
-  one unit is a pixel.
+- **The scene** is 844 x 768 around its middle, 0, 0, in every room. It's
+  stretched over the window, so a unit is 845/844 of a pixel across, and a
+  pixel down.
+- **A pixel's colour** is taken at its middle, between the four of the
+  picture around it.
 - **The order** is by layer, the highest first and 0 last, and within a
   layer as the script has them.
 
 ### Darkness
 
-A sprite of 2620 x 2400 at layer 0 darkens the room but for a hole in its
+Both sprites are hidden at the start, until the game's scripts show one.
+One of 2620 x 2400 at layer 0 darkens the room but for a hole in its
 middle, the flashlight's light. A script moves it to the pointer each time
 a frame is drawn (`flashlight.cs`), so how it looks doesn't depend on the
 frame rate. Another, of 1024 x 768, darkens it all.
 
 ## In Reluva
 
-Not started: [the plan](../PLAN.md#phases) has it in phase 7.
+The data viewer shows each room as its scripts lay it out, without running
+them: `Room` finds the objects a script writes, with their plain values.
+There, **D** shows the flashlight's darkness, and **O** the outlines of
+what can be on the list.
+
+In the game, rooms will come from running the scripts:
+[the plan](../PLAN.md#phases) has that in phase 7.
 
 ## Sources and checks
 
-- **Where the facts come from:** the 19 rooms' scripts, read by a script
-  of ours; the original's screen.
-- **How it was checked:** a script of ours drew the bathroom's 84 sprites
-  by these rules. 71.7% of the pixels are within 3 levels of 255 of the
-  original's, and 92.4% within 16. What's left is a battery that the game
-  puts in a random place, and the edges of pictures at half pixels.
+- **Where the facts come from:** the 19 rooms' scripts; the original's
+  screen.
+- **How it was checked:** the bathroom in the data viewer against the
+  original's: 99.1% of the pixels are within 3 levels of 255. What's left
+  is a battery that the game puts in a random place, and the left side,
+  where the panel is in front. Without the stretch it's 71.3%.
+- All 1,687 sprites of the 19 rooms have a picture.
 
 ## Open questions
 
-- **How edges are smoothed** at half pixels.
 - **Which sprite a click finds** where two are on top of each other.
 - **How the list, the battery's place and the room's time are chosen.**

@@ -10,17 +10,33 @@
 | Suite | What it checks |
 |---|---|
 | `tgb.unit.detection` | The engine is there, and doesn't take an empty folder for a game |
+| `tgb.unit.scripts` | A script's code taken apart; wrong and damaged ones refused; the objects a script writes |
+| `tgb.unit.formats` | The pictures' key and pictures; fonts; the particle effect; rooms; damaged ones refused |
 | `tgb.unit.import` | Importing from an installer, a CD's image and an install; other games' installers; a file that comes out damaged; Verify Game Files; the list of the release's files |
 
 ### The basic engine test
 
-`tgb.engine` (`tests/engines/tgb/engine.cpp`), without the game's files:
-so far, that an empty install isn't taken for a game, against its record
-(`data/engine-record.txt`).
+`tgb.engine` (`tests/engines/tgb/engine.cpp`), without the game's files.
+It makes a small game of its own, with a file of each kind and one room,
+and takes the data viewer through every page of it. What each shows is
+checked against the test's record (`data/engine-record.txt`).
 
 ### The game-files test
 
-Not yet.
+`tests/engines/tgb/gamedata.cmake`, with your own copy of the game, as
+Reluva imports it:
+
+```sh
+RELUVA_MAJESTYMANOR=/path/to/the/game ctest --test-dir build -L gamedata
+```
+
+| Step | What it runs |
+|---|---|
+| `release` | What the game is |
+| `files` | Every script, picture, font, effect, sound and room read, each with a checksum |
+| `uses` | What the scripts use of the program |
+
+The records are in `tests/engines/tgb/data/gamedata/english/`.
 
 ### What the automated checks don't cover
 
@@ -38,3 +54,4 @@ Nothing to play yet.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English, one CD | Linux | `reluva-tool import` from the CD's image, a copy of the CD and an unpacked folder. In the launcher: the icon and details, Verify Game Files on a whole copy and on one with a file missing and one damaged, and the message on starting |
+| December 2026 | English, one CD | Linux | `reluva-tool tgb check`: 2,167 files read, none wrong. The data viewer: each page, and the bathroom against the original's screen. Sounds weren't listened to |
