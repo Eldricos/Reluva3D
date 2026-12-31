@@ -138,7 +138,9 @@ calling each other more than 64 deep are ended too.
 
 A loop in a script turns 60,000 times a second *(guessed)*, so that one
 that counts takes about the time it did, and `updateStage` takes 5 ms at
-least *(guessed)*.
+least *(guessed)*. Where the display holds it up for longer, as with
+vertical sync, the updates that were due meanwhile aren't shown, so what
+scripts move keeps its speed.
 
 Lists and objects are freed when nothing holds them, so one put inside
 itself stays in memory until Reluva ends. None of Battlegammon's scripts

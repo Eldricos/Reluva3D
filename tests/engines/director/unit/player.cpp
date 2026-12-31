@@ -93,6 +93,7 @@ class ActingSystem : public HeadlessSystem {
 public:
     std::vector<std::pair<uint64_t, Event>> events;
     uint64_t leavesAt = 5000;
+    uint32_t showTakes = 0; ///< milliseconds, as with a display that is waited for
     Surface screen;
 
     void add(uint64_t at, EventType type, int x = 0, int y = 0) {
@@ -112,7 +113,10 @@ public:
         add(at, EventType::kTextInput);
         events.back().second.text[0] = c;
     }
-    void updateScreen(const Surface &s) override { screen = s; }
+    void updateScreen(const Surface &s) override {
+        screen = s;
+        delayMillis(showTakes);
+    }
     bool pollEvent(Event &event) override {
         if (_next < events.size() && events[_next].first <= getMillis()) {
             event = events[_next++].second;
@@ -396,6 +400,26 @@ void testNotice(const std::filesystem::path &tmp) {
     CHECK(play(tmp, leaving, &left) == Texts{""} && left);
 }
 
+void testSlowDisplay(const std::filesystem::path &tmp) {
+    // Updates of the stage take as long as ever on a display that is waited for.
+    constexpr size_t kUpdates = 100;
+    std::vector<Bytes> code(kUpdates, tell("updateStage"));
+    code.push_back(tell("quit"));
+    MadeMovie made;
+    made.frame = {on("exitFrame", code)};
+    writeMovie(tmp / "a.dxr", made);
+    const auto length = [&](uint32_t showTakes) {
+        ActingSystem system;
+        system.showTakes = showTakes;
+        play(tmp, system);
+        return int64_t(system.getMillis());
+    };
+    const int64_t usual = length(0);
+    CHECK(usual >= 500 && usual < 700);
+    for (const uint32_t takes : {3u, 5u, 17u, 34u})
+        CHECK(std::abs(length(takes) - usual) < 120);
+}
+
 /** Xtras over a stage of the size that Battlegammon's has. */
 struct Boxes {
     ActingSystem system;
@@ -488,6 +512,7 @@ static const reluva::test::Suite kSuite("director.unit.player", {
                                                                     {"sprites", testSprites},
                                                                     {"commands", testCommands},
                                                                     {"notice", testNotice},
+                                                                    {"slow display", testSlowDisplay},
                                                                     {"files", testFiles},
                                                                     {"messages", testMessages},
                                                                 });

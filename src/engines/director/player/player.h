@@ -158,7 +158,8 @@ private:
     uint64_t _turnsAt = 0; // the time of the last turns of loops, and how many there were
     int _turns = 0;
     uint64_t _updatedAt = 0;
-    uint64_t _shown = 0; // the score's drawn() then, and when
+    uint64_t _behind = 0; // milliseconds that showing took from the scripts' updates
+    uint64_t _shown = 0;  // the score's drawn() then, and when
     uint64_t _shownAt = 0;
     int _soundLevel = 7;
     Cursor _cursor; // empty for the system's

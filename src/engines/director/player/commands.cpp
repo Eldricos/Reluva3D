@@ -162,13 +162,26 @@ void Player::changeMovie(std::shared_ptr<ScorePlayer> score, std::shared_ptr<Mov
 void Player::updateStage() {
     // Something moved a pixel at a time, with an update for each, went as fast as the computer could draw (guessed).
     constexpr uint64_t kLeastMillis = 5;
+    constexpr uint64_t kMostBehind = 50;
     takeEvents();
-    while (!_over && _sys.getMillis() - _updatedAt < kLeastMillis)
+    // Where showing took longer, as with a display that is waited for, the updates it was too late for aren't shown, so
+    // that nothing moves slower for it.
+    const bool isLate = _behind >= kLeastMillis;
+    if (isLate)
+        _behind -= kLeastMillis;
+    else
+        _behind = 0;
+    while (!_over && !isLate && _sys.getMillis() - _updatedAt < kLeastMillis)
         waitAMilli();
-    _updatedAt = _sys.getMillis();
+    const uint64_t began = _sys.getMillis();
+    _updatedAt = began - _behind;
     const std::shared_ptr<ScorePlayer> score = _score; // its scripts can go to another
-    score->updateStage(_updatedAt);
+    score->updateStage(began);
+    if (isLate)
+        return;
     show();
+    const uint64_t took = _sys.getMillis() - began;
+    _behind = took >= kLeastMillis ? std::min(took, kMostBehind) : 0;
 }
 
 std::optional<MemberRef> Player::member(const Arguments &arguments, std::optional<MemberKind> kind) {
