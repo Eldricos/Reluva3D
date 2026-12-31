@@ -79,6 +79,7 @@ reluva_add_engine_tests(strata
         ${tests}/unit/frontend.cpp
         ${tests}/unit/lockstep.cpp
         ${tests}/unit/maps.cpp
+        ${tests}/unit/marks.cpp
         ${tests}/unit/moves.cpp
         ${tests}/unit/multiplayer.cpp
         ${tests}/unit/network.cpp
@@ -90,4 +91,4 @@ reluva_add_engine_tests(strata
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.moves unit.multiplayer unit.network unit.recordings unit.render unit.robustness unit.scripts unit.specials unit.world engine)
+        unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.marks unit.moves unit.multiplayer unit.network unit.recordings unit.render unit.robustness unit.scripts unit.specials unit.world engine)

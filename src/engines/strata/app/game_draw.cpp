@@ -201,7 +201,7 @@ void Game::drawView(Surface &screen) {
     worldSprites(*_world, _content.sprites, _frac, cam.pos, _sprites, _viewer);
     drawnPlanes(*_world, _frac, _planes);
     _seen.clear();
-    _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen, _planes);
+    _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen, _planes, _world->marks());
     for (int wall : _seen)
         _level->walls[size_t(wall)].flags |= wallflag::kMapped;
     drawWeapon(_frame, *_world, _content.sprites, _content.palette, _frac, _viewer);

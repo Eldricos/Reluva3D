@@ -113,6 +113,26 @@ struct Wall {
     int other(int sector) const { return sector == front ? back : front; }
 };
 
+/**
+ * A mark left on a wall, a bullet's hole or a blast's scorch: only drawn,
+ * it changes nothing in play. It moves with the edge of the part it's on,
+ * so one on a door goes up with it.
+ */
+struct WallMark {
+    enum Kind : uint8_t { kHole, kScorch };
+    enum Part : uint8_t { kUpper, kMiddle, kLower };
+    int wall = kNone;
+    bool back = false; // on the side facing the wall's back sector
+    Part part = kMiddle;
+    Kind kind = kHole;
+    float along = 0; // its middle's distance from the wall's start, in map units
+    // Its middle's height over the edge its part moves with: an upper's bottom (the lower ceiling), a lower's
+    // top (the higher floor), a solid wall's floor. Under it is below that edge.
+    float height = 0;
+    float radius = 1;  // in map units
+    uint32_t seed = 0; // what tells one mark's pattern from another's
+};
+
 /** An area of the map with one floor and one ceiling. */
 struct Sector {
     float floorZ = 0;

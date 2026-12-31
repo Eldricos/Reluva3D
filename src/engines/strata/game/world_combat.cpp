@@ -452,6 +452,8 @@ World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float sl
         }
         if (blocked) {
             r.wall = wi;
+            r.wallFrom = sector;
+            r.wallAt = from + dir * t;
             r.distance = t;
             r.pos = from + dir * std::max(0.0f, t - 4);
             r.z = zt;
@@ -522,6 +524,77 @@ void World::hitscan(int shooter, float angle, float slope, float range, int amou
         spawn(bleeds ? _defBlood : _defPuff, t.pos, t.z - 2, 0);
     } else if (!t.sky && t.distance < range) {
         spawn(_defPuff, t.pos, t.z - 2, 0);
+        // A punch leaves no hole.
+        if (t.wall != kNone && range > rules::kMeleeRange)
+            mark(t.wall, t.wallFrom, t.wallAt, t.z, WallMark::kHole, rules::kHoleRadius);
+    }
+}
+
+void World::mark(int wall, int from, Vec2 at, float z, WallMark::Kind kind, float radius) {
+    const Wall &w = _level.walls[size_t(wall)];
+    const Vec2 a = _level.start(w);
+    const Vec2 b = _level.end(w);
+    const float len = length(b - a);
+    if (len <= 0 || from == kNone)
+        return;
+    WallMark m;
+    m.wall = wall;
+    m.back = w.twoSided() && from == w.back;
+    m.kind = kind;
+    m.radius = radius;
+    m.along = std::clamp(dot(at - a, b - a) / len, 0.0f, len);
+    if (!w.twoSided()) {
+        m.part = WallMark::kMiddle;
+        m.height = z - _level.sectors[size_t(w.front)].floorZ;
+    } else {
+        const Sector &here = _level.sectors[size_t(from)];
+        const Sector &there = _level.sectors[size_t(w.other(from))];
+        const float low = std::max(here.floorZ, there.floorZ);
+        const float high = std::min(here.ceilZ, there.ceilZ);
+        // Only a part on this side: a step up from here, or a lower ceiling beyond.
+        if (there.floorZ > here.floorZ && z < low + radius) {
+            m.part = WallMark::kLower;
+            m.height = z - low;
+        } else if (there.ceilZ < here.ceilZ && z > high - radius) {
+            m.part = WallMark::kUpper;
+            m.height = z - high;
+        } else {
+            return;
+        }
+    }
+    // A seed no two marks share for a long while, whose bits all change from one to the next.
+    m.seed = (_markCount++ + 1) * 2654435761u;
+    if (_marks.size() >= size_t(rules::kMarksMost))
+        _marks.erase(_marks.begin());
+    _marks.push_back(m);
+}
+
+void World::scorch(Vec2 at, float z, float radius) {
+    if (radius <= 0)
+        return;
+    _level.wallsNear(at, radius, _near);
+    const std::vector<int> walls = _near;
+    for (const int wi : walls) {
+        const Wall &w = _level.walls[size_t(wi)];
+        const Vec2 a = _level.start(w);
+        const Vec2 b = _level.end(w);
+        const float len2 = dot(b - a, b - a);
+        if (len2 <= 0)
+            continue;
+        const Vec2 p = a + (b - a) * std::clamp(dot(at - a, b - a) / len2, 0.0f, 1.0f);
+        const float d = length(p - at);
+        // The farther the wall, the smaller its scorch, as a sphere's slice would be.
+        const float across = std::sqrt(std::max(0.0f, radius * radius - d * d));
+        if (across < 4)
+            continue;
+        const bool front = cross(b - a, at - a) > 0;
+        if (!front && !w.twoSided())
+            continue;
+        // Not through another wall: seen from a unit short of the wall.
+        const Vec2 near = d > 1 ? p + (at - p) * (1 / d) : at;
+        if (!sightLine(at, z, near, z))
+            continue;
+        mark(wi, front ? w.front : w.back, p, z, WallMark::kScorch, across);
     }
 }
 
@@ -757,11 +830,13 @@ void World::tickProjectile(int actor) {
                     return;
                 }
             }
-            if (isPlayer(a.owner) && isShot(w.special.trigger)) {
-                const Vec2 s = _level.start(w);
-                const int side = cross(_level.end(w) - s, from - s) > 0 ? w.front : w.back;
+            const Vec2 s = _level.start(w);
+            const int side = cross(_level.end(w) - s, from - s) > 0 ? w.front : w.back;
+            if (isPlayer(a.owner) && isShot(w.special.trigger))
                 activate(wi, a.owner, Trigger::kShoot, side);
-            }
+            // A shot that bursts leaves its blast's scorch; one that doesn't, a smaller one where it hit.
+            if (d.splash <= 0)
+                mark(wi, side, from, z + d.height * 0.5f, WallMark::kScorch, std::max(d.radius, 4.0f));
             explodeProjectile(actor);
             return;
         }

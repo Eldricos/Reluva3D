@@ -141,6 +141,19 @@ Where the surface is higher than the floor beside it, the wall between
 needs a lower texture there, as any step down does, or the gap is drawn
 empty: the map checks say so.
 
+### Marks on the walls
+
+A wall's holes and scorches ([gameplay.md](gameplay.md#marks-on-the-walls))
+are drawn over its texture where it's drawn, each pixel within a mark
+darkened: shaded again by a darker colour map. A hole is nearly black
+in its middle and darker round it; a scorch is darkest in its middle,
+ragged at its edge by a pattern of 2-unit squares made from the mark's
+own number, so that it stays put on the wall and no two are alike. Marks
+are found by their wall, so a column looks only at its own wall's, and
+the later are drawn over the earlier. Under fog, a mark darkens the fog
+as well as the wall, so it shows a little more through fog than the
+wall does. The editor's 3D view shows none: they're the game's.
+
 ### Between ticks
 
 The world moves 60 ticks a second ([gameplay.md](gameplay.md#how-it-works)),

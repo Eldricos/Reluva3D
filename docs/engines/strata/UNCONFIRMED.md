@@ -45,6 +45,9 @@ None.
   0.6 of the speed, its slow sinking and drag, and the 20 seconds of
   breath and 10 health a second without it, are first tries, set by
   feel ([gameplay.md](systems/gameplay.md#the-player)).
+- **The marks' sizes.** A hole's 3 units, a scorch's quarter of the
+  blast's reach and 48 at most, its darkness and ragged edge, and the 256
+  kept, are set by eye ([gameplay.md](systems/gameplay.md#marks-on-the-walls)).
 - **The pack's sizes.** 8 kinds, 9 of each, and the field kit's 25
   health and shield charge's 10 seconds
   ([gameplay.md](systems/gameplay.md#the-pack)).

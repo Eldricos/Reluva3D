@@ -63,8 +63,24 @@ int Renderer::lightLevel(int light, float depth) const {
 }
 
 void Renderer::render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
-                      Frame &out, std::vector<int> *seen, std::span<const PlaneHeights> planes) {
+                      Frame &out, std::vector<int> *seen, std::span<const PlaneHeights> planes,
+                      std::span<const WallMark> marks) {
     _level = &level;
+    // By wall, so a column finds its wall's marks at once; counted out, so each wall's stay oldest first.
+    _marks = marks;
+    _markStart.assign(marks.empty() ? 0 : level.walls.size() + 1, 0);
+    _markOrder.clear();
+    if (!marks.empty()) {
+        for (const WallMark &m : marks)
+            if (m.wall >= 0 && size_t(m.wall) < level.walls.size())
+                ++_markStart[size_t(m.wall) + 1];
+        std::partial_sum(_markStart.begin(), _markStart.end(), _markStart.begin());
+        _markOrder.resize(size_t(_markStart.back()));
+        std::vector<int> next(_markStart.begin(), _markStart.end() - 1);
+        for (size_t i = 0; i < marks.size(); ++i)
+            if (marks[i].wall >= 0 && size_t(marks[i].wall) < level.walls.size())
+                _markOrder[size_t(next[size_t(marks[i].wall)]++)] = int(i);
+    }
     if (planes.size() == level.sectors.size()) {
         _planes.assign(planes.begin(), planes.end());
     } else {
@@ -320,6 +336,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
                 const float topZ = (w.flags & wallflag::kLowerUnpegged) ? here.floorZ + float(tex.height) : here.ceilZ;
                 drawWall(x, top, bottom, tex, texU, topZ - side.offsetY, t, wallShade,
                          pickValue(Pick::kMiddle, best, back));
+                drawMarks(x, top, bottom, best, back, WallMark::kMiddle, bestU * len, here.floorZ, t);
             } else if (top < bottom && picking) {
                 for (int y = top; y < bottom; ++y)
                     _pick[cell(x, y)] = pickValue(Pick::kMiddle, best, back);
@@ -340,6 +357,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
                         (w.flags & wallflag::kUpperUnpegged) ? here.ceilZ : there.ceilZ + float(tex.height);
                     drawWall(x, top, upEnd, tex, texU, topZ - side.offsetY, t, wallShade,
                              pickValue(Pick::kUpper, best, back));
+                    drawMarks(x, top, upEnd, best, back, WallMark::kUpper, bestU * len, there.ceilZ, t);
                 } else if (picking) {
                     for (int y = top; y < upEnd; ++y)
                         _pick[cell(x, y)] = pickValue(Pick::kUpper, best, back);
@@ -355,6 +373,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
                     const float topZ = (w.flags & wallflag::kLowerUnpegged) ? here.ceilZ : there.floorZ;
                     drawWall(x, lowStart, bottom, tex, texU, topZ - side.offsetY, t, wallShade,
                              pickValue(Pick::kLower, best, back));
+                    drawMarks(x, lowStart, bottom, best, back, WallMark::kLower, bestU * len, there.floorZ, t);
                 } else if (picking) {
                     for (int y = lowStart; y < bottom; ++y)
                         _pick[cell(x, y)] = pickValue(Pick::kLower, best, back);
@@ -401,6 +420,54 @@ void Renderer::drawWall(int x, int y0, int y1, const Texture &tex, int u, float 
         if (picking)
             _pick[cell(x, y)] = pickId;
         v += dv;
+    }
+}
+
+namespace {
+
+// How dark a mark is at (dx, dz) from its middle, `d2` the square of that distance: the light level (of
+// kLightLevels) to shade what's under it by, kLightLevels - 1 for not at all.
+int markLevel(const WallMark &m, float dx, float dz, float d2) {
+    const float r2 = m.radius * m.radius;
+    if (m.kind == WallMark::kHole)
+        return d2 < r2 * 0.36f ? 3 : 14;
+    // A scorch: darkest in the middle, ragged by a pattern of 2-unit cells that stays put on the wall.
+    uint32_t n =
+        m.seed ^ (uint32_t(int(std::floor(dx / 2))) * 73856093u) ^ (uint32_t(int(std::floor(dz / 2))) * 19349663u);
+    n = (n ^ (n >> 15)) * 2246822519u;
+    n ^= n >> 13;
+    const float noise = float(n & 255) / 255;
+    const float f = 1 - std::sqrt(d2 / r2);
+    const float v = f * 1.6f + (noise - 0.5f) * 0.8f;
+    return std::clamp(kLightLevels - 1 - int(v * 24), 4, kLightLevels - 1);
+}
+
+} // namespace
+
+void Renderer::drawMarks(int x, int y0, int y1, int wall, bool back, WallMark::Part part, float along, float edgeZ,
+                         float depth) {
+    if (_markStart.empty() || y0 >= y1)
+        return;
+    const float step = depth / _focal;
+    for (int i = _markStart[size_t(wall)]; i < _markStart[size_t(wall) + 1]; ++i) {
+        const WallMark &m = _marks[size_t(_markOrder[size_t(i)])];
+        const float dx = along - m.along;
+        if (m.back != back || m.part != part || std::fabs(dx) >= m.radius)
+            continue;
+        const float mz = edgeZ + m.height;
+        // The rows whose centres the mark's height covers.
+        const int ya = std::max(y0, int(std::ceil(_horizon + (_cam.z - (mz + m.radius)) / step - 0.5f)));
+        const int yb = std::min(y1, int(std::floor(_horizon + (_cam.z - (mz - m.radius)) / step - 0.5f)) + 1);
+        for (int y = ya; y < yb; ++y) {
+            const float dz = _cam.z - (float(y) + 0.5f - _horizon) * step - mz;
+            const float d2 = dx * dx + dz * dz;
+            if (d2 >= m.radius * m.radius)
+                continue;
+            const int level = markLevel(m, dx, dz, d2);
+            uint8_t &px = _columns[cell(x, y)];
+            if (level < kLightLevels - 1)
+                px = _palette.shade(level)[px];
+        }
     }
 }
 

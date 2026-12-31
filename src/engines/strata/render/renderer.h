@@ -107,9 +107,12 @@ public:
      * texture is the map's. The walls drawn are added to `seen` when given.
      * @param planes The heights to draw each sector's floor and ceiling at,
      *     by sector; the level's own when empty, or not one for each sector.
+     * @param marks The holes and scorches on the walls, the later drawn over the earlier; any on a wall the level
+     *     hasn't is left out.
      */
     void render(const Level &level, const Camera &camera, std::span<const SpriteInstance> sprites, uint32_t tick,
-                Frame &out, std::vector<int> *seen = nullptr, std::span<const PlaneHeights> planes = {});
+                Frame &out, std::vector<int> *seen = nullptr, std::span<const PlaneHeights> planes = {},
+                std::span<const WallMark> marks = {});
 
     /** What pixel (x, y) of the last frame shows (when `picking` was on); that Frame must still be there. */
     Pick pick(int x, int y) const;
@@ -150,6 +153,10 @@ private:
     void column(const Level &level, int x, Strip &strip);
     void drawWall(int x, int y0, int y1, const Texture &tex, int u, float topZ, float depth, const uint8_t *shade,
                   uint32_t pickId);
+    // Darkens rows y0 to y1 of column x, just drawn as part `part` of wall `wall`, where its marks are: `along` is
+    // the column's distance from the wall's start, `edgeZ` the height of the edge the part's marks move with.
+    void drawMarks(int x, int y0, int y1, int wall, bool back, WallMark::Part part, float along, float edgeZ,
+                   float depth);
     // `offset` and `scroll` as a Sector's floorOffset and floorScroll.
     void drawPlane(Strip &strip, int x, int y0, int y1, float planeZ, int tex, const Sector &sec, Vec2 offset,
                    Vec2 scroll, uint32_t pickId);
@@ -198,7 +205,10 @@ private:
     };
     std::vector<Flats> _flats;
     std::vector<Strip> _strips;
-    std::vector<uint8_t> _seenWalls; // set by every strip: only through std::atomic_ref
+    std::span<const WallMark> _marks; // this frame's
+    std::vector<int> _markStart;      // by wall, where its marks start in _markOrder, and one past the last wall
+    std::vector<int> _markOrder;      // the marks' indices, by wall, oldest first within each
+    std::vector<uint8_t> _seenWalls;  // set by every strip: only through std::atomic_ref
     std::vector<int> *_seen = nullptr;
 };
 

@@ -463,6 +463,7 @@ void World::runAct(int actor, Act act) {
     case Act::kExplode: {
         const int source = d.kind == ThingKind::kProjectile ? a.owner : a.target;
         splash(actor, source, d.splash, d.splash);
+        scorch(a.pos, a.z + d.height * 0.5f, std::min(float(d.splash) / 4, rules::kScorchMost));
         break;
     }
     case Act::kPain:
@@ -1768,6 +1769,31 @@ void World::sync(Serializer &s) {
             s.syncAsInt(r.wait, 4);
         }
     }
+    if (since(s, 16)) {
+        uint32_t marks = uint32_t(_marks.size());
+        s.syncAsUint32(marks);
+        s.syncAsUint32(_markCount);
+        if (s.isLoading() && marks > uint32_t(rules::kMarksMost)) {
+            s.fail();
+            return;
+        }
+        if (s.isLoading())
+            _marks.resize(marks);
+        for (WallMark &m : _marks) {
+            s.syncAsInt(m.wall, 4);
+            s.syncAsBool(m.back);
+            int part = m.part;
+            int kind = m.kind;
+            s.syncAsInt(part, 1);
+            s.syncAsInt(kind, 1);
+            m.part = WallMark::Part(part);
+            m.kind = WallMark::Kind(kind);
+            syncFloat(s, m.along);
+            syncFloat(s, m.height);
+            syncFloat(s, m.radius);
+            s.syncAsUint32(m.seed);
+        }
+    }
     s.syncAsBool(god);
     s.syncAsBool(noclip);
     if (s.isLoading() && !s.err() && !loadedInRange())
@@ -1820,6 +1846,11 @@ bool World::loadedInRange() const {
     }
     for (const int v : _variables)
         if (!in(v, -rules::kScriptMost, rules::kScriptMost + 1))
+            return false;
+    for (const WallMark &m : _marks)
+        if (!in(m.wall, 0, int(_level.walls.size())) || !in(m.part, WallMark::kUpper, WallMark::kLower + 1) ||
+            !in(m.kind, WallMark::kHole, WallMark::kScorch + 1) || !(m.along >= 0 && m.along <= 2 * kMaxCoordinate) ||
+            !(std::fabs(m.height) <= 2 * kMaxCoordinate) || !(m.radius > 0 && m.radius <= rules::kScorchMost))
             return false;
     for (const PlayerState &p : _players) {
         if (!in(p.chosen, 0, std::max(1, int(p.pack.size()))) || !in(p.air, 0, rules::kAirTics + 1))

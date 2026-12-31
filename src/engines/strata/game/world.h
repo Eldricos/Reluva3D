@@ -322,6 +322,8 @@ public:
      * rest. Removed ones are kept as free slots, so indices hold.
      */
     const std::deque<Actor> &actors() const { return _actors; }
+    /** The marks shots and blasts have left on the walls, oldest first, for the view to draw. */
+    const std::vector<WallMark> &marks() const { return _marks; }
     /** How many play, and by what rules. */
     ///@{
     int players() const { return int(_players.size()); }
@@ -450,12 +452,19 @@ private:
         float distance = 0;
         int actor = kNone; // what was hit, or a wall
         int wall = kNone;
+        int wallFrom = kNone;  // the sector the wall was hit from
+        Vec2 wallAt;           // where on the wall
         bool sky = false;      // went into the sky: no puff
         int shootWall = kNone; // the first wall crossed or hit with a special shooting sets off
         int shootSide = kNone; // the sector it was shot from
     };
 
     int spawn(int def, Vec2 pos, float z, float angle);
+    // Leaves a mark `radius` across on wall `wall`, seen from sector `from`, its middle at `at` and `z`; in an
+    // opening, on the part above or below it if the mark reaches it, or none.
+    void mark(int wall, int from, Vec2 at, float z, WallMark::Kind kind, float radius);
+    // A blast's scorches on the walls within `radius` of it that it can see.
+    void scorch(Vec2 at, float z, float radius);
     // The ladder a player at `pos` is holding, facing `forward`, or kNone; `top` is how high it goes, and
     // `away` the way off it.
     int ladderAt(const Actor &player, Vec2 forward, float &top, Vec2 &away) const;
@@ -625,6 +634,8 @@ private:
     int _skill;
     Rng _rng;
     uint32_t _time = 0;
+    std::vector<WallMark> _marks;
+    uint32_t _markCount = 0; // how many marks were ever left: the next one's seed
     GameRules _rules;
     std::vector<std::string> _names; // as setNames says
     std::deque<Actor> _actors;       // a deque, so an Actor & holds while spawning adds more

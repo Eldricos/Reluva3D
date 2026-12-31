@@ -18,6 +18,9 @@ way, and what Reluva adds around it. What hasn't been tried by hand is in
   off, with *Autoaim* on, plays as the earliest ones did.
 - **Jumping.** Space jumps about 43 units, which no map needs: the demo is
   made to be played without it.
+- **Marks on the walls.** Bullets leave holes and blasts scorches
+  ([gameplay.md](systems/gameplay.md#marks-on-the-walls)), as the games
+  after them did; theirs left none.
 - **Crouching, ladders and swimming**, from the games after them
   ([gameplay.md](systems/gameplay.md#the-player)). None of the three
   had them; a map that uses none of them plays as before.

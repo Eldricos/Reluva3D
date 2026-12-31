@@ -303,6 +303,26 @@ rate. It starts each map full, and saves keep it. On the status bar,
 while firing from the cell, the ammunition shows as "N charged". The
 pistol's five shots, one a second, are Strata's own. *(guessed)*
 
+#### Marks on the walls
+
+A bullet that hits a wall, the player's or a monster's, leaves a hole
+there, 3 units across; a punch doesn't. A rocket or a barrel bursting
+scorches every wall its blast can see within a quarter of its reach, as
+wide as a slice of a ball of that size would be at the wall: up to 48
+units across, smaller on a wall further off, and none less than 4. A
+bolt that doesn't burst scorches only where it hits, as wide as it is.
+A mark is on the part of the wall it's on, and moves with that part's
+edge: one on a door's face goes up with it, one on a lift's side down
+with it. Marks change nothing in
+play: they're drawn, and saves keep them, but nothing else knows of
+them, and they aren't in the [checksum](../formats/lockstep.md). The newest 256
+are kept, the oldest going first. As in the games after the ones Strata
+follows; theirs were pictures, these are made by code
+([rendering.md](rendering.md#marks-on-the-walls)).
+
+Nothing marks floors, ceilings, a see-through middle (a grate's), or a
+thing; and a mark stays on a wall whose texture a switch changes.
+
 ### Monsters
 
 | Monster | Health | Attack |
