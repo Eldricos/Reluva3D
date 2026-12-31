@@ -267,10 +267,29 @@ natives' calls, the links and inline caches, the guessed returns, the
 marks of writes to code pages and the faults' paths are those above, in
 x19 (the Cpu), x20 (the memory) and x21 (the pages' marks), x15 the
 link to fill. Made there: the moves, MOVZX and MOVSX, LEA, PUSH, POP,
-LEAVE, CDQ, the jumps, calls and returns, `Kind::kAlu`, IMUL and SETcc.
-Every other kind (the x87 unit's, SIMD, FCOM) calls its handler, which
-`Cpu::compileBlock` gives every op for that; `Jit::simdArithmetic` is
-false there.
+LEAVE, CDQ, the jumps, calls and returns, `Kind::kAlu`, IMUL, SETcc, the
+x87 unit's kinds and SIMD's moves, logic and MMX. Every other kind calls
+its handler, which `Cpu::compileBlock` gives every op for that.
+
+- The x87 unit's arithmetic is the handlers' own on the host: Arm's
+  scalar doubles (FADD, FSUB, FMUL, FDIV) on `Cpu::fpu`'s, the operands
+  in the handlers' order, with an invalid operation's NaN made the
+  x87's negative one where neither operand was a NaN, as `x87Result`
+  makes it: an Arm processor's own is positive. FCOM's C0, C2 and C3
+  come from FCMP's flags: less or unordered (LT), unordered (VS), and
+  equal or unordered *(from the code)*.
+- SIMD's moves and logic on XMM registers and MOVSS are NEON's on the
+  emulated registers' 16 bytes (AND, BIC with its operands the other way
+  round for ANDNPS and PANDN, ORR, EOR), and MMX's on their 8, its adds
+  and subtracts ADD and SUB of bytes, halfwords and words, which wrap as
+  MMX's do. Each checks what the x86-64 back end's do, and calls the
+  handler where one doesn't hold.
+- `Jit::simdArithmetic` is false there: SSE's arithmetic stays with its
+  handlers, as an Arm processor's NaNs (its default one positive, and
+  a signalling NaN kept before a quiet one, where SSE keeps the first
+  operand's) and its flush to zero (FPCR's FZ, inputs and results
+  together, where MXCSR has DAZ and FTZ apart) aren't SSE's
+  *(published)*.
 
 - AArch64's flags aren't x86's (no PF or AF, and its carry is the
   inverse of a borrow), so kAlu works them out from the operands

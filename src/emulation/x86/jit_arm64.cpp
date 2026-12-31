@@ -52,7 +52,7 @@ enum : int {
 // operand, an address kept, and the scratch ones.
 enum : int { kAddr = 9, kVal = 10, kSrc = 11, kKept = 12, kT1 = 13, kT2 = 14 };
 // Conditions (C1.2.4).
-enum : uint32_t { kEq = 0, kNe = 1, kHs = 2, kLo = 3, kHi = 8 };
+enum : uint32_t { kEq = 0, kNe = 1, kHs = 2, kLo = 3, kVs = 6, kVc = 7, kHi = 8, kLt = 11 };
 
 // Executable memory, near this program's code if it can be (calls to the
 // handlers then take BL). On macOS the system allows code to be written
@@ -209,6 +209,11 @@ struct Emitter {
         op(0x1a800000 | uint32_t(rm) << 16 | cond << 12 | uint32_t(rn) << 5 | uint32_t(rd));
     }
     void csetw(int rd, uint32_t cond) { op(0x1a9f07e0 | (cond ^ 1) << 12 | uint32_t(rd)); }
+    // The scalar floating-point and SIMD operations (C7): `base` with its
+    // registers, rm 0 where it has none.
+    void fp(uint32_t base, int rd, int rn, int rm = 0) {
+        op(base | uint32_t(rm) << 16 | uint32_t(rn) << 5 | uint32_t(rd));
+    }
     // Branches, the offset written later (patch).
     uint8_t *b() {
         uint8_t *p = at;
@@ -270,6 +275,38 @@ constexpr uint32_t kStrb = 0x39000000;
 constexpr uint32_t kStrh = 0x79000000;
 constexpr uint32_t kStrw = 0xb9000000;
 constexpr uint32_t kStrx = 0xf9000000;
+constexpr uint32_t kLdrd = 0xfd400000;
+constexpr uint32_t kStrd = 0xfd000000;
+constexpr uint32_t kLdrs = 0xbd400000;
+constexpr uint32_t kLdrq = 0x3dc00000;
+constexpr uint32_t kStrq = 0x3d800000;
+
+// The vector logic on 16 bytes (C7.2: AND, BIC, ORR, EOR); without bit 30,
+// on 8. ADD and SUB of 8 bytes' lanes, the lanes' size at bit 22.
+constexpr uint32_t kVand = 0x4e201c00;
+constexpr uint32_t kVbic = 0x4e601c00;
+constexpr uint32_t kVorr = 0x4ea01c00;
+constexpr uint32_t kVeor = 0x6e201c00;
+constexpr uint32_t kVhalf = 0x40000000;
+constexpr uint32_t kVadd = 0x0e208400;
+constexpr uint32_t kVsub = 0x2e208400;
+
+// Scalar doubles (C7.2): the arithmetic, the compare, the conversions to
+// and from a float and from a 32-bit integer, and the moves to and from
+// a general register (FMOV) and between them.
+constexpr uint32_t kFadd = 0x1e602800;
+constexpr uint32_t kFsub = 0x1e603800;
+constexpr uint32_t kFmul = 0x1e600800;
+constexpr uint32_t kFdiv = 0x1e601800;
+constexpr uint32_t kFcmp = 0x1e602000;
+constexpr uint32_t kFcvtToSingle = 0x1e624000;
+constexpr uint32_t kFcvtToDouble = 0x1e22c000;
+constexpr uint32_t kScvtf = 0x1e620000;
+constexpr uint32_t kFmovToD = 0x9e670000;
+constexpr uint32_t kFmovFromD = 0x9e660000;
+constexpr uint32_t kFmovToS = 0x1e270000;
+constexpr uint32_t kFmovFromS = 0x1e260000;
+constexpr uint32_t kFmov = 0x1e604000;
 
 uint32_t loadOp(int size) {
     return size == 1 ? kLdrb : size == 2 ? kLdrh : kLdrw;
@@ -558,6 +595,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             case Kind::kFArithSt0:
             case Kind::kFArithSti:
             case Kind::kFxch:
+            case Kind::kFCom:
             case Kind::kFnstswAx:
             case Kind::kMovExtend:
             case Kind::kLeave:
@@ -621,6 +659,80 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         w.movxr(0, kCpu);
         w.movx(1, reinterpret_cast<uint64_t>(copies + size_t(i) * entrySize));
         w.call(o.handler);
+    };
+    // The x87 unit, as jit.cpp has it. st(i) is regs[(top + i) & 7]: its
+    // index in w2 (st(0)) or w3 (st(i)), and d0 or d1 to or from it.
+    auto st0Index = [&] { w.ldst(kLdrb, 0, 2, kCpu, L.fpuTop); };
+    auto stIndex = [&](int i) { w.addwi(3, 2, uint32_t(i)), w.andLow(3, 3, 3); };
+    auto fpuReg = [&](uint32_t ldst, int d, int index) {
+        w.addx(kT1, kCpu, index, 3);
+        w.ldst(ldst, 3, d, kT1, L.fpuRegs);
+    };
+    auto round = [&] { // Cpu::fpuRound on d0: through float when precision control is 0
+        w.ldst(kLdrh, 1, 4, kCpu, L.fpuControl);
+        w.movw(5, 0x300);
+        w.tstw(4, 5);
+        uint8_t *past = w.bcond(kNe);
+        w.fp(kFcvtToSingle, 0, 0), w.fp(kFcvtToDouble, 0, 0);
+        Emitter::patch(past, w.at);
+    };
+    // d0 <- d0 op d1, for arith's R (0 ADD, 1 MUL, 4 SUB, 5 SUBR, 6 DIV, 7
+    // DIVR), the operands in the handlers' order. An invalid operation's
+    // NaN, where neither operand was one, is the x87's negative one, as
+    // x87Result makes it: Arm's own is positive.
+    auto fpuOp = [&](int r) {
+        static constexpr uint32_t kOp[8] = {kFadd, kFmul, 0, 0, kFsub, kFsub, kFdiv, kFdiv};
+        if (r == 5 || r == 7)
+            w.fp(kOp[r], 2, 1, 0);
+        else
+            w.fp(kOp[r], 2, 0, 1);
+        w.fp(kFcmp, 0, 2, 2);
+        uint8_t *number = w.bcond(kVc);
+        w.fp(kFcmp, 0, 0, 1);
+        uint8_t *nanIn = w.bcond(kVs);
+        w.movx(4, 0xfff8000000000000ull);
+        w.fp(kFmovToD, 2, 4);
+        Emitter::patch(number, w.at);
+        Emitter::patch(nanIn, w.at);
+        w.fp(kFmov, 0, 2);
+        round();
+    };
+    // d`d` <- the memory operand as a double (Cpu's loadReal: a double as
+    // two 32-bit loads, or a float widened).
+    auto loadRealTo = [&](const Op &o, int d) {
+        address(o);
+        load(o, kVal, 4);
+        if (o.size == 8) {
+            w.addwi(kAddr, kAddr, 4);
+            load(o, kSrc, 4);
+            w.rrr(0xaa000000, kVal, kVal, kSrc, 0, 32); // orr x10, x10, x11, lsl 32
+            w.fp(kFmovToD, d, kVal);
+        } else {
+            w.fp(kFmovToS, d, kVal);
+            w.fp(kFcvtToDouble, d, d);
+        }
+    };
+    // A tag's bit (1 << w2) in w5, the tags in w4.
+    auto tagBit = [&] {
+        w.ldst(kLdrb, 0, 4, kCpu, L.fpuTags);
+        w.movw(5, 1);
+        w.shiftv(0, 5, 5, 2);
+    };
+    auto push = [&] { // Cpu::fpuPush of d0: top down, the register, its tag cleared
+        st0Index();
+        w.subwi(2, 2, 1), w.andLow(2, 2, 3);
+        w.ldst(kStrb, 0, 2, kCpu, L.fpuTop);
+        fpuReg(kStrd, 0, 2);
+        tagBit();
+        w.bicw(4, 4, 5);
+        w.ldst(kStrb, 0, 4, kCpu, L.fpuTags);
+    };
+    auto pop = [&] { // Cpu::fpuPop (w2 st(0)'s index): its tag set, top up
+        tagBit();
+        w.orrw(4, 4, 5);
+        w.ldst(kStrb, 0, 4, kCpu, L.fpuTags);
+        w.addwi(2, 2, 1), w.andLow(2, 2, 3);
+        w.ldst(kStrb, 0, 2, kCpu, L.fpuTop);
     };
     bool eipSet = false; // by the last: a handler sets it
     Kind lastMade = Kind::kCall;
@@ -908,6 +1020,285 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             w.addwi(kT1, kAddr, 4);
             storeCpu(kT1, regAt(4));
             storeReg(o.rm, kVal, 4);
+            break;
+        case Kind::kFchs:
+        case Kind::kFabs:
+            // st(0)'s sign flipped or cleared in its bits, as negation and
+            // std::fabs do, NaNs too.
+            st0Index();
+            w.addx(kT1, kCpu, 2, 3);
+            w.ldst(kLdrx, 3, 4, kT1, L.fpuRegs);
+            if (o.kind == Kind::kFchs)
+                w.op(0xd2410084); // eor x4, x4, 1 << 63
+            else
+                w.op(0x9240f884); // and x4, x4, ~(1 << 63)
+            w.ldst(kStrx, 3, 4, kT1, L.fpuRegs);
+            break;
+        case Kind::kFLoad:
+            loadRealTo(o, 0);
+            push();
+            break;
+        case Kind::kFLoadInt:
+            address(o);
+            load(o, kVal, 4);
+            w.fp(kScvtf, 0, kVal);
+            push();
+            break;
+        case Kind::kFLoadSt:
+            st0Index(), stIndex(o.rm), fpuReg(kLdrd, 0, 3); // st(i), before the push
+            push();
+            break;
+        case Kind::kFStore:
+            // storeReal of st(0), popped first if it's to be, as jit.cpp has it.
+            st0Index(), fpuReg(kLdrd, 0, 2);
+            if (o.cc)
+                pop();
+            if (o.size == 8)
+                w.fp(kFmovFromD, kVal, 0);
+            else
+                w.fp(kFcvtToSingle, 0, 0), w.fp(kFmovFromS, kVal, 0);
+            address(o);
+            store(o, kVal, 4);
+            if (o.size == 8) {
+                w.ubfxx(kVal, kVal, 32, 32);
+                w.addwi(kAddr, kAddr, 4);
+                store(o, kVal, 4);
+            }
+            break;
+        case Kind::kFStoreSt:
+            st0Index(), fpuReg(kLdrd, 0, 2);
+            stIndex(o.rm), fpuReg(kStrd, 0, 3);
+            if (o.cc)
+                pop();
+            break;
+        case Kind::kFxch:
+            st0Index(), stIndex(o.rm);
+            fpuReg(kLdrd, 0, 2), fpuReg(kLdrd, 1, 3);
+            fpuReg(kStrd, 1, 2), fpuReg(kStrd, 0, 3);
+            break;
+        case Kind::kFArith:
+            loadRealTo(o, 1);
+            st0Index(), fpuReg(kLdrd, 0, 2);
+            fpuOp(o.alu);
+            fpuReg(kStrd, 0, 2);
+            break;
+        case Kind::kFArithSt0:
+            st0Index(), stIndex(o.rm);
+            fpuReg(kLdrd, 0, 2), fpuReg(kLdrd, 1, 3);
+            fpuOp(o.alu);
+            fpuReg(kStrd, 0, 2);
+            break;
+        case Kind::kFArithSti: {
+            static constexpr int kSwap[8] = {0, 1, 2, 3, 5, 4, 7, 6};
+            st0Index(), stIndex(o.rm);
+            fpuReg(kLdrd, 0, 3), fpuReg(kLdrd, 1, 2); // st(i) op st(0)
+            fpuOp(kSwap[o.alu]);
+            fpuReg(kStrd, 0, 3);
+            if (o.cc)
+                pop();
+            break;
+        }
+        case Kind::kFCom:
+            // Cpu::fpuCompare into the status word: C0 where less or
+            // unordered (Arm's LT), C2 unordered (VS), C3 equal or
+            // unordered; C1 cleared; then pop for FCOMP.
+            if (o.mem)
+                loadRealTo(o, 1);
+            st0Index(), fpuReg(kLdrd, 0, 2);
+            if (!o.mem)
+                stIndex(o.rm), fpuReg(kLdrd, 1, 3);
+            w.fp(kFcmp, 0, 0, 1);
+            w.csetw(4, kLt), w.csetw(5, kVs), w.csetw(6, kEq);
+            w.orrw(6, 6, 5);
+            w.lslwi(7, 4, 8), w.orrw(7, 7, 5, 10), w.orrw(7, 7, 6, 14);
+            w.ldst(kLdrh, 1, 4, kCpu, L.fpuStatus);
+            w.movw(5, 0x4700);
+            w.bicw(4, 4, 5), w.orrw(4, 4, 7);
+            w.ldst(kStrh, 1, 4, kCpu, L.fpuStatus);
+            if (o.cc)
+                pop();
+            break;
+        case Kind::kSimd: {
+            // As jit.cpp makes them, but SSE's arithmetic (Jit::simdArithmetic):
+            // the jumps to the handler's call, for what isn't run here.
+            uint8_t *slow[12];
+            int nSlow = 0;
+            const auto op = SimdOp(o.alu);
+            const uint8_t form = o.form;
+            const int size = o.size;
+            // The processor runs the instruction (Cpu::runsSse, runsSse2).
+            if (op != kMmx) {
+                w.ldst(kLdrb, 0, 4, kCpu, L.simdLevel);
+                w.cmpwi(4, o.cc & 2 ? 2 : 1);
+                slow[nSlow++] = w.bcond(kLo);
+            }
+            // An MMX register an MMX instruction wrote, so its 64 bits are
+            // in fpu.mm (Cpu::mmRead's first case).
+            auto mmHeld = [&](int r) {
+                w.ldst(kLdrb, 0, 4, kCpu, L.fpuMmValid);
+                w.movw(5, 1u << r);
+                w.tstw(4, 5);
+                slow[nSlow++] = w.bcond(kEq);
+                w.ldst(kLdrx, 3, 4, kCpu, L.fpuRegs + 8 * size_t(r));
+                w.ldst(kLdrx, 3, 5, kCpu, L.fpuMmDouble + 8 * size_t(r));
+                w.cmpx(4, 5);
+                slow[nSlow++] = w.bcond(kNe);
+            };
+            const bool storing =
+                op == kXmmFromReg || (op == kMovss && form == 0x11) || (op == kMmx && (form == 0x7e || form == 0x7f));
+            if (op == kMmx) {
+                const bool readsDst = form != 0x6e && form != 0x6f;
+                if (readsDst)
+                    mmHeld(o.reg);
+                if (!o.mem && form != 0x6e && form != 0x7e && (readsDst || form == 0x6f) && !storing)
+                    mmHeld(o.rm);
+            }
+            // The memory operand: in memory, and aligned where it must be,
+            // else the handler, which faults as it does.
+            if (o.mem) {
+                address(o);
+                int at = kAddr;
+                if (L.low) {
+                    w.movw(kT1, L.low);
+                    w.rrr(0x4b000000, kT1, kAddr, kT1); // sub w13, w9, w13
+                    at = kT1;
+                }
+                w.movw(kT2, L.span - uint32_t(size));
+                w.cmpw(at, kT2);
+                slow[nSlow++] = w.bcond(kHi);
+                if (o.cc & 1) {
+                    w.andLow(4, kAddr, 4);
+                    slow[nSlow++] = w.cbnzw(4);
+                }
+            }
+            // A write's pages: the first and the last byte's (marks as for
+            // a store).
+            auto markPages = [&] {
+                for (int k = 0; k < 2; ++k) {
+                    if (k == 0)
+                        w.lsrwi(kT1, kAddr, 12);
+                    else
+                        w.addwi(kT1, kAddr, uint32_t(size - 1)), w.lsrwi(kT1, kT1, 12);
+                    w.ldstIndexed(kLdrb, kT1, kPages, kT1);
+                    marks[nMarks++] = {w.cbnzw(kT1), nullptr};
+                    marks[nMarks - 1].back = w.at;
+                }
+            };
+            auto xmmAt = [&](int r) { return L.xmm + 16 * size_t(r); };
+            auto mmAt = [&](int r) { return L.fpuMm + 8 * size_t(r); };
+            switch (op) {
+            case kXmmToReg:
+                if (o.mem)
+                    w.ldstIndexed(kLdrq, 1, kMemory, kAddr);
+                else
+                    w.ldst(kLdrq, 4, 1, kCpu, xmmAt(o.rm));
+                if (form) {
+                    // The bits' logic: ANDPS, ANDNPS (BIC's operands the
+                    // other way round), ORPS, XORPS and PXOR.
+                    w.ldst(kLdrq, 4, 0, kCpu, xmmAt(o.reg));
+                    if (form == 0x55)
+                        w.fp(kVbic, 1, 1, 0);
+                    else
+                        w.fp(form == 0x54 ? kVand : form == 0x56 ? kVorr : kVeor, 1, 0, 1);
+                }
+                w.ldst(kStrq, 4, 1, kCpu, xmmAt(o.reg));
+                break;
+            case kXmmFromReg:
+                w.ldst(kLdrq, 4, 0, kCpu, xmmAt(o.reg));
+                if (o.mem) {
+                    markPages();
+                    w.ldstIndexed(kStrq, 0, kMemory, kAddr);
+                } else
+                    w.ldst(kStrq, 4, 0, kCpu, xmmAt(o.rm));
+                break;
+            case kMovss:
+                if (form == 0x10 && o.mem) {
+                    w.ldstIndexed(kLdrs, 0, kMemory, kAddr); // the others zeroed
+                    w.ldst(kStrq, 4, 0, kCpu, xmmAt(o.reg));
+                } else if (form == 0x11 && o.mem) {
+                    loadCpu(kVal, xmmAt(o.reg));
+                    markPages();
+                    w.ldstIndexed(kStrw, kVal, kMemory, kAddr);
+                } else {
+                    loadCpu(kVal, xmmAt(form == 0x10 ? o.rm : o.reg));
+                    storeCpu(kVal, xmmAt(form == 0x10 ? o.reg : o.rm));
+                }
+                break;
+            case kXmmArith:
+                break; // never chosen here: simdArithmetic() is false
+            case kMmx: {
+                // Cpu::mmx's order: the stack top and tags, then the
+                // operands, then the result.
+                w.ldst(kStrb, 0, kZr, kCpu, L.fpuTop);
+                w.ldst(kStrb, 0, kZr, kCpu, L.fpuTags);
+                // Cpu::mmWrite of x10: the NaN in the double, the 64 bits
+                // beside it, the register marked so.
+                auto mmWrite = [&](int r) {
+                    w.movx(4, 0xfff84d4d58000000ull | uint64_t(r));
+                    w.ldst(kStrx, 3, 4, kCpu, L.fpuRegs + 8 * size_t(r));
+                    w.ldst(kStrx, 3, 4, kCpu, L.fpuMmDouble + 8 * size_t(r));
+                    w.ldst(kStrx, 3, kVal, kCpu, mmAt(r));
+                    w.movw(5, 1u << r);
+                    w.ldst(kLdrb, 0, 4, kCpu, L.fpuMmValid);
+                    w.orrw(4, 4, 5);
+                    w.ldst(kStrb, 0, 4, kCpu, L.fpuMmValid);
+                    w.ldst(kLdrb, 0, 4, kCpu, L.fpuExactValid);
+                    w.bicw(4, 4, 5);
+                    w.ldst(kStrb, 0, 4, kCpu, L.fpuExactValid);
+                };
+                if (form == 0x7e || form == 0x7f) {
+                    w.ldst(kLdrx, 3, kVal, kCpu, mmAt(o.reg));
+                    if (!o.mem && form == 0x7e)
+                        storeCpu(kVal, regAt(o.rm));
+                    else if (!o.mem)
+                        mmWrite(o.rm);
+                    else {
+                        markPages();
+                        w.ldstIndexed(form == 0x7f ? kStrx : kStrw, kVal, kMemory, kAddr);
+                    }
+                    break;
+                }
+                // The source into x10.
+                if (o.mem)
+                    w.ldstIndexed(form == 0x6e ? kLdrw : kLdrx, kVal, kMemory, kAddr);
+                else if (form == 0x6e)
+                    loadCpu(kVal, regAt(o.rm));
+                else
+                    w.ldst(kLdrx, 3, kVal, kCpu, mmAt(o.rm));
+                if (form != 0x6e && form != 0x6f) {
+                    // The operation on the destination's 64 bits: the logic
+                    // (PANDN BIC's operands the other way round), or the
+                    // lanes' wrapping adds and subtracts.
+                    w.ldst(kLdrd, 3, 0, kCpu, mmAt(o.reg));
+                    w.fp(kFmovToD, 1, kVal);
+                    if (form == 0xdf)
+                        w.fp(kVbic & ~kVhalf, 0, 1, 0);
+                    else if (form == 0xdb || form == 0xeb || form == 0xef)
+                        w.fp((form == 0xdb ? kVand : form == 0xeb ? kVorr : kVeor) & ~kVhalf, 0, 0, 1);
+                    else
+                        w.fp((form >= 0xfc ? kVadd : kVsub) | uint32_t(form & 3) << 22, 0, 0, 1);
+                    w.fp(kFmovFromD, kVal, 0);
+                }
+                mmWrite(o.reg);
+                break;
+            }
+            }
+            uint8_t *done = w.b();
+            // The handler, called as for kCall.
+            for (int k = 0; k < nSlow; ++k)
+                Emitter::patch(slow[k], w.at);
+            callHandler(o, i);
+            Emitter::patch(done, w.at);
+            break;
+        }
+        case Kind::kFnstswAx:
+            // AX <- (status & ~(7 << 11)) | top << 11.
+            w.ldst(kLdrh, 1, 4, kCpu, L.fpuStatus);
+            w.movw(5, 0x3800);
+            w.bicw(4, 4, 5);
+            st0Index();
+            w.orrw(4, 4, 2, 11);
+            w.ldst(kStrh, 1, 4, kCpu, regAt(0));
             break;
         default: // kCall, and the kinds not made here
             callHandler(o, i);

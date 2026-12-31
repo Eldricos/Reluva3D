@@ -683,8 +683,10 @@ done ([jit.md](common/x86/jit.md#on-aarch64)): the dispatch, links,
 returns and faults in A64, with the moves, the ALU (its x86 flags
 worked out from the operands), IMUL, SETcc and the jumps made, every
 other kind its handler called; Linux, and macOS with `MAP_JIT`'s write
-protection; tested under qemu and on CI's ARM64 Linux. The x87 unit
-and SIMD made there wait. E36: guest threads run in parallel
+protection; tested under qemu and on CI's ARM64 Linux. The x87 unit's
+made kinds are made there too, and SIMD's moves, logic and MMX in
+NEON; SSE's arithmetic stays with its handlers (an Arm processor's NaNs
+and its flush to zero aren't SSE's). E36: guest threads run in parallel
 (deferred: games of the time mostly use one). E37: Unicode windows and
 text (L). E37 done
 ([windows.md](common/x86/windows.md#unicode-windows)), behind
