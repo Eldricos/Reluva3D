@@ -60,6 +60,13 @@ public:
     bool followLog(std::function<void(const std::string &line)> line);
 
     /**
+     * Has the game fly `width` by 480, or the same shape larger (widen).
+     * After load(), before run().
+     * @return False, changing nothing, if the program isn't release 1.3's.
+     */
+    bool flyWide(int width);
+
+    /**
      * The player's controller now, at rest if there's none. The game always
      * finds one, by the same name: it looks for them only as it starts, and
      * a pilot made with none has the controller off and nothing set on it,

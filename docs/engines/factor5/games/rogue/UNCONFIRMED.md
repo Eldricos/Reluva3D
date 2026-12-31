@@ -26,6 +26,9 @@ running original.
   Windows 98 and one on Windows XP, their files compared, would settle it.
 - **Flight the same at any frame rate.** The game measures each frame's
   time, which suggests it; flying one path at two rates would settle it.
+- **Nothing's missing at the sides in widescreen**
+  ([widescreen.md](systems/widescreen.md#open-questions)). Flying past
+  the edge of a town would show it.
 - **The samples, the speech and the movies are as the game plays them.**
   The waveforms and the pictures have been looked at; nobody has listened
   to the sounds, or seen the movies beside the game's own.

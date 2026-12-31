@@ -9,6 +9,7 @@
 #include "emulation/x86/format.h"
 #include "emulation/x86/registry_file.h"
 #include "engines/factor5/detection.h"
+#include "engines/factor5/host/widescreen.h"
 
 #include <algorithm>
 #include <array>
@@ -169,6 +170,12 @@ bool GameProcess::matches(uint32_t at, const uint8_t *bytes, size_t count) const
         if (!_cpu->valid(at + uint32_t(i), 1) || _cpu->read8(at + uint32_t(i)) != bytes[i])
             return false;
     return true;
+}
+
+bool GameProcess::flyWide(int width) {
+    const std::vector<x86::DirectX::Mode> modes = widen(*_cpu, width);
+    directX().modes.insert(directX().modes.end(), modes.begin(), modes.end());
+    return !modes.empty();
 }
 
 std::optional<std::array<int, 2>> GameProcess::pointer() const {

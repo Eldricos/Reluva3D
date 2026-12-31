@@ -28,6 +28,7 @@ reluva_add_engine(factor5
         host/game_process.cpp
         host/menu_pointer.cpp
         host/player.cpp
+        host/widescreen.cpp
         import.cpp
         verify.cpp)
 
@@ -66,9 +67,11 @@ reluva_add_engine_tests(factor5
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/player.cpp
+        ${tests}/unit/widescreen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.controls unit.detection unit.formats unit.host unit.import unit.player engine)
+        unit.archives unit.controls unit.detection unit.formats unit.host unit.import unit.player unit.widescreen
+        engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/factor5/gamedata.cmake).

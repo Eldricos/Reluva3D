@@ -112,4 +112,5 @@ half of the sound library and the front end's scripts
 | | [other-files.md](formats/other-files.md): what isn't read, and why |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [systems/controls.md](systems/controls.md) | The keyboard, the mouse and the controller, and what a new pilot gets |
+| [systems/widescreen.md](systems/widescreen.md) | Its modes, and what depends on 4:3 |
 | [research/](research/README.md) | Working notes: the first survey |

@@ -11,6 +11,7 @@
 | `factor5.unit.host` | The machine the program runs on: its drives, the CD's label, the save folder, the registry kept, the libraries that answer it, and what's said when it can't be started |
 | `factor5.unit.import` | Imported from a copy of the CD, from its image, from the folder it's in, and from an install; what's made compared file by file |
 | `factor5.unit.player` | The menus' pointer brought to the player's, movement the game loses given again, and what the player's told when the game stops |
+| `factor5.unit.widescreen` | What's changed for a wider screen, in memory holding those numbers alone, and another program left as it is |
 | `factor5.engine` | A made-up CD's image imported, recognised, complete and verified |
 
 The game-files tests run with the game's own files, when `RELUVA_ROGUE`

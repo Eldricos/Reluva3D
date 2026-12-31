@@ -13,6 +13,7 @@
 #include "devtools/tool.h"
 #include "engines/factor5/detection.h"
 #include "engines/factor5/host/game_process.h"
+#include "engines/factor5/host/widescreen.h"
 #include "engines/factor5/tools/inputs.h"
 #include "image/image.h"
 
@@ -67,6 +68,7 @@ struct Options {
     std::filesystem::path framesFolder;
     std::string cd;
     std::string args;
+    std::string wide;
     std::string wav;
     std::vector<factor5::TimedInput> inputs;
     double seconds = 20;
@@ -79,7 +81,8 @@ bool parseOptions(int argc, char **argv, Options &out) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: reluva-tool factor5 host <install> [-seconds N] [-args \"...\"] [-cd folder] [-files] "
-                     "[-log] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder]\n");
+                     "[-log] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder] "
+                     "[-wide 16:9]\n");
         return false;
     }
     out.install = argv[2];
@@ -96,6 +99,8 @@ bool parseOptions(int argc, char **argv, Options &out) {
             out.seconds = std::atof(argv[++i]);
         } else if (a == "-args") {
             out.args = argv[++i];
+        } else if (a == "-wide") {
+            out.wide = argv[++i];
         } else if (a == "-cd") {
             out.cd = argv[++i];
         } else if (a == "-wav") {
@@ -143,6 +148,8 @@ int cmdHost(int argc, char **argv) {
     }
     for (const std::string &m : process.missingImports())
         std::printf("not stood in for: %s\n", m.c_str());
+    if (!options.wide.empty() && !game.flyWide(factor5::wideWidth(options.wide)))
+        std::printf("-wide: not 16:9, 16:10 or 21:9, or not the release that can be widened\n");
     if (options.log && !game.followLog([](const std::string &line) { std::printf("log: %s", line.c_str()); }))
         std::printf("-log: not the release whose log is known\n");
     factor5::InputScript script(options.inputs);
@@ -244,7 +251,7 @@ const Commands
               {
                   {"host",
                    "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-keys \"s:key,...\"] "
-                   "[-frames N folder] [-wav file] [-write folder]",
+                   "[-frames N folder] [-wav file] [-write folder] [-wide 16:9]",
                    "run Rogue Squadron 3D's program in the x86 emulator: how far it gets", cmdHost},
               });
 

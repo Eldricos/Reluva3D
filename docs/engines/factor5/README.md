@@ -50,7 +50,7 @@ In `src/engines/factor5/`:
 | `formats/` | Readers of the game's files: the two containers, and each kind of file in them |
 | `game_files.cpp` | A game's archives opened together, and each file's kind |
 | `pages/` | The data viewer |
-| `host/` | The retail program in the x86 emulator (`game_process.cpp`), on a thread of its own (`player.cpp`), and its menus' pointer (`menu_pointer.cpp`) |
+| `host/` | The retail program in the x86 emulator (`game_process.cpp`), on a thread of its own (`player.cpp`), its menus' pointer (`menu_pointer.cpp`), and what's changed in it to fly wide (`widescreen.cpp`) |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool factor5` commands (`reluva-tool help factor5` lists them) |
 
