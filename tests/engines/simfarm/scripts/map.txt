@@ -1,0 +1,22 @@
+# Each of the map's views.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15500 click 170 304 # Use This Region
+17000 key Ctrl+0
+17500 click 201 189
+17900 shot property
+18000 click 231 189
+18400 shot weeds
+18500 click 201 219
+18900 shot toxicity
+19000 click 231 219
+19400 shot groundwater
+19500 click 201 248
+19900 shot nutrients
+20000 click 231 248
+20400 shot profit
+20500 click 201 277
+20900 shot disease
+21000 click 231 277
+21400 shot pests
+21500 quit

@@ -25,3 +25,10 @@ reluva_add_engine_tests(simfarm
         ${tests}/engine.cpp
     TOPICS
         unit.detection engine)
+
+# Its engine test with the game's own files (docs/engines/simfarm/TESTING.md).
+reluva_add_gamedata_test(simfarm
+    GAME simfarm
+    ENV RELUVA_SIMFARM
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release farm scenarios windows map disasters save)

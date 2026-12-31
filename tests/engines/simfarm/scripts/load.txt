@@ -1,0 +1,15 @@
+# That farm loaded again, and the game's own Exit.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15500 click 170 352 # Load a Saved Game
+16500 shot open
+16600 key Z
+16700 key Q
+16800 key Return
+18500 key Ctrl+0
+19000 shot loaded
+19500 key Alt+F
+19700 key X
+20200 shot exit
+20300 click 382 312 # No, don't save: it ends
+25000 quit # if it's still running

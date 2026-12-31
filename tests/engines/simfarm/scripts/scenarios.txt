@@ -1,0 +1,50 @@
+# The eight scenarios, by their squares on the map of regions.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15300 click 275 154
+15800 click 170 304 # Use This Region
+18300 key Ctrl+0
+18800 shot scenario-1
+19300 key Ctrl+N
+19800 click 384 312 # Yes, quit this one
+21300 click 308 202
+21800 click 170 304 # Use This Region
+24300 key Ctrl+0
+24800 shot scenario-2
+25300 key Ctrl+N
+25800 click 384 312 # Yes, quit this one
+27300 click 404 218
+27800 click 170 304 # Use This Region
+30300 key Ctrl+0
+30800 shot scenario-3
+31300 key Ctrl+N
+31800 click 384 312 # Yes, quit this one
+33300 click 436 202
+33800 click 170 304 # Use This Region
+36300 key Ctrl+0
+36800 shot scenario-4
+37300 key Ctrl+N
+37800 click 384 312 # Yes, quit this one
+39300 click 260 234
+39800 click 170 304 # Use This Region
+42300 key Ctrl+0
+42800 shot scenario-5
+43300 key Ctrl+N
+43800 click 384 312 # Yes, quit this one
+45300 click 500 234
+45800 click 170 304 # Use This Region
+48300 key Ctrl+0
+48800 shot scenario-6
+49300 key Ctrl+N
+49800 click 384 312 # Yes, quit this one
+51300 click 275 282
+51800 click 170 304 # Use This Region
+54300 key Ctrl+0
+54800 shot scenario-7
+55300 key Ctrl+N
+55800 click 384 312 # Yes, quit this one
+57300 click 467 282
+57800 click 170 304 # Use This Region
+60300 key Ctrl+0
+60800 shot scenario-8
+61300 quit

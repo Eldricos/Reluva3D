@@ -1,0 +1,13 @@
+# A farm saved.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15500 click 170 304 # Use This Region
+17000 key Ctrl+0
+17200 click 425 383 # closes the map
+17500 key Ctrl+A
+18000 key Z
+18100 key Q
+18200 shot save-as
+18300 key Return
+19000 shot saved
+19500 quit

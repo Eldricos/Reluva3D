@@ -10,32 +10,54 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `simfarm.unit.detection` | Recognising a made-up install; importing it with a player's own files, and from a CD's folders and image; Verify Game Files naming what's missing or damaged; and starting it, which says it can't be played yet |
+| `simfarm.unit.detection` | Recognising a made-up install; importing it with a player's own files, and from a CD's folders and image; Verify Game Files naming what's missing or damaged |
 
 ### The basic engine test
 
 `simfarm.engine` (`tests/engines/simfarm/engine.cpp`), without the
-game's files: a made-up install is found, imported, verified and started,
-against its record (`data/engine-record.txt`).
+game's files: a made-up install is found, imported, verified, and its program, a small
+one of our own, run, against its record (`data/engine-record.txt`). It also
+checks the settings file: made when it's missing, and a player's own kept.
+
+How the program is given its input and files is tested with the
+[shared host](../../common/x86/win16-host.md#sources-and-checks).
 
 ### The game-files test
 
-Not yet: it comes with the game running ([PLAN.md](PLAN.md)).
+```sh
+RELUVA_SIMFARM=/path/to/simfarm ctest --test-dir build -j4 -R '^simfarm\.gamedata' --output-on-failure
+```
+
+`reluva-tool simfarm play` plays the game from the scripts in
+`tests/engines/simfarm/scripts/`, on a clock of its own, so each run is the
+same. The records hold checksums of what was on the screen, and whether
+there was sound; the pictures are left in `build/gamedata/simfarm/`.
+
+| Step | What it plays |
+|---|---|
+| `release` | Recognising the release |
+| `farm` | A new farm: barley planted, its schedule, and a year at *Fast*, with the town's vote |
+| `scenarios` | Each of the eight scenarios, by *New Game* |
+| `windows` | The control bar's windows, and the *Farm Expert* |
+| `map` | Each of the Map's views |
+| `disasters` | Each of the six disasters, with its warning and sound |
+| `save` | A farm saved, in Reluva's folder and not the game's; loaded again; and the game's own *Exit* |
 
 ### What the automated checks don't cover
 
-The game itself, as it doesn't run yet.
+Its help; how it sounds; how fast it is; a farm of many years; how it compares with
+the original.
 
 ## A playthrough by hand
 
-For when it runs. The menus are the program's own.
+The menus are the program's own.
 
 - [ ] Add the game's folder: its name, icon, version and details show.
 - [ ] *Import Game...* from an install, from the CD and from an image of it;
       then *Verify Game Files* on each.
 - [ ] Start it, and go past the title.
-- [ ] File: *New Game*, then *Load Game...* with each of the eight
-      scenarios.
+- [ ] File: *New Game*, then each of the eight scenarios, the outlined
+      squares on the map of regions.
 - [ ] File: *Save Game...*, *Save As...*, quit with *Exit*, start again and
       load it.
 - [ ] File: *Load Crop...*, then plant that crop.
@@ -56,3 +78,4 @@ For when it runs. The menus are the program's own.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | 1.0c, English | Linux | With the game's own files, an install and its CD: recognised in the install and in the CD's `SIMFARM` folder; imported from the install, a copy of the CD and its image, by `reluva-tool import`, each copy the same as the install byte for byte; Verify Game Files on each, and naming all six files spoilt or removed on purpose. In the launcher: its name, icon and details, *Verify Game Files*, and *Start* saying it can't be played yet. Not checked: the *Import Game...* window itself, a real CD drive, Windows and macOS |
+| 2026-12-31 | 1.0c, English | Linux | By scripts, looking at the pictures: every step above; every item of its menus; the help opened by its menu, F1 and Alt+F1, but its topics not read; every tool, crop and spray; the five kinds of things to buy; a crop planted, sprayed, harvested and sold; a loan; a crop loaded with *Load Crop...*; *Design Your Own*; three farms at *Ultra* past 2007; 36 games of up to 60 seconds with random clicks and keys. Not checked: in Reluva's window, or by a person; the sound, by ear |

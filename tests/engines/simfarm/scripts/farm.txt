@@ -1,0 +1,26 @@
+# A new farm: a field of barley planted, its schedule, and a year at Fast to its harvest.
+# Times in ms; the commands are reluva-tool simfarm play's.
+3000 shot maxis
+14000 shot title
+14500 click 320 240
+15400 shot region
+15500 click 170 304 # Use This Region
+17000 key Ctrl+0
+17100 sound
+17200 click 425 383 # closes the map
+17600 click 57 304 # the crop tool
+18000 shot crops
+18300 click 130 225 # Barley
+18800 click 180 220
+19000 shot planted
+19100 move 250 240
+19300 move 290 260
+19600 click 290 260
+20000 shot schedule
+20100 key Ctrl+F4
+20200 key Ctrl+3
+28000 shot grown
+33000 shot vote
+33100 click 180 208 # Residential
+34500 shot next-year
+35000 quit

@@ -1,0 +1,34 @@
+# The windows, by the control bar's buttons.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15500 click 170 304 # Use This Region
+17000 key Ctrl+0
+17200 click 425 383 # closes the map
+17500 click 26 84
+18300 shot buy
+18400 key Ctrl+F4
+18700 click 62 84
+19500 shot sell
+19600 key Ctrl+F4
+19900 click 98 84
+20700 shot evaluation
+20800 key Ctrl+F4
+21100 click 134 84
+21900 shot map
+22000 key Ctrl+F4
+22300 click 170 84
+23100 shot weather
+23200 key Ctrl+F4
+23500 click 207 84
+24300 shot balance
+24400 key Ctrl+F4
+24700 click 243 84
+25500 shot bank
+25600 key Ctrl+F4
+25900 click 316 84
+26700 shot market
+26800 key Ctrl+F4
+27100 key Alt+H
+27200 key F
+27900 shot expert
+28000 quit
