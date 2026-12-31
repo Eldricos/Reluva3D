@@ -127,8 +127,14 @@ The camera is chosen at 0x62a889 *(from the code)*:
   0x6b75c0, with the speaker, the listener, the angle and that
   distance. It skips a line whose angle is 3 after a line of 3, which
   keeps the shot, and the angle 6. For each speaker-and-listener pair
-  it keeps one choice, made at 0x6b6960, for up to four pairs. That's
-  likely the side of them the camera stands on *(guessed)*.
+  it keeps the side the camera stands on, for up to four pairs
+  (0x6b7220).
+- **The side** is chosen at 0x6b6960 by trying shots of angles 2 and 3
+  on both, and counting the sight lines from each shot's eye to the
+  two that the area blocks (the scene's method at +0x38; a count of
+  blocked is inferred from the flag at +0x34 it sets). The first side
+  is taken only when the second's count is the higher, so with nothing
+  in the way it's the second.
 - **The shot** is placed by 0x6b5b10 between two points: the speaker's
   and the listener's `camerahook` nodes where they stand, or where the
   object has none, 0.1 m above its position and a height it gives
@@ -138,10 +144,10 @@ The camera is chosen at 0x62a889 *(from the code)*:
   places it again (0x6b74df), so the shot follows the two as they move.
 
 Of the shot, all *(from the code)* but where said: the speaker is S,
-the listener L, d the distance between them, and a turn is anticlockwise
-about the up axis, seen from above (0x4ac340, by quaternion, in
-degrees). The side the turns take, here the first, is chosen for each
-pair by sight lines (0x6b6960) *(guessed)*.
+the listener L, d the distance between them, and a turn is about the
+up axis (0x4ac340, by quaternion, in degrees): anticlockwise, seen from
+above, for the first side, and clockwise for the second, which negates
+the angle (0x6b5c5d, 0x6b668e).
 
 | Angle | Where it looks | Where it stands |
 |---|---|---|
@@ -298,8 +304,9 @@ skills in the `_VAL` labels, isn't traced.
   camera. Angles 0 and 4 stand where the last line's camera stood,
   where the program stands at the last placed camera's eye; the two
   agree after a line of angle 6 *(guessed)*. A 5, and a 3 after a 3,
-  keep the last shot. The camera stands on the first of its two sides,
-  and doesn't test what it can see.
+  keep the last shot. The camera stands on the second of its two
+  sides, as the program does with nothing in the way; nothing is
+  tested for what it can see.
 - `ActionPauseConversation` and `ActionResumeConversation` are run as
   their turns in the queue come. While paused, a line doesn't end of
   itself, and a click or key doesn't end it *(guessed)*.
@@ -417,8 +424,8 @@ skills in the `_VAL` labels, isn't traced.
   off, and the third test of the bit, at 0x62a75d.
 
 - What the client's +0x3c and +0x40 are, which decide whether a line's
-  shot is taken at all; how 0x6b6960 chooses the shot's side; the
-  path for `OldHitCheck`; and the height an object without a camera
+  shot is taken at all; what the scene's sight test at +0x38 counts;
+  the path for `OldHitCheck`; and the height an object without a camera
   hook gives (0x6b7a3e).
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names

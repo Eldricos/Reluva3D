@@ -496,8 +496,8 @@ rest.
 - **Animated cut-scenes:** the camera model and stunts at the area's
   origin, the hook looking down its −z, a line lasting its animations
   ([conversations.md](systems/conversations.md#animated-cut-scenes)).
-- **Conversations' shots:** the first of the two sides taken, nothing
-  tested for what the camera can see, angles 0 and 4 standing where the
+- **Conversations' shots:** the second of the two sides always taken,
+  nothing tested for what the camera can see, angles 0 and 4 standing where the
   last line's camera stood
   ([conversations.md](systems/conversations.md#in-reluva)).
 - **The journal's screen:** the two lists by a quest's end, the sort

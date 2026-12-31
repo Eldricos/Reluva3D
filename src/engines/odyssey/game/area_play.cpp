@@ -111,9 +111,9 @@ gfx::Vec3 turned(const gfx::Vec3 &v, float degrees) {
 } // namespace
 
 // The shot's own numbers, by angle (0x6b5bc1), as 0x6b5b10 places them
-// on its path for conversations that don't set OldHitCheck. Of the two
-// sides it turns to, chosen by sight lines for each pair (0x6b6960),
-// this takes the first (guessed).
+// on its path for conversations that don't set OldHitCheck. Its turns
+// are clockwise: the side 0x6b6960 chooses for a pair unless that side's
+// sight lines are the more blocked, which isn't tested here.
 CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3 &listener, const gfx::Vec3 &eye,
                        float camHeight, float targetHeight, float pullBack) {
     gfx::Vec3 a = speaker;
@@ -134,7 +134,7 @@ CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3
         const gfx::Vec3 n = unit(flat);
         const float face = a[2] - 0.04f + targetHeight;
         aim = {a[0] - 0.2f * n[0], a[1] - 0.2f * n[1], face - 0.2f * pullBack};
-        const gfx::Vec3 r = unit(turned(flat, 30));
+        const gfx::Vec3 r = unit(turned(flat, -30));
         const float back = pullBack + 0.5f;
         from = {aim[0] - back * r[0], aim[1] - back * r[1], face + camHeight};
     } else {
@@ -143,7 +143,7 @@ CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3
         // line, and heights for each metre.
         float between = 1;
         float back = 0.5f;
-        float turn = 30;
+        float turn = -30;
         float aimUp = 0;
         float eyeUp = 0;
         float speakerUp = 0;
@@ -156,7 +156,7 @@ CameraPlace dialogShot(uint32_t angle, const gfx::Vec3 &speaker, const gfx::Vec3
         } else if (angle == 3) {
             between = 0.5f;
             back = 1.5f;
-            turn = 90;
+            turn = -90;
             aimUp = -0.2f;
             eyeUp = 0.3f;
         }

@@ -428,18 +428,18 @@ void testShots() {
     const reluva::gfx::Vec3 listener{2, 0, 1.7f};
     const reluva::gfx::Vec3 eye{5, 5, 2};
     // The face: 0.2 m before it and 4 cm down, from 0.5 m off, 30 degrees
-    // round from the listener.
+    // clockwise from the listener.
     CameraPlace s = dialogShot(1, speaker, listener, eye, 0, 0, 0);
-    CHECK(near(s.eye, 0.6330f, 0.25f, 1.66f) && near(s.forward, -0.8660f, -0.5f, 0));
+    CHECK(near(s.eye, 0.6330f, -0.25f, 1.66f) && near(s.forward, -0.8660f, 0.5f, 0));
     // Bow's pull back stands 1.5 m further off and looks 0.3 m lower.
     s = dialogShot(1, speaker, listener, eye, 0, 0, 1.5f);
-    CHECK(near(s.eye, 1.9321f, 1, 1.66f));
+    CHECK(near(s.eye, 1.9321f, -1, 1.66f));
     // Over the listener's shoulder, at a point 30% of the way to the speaker.
     s = dialogShot(2, speaker, listener, eye, 0, 0, 0);
-    CHECK(near(s.eye, 2.9153f, 0.8749f, 1.6575f));
+    CHECK(near(s.eye, 2.9153f, -0.8749f, 1.6575f));
     // From the side of both, at the middle of them.
     s = dialogShot(3, speaker, listener, eye, 0, 0, 0);
-    CHECK(near(s.eye, 1, 3, 1.9f) && near(s.forward, 0, -0.9806f, -0.1961f));
+    CHECK(near(s.eye, 1, -3, 1.9f) && near(s.forward, 0, 0.9806f, -0.1961f));
     // 0 stays where it is, raised by CamHeightOffset, and turns to the speaker.
     s = dialogShot(0, speaker, listener, eye, 0.5f, 0, 0);
     CHECK(near(s.eye, 5, 5, 2.5f) && near(s.forward, -0.7026f, -0.7026f, -0.1124f));
