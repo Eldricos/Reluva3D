@@ -162,9 +162,9 @@ are the SDK headers' (`directx/interfaces.cpp`).
     0x48 extended, is `DIK_UP`, 0xc8), as DirectInput numbers them.
   - Their axes, buttons and keys are listed and described (`EnumObjects`,
     `GetObjectInfo`), under English names of Reluva's own.
-  - No device gives forces, a controller neither: no effects are listed or made, and the rest of
-    force feedback answers `DIERR_UNSUPPORTED` *(inferred)*. A device is
-    never found by name (`FindDevice`).
+  - The mouse and the keyboard give no forces: no effects are listed or
+    made, and the rest of force feedback answers `DIERR_UNSUPPORTED`
+    *(inferred)*. A device is never found by name (`FindDevice`).
   - `DirectInput::mouseHeld` tells the engine when the program has the
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
@@ -184,7 +184,7 @@ are the SDK headers' (`directx/interfaces.cpp`).
   - The mouse and the keyboard are DirectInput 7's, with version 8's
     types: a traditional mouse (0x0212) and an enhanced PC keyboard
     (0x0413). `EnumDevices` lists them by class (all, pointers,
-    keyboards) or type, and none with force feedback.
+    keyboards) or type, and neither when asked for force feedback.
   - `GetDeviceData`'s 20-byte records have an action (`uAppData`) of 0,
     as no action map is ever set.
 - **Game controllers**, in both `DINPUT.dll` and `DINPUT8.dll`: up to two,
@@ -212,9 +212,26 @@ are the SDK headers' (`directx/interfaces.cpp`).
     tells the program.
   - Unplugged, a read answers `DIERR_INPUTLOST` and `Acquire`
     `DIERR_UNPLUGGED` *(inferred)*, until it's back.
-- **Not stood in for,** in either version: force feedback (no device says
-  it has it), raw calibration mode (taken and ignored), the vendor's and
-  product's IDs (`DIPROP_VIDPID`, `DIERR_UNSUPPORTED`). DirectInput 8's
+- **Force feedback** (`directx/dinput_forces.cpp`), in either version, for
+  a controller the engine says has it (`GamepadState::forceFeedback`).
+  Without that a controller has none, as the mouse.
+  - X and Y push. The device says so (`DIDC_FORCEFEEDBACK`), its objects
+    too, and lists the eleven effects: a constant and a ramp, five
+    vibrations, and four conditions. A custom force isn't one of them.
+  - `IDirectInputEffect` keeps what it's given and gives it back, in the
+    coordinates asked for, with `DIERR_MOREDATA` where there's no room.
+    One with no envelope gives back none *(inferred)*.
+  - An effect plays while the program holds the device exclusively
+    (`DIERR_NOTEXCLUSIVEACQUIRED` without), and stops when it lets go.
+    Pausing, stopping all and the device's gain work; an effect played by
+    a button isn't started by it, and time goes on in a pause.
+  - What's playing adds up to one force (`sumForces`,
+    `directx/force_effects.h`), which the engine passes to the player's
+    controller: along X for a wheel, or the whole of it, whichever way
+    it goes, for a pad's rumble (`DirectInput::gamepadForce`).
+  - `EnumCreatedEffectObjects` and `Escape` answer `DIERR_UNSUPPORTED`.
+- **Not stood in for,** in either version: raw calibration mode (taken and
+  ignored), the vendor's and product's IDs (`DIPROP_VIDPID`, `DIERR_UNSUPPORTED`). DirectInput 8's
   action mapping (`EnumDevicesBySemantics`,
   `ConfigureDevices`, `BuildActionMap`, `SetActionMap`, `GetImageInfo`)
   end the run, naming the method.

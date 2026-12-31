@@ -50,9 +50,18 @@ public:
      * both start): a joystick of the axes, buttons and hat
      * Joysticks::stateOf gives it. Any thread may call it; the program sees
      * the state of the last call before it polls or reads the device, so a
-     * press begun and ended between two reads is missed.
+     * press begun and ended between two reads is missed. One whose
+     * `forceFeedback` is set has force feedback to the program, along X and Y.
      */
     void setGamepad(int index, const GamepadState *pad);
+
+    /**
+     * The forces the program has controller `index` give now, for
+     * System::setGamepadForce; none while it hasn't acquired it. Any thread
+     * may call it.
+     * @param anyDirection As sumForces': for a pad, whose rumble has no direction.
+     */
+    GamepadForce gamepadForce(int index, bool anyDirection) const;
 
     struct State;
 

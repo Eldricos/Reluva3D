@@ -55,6 +55,8 @@ struct DiEffect {
      * the sign the side it comes from (+ from +X).
      */
     float alongX() const;
+    /** The same along Y, + from +Y: down on a screen, towards the player on a stick. */
+    float alongY() const;
     bool envelope = false;
     uint32_t attackLevel = 0;
     uint32_t attackUs = 0;
@@ -93,7 +95,11 @@ struct DiEffect {
 /**
  * What the effects playing add up to at `nowMs`, with the device's gain
  * (DIPROP_FFGAIN, 0..10000).
+ * @param anyDirection Counts the whole of a push or a vibration, whichever
+ * way it goes, for a rumble that has no direction; without it only what's
+ * along X.
  */
-GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t deviceGain, uint64_t nowMs);
+GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t deviceGain, uint64_t nowMs,
+                       bool anyDirection = false);
 
 } // namespace reluva::x86

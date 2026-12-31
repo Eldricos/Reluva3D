@@ -125,6 +125,19 @@ float DiEffect::alongX() const {
     return norm > 0 ? float(direction[xAxis] / std::sqrt(norm)) : 0.0f;
 }
 
+float DiEffect::alongY() const {
+    if (axisCount <= 1)
+        return xAxis >= 0 ? 0.0f : direction[0] < 0 ? -1.0f : 1.0f;
+    if (coordinates == 0x20)
+        return float(-maths::cos(direction[0] / 18000.0 * kPi));
+    if (coordinates == 0x40)
+        return float(maths::sin(direction[0] / 18000.0 * kPi));
+    const double x = direction[xAxis == 1 ? 1 : 0];
+    const double y = direction[xAxis == 1 ? 0 : 1];
+    const double norm = std::sqrt(x * x + y * y);
+    return norm > 0 ? float(y / norm) : 0.0f;
+}
+
 bool DiEffect::active(uint64_t nowMs) const {
     const uint64_t from = startedMs + startDelayUs / 1000;
     if (!playing || nowMs < from)
@@ -134,8 +147,11 @@ bool DiEffect::active(uint64_t nowMs) const {
     return (nowMs - from) * 1000 < uint64_t(durationUs) * iterations;
 }
 
-GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t deviceGain, uint64_t nowMs) {
+GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t deviceGain, uint64_t nowMs,
+                       bool anyDirection) {
     GamepadForce f;
+    double pushX = 0;
+    double pushY = 0;
     float strongestVibration = 0;
     float strongestSpring = 0;
     for (const DiEffect *e : effects) {
@@ -159,14 +175,19 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
                 size += (e->fadeLevel - size) * (t - (double(e->durationUs) - e->fadeUs)) / e->fadeUs;
             return std::copysign(size, level);
         };
-        const float x = e->alongX();
+        const double x = e->alongX();
+        const double y = anyDirection ? e->alongY() : 0;
+        const auto push = [&](double level) {
+            pushX += level / kMax * g * x;
+            pushY += level / kMax * g * y;
+        };
         switch (e->kind) {
         case DiEffect::kConstant:
-            f.constant += float(shaped(e->magnitude) / kMax * g * x);
+            push(shaped(e->magnitude));
             break;
         case DiEffect::kRamp: {
             const double level = finite ? e->magnitude + (e->rampEnd - e->magnitude) * t / e->durationUs : e->magnitude;
-            f.constant += float(shaped(level) / kMax * g * x);
+            push(shaped(level));
             break;
         }
         case DiEffect::kSquare:
@@ -174,8 +195,8 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
         case DiEffect::kTriangle:
         case DiEffect::kSawUp:
         case DiEffect::kSawDown: {
-            f.constant += float(e->offset / kMax * g * x);
-            const float size = float(std::fabs(shaped(e->magnitude)) / kMax * g * std::fabs(x));
+            push(e->offset);
+            const float size = float(std::fabs(shaped(e->magnitude)) / kMax * g * std::sqrt(x * x + y * y));
             f.vibration += size;
             if (size > strongestVibration) {
                 strongestVibration = size;
@@ -210,7 +231,8 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
             break;
         }
     }
-    f.constant = std::clamp(f.constant, -1.0f, 1.0f);
+    const double pushed = anyDirection ? std::copysign(std::sqrt(pushX * pushX + pushY * pushY), pushX) : pushX;
+    f.constant = float(std::clamp(pushed, -1.0, 1.0));
     f.spring = std::min(f.spring, 1.0f);
     f.damper = std::min(f.damper, 1.0f);
     f.vibration = std::min(f.vibration, 1.0f);

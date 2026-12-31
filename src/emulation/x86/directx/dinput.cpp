@@ -8,6 +8,7 @@
 #include "emulation/x86/directx/dinput.h"
 
 #include "emulation/x86/com.h"
+#include "emulation/x86/directx/dinput_forces.h"
 #include "emulation/x86/joystick.h"
 
 #include <algorithm>
@@ -77,6 +78,7 @@ constexpr uint32_t kTypePov = 0x10;
 // all have to be there (DIDFT_FFACTUATOR, FFEFFECTTRIGGER).
 constexpr uint32_t kTypeKinds = 0x1c0000ffu;
 constexpr uint32_t kTypeForces = 0x03000000u;
+constexpr uint32_t kTypeActuator = 0x01000000u;
 constexpr uint32_t kTypeButton = 0xc;
 constexpr uint32_t kTypeAnyInstance = 0xffff;
 constexpr uint32_t kTypeOptional = 0x80000000u;
@@ -84,6 +86,7 @@ constexpr uint32_t kRelativeAxes = 2; // DIDF_RELAXIS
 // An object's aspect (DIDOI_ASPECTMASK): its position, velocity...
 constexpr uint32_t kAspectMask = 0xf00;
 constexpr uint32_t kAspectPosition = 0x100;
+constexpr uint32_t kActuator = 1; // DIDOI_FFACTUATOR
 constexpr uint32_t kDevTypeMouse = 2;
 constexpr uint32_t kDevTypeKeyboard = 3;
 constexpr uint32_t kDevTypeJoystick = 4;
@@ -122,6 +125,8 @@ constexpr uint32_t kNameSize = 260;   // MAX_PATH, in characters
 // A controller's objects, as Joysticks::stateOf gives them.
 constexpr int kPadAxes = 5;
 constexpr int kPadButtons = 10;
+constexpr int kForceAxes = 2; // X and Y
+constexpr uint32_t kMostForce = 10000;
 constexpr int kAxisEnd = 65535;
 constexpr uint32_t kPovCentred = 0xffffffffu;
 
@@ -197,6 +202,7 @@ const std::vector<ComInterface::Method> kDevice8 = [] {
 struct DirectInput::State {
     Win32Process &process;
     Cpu &cpu;
+    std::array<ForceFeedback, kPads> forces{{{process, com}, {process, com}}}; // outlives com's devices
     ComHost com;
     ComInterface directInput{"IDirectInputA", kIidDirectInput, first(kDirectInput7, 8)};
     ComInterface directInput2{"IDirectInput2A", kIidDirectInput2, first(kDirectInput7, 9)};
@@ -213,6 +219,7 @@ struct DirectInput::State {
     struct Pad {
         bool connected = false;
         bool wheel = false;
+        bool forces = false;
         std::string name;
         Joysticks::State state;
     };
@@ -229,7 +236,7 @@ namespace {
 
 // The system mouse (3 axes, 4 buttons), the keyboard (256 keys by scan code)
 // or a controller (5 axes, 10 buttons, a hat).
-class Device : public ComObject {
+class Device : public ComObject, public ForceDevice {
 public:
     DirectInput::State *s = nullptr;
     bool mouse = false;
@@ -238,6 +245,7 @@ public:
     bool acquired = false;
     bool exclusive = false; // DISCL_EXCLUSIVE
     bool counted = false;   // in State::miceHeld
+    bool holding = false;   // a controller acquired, as its force feedback knows
     // The data format: each object's place in the program's data.
     struct Object {
         enum class Kind { kAxis, kButton, kKey, kPov } kind;
@@ -346,10 +354,31 @@ public:
         if (sample(true))
             return kOk;
         acquired = false;
+        held();
         return kErrInputLost;
     }
-    // Counts the mouse as held by the program while it's acquired exclusively.
+    // Whether the controller has force feedback.
+    bool forces() const { return pad >= 0 && s->pad(pad).forces; }
+    int forceAxis(uint32_t object, uint32_t how) const override {
+        const std::optional<Item> i = item(object, how);
+        return i && i->actuator ? i->index : -1;
+    }
+    std::optional<uint32_t> forceAxisName(int axis, uint32_t how) const override {
+        if (how == kById)
+            return kTypeAbsoluteAxis | uint32_t(axis) << 8;
+        for (const Object &o : objects)
+            if (o.kind == Object::Kind::kAxis && o.index == axis)
+                return o.offset;
+        return std::nullopt;
+    }
+    bool holdsForces() const override { return acquired && exclusive; }
+    // Counts the mouse as held by the program while it's acquired
+    // exclusively, and has a controller's effects stop when it's let go.
     void held() {
+        if (pad >= 0 && acquired != holding) {
+            holding = acquired;
+            s->forces[size_t(pad)].setAcquired(acquired);
+        }
         const bool now = acquired && mouse && exclusive;
         s->miceHeld += int(now) - int(counted);
         counted = now;
@@ -389,6 +418,7 @@ public:
         uint32_t offset;
         uint32_t type; // DIDFT_, and which of its kind in the middle 16 bits
         std::string name;
+        bool actuator = false; // it pushes back
     };
     std::vector<Item> items() const {
         struct Axis {
@@ -408,11 +438,12 @@ public:
                                 "Key " + std::to_string(k)});
             return list;
         }
+        const int actuators = forces() ? kForceAxes : 0;
         const uint32_t axisType = pad >= 0 ? kTypeAbsoluteAxis : kTypeRelativeAxis;
         for (int a = 0; a < (pad >= 0 ? kPadAxes : 3); ++a) {
             const Axis &axis = pad >= 0 ? kStickAxes[a] : kMouseAxes[a];
             const uint32_t n = uint32_t(a);
-            list.push_back({Object::Kind::kAxis, a, axis.guid, 4 * n, axisType | n << 8, axis.name});
+            list.push_back({Object::Kind::kAxis, a, axis.guid, 4 * n, axisType | n << 8, axis.name, a < actuators});
         }
         for (int b = 0; b < (pad >= 0 ? kPadButtons : 4); ++b) {
             const uint32_t n = uint32_t(b);
@@ -423,11 +454,13 @@ public:
             list.push_back({Object::Kind::kPov, 0, kPov, 32, kTypePov, "Hat Switch"});
         return list;
     }
-    // Whether EnumObjects, asked for `flags`, lists an object of `type`.
-    static bool asked(uint32_t type, uint32_t flags) {
+    // Whether EnumObjects, asked for `flags`, lists an object.
+    static bool asked(const Item &i, uint32_t flags) {
+        const uint32_t type = i.type | (i.actuator ? kTypeActuator : 0);
         const uint32_t kinds = flags & kTypeKinds;
         const uint32_t collection = flags >> 8 & 0xffff; // 0xffff: those in none, as all here are
-        return !(flags & kTypeForces) && (!collection || collection == 0xffff) && (!kinds || (type & kinds));
+        return (type & flags & kTypeForces) == (flags & kTypeForces) && (!collection || collection == 0xffff) &&
+               (!kinds || (type & kinds));
     }
     // The object named by a DIPH_ `how`: its place in the data format, or
     // its type and instance.
@@ -457,8 +490,12 @@ public:
         c.write32(p, size);
         ComHost::writeGuid(c, p + 4, i.guid);
         c.write32(p + 20, i.offset);
-        c.write32(p + 24, i.type);
-        c.write32(p + 28, i.kind == Object::Kind::kAxis ? kAspectPosition : 0);
+        c.write32(p + 24, i.type | (i.actuator ? kTypeActuator : 0));
+        c.write32(p + 28, (i.kind == Object::Kind::kAxis ? kAspectPosition : 0) | (i.actuator ? kActuator : 0));
+        if (const uint32_t names = objectSize(0, wide); i.actuator && size > names) {
+            c.write32(p + names, kMostForce); // dwFFMaxForce
+            c.write32(p + names + 4, 1);      // dwFFForceResolution
+        }
         if (wide)
             writeWide(c, p + 32, i.name);
         else
@@ -693,7 +730,7 @@ public:
         if (!desc)
             return kEOutOfMemory;
         for (const Item &i : items()) {
-            if (!asked(i.type, flags))
+            if (!asked(i, flags))
                 continue;
             c.write32(desc, size);
             writeObject(c, desc, i, wide);
@@ -719,9 +756,9 @@ public:
         writeObject(c, p, *i, wide);
         return kOk;
     }
-    // No device gives forces: no effects to list or make, and no state
-    // of theirs.
-    static std::optional<uint32_t> forces(std::string_view m, Cpu &c) {
+    // Force feedback asked of a device without it: no effects to list or
+    // make, and no state of theirs.
+    static std::optional<uint32_t> noForces(std::string_view m, Cpu &c) {
         if (m == "CreateEffect") { // (effect, DIEFFECT*, out, outer)
             if (c.valid(c.arg(3), 4))
                 c.write32(c.arg(3), 0);
@@ -747,7 +784,11 @@ public:
             return objectInfo(c, &iface == &s->device8W);
         if (m == "RunControlPanel")
             return kOk; // none is shown
-        if (std::optional<uint32_t> r = forces(m, c))
+        if (forces())
+            if (const std::optional<uint32_t> r = s->forces[size_t(pad)].invoke(
+                    m, c, std::static_pointer_cast<Device>(shared_from_this()), &iface == &s->device8W))
+                return r;
+        if (const std::optional<uint32_t> r = noForces(m, c))
             return r;
         if (m == "SetDataFormat")
             return setFormat(c, c.arg(1));
@@ -785,6 +826,13 @@ public:
                 c.write32(p + 12, kPadAxes);
                 c.write32(p + 16, kPadButtons);
                 c.write32(p + 20, 1);
+                if (forces()) {
+                    c.write32(p + 4, c.read32(p + 4) | 0x100); // DIDC_FORCEFEEDBACK
+                    if (size >= 32) {
+                        c.write32(p + 24, 1000); // microseconds, between an effect's samples and in its times
+                        c.write32(p + 28, 1000);
+                    }
+                }
                 return kOk;
             }
             c.write32(p + 12, mouse ? 3 : 0);
@@ -889,6 +937,9 @@ public:
                 }
                 return kOk;
             }
+            if (forces())
+                if (const std::optional<uint32_t> result = s->forces[size_t(pad)].property(c, set, which, p))
+                    return result;
             if (pad >= 0)
                 if (const std::optional<uint32_t> result = padProperty(c, set, which, p))
                     return result;
@@ -951,9 +1002,9 @@ public:
         return d;
     }
     // Whether EnumDevices, asked for `type` with `flags`, lists a controller
-    // of type `padType`.
-    bool listsPad(uint32_t padType, uint32_t type, uint32_t flags) const {
-        if (flags & kForceFeedbackOnly)
+    // of type `padType`, with force feedback or not.
+    bool listsPad(uint32_t padType, bool forces, uint32_t type, uint32_t flags) const {
+        if (flags & kForceFeedbackOnly && !forces)
             return false;
         return !(type & 0xff) || (type & 0xff) == (padType & 0xff) || (version8 && type == kClassGameController);
     }
@@ -1008,7 +1059,7 @@ public:
                 d.pad = i < 2 ? -1 : i - 2;
                 d.version8 = version8;
                 if (d.pad < 0 ? !lists(d.mouse, type, flags)
-                              : !s->pad(d.pad).connected || !listsPad(d.deviceType(), type, flags))
+                              : !s->pad(d.pad).connected || !listsPad(d.deviceType(), d.forces(), type, flags))
                     continue;
                 c.write32(desc, size);
                 d.writeInstance(c, desc, wide);
@@ -1050,6 +1101,7 @@ void DirectInput::setGamepad(int index, const GamepadState *pad) {
     if (pad) {
         now.connected = true;
         now.wheel = pad->wheel;
+        now.forces = pad->forceFeedback;
         now.name = pad->name.empty() ? "Joystick" : pad->name;
         for (char &c : now.name)
             if (uint8_t(c) >= 0x80) // the program's code page isn't UTF-8
@@ -1058,6 +1110,12 @@ void DirectInput::setGamepad(int index, const GamepadState *pad) {
     }
     std::lock_guard<std::mutex> guard(_s->padLock);
     _s->pads[size_t(index)] = std::move(now);
+}
+
+GamepadForce DirectInput::gamepadForce(int index, bool anyDirection) const {
+    if (index < 0 || index >= kPads || !_s->pad(index).forces)
+        return {};
+    return _s->forces[size_t(index)].sum(anyDirection);
 }
 
 DirectInput::DirectInput(Win32Process &process) : _s(std::make_unique<State>(process)) {

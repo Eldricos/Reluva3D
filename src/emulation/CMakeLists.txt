@@ -94,6 +94,7 @@ add_library(reluva_emulation STATIC
     x86/directx/dd_kept.cpp
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp
+    x86/directx/dinput_forces.cpp
     x86/directx/dmusic.cpp
     x86/directx/dmusic_files.cpp
     x86/directx/dmusic_performance.cpp
