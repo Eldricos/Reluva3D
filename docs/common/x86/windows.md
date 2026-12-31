@@ -473,6 +473,8 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   (`LOAD_LIBRARY_AS_DATAFILE`, `DONT_RESOLVE_DLL_REFERENCES`) gives its
   resources, isn't started and isn't found by name, so loading it is
   still to do. If it's loaded already, that one is given *(inferred)*.
+- **A fatal error:** `FatalAppExit` ends the run with the program's text,
+  where Windows shows a message box first.
 - **Files:** `CopyFile`, `MoveFileEx` (not at the next start of Windows),
   `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
   `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
@@ -630,10 +632,10 @@ always at its end). Calling one names it as missing.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
-  the version and its comparison; text; files, INI files and times, with
-  and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  the version and its comparison; a fatal error's text; text; files, INI
+  files and times, with and without drives; the registry's two forms;
+  windows, the display's modes and monitor; the keyboard; and paths. No
+  program has run on it yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

@@ -331,6 +331,12 @@ void Win32Process::addXpProcessCalls() {
     addWide(k, "FindResource", "-ss");
     addWide("USER32.dll", "LoadString", "--on");
     addWide(k, "CreateProcess", "ss-----s--");
+    // FatalAppExit(0, text): Windows shows the text, then ends the program.
+    addMissing(k, "FatalAppExitA", 2, [](Cpu &c) {
+        c.abort("the program ended with a fatal error: " + c.string(c.arg(1)));
+        return 0u;
+    });
+    addWide(k, "FatalAppExit", "-s");
     addMissing(k, "IsDebuggerPresent", 0, no);
     // The processor is as CPUID gives it (cpu.cpp): with CMPXCHG8B and
     // RDTSC, MMX if reported, and no SSE.

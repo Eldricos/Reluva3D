@@ -136,6 +136,17 @@ void testProcess() {
           h.call(kKernel, "GetModuleHandleA", {h.text("kernel32")}));
 }
 
+// The program's last words reach whoever runs it.
+void testFatalExit() {
+    Harness h;
+    h.process.provideXpCalls();
+    uint32_t r = 0;
+    const Error narrow = h.cpu.call(h.process.provided(kKernel, "FatalAppExitA"), {0, h.text("no heap")}, r);
+    CHECK(narrow && narrow.message.find("no heap") != std::string::npos);
+    const Error wide = h.cpu.call(h.process.provided(kKernel, "FatalAppExitW"), {0, h.wide("no stack")}, r);
+    CHECK(wide && wide.message.find("no stack") != std::string::npos);
+}
+
 void testText() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -525,6 +536,7 @@ const test::Suite
            {
                {"adding", [](const std::filesystem::path &) { testAdding(); }},
                {"process", [](const std::filesystem::path &) { testProcess(); }},
+               {"fatal exit", [](const std::filesystem::path &) { testFatalExit(); }},
                {"text", [](const std::filesystem::path &) { testText(); }},
                {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_files", false); }},
                {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
