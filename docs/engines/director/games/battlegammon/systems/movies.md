@@ -68,6 +68,7 @@ scripts: 1 its own, 2 `backGammonAPI`, 3 `All AVI`, 4 `dCAC`, 5 `dFUT`,
   `ticks`, `unLoad`, `updateStage`, `value`, `voidP`, `xtra`; and
   `the clickLoc`, `clickOn`, `frame`, `frameLabel`, `freeBytes`,
   `mouseDown`, `mouseUp`, `mouseH`, `mouseV`.
+- **Input:** the mouse alone. No script reads a key.
 - **Two Xtras of Macromedia's:** FileIO's open and save dialogs
   (`setFilterMask`, `displayOpen`, `displaySave`), and MUI's message
   boxes (`alert`), for quitting, doubling and the winner.

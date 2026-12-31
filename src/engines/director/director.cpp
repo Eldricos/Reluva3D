@@ -2,52 +2,27 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Director: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. So far it recognises nothing
-// and shows an empty screen.
+// what the launcher says of each, making an Engine to run one) and its
+// Engine. So far it recognises and imports its game, and doesn't play it.
 
+#include "engines/director/detection.h"
 #include "engines/engine.h"
 
 namespace reluva::director {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
+const char *const kNotPlayed = "Battlegammon isn't played yet";
 
 /**
- * The game running: for now an empty screen until the player quits.
+ * The game running: for now only the word that it can't be.
  */
 class DirectorEngine : public Engine {
 public:
-    DirectorEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
-
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail("Reluva can't play Battlegammon yet: so far it recognises the game, imports it and checks "
+                           "its files.");
     }
-
-private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
-    GameTarget _target;
 };
 
 /**
@@ -60,16 +35,60 @@ public:
     const char *name() const override { return "Director"; }
     bool runsSeveralGames() const override { return true; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kBattlegammonId ? std::vector<std::string>{"BG01.ICO", "Bg02.ico"}
+                                         : std::vector<std::string>{};
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<DirectorEngine>(system, target);
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        GameTitleInfo title;
+        if (gameId != kBattlegammonId)
+            return title;
+        title.name = "Battlegammon";
+        if (!detectFromTable(id(), variants(), dir).empty())
+            title.language = "English";
+        return title;
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kBattlegammonId)
+            return {};
+        return {{"Battlegammonmanual.PDF", "Manual (PDF)", ""}, {"BG HELP.HLP", "Help file", ""}};
+    }
+
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kBattlegammonId ? director::missingParts(dir) : std::string();
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return director::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        return director::addToImport(plan, file, message);
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == kBattlegammonId ? director::verifyGameFiles(dir) : MetaEngine::verifyGameFiles(gameId, dir);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kBattlegammonId)
+            return caps;
+        // Its options and setup pages have no keys to set.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = kNotPlayed;
+        caps.pauseRestriction = kNotPlayed;
+        caps.fpsRestriction = kNotPlayed;
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
+        return std::make_unique<DirectorEngine>();
     }
 };
 

@@ -2,26 +2,38 @@
 
 Backgammon on three islands, each piece dying in its own way when it is
 hit. Published by Cosmi in 1999 on one CD, for Windows. Game id
-`battlegammon`, to be run by [the Director engine](../../README.md).
+`battlegammon`, of [the Director engine](../../README.md).
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD, build `696CDR061899001` | Nothing yet; to be `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Not yet recognised |
+| English, Windows, one CD, build `696CDR061899001` | `Battlegammon.dxr` and `Xtras/Notify.x32` ([files.md](formats/files.md#telling-the-release)) | Recognised and imported, not yet played |
 
-It was also sold in the United Kingdom. That release hasn't been seen.
+A copy with other versions of these two files is taken for an unknown
+release. The United Kingdom's release installs another game of Cosmi's
+([MobyGames](https://www.mobygames.com/game/battlegammon)) *(published)*.
+This CD's installer has one too, Meteor, so it may be the same.
 
 ## Where it stands
 
-Not recognised, and nothing of it runs. Its files are described on the
+The launcher recognises the game, imports it from its CD and checks its
+files. It isn't played yet: *Start* says so. Its files are described on the
 pages below, and the [plan](PLAN.md) says what comes next.
 
 ## Using it
 
-There is nothing to play yet. It will be imported from its CD, or the
-CD's image: an installed folder has no part of the game in it
-([files.md](formats/files.md#what-an-install-has)).
+Use *Import Game...* and choose the CD, a copy of it, or a folder with
+its image (`.iso`, or `.cue` with its `.bin`). The import takes 136 MB, and
+the CD isn't needed afterwards. *Add Game...* takes a whole copy of the
+CD as it is.
+
+An installed folder has only the manual and an icon
+([files.md](formats/files.md#what-an-install-has)), so the launcher asks
+for the CD.
+
+A CD copied to a folder has to keep its long file names
+(`backGammonAPI.cxt`, not the 8.3 one).
 
 ## This folder
 

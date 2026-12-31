@@ -10,7 +10,7 @@ first. Engine id `director`, in `src/engines/director/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | None yet | Not yet recognised |
+| [Battlegammon](games/battlegammon/README.md) | `battlegammon` | Cosmi, 1999 | Windows | English | Recognised and imported, not yet played |
 
 Many games of the 1990s were made with Director. No other has been looked
 at. Versions of Director differ in their files and in Lingo;
@@ -18,14 +18,15 @@ Battlegammon's is version 6.
 
 ## Where it stands
 
-It recognises nothing yet, and shows an empty screen. The files are
-worked out far enough for a reader to be written
+It recognises Battlegammon, imports it and checks its files, and doesn't
+play it yet. Of Director's files it reads the map of their chunks; the
+rest is worked out far enough for readers to be written
 ([formats/](formats/)). What comes next is in
 [Battlegammon's plan](games/battlegammon/PLAN.md).
 
 ## Using it
 
-There is nothing to play yet. Each game's page will say how to add it:
+Each game's page says how to add it:
 [Battlegammon](games/battlegammon/README.md#using-it).
 
 ## This folder
@@ -45,7 +46,10 @@ share it.
 
 | Path | What |
 |---|---|
-| `director.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `director.cpp` | The `MetaEngine` (what the launcher says of each game, making an `Engine`) and the `Engine` |
+| `detection.cpp` | Recognising the games, importing them, checking their files |
+| `formats/` | Readers of Director's files: `movie_file.cpp`, a movie's or a cast's chunks |
+| `metadata/` | Each game's details in the launcher |
 | `tools/` | `reluva-tool director` commands (`reluva-tool help director` lists them) |
 
 ## Tests

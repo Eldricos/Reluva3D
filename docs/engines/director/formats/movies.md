@@ -1,6 +1,6 @@
 # Director: movies and casts (`.dxr`, `.cxt`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** Battlegammon's 4 movies and 11 casts (Director 6) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/director/formats/movie_file.cpp` · **Checked on:** Battlegammon's 4 movies and 11 casts (Director 6) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -118,7 +118,10 @@ no path.
 
 ## In Reluva
 
-Not read yet.
+`src/engines/director/formats/movie_file.cpp` (`MovieFile`) reads the map,
+of files made on Windows alone. It checks that each chunk is where the map
+says, under the same name and size, and that the file isn't cut short;
+Verify Game Files uses it. What the chunks hold isn't read yet.
 
 ## Sources and checks
 
@@ -130,7 +133,9 @@ Not read yet.
   [More Director Movie File Unofficial Documentation](https://docs.google.com/document/d/1jDBXE4Wv1AEga-o1Wi8xtlNZY4K2fHxW2Xs8RgARrqk)
   (Director 8.5). Only their text was read, not the programs beside it.
 - **How it was checked:** every chunk of the 15 files found by the map,
-  and every member by `CAS*`: 3,751 members.
+  its own name and size the same as there, and every member by `CAS*`:
+  3,751 members. `director.unit.movie_file` reads files made in code,
+  whole, cut at each byte and damaged.
 
 ## Open questions
 

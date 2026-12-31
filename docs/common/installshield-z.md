@@ -79,3 +79,5 @@ unidentified or unused.
 
 - **`yahtzee`** imports shared and language-specific data, the Windows 95
   runtime and the RenderWare drivers. [Ultimate Yahtzee](../engines/yahtzee/README.md)
+- **`director`** takes Battlegammon's manual out of its CD's installer.
+  [What is on the CD](../engines/director/games/battlegammon/formats/files.md#in-reluva)

@@ -10,7 +10,13 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `director.unit.detection` | That the engine is there, and takes no empty folder for a game |
+| `director.unit.detection` | Recognising the game, an unknown release of it, and no game in an empty folder |
+| `director.unit.import` | Importing from the CD, its image and an install; what is asked for; what is left behind; Verify Game Files |
+| `director.unit.movie_file` | The map of a movie's or a cast's file, whole, cut short and damaged |
+
+The CD they import is made up in `tests/engines/director/install.h`.
+Reading the installer's archive is tested with the shared code, in
+`common.unit.archives`.
 
 ### The basic engine test
 
@@ -24,7 +30,8 @@ Not yet.
 
 ### What the automated checks don't cover
 
-Nothing of the game runs yet.
+The real CD. The checks made on it by hand are below and on the pages of
+what they checked. Nothing of the game runs yet.
 
 ## A playthrough by hand
 
@@ -35,4 +42,4 @@ original should show is in the [plan](PLAN.md#risks).
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | |
+| 31 December 2026 | English | Linux | Imported from the CD's image and from a copy of it, every file compared with the CD's; Verify Game Files on the import, then with files missing, cut short and overwritten, each named; the icon, details and *Start*'s message in the launcher |

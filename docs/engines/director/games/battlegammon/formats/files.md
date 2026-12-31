@@ -1,6 +1,6 @@
 # Battlegammon: what is where on the CD
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** the English release's CD, and a folder it was installed to · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/director/detection.cpp` · **Checked on:** the English release's CD, and a folder it was installed to · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -95,8 +95,27 @@ These two hold the game: its movie and its rules.
 
 ## In Reluva
 
-Not read yet. The CD's image is, by its long names, with shared code
-([cd-images.md](../../../../../common/cd-images.md)).
+`src/engines/director/detection.cpp` recognises the game by the two files
+above. Where they are there and aren't these, it is an unknown release.
+An install is recognised by the names of its manual and `BG01.ICO`, and
+*Discs Needed* asks for the CD.
+
+**An import** takes what the game reads: the movies, the casts, the films,
+the `.cfg` files and `Notify.x32`, 34 files. With them come the help, the
+icons, the saved game and the manual, unpacked from `_SETUP.1`. That is 43
+files and 136 MB, in the CD's own folders. It leaves behind Director's
+player, Macromedia's Xtras, the installer, Meteor, the registration
+program and Acrobat Reader.
+
+It can be made from the CD, a copy of it, or its image, read by its long
+names ([cd-images.md](../../../../../common/cd-images.md)). In a folder
+with several of these, the first copy found of each file is taken: from
+the folder, then from the folders in it, then from the images.
+
+**Verify Game Files** checks the 34: their sizes, for the release known,
+and that each movie, cast and film opens, that a `.cfg` has all its
+places, and that the library is one. **Discs Needed** asks for any that
+isn't there.
 
 ## Sources and checks
 
@@ -105,4 +124,6 @@ Not read yet. The CD's image is, by its long names, with shared code
 - **How it was checked:** every file of the image listed and copied out;
   the movies and casts read whole
   ([movies.md](../../../formats/movies.md#sources-and-checks)); the list
-  of `_SETUP.1` read from the archive.
+  of `_SETUP.1` read from the archive. Imported from the CD's image and
+  from a copy of it, the 43 files are the CD's byte for byte, and the
+  manual is the installed one.

@@ -44,7 +44,8 @@ places.
 
 ## In Reluva
 
-Not read yet.
+Not read yet, but for Verify Game Files, which counts the places
+(`src/engines/director/detection.cpp`).
 
 ## Sources and checks
 

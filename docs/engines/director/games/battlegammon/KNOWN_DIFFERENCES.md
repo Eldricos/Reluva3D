@@ -5,7 +5,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **The game is copied from its CD** and needs neither the CD nor an
+  install. The original runs from the CD
+  ([files.md](formats/files.md)).
 
 ## Bugs fixed
 
@@ -18,7 +20,8 @@ be kept or fixed once it is reached:
 
 ## Not yet as the original
 
-Everything: the game isn't played yet ([PLAN.md](PLAN.md)).
+Everything past the import: the game isn't played yet
+([PLAN.md](PLAN.md)).
 
 ## Additions outside the game
 

@@ -268,6 +268,7 @@ void testMetadata(const fs::path &) {
                                                             {"botf", "botf"},
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
+                                                            {"director", "battlegammon"},
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
@@ -356,6 +357,7 @@ const std::vector<KnownGame> &everyGame() {
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"ishell", "crystalkey", "The Crystal Key"},
+        {"director", "battlegammon", "Battlegammon"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
         {"testbed", "testbed", "", false}};
@@ -406,6 +408,7 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        {"director", "battlegammon", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -464,6 +467,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"botf", "botf"},
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
+                                                            {"director", "battlegammon"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},

@@ -6,7 +6,9 @@
 reluva_add_engine(director
     ACCESSOR directorMetaEngine
     SOURCES
-        director.cpp)
+        detection.cpp
+        director.cpp
+        formats/movie_file.cpp)
 
 # Its reluva-tool commands (reluva-tool help director lists them).
 reluva_add_engine_tools(director
@@ -20,9 +22,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/director)
 reluva_add_engine_tests(director
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
+        ${tests}/unit/movie_file.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.import unit.movie_file engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

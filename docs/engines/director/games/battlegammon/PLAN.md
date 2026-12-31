@@ -45,14 +45,14 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    engine `director`, "Director"), in the family layout with this game as
    `battlegammon`; the standard pages; the rows in the READMEs' tables; the
    facts found so far on their own pages.
-2. **Detection and import** (next): `kVariants` for this release, keyed on
+2. **Detection and import** (done): this release told by
    `Battlegammon.dxr` and `Xtras/Notify.x32`. *Add Game...* on the CD or a
    copy of it. *Import Game...* from the CD, its image or a folder: the
    movies, casts, films, `.cfg` files, library, help and icon, with the
    manual out of `_SETUP.1`. The installed folder alone has no game in it,
    so `missingParts` asks for the CD. Gate: the game imported from its
    image, and Verify Game Files naming a missing and a damaged file.
-3. **Readers and the data viewer:** Director 6's container, casts,
+3. **Readers and the data viewer** (next): Director 6's container, casts,
    bitmaps, sounds, fields, film loops, score, labels and scripts, each
    with a page in the engine's own `formats/`, unit tests on data made in
    code, and `reluva-tool` commands that list, extract and disassemble.
