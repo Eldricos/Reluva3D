@@ -13,14 +13,25 @@ reluva_add_engine(gamepp
         formats/script.cpp
         formats/script_listing.cpp
         formats/text.cpp
+        game_files.cpp
         gamepp.cpp
         host/game_process.cpp
         host/script_commands.cpp
         import.cpp)
 
+# Its data viewer, in reluva-viewer only (docs/engines/gamepp/systems/data-viewer.md).
+reluva_add_engine_viewers(gamepp
+    ACCESSOR gameppMetaViewer
+    SOURCES
+        pages/file_pages.cpp
+        pages/picture.cpp
+        pages/view_pages.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help gamepp lists them).
 reluva_add_engine_tools(gamepp
     SOURCES
+        tools/data.cpp
         tools/files.cpp
         tools/host.cpp)
 
@@ -49,4 +60,4 @@ reluva_add_gamedata_test(gamepp
     GAME forcecommander
     ENV RELUVA_FORCECOMMANDER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives host)
+    STEPS release archives contents viewer host)

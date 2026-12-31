@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/gamepp/formats/rpk.h"
+#include "engines/gamepp/formats/script_listing.h"
+
+#include "image/image.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace reluva::gamepp {
+
+/** A game's archives, and what's found in them by more than a name. */
+class GameFiles {
+public:
+    /** Opens an install's or an import's archives (detection.h). The one with the speech may be missing. */
+    Error open(const std::filesystem::path &gameFolder);
+
+    /** Forcecommand.rpk: everything but the speech. */
+    const RpkArchive &main() const { return _main; }
+    /** Voice Lines.rpk; empty if it isn't there. */
+    const RpkArchive &speech() const { return _speech; }
+
+    /** The main archive's files with this extension (".rto"), in name order. */
+    std::vector<std::string> withExtension(std::string_view extension) const;
+    /** A picture of the main archive's, a .bmp or a .tga. */
+    Error picture(const std::string &name, image::Image &out) const;
+    /** The project's enumerations, which its scripts' lines give by number. */
+    std::map<uint32_t, ScriptWords::Enumeration> enumerations() const;
+
+private:
+    RpkArchive _main;
+    RpkArchive _speech;
+};
+
+/** Decodes a .bmp, packed ones too, or a .tga. */
+Error decodePicture(const std::vector<uint8_t> &data, image::Image &out);
+
+/** A file's name without its folders. */
+std::string fileName(const std::string &path);
+/** The folders it's in, without the last '/'. */
+std::string folderOf(const std::string &path);
+
+} // namespace reluva::gamepp
