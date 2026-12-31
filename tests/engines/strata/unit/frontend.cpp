@@ -23,6 +23,7 @@
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/net/loopback_play.h"
+#include "engines/strata/net/session.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
 
@@ -333,6 +334,20 @@ void testVoices(const std::filesystem::path &) {
 // A system with pads, as a test sets them: readGamepad(i) is pads[i].
 struct PadSystem : HeadlessSystem {
     std::vector<GamepadState> pads;
+    std::shared_ptr<net::LoopbackNetwork> network; // its sockets, when set: machines in one test, together
+    Error openUdp(uint16_t port, std::unique_ptr<net::UdpSocket> &out) override {
+        if (!network)
+            return HeadlessSystem::openUdp(port, out);
+        out = network->open(port);
+        return out ? Error::success() : Error::fail("The port is taken");
+    }
+    bool resolveHost(const std::string &host, uint32_t &ip) override {
+        net::Address a;
+        if (!net::parseAddress(host, 0, a))
+            return false;
+        ip = a.ip;
+        return true;
+    }
     bool readGamepad(GamepadState &out) override { return readGamepad(0, out); }
     bool readGamepad(int index, GamepadState &out) override {
         if (index < 0 || size_t(index) >= pads.size())
@@ -500,6 +515,100 @@ void testLockstepSplit(const std::filesystem::path &tmp) {
     CHECK(r.game->playing() && r.game->loopback());
     r.frames(1000);
     CHECK(r.game->loopback() && !r.game->loopback()->desync() && r.game->world()->time() > 50);
+}
+
+// A network game of two machines: one hosts, the other joins its lobby by address, and both play the host's game,
+// each its own player in its own world, kept in step; a menu doesn't stop it; one leaving ends it for the other.
+void testNetworkGame(const std::filesystem::path &tmp) {
+    auto network = net::LoopbackNetwork::create();
+    Run a(tmp / "a", 60, false);
+    Run b(tmp / "b", 60, false);
+    a.sys.network = network;
+    b.sys.network = network;
+    a.game->options().netName = "Ann";
+    b.game->options().netName = "Bo";
+    const auto both = [&](uint64_t ms) {
+        for (uint64_t t = 0; t < ms; t += 16) {
+            a.frames(16);
+            b.frames(16);
+        }
+    };
+    CHECK(!a.game->hostNetwork());
+    CHECK(a.game->topMenu() && a.game->topMenu()->title == "Hosting a Game");
+    // Nobody to play with, nothing starts.
+    CHECK(!a.game->startNetwork());
+    CHECK(!b.game->joinNetwork({0x7f000001, kNetPort}));
+    both(1000);
+    NetSession *host = a.game->network();
+    NetSession *joiner = b.game->network();
+    CHECK(host && joiner);
+    if (!host || !joiner)
+        return;
+    CHECK(host->names() == std::vector<std::string>({"Ann", "Bo"}) && joiner->me() == 1);
+    CHECK(joiner->state() == NetSession::State::kLobby && joiner->settings().map == "map01");
+    CHECK(a.game->startNetwork());
+    both(1500);
+    World *wa = a.game->world();
+    World *wb = b.game->world();
+    CHECK(wa && wb && wa->players() == 2 && wb->players() == 2 && wa->rules().mode == PlayMode::kCoop);
+    CHECK(b.game->me() == 1 && wb->time() > 40);
+    if (!wa || !wb)
+        return;
+    // Each sees from their own player, on the whole screen.
+    CHECK(b.game->panels(1280, 800).size() == 1);
+    CHECK(length(b.game->camera(1).pos - wb->player(1).pos) < 0.01f);
+
+    // Ann's keys move Ann, in both worlds; Bo's, Bo: away from each other, side by side as they start.
+    const Vec2 annFrom = wb->player(0).pos;
+    const Vec2 boFrom = wa->player(1).pos;
+    a.key(EventType::kKeyDown, key::kDown);
+    b.key(EventType::kKeyDown, key::kUp);
+    both(1500);
+    a.key(EventType::kKeyUp, key::kDown);
+    b.key(EventType::kKeyUp, key::kUp);
+    both(500);
+    CHECK(length(wb->player(0).pos - annFrom) > 40 && length(wa->player(0).pos - annFrom) > 40);
+    CHECK(length(wa->player(1).pos - boFrom) > 40);
+    CHECK(host->lockstep() && !host->lockstep()->desync() && !joiner->lockstep()->desync());
+
+    // Under Bo's menu, the game goes on, and Ann's not kept waiting.
+    b.key(EventType::kKeyDown, key::kEscape);
+    both(100);
+    b.key(EventType::kKeyUp, key::kEscape);
+    const uint32_t before = wa->time();
+    both(1000);
+    CHECK(b.game->topMenu() && wa->time() > before + 40 && wb->time() > before + 30);
+
+    // Saving isn't offered.
+    a.key(EventType::kKeyDown, key::kF1 + 5);
+    both(50);
+    a.key(EventType::kKeyUp, key::kF1 + 5);
+    CHECK(wa->playerState(0).message == "A network game can't be saved.");
+
+    // The exit used, on both: each tally goes on by itself after ten seconds, to the next map for both.
+    for (Run *r : {&a, &b}) {
+        World &w = *r->game->world();
+        w.placePlayer({832, 830}, kPi / 2);
+        TickInput use;
+        use.use = true;
+        w.tick(use);
+    }
+    both(500);
+    CHECK(!a.game->playing() && !b.game->playing());
+    both(11000);
+    CHECK(a.game->playing() && b.game->playing());
+    if (!a.game->playing() || !b.game->playing())
+        return;
+    both(1000);
+    CHECK(b.game->world() && b.game->world()->players() == 2 && b.game->world()->time() > 30);
+    CHECK(a.game->network() && a.game->network()->lockstep() && !a.game->network()->lockstep()->desync());
+    CHECK(b.game->world() && b.game->world()->level().info.title == a.game->world()->level().info.title);
+
+    // Bo goes; Ann is told, back at the title.
+    b.game.reset();
+    a.frames(500);
+    CHECK(!a.game->network() && !a.game->playing());
+    CHECK(a.game->topMenu() && a.game->topMenu()->footer == "Bo left the game.");
 }
 
 // The tally takes no key to go on for its first half second, at 30 frames a second as at 240.
@@ -1434,6 +1543,7 @@ static const reluva::test::Suite
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
                {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
+               {"network game", [](const std::filesystem::path &tmp) { testNetworkGame(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},
                {"floors", [](const std::filesystem::path &tmp) { testFloors(tmp); }},

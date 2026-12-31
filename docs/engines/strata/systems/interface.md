@@ -176,6 +176,41 @@ Saving, the map-start save and recording a demo aren't offered: a split
 screen game can't be saved (F6 says so) or recorded. Loading a saved
 game, by the menu or a quickload, ends it, for that game of one.
 
+### Network game
+
+**Network Game** on the title plays two to four players, each on their
+own machine ([network.md](../formats/network.md)):
+
+- **Your Name** is what the others see you called.
+- **Meeting Server** is a meeting server's name or address, with `:port`
+  if it isn't 28530. It finds games hosted behind routers. Leave it
+  empty for none ([meeting-server.md](../../../common/meeting-server.md)).
+- **Host a Game** opens the host's lobby. It shows the players as they
+  join, and the same choices as Split Screen except how many play, which
+  is who has joined. **Start** begins the game for everyone.
+- **Join a Game** lists the games hosted on this network, and at the
+  meeting server, with the host's name and how many have joined. A game
+  of another project, or other files of it, is marked and can't be
+  joined. **Join an Address** joins by name or address, with `:port` if
+  it isn't 27990.
+
+A player who has joined sees the lobby's players and the host's game,
+and waits for the start. Escape leaves the lobby.
+
+Each machine shows its own player on the whole screen, with its own
+sounds and captions. The others are in their colours, as in split
+screen. Input is played 6 ticks (100 ms) after it's given, on every
+machine at once, so the mouse turns the view that much later. When
+another player's input is late, play waits for it. After half a second
+the screen says "Waiting for Bo...".
+
+The menu doesn't pause a network game. Your player stands still under
+it while the others play on. The game can't be saved, and the tally
+moves on by itself after ten seconds. When anyone quits, loads a game or
+is lost, the game ends for everyone, back at the title, saying why: "Bo
+left the game." If the worlds ever come apart, the game says so, as the
+Lockstep Test does.
+
 ### Controls
 
 Every control is an action the launcher's **Game Controls** can bind to

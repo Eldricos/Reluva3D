@@ -33,12 +33,10 @@ None: there's no original to have them.
 
 What games of the kind had that Strata doesn't:
 
-- **No network play.** Several players play on one screen, split
-  between them ([interface.md](systems/interface.md#split-screen)), not
-  over a network. Lockstep play, which network play will use, is there,
-  and the Lockstep Test plays it over a network in memory
-  ([lockstep.md](formats/lockstep.md)); nothing sends its packets over
-  UDP yet.
+- **Network play is for one game at a time**
+  ([network.md](formats/network.md)). Every packet goes through the
+  host. Nobody joins once a game has started, and a player who leaves
+  ends it for everyone. The lockstep delay is a fixed 100 ms.
 - **A split screen game can't be saved or recorded**, and players 2
   to 4's pads have a fixed layout: the launcher binds player 1's
   controls only.

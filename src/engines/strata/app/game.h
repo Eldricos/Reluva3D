@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/input_actions.h"
+#include "common/meeting.h"
 #include "common/system.h"
 #include "engines/engine.h"
 #include "engines/strata/app/audio_out.h"
@@ -15,6 +16,7 @@
 #include "engines/strata/app/saves.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/net/loopback_play.h"
+#include "engines/strata/net/session.h"
 #include "engines/strata/render/renderer.h"
 
 #include <array>
@@ -81,6 +83,23 @@ public:
      *     keeps them); -1 to play one world for all
      */
     Error newSplitGame(const GameRules &rules, const std::string &map, int skill, int lockstepLag = -1);
+    /**
+     * Hosts a network game here, its lobby opened, and lists it at the
+     * meeting server if one is set (Options::meetingServer).
+     */
+    Error hostNetwork();
+    /** Joins the network game hosted at `at` (a meeting address, for one listed there), its lobby opened. */
+    Error joinNetwork(const net::Address &at);
+    /** On a host, starts the network game with the lobby's players; false if there's no one to play with. */
+    bool startNetwork();
+    /** The network game being set up or played, if there is one (for tests). */
+    NetSession *network() { return _net.get(); }
+    /** The menu on top, or nullptr if none is open (for tests). */
+    Menu *topMenu() { return _menus.empty() ? nullptr : &_menus.top(); }
+    /** The options as the game has them (for tests). */
+    Options &options() { return _options; }
+    /** This machine's player: the first, but in a network game's world (not one under its lobby). */
+    int me() const { return _net && _netWorld ? _net->me() : 0; }
     /** The lockstep test's worlds, if it's being played (for tests). */
     LoopbackPlay *loopback() { return _loopback.get(); }
     /** Whether a map is in play (not the title, a tally or a menu over it). */
@@ -133,6 +152,28 @@ private:
     std::vector<Inventory> carried() const;
     // Whether the game is of more than one player: no saves and no recordings.
     bool several() const { return _rules.players > 1; }
+    // Several players on this screen: not a network game's.
+    bool split() const { return several() && !_net; }
+    // The split screen and network games' choices: the game, map, skill, monsters and limits.
+    void addGameChoices(Menu &m, const std::vector<std::string> &maps);
+    void chooseStartMap(const std::vector<std::string> &maps);
+    void openNetworkMenu();
+    void openJoinMenu();
+    void openLobbyMenu();
+    // A line of text typed into `target`, at most `most` bytes, kept in the options.
+    void openTextMenu(const std::string &title, std::string *target, size_t most, const std::string &footer);
+    // The network's news each frame, `elapsed` milliseconds on: the lobby, the game's start and end.
+    void updateNetwork(uint64_t elapsed);
+    // The network game is over: back to the title, saying why, if there's a why.
+    void endNetwork(const std::string &why);
+    void startNetworkWorld();
+    // The network game's ticks due and ready: `first` this frame's input, `rest` the keys held, for the ticks after.
+    void netTicks(TickInput first, const TickInput &rest);
+    // The split screen menu's choices, as a network game's.
+    NetStart netSettings() const;
+    // Every map's file and things.ini: two machines with a different one can't play together.
+    uint32_t projectCheck() const;
+    bool meetingAddress(net::Address &out);
     void beginMap();
     // Starts the map in play again after a death or from the menu: a floor as it was come to, any other map from
     // its start with what was carried onto it.
@@ -240,6 +281,17 @@ private:
     int _splitSkill = kStandard;
     int _splitLag = -1; // the lockstep test's lag in milliseconds, -1 for none: each player's world played on its own
     std::unique_ptr<LoopbackPlay> _loopback;
+    std::unique_ptr<NetSession> _net;
+    std::unique_ptr<NetBrowser> _browser;               // the network asked for games, while joining
+    std::unique_ptr<net::MeetingSocket> _meetingFinder; // the meeting server asked, while joining
+    net::MeetingSocket *_meetingHost = nullptr;         // the hosted game's listing there, owned by _net
+    std::vector<NetFound> _found;                       // both's, as the join menu shows them
+    uint64_t _netMillis = 0;                            // a clock for the network that never goes back
+    uint64_t _listedAt = 0;                             // when the meeting server was last told, or asked
+    bool _netWorld = false;                             // the network game's world is being played
+    size_t _lobbyDepth = 0;                             // the menus with the lobby on top; fewer, it's been left
+    uint64_t _stalledSince = 0;                         // waiting for another player's input, since
+    int _stalledFor = kNone;
     uint32_t _seed = 1;
     bool _desyncTold = false;
 

@@ -36,11 +36,13 @@ struct Options {
     bool showFps = false;
     int effectsVolume = 80; // 0 to 100
     int musicVolume = 60;
-    int brightness = 0;        // 0 to kMaxBrightness (canvas.h): the view's darker colours raised
-    int viewBob = 100;         // percent of the eye's bob and the weapon's sway shown, 0 to 100, in steps of 25
-    bool lessFlashing = false; // strobing and flickering lights drawn steady, the view's flashes softened
-    int textSize = 100;        // percent: the menus', messages' and prompts' text, 100 to 150, in steps of 25
-    bool captions = false;     // each sound heard shown in words, with where it's from
+    int brightness = 0;             // 0 to kMaxBrightness (canvas.h): the view's darker colours raised
+    int viewBob = 100;              // percent of the eye's bob and the weapon's sway shown, 0 to 100, in steps of 25
+    bool lessFlashing = false;      // strobing and flickering lights drawn steady, the view's flashes softened
+    int textSize = 100;             // percent: the menus', messages' and prompts' text, 100 to 150, in steps of 25
+    bool captions = false;          // each sound heard shown in words, with where it's from
+    std::string netName = "Player"; // what the others see this player called in a network game
+    std::string meetingServer;      // "host" or "host:port" to list and find network games at; empty for none
     /**
      * The launcher's own values of the options it shares (detail, always_run, autoaim, mouse_look, brightness), as
      * loaded.

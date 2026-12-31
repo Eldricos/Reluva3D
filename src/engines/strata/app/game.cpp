@@ -25,6 +25,11 @@ namespace {
 
 constexpr const char *kOptionsFile = "options.ini";
 constexpr const char *kTitleMusic = "@drift";
+// A meeting server lists games by this: Strata's are found apart from other engines'.
+constexpr const char *kNetGame = "strata";
+// Ticks of input sent ahead in a network game: 100 ms, for a player's packets to reach another through the host.
+constexpr int kNetDelay = 6;
+constexpr size_t kGamesShown = 6;
 
 // When a game was saved, in the player's time zone: shown to them, never part of play.
 std::string savedWhen(int64_t written) {
@@ -136,9 +141,10 @@ void Game::update(uint64_t millis) {
     }
     setContext();
     updateMouseMode();
+    updateNetwork(elapsed);
     GamepadState pad;
     // In split screen the pads are players 2 to 4's while they play; the first still works the menus.
-    const bool padsPlay = several() && _mode == Mode::kPlaying && _menus.empty();
+    const bool padsPlay = split() && _mode == Mode::kPlaying && _menus.empty();
     _input.controller(0, !padsPlay && _sys.readGamepad(0, pad) ? &pad : nullptr);
 
     // Text comes in only while a menu is typing, so that keys don't type into a window that isn't waiting for it.
@@ -175,6 +181,11 @@ void Game::update(uint64_t millis) {
             s = Sound::kMenuChoose;
         _audio.playLocal(_content.sounds, s);
         _titleAngle += float(elapsed) * 0.00012f;
+        // A network game goes on under a menu, as the others' do: this player just does nothing.
+        if (_netWorld && _mode == Mode::kPlaying && _world) {
+            _ticksDue += double(elapsed) * kTicRate / 1000.0;
+            netTicks(TickInput(), TickInput());
+        }
         _input.beginFrame();
         return;
     }
@@ -228,7 +239,7 @@ void Game::update(uint64_t millis) {
             _mapZoom = std::max(0.04f, _mapZoom / (1 + float(elapsed) * 0.002f));
         // Any player's Start pauses the game for all.
         bool padPause = false;
-        for (int i = 1; i < _world->players(); ++i) {
+        for (int i = 1; split() && i < _world->players(); ++i) {
             GamepadState p;
             if (_sys.readGamepad(i - 1, p) && padStart(p, _padHeld[size_t(i)])) {
                 _padHeld[size_t(i)] = p.buttons;
@@ -262,17 +273,30 @@ void Game::update(uint64_t millis) {
             inputs.push_back(_sys.readGamepad(i - 1, p) ? padInput(p, _padHeld[size_t(i)], _options.alwaysRun)
                                                         : TickInput());
         }
+        if (_netWorld) {
+            // The mouse's motion and the presses go in once; the keys held, every tick.
+            TickInput rest = in;
+            rest.turn = _keyTurn;
+            rest.look = _keyLook;
+            rest.weapon = -1;
+            rest.cycle = 0;
+            rest.centre = false;
+            _heldTurn = 0;
+            _heldLook = 0;
+            netTicks(in, rest);
+            break;
+        }
         float mouseTurned = mouseTurn();
         // What the view showed of the mouse's look, which stops at the most there is. A tick that centres the
         // view takes none of it, but eases level from it.
-        const float pitch = _world->playerState().pitch;
+        const float pitch = _world->playerState(me()).pitch;
         float mouseLooked = std::clamp(pitch + mouseLook(), -rules::kMaxPitch, rules::kMaxPitch) - pitch;
         _heldTurn = 0;
         _heldLook = 0;
         int ran = 0;
         while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
             // A dead player's tick takes no turning.
-            const bool alive = _world->player().health > 0;
+            const bool alive = _world->player(me()).health > 0;
             if (_run) {
                 _run->tick(in, _cheatsChosen);
                 _cheatsChosen = 0;
@@ -369,13 +393,13 @@ float Game::mouseLook() const {
 Camera Game::camera(int player) const {
     if (!_world || player < 0 || player >= _world->players())
         return {};
-    // Only the first player has the mouse; in the lockstep test it's played the delay later, and shown then.
-    if (player > 0 || _loopback)
+    // Only this machine's player has the mouse; in lockstep it's played the delay later, and shown then.
+    if (player != me() || _loopback || _net)
         return playerCamera(*_world, _frac, {}, player);
     MouseView mouse{_tickedTurn, _tickedLook, 0, 0};
     // The next tick turns the player by exactly what the mouse has moved: drawn now, that's no guess. A dead
     // player's tick won't.
-    if (_world->player().health > 0) {
+    if (_world->player(player).health > 0) {
         mouse.pendingTurn = mouseTurn();
         mouse.pendingLook = mouseLook();
     }
@@ -383,7 +407,8 @@ Camera Game::camera(int player) const {
 }
 
 std::vector<Panel> Game::panels(int screenW, int screenH) const {
-    const int n = _world ? _world->players() : 1;
+    // A network game's other players are on their own screens.
+    const int n = _world && !_net ? _world->players() : 1;
     if (n <= 1)
         return {{0, 0, screenW, screenH}};
     const int halfH = screenH / 2;
@@ -401,9 +426,11 @@ std::vector<Panel> Game::panels(int screenW, int screenH) const {
 
 std::unique_ptr<World> Game::makeWorld(Level &level, int skill, const std::vector<Inventory> &carried) {
     GameRules rules = _rules;
-    _seed = uint32_t(_sys.getMillis()) * 2654435761u + 1;
+    // A network game's worlds are made the same on every machine: their seeds, and the host's autoaim.
+    const bool net = _net && _net->state() == NetSession::State::kPlaying;
+    _seed = net ? _net->newWorld() : uint32_t(_sys.getMillis()) * 2654435761u + 1;
     auto world = std::make_unique<World>(level, _content.things, _content.textures, skill, rules, carried, _seed);
-    world->autoaim = _options.autoaim;
+    world->autoaim = net ? _net->started().autoaim : _options.autoaim;
     world->steadyLights = _options.lessFlashing;
     world->viewBob = float(_options.viewBob) / 100.0f;
     return world;
@@ -570,6 +597,13 @@ void Game::playSounds() {
     // so not by every player at once. A player's own are theirs.
     std::vector<std::vector<SoundEvent>> by(size_t(_world->players()));
     for (const SoundEvent &e : events) {
+        if (_net) {
+            // On this machine, all are this player's to hear; the others' own are where they are.
+            SoundEvent heard = e;
+            heard.local = e.local && e.actor == me();
+            by[size_t(me())].push_back(heard);
+            continue;
+        }
         size_t nearest = 0;
         if (e.local && _world->isPlayer(e.actor)) {
             nearest = size_t(e.actor);
@@ -588,9 +622,9 @@ void Game::playSounds() {
             continue;
         const Actor &p = _world->player(i);
         const Acoustics acoustics = listen(_world->level(), p.sector, p.pos, _content.textures.sky());
-        // Captions are the first player's: they're drawn in their part of the screen.
-        if (_options.captions && i == 0)
-            caption(hear(by[0], p.pos, p.angle, &acoustics));
+        // Captions are this machine's first player's: they're drawn in their part of the screen.
+        if (_options.captions && i == me())
+            caption(hear(by[size_t(i)], p.pos, p.angle, &acoustics));
         _audio.play(_content.sounds, by[size_t(i)], p.pos, p.angle, &acoustics);
     }
 }
@@ -813,7 +847,7 @@ void Game::endMap() {
     }
     // The episode's floors end with it, or with any exit from them: another episode's floors start afresh.
     _floors = {};
-    const PlayerState &ps = _world->playerState();
+    const PlayerState &ps = _world->playerState(me());
     Tally t;
     t.title = _level->info.title.empty() ? _mapName : _level->info.title;
     t.next = _world->exit() == Exit::kSecret && !_level->info.secretNext.empty() ? _level->info.secretNext
@@ -848,6 +882,9 @@ void Game::endMap() {
 
 void Game::leaveTally() {
     if (_tally.next.empty()) {
+        // The game's over, on every machine at once: nothing to say.
+        _net.reset();
+        _netWorld = false;
         _mode = Mode::kFinale;
         _uiMillis = 0;
         _uiTick = 0;
@@ -896,7 +933,7 @@ void Game::saveGame(const std::string &id, const std::string &name) {
         return;
     if (several()) {
         if (id != kAutoSave)
-            _world->message("A split screen game can't be saved.");
+            _world->message(_net ? "A network game can't be saved." : "A split screen game can't be saved.");
         return;
     }
     if (_world->player().health <= 0) {
@@ -927,6 +964,9 @@ void Game::saveGame(const std::string &id, const std::string &name) {
 Error Game::loadGame(const std::string &id) {
     if (!validSaveId(id))
         return Error::fail("there's no saved game " + id);
+    // A saved game is for one: loading it leaves a network game.
+    _net.reset();
+    _netWorld = false;
     const auto file = saveFile(_target.savePath, id);
     SaveHeader h;
     if (Error e = readSaveHeader(file, h))
@@ -976,6 +1016,9 @@ void Game::showTitle() {
     _idleSince = _uiTick;
     _mode = Mode::kTitle;
     _loopback.reset();
+    _net.reset();
+    _netWorld = false;
+    _meetingHost = nullptr;
     _world.reset();
     _level.reset();
     _testing = false;
@@ -1028,7 +1071,7 @@ void Game::confirm(const std::string &question, std::function<void()> yes) {
 void Game::unlessUnsaved(bool sinceSave, const std::string &question, std::function<void()> then) {
     // A few seconds: opening the menu just after a load or a save shouldn't ask.
     constexpr uint32_t kUnsavedTics = 5 * kTicRate;
-    const bool losing = _world && !_testing && _world->player().health > 0 &&
+    const bool losing = _world && !_testing && _world->player(me()).health > 0 &&
                         _world->time() - (sinceSave ? _savedAt : 0) > kUnsavedTics;
     if (losing)
         confirm(question, std::move(then));
@@ -1071,6 +1114,7 @@ void Game::openTitleMenu() {
                        !saves.empty()});
     m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !saves.empty()});
     m.items.push_back({"Split Screen", [this] { openSplitScreenMenu(); }, {}, {}, !_content.project.maps().empty()});
+    m.items.push_back({"Network Game", [this] { openNetworkMenu(); }, {}, {}, !_content.project.maps().empty()});
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
     // A packed game is played, not edited: its project folder is what the editor opens.
     if (_content.project.pack.empty())
@@ -1082,27 +1126,19 @@ void Game::openTitleMenu() {
     _menus.push(std::move(m));
 }
 
-void Game::openSplitScreenMenu() {
-    const std::vector<std::string> maps = _content.project.maps();
-    if (maps.empty())
-        return;
+void Game::chooseStartMap(const std::vector<std::string> &maps) {
     // The first episode's start first, the first time.
-    if (_splitMap >= maps.size()) {
-        _splitMap = 0;
-        if (!_content.project.episodes.empty())
-            for (size_t i = 0; i < maps.size(); ++i)
-                if (maps[i] == _content.project.episodes[0].start)
-                    _splitMap = i;
-    }
+    if (_splitMap < maps.size())
+        return;
+    _splitMap = 0;
+    if (!_content.project.episodes.empty())
+        for (size_t i = 0; i < maps.size(); ++i)
+            if (maps[i] == _content.project.episodes[0].start)
+                _splitMap = i;
+}
+
+void Game::addGameChoices(Menu &m, const std::vector<std::string> &maps) {
     const auto step = [](int &v, int by, int lo, int hi) { v = std::clamp(v + by, lo, hi); };
-    Menu m;
-    m.title = "Split Screen";
-    m.width = 640;
-    m.items.push_back({"Players",
-                       {},
-                       [this] { return std::to_string(_splitRules.players); },
-                       [this, step](int d) { step(_splitRules.players, d, 2, kMaxPlayers); },
-                       true});
     m.items.push_back({"Game",
                        {},
                        [this] { return _splitRules.mode == PlayMode::kCoop ? "Co-op" : "Deathmatch"; },
@@ -1137,6 +1173,23 @@ void Game::openSplitScreenMenu() {
          [this] { return _splitRules.timeLimit ? std::to_string(_splitRules.timeLimit) + " Minutes" : "None"; },
          [this, step](int d) { step(_splitRules.timeLimit, d * 5, 0, 60); },
          true});
+}
+
+void Game::openSplitScreenMenu() {
+    const std::vector<std::string> maps = _content.project.maps();
+    if (maps.empty())
+        return;
+    chooseStartMap(maps);
+    const auto step = [](int &v, int by, int lo, int hi) { v = std::clamp(v + by, lo, hi); };
+    Menu m;
+    m.title = "Split Screen";
+    m.width = 640;
+    m.items.push_back({"Players",
+                       {},
+                       [this] { return std::to_string(_splitRules.players); },
+                       [this, step](int d) { step(_splitRules.players, d, 2, kMaxPlayers); },
+                       true});
+    addGameChoices(m, maps);
     m.items.push_back({"Lockstep Test",
                        {},
                        [this] {
@@ -1385,7 +1438,7 @@ void Game::openOptions() {
     auto changed = [this] {
         _options.save(_target.savePath / kOptionsFile);
         _audio.setVolumes(_options.effectsVolume, _options.musicVolume);
-        if (_world) {
+        if (_world && !_net) {
             _world->autoaim = _options.autoaim;
             _world->steadyLights = _options.lessFlashing;
             _world->viewBob = float(_options.viewBob) / 100.0f;
@@ -1460,6 +1513,406 @@ void Game::openControls() {
     }
     m.footer = "The first two bindings of each. They're changed in the launcher's Game Controls, with the game closed.";
     _menus.push(std::move(m));
+}
+
+uint32_t Game::projectCheck() const {
+    uint32_t hash = 2166136261u;
+    for (const std::string &map : _content.project.maps()) {
+        const uint32_t each = contentChecksum(_content.project, map);
+        for (int i = 0; i < 4; ++i)
+            hash = (hash ^ ((each >> (8 * i)) & 0xffu)) * 16777619u;
+    }
+    return hash;
+}
+
+bool Game::meetingAddress(net::Address &out) {
+    if (_options.meetingServer.empty())
+        return false;
+    const auto [host, port] = net::splitHostPort(_options.meetingServer, net::kMeetingPort);
+    uint32_t ip = 0;
+    if (!_sys.resolveHost(host, ip))
+        return false;
+    out = {ip, port};
+    return true;
+}
+
+NetStart Game::netSettings() const {
+    const std::vector<std::string> maps = _content.project.maps();
+    NetStart s;
+    s.rules = _splitRules;
+    // The limits are a deathmatch's; co-op always has its monsters.
+    if (s.rules.mode == PlayMode::kCoop) {
+        s.rules.fragLimit = 0;
+        s.rules.timeLimit = 0;
+        s.rules.monsters = true;
+    }
+    s.map = maps.empty() ? std::string() : maps[std::min(_splitMap, maps.size() - 1)];
+    s.skill = _splitSkill;
+    s.autoaim = _options.autoaim;
+    s.delay = kNetDelay;
+    return s;
+}
+
+Error Game::hostNetwork() {
+    std::unique_ptr<net::UdpSocket> socket;
+    if (Error e = _sys.openUdp(kNetPort, socket))
+        return e;
+    if (!socket)
+        return Error::fail("The network is not available");
+    _meetingHost = nullptr;
+    net::Address meeting;
+    if (meetingAddress(meeting)) {
+        auto listed = std::make_unique<net::MeetingSocket>(std::move(socket), meeting, kNetGame);
+        _meetingHost = listed.get();
+        socket = std::move(listed);
+    } else if (!_options.meetingServer.empty()) {
+        showMessage("No Meeting Server", "Can't find " + _options.meetingServer +
+                                             ": the game is hosted for this network and the host's address only.");
+    }
+    _browser.reset();
+    _meetingFinder.reset();
+    chooseStartMap(_content.project.maps());
+    _net = NetSession::host(std::move(socket), _options.netName, _content.project.title, projectCheck());
+    _net->setSettings(netSettings());
+    _netWorld = false;
+    _listedAt = 0;
+    openLobbyMenu();
+    return Error::success();
+}
+
+Error Game::joinNetwork(const net::Address &at) {
+    std::unique_ptr<net::UdpSocket> socket;
+    // A meeting server's connection is its socket's; any other game answers any socket.
+    if (net::isMeetingAddress(at) && _meetingFinder)
+        socket = std::move(_meetingFinder);
+    else if (Error e = _sys.openUdp(0, socket))
+        return e;
+    if (!socket)
+        return Error::fail("The network is not available");
+    _browser.reset();
+    _meetingFinder.reset();
+    _meetingHost = nullptr;
+    _net = NetSession::join(std::move(socket), at, _options.netName, _content.project.title, projectCheck());
+    _netWorld = false;
+    openLobbyMenu();
+    return Error::success();
+}
+
+bool Game::startNetwork() {
+    if (!_net || !_net->hosting())
+        return false;
+    _net->setSettings(netSettings());
+    if (!_net->start(uint32_t(_sys.getMillis()) * 2654435761u + 1))
+        return false;
+    startNetworkWorld();
+    return true;
+}
+
+void Game::startNetworkWorld() {
+    const NetStart &s = _net->started();
+    _rules = s.rules;
+    _skill = std::clamp(s.skill, 0, kSkills - 1);
+    _episode = 0;
+    _testing = false;
+    _floors = {};
+    _splitLag = -1;
+    _padHeld.fill(~0u);
+    _lobbyDepth = 0;
+    _netWorld = true;
+    _stalledSince = 0;
+    if (_meetingHost)
+        _meetingHost->unpublish();
+    if (Error e = startMap(s.map, {}, false)) {
+        _net->leave();
+        endNetwork("Can't start " + s.map + ": " + e.message);
+    }
+}
+
+void Game::endNetwork(const std::string &why) {
+    _net.reset();
+    _netWorld = false;
+    _meetingHost = nullptr;
+    _lobbyDepth = 0;
+    _rules = GameRules();
+    showTitle();
+    if (!why.empty())
+        showMessage("The Network Game Is Over", why);
+}
+
+void Game::updateNetwork(uint64_t elapsed) {
+    _netMillis += elapsed;
+    const uint64_t ms = _netMillis;
+    if (_browser)
+        _browser->update(ms);
+    if (_meetingFinder) {
+        if (!_listedAt || ms >= _listedAt + 2000) {
+            _listedAt = ms;
+            _meetingFinder->requestList();
+        }
+        net::Address from;
+        std::vector<uint8_t> data;
+        while (_meetingFinder->receive(from, data)) {}
+    }
+    if (_browser || _meetingFinder) {
+        _found = _browser ? _browser->found() : std::vector<NetFound>();
+        if (_meetingFinder)
+            for (const net::MeetingSocket::Listed &l : _meetingFinder->listed()) {
+                NetFound f;
+                if (!parseNetInfo(l.info, _content.project.title, projectCheck(), f))
+                    continue;
+                f.meetingId = l.id;
+                _found.push_back(f);
+            }
+    }
+    if (!_net)
+        return;
+    _net->update(ms);
+    if (_net->state() == NetSession::State::kEnded) {
+        // Kept: the session that says it goes.
+        const std::string why = _net->reason();
+        endNetwork(why);
+        return;
+    }
+    if (_net->state() == NetSession::State::kPlaying) {
+        if (!_netWorld)
+            startNetworkWorld();
+        // A network game's tally goes on by itself after ten seconds, under a menu or not: the others wait for it.
+        else if (_mode == Mode::kTally && _uiTick - _tally.shownSince > 600)
+            leaveTally();
+        return;
+    }
+    // Out of the lobby, by Escape: the game's left.
+    if (_menus.size() < _lobbyDepth) {
+        _net.reset();
+        _lobbyDepth = 0;
+        _meetingHost = nullptr;
+        return;
+    }
+    if (_net->hosting()) {
+        _net->setSettings(netSettings());
+        if (_meetingHost && (!_listedAt || ms >= _listedAt + 3000)) {
+            _listedAt = ms;
+            _meetingHost->publish(_options.netName, netInfo(_options.netName, _content.project.title, projectCheck(),
+                                                            int(_net->names().size()), false));
+        }
+    }
+}
+
+void Game::netTicks(TickInput first, const TickInput &rest) {
+    for (int ran = 0; _ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world && _netWorld; ++ran) {
+        Lockstep *l = _net ? _net->lockstep() : nullptr;
+        if (!l)
+            break;
+        if (l->canGive()) {
+            l->give(first);
+            first = rest;
+        }
+        l->pump(_netMillis);
+        if (!l->ready()) {
+            // Waiting for another player's input, as everyone does for the slowest: the time due waits too.
+            if (!_stalledSince)
+                _stalledSince = _netMillis;
+            _stalledFor = l->waitingFor();
+            break;
+        }
+        _stalledSince = 0;
+        _world->tick(l->take());
+        if (_world->time() % Lockstep::kCheckTics == 0)
+            l->check(_world->time(), _world->checksum());
+        if (const auto &d = l->desync(); d && !_desyncTold) {
+            _desyncTold = true;
+            const std::string who = size_t(d->player) < _net->names().size()
+                                        ? _net->names()[size_t(d->player)]
+                                        : "player " + std::to_string(d->player + 1);
+            _world->message("Out of step with " + who + "'s world at tick " + std::to_string(d->tick) + ".");
+        }
+        _ticksDue -= 1;
+        playSounds();
+        tickPlay();
+    }
+    _ticksDue = std::min(_ticksDue, 1.0);
+    _frac = float(_ticksDue);
+}
+
+void Game::openTextMenu(const std::string &title, std::string *target, size_t most, const std::string &footer) {
+    Menu m;
+    m.title = title;
+    m.typing = std::make_shared<std::string>(target->substr(0, most));
+    m.footer = footer;
+    const auto text = m.typing;
+    m.items.push_back({title,
+                       [this, text, target, most] {
+                           *target = text->substr(0, most);
+                           _options.save(_target.savePath / kOptionsFile);
+                           _menus.pop();
+                       },
+                       [this, text] { return *text + ((_uiTick / 30) % 2 ? "_" : " "); },
+                       {},
+                       true});
+    _menus.push(std::move(m));
+}
+
+void Game::openNetworkMenu() {
+    Menu m;
+    m.title = "Network Game";
+    m.width = 640;
+    m.items.push_back({"Your Name",
+                       [this] {
+                           openTextMenu("Your Name", &_options.netName, kMaxNetName,
+                                        "What the other players see you called. Enter to keep it.");
+                       },
+                       [this] { return _options.netName; },
+                       {},
+                       true});
+    m.items.push_back({"Meeting Server",
+                       [this] {
+                           openTextMenu("Meeting Server", &_options.meetingServer, 120,
+                                        "A meeting server's name or address, and :port if it isn't 28530; empty "
+                                        "for none. Enter to keep it.");
+                       },
+                       [this] { return _options.meetingServer.empty() ? "None" : _options.meetingServer; },
+                       {},
+                       true});
+    m.items.push_back({"Host a Game",
+                       [this] {
+                           if (Error e = hostNetwork())
+                               showMessage("Can't Host a Game", e.message);
+                       },
+                       {},
+                       {},
+                       true});
+    m.items.push_back({"Join a Game", [this] { openJoinMenu(); }, {}, {}, true});
+    m.footer = "Players on this network find a game hosted here by themselves; others through a meeting server "
+               "both name, or by the host's address and port " +
+               std::to_string(kNetPort) + ".";
+    _menus.push(std::move(m));
+}
+
+void Game::openJoinMenu() {
+    std::unique_ptr<net::UdpSocket> socket;
+    if (Error e = _sys.openUdp(0, socket); e || !socket) {
+        showMessage("Can't Join a Game", e ? e.message : "The network is not available");
+        return;
+    }
+    _browser = std::make_unique<NetBrowser>(std::move(socket), _content.project.title, projectCheck());
+    _browser->setBroadcasts(_sys.broadcastAddresses());
+    _meetingFinder.reset();
+    net::Address meeting;
+    if (meetingAddress(meeting)) {
+        std::unique_ptr<net::UdpSocket> other;
+        if (!_sys.openUdp(0, other) && other)
+            _meetingFinder = std::make_unique<net::MeetingSocket>(std::move(other), meeting, kNetGame);
+    }
+    _found.clear();
+    _listedAt = 0;
+    Menu m;
+    m.title = "Join a Game";
+    m.width = 640;
+    for (size_t i = 0; i < kGamesShown; ++i)
+        m.items.push_back({"Game " + std::to_string(i + 1),
+                           [this, i] {
+                               if (i >= _found.size())
+                                   return;
+                               const NetFound f = _found[i];
+                               if (!f.sameProject) {
+                                   showMessage("Can't Join", "That game is of another project, or other files of it.");
+                                   return;
+                               }
+                               const net::Address at =
+                                   f.meetingId && _meetingFinder ? _meetingFinder->connect(f.meetingId) : f.address;
+                               if (Error e = joinNetwork(at))
+                                   showMessage("Can't Join", e.message);
+                           },
+                           [this, i] {
+                               if (i >= _found.size())
+                                   return std::string(i == 0 ? "Looking..." : "");
+                               const NetFound &f = _found[i];
+                               return f.name + " (" + std::to_string(f.players) +
+                                      (f.players == 1 ? " player" : " players") + (f.playing ? ", playing" : "") +
+                                      (f.sameProject ? "" : ", other files") + ")";
+                           },
+                           {},
+                           true});
+    m.items.push_back({"Join an Address",
+                       [this] {
+                           auto text = std::make_shared<std::string>();
+                           Menu a;
+                           a.title = "Join an Address";
+                           a.typing = text;
+                           a.footer = "The host's name or address, and :port if it isn't " + std::to_string(kNetPort) +
+                                      ". Enter to join.";
+                           a.items.push_back({"Address",
+                                              [this, text] {
+                                                  const auto [host, port] = net::splitHostPort(*text, kNetPort);
+                                                  uint32_t ip = 0;
+                                                  if (!_sys.resolveHost(host, ip)) {
+                                                      showMessage("Can't Join", "Can't find " + *text + ".");
+                                                      return;
+                                                  }
+                                                  if (Error e = joinNetwork({ip, port}))
+                                                      showMessage("Can't Join", e.message);
+                                              },
+                                              [this, text] { return *text + ((_uiTick / 30) % 2 ? "_" : " "); },
+                                              {},
+                                              true});
+                           _menus.push(std::move(a));
+                       },
+                       {},
+                       {},
+                       true});
+    m.footer = "Games hosted on this network, and at the meeting server if one is set.";
+    _menus.push(std::move(m));
+}
+
+void Game::openLobbyMenu() {
+    const std::vector<std::string> maps = _content.project.maps();
+    Menu m;
+    const bool hosting = _net->hosting();
+    m.title = hosting ? "Hosting a Game" : "Joined a Game";
+    m.width = 640;
+    for (int p = 0; p < kMaxPlayers; ++p)
+        m.items.push_back({"Player " + std::to_string(p + 1),
+                           {},
+                           [this, p] {
+                               if (!_net)
+                                   return std::string();
+                               if (_net->state() == NetSession::State::kJoining)
+                                   return std::string(p == 0 ? "Asking the host..." : "");
+                               const auto &names = _net->names();
+                               if (size_t(p) >= names.size())
+                                   return std::string("Open");
+                               return names[size_t(p)] + (p == _net->me() ? " (You)" : "");
+                           },
+                           {},
+                           false});
+    if (hosting) {
+        addGameChoices(m, maps);
+        m.items.push_back({"Start",
+                           [this] {
+                               if (!startNetwork())
+                                   _menus.top().footer = "There's no one to play with yet.";
+                           },
+                           {},
+                           {},
+                           true});
+        m.selected = int(m.items.size()) - 1;
+        m.footer = "Players join from Network Game, Join a Game. Start when everyone's here; Escape to stop hosting.";
+    } else {
+        m.items.push_back({"Game",
+                           {},
+                           [this] {
+                               if (!_net || _net->state() != NetSession::State::kLobby)
+                                   return std::string();
+                               const NetStart &s = _net->settings();
+                               return std::string(s.rules.mode == PlayMode::kCoop ? "Co-op" : "Deathmatch") + " on " +
+                                      s.map + ", " + skillName(s.skill);
+                           },
+                           {},
+                           false});
+        m.footer = "Waiting for the host to start the game. Escape to leave.";
+    }
+    _menus.push(std::move(m));
+    _lobbyDepth = _menus.size();
 }
 
 } // namespace reluva::strata

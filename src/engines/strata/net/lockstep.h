@@ -77,6 +77,8 @@ public:
     std::vector<TickInput> take();
     /** The ticks played. */
     uint32_t taken() const { return _taken; }
+    /** Whether every other player has sent input of their own: all of them are playing this game. */
+    bool heardFromAll() const;
     /** The first player whose input for the next tick isn't here, or kNone if it's ready. */
     int waitingFor() const;
     /**

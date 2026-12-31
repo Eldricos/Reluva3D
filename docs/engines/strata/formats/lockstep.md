@@ -19,10 +19,10 @@ sends a checksum of its world, so a world that comes out differently
 (a bug, or a machine that played something the others didn't) is found
 at the tick it happened, not left to drift.
 
-Only one transport exists so far: `net::LoopbackNetwork`, in memory. The
-split screen menu's **Lockstep Test** plays each player's world on its
-own over it ([interface.md](../systems/interface.md#split-screen)). The
-packets are what a UDP network will carry.
+A network game carries these packets over UDP, through the host
+([network.md](network.md)). The split screen menu's **Lockstep Test**
+plays each player's world on its own over `net::LoopbackNetwork`, in
+memory ([interface.md](../systems/interface.md#split-screen)).
 
 ## Layout
 
@@ -132,13 +132,11 @@ heard.
 
 ## Open questions
 
-- **No real network yet.** Nothing sends these packets over UDP, finds
-  the other players, or agrees on the start (map, rules, seed) between
-  machines. That's the next step, through `common/net` and the meeting
-  server.
 - **A desync isn't mended.** It's found and told of; play goes on apart.
   A machine could be sent the others' world to go on from.
 - **The delay is fixed** for a game, chosen from the lag, not measured
   from the round trip as it changes.
-- **A machine that stops** stops everyone, waiting for its input; no
-  player is dropped after a while.
+- **A machine that stops** stops everyone, waiting for its input. In a
+  network game, ten seconds of silence ends the game
+  ([network.md](network.md#behaviour)); no player is dropped while the
+  others go on.

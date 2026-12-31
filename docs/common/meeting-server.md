@@ -98,3 +98,6 @@ is the game's own and passed up as it is.
 - **`age`**: Midtown Madness 2's network menus take a meeting server on
   the sessions screen, list its sessions and host and join through it
   ([network-protocol.md](../engines/age/games/mm2/systems/network-protocol.md#through-a-meeting-server)).
+- **`strata`**: a network game's host lists itself under the game
+  `strata`, and Join a Game lists and joins through it
+  ([network.md](../engines/strata/formats/network.md#behaviour)).

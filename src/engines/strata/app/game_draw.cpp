@@ -87,6 +87,14 @@ void Game::draw(Surface &screen) {
         drawFinale();
         break;
     }
+    // Half a second without another player's input: who play waits for.
+    if (_netWorld && _mode == Mode::kPlaying && _stalledSince && _netMillis > _stalledSince + 500 && _net &&
+        _stalledFor >= 0 && size_t(_stalledFor) < _net->names().size()) {
+        const std::string waiting = "Waiting for " + _net->names()[size_t(_stalledFor)] + "...";
+        const float size = 24 * float(screen.h) / 800.0f * textScale();
+        _canvas.shadowed((screen.w - _canvas.textWidth(waiting, size)) / 2, screen.h * 2 / 5, waiting, size,
+                         {255, 230, 160, 255});
+    }
     _menus.draw(_canvas, textScale());
     if (playingDemo()) {
         const std::string caption = "Demo: press any key for the menu";
@@ -113,8 +121,9 @@ void Game::drawPanels(Surface &screen) {
     };
     const std::vector<Panel> panels = this->panels(screen.w, screen.h);
     if (panels.size() == 1) {
-        _viewer = 0;
+        _viewer = me();
         drawOne(screen);
+        _viewer = 0;
         return;
     }
     // Each player's part is drawn whole, as a screen of its own size, then put in its place.
@@ -334,7 +343,8 @@ void Game::drawHud() {
     if (p.health <= 0 && ps.deadTics > kTicRate) {
         // A player of several comes back; their pad's are fixed (pads.h).
         const bool back = _world->players() > 1;
-        const std::string keys = _viewer > 0 ? "X or the right trigger" : boundTo("use") + " or " + boundTo("fire");
+        const std::string keys =
+            _viewer > 0 && !_net ? "X or the right trigger" : boundTo("use") + " or " + boundTo("fire");
         const std::string again = keys + (back ? " to come back" : " to try the map again");
         // A test play has no saves to load, nor a game of several.
         const std::string prompt =

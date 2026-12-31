@@ -119,6 +119,13 @@ bool Lockstep::ready() const {
     return waitingFor() == kNone;
 }
 
+bool Lockstep::heardFromAll() const {
+    for (int p = 0; p < players(); ++p)
+        if (p != _me && _received[size_t(p)] <= uint32_t(_delay))
+            return false;
+    return true;
+}
+
 int Lockstep::waitingFor() const {
     for (int p = 0; p < players(); ++p)
         if (!_inputs[size_t(p)].contains(_taken))
