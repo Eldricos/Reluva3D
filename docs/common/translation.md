@@ -4279,7 +4279,8 @@ change is recorded, as T44 and T51 did.
 58. **T58, acceptance with the real games**: each round seen on screen
     with the made-up packs in each script, with shots; each engine's
     `content`, `translation` and `translation-play` steps, and every
-    game's steps rerun.
+    game's steps rerun. Done:
+    [T58](#t58-acceptance-with-the-real-games-2026-12-31).
 
 Not in this phase: two machines and macOS, which wait for the owner's
 hardware; words in pictures and films, and new recordings of spoken
@@ -4555,6 +4556,73 @@ recorded ([TESTING.md](../engines/newworlds/TESTING.md)).
 - *Not done*: lines aren't measured against where they're drawn; the
   made-up padding runs past a page's edge, having no spaces to wrap at.
   Nothing Reluva plays takes typed text.
+
+#### T58: acceptance with the real games (2026-12-31)
+
+**The reruns.** All 229 game-files steps were run with the build at
+the end of T57, two at a time, while `clang-tidy` ran on the same four
+cores. 225 matched their records. Elite Force's `expansion` waited for
+its own folders (below). The three others:
+
+- *NFS II SE's `content`*: the install held 872 files where the record
+  has 871. T53 put the owner's `patch.exe` into it, which made `survey`
+  match its whole-install record; `content` wasn't run again then. Its
+  count of the game's files went from 2,413 to 2,414, still 0
+  problems. Written again.
+- *Jedi Knight's `wide1610` and Mysteries of the Sith's `widesw`*: each
+  runs for 45 seconds of wall clock, and under that load opened 3 and
+  4 files fewer before it stopped. Run alone, all four widescreen steps
+  of both games match; not written again.
+
+The 58 `content`, `translation` and `translation-play` steps among them
+matched but for NFS II SE's `content`. Birth of the Federation's and
+New Worlds' 15 steps were run again with this round's fix: all match.
+
+Elite Force's 14 steps, with the Expansion Pack's install and then
+with the import that keeps it in `expansion/`, as T52 named them:
+
+- `translation-play` with each: its records were made in T19
+  (`bf732235d`), before `3ae65f337` changed the made-up packs and wrote
+  the 1.2 record again; these two weren't run then. The new ones have the 1.2 record's
+  made-up Holomatch and single-player hashes, and every English hash
+  as before. Written again.
+- `content` with the import had no record. Its run: 0 problems, the
+  test mod's patch taken, the same files in safe mode. Kept.
+
+**On screen with the made-up packs.** For this phase's two games, the
+made-up Latin, Central European, Cyrillic and Greek packs, the Latin
+and Central European ones with DejaVu Sans as their `font.ttf`:
+
+- *Birth of the Federation*: the Options screen. Central European,
+  Cyrillic and Greek are drawn whole. Latin draws `?` for the letters
+  past Windows-1252, which the game's text can't hold (T56); in
+  Options' title, set in `human28`, they're gaps. The buttons are
+  pictures of their words.
+- *New Worlds*: F1's primary objective (briefing page 9) and C4's
+  message. Every pack is drawn, but the letters made for `fe5pt` came
+  out small and squeezed: Latin `ğ` a solid block, the Greek small
+  letters blots. `fe5pt` draws its small letters as its capitals
+  ("Test HHxx" draws `TEST HHXX`), and a letter made small had five
+  rows. Its made small letters are now made as their capitals
+  ([translation.md](../engines/newworlds/systems/translation.md)), and
+  the shots show `Ğ`, `Ł` and the Greek and Cyrillic capitals. `fe8pt`,
+  the front end's, has small letters of its own and keeps them.
+
+**Font sheets.** `translation-fonts` said "no bitmap fonts known" for
+both games; it now draws their fonts with the made letters: New
+Worlds' `fe5pt` and `fe8pt`, and Birth of the Federation's fonts the
+played screens' widgets use (`human15`, `human20`, `human28`).
+
+**The checks**, with the made-up packs (problems):
+
+| Pack | Birth of the Federation | New Worlds |
+|---|---|---|
+| Latin | 1,439; 1,431 with a `font.ttf`, the letters Windows-1252 can't hold | 1,358; 0 with a `font.ttf` |
+| Central European | 1,186; 0 with a `font.ttf` | 1,403; 0 with a `font.ttf` |
+| Cyrillic, Greek, each with a `font.ttf` | 0 | 0 |
+
+*Not done*: the made-up padding still runs past a page's or a box's
+edge in both games, as no line is measured against where it's drawn.
 
 ### Decisions
 
