@@ -2539,6 +2539,8 @@ void Win32Process::addUserStandIns() {
     });
     // GetKeyState and GetAsyncKeyState(key): the top bit while it's down.
     auto keyState = [this](Cpu &c) {
+        if (keyAsked)
+            keyAsked();
         return _keysDown[c.arg(0) & 0xff] ? 0xffff8000u : 0u; // the mouse buttons are VK_LBUTTON and the like
     };
     stdcall(u, "GetKeyState", 1, keyState);

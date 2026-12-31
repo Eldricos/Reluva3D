@@ -343,6 +343,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   - They also update the pointer (within `ClipCursor`'s rectangle, which
     `GetClipCursor` gives back, or the whole screen) and
     what `GetKeyState` and `GetAsyncKeyState` report.
+  - `idle` tells the engine that the program found no message waiting, and
+    `keyAsked` that it's asking whether a key or button is down, there or
+    of DirectInput's mouse or keyboard. An engine that gives input at
+    those moments needs both: a program can wait for a key to be let go
+    in a loop that never looks at its messages.
   - With `setCursorMessages`, a move first posts `WM_SETCURSOR` to the
     window under the pointer, unless it holds the capture, as Windows
     sends it before `WM_MOUSEMOVE`. It's off unless asked for, as the

@@ -2103,6 +2103,12 @@ static void testInput() {
     k = next();
     CHECK(k[1] == 0x101 && k[3] == (1 | 0x1eu << 16 | 3u << 30));
     CHECK(!cpu.call(fn("USER32.dll", "GetKeyState"), {0x41}, r) && !(r & 0x8000));
+    // Input given as the program asks is in the answer.
+    process.keyAsked = [&] { process.key(0x41, 0x1e, true); };
+    CHECK(!cpu.call(fn("USER32.dll", "GetAsyncKeyState"), {0x41}, r) && (r & 0x8000));
+    process.keyAsked = nullptr;
+    process.key(0x41, 0x1e, false);
+    next(), next();
     // ClipCursor keeps the pointer in.
     const uint32_t rc = process.memory().alloc(16);
     for (uint32_t i = 0; i < 4; ++i)
@@ -2234,6 +2240,10 @@ static void testInput() {
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0x1e) == 0x80 && cpu.read8(state + 0x1f) == 0);
     process.key(0x41, 0x1e, false);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0x1e) == 0);
+    process.keyAsked = [&] { process.key(0x41, 0x1e, true); };
+    CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0x1e) == 0x80);
+    process.keyAsked = nullptr;
+    process.key(0x41, 0x1e, false);
     // An extended key: the up arrow's scan code 0x48 is DIK_UP, 0xc8.
     process.key(0x26, 0x148, true);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0xc8) == 0x80 && cpu.read8(state + 0x48) == 0);

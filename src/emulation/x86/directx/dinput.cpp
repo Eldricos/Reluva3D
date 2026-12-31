@@ -811,6 +811,8 @@ public:
             if (pad >= 0)
                 if (const uint32_t failed = poll())
                     return failed;
+            if (pad < 0 && s->process.keyAsked)
+                s->process.keyAsked();
             std::memset(c.memory().data() + p, 0, size);
             for (const Object &o : objects) {
                 switch (o.kind) {

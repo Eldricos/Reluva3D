@@ -760,6 +760,10 @@ public:
     static uint32_t cursorResource(uint32_t cursor);
     // Called when the program looks for a message and none is queued.
     std::function<void()> idle;
+    // Called before the program is told whether a key or button is down,
+    // by Windows or by DirectInput's mouse or keyboard: it may be waiting
+    // for a change without looking at its messages.
+    std::function<void()> keyAsked;
     // Input, as the engine passes it on.
 
     /**
