@@ -357,6 +357,12 @@ C++ library have pages of their own ([directx.md](directx.md),
 - `LoadLibraryA` loads a DLL from the program's files (through
   `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
   can't find to `output`.
+  - A library is loaded once, whether it's asked for by its name or its
+    path. A path finds only the library loaded from there, as
+    `GetModuleHandleA`'s does; one the engine loaded counts as in the
+    program's folder.
+  - One that refuses to start isn't there, and is tried afresh when it's
+    asked for again.
 
 ### Drives (`addDrive`)
 
@@ -463,6 +469,10 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   with no service pack), `GlobalMemoryStatusEx`, affinity masks for the
   one processor, a priority class that's only kept, English (United
   States) as every default language, and the user's name, `User`.
+- **Libraries:** `LoadLibraryEx`. One asked for only to be read
+  (`LOAD_LIBRARY_AS_DATAFILE`, `DONT_RESOLVE_DLL_REFERENCES`) gives its
+  resources, isn't started and isn't found by name, so loading it is
+  still to do. If it's loaded already, that one is given *(inferred)*.
 - **Files:** `CopyFile`, `MoveFileEx` (not at the next start of Windows),
   `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
   `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
@@ -606,6 +616,10 @@ always at its end). Calling one names it as missing.
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
   paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
   serial port read plainly and overlapped.
+- `tests/common/libraries.cpp` (`common.unit.libraries`) checks the
+  libraries a program loads: found by name and by path, two of one name in
+  two folders, one that refuses to start, and one only to be read.
+  `common.unit.windows_resources` reads a text from one of those.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
   - a message posted to another thread kept from this one's, a

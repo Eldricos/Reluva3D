@@ -36,7 +36,6 @@ constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorAccessDenied = 5;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorSharingViolation = 32;
-constexpr uint32_t kErrorNotSupported = 50;
 constexpr uint32_t kErrorFileExists = 80;
 constexpr uint32_t kErrorInvalidParameter = 87;
 constexpr uint32_t kErrorInsufficientBuffer = 122;
@@ -312,15 +311,18 @@ void Win32Process::addXpProcessCalls() {
     addWide(k, "GetModuleHandle", "s");
     addWide(k, "GetModuleFileName", "-on");
     addWide(k, "LoadLibrary", "s");
-    // LoadLibraryEx(name, 0, flags): a module only to be read, or not to be
-    // started, can't be had unless it's loaded already.
+    // LoadLibraryEx(name, 0, flags): one only to be read, or not to be
+    // started, is the program's own if that's loaded already.
     addMissing(k, "LoadLibraryExA", 3, [this](Cpu &c) {
         if (!(c.arg(2) & 0x3)) // DONT_RESOLVE_DLL_REFERENCES, LOAD_LIBRARY_AS_DATAFILE
             return callStandIn("KERNEL32.dll", "LoadLibraryA", {c.arg(0)});
-        const uint32_t loaded = moduleHandle(c.string(c.arg(0)));
-        if (!loaded)
-            _lastError = kErrorNotSupported;
-        return loaded;
+        const std::string name = c.string(c.arg(0));
+        if (const uint32_t loaded = moduleHandle(name))
+            return loaded;
+        if (const Module *m = mapFromDisk(name))
+            return m->base;
+        _lastError = 126; // ERROR_MOD_NOT_FOUND
+        return 0u;
     });
     addWide(k, "LoadLibraryEx", "s--");
     addWide(k, "GetEnvironmentVariable", "son");

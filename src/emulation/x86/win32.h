@@ -143,9 +143,12 @@ public:
     /** A program or DLL loaded into the process. */
     struct Module {
         std::string name;
+        std::string path; // the Windows path the program loaded it by; empty for one the engine loaded
         uint32_t base = 0;
         uint32_t size = 0;
         uint32_t entry = 0; // the address of DllMain (its C runtime's start-up); 0 if none
+        /** Only to be read (LoadLibraryExA), or it refused to start: no name or path finds it. */
+        bool readOnly = false;
         PeImage image;
         /** The address of the function exported by that name; 0 if none (or it's forwarded). */
         uint32_t exportAddress(const std::string &name) const;
@@ -1198,8 +1201,18 @@ private:
     std::map<uint32_t, Search> _searches;
     uint32_t bind(const std::string &dll, const std::string &function, uint32_t ordinal);
     uint32_t moduleHandle(const std::string &name) const;
+    // Places a DLL's sections in memory, its imports not bound yet.
+    Error map(const std::vector<uint8_t> &file, Module &m);
+    Error loadFrom(const std::string &path, const std::string &name, const std::vector<uint8_t> &file,
+                   const Module *&out);
+    // The full path of a DLL a program names, and the file there.
+    std::string libraryPath(const std::string &name) const;
+    std::optional<std::vector<uint8_t>> readLibrary(const std::string &path) const;
+    const Module *moduleFrom(const std::string &path, bool readOnly) const;
     // A DLL from the program's files, loaded and started (LoadLibraryA's).
     const Module *loadFromDisk(const std::string &name);
+    // One only to be read: neither started nor its imports bound (LoadLibraryExA's).
+    const Module *mapFromDisk(const std::string &name);
     mutable std::vector<std::string> _standInDlls; // lower-case names, by handle
     std::map<uint32_t, uint32_t> _virtualBlocks;   // VirtualAlloc's: start -> size
     void stdcall(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn);

@@ -309,7 +309,7 @@ size_t Win32Process::threadsRunning() const {
 
 const Win32Process::Module *Win32Process::module(const std::string &name) const {
     for (const auto &m : _modules)
-        if (dllKey(m->name) == dllKey(name))
+        if (!m->readOnly && dllKey(m->name) == dllKey(name))
             return m.get();
     return nullptr;
 }
@@ -330,44 +330,83 @@ const Win32Process::Module *Win32Process::moduleContaining(uint32_t address) con
 
 uint32_t Win32Process::exeBase() const {
     for (const auto &m : _modules)
-        if (!(m->image.characteristics & 0x2000)) // IMAGE_FILE_DLL
+        if (!m->readOnly && !(m->image.characteristics & 0x2000)) // IMAGE_FILE_DLL
             return m->base;
     return kExeHandle;
 }
 
-const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) {
-    if (!mapPath)
-        return nullptr;
+std::string Win32Process::libraryPath(const std::string &name) const {
     std::string path = name;
     if (path.find('\\') == std::string::npos && path.find(':') == std::string::npos)
         path = _programFolder + path;
     path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
-    const auto file = mapPath(path, false);
+    return path;
+}
+
+std::optional<std::vector<uint8_t>> Win32Process::readLibrary(const std::string &path) const {
+    const auto file = mapPath ? mapPath(path, false) : std::nullopt;
     if (!file)
-        return nullptr;
+        return std::nullopt;
     std::FILE *f = std::fopen(file->string().c_str(), "rb");
     if (!f)
-        return nullptr;
+        return std::nullopt;
     std::vector<uint8_t> bytes;
     uint8_t buffer[65536];
     for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
         bytes.insert(bytes.end(), buffer, buffer + n);
     std::fclose(f);
+    return bytes;
+}
+
+const Win32Process::Module *Win32Process::moduleFrom(const std::string &path, bool readOnly) const {
+    const std::string wanted = lower(path);
+    for (const auto &m : _modules)
+        if (m->readOnly == readOnly && lower(m->path.empty() ? libraryPath(m->name) : m->path) == wanted)
+            return m.get();
+    return nullptr;
+}
+
+const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) {
+    const std::string path = libraryPath(name);
+    const auto bytes = readLibrary(path);
     const Module *m = nullptr;
-    const std::string fileName = path.substr(path.rfind('\\') + 1);
-    if (load(fileName, bytes, m) || !m)
+    if (!bytes || loadFrom(path, path.substr(path.rfind('\\') + 1), *bytes, m) || !m)
         return nullptr;
     if (Error e = attach(*m)) {
         if (output)
             output("LoadLibraryA: " + e.message + "\n");
+        // It stays in memory, as what it started may still point there.
+        for (const auto &own : _modules)
+            if (own.get() == m)
+                own->readOnly = true;
         return nullptr;
     }
     return m;
 }
 
+const Win32Process::Module *Win32Process::mapFromDisk(const std::string &name) {
+    const std::string path = libraryPath(name);
+    if (const Module *m = moduleFrom(path, true))
+        return m;
+    const auto bytes = readLibrary(path);
+    auto m = std::make_unique<Module>();
+    m->name = path.substr(path.rfind('\\') + 1);
+    m->path = path;
+    m->readOnly = true;
+    if (!bytes || map(*bytes, *m))
+        return nullptr;
+    _modules.push_back(std::move(m));
+    return _modules.back().get();
+}
+
 uint32_t Win32Process::moduleHandle(const std::string &name) const {
+    // Named with a folder, it's that file, not another folder's of its name.
+    if (name.find_first_of("\\/:") != std::string::npos) {
+        const Module *m = moduleFrom(libraryPath(name), false);
+        return m ? m->base : 0;
+    }
     if (const Module *m = module(name))
         return m->base;
     // A DLL stood in for: one with something provided. Each gets a handle
@@ -521,14 +560,35 @@ uint32_t Win32Process::bind(const std::string &dll, const std::string &function,
 }
 
 Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out) {
+    return loadFrom({}, name, file, out);
+}
+
+Error Win32Process::loadFrom(const std::string &path, const std::string &name, const std::vector<uint8_t> &file,
+                             const Module *&out) {
     out = nullptr;
     auto m = std::make_unique<Module>();
     m->name = name;
-    if (Error e = parsePe(file, m->image); e)
+    m->path = path;
+    if (Error e = map(file, *m); e)
         return e;
-    const PeImage &pe = m->image;
+    for (const PeImage::ImportedDll &dll : m->image.imports)
+        for (const PeImage::Import &f : dll.functions)
+            if (uint64_t(f.iatRva) + 4 <= m->size)
+                _cpu.write32(m->base + f.iatRva, bind(dll.name, f.name, f.ordinal));
+    m->entry = m->image.entryPoint ? m->base + m->image.entryPoint : 0;
+    _modules.push_back(std::move(m));
+    out = _modules.back().get();
+    if (moduleLoaded)
+        moduleLoaded(*out);
+    return Error::success();
+}
+
+Error Win32Process::map(const std::vector<uint8_t> &file, Module &m) {
+    if (Error e = parsePe(file, m.image); e)
+        return e;
+    const PeImage &pe = m.image;
     if (pe.machine != 0x14c || pe.pe32Plus)
-        return Error::fail(name + " isn't a 32-bit x86 image");
+        return Error::fail(m.name + " isn't a 32-bit x86 image");
     const uint32_t size = (pe.imageSize + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
     // Windows loads the program before its DLLs, at its base. A DLL loaded
     // here first that asks for the same place (JK.EXE's SMACKW32.DLL, both
@@ -548,9 +608,9 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
             _arena->free(_programArea);
     }
     if (!base)
-        return Error::fail("No room for " + name + " (" + std::to_string(size) + " bytes)");
-    m->base = base;
-    m->size = size;
+        return Error::fail("No room for " + m.name + " (" + std::to_string(size) + " bytes)");
+    m.base = base;
+    m.size = size;
 
     uint8_t *image = _cpu.memory().data() + base;
     std::memcpy(image, file.data(), std::min<size_t>({file.size(), pe.headersSize, size}));
@@ -573,15 +633,6 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
                 v += delta;
                 std::memcpy(image + rva, &v, 4);
             }
-    for (const PeImage::ImportedDll &dll : pe.imports)
-        for (const PeImage::Import &f : dll.functions)
-            if (uint64_t(f.iatRva) + 4 <= size)
-                _cpu.write32(base + f.iatRva, bind(dll.name, f.name, f.ordinal));
-    m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
-    _modules.push_back(std::move(m));
-    out = _modules.back().get();
-    if (moduleLoaded)
-        moduleLoaded(*out);
     return Error::success();
 }
 

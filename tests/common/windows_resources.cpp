@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -264,6 +265,28 @@ void testLoadString() {
     CHECK(load(543, 3) == 2 && cpu.string(buffer) == "F\xfc");
     CHECK(load(530, 16) == 0 && cpu.string(buffer).empty());
     CHECK(load(5, 16) == 0);
+}
+
+// The same from a DLL mapped only to be read (LoadLibraryExA), as Mini Golf
+// Master 2 reads its texts.
+void testDataFileString(const std::filesystem::path &root) {
+    const std::vector<uint8_t> file = stringTableDll();
+    std::ofstream(root / "texts.dll", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root;
+    process.addDrive(c);
+    process.setProgram("game.exe", "C:\\");
+    process.provideXpCalls();
+    const uint32_t buffer = process.memory().alloc(16);
+    cpu.writeString(buffer, "texts.dll", 16);
+    uint32_t library = 0;
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "LoadLibraryExA"), {buffer, 0, 0xa}, library) && library);
+    uint32_t r = 0;
+    CHECK(!cpu.call(process.provided("USER32.dll", "LoadStringA"), {library, 529, buffer, 16}, r) && r == 3);
+    CHECK(cpu.string(buffer) == "Go!");
 }
 
 // A DLL whose resources hold one dialog, named PICK: an OK button and a
@@ -762,6 +785,7 @@ static const reluva::test::Suite
                {"extended dialog", [](const std::filesystem::path &) { testExtendedDialog(); }},
                {"combo dropdown", [](const std::filesystem::path &) { testComboDropdown(); }},
                {"LoadStringA", [](const std::filesystem::path &) { testLoadString(); }},
+               {"LoadStringA from a data file", testDataFileString},
                {"dialog resource", [](const std::filesystem::path &) { testDialogResource(); }},
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
                {"Windows 3.0's help file", testOldHelp},
