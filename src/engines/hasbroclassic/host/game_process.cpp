@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/hasbroclassic/host/game_process.h"
+
+#include "engines/hasbroclassic/detection.h"
+#include "engines/hasbroclassic/host/leaving.h"
+
+#include "common/fs.h"
+#include "common/stream.h"
+
+#include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace reluva::hasbroclassic {
+
+namespace {
+
+constexpr const char *kProgram = "ClassicCard.exe";
+constexpr const char *kSmacker = "SMACKW32.DLL";
+constexpr const char *kCdLabel = "PBCLASSIC";
+constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
+constexpr uint32_t kCdDrive = 5;    // DRIVE_CDROM
+constexpr uint32_t kMemory = 256u << 20;
+
+constexpr const char *kRegistryKey = "HKEY_LOCAL_MACHINE\\Software\\Hasbro Interactive\\Classic";
+// The settings it's played with. It was made for a screen of 256 colours,
+// and in a window it expects a desktop of them.
+constexpr std::pair<const char *, const char *> kSettings[] = {
+    {"UseDirDraw", "TRUE"},   {"DirDrawFullScreen", "TRUE"},
+    {"DirDrawBitDepth", "8"}, {"Display Resolution", "800 x 600"},
+    {"INSTALLPATH", "C:\\"},
+};
+
+} // namespace
+
+GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer, bool withCd)
+    : _dir(std::move(gameDir)) {
+    _cpu = std::make_unique<x86::Cpu>(kMemory);
+    _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
+    // Its sound's threads wait on each other.
+    _process->useHostThreads();
+    _process->setProgram(kProgram, "C:\\");
+    _process->timeStampFromClock();
+    if (!saveDir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(saveDir, ec);
+    }
+    _process->addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
+    for (const auto &[name, value] : kSettings)
+        _process->setRegistryString(kRegistryKey, name, value);
+    std::string cd(kCdFolder);
+    cd.pop_back();
+    const auto cdDir = fs::findDirectory(_dir, cd);
+    const bool hasCd = withCd && cdDir && fs::findFile(*cdDir, "Classic.pal");
+    if (hasCd)
+        _process->addDrive({'D', *cdDir, {}, kCdDrive, kCdLabel, 0x50424343});
+    // Where it found its CD last, which it tries before it searches the
+    // drives (0x403339): so it doesn't find the CD's folder on drive C:. It
+    // only opens the file, which is empty on the CD, so with no CD its own
+    // program does, and it plays without what the CD has.
+    _process->setRegistryString(kRegistryKey, "PALFILE", hasCd ? "D:\\Classic.pal" : "C:\\ClassicCard.exe");
+
+    x86::MediaLibraries::Machine machine;
+    machine.waveMixer = mixer;
+    _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
+    directX().formats = x86::DirectX::Formats::kPlain;
+    directX().offerPalettized();
+    _process->useEraGdi();
+    _process->provideXpCalls();
+    // DirectSound by its class.
+    directSound().provideVersion8();
+    // DirectPlayCreate, by its number: no network play yet
+    // (KNOWN_DIFFERENCES.md), and the program goes on without.
+    constexpr uint32_t kGenericFailure = 0x80004005; // DPERR_GENERIC
+    _process->provideStdcall("DPLAYX.dll", "#1", 3, [](x86::Cpu &) { return kGenericFailure; });
+}
+
+Error GameProcess::load() {
+    // The DLL first: the program imports from it.
+    for (const auto &[name, module] : {std::pair{kSmacker, &_smacker}, std::pair{kProgram, &_exe}}) {
+        const auto path = fs::findFile(_dir, name);
+        if (!path)
+            return Error::fail(std::string("No ") + name + " in " + _dir.string());
+        std::vector<uint8_t> file;
+        if (!readFile(*path, file))
+            return Error::fail("Cannot read " + path->string());
+        if (Error e = _process->load(name, file, *module))
+            return Error::fail(std::string(name) + ": " + e.message);
+    }
+    mendLeaving(*_cpu); // another release's code may differ, and is left as it is
+    return _process->attach(*_smacker);
+}
+
+Error GameProcess::run(uint32_t &exitCode) {
+    if (!_exe)
+        return Error::fail(std::string(kProgram) + " isn't loaded");
+    return _process->run(*_exe, exitCode);
+}
+
+} // namespace reluva::hasbroclassic

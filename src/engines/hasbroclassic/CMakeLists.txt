@@ -8,7 +8,10 @@ reluva_add_engine(hasbroclassic
     SOURCES
         classiccard_files.cpp
         detection.cpp
-        hasbroclassic.cpp)
+        hasbroclassic.cpp
+        host/game_process.cpp
+        host/leaving.cpp
+        host/player.cpp)
 
 # Its reluva-tool commands (reluva-tool help hasbroclassic lists them).
 reluva_add_engine_tools(hasbroclassic
@@ -23,9 +26,10 @@ reluva_add_engine_tests(hasbroclassic
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/leaving.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.import unit.leaving engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_CLASSICCARD=<its folder>, and for the import step
