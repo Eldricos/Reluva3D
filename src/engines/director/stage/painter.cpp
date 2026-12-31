@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace reluva::director {
 
@@ -41,21 +42,40 @@ struct Look {
 };
 
 void drawStretched(const Surface &picture, const LoopArea &to, const Look &look, Surface &out) {
+    const int left = std::max(0, -to.left);
+    const int right = std::min(to.width, out.w - to.left);
+    if (left >= right)
+        return;
+    std::vector<int> columns(size_t(right - left)); // of the picture
+    for (int x = left; x < right; ++x)
+        columns[size_t(x - left)] = int(int64_t(x) * picture.w / to.width);
+    const bool isPlain = look.clears == Clears::kNothing && look.solid == 255 && picture.w == to.width;
     for (int y = std::max(0, -to.top); y < to.height && to.top + y < out.h; ++y) {
         const int fromY = int(int64_t(y) * picture.h / to.height);
         const uint8_t *row = picture.row(fromY);
-        for (int x = std::max(0, -to.left); x < to.width && to.left + x < out.w; ++x) {
-            const int fromX = int(int64_t(x) * picture.w / to.width);
+        const uint8_t *outside =
+            look.clears == Clears::kOutside ? look.outside->data() + size_t(fromY) * size_t(picture.w) : nullptr;
+        uint8_t *pixel = out.row(to.top + y) + ptrdiff_t(to.left + left) * 4;
+        if (isPlain) {
+            std::copy_n(row + ptrdiff_t(left) * 4, columns.size() * 4, pixel);
+            continue;
+        }
+        for (const int fromX : columns) {
             const uint8_t *from = row + ptrdiff_t(fromX) * 4;
+            uint8_t *const at = std::exchange(pixel, pixel + 4);
+            if (outside && outside[fromX] != 0)
+                continue;
             if (look.clears == Clears::kBackground && from[0] == look.background.r && from[1] == look.background.g &&
                 from[2] == look.background.b)
                 continue;
-            if (look.clears == Clears::kOutside &&
-                (*look.outside)[size_t(fromY) * size_t(picture.w) + size_t(fromX)] != 0)
+            if (look.solid == 255) {
+                at[0] = from[0];
+                at[1] = from[1];
+                at[2] = from[2];
                 continue;
-            uint8_t *pixel = out.row(to.top + y) + ptrdiff_t(to.left + x) * 4;
+            }
             for (int c = 0; c < 3; ++c)
-                pixel[c] = uint8_t((from[c] * look.solid + pixel[c] * (255 - look.solid) + 127) / 255);
+                at[c] = uint8_t((from[c] * look.solid + at[c] * (255 - look.solid) + 127) / 255);
         }
     }
 }

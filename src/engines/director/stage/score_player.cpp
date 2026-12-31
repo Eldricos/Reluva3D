@@ -377,10 +377,16 @@ void ScorePlayer::beginTransition() {
 void ScorePlayer::draw() {
     constexpr int kMoviePalette = -101;
     const Color color = (*builtInPalette(kMoviePalette))[_movie.stage().color];
-    for (size_t at = 0; at < _stage.pixels.size(); at += 4) {
-        const uint8_t pixel[4] = {color.r, color.g, color.b, 255};
-        std::copy_n(pixel, 4, _stage.pixels.data() + at);
+    uint8_t *const first = _stage.row(0);
+    for (int x = 0; x < _stage.w; ++x) {
+        uint8_t *pixel = first + ptrdiff_t(x) * 4;
+        pixel[0] = color.r;
+        pixel[1] = color.g;
+        pixel[2] = color.b;
+        pixel[3] = 255;
     }
+    for (int y = 1; y < _stage.h; ++y)
+        std::copy_n(first, size_t(_stage.w) * 4, _stage.row(y));
     std::vector<Moving> moving;
     Frame frame;
     for (const Channel &channel : _channels) {
