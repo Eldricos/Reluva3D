@@ -136,7 +136,11 @@ void testPlaces() {
     // Bars that are shown and hidden take their room from the inside.
     const Rect inside = d.rectOf(framed, "GetClientRect");
     d.userCall("ShowScrollBar", framed, 1, 1);
-    CHECK(d.rectOf(framed, "GetClientRect").width() == inside.width() - kScrollBarSize);
+    CHECK(d.rectOf(framed, "GetClientRect").width() == inside.width() - (kScrollBarSize - 1)); // a line is shared
+    const Rect side = d.rectOf(framed);
+    const uint32_t line = d.pixel(200, 100);
+    CHECK(d.pixel(side.right - kFrameSize, 150) == line && d.pixel(side.right - kFrameSize - 1, 150) != line);
+    CHECK(d.pixel(side.right - kFrameSize - kScrollBarSize + 1, 150) == line);
     d.userCall("ShowScrollBar", framed, 3, 0);
     CHECK(d.rectOf(framed, "GetClientRect") == inside);
 

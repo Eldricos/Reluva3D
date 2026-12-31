@@ -365,7 +365,7 @@ private:
     void paintFrame(uint16_t window);
     void drawCaption(Win16Gdi::DeviceContext &dc, const Window &w);
     void drawEdge(Win16Gdi::DeviceContext &dc, const Rect &r, bool pressed);
-    void drawArrow(Win16Gdi::DeviceContext &dc, const Rect &r, int direction, uint32_t color);
+    void drawArrow(Win16Gdi::DeviceContext &dc, const Rect &r, int direction, uint32_t color, bool shaft = false);
     void drawScrollBar(Win16Gdi::DeviceContext &dc, const Rect &r, bool down, const ScrollBar &bar, bool enabled);
     static Rect scrollBox(const Rect &r, bool down, const ScrollBar &bar);
     static int scrollPart(const Rect &r, bool down, const ScrollBar &bar, Point p);

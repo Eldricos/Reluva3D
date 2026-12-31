@@ -198,10 +198,15 @@ one under the given edge *(inferred)*.
   on Windows 3.0 and 3.1, for the clock; that a period is rounded down, and
   is one tick at least, is as Petzold's *Programming Windows* has it for
   Windows 98 *(inferred)* for 3.1.
-- The frames' measures, such as a caption of 20 pixels and a scroll bar of
-  17, are those commonly given for Windows' VGA driver *(inferred)*. How
-  buttons, arrows, ticks and message boxes are laid out and drawn is
-  *(guessed)*: it hasn't been compared with Windows itself.
+- **How frames look** is as in pictures of SimFarm on Windows 3.1: those in
+  its help, made with the 640x480 VGA driver, and
+  [six at 800x600](https://collectionchamber.blogspot.com/p/simfarm.html),
+  made in DOSBox with a driver whose captions are taller. By the first, a
+  caption is 20 pixels and a scroll bar 17, sharing a line with the frame
+  or the other bar; thick frames are notched 22 pixels from each corner.
+  Buttons, arrows and scroll bars were compared pixel by pixel. How ticks
+  and message boxes are laid out and drawn is *(guessed)*: no picture shows
+  one.
 - That the file window shows names in small letters, and gives the path so,
   is *(guessed)*; so is what it says when a name won't do.
 - `common.unit.win16_windows`, `win16_windows_more`, `win16_documents`,

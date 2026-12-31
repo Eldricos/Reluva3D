@@ -87,8 +87,11 @@ Rect Win16User::scrollBarOf(const Window &w, int bar) const {
     const Rect &c = w.client;
     if (!hasScrollBar(w, bar))
         return {};
-    return bar ? Rect(c.right, c.top, c.right + kScrollBarSize, c.bottom)
-               : Rect(c.left, c.bottom, c.right, c.bottom + kScrollBarSize);
+    // Its line is also the frame's beside it, or the other bar's.
+    const int shared = borderOf(w) ? 1 : 0;
+    const int end = shared || hasScrollBar(w, 1 - bar) ? 1 : 0;
+    return bar ? Rect(c.right, c.top - shared, c.right + kScrollBarSize, c.bottom + end)
+               : Rect(c.left - shared, c.bottom, c.right + end, c.bottom + kScrollBarSize);
 }
 
 Rect Win16User::captionButton(const Window &w, int hit) const {
@@ -164,16 +167,19 @@ void Win16User::drawEdge(Win16Gdi::DeviceContext &dc, const Rect &r, bool presse
     _gdi.fill(dc, Rect(r.left, r.top, r.left + 1, r.bottom - 1), light);
 }
 
-void Win16User::drawArrow(Win16Gdi::DeviceContext &dc, const Rect &r, int direction, uint32_t color) {
-    constexpr int kRows = 4;
+// A head of four rows, and for a scroll bar's a shaft of three.
+void Win16User::drawArrow(Win16Gdi::DeviceContext &dc, const Rect &r, int direction, uint32_t color, bool shaft) {
+    constexpr int kHead = 4;
+    const int rows = shaft ? kHead + 3 : kHead;
     const int x = (r.left + r.right) / 2;
     const int y = (r.top + r.bottom) / 2;
-    for (int i = 0; i < kRows; ++i) { // from its point
-        const int along = direction == kPointsUp || direction == kPointsLeft ? i - kRows / 2 : kRows / 2 - 1 - i;
+    for (int i = 0; i < rows; ++i) { // from its point
+        const int along = direction == kPointsUp || direction == kPointsLeft ? i - rows / 2 : (rows - 1) / 2 - i;
+        const int half = i < kHead ? i : 1;
         if (direction == kPointsUp || direction == kPointsDown)
-            _gdi.fill(dc, Rect(x - i, y + along, x + i + 1, y + along + 1), color);
+            _gdi.fill(dc, Rect(x - half, y + along, x + half + 1, y + along + 1), color);
         else
-            _gdi.fill(dc, Rect(x + along, y - i, x + along + 1, y + i + 1), color);
+            _gdi.fill(dc, Rect(x + along, y - half, x + along + 1, y + half + 1), color);
     }
 }
 
@@ -206,9 +212,9 @@ void Win16User::drawScrollBar(Win16Gdi::DeviceContext &dc, const Rect &r, bool d
     };
     const uint32_t ink = color(enabled ? kColorButtonText : kColorGrayText);
     button(first, bar.pressed == kLineUp);
-    drawArrow(dc, first, down ? kPointsUp : kPointsLeft, ink);
+    drawArrow(dc, first, down ? kPointsUp : kPointsLeft, ink, true);
     button(last, bar.pressed == kLineDown);
-    drawArrow(dc, last, down ? kPointsDown : kPointsRight, ink);
+    drawArrow(dc, last, down ? kPointsDown : kPointsRight, ink, true);
     Rect box = scrollBox(r, down, bar);
     if (enabled && !box.isEmpty()) {
         box.translate(r.left, r.top);
@@ -290,6 +296,18 @@ void Win16User::paintFrame(uint16_t window) {
         for (int i = 0; i < border; ++i)
             _gdi.frame(*dc, Rect(i, i, all.right - i, all.bottom - i),
                        i == 0 || i == border - 1 ? color(kColorWindowFrame) : fill);
+        if (!dialog) { // a line across it where each corner ends, in line with the caption's
+            constexpr int kCorner = kFrameSize + kCaptionButton;
+            const uint32_t line = color(kColorWindowFrame);
+            for (const int x : {kCorner, all.right - 1 - kCorner}) {
+                _gdi.fill(*dc, Rect(x, 0, x + 1, border), line);
+                _gdi.fill(*dc, Rect(x, all.bottom - border, x + 1, all.bottom), line);
+            }
+            for (const int y : {kCorner, all.bottom - 1 - kCorner}) {
+                _gdi.fill(*dc, Rect(0, y, border, y + 1), line);
+                _gdi.fill(*dc, Rect(all.right - border, y, all.right, y + 1), line);
+            }
+        }
     }
     if (hasCaption(*w))
         drawCaption(*dc, *w);
@@ -301,8 +319,8 @@ void Win16User::paintFrame(uint16_t window) {
             drawScrollBar(*dc, r, bar == 1, w->scrollBars[size_t(bar)], true);
         }
     if (hasScrollBar(*w, 0) && hasScrollBar(*w, 1)) { // the corner between them
-        Rect corner(w->client.right, w->client.bottom, w->client.right + kScrollBarSize,
-                    w->client.bottom + kScrollBarSize);
+        const int size = kScrollBarSize - (border ? 1 : 0);
+        Rect corner(w->client.right + 1, w->client.bottom + 1, w->client.right + size, w->client.bottom + size);
         corner.translate(-w->frame.left, -w->frame.top);
         _gdi.fill(*dc, corner, color(kColorScrollBar));
     }
@@ -611,10 +629,11 @@ uint32_t Win16User::defaultProcedure(uint16_t window, uint16_t message, uint16_t
             r.top += kCaptionHeight - 1;
         if (!(w->style & (kChild | kMinimized)) && w->menu)
             r.top += menuBarHeight(*w, r.width());
+        const int barSize = kScrollBarSize - (border ? 1 : 0); // the frame has one of its lines
         if (hasScrollBar(*w, 0))
-            r.bottom -= kScrollBarSize;
+            r.bottom -= barSize;
         if (hasScrollBar(*w, 1))
-            r.right -= kScrollBarSize;
+            r.right -= barSize;
         writeRect16(_cpu, data, r);
         return 0;
     }
