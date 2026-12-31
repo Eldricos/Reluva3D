@@ -47,6 +47,12 @@ extended. The facts themselves are on their pages, each with its source.
   to a `.dso`. Hundreds of scripts, each for one thing, gave its rules;
   then random ones, compiled in both, showed what was missed. The machine
   was done the same way, by its log.
+- **The screen was asked** with pages of controls of our own, shown one
+  after another in the original by such a `main.cs` and photographed, and
+  shown again in Reluva by `reluva-tool tgb play`. Each pixel was compared.
+  Themes with a colour for each part showed what goes where. The mouse and
+  keys were `xdotool`'s, and what the scripts were told was compared by
+  the logs.
 - **A room was drawn** from the game's scripts and pictures, and compared
   with a screenshot of the original
   ([rooms.md](systems/rooms.md#sources-and-checks)).
@@ -68,6 +74,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool tgb effect <file.eff>` | prints a particle effect |
 | `reluva-viewer <folder>` | shows the game's data ([its pages](../../README.md#the-data-viewer)) |
 | `reluva-tool nsis <setup.exe> [folder]` | lists or unpacks the CD's installer |
+| `reluva-tool tgb play <folder> <steps> <folder for pictures> [folder to write to]` | plays the game by a list of steps, such as clicks, and keeps pictures of its screen |
 
 ## Working files not included
 

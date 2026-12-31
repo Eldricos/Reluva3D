@@ -9,7 +9,7 @@
 //
 //   reluva-tests tgb.engine [--update]
 //
-// The game can't be played yet, so it's the data viewer that is taken
+// A made-up game is played (game_writer.h's), and the data viewer is taken
 // through every page. Add steps as the engine learns to run its games.
 
 #include "common/headless_system.h"
@@ -25,6 +25,82 @@
 using namespace reluva;
 
 namespace {
+
+// The headless System with someone who plays, and a checksum of the screen before each thing they do.
+class PlayingSystem : public HeadlessSystem {
+public:
+    void updateScreen(const Surface &s) override {
+        HeadlessSystem::updateScreen(s);
+        shown = test::Hash().bytes(s.pixels).hex();
+    }
+    bool pollEvent(Event &ev) override {
+        constexpr uint64_t kLongest = 60000;
+        if (getMillis() > kLongest)
+            throw std::runtime_error("the game never ended");
+        if (_next >= events.size() || getMillis() < events[_next].first)
+            return false;
+        ev = events[_next++].second;
+        screens.push_back(shown);
+        hasLeft = ev.type == EventType::kQuit;
+        return true;
+    }
+    void setTextInput(bool on) override { takesText = on; }
+
+    std::vector<std::pair<uint64_t, Event>> events; // each at its time
+    std::vector<std::string> screens;               // before each event
+    std::string shown;
+    bool takesText = false;
+    bool hasLeft = false;
+
+private:
+    size_t _next = 0;
+};
+
+Event mouse(EventType type, int x, int y) {
+    Event event;
+    event.type = type;
+    event.mouseX = x;
+    event.mouseY = y;
+    event.button = type == EventType::kMouseMove ? MouseButton::kNone : MouseButton::kLeft;
+    event.clicks = 1;
+    return event;
+}
+
+// Someone writes a name into the made-up game and presses its button, at which it saves it and ends.
+void play(const MetaEngine &engine, const GameTarget &target, test::Record &rec) {
+    PlayingSystem sys;
+    Event typed;
+    typed.type = EventType::kTextInput;
+    typed.text[0] = 'A';
+    Event left;
+    left.type = EventType::kFocusLost;
+    sys.events = {{500, mouse(EventType::kMouseMove, 150, 110)},
+                  {520, mouse(EventType::kMouseDown, 150, 110)},
+                  {540, mouse(EventType::kMouseUp, 150, 110)},
+                  {600, typed},
+                  {650, left},
+                  {700, mouse(EventType::kMouseMove, 150, 210)},
+                  {720, mouse(EventType::kMouseDown, 150, 210)},
+                  {740, mouse(EventType::kMouseUp, 150, 210)}};
+    const Error err = engine.create(sys, target)->run();
+    rec.add("play", err ? "error: " + err.message : std::string("ok"));
+    for (size_t n = 0; n < sys.screens.size(); n++)
+        rec.add("play.screen." + std::to_string(n), sys.screens[n]);
+    rec.add("play.size", std::to_string(sys.width()) + " x " + std::to_string(sys.height()));
+    std::vector<uint8_t> saved;
+    CHECK(readFile(target.savePath / "ghost_hunter/name.txt", saved));
+    rec.add("play.saved", std::string(saved.begin(), saved.end()).substr(0, saved.size() - 2));
+    CHECK(!sys.takesText && sys.cursorVisible() && sys.cursor().empty());
+
+    // Closing the window ends it too, and its scripts are told.
+    std::filesystem::remove(target.savePath / "ghost_hunter/ended.txt");
+    PlayingSystem closed;
+    Event quit;
+    quit.type = EventType::kQuit;
+    closed.events = {{100, quit}};
+    CHECK(!engine.create(closed, target)->run() && closed.hasLeft);
+    CHECK(std::filesystem::exists(target.savePath / "ghost_hunter/ended.txt"));
+}
 
 // The headless System with someone at the keys: one every so often, and a checksum of the screen before each.
 class ViewingSystem : public HeadlessSystem {
@@ -67,10 +143,7 @@ void engineTest(const std::filesystem::path &tmp) {
     const std::vector<DetectedGame> found = engine->detect(dir);
     rec.add("detect", found.empty() ? "(none)" : found[0].gameId + ": " + found[0].description);
     const GameTarget target{"majestymanor", "tgb", "majestymanor", "Majesty Manor", dir, tmp / "saves", {}, {}};
-    {
-        HeadlessSystem sys;
-        rec.add("play", engine->create(sys, target)->run().message);
-    }
+    play(*engine, target, rec);
 
     if (const MetaViewer *viewer = findViewer("tgb")) {
         ViewingSystem sys;

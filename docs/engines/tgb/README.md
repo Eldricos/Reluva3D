@@ -9,7 +9,7 @@ program natively, for a family of games; each game's pages are in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [G.H.O.S.T. Hunters: The Haunting of Majesty Manor](games/majestymanor/README.md) | `majestymanor` | Aisle 5 Games, eGames, 2007 | Windows | English, one CD | Recognised, imported and checked; doesn't run |
+| [G.H.O.S.T. Hunters: The Haunting of Majesty Manor](games/majestymanor/README.md) | `majestymanor` | Aisle 5 Games, eGames, 2007 | Windows | English, one CD | Runs to the choice of rooms; no rooms or sound yet |
 
 Many other games were made with it. None has been looked at, and later
 versions of Torque Game Builder may have other formats.
@@ -18,8 +18,8 @@ versions of Torque Game Builder may have other formats.
 
 It recognises its game, imports it from its CD and checks its files. It
 reads them all, which [the data viewer](#the-data-viewer) shows, and runs
-the game's scripts, but draws nothing yet: starting the game only says
-that it can't be played. The plan is in
+the game's scripts and their screens, from the logos to the choice of
+rooms. Rooms and sounds are still to come. The plan is in
 [games/majestymanor/PLAN.md](games/majestymanor/PLAN.md).
 
 ## Using it
@@ -45,6 +45,10 @@ moves up to this folder once another game is found to share it.
 | `detection.cpp`, `.h` | Recognising the game, importing it, and Verify Game Files |
 | `formats/` | Readers of the game's files: scripts, encrypted pictures, fonts, the particle effect, and rooms as their scripts write them |
 | `script/` | TorqueScript: its compiler, the machine that runs it, its objects, and the program's functions for it |
+| `program.cpp`, `.h` | A game running: its scripts, screen, keys and mouse |
+| `interface/` | The canvas and the controls on it, and what draws them |
+| `scene/` | Rooms as the scripts see them |
+| `sound.cpp`, `cipher.cpp` | The scripts' sounds, not heard yet, and the encryption of saves |
 | `pages/` | The data viewer |
 | `majestymanor/` | What's this game's alone: the list of its files |
 | `metadata/` | The launcher's details of each game |

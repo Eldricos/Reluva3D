@@ -1,7 +1,7 @@
 # The Haunting of Majesty Manor: unconfirmed items
 
-Reluva doesn't play the game yet, so these are what its pages say that
-hasn't been checked against the running original.
+What these pages say that hasn't been checked against the running
+original.
 
 ## Read from the code, not seen running
 
@@ -18,8 +18,6 @@ hasn't been checked against the running original.
 ## Inferred
 
 - **What a sprite's fields mean** ([rooms.md](systems/rooms.md#sprites)).
-- **What the numbers in a font mean** ([uft.md](formats/uft.md)). Text
-  drawn beside the original's would settle it.
 - **What the particle effect's graphs and flags do**
   ([eff.md](formats/eff.md)). The orbs beside the original's would settle
   it.
@@ -41,3 +39,6 @@ By scripts of ours run in the original, in December 2026
 - **Numbers and text,** and how one becomes the other.
 - **The operations of scripts,** objects, packages and calls for later: the
   same scripts log the same lines in both.
+- **The interface,** by pages of controls shown in both
+  ([interface.md](systems/interface.md)), and with it what the numbers in
+  a font mean ([uft.md](formats/uft.md)).

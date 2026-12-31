@@ -12,6 +12,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Functions within one another** stop at 500 deep, and are logged. The
   original crashes.
 - **Files written by scripts** go to a folder of Reluva's.
+- **The window:** the game always shows itself at 1024 x 768, which
+  Reluva fits to the window. Its keys for a screenshot and the whole
+  screen are Reluva's own.
+- **Web pages** that a script asks for aren't opened.
 
 ## Bugs fixed
 
@@ -28,8 +32,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **The game doesn't run.** Its scripts do, but nothing is drawn or heard
-  yet ([README.md](README.md#where-it-stands)).
+- **Rooms are black, and nothing is heard**
+  ([README.md](README.md#where-it-stands)).
+- **Letters that the game's fonts haven't got** are its nearest font's
+  ([uft.md](formats/uft.md#open-questions)). The original has Windows draw
+  them.
+- **Some looks of controls that the game doesn't show**
+  ([interface.md](systems/interface.md#open-questions)).
 - **Objects' numbers** aren't the same, as the program makes some of its
   own first.
 - **How a name is spelled** when a script asks for it: the program uses the

@@ -377,7 +377,35 @@ inline void makeGame(const std::filesystem::path &dir) {
         writeFile(dir / name, data);
     };
     write("GHOST Hunters.exe", writeProgram(keyText));
-    write("main.cs", {'/', '/', '\n'});
+    write("ghost_hunter/hand.xpng", writePicture(plainPicture(8, 8, {255, 255, 0, 255}, {0, 0, 0, 0}), keyText));
+    // Asks for a name, which it writes down before it ends.
+    const std::string start = R"(
+        setModPaths("common;ghost_hunter");
+        $Gui::fontCacheDirectory = "common/data/fonts";
+        createCanvas("A made-up game");
+        function keep(%name, %text) {
+            %file = new FileObject();
+            %file.openForWrite("ghost_hunter/" @ %name @ ".txt");
+            %file.writeLine(%text);
+            %file.close();
+        }
+        function onExit() { keep("ended", 1); }
+        function windowFocusChanged(%has) { $focus = $focus @ %has; }
+        new GuiControlProfile(GuiDefaultProfile) {
+            fontType = "Test"; fontSize = 12; opaque = 1; border = 1; fillColor = "90 90 90"; canKeyFocus = 1;
+        };
+        new GuiCursor(Hand) { hotSpot = "1 1"; bitmapName = "ghost_hunter/hand"; };
+        new GuiControl(Screen) {
+            new GuiTextEditCtrl(Name) { position = "100 100"; extent = "100 20"; };
+            new GuiButtonCtrl(Done) {
+                position = "100 200"; extent = "100 20"; text = "A";
+                command = "keep(\"name\", Name.getText() SPC $focus SPC getWordCount(getLocalTime())); quit();";
+            };
+        };
+        Canvas.setContent(Screen);
+        Canvas.setCursor(Hand);
+    )";
+    write("main.cs", Bytes(start.begin(), start.end()));
     write("common/data/fonts/Test 12 (ansi).uft", writeFont());
     write("common/data/audio/test.wav", writeSound());
     write("ghost_hunter/data/particles/orbs.eff", writeEffect());

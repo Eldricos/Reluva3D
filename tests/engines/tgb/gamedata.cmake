@@ -17,6 +17,8 @@
 #   files    every script, picture, font, effect, sound and room read, each
 #            with a checksum (check -v)
 #   uses     what the scripts use of the program (uses)
+#   play     the game played from its logos to the choice of rooms, with a
+#            checksum of each screen (play, with data/routes/choice-of-rooms.txt)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/tgb/data/gamedata/<release>/<step>.txt. The step passes when
 # its record is the same as the committed one. Records so far, made on Linux:
@@ -46,6 +48,15 @@ if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
 elseif(STEP STREQUAL "files")
     record_run(files "files read" tgb check "${game_dir}" -v)
+elseif(STEP STREQUAL "play")
+    set(saves "${OUTPUT}/play/saves")
+    file(REMOVE_RECURSE "${saves}")
+    record_run(route "Drawn: the player saved" tgb play "${game_dir}"
+        "${CMAKE_CURRENT_LIST_DIR}/data/routes/choice-of-rooms.txt" - "${saves}")
+    file(STRINGS "${OUTPUT}/play/route.txt" screens REGEX "^Drawn: ")
+    foreach(screen IN LISTS screens)
+        string(APPEND record "${screen}\n")
+    endforeach()
 elseif(STEP STREQUAL "uses")
     record_run(all "What [0-9]+ scripts" tgb uses "${game_dir}")
     record_run(game "What [0-9]+ scripts" tgb uses "${game_dir}" ghost_hunter)

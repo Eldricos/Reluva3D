@@ -13,6 +13,7 @@
 | `tgb.unit.scripts` | A script's code taken apart; wrong and damaged ones refused; the objects a script writes |
 | `tgb.unit.compiler` | A script of 435 pieces compiles to the original's code and line marks; messages; scripts nested very deep; damaged ones; numbers and text |
 | `tgb.unit.machine` | Six scripts log what they do in the original; scripts that never end; compiled ones; files written; damaged code run |
+| `tgb.unit.interface` | Controls and dialogs tell the scripts what they do in the original, over 41 steps of clicks and keys; fading; where text goes; pages of text; blending and stretching; letters from another font; saves encrypted; the pointer; controls of senseless sizes, and ones removed by their own scripts |
 | `tgb.unit.formats` | The pictures' key and pictures; fonts; the particle effect; rooms; damaged ones refused |
 | `tgb.unit.import` | Importing from an installer, a CD's image and an install; other games' installers; a file that comes out damaged; Verify Game Files; the list of the release's files |
 
@@ -27,8 +28,9 @@ object's number in brackets is `(id)`.
 ### The basic engine test
 
 `tgb.engine` (`tests/engines/tgb/engine.cpp`), without the game's files.
-It makes a small game of its own, with a file of each kind and one room,
-and takes the data viewer through every page of it. What each shows is
+It makes a small game of its own, with a file of each kind and one room.
+It plays it: a name is written, a button pressed, and the name is in the
+saves. Then it takes the data viewer through every page of it. What each shows is
 checked against the test's record (`data/engine-record.txt`).
 
 ### The game-files test
@@ -45,19 +47,25 @@ RELUVA_MAJESTYMANOR=/path/to/the/game ctest --test-dir build -L gamedata
 | `release` | What the game is |
 | `files` | Every script, picture, font, effect, sound and room read, each with a checksum |
 | `uses` | What the scripts use of the program |
+| `play` | The game, from its logos through a new player to the choice of rooms, the options and back, with a checksum of each screen (`data/routes/choice-of-rooms.txt`) |
 
 The records are in `tests/engines/tgb/data/gamedata/english/`.
 
 ### What the automated checks don't cover
 
-- Anything of the game but its files and scripts: it can't be played yet.
+- Rooms and sounds, which aren't there yet.
 - The import of the real CD. By hand, `reluva-tool import <folder>
   <new folder>` does what *Import Game...* does.
 - The launcher's file dialogs.
 
 ## A playthrough by hand
 
-Nothing to play yet.
+1. Start the game. A click ends each logo, the title and each letter.
+2. *Continue*, write a name, *Okay*. The assignment comes, and with a
+   click the choice of rooms.
+3. *Options*: each slider moves. *Done*.
+4. *Save & Exit*: the name is on the list. Leave the game and start it
+   again: it still is.
 
 ## Last checked
 
@@ -66,3 +74,4 @@ Nothing to play yet.
 | December 2026 | English, one CD | Linux | `reluva-tool import` from the CD's image, a copy of the CD and an unpacked folder. In the launcher: the icon and details, Verify Game Files on a whole copy and on one with a file missing and one damaged, and the message on starting |
 | December 2026 | English, one CD | Linux | `reluva-tool tgb check`: 2,167 files read, none wrong. The data viewer: each page, and the bathroom against the original's screen. Sounds weren't listened to |
 | December 2026 | English, one CD | Linux | `reluva-tool tgb run` on the game's `main.cs`: it goes through `common/`'s scripts until the window is wanted. The compiler and the machine against the original on random scripts ([scripts.md](systems/scripts.md#sources-and-checks)) |
+| December 2026 | English, one CD | Linux | The game from its logos to the choice of rooms, by `reluva-tool tgb play`, against the original's screens and log ([interface.md](systems/interface.md#sources-and-checks)). In Reluva's window, to the choice of rooms, *Save & Exit* and *Quit Game*: the player was saved, in the saves folder only |

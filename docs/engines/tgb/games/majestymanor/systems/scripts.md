@@ -210,9 +210,8 @@ In `src/engines/tgb/script/`:
 - **An engine adds its own** functions, classes and methods to a
   `Machine`, as `functions_*` do, and moves its time on with `advance`.
 - **`reluva-tool tgb run <game folder> <script in it> [milliseconds]
-  [folder to write to]`** runs a script and prints its log. On the game's
-  `main.cs` it goes through the start-up until the window is wanted, which
-  is phase 6 of [the plan](../PLAN.md#phases).
+  [folder to write to]`** runs a script and prints its log. It has no screen:
+  `reluva-tool tgb play` has ([interface.md](interface.md#in-reluva)).
 - **`reluva-tool tgb script <file>`** lists the code of either kind.
 - **No script does harm:** functions within one another stop at 500 deep,
   a script that never ends can be given up on, and files are written only

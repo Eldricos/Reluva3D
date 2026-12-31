@@ -1,0 +1,41 @@
+# From the logos to the choice of rooms, as a player who is new (reluva-tool tgb play).
+wait 2000
+draw the first logo
+click 500 400
+wait 600
+draw the second logo, coming up
+wait 1400
+click 500 400
+wait 2500
+draw the title
+click 500 400
+wait 1000
+draw the client's letter
+click 500 400
+wait 300
+draw the page turning
+wait 1000
+draw the employer's letter
+click 500 400
+wait 1000
+draw no players yet
+click 750 512
+wait 500
+type TEST
+draw a name
+click 810 495
+wait 1500
+draw the assignment
+click 750 500
+wait 2500
+move 100 700
+draw the choice of rooms
+click 863 670
+wait 500
+draw the options
+click 748 670
+wait 500
+draw the choice again
+click 632 670
+wait 500
+draw the player saved

@@ -57,11 +57,12 @@ Each phase ends with something that runs, is tested and is committed.
    ([scripts.md](systems/scripts.md)). The same test scripts log the same
    lines in Reluva and the original, but for
    [what's known to differ](KNOWN_DIFFERENCES.md).
-6. **The interface** (next): the canvas and its dialogs, bitmaps, buttons, text
-   and `GuiMLTextCtrl`'s markup, lists, sliders, the text box, fades and
-   cursors. Gate: from the logos to the choice of rooms, the scripts load
-   in the original's order and each screen matches its screenshot.
-7. **The rooms:** scenes, layers, flips, rotation, mounting, which item a
+6. **The interface** (done): the canvas and its dialogs, bitmaps, buttons,
+   text and `GuiMLTextCtrl`'s markup, lists, sliders, the text box, fades
+   and cursors ([interface.md](systems/interface.md)). From the logos to
+   the choice of rooms, the scripts load in the original's order and each
+   screen matches its screenshot.
+7. **The rooms** (next): scenes, layers, flips, rotation, mounting, which item a
    click hits (166 have an outline), the flashlight's darkness and the
    orbs. Gate: all 19 rooms match the original's, and a click on every
    item gives the same one.

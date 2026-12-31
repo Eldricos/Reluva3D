@@ -3,11 +3,18 @@
 
 // Torque Game Builder: the engine's MetaEngine (its name, the releases it
 // recognises, importing them, making an Engine to run one) and its Engine,
-// which so far only says that the game can't be played yet: see
-// docs/engines/tgb/games/majestymanor/PLAN.md.
+// which runs the game's scripts (program.h) and shows their screen.
 
+#include "common/log.h"
+#include "common/system.h"
 #include "engines/engine.h"
 #include "engines/tgb/detection.h"
+#include "engines/tgb/formats/picture.h"
+#include "engines/tgb/program.h"
+
+#include <algorithm>
+#include <ctime>
+#include <utility>
 
 namespace reluva::tgb {
 
@@ -15,12 +22,113 @@ namespace {
 
 const char *const kGameId = "majestymanor";
 
+constexpr uint32_t kFrame = 16;         // milliseconds, at least
+constexpr uint64_t kLongestStep = 1024; // that pass for the scripts at once, however long it's been
+constexpr uint64_t kPatience = 10000;   // for a script that doesn't end
+
+// The time now as "12 31 2026 07 05 28".
+std::string localTime() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local = {};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    char text[32];
+    return std::string(text, std::strftime(text, sizeof text, "%m %d %Y %H %M %S", &local));
+}
+
 class TgbEngine : public Engine {
 public:
+    TgbEngine(System &system, GameTarget target) : _system(system), _target(std::move(target)) {}
+
     Error run() override {
-        return Error::fail("Reluva can't play The Haunting of Majesty Manor yet: so far it only recognises and "
-                           "imports it.");
+        ProgramOptions options;
+        options.game = _target.path;
+        options.written = _target.savePath;
+        options.host = {writeLog, localTime, [] { return int32_t(std::time(nullptr)); },
+                        [this] { return _system.getMillis() > _frameStart + kPatience; }};
+        crypto::Key key;
+        if (Error err = findCipherKey(_target.path, key))
+            return err;
+        options.key = key;
+        if (Error err = _system.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32))
+            return err;
+        Surface screen;
+        screen.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
+
+        Program program(std::move(options));
+        const PointerRestore pointerRestore{_system};
+        _frameStart = _system.getMillis();
+        if (!program.start())
+            return Error::fail("The game's first script, main.cs, can't be run.");
+        uint64_t last = _frameStart = _system.getMillis();
+        while (!program.machine().hasQuit()) {
+            if (!handleEvents(program))
+                break;
+            const uint64_t now = _frameStart = _system.getMillis();
+            program.advance(uint32_t(std::min(now - last, kLongestStep)));
+            last = now;
+            program.draw(screen);
+            _system.updateScreen(screen);
+            showPointer(program.pointer());
+            _system.setTextInput(program.takesText());
+            const uint64_t passed = _system.getMillis() - now;
+            _system.delayMillis(passed < kFrame ? uint32_t(kFrame - passed) : 1);
+        }
+        _frameStart = _system.getMillis();
+        program.stop();
+        return Error::success();
     }
+
+private:
+    // However the game ends, the system's pointer is back after it.
+    struct PointerRestore {
+        System &system;
+        ~PointerRestore() {
+            system.setTextInput(false);
+            system.setMouseCursor(nullptr);
+            system.setMouseCursorVisible(true);
+        }
+    };
+
+    static void writeLog(Machine::Tone tone, const std::string &line) {
+        if (tone == Machine::Tone::kPlain)
+            log::debug(1, "%s", line.c_str());
+        else
+            log::warning("%s", line.c_str());
+    }
+
+    // False once the player leaves.
+    bool handleEvents(Program &program) {
+        Event event;
+        while (_system.pollEvent(event)) {
+            const bool toLauncher = event.type == EventType::kReturnToLauncher;
+            if (!toLauncher && event.type != EventType::kQuit)
+                program.handle(event);
+            else if (_system.confirmQuit(_target.description +
+                                             " is still running. What the game hasn't saved will be lost.\n\n" +
+                                             (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                         toLauncher))
+                return false;
+        }
+        return true;
+    }
+
+    void showPointer(Cursor pointer) {
+        if (pointer == _pointer)
+            return;
+        _pointer = std::move(pointer);
+        _system.setMouseCursorVisible(!_pointer.empty());
+        if (!_pointer.empty())
+            _system.setMouseCursor(&_pointer);
+    }
+
+    System &_system;
+    GameTarget _target;
+    Cursor _pointer;
+    uint64_t _frameStart = 0;
 };
 
 /**
@@ -62,12 +170,12 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = caps.pauseRestriction = caps.fpsRestriction = "Reluva can't play this game yet";
+        caps.resumeRestriction = caps.pauseRestriction = caps.fpsRestriction = "Its rooms can't be played yet";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<TgbEngine>();
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<TgbEngine>(system, target);
     }
 };
 

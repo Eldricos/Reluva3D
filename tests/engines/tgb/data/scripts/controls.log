@@ -1,0 +1,66 @@
+** wake Page
+** wake Press
+** wake Turn
+** wake Check
+** wake First
+** wake Second
+** wake List
+** wake Slide
+** Press onClick
+** Press command
+** Turn 1
+** Check 1 1
+** Check 0 0
+** First A 
+** First AC A
+** First ACA AC
+** First AA ACA
+** First A AA
+** First CA A
+** First done
+** First validate
+** Second A
+** First CAC CA
+** First escape
+** Slide done 0.0251256
+** Slide 0.0251256
+** Slide done 0.477387
+** Slide done 0.728643
+** Slide 0.728643
+** wake OneIn
+** One onWake
+** wake TwoIn
+** wake Two
+** Two onDialogPush
+** One onDialogPush
+** order Page One Two
+** wake ThreeIn
+** wake Three
+** wake FourIn
+** wake Four
+** order Page One Two Four Three
+** One onDialogPush
+** order Page Two One Four Three
+** One onDialogPop
+** sleep OneIn
+** One onSleep
+** order Page Two Four Three
+** sleep FourIn
+** sleep Four
+** order Page Two Three
+** sleep Press
+** sleep Turn
+** sleep Check
+** sleep First
+** sleep Second
+** sleep List
+** sleep Slide
+** sleep Page
+** sleep TwoIn
+** sleep Two
+** sleep ThreeIn
+** sleep Three
+** wake FiveIn
+** wake Five
+** order Five
+** size 1024 768 50 50

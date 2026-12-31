@@ -19,21 +19,25 @@ The CD has one `playersettings.sav`, without a number.
 ## Layout
 
 The encryption is the pictures' ([xpng.md](xpng.md#layout)), with the
-same key. Inside are lines of text. What each line of a room's file holds
+same key. The text is made up to whole blocks of 16 bytes with zeros, or
+nothing if it's whole already. They're still there once it's decrypted,
+where a script reads up to the first. Inside are lines of text. What each line of a room's file holds
 hasn't been worked out yet.
 
 ## In Reluva
 
-Not read yet: [the plan](../PLAN.md#phases) has saves in phase 8, where
-the game's own scripts write and read them. Reluva will keep them in its
-saves folder, not in the game's.
+The game's scripts write and read them, with `Cipher`
+(`src/engines/tgb/cipher.cpp`), in Reluva's saves folder for the game. The
+players' names are; the rooms' files are phase 8 of
+[the plan](../PLAN.md#phases).
 
 ## Sources and checks
 
 - **Where the facts come from:** `ghost_hunter/gameScripts/fileio.cs.dso`,
   its functions and the names in them; the original running.
 - **How it was checked:** `playernames.xav`, written by the original for a
-  player made for the test, decrypts to that name.
+  player made for the test, decrypts to that name. The original encrypted
+  and decrypted 34 files of ours, of 2 to 35 bytes.
 
 ## Open questions
 

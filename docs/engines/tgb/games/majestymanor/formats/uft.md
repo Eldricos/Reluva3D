@@ -64,8 +64,9 @@ byte first**, unlike the rest of the file: the number of its letter, or
 
 `Font` reads a file, and refuses one with a letter outside its picture.
 The data viewer's fonts page shows every letter of each font, on the line
-of the letters' foot. Drawing text with them is phase 6 of
-[the plan](../PLAN.md#phases).
+of the letters' foot. `Painter` draws text with them
+([interface.md](../systems/interface.md#text)). A letter that a font hasn't
+got comes from the nearest font that has it.
 
 ## Sources and checks
 

@@ -7,13 +7,30 @@ reluva_add_engine(tgb
     ACCESSOR tgbMetaEngine
     SOURCES
         tgb.cpp
+        cipher.cpp
         detection.cpp
         formats/effect.cpp
         formats/font.cpp
         formats/picture.cpp
         formats/room.cpp
         formats/script.cpp
+        interface/action_map.cpp
+        interface/buttons.cpp
+        interface/canvas.cpp
+        interface/control.cpp
+        interface/fields.cpp
+        interface/interface.cpp
+        interface/lists.cpp
+        interface/markup.cpp
+        interface/painter.cpp
+        interface/pictures.cpp
+        interface/profile.cpp
+        interface/resources.cpp
+        interface/scroll.cpp
+        interface/texts.cpp
         majestymanor/files.cpp
+        program.cpp
+        scene/scene.cpp
         script/compiler.cpp
         script/escapes.cpp
         script/files.cpp
@@ -27,7 +44,8 @@ reluva_add_engine(tgb
         script/objects.cpp
         script/parser.cpp
         script/tokens.cpp
-        script/values.cpp)
+        script/values.cpp
+        sound.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(tgb
@@ -42,6 +60,7 @@ reluva_add_engine_viewers(tgb
 reluva_add_engine_tools(tgb
     SOURCES
         tools/check.cpp
+        tools/draw.cpp
         tools/files.cpp
         tools/scripts.cpp)
 
@@ -55,11 +74,12 @@ reluva_add_engine_tests(tgb
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/interface.cpp
         ${tests}/unit/machine.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.compiler unit.detection unit.formats unit.import unit.machine unit.scripts engine)
+        unit.compiler unit.detection unit.formats unit.import unit.interface unit.machine unit.scripts engine)
 
 # Its engine test with the game's own files (tests/engines/tgb/gamedata.cmake):
 # RELUVA_MAJESTYMANOR=<the game's folder> ctest -L gamedata. See
@@ -68,4 +88,4 @@ reluva_add_gamedata_test(tgb
     GAME majestymanor
     ENV RELUVA_MAJESTYMANOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files uses)
+    STEPS release files uses play)

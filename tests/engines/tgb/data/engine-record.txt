@@ -2,11 +2,21 @@
 # Written by `reluva-tests tgb.engine --update`; review its diff before committing.
 detect.empty: 0
 detect: majestymanor: G.H.O.S.T. Hunters: The Haunting of Majesty Manor (unknown release)
-play: Reluva can't play The Haunting of Majesty Manor yet: so far it only recognises and imports it.
+play: ok
+play.screen.0: fa64a408c21629a5
+play.screen.1: fa64a408c21629a5
+play.screen.2: df3a521678c13a4f
+play.screen.3: df3a521678c13a4f
+play.screen.4: 353a3019ac346b3f
+play.screen.5: 353a3019ac346b3f
+play.screen.6: 891ca1ec5b7e144f
+play.screen.7: 1af855e5718362b5
+play.size: 1024 x 768
+play.saved: A 0 6
 viewer.room: 8eda43ddf301ab1a
 viewer.room.outlines: 8505fa5f1bd4b1fe
-viewer.picture: 3d4c5c404fd06f61
-viewer.picture.next: fa2484dca56463f7
+viewer.picture: 5af86463347c5731
+viewer.picture.next: a301ac97cd71f0d7
 viewer.font: 05be120f7defc58f
 viewer.sound: 8f1f51af5e22e19d
 viewer.sound.played: 8f1f51af5e22e19d

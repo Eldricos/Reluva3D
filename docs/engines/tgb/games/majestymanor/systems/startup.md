@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: starting, pausing and its files
 
-> **Status:** partial · **Code:** `src/engines/tgb/script/files.cpp` for the files · **Checked against:** the original running, and its log · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/tgb/program.cpp`, `src/engines/tgb/script/files.cpp` for the files · **Checked against:** the original running, and its log · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -70,12 +70,12 @@ All in its own folder:
 
 ## In Reluva
 
-`reluva-tool tgb run <game folder> main.cs` goes through `main.cs` and
-`common/` until a window is wanted, which is phase 6 of
-[the plan](../PLAN.md#phases). `ScriptFiles` finds files as said above,
-and keeps those that scripts write in a folder of their own, laid over the
-game's, which never changes. The program's two answers about a trial will
-be the same.
+`Program` starts `main.cs`, which goes on to the rest in the same order.
+`ScriptFiles` finds files as said above, and keeps those that scripts
+write in the game's saves folder, laid over the game's own, which never
+changes. The program's two answers about a trial are those of a full
+game. Leaving, by the game's button or the window's, calls `onExit`, which
+writes the settings.
 
 ## Sources and checks
 
