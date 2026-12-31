@@ -26,5 +26,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 
+- **Continue Game** in the launcher starts the program and goes to a saved
+  game with no more clicks
+  ([systems/running.md](systems/running.md#continue-game)).
 - **The opening movies can be left out,** by an option
   ([systems/running.md](systems/running.md#opening-movies)).

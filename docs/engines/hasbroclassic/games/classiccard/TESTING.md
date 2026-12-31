@@ -16,6 +16,8 @@ files):
 | `hasbroclassic.unit.menus` | A script with its files' menus and parts, one cut short, and one whose file isn't there; which pictures a menu uses; a text's lines; the characters' voices |
 | `hasbroclassic.unit.opening_movies` | The two functions that play the opening movies made to return at once, and another release's code left alone |
 | `hasbroclassic.unit.pictures` | The palette; a picture's runs, an empty one, and ones that run off; a font's map, measuring and drawing with it |
+| `hasbroclassic.unit.resuming` | A made-up program taken to a saved game: each step in turn, only from its main loop; one still dealing, and one waiting for a first decision; a player who isn't there, a load refused, and a game that never comes to the player |
+| `hasbroclassic.unit.saves` | A saved game's fields; ones changed in one place, damaged or cut short at every length, refused; the players' names; which saves are offered, in what order, and opened |
 | `hasbroclassic.unit.sounds` | The sounds' entries, a sound unpacked, one that's a file of its own, and a file cut short |
 
 Reading the cabinets themselves is `common.unit.archives`' *installshield
@@ -47,8 +49,10 @@ RELUVA_CLASSICCARD=<an install> RELUVA_CLASSICCARD_CD=<a copy of the CD, or its 
 | `viewer` | The data viewer's other pages, each after a few keys, and the pictures they make |
 | `games` | The program run once for each of the nine games: a player signed in, the game dealt, and the picture kept |
 | `saving` | Gin Rummy saved, the program quit from its own menu, then another deal and the saved game loaded |
+| `resume` | Gin Rummy, Free Parking, Rack-O, Mille Bornes and Solitaire, each saved and then gone on with from the start, with a picture before and after |
+| `resume_decided` | The same for Spades, Rook, Hearts and Cribbage, saved after the player's first decision |
 
-`games` and `saving` run on a fixed clock and date. These and the two
+The last four run on a fixed clock and date. These and the two
 before them go without the CD's files, so that a run repeats exactly, from an install or an import.
 
 The records (`data/gamedata/english/`) were made on Linux from the English
@@ -57,7 +61,8 @@ CD's image and an install made from it.
 ### What the automated checks don't cover
 
 The sound, the movies and the speed; playing past the deal; the window,
-its pause and the way back to the launcher. The launcher's own checks of
+its pause and the way back to the launcher; *Continue Game* and the
+options from the launcher's own window. The launcher's own checks of
 the game, in `gui.unit.library_maintenance`, take its details, its icon,
 its name, its controls' group and its reasons for what it doesn't offer.
 
@@ -78,14 +83,20 @@ From the launcher, with an import from the CD:
    so does the sound.
 7. **Save** from the **?** menu, quit from it, and start again: the player
    is there, and the saved game loads.
+8. **Continue Game** after that: the table as it was saved, with its sound,
+   and the game plays on.
 
 ## Last checked
 
 31 December 2026, on Linux, with the English CD's image and an install
 made from it:
 
-- The game-files test's seven steps; `data`, `viewer`, `games` and
+- The game-files test's nine steps; `data`, `viewer`, `games` and
   `saving` with the same record from the install and from an import.
+- With `reluva-tool hasbroclassic play -resume`, each game's save gone on
+  with at five speeds of the clock, so after five different deals: the
+  same cards each time. A card or more was then played in each of the
+  nine, and the computer's players answered.
 - `reluva-viewer` in a window, on an import: a menu, the sounds and a
   movie shown, the pages gone through with Tab, and left with Escape.
 - With `reluva-tool hasbroclassic play`, from an import: the movies, the
@@ -94,3 +105,6 @@ made from it:
 - In the launcher, with the install: Gin Rummy started, a name typed, the
   window left during the deal and come back to, and the program quit from
   its own menu. The other eight games were started by `reluva-tool` only.
+- In the launcher, *Saved Games...* with five saves, newest first, and
+  *Continue Game* with a save of Spades: shown within a second, and played
+  on.

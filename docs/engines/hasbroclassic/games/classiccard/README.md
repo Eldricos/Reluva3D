@@ -19,8 +19,8 @@ Interactive in 1999. Game id `classiccard`, on the
 Reluva recognises the game and imports it from its CD, the CD's image or an
 install, and plays it by running its own program
 ([systems/running.md](systems/running.md)). The movies, the menus, the
-tutorials, all nine games' deals, and saving, loading and quitting have
-been seen to work. No game has been played to its end yet, nobody has
+tutorials, all nine games' deals, saving, loading and quitting, and
+*Continue Game* for each of the nine have been seen to work. No game has been played to its end yet, nobody has
 listened to the sound, and there's no network play. The plan is in
 [PLAN.md](PLAN.md).
 
@@ -42,8 +42,15 @@ What each does is in [systems/game-files.md](systems/game-files.md).
 movie. The **?** at the bottom left opens the menu to save, load, change
 the volumes and quit.
 
+**Continue Game** goes straight to the newest saved game, and *Saved
+Games...* to any other. The program keeps one for each player and game.
+
 **Settings:** *Play Opening Movies*, off, leaves out the two at the start
 and Ace's for a new player.
+
+**Several people** play at one computer by *Multiplayer*, then *Hot Seat*:
+they take turns with the one mouse. The program doesn't let such a game
+be saved.
 
 **What its files hold** is shown by `reluva-viewer <the game's folder>`:
 its menus, pictures, fonts, sounds, movies and texts. Tab goes to the next
@@ -56,13 +63,15 @@ page.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The phases of the work, and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | Where its files are, on the CD and in an install; recognising and importing it |
-| [systems/running.md](systems/running.md) | Its program in the emulator: its loop and clock, the movies, what it writes, quitting |
+| [systems/running.md](systems/running.md) | Its program in the emulator: its loop and clock, the movies, what it writes, quitting, *Continue Game* |
 | [formats/obj.md](formats/obj.md) | The pictures (`.obj`, `.spr`) |
 | [formats/col.md](formats/col.md) | The palette (`Classic.col`) |
 | [formats/fnt.md](formats/fnt.md) | The fonts (`.fnt`) |
 | [formats/eng.md](formats/eng.md) | The texts (`.eng`), the characters' voices and the credits |
 | [formats/ds.md](formats/ds.md) | The sound effects (`classic.ds`) |
 | [formats/mnu.md](formats/mnu.md) | The menus (`ClassicCard.mnu` and its `.inc` files) |
+| [formats/sav.md](formats/sav.md) | The saved games (`Tom.rmy`), as far as *Continue Game* needs |
+| [formats/dat.md](formats/dat.md) | The players (`Player_Card9.dat`) |
 | [research/](research/README.md) | Working notes: the CD's files, the program, and its trial in the emulator |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

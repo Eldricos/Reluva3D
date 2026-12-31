@@ -65,8 +65,32 @@ All in its own folder:
 - `saved games\<player>.<game>`: one saved game for each player and game.
   Tom's of Gin Rummy is `Tom.rmy`, 255 bytes.
 
-A saved game is loaded from within the game it's of: the **?** menu's disk
-can't be chosen before one is started.
+Their layouts are in [dat.md](../formats/dat.md) and
+[sav.md](../formats/sav.md).
+
+### When a game may be saved and loaded
+
+A saved game is loaded from within a game of the same kind: the **?**
+menu's disk can't be chosen before one is started. Each game answers for
+itself whether it may be saved, and whether one may be loaded over it, by
+two functions of its screen (at 0x40 and 0x44 of the screen's table)
+*(from the code)*:
+
+| Game | May be saved |
+|---|---|
+| Gin Rummy, Free Parking, Mille Bornes | On the player's turn (0x507448, 0x4e4020, 0x4e30d6) |
+| Spades | On the player's turn (0x516909); while it asks for their bid, the **?** doesn't answer |
+| Rook | On the player's turn (0x4f9507), and as Spades |
+| Hearts | On the player's turn, once the cards are passed (0x515985) |
+| Cribbage | On the player's turn, once the crib has its cards (0x5313f4) |
+| Rack-O, Solitaire | Always (0x50a3e9, 0x4fd93e) |
+
+Loading goes by the same, but in Rook always. A load while cards are
+still being dealt puts the saved cards down and goes on dealing over them.
+
+There's no other way to a saved game: the numbers the program takes on
+its command line are for a game across the network
+([program.md](../research/program.md#its-developers-ways-in)).
 
 ### Quitting
 
@@ -114,13 +138,39 @@ that play them return at once: the two at the start (0x5625ee) and Ace's
 for a new player (0x5625bf). The program does the same itself where it
 finds its developers' `nomovies.txt`. The tutorials play either way.
 
+### Continue Game
+
+`Resuming` takes the program to the saved game by what its own buttons
+call, a step at a time, when its main loop looks for a message:
+
+1. The save's player is signed in, and the opening movies left out.
+2. The save's game is chosen, with its variation, level and number of
+   players, and started for one person.
+3. It waits until the cards are dealt and it's the player's turn. Where
+   the game asks for a decision before it may be loaded over, that's
+   made: Bid Is Nil in Spades, Pass in Rook, the first two cards for the
+   crib in Cribbage. Hearts is loaded over as it asks for the three cards
+   to pass, as its load replaces everything on the table.
+4. The **?** menu is opened, left until it's drawn, and closed, and the
+   program's own Load called. Without the menu Solitaire's table keeps
+   showing the cards just dealt.
+
+Until then the window is black and silent, and no input is taken. The
+program's clock is moved on 26 ms each turn with no waiting: a save of
+Spades was up in about half a second. If a step can't be taken, or the game never comes to the player in a minute and a
+half of its own time, the game stops and says why.
+
+The hand dealt on the way is never seen or finished. The save isn't
+written to.
+
 ## Sources and checks
 
 - **Where the facts come from:** `ClassicCard.exe`'s code at the addresses
   given, and runs of it with `reluva-tool hasbroclassic play`.
-- **How it was checked:** `hasbroclassic.unit.leaving` and
-  `.opening_movies`, and with the
-  game's own files `hasbroclassic.gamedata.games` and `.saving`
+- **How it was checked:** `hasbroclassic.unit.leaving`, `.opening_movies`
+  and `.resuming`, and with the game's own files
+  `hasbroclassic.gamedata.games`, `.saving`, `.resume` and
+  `.resume_decided`
   ([TESTING.md](../TESTING.md)).
 
 ## Open questions

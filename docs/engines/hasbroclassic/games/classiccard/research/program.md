@@ -99,6 +99,7 @@ there:
   (`0x507a25`). Not tried.
 
 **Three numbers on the command line** (`0x5613f5`) are kept at `0x7028e8`.
-When the first isn't 0 the program skips its first screens and starts
-something directly (`0x56187d`): a game, probably, with the three being
-the game and its players. Not traced further, and not tried.
+When the first isn't 0 the program skips its first screens (`0x56187d`)
+and sets up a game across the network (`0x5658a7`), as a matchmaking
+service would start it. Not tried: there's no network play to try it with.
+They're no way to a saved game.

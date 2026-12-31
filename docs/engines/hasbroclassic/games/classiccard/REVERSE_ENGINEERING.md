@@ -43,6 +43,10 @@ extended. The facts themselves are on their pages, each with its source.
   [research/README.md](research/README.md).
 - **What the program needs of Windows** came from its import table, and
   from running it until a call was missing.
+- **The saved games and the players** were read from the program's own
+  code for writing them, then checked on files it wrote. When a game may
+  be loaded over was found from each game's own functions, and by
+  watching their values as it dealt.
 
 ## The tools
 

@@ -20,6 +20,8 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
+- **What some of a player's record is for:** their settings, their last
+  opponents and their scores ([formats/dat.md](formats/dat.md#layout)).
 - **That the original quits cleanly on Windows,** in spite of the slip
   Reluva puts right ([systems/running.md](systems/running.md#quitting)).
 
@@ -29,5 +31,8 @@ None yet.
 
 ## Settled
 
+- **The numbers on the command line** (31 December 2026) start a game
+  across the network, and no saved game: read from the code
+  ([research/program.md](research/program.md#its-developers-ways-in)).
 - **The game plays on without its movies and music** (31 December 2026):
   an install alone went through the menus and all nine deals.

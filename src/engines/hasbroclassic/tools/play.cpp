@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/hasbroclassic/game/saved_games.h"
 #include "engines/hasbroclassic/host/game_process.h"
 #include "engines/hasbroclassic/host/player.h"
 #include "image/image.h"
@@ -131,6 +132,7 @@ int cmdPlay(int argc, char **argv) {
     uint64_t instructionsPerMs = 0;
     bool withCd = true;
     bool skipMovies = false;
+    std::string resume;
     bool log = false;
     bool sound = false;
     std::vector<Step> steps;
@@ -148,6 +150,8 @@ int cmdPlay(int argc, char **argv) {
             withCd = false;
         } else if (arg == "-skip-movies") {
             skipMovies = true;
+        } else if (arg == "-resume" && more) {
+            resume = args[++a];
         } else if (arg == "-log") {
             log = true;
         } else if (arg == "-sound") {
@@ -172,6 +176,15 @@ int cmdPlay(int argc, char **argv) {
         player.setWithoutCd();
     if (skipMovies)
         player.setSkipOpeningMovies();
+    if (!resume.empty()) {
+        SavedGame save;
+        int number = -1;
+        if (Error e = openSavedGame(args[2], saveDir, resume, save, number)) {
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+            return 1;
+        }
+        player.setSavedGame(std::move(save), number);
+    }
     std::atomic<uint64_t> turns{0};
     player.setSetup([log, &turns](GameProcess &game) {
         // Its main loop looks for a message once a turn.
@@ -249,7 +262,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [-save folder] [-for seconds] [-fixed-clock instructions-per-ms] [-no-cd] [-skip-movies] "
-         "[-log] [-sound] "
+         "[-resume saved-game] [-log] [-sound] "
          "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
          "[-key seconds return|escape|backspace|f1]",
          "play the game as the engine does, with no window: input at the times given, and the picture saved "

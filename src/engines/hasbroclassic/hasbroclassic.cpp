@@ -9,6 +9,7 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/hasbroclassic/detection.h"
+#include "engines/hasbroclassic/game/saved_games.h"
 #include "engines/hasbroclassic/host/player.h"
 
 #include <chrono>
@@ -56,6 +57,13 @@ private:
         if (const auto movies = _target.settings.find(kOpeningMovies);
             movies != _target.settings.end() && movies->second == "0")
             player.setSkipOpeningMovies();
+        if (!_target.resumeSave.empty()) {
+            SavedGame save;
+            int number = -1;
+            if (Error e = openSavedGame(_target.path, _target.savePath, _target.resumeSave, save, number))
+                return e;
+            player.setSavedGame(std::move(save), number);
+        }
         player.start();
         // The launcher's pause holds the program too, or its threads and
         // its clock would go on. Cleared before the player goes.
@@ -195,12 +203,18 @@ public:
         return {movies};
     }
 
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != kClassicCardId)
+            return {};
+        return hasbroclassic::savedGames(target.path, target.savePath);
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kClassicCardId)
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = "A saved game is loaded from the game's own menu, once a game of its kind is started.";
+        caps.resume = true;
         caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
                                 "hasn't been tried with it yet.";
         caps.fpsRestriction = "The game's animations move on by how often its program draws, so a frame limit would "

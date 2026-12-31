@@ -3,9 +3,12 @@
 
 #pragma once
 
+#include "audio/mixer.h"
 #include "common/events.h"
 #include "emulation/x86/pause_gate.h"
+#include "engines/hasbroclassic/formats/saves.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -18,13 +21,10 @@
 #include <thread>
 #include <vector>
 
-namespace reluva::audio {
-class Mixer;
-} // namespace reluva::audio
-
 namespace reluva::hasbroclassic {
 
 class GameProcess;
+class Resuming;
 
 /**
  * Parker Brothers Classic Card Games played: its program (GameProcess) on
@@ -62,6 +62,13 @@ public:
     void setWithoutCd() { _withCd = false; }
     /** Leaves out the movies the program begins with. Before start(). */
     void setSkipOpeningMovies() { _skipOpeningMovies = true; }
+    /**
+     * Goes on with a saved game (Resuming), whose files are to be where
+     * the program will look for them: until it's loaded nothing is shown
+     * and no input is taken. finished() says if it can't be. Before start().
+     * @param player Its player's number in the program's list.
+     */
+    void setSavedGame(SavedGame save, int player);
     /**
      * Called on the game's thread each time it is about to take the input
      * queued, with the program's milliseconds and the picture: input given
@@ -114,14 +121,20 @@ private:
     void keepPicture(std::chrono::milliseconds since);
     // On the game's thread: the queued input given to the program.
     void drain();
+    // On the game's thread: a turn towards the saved game; false while it isn't loaded.
+    bool resumed();
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
     std::function<void(GameProcess &)> _setup;
     uint64_t _instructionsPerMs = 0;
+    audio::SoundHandle _sound = audio::kNoSound;
     bool _withCd = true;
     bool _skipOpeningMovies = false;
+    std::unique_ptr<Resuming> _resuming; // the game thread's, until the saved game is loaded
+    std::atomic<uint32_t> _ahead{0};     // milliseconds the program's clock has been moved on by meanwhile
+    std::string _resumeError;            // the game thread's
     std::function<bool(uint32_t, const std::vector<uint32_t> &)> _onTurn;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     // The game thread's: the number of the frame kept last, and when.

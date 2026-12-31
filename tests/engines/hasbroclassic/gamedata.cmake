@@ -24,6 +24,10 @@
 #             game dealt (play -fixed-clock)
 #   saving    the same with Gin Rummy, the game saved, and the program quit
 #             from its own menu; then a new game, and the saved one loaded
+#   resume    five of the games saved as soon as they come to the player,
+#             each then gone on with from the start (play -resume)
+#   resume_decided  the other four, saved after the player's first
+#             decision: before it they can't be
 #
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record, with a checksum of each picture kept, compared with the committed one:
@@ -75,8 +79,33 @@ function(play_game name seconds fresh shots)
     set(record "${record}" PARENT_SCOPE)
 endfunction()
 
+# A game (its place on the menu, `at`) dealt, the player's first decision
+# made by the clicks in ARGN, and the game saved at second `when`; then
+# gone on with. The two pictures show the same cards.
+function(save_and_resume name at ending when)
+    math(EXPR disk "${when} + 1")
+    math(EXPR save "${when} + 2")
+    math(EXPR before "${when} - 1")
+    math(EXPR end "${when} + 4")
+    play_game(${name} ${end} TRUE "${before}" ${sign_in} -click 7 ${at} -click 9 464 470 ${ARGN}
+              -click ${when} 40 565 -click ${disk} 185 375 -click ${save} 344 431)
+    play_game(${name}.resumed 28 FALSE "27" -resume Tom.${ending})
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
 # The first player's name typed, OK, and on to the choice of game.
 set(sign_in -type 2 Tom -click 3 358 434 -click 5 766 580)
+
+# Where each is on the menu, by the choice of game's own order.
+set(gin_rummy 185 490)
+set(free_parking 140 355)
+set(spades 170 230)
+set(rack_o 270 125)
+set(hearts 400 95)
+set(rook 530 115)
+set(cribbage 630 240)
+set(mille_bornes 655 360)
+set(solitaire 614 490)
 
 if(STEP STREQUAL "release")
     record_run(release "hasbroclassic/classiccard" detect "${game_dir}")
@@ -142,16 +171,6 @@ elseif(STEP STREQUAL "viewer")
         record_file(${page}.png "${dir}/${page}.png")
     endforeach()
 elseif(STEP STREQUAL "games")
-    # Where each is on the menu, by the choice of game's own order.
-    set(gin_rummy 185 490)
-    set(free_parking 140 355)
-    set(spades 170 230)
-    set(rack_o 270 125)
-    set(hearts 400 95)
-    set(rook 530 115)
-    set(cribbage 630 240)
-    set(mille_bornes 655 360)
-    set(solitaire 614 490)
     foreach(game gin_rummy free_parking spades rack_o hearts rook cribbage mille_bornes solitaire)
         play_game(${game} 16 TRUE "15" ${sign_in} -click 7 ${${game}} -click 9 464 470)
     endforeach()
@@ -163,6 +182,18 @@ elseif(STEP STREQUAL "saving")
     # The player kept, another deal, then the ? menu, its disk and Load.
     play_game(load 28 FALSE "18;27" -click 3 766 580 -click 5 185 490 -click 7 464 470
               -click 19 40 565 -click 21 185 375 -click 23 400 431)
+elseif(STEP STREQUAL "resume")
+    save_and_resume(gin_rummy "${gin_rummy}" rmy 20)
+    save_and_resume(free_parking "${free_parking}" fpk 32)
+    save_and_resume(rack_o "${rack_o}" hrt 18)
+    save_and_resume(mille_bornes "${mille_bornes}" mbn 18)
+    save_and_resume(solitaire "${solitaire}" sol 28)
+elseif(STEP STREQUAL "resume_decided")
+    # Reveal Cards and a bid; Pass; three cards to pass, and Pass; two cards for the crib, and Play.
+    save_and_resume(spades "${spades}" spd 37 -click 30 462 312 -click 32 400 345)
+    save_and_resume(rook "${rook}" rok 37 -click 30 350 297)
+    save_and_resume(hearts "${hearts}" rak 37 -click 29 137 470 -click 30 162 470 -click 31.5 188 470 -click 33 370 408)
+    save_and_resume(cribbage "${cribbage}" crb 37 -click 29 175 475 -click 30 255 475 -click 32 627 318)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

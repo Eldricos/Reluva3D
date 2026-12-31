@@ -4,8 +4,7 @@
 #include "engines/hasbroclassic/host/player.h"
 
 #include "engines/hasbroclassic/host/game_process.h"
-
-#include "audio/mixer.h"
+#include "engines/hasbroclassic/host/resuming.h"
 
 #include <algorithm>
 #include <atomic>
@@ -24,6 +23,9 @@ constexpr std::chrono::milliseconds kTurnTime{2};
 // The least time from one picture kept for the engine to the next: far
 // fewer than are drawn, and more than a display shows.
 constexpr std::chrono::milliseconds kPictureTime{5};
+// How far the program's clock is moved on each turn on the way to a saved
+// game: past the 25 ms its animations wait for.
+constexpr uint32_t kResumingStep = 26;
 // How long the program may draw without looking for a message before a
 // picture is kept in the middle of it, which may be drawn in part.
 constexpr std::chrono::milliseconds kBusyPictureTime{50};
@@ -69,6 +71,11 @@ Player::~Player() {
     }
     if (_thread.joinable())
         _thread.join();
+}
+
+void Player::setSavedGame(SavedGame save, int player) {
+    _resuming = std::make_unique<Resuming>(std::move(save), player);
+    _skipOpeningMovies = true;
 }
 
 void Player::start() {
@@ -177,17 +184,21 @@ void Player::work() {
         _lastMessage = caption.empty() ? text : caption + ": " + text;
     };
     game.directX().presented = [this](const x86::DirectX::Frame &) {
-        if (!_instructionsPerMs)
+        if (!_instructionsPerMs && !_resuming)
             keepPicture(kBusyPictureTime);
     };
     // Its main loop looks for a message once a turn, and seldom finds one.
     process.idle = [this] {
-        if (!_instructionsPerMs) {
+        // On the way to a saved game its waits are cut short, a step of its animations to a turn.
+        if (_resuming) {
+            _ahead += kResumingStep;
+        } else if (!_instructionsPerMs) {
             std::this_thread::sleep_until(_turnedAt + kTurnTime);
             _turnedAt = std::chrono::steady_clock::now();
         }
         // On a fixed clock each turn's is kept, or which one a step sees would go by the host's.
-        keepPicture(_instructionsPerMs ? std::chrono::milliseconds(0) : kPictureTime);
+        if (resumed())
+            keepPicture(_instructionsPerMs ? std::chrono::milliseconds(0) : kPictureTime);
         drain();
     };
     std::atomic<uint64_t> idleMs{0};
@@ -198,6 +209,7 @@ void Player::work() {
         process.idleTick = [&idleMs] { ++idleMs; };
         fixDate(process);
     }
+    process.milliseconds = [this, clock = process.milliseconds] { return clock() + _ahead; };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -208,20 +220,23 @@ void Player::work() {
     }
     if (_setup)
         _setup(game);
-    const audio::SoundHandle sound =
-        _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
+    _sound = _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
+    if (_mixer && _resuming)
+        _mixer->setVolume(_sound, 0);
     uint32_t exitCode = 0;
     Error e = game.load();
     if (!e)
         e = game.run(exitCode);
     if (_mixer)
-        _mixer->stop(sound);
+        _mixer->stop(_sound);
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _pause->close();
     _finished = true;
     _ended = !e || process.exited.has_value();
-    if (e && !_ended && !_stopping)
+    if (!_resumeError.empty())
+        _error = _resumeError;
+    else if (e && !_ended && !_stopping)
         _error = e.message;
     else if (_ended && process.exited.value_or(exitCode) != 0)
         _error = _lastMessage;
@@ -242,6 +257,22 @@ void Player::keepPicture(std::chrono::milliseconds since) {
     _pointerShown = _game->process().cursorShown();
 }
 
+bool Player::resumed() {
+    if (!_resuming || !_resumeError.empty())
+        return !_resuming;
+    const Error e = _resuming->turn(_game->cpu(), _game->process().milliseconds());
+    if (e) {
+        _resumeError = "The saved game can't be loaded: " + e.message + ".";
+        _game->cpu().requestStop();
+    } else if (_resuming->loaded()) {
+        _resuming.reset();
+        if (_mixer)
+            _mixer->setVolume(_sound, audio::kMaxVolume);
+        return true;
+    }
+    return false;
+}
+
 void Player::drain() {
     x86::Win32Process &p = _game->process();
     // The frame is only written on this thread, so it's read without the lock.
@@ -255,6 +286,9 @@ void Player::drain() {
         std::lock_guard<std::mutex> lock(_mutex);
         events.swap(_events);
     }
+    // What's pressed meanwhile would be the player's answer to a screen they aren't shown.
+    if (_resuming)
+        return;
     for (const Event &ev : events) {
         switch (ev.type) {
         // The program's window is the whole screen, so the picture's places are the screen's.

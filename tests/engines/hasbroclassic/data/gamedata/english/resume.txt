@@ -1,0 +1,20 @@
+gin_rummy: ca7d7c1b92537684 | stopped after 24.0 s, 2487 turns
+gin_rummy.19: 278ec451d64a05e8
+gin_rummy.resumed: 3b88d260c91771af | stopped after 28.0 s, 625 turns
+gin_rummy.resumed.27: 4570714f0d537ab8
+free_parking: a9c984eb82c2467c | stopped after 36.0 s, 4053 turns
+free_parking.31: a410c2936d873725
+free_parking.resumed: a4cb77952b3a1f6c | stopped after 28.0 s, 3796 turns
+free_parking.resumed.27: 3e652517f0042adc
+rack_o: 57d1ecf23befaaac | stopped after 22.0 s, 3820 turns
+rack_o.17: d73b61c477598706
+rack_o.resumed: 1a60eb36289c7942 | stopped after 28.0 s, 4260 turns
+rack_o.resumed.27: f32aafa3761e0a67
+mille_bornes: b5f9de6d3c9e026e | stopped after 22.5 s, 2973 turns
+mille_bornes.17: ce0eae49c708b872
+mille_bornes.resumed: 1c14a589683a742b | stopped after 28.1 s, 353 turns
+mille_bornes.resumed.27: 18a9c55bf405971b
+solitaire: c40ddb5b0d37691b | stopped after 32.5 s, 2880 turns
+solitaire.27: 7f73e72a4fb54b18
+solitaire.resumed: f7a392a29ab86701 | stopped after 28.0 s, 2644 turns
+solitaire.resumed.27: 7afa991fb7d1d365

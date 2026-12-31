@@ -12,13 +12,16 @@ reluva_add_engine(hasbroclassic
         formats/fonts.cpp
         formats/menus.cpp
         formats/pictures.cpp
+        formats/saves.cpp
         formats/sounds.cpp
         formats/texts.cpp
         game/game_files.cpp
+        game/saved_games.cpp
         host/game_process.cpp
         host/leaving.cpp
         host/opening_movies.cpp
-        host/player.cpp)
+        host/player.cpp
+        host/resuming.cpp)
 
 # Its reluva-tool commands (reluva-tool help hasbroclassic lists them).
 reluva_add_engine_tools(hasbroclassic
@@ -53,10 +56,13 @@ reluva_add_engine_tests(hasbroclassic
         ${tests}/unit/menus.cpp
         ${tests}/unit/opening_movies.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/resuming.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.leaving unit.menus unit.opening_movies unit.pictures unit.sounds engine)
+        unit.detection unit.import unit.leaving unit.menus unit.opening_movies unit.pictures unit.resuming
+        unit.saves unit.sounds engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_CLASSICCARD=<its folder>, and for the import step
@@ -65,4 +71,4 @@ reluva_add_gamedata_test(hasbroclassic
     GAME classiccard
     ENV RELUVA_CLASSICCARD
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import data viewer games saving)
+    STEPS release files import data viewer games saving resume resume_decided)
