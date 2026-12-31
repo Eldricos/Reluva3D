@@ -743,7 +743,7 @@ int Editor::drawObjectTypes(int x, int y, int w) {
     for (const ObjectSpec &spec : objectSpecs()) {
         // A game's enemy is placed by its type, each a button of its own after these.
         if ((spec.where == Where::kLevel && map) || (spec.where == Where::kMap && !map) ||
-            spec.type == std::string_view("enemy"))
+            spec.type == std::string_view("enemy") || !objectOffered(spec.type, _project))
             continue;
         const int cx = x + (n % kTypeColumns) * kTypeW;
         const int cy = y + (n / kTypeColumns) * kTypeH;
@@ -878,6 +878,26 @@ void Editor::drawObjectProps(int x, int y, int w) {
             y = row(x, y, w, prop.label, shown, left, right);
             continue;
         }
+        // A weapon: one of game.ini's; its shots unset, the weapon's own.
+        const int weapon = o.type == "weapon" ? weaponIndex(_project, objectProp(o, "weapon")) : -1;
+        if (o.type == "weapon" && key == "weapon") {
+            const int count = int(_project.weapons.size());
+            shown = weapon >= 0 ? _project.weapons[size_t(weapon)].shownName() : value.empty() ? "None" : value + "?";
+            if (count > 0) {
+                left = [this, index, key, weapon, count] {
+                    setProp(index, key, _project.weapons[size_t((weapon + 1) % count)].name);
+                };
+                right = [this, index, key, weapon, count] {
+                    setProp(index, key,
+                            _project.weapons[size_t(weapon < 0 ? count - 1 : (weapon - 1 + count) % count)].name);
+                };
+            }
+            y = row(x, y, w, prop.label, shown, left, right);
+            continue;
+        }
+        if (weapon >= 0 && key == "amount" && value.empty())
+            shown = _project.weapons[size_t(weapon)].unlimited ? "Unlimited"
+                                                               : std::to_string(_project.weapons[size_t(weapon)].ammo);
         // Unset, a property shows its type's value; the target, which types haven't, shows as any object's.
         if (kind >= 0 && value.empty()) {
             const EnemyType &type = _project.enemies[size_t(kind)];
@@ -1399,9 +1419,9 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player", "Tiles",  "Easy",    "Normal",    "Hard",    "Bonuses",
-                                 "Title",  "Camera", "Enemies", "Abilities", "Episodes"};
-    constexpr int kPages = 11;
+    const char *const pages[] = {"Player", "Tiles",   "Easy",      "Normal",   "Hard",   "Bonuses", "Title",
+                                 "Camera", "Enemies", "Abilities", "Episodes", "Health", "Weapons", "Boosts"};
+    constexpr int kPages = 14;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1467,6 +1487,60 @@ void Editor::drawGameProps(int x, int y, int w) {
         y = drawEnemyTypes(x, y, w);
     } else if (page == 10) {
         y = drawEpisodes(x, y, w);
+    } else if (page == 11) {
+        // game.ini's health, and what goes with it: 0 is every hit killing, as in a game without.
+        y = row(x, y, w, "Health", p.health > 0 ? std::to_string(p.health) : "None, One Hit",
+                number("Health at each level's start (0: every hit kills)", &p.health, 0, 99));
+        if (p.health > 0) {
+            Tuning &t = p.tuning;
+            const struct {
+                const char *label;
+                int *field;
+                int min;
+                int max;
+                const char *unit;
+            } health[] = {{"Max Health", &p.maxHealth, 1, 99, ""},
+                          {"Hazards Take", &p.hazardDamage, 1, 99, ""},
+                          {"Knock Back", &t.knockBack, 0, 256, " /16 px"},
+                          {"Knock Up", &t.knockUp, 0, 512, " /16 px"},
+                          {"Out of Reach", &t.hurtTicks, 0, 600, " ticks"},
+                          {"Easy Extra", &p.skills[0].extraHealth, -98, 98, ""},
+                          {"Normal Extra", &p.skills[1].extraHealth, -98, 98, ""},
+                          {"Hard Extra", &p.skills[2].extraHealth, -98, 98, ""}};
+            for (const auto &f : health)
+                y = row(x, y, w, f.label, std::to_string(*f.field) + f.unit, number(f.label, f.field, f.min, f.max));
+        }
+        y += 2;
+        for (const std::string &line :
+             wrapText(p.health > 0 ? "A hit takes health and throws the player back; falling out of the level and deep "
+                                     "water still kill. An enemy type's Damage is on its Fighting page."
+                                   : "Without health, every hit kills.",
+                      w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+    } else if (page == 12) {
+        y = drawWeapons(x, y, w);
+    } else if (page == 13) {
+        // game.ini's boosts: each one the game's levels can have, and the numbers of the jump's and the speed's.
+        for (int i = 0; i < kBoosts; ++i) {
+            const char *const labels[kBoosts] = {"Invincible", "High Jump", "Speed", "Double Score"};
+            y = row(x, y, w, labels[i], (p.boosts & (1 << i)) ? "Yes" : "No", [this, i] {
+                edit(Part::kGame);
+                _project.boosts ^= 1 << i;
+            });
+        }
+        Tuning &t = p.tuning;
+        y = row(x, y, w, "Jump Boost", std::to_string(t.boostJump) + "%",
+                number("A jump boost's jump, in percent", &t.boostJump, 100, 300));
+        y = row(x, y, w, "Speed Boost", std::to_string(t.boostWalk) + "%",
+                number("A speed boost's walk, in percent", &t.boostWalk, 100, 300));
+        y += 2;
+        for (const std::string &line :
+             wrapText("A Boost object in a level gives one for its seconds.", w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
     } else if (page == 9) {
         // game.ini's abilities: each had from the start, or found in a level by a power-up.
         const char *const labels[kAbilities] = {"Swim", "Pogo Stick", "Shoot"};
@@ -1672,8 +1746,8 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
                                                      "hop_every", "hop_every_random", "hop_near", "wave", "wave_ticks",
                                                      "follow", "sight", "charge_speed", "charge_ticks", "drop_across",
                                                      "drop_down", "drop_wait", "climb"},
-                                                    {"shots", "pause", "touch", "stomp", "points", "boss"},
-                                                    {"shoot", "shoot_range", "aim", "dart_speed"},
+                                                    {"shots", "pause", "touch", "damage", "stomp", "points", "boss"},
+                                                    {"shoot", "shoot_range", "aim", "dart_speed", "dart_damage"},
                                                     {"width", "height", "looks", "scale"},
                                                     {"pattern", "summons", "phase2", "phase2_as", "phase3", "phase3_as",
                                                      "weak_w", "weak_h", "weak_x", "weak_y", "attached", "guarded"}};
@@ -1709,7 +1783,9 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
         y += kRowH + 5;
     }
     for (const char *key : keys[page]) {
-        if (!enemyPartUsed(type, key))
+        // How much a hit takes means something only in a game with health.
+        const std::string_view k = key;
+        if (!enemyPartUsed(type, key) || ((k == "damage" || k == "dart_damage") && _project.health <= 0))
             continue;
         const auto part = std::find_if(enemyParts().begin(), enemyParts().end(),
                                        [&](const EnemyPart &p) { return std::string_view(p.key) == key; });
@@ -1754,6 +1830,68 @@ int Editor::drawEnemyTypes(int x, int y, int w) {
         else if (part->choices.empty())
             shown = value == "0" && part->zero ? part->zero : value + part->unit;
         y = row(x, y, w, part->label, shown, left, right);
+    }
+    return y;
+}
+
+int Editor::drawWeapons(int x, int y, int w) {
+    std::vector<Weapon> &weapons = _project.weapons;
+    const int count = int(weapons.size());
+    _weaponShown = std::clamp(_weaponShown, 0, std::max(0, count - 1));
+    y = row(
+        x, y, w, "Weapon", count == 0 ? "None made" : weapons[size_t(_weaponShown)].name,
+        [this, count] { _weaponShown = count == 0 ? 0 : (_weaponShown + 1) % count; },
+        [this, count] { _weaponShown = count == 0 ? 0 : (_weaponShown + count - 1) % count; });
+    y += 1;
+    button(x, y, 40, "New", false, [this] {
+        typeInto("Name of the new weapon (letters, digits, - and _)", "",
+                 [this](const std::string &t) { addWeapon(t); });
+    });
+    if (count > 0)
+        button(x + 44, y, 50, "Delete", false, [this] { deleteWeapon(_weaponShown); });
+    y += kRowH + 5;
+    if (count == 0) {
+        for (const std::string &line : wrapText("Without weapons of its own, the game has the blaster alone. One "
+                                                "made here is found by a Weapon object in a level.",
+                                                w / font::kAdvance)) {
+            canvas::text(_screen, x, y, line, kLabelColour);
+            y += kRowH;
+        }
+        return y;
+    }
+    const int shown = _weaponShown;
+    const Weapon &weapon = weapons[size_t(shown)];
+    y = row(x, y, w, "Label", weapon.label.empty() ? "(" + weapon.name + ")" : weapon.label, [this, shown] {
+        typeInto("What the status window and the editor call it (empty: its name)",
+                 _project.weapons[size_t(shown)].label,
+                 [this, shown](const std::string &t) { setWeaponPart(shown, "label", t); });
+    });
+    for (const EnemyPart &part : weaponParts()) {
+        const std::string value = weaponPartValue(weapon, part.key);
+        std::function<void()> left;
+        std::function<void()> right;
+        const char *key = part.key;
+        if (part.choices.empty()) {
+            left = [this, shown, key, value, label = std::string(part.label), min = part.min, max = part.max] {
+                typeInto(label + text::format(" (%d to %d)", min, max), value,
+                         [this, shown, key, min, max](const std::string &t) {
+                             if (!setWeaponPart(shown, key, t))
+                                 message(text::format("A number from %d to %d", min, max));
+                         });
+            };
+        } else {
+            const std::vector<const char *> &choices = part.choices;
+            const auto at = std::find_if(choices.begin(), choices.end(), [&](const char *c) { return value == c; });
+            const int i = int(at - choices.begin());
+            const int n = int(choices.size());
+            left = [this, shown, key, next = std::string(choices[size_t((i + 1) % n)])] {
+                setWeaponPart(shown, key, next);
+            };
+            right = [this, shown, key, next = std::string(choices[size_t((i + n - 1) % n)])] {
+                setWeaponPart(shown, key, next);
+            };
+        }
+        y = row(x, y, w, part.label, part.choices.empty() ? value + part.unit : value, left, right);
     }
     return y;
 }

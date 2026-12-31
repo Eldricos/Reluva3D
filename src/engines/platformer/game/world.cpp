@@ -94,6 +94,7 @@ void World::placePlayer(int x, int y) {
         p.y = y;
         p.dir = dir;
         p.state = isMap() ? PlayerState::kMap : PlayerState::kGround;
+        p.health = isMap() ? 0 : fullHealth();
         p.teleporter = padUnder(p);
     }
     _apart = 0;
@@ -242,11 +243,12 @@ void World::tick(const Controls &one, const Controls &two) {
     for (size_t i = 0; i < _actors.size(); ++i)
         if (_actors[i].alive)
             tickActor(i);
-    const std::array<Controls, 2> in = {
-        _count == 2 ? one
-                    : Controls{one.left || two.left, one.right || two.right, one.up || two.up, one.down || two.down,
-                               one.jump || two.jump, one.pogo || two.pogo, one.shoot || two.shoot},
-        two};
+    const std::array<Controls, 2> in = {_count == 2
+                                            ? one
+                                            : Controls{one.left || two.left, one.right || two.right, one.up || two.up,
+                                                       one.down || two.down, one.jump || two.jump, one.pogo || two.pogo,
+                                                       one.shoot || two.shoot, one.weapon || two.weapon},
+                                        two};
     for (int i = 0; i < _count; ++i) {
         _who = i;
         if (!_players[size_t(i)].out)

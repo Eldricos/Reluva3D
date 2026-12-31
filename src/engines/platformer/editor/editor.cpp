@@ -1167,6 +1167,55 @@ void Editor::deleteEnemyType(int index) {
     message("Deleted the enemy type " + name + "; levels' enemies of it are left, for Check to show");
 }
 
+bool Editor::addWeapon(const std::string &name) {
+    if (!enemyTypeName(name)) {
+        message("A weapon's name is up to 32 letters, digits, - and _");
+        return false;
+    }
+    if (weaponIndex(_project, name) >= 0) {
+        message("The game has a weapon called " + name + " already");
+        return false;
+    }
+    if (int(_project.weapons.size()) >= kMaxWeapons) {
+        message(text::format("A game has %d weapons at most", kMaxWeapons));
+        return false;
+    }
+    edit(Part::kGame);
+    Weapon w;
+    w.name = name;
+    _project.weapons.push_back(std::move(w));
+    _weaponShown = int(_project.weapons.size()) - 1;
+    message("Made the weapon " + name +
+            ": it fires as the blaster does till its parts are changed, and a Weapon "
+            "object in a level gives it");
+    return true;
+}
+
+void Editor::deleteWeapon(int index) {
+    if (index < 0 || size_t(index) >= _project.weapons.size())
+        return;
+    edit(Part::kGame);
+    const std::string name = _project.weapons[size_t(index)].name;
+    _project.weapons.erase(_project.weapons.begin() + index);
+    _weaponShown = std::clamp(_weaponShown, 0, std::max(0, int(_project.weapons.size()) - 1));
+    message("Deleted the weapon " + name + "; levels' pickups of it are left, for Check to show");
+}
+
+bool Editor::setWeaponPart(int index, const char *key, const std::string &value) {
+    if (index < 0 || size_t(index) >= _project.weapons.size())
+        return false;
+    Weapon w = _project.weapons[size_t(index)];
+    if (std::string_view(key) == "label")
+        w.label = value;
+    else if (!platformer::setWeaponPart(w, key, value))
+        return false;
+    if (w == _project.weapons[size_t(index)])
+        return true;
+    edit(Part::kGame);
+    _project.weapons[size_t(index)] = std::move(w);
+    return true;
+}
+
 bool Editor::setEnemyTypePart(int index, const char *key, const std::string &value) {
     if (index < 0 || size_t(index) >= _project.enemies.size())
         return false;

@@ -46,7 +46,13 @@ the title in it. The engine runs any number of them.
   enemies, enemies that open doors and arenas, and health bars among
   them; collections that work a target once all their items are taken,
   and exits hidden till something shows them; bosses with attack
-  patterns, phases, a weak spot and parts shot off on their own. The status window, the score box, signs' messages, checkpoints,
+  patterns, phases, a weak spot and parts shot off on their own. Each
+  game chooses whether it plays as the one-hit, one-gun games, by
+  default, or has health (hits that take some, thrown back, with
+  pickups and Health Ups), weapons of its own (spread, rapid fire,
+  piercing, each with its shots) and timed boosts (invincibility, a
+  higher jump, speed, double points)
+  ([objects.md](systems/objects.md#health-weapons-and-boosts)). The status window, the score box, signs' messages, checkpoints,
   extra lives, a level's end marked, with its tally and bonus where it
   has one, short fades between screens, layered backdrops, a level's rain, snow,
   leaves or dust and its darkness lit round the player, lights and
@@ -117,8 +123,9 @@ step by step, from an empty folder to one to share.
   level ([front-end.md](systems/front-end.md#screen-shape)).
 - **The keys, playing:** arrows to walk and look, Up to use a door, a
   switch or a sign; Ctrl (or Z) to jump, Alt (or X) for the pogo stick,
-  Space (or C) to shoot; Enter for the status window, Esc for the menu.
-  A gamepad's D-pad, A, B, X and Y do the same. The launcher's Game
+  Space (or C) to shoot, V (or Right Shift) for the next weapon in a game
+  with weapons; Enter for the status window, Esc for the menu.
+  A gamepad's D-pad, A, B, X, Y and right shoulder do the same. The launcher's Game
   Controls change any of them; the main menu's Controls shows them as
   they are.
 - **Cheats and debug keys:** players' cheats are words typed in a level
@@ -129,7 +136,8 @@ step by step, from an empty folder to one to share.
   mode's alone. Either keeps the game out of the high scores
   ([front-end.md](systems/front-end.md#cheats)).
 - **Two players:** New Game's Two Players. The second plays with W A S
-  D to walk and look, F to jump, G for the pogo stick and H to shoot,
+  D to walk and look, F to jump, G for the pogo stick, H to shoot and J
+  for the next weapon,
   or Player 2's controller, which the launcher's Game Settings assigns;
   both share one screen, the score, lives and key gems
   ([front-end.md](systems/front-end.md#two-players)).

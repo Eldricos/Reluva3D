@@ -290,6 +290,15 @@ public:
      */
     bool setEnemyTypePart(int index, const char *key, const std::string &value);
     ///@}
+    /** Game.ini's weapons, as the Game panel's Weapons page makes and changes them, as enemy types are. */
+    ///@{
+    /** A new weapon, as the blaster fires; false, said why, for a name it can't have, one taken, or one too many. */
+    bool addWeapon(const std::string &name);
+    /** Takes a weapon out; the levels' pickups of it are left for Check to show. */
+    void deleteWeapon(int index);
+    /** Sets a part, or its label, as game.ini would have it. @return false for a value the part can't have. */
+    bool setWeaponPart(int index, const char *key, const std::string &value);
+    ///@}
     void resizeLevel(int w, int h, int dx, int dy);
     void undo();
     void redo();
@@ -752,6 +761,7 @@ private:
     int drawBackdropProps(int x, int y, int w, int layer);
     void drawGameProps(int x, int y, int w);
     int drawEnemyTypes(int x, int y, int w); // the Game panel's Enemies page
+    int drawWeapons(int x, int y, int w);    // and its Weapons page
     int drawEpisodes(int x, int y, int w);   // and its Episodes page
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
@@ -933,6 +943,7 @@ private:
     int _backdrop = 0;       // the backdrop layer the Level panel shows, by its place in Level::backdrops
     int _gamePage = 0;       // which page of the Game panel's settings shows, as drawGameProps names them
     int _enemyShown = 0;     // the Enemies page's type, by its place in game.ini's
+    int _weaponShown = 0;    // the Weapons page's, the same way
     int _enemyPage = 0;      // and its page of parts, as drawEnemyTypes names them
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked

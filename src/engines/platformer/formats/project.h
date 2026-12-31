@@ -78,7 +78,12 @@ struct Tuning {
     int swim = 20;      // the speed up of a stroke, jump pressed in water
     int waterWalk = 12; // the speed walking, and the most steered to, in water
     int waterGravity = 1;
-    int waterFall = 16; // the fastest sinking; a faster fall slows to it
+    int waterFall = 16;  // the fastest sinking; a faster fall slows to it
+    int knockBack = 24;  // in a game with health, the speed across a hit throws the player away from what hit
+    int knockUp = 32;    // and up
+    int hurtTicks = 90;  // and how long after it nothing that moves can hurt them again
+    int boostJump = 130; // a jump boost's jump, in percent of `jump`
+    int boostWalk = 150; // a speed boost's walk, in percent of `walk`
 
     /** Equal when every field is. */
     bool operator==(const Tuning &) const = default;
@@ -116,14 +121,15 @@ struct SkillTuning {
     int enemySpeed = 100;   // the enemies' speeds across, in percent
     int extraShots = 0;     // added to each enemy's shots to stun, at least 1 left
     int dartInterval = 100; // each shooter's interval, in percent
+    int extraHealth = 0;    // added to game.ini's health, in a game with health, at least 1 left
 
     /** Equal when every field is. */
     bool operator==(const SkillTuning &) const = default;
 };
 
 /** Each difficulty's settings when game.ini doesn't change them: Easy kinder, Hard quicker. */
-constexpr std::array<SkillTuning, 3> kSkillDefaults = {SkillTuning{2, 5, 75, 0, 150}, SkillTuning{},
-                                                       SkillTuning{0, 0, 125, 0, 75}};
+constexpr std::array<SkillTuning, 3> kSkillDefaults = {SkillTuning{2, 5, 75, 0, 150, 1}, SkillTuning{},
+                                                       SkillTuning{0, 0, 125, 0, 75, 0}};
 
 /** How an enemy type gets about: the engine's own enemies' ways, one to a type. */
 enum class EnemyMove : uint8_t {
@@ -191,6 +197,8 @@ struct EnemyType {
     int shots = 1;         // to stun it; 0: never stunned
     int pause = 0;         // ticks a shot that doesn't stun it stops it for; 0: none
     bool harms = true;     // touching it kills the player
+    int damage = 1;        // in a game with health, what touching it takes
+    int dartDamage = 1;    // and what its darts take
     bool stomp = false;    // landed on from above on the pogo stick, it takes a shot
     int points = 100;      // for stunning it
     bool boss = false;     // its shots left show as a bar
@@ -376,6 +384,76 @@ struct Episode {
     bool operator==(const Episode &) const = default;
 };
 
+/** The most weapons a game makes, the engine's blaster apart. */
+constexpr int kMaxWeapons = 8;
+
+/** How a weapon's shots and pickup are drawn: the engine's frames, which a game's own sprites.png can repaint. */
+///@{
+constexpr int kWeaponLooks = 3;
+extern const char *const kWeaponLookNames[kWeaponLooks];
+///@}
+
+/**
+ * A weapon a game makes, in its game.ini's `[weapon <name>]`
+ * (docs/engines/platformer/formats/game-ini.md#weapons): found by a
+ * `weapon` object in a level, beside the engine's blaster, which every
+ * game has. Speeds are in units (16ths of a pixel) a tick, times in ticks.
+ */
+struct Weapon {
+    std::string name;                // as enemyTypeName takes names
+    std::string label;               // in the status window and the editor; empty: the name
+    int speed = 80;                  // a shot's
+    int ticks = 90;                  // the longest a shot flies
+    int every = 14;                  // the least between two shots
+    bool hold = false;               // held, it fires each `every` ticks; else once a press
+    int spread = 1;                  // shots at once, fanned out, up to kMaxSpread
+    int spreadStep = 12;             // the speed sideways between two of them
+    int damage = 1;                  // a shot's worth to an enemy: shots to stun it takes
+    bool pierce = false;             // a shot goes on through the enemies it hits, each hit once
+    int ammo = 10;                   // shots a pickup gives, unless the pickup says
+    bool unlimited = false;          // it never runs out
+    int looks = 0;                   // in kWeaponLookNames
+    std::vector<std::string> unused; // its lines of keys the engine doesn't know, kept
+
+    /** Its name in the status window and the editor: `label`, else the name. */
+    const std::string &shownName() const { return label.empty() ? name : label; }
+    /** Equal when every field is. */
+    bool operator==(const Weapon &) const = default;
+};
+
+/** A weapon's part as game.ini names it, for the editor and Check: as an enemy type's are. */
+const std::vector<EnemyPart> &weaponParts();
+/** A part's value as game.ini writes it. */
+std::string weaponPartValue(const Weapon &weapon, const char *key);
+/** Sets a part from what game.ini would say. @return false for a key it hasn't, or a value the part can't have. */
+bool setWeaponPart(Weapon &weapon, const char *key, const std::string &value);
+/** What's wrong with a weapon that game.ini can still hold, a sentence each, starting "The weapon <name>". */
+std::vector<std::string> weaponProblems(const Weapon &weapon);
+
+/**
+ * What a timed boost gives the player who takes it, for its time
+ * (docs/engines/platformer/systems/objects.md#boosts): a Player's
+ * `boost`, and in game.ini's `boosts` each one's bit, 1 << (boost - 1).
+ */
+enum Boost : int {
+    kBoostNone = 0,
+    kBoostInvincible = 1, // nothing but a fall or deep water harms them, and enemies touched are stunned
+    kBoostJump = 2,       // jumps [player]'s boost_jump percent as high
+    kBoostSpeed = 3,      // walks at its boost_walk percent
+    kBoostPoints = 4,     // points twice over
+};
+/** How many there are, and their names in game.ini and levels, from kBoostInvincible on. */
+///@{
+constexpr int kBoosts = 4;
+extern const char *const kBoostNames[kBoosts];
+///@}
+/** A boost by its name; kBoostNone for a name that isn't one. */
+int boostByName(std::string_view name);
+/** Boosts' bits, named between commas or spaces. @return false for a name that isn't one; `out` is then 0. */
+bool parseBoosts(std::string_view names, int &out);
+/** Boosts' bits as parseBoosts reads them back. */
+std::string boostNames(int boosts);
+
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
     std::string title = "Untitled Game";
@@ -398,11 +476,16 @@ struct Project {
     bool enemySprings = true;      // springs throw the enemies that fall, as they do the player
     bool enemyWater = true;        // water slows the enemies that fall, and buoys them
     int abilities = kAllAbilities; // Ability bits a new game starts with; the rest are found in levels
+    int health = 0;                // a player's at a level's start; 0: every hit kills, as in a game without health
+    int maxHealth = 10;            // the most Health Ups raise it to
+    int hazardDamage = 1;          // what hazard tiles and zapper beams take, in a game with health
+    int boosts = 0;                // the boosts its levels can have, bits of 1 << (Boost - 1)
     Tuning tuning;
     ViewTuning view;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill
     std::vector<EnemyType> enemies;                     // the game's own, in game.ini's order
     std::vector<Episode> episodes;                      // in game.ini's order; none for a game of one
+    std::vector<Weapon> weapons;                        // the game's own, beside the blaster, in game.ini's order
     UnusedLines unused; // [game]'s, [player]'s and [view]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
@@ -430,6 +513,17 @@ const EnemyType &enemyPhase(const Project &project, const EnemyType &type, int h
  * where they're used they can't. A sentence each, starting "The enemy type <name>".
  */
 std::vector<std::string> enemyTypesProblems(const Project &project);
+
+/** The place of the game's weapon of that name in Project::weapons; -1 for none. */
+int weaponIndex(const Project &project, std::string_view name);
+
+/**
+ * A player's health at a level's start, by the game, its difficulty and
+ * the Health Ups had: game.ini's health and the difficulty's extra_health,
+ * at least 1, each Health Up one more, up to max_health; 0 in a game
+ * without health.
+ */
+int healthAt(const Project &project, int skill, int healthUps);
 
 /** The place of the game's episode of that id in Project::episodes; -1 for none. */
 int episodeIndex(const Project &project, std::string_view id);
@@ -471,7 +565,8 @@ bool isProjectText(std::string_view text);
 /**
  * Reads a game.ini; other keys of [game], [player], [view] and the
  * difficulties' sections, and other sections, are kept in Project::unused,
- * and an [enemy]'s keys the engine doesn't know in its EnemyType::unused.
+ * an [enemy]'s keys the engine doesn't know in its EnemyType::unused, and
+ * a [weapon]'s in its Weapon::unused.
  * @return An error naming the line at fault.
  */
 Error parseProject(std::string_view text, Project &out);

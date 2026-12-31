@@ -25,9 +25,10 @@ namespace reluva::platformer {
 namespace {
 
 const char *const kNames[size_t(Sfx::kCount)] = {
-    "jump",       "land",    "pogo",     "shoot", "shot-hit", "points", "drop",  "life",      "key",       "ammo",
-    "goal",       "door",    "switch",   "die",   "stun",     "ledge",  "exit",  "menu-move", "menu-pick", "enter",
-    "checkpoint", "no-ammo", "teleport", "bump",  "tick",     "secret", "break", "spring",    "splash",    "swim"};
+    "jump",      "land",   "pogo",       "shoot",   "shot-hit", "points", "drop",  "life",     "key",
+    "ammo",      "goal",   "door",       "switch",  "die",      "stun",   "ledge", "exit",     "menu-move",
+    "menu-pick", "enter",  "checkpoint", "no-ammo", "teleport", "bump",   "tick",  "secret",   "break",
+    "spring",    "splash", "swim",       "hurt",    "health",   "weapon", "boost", "boost-end"};
 
 // A stretch of a square wave, its pitch going from `from` to `to` hertz
 // (0: silence) over `ms`.
@@ -101,6 +102,16 @@ std::vector<Tone> tones(Sfx sfx) {
         return {{500, 200, 50}, {350, 150, 70}};
     case Sfx::kSwim:
         return {{250, 400, 60}};
+    case Sfx::kHurt:
+        return {{300, 120, 90}, {220, 100, 60}};
+    case Sfx::kHealth:
+        return {{660, 660, 50}, {990, 990, 80}};
+    case Sfx::kWeapon:
+        return {{400, 400, 30}, {800, 800, 30}, {600, 600, 50}};
+    case Sfx::kBoost:
+        return {{440, 880, 80}, {660, 1320, 80}, {880, 1760, 120}};
+    case Sfx::kBoostEnd:
+        return {{880, 440, 120}};
     default:
         return {};
     }

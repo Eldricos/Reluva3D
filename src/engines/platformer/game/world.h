@@ -122,7 +122,19 @@ inline bool isEnemyType(ActorType type) {
 enum SwitchBy : uint8_t { kByUp = 1, kByShot = 2 };
 
 /** What an item is: an ActorType::kItem's Actor::kind. */
-enum class ItemKind : uint8_t { kPoints, kDrop, kLife, kAmmo, kKey, kGoal, kAbility };
+enum class ItemKind : uint8_t {
+    kPoints,
+    kDrop,
+    kLife,
+    kAmmo,
+    kKey,
+    kGoal,
+    kAbility,
+    kHealth,   // Actor::value of health back
+    kHealthUp, // Actor::value more health at most
+    kWeapon,   // Actor::value its place in Project::weapons, Actor::speed its shots
+    kBoost,    // Actor::value its Boost, Actor::speed its ticks
+};
 
 /** What an enemy is doing: its Actor::state. */
 enum EnemyState : uint8_t {
@@ -160,15 +172,18 @@ struct Actor {
     int points = 0;    // given for stunning an enemy
     bool boss = false; // an enemy whose health shows as a bar over the play
     int kind = -1;     // an item's ItemKind; a door's or holder's colour (-1 none); a switch's SwitchBy bits; a piece's
-                       // quarter of its tile; a game's enemy's type; a collection's 1 to show its count, + 2 a secret
-    int value = 0;     // an item's points, shots, colour or Ability bit; a shooter's or zapper's interval; a switch's
-                       // or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a level's
-                       // teleporter worked by touch; a collection's items at the start
+                       // quarter of its tile; a game's enemy's type; a collection's 1 to show its count, + 2 a secret;
+                       // a shot's weapon, by its place in Project::weapons, -1 the blaster
+    int value = 0;     // an item's points, shots, colour or Ability bit (ItemKind); a shooter's or zapper's interval; a
+                       // switch's or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a
+                       // level's teleporter worked by touch; a collection's items at the start; a dart's damage, 0
+                       // for 1
     int homeX = 0;     // where it started, for those that go back; a carried enemy's feet from its boss's, facing right
     int homeY = 0;
     int dx = 0; // a platform's, shooter's or wanderer's way; a game's enemy's step of its pattern, or a carried one's
     int dy = 0; // places back to its boss; and the ticks left of that step, 0 to begin it
-    int speed = 0;  // a platform's or wanderer's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot
+    int speed = 0;  // a platform's or wanderer's; a zapper's ticks off; a game's enemy's ticks left stopped by a shot;
+                    // a weapon's or a boost's item's shots or ticks
     bool on = true; // a switch, a plate pressed, a bridge, a platform moving, a zapper working, a door closed, a
                     // map's entrance not done, a secret not found, a light lit, a darkness dark, an exit hidden, a
                     // collection not done
@@ -185,7 +200,7 @@ struct Actor {
     int areaW = 0;         // a door's, bridge's, gate's, zapper's or secret's area, in tiles
     int areaH = 0;
     std::vector<uint16_t> saved; // a bridge's front tiles, while it's gone; a found secret's tiles that went, each
-                                 // plane's in turn
+                                 // plane's in turn; the enemies a piercing shot has hit, by their places in actors()
 
     /** The space it takes up in the world. */
     Box box() const { return {x - halfWidth, y - height, x + halfWidth, y}; }
@@ -242,6 +257,10 @@ struct Player {
     int warpX = 0;    // where a teleporter puts them, half way through kWarp
     int warpY = 0;
     int teleporter = -1; // the teleporter worked by touch they're on, by its place in actors(): left before it works
+    int health = 0;      // in a game with health, what's left; 0 in one without
+    int knock = 0;       // ticks left of being thrown back by a hit, steering nothing, while in the air
+    int boost = 0;       // the Boost had, kBoostNone for none
+    int boostTicks = 0;  // and its ticks left
 
     /** The space it takes up in the world. */
     Box box() const;
@@ -255,7 +274,11 @@ struct Carried {
     int ammo = 5;
     int drops = 0;
     int goals = 0;
-    int abilities = kAllAbilities; // Ability bits
+    int abilities = kAllAbilities;             // Ability bits
+    int healthUps = 0;                         // the more health Health Ups have given, by healthAt
+    int weapons = 0;                           // the game's weapons had, bits by their places in Project::weapons
+    std::array<int, kMaxWeapons> weaponAmmo{}; // each one's shots
+    std::array<int, 2> weapon = {-1, -1};      // each player's in hand, by its place; -1 the blaster
 
     /** Equal when every field is. */
     bool operator==(const Carried &) const = default;
@@ -289,6 +312,7 @@ struct Controls {
     bool jump = false;
     bool pogo = false;
     bool shoot = false;
+    bool weapon = false; // to the next weapon had, in a game with weapons
 };
 
 /**
@@ -438,6 +462,14 @@ public:
     bool inWall(int which) const;
     /** Whether the player can do it, by the Ability bits carried. */
     bool can(int ability) const { return (_carried.abilities & ability) != 0; }
+    /** A player's health when full (healthAt), by the Health Ups carried; 0 in a game without health. */
+    int fullHealth() const { return healthAt(*_project, _skill, _carried.healthUps); }
+    /** A player's weapon in hand, by its place in Project::weapons; null for the blaster. */
+    const Weapon *weaponOf(int which) const;
+    /** Shots left for a player's weapon in hand; -1 for one that never runs out. */
+    int shotsOf(int which) const;
+    /** Gives every weapon of the game and a player's health back: the cheats' and debug keys' supplies. */
+    void giveWeapons();
 
     /** Puts the players at (x, y), standing (or walking the map), as at the level's start. */
     void placePlayer(int x, int y);
@@ -486,7 +518,7 @@ public:
 
 private:
     // The player: player.cpp.
-    void tickPlayer(const Controls &in);
+    void tickPlayer(const Controls &given);
     void tickGround(const Controls &in, int want);
     void startJump(int want);
     void tickAir(const Controls &in, int want);
@@ -508,7 +540,14 @@ private:
     bool inWater() const;
     bool breakUnder(int floor);
     void shoot(const Controls &in, bool canShootDown);
+    bool wantsShot(const Controls &in) const;
+    void nextWeapon();
     void kill();
+    void harm(int damage, int fromX);
+    int walkSpeed() const;
+    int jumpSpeed() const;
+    int boostOf(const Player &p) const { return p.boostTicks > 0 ? p.boost : kBoostNone; }
+    bool pointsBoosted() const;
     void touch(const Controls &in);
     bool pressUp();
     void mapAction();
@@ -555,7 +594,7 @@ private:
     void tickShot(Actor &a);
     bool walk(Actor &a, int speed, bool turnAtEdges) const;
     void fall(Actor &a) const;
-    bool hitEnemy(Actor &a, const Box *hit = nullptr);
+    bool hitEnemy(Actor &a, const Box *hit = nullptr, int damage = 1);
     void hitShot(Actor &a);
     void beaten(const Actor &enemy);
     void breakTile(int tx, int ty);
@@ -584,7 +623,7 @@ private:
     void tickTime(int left);
     void setBridge(Actor &a, bool on);
     void openArea(Actor &a);
-    void fireDart(const Actor &shooter, int dx, int dy, int speed);
+    void fireDart(const Actor &shooter, int dx, int dy, int speed, int damage = 1);
     Actor *findById(const std::string &id);
     void add(const Actor &a) { _spawned.push_back(a); }
     void sound(Sfx sfx) { _sounds.push_back(sfx); }

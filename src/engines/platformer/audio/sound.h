@@ -48,6 +48,11 @@ enum class Sfx {
     kSpring,
     kSplash, // into water
     kSwim,
+    kHurt,     // a hit that leaves health
+    kHealth,   // health or a Health Up taken
+    kWeapon,   // a weapon taken, or another taken in hand
+    kBoost,    // a boost taken
+    kBoostEnd, // and its time run out
     kCount
 };
 

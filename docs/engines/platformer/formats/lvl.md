@@ -190,6 +190,20 @@ the file. The types and what each property does are in
 [objects.md](../systems/objects.md); a property a type doesn't take is
 kept, unused. Up to 20000 objects.
 
+A game with health, weapons or boosts has their objects too
+([objects.md](../systems/objects.md#health-weapons-and-boosts)): a
+weapon by its name in game.ini, a boost by its own.
+
+```ini
+health 14 11 amount=2
+health_up 40 6
+weapon 22 11 weapon=scatter amount=8
+boost 30 8 boost=jump seconds=15
+```
+
+In a game without what they're for they're read and kept, but not in
+the level when it's played, and Check names them.
+
 ### Other sections
 
 A section other than these four is kept, unused, and the editor writes

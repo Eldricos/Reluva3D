@@ -106,6 +106,25 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
             return;
         item(ItemKind::kAbility, bit, 7, 14);
         a.text = objectProp(o, "text");
+    } else if (type == "health" || type == "health_up") {
+        // Only in a game with health; in another, Check names it.
+        if (_project->health <= 0)
+            return;
+        item(type == "health" ? ItemKind::kHealth : ItemKind::kHealthUp, std::max(1, objectNumber(o, "amount", 1)), 7,
+             13);
+    } else if (type == "weapon") {
+        const int kind = weaponIndex(*_project, objectProp(o, "weapon"));
+        if (kind < 0)
+            return;
+        const Weapon &w = _project->weapons[size_t(kind)];
+        item(ItemKind::kWeapon, kind, 7, 12);
+        a.speed = std::max(0, objectNumber(o, "amount", w.ammo));
+    } else if (type == "boost") {
+        const int boost = boostByName(objectProp(o, "boost"));
+        if (boost == kBoostNone || !(_project->boosts & (1 << (boost - 1))))
+            return;
+        item(ItemKind::kBoost, boost, 7, 14);
+        a.speed = std::max(1, objectNumber(o, "seconds", 10)) * kTicksPerSecond;
     } else if (type == "walker") {
         enemy(ActorType::kWalker, 6, 14);
     } else if (type == "hopper") {
@@ -892,7 +911,7 @@ void World::shootAsType(Actor &a, const EnemyType &t, const Player &p) {
         dy = 1;
         break;
     }
-    fireDart(a, dx, dy, t.dartSpeed);
+    fireDart(a, dx, dy, t.dartSpeed, t.dartDamage);
 }
 
 void World::tickPattern(Actor &a, const EnemyType &t, const std::vector<PatternStep> &steps) {
@@ -986,7 +1005,7 @@ void World::fireSpread(Actor &a, const EnemyType &t, int darts) {
     }
     // Fanned evenly across its way, the outermost of nine at as much again sideways: half a right angle.
     for (int i = 0; i < darts; ++i) {
-        fireDart(a, dx, dy, t.dartSpeed);
+        fireDart(a, dx, dy, t.dartSpeed, t.dartDamage);
         const int side = (2 * i - (darts - 1)) * t.dartSpeed / 8;
         Actor &dart = _spawned.back();
         if (dy == 0)
@@ -1095,10 +1114,11 @@ bool World::onWeakSpot(const Actor &e, const Box &hit) const {
     return weak.overlaps(hit);
 }
 
-void World::fireDart(const Actor &s, int dx, int dy, int speed) {
+void World::fireDart(const Actor &s, int dx, int dy, int speed, int damage) {
     // From the middle of its side, or its top or foot: for the shooter, a tile's.
     Actor dart;
     dart.type = ActorType::kDart;
+    dart.value = damage > 1 ? damage : 0;
     dart.dx = dx;
     dart.dy = dy;
     dart.vx = dx * speed;
@@ -1142,6 +1162,8 @@ void World::tickShot(Actor &a) {
         }
         const bool wall = hit;
         if (!hit && a.type == ActorType::kShot) {
+            const Weapon *w =
+                a.kind >= 0 && a.kind < int(_project->weapons.size()) ? &_project->weapons[size_t(a.kind)] : nullptr;
             for (Actor &e : _actors) {
                 if (!e.alive || !e.box().overlaps(a.box()))
                     continue;
@@ -1152,7 +1174,18 @@ void World::tickShot(Actor &a) {
                     // What a boss carries is in front of it: a shot there hits that.
                     const Box shot = a.box();
                     Actor *carried = carriedHit(e, shot);
-                    hit = hitEnemy(carried ? *carried : e, &shot);
+                    Actor &target = carried ? *carried : e;
+                    if (w && w->pierce) {
+                        // Through what it hits, each once: it goes on, and only a wall or a switch stops it.
+                        const auto at = uint16_t(&target - _actors.data());
+                        if (std::find(a.saved.begin(), a.saved.end(), at) == a.saved.end() &&
+                            target.state != kStunned) {
+                            a.saved.push_back(at);
+                            hitEnemy(target, &shot, w->damage);
+                        }
+                        continue;
+                    }
+                    hit = hitEnemy(target, &shot, w ? w->damage : 1);
                 }
                 if (hit)
                     break;
@@ -1228,7 +1261,7 @@ void World::hitShot(Actor &a) {
         sound(Sfx::kShotHit);
 }
 
-bool World::hitEnemy(Actor &e, const Box *hit) {
+bool World::hitEnemy(Actor &e, const Box *hit, int damage) {
     if (e.state == kStunned)
         return false;
     if (e.type == ActorType::kShooter)
@@ -1247,12 +1280,14 @@ bool World::hitEnemy(Actor &e, const Box *hit) {
     // One carried has no phases: its link to its boss is in the fields a phase begun afresh would clear.
     const bool phases = own && e.state != kAttached;
     const EnemyType *t = own ? (phases ? &enemyPhase(*_project, *own, e.health) : own) : nullptr;
-    if (t && (own->shots == 0 || e.health > 1)) {
+    if (t && (own->shots == 0 || e.health > damage)) {
         e.speed = std::max(e.speed, t->pause);
         if (own->shots == 0)
             return true;
     }
-    if (--e.health > 0) {
+    // A hit worth several shots is as many at once: no more than it has left.
+    e.health -= std::min(damage, std::max(e.health, 1));
+    if (e.health > 0) {
         sound(Sfx::kStun);
         if (phases)
             if (const EnemyType &now = enemyPhase(*_project, *own, e.health); &now != t)
@@ -1445,6 +1480,39 @@ void World::collect(Actor &a) {
             _message = a.text;
         sound(Sfx::kGoal);
         break;
+    case ItemKind::kHealth:
+        me().health = std::min(fullHealth(), me().health + a.value);
+        sound(Sfx::kHealth);
+        break;
+    case ItemKind::kHealthUp: {
+        // More for both, kept for the game; the one who took it is made whole.
+        const int was = fullHealth();
+        _carried.healthUps += a.value;
+        const int now = fullHealth();
+        _carried.healthUps -= a.value - (now - was);
+        for (int i = 0; i < _count; ++i)
+            if (_players[size_t(i)].health > 0)
+                _players[size_t(i)].health += now - was;
+        me().health = now;
+        sound(Sfx::kHealth);
+        break;
+    }
+    case ItemKind::kWeapon: {
+        const int kind = std::clamp(a.value, 0, kMaxWeapons - 1);
+        const bool had = (_carried.weapons >> kind) & 1;
+        _carried.weapons |= 1 << kind;
+        _carried.weaponAmmo[size_t(kind)] = std::min(99, _carried.weaponAmmo[size_t(kind)] + a.speed);
+        // One new to the player is put in their hand.
+        if (!had)
+            _carried.weapon[size_t(_who)] = kind;
+        sound(Sfx::kWeapon);
+        break;
+    }
+    case ItemKind::kBoost:
+        me().boost = a.value;
+        me().boostTicks = a.speed;
+        sound(Sfx::kBoost);
+        break;
     }
     ++_itemsTaken;
     a.alive = false;
@@ -1494,6 +1562,8 @@ void World::popup(const std::string &words, int x, int y) {
 }
 
 void World::addScore(int points, int x, int y) {
+    if (pointsBoosted())
+        points *= 2;
     addPoints(points);
     Actor popup;
     popup.type = ActorType::kPopup;

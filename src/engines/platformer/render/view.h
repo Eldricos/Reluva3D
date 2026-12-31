@@ -173,7 +173,14 @@ struct Camera {
     void keepIn(const Level &level, int viewW, int viewH);
 };
 
-/** The sprite frame an actor is drawn with now; empty for one that isn't drawn, or a game's enemy (enemyFrame). */
+/** A boost's item's frame, which the status bar shows it by too; empty for kBoostNone. */
+std::string_view boostFrame(int boost);
+/** A game's weapon's frame: its pickup's, or its shot's now, by its look. */
+std::string weaponFrame(const Weapon &weapon, bool item, uint64_t ticks);
+/**
+ * The sprite frame an actor is drawn with now; empty for one that isn't drawn, or a game's enemy (enemyFrame). A
+ * game's weapon's shot and pickup are drawn as weaponFrame says.
+ */
 std::string_view actorFrame(const Actor &a, uint64_t ticks);
 /**
  * The frame one of the game's enemies is drawn with now: its sprite's

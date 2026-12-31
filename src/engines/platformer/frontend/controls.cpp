@@ -24,9 +24,9 @@ struct Move {
     bool Controls::*field;
     const char *id;
 };
-const Move kMoves[] = {{&Controls::left, "left"},  {&Controls::right, "right"}, {&Controls::up, "up"},
-                       {&Controls::down, "down"},  {&Controls::jump, "jump"},   {&Controls::pogo, "pogo"},
-                       {&Controls::shoot, "shoot"}};
+const Move kMoves[] = {{&Controls::left, "left"},   {&Controls::right, "right"},  {&Controls::up, "up"},
+                       {&Controls::down, "down"},   {&Controls::jump, "jump"},    {&Controls::pogo, "pogo"},
+                       {&Controls::shoot, "shoot"}, {&Controls::weapon, "weapon"}};
 
 // A gamepad's buttons by their pad: tokens, named as the README names them.
 const std::pair<const char *, const char *> kPadNames[] = {
@@ -120,6 +120,7 @@ std::vector<input::Action> controlActions() {
         {"jump", "Jump", kPlay, {"key:LeftCtrl", "key:Z", "pad:GamepadFaceDown"}},
         {"pogo", "Pogo Stick", kPlay, {"key:LeftAlt", "key:X", "pad:GamepadFaceRight"}},
         {"shoot", "Shoot", kPlay, {"key:Space", "key:C", "pad:GamepadFaceLeft"}},
+        {"weapon", "Next Weapon", kPlay, {"key:V", "key:RightShift", "pad:GamepadR1"}},
         {"status", "Status Window", kPlay, {"key:Enter", "pad:GamepadFaceUp"}},
         {"menu", "Main Menu", kPlay, {"key:Escape", "pad:GamepadStart"}},
         {"menu_up", "Up", kMenu, {"key:UpArrow", "pad:GamepadDpadUp", "axis:1-"}},
@@ -136,6 +137,7 @@ std::vector<input::Action> controlActions() {
         {"jump", "Jump", kPlayer2Context, {"key:F", "pad2:GamepadFaceDown"}},
         {"pogo", "Pogo Stick", kPlayer2Context, {"key:G", "pad2:GamepadFaceRight"}},
         {"shoot", "Shoot", kPlayer2Context, {"key:H", "pad2:GamepadFaceLeft"}},
+        {"weapon", "Next Weapon", kPlayer2Context, {"key:J", "pad2:GamepadR1"}},
     };
 }
 

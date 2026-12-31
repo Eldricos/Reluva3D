@@ -28,6 +28,8 @@ constexpr int kMapSpeed = 20;
 constexpr int kMapDiagonal = 14;
 // How much a fall faster than water lets slows each tick in it.
 constexpr int kWaterDrag = 6;
+// The longest a hit's throw steers nothing, in the air.
+constexpr int kKnockTicks = 20;
 
 int toward(int value, int target, int step) {
     return value < target ? std::min(value + step, target) : std::max(value - step, target);
@@ -35,8 +37,27 @@ int toward(int value, int target, int step) {
 
 } // namespace
 
-void World::tickPlayer(const Controls &in) {
+int World::walkSpeed() const {
+    const Tuning &t = _project->tuning;
+    return boostOf(me()) == kBoostSpeed ? t.walk * t.boostWalk / 100 : t.walk;
+}
+
+int World::jumpSpeed() const {
+    const Tuning &t = _project->tuning;
+    return boostOf(me()) == kBoostJump ? t.jump * t.boostJump / 100 : t.jump;
+}
+
+void World::tickPlayer(const Controls &given) {
     Player &p = me();
+    // Thrown back by a hit, they steer nothing till they land, or a while has gone.
+    const Controls none;
+    if (p.knock > 0 && (p.state != PlayerState::kAir || --p.knock == 0))
+        p.knock = 0;
+    const Controls &in = p.knock > 0 ? none : given;
+    if (p.boostTicks > 0 && --p.boostTicks == 0) {
+        p.boost = kBoostNone;
+        sound(Sfx::kBoostEnd);
+    }
     ++p.stateTicks;
     if (p.cooldown > 0)
         --p.cooldown;
@@ -76,6 +97,9 @@ void World::tickPlayer(const Controls &in) {
         if (water && p.state == PlayerState::kPogo)
             p.state = PlayerState::kAir;
     }
+    if (pressed(in.weapon, was().weapon) && !_project->weapons.empty() && p.state != PlayerState::kMap &&
+        p.state != PlayerState::kDead && p.state != PlayerState::kWarp && p.state != PlayerState::kDoor)
+        nextWeapon();
     const PlayerState was = p.state;
     p.stomping = false;
     switch (p.state) {
@@ -214,7 +238,7 @@ void World::tickGround(const Controls &in, int want) {
     if (groundKind() == TileKind::kSpring) {
         p.vy = -t.spring;
         p.jumpTicks = in.jump ? t.pogoHold : 0;
-        p.vx = want * (p.water ? t.waterWalk : t.walk);
+        p.vx = want * (p.water ? t.waterWalk : walkSpeed());
         p.platform = -1;
         p.state = PlayerState::kAir;
         sound(Sfx::kSpring);
@@ -242,13 +266,13 @@ void World::tickGround(const Controls &in, int want) {
     if (pressed(in.pogo, was().pogo) && !p.water && can(kAbilityPogo)) {
         p.vy = -(in.jump ? t.pogoHigh : t.pogo);
         p.jumpTicks = in.jump ? t.pogoHold : 0;
-        p.vx = want * t.walk;
+        p.vx = want * walkSpeed();
         p.platform = -1;
         p.state = PlayerState::kPogo;
         sound(Sfx::kPogo);
         return;
     }
-    if (pressed(in.shoot, was().shoot))
+    if (wantsShot(in))
         shoot(in, false);
     if (pressed(in.up, was().up) && pressUp())
         return;
@@ -257,7 +281,7 @@ void World::tickGround(const Controls &in, int want) {
 
     // A shot stops the player a moment; ice keeps them sliding.
     const TileKind under = groundKind();
-    const int target = p.shootTicks > 0 ? 0 : want * (p.water ? t.waterWalk : t.walk);
+    const int target = p.shootTicks > 0 ? 0 : want * (p.water ? t.waterWalk : walkSpeed());
     p.vx = under == TileKind::kIce ? toward(p.vx, target, 1) : target;
     if (p.vx != 0 && moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, p.vx, kWalkMargin))
         p.vx = 0;
@@ -303,9 +327,9 @@ void World::startJump(int want) {
         sound(Sfx::kSwim);
         return;
     }
-    p.vy = -t.jump;
+    p.vy = -jumpSpeed();
     p.jumpTicks = t.jumpHold;
-    p.vx = want * t.walk;
+    p.vx = want * walkSpeed();
     p.platform = -1;
     p.coyote = 0;
     p.state = PlayerState::kAir;
@@ -337,12 +361,12 @@ void World::tickAir(const Controls &in, int want) {
         --p.coyote;
     if (want != 0)
         p.dir = want;
-    if (pressed(in.shoot, was().shoot))
+    if (wantsShot(in))
         shoot(in, true);
 
     // Steered in the air; on the pogo stick it keeps going when let go.
     if (want != 0)
-        p.vx = toward(p.vx, want * (p.water ? t.waterWalk : t.walk), t.air);
+        p.vx = toward(p.vx, want * (p.water ? t.waterWalk : walkSpeed()), t.air);
     else if (!pogo)
         p.vx = toward(p.vx, 0, 1);
     if (p.jumpTicks > 0 && in.jump) {
@@ -501,15 +525,15 @@ void World::tickPole(const Controls &in, int want) {
     if (want != 0)
         p.dir = want;
     if (pressed(in.jump, was().jump)) {
-        p.vy = -t.jump;
+        p.vy = -jumpSpeed();
         p.jumpTicks = t.jumpHold / 2;
-        p.vx = want * t.walk;
+        p.vx = want * walkSpeed();
         p.noGrab = 15;
         p.state = PlayerState::kAir;
         sound(Sfx::kJump);
         return;
     }
-    if (pressed(in.shoot, was().shoot))
+    if (wantsShot(in))
         shoot(in, true);
     if (p.shootTicks > 0)
         return;
@@ -540,40 +564,103 @@ void World::tickPole(const Controls &in, int want) {
     }
 }
 
+bool World::wantsShot(const Controls &in) const {
+    // Newly pressed; or held, for a weapon that fires while it is.
+    const Weapon *w = weaponOf(_who);
+    return pressed(in.shoot, was().shoot) || (in.shoot && w && w->hold);
+}
+
 void World::shoot(const Controls &in, bool canShootDown) {
     Player &p = me();
     if (p.cooldown > 0 || !can(kAbilityShoot))
         return;
-    p.cooldown = kShootEvery;
-    if (_carried.ammo <= 0) {
-        sound(Sfx::kNoAmmo);
-        return;
+    const Weapon *w = weaponOf(_who);
+    const int held = _carried.weapon[size_t(_who)];
+    p.cooldown = w ? w->every : kShootEvery;
+    int &ammo = w ? _carried.weaponAmmo[size_t(held)] : _carried.ammo;
+    if (!w || !w->unlimited) {
+        if (ammo <= 0) {
+            sound(Sfx::kNoAmmo);
+            return;
+        }
+        --ammo;
     }
-    --_carried.ammo;
     p.shootTicks = kShootShow;
     p.shootDir = in.up && !in.down ? -1 : in.down && !in.up && canShootDown ? 1 : 0;
-    const int speed = _project->tuning.shot;
-    Actor shot;
-    shot.type = ActorType::kShot;
-    shot.halfWidth = 3 * kUnit;
-    shot.height = 6 * kUnit;
-    shot.timer = _project->tuning.shotTicks;
-    if (p.shootDir < 0) {
-        shot.x = p.x + p.dir * 2 * kUnit;
-        shot.y = p.y - kPlayerHeight;
-        shot.vy = -speed;
-    } else if (p.shootDir > 0) {
-        shot.x = p.x + p.dir * 2 * kUnit;
-        shot.y = p.y + shot.height;
-        shot.vy = speed;
-    } else {
-        shot.x = p.x + p.dir * 8 * kUnit;
-        shot.y = p.y - 10 * kUnit;
-        shot.vx = p.dir * speed;
+    const int speed = w ? w->speed : _project->tuning.shot;
+    const int count = w ? w->spread : 1;
+    for (int i = 0; i < count; ++i) {
+        // Fanned out either side of the way it's fired, as evenly as whole numbers go.
+        const int side = w ? (2 * i - (count - 1)) * w->spreadStep / 2 : 0;
+        Actor shot;
+        shot.type = ActorType::kShot;
+        shot.kind = w ? held : -1;
+        shot.halfWidth = 3 * kUnit;
+        shot.height = 6 * kUnit;
+        shot.timer = w ? w->ticks : _project->tuning.shotTicks;
+        if (p.shootDir < 0) {
+            shot.x = p.x + p.dir * 2 * kUnit;
+            shot.y = p.y - kPlayerHeight;
+            shot.vx = side;
+            shot.vy = -speed;
+        } else if (p.shootDir > 0) {
+            shot.x = p.x + p.dir * 2 * kUnit;
+            shot.y = p.y + shot.height;
+            shot.vx = side;
+            shot.vy = speed;
+        } else {
+            shot.x = p.x + p.dir * 8 * kUnit;
+            shot.y = p.y - 10 * kUnit;
+            shot.vx = p.dir * speed;
+            shot.vy = side;
+        }
+        shot.dir = p.dir;
+        add(shot);
     }
-    shot.dir = p.dir;
-    add(shot);
     sound(Sfx::kShoot);
+    // Its last shot gone, the blaster is back in hand.
+    if (w && !w->unlimited && ammo == 0)
+        _carried.weapon[size_t(_who)] = -1;
+}
+
+void World::nextWeapon() {
+    // The game's weapons had, with shots left or never running out, in its order after the blaster, and round.
+    int &held = _carried.weapon[size_t(_who)];
+    const int count = int(_project->weapons.size());
+    for (int step = 1; step <= count; ++step) {
+        const int i = (held + 1 + step) % (count + 1) - 1;
+        const bool usable = i < 0 || ((_carried.weapons >> i & 1) &&
+                                      (_project->weapons[size_t(i)].unlimited || _carried.weaponAmmo[size_t(i)] > 0));
+        if (usable) {
+            if (i != held) {
+                held = i;
+                sound(Sfx::kWeapon);
+            }
+            return;
+        }
+    }
+}
+
+const Weapon *World::weaponOf(int which) const {
+    const int held = _carried.weapon[size_t(which)];
+    return held >= 0 && held < int(_project->weapons.size()) ? &_project->weapons[size_t(held)] : nullptr;
+}
+
+int World::shotsOf(int which) const {
+    const Weapon *w = weaponOf(which);
+    if (!w)
+        return _carried.ammo;
+    return w->unlimited ? -1 : _carried.weaponAmmo[size_t(_carried.weapon[size_t(which)])];
+}
+
+void World::giveWeapons() {
+    for (size_t i = 0; i < _project->weapons.size(); ++i) {
+        _carried.weapons |= 1 << i;
+        _carried.weaponAmmo[i] = std::max(_carried.weaponAmmo[i], 99);
+    }
+    for (int i = 0; i < _count; ++i)
+        if (_players[size_t(i)].health > 0)
+            _players[size_t(i)].health = fullHealth();
 }
 
 void World::kill() {
@@ -587,14 +674,57 @@ void World::kill() {
     sound(Sfx::kDie);
 }
 
+void World::harm(int damage, int fromX) {
+    // In a game without health, any hit kills; with it, one that leaves health throws them back, out of reach a while.
+    Player &p = me();
+    if (p.health <= 0) {
+        kill();
+        return;
+    }
+    if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor || p.state == PlayerState::kWarp || _powers.god)
+        return;
+    p.health = std::max(0, p.health - damage);
+    if (p.health == 0) {
+        kill();
+        return;
+    }
+    const Tuning &t = _project->tuning;
+    const int away = p.x < fromX ? -1 : p.x > fromX ? 1 : -p.dir;
+    p.vx = away * t.knockBack;
+    p.vy = -t.knockUp;
+    p.jumpTicks = 0;
+    p.coyote = 0;
+    p.jumpBuffer = 0;
+    p.platform = -1;
+    p.state = PlayerState::kAir;
+    p.stateTicks = 0;
+    p.knock = kKnockTicks;
+    p.noGrab = kKnockTicks;
+    p.safeTicks = t.hurtTicks;
+    sound(Sfx::kHurt);
+}
+
+bool World::pointsBoosted() const {
+    for (int i = 0; i < _count; ++i)
+        if (standing(i) && boostOf(_players[size_t(i)]) == kBoostPoints)
+            return true;
+    return false;
+}
+
 void World::godFall() {
     // Back where a lost life would bring them, with nothing lost.
     Player &p = me();
     const int dir = p.dir;
+    const int health = p.health;
+    const int boost = p.boost;
+    const int boostTicks = p.boostTicks;
     p = Player{};
     p.x = _respawnX;
     p.y = _respawnY;
     p.dir = dir;
+    p.health = health;
+    p.boost = boost;
+    p.boostTicks = boostTicks;
     p.teleporter = padUnder(p);
 }
 
@@ -653,6 +783,7 @@ void World::comeBack(int x, int y) {
             p.x = x;
             p.y = y;
             p.dir = dir;
+            p.health = fullHealth();
             p.safeTicks = kRespawnSafeTicks;
             p.teleporter = padUnder(p);
             _checkpoint = true;
@@ -671,11 +802,14 @@ void World::keepTogether() {
     }
     if (++_apart < kApartTicks || lead.state != PlayerState::kGround)
         return;
-    const int dir = other.dir;
+    const Player was = other;
     other = Player{};
     other.x = lead.x;
     other.y = lead.y;
-    other.dir = dir;
+    other.dir = was.dir;
+    other.health = was.health;
+    other.boost = was.boost;
+    other.boostTicks = was.boostTicks;
     other.platform = lead.platform;
     other.stood = true;
     other.safeTicks = kRespawnSafeTicks;
@@ -802,12 +936,16 @@ void World::touch(const Controls &in) {
         (body.right % kTileUnits == 0 && hazard(ahead, down, ahead, downEnd, side::kLeft)) ||
         (body.left % kTileUnits == 0 && hazard(behind, down, behind, downEnd, side::kRight)) ||
         (body.top % kTileUnits == 0 && hazard(across, above, acrossEnd, above, side::kBottom));
-    if (!_powers.god && (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0))) {
-        kill();
+    const bool invincible = boostOf(p) == kBoostInvincible;
+    // With health, a hit's moment out of reach is out of the tiles' reach too, else a spike would take it all at once.
+    const bool health = p.health > 0;
+    if (!_powers.god && !invincible && !(health && p.safeTicks > 0) &&
+        (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0))) {
+        harm(_project->hazardDamage, p.x);
         return;
     }
     // Back after a life lost, what moves can't kill for a while; the tiles still can.
-    const bool safe = p.safeTicks > 0 || _powers.god;
+    const bool safe = p.safeTicks > 0 || _powers.god || invincible;
     // The feet as they were before this tick's fall, so that a fast one can't pass an enemy's top half between two
     // ticks, nor count as going up once it's bounced off the floor.
     const bool stomping = p.stomping && p.state == PlayerState::kPogo;
@@ -847,21 +985,29 @@ void World::touch(const Controls &in) {
                 bounceFrom = bounceFrom < 0 ? top : std::min(bounceFrom, top);
                 break;
             }
+            // Invincible, the player stuns what they touch at once; a boss, with its health bar, it only can't hurt.
+            if (invincible && !a.boss) {
+                hitEnemy(a, nullptr, std::max(1, a.health));
+                break;
+            }
             if (!safe && (!own || own->harms)) {
-                kill();
+                harm(own ? own->damage : 1, a.x);
                 return;
             }
             break;
         }
         case ActorType::kDart:
             if (!safe && hurt.overlaps(a.box())) {
-                kill();
+                // With health, a dart is spent on the one it hits; it's thrown on the way the dart was going.
+                if (health)
+                    hitShot(a);
+                harm(std::max(1, a.value), a.vx > 0 ? p.x - 1 : a.vx < 0 ? p.x + 1 : a.x);
                 return;
             }
             break;
         case ActorType::kZapper:
             if (!safe && zapperLit(a) && hurt.overlaps(beamBox(a))) {
-                kill();
+                harm(_project->hazardDamage, a.x);
                 return;
             }
             break;

@@ -271,13 +271,31 @@ items with game.ini's `goal_name`, in a game that makes some abilities
 found the abilities had ("Abilities swim, shoot", or "none";
 [objects.md](objects.md#abilities)), the level's secret areas found ("Secrets
 1 of 3", in a level with any), the difficulty, and the level's time so far
-with its best ([below](#level-times)). A power-up's message, taken, is
+with its best ([below](#level-times)). In a game with them it lists too
+the game's weapons had with their shots ("Unlimited" for one that never
+runs out), each player's health ("2 of 5"), and a boost had, with its
+seconds left ([objects.md](objects.md#health-weapons-and-boosts)). A power-up's message, taken, is
 shown as a sign's is. A sign's message is
 shown in a window, its words wrapped at 40 characters, a UTF-8 character
 of several bytes counting as one (a word longer than that broken), with its line breaks kept; one of more than 14 lines is
 shown 14 at a time, "(1 of 2: a key reads on)" under each but the last,
 a key for the next page, and the level waits till the last is read. An enemy with a health bar
 ([objects.md](objects.md#enemies)) in view shows it across the top.
+
+#### The status bar
+
+The score box's second line has the lives and the first player's
+weapon in hand with its shots: the ammo's gem and the ammo in a game
+without weapons, and with the blaster in hand; a weapon's pickup frame,
+and "--" for one that never runs out. Under it, in a level of a game
+with health, a box with a row of hearts for each player, the second's
+magenta: one for each of full health up to 10, those lost hollow, or a
+bar for more. In a game of two with weapons, the second player's
+weapon in hand and its shots are at the end of their row. A player with
+a boost has a box under that, its orb and the seconds left, blinking in
+the last two, the second's beside the first's. All of it is drawn by the
+engine, over the game's art; a game without health, weapons or boosts
+has the score box as ever.
 
 On a world map, standing on a level's entrance shows the level's name in
 a box at the foot of the screen, read from its file (the file's name for
@@ -442,9 +460,12 @@ cave: Cave Mouth, Hard, score 1200"), beside its date.
 ### Controls
 
 The keys are the launcher's to change, in three sets: playing (left,
-right, up, down, jump, pogo, shoot, status, menu), menus (up, down,
+right, up, down, jump, pogo, shoot, next weapon, status, menu), menus (up, down,
 left, right, accept, back), and Player 2's moves (left, right, up, down,
-jump, pogo, shoot), read only in a two-player game. Their defaults are in
+jump, pogo, shoot, next weapon), read only in a two-player game. Next
+Weapon does something only in a game with weapons
+([objects.md](objects.md#weapons)), and the main menu's Controls lists
+it only there. Their defaults are in
 the engine's README ([Using it](../README.md#using-it)). The launcher
 offers Player 2's controller, and its Game Controls a Bindings For
 choice: Player 2's controller bound to a playing action (`pad2:`,
@@ -547,7 +568,12 @@ goes by the clock, the same at any frame rate.
 
 ## Sources and checks
 
-- **Where the facts come from:** the engine's own design.
+- **Where the facts come from:** the engine's own design. The status
+  bar's hearts, weapon and boost are drawn in code, not taken from the
+  game's art, so that every game shows them the same way, and only when
+  the game has them, so a game without them shows what it always did.
+  Next Weapon is one control that goes round, as the genre's games of
+  the time had it with few buttons, rather than one each.
 - **Episodes:** the menu, the lock and the tables kept apart are this
   engine's own design, from the genre's games sold in parts; see
   [game-ini.md](../formats/game-ini.md#sources-and-checks). The engine

@@ -56,6 +56,10 @@ Collected by touching. Points show their value rising from where they were.
 | `key` | A key gem, for a door or a holder of its colour | `color`: red, blue, green, yellow (red) |
 | `goal` | One of game.ini's `goal_count`; each is taken once in a game, and known by its tile | |
 | `ability` | A power-up: the player can do what it gives from then on, for the rest of the game ([below](#abilities)); one the player has already isn't in the level | `ability` (Gives): swim, pogo or shoot (swim); `text` (Message: shown as a sign's is when it's taken; none unless set, up to 4096 characters, typed in the editor's box) |
+| `health` | Health back, never past full; only in a game with health ([below](#health-weapons-and-boosts)) | `amount` (Health: 1 to 99; 1) |
+| `health_up` | More health for the rest of the game, up to game.ini's `max_health`; the one who takes it is made whole; only in a game with health | `amount` (More Health: 1 to 10; 1) |
+| `weapon` | One of the game's weapons and shots for it; one new to the player is put in hand ([below](#weapons)) | `weapon` (Weapon: the name of one of game.ini's `[weapon]`s; unset), `amount` (Shots: 0 to 99; unset, the weapon's `ammo`) |
+| `boost` | A boost for its seconds ([below](#boosts)); only one game.ini's `boosts` has | `boost` (Gives): invincible, jump, speed or points (invincible); `seconds` (Seconds: 1 to 120; 10) |
 
 The score passing each multiple of game.ini's `extra_life` is an extra
 life as well; lives go up to 99. Each item may name a `set` (Collection):
@@ -101,6 +105,90 @@ door that opens for an ability isn't made: an ability is never lost, so
 such a door would only be a wall that goes once the power-up is had, as
 a gate on the map is; and a level is played after the power-up is found
 or not at all, which the map's gates already decide.
+
+### Health, weapons and boosts
+
+Each is a game's choice, and a game that sets none of them plays as the
+genre's games of one hit and one gun do, as every game did before they
+were made: nothing in its levels, its saved games or its demos changes.
+The editor offers their objects only in a game that has what they're
+for, and the Game panel has a page for each
+([editor.md](editor.md#the-games-own-weapons)). A note on choosing is in
+[making-a-game.md](making-a-game.md#keen-style-or-not).
+
+#### Health
+
+game.ini's `health` ([game-ini.md](../formats/game-ini.md#game)) is the
+health each player has at each level's start and after a lost life; 0,
+the default, is a game without health, where every hit kills. Each
+difficulty adds its `extra_health` (Easy 1, the others 0;
+[game-ini.md](../formats/game-ini.md#easy-normal-hard)), never to less
+than 1. With health:
+
+- **A hit takes health:** an enemy's touch its type's `damage` (the
+  engine's own enemies 1), a dart its shooter's `dart_damage` (1), and a
+  hazard tile or a zapper's beam game.ini's `hazard_damage` (1). A dart
+  is spent on the player it hits.
+- **One that leaves some throws the player back**, away from what hit
+  them, as [physics.md](physics.md#knock-back) says, with a sound, and
+  gives them a moment out of reach, `[player]`'s `hurt_ticks` (90, a
+  second and a half), blinking as after a lost life. In it nothing hurts
+  them, hazard tiles included, so that a spike can't take it all at
+  once.
+- **The last one kills**, as a hit always did. Falling out of the level
+  and deep water without swimming still kill at once, whatever health
+  is left, as they're no hit to be thrown back from.
+
+A `health` item gives health back, never past full. A `health_up` adds
+its amount to full health for the rest of the game, up to game.ini's
+`max_health` (10): both players' full rises, and the one who takes it is
+made whole. The Health Ups had are kept as goal items are, and in a
+saved game (`health_ups`, [sav.md](../formats/sav.md)); health itself is
+a level's, saved in a level's state but whole again at the next level.
+In a game of two each has their own health, and the status bar a row of
+hearts for each ([front-end.md](front-end.md#the-status-bar)).
+
+#### Weapons
+
+A game's `[weapon <name>]` sections ([game-ini.md](../formats/game-ini.md#weapons))
+make up to 8 weapons beside the blaster, which is always had and is
+what's fired without them, its shots the ammo, as ever. Each says how
+fast its shots go and how long for, how often it fires, whether it fires
+held (rapid fire) or a press at a time, how many shots at once and how
+far they fan out, how many of an enemy's `shots` a hit is, whether a
+shot goes on through what it hits, how many shots a pickup gives, or
+that it never runs out, and which of the engine's looks it has (blaster,
+pellet or bolt).
+
+A `weapon` item gives its weapon and shots for it (up to 99); one new to
+the player is put in their hand. The weapon control ([front-end.md](front-end.md#controls))
+goes to the next weapon had that has shots, round to the blaster.
+A weapon's last shot spent puts the blaster back in hand. In a game of two the weapons
+and their shots are shared, as the ammo is, but each player has their
+own in hand. A saved game keeps them by name (`weapons`, `weapon`,
+[sav.md](../formats/sav.md)), so a weapon taken out of game.ini is lost
+from it, and one added is there to find.
+
+A shot of many at once fans out across the way it's fired, `spread_step`
+units a tick apart. A piercing one hits each enemy once on its way. A
+hit worth more than an enemy's shots left is as many as it has.
+
+#### Boosts
+
+A `boost` item gives a player, for its seconds, one of four, of those
+game.ini's `boosts` lets the game have (by default none):
+
+| Boost | What |
+|---|---|
+| `invincible` | Nothing hurts them but falling out of the level and drowning; an enemy they touch is stunned, as a shot stuns it, but a boss with a health bar isn't |
+| `jump` | Their jump is `[player]`'s `boost_jump` percent of its speed up (130) |
+| `speed` | Their walk is `boost_walk` percent (150) |
+| `points` | Every point the players get is two, while either has it |
+
+A player has one boost at a time: a new one takes the place of the one
+they have. It's lost with a life, and it ends with a sound; the status
+bar counts its seconds down, blinking in the last two. A saved level
+keeps the time left. In a game of two each has their own.
 
 ### Enemies
 
@@ -651,6 +739,13 @@ pattern is `World::tickPattern` and `beginStep`, its phases
 `enemyPhase` (`src/engines/platformer/formats/project.cpp`) and
 `World::enterPhase`, what it carries `World::attach` and `tickCarried`,
 and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
+Health is `Player::health`, `World::fullHealth` and `healthAt`
+(`src/engines/platformer/formats/project.cpp`), a hit `World::harm`
+(`player.cpp`); the weapons are `Weapon`, the ones had and their shots
+in `Carried::weapons` and `weaponAmmo`, fired by `World::shoot` and
+switched by `World::nextWeapon`; a boost is `Player::boost` and
+`boostTicks`, asked by `World::walkSpeed`, `jumpSpeed` and
+`pointsBoosted`. `objectOffered` says which objects a game's editor offers.
 
 ## Sources and checks
 
@@ -691,6 +786,33 @@ and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
   pressing Up at nothing. Each new part is in a level's or a game's
   state only once a level or game.ini has it, so the levels and saved
   games made before play, and save, as they did.
+  Health, more weapons and timed boosts are ideas of the genre's other
+  games of the time, not of the one-hit games the engine began from; none
+  is any game's, and how each works was decided here. Every one is
+  off unless game.ini turns it on, and each field they add to a level's
+  state or a saved game is written only when it isn't its default, so a
+  game that has none plays, saves and replays its demos as before.
+  Health: a level's, whole at each level's start, as a life is the
+  game's; the hit's throw and its moment out of reach together, so that
+  a player isn't hit again before they can move off, using the moment
+  after a lost life rather than a second one; hazard tiles out of reach
+  in it too, unlike after a lost life, as a player standing in spikes
+  would otherwise lose it all in a few ticks; falling out and drowning
+  still fatal, since there's nothing to be thrown back from. Damage by
+  what hits, the enemy's type its own, so a game can have weak and
+  strong enemies. Weapons: the blaster kept as the weapon of every game,
+  so the engine's ammo and pickups still mean what they did; a new
+  weapon put in hand, as a player picking one up wants to try it; the
+  blaster back when one runs dry, so a press of shoot always does
+  something; shared between two as ammo is, each with their own in
+  hand. Weapon looks are the engine's frames, which a game can repaint
+  in its own `sprites.png`; weapons have no frames by name of their
+  own, a choice that keeps a game's sprites.ini to the names the engine
+  knows. Boosts: one at a time, so that two never need sorting out;
+  lost with a life, as a checkpoint brings the level back as it was;
+  invincibility stunning what's touched, rather than going through it,
+  as a hit is how the engine's enemies are beaten; double points while
+  either player has it, as the score is shared.
 - **How it was checked:** `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
   without swim and swimming with it, the pogo stick and shooting with
@@ -769,3 +891,19 @@ and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
   collection shows a hidden exit, gone in at, counted at the level's
   end, and saved part way; `boss fight` saves a fight with what the
   boss summoned and goes on with it as it was.
+  `platformer.unit.health` checks game.ini's health, weapons and boosts
+  read and written, none written for a game without them, and each
+  difficulty's health; an enemy's hit taking one, the throw away from it
+  steering nothing, the moment out of reach, and the last hit killing,
+  where without health the first does; an enemy type's damage and the
+  hazards', a spike's hit and a fall out of the level that kills
+  whatever's left; health back and Health Ups to max_health; two
+  players' health and a level saved mid-hit played on the same; a game
+  without any of it saving none of their fields, its blaster as ever;
+  a weapon picked up, in hand, three shots fanned out, switched to the
+  blaster and back, and the blaster back when it's empty; one fired held,
+  tick by tick, that never runs out; each boost, the speed's saved and
+  ending, the jump's higher, invincibility stunning a walker and double
+  points; a saved game's weapons and Health Ups; Check's problems and the
+  objects a game offers; the art, the status bar's hearts and boost, a
+  demo's weapon presses, and the editor's three pages.

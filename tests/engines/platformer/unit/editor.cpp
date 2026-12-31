@@ -703,8 +703,8 @@ void testViewSettings(const std::filesystem::path &tmp) {
     CHECK(ed.step());
     e.sys.click(kGameButtonX, kToolbarY);
     CHECK(ed.step());
-    // Back past Episodes, the last, Abilities and Enemies, to Camera.
-    for (int i = 0; i < 4; ++i) {
+    // Back past Boosts, the last, Weapons, Health, Episodes, Abilities and Enemies, to Camera.
+    for (int i = 0; i < 7; ++i) {
         e.sys.click(kPanelRowX, settingsY, MouseButton::kRight);
         CHECK(ed.step());
     }
@@ -1822,8 +1822,8 @@ void testNewSettings(const std::filesystem::path &tmp) {
     click(settingsY); // Title
     setRow(firstY, "45");
     click(firstY + 11); // Cheats Allowed, No
-    for (int i = 0; i < 6; ++i)
-        click(settingsY); // Camera, Enemies, Abilities, Episodes, Player, Tiles
+    for (int i = 0; i < 9; ++i)
+        click(settingsY); // Camera, Enemies, Abilities, Episodes, Health, Weapons, Boosts, Player, Tiles
     setRow(firstY, "30");
     CHECK(ed.save());
     Project project;

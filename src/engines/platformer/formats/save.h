@@ -6,8 +6,10 @@
 #include "common/types.h"
 #include "engines/platformer/formats/words.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -37,10 +39,13 @@ struct Progress {
     int lives = 3;
     int ammo = 5;
     int drops = 0;
-    int goals = 0;     // goal items collected
-    int abilities = 0; // the Ability bits found in levels; those game.ini's start with are had besides
-    std::string map;   // the map walked; empty in a game without one
-    int mapX = 0;      // the player's feet on it, in pixels
+    int goals = 0;                      // goal items collected
+    int abilities = 0;                  // the Ability bits found in levels; those game.ini's start with are had besides
+    int healthUps = 0;                  // the more health Health Ups have given
+    std::map<std::string, int> weapons; // the game's weapons had, by name, and each one's shots
+    std::array<std::string, 2> weapon;  // each player's in hand, by name; empty: the blaster
+    std::string map;                    // the map walked; empty in a game without one
+    int mapX = 0;                       // the player's feet on it, in pixels
     int mapY = 0;
     std::string level;           // the level being played; empty on the map
     std::string place;           // the name of the level or map it was saved in, to list it by; empty unknown

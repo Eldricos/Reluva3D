@@ -16,7 +16,7 @@ namespace reluva::platformer {
 namespace {
 
 // Each press's letter in a run, in DemoPress's order.
-constexpr const char kLetters[] = "LRUDJPS";
+constexpr const char kLetters[] = "LRUDJPSW";
 
 } // namespace
 
@@ -66,7 +66,7 @@ Error parseDemo(std::string_view text, Demo &out) {
                 for (const char c : words[1] == "-" ? std::string() : words[1]) {
                     const char *at = std::strchr(kLetters, c);
                     if (!at || c == 0)
-                        return bad("the presses are L, R, U, D, J, P and S, or - for none");
+                        return bad("the presses are L, R, U, D, J, P, S and W, or - for none");
                     bits |= uint8_t(1 << (at - kLetters));
                 }
                 if (int(d.ticks.size()) + count > kMaxDemoTicks)

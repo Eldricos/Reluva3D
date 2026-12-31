@@ -58,7 +58,7 @@ int keysHeld(const World &world) {
 uint8_t demoPresses(const Controls &in) {
     return uint8_t((in.left ? kPressLeft : 0) | (in.right ? kPressRight : 0) | (in.up ? kPressUp : 0) |
                    (in.down ? kPressDown : 0) | (in.jump ? kPressJump : 0) | (in.pogo ? kPressPogo : 0) |
-                   (in.shoot ? kPressShoot : 0));
+                   (in.shoot ? kPressShoot : 0) | (in.weapon ? kPressWeapon : 0));
 }
 
 Controls demoControls(uint8_t presses) {
@@ -70,6 +70,7 @@ Controls demoControls(uint8_t presses) {
     in.jump = (presses & kPressJump) != 0;
     in.pogo = (presses & kPressPogo) != 0;
     in.shoot = (presses & kPressShoot) != 0;
+    in.weapon = (presses & kPressWeapon) != 0;
     return in;
 }
 

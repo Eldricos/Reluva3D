@@ -1494,6 +1494,70 @@ void drawSecrets(SheetBuilder &b) {
                "kWWWWGGWWWWWWWWk", "kWWWWWWWWWWWWWWk", "kWCWWWCWWWCWWWWk", "kkkkkkkkkkkkkkkk"});
 }
 
+// What a game with health, weapons or boosts places: a red heart that gives health back and a gold one with a plus
+// that gives more; a pickup for each of the weapons' looks, and two shots' frames for each but the blaster, whose shot
+// is the engine's first; and a boost's orb, a star for invincibility, an arrow for the jump, a bolt for speed and a two
+// for double points. After the rest, so that the frames before keep their places.
+void drawHealthAndWeapons(SheetBuilder &b) {
+    b.add("item.health", 14, 13)
+        .grid(0, 0,
+              {"..kkk...kkk...", ".kRRRk.kRRRk..", "kRwwRRkRRRRRk.", "kRwRRRRRRRRrk.", "kRRRRRRRRRRrk.",
+               ".kRRRRRRRRrk..", "..kRRRRRRrk...", "...kRRRRrk....", "....kRRrk.....", ".....kRk......",
+               "......k......."});
+    b.add("item.health_up", 14, 13)
+        .grid(0, 0,
+              {"..kkk...kkk...", ".kYYYk.kYYYk..", "kYwwYYkYYYYYk.", "kYwYYYRRYYYyk.", "kYYYYYRRYYYyk.",
+               ".kYYRRRRRRyk..", "..kYRRRRRRk...", "...kYYRRyk....", "....kYRRk.....", ".....kYk......",
+               "......k......."});
+    b.add("item.weapon.blaster", 14, 12)
+        .grid(0, 0,
+              {"..............", ".kkkkkkkkkk...", "kWWWWWWWWWWkkk", "kWwwwwwwwWWYYk", "kKKKKKKKKKWkkk",
+               "kkkkkKKKkkkk..", "....kyyk......", "....kyyk......", "...kyyyk......", "...kkkkk......",
+               "..............", ".............."});
+    b.add("item.weapon.pellet", 14, 12)
+        .grid(0, 0,
+              {"..............", ".kkkkkkkkk....", "kGGGGGGGGGkkk.", "kGwwwwwwGGkGGk", "kgggggggGGkGGk",
+               "kkkkkgggkkkkk.", "....kggk......", "....kggk......", "...kgggk......", "...kkkkk......",
+               "..............", ".............."});
+    b.add("item.weapon.bolt", 14, 12)
+        .grid(0, 0,
+              {"..........kk..", ".kkkkkkkkkBBk.", "kBBBBBBBBBkCk.", "kBwwwwwwBBBCCk", "kbbbbbbbBBkCk.",
+               "kkkkkbbbkkkBBk", "....kbbk..kk..", "....kbbk......", "...kbbbk......", "...kkkkk......",
+               "..............", ".............."});
+    for (int i = 0; i < 2; ++i) {
+        Painter pellet = b.add("shot.pellet" + std::to_string(i), 6, 6, 3, 3);
+        pellet.grid(0, 0,
+                    i ? std::initializer_list<const char *>{".GG...", "GwwG..", "GwwG..", ".GG...", "......"}
+                      : std::initializer_list<const char *>{"......", ".GG...", "GwwG..", "GwwG..", ".GG..."});
+        Painter bolt = b.add("shot.bolt" + std::to_string(i), 12, 6, 6, 3);
+        bolt.grid(0, 0,
+                  i ? std::initializer_list<const char *>{"............", ".B..B..B....", "CCwwwwwwwwCC",
+                                                          ".B..B..B....", "............"}
+                    : std::initializer_list<const char *>{"............", "..B..B..B...", "CCwwwwwwwwCC",
+                                                          "..B..B..B...", "............"});
+    }
+    const char *const marks[kBoosts][6] = {
+        {"...k...", "..kkk..", "kkkkkkk", ".kkkkk.", ".kk.kk.", "k.....k"},
+        {"...k...", "..kkk..", ".kkkkk.", "kkkkkkk", "..kkk..", "..kkk.."},
+        {"....kk.", "...kk..", "..kkkk.", "....kk.", "...kk..", "..kk..."},
+        {".kkkk..", "k....k.", "....k..", "..kk...", ".k.....", "kkkkkk."},
+    };
+    const char orb[] = "YMCG";
+    for (int i = 0; i < kBoosts; ++i) {
+        Painter p = b.add(std::string("item.boost.") + kBoostNames[i], 14, 14);
+        const char c = orb[i];
+        for (int y = 0; y < 14; ++y)
+            for (int x = 0; x < 14; ++x) {
+                const int dx = 2 * x - 13;
+                const int dy = 2 * y - 13;
+                const int d = dx * dx + dy * dy;
+                if (d <= 13 * 13)
+                    p.set(x, y, d > 11 * 11 ? 'k' : (x < 6 && y < 6 && d < 7 * 7) ? 'w' : c);
+            }
+        p.grid(3, 4, {marks[i][0], marks[i][1], marks[i][2], marks[i][3], marks[i][4], marks[i][5]});
+    }
+}
+
 SpriteSheet makeSprites() {
     SpriteSheet sheet;
     SheetBuilder b(sheet);
@@ -1504,6 +1568,7 @@ SpriteSheet makeSprites() {
     drawAbilities(b);
     drawMapThings(b);
     drawSecrets(b);
+    drawHealthAndWeapons(b);
     return sheet;
 }
 

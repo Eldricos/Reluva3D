@@ -55,6 +55,23 @@ std::set<std::string> parseList(const std::string &value, char separator, bool (
     return out;
 }
 
+// "<name>:<shots>" between commas: the weapons had.
+bool parseWeapons(const std::string &value, std::map<std::string, int> &out) {
+    out.clear();
+    for (const std::string &item : text::split(value, ',')) {
+        const std::string entry = text::trim(item);
+        if (entry.empty())
+            continue;
+        const size_t colon = entry.find(':');
+        int shots = 0;
+        if (colon == std::string::npos || !enemyTypeName(entry.substr(0, colon)) ||
+            !parseNumber(entry.substr(colon + 1), shots, 0, 99))
+            return false;
+        out[entry.substr(0, colon)] = shots;
+    }
+    return true;
+}
+
 std::string writeList(const std::set<std::string> &items, char separator) {
     std::string out;
     for (const std::string &item : items) {
@@ -104,6 +121,12 @@ Error parseProgress(std::string_view text, Progress &out) {
             good = parseNumber(value, p.goals, 0, 100000);
         else if (key == "abilities")
             good = parseAbilities(value, p.abilities);
+        else if (key == "health_ups")
+            good = parseNumber(value, p.healthUps, 0, 99);
+        else if (key == "weapons")
+            good = parseWeapons(value, p.weapons);
+        else if (key == "weapon" || key == "weapon2")
+            good = enemyTypeName(p.weapon[key == "weapon" ? 0 : 1] = value);
         else if (key == "map")
             good = (p.map = value).empty() || plainFileName(value);
         else if (key == "map_x")
@@ -158,6 +181,18 @@ std::string writeProgress(const Progress &p) {
         out += "players=2\n";
     if (p.abilities != 0)
         out += "abilities=" + abilityNames(p.abilities) + "\n";
+    // Only in a game with Health Ups and weapons, and only once one is had.
+    if (p.healthUps != 0)
+        out += text::format("health_ups=%d\n", p.healthUps);
+    if (!p.weapons.empty()) {
+        std::string list;
+        for (const auto &[name, shots] : p.weapons)
+            list += (list.empty() ? "" : ",") + text::format("%s:%d", name.c_str(), shots);
+        out += "weapons=" + list + "\n";
+    }
+    for (int i = 0; i < 2; ++i)
+        if (!p.weapon[size_t(i)].empty())
+            out += (i == 0 ? "weapon=" : "weapon2=") + p.weapon[size_t(i)] + "\n";
     if (!p.map.empty())
         out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
     if (!p.level.empty())

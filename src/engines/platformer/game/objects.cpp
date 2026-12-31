@@ -187,6 +187,54 @@ std::vector<ObjectSpec> makeSpecs() {
          {{"ability", "Gives", PropKind::kChoice, "swim", {"swim", "pogo", "shoot"}},
           {"text", "Message", PropKind::kText, "", {}, 0, 0, false, true},
           setProp()}},
+        // Those of a game with health, weapons or boosts: the editor offers each only in such a game.
+        {"health",
+         "Health",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.health",
+         "Gives health back, in a game with health (game.ini's health)",
+         {{"amount", "Health", PropKind::kNumber, "1", {}, 1, 99}, skillProp(), setProp()}},
+        {"health_up",
+         "Health Up",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.health_up",
+         "More health for the rest of the game, up to game.ini's max_health; the player who takes it is made whole",
+         {{"amount", "More Health", PropKind::kNumber, "1", {}, 1, 10}, setProp()}},
+        {"weapon",
+         "Weapon",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.weapon.blaster",
+         "One of the game's weapons (game.ini's [weapon]) and shots for it; one new to the player is put in hand",
+         {{"weapon", "Weapon", PropKind::kText, ""},
+          // Unset, the weapon's own Pickup Gives.
+          {"amount", "Shots", PropKind::kNumber, "", {}, 0, 99},
+          skillProp(),
+          setProp()}},
+        {"boost",
+         "Boost",
+         "Items",
+         Where::kLevel,
+         false,
+         1,
+         1,
+         "item.boost.invincible",
+         "For a while: invincible, a higher jump, more speed or double points, as game.ini's boosts allow",
+         {{"boost", "Gives", PropKind::kChoice, "invincible", {"invincible", "jump", "speed", "points"}},
+          {"seconds", "Seconds", PropKind::kNumber, "10", {}, 1, 120},
+          skillProp(),
+          setProp()}},
 
         {"walker", "Walker", "Enemies", Where::kLevel, false, 1, 1, "walker0",
          "Walks to and fro, turning at walls and edges; a shot stuns it", stunnedProps(true, "1", "100")},
@@ -520,11 +568,100 @@ std::vector<std::string> enemyObjectProblems(const Project &project, const Level
     return problems;
 }
 
+// What's wrong with game.ini's health and boosts that it can still hold: what's set for health in a game without it,
+// and a boost's number for a boost it hasn't.
+std::vector<std::string> playerProblems(const Project &project) {
+    std::vector<std::string> problems;
+    const Project defaults;
+    if (project.health == 0) {
+        const auto unused = [&](const std::string &what) {
+            problems.push_back(what + ", which does nothing in a game without health (health=0): every hit kills");
+        };
+        if (project.maxHealth != defaults.maxHealth)
+            unused("max_health is set");
+        if (project.hazardDamage != defaults.hazardDamage)
+            unused("hazard_damage is set");
+        for (const char *key : {"knock_back", "knock_up", "hurt_ticks"}) {
+            const Tuning t;
+            const int was = std::string_view(key) == "knock_back" ? t.knockBack
+                            : std::string_view(key) == "knock_up" ? t.knockUp
+                                                                  : t.hurtTicks;
+            const int now = std::string_view(key) == "knock_back" ? project.tuning.knockBack
+                            : std::string_view(key) == "knock_up" ? project.tuning.knockUp
+                                                                  : project.tuning.hurtTicks;
+            if (now != was)
+                unused(std::string("[player]'s ") + key + " is set");
+        }
+        for (const EnemyType &type : project.enemies)
+            for (const auto &[key, value, fallback] :
+                 {std::tuple{"damage", type.damage, 1}, std::tuple{"dart_damage", type.dartDamage, 1}})
+                if (value != fallback)
+                    unused("The enemy type " + type.name + " sets " + key);
+    } else if (project.maxHealth < project.health) {
+        problems.push_back(text::format("max_health is %d, less than health, %d: a Health Up gives nothing",
+                                        project.maxHealth, project.health));
+    }
+    for (const char *key : {"boost_jump", "boost_walk"}) {
+        const bool jump = std::string_view(key) == "boost_jump";
+        const int value = jump ? project.tuning.boostJump : project.tuning.boostWalk;
+        if (value != (jump ? Tuning().boostJump : Tuning().boostWalk) &&
+            !(project.boosts & (1 << ((jump ? kBoostJump : kBoostSpeed) - 1))))
+            problems.push_back(std::string("[player]'s ") + key + " is set, which does nothing: boosts has no " +
+                               (jump ? "jump" : "speed"));
+    }
+    return problems;
+}
+
+// What's wrong with a game's health, weapon or boost in a level, which only the game knows.
+std::vector<std::string> itemProblems(const Project &project, const LevelObject &object) {
+    const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
+    const ObjectSpec *spec = findObjectSpec(object.type);
+    if (!spec)
+        return {};
+    const std::string the = std::string("The ") + spec->label + at;
+    if ((object.type == "health" || object.type == "health_up") && project.health == 0)
+        return {the + " does nothing in a game without health (game.ini's health), so it isn't in the level"};
+    if (object.type == "health_up" && project.maxHealth <= project.health)
+        return {the + " can give no more health: game.ini's max_health is no more than its health"};
+    if (object.type == "weapon") {
+        const std::string name = objectProp(object, "weapon");
+        if (name.empty())
+            return {the + " has no Weapon: it isn't in the level"};
+        if (weaponIndex(project, name) < 0) {
+            std::vector<std::string> names;
+            for (const Weapon &w : project.weapons)
+                names.push_back(w.name);
+            const std::string near = nearestName(name, names);
+            return {the + " is of the weapon " + name + ", which game.ini doesn't make, so it isn't in the level" +
+                    (near.empty() ? std::string() : " (" + near + "?)")};
+        }
+        const Weapon &w = project.weapons[size_t(weaponIndex(project, name))];
+        if (w.unlimited && object.props.count("amount"))
+            return {the + " sets Shots, which does nothing: " + w.shownName() + " never runs out"};
+    }
+    if (object.type == "boost") {
+        const std::string boost = objectProp(object, "boost");
+        if (!(project.boosts & (1 << (boostByName(boost) - 1))))
+            return {the + " gives " + boost + ", which game.ini's boosts doesn't have, so it isn't in the level"};
+    }
+    return {};
+}
+
 } // namespace
 
 const std::vector<ObjectSpec> &objectSpecs() {
     static const std::vector<ObjectSpec> kSpecs = makeSpecs();
     return kSpecs;
+}
+
+bool objectOffered(std::string_view type, const Project &project) {
+    if (type == "health" || type == "health_up")
+        return project.health > 0;
+    if (type == "weapon")
+        return !project.weapons.empty();
+    if (type == "boost")
+        return project.boosts != 0;
+    return true;
 }
 
 const ObjectSpec *findObjectSpec(std::string_view type) {
@@ -839,6 +976,11 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             problems.push_back({{}, "game.ini: " + problem});
     for (std::string &problem : enemyTypesProblems(project))
         problems.push_back({{}, "game.ini: " + problem});
+    for (const Weapon &weapon : project.weapons)
+        for (std::string &problem : weaponProblems(weapon))
+            problems.push_back({{}, "game.ini: " + problem});
+    for (std::string &problem : playerProblems(project))
+        problems.push_back({{}, "game.ini: " + problem});
 
     // What exits mark done, and the goal items and levels a gate can count.
     std::set<std::string> marks;
@@ -910,6 +1052,8 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             if (object.type == "enemy")
                 for (std::string &problem : enemyObjectProblems(project, object))
                     add(std::move(problem), int(i));
+            for (std::string &problem : itemProblems(project, object))
+                add(std::move(problem), int(i));
             const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
             const std::string the = std::string("The ") +
                                     (object.type == "gate"      ? "Gate"

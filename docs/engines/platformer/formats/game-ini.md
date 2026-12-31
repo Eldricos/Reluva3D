@@ -47,6 +47,10 @@ a game.ini it writes new has no comment but its own first line.
 | `enemy_springs` | `0`: springs throw the player alone, and enemies walk over them; else they throw the enemies that fall too ([physics.md](../systems/physics.md#springs)). Written only as `0` | `1` |
 | `enemy_water` | `0`: enemies move in water as in air; else water slows and buoys those that fall ([physics.md](../systems/physics.md#water)). Written only as `0` | `1` |
 | `abilities` | What a new game starts able to do, of `swim`, `pogo` and `shoot`, between commas or spaces; the rest are found, each by a power-up in a level ([objects.md](../systems/objects.md#abilities)). Empty for none. Written only when it isn't all three | `swim,pogo,shoot` |
+| `health` | Each player's health at each level's start, 0 to 99; 0 is a game without health, where every hit kills ([objects.md](../systems/objects.md#health)). Written only when it isn't 0 | 0 |
+| `max_health` | The most Health Ups can raise full health to, 1 to 99 | 10 |
+| `hazard_damage` | The health a hazard tile's or a zapper beam's hit takes, 1 to 99 | 1 |
+| `boosts` | The boosts the game's levels can have, of `invincible`, `jump`, `speed` and `points`, between commas or spaces ([objects.md](../systems/objects.md#boosts)); empty, the default, for none | None |
 
 The two are in `[game]`, not `[player]`, as `editor` is: they say what
 the game's tiles do, and `[player]`'s numbers are the player's; the
@@ -58,6 +62,12 @@ them off, the engine's own enemies and a game's own types alike.
 starts with; `[player]`'s are the player's numbers. A game whose
 game.ini has no `abilities` starts with all three, so it plays as a game
 made before there were abilities.
+
+`health`, `max_health`, `hazard_damage` and `boosts` are there with
+them, as what the game has; each is written only when it isn't its
+default, so a game without health or boosts has none of them. Check
+names `max_health` and `hazard_damage` set in a game without health
+(`health=0`), and `max_health` less than `health`.
 
 `start`, `title_music` and `map_music` are file names as the game takes
 them ([lvl.md](lvl.md#overview)). A value out of its range, a file named
@@ -92,10 +102,17 @@ in units (a sixteenth of a pixel) and ticks (a sixtieth of a second):
 | `water_walk` | Walking in water, and the most steered to in it; over `walk`, what an enemy's speed across is there (`enemy_water`) | 12 | 1-256 |
 | `water_gravity` | Added to the speed down each tick in water (an enemy's at least 1) | 1 | 0-64 |
 | `water_fall` | The fastest sinking in water, an enemy's too | 16 | 1-256 |
+| `knock_back` | With health, the speed across a hit throws the player at, away from it ([physics.md](../systems/physics.md#knock-back)) | 24 | 0-256 |
+| `knock_up` | And the speed up | 32 | 0-512 |
+| `hurt_ticks` | With health, the ticks out of reach after a hit | 90 | 0-600 |
+| `boost_jump` | A jump boost's jump, in percent of `jump` | 130 | 100-300 |
+| `boost_walk` | A speed boost's walk, in percent of `walk` | 150 | 100-300 |
 
 A value out of its range, or not a number, refuses the file, with its line.
 The editor writes only those whose value isn't the default, and no
-`[player]` when none is.
+`[player]` when none is. Check names `knock_back`, `knock_up` and
+`hurt_ticks` set in a game without health, and `boost_jump` and
+`boost_walk` in one whose `boosts` hasn't the boost.
 
 ### [view]
 
@@ -135,6 +152,7 @@ each section the same keys:
 | `enemy_speed` | The enemies' speeds across, in percent | 75 | 100 | 125 | 25-400 |
 | `extra_shots` | Added to each enemy's shots to stun (at least 1 is left) | 0 | 0 | 0 | -49 to 49 |
 | `dart_interval` | Each shooter's `interval`, in percent | 150 | 100 | 75 | 25-400 |
+| `extra_health` | In a game with health, added to `health` (at least 1 is left, at most 99) | 1 | 0 | 0 | -98 to 98 |
 
 The defaults are the table's. As for `[player]`, a value out of its
 range refuses the file; only those that aren't the default are written,
@@ -173,6 +191,7 @@ a tick, times in ticks, reaches in tiles across from its middle:
 | `shots` | Shots to stun it; 0: never, a shot only stops on it | 1; charge 2; fixed 0 | 0-50 |
 | `pause` | Ticks each shot that doesn't stun it stops it, as the guard; 0: none | 0 | 0-6000 |
 | `touch` | `harm`: touching it, not stunned, kills the player; `safe`: it doesn't | `harm`; fixed `safe` | |
+| `damage` | In a game with health, the health its touch takes ([objects.md](../systems/objects.md#health)) | 1 | 1-99 |
 | `stomp` | `on`: landed on from above on the pogo stick, it takes a shot ([objects.md](../systems/objects.md#enemies)) | `off` | |
 | `points` | For stunning it | walk 100; hop, fly, drop 200; charge 500; fixed 0 | 0-100000 |
 | `boss` | `on`: its shots left show as a bar while it's in view | `off` | |
@@ -180,6 +199,7 @@ a tick, times in ticks, reaches in tiles across from its middle:
 | `shoot_range` | It fires only with the player this many tiles across or nearer; 0: wherever they are | 0 | 0-64 |
 | `aim` | Its darts' way: `ahead`, the way it faces; `player`, across to the player's side (one that's `fixed` turns to face it); `up`; `down` | `ahead` | |
 | `dart_speed` | Its darts' speed | 48 | 1-256 |
+| `dart_damage` | In a game with health, the health its darts take | 1 | 1-99 |
 | `width`, `height` | Its body, in pixels: what's touched, shot and stood on; its feet on the bottom of its tile, in its middle (a dropper's top at its tile's top) | 12 x 14; fly, drop 12 high; charge 16; fixed 16 x 16 | 2-64 |
 | `sprite` | Its frames in sprites.ini are this and `0`, `1` and `.stun` ([sprites-ini.md](sprites-ini.md)) | Its name | A file name as the game takes them |
 | `looks` | The engine's enemy it's drawn as where sprites.ini hasn't its frames: `walker`, `hopper`, `flyer`, `charger`, `dropper`, `guard`, `shooter` | Its move's | |
@@ -225,6 +245,47 @@ shoots, nor can be stunned ([objects.md](../systems/objects.md#checking-a-game))
 sections are written after the difficulties', in their order, each
 `label` first, then `move`, then the parts that aren't the move's
 default, in the table's order, then `sprite`.
+
+### Weapons
+
+A game's weapons beside the blaster ([objects.md](../systems/objects.md#weapons)),
+up to 8, one to a `[weapon <name>]` section: a name as an enemy type's,
+which the levels' `weapon` objects give. What it leaves out is the
+blaster's, so `[weapon spare]` with nothing in it fires as the blaster
+does, from its own shots. Speeds are in units a tick, times in ticks:
+
+| Key | What | Default | Range |
+|---|---|---|---|
+| `label` | What the status window and the editor call it | Its name | Any text |
+| `speed` | Its shots' speed | 80 | 1-512 |
+| `ticks` | The longest a shot flies | 90 | 1-600 |
+| `every` | The least ticks between one firing and the next | 14 | 1-600 |
+| `hold` | `on`: it fires while shoot is held, each `every`; `off`: a press a time | `off` | |
+| `spread` | Shots at once, fanned out across the way it's fired | 1 | 1-9 |
+| `spread_step` | How far apart they fan, in units a tick | 12 | 0-256 |
+| `damage` | How many of an enemy's shots a hit is | 1 | 1-50 |
+| `pierce` | `on`: a shot goes on through what it hits, each enemy once | `off` | |
+| `ammo` | The shots a pickup gives, unless it says | 10 | 0-99 |
+| `unlimited` | `on`: it never runs out | `off` | |
+| `looks` | The engine's frames it's drawn with, its pickup's and its shots': `blaster`, `pellet`, `bolt` | `blaster` | |
+
+```ini
+[weapon scatter]
+label=Scatter Gun
+spread=3
+spread_step=16
+ammo=6
+looks=pellet
+```
+
+As for an enemy type, a value out of its range, a name a weapon can't
+have, a second section of one name, or a ninth refuses the file, with
+its line, and a key the engine doesn't know is kept and named by
+Check. Check also names `spread_step` with one shot at once, `ammo` with
+`unlimited`, and `ammo=0`, a pickup that gives nothing unless it says.
+The sections are written after the enemy types', in their order, each
+`label` first, then the keys that aren't the default, in the table's
+order.
 
 ### Bosses
 
@@ -503,6 +564,8 @@ a picture, story or ending that isn't
 
 `parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`),
 an enemy type an `EnemyType` there, its defaults `enemyDefaults`, a
+weapon a `Weapon`, its parts `weaponParts` and Check's problems
+`weaponProblems`, the boosts `parseBoosts`, full health `healthAt`, a
 boss's pattern read by `parsePattern`, what it carries by
 `parseAttached`, the type of its phase by `enemyPhase`, and Check's
 problems by `enemyTypeProblems` and `enemyTypesProblems`;
@@ -538,6 +601,15 @@ The launcher's detection and Verify Game Files read it
   a score or a count, keeps the rule one key and checkable. Any win
   finishes it, Lives Never Run Out's too, as that only keeps the score
   out of the high scores.
+- **Health, weapons and boosts:** ideas of the genre's other games; the
+  keys, names and numbers are this engine's own. Health's keys are in
+  `[game]`, where the lives are, the throw's in `[player]` with the
+  other numbers of the player's moves, and how much a hit takes is the
+  enemy type's, so a game can have weak and strong ones. Weapons are
+  sections as enemy types are, made of parts with the blaster's
+  defaults, so the editor makes them the same way. Each key is written
+  only when it isn't the default, so a game without them reads and
+  writes as before.
 - **How it was checked:** `platformer.unit.bosses` reads and writes
   every boss key, refuses them out of range, reads patterns and carried
   types and names what's wrong with them, and checks what Check says; `platformer.unit.formats` writes it and reads
@@ -555,6 +627,9 @@ The launcher's detection and Verify Game Files read it
   `platformer.unit.detection` finds games by it;
   `platformer.unit.abilities` writes and reads `abilities` (none, some,
   all by default and not written) and refuses a name that isn't one;
+  `platformer.unit.health` writes and reads health, a weapon and the
+  boosts, writes none of them for a game without, and refuses a weapon
+  name with a space, a spread of 0 and a boost that isn't one;
   `platformer.unit.episodes` reads and writes every episode key, keeps
   others, refuses bad ids, a second id in another case, a ninth
   episode and bad values, works out an episode's game and folder, and

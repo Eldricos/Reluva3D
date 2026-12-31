@@ -64,6 +64,14 @@ struct ObjectSpec {
 /** Every object type, in the order the editor lists them. */
 const std::vector<ObjectSpec> &objectSpecs();
 
+/**
+ * Whether a game has what an object type is for, so that the editor offers
+ * it and a level places it: health and Health Ups only in a game with
+ * health, a weapon only in one with weapons, a boost only in one with
+ * boosts; any other type in every game.
+ */
+bool objectOffered(std::string_view type, const Project &project);
+
 /** The spec of an object type; null for one the engine doesn't know. */
 const ObjectSpec *findObjectSpec(std::string_view type);
 

@@ -162,7 +162,9 @@ It stops at a wall, and stuns or stops what it hits
 ([objects.md](objects.md#enemies)); a breakable tile whose side it meets
 breaks, in four pieces with a sound. In a game that makes shooting
 something found, shoot does nothing, and clicks no empty gun, until a
-power-up gives it ([objects.md](objects.md#abilities)).
+power-up gives it ([objects.md](objects.md#abilities)). A game's own
+weapon has its own speed, time, rate, shots at once and their fan,
+fired a press at a time or held ([objects.md](objects.md#weapons)).
 
 ### Hazards
 
@@ -186,6 +188,17 @@ what was beside the checkpoint can't take every life in turn. Hazard
 tiles and falling out still do. A checkpoint isn't lit on a tick the
 player dies. Without one, a level is started afresh.
 
+### Knock-back
+
+In a game with health ([objects.md](objects.md#health)), a hit that
+leaves some throws the player up at `knock_up` (32, 2 pixels a tick)
+and away from what hit them at `knock_back` (24, a walk's speed): away
+from the middle of the enemy or beam, the way a dart was going, or, from
+a hazard tile, back the way they faced. They're in the air, as after a
+jump, and steer nothing till they land or 20 ticks have gone, nor grab a
+pole in that time. With 0 for both, they're only stopped where they are.
+They're then out of reach for `hurt_ticks` (90), hazard tiles included.
+
 ### The numbers
 
 Each is a game's `[player]` in game.ini ([game-ini.md](../formats/game-ini.md#player)):
@@ -203,6 +216,8 @@ Each is a game's `[player]` in game.ini ([game-ini.md](../formats/game-ini.md#pl
 | `conveyor` | 12 | Three quarters of a pixel a tick: half the speed walking |
 | `spring` | 80 | About 3 tiles up, 7½ with jump held |
 | `swim`, `water_walk`, `water_gravity`, `water_fall` | 20, 12, 1, 16 | A stroke up of about 13 pixels; half the speed walking; sinking a pixel a tick at most |
+| `knock_back`, `knock_up`, `hurt_ticks` | 24, 32, 90 | With health, a hit's throw, a walk's speed across and about a tile up, and a second and a half out of reach |
+| `boost_jump`, `boost_walk` | 130, 150 | A jump boost's jump and a speed boost's walk, in percent: about 6 tiles high held, and 2¼ pixels a tick ([objects.md](objects.md#boosts)) |
 
 ### The view
 
@@ -286,7 +301,11 @@ back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own design; the numbers
-  were set to make the sample's levels work.
+  were set to make the sample's levels work. Knock-back is an idea of
+  the genre; its numbers were chosen here, a throw that clears an
+  enemy's width before the player steers again, and the steering locked
+  only in the air, so that a throw onto the ground doesn't leave the
+  player stuck.
 - **How it was checked:** `platformer.unit.twoplayers`' `camera` case
   has both in the view while they're near, the first in it once they're
   too far apart, and the second brought to the first after
@@ -307,7 +326,8 @@ back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
   `enemy_water=0` tick for tick as over plain ground and air, and plays
   on the same from a game saved mid-bounce and mid-sink;
   `platformer.unit.sample` finds the cloud island's beetle thrown up by
-  its spring.
+  its spring. `platformer.unit.health` checks the knock-back: thrown
+  up and away from a walker, steering nothing, then out of reach.
 
 ## Open questions
 

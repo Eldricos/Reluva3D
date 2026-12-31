@@ -1186,7 +1186,12 @@ PageLayout Game::pageLayout() const {
 void Game::showControls() {
     std::vector<std::string> lines;
     std::string context;
-    const std::vector<BoundControl> controls = boundControls(_target.settings);
+    std::vector<BoundControl> controls = boundControls(_target.settings);
+    // Changing weapons only for a game that has some to change to.
+    if (_project.weapons.empty())
+        controls.erase(
+            std::remove_if(controls.begin(), controls.end(), [](const BoundControl &c) { return c.name == "weapon"; }),
+            controls.end());
     size_t column = kControlColumn;
     for (const BoundControl &control : controls)
         column = std::max(column, font::length(_words.say("control." + control.name)) + 2);
@@ -1372,6 +1377,7 @@ void Game::supplies(bool abilities) {
     _progress.cheated = true;
     world.giveKeys();
     world.carried().ammo = std::max(world.carried().ammo, kMaxAmmo);
+    world.giveWeapons();
     if (abilities)
         world.carried().abilities = kAllAbilities;
 }
@@ -1492,6 +1498,16 @@ Carried Game::carriedFromProgress() const {
     c.drops = _progress.drops;
     c.goals = _progress.goals;
     c.abilities = (_project.abilities | _progress.abilities) & kAllAbilities;
+    c.healthUps = _progress.healthUps;
+    // By name, so that a game.ini that makes them in another order, or no longer makes one, still reads.
+    for (const auto &[name, shots] : _progress.weapons)
+        if (const int i = weaponIndex(_project, name); i >= 0) {
+            c.weapons |= 1 << i;
+            c.weaponAmmo[size_t(i)] = shots;
+        }
+    for (size_t i = 0; i < c.weapon.size(); ++i)
+        if (const int held = weaponIndex(_project, _progress.weapon[i]); held >= 0 && (c.weapons >> held & 1))
+            c.weapon[i] = held;
     return c;
 }
 
@@ -1503,6 +1519,15 @@ void Game::takeCarried(const Carried &c) {
     _progress.drops = c.drops;
     _progress.goals = c.goals;
     _progress.abilities = c.abilities & ~_project.abilities & kAllAbilities;
+    _progress.healthUps = c.healthUps;
+    _progress.weapons.clear();
+    for (size_t i = 0; i < _project.weapons.size(); ++i)
+        if (c.weapons >> i & 1)
+            _progress.weapons[_project.weapons[i].name] = c.weaponAmmo[i];
+    for (size_t i = 0; i < c.weapon.size(); ++i)
+        _progress.weapon[i] = c.weapon[i] >= 0 && c.weapon[i] < int(_project.weapons.size())
+                                  ? _project.weapons[size_t(c.weapon[i])].name
+                                  : std::string();
 }
 
 void Game::newGame(int skill) {
@@ -2221,6 +2246,12 @@ std::string Game::labelled(const std::string &label, const std::string &value) c
     size_t column = font::length(_words.say("label.player", {{"player", "2"}}));
     for (const char *key : kLabels)
         column = std::max(column, font::length(_words.say(key)));
+    // Those of health and boosts only in a game that has them, so that another's column is as it was.
+    if (_project.health > 0)
+        column = std::max({column, font::length(_words.say("label.health")),
+                           font::length(_words.say("label.health_of", {{"player", "2"}}))});
+    if (_project.boosts != 0)
+        column = std::max(column, font::length(_words.say("label.boost")));
     std::string line = label;
     line.append(column + 1 - std::min(column, font::length(line)), ' ');
     return line + value;
@@ -2247,6 +2278,23 @@ std::vector<std::string> Game::statusText() const {
         lines.push_back(labelled(w.say("label.extra_life"), std::to_string(c.nextLife)));
     lines.push_back(labelled(w.say("label.lives"), std::to_string(c.lives)));
     lines.push_back(labelled(w.say("label.shots"), std::to_string(c.ammo)));
+    // The game's weapons had, each with its shots; with health, each player's; a boost, and its seconds left.
+    for (size_t i = 0; i < _project.weapons.size(); ++i)
+        if (c.weapons >> i & 1)
+            lines.push_back(labelled(_project.weapons[i].shownName(), _project.weapons[i].unlimited
+                                                                          ? w.say("value.unlimited")
+                                                                          : std::to_string(c.weaponAmmo[i])));
+    for (int i = 0; i < world.players() && world.fullHealth() > 0 && !world.isMap(); ++i)
+        lines.push_back(labelled(world.players() == 2 ? w.say("label.health_of", {{"player", std::to_string(i + 1)}})
+                                                      : w.say("label.health"),
+                                 of(world.player(i).health, world.fullHealth())));
+    for (int i = 0; i < world.players(); ++i)
+        if (const Player &p = world.player(i); p.boostTicks > 0 && p.boost > kBoostNone && p.boost <= kBoosts)
+            lines.push_back(
+                labelled(w.say("label.boost"),
+                         w.say("value.boost",
+                               {{"boost", w.say(std::string("boost.") + kBoostNames[p.boost - 1])},
+                                {"seconds", std::to_string((p.boostTicks + kTicksPerSecond - 1) / kTicksPerSecond)}})));
     if (_project.dropsForLife > 0)
         lines.push_back(labelled(w.say("label.drops"), of(c.drops, _project.dropsForLife)));
     if (_project.goalCount > 0) {

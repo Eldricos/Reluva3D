@@ -362,6 +362,28 @@ Its Weak Spot rows make only a part of it hurt, and Attached puts other
 types on it to shoot off first
 ([game-ini.md](../formats/game-ini.md#bosses)).
 
+#### Keen style or not
+
+A new game plays as the genre's games of one hit and one gun did: a hit
+kills, the blaster is the only weapon, and nothing gives more than a
+moment's help. That's a game of care, where every enemy is to be got
+past or shot, and the levels are laid out for one. The Settings row's
+last three pages change it, each on its own:
+
+- **Health:** a number over 0 is how many hits the player takes, each
+  throwing them back. Health items, and Health Ups that raise it for the
+  game, are then in the Objects list. With it, enemies can be closer
+  and more of them, and a level can ask more of a jump; falling out and
+  deep water still kill.
+- **Weapons:** New makes one, then its rows: At Once and Fanned By for a
+  spread, Held Fires and Fires Every for rapid fire, Pierces, Damage
+  and its shots. A Weapon object in a level gives it.
+- **Boosts:** each one Yes is a Boost object's choice.
+
+A game can have any of them, or none, and keep the rest as they were:
+health with the one blaster, or weapons with one hit. What a level has
+that the game doesn't, Check names.
+
 ### 8. Tiles of its own
 
 ```sh
@@ -577,7 +599,8 @@ and the game do; nothing here is done differently.
 ## Sources and checks
 
 - **Where the facts come from:** the engine's own code, as the pages
-  linked from each step describe it.
+  linked from each step describe it. Keen style or not is the engine's
+  own advice on its own choices, made so that a game sets each alone.
 - **How it was checked:** the commands were run as written, on a game
   made with each step's files; Check's sentences are those it gives for
   them. The jump heights are `platformer.unit.physics`'s *jump numbers*.

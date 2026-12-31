@@ -213,6 +213,15 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `label.items` | Items | 16 |
 | `label.bonus` | Bonus | 16 |
 | `value.of` | {count} of {total} | 14 |
+| `label.health` | Health | 16 |
+| `label.health_of` | Health {player} | 16 |
+| `label.boost` | Boost | 16 |
+| `value.unlimited` | Unlimited | 14 |
+| `value.boost` | {boost}, {seconds} s | 30 |
+| `boost.invincible` | invincible | 14 |
+| `boost.jump` | high jump | 14 |
+| `boost.speed` | speed | 14 |
+| `boost.points` | double points | 14 |
 | `status.playing` | Playing | 30 |
 | `status.out_checkpoint` | Out, back at a checkpoint | 30 |
 | `status.out_life` | Out, back with a life | 30 |
@@ -240,6 +249,7 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `control.jump` | Jump | 20 |
 | `control.pogo` | Pogo Stick | 20 |
 | `control.shoot` | Shoot | 20 |
+| `control.weapon` | Next Weapon | 20 |
 | `control.status` | Status Window | 20 |
 | `control.menu` | Main Menu | 20 |
 | `control.menu_up` | Up | 20 |

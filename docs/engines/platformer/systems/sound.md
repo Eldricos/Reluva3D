@@ -29,6 +29,7 @@ them:
 | `door`, `switch`, `tick`, `checkpoint`, `teleport`, `exit`, `enter` | A door opening, a switch or floor plate (and its target switched back), a timed switch's or a plate's time running, a checkpoint, a teleporter, an exit, an entrance |
 | `secret`, `break`, `spring`, `splash`, `swim` | A secret area found, a breakable tile broken, a spring's throw or bounce, falling into water fast, a stroke in water |
 | `die` | Losing a life |
+| `hurt`, `health`, `weapon`, `boost`, `boost-end` | In a game with them ([objects.md](objects.md#health-weapons-and-boosts)): a hit that leaves health, health or a Health Up taken, a weapon taken or switched to, a boost taken, and its end |
 | `menu-move`, `menu-pick` | The menus |
 
 What's in the file is read by what it holds, whatever its extension:

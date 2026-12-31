@@ -9,6 +9,8 @@
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/game/world.h"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <limits>
 #include <map>
@@ -96,6 +98,29 @@ void playerFields(P &p, V &&v) {
     v("teleporter", p.teleporter);
 }
 
+// A player's fields only some games use: written only when they aren't as a player just placed has them, so that
+// a game without health or boosts saves as it did before there were any.
+template<class P, class V>
+void playerExtras(P &p, V &&v) {
+    v("health", p.health);
+    v("knock", p.knock);
+    v("boost", p.boost);
+    v("boost_ticks", p.boostTicks);
+}
+
+template<class C, class V>
+void controlExtras(C &c, V &&v) {
+    v("weapon", c.weapon);
+}
+
+template<class C, class V>
+void carriedExtras(C &c, V &&v) {
+    v("health_ups", c.healthUps);
+    v("weapons", c.weapons);
+    v("weapon_ammo", c.weaponAmmo);
+    v("weapon", c.weapon);
+}
+
 template<class C, class V>
 void controlFields(C &c, V &&v) {
     v("left", c.left);
@@ -136,6 +161,13 @@ struct Writer {
         std::string out;
         for (const uint16_t tile : value)
             out += (out.empty() ? "" : ",") + std::to_string(tile);
+        return out;
+    }
+    template<size_t N>
+    static std::string text(const std::array<int, N> &value) {
+        std::string out;
+        for (const int n : value)
+            out += (out.empty() ? "" : ",") + std::to_string(n);
         return out;
     }
 };
@@ -189,6 +221,16 @@ struct Reader {
         out = text;
         return true;
     }
+    template<size_t N>
+    static bool read(const std::string &text, std::array<int, N> &out) {
+        const std::vector<std::string> parts = text::split(text, ',');
+        if (parts.size() != N)
+            return false;
+        for (size_t i = 0; i < N; ++i)
+            if (!read(parts[i], out[i]))
+                return false;
+        return true;
+    }
     static bool read(const std::string &text, std::vector<uint16_t> &out) {
         out.clear();
         for (const std::string &part : text::split(text, ',')) {
@@ -215,6 +257,20 @@ std::string wholeLine(const std::string &start, const T &value, F fields) {
     Writer w;
     fields(value, w);
     return fieldsLine(start, w.fields);
+}
+
+// The fields of `value` that aren't as they are in a T just made, after a space each.
+template<class T, class F>
+std::string extraFields(const T &value, F fields) {
+    Writer now;
+    Writer before;
+    fields(value, now);
+    fields(T{}, before);
+    std::string out;
+    for (size_t i = 0; i < now.fields.size(); ++i)
+        if (now.fields[i] != before.fields[i])
+            out += " " + now.fields[i].first + "=" + quoteWord(now.fields[i].second);
+    return out;
 }
 
 // The fields of `a` that aren't as they are in `was`.
@@ -289,7 +345,8 @@ std::vector<std::string> World::saveState() const {
     // A two-player game's alone: one player's state has none of them.
     if (_count == 2)
         lines.back() += text::format(" players=2 lost=%d apart=%d", _lost, _apart);
-    lines.push_back(wholeLine("carried", _carried, [](const Carried &c, Writer &w) { carriedFields(c, w); }));
+    lines.push_back(wholeLine("carried", _carried, [](const Carried &c, Writer &w) { carriedFields(c, w); }) +
+                    extraFields(_carried, [](const Carried &c, Writer &w) { carriedExtras(c, w); }));
     lines.push_back(text::format("keys %d %d %d %d", _keys[0], _keys[1], _keys[2], _keys[3]));
     // This level's goal items alone, by their tiles: the others are the saved game's, and the level may be renamed.
     std::string taken = "taken";
@@ -303,12 +360,14 @@ std::vector<std::string> World::saveState() const {
     lines.push_back("random " + random.str());
     for (int i = 0; i < _count; ++i) {
         const std::string number = i == 0 ? "" : "2";
-        lines.push_back(
-            wholeLine("player" + number, _players[size_t(i)], [](const Player &p, Writer &w) { playerFields(p, w); }));
+        const Player &p = _players[size_t(i)];
+        lines.push_back(wholeLine("player" + number, p, [](const Player &q, Writer &w) { playerFields(q, w); }) +
+                        extraFields(p, [](const Player &q, Writer &w) { playerExtras(q, w); }));
         if (_count == 2)
-            lines.back() += text::format(" out=%d", int(_players[size_t(i)].out));
-        lines.push_back(
-            wholeLine("controls" + number, _was[size_t(i)], [](const Controls &c, Writer &w) { controlFields(c, w); }));
+            lines.back() += text::format(" out=%d", int(p.out));
+        const Controls &c = _was[size_t(i)];
+        lines.push_back(wholeLine("controls" + number, c, [](const Controls &d, Writer &w) { controlFields(d, w); }) +
+                        extraFields(c, [](const Controls &d, Writer &w) { controlExtras(d, w); }));
     }
     for (int plane = 0; plane < kPlanes; ++plane)
         for (size_t i = 0; i < _level.planes[size_t(plane)].size(); ++i)
@@ -365,9 +424,16 @@ bool World::loadState(const std::vector<std::string> &lines) {
             sawWorld = true;
         } else if (head == "carried") {
             carriedFields(w._carried, r);
-            r.good = r.good && w._carried.lives >= 0 && w._carried.lives <= 99 && w._carried.ammo >= 0 &&
-                     w._carried.ammo <= 99 && w._carried.drops >= 0 && w._carried.goals >= 0 &&
-                     w._carried.abilities >= 0 && w._carried.abilities <= kAllAbilities;
+            carriedExtras(w._carried, r);
+            const Carried &c = w._carried;
+            const int weapons = int(_project->weapons.size());
+            r.good = r.good && c.lives >= 0 && c.lives <= 99 && c.ammo >= 0 && c.ammo <= 99 && c.drops >= 0 &&
+                     c.goals >= 0 && c.abilities >= 0 && c.abilities <= kAllAbilities && c.healthUps >= 0 &&
+                     c.healthUps <= 99 && c.weapons >= 0 && c.weapons < (1 << weapons);
+            for (const int ammo : c.weaponAmmo)
+                r.good = r.good && ammo >= 0 && ammo <= 99;
+            for (const int held : c.weapon)
+                r.good = r.good && held >= -1 && held < weapons;
         } else if (head == "keys") {
             if (rest.size() != w._keys.size())
                 return false;
@@ -398,9 +464,13 @@ bool World::loadState(const std::vector<std::string> &lines) {
         } else if (head == "player" || (head == "player2" && _count == 2)) {
             Player &p = w._players[head == "player" ? 0 : 1];
             playerFields(p, r);
+            playerExtras(p, r);
             r("out", p.out);
+            r.good = r.good && p.health >= 0 && p.health <= 99 && p.knock >= 0 && p.boost >= 0 && p.boost <= kBoosts &&
+                     p.boostTicks >= 0;
         } else if (head == "controls" || (head == "controls2" && _count == 2)) {
             controlFields(w._was[head == "controls" ? 0 : 1], r);
+            controlExtras(w._was[head == "controls" ? 0 : 1], r);
         } else if (head == "player2" || head == "controls2") {
             return false;
         } else if (head == "tile") {
@@ -440,7 +510,8 @@ bool World::loadState(const std::vector<std::string> &lines) {
             if (a.type == ActorType::kEnemy && a.kind != was.kind)
                 return false;
         } else if (a.object != -1 || !(madeInPlay(a.type) || a.type == ActorType::kEnemy) || a.areaW != 0 ||
-                   a.areaH != 0 || !a.saved.empty() ||
+                   a.areaH != 0 || (!a.saved.empty() && a.type != ActorType::kShot) ||
+                   (a.type == ActorType::kShot && (a.kind < -1 || a.kind >= int(_project->weapons.size()))) ||
                    (a.type == ActorType::kPiece &&
                     (a.kind < 0 || a.kind > 3 || a.value < 0 || a.value >= _tiles->count())) ||
                    (a.type == ActorType::kEnemy &&
@@ -448,7 +519,11 @@ bool World::loadState(const std::vector<std::string> &lines) {
             // Made in play: shots and the like, and a game's enemy a pattern summoned.
             return false;
         }
-        if (a.saved.size() > size_t(kPlanes) * size_t(a.areaW) * size_t(a.areaH))
+        // A piercing shot's are the enemies it has hit, which are among the actors.
+        if (a.type == ActorType::kShot
+                ? a.saved.size() > w._actors.size() ||
+                      std::any_of(a.saved.begin(), a.saved.end(), [&](uint16_t at) { return at >= w._actors.size(); })
+                : a.saved.size() > size_t(kPlanes) * size_t(a.areaW) * size_t(a.areaH))
             return false;
     }
     const int count = int(w._actors.size());
@@ -462,6 +537,10 @@ bool World::loadState(const std::vector<std::string> &lines) {
     if (w._exitObject < -1 || w._exitObject >= int(_level.objects.size()) || w._itemsTaken < 0 || w._secretsFound < 0 ||
         w._lost < 0 || w._apart < 0)
         return false;
+    // Saved before the game had health, a player in play has it whole.
+    for (int i = 0; i < _count && !isMap(); ++i)
+        if (Player &p = w._players[size_t(i)]; p.health == 0 && p.state != PlayerState::kDead && !p.out)
+            p.health = w.fullHealth();
     *this = std::move(w);
     return true;
 }

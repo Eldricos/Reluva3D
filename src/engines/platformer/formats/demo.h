@@ -28,6 +28,7 @@ enum DemoPress : uint8_t {
     kPressJump = 16,
     kPressPogo = 32,
     kPressShoot = 64,
+    kPressWeapon = 128,
 };
 
 /**

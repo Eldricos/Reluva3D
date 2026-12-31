@@ -48,6 +48,11 @@ const TuningKey kTuningKeys[] = {
     {"water_walk", &Tuning::waterWalk, 1, 256},
     {"water_gravity", &Tuning::waterGravity, 0, 64},
     {"water_fall", &Tuning::waterFall, 1, 256},
+    {"knock_back", &Tuning::knockBack, 0, 256},
+    {"knock_up", &Tuning::knockUp, 0, 512},
+    {"hurt_ticks", &Tuning::hurtTicks, 0, 600},
+    {"boost_jump", &Tuning::boostJump, 100, 300},
+    {"boost_walk", &Tuning::boostWalk, 100, 300},
 };
 
 // [view]'s, the same way.
@@ -84,7 +89,7 @@ struct SkillKey {
 const SkillKey kSkillKeys[] = {
     {"extra_lives", &SkillTuning::extraLives, -98, 98},     {"extra_ammo", &SkillTuning::extraAmmo, -99, 99},
     {"enemy_speed", &SkillTuning::enemySpeed, 25, 400},     {"extra_shots", &SkillTuning::extraShots, -49, 49},
-    {"dart_interval", &SkillTuning::dartInterval, 25, 400},
+    {"dart_interval", &SkillTuning::dartInterval, 25, 400}, {"extra_health", &SkillTuning::extraHealth, -98, 98},
 };
 
 // The sections of each Skill, in its order.
@@ -122,6 +127,8 @@ const EnemyNumber kEnemyNumbers[] = {
     {"shots", &EnemyType::shots},
     {"pause", &EnemyType::pause},
     {"points", &EnemyType::points},
+    {"damage", &EnemyType::damage},
+    {"dart_damage", &EnemyType::dartDamage},
     {"shoot", &EnemyType::shoot},
     {"shoot_range", &EnemyType::shootRange},
     {"dart_speed", &EnemyType::dartSpeed},
@@ -203,6 +210,40 @@ const char *const kEnemyAimNames[kEnemyAims] = {"ahead", "player", "up", "down"}
 const char *const kEnemyLookNames[kEnemyLooks] = {"walker",  "hopper", "flyer",  "charger",
                                                   "dropper", "guard",  "shooter"};
 const char *const kAbilityNames[kAbilities] = {"swim", "pogo", "shoot"};
+const char *const kWeaponLookNames[kWeaponLooks] = {"blaster", "pellet", "bolt"};
+const char *const kBoostNames[kBoosts] = {"invincible", "jump", "speed", "points"};
+
+int boostByName(std::string_view name) {
+    for (int i = 0; i < kBoosts; ++i)
+        if (name == kBoostNames[i])
+            return i + 1;
+    return kBoostNone;
+}
+
+bool parseBoosts(std::string_view names, int &out) {
+    out = 0;
+    std::string list(names);
+    std::replace(list.begin(), list.end(), ',', ' ');
+    for (const std::string &name : text::split(list, ' ')) {
+        if (name.empty())
+            continue;
+        const int boost = boostByName(name);
+        if (boost == kBoostNone) {
+            out = 0;
+            return false;
+        }
+        out |= 1 << (boost - 1);
+    }
+    return true;
+}
+
+std::string boostNames(int boosts) {
+    std::string out;
+    for (int i = 0; i < kBoosts; ++i)
+        if (boosts & (1 << i))
+            out += (out.empty() ? "" : ",") + std::string(kBoostNames[i]);
+    return out;
+}
 
 int abilityBit(std::string_view name) {
     for (int i = 0; i < kAbilities; ++i)
@@ -314,6 +355,7 @@ const std::vector<EnemyPart> &enemyParts() {
         {"shots", "Shots to Stun", {}, 0, 50, "", "Never"},
         {"pause", "Shot Pauses", {}, 0, 6000, " ticks", "None"},
         {"touch", "Touch", {"safe", "harm"}},
+        {"damage", "Damage", {}, 1, 99, " health"},
         {"stomp", "Pogo Stuns", {"off", "on"}},
         {"points", "Points", {}, 0, 100000, ""},
         {"boss", "Health Bar", {"off", "on"}},
@@ -321,6 +363,7 @@ const std::vector<EnemyPart> &enemyParts() {
         {"shoot_range", "Shoot Range", {}, 0, 64, " tiles", "Anywhere"},
         {"aim", "Fires", {"ahead", "player", "up", "down"}},
         {"dart_speed", "Dart Speed", {}, 1, 256, " /16 px"},
+        {"dart_damage", "Dart Damage", {}, 1, 99, " health"},
         {"width", "Width", {}, 2, 64, " px"},
         {"height", "Height", {}, 2, 64, " px"},
         {"looks", "Looks Like", {"walker", "hopper", "flyer", "charger", "dropper", "guard", "shooter"}},
@@ -394,6 +437,128 @@ bool setEnemyPart(EnemyType &type, const char *key, const std::string &value) {
         if (k == f.key)
             type.*f.field = choice == 1;
     return true;
+}
+
+namespace {
+
+// A weapon's number parts and on-or-off parts, as an enemy type's.
+struct WeaponNumber {
+    const char *key;
+    int Weapon::*field;
+};
+const WeaponNumber kWeaponNumbers[] = {
+    {"speed", &Weapon::speed},
+    {"ticks", &Weapon::ticks},
+    {"every", &Weapon::every},
+    {"spread", &Weapon::spread},
+    {"spread_step", &Weapon::spreadStep},
+    {"damage", &Weapon::damage},
+    {"ammo", &Weapon::ammo},
+};
+struct WeaponFlag {
+    const char *key;
+    bool Weapon::*field;
+};
+const WeaponFlag kWeaponFlags[] = {
+    {"hold", &Weapon::hold}, {"pierce", &Weapon::pierce}, {"unlimited", &Weapon::unlimited}};
+
+const EnemyPart *findWeaponPart(std::string_view key) {
+    for (const EnemyPart &part : weaponParts())
+        if (key == part.key)
+            return &part;
+    return nullptr;
+}
+
+const char *const kWeaponPrefix = "weapon";
+
+// Whether a section is a [weapon <name>], and the name it gives.
+bool weaponSection(const std::string &section, std::string &name) {
+    if (!section.starts_with(kWeaponPrefix) || (section.size() > 6 && section[6] != ' ' && section[6] != '\t'))
+        return false;
+    name = text::trim(section.substr(6));
+    return true;
+}
+
+} // namespace
+
+const std::vector<EnemyPart> &weaponParts() {
+    static const std::vector<EnemyPart> kParts = {
+        {"speed", "Shot Speed", {}, 1, 512, " /16 px"},
+        {"ticks", "Shot Ticks", {}, 1, 600, " ticks"},
+        {"every", "Fires Every", {}, 1, 600, " ticks"},
+        {"hold", "Held Fires", {"off", "on"}},
+        {"spread", "At Once", {}, 1, kMaxSpread, " shots"},
+        {"spread_step", "Fanned By", {}, 0, 256, " /16 px"},
+        {"damage", "Damage", {}, 1, 50, " hits"},
+        {"pierce", "Pierces", {"off", "on"}},
+        {"ammo", "Pickup Gives", {}, 0, 99, " shots"},
+        {"unlimited", "Unlimited", {"off", "on"}},
+        {"looks", "Looks Like", {"blaster", "pellet", "bolt"}},
+    };
+    return kParts;
+}
+
+std::string weaponPartValue(const Weapon &weapon, const char *key) {
+    const std::string_view k = key;
+    if (k == "looks")
+        return kWeaponLookNames[std::clamp(weapon.looks, 0, kWeaponLooks - 1)];
+    for (const WeaponFlag &f : kWeaponFlags)
+        if (k == f.key)
+            return weapon.*f.field ? "on" : "off";
+    for (const WeaponNumber &n : kWeaponNumbers)
+        if (k == n.key)
+            return std::to_string(weapon.*n.field);
+    return {};
+}
+
+bool setWeaponPart(Weapon &weapon, const char *key, const std::string &value) {
+    const EnemyPart *part = findWeaponPart(key);
+    if (!part)
+        return false;
+    const std::string_view k = key;
+    if (part->choices.empty()) {
+        int n = 0;
+        if (!parseNumber(value, n, part->min, part->max))
+            return false;
+        for (const WeaponNumber &number : kWeaponNumbers)
+            if (k == number.key)
+                weapon.*number.field = n;
+        return true;
+    }
+    const int choice = choiceIndex(*part, value);
+    if (choice < 0)
+        return false;
+    if (k == "looks")
+        weapon.looks = choice;
+    for (const WeaponFlag &f : kWeaponFlags)
+        if (k == f.key)
+            weapon.*f.field = choice == 1;
+    return true;
+}
+
+std::vector<std::string> weaponProblems(const Weapon &w) {
+    std::vector<std::string> problems;
+    const std::string the = "The weapon " + w.name;
+    const Weapon defaults;
+    if (w.spread == 1 && w.spreadStep != defaults.spreadStep)
+        problems.push_back(the +
+                           " sets spread_step, which does nothing for one that fires one shot at once (spread=1)");
+    if (w.unlimited && w.ammo != defaults.ammo)
+        problems.push_back(the + " sets ammo, which does nothing for one that never runs out (unlimited=on)");
+    if (!w.unlimited && w.ammo == 0)
+        problems.push_back(the + " gives no shots a pickup (ammo=0), so a pickup that doesn't say gives a weapon "
+                                 "that can't fire");
+    std::vector<std::string> keys = {"label"};
+    for (const EnemyPart &part : weaponParts())
+        keys.push_back(part.key);
+    for (const std::string &line : w.unused) {
+        std::string key;
+        std::string value;
+        keyValue(line, key, value);
+        const std::string near = nearestName(key, keys);
+        problems.push_back(the + " has no part called " + key + (near.empty() ? std::string() : " (" + near + "?)"));
+    }
+    return problems;
 }
 
 namespace {
@@ -528,8 +693,10 @@ bool enemyPartUsed(const EnemyType &t, const char *key) {
         return t.shots > 0 && !t.attached.empty();
     if (k == "summons")
         return does(PatternAction::kSummon);
-    if (k == "aim" || k == "dart_speed")
+    if (k == "aim" || k == "dart_speed" || k == "dart_damage")
         return t.shoot > 0 || does(PatternAction::kShoot);
+    if (k == "damage")
+        return t.harms;
     if (k == "shoot_range")
         return t.shoot > 0;
     return true;
@@ -555,8 +722,10 @@ std::vector<std::string> enemyTypeProblems(const EnemyType &t) {
             why = "for one that carries nothing (attached is empty)";
         else if (k == "summons")
             why = "for one whose pattern summons nothing";
-        else if (k == "shoot_range" || k == "aim" || k == "dart_speed")
+        else if (k == "shoot_range" || k == "aim" || k == "dart_speed" || k == "dart_damage")
             why = "for one that doesn't shoot (shoot=0)";
+        else if (k == "damage")
+            why = "for one whose touch is safe (touch=safe)";
         else if (t.move == EnemyMove::kWalk && (k == "hop" || k == "edges") && !t.gravity)
             why = "without gravity: it's never on the ground";
         else if (t.move == EnemyMove::kWalk && k.starts_with("hop"))
@@ -830,6 +999,51 @@ std::string writeEpisode(const Episode &e) {
     return out;
 }
 
+// A [weapon <name>].
+Error parseWeapon(const TextSection &section, const std::string &name, Project &p) {
+    if (!enemyTypeName(name))
+        return Error::fail(text::format("line %d: a weapon's name is up to 32 letters, digits, - and _: [weapon %s]",
+                                        section.line, name.c_str()));
+    if (weaponIndex(p, name) >= 0)
+        return Error::fail(text::format("line %d: a second [weapon %s]", section.line, name.c_str()));
+    if (int(p.weapons.size()) >= kMaxWeapons)
+        return Error::fail(text::format("line %d: a game has %d weapons at most", section.line, kMaxWeapons));
+    Weapon w;
+    w.name = name;
+    for (size_t i = 0; i < section.lines.size(); ++i) {
+        const int line = section.lineNumbers[i];
+        std::string key;
+        std::string value;
+        if (!keyValue(section.lines[i], key, value))
+            return Error::fail(text::format("line %d: a setting is key=value", line));
+        bool good = true;
+        if (key == "label")
+            w.label = value;
+        else if (findWeaponPart(key))
+            good = setWeaponPart(w, key.c_str(), value);
+        else
+            w.unused.push_back(section.lines[i]);
+        if (!good)
+            return Error::fail(
+                text::format("line %d: \"%s\" isn't a value %s can have", line, value.c_str(), key.c_str()));
+    }
+    p.weapons.push_back(std::move(w));
+    return Error::success();
+}
+
+std::string writeWeapon(const Weapon &w) {
+    std::string out = "\n[weapon " + w.name + "]\n";
+    if (!w.label.empty())
+        out += "label=" + w.label + "\n";
+    const Weapon defaults;
+    for (const EnemyPart &part : weaponParts())
+        if (const std::string value = weaponPartValue(w, part.key); value != weaponPartValue(defaults, part.key))
+            out += std::string(part.key) + "=" + value + "\n";
+    for (const std::string &line : w.unused)
+        out += line + "\n";
+    return out;
+}
+
 std::string writeEnemy(const EnemyType &t) {
     std::string out = "\n[enemy " + t.name + "]\n";
     if (!t.label.empty())
@@ -855,6 +1069,20 @@ int enemyTypeIndex(const Project &project, std::string_view name) {
         if (project.enemies[i].name == name)
             return int(i);
     return -1;
+}
+
+int weaponIndex(const Project &project, std::string_view name) {
+    for (size_t i = 0; i < project.weapons.size(); ++i)
+        if (project.weapons[i].name == name)
+            return int(i);
+    return -1;
+}
+
+int healthAt(const Project &project, int skill, int healthUps) {
+    if (project.health <= 0)
+        return 0;
+    const int base = std::clamp(project.health + skillTuning(project, skill).extraHealth, 1, 99);
+    return std::min(std::max(base, project.maxHealth), base + std::max(0, healthUps));
 }
 
 int episodeIndex(const Project &project, std::string_view id) {
@@ -964,6 +1192,11 @@ Error parseProject(std::string_view text, Project &out) {
                 return err;
             continue;
         }
+        if (std::string name; weaponSection(section.name, name)) {
+            if (Error err = parseWeapon(section, name, p))
+                return err;
+            continue;
+        }
         if (std::string id; episodeSection(section.name, id)) {
             if (Error err = parseEpisode(section, id, p))
                 return err;
@@ -1025,6 +1258,14 @@ Error parseProject(std::string_view text, Project &out) {
                     p.enemyWater = value != "0";
                 else if (key == "abilities")
                     good = parseAbilities(value, p.abilities);
+                else if (key == "health")
+                    good = parseNumber(value, p.health, 0, 99);
+                else if (key == "max_health")
+                    good = parseNumber(value, p.maxHealth, 1, 99);
+                else if (key == "hazard_damage")
+                    good = parseNumber(value, p.hazardDamage, 1, 99);
+                else if (key == "boosts")
+                    good = parseBoosts(value, p.boosts);
                 else if (key != "engine")
                     p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
@@ -1085,11 +1326,20 @@ std::string writeProject(const Project &p) {
     // Written only for a game that makes some found, so that one that doesn't has no word of them.
     if (p.abilities != kAllAbilities)
         out += "abilities=" + abilityNames(p.abilities) + "\n";
+    // Health, and what goes with it, only for a game that has it; boosts only for one with some.
+    const Project defaults;
+    if (p.health > 0)
+        out += text::format("health=%d\n", p.health);
+    if (p.maxHealth != defaults.maxHealth)
+        out += text::format("max_health=%d\n", p.maxHealth);
+    if (p.hazardDamage != defaults.hazardDamage)
+        out += text::format("hazard_damage=%d\n", p.hazardDamage);
+    if (p.boosts != 0)
+        out += "boosts=" + boostNames(p.boosts) + "\n";
     out += p.unused.keysOf("game");
-    const Tuning defaults;
     std::string player;
     for (const TuningKey &t : kTuningKeys)
-        if (p.tuning.*t.field != defaults.*t.field)
+        if (p.tuning.*t.field != defaults.tuning.*t.field)
             player += text::format("%s=%d\n", t.key, p.tuning.*t.field);
     player += p.unused.keysOf("player");
     if (!player.empty())
@@ -1113,6 +1363,8 @@ std::string writeProject(const Project &p) {
     }
     for (const EnemyType &t : p.enemies)
         out += writeEnemy(t);
+    for (const Weapon &w : p.weapons)
+        out += writeWeapon(w);
     for (const Episode &e : p.episodes)
         out += writeEpisode(e);
     return out + p.unused.writeSections();

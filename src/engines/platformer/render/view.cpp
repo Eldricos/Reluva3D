@@ -528,6 +528,25 @@ std::string_view pointsFrame(int value) {
 
 } // namespace
 
+std::string_view boostFrame(int boost) {
+    static const std::array<std::string, kBoosts> kFrames = [] {
+        std::array<std::string, kBoosts> out;
+        for (int i = 0; i < kBoosts; ++i)
+            out[size_t(i)] = std::string("item.boost.") + kBoostNames[i];
+        return out;
+    }();
+    return boost > kBoostNone && boost <= kBoosts ? std::string_view(kFrames[size_t(boost - 1)]) : std::string_view();
+}
+
+std::string weaponFrame(const Weapon &weapon, bool item, uint64_t ticks) {
+    const std::string look = kWeaponLookNames[std::clamp(weapon.looks, 0, kWeaponLooks - 1)];
+    if (item)
+        return "item.weapon." + look;
+    // The blaster's look is the blaster's own shot.
+    const std::string base = weapon.looks == 0 ? "shot" : "shot." + look;
+    return base + std::to_string(ticks / 4 % 2);
+}
+
 std::string_view actorFrame(const Actor &a, uint64_t ticks) {
     const auto two = [&](const Two &frames, int every) { return frames[size_t(ticks / uint64_t(every) % 2)]; };
     const auto colour = [](int c) { return size_t(std::clamp(c, 0, kKeyColors - 1)); };
@@ -550,6 +569,14 @@ std::string_view actorFrame(const Actor &a, uint64_t ticks) {
             return a.value == kAbilityPogo    ? "item.ability.pogo"
                    : a.value == kAbilityShoot ? "item.ability.shoot"
                                               : "item.ability.swim";
+        case ItemKind::kHealth:
+            return "item.health";
+        case ItemKind::kHealthUp:
+            return "item.health_up";
+        case ItemKind::kWeapon:
+            return "item.weapon.blaster";
+        case ItemKind::kBoost:
+            return boostFrame(a.value);
         }
         return {};
     case ActorType::kShot:
@@ -756,7 +783,13 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
         own = enemyFrame(a, a.state == kAttached ? type : enemyPhase(project, type, a.health), art, ticks);
         scale = std::clamp(type.scale, 1, 4);
     }
-    std::string_view name = a.type == ActorType::kEnemy ? std::string_view(own) : actorFrame(a, ticks);
+    // A game's weapon's shot and pickup look as it says.
+    const bool weapon =
+        (a.type == ActorType::kShot || (a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kWeapon));
+    const int kind = a.type == ActorType::kShot ? a.kind : a.value;
+    if (weapon && kind >= 0 && size_t(kind) < project.weapons.size())
+        own = weaponFrame(project.weapons[size_t(kind)], a.type == ActorType::kItem, ticks);
+    std::string_view name = a.type == ActorType::kEnemy || !own.empty() ? std::string_view(own) : actorFrame(a, ticks);
     if (name.empty())
         return;
     // A game with its own empty holder, but none for the colour, has it for every colour.
@@ -1009,6 +1042,41 @@ void drawBossBar(Surface &s, const World &world, const Camera &camera) {
                  {255, 85, 85});
 }
 
+namespace {
+
+// A colour a third as bright, for health lost.
+Color darker(Color c) {
+    return {uint8_t(c.r / 3), uint8_t(c.g / 3), uint8_t(c.b / 3)};
+}
+
+// A heart 7 x 6 pixels with its top left at (x, y): whole, or its outline alone for health lost.
+void drawHeart(Surface &s, int x, int y, Color color, bool whole) {
+    static const char *const kRows[] = {".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."};
+    const Color dark = darker(color);
+    for (int j = 0; j < 6; ++j)
+        for (int i = 0; i < 7; ++i)
+            if (kRows[j][i] == '#') {
+                const bool edge = i == 0 || i == 6 || j == 0 || kRows[j][i - 1] != '#' || kRows[j][i + 1] != '#' ||
+                                  kRows[j - 1][i] != '#' || (j < 5 && kRows[j + 1][i] != '#');
+                canvas::fill(s, x + i, y + j, 1, 1, whole ? color : edge ? color : dark);
+            }
+}
+
+// A player's health under the score box: a heart each up to 10, else a bar.
+void drawHealth(Surface &s, int x, int y, int health, int full, Color color) {
+    constexpr int kHearts = 10;
+    if (full <= kHearts) {
+        for (int i = 0; i < full; ++i)
+            drawHeart(s, x + i * 8, y, color, i < health);
+        return;
+    }
+    constexpr int kBarW = 8 * kHearts - 1;
+    canvas::fill(s, x, y, kBarW, 6, darker(color));
+    canvas::fill(s, x, y, kBarW * std::clamp(health, 0, full) / full, 6, color);
+}
+
+} // namespace
+
 void drawScoreBox(Surface &s, const World &world, const Art &art, const Words &words) {
     const Carried &c = world.carried();
     canvas::fill(s, 2, 2, 88, 31, {0, 0, 0});
@@ -1020,16 +1088,67 @@ void drawScoreBox(Surface &s, const World &world, const Art &art, const Words &w
     canvas::text(s, 86 - canvas::textWidth(score), 6, score, {255, 85, 85});
     drawSprite(s, art, "item.life", 12, 31);
     canvas::text(s, 21, 20, std::to_string(c.lives), {255, 255, 85});
-    drawSprite(s, art, "item.ammo", 54, 31);
-    canvas::text(s, 62, 20, std::to_string(c.ammo), {255, 255, 85});
-    if (world.players() < 2)
+    // The first player's weapon in hand, and its shots: the blaster's are the ammo.
+    const auto shots = [&](int which) {
+        const int left = world.shotsOf(which);
+        return left < 0 ? std::string("--") : std::to_string(left);
+    };
+    const Weapon *held = world.weaponOf(0);
+    drawSprite(s, art, held ? weaponFrame(*held, true, 0) : "item.ammo", 54, 31);
+    canvas::text(s, 62, 20, held ? shots(0) : std::to_string(c.ammo), {255, 255, 85});
+    constexpr Color kFirst = {85, 255, 255};
+    int bottom = 32;
+    if (world.players() == 2) {
+        // Under it, who's in the level, in their colours; one who's out greyed.
+        canvas::fill(s, 2, 32, 88, 12, {0, 0, 0});
+        canvas::frame(s, 2, 32, 88, 12, {170, 170, 170});
+        constexpr Color kGone = {85, 85, 85};
+        canvas::text(s, 8, 34, words.say("hud.player1"), world.player(0).out ? kGone : kFirst);
+        canvas::text(s, 52, 34, words.say("hud.player2"), world.player(1).out ? kGone : secondPlayerColor(kFirst));
+        bottom = 43;
+    }
+    if (world.isMap())
         return;
-    // Under it, who's in the level, in their colours; one who's out greyed.
-    canvas::fill(s, 2, 32, 88, 12, {0, 0, 0});
-    canvas::frame(s, 2, 32, 88, 12, {170, 170, 170});
-    constexpr Color kGone = {85, 85, 85};
-    canvas::text(s, 8, 34, words.say("hud.player1"), world.player(0).out ? kGone : Color{85, 255, 255});
-    canvas::text(s, 52, 34, words.say("hud.player2"), world.player(1).out ? kGone : secondPlayerColor({85, 255, 255}));
+    // With health, a row for each player, the second's hearts in their colour; with two and the game's weapons,
+    // the second's in hand at its end.
+    const int full = world.fullHealth();
+    const bool secondWeapon = world.players() == 2 && !world.project().weapons.empty();
+    if (full > 0 || secondWeapon) {
+        const int rows = world.players();
+        const int rowH = secondWeapon ? 13 : 10;
+        const int w = full > 0 && secondWeapon ? 128 : 88;
+        canvas::fill(s, 2, bottom, w, rows * rowH + 3, {0, 0, 0});
+        canvas::frame(s, 2, bottom, w, rows * rowH + 3, {170, 170, 170});
+        for (int i = 0; i < rows; ++i) {
+            const int y = bottom + 3 + i * rowH;
+            if (full > 0)
+                drawHealth(s, 6, y + (rowH - 7) / 2, world.player(i).health, full,
+                           i == 0 ? Color{255, 85, 85} : Color{255, 85, 255});
+            if (secondWeapon && i == 1) {
+                const Weapon *second = world.weaponOf(1);
+                const int x = full > 0 ? 92 : 46;
+                drawSprite(s, art, second ? weaponFrame(*second, true, 0) : "item.ammo", x + 7, y + 11);
+                canvas::text(s, x + 16, y + 2, shots(1), secondPlayerColor(kFirst));
+            }
+        }
+        bottom += rows * rowH + 2;
+    }
+    // A boost's frame and its seconds left, for each who has one, blinking in its last two.
+    int x = 2;
+    for (int i = 0; i < world.players(); ++i) {
+        const Player &p = world.player(i);
+        if (p.boostTicks <= 0 || boostFrame(p.boost).empty() || p.out)
+            continue;
+        canvas::fill(s, x, bottom, 40, 18, {0, 0, 0});
+        canvas::frame(s, x, bottom, 40, 18, {170, 170, 170});
+        const bool shown = p.boostTicks > 2 * kTicksPerSecond || p.boostTicks / 8 % 2 == 0;
+        if (shown) {
+            drawSprite(s, art, boostFrame(p.boost), x + 10, bottom + 16);
+            canvas::text(s, x + 20, bottom + 5, std::to_string((p.boostTicks + kTicksPerSecond - 1) / kTicksPerSecond),
+                         i == 0 ? Color{255, 255, 85} : secondPlayerColor(kFirst));
+        }
+        x += 39;
+    }
 }
 
 void drawLevelTimer(Surface &s, const World &world) {
