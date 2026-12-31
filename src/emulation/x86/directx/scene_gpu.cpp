@@ -208,7 +208,7 @@ bool SceneGpu::upload(const Scene &scene) {
     return !_renderer->setMeshVertices(_mesh, _vertices);
 }
 
-void SceneGpu::draw(const Scene *scene, const Surface &overlay) {
+void SceneGpu::draw(const Scene *scene, const Surface &overlay, int margin) {
     if (!_renderer)
         return;
     ++_frame;
@@ -216,7 +216,7 @@ void SceneGpu::draw(const Scene *scene, const Surface &overlay) {
     const int height = _renderer->height();
     // The game's picture drawn at the renderer's size: its coordinates
     // stay the game's, its viewports' pixels are the renderer's.
-    const int gameW = scene ? scene->width : overlay.w;
+    const int gameW = scene ? scene->width + 2 * margin : overlay.w;
     const int gameH = scene ? scene->height : overlay.h;
     if (gameW <= 0 || gameH <= 0)
         return;
@@ -236,9 +236,9 @@ void SceneGpu::draw(const Scene *scene, const Surface &overlay) {
             const int h = s.viewport[3];
             if (w <= 0 || h <= 0)
                 continue;
-            const int x0 = int(std::lround(s.viewport[0] * sx));
+            const int x0 = int(std::lround((s.viewport[0] + margin) * sx));
             const int y0 = int(std::lround(s.viewport[1] * sy));
-            _renderer->setViewport(x0, y0, int(std::lround((s.viewport[0] + w) * sx)) - x0,
+            _renderer->setViewport(x0, y0, int(std::lround((s.viewport[0] + margin + w) * sx)) - x0,
                                    int(std::lround((s.viewport[1] + h) * sy)) - y0);
             _renderer->setView(screenToClip(s.viewport[0], s.viewport[1], w, h), {0, 0, 0});
             gfx::DrawCall call;

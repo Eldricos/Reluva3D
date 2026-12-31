@@ -32,8 +32,9 @@ public:
      * (RGBA32, the game's picture's size) over it, blended by its alpha.
      * The game's picture fills the renderer's frame, whatever its size:
      * the 3D drawn at the renderer's, the overlay's pixels enlarged.
+     * @param margin How far the scene's picture is in from each side of `overlay`, in the game's pixels, if narrower.
      */
-    void draw(const DirectX::Scene *scene, const Surface &overlay);
+    void draw(const DirectX::Scene *scene, const Surface &overlay, int margin = 0);
     /** The next frame drawn, kept for capture() (RGBA, the renderer's size, without the overlay). */
     void captureNext() {
         if (_renderer)

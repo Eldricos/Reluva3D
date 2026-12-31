@@ -90,9 +90,40 @@ void testSceneScaled() {
     gpu.setRenderer(nullptr);
 }
 
+// A 640x480 scene in the middle of a wider picture: moved in by the
+// margin, and still filling what it fills of its own.
+void testSceneBoxed() {
+    DirectX::Scene scene;
+    scene.width = 640;
+    scene.height = 480;
+    scene.vertices = {{0, 0, 0.5f, 1, 0xffffffffu, 0, 0, 0},
+                      {639, 0, 0.5f, 1, 0xffffffffu, 0, 0, 0},
+                      {0, 479, 0.5f, 1, 0xffffffffu, 0, 0, 0}};
+    DirectX::Scene::Step step;
+    step.count = 3;
+    step.viewport[2] = 640, step.viewport[3] = 480;
+    scene.steps = {step};
+    Surface overlay;
+    overlay.create(854, 480, PixelFormat::kRGBA32);
+    std::memset(overlay.row(0), 0, size_t(overlay.pitch) * 480);
+
+    RecordingRenderer r(1708, 960);
+    SceneGpu gpu;
+    gpu.setRenderer(&r);
+    gpu.draw(&scene, overlay, 107);
+    CHECK(r.viewports.size() == 1 && r.vertices.size() >= 3);
+    if (r.viewports.size() == 1 && r.vertices.size() >= 3) {
+        CHECK((r.viewports[0] == std::array<int, 4>{214, 0, 1280, 960}));
+        CHECK(std::abs(r.place(r.vertices[0])[0] - 215) < 1e-3f);
+        CHECK(std::abs(r.place(r.vertices[1])[0] - 1493) < 1e-3f);
+    }
+    gpu.setRenderer(nullptr);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.scene_gpu",
                                         {
                                             {"scaled", [](const std::filesystem::path &) { testSceneScaled(); }},
+                                            {"boxed", [](const std::filesystem::path &) { testSceneBoxed(); }},
                                         });
