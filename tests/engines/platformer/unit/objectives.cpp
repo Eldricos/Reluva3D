@@ -418,6 +418,13 @@ void testSkillAndTwo() {
     CHECK(!normal.doorShut());
     Play hard(level, objectGame(), kHard);
     CHECK(hard.find(ActorType::kBox) && hard.find(ActorType::kDevice));
+    // A word whose letters are all left out isn't there, nor shown.
+    Level none = flatLevel();
+    none.objects.push_back(object("word", 1, 1, {{"id", "w"}, {"word", "A"}}));
+    none.objects.push_back(object("letter", 6, 11, {{"word", "w"}, {"skill", "hard"}}));
+    Play bare(none);
+    CHECK(!bare.find(ActorType::kWord));
+    CHECK(Play(none, objectGame(), kHard).find(ActorType::kWord));
 
     Level two = flatLevel();
     two.objects.push_back(object("box", 3, 9, {{"holds", "drop"}, {"target", "d1"}}));
@@ -509,8 +516,9 @@ void testCheck() {
     CHECK(lines(checkLevel(good, all)).empty());
 
     Level level = flatLevel();
-    level.objects.push_back(object("box", 6, 11));
+    level.objects.push_back(object("box", 6, 11, {{"after", "stays"}}));
     level.objects.push_back(object("box", 7, 11, {{"holds", "points"}, {"value", "300"}}));
+    level.objects.push_back(object("box", 12, 11));
     level.objects.push_back(object("word", 1, 1, {{"id", "w"}, {"word", "ABC"}}));
     level.objects.push_back(object("letter", 6, 11, {{"word", "w"}, {"index", "1"}}));
     level.objects.push_back(object("letter", 7, 11, {{"word", "w"}, {"index", "1"}}));
@@ -520,7 +528,9 @@ void testCheck() {
     level.objects.push_back(object("guard", 11, 11, {{"set", "c"}}));
     level.objects.push_back(object("counter", 2, 1, {{"id", "c"}, {"text", "Done"}}));
     const std::vector<std::string> found = lines(checkLevel(level, all));
-    CHECK(has(found, "The Item Box at 6,11 holds nothing, works no target and is in no Collection"));
+    CHECK(has(found, "The Item Box at 6,11 holds nothing, works no target, is in no Collection and stays once opened"));
+    // An empty one that breaks is a wall to break.
+    CHECK(!has(found, "The Item Box at 12,11"));
     CHECK(has(found, "The Item Box at 7,11's Points can't have Points \"300\": the game uses 100"));
     CHECK(has(found, "The Bonus Word at 1,1 has no Bonus Letter for its letter 2, B, so it can't be spelt"));
     CHECK(has(found, "The Bonus Word at 1,1 has 2 Bonus Letters for its letter 1, A"));
@@ -542,6 +552,85 @@ void testCheck() {
     const std::vector<std::string> plain = lines(checkGame(Project{}, {{"level1.lvl", odd}}, hasFile));
     CHECK(
         has(plain, "The Item Box at 6,11 is in a game whose game.ini's objects hasn't box, so it isn't in the level"));
+}
+
+// Two boxes on one tile: the tile stays a wall till both are open, and the one still shut is the one hit, whether
+// the first broke or stays.
+void testTwoOnATile() {
+    Level level = flatLevel();
+    level.objects.push_back(object("box", 10, 11, {{"holds", "drop"}}));
+    level.objects.push_back(object("box", 10, 11, {{"holds", "drop"}}));
+    Play play(level);
+    play.shoot();
+    CHECK(!play.of(3)->on && play.of(4)->on);
+    CHECK(play.world.tileAt(10, 11).solid != 0);
+    play.shoot();
+    CHECK(!play.of(4)->on && play.world.tileAt(10, 11).solid == 0);
+
+    Level stays = flatLevel();
+    stays.objects.push_back(object("box", 10, 11, {{"holds", "drop"}, {"after", "stays"}}));
+    stays.objects.push_back(object("box", 10, 11, {{"holds", "drop"}}));
+    Play kept(stays);
+    kept.shoot();
+    kept.shoot();
+    CHECK(!kept.of(3)->on && !kept.of(4)->on && kept.world.tileAt(10, 11).solid != 0);
+}
+
+// Those never beaten aren't counted in a collection: a game's enemy never stunned and a guard, set in one, leave it
+// to be done by the rest.
+void testNeverBeaten() {
+    Project game = objectGame();
+    EnemyType rock = enemyDefaults(EnemyMove::kWalk, "rock");
+    rock.speed = 0;
+    rock.shots = 0;
+    game.enemies.push_back(rock);
+    Level level = flatLevel();
+    level.objects.push_back(object("enemy", 14, 11, {{"kind", "rock"}, {"set", "c"}}));
+    level.objects.push_back(object("guard", 16, 11, {{"set", "c"}}));
+    level.objects.push_back(object("box", 10, 11, {{"set", "c"}}));
+    level.objects.push_back(object("counter", 2, 1, {{"id", "c"}, {"target", "d1"}}));
+    Play play(level, game);
+    CHECK(play.of(6)->value == 1);
+    play.shoot();
+    CHECK(!play.of(5)->on && !play.doorShut());
+    const std::vector<std::string> found = lines(checkGame(game, {{"level1.lvl", level}}, all));
+    CHECK(has(found, "sets Collection, which does nothing: its type is never stunned"));
+    CHECK(has(found, "The Guard at 16,11 is in the Collection c, but it's never beaten, so it isn't counted"));
+}
+
+// A word of small and accented letters: each letter a character, in capitals, as play, the strip, the status window
+// and Check have it.
+void testAccented() {
+    Level level = flatLevel();
+    level.objects.push_back(object("word", 1, 1, {{"id", "w"}, {"word", "été"}, {"target", "d1"}}));
+    level.objects.push_back(object("letter", 6, 11, {{"word", "w"}, {"index", "1"}}));
+    level.objects.push_back(object("letter", 8, 11, {{"word", "w"}, {"index", "3"}}));
+    level.objects.push_back(object("letter", 9, 11, {{"word", "w"}, {"index", "4"}}));
+    CHECK(splitLetters(wordLetters(level.objects[3])) == std::vector<std::string>({"É", "T", "É"}));
+    CHECK(letterOf(level, level.objects[5]) == "É" && letterOf(level, level.objects[6]).empty());
+    Play play(level);
+    const Actor *word = play.find(ActorType::kWord);
+    CHECK(word && word->text == "ÉTÉ" && play.of(4)->text == "É" && !play.of(6));
+    play.walkTo(7);
+    CHECK(play.world.lettersTaken(*word) == std::vector<bool>({true, false, false}));
+    const std::vector<std::string> found = lines(checkLevel(level, all));
+    CHECK(has(found, "The Bonus Word at 1,1 has no Bonus Letter for its letter 2, T, so it can't be spelt"));
+    CHECK(has(found, "The Bonus Letter at 9,11 is letter 4, but its word, ÉTÉ, has 3"));
+    // Sixteen letters, not sixteen bytes.
+    LevelObject longWord = object("word", 1, 1, {{"word", "ééééééééééééééééé"}});
+    CHECK(splitLetters(wordLetters(longWord)).size() == size_t(kMaxWordLetters));
+}
+
+// Where the player starts in a box, Check says so, as of a wall; and of a box over a solid tile, which stays.
+void testBoxedIn() {
+    Level level = flatLevel();
+    level.objects.push_back(object("box", 3, 11, {{"holds", "drop"}}));
+    level.objects.push_back(object("box", 12, 12, {{"holds", "drop"}}));
+    const std::vector<std::string> found = lines(roomProblems(level, builtinTiles()));
+    CHECK(has(found, "The Player Start at 3,11 has an Item Box where the player stands, so they start in a wall"));
+    CHECK(has(found, "The Item Box at 12,12 is over a solid tile, which is still there once it's opened"));
+    CHECK(found.size() == 2);
+    CHECK(roomProblems(flatLevel(), builtinTiles()).empty());
 }
 
 #if RELUVA_PLATFORMER_EDITOR
@@ -591,6 +680,10 @@ static const reluva::test::Suite kSuite("platformer.unit.objectives",
                                             {"without", [](const std::filesystem::path &) { testWithout(); }},
                                             {"art", [](const std::filesystem::path &) { testArt(); }},
                                             {"check", [](const std::filesystem::path &) { testCheck(); }},
+                                            {"two on a tile", [](const std::filesystem::path &) { testTwoOnATile(); }},
+                                            {"never beaten", [](const std::filesystem::path &) { testNeverBeaten(); }},
+                                            {"accented", [](const std::filesystem::path &) { testAccented(); }},
+                                            {"boxed in", [](const std::filesystem::path &) { testBoxedIn(); }},
 #if RELUVA_PLATFORMER_EDITOR
                                             {"editor", [](const std::filesystem::path &tmp) { testEditor(tmp); }},
 #endif

@@ -2373,9 +2373,10 @@ std::vector<std::string> Game::statusText() const {
         if (!word.alive || word.type != ActorType::kWord || word.text.empty())
             continue;
         const std::vector<bool> taken = world.lettersTaken(word);
+        const std::vector<std::string> each = splitLetters(word.text);
         std::string letters;
-        for (size_t i = 0; i < word.text.size(); ++i)
-            letters += taken[i] ? word.text[i] : '_';
+        for (size_t i = 0; i < each.size(); ++i)
+            letters += taken[i] ? each[i] : "_";
         lines.push_back(
             labelled(w.say("label.letters"), word.state != 0 ? w.say("value.letters_broken", {{"letters", letters}})
                                              : !word.on      ? w.say("value.letters_spelt", {{"letters", letters}})

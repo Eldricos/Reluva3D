@@ -87,14 +87,17 @@ bool boxCanHold(std::string_view type);
  */
 LevelObject boxContents(const LevelObject &box);
 
-/** A Bonus Word's letters: its Word in capitals, to kMaxWordLetters. */
+/** A Bonus Word's letters: its Word in capitals, to kMaxWordLetters letters, in UTF-8. */
 std::string wordLetters(const LevelObject &word);
+
+/** A word's letters, each a character of its UTF-8. */
+std::vector<std::string> splitLetters(std::string_view word);
 
 /** The Bonus Word a letter is of, by its Word; null for none in the level. */
 const LevelObject *letterWord(const Level &level, const LevelObject &letter);
 
-/** A Bonus Letter's letter: its place in its word; 0 for one of no word, or past its end. */
-char letterOf(const Level &level, const LevelObject &letter);
+/** A Bonus Letter's letter: its place in its word; empty for one of no word, or past its end. */
+std::string letterOf(const Level &level, const LevelObject &letter);
 
 /** The spec of an object type; null for one the engine doesn't know. */
 const ObjectSpec *findObjectSpec(std::string_view type);
@@ -221,8 +224,9 @@ std::vector<std::string> stampProblems(const std::string &name, const Stamp &sta
  * Where a level puts the player with no room for them, which only its
  * tiles' settings tell: its start, a checkpoint or a teleporter another
  * takes them to, where the player's body standing would be in tiles solid
- * at its sides or below (a ledge stood in from below is no problem); on a
- * map, any solid tile, as the map's walker has it. Each with
+ * at its sides or below (a ledge stood in from below is no problem), or
+ * in an Item Box; on a map, any solid tile, as the map's walker has it.
+ * And an Item Box over a wall tile, left once it's opened. Each with
  * Problem::level empty.
  */
 std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles);

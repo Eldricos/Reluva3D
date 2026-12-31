@@ -37,6 +37,9 @@ size_t utf8PrefixBytes(std::string_view s, size_t characters);
 /** Lowercases ASCII and Western European letters in a UTF-8 string. */
 std::string toLowerWesternUtf8(std::string_view s);
 
+/** Capitalises ASCII and Western European letters in a UTF-8 string; a sharp s, which has no capital in Latin-1, stays. */
+std::string toUpperWesternUtf8(std::string_view s);
+
 /**
  * A code point as Latin-1 (U+0000-U+00FF) for drawing in fonts limited to
  * it: typographic quotes and dashes become their ASCII forms, a bullet a

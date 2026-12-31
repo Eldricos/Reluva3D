@@ -117,6 +117,22 @@ std::string toLowerWesternUtf8(std::string_view s) {
     return out;
 }
 
+std::string toUpperWesternUtf8(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();) {
+        uint32_t cp = nextUtf8(s, i);
+        if ((cp >= 'a' && cp <= 'z') || (cp >= 0xe0 && cp <= 0xf6) || (cp >= 0xf8 && cp <= 0xfe))
+            cp -= 0x20;
+        else if (cp == U'œ' || cp == U'š' || cp == U'ž')
+            --cp;
+        else if (cp == U'ÿ')
+            cp = U'Ÿ';
+        appendUtf8(out, cp);
+    }
+    return out;
+}
+
 uint32_t toLatin1(uint32_t cp) {
     switch (cp) {
     case '\t':

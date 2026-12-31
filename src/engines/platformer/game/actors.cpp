@@ -146,12 +146,12 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "letter") {
         // One of no word, or past its word's end, isn't there: Check names it.
         const LevelObject *word = objectOffered(type, *_project) ? letterWord(_level, o) : nullptr;
-        const char letter = letterOf(_level, o);
-        if (!word || letter == 0)
+        std::string letter = letterOf(_level, o);
+        if (!word || letter.empty())
             return;
         item(ItemKind::kLetter, objectNumber(o, "index", 1) - 1, 6, 12);
         a.target = word->prop("id");
-        a.text = std::string(1, letter);
+        a.text = std::move(letter);
         a.points = std::max(0, objectNumber(*word, "each"));
     } else if (type == "box") {
         if (!objectOffered(type, *_project))
@@ -211,6 +211,9 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.stomp = t.shots > 0 && (stomp.empty() ? t.stomp : stomp == "on");
         a.boss = t.shots > 0 && (boss.empty() ? t.boss : boss == "on");
         a.points = t.shots > 0 ? std::max(0, objectNumber(o, "points", t.points)) : 0;
+        // Nor is it in a collection, which it would keep from ever being done: Check says its Collection does nothing.
+        if (t.shots == 0)
+            a.text.clear();
         // Placed with few enough shots, it starts in a later phase, moving as that phase's type from the first tick.
         const EnemyType &as = enemyPhase(*_project, t, a.health);
         if (as.move == EnemyMove::kHop || as.move == EnemyMove::kWalk)
@@ -1753,8 +1756,9 @@ void World::takeLetter(const Actor &letter) {
 }
 
 std::vector<bool> World::lettersTaken(const Actor &word) const {
-    std::vector<bool> placed(word.text.size(), false);
-    std::vector<bool> left(word.text.size(), false);
+    const size_t letters = splitLetters(word.text).size();
+    std::vector<bool> placed(letters, false);
+    std::vector<bool> left(letters, false);
     for (const Actor &a : _actors)
         if (a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kLetter && a.target == word.id &&
             a.value >= 0 && size_t(a.value) < placed.size()) {

@@ -785,7 +785,7 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
 }
 
 // What's wrong with a box that its line alone tells: its pickup's properties, as that pickup's would be, and one that
-// does nothing once open.
+// does nothing once open. An empty one that breaks still opens the way.
 std::vector<std::string> boxProblems(const LevelObject &box, const std::string &the) {
     std::vector<std::string> problems;
     const LevelObject inner = boxContents(box);
@@ -798,8 +798,9 @@ std::vector<std::string> boxProblems(const LevelObject &box, const std::string &
                                    "\": the game uses " + (used.empty() ? std::string("its type's") : used));
             }
         }
-    } else if (box.prop("target").empty() && box.prop("set").empty()) {
-        problems.push_back(the + " holds nothing, works no target and is in no Collection, so opening it does nothing");
+    } else if (box.prop("target").empty() && box.prop("set").empty() && objectProp(box, "after") == "stays") {
+        problems.push_back(the + " holds nothing, works no target, is in no Collection and stays once opened, so "
+                                 "opening it does nothing");
     }
     return problems;
 }
@@ -808,10 +809,10 @@ std::vector<std::string> boxProblems(const LevelObject &box, const std::string &
 std::vector<std::string> wordProblems(const Level &level, const LevelObject &word, const std::string &the,
                                       const std::vector<int> &letters) {
     std::vector<std::string> problems;
-    const std::string spelt = wordLetters(word);
+    const std::vector<std::string> spelt = splitLetters(wordLetters(word));
     if (spelt.empty())
         return {the + " has no letters in its Word, so it gives nothing"};
-    if (objectProp(word, "word").size() > spelt.size())
+    if (splitLetters(objectProp(word, "word")).size() > spelt.size())
         problems.push_back(
             the + text::format("'s Word is longer than %d letters: those past it are left off", kMaxWordLetters));
     if (word.prop("id").empty())
@@ -827,12 +828,12 @@ std::vector<std::string> wordProblems(const Level &level, const LevelObject &wor
     }
     for (size_t i = 0; i < spelt.size(); ++i) {
         if (count[i] == 0)
-            problems.push_back(the + text::format(" has no Bonus Letter for its letter %d, %c, so it can't be spelt",
-                                                  int(i) + 1, spelt[i]));
+            problems.push_back(the + text::format(" has no Bonus Letter for its letter %d, %s, so it can't be spelt",
+                                                  int(i) + 1, spelt[i].c_str()));
         else if (count[i] > 1)
-            problems.push_back(the + text::format(" has %d Bonus Letters for its letter %d, %c: it needs them all, "
+            problems.push_back(the + text::format(" has %d Bonus Letters for its letter %d, %s: it needs them all, "
                                                   "in either order",
-                                                  count[i], int(i) + 1, spelt[i]));
+                                                  count[i], int(i) + 1, spelt[i].c_str()));
     }
     if (skills.size() > 1)
         problems.push_back(the + "'s letters aren't all at one Skill: where some are left out, it's spelt without "
@@ -878,9 +879,18 @@ LevelObject boxContents(const LevelObject &box) {
 }
 
 std::string wordLetters(const LevelObject &word) {
-    std::string letters = text::toUpper(objectProp(word, "word"));
-    if (letters.size() > size_t(kMaxWordLetters))
-        letters.resize(size_t(kMaxWordLetters));
+    std::string letters = text::toUpperWesternUtf8(objectProp(word, "word"));
+    letters.resize(text::utf8PrefixBytes(letters, size_t(kMaxWordLetters)));
+    return letters;
+}
+
+std::vector<std::string> splitLetters(std::string_view word) {
+    std::vector<std::string> letters;
+    for (size_t i = 0; i < word.size();) {
+        const size_t from = i;
+        text::nextUtf8(word, i);
+        letters.emplace_back(word.substr(from, i - from));
+    }
     return letters;
 }
 
@@ -892,13 +902,13 @@ const LevelObject *letterWord(const Level &level, const LevelObject &letter) {
     return nullptr;
 }
 
-char letterOf(const Level &level, const LevelObject &letter) {
+std::string letterOf(const Level &level, const LevelObject &letter) {
     const LevelObject *word = letterWord(level, letter);
     if (!word)
-        return 0;
-    const std::string letters = wordLetters(*word);
+        return {};
+    const std::vector<std::string> letters = splitLetters(wordLetters(*word));
     const int at = objectNumber(letter, "index", 1) - 1;
-    return at >= 0 && at < int(letters.size()) ? letters[size_t(at)] : 0;
+    return at >= 0 && at < int(letters.size()) ? letters[size_t(at)] : std::string();
 }
 
 const ObjectSpec *findObjectSpec(std::string_view type) {
@@ -1153,18 +1163,17 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             add(the + " has no Type: it isn't in the level", index);
         if (const std::string set = object.prop("set");
             (object.type == "guard" || object.type == "shooter") && !set.empty())
-            add(the + " is in the Collection " + set + ", but it's never beaten, so the Collection is never done",
-                index);
+            add(the + " is in the Collection " + set + ", but it's never beaten, so it isn't counted", index);
         if (object.type == "box")
             for (const std::string &problem : boxProblems(object, the))
                 add(problem, index);
         if (object.type == "letter" && object.prop("word").empty())
             add(the + " has no Word, so it isn't in the level", index);
         if (const LevelObject *word = object.type == "letter" ? letterWord(level, object) : nullptr;
-            word && letterOf(level, object) == 0)
+            word && letterOf(level, object).empty())
             add(the + text::format(" is letter %d, but its word, %s, has %d, so it isn't in the level",
                                    objectNumber(object, "index", 1), wordLetters(*word).c_str(),
-                                   int(wordLetters(*word).size())),
+                                   int(splitLetters(wordLetters(*word)).size())),
                 index);
         if (object.type == "word")
             for (const std::string &problem : wordProblems(level, object, the, letters[object.prop("id")]))
@@ -1518,12 +1527,24 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
         return map ? info.solid != 0
                    : (info.solid & (side::kBottom | side::kLeft | side::kRight)) != 0 && info.slope == Slope::kNone;
     };
-    std::set<std::string> arrivedAt; // the teleporters' targets
-    for (const LevelObject &object : level.objects)
+    std::set<std::string> arrivedAt;     // the teleporters' targets
+    std::set<std::pair<int, int>> boxes; // the Item Boxes' tiles, walls till they're opened
+    for (const LevelObject &object : level.objects) {
         if (object.type == "teleport" && !object.prop("target").empty())
             arrivedAt.insert(object.prop("target"));
+        if (object.type == "box" && !map)
+            boxes.insert({object.x, object.y});
+    }
     for (size_t i = 0; i < level.objects.size(); ++i) {
         const LevelObject &object = level.objects[i];
+        // A box over a solid tile leaves it there once open, and what it holds comes out inside it.
+        if (object.type == "box" && !map && level.inside(object.x, object.y) && blocks(object.x, object.y))
+            problems.push_back({{},
+                                "The Item Box at " + std::to_string(object.x) + "," + std::to_string(object.y) +
+                                    " is over a solid tile, which is still there once it's opened",
+                                int(i),
+                                object.x,
+                                object.y});
         const char *how = nullptr;
         if (object.type == "start")
             how = "start";
@@ -1537,16 +1558,19 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
         const int x = object.x * kTileUnits + kTileUnits / 2;
         const int y = (object.y + (object.type == "checkpoint" ? 2 : 1)) * kTileUnits;
         bool walled = false;
+        bool boxed = false;
         for (int ty = std::max(0, (y - height) >> 8); ty <= (y - 1) >> 8; ++ty)
-            for (int tx = (x - halfWidth) >> 8; tx <= (x + halfWidth - 1) >> 8; ++tx)
+            for (int tx = (x - halfWidth) >> 8; tx <= (x + halfWidth - 1) >> 8; ++tx) {
                 walled = walled || (level.inside(tx, ty) && blocks(tx, ty));
-        if (!walled)
+                boxed = boxed || boxes.count({tx, ty}) > 0;
+            }
+        if (!walled && !boxed)
             continue;
         const ObjectSpec *spec = findObjectSpec(object.type);
         problems.push_back({{},
                             std::string("The ") + spec->label + " at " + std::to_string(object.x) + "," +
-                                std::to_string(object.y) + " has solid tiles where the player stands, so they " + how +
-                                " in a wall",
+                                std::to_string(object.y) + " has " + (walled ? "solid tiles" : "an Item Box") +
+                                " where the player stands, so they " + how + " in a wall",
                             int(i),
                             object.x,
                             object.y});

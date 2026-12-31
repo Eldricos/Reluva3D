@@ -36,10 +36,12 @@ void World::placeBlocks() {
 Actor *World::boxAt(int tx, int ty) {
     if (_blocks.empty() || !_level.inside(tx, ty) || !_blocks[size_t(ty) * size_t(_level.width) + size_t(tx)])
         return nullptr;
+    // Of two placed on one tile, the one still shut, so that it's opened in its turn.
+    Actor *found = nullptr;
     for (Actor &a : _actors)
-        if (a.alive && a.type == ActorType::kBox && a.x >> 8 == tx && (a.y - 1) >> 8 == ty)
-            return &a;
-    return nullptr;
+        if (a.alive && a.type == ActorType::kBox && a.x >> 8 == tx && (a.y - 1) >> 8 == ty && (!found || !found->on))
+            found = &a;
+    return found;
 }
 
 bool World::hitBox(Actor &box, int by, int damage) {
@@ -65,8 +67,9 @@ void World::openBox(Actor &box) {
     box.timer = kBoxBreakTicks;
     sound(Sfx::kBoxOpen);
     const Box was = box.box();
+    // Its tile is open now, unless another box is on it.
     if (box.value == 0)
-        _blocks[size_t((box.y - 1) >> 8) * size_t(_level.width) + size_t(box.x >> 8)] = 0;
+        placeBlocks();
     if (box.dx > 0) {
         // Its pickup hops up from where the box was, or from its top if it stays, and falls; the same every time.
         Actor &item = _actors[size_t(&box - _actors.data()) + size_t(box.dx)];

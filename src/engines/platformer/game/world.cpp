@@ -50,12 +50,13 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
     _actors.insert(_actors.end(), _spawned.begin(), _spawned.end());
     _spawned.clear();
     // A collection's members, those placed at the difficulty and not taken already; with none, it's done before
-    // play. A word without letters is done too, with nothing to give.
+    // play. A word without letters there isn't there either, neither to spell nor shown.
     for (Actor &c : _actors) {
         if (c.type == ActorType::kWord) {
             c.on = !c.id.empty() && std::any_of(_actors.begin(), _actors.end(), [&](const Actor &a) {
                 return a.type == ActorType::kItem && ItemKind(a.kind) == ItemKind::kLetter && a.target == c.id;
             });
+            c.alive = c.on;
             continue;
         }
         if (c.type != ActorType::kCounter)

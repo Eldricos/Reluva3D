@@ -236,6 +236,7 @@ static void testWindows1252() {
     CHECK(text::windows1252ToUtf8("\x81") == "\xef\xbf\xbd");
     CHECK(text::toLatin1(0x2022) == 0xb7);
     CHECK(text::toLowerWesternUtf8("ÉTÉ GRÜẞE ŒUVRE") == "été grüße œuvre");
+    CHECK(text::toUpperWesternUtf8("été grüße œuvre ÿ") == "ÉTÉ GRÜßE ŒUVRE Ÿ");
 }
 
 static void testFont() {

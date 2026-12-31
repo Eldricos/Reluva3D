@@ -1167,18 +1167,18 @@ void drawWordStrip(Surface &s, const World &world) {
         if (!word.alive || word.type != ActorType::kWord || word.text.empty())
             continue;
         constexpr int kCell = 9;
-        const int w = int(word.text.size()) * kCell + 5;
+        const std::vector<std::string> letters = splitLetters(word.text);
+        const int w = int(letters.size()) * kCell + 5;
         const int x = (s.w - w) / 2;
         canvas::fill(s, x, y, w, 12, {0, 0, 0});
         canvas::frame(s, x, y, w, 12, {170, 170, 170});
         const std::vector<bool> taken = world.lettersTaken(word);
-        for (size_t i = 0; i < word.text.size(); ++i) {
+        for (size_t i = 0; i < letters.size(); ++i) {
             const Color c = !taken[i]         ? Color{85, 85, 85}
                             : word.state != 0 ? Color{255, 85, 85}
                             : !word.on        ? Color{85, 255, 85}
                                               : Color{255, 255, 85};
-            const std::string letter(1, word.text[i]);
-            canvas::text(s, x + 3 + int(i) * kCell + (kCell - canvas::textWidth(letter)) / 2, y + 3, letter, c);
+            canvas::text(s, x + 3 + int(i) * kCell + (kCell - canvas::textWidth(letters[i])) / 2, y + 3, letters[i], c);
         }
         y -= 13;
     }

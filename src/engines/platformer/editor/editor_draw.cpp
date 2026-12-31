@@ -294,8 +294,8 @@ void Editor::drawMap() {
             if (!icon.empty() && drawSprite(m, _art, icon, ox + toScreen(px), oy + toScreen(py), flip, z, shrink)) {
                 // A letter's own, as play draws it on its plate; a "?" for one of no word.
                 if (o.type == "letter" && ts >= kTileSize) {
-                    const char letter = letterOf(_level, o);
-                    const std::string shown(1, letter ? letter : '?');
+                    const std::string letter = letterOf(_level, o);
+                    const std::string shown = letter.empty() ? "?" : letter;
                     canvas::text(m, sx + (ts - canvas::textWidth(shown)) / 2, sy + ts - (toScreen(12) + 7) / 2, shown,
                                  kBlack);
                 }

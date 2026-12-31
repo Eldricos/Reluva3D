@@ -265,7 +265,7 @@ The games made before play, save and replay their demos as they did.
 |---|---|---|---|
 | `box` | | Item Box: a crate, solid as a wall till it's opened. Opened, it works its target, counts for its Collection and its pickup hops out | `holds` (Holds: none, or one of the pickups: `points`, `drop`, `life`, `ammo`, `key`, `goal`, `ability`, `health`, `health_up`, `weapon`, `boost` or `item`; none), then that pickup's own properties; `open` (Opened By: any, shot, head, pogo or bomb; any), `hits` (Hits to Open: 1 to 20; 1), `after` (Once Opened: breaks or stays; breaks), `target`, `set`, `skill` |
 | `device` | 2 x 2 | A machine to destroy: shot or bombed its `hits`' worth, as `by` says, it goes dark and smokes, gives its points, works its target and counts for its Collection | `hits` (1 to 99; 5), `by` (Harmed By: shot, bomb or either; either), `touch` (safe or harms: hurts the player touching it while it works, as a hazard tile does; safe), `points` (0 to 100000; 500), `boss` (Health Bar: off or on), `target`, `set`, `skill` |
-| `word` | | Bonus Word, unseen in play: its letters, all taken in its order, give its bonus and work its target | `id`, `word` (Word: up to 16 letters, shown in capitals; BONUS), `bonus` (0 to 1000000; 10000), `each` (Points Each: 0 to 100000; 100), `life` (Extra Life: off or on; off), `target` |
+| `word` | | Bonus Word, unseen in play: its letters, all taken in its order, give its bonus and work its target | `id`, `word` (Word: up to 16 letters, accented ones too, shown in capitals; BONUS), `bonus` (0 to 1000000; 10000), `each` (Points Each: 0 to 100000; 100), `life` (Extra Life: off or on; off), `target` |
 | `letter` | | Bonus Letter: one letter of a word, by its place in it, worth the word's `each` | `word` (Word: a Bonus Word's `id`), `index` (Letter: 1 to 16, its place in the word; 1), `skill` |
 
 **A box** opens by what its `open` says: a shot that reaches it, the
@@ -276,7 +276,8 @@ as a wall does. With `hits` more than 1, each hit but the last shakes it
 with a sound of its own; a bomb's blast is worth its `damage` of them.
 The last opens it: with `after=breaks` it flies apart in four pieces and
 the tile is empty, so the player landing on it on the pogo stick falls
-on through, and one under the player's head lets them rise on; with
+on through; a head that bumps it stops all the same, and the way up is
+open from the next jump; with
 `after=stays`, an empty crate is left, solid for good, and the pickup
 hops from its top.
 
@@ -290,7 +291,8 @@ which carries it, or onto the empty crate. It can be taken from the
 moment it's out, so one that falls on the player who opened the box
 from below is theirs at once. A goal item in a box counts among the
 level's goal items, and a key gem among its keys. A box holding nothing
-is still a wall to open for its target or its Collection.
+is still a wall to open: for the way through, for its target or for its
+Collection.
 
 **A device** takes shots as an enemy does, and a shot that hits it
 stops there; one harmed by a bomb alone stops shots unharmed, with the
@@ -312,7 +314,8 @@ bottom of the screen spells it, each letter dim till it's taken, bright
 once taken, red once the word is broken and green once it's spelt; the
 status window has a Letters line for each, `_` for those not taken
 ([front-end.md](front-end.md#playing)). A letter the difficulty leaves
-out isn't needed, so a word is spelt by the letters there are. Letters
+out isn't needed, so a word is spelt by the letters there are; one with
+none there isn't in the level, nor in the strip or the status window. Letters
 of one place in the word, two of them, are both needed, in either
 order. A level saved part way keeps the letters taken, and whether the
 word is broken.
@@ -321,9 +324,10 @@ word is broken.
 counted once beaten (stunned, or fallen out of the level before it is),
 a box once opened, and a device once destroyed, all with the items of
 that set; Shows Count shows each, as it does an item taken. That needs
-no `objects`: any game's enemies can be in one. A guard and a shooter
-are never beaten, so one in a collection keeps it from ever being done,
-and Check says so.
+no `objects`: any game's enemies can be in one. A guard, a shooter and
+a game's enemy whose type is never stunned are never beaten, so they
+aren't counted: one that names a `set` is left out of it, and Check
+says so.
 
 In a game of two, the boxes, devices and words are the level's, so one
 player's head opens a box for both, and either takes a letter.
@@ -705,7 +709,7 @@ around, and what would keep it from being finished. In a level:
 - a Game's Enemy with no `kind`, or one whose `kind` game.ini doesn't
   make (and the nearest it does, one or two letters off), which isn't in
   the level; and one whose type is never stunned that sets `shots`,
-  `points`, `stomp`, `boss` or `target`, which do nothing (a target it
+  `points`, `stomp`, `boss`, `target` or `set`, which do nothing (a target it
   shares with others is never worked, as it's never beaten);
 - a target that isn't there or isn't set (an enemy's may be unset), a switch, plate, holder,
   collection or enemy whose target isn't something it can switch, and a
@@ -749,7 +753,10 @@ around, and what would keep it from being finished. In a level:
   middle and 22 up from its foot, a checkpoint's foot that of its lower
   tile): a ceiling or a wall the player would start, come back or arrive
   in. A tile solid only on top, a ledge, is no problem, nor a slope; on
-  a map the walker is 8 pixels high, and any solid tile counts;
+  a map the walker is 8 pixels high, and any solid tile counts. An Item
+  Box there is a wall too, at whatever Skill it's placed;
+- an Item Box over a tile solid at its sides or below, a wall, which is
+  still there once the box is opened, with what it held inside it;
 - music or a backdrop that isn't in `music/` or the game's folder;
 - a gate or a blocker that needs a world map: a map has no exit, so it's
   never done, and the gate stays shut. An entrance to a map is no
@@ -766,7 +773,8 @@ around, and what would keep it from being finished. In a level:
   in a game whose `objects` hasn't it, which isn't in the level; a box's
   pickup property a value it can't have, said as that pickup's ("The
   Item Box at 7,11's Points can't have Points \"300\""); a box holding
-  nothing that works no target and is in no Collection; a box or a
+  nothing that works no target, is in no Collection and stays once
+  opened (one that breaks opens the way); a box or a
   device opened or harmed only by a shot or the pogo stick in a game
   that neither starts with it nor gives it, or only by a bomb in one
   with no bomb item; a box holding a power-up of an ability the game
@@ -775,8 +783,8 @@ around, and what would keep it from being finished. In a level:
   are then both needed; letters of one word at different Skills; a
   letter with no Word, one whose Word isn't a Bonus Word, and one past
   its word's end, which aren't in the level; an enemy, box or device
-  whose Collection isn't one, and a guard or shooter in one, never
-  beaten;
+  whose Collection isn't one, and a guard or shooter in one, which is
+  never beaten and so isn't counted;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
   To when that's a map; else any map the level is played from: one with
   an entrance or a wanderer that plays it, or that plays a level whose
@@ -1048,11 +1056,15 @@ asks whether one still counts, and `countSet` counts it.
   target, one only a bomb harms, and one that harms; a collection of an
   enemy, a box and a device, and of an enemy fallen out; a word spelt in
   order (its bonus, life, target and sound), out of order (points
-  alone), saved part way, and letters past its end or of no word; boxes
-  and letters the difficulty leaves out; two players; a game without
+  alone), saved part way, and letters past its end or of no word; a word
+  of small and accented letters, spelt by its characters in capitals;
+  boxes and letters the difficulty leaves out, and a word with none of
+  its letters there; two boxes on one tile; a game's enemy never
+  stunned and a guard left out of a collection; two players; a game without
   them placing none, and a game with them playing a level without them
   as one without; the art, the word strip and the world drawn; Check's
-  problems, and none for a level using them well; and the editor's
+  problems, an empty box that breaks not one of them, a box at the
+  player's start and one over a solid tile; and the editor's
   Objects page and a box's pickup changed.
   `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning
