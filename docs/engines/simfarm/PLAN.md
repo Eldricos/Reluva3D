@@ -23,13 +23,16 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
    CD, or an image of it (`.cue`, `.iso`), whose `SIMFARM` folder holds the
    game unpacked; *Verify Game Files*, the metadata and the icon. Ends with
    the game in the library.
-3. **The Windows 3.1 host, shared** (next): the parts of SimAnt's engine that
+3. **The Windows 3.1 host, shared** (done, but for SimAnt's game-files
+   test, which needs a copy of SimAnt): the parts of SimAnt's engine that
    aren't about SimAnt move to shared code, SimAnt playing as before: the
    program's pump, input, picture and pointer, the player's folder read and
    Reluva's written, the help over the game, and the scripted player. Ends
    with SimAnt's own tests passing, its game-files test among them.
-4. **Windows 3.1 for an MFC program**: what `WSIMFARM.EXE` imports and
-   [win16.md](../../common/x86/win16.md) doesn't have yet, 152 functions,
+   Its records hold the times of a run too, which may be a millisecond
+   off since a button's event is no longer told as a move as well.
+4. **Windows 3.1 for an MFC program** (done): what `WSIMFARM.EXE` imports and
+   [win16.md](../../common/x86/win16.md) didn't have, 152 functions,
    in this order, each part with its tests:
    1. KERNEL: resources, private `.INI` files, `DOS3Call`, and `Catch` and
       `Throw`.
@@ -44,14 +47,14 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
    until then a call to it stops the program with its name. **The gate:**
    the title, the main window, then a farm running at the *Ultra* speed
    without falling behind.
-5. **The whole game**: each window, menu and dialog in turn; saving,
+5. **The whole game** (done): each window, menu and dialog in turn; saving,
    loading and the scenarios; music and sound effects; each disaster; a
    year of farming run by a script.
-6. **The launcher's checklist**: the help (its 61 topics, by the menu, F1
+6. **The launcher's checklist** (next): the help (its 61 topics, by the menu, F1
    and Alt+F1), the readme, the controls, the options, pausing, and the
    rest of
    [launcher-integration.md](../../launcher-integration.md#checklist).
-7. **Checked against the original**: the game-files test, then played by
+7. **Checked against the original**: played by
    hand by [TESTING.md](TESTING.md), beside recordings of the original.
 8. **Extras**, if wanted: the CD's on-screen manual (`SIMFARM.MVB`), and a
    data viewer for the tiles, crops and scenarios.
@@ -63,7 +66,9 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
 | December 2026 | An engine for this one game, `simfarm` | The program is the game: no other game is known to run on it |
 | December 2026 | Run the game's own program on Reluva's Windows 3.1, as SimAnt is, with a gate after phase 4 | The game's own part is about 417 KB of compiled code with no names. Hosted, it plays as the original by construction, and what's missing is shared Windows code that other MFC games of the time need too. Written again natively, every rule of crops, weather, prices and pests would have to be worked out and confirmed first. If the gate isn't passed, this is looked at again |
 | December 2026 | The shared Windows work goes in before the engine that needs it, on its own branches | A pull request is one engine or topic; and SimAnt has to be checked again after each |
-| December 2026 | Printing and MDI windows are left out until something calls them | MFC names them in every program; the game isn't known to use them |
+| December 2026 | Printing is left out until something calls it | MFC names it in every program; the game isn't known to use it. Its windows are MDI ones, so those are in |
+| December 2026 | The gate after phase 4 is passed: the game stays hosted | A farm runs at *Ultra* without falling behind |
+| December 2026 | The game's own faults (three sounds, a damaged instruction) are left as they are | It plays as the original does; fixing them would be an option of its own, for later |
 | December 2026 | `WSIMFARM.INI` is made by Reluva, as the CD's installer writes it | It's in the Windows folder, so a copy of the game's folder doesn't have it, and without it the program takes music and sound effects as off and plays each sound to its end before going on |
 | December 2026 | An import leaves out the CD's manual, its viewer, its registration and the DOS tools | The program never opens them, and Reluva has nothing that shows the manual (phase 8) |
 | December 2026 | Published pages about SimFarm's files are read as references, each fact checked against the files; no extractor's code is read | [CONTRIBUTING.md](../../../CONTRIBUTING.md): every line is Reluva's own |
