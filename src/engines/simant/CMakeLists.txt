@@ -8,7 +8,6 @@ reluva_add_engine(simant
     SOURCES
         simant.cpp
         controls.cpp
-        game_folders.cpp
         help.cpp
         host.cpp)
 
@@ -26,11 +25,10 @@ reluva_add_engine_tests(simant
     SOURCES
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
-        ${tests}/unit/game_folders.cpp
         ${tests}/unit/help.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.game_folders unit.help engine)
+        unit.controls unit.detection unit.help engine)
 
 # Its engine test with the game's own files (docs/engines/simant/TESTING.md).
 reluva_add_gamedata_test(simant

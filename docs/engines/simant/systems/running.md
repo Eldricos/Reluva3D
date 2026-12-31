@@ -1,6 +1,6 @@
 # SimAnt: how its program is run
 
-> **Status:** done · **Code:** `src/engines/simant/host.cpp` and `src/engines/simant/game_folders.cpp` · **Checked against:** the program running in Reluva · **Confidence:** confirmed by running it, unless marked
+> **Status:** done · **Code:** `src/engines/simant/host.cpp` · **Checked against:** the program running in Reluva · **Confidence:** confirmed by running it, unless marked
 
 ## Overview
 
@@ -11,9 +11,9 @@ Windows 3.1 of Reluva's own ([win16.md](../../../common/x86/win16.md)).
 
 ### Files
 
-The program sees its folder as `C:\GAME`. It's read from the player's copy,
-but whatever it opens for writing goes in Reluva's folder for the game,
-which is then read in place of the original.
+Read from the player's copy, but whatever the program opens for writing
+goes in Reluva's folder for the game
+([how](../../../common/x86/win16-host.md#what-reluva-supports)).
 
 - **`SHARED`, `SOUND` and `WINGANT`** (`.DAT` and `.NDX`) are opened for
   writing as the game starts, though they aren't seen to change: so they're
@@ -59,8 +59,7 @@ screen and the time; `reluva-tool simant play` runs it from a script.
 
 - **Where the facts come from:** the program's own code, at the addresses
   given, and watching what it opens.
-- `simant.unit.game_folders` and the
-  [game-files test](../TESTING.md#the-game-files-test).
+- The [game-files test](../TESTING.md#the-game-files-test).
 
 ## Open questions
 

@@ -12,7 +12,6 @@ files):
 | `simant.unit.detection` | Recognising a made-up install, importing it, and Verify Game Files naming what's missing or damaged |
 | `simant.unit.controls` | The keys and buttons the program is given: by default, changed, repeating, and in a dialog |
 | `simant.unit.help` | Topics' titles without their numbers, and a help file that's missing |
-| `simant.unit.game_folders` | Writing beside the game's folder, never in it, and listing both |
 
 ### The basic engine test
 

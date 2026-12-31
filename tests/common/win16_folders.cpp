@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Where the game's program reads and writes.
+// Where a hosted 16-bit program reads and writes.
 
-#include "engines/simant/game_folders.h"
+#include "emulation/x86/win16_folders.h"
 #include "tests/support/test.h"
 
 #include <fstream>
@@ -25,7 +25,7 @@ void testFolders(const stdfs::path &tmp) {
     stdfs::create_directories(game / "Sound");
     std::ofstream(game / "Shared.dat") << "original";
     std::ofstream(game / "Sound" / "sad1.mid") << "music";
-    const reluva::simant::GameFolders folders(game, saves);
+    const reluva::x86::Win16Folders folders(game, saves);
 
     CHECK(folders.find("C:\\GAME", false) == game && folders.find("C:\\GAME\\", false) == game);
     CHECK(folders.find("C:\\GAME\\SOUND\\SAD1.MID", false) == game / "Sound" / "sad1.mid");
@@ -49,4 +49,4 @@ void testFolders(const stdfs::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("simant.unit.game_folders", {{"folders", testFolders}});
+static const reluva::test::Suite kSuite("common.unit.win16_folders", {{"folders", testFolders}});

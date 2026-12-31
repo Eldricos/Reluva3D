@@ -8,11 +8,11 @@
 #include "common/stream.h"
 #include "common/system.h"
 #include "emulation/x86/win16.h"
+#include "emulation/x86/win16_folders.h"
 #include "emulation/x86/win16_gdi.h"
 #include "emulation/x86/win16_multimedia.h"
 #include "emulation/x86/win16_user.h"
 #include "engines/simant/controls.h"
-#include "engines/simant/game_folders.h"
 #include "engines/simant/help.h"
 
 #include <algorithm>
@@ -50,7 +50,7 @@ public:
         if (Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8))
             return e;
         connect();
-        if (Error e = _process.load(std::move(program), std::string(kGameFolder) + "\\" + kProgram))
+        if (Error e = _process.load(std::move(program), std::string(x86::Win16Folders::kGame) + "\\" + kProgram))
             return e;
         const Error e = _process.run();
         _sys.setMouseCursor(nullptr);
@@ -279,7 +279,7 @@ private:
 
     System &_sys;
     const HostOptions &_options;
-    GameFolders _folders;
+    x86::Win16Folders _folders;
     x86::Cpu16 _cpu{kMemory};
     x86::Win16Process _process{_cpu};
     x86::Win16Gdi _gdi;

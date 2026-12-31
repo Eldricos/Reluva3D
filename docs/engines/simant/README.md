@@ -60,9 +60,11 @@ the original floppy disks: install from them first.
 | `simant.cpp` | The `MetaEngine` (detection, import, checking files, options) and the `Engine` |
 | `host.cpp` | The computer the program runs on: input, screen, time |
 | `help.cpp` | Its help, over the game |
-| `game_folders.cpp` | Where its files are read and written |
 | `controls.cpp` | Its controls, and the player's bindings of them |
 | `tools/` | `reluva-tool simant` commands (`reluva-tool help simant` lists them) |
+
+Where its files are read and written is shared:
+[win16-host.md](../../common/x86/win16-host.md).
 
 ## Tests
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/simant/game_folders.h"
+#include "emulation/x86/win16_folders.h"
 
 #include "common/fs.h"
 
@@ -9,7 +9,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace reluva::simant {
+namespace reluva::x86 {
 
 namespace {
 
@@ -31,8 +31,8 @@ std::optional<stdfs::path> findIn(const stdfs::path &folder, const std::string &
 
 } // namespace
 
-std::optional<stdfs::path> GameFolders::find(const std::string &path, bool forWriting) const {
-    const std::string_view game = kGameFolder;
+std::optional<stdfs::path> Win16Folders::find(const std::string &path, bool forWriting) const {
+    const std::string_view game = kGame;
     const bool isWindows = path.starts_with(kWindowsFolder);
     const bool isGame = path.starts_with(game) && (path.size() == game.size() || path[game.size()] == '\\');
     if (!isGame && !isWindows)
@@ -58,10 +58,10 @@ std::optional<stdfs::path> GameFolders::find(const std::string &path, bool forWr
     return ec ? std::nullopt : target;
 }
 
-std::vector<stdfs::path> GameFolders::list(const std::string &path) const {
+std::vector<stdfs::path> Win16Folders::list(const std::string &path) const {
     std::vector<stdfs::path> folders;
-    std::string name = path.starts_with(kGameFolder) ? path.substr(std::string_view(kGameFolder).size()) : "";
-    if (path.starts_with(kGameFolder) && (name.empty() || name[0] == '\\')) {
+    std::string name = path.starts_with(kGame) ? path.substr(std::string_view(kGame).size()) : "";
+    if (path.starts_with(kGame) && (name.empty() || name[0] == '\\')) {
         std::ranges::replace(name, '\\', '/');
         while (name.starts_with('/'))
             name.erase(0, 1);
@@ -75,4 +75,4 @@ std::vector<stdfs::path> GameFolders::list(const std::string &path) const {
     return folders;
 }
 
-} // namespace reluva::simant
+} // namespace reluva::x86
