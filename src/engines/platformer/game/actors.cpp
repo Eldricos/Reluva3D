@@ -904,20 +904,23 @@ void World::tickPattern(Actor &a, const EnemyType &t, const std::vector<PatternS
         a.dx = 0;
         a.dy = 0;
     }
-    const PatternStep &step = steps[size_t(a.dx)];
     const Player &p = target(a);
+    // Hanging from its ceiling, or on the way down or back up, a dropper drops as its move does, the pattern
+    // waiting: no step begins or runs down, so none fires from the ceiling.
+    if (a.state == kHanging || a.state == kDropping || a.state == kRising) {
+        moveAsType(a, t, p);
+        return;
+    }
+    const PatternStep &step = steps[size_t(a.dx)];
     if (a.dy <= 0) {
         a.dy = step.action == PatternAction::kShoot || step.action == PatternAction::kSummon ? 1 : step.amount;
         beginStep(a, t, step);
     }
-    // A dropper on its way down or back up, or hanging, drops as ever whatever the step, till it has landed.
-    const bool hangs = a.state == kHanging || a.state == kDropping || a.state == kRising;
-    if (step.action == PatternAction::kWalk || hangs) {
+    if (step.action == PatternAction::kWalk) {
         moveAsType(a, t, p);
         if (falls)
             fall(a);
-        if (step.action == PatternAction::kWalk)
-            shootAsType(a, t, p);
+        shootAsType(a, t, p);
     } else {
         // At a wall or an edge a charge stops, and waits out the step.
         if (step.action == PatternAction::kCharge && a.state == kCharging &&
@@ -938,17 +941,13 @@ void World::tickPattern(Actor &a, const EnemyType &t, const std::vector<PatternS
 
 void World::beginStep(Actor &a, const EnemyType &t, const PatternStep &step) {
     const Player &p = target(a);
-    // Hanging from its ceiling, or on the way down or up, a dropper does only what its own move does.
-    const bool hangs = a.state == kHanging || a.state == kDropping || a.state == kRising;
     switch (step.action) {
     case PatternAction::kCharge:
-        if (hangs)
-            break;
         a.dir = p.x < a.x ? -1 : 1;
         a.state = kCharging;
         break;
     case PatternAction::kHop:
-        if (hangs || !a.ground || t.hop <= 0)
+        if (!a.ground || t.hop <= 0)
             break;
         a.dir = p.x < a.x ? -1 : 1;
         a.vy = -enemyUp(a, t.hop + (t.hopRandom > 0 ? int(below(uint32_t(t.hopRandom))) : 0));

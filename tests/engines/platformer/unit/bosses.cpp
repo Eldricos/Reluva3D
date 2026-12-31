@@ -187,6 +187,32 @@ void testPattern() {
     CHECK(none.enemy().dx == 0 && none.enemy().dy == 0);
 }
 
+// A dropper's pattern waits while it hangs, drops or climbs: no step fires from the ceiling; landed, it runs.
+void testDropperWaits() {
+    const Project project = withTypes("[enemy drop]\nshots=20\nmove=drop\naim=player\npattern=shoot 1, rest 10\n");
+    Level level = flatLevel();
+    level.objects.push_back(own("drop", 25, 4));
+    Play far(level, project);
+    far.run(120);
+    CHECK(far.enemy().state == kHanging && far.count(ActorType::kDart) == 0);
+    CHECK(far.enemy().dx == 0 && far.enemy().dy == 0);
+    // Over the player it drops, and only once down does its pattern shoot.
+    Level over = flatLevel(25);
+    over.objects.push_back(own("drop", 25, 4));
+    Play near(over, project);
+    bool shotUp = false;
+    bool shotDown = false;
+    for (int i = 0; i < 300; ++i) {
+        const int state = near.enemy().state;
+        const bool up = state == kHanging || state == kDropping || state == kRising;
+        const int darts = near.count(ActorType::kDart);
+        near.run(1);
+        if (near.count(ActorType::kDart) > darts)
+            (up ? shotUp : shotDown) = true;
+    }
+    CHECK(!shotUp && shotDown);
+}
+
 // Summoned: one of the type each time, up to its most alive at once, made in play and kept by a saved game.
 void testSummon() {
     const Project project = withTypes("[enemy boss]\nshots=20\nspeed=0\npattern=summon imp, rest 20\nsummons=2\n"
@@ -474,17 +500,18 @@ void testEditor(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("platformer.unit.bosses",
-                                        {
-                                            {"read write", [](const std::filesystem::path &) { testReadWrite(); }},
-                                            {"pattern", [](const std::filesystem::path &) { testPattern(); }},
-                                            {"summon", [](const std::filesystem::path &) { testSummon(); }},
-                                            {"phases", [](const std::filesystem::path &) { testPhases(); }},
-                                            {"weak spot", [](const std::filesystem::path &) { testWeakSpot(); }},
-                                            {"attached", [](const std::filesystem::path &) { testAttached(); }},
-                                            {"drawn", [](const std::filesystem::path &) { testDrawn(); }},
-                                            {"check", [](const std::filesystem::path &) { testCheck(); }},
+static const reluva::test::Suite
+    kSuite("platformer.unit.bosses", {
+                                         {"read write", [](const std::filesystem::path &) { testReadWrite(); }},
+                                         {"pattern", [](const std::filesystem::path &) { testPattern(); }},
+                                         {"dropper waits", [](const std::filesystem::path &) { testDropperWaits(); }},
+                                         {"summon", [](const std::filesystem::path &) { testSummon(); }},
+                                         {"phases", [](const std::filesystem::path &) { testPhases(); }},
+                                         {"weak spot", [](const std::filesystem::path &) { testWeakSpot(); }},
+                                         {"attached", [](const std::filesystem::path &) { testAttached(); }},
+                                         {"drawn", [](const std::filesystem::path &) { testDrawn(); }},
+                                         {"check", [](const std::filesystem::path &) { testCheck(); }},
 #if RELUVA_PLATFORMER_EDITOR
-                                            {"editor", [](const std::filesystem::path &tmp) { testEditor(tmp); }},
+                                         {"editor", [](const std::filesystem::path &tmp) { testEditor(tmp); }},
 #endif
-                                        });
+                                     });

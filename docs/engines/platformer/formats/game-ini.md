@@ -244,7 +244,9 @@ last, in place of its move: `walk 120, shoot 3, rest 30, charge 60, hop
 | `rest` | Stands still, shots stopping as ever | Ticks, 1-6000 |
 
 A dropper with a pattern still drops from its ceiling and climbs back
-as its move does, the pattern waiting meanwhile. A step that can't be
+as its move does, the pattern waiting meanwhile: while it hangs, drops
+or climbs, no step begins or runs down, so it never shoots or summons
+from the ceiling; landed, its pattern goes on from the step it was at. A step that can't be
 read is left out, and Check says why.
 
 **Its phases** change how it fights as its shots run down: from when it
