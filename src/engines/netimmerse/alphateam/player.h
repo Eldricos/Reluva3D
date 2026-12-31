@@ -54,6 +54,8 @@ public:
      * @return False, leaving the arguments alone, if none was shown since the last asked for.
      */
     bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
+    /** Whether the frame taken last has a card's look already (System::setFrameLooked). */
+    bool frameLooked() const { return _frameLooked; }
     /** How many frames the game has shown (flipped) so far. */
     uint64_t framesShown() { return _program.framesShown(); }
     /**
@@ -75,6 +77,7 @@ private:
     HostedMachine _machine;
     // Last: stopped, and its thread joined, before the rest goes.
     x86::HostedProgram _program;
+    bool _frameLooked = false; // frameLooked's, on the thread that takes frames
 };
 
 } // namespace reluva::netimmerse::alphateam

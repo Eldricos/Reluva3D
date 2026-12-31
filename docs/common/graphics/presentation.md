@@ -216,6 +216,7 @@ there is one.
 | `composite` | 0 to 100: colour blurred across as a composite signal's, brightness kept; the post stage's |
 | `persistence` | 0 to 100: each frame's light fading over the next, up to 0.9 of it kept a frame; the post stage's |
 | `interlace` | `1`: a field of lines each frame, the others last frame's; the post stage's |
+| `renderer_look` | `voodoo`: the picture in a 3dfx Voodoo's 16 bits, dither and video filter, unless the frame has its card's look already; `off` (the default); the post stage's |
 
 The rules both tiers share are in `src/common/crt.h`, and the post
 stage's shader has them again:
@@ -279,10 +280,24 @@ stage's shader has them again:
   lets, by the 3D renderer's three passes, into a texture of the frame's
   size, which every look below then takes
   ([graphics-options.md](graphics-options.md#how-it-works)).
-- **The source pass.** Where `composite`, `persistence` or `interlace` is
-  set, the post stage first draws the picture through `source.frag` into
+- **The source pass.** Where `composite`, `persistence`, `interlace` or
+  `renderer_look` is set, the post stage first draws the picture through `source.frag` into
   a texture of the picture's size, and then draws that in the picture's
   place, with every look above.
+  - *The Voodoo look* (`renderer_look=voodoo`, *Renderer Look*) comes
+    first, at the picture's own pixels, so a 3D frame at a render scale
+    has it at the game's size. Each pixel, and its right, lower and
+    lower-right neighbours, is cut to 5:6:5 with the 4x4 ordered dither by
+    its own place, as Glide's pipeline dithers (`glide::kBayer4x4`,
+    thresholds (2k + 1) / 32 of a step), widened to 8 bits as `from565`
+    does, and the dither taken back out; then the four are averaged, a
+    neighbour's channel more than 16 levels from the pixel's taken as the
+    pixel's, and the last column and row are the pixel's alone: the video
+    filter of [glide.md](glide.md#video-filter) (`glide::videoFilter`),
+    in floating point. It's an approximation *(guessed)*: the frame wasn't
+    drawn by a Voodoo, so its blends, textures and depth are as drawn, not
+    as a Voodoo would have rounded them; only the picture's 16 bits and
+    their filter are the card's.
   - *Composite* turns the values into NTSC's YIQ (the FCC's coefficients
     *(published)*), keeps Y and averages I and Q across thirteen taps, a
     sigma of up to two picture pixels, and turns them back. The values,
@@ -302,12 +317,22 @@ stage's shader has them again:
   presented again (a pause, a toast) shows the last result as it was.
   They take a frame's first texture only, the game's own picture, not
   what's drawn over it.
-- **Frames already looked.** The source pass is also where renderer
-  looks go (the plan's C9: a Voodoo card's look for frames that weren't
-  drawn through one). `System::setFrameLooked(true)` says the frames from
-  now on have their renderer's look already, as the Glide card's video
-  filter gives, so none is added twice; the tube's looks are the
-  player's either way. It lasts until the game ends.
+- **Frames already looked.** `System::setFrameLooked(true)` says the
+  frames from now on have their renderer's look already, so the Voodoo
+  look isn't added over it; the tube's looks are the player's either way.
+  It lasts until the game says otherwise or ends. Who says so:
+  - hosted Windows games (LEGO Island, LEGO Alpha Team, Jedi Knight and
+    the `windows` engine), by each frame's `DirectX::Frame::looked`: a
+    primary of 16 bits or fewer, whose card drew it in 16 bits (or 8)
+    with its own rounding or dither, and what a Glide board's own video
+    output shows (`DirectX::showScreen`), but not a frame with a scene
+    under it, whose 3D Reluva's renderer draws in 32 bits;
+  - Need for Speed III, for its own 16-bit frames, Glide's, DirectDraw's
+    or THRASH's in software, and not for THRASH's frames drawn on the GPU.
+
+  The other engines' frames, Scooby-Doo's among them, whose picture is
+  put together from its windows' drawings, are drawn in 32 bits or by
+  Reluva itself, and the look is added where it's asked for.
 - **The presets** fill the settings in before any set on their own are
   read, at whichever level they're set, so `crt_preset=arcade` with
   `scanlines=10` is the arcade's look with lighter lines. The values are
@@ -469,8 +494,18 @@ logical one.
   blue and none without either; a red bar's colour spread by the
   composite where a white one's brightness isn't; persistence's light
   kept 0.9 a frame and not stepped by a frame drawn again; interlace's
-  fields, the other half the light, turning each frame; and
+  fields, the other half the light, turning each frame; the Voodoo look
+  of a shaded picture with a hard edge within 2 levels of the same
+  picture dithered into 5:6:5 on the processor and put through
+  `glide::videoFilter`, and a frame already looked drawn as with no look
+  (the shader's edge threshold made too large to stop at the edge fails
+  it); and
   maps a mouse point and a cursor through the warp.
+  `common.unit.sdl_presenter` checks that the look asks for the source
+  pass and its uniform is set, but not for a frame already looked, and
+  that only `voodoo` reads as it; `common.unit.direct3d_caps`'s *video
+  filter* that a 16-bit primary's frames and a card's own output are
+  marked looked and a 32-bit primary's aren't.
   `common.unit.display_profiles` checks that a profile's look replaces
   a game's whole and leaves the rest, that each look key is one the
   display settings read, and that the pattern is its indices through its

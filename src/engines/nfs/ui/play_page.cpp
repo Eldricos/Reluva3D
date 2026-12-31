@@ -895,6 +895,9 @@ bool PlayPage::tick(uint64_t nowMs) {
 void PlayPage::draw(Surface &screen) {
     std::lock_guard<std::mutex> lock(_mutex);
     _newFrame = false;
+    // The game's own 16 bits, with their card's look.
+    if (_sys)
+        _sys->setFrameLooked(true);
     if (!_frame.pixels.empty() && _running) {
         // The game's frames are 640x480, or Glide's at its resolution
         // (screenScale): copied as they are, or each block's mean where the
@@ -1010,6 +1013,10 @@ void PlayPage::update(uint64_t nowMs) {
         _newFrame = false;
     }
     const Surface *over = overlay.pixels.empty() ? nullptr : &overlay;
+    // The game's own 16 bits, Glide's or DirectDraw's, have their card's
+    // look; the GPU's drawing of THRASH's frames has none.
+    if (_sys)
+        _sys->setFrameLooked(!thrash);
     // Nothing new: what was drawn shown again (drawing a frame twice would
     // blend its translucent parts twice).
     if (frames.empty() || !thrash) {

@@ -180,6 +180,14 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      "Metal GPU.",
                      true,
                      {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"100", "Strong"}}});
+        v.push_back({settings::kRendererLook,
+                     "Renderer Look",
+                     "The picture as a 3dfx Voodoo would have shown it: its colour cut to 16 bits with the card's "
+                     "fine dither, then smoothed by its video output's filter, short of edges. An approximation, "
+                     "for games drawn in 32 bits or by Reluva itself; pictures that came through a Voodoo card of "
+                     "their own already have its look and keep it. Needs a Vulkan or Metal GPU.",
+                     true,
+                     {{"off", "Off"}, {"voodoo", "3dfx Voodoo (Approximate)"}}});
         v.push_back({settings::kComposite,
                      "Composite Colour",
                      "Colour smeared across the picture as a television's composite signal carried it, the "

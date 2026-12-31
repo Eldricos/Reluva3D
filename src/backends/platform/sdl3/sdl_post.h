@@ -39,6 +39,7 @@ public:
          * may be smoothed (System::setFrameMask); null: no smoothing.
          */
         SDL_Texture *smoothable = nullptr;
+        bool looked = false; ///< the frame has its renderer's look (System::setFrameLooked): none added
     };
     /** The shader's uniforms. */
     struct Uniforms {
@@ -68,11 +69,14 @@ public:
     };
     /** Whether the options want the source pass: what's done to the picture before it's drawn. */
     static bool sources(const DisplayOptions &options) {
-        return options.composite > 0 || options.persistence > 0 || options.interlace;
+        return options.composite > 0 || options.persistence > 0 || options.interlace || options.voodooLook;
     }
-    /** For the options and a frame's field (0, 1), passing `source` (texels) of a texture w x h. */
+    /**
+     * For the options and a frame's field (0, 1), passing `source` (texels)
+     * of a texture w x h; `looked` as Picture's.
+     */
     static SourceUniforms sourceUniforms(const DisplayOptions &options, int field, const SDL_FRect &source, float w,
-                                         float h, float texelsPerPixel);
+                                         float h, float texelsPerPixel, bool looked = false);
     /** Whether the options want the glow, which takes the stage two passes more. */
     static bool glows(const DisplayOptions &options) { return options.bloom > 0 || options.halation > 0; }
     /**

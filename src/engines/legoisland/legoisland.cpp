@@ -136,6 +136,7 @@ private:
                 }
                 // An empty mark (on the processor) smooths nothing.
                 _sys.setFrameMask(frame.drawn, width, height);
+                _sys.setFrameLooked(frame.looked);
                 _sys.updateScreen(_screen);
             }
             if (const std::string out = player.takeOutput(); !out.empty())

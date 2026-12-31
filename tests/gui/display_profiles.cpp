@@ -32,7 +32,8 @@ void testRows() {
     for (const GameOption &row : rows) {
         const bool percent = row.key != settings::kPixels && row.key != settings::kShaderScaling &&
                              row.key != settings::kCrtPreset && row.key != settings::kMaskType &&
-                             row.key != settings::kDoubleScan && row.key != settings::kInterlace;
+                             row.key != settings::kDoubleScan && row.key != settings::kInterlace &&
+                             row.key != settings::kRendererLook;
         CHECK(bool(row.slider) == percent);
         CHECK(percent || !row.choices.empty());
         if (row.key == settings::kBrightness)

@@ -103,6 +103,7 @@ private:
                         row[3] = 255;
                     }
                 }
+                _sys.setFrameLooked(frame.looked);
                 _sys.updateScreen(screen);
             }
             if (const std::string out = program.takeOutput(); !out.empty())

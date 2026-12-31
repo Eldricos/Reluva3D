@@ -56,14 +56,15 @@ SDL_GPURenderState *SdlPost::postState(SDL_Renderer *renderer, SDL_Texture *glow
 }
 
 SdlPost::SourceUniforms SdlPost::sourceUniforms(const DisplayOptions &options, int field, const SDL_FRect &source,
-                                                float w, float h, float texelsPerPixel) {
+                                                float w, float h, float texelsPerPixel, bool looked) {
     const float pixels = texelsPerPixel > 0 ? texelsPerPixel : 1;
     // At 100, nine tenths of last frame's light kept a frame (guessed: a
     // slow phosphor's look at 60 frames a second).
     return {{float(options.composite) / 100.0f, float(options.persistence) / 100.0f * 0.9f,
              options.interlace ? 1.0f : 0.0f, float(field)},
             {source.x / w, source.y / h, source.w / w, source.h / h},
-            {pixels / w, pixels / h, std::max(1.0f, std::floor(source.h / pixels + 0.5f)), 0}};
+            {pixels / w, pixels / h, std::max(1.0f, std::floor(source.h / pixels + 0.5f)),
+             options.voodooLook && !looked ? 1.0f : 0.0f}};
 }
 
 SDL_Texture *SdlPost::drawSource(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_FRect &source,
@@ -100,8 +101,8 @@ SDL_Texture *SdlPost::drawSource(SDL_Renderer *renderer, SDL_Texture *texture, c
     }
     _field = 1 - _field;
     const int into = 1 - _newest;
-    const SourceUniforms u =
-        sourceUniforms(options, _field, source, float(texture->w), float(texture->h), picture.texelsPerPixel);
+    const SourceUniforms u = sourceUniforms(options, _field, source, float(texture->w), float(texture->h),
+                                            picture.texelsPerPixel, picture.looked);
     SDL_SetGPURenderStateFragmentUniforms(_keptState[into], 0, &u, sizeof(u));
     SDL_BlendMode blend = SDL_BLENDMODE_NONE;
     SDL_GetTextureBlendMode(texture, &blend);

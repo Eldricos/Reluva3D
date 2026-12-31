@@ -1187,6 +1187,7 @@ void DirectX::State::takePicture(const uint32_t *pixels, int width, int height) 
     frame.fine.clear();
     frame.drawn.clear();
     frame.gamma.clear();
+    frame.looked = false;
     frame.pixels.resize(size_t(width) * size_t(height));
     for (size_t i = 0; i < frame.pixels.size(); ++i)
         frame.pixels[i] = 0xff000000u | (pixels[i] & 0xffffff);
@@ -1194,6 +1195,7 @@ void DirectX::State::takePicture(const uint32_t *pixels, int width, int height) 
 
 void DirectX::showScreen(const uint32_t *pixels, int width, int height) {
     _s->takePicture(pixels, width, height);
+    _s->frame.looked = true;
     ++_s->frame.number;
     if (presented)
         presented(_s->frame);
@@ -1264,6 +1266,8 @@ void DirectX::State::presentShown() {
             frame.scene = std::move(scene);
         }
     }
+    // A scene under it is drawn by the host's own renderer, in 32 bits.
+    frame.looked = p->d.format.bits <= 16 && !frame.scene;
     applyGamma();
     ++frame.number;
     if (owner.presented)

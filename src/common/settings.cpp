@@ -694,10 +694,10 @@ GearSelection GearSelector::update(const TransmissionProfile &profile, const Aux
 }
 
 const std::vector<const char *> &lookKeys() {
-    static const std::vector<const char *> kKeys{kPixels,     kShaderScaling, kBrightness, kContrast, kScanlines,
-                                                 kMask,       kVignette,      kCrtPreset,  kMaskType, kConvergence,
-                                                 kDoubleScan, kCurvature,     kCorners,    kBloom,    kHalation,
-                                                 kComposite,  kPersistence,   kInterlace};
+    static const std::vector<const char *> kKeys{kPixels,     kShaderScaling, kBrightness, kContrast,    kScanlines,
+                                                 kMask,       kVignette,      kCrtPreset,  kMaskType,    kConvergence,
+                                                 kDoubleScan, kCurvature,     kCorners,    kBloom,       kHalation,
+                                                 kComposite,  kPersistence,   kInterlace,  kRendererLook};
     return kKeys;
 }
 
@@ -824,6 +824,8 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
     if (const std::string *v = find(s, kPersistence))
         d.persistence = std::clamp(std::atoi(v->c_str()), 0, 100);
     d.interlace = flag(s, kInterlace, false);
+    if (const std::string *v = find(s, kRendererLook))
+        d.voodooLook = *v == "voodoo";
     if (const std::string *v = find(s, kScreenshotSource))
         d.screenshotGame = *v == "game";
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);

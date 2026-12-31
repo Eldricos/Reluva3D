@@ -126,8 +126,9 @@ std::vector<GameOption> launcher_parts::displayProfileRows() {
     std::vector<GameOption> rows;
     const auto &keys = settings::lookKeys();
     const std::set<std::string> tens{settings::kBrightness, settings::kContrast};
-    const std::set<std::string> fixed{settings::kPixels,   settings::kShaderScaling, settings::kCrtPreset,
-                                      settings::kMaskType, settings::kDoubleScan,    settings::kInterlace};
+    const std::set<std::string> fixed{settings::kPixels,      settings::kShaderScaling, settings::kCrtPreset,
+                                      settings::kMaskType,    settings::kDoubleScan,    settings::kInterlace,
+                                      settings::kRendererLook};
     // The shared rows', in their order, a percentage's as a slider.
     for (const GameOption &o : sharedSettings()) {
         if (std::find_if(keys.begin(), keys.end(), [&](const char *k) { return o.key == k; }) == keys.end())

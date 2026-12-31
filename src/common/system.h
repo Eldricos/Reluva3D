@@ -97,6 +97,7 @@ struct DisplayOptions {
     int composite = 0;           // colour blurred as a composite signal's, percent, 0 to 100 (the post stage's)
     int persistence = 0;         // the phosphors' afterglow, percent, 0 to 100 (the post stage's)
     bool interlace = false;      // a field of lines a frame, the others last frame's (the post stage's)
+    bool voodooLook = false;     // a 3dfx Voodoo's 16 bits, dither and video filter on the picture (the post stage's)
     int vignette = 0;            // the corners darkened, percent, 0 to 100
     bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
     Pixels pixels = Pixels::kSharp;

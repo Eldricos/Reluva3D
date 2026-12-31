@@ -150,6 +150,12 @@ public:
          * the identity, or where the frame has it applied.
          */
         std::vector<uint16_t> gamma;
+        /**
+         * Whether the frame has a card's look of its own already, for
+         * System::setFrameLooked: a primary of 16 bits or fewer, or what a
+         * card's own video output showed (showScreen).
+         */
+        bool looked = false;
         uint64_t number = 0; // counts the frames shown
         // With sceneCapture kInstead: the scene drawn in this frame, to be
         // drawn under `pixels`, whose alpha is then 0 where it shows.

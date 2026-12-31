@@ -185,6 +185,7 @@ private:
                         row[0] = uint8_t(v >> 16), row[1] = uint8_t(v >> 8), row[2] = uint8_t(v), row[3] = 255;
                     }
                 }
+                _sys.setFrameLooked(player.frameLooked());
                 _sys.updateScreen(_screen);
             }
             if (const std::string out = player.takeOutput(); !out.empty())

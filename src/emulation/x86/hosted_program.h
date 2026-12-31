@@ -78,6 +78,7 @@ public:
         std::vector<uint32_t> fine;  // 0xAARRGGBB
         std::vector<uint8_t> drawn;  // DirectX::Frame's: 1 a pixel the GPU drew
         std::vector<uint16_t> gamma; // the ramp left to the host; empty: none
+        bool looked = false;         // DirectX::Frame's: for System::setFrameLooked
     };
 
     /**

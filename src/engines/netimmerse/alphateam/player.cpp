@@ -32,6 +32,7 @@ bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
     pixels = std::move(f.pixels);
     width = f.width;
     height = f.height;
+    _frameLooked = f.looked;
     return true;
 }
 

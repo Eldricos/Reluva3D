@@ -47,7 +47,7 @@ void SdlPresenter::draw(SDL_Renderer *renderer, SDL_Texture *texture) const {
         // that smoothed.
         _post->draw(renderer, texture, source, dest, _options,
                     {byY, crt::linesPerRow(_options, _height), !_redraw && _drawn.size() == 1,
-                     _ramp.empty() ? nullptr : _ramp.data(), _drawn.size() == 1 ? _smoothable : nullptr});
+                     _ramp.empty() ? nullptr : _ramp.data(), _drawn.size() == 1 ? _smoothable : nullptr, _looked});
     else if (_basic && _options.pixels == DisplayOptions::Pixels::kPrescaled)
         _basic->drawPrescaled(texture, source, dest);
     else

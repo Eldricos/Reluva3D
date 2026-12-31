@@ -134,7 +134,7 @@ void HostedProgram::presented(const DirectX::Frame &f) {
             std::this_thread::sleep_for(std::chrono::nanoseconds(wait));
         _pacer.submitted(ticks());
     }
-    show({f.pixels, f.width, f.height, f.x, f.y, f.scene, f.scale, f.fine, f.drawn, f.gamma});
+    show({f.pixels, f.width, f.height, f.x, f.y, f.scene, f.scale, f.fine, f.drawn, f.gamma, f.looked});
 }
 
 void HostedProgram::show(Frame frame) {

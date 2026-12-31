@@ -332,6 +332,7 @@ private:
                         row[3] = gpu && scene ? uint8_t(v >> 24) : 255;
                     }
                 }
+                _sys.setFrameLooked(player.frameLooked());
                 if (gpu)
                     _scenes.draw(scene.get(), _screen);
                 else

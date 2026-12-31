@@ -36,12 +36,13 @@ void testProfile() {
     CHECK(settings::display(settings::withDisplayProfile(game, {})).mask == 0);
     // Every look key is one display() reads: set alone, the look's not the default.
     const std::map<std::string, std::string> unusual{
-        {settings::kPixels, "nearest"}, {settings::kShaderScaling, "1"}, {settings::kBrightness, "150"},
-        {settings::kContrast, "150"},   {settings::kScanlines, "10"},    {settings::kMask, "10"},
-        {settings::kVignette, "10"},    {settings::kCrtPreset, "tv"},    {settings::kMaskType, "slot"},
-        {settings::kConvergence, "10"}, {settings::kDoubleScan, "1"},    {settings::kCurvature, "10"},
-        {settings::kCorners, "10"},     {settings::kBloom, "10"},        {settings::kHalation, "10"},
-        {settings::kComposite, "10"},   {settings::kPersistence, "10"},  {settings::kInterlace, "1"}};
+        {settings::kPixels, "nearest"},     {settings::kShaderScaling, "1"}, {settings::kBrightness, "150"},
+        {settings::kContrast, "150"},       {settings::kScanlines, "10"},    {settings::kMask, "10"},
+        {settings::kVignette, "10"},        {settings::kCrtPreset, "tv"},    {settings::kMaskType, "slot"},
+        {settings::kConvergence, "10"},     {settings::kDoubleScan, "1"},    {settings::kCurvature, "10"},
+        {settings::kCorners, "10"},         {settings::kBloom, "10"},        {settings::kHalation, "10"},
+        {settings::kComposite, "10"},       {settings::kPersistence, "10"},  {settings::kInterlace, "1"},
+        {settings::kRendererLook, "voodoo"}};
     for (const char *key : settings::lookKeys()) {
         const auto value = unusual.find(key);
         CHECK(value != unusual.end());

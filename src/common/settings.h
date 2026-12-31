@@ -262,6 +262,8 @@ constexpr const char *kHalation = "halation";       // "0" (default) to "100": p
 constexpr const char *kComposite = "composite";     // "0" (default) to "100": percent
 constexpr const char *kPersistence = "persistence"; // "0" (default) to "100": percent
 constexpr const char *kInterlace = "interlace";     // "0" (default), "1"
+// "off" (default); "voodoo": frames given 5:6:5 with a Voodoo's dither and video filter, unless they have their own
+constexpr const char *kRendererLook = "renderer_look";
 constexpr const char *kScreenshotSource =
     "screenshot_source"; // "shown" (default): the window; "game": the game's picture
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.

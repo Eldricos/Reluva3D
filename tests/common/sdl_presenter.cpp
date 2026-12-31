@@ -214,10 +214,20 @@ void testPost() {
     const DisplayOptions read =
         settings::display({{settings::kComposite, "30"}, {settings::kPersistence, "120"}, {settings::kInterlace, "1"}});
     CHECK(read.composite == 30 && read.persistence == 100 && read.interlace);
+    CHECK(su.pixel[3] == 0);
     o.composite = 0;
     o.persistence = 0;
     o.interlace = false;
     CHECK(!SdlPost::sources(o));
+    // The Voodoo look in the same pass, but not on a frame already looked.
+    o.voodooLook = true;
+    CHECK(SdlPost::sources(o) && SdlPost::wanted(o));
+    CHECK(SdlPost::sourceUniforms(o, 0, {0, 0, 640, 480}, 640, 480, 1).pixel[3] == 1);
+    CHECK(SdlPost::sourceUniforms(o, 0, {0, 0, 640, 480}, 640, 480, 1, true).pixel[3] == 0);
+    o.voodooLook = false;
+    CHECK(settings::display({{settings::kRendererLook, "voodoo"}}).voodooLook);
+    for (const char *other : {"off", "", "Voodoo", "voodoo2"})
+        CHECK(!settings::display({{settings::kRendererLook, other}}).voodooLook);
     // A frame already looked is the game's to say, until it says not.
     SdlPresenter presenter;
     CHECK(!presenter.frameLooked());

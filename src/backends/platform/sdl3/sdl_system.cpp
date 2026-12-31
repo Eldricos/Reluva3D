@@ -302,6 +302,7 @@ void SdlSystem::resetForLauncher() {
     _frameLimitAllowed = true;
     _pauseHandshake = {};
     _focusScreen = FocusPauseScreen::kDimmed;
+    _presenter.setFrameLooked(false);
     {
         std::lock_guard lock(_pauseClockMutex);
         _pauseClock.resume(SDL_GetTicks());

@@ -101,6 +101,8 @@ public:
      * @return False, leaving the arguments alone, if none was shown since the last asked for.
      */
     bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
+    /** Whether the frame taken last has a card's look already (System::setFrameLooked). */
+    bool frameLooked() const { return _frameLooked; }
     /**
      * The same, with the scene to draw under it (keepScenes); none if the
      * frame has none, its alpha then 255 throughout.
@@ -153,6 +155,7 @@ private:
     std::array<Pad, x86::Joysticks::kConnectable> _pads;
     // Last: stopped, and its thread joined, before the rest goes.
     x86::HostedProgram _program;
+    bool _frameLooked = false; // frameLooked's, on the thread that takes frames
 };
 
 } // namespace reluva::sith

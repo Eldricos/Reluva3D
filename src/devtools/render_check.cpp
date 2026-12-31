@@ -35,6 +35,7 @@
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/maths.h"
 #include "graphics/gfx3d.h"
+#include "graphics/glide/video_filter.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -1082,7 +1083,8 @@ struct PostTarget {
     // As draw, from RGBA bytes.
     std::vector<int> drawRgba(const std::vector<uint8_t> &rgba, int w, int h, float scaleX, float scaleY,
                               const DisplayOptions &options, int &outW, int linesPerRow = 1, bool fresh = true,
-                              const float *ramp = nullptr, SDL_Texture *smoothable = nullptr) const {
+                              const float *ramp = nullptr, SDL_Texture *smoothable = nullptr,
+                              bool looked = false) const {
         SDL_Texture *t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
         SDL_UpdateTexture(t, nullptr, rgba.data(), w * 4);
         SDL_SetRenderTarget(renderer, target);
@@ -1090,7 +1092,7 @@ struct PostTarget {
         SDL_RenderClear(renderer);
         const SDL_FRect source{0, 0, float(w), float(h)};
         const SDL_FRect dest{0, 0, float(w) * scaleX, float(h) * scaleY};
-        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh, ramp, smoothable});
+        post->draw(renderer, t, source, dest, options, {1, linesPerRow, fresh, ramp, smoothable, looked});
         SDL_Surface *s = SDL_RenderReadPixels(renderer, nullptr);
         SDL_SetRenderTarget(renderer, nullptr);
         SDL_DestroyTexture(t);
@@ -1358,6 +1360,72 @@ bool checkPost() {
         t.draw(black, 16, 8, 4, 4, s, w);
         if ((line(0) == 0) == evenNow) {
             std::printf("  post interlace field: %d, %d\n", line(0), line(1));
+            ok = false;
+        }
+    }
+    // The Voodoo look: a 32-bit picture, shaded and with a hard edge, as
+    // the processor dithers it into 5:6:5 and glide::videoFilter shows it;
+    // a frame already looked, or no look, as it is.
+    {
+        constexpr int kW = 32;
+        constexpr int kH = 16;
+        std::vector<uint8_t> rgba(size_t(kW) * kH * 4);
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x) {
+                uint8_t *p = &rgba[size_t(y * kW + x) * 4];
+                const bool edge = x >= 26;
+                p[0] = uint8_t(edge ? 255 : 40 + x * 5);
+                p[1] = uint8_t(edge ? 255 : 100 + y * 3 + x);
+                p[2] = uint8_t(edge ? 255 : 200 - x * 4);
+                p[3] = 255;
+            }
+        static constexpr int kOrder[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+        std::vector<uint16_t> drawn(size_t(kW) * kH);
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x) {
+                const double t = (kOrder[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+                const uint8_t *p = &rgba[size_t(y * kW + x) * 4];
+                const auto level = [&](int c, int steps) {
+                    return std::min(int(std::floor(c / 255.0 * steps + t)), steps);
+                };
+                drawn[size_t(y * kW + x)] = uint16_t(level(p[0], 31) << 11 | level(p[1], 63) << 5 | level(p[2], 31));
+            }
+        glide::Pipeline::GammaTables identity{};
+        for (auto &table : identity)
+            for (size_t i = 0; i < table.size(); ++i)
+                table[i] = uint8_t(i);
+        Surface want;
+        glide::videoFilter(drawn.data(), kW, kH, glide::kDither4x4, glide::kVideoFilterDelta, identity, want);
+        DisplayOptions v;
+        v.pixels = DisplayOptions::Pixels::kNearest;
+        v.voodooLook = true;
+        t.drawRgba(rgba, kW, kH, 2, 2, v, w);
+        int worst = 0;
+        bool changed = false;
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x)
+                for (int ch = 0; ch < 3; ++ch) {
+                    const int got = t.colours[size_t(2 * y * w + 2 * x)][size_t(ch)];
+                    worst = std::max(worst, std::abs(got - int(want.row(y)[x * 4 + ch])));
+                    changed = changed || got != rgba[size_t(y * kW + x) * 4 + size_t(ch)];
+                }
+        if (worst > 2 || !changed) {
+            std::printf("  post voodoo look: %d levels from the filter's, %s\n", worst,
+                        changed ? "changed" : "unchanged");
+            ok = false;
+        }
+        const std::vector<std::array<int, 3>> looks = t.colours;
+        DisplayOptions none = v;
+        none.voodooLook = false;
+        t.drawRgba(rgba, kW, kH, 2, 2, none, w);
+        const std::vector<std::array<int, 3>> plain = t.colours;
+        t.drawRgba(rgba, kW, kH, 2, 2, v, w, 1, true, nullptr, nullptr, true);
+        int off = 0;
+        for (size_t i = 0; i < plain.size() && i < t.colours.size(); ++i)
+            for (size_t ch = 0; ch < 3; ++ch)
+                off = std::max(off, std::abs(t.colours[i][ch] - plain[i][ch]));
+        if (off > 1 || looks == plain) {
+            std::printf("  post voodoo look on a looked frame: %d levels from none\n", off);
             ok = false;
         }
     }

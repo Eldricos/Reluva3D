@@ -411,6 +411,7 @@ void testVideoFilter() {
         CHECK(a.call(primary, "Unlock", {0}) == 0);
         const x86::DirectX::Frame &f = dx.frame();
         CHECK(f.width == int(kWidth) && f.height == int(kHeight));
+        CHECK(f.looked); // 16 bits have their card's look, filtered or not
         return f.pixels;
     };
     const auto expected = [&](int ditherMode) {
@@ -462,6 +463,19 @@ void testVideoFilter() {
         CHECK((smooth[size_t(y) * kWidth + 479] >> 8 & 0xff) < 8);
         CHECK((smooth[size_t(y) * kWidth + 480] >> 8 & 0xff) > 247);
     }
+    // A 32-bit primary has no card's look of its own, for the presenter's
+    // to add; what a card's own video output shows has.
+    Asker a("voodoo3");
+    x86::DirectX &dx = a.media.directX();
+    CHECK(a.call(a.dd, "SetDisplayMode", {640, 480, 32, 0, 0}) == 0);
+    const uint32_t primary = a.surface(0x200, 0, 0);
+    const uint32_t desc = a.sized(124);
+    CHECK(a.call(primary, "Lock", {0, desc, 1, 0}) == 0);
+    CHECK(a.call(primary, "Unlock", {0}) == 0);
+    CHECK(dx.frame().width == 640 && !dx.frame().looked);
+    const std::vector<uint32_t> black(16, 0);
+    dx.showScreen(black.data(), 4, 4);
+    CHECK(dx.frame().looked);
 }
 
 } // namespace
