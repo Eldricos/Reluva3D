@@ -70,13 +70,13 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
    message boxes. The rest of Lingo is reported by name when a script asks
    for it, never passed over. Gate: every button of the menus and the
    options works, and each of the three boards opens.
-6. **The rules and the computer player** (next): `Notify.x32`'s 25 commands
+6. **The rules and the computer player** (done): `Notify.x32`'s 25 commands
    written new in C++ from its disassembly: the moves allowed, hits, the
    bar, bearing off, doubling, scoring, undo, the messages, the three
    levels, and `.bbg` files. Gate: on the same clock, thousands of
    positions and whole games come out as they do from the library's own
    code run in the emulator, and a saved game is the same bytes.
-7. **The whole game:** both together: dragging and clicking pieces, dice,
+7. **The whole game** (next): both together: dragging and clicking pieces, dice,
    the deaths on each board and view, views changed in play, two players,
    the computer against a player at each level, the victories, another
    game, the credits. Gate: `reluva-tool` plays a game to its end on each

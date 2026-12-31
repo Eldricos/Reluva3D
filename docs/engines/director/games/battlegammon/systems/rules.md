@@ -1,6 +1,6 @@
 # Battlegammon: the rules and the computer player
 
-> **Status:** done · **Code:** `src/engines/director/battlegammon/` · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/engines/director/battlegammon/` · **Checked against:** the library itself, run in the x86 emulator · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -212,6 +212,21 @@ in the library's order. What was fixed is in
 - **Where the facts come from:** the library, disassembled, at the
   addresses given; the scripts that call it
   ([movies.md](movies.md)); the manual.
+- **How it was checked:** `reluva-tool director rules` runs the library's
+  own code in [the x86 emulator](../../../../../common/x86/README.md) and
+  plays the same games with both, on the same clock: two people, a person
+  and the computer, or two computers, at every level and on every board,
+  with moves that aren't allowed, doubles, undo, other views, and games
+  saved and opened. After each command every answer is compared, and the
+  random numbers' state; the saved games byte for byte. In 910 runs of
+  two games each, about 300,000 commands, all was the same but in three:
+  there the library made a play left from an earlier turn
+  ([above](#more-than-20-plays)). That it is left from before is
+  *(inferred)*: ours found no play by that number, and the library made
+  one.
+- A run stops where the library would throw a 7, and a game isn't opened
+  at a turn's end: there ours differs knowingly. Neither is anything done
+  after a victory but starting the next game.
 
 ## Open questions
 

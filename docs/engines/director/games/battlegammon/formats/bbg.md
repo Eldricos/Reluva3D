@@ -1,6 +1,6 @@
 # Battlegammon: saved games (`.bbg`)
 
-> **Status:** decoded · **Code:** `src/engines/director/battlegammon/save.cpp` · **Checked on:** the one on the CD, `Battlegammon.bbg` · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/director/battlegammon/save.cpp` · **Checked on:** the one on the CD, `Battlegammon.bbg`, and those the library writes in the x86 emulator · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -66,7 +66,10 @@ follows a text's zero is written as zeros.
 - **Where the facts come from:** the library at the addresses given. The
   position's fields are those it copies when it keeps one (0x100032df)
   and when it takes one back (0x1000350c).
-- **How it was checked:** the CD's file is 592 bytes, a header and one position: the
+- **How it was checked:** `reluva-tool director rules` has the library and
+  ours write the same games, over a thousand times, and compares all
+  bytes but those after a text's zero; both then read the file and play
+  on alike. The CD's file is 592 bytes, a header and one position: the
   castle in 2-D, "Player 1" with 26 points against "Computer" at level
   1, and the opening position, dice 6 and 5.
 

@@ -24,6 +24,8 @@
 #   play     a piece moved, taken back, moved where it can't go, then well;
 #            the computer's turn and the next throw; the game saved, left and
 #            opened again
+#   rules    32 games by our rules and by the game's own library, run in the
+#            x86 emulator, every answer compared (director rules)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/director/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -100,6 +102,8 @@ elseif(STEP STREQUAL "play")
         click:290,250 wait:14500 click:274,20 wait:4000
         click:75,20 to:gameSetup click:560,19 wait:500 key:13 wait:500 click:60,19 to:2dGothic wait:500
         click:576,19 to:Start click:75,447 to:Option click:547,362 wait:500 key:13 to:2dGothic wait:1000)
+elseif(STEP STREQUAL "rules")
+    record_run(rules "games won" director rules "${game_dir}" 32)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

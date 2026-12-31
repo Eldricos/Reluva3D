@@ -56,6 +56,7 @@ reluva_add_engine_viewers(director
 reluva_add_engine_tools(director
     SOURCES
         tools/check.cpp
+        tools/compare_rules.cpp
         tools/files.cpp
         tools/members.cpp
         tools/play.cpp
@@ -91,4 +92,4 @@ reluva_add_gamedata_test(director
     GAME battlegammon
     ENV RELUVA_BATTLEGAMMON
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files opening menus boards play)
+    STEPS release files opening menus boards play rules)

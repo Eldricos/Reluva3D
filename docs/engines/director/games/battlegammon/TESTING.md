@@ -52,6 +52,7 @@ RELUVA_BATTLEGAMMON=<the game's folder> ctest --test-dir build -L gamedata -R di
 | `menus` | Every button of the menu and the options, the help, the box to open a saved game, one opened, and the way out by the credits (`reluva-tool director run`): the frame after each click, and a checksum of the stage |
 | `boards` | The same for each of the three boards: opened, shown in 2-D and 3-D from both sides, and left |
 | `play` | The same on the castle's board: a piece moved, taken back, put where it can't go, then moved again; the computer's turn, the next throw; the game saved, left and opened |
+| `rules` | 32 runs of two games by our rules and by the game's own library, in the x86 emulator, compared (`reluva-tool director rules`, [rules.md](systems/rules.md#sources-and-checks)) |
 
 The records are in `tests/engines/director/data/gamedata/english/`:
 checksums and counts, nothing of the game's. The files name 27 things that
@@ -82,3 +83,4 @@ original should show is in the [plan](PLAN.md#risks).
 | 31 December 2026 | English | Linux | All 15 movies and casts read, from an import of the CD's image and one of a copy, with the same checksums; every picture looked at, small; the viewer's three pages on the game |
 | 31 December 2026 | English | Linux | The opening played in a window from *Start* to the menu, without sound: both logos dissolving in and out, the film, the menu; the boards and film loops in the viewer |
 | 31 December 2026 | English | Linux | The menu, the options and the box to open a saved game used in a window, without sound; the castle's board opened from the saved game, a throw asked for, and back by its film. All 12 views of the boards looked at, drawn without a window |
+| 31 December 2026 | English | Linux | 910 runs of two games compared with the library's, by `reluva-tool director rules`; a turn each played on the castle's board, undone, saved and opened again, looked at in pictures drawn without a window |

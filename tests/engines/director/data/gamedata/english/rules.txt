@@ -1,0 +1,1 @@
+rules: 7db473ce8cc45f76 | 64 games won, 10119 commands (39 doubles, 64 undone, 161 loaded), 0 left at a 7: all as the library

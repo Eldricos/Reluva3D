@@ -51,6 +51,10 @@ The original hasn't been seen running, and no recording of it was found.
 - **The library** was disassembled with `objdump` and split into functions
   by what is called. Its messages and the names of its commands say what
   many of them are for. The saved game on the CD gave the state's fields.
+- **The rules** were written from that, then compared with the library run
+  in the x86 emulator. Where they differed, the first command that did
+  showed what had been missed: the computer's reading past its lists was
+  found so.
 
 ## The tools
 
@@ -67,6 +71,7 @@ The original hasn't been seen running, and no recording of it was found.
 | `reluva-tool director score <file> [frame]` | lists the score's frames, or one frame's channels; for a cast, `score <file> <film loop> [frame]` |
 | `reluva-tool director play <file> <label> [folder]` | plays the score without its scripts to a label, faster than real time, and lists each frame's time and a checksum of what it showed; `folder` gets each one's last picture |
 | `reluva-tool director run <game folder> <saves folder> <step>...` | plays the game with its scripts, faster than real time, with a mouse and keys given as steps (`to:Start click:75,447 wait:500 screen:a.png`), and lists each step's frame and a checksum of the stage |
+| `reluva-tool director rules <game folder> [games [first]]` | plays games by our rules and by `Notify.x32`'s own code, and says where they differ first; `first` picks other games |
 | `reluva-tool director scripts <file> [handler]` | lists the scripts' instructions |
 
 `reluva-viewer <folder>` shows the same in a window: *Tab* goes from the
