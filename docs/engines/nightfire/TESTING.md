@@ -128,6 +128,7 @@ With a retail install, both CDs or their images:
 | 2026-12-25 | English 1.0 | Linux | Import planned from inside a copy of disc 2's files, its `Nightfire/`, `Nightfire/bond/` and `Nightfire/bond/movies/`: alone, its 35 movies, with the note asking for CD 1 or the install; added to a copy of disc 1's files, the same 111 as from disc 2's top. From a path that isn't there, beside the install or inside it: nothing to import |
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
+| 2026-12-31 | English 1.0 | Windows 10 | The gate's first run on the reference machine ([The gate on the reference machine](#the-gate-on-the-reference-machine-a-first-run)): `reluva-tool nightfire host -count`, 300 frames each of `m1_austria01` from its 41st frame, 16.4 frames a second, and `m4_infiltrate05` from its 200th, 34.1, at 640 by 480 with the sound silent |
 | 2026-12-31 | English 1.0 | Linux | Attempt 2 on a retail 1.0 install ([Attempt 2](#attempt-2)): with an obviously made-up CD key and the renderer given its draw lists, `reluva-tool nightfire host -map m1_austria01` drew the level from the 59th frame, and `m4_infiltrate05` from the 200th; 300 frames of each measured; the `host` and `level` steps made again and then passing against their records, the same each run |
 | 2026-12-31 | English 1.0 | Linux | Attempt 1 on a retail 1.0 install ([Attempt 1](#attempt-1)): `reluva-tool nightfire host -map m1_austria01 -frames 300` opened the renderer, started the engine and the map's server, and presented 300 black frames, the local player turned away for want of a CD key; the `host` and `level` steps made and then passing against their records, the same each run |
 
@@ -230,3 +231,43 @@ instruction clock. **A frame of `m1_austria01` drew.**
 - **Left for attempt 3, or for after the box:** the gate measured on the
   reference machine; the menus, input and sound
   ([PLAN.md](PLAN.md#phases)).
+
+#### The gate on the reference machine, a first run
+
+2026-12-31, on the maintainer's machine ([PLAN.md](PLAN.md#the-gate)):
+a Release build of `engine/nightfire-spike` with Visual Studio's own
+compiler, by the command prompt's steps in the
+[README](../../../README.md#building), with native code for the x86
+blocks; the draw threads Reluva's default, 640 by 480, sound silent,
+Reluva's Direct3D 8 as it is, `-count` on, an obviously made-up CD key;
+300 frames with no input, from the same frames as attempt 2's:
+
+| | `m1_austria01` | `m4_infiltrate05` |
+|---|---|---|
+| Guest instructions a frame | 8.13 million | 2.30 million |
+| `engine.dll` | 4.16 million | 1.38 million |
+| `client.dll` | 1.80 million | 0.17 million |
+| The Vorbis DLLs | 0.96 million | 0.45 million |
+| `RenderD3D.dll` | 0.67 million | 0.08 million |
+| `Platform.dll` | 0.34 million | 0.13 million |
+| `game.dll` | 0.20 million | 0.09 million |
+| The 300 frames, on the wall clock | 18.27 seconds, 16.4 frames a second | 8.79 seconds, 34.1 frames a second |
+| Guest instructions a second | 134 million | 78 million |
+| From the start to the 300 frames' end | 16.6 billion instructions | 12.9 billion instructions |
+
+- **Against the gate:** `m4_infiltrate05` is over 30 frames a second;
+  `m1_austria01`, at 16.4, is between a no-go (under 15) and a go, so by
+  the gate the remedy its profile names comes next, and it is measured
+  again. Both maps are within the budget's 10 million guest instructions
+  a frame.
+- **Where the time goes isn't known yet.** A frame of `m1_austria01`
+  takes about 61 ms, of `m4_infiltrate05` about 29 ms; at the budget's
+  300 million instructions a second their guest code would take about
+  27 ms and 8 ms. Whether the rest is the emulator running slower than
+  that, or Reluva's own drawing, the tool doesn't yet say.
+- **Not measured yet,** of what the gate records: the native time a
+  frame for vertex shading and drawing, the draws run on the processor,
+  the worst frame, sound underruns (the sound was silent), 1024 by 768,
+  the other two capability profiles, the load times (`m1_austria01`'s
+  and `m7_island03`'s, with native code for the blocks and without),
+  and a build with Clang, which the README calls the fastest.

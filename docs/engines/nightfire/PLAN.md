@@ -114,8 +114,11 @@ Each phase ends with something that runs, is tested and is committed.
      it refused everything it was given. `m1_austria01` draws, and so
      does the shader-heavy `m4_infiltrate05`; the gate's first
      measurement, in a container, is only indicative
-     ([TESTING.md](TESTING.md#attempt-2)). Left: the gate measured on the
-     reference machine.
+     ([TESTING.md](TESTING.md#attempt-2)). On the reference machine, a
+     first run: `m4_infiltrate05` at 34.1 frames a second,
+     `m1_austria01` at 16.4, between a no-go and a go; left, the rest of
+     what the gate records, to find where the time goes and so the
+     remedy ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-a-first-run)).
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
