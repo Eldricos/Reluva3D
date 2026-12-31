@@ -7,7 +7,10 @@
 
 #include "common/inflate.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <utility>
 
 namespace reluva {
 
@@ -133,16 +136,8 @@ bool codes(Inflater &in, const Huffman &lit, const Huffman &dist) {
     }
 }
 
-} // namespace
-
-Error inflateStream(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
-    out.clear();
-    return inflateMore(data, dataSize, out, consumed, maxSize);
-}
-
-Error inflateMore(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
-    consumed = 0;
-    Inflater in{data, dataSize, 0, 0, 0, false, out, maxSize};
+// The next block; `last` if none follow it.
+Error block(Inflater &in, bool &last) {
     static const Huffman kFixedLit = [] {
         std::array<uint8_t, 288> l{};
         for (size_t i = 0; i < 288; ++i)
@@ -158,79 +153,139 @@ Error inflateMore(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &ou
         build(h, l.data(), 30);
         return h;
     }();
-    bool last = false;
-    while (!last) {
-        last = in.bit() != 0;
-        const uint32_t type = in.bits(2);
-        if (in.overrun)
+    last = in.bit() != 0;
+    const uint32_t type = in.bits(2);
+    if (in.overrun)
+        return Error::fail("Deflate data ends early");
+    if (type == 0) {
+        // Stored: from the next byte, its length and that inverted.
+        in.bitCount = 0;
+        if (in.pos + 4 > in.size)
             return Error::fail("Deflate data ends early");
-        if (type == 0) {
-            // Stored: from the next byte, its length and that inverted.
-            in.bitCount = 0;
-            if (in.pos + 4 > dataSize)
-                return Error::fail("Deflate data ends early");
-            const uint32_t len = data[in.pos] | uint32_t(data[in.pos + 1]) << 8;
-            const uint32_t nlen = data[in.pos + 2] | uint32_t(data[in.pos + 3]) << 8;
-            in.pos += 4;
-            if ((len ^ 0xffff) != nlen || in.pos + len > dataSize || out.size() + len > maxSize)
-                return Error::fail("Damaged deflate data");
-            out.insert(out.end(), data + in.pos, data + in.pos + len);
-            in.pos += len;
-        } else if (type == 1) {
-            if (!codes(in, kFixedLit, kFixedDist))
-                return Error::fail("Damaged deflate data");
-        } else if (type == 2) {
-            // The block's own codes: their lengths, coded with a code
-            // whose lengths come first, in this order.
-            static constexpr uint8_t kOrder[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
-            const int nlen = int(in.bits(5)) + 257;
-            const int ndist = int(in.bits(5)) + 1;
-            const int ncode = int(in.bits(4)) + 4;
-            if (nlen > 286 || ndist > 30)
-                return Error::fail("Damaged deflate data");
-            std::array<uint8_t, 320> lengths{};
-            for (int i = 0; i < ncode; ++i)
-                lengths[kOrder[i]] = uint8_t(in.bits(3));
-            Huffman lencode;
-            if (!build(lencode, lengths.data(), 19))
-                return Error::fail("Damaged deflate data");
-            lengths.fill(0);
-            for (int i = 0; i < nlen + ndist;) {
-                int sym = in.decode(lencode);
-                if (sym < 0 || in.overrun)
-                    return Error::fail("Damaged deflate data");
-                if (sym < 16) {
-                    lengths[size_t(i++)] = uint8_t(sym);
-                    continue;
-                }
-                uint8_t value = 0;
-                int repeat;
-                if (sym == 16) {
-                    if (i == 0)
-                        return Error::fail("Damaged deflate data");
-                    value = lengths[size_t(i - 1)];
-                    repeat = 3 + int(in.bits(2));
-                } else if (sym == 17) {
-                    repeat = 3 + int(in.bits(3));
-                } else {
-                    repeat = 11 + int(in.bits(7));
-                }
-                if (i + repeat > nlen + ndist)
-                    return Error::fail("Damaged deflate data");
-                while (repeat--)
-                    lengths[size_t(i++)] = value;
-            }
-            Huffman lit;
-            Huffman dist;
-            if (!build(lit, lengths.data(), nlen) || !build(dist, lengths.data() + nlen, ndist) ||
-                !codes(in, lit, dist))
-                return Error::fail("Damaged deflate data");
-        } else {
+        const uint32_t len = in.data[in.pos] | uint32_t(in.data[in.pos + 1]) << 8;
+        const uint32_t nlen = in.data[in.pos + 2] | uint32_t(in.data[in.pos + 3]) << 8;
+        in.pos += 4;
+        if ((len ^ 0xffff) != nlen || in.pos + len > in.size || in.out.size() + len > in.maxSize)
             return Error::fail("Damaged deflate data");
+        in.out.insert(in.out.end(), in.data + in.pos, in.data + in.pos + len);
+        in.pos += len;
+    } else if (type == 1) {
+        if (!codes(in, kFixedLit, kFixedDist))
+            return Error::fail("Damaged deflate data");
+    } else if (type == 2) {
+        // The block's own codes: their lengths, coded with a code
+        // whose lengths come first, in this order.
+        static constexpr uint8_t kOrder[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+        const int nlen = int(in.bits(5)) + 257;
+        const int ndist = int(in.bits(5)) + 1;
+        const int ncode = int(in.bits(4)) + 4;
+        if (nlen > 286 || ndist > 30)
+            return Error::fail("Damaged deflate data");
+        std::array<uint8_t, 320> lengths{};
+        for (int i = 0; i < ncode; ++i)
+            lengths[kOrder[i]] = uint8_t(in.bits(3));
+        Huffman lencode;
+        if (!build(lencode, lengths.data(), 19))
+            return Error::fail("Damaged deflate data");
+        lengths.fill(0);
+        for (int i = 0; i < nlen + ndist;) {
+            int sym = in.decode(lencode);
+            if (sym < 0 || in.overrun)
+                return Error::fail("Damaged deflate data");
+            if (sym < 16) {
+                lengths[size_t(i++)] = uint8_t(sym);
+                continue;
+            }
+            uint8_t value = 0;
+            int repeat;
+            if (sym == 16) {
+                if (i == 0)
+                    return Error::fail("Damaged deflate data");
+                value = lengths[size_t(i - 1)];
+                repeat = 3 + int(in.bits(2));
+            } else if (sym == 17) {
+                repeat = 3 + int(in.bits(3));
+            } else {
+                repeat = 11 + int(in.bits(7));
+            }
+            if (i + repeat > nlen + ndist)
+                return Error::fail("Damaged deflate data");
+            while (repeat--)
+                lengths[size_t(i++)] = value;
         }
+        Huffman lit;
+        Huffman dist;
+        if (!build(lit, lengths.data(), nlen) || !build(dist, lengths.data() + nlen, ndist) || !codes(in, lit, dist))
+            return Error::fail("Damaged deflate data");
+    } else {
+        return Error::fail("Damaged deflate data");
     }
+    return Error::success();
+}
+
+} // namespace
+
+Error inflateStream(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
+    out.clear();
+    return inflateMore(data, dataSize, out, consumed, maxSize);
+}
+
+Error inflateMore(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
+    consumed = 0;
+    Inflater in{data, dataSize, 0, 0, 0, false, out, maxSize};
+    bool last = false;
+    while (!last)
+        if (Error err = block(in, last))
+            return err;
     consumed = in.pos;
     return Error::success();
+}
+
+Error GzipReader::open(std::vector<uint8_t> data) {
+    *this = GzipReader();
+    _data = std::move(data);
+    // Its mark, deflate as the method, then flags, a date and the system.
+    if (_data.size() < 10 || _data[0] != 0x1f || _data[1] != 0x8b || _data[2] != 8)
+        return Error::fail("not a gzip file");
+    const uint8_t flags = _data[3];
+    _pos = 10;
+    if (flags & 4)
+        _pos += 2 + (_data.size() >= 12 ? size_t(_data[10] | _data[11] << 8) : 0);
+    for (const int name : {8, 16}) // the file's name, and a comment
+        if (flags & name) {
+            while (_pos < _data.size() && _data[_pos])
+                ++_pos;
+            ++_pos;
+        }
+    if (flags & 2)
+        _pos += 2;
+    if (_pos >= _data.size())
+        return Error::fail("cut short");
+    return Error::success();
+}
+
+Error GzipReader::read(size_t count, std::vector<uint8_t> &out) {
+    while (_out.size() - _taken < count && !_ended) {
+        // What's been read is let go, but for what later data may copy from.
+        constexpr size_t kWindow = 32768;
+        if (_taken > kWindow + (size_t(1) << 20)) {
+            _out.erase(_out.begin(), _out.begin() + std::ptrdiff_t(_taken - kWindow));
+            _taken = kWindow;
+        }
+        Inflater in{_data.data(), _data.size(), _pos, _bits, _bitCount, false, _out, size_t(1) << 31};
+        const Error err = block(in, _ended);
+        _pos = in.pos;
+        _bits = in.bitBuf;
+        _bitCount = in.bitCount;
+        if (err) {
+            _ended = true;
+            return err;
+        }
+    }
+    const size_t n = std::min(count, _out.size() - _taken);
+    out.assign(_out.begin() + std::ptrdiff_t(_taken), _out.begin() + std::ptrdiff_t(_taken + n));
+    _taken += n;
+    return n == count ? Error::success() : Error::fail("ends early");
 }
 
 } // namespace reluva

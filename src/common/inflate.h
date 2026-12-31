@@ -31,4 +31,26 @@ Error inflateStream(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &
 Error inflateMore(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed,
                   size_t maxSize = size_t(1) << 31);
 
+/**
+ * A gzip file (RFC 1952) read from start to end, unpacked only as far as
+ * it's asked for: for one too large to unpack at once. Its checksum isn't
+ * checked, nor a second file after the first read.
+ */
+class GzipReader {
+public:
+    /** Fails if it isn't one. */
+    Error open(std::vector<uint8_t> data);
+    /** The next `count` bytes; fails, with those there are, if it ends or is damaged before. */
+    Error read(size_t count, std::vector<uint8_t> &out);
+
+private:
+    std::vector<uint8_t> _data;
+    size_t _pos = 0;
+    uint32_t _bits = 0; // the byte before _pos, and how many of its bits are left
+    int _bitCount = 0;
+    std::vector<uint8_t> _out;
+    size_t _taken = 0; // of _out
+    bool _ended = false;
+};
+
 } // namespace reluva
