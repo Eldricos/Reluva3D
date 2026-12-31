@@ -153,3 +153,5 @@ file sharing the data); flag 2 (never set here).
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- **`ikusa`**: Galaxy Angel's CDs
+  ([files.md](../engines/ikusa/games/galaxyangel/formats/files.md)).

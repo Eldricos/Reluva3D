@@ -31,8 +31,8 @@ needs for that is built as shared code, for the next one too.
 | **The PC's language** | The game asks for no language: every text call uses the PC's own code page. That's why it needed a Japanese PC | The code page, locale and language become a setting of the emulated PC. Western stays the default, so no other game changes |
 | **Two-byte characters** | The second byte can be `\`, `@`, `[`, `{` or a lower-case letter: 502 characters in the scripts end in `\`. Code that looks for those bytes one at a time breaks the text | Shift-JIS is read a character at a time, in the emulator's calls and Reluva's own readers. Unit tests on such characters (`ソ`, `表`, `能`) |
 | **The font** | The game asks Windows for MS Gothic by name, which can't be given away. Liberation has no Japanese | A free font built in, as Liberation is for Arial (see [Decisions](#decisions)). The letters' shapes differ from the original's: a known difference |
-| **Names in Shift-JIS** | On CD 1 and in the installer's cabinets. Reluva reads both as Western text | The reader is told the code page. Names are kept as UTF-8, so an import is the same on every system |
-| **Reluva's own windows** | The launcher's font has no Japanese, so a Japanese title, message or path can't be shown | The built-in Japanese font added to the launcher's. The list shows "Galaxy Angel", with the Japanese title beside it |
+| **Names in Shift-JIS** | On CD 1 and in the installer's cabinets. Read as Western text they come out wrong | The reader is told the code page. Names are kept as UTF-8, so an import is the same on every system |
+| **Reluva's own windows** | The launcher's font has no Japanese, so by itself it can't show a Japanese title, message or path | The built-in Japanese font added to the launcher's. The list shows "Galaxy Angel", with the Japanese title beside it |
 | **The installer** | Players report, on a download site, that it fails on a PC that isn't set to Japanese *(published)* | It's never run: the import reads the cabinets itself |
 | **Typing** | The game switches the Japanese input method off (`ImmDisableIME`). Whether any screen takes typed text isn't known | Accept the call; look for text entry in the playthrough |
 | **Checking it** | Wrong text is easy to miss for someone who can't read it | Screens compared with recordings of the original, and a tool that finds characters the font lacks. A reader of Japanese for the last playthrough, if one can be found |
@@ -47,16 +47,16 @@ Each phase ends with something that runs, is tested and is committed.
    family layout, recognising nothing yet; its pages, and one for each
    part of the game worked out so far
    ([README.md](README.md#this-folder)).
-2. **Japanese text** (next), shared, on a `common/` branch of its own:
-   Shift-JIS (code page 932) to and from UTF-8 in `src/common/`; the code
-   page, locale and language of the emulated PC as a setting; the font;
-   names in the ISO 9660 and InstallShield readers by code page. Gate:
-   every existing test's record is unchanged.
-3. **Detection and import**: InstallShield 6; `kVariants` for version
-   1.00, language `ja`; *Import Game...* from the four CDs, asking for
-   those not added yet; the voices always copied, and the 640 x 480 movies
-   unless the smaller are chosen. About 2 GB.
-4. **The program in the engine**: the calls the trial lacked, written
+2. **Japanese text** (done), shared by every engine:
+   [Shift-JIS](../../../../common/code-pages.md) (code page 932) to and
+   from UTF-8; the code page, locale and language of the emulated PC
+   [as a setting](../../../../common/x86/windows.md#a-japanese-pc-setlanguage);
+   [the font](../../../../common/truetype.md); names in the ISO 9660 and
+   InstallShield readers by code page; Japanese in the launcher.
+3. **Detection and import** (done): version 1.00 recognised, and
+   [imported from its four CDs](formats/files.md#in-reluva), asking for
+   those not added yet, with either set of movies; its files verified.
+4. **The program in the engine** (next): the calls the trial lacked, written
    properly, each with its page and test; the engine's host, its frames
    shown and mouse and keys passed on; `reluva-tool` running it with
    clicks by frame, as LEGO Island's does. Gate: from the title screen
@@ -109,6 +109,7 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | An engine for a family of games, `ikusa`, with this game as `galaxyangel` | The five libraries are a general engine of their maker's, Ikusabune, apart from the game's program. As with `phoenixvr` and `ishell`, the engine is named for it. Whether the two sequels use it hasn't been checked, so pages stay in this game's folder |
 | December 2026 | Run the game's own program in the x86 emulator, not a native engine | The trial run reaches the first conversation with a short list of calls to add. A native engine could play the scripts, but the battles are compiled code, with nothing to read their rules from but `GA.exe` |
 | December 2026 | The language is a setting of the emulated PC, shared by all engines, not something the `ikusa` engine works around | Any other Japanese game needs the same. It also keeps the game's own text code running unchanged |
-| December 2026 | BIZ UDGothic (Morisawa, SIL Open Font License 1.1) for MS Gothic; to be confirmed in phase 2 | Measured against the scripts, it has every character. Its half-width letters are exactly half its full width, and its height is one em, as the game's fixed grid needs. IPA Gothic's licence asks more of anyone who changes it. The file is 4.7 MB, over the commit check's 1 MB, so it's either listed there or fetched by the build as SDL is |
+| December 2026 | BIZ UDGothic (Morisawa, SIL Open Font License 1.1) for MS Gothic | Measured against the scripts, it has every character. Its half-width letters are exactly half its full width, and its height is one em, as the game's fixed grid needs. IPA Gothic's licence asks more of anyone who changes it. The file is 4.7 MB, over the commit check's 1 MB, so the build fetches it, as it does SDL |
 | December 2026 | MPEG-1 from the published standard; FFmpeg used only as a program, to check output | [CONTRIBUTING.md](../../../../../CONTRIBUTING.md) |
+| December 2026 | The import copies one set of movies, 640 x 480 unless the player picks the smaller, and always the voices | The two sets have the same names, so an install can hold only one. The game looks for the voices beside them, and asks for no CD *(seen, not traced)*, so they have to be there |
 | December 2026 | The official Japanese release first; no translation patch | It's the copy at hand. The patches are other people's work on the game's files, with no licence seen |

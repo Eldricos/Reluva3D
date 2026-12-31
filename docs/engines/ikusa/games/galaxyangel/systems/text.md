@@ -46,9 +46,12 @@ In a conversation, lines are 24 pixels apart *(seen, not traced)*.
 
 ## In Reluva
 
-Not done yet. In the trial, with code page 932 and a free Japanese font
-the same width as MS Gothic, the text was right and in its place
-*(confirmed)*. The choice of font is in [PLAN.md](../PLAN.md#decisions).
+The shared parts are there: the emulated PC can be a Japanese one, with
+[code page 932](../../../../../common/code-pages.md) and
+[a font](../../../../../common/truetype.md) in MS Gothic's place. The
+engine doesn't run the game yet. In the trial, with code page 932 and a
+free font the same width as MS Gothic, the text was right and in its
+place *(confirmed)*. The choice of font is in [PLAN.md](../PLAN.md#decisions).
 
 ## Sources and checks
 

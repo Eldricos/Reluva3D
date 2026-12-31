@@ -1,6 +1,6 @@
 # Galaxy Angel: what is where on the CDs and in an install
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** version 1.00, images of its four CDs · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `galaxyangel/import.cpp`, `galaxyangel/release.cpp` · **Checked on:** version 1.00, images of its four CDs · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -27,22 +27,24 @@ Shift-JIS, which ISO 9660 doesn't allow for.
 
 ### The installer
 
-InstallShield 6 (the header's version is 0x0100600c). Its header and
-cabinets are laid out as [version 7's](../../../../../common/installshield.md),
-the one Reluva reads.
+[InstallShield 6](../../../../../common/installshield.md) (the header's
+version is 0x0100600c).
 
 The groups that are the game's, by their first and last entry in
 `data1.hdr`:
 
-| Group | Entries | Files | Bytes installed | Where the data is |
-|---|---|---|---|---|
-| The programs, and all but the movies and voices | 21-54 | 34 | 472,661,884 | `data2.cab`, CD 1 |
-| Voices | 60-65 | 6 | 645,141,968 | loose, CD 2 |
-| Movies, normal | 66-94 | 29 | 335,300,724 | `data4.cab`, CD 3 |
-| Movies, high quality | 95-123 | 29 | 957,669,492 | 13 in `data4.cab`, one of them running on into `data5.cab`; 16 in `data5.cab`, CD 4 |
+| Group | Its name | Entries | Files | Bytes installed | Where the data is |
+|---|---|---|---|---|---|
+| The programs, and all but the movies and voices | `ｱﾌﾟﾘｹｰｼｮﾝ実行可能ﾌｧｲﾙ` (application executables) | 21-54 | 34 | 472,661,884 | `data2.cab`, CD 1 |
+| Voices | `ボイス` | 60-65 | 6 | 645,141,968 | loose, CD 2 |
+| Movies, normal | `ムービー（通常）` | 66-94 | 29 | 335,300,724 | `data4.cab`, CD 3 |
+| Movies, high quality | `ムービー（高品質）` | 95-123 | 29 | 957,669,492 | 13 in `data4.cab`, one of them running on into `data5.cab`; 16 in `data5.cab`, CD 4 |
 
-The two sets of movies have the same names. Setup asks which to install,
-and either goes into `Dat\` *(inferred)*.
+The names are in Shift-JIS. The first group's files have their folder,
+`Dat`, in the header. The voices and movies have none, and go into `Dat\`
+too: the game's tables read both from there (`ga_base.tbl`, and `movie.tbl`,
+whose `PATH` is `dat\`). The two sets of movies have the same names, so an
+install has one or the other. Setup asks which *(inferred)*.
 
 ### An install
 
@@ -63,9 +65,32 @@ registry, which `GA.exe` doesn't read *(from the code)*.
 
 ## In Reluva
 
-Not read yet. An import has to take the cabinets apart itself, as players
-report on a download site that Setup fails on a PC that isn't set to
-Japanese *(published)*.
+*Import Game...* takes the cabinets apart itself, as players report on a
+download site that Setup fails on a PC that isn't set to Japanese
+*(published)*. It leaves what Setup would: all 34 files of the first
+group, the voices, and one set of movies, 640 x 480 unless the smaller is
+picked. That's 69 files, 2,075,473,344 bytes, or 1,453,104,576 with the
+smaller movies.
+
+- **The CDs** can be folders (the CD, a copy of it, a mounted image) or
+  images (`.iso`, or `.cue` with its track). A folder that holds all four
+  imports in one go. Otherwise it starts from CD 1, whose `data1.hdr` says
+  what the rest should have, and *Add Other Disc...* adds the others in any
+  order.
+- **What's still wanted** is named, by CD, and the import waits for it. The
+  smaller movies don't need CD 4.
+- **The game is told** by its groups and by the sizes of `GA.exe`,
+  `IksBase.dll`, `gadat000.pak` and `gadat001.pak` in the header. The voices
+  are told by their names and sizes. A file from a cabinet is checked
+  against its MD5 as it's copied, the voices when *Verify Game Files* is
+  used.
+
+An install or an import is recognised by those four files, with the MD5 of
+each one's start. *Verify Game Files* reads the whole of every file the
+game needs against the header's MD5s; a movie may be from either set, or
+[left unscrambled](movies.md#behaviour). *Missing Content* tells when the
+voices or some movies aren't there: the game starts without them, and
+reaches its first conversation *(confirmed)*, [in the trial](../systems/running.md#how-far-it-gets).
 
 ## Sources and checks
 
@@ -75,4 +100,5 @@ Japanese *(published)*.
   the installer's header; the programs' text.
 - **How it was checked:** a script took out all 92 files of the three
   groups in the cabinets. They and the six loose voice files each match the
-  MD5 the header has for them.
+  MD5 the header has for them. Reluva's import from the same images gives
+  the same files, with each set of movies (`ikusa.gamedata.import`).

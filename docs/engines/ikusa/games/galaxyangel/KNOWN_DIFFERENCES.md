@@ -14,8 +14,10 @@ None yet.
 
 ## Not yet as the original
 
-Everything: the game isn't recognised or run yet.
+Everything: the game is recognised and imported, but isn't run yet.
 
 ## Additions outside the game
 
-None yet.
+- **Import:** the game's files are taken from its CDs without its
+  installer, on a PC set to any language
+  ([files.md](formats/files.md#in-reluva)).

@@ -10,22 +10,43 @@ four CDs, the first of a series. Game id `galaxyangel`, on the
 
 | Release | Program | State |
 |---|---|---|
-| Japanese 1.00, Windows, four CDs | `GA.exe`, 970,813 bytes, dated 20 July 2002 | Not yet recognised |
+| Japanese 1.00, Windows, four CDs | `GA.exe`, 970,813 bytes, dated 20 July 2002 | Recognised, and imported from its CDs |
 
 Others are [listed](https://vndb.org/v860), and none has been looked at: an
 edition on DVD (December 2002), later ones, and unofficial translations into
 English, Spanish and Chinese, which change the game's files *(published)*.
+None of them is recognised, so a copy with a translation applied isn't
+either: import the game from its CDs.
 
 ## Where it stands
 
-Not playable. Reluva doesn't recognise the game yet. Its archives, tables
-and the way its movies are scrambled are worked out, and its program has
-been run in the x86 emulator as far as the first conversation, by a trial
-that isn't part of Reluva. What comes next is in [PLAN.md](PLAN.md).
+Not playable. Reluva recognises the game, imports it from its CDs and
+checks its files, and says that it can't be played when it's started. Its
+archives, tables and the way its movies are scrambled are worked out, and
+its program has been run in the x86 emulator as far as the first
+conversation, by a trial that isn't part of Reluva. What comes next is in
+[PLAN.md](PLAN.md).
 
 ## Using it
 
-Nothing to use yet.
+The PC doesn't have to be set to Japanese, and the game's installer isn't
+run.
+
+1. In the launcher, *Import Game...*, and pick the folder that holds the
+   four CDs' images (or copies of the CDs), or CD 1 alone.
+2. With CD 1 alone, *Add Other Disc...* for each of the others, in any
+   order. The window says which are still wanted.
+3. **Movies** has two sets: 640 x 480 (2.0 GB in all), or 320 x 240 (1.4 GB,
+   and no need of CD 4).
+4. *Import*.
+
+A copy that's installed already can be added with *Add Game...* instead.
+From the command line, where `<CDs>` is the folder of all four, and
+`--choose 2` is for the smaller movies:
+
+```sh
+reluva-tool import <CDs> <destination> --choose 2
+```
 
 ## This folder
 

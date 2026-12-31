@@ -196,7 +196,7 @@ the CD, not broken, and how to get it.
 - **What the engine does:** says what's missing (music, movies, modes only
   the CD has) and how to add it.
 - **Used by** Birth of the Federation (music and movies), Clue (music),
-  Jedi Knight and Mysteries of the Sith (music), Midtown Madness 2 (all
+  Galaxy Angel (voices and movies), Jedi Knight and Mysteries of the Sith (music), Midtown Madness 2 (all
   but one of each city's announcers) and Ultimate Yahtzee (movies, and
   every mode but Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).

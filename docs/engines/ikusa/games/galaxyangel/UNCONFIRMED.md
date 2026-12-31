@@ -24,6 +24,9 @@ work to come will rest on.
 
 - **What the scripts' commands mean**, from their names and from what
   stands around them ([scripts.md](formats/scripts.md#commands)).
+- **Setup asks which set of movies to install:** the cabinet has both, under
+  the same names ([files.md](formats/files.md#the-installer)). Setup itself
+  hasn't been run.
 - **The battles' rules are in `GA.exe`:** only tables and models have been
   found for them in the files.
 
@@ -33,4 +36,5 @@ None yet.
 
 ## Settled
 
-None yet.
+- **The movies go into `Dat\`:** `movie.tbl`'s `PATH` names it
+  ([files.md](formats/files.md#the-installer)).

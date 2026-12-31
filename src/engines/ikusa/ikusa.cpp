@@ -1,55 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Ikusa: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. So far it recognises nothing
-// and shows an empty screen.
+// Ikusa: the engine's MetaEngine (its name, recognising and importing its
+// games, making an Engine to run one) and its Engine. No game runs yet.
 
 #include "engines/engine.h"
+#include "engines/ikusa/galaxyangel/import.h"
+#include "engines/ikusa/galaxyangel/release.h"
+
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::ikusa {
 
 namespace {
 
-// The releases it recognises, none yet: files that must be there, with the
-// MD5 of their start and their size, as `reluva --hash <files...>` prints
-// them. A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {};
-
 /**
- * The game running: for now an empty screen until the player quits.
+ * The game started: for now it only says that it can't be played.
  */
 class IkusaEngine : public Engine {
 public:
-    IkusaEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
+    explicit IkusaEngine(const GameTarget &target) : _description(target.description) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail(_description + " can't be played yet, only imported and its files checked");
     }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
-    GameTarget _target;
+    std::string _description;
 };
 
 /**
  * The engine as the launcher sees it: its name, the releases it
- * recognises, and making an IkusaEngine to run one.
+ * recognises and imports, and making an IkusaEngine to run one.
  */
 class IkusaMetaEngine : public MetaEngine {
 public:
@@ -59,15 +43,49 @@ public:
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+        return detectFromTable(id(), galaxyangel::variants(), dir);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<IkusaEngine>(system, target);
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == galaxyangel::kId ? std::vector<std::string>{"GA.exe"} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != galaxyangel::kId)
+            return {};
+        return {galaxyangel::kTitle, "", galaxyangel::versionIn(dir), ""};
+    }
+
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == galaxyangel::kId ? galaxyangel::missingContent(dir) : std::string();
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != galaxyangel::kId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, galaxyangel::fileChecks(dir));
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return galaxyangel::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return galaxyangel::addToImport(plan, source, message);
+    }
+
+    void chooseInImport(ImportPlan &plan, size_t option) const override { galaxyangel::chooseInImport(plan, option); }
+
+    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
+        GameplayCapabilities caps;
+        caps.resumeRestriction = "Reluva can't play the game yet.";
+        caps.pauseRestriction = "Reluva can't play the game yet.";
+        caps.fpsRestriction = "Reluva can't play the game yet.";
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
+        return std::make_unique<IkusaEngine>(target);
     }
 };
 

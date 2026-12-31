@@ -269,6 +269,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
+                                                            {"ikusa", "galaxyangel"},
                                                             {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
@@ -357,6 +358,7 @@ const std::vector<KnownGame> &everyGame() {
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"ikusa", "galaxyangel", "Galaxy Angel (ギャラクシーエンジェル)"},
         {"simant", "simant", "SimAnt"},
         {"testbed", "testbed", "", false}};
     return kGames;
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Not played yet, so its controls haven't been looked at.
+        {"ikusa", "galaxyangel", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

@@ -9,8 +9,8 @@
 //
 //   reluva-tests ikusa.engine [--update]
 //
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
+// So far it only checks the install isn't taken for a game, as no game runs
+// yet: add steps as the engine learns to run them (see
 // tests/engines/idtech3/engine.cpp), then --update and review the record.
 
 #include "engines/registry.h"

@@ -2183,6 +2183,11 @@ and the games that still need one, are in
     Missing when none of `track02` to `track05` (`.wav` or `.mp3`) is
     among the game's files, run from the CD or an install. It names
     `reluva-tool cue-rip`.
+  - **Galaxy Angel:** the voices and the movies are files of their own, and
+    the game starts without them
+    ([files.md](engines/ikusa/games/galaxyangel/formats/files.md#in-reluva)).
+    Missing when any of the six voice files or 29 movies isn't in `Dat`. It
+    says where the voices are, and to import again for the movies.
   - **Jedi Knight and Mysteries of the Sith:** the music is the audio
     tracks of the CD in the drive, played from those beside a CD copy's
     files: a cue sheet's, or ripped as `track02` and on
@@ -2204,7 +2209,8 @@ and the games that still need one, are in
   say what it lacks.
 - **Tested** by botf.unit.archives' "missing content" (both missing,
   then the music alone, then found through `CDPATH`), clue.unit.detection's
-  "missing music" (missing, then a ripped track), and
+  "missing music" (missing, then a ripped track), ikusa.unit.import's
+  "missing content" (both, then the movies alone), and
   yahtzee.unit.detection's "missing content" (an install alone, then
   with `YAHTZEE.ID` beside it). The panel was checked rendered, with a
   made-up minimum install of Birth of the Federation.
@@ -2306,6 +2312,11 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   The game finds them beside it, so Missing Content goes. The CD alone
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
+- **Galaxy Angel:** its four CDs, or their images, with its setup's
+  cabinets read ([files.md](engines/ikusa/games/galaxyangel/formats/files.md#in-reluva)).
+  The plan is incomplete until every CD the player's choice of movies needs
+  is in it, and names those that aren't. Any install of it can be added as
+  it is.
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.
@@ -2317,7 +2328,8 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
   import" (the folder then played from: its tracks and 3dfx program found), and
   botf.unit.detection's "import": each with made-up files, from the
-  install and the CD apart and together, then imported and found again.
+  install and the CD apart and together, then imported and found again;
+  and by ikusa.unit.import, on made-up CDs.
   None has been tried with a real CD.
 
 ## Patches and versions

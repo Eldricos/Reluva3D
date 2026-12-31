@@ -71,11 +71,13 @@ With rough stand-ins for the above in the trial host:
 - A new game plays its prologue and gets to the first conversation, its
   portrait and background drawn. It writes `save\ga00.sav` on the way.
 - It draws 60 to 160 frames a second on a computer with four processors.
+- Without the voices' files, or without the movies' (`gadat100.pak` apart),
+  it goes just as far.
 - Nothing was played aloud, no movie was shown, and no battle was reached.
 
 ## In Reluva
 
-Not done yet: the engine recognises no game.
+Not done yet: the engine recognises the game and imports it, and doesn't run it.
 
 ## Sources and checks
 
