@@ -688,11 +688,12 @@ void Win32Process::provideData(const std::string &dll, const std::string &name, 
     _provided[dllKey(dll) + "!" + name] = address;
 }
 
-void Win32Process::provideSame(const std::string &dll, const std::string &otherName) {
+void Win32Process::provideSame(const std::string &dll, const std::string &otherName,
+                               const std::set<std::string> &except) {
     const std::string from = dllKey(dll) + "!";
     const auto all = _provided;
     for (const auto &[key, address] : all)
-        if (key.compare(0, from.size(), from) == 0)
+        if (key.compare(0, from.size(), from) == 0 && !except.count(key.substr(from.size())))
             provideData(otherName, key.substr(from.size()), address);
 }
 

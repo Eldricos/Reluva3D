@@ -100,8 +100,9 @@ public:
         // ADPCM, and MP3 with mp3Codec), decoding each buffer as it's
         // written. Off, it takes PCM alone, as the tests' records have it.
         bool waveMapper = false;
-        // A Voodoo's OpenGL drivers, 3dfxgl.dll and 3dfxvgl.dll, which a game
-        // may look for before opengl32.dll. In their place, not on a card.
+        // A Voodoo's OpenGL drivers, which a game may look for before
+        // opengl32.dll: 3dfxgl.dll as 3dfx's MiniGL (OpenGl::provideMiniGl),
+        // on `voodoo`'s video filter; 3dfxvgl.dll as opengl32.dll.
         bool voodooOpenGl = false;
         // The Voodoo in the PC, and with it Glide; none, and a game that
         // looks for one finds no Glide library.

@@ -40,6 +40,9 @@ constexpr int kUnits = 2;
 constexpr int kLights = 8;
 constexpr int kClipPlanes = 6;
 constexpr int kLargestTexture = 2048;
+// The MiniGL's GL_MAX_TEXTURE_SIZE, as the Voodoo's texture unit takes no
+// larger (3dfxgl.dll's glGetIntegerv, 0x100036bd).
+constexpr int kMiniGlLargestTexture = 256;
 constexpr int kTextureLevels = 12;
 /** How deep the stacks go, and lists call one another. */
 ///@{
@@ -363,9 +366,12 @@ struct Drawable {
     int width = 0;
     int height = 0;
     bool doubled = true;
+    // The MiniGL's: 5:6:5 colour and 16 bits of depth with no stencil, as
+    // a Voodoo's frame buffer is, shown on the board's own output.
+    bool miniGl = false;
     std::shared_ptr<dx::Surface> front; // made when it's drawn in or read
     std::shared_ptr<dx::Surface> back;
-    std::shared_ptr<dx::Surface> depth; // 24 bits, and 8 of stencil
+    std::shared_ptr<dx::Surface> depth; // 24 bits and 8 of stencil, or the MiniGL's 16
     std::vector<float> accum;           // four a pixel, when it's used
     bool frontDrawn = false;            // drawn in since it was last shown
 };

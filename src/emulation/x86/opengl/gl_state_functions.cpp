@@ -536,16 +536,21 @@ void OpenGl::State::provideState() {
         gl::storePixels(a.cpu(), x.client.pack, gl::kColorIndex, gl::kBitmap, 32, 32, rows, a.u(0));
         return 0u;
     });
+    // The MiniGL's are its own (3dfxgl.dll's glGetString, 0x10003820), kept
+    // apart from the others'.
     add("glGetString", 1, [this](Context &x, const Arguments &a) {
+        const uint32_t key = a.u(0) | (x.miniGl ? kMiniGlStrings : 0);
         switch (a.u(0)) {
         case gl::kVendor:
-            return text(a.u(0), "Reluva");
+            return text(key, x.miniGl ? "3Dfx Interactive Inc." : "Reluva");
         case gl::kRenderer:
-            return text(a.u(0), "Reluva OpenGL");
+            return text(key, x.miniGl ? "3Dfx Interactive Voodoo(tm)" : "Reluva OpenGL");
         case gl::kVersion:
-            return text(a.u(0), "1.1.0");
+            return text(key, x.miniGl ? "1.1" : "1.1.0");
         case gl::kExtensions:
-            return text(a.u(0), gl::extensionNames());
+            return text(key, x.miniGl ? "3DFX_set_global_palette WGL_EXT_swap_control GL_EXT_paletted_texture "
+                                        "GL_EXT_shared_texture_palette"
+                                      : gl::extensionNames());
         default:
             return x.error(gl::kInvalidEnum), 0u;
         }

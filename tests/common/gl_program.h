@@ -29,11 +29,13 @@ constexpr int kGlHeight = 48;
 
 /** A window with a context, and OpenGL's functions called by name: floats, doubles and whole numbers each as the stack has them. */
 struct GlProgram : ComProgram {
-    x86::MediaLibraries media{process, x86::MediaLibraries::Machine{}};
+    x86::MediaLibraries media;
+    std::string library = "opengl32.dll"; // whose functions are called
     uint32_t window = 0;
     uint32_t dc = 0;
     uint32_t context = 0;
     std::vector<uint32_t> shown;
+    bool shownLooked = false; // the last frame's DirectX::Frame::looked
 
     static void push(std::vector<uint32_t> &w, float v) { w.push_back(std::bit_cast<uint32_t>(v)); }
     static void push(std::vector<uint32_t> &w, double v) {
@@ -44,8 +46,24 @@ struct GlProgram : ComProgram {
     static void push(std::vector<uint32_t> &w, int v) { w.push_back(uint32_t(v)); }
     static void push(std::vector<uint32_t> &w, uint32_t v) { w.push_back(v); }
 
+    /**
+     * Where a program finds dll!name: what's supplied, or else LoadLibraryA's
+     * and GetProcAddress's answer for one supplied once it's asked for; 0 for
+     * any other, whose GetProcAddress would give a missing function's stub.
+     */
+    uint32_t address(const std::string &dll, const std::string &name) {
+        if (const uint32_t at = process.provided(dll, name))
+            return at;
+        if (!process.importable(dll, name))
+            return 0;
+        uint32_t module = 0;
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "LoadLibraryA"), {text(dll)}, module));
+        uint32_t at = 0;
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetProcAddress"), {module, text(name)}, at));
+        return at;
+    }
     uint32_t function(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args) {
-        const uint32_t at = process.provided(dll, name);
+        const uint32_t at = address(dll, name);
         if (!at)
             fail(dll + " has no " + name);
         uint32_t r = 0xffffffffu;
@@ -56,9 +74,9 @@ struct GlProgram : ComProgram {
     uint32_t operator()(const std::string &name, Args... args) {
         std::vector<uint32_t> w;
         (push(w, args), ...);
-        uint32_t at = process.provided("opengl32.dll", name);
+        uint32_t at = address(library, name);
         if (!at)
-            at = function("opengl32.dll", "wglGetProcAddress", {text(name)});
+            at = function(library, "wglGetProcAddress", {text(name)});
         if (!at)
             fail("no " + name);
         uint32_t r = 0xffffffffu;
@@ -86,9 +104,22 @@ struct GlProgram : ComProgram {
         return a;
     }
 
-    explicit GlProgram(DrawThreads threads = DrawThreads::kOne) {
+    explicit GlProgram(DrawThreads threads = DrawThreads::kOne) : GlProgram(threads, {}, "opengl32.dll") {}
+    /**
+     * With the PC's libraries as `machine` has them, OpenGL's under `dll`'s
+     * name, its pixel format set by its own wgl functions; a DLL other than
+     * opengl32.dll is loaded as the windows engine's processes load one, which
+     * finds what's offered once asked for.
+     */
+    GlProgram(DrawThreads threads, const x86::MediaLibraries::Machine &machine, const std::string &dll)
+        : media(process, machine), library(dll) {
+        if (dll != "opengl32.dll")
+            CHECK(process.setLoader(x86::Win32Process::ntLoader()));
         media.directX().drawThreads = threads;
-        media.directX().presented = [this](const x86::DirectX::Frame &f) { shown = f.pixels; };
+        media.directX().presented = [this](const x86::DirectX::Frame &f) {
+            shown = f.pixels;
+            shownLooked = f.looked;
+        };
         const uint32_t name = text("Scene");
         const uint32_t classes = memory(40);
         cpu.write32(classes + 4, process.provided("USER32.dll", "DefWindowProcA"));
@@ -101,9 +132,12 @@ struct GlProgram : ComProgram {
         cpu.write16(wanted, 40);
         cpu.write16(wanted + 2, 1);
         cpu.write32(wanted + 4, 0x25);
-        const uint32_t format = function("GDI32.dll", "ChoosePixelFormat", {dc, wanted});
+        const bool gdi = library == "opengl32.dll";
+        const uint32_t format =
+            function(gdi ? "GDI32.dll" : library, gdi ? "ChoosePixelFormat" : "wglChoosePixelFormat", {dc, wanted});
         CHECK(format != 0);
-        CHECK(function("GDI32.dll", "SetPixelFormat", {dc, format, wanted}) == 1);
+        CHECK(function(gdi ? "GDI32.dll" : library, gdi ? "SetPixelFormat" : "wglSetPixelFormat",
+                       {dc, format, wanted}) == 1);
         context = (*this)("wglCreateContext", dc);
         CHECK(context != 0);
         CHECK((*this)("wglMakeCurrent", dc, context) == 1);

@@ -498,7 +498,8 @@ dx::Draw Context::makeDraw(bool textured, const std::shared_ptr<const dx::Decode
     c.zTest = on(Cap::kDepthTest);
     c.zWrite = c.zTest && state.depth.mask;
     c.zFunc = compareOf(state.depth.func);
-    c.stencil = on(Cap::kStencilTest);
+    // Without a stencil buffer, as the MiniGL's, the test passes (1.1's 4.1.4).
+    c.stencil = on(Cap::kStencilTest) && _drawable->depth && _drawable->depth->d.format.stencilMask();
     c.stencilFunc = compareOf(state.stencil.func);
     c.stencilRef = uint32_t(std::clamp(state.stencil.ref, 0, 255));
     c.stencilRead = state.stencil.read;
@@ -518,9 +519,13 @@ dx::Draw Context::makeDraw(bool textured, const std::shared_ptr<const dx::Decode
     if (c.srcBlend == 2 && c.destBlend == 1)
         c.blend = false;
     const std::array<bool, 4> &mask = state.color.mask;
-    c.keep = (mask[0] ? 0 : 0xff0000u) | (mask[1] ? 0 : 0xff00u) | (mask[2] ? 0 : 0xffu);
+    const dx::PixelFormat f = colorFormat();
+    c.keep = (mask[0] ? 0 : f.r) | (mask[1] ? 0 : f.g) | (mask[2] ? 0 : f.b);
     if (state.color.drawBuffer == kNone)
-        c.keep = 0xffffff;
+        c.keep = f.r | f.g | f.b;
+    // A Voodoo dithers each pixel it writes in 16 bits; as Direct3D's, only
+    // where the player lets a game have its dither.
+    c.dither = _drawable->miniGl && on(Cap::kDither) && _s.owner.dither;
     if (on(Cap::kPolygonStipple)) {
         // The pattern's rows go up from the window's bottom.
         auto rows = std::make_shared<std::array<uint32_t, 32>>();
@@ -566,10 +571,14 @@ dx::Draw Context::makeDraw(bool textured, const std::shared_ptr<const dx::Decode
     return d;
 }
 
+dx::PixelFormat Context::colorFormat() const {
+    return dx::rgbFormat(_drawable && _drawable->miniGl ? 16 : 32);
+}
+
 std::shared_ptr<dx::Surface> Context::surface(bool front) {
     std::shared_ptr<dx::Surface> &s = front || !_drawable->doubled ? _drawable->front : _drawable->back;
     if (!s) {
-        s = _s.makeSurface(_drawable->width, _drawable->height, dx::rgbFormat(32), {dx::kCapsOffscreenPlain, 0, 0, 0});
+        s = _s.makeSurface(_drawable->width, _drawable->height, colorFormat(), {dx::kCapsOffscreenPlain, 0, 0, 0});
         if (s)
             s->fill(s->bounds(), 0);
         else
@@ -635,8 +644,10 @@ void Context::clear(uint32_t mask) {
             }
     }
     const uint32_t keep = d.cfg.keep;
+    const dx::PixelFormat f = colorFormat();
+    const uint32_t keepAll = f.r | f.g | f.b;
     const uint32_t stencil = state.stencil.write & 0xff;
-    const bool color = (mask & kColorBufferBit) && keep != 0xffffff;
+    const bool color = (mask & kColorBufferBit) && keep != keepAll;
     const bool depth = (mask & kDepthBufferBit) && state.depth.mask;
     const bool stencils = (mask & kStencilBufferBit) && stencil;
     if ((!color && !depth && !stencils) || !d.viewport.width || !d.viewport.height)
@@ -659,7 +670,7 @@ void Context::clear(uint32_t mask) {
     }
     // Some of the bits alone: as a rectangle that every pixel passes.
     dx::Draw::PixelConfig plain;
-    plain.keep = color ? keep : 0xffffff;
+    plain.keep = color ? keep : keepAll;
     plain.zTest = plain.zWrite = depth;
     plain.zFunc = 8;
     plain.stencil = stencils;

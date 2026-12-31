@@ -124,10 +124,9 @@ uint32_t blocksOf(uint32_t format) {
     }
 }
 
-bool sizeFits(int size, int border, int level) {
+bool sizeFits(int size, int border, int level, int largest) {
     const int inside = size - 2 * border;
-    return inside >= 0 && inside <= (kLargestTexture >> level) &&
-           (inside == 0 || std::has_single_bit(unsigned(inside)));
+    return inside >= 0 && inside <= (largest >> level) && (inside == 0 || std::has_single_bit(unsigned(inside)));
 }
 
 } // namespace
@@ -214,8 +213,8 @@ void Context::setImage(std::span<const uint32_t> w) {
     if (!image)
         return;
     const uint32_t base = baseOf(internal);
-    const bool fits =
-        (border == 0 || border == 1) && sizeFits(width, border, level) && (one || sizeFits(height, border, level));
+    const bool fits = (border == 0 || border == 1) && sizeFits(width, border, level, largestTexture()) &&
+                      (one || sizeFits(height, border, level, largestTexture()));
     if (!base || !fits) {
         if (proxy)
             *image = TextureImage{0, 0, 0, 0, 0, {}, {}, {}};
@@ -331,7 +330,8 @@ void Context::setCompressedImage(std::span<const uint32_t> w) {
     made.internalFormat = w[2];
     made.base = baseOf(w[2]);
     made.argb = decodeCompressed(w[2], width, height, w.subspan(6));
-    if (w[5] || !sizeFits(width, 0, int(w[1])) || !sizeFits(height, 0, int(w[1])) || made.argb.empty())
+    if (w[5] || !sizeFits(width, 0, int(w[1]), largestTexture()) || !sizeFits(height, 0, int(w[1]), largestTexture()) ||
+        made.argb.empty())
         return error(kInvalidValue);
     for (uint32_t &v : made.argb)
         v = asBase(made.base, v);

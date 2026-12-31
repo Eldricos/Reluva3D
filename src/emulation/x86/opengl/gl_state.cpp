@@ -302,7 +302,7 @@ std::vector<double> Context::get(uint32_t name, bool asInteger) {
     case kMaxClipPlanes:
         return one(kClipPlanes);
     case kMaxTextureSize:
-        return one(kLargestTexture);
+        return one(largestTexture());
     case kMaxPixelMapTable:
         return one(kPixelMapSize);
     case kMaxEvalOrder:
@@ -325,13 +325,16 @@ std::vector<double> Context::get(uint32_t name, bool asInteger) {
     case kLineWidthGranularity:
         return one(1);
 
+    // The MiniGL's window has a Voodoo's 5:6:5 and 16 bits of depth, and no stencil.
     case kRedBits:
-    case kGreenBits:
     case kBlueBits:
+        return one(_drawable && _drawable->miniGl ? 5 : 8);
+    case kGreenBits:
+        return one(_drawable && _drawable->miniGl ? 6 : 8);
     case kStencilBits:
-        return one(8);
+        return one(_drawable && _drawable->miniGl ? 0 : 8);
     case kDepthBits:
-        return one(24);
+        return one(_drawable && _drawable->miniGl ? 16 : 24);
     case kAccumRedBits:
     case kAccumGreenBits:
     case kAccumBlueBits:

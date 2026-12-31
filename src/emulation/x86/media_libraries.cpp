@@ -45,9 +45,14 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
     _directX->userClipPlanes = machine.userClipPlanes;
     if (machine.waveMapper)
         _waveOut->mapThroughCodecs(machine.mp3Codec);
-    if (machine.voodooOpenGl)
-        for (const char *name : {"3dfxgl.dll", "3dfxvgl.dll"})
-            process.provideSame("opengl32.dll", name);
+    if (machine.voodooOpenGl) {
+        // The board's filter as the player sets it: the MiniGL opens Glide
+        // with grSstWinOpen, which asks for no smoothing of its own.
+        const bool filter = machine.voodoo && machine.voodoo->videoFilter == glide::VideoFilter::kOn &&
+                            glide::hasVideoFilter(*machine.voodoo);
+        _openGl->provideMiniGl("3dfxgl.dll", filter);
+        process.provideSame("opengl32.dll", "3dfxvgl.dll");
+    }
     if (machine.directSound)
         _directSound = std::make_unique<DirectSound>(process, _lines);
     if (_directSound && machine.a3d)

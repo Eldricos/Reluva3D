@@ -233,6 +233,14 @@ public:
     /** Draws what's waiting to be handed over. */
     void flush();
 
+    /**
+     * Made through 3dfx's MiniGL (`3dfxgl.dll`): its strings and texture
+     * limit, as its own answer them (docs/common/x86/opengl.md#3dfxs-minigl).
+     */
+    bool miniGl = false;
+    /** The largest side a texture can have: kLargestTexture, or the MiniGL's 256. */
+    int largestTexture() const { return miniGl ? kMiniGlLargestTexture : kLargestTexture; }
+
     Attributes state;
     ClientState client;
     std::shared_ptr<SharedObjects> shared = std::make_shared<SharedObjects>();
@@ -247,6 +255,8 @@ public:
     void sharedPaletteChanged();
     Texture *boundTexture(uint32_t target);
     std::shared_ptr<dx::Surface> readSurface();
+    /** The colour buffers' format: X888, or 565 in the MiniGL's window. */
+    dx::PixelFormat colorFormat() const;
     uint32_t renderMode() const { return _renderMode; }
 
 private:

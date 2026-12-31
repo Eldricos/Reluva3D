@@ -690,7 +690,7 @@ void Context::accumulate(uint32_t op, float value) {
             if (op == kReturn) {
                 const uint32_t argb = argbOf({a[0] * value, a[1] * value, a[2] * value, a[3] * value});
                 for (const auto &s : to)
-                    s->setPixel(x, y, (s->pixel(x, y) & d.cfg.keep) | (argb & 0xffffff & ~d.cfg.keep));
+                    s->setPixel(x, y, (s->pixel(x, y) & d.cfg.keep) | (s->d.format.fromArgb(argb) & ~d.cfg.keep));
                 continue;
             }
             Color c;

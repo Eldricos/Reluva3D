@@ -142,9 +142,9 @@ std::vector<double> scaled(const std::vector<double> &from, int each, int width,
 }
 
 // The power of two nearest a texture's side, that a texture can have.
-int textureSide(int size) {
+int textureSide(int size, int largest) {
     int side = 1;
-    while (side < gl::kLargestTexture && size - side >= side * 2 - size)
+    while (side < largest && size - side >= side * 2 - size)
         side *= 2;
     return side;
 }
@@ -164,8 +164,8 @@ uint32_t buildMipmaps(Context &x, const Arguments &a, uint32_t internalFormat, i
     std::vector<double> picture = gl::readComponents(words, width, height, format, type);
     if (type == gl::kBitmap)
         type = gl::kUnsignedByte;
-    int w = textureSide(width);
-    int h = textureSide(height);
+    int w = textureSide(width, x.largestTexture());
+    int h = textureSide(height, x.largestTexture());
     picture = scaled(picture, each, width, height, w, h);
     for (uint32_t level = 0;; ++level) {
         const std::vector<uint8_t> bytes = gl::writeComponents(picture, w, h, format, type);

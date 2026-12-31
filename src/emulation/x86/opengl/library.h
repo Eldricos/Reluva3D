@@ -14,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 
 namespace reluva::x86::gl {
@@ -59,8 +60,14 @@ struct OpenGl::State {
     static constexpr uint32_t kFirstContext = 0x20001;           // an HGLRC, unlike a window or a device context
     static constexpr uint32_t kWindowExtensions = 0;             // wglGetExtensionsStringEXT's, in `strings`
     static constexpr uint32_t kErrorStrings = 0x80000000u;       // added to an error, gluErrorString's
+    static constexpr uint32_t kMiniGlStrings = 0x40000000u;      // added to a name, the MiniGL's glGetString
     uint32_t nextContext = 0;
     uint32_t swapInterval = 1;
+    std::set<uint32_t> miniGlWindows; // whose buffers are the MiniGL's
+    bool miniGlFilter = false;        // its frames through the board's video filter
+
+    /** A context drawing in the window of `dc`; the MiniGL's with `miniGl`. 0 for none. */
+    uint32_t createContext(uint32_t dc, bool miniGl);
 
     /** The calling thread's context; null if it has none. */
     gl::Context *context();
@@ -77,8 +84,9 @@ struct OpenGl::State {
     void alias(const std::string &extension, const std::string &core);
     /** A window's buffers, made or resized as its client area is now; null for no window. */
     std::shared_ptr<gl::Drawable> drawableOf(uint32_t window);
-    /** Shows a buffer in its window. */
+    /** Shows a buffer in its window, or a MiniGL one on the screen. */
     void show(gl::Drawable &drawable, const std::shared_ptr<dx::Surface> &surface);
+    void showMiniGl(const dx::Surface &surface);
     /** A string that stays in the program's memory. */
     uint32_t text(uint32_t name, const std::string &value);
 

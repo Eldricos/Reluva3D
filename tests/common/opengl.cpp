@@ -9,6 +9,7 @@
 
 #include "backends/graphics/sdl3/sdl_compute.h"
 #include "emulation/x86/opengl/gl_constants.h"
+#include "graphics/glide/pipeline.h"
 #include "tests/common/gl_program.h"
 #include "tests/support/test.h"
 
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -99,18 +101,127 @@ void testWindows() {
     CHECK(p.shown[0] == 0xff00ffffu);
 }
 
-// A card's own driver, loaded by its name: the same functions, GDI's among them.
+// A card's own driver, loaded by its name: the same functions, GDI's among
+// them; the MiniGL's own where it answers as itself, which take an address
+// only once a program asks for them.
 void testVoodooDriver() {
-    test::ComProgram p;
     x86::MediaLibraries::Machine voodoo;
     voodoo.voodooOpenGl = true;
-    const x86::MediaLibraries media{p.process, voodoo};
-    for (const char *name : {"glBegin", "wglCreateContext", "wglGetProcAddress", "wglSwapBuffers"})
-        for (const char *dll : {"3dfxgl.dll", "3dfxvgl.dll"})
-            CHECK(p.process.provided(dll, name) &&
-                  p.process.provided(dll, name) == p.process.provided("opengl32", name));
+    Program p(test::DrawThreads::kOne, voodoo, "3dfxvgl.dll");
+    for (const char *name : {"glBegin", "glGetString", "wglCreateContext", "wglGetProcAddress", "wglSwapBuffers"})
+        CHECK(p.process.provided("3dfxvgl.dll", name) &&
+              p.process.provided("3dfxvgl.dll", name) == p.process.provided("opengl32", name));
+    for (const char *name : {"glBegin", "glGetString", "wglMakeCurrent", "wglSwapBuffers"})
+        CHECK(p.process.provided("3dfxgl.dll", name) == p.process.provided("opengl32", name));
+    for (const char *name : {"wglCreateContext", "wglGetProcAddress", "wglChoosePixelFormat", "wglSetPixelFormat"}) {
+        CHECK(!p.process.provided("3dfxgl.dll", name));
+        const uint32_t at = p.address("3dfxgl.dll", name);
+        CHECK(at && at != p.process.provided("opengl32", name) && p.process.provided("3dfxgl.dll", name) == at);
+    }
     const Program plain;
     CHECK(!plain.process.providesAny("3dfxvgl.dll"));
+}
+
+x86::MediaLibraries::Machine miniGlMachine(bool filter) {
+    x86::MediaLibraries::Machine m;
+    m.voodooOpenGl = true;
+    m.voodoo = glide::voodoo2Board();
+    if (filter)
+        m.voodoo->videoFilter = glide::VideoFilter::kOn;
+    return m;
+}
+
+// The MiniGL as a game finds it in 3dfxgl.dll: the answers of the one
+// Quake II's demo came with, and a Voodoo's 16 bits.
+void testMiniGl() {
+    Program p(test::DrawThreads::kOne, miniGlMachine(false), "3dfxgl.dll");
+    const auto string = [&p](uint32_t name) { return p.cpu.string(p("glGetString", name)); };
+    CHECK(string(gl::kVendor) == "3Dfx Interactive Inc.");
+    CHECK(string(gl::kVendor + 1) == "3Dfx Interactive Voodoo(tm)");
+    CHECK(string(gl::kVendor + 2) == "1.1");
+    CHECK(string(gl::kVendor + 3) ==
+          "3DFX_set_global_palette WGL_EXT_swap_control GL_EXT_paletted_texture GL_EXT_shared_texture_palette");
+    CHECK(p.integer(gl::kMaxTextureSize) == 256);
+    CHECK(p.integer(gl::kRedBits) == 5 && p.integer(gl::kGreenBits) == 6 && p.integer(gl::kDepthBits) == 16 &&
+          p.integer(gl::kStencilBits) == 0);
+    // Its pixel formats: none described, 1 chosen, 1 taken alone.
+    const uint32_t descriptor = p.memory(40);
+    CHECK(p.function("3dfxgl.dll", "wglDescribePixelFormat", {p.dc, 1, 40, descriptor}) == 0);
+    CHECK(p.function("3dfxgl.dll", "wglChoosePixelFormat", {p.dc, descriptor}) == 1);
+    CHECK(p.function("3dfxgl.dll", "wglSetPixelFormat", {p.dc, 2, descriptor}) == 0);
+    CHECK(p.function("3dfxgl.dll", "wglGetPixelFormat", {p.dc}) == 0);
+
+    // No texture larger than 256; GLU's mipmaps start there.
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kRgba, 512, 512, 0, gl::kRgba, gl::kUnsignedByte, 0u);
+    CHECK(p("glGetError") == gl::kInvalidValue);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kRgba, 256, 256, 0, gl::kRgba, gl::kUnsignedByte, 0u);
+    CHECK(p.fine());
+    const uint32_t width = p.memory(4);
+    p("glTexImage2D", gl::kProxyTexture2d, 0, gl::kRgba, 512, 512, 0, gl::kRgba, gl::kUnsignedByte, 0u);
+    p("glGetTexLevelParameteriv", gl::kProxyTexture2d, 0, gl::kTextureWidth, width);
+    CHECK(p.cpu.read32(width) == 0);
+    const uint32_t picture = p.bytes(std::vector<uint8_t>(size_t(600) * 600 * 4, 0x80));
+    CHECK(p.function("glu32.dll", "gluBuild2DMipmaps",
+                     {gl::kTexture2d, 4, 600, 600, gl::kRgba, gl::kUnsignedByte, picture}) == 0);
+    p("glGetTexLevelParameteriv", gl::kTexture2d, 0, gl::kTextureWidth, width);
+    CHECK(p.cpu.read32(width) == 256);
+
+    // The palette every 8-bit texture shares, as 0x00RRGGBB.
+    std::vector<uint32_t> colours(256);
+    for (uint32_t i = 0; i < 256; ++i)
+        colours[i] = i << 16 | (255 - i) << 8 | 0x40;
+    p("3DFX_set_global_palette", p.words(colours));
+    const uint32_t table = p.memory(256 * 4);
+    p("glGetColorTableEXT", gl::kSharedTexturePalette, gl::kRgba, gl::kUnsignedByte, table);
+    CHECK(p.cpu.read32(table + 4 * 7) == (0xff000000u | 0x40u << 16 | (255u - 7) << 8 | 7));
+    CHECK(p.fine());
+
+    // Drawn in 5:6:5, and shown on the screen as the board's own picture.
+    p.flat();
+    p.clear();
+    p("glColor3f", 0.3f, 0.3f, 0.3f);
+    p.quad(0, 0, float(test::kGlWidth), float(test::kGlHeight));
+    const uint32_t plain = p.pixel(5, 5) & 0xffffff;
+    // 0.3 of 31 steps, to the nearest: 9, widened by its top bits.
+    CHECK(plain == (0x4a4d4au));
+    p.function("3dfxgl.dll", "wglSwapBuffers", {p.dc});
+    CHECK(p.shown.size() == size_t(test::kGlWidth * test::kGlHeight) && p.shownLooked);
+    CHECK((p.shown[0] & 0xffffff) == plain);
+
+    // Dithered by GL_DITHER, where the player lets a game dither.
+    const auto levels = [&p] {
+        std::set<uint32_t> seen;
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x)
+                seen.insert(p.pixel(8 + x, 8 + y) & 0xffffff);
+        return seen;
+    };
+    CHECK(levels().size() == 1);
+    p.media.directX().dither = true;
+    p.quad(0, 0, float(test::kGlWidth), float(test::kGlHeight));
+    const std::set<uint32_t> dithered = levels();
+    // Red and blue are 9.3 steps of 31, green 18.9 of 63: each a step either way of the nearest in some places.
+    CHECK(dithered.size() == 3 && dithered.count(plain) && dithered.count(0x524d52u) && dithered.count(0x4a494au));
+    p("glDisable", gl::kDither);
+    p.quad(0, 0, float(test::kGlWidth), float(test::kGlHeight));
+    CHECK(levels().size() == 1);
+    CHECK(p.fine());
+
+    // The same dither through the board's video filter is smoothed out.
+    Program q(test::DrawThreads::kOne, miniGlMachine(true), "3dfxgl.dll");
+    q.media.directX().dither = true;
+    q.flat();
+    q("glColor3f", 0.3f, 0.3f, 0.3f);
+    q.quad(0, 0, float(test::kGlWidth), float(test::kGlHeight));
+    q.function("3dfxgl.dll", "wglSwapBuffers", {q.dc});
+    // The dither's spread of 8 levels comes back to within 2 of 0.3's 76.5.
+    CHECK(q.shownLooked);
+    for (int i = 0; i < 16; ++i)
+        CHECK(test::near(q.shown[size_t(8 + i / 4) * size_t(test::kGlWidth) + size_t(8 + i % 4)], 0x4d4d4du, 2));
+
+    // opengl32.dll's context answers as Reluva's.
+    Program r;
+    CHECK(r.cpu.string(r("glGetString", gl::kVendor)) == "Reluva" && r.integer(gl::kMaxTextureSize) == 2048);
 }
 
 void testMatrices() {
@@ -714,6 +825,7 @@ static const test::Suite
            {
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
                {"a Voodoo's driver", [](const std::filesystem::path &) { testVoodooDriver(); }},
+               {"3dfx's MiniGL", [](const std::filesystem::path &) { testMiniGl(); }},
                {"matrices", [](const std::filesystem::path &) { testMatrices(); }},
                {"places", [](const std::filesystem::path &) { testPlaces(Threads::kOne); }},
                {"lighting", [](const std::filesystem::path &) { testLighting(Threads::kOne); }},

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
 namespace reluva::x86 {
 
@@ -27,6 +28,15 @@ public:
      */
     OpenGl(Win32Process &process, DirectX &directX);
     ~OpenGl();
+
+    /**
+     * This library under `dll`'s name as 3dfx's MiniGL is (`3dfxgl.dll`):
+     * its strings, texture limit and pixel formats; a window's buffers in
+     * a Voodoo's 16 bits, shown on the screen as the board's own output,
+     * through its video filter with `videoFilter`
+     * (docs/common/x86/opengl.md#3dfxs-minigl).
+     */
+    void provideMiniGl(const std::string &dll, bool videoFilter);
 
     struct State;
 

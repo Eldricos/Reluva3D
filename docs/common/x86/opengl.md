@@ -31,10 +31,13 @@ OpenGL.
   spheres, cylinders and disks, and the tessellator, by its new functions
   and version 1.1's.
 - **The MiniGLs**, cut-down drivers that games came with or 3dfx's cards
-  had: `3dfxgl.dll` and `3dfxvgl.dll` are this library under those names,
-  on a machine said to have a Voodoo (`MediaLibraries::Machine::voodooOpenGl`).
-  They have all of OpenGL, more than the real ones did. A game that brings
-  another by its own name runs it, on whatever Glide its host gives it.
+  had, on a machine said to have a Voodoo
+  (`MediaLibraries::Machine::voodooOpenGl`): `3dfxgl.dll` is this library
+  as [3dfx's MiniGL](#3dfxs-minigl) answers, and `3dfxvgl.dll` is this
+  library under that name. They have all of OpenGL, more than the real ones
+  did. Either stands in for a game's own copy of the same name; a game that
+  brings another by its own name runs it, on whatever Glide its host gives
+  it.
 - **Not supported**: NURBS (no renderer for them can be made, and their
   functions do nothing); colour-index windows; smooth (antialiased) points,
   lines and polygons, which are drawn as plain ones; the alpha of the
@@ -90,6 +93,60 @@ textures go up to 2048 pixels; an incomplete one is as if it weren't
 there; a mip level is chosen for a whole triangle, the nearest; every
 internal format is kept with 8 bits a channel, whatever was asked for.
 
+### 3dfx's MiniGL
+
+What `3dfxgl.dll` gives that `opengl32.dll` doesn't, as the copy that
+Quake II's demo came with ("3Dfx OpenGL 1.1 For Quake(TM)", built in
+1997) does *(from the code)*. A context made by its `wglCreateContext`
+answers as it, and its window's buffers are its own. Its own functions
+(the four pixel format calls, `wglCreateContext` and `wglGetProcAddress`)
+take a native address only once a program imports them or asks
+`GetProcAddress` for them, as the windows engine's loader finds them
+(`Win32Process::provideWhenImported`), so a process that never uses it
+spends none of its room for natives on them; the rest are
+`opengl32.dll`'s own.
+
+- **Its strings**: `3Dfx Interactive Inc.`, `3Dfx Interactive Voodoo(tm)`,
+  `1.1`, and `3DFX_set_global_palette WGL_EXT_swap_control
+  GL_EXT_paletted_texture GL_EXT_shared_texture_palette` (its glGetString,
+  0x10003820).
+- **Textures** up to 256 a side, the Voodoo's texture unit's largest, as
+  `GL_MAX_TEXTURE_SIZE` says (its glGetIntegerv, 0x100036bd); a larger one
+  is refused, and GLU's mipmaps start no larger.
+- **Pixel formats** aren't its to choose: `wglDescribePixelFormat` describes
+  none and `wglGetPixelFormat` says none, `wglChoosePixelFormat` gives 1
+  whatever is asked, and `wglSetPixelFormat` takes 1 alone (0x100022e0,
+  0x10002300, 0x10002d00, 0x10002d10).
+- **`3DFX_set_global_palette`**, found by `wglGetProcAddress` under the
+  extension's own name (0x10009fc0): a function of one pointer, to 256
+  colours as 0x00RRGGBB, that it gives Glide's `grTexDownloadTable` as the
+  palette (0x10009f80). Here they're the palette that textures of 8-bit
+  indices share, as `glColorTableEXT` with `GL_SHARED_TEXTURE_PALETTE_EXT`
+  makes it.
+- **A Voodoo's 16 bits.** Its window draws into 5:6:5 colour buffers with
+  16 bits of depth and no stencil, as a Voodoo's frame buffer is, and
+  `glGet` says so; the stencil test passes, as there's no buffer for it. A
+  game's `GL_DITHER`, on unless it turns it off, dithers what's drawn by
+  the 4x4 ordered pattern of Direct3D's, where the player lets games dither
+  (`DirectX::dither`, the same switch).
+- **Shown on the screen**, as the board's own output: `SwapBuffers` and
+  `glFlush`'s front buffer go to the whole screen
+  (`DirectX::showScreen`), not the window, as a Voodoo Graphics or
+  Voodoo2 shows its picture past the other card's. The frames are marked
+  with their card's look (`DirectX::Frame::looked`). With the board's
+  video filter on (`glide::Board::videoFilter`, the player's), they go
+  through it first, the dither taken back out, as [the Voodoo's
+  filter](../graphics/glide.md#video-filter) does; left to the game, it's
+  off, as the MiniGL opens Glide by `grSstWinOpen`, which asks for no
+  smoothing *(inferred)*.
+
+Its own extensions' functions aren't the MiniGL's. Its `glColorTableEXT`
+takes 256 colours of three bytes whatever the arguments say (0x1000a040);
+this one's reads them as the arguments say. It draws through Glide, so its
+blending and textures are the Voodoo's; this one draws through Direct3D's
+pixel code at 8 bits a channel before the 16, so they're close, not the
+same.
+
 ### GLU
 
 - Its matrices and shapes are sent to OpenGL as commands, so they go in
@@ -115,9 +172,19 @@ internal format is kept with 8 bits a channel, whatever was asked for.
   Windows SDK's `gl.h`, `glu.h` and `wingdi.h`; for GLU, *The OpenGL
   Graphics System Utility Library (Version 1.3)* and Microsoft's
   documentation. No OpenGL or GLU library's code was read.
-- The two MiniGLs' file names are from memory of the games that looked for
-  them, and unconfirmed. That they need GDI's pixel format functions under
-  `wgl` names, and nothing else, is *(inferred)*.
+- `3dfxgl.dll`'s answers are from the copy in Quake II's demo (126,464
+  bytes, its version resource's "3Dfx OpenGL 1.1 For Quake(TM)"): its
+  exports, strings, and the functions disassembled at the addresses given.
+  `3dfxvgl.dll`'s name is from memory of the games that looked for it, and
+  unconfirmed.
+- `common.unit.opengl`'s *3dfx's MiniGL* calls `3dfxgl.dll`'s functions as
+  a game does: its strings, limits and bit counts, its pixel format calls,
+  a texture of 512 refused and GLU's of 600 made 256, the palette set and
+  read back, a grey of 0.3 drawn as 5:6:5's nearest and shown on the
+  screen marked looked, dithered by three values only where the game and
+  the player both let it, and the dither through the board's filter
+  brought back to within 2 levels of 0.3. Taking out the dither or the
+  filter fails it. `opengl32.dll`'s context still answers as Reluva's.
 - `common.unit.opengl` draws pictures whose pixels the specification's
   equations give (places, lighting, each texture environment, pixels,
   evaluators, selection, feedback), and a lit, textured, fogged and blended

@@ -5,7 +5,9 @@
 // window, from Microsoft's documentation of GDI's and wgl's functions.
 
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/opengl/gl_memory.h"
 #include "emulation/x86/opengl/library.h"
+#include "graphics/glide/video_filter.h"
 
 #include <algorithm>
 #include <cstring>
@@ -89,7 +91,54 @@ void OpenGl::State::show(Drawable &d, const std::shared_ptr<dx::Surface> &surfac
     if (!surface)
         return;
     d.frontDrawn = false;
+    if (d.miniGl)
+        return showMiniGl(*surface);
     process.drawIntoWindow(d.window, 0, 0, d.width, d.height, surface->pixels().data());
+}
+
+// The MiniGL's picture is the Voodoo's, on the board's own output: the
+// whole screen, in its 16 bits, through its video filter where the player
+// turns that on.
+void OpenGl::State::showMiniGl(const dx::Surface &surface) {
+    const int width = surface.d.width;
+    const int height = surface.d.height;
+    const std::vector<uint32_t> values = surface.pixels();
+    std::vector<uint32_t> rgb(values.size());
+    if (miniGlFilter) {
+        std::vector<uint16_t> pixels(values.begin(), values.end());
+        glide::Pipeline::GammaTables identity{};
+        for (auto &table : identity)
+            for (size_t i = 0; i < table.size(); ++i)
+                table[i] = uint8_t(i);
+        Surface out;
+        glide::videoFilter(pixels.data(), width, height, directX.dither ? glide::kDither4x4 : glide::kDitherDisable,
+                           glide::kVideoFilterDelta, identity, out);
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) {
+                const uint8_t *c = out.row(y) + size_t(x) * 4;
+                rgb[size_t(y) * size_t(width) + size_t(x)] = uint32_t(c[0]) << 16 | uint32_t(c[1]) << 8 | c[2];
+            }
+    } else {
+        for (size_t i = 0; i < values.size(); ++i)
+            rgb[i] = surface.d.format.toArgb(values[i], nullptr) & 0xffffff;
+    }
+    directX.showScreen(rgb.data(), width, height);
+}
+
+uint32_t OpenGl::State::createContext(uint32_t dc, bool miniGl) {
+    const uint32_t window = process.windowOf(dc);
+    if (!pixelFormats.count(window))
+        return 0u;
+    const std::shared_ptr<Drawable> d = drawableOf(window);
+    if (!d)
+        return 0u;
+    if (!device)
+        device = std::make_shared<dx::Device>(&directX.state(), d->depth);
+    const uint32_t handle = kFirstContext + nextContext++;
+    auto context = std::make_shared<Context>(directX.state(), device);
+    context->miniGl = miniGl;
+    contexts[handle] = {std::move(context), 0};
+    return handle;
 }
 
 // A window's buffers, of its client area's size now; none for no window.
@@ -110,11 +159,13 @@ std::shared_ptr<Drawable> OpenGl::State::drawableOf(uint32_t window) {
     d->window = window;
     d->width = width, d->height = height;
     d->doubled = pixelFormats[window] == 1;
+    d->miniGl = miniGlWindows.count(window) != 0;
     d->front.reset();
     d->back.reset();
     d->accum.clear();
-    d->depth = directX.state().makeSurface(width, height, dx::depthFormats(DirectX::Formats::kAll).back(),
-                                           {dx::kCapsZBuffer, 0, 0, 0});
+    d->depth = directX.state().makeSurface(
+        width, height, d->miniGl ? dx::zFormat(16) : dx::depthFormats(DirectX::Formats::kAll).back(),
+        {dx::kCapsZBuffer, 0, 0, 0});
     return d->depth ? d : nullptr;
 }
 
@@ -184,19 +235,7 @@ void OpenGl::State::provideWindows() {
         });
 
     // Contexts.
-    const auto create = [this](Cpu &c) {
-        const uint32_t window = process.windowOf(c.arg(0));
-        if (!pixelFormats.count(window))
-            return 0u;
-        const std::shared_ptr<Drawable> d = drawableOf(window);
-        if (!d)
-            return 0u;
-        if (!device)
-            device = std::make_shared<dx::Device>(&directX.state(), d->depth);
-        const uint32_t handle = kFirstContext + nextContext++;
-        contexts[handle] = {std::make_shared<Context>(directX.state(), device), 0};
-        return handle;
-    };
+    const auto create = [this](Cpu &c) { return createContext(c.arg(0), false); };
     process.provideStdcall(kDll, "wglCreateContext", 1, create);
     process.provideStdcall(kDll, "wglCreateLayerContext", 2,
                            [create](Cpu &c) { return c.arg(1) == 0 ? create(c) : 0u; });
@@ -336,6 +375,67 @@ void OpenGl::State::provideWindows() {
         x.issue(gl::Op::kViewport, {a.u(0), a.u(1), a.u(2), a.u(3)});
         return 0u;
     });
+}
+
+void OpenGl::provideMiniGl(const std::string &dll, bool videoFilter) {
+    State &s = *_s;
+    s.miniGlFilter = videoFilter;
+    // Its own functions take an address only once a program asks for one,
+    // as most processes never load it, and every library at once has a
+    // fifth of the room for natives to spare.
+    std::set<std::string> own;
+    const auto add = [&s, &own, &dll](const std::string &name, int args, std::function<uint32_t(Cpu &)> fn) {
+        own.insert(name);
+        s.process.provideWhenImported(dll, name, [fn = std::move(fn), pop = uint32_t(args) * 4](Cpu &c) {
+            c.reg[Cpu::EAX] = fn(c);
+            return pop;
+        });
+    };
+    // Its pixel formats are no one's to choose: it describes none, gives 1
+    // whatever is asked, and takes 1 alone (wglDescribePixelFormat 0x100022e0,
+    // wglChoosePixelFormat 0x10002d00, wglSetPixelFormat 0x10002d10,
+    // wglGetPixelFormat 0x10002300).
+    add("wglDescribePixelFormat", 4, [](Cpu &) { return 0u; });
+    add("wglChoosePixelFormat", 2, [](Cpu &) { return 1u; });
+    add("wglGetPixelFormat", 1, [](Cpu &) { return 0u; });
+    add("wglSetPixelFormat", 3, [&s](Cpu &c) {
+        const uint32_t window = s.process.windowOf(c.arg(0));
+        if (!window || c.arg(1) != 1)
+            return 0u;
+        s.pixelFormats[window] = 1;
+        s.miniGlWindows.insert(window);
+        return 1u;
+    });
+    add("wglCreateContext", 1, [&s](Cpu &c) {
+        const uint32_t window = s.process.windowOf(c.arg(0));
+        // Its window's buffers are its own kind, made again if they weren't.
+        if (window && s.miniGlWindows.insert(window).second)
+            s.drawables.erase(window);
+        return s.createContext(c.arg(0), true);
+    });
+    // 3DFX_set_global_palette(256 colours, 0x00RRGGBB): the palette every
+    // texture of 8-bit indices shares, as the MiniGL gives Glide's
+    // grTexDownloadTable (0x10009f80); found under the extension's own name
+    // (wglGetProcAddress, 0x10009fc0), and made the first time it's asked for.
+    add("wglGetProcAddress", 1, [&s, extensions = dll + " extensions"](Cpu &c) {
+        if (!c.arg(0))
+            return 0u;
+        const std::string name = c.string(c.arg(0));
+        if (name != "3DFX_set_global_palette")
+            return s.process.provided(gl::kExtensionsDll, name);
+        if (!s.process.provides(extensions, name))
+            s.process.provideStdcall(extensions, name, 1, [&s](Cpu &cpu) {
+                gl::Context *x = s.context();
+                if (!x || !cpu.valid(cpu.arg(0), 256 * 4))
+                    return 0u;
+                std::vector<uint32_t> w{gl::kSharedTexturePalette, gl::kRgb, 256, gl::kBgra, gl::kUnsignedByte};
+                gl::appendPixels(w, cpu, gl::PixelStore{}, gl::kBgra, gl::kUnsignedByte, 256, 1, cpu.arg(0));
+                x->issue(gl::Op::kColorTable, w);
+                return 0u;
+            });
+        return s.process.provided(extensions, name);
+    });
+    s.process.provideSame(kDll, dll, own);
 }
 
 OpenGl::OpenGl(Win32Process &process, DirectX &directX) : _s(std::make_unique<State>(process, directX)) {

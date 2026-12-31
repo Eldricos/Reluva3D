@@ -312,8 +312,8 @@ public:
      * more is stood in for. provides() doesn't know of it.
      */
     void provideWhenImported(const std::string &dll, const std::string &function, Cpu::Native fn);
-    /** Supplies everything supplied for `dll` so far under another DLL's name too. */
-    void provideSame(const std::string &dll, const std::string &otherName);
+    /** Supplies everything supplied for `dll` so far under another DLL's name too, but for the functions `except` names. */
+    void provideSame(const std::string &dll, const std::string &otherName, const std::set<std::string> &except = {});
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
     /** Whether an import of dll!name ("#7" by ordinal) binds to something supplied: provides(), or provideWhenImported(). */
