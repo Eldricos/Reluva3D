@@ -9,7 +9,7 @@
 
 namespace reluva::text {
 
-static void appendUtf8(std::string &out, uint32_t cp) {
+void appendUtf8(std::string &out, uint32_t cp) {
     if (cp < 0x80) {
         out += char(cp);
     } else if (cp < 0x800) {

@@ -757,6 +757,12 @@ static void testInstallShield(const std::filesystem::path &tmp) {
 
     test::writeFile(tmp / "bad" / "data1.hdr", toBytes("not a cabinet"));
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
+
+    // Names from a Japanese Windows, three of their characters ending in the byte of a backslash.
+    test::writeCabinet({tmp / "ja"}, {{"\x8b\x40\x94\x5c\\\x95\x5c", "\x83\x5c.txt", toBytes("x")}}, {{"Game", 0, 0}});
+    CHECK(!readInstallShieldCabinet(tmp / "ja" / "data1.hdr", cab, text::CodePage::kJapanese));
+    CHECK(cab.files.size() == 1 && cab.files[0].path == "機能/表/ソ.txt" && !extractInstallShieldFile(cab, 0, out) &&
+          out == toBytes("x"));
 }
 
 static void testInstallShieldZ(const std::filesystem::path &tmp) {
@@ -795,6 +801,15 @@ static void testInstallShieldZ(const std::filesystem::path &tmp) {
     if (files.size() != 1)
         return;
     auto file = files.front();
+    // The folder's name and the file's from a Japanese Windows, as many bytes long.
+    std::vector<uint8_t> japanese = bytes;
+    const std::string japaneseFolder = "\x95\x5c\\Data\xb1";
+    const std::string japaneseName = "\x83\x5c\x94\x5c.bin";
+    std::copy(japaneseFolder.begin(), japaneseFolder.end(), japanese.begin() + kFolder + 6);
+    std::copy(japaneseName.begin(), japaneseName.end(), japanese.begin() + entry + 30);
+    test::writeFile(archive, japanese);
+    CHECK(!readInstallShieldZ(archive, files, text::CodePage::kJapanese) && files[0].path == "表/Dataｱ/ソ能.bin");
+    test::writeFile(archive, bytes);
     std::vector<uint8_t> out;
     CHECK(!extractInstallShieldZFile(archive, file, out) && test::toBytes("AIAIAIAIAIAIA") == out);
     --file.size;
@@ -997,6 +1012,11 @@ static void testIso(const std::filesystem::path &tmp) {
 
     // Not an image, or a cue sheet without its data track.
     IsoImage image;
+    // A Japanese disc's names, against ISO 9660's rules; one ends in the byte of a backslash.
+    test::writeFile(tmp / "ja.iso", test::makeIsoImage({{"\x8b\x40\x94\x5c/\x83\x5c.TXT", {1}}}, "\x95\x5c"));
+    CHECK(!image.openFile(tmp / "ja.iso", IsoImage::Names::kPrimary, text::CodePage::kJapanese));
+    CHECK(image.volume() == "表" && image.files().size() == 1 && image.files()[0].path == "機能/ソ.TXT" &&
+          image.find("機能\\ソ.txt"));
     CHECK(image.openFile(tmp / "Disc (Track 2).bin"));
     test::writeFile(tmp / "unsafe.iso", test::makeIsoImage({{"..\\OUT.TXT", {1}}}, "UNSAFE"));
     CHECK(image.openFile(tmp / "unsafe.iso"));

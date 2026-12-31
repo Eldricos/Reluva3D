@@ -11,6 +11,9 @@
 
 namespace reluva::text {
 
+/** Adds a code point to UTF-8 text. */
+void appendUtf8(std::string &out, uint32_t cp);
+
 /** UTF-16 code units as UTF-8; an unpaired surrogate becomes U+FFFD. */
 std::string utf16leToUtf8(const uint16_t *units, size_t count);
 
