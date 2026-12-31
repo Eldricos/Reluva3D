@@ -163,7 +163,10 @@ are the SDK headers' (`directx/interfaces.cpp`).
   - A key is its scan code, an extended key's with 0x80 (the up arrow,
     0x48 extended, is `DIK_UP`, 0xc8), as DirectInput numbers them.
   - Their axes, buttons and keys are listed and described (`EnumObjects`,
-    `GetObjectInfo`), under English names of Reluva's own.
+    `GetObjectInfo`). A key goes by the name `GetKeyNameText` gives it
+    (`V`, `Space`) *(inferred)*, as Mini Golf Master 2 binds keys by it, one
+    no keyboard has by its number. The axes and buttons have English names
+    of Reluva's own.
   - No device gives forces, a controller neither: no effects are listed or made, and the rest of
     force feedback answers `DIERR_UNSUPPORTED` *(inferred)*. A device is
     never found by name (`FindDevice`).

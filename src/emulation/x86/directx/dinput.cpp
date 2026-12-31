@@ -9,6 +9,7 @@
 
 #include "emulation/x86/com.h"
 #include "emulation/x86/joystick.h"
+#include "emulation/x86/key_names.h"
 
 #include <algorithm>
 #include <array>
@@ -124,6 +125,17 @@ constexpr int kPadAxes = 5;
 constexpr int kPadButtons = 10;
 constexpr int kAxisEnd = 65535;
 constexpr uint32_t kPovCentred = 0xffffffffu;
+
+// The name of the key with a DIK_ code. Programs bind keys by it (Mini Golf
+// Master 2's default.cfg binds "V"), so it has to be Windows' own.
+std::string nameOf(int key) {
+    constexpr int kNumLock = 0x45;
+    constexpr int kPause = 0xc5;
+    // GetKeyNameText has these two the other way round.
+    const int code = key == kNumLock ? kPause : key == kPause ? kNumLock : key;
+    const std::string name = keyName(uint32_t(code & 0x7f) | (code & 0x80 ? 0x100u : 0u));
+    return name.empty() ? "Key " + std::to_string(key) : name;
+}
 
 void writeWide(Cpu &c, uint32_t at, std::string_view text) {
     for (uint32_t i = 0; i < kNameSize; ++i)
@@ -404,8 +416,8 @@ public:
         std::vector<Item> list;
         if (pad < 0 && !mouse) {
             for (int k = 0; k < 256; ++k)
-                list.push_back({Object::Kind::kKey, k, kKey, uint32_t(k), kTypePushButton | uint32_t(k) << 8,
-                                "Key " + std::to_string(k)});
+                list.push_back(
+                    {Object::Kind::kKey, k, kKey, uint32_t(k), kTypePushButton | uint32_t(k) << 8, nameOf(k)});
             return list;
         }
         const uint32_t axisType = pad >= 0 ? kTypeAbsoluteAxis : kTypeRelativeAxis;

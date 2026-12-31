@@ -7042,6 +7042,13 @@ static void testInputObjects() {
     CHECK(p.call(device, "CreateEffect", {iid, 0, out + 4, 0}) == 0x80040154u && p.cpu.read32(out + 4) == 0);
     CHECK(p.call(device, "EnumEffects", {note, 7, 0}) == 0 && names.size() == 4);
     CHECK(p.call(device, "GetForceFeedbackState", {out}) == 0x80004001u);
+    // The keys go by the names Windows gives them, which programs bind.
+    const uint32_t keyboard = p.guid("{6f1d2b61-d5a0-11cf-bfc7-444553540000}");
+    CHECK(p.call(input, "CreateDevice", {keyboard, out, 0}) == 0);
+    names.clear();
+    CHECK(p.call(p.cpu.read32(out), "EnumObjects", {note, 7, 0}) == 0 && names.size() == 256);
+    CHECK(names[0x2f] == "V" && names[0x3b] == "F1" && names[0x39] == "Space" && names[0xc8] == "Up");
+    CHECK(names[0x45] == "Num Lock" && names[0xc5] == "Pause" && names[0] == "Key 0");
 }
 
 // A3D's own loading of a WAVE file, and a material copied.

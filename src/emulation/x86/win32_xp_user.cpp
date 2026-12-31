@@ -6,6 +6,7 @@
 // UTF-16 forms, the display's modes and its one monitor, and the keyboard's
 // layout, the US one.
 
+#include "emulation/x86/key_names.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
@@ -251,6 +252,13 @@ constexpr ModeLayout kNarrowMode = {124, 40, 104};
 constexpr ModeLayout kWideMode = {188, 72, 168};
 
 } // namespace
+
+std::string keyName(uint32_t scan) {
+    const Key *key = keyByScan(scan);
+    if (!key)
+        return {};
+    return key->name ? key->name : std::string(1, char(std::toupper(uint8_t(key->plain))));
+}
 
 void Win32Process::addXpUserCalls() {
     const auto yes = [](Cpu &) { return 1u; };
@@ -753,10 +761,9 @@ void Win32Process::addXpKeyboardCalls() {
             else if (scan == (kExtended | 0x1d) || scan == (kExtended | 0x38))
                 scan &= 0xff;
         }
-        const Key *key = keyByScan(scan);
-        if (!key)
+        const std::string name = keyName(scan);
+        if (name.empty())
             return 0u;
-        const std::string name = key->name ? key->name : std::string(1, char(std::toupper(uint8_t(key->plain))));
         return c.writeString(c.arg(1), name, c.arg(2)) ? uint32_t(std::min<size_t>(name.size(), c.arg(2) - 1)) : 0u;
     });
     addWide(u, "GetKeyNameText", "-on");
