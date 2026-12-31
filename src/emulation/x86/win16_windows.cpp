@@ -103,6 +103,23 @@ uint16_t Win16User::registerClass(FarPointer from) {
     return atom;
 }
 
+// Into a WNDCLASS; its names are the program's to know.
+bool Win16User::describeClass(const std::string &name, FarPointer to) const {
+    const auto c = findClass(name);
+    if (!c)
+        return false;
+    _cpu.write16(to, c->style);
+    _cpu.write32(to + 2, c->procedure);
+    _cpu.write16(to + 6, uint16_t(c->extra.size()));
+    uint32_t at = to + 8;
+    for (const uint16_t v : {c->windowExtra, c->instance, c->icon, c->cursor, c->background}) {
+        _cpu.write16(at, v);
+        at += 2;
+    }
+    _cpu.write32(to + 18, 0);
+    return true;
+}
+
 void Win16User::addNativeClass(const char *name, uint16_t style, uint16_t cursor, uint16_t background,
                                uint32_t (Win16User::*procedure)(uint16_t, uint16_t, uint16_t, uint32_t)) {
     auto c = std::make_shared<Class>();
@@ -147,6 +164,7 @@ uint16_t Win16User::createWindow(const Creation &how) {
     w.instance = how.instance;
     w.menu = how.menu;
     w.procedure = type->procedure;
+    w.extra.resize(type->windowExtra);
     if (!type->windowExtra && type->name == "SCROLLBAR")
         w.scrollBars[0].most = 0;
 
@@ -223,7 +241,7 @@ uint16_t Win16User::createWindow(const Creation &how) {
     const Window *above = find(now->parent);
     send(handle, kMove, 0,
          wordPair(client.left - (child ? above->client.left : 0), client.top - (child ? above->client.top : 0)));
-    if (child && find(handle) && !(how.extended & 4)) // WS_EX_NOPARENTNOTIFY
+    if (child && find(handle) && !(how.extended & kNoParentNotifyEx))
         send(how.parent, kParentNotify, kCreate, wordPair(handle, how.menu));
     if (how.style & kMaximized && find(handle))
         resizeTo(handle, kMaximized);
@@ -239,7 +257,7 @@ bool Win16User::destroyWindow(uint16_t handle) {
     if (!w || handle == kDesktop || w->destroying)
         return false;
     w->destroying = true;
-    if (w->style & kChild && !(w->extended & 4))
+    if (w->style & kChild && !(w->extended & kNoParentNotifyEx))
         send(w->parent, kParentNotify, kDestroy, wordPair(handle, w->menu));
     std::vector<uint16_t> owned;
     for (const auto &[other, window] : _windows)
@@ -340,6 +358,19 @@ bool Win16User::showWindow(uint16_t handle, uint16_t how) {
     if (find(handle))
         setPosition(handle, 0, {},
                     uint16_t(kNoSize | kNoMove | kShow | (activates ? 0 : kNoActivate) | (activates ? 0 : kNoOrder)));
+    return before;
+}
+
+// Gives whether it was disabled. One that's disabled hears of no input.
+bool Win16User::enableWindow(uint16_t handle, bool enable) {
+    Window *w = find(handle);
+    const bool before = w && w->style & kDisabled;
+    if (!w || before != enable)
+        return before;
+    w->style ^= kDisabled;
+    if (!enable && isWithin(_focus, handle))
+        setFocus(0);
+    send(handle, kEnable, enable, 0);
     return before;
 }
 
@@ -657,7 +688,7 @@ void Win16User::paintExposed(uint16_t handle) {
 }
 
 // A part of the screen within a window's client area.
-void Win16User::invalidate(uint16_t handle, const Area &area, bool erase) {
+void Win16User::invalidate(uint16_t handle, const Area &area, bool erase, bool withChildren) {
     Window *w = find(handle);
     if (!w)
         return;
@@ -669,7 +700,7 @@ void Win16User::invalidate(uint16_t handle, const Area &area, bool erase) {
         for (const uint16_t child : w->children)
             if (find(child)->style & kVisible)
                 part.subtract(find(child)->frame);
-    } else {
+    } else if (withChildren) {
         for (const uint16_t child : w->children)
             expose(child, part);
     }
@@ -695,6 +726,47 @@ void Win16User::updateWindow(uint16_t handle) {
     if (w && !(w->style & kClipChildren))
         for (const uint16_t child : std::vector<uint16_t>(w->children))
             updateWindow(child);
+}
+
+// RedrawWindow, for a part of the screen.
+void Win16User::redrawWindow(uint16_t handle, const Area &area, uint16_t flags) {
+    constexpr uint16_t kInvalidate = 0x001;
+    constexpr uint16_t kErase = 0x004;
+    constexpr uint16_t kValidate = 0x008;
+    constexpr uint16_t kNoChildren = 0x040;
+    constexpr uint16_t kAllChildren = 0x080;
+    constexpr uint16_t kUpdateNow = 0x100;
+    constexpr uint16_t kEraseNow = 0x200;
+    constexpr uint16_t kFrame = 0x400;
+    const std::function<void(uint16_t)> mark = [&](uint16_t which) {
+        const Window *w = find(which);
+        if (!w)
+            return;
+        if (flags & kInvalidate) {
+            invalidate(which, area, flags & kErase, !(flags & kNoChildren));
+            Area edge = areaOf(*w, w->frame);
+            edge.subtract(w->client);
+            if (flags & kFrame && edge.intersects(area.bounds()))
+                find(which)->frameDirty = true;
+        } else if (flags & kValidate) {
+            validate(which, area);
+        }
+        if (flags & kNoChildren || (w->style & kClipChildren && !(flags & kAllChildren)))
+            return;
+        for (const uint16_t child : w->children)
+            mark(child);
+    };
+    mark(handle);
+    if (flags & (kEraseNow | kUpdateNow))
+        paintExposed(handle);
+    const std::function<void(uint16_t)> update = [&](uint16_t which) {
+        updateWindow(which);
+        if (const Window *w = find(which); w && flags & kAllChildren)
+            for (const uint16_t child : std::vector<uint16_t>(w->children))
+                update(child);
+    };
+    if (flags & kUpdateNow)
+        update(handle);
 }
 
 // The first window with something to paint: parents before what's in them.

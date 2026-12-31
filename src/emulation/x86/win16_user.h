@@ -150,6 +150,8 @@ private:
         bool active = false;                 // as its caption shows
         uint16_t context = 0;                // CS_OWNDC's
         uint16_t lastFocus = 0;              // the child that had it when the window was last active
+        uint16_t lastPopup = 0;              // of those it owns, the last that was active
+        std::vector<uint8_t> extra;          // the program's own words
         std::array<ScrollBar, 2> scrollBars; // across and down; a SCROLLBAR's is the first
         std::map<std::string, uint16_t> properties;
         std::unique_ptr<Control> control;
@@ -177,6 +179,13 @@ private:
     struct Ready {
         Message message;
         std::array<uint8_t, 256> keys{};
+    };
+    // SetWindowPos's arguments, kept until EndDeferWindowPos.
+    struct Placement {
+        uint16_t window = 0;
+        uint16_t after = 0;
+        Rect place;
+        uint16_t flags = 0;
     };
     struct Timer {
         uint16_t window = 0;
@@ -232,6 +241,8 @@ private:
     void providePainting();
     void provideInput();
     void provideRest();
+    void provideWindowWords();
+    void provideRects();
     std::string nameAt(FarPointer at) const;
     uint16_t atomOf(const std::string &name);
     std::string format(FarPointer format, FarPointer arguments) const;
@@ -250,11 +261,13 @@ private:
     bool isWithin(uint16_t handle, uint16_t ancestor) const;
     std::shared_ptr<Class> findClass(const std::string &name) const;
     uint16_t registerClass(FarPointer from);
+    bool describeClass(const std::string &name, FarPointer to) const;
     void addNativeClass(const char *name, uint16_t style, uint16_t cursor, uint16_t background,
                         uint32_t (Win16User::*procedure)(uint16_t, uint16_t, uint16_t, uint32_t));
     uint16_t createWindow(const Creation &how);
     bool destroyWindow(uint16_t handle);
     bool showWindow(uint16_t handle, uint16_t how);
+    bool enableWindow(uint16_t handle, bool enable);
     bool setPosition(uint16_t handle, uint16_t after, Rect place, uint16_t flags);
     void resizeTo(uint16_t handle, uint32_t state);
     void minMaxInfo(Window &w, Point &size, Point &position, Point &least, Point &most);
@@ -264,9 +277,10 @@ private:
     Area areaOf(const Window &w, const Rect &part) const;
     void expose(uint16_t handle, const Area &area);
     void paintExposed(uint16_t handle);
-    void invalidate(uint16_t handle, const Area &area, bool erase);
+    void invalidate(uint16_t handle, const Area &area, bool erase, bool withChildren = true);
     void validate(uint16_t handle, const Area &area);
     void updateWindow(uint16_t handle);
+    void redrawWindow(uint16_t handle, const Area &area, uint16_t flags);
     uint16_t firstToPaint(uint16_t under) const;
     uint16_t contextFor(uint16_t handle, bool whole);
     void locate(Win16Gdi::DeviceContext &dc);
@@ -386,6 +400,7 @@ private:
     void drawLabel(Win16Gdi::DeviceContext &dc, int x, int y, const std::string &label, uint32_t color);
 
     static constexpr uint16_t kDesktop = 0x2000;
+    static constexpr uint32_t kMessageSize = 18; // MSG's
 
     Win16Process &_process;
     Win16Gdi &_gdi;
@@ -400,6 +415,8 @@ private:
     std::deque<Input> _input;
     std::deque<Ready> _ready;
     std::vector<Timer> _timers;
+    std::map<uint16_t, std::vector<Placement>> _placements; // by BeginDeferWindowPos's number
+    Message _lastMessage;                                   // that the program was given
     std::optional<uint16_t> _quit;
     bool _ending = false; // the program is; nothing more is waited for
     uint16_t _active = 0;

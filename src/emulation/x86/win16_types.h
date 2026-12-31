@@ -131,7 +131,7 @@ enum Message : uint16_t {
     kUser = 0x400,
 };
 
-/** Window styles (WS_), and the extended one frames look at. */
+/** Window styles (WS_), and the extended ones that are looked at. */
 enum Style : uint32_t {
     kPopup = 0x80000000,
     kChild = 0x40000000,
@@ -152,6 +152,7 @@ enum Style : uint32_t {
     kMaximizeBox = 0x00010000, // for a control: Tab stops at it
 };
 constexpr uint32_t kModalFrameEx = 1;
+constexpr uint32_t kNoParentNotifyEx = 4;
 
 /** What's under the mouse (HT). */
 enum HitTest : int16_t {

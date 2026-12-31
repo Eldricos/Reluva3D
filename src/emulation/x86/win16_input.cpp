@@ -499,6 +499,9 @@ void Win16User::activate(uint16_t window, bool byMouse) {
     if (window == _active || !w || w->style & (kDisabled | kChild) || !(w->style & kVisible))
         return;
     const uint16_t before = std::exchange(_active, window);
+    find(window)->lastPopup = 0;
+    for (Window *above = find(w->owner); above; above = find(above->owner))
+        above->lastPopup = window;
     if (Window *old = find(before)) {
         if (isWithin(_focus, before))
             old->lastFocus = _focus;

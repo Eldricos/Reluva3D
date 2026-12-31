@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The part of Windows 3.1's USER that class libraries such as MFC build on:
+// windows given other procedures and memory of their own.
+//
+//   reluva-tests common.unit.win16_windows_more
+
+#include "tests/support/test.h"
+#include "tests/support/win16_watched.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using namespace reluva::x86::win16;
+using Desk = test::Win16Watched;
+using test::Long;
+using x86::FarPointer;
+using x86::wordPair;
+namespace stdfs = std::filesystem;
+
+constexpr uint32_t kGray = 0xc0c0c0;
+constexpr uint32_t kRed = 0x0000ff;
+constexpr uint32_t kBlue = 0xff0000;
+constexpr uint32_t kFramed = kCaption | kSystemMenu | kThickFrame;
+
+FarPointer rectAt(Desk &d, const Rect &r) {
+    const FarPointer at = d.room(8);
+    x86::writeRect16(d.cpu, at, r);
+    return at;
+}
+
+void testWords() {
+    Desk d;
+    d.addWatched("Watched");
+    // A class like another, but with six bytes of the program's to a window.
+    const FarPointer c = d.room(26);
+    CHECK(d.userCall("GetClassInfo", 0, "watched", Long{c}) && d.cpu.read16(c + 10) == d.instance());
+    CHECK(!d.userCall("GetClassInfo", 0, "Unknown", Long{c}));
+    d.cpu.write16(c + 8, 6);
+    d.cpu.write32(c + 22, d.text("Roomy"));
+    CHECK(d.userCall("RegisterClass", Long{c}));
+
+    const uint16_t w = d.create("Roomy", "", kFramed | kVisible, Rect(0, 0, 200, 150));
+    CHECK(d.call("USER", "SetWindowLong", w, 0, Long{0x12345678}) == 0);
+    CHECK(d.userCall("SetWindowWord", w, 4, 77) == 0 && d.userCall("GetWindowWord", w, 4) == 77);
+    CHECK(d.call("USER", "GetWindowLong", w, 0) == 0x12345678 && d.userCall("GetWindowWord", w, 2) == 0x1234);
+    CHECK(!d.call("USER", "SetWindowLong", w, 4, Long{1}) && d.userCall("GetWindowWord", w, 4) == 77); // past the end
+    CHECK(d.call("USER", "GetWindowLong", w, -16) & kVisible && d.userCall("GetWindowWord", w, -6) == d.instance());
+
+    const uint16_t child = d.create("Watched", "", kChild | kVisible, Rect(0, 0, 50, 50), w, 12);
+    const uint16_t inside = d.create("Watched", "", kChild | kVisible, Rect(0, 0, 20, 20), child, 13);
+    const uint16_t owned = d.create("Watched", "", kPopup | kVisible, Rect(50, 50, 90, 90), w);
+    CHECK(d.userCall("GetDlgCtrlID", child) == 12 && d.userCall("GetWindowWord", child, -12) == 12);
+    CHECK(d.userCall("SetWindowWord", child, -12, 14) == 12 && d.userCall("GetDlgCtrlID", child) == 14);
+    CHECK(d.userCall("GetParent", child) == w && d.userCall("GetParent", owned) == w && !d.userCall("GetParent", w));
+    CHECK(d.userCall("IsChild", w, inside) && !d.userCall("IsChild", w, w) && !d.userCall("IsChild", w, owned));
+    CHECK(d.userCall("GetLastActivePopup", w) == owned && d.userCall("GetLastActivePopup", owned) == owned);
+    d.userCall("SetActiveWindow", w);
+    CHECK(d.userCall("GetActiveWindow") == w && d.userCall("GetLastActivePopup", w) == w);
+    const FarPointer name = d.room(20);
+    CHECK(d.userCall("GetClassName", w, Long{name}, 20) == 5 && d.cpu.string(name) == "Roomy");
+    CHECK(d.userCall("GetWindowTask", w) && d.userCall("GetWindowTask", w) == d.userCall("GetWindowTask", child));
+    CHECK(!d.userCall("GetWindowTask", 0x7777));
+
+    // A window's own procedure, which passes on what it doesn't want.
+    int kept = 0;
+    uint32_t before = 0;
+    const FarPointer other = d.procedure([&](uint16_t h, uint16_t m, uint16_t p, uint32_t l) -> uint32_t {
+        if (m == kUser)
+            return uint32_t(++kept);
+        return d.call("USER", "CallWindowProc", Long{before}, h, m, p, Long{l});
+    });
+    before = d.call("USER", "SetWindowLong", w, -4, Long{other});
+    d.seen.clear();
+    CHECK(d.call("USER", "SendMessage", w, kUser, 0, Long{0}) == 1 && d.seen.empty());
+    d.userCall("SendMessage", w, kUser + 1, 3, Long{4});
+    CHECK(d.count(kUser + 1, w) == 1 && d.last(kUser + 1).word == 3 && d.last(kUser + 1).data == 4);
+    CHECK(d.call("USER", "SetWindowLong", w, -4, Long{before}) == other);
+    // Windows' own controls too.
+    const uint16_t button = d.create("BUTTON", "&Go", kChild | kVisible, Rect(60, 0, 100, 20), w, 15);
+    before = d.call("USER", "SetWindowLong", button, -4, Long{other});
+    CHECK(d.titleOf(button) == "&Go" && d.call("USER", "SendMessage", button, kUser, 0, Long{0}) == 2);
+}
+
+void testPlaces() {
+    Desk d;
+    d.addWatched("Red", d.brush(kRed));
+    d.addWatched("Blue", d.brush(kBlue));
+    const uint16_t w = d.create("Red", "", kPopup | kVisible, Rect(0, 0, 200, 150));
+    const uint16_t one = d.create("Blue", "", kChild | kVisible, Rect(0, 0, 10, 10), w);
+    const uint16_t two = d.create("Blue", "", kChild | kVisible, Rect(20, 0, 30, 10), w);
+
+    // Several moves at once, which nothing sees before the last.
+    const uint16_t moves = d.userCall("BeginDeferWindowPos", 2);
+    CHECK(d.userCall("DeferWindowPos", moves, one, 0, 50, 50, 20, 20, kNoOrder | kNoActivate) == moves);
+    CHECK(d.userCall("DeferWindowPos", moves, two, 0, 80, 50, 20, 20, kNoOrder | kNoActivate) == moves);
+    CHECK(moves && d.rectOf(one) == Rect(0, 0, 10, 10));
+    CHECK(d.userCall("EndDeferWindowPos", moves) && !d.userCall("EndDeferWindowPos", moves));
+    CHECK(d.rectOf(one) == Rect(50, 50, 70, 70) && d.rectOf(two) == Rect(80, 50, 100, 70));
+    CHECK(!d.userCall("DeferWindowPos", moves, one, 0, 0, 0, 1, 1, 0));
+
+    // A frame for the inside a program wants: a border of 4, a caption, a menu.
+    const FarPointer r = rectAt(d, Rect(0, 0, 100, 100));
+    d.userCall("AdjustWindowRect", Long{r}, Long{kFramed}, 0);
+    CHECK(x86::readRect16(d.cpu, r) == Rect(-4, -23, 104, 104));
+    x86::writeRect16(d.cpu, r, Rect(0, 0, 100, 100));
+    d.userCall("AdjustWindowRect", Long{r}, Long{kFramed}, 1);
+    CHECK(x86::readRect16(d.cpu, r) == Rect(-4, -42, 104, 104));
+
+    // One that's disabled hasn't the focus.
+    d.settle();
+    d.userCall("SetFocus", one);
+    CHECK(!d.userCall("EnableWindow", one, 0) && d.userCall("EnableWindow", one, 0) && !d.userCall("GetFocus"));
+    CHECK(d.count(kEnable, one) == 1 && d.call("USER", "GetWindowLong", one, -16) & kDisabled);
+    CHECK(d.userCall("EnableWindow", one, 1) && !(d.call("USER", "GetWindowLong", one, -16) & kDisabled));
+
+    // What's drawn on a window's context, its frame's included.
+    const uint16_t framed = d.create("Red", "", kFramed | kVisible, Rect(200, 100, 320, 200));
+    d.settle();
+    const uint16_t whole = d.userCall("GetWindowDC", framed);
+    d.userCall("FrameRect", whole, Long{rectAt(d, Rect(0, 0, 120, 100))}, d.brush(kBlue));
+    d.userCall("ReleaseDC", framed, whole);
+    CHECK(d.pixel(200, 100) == kBlue && d.pixel(319, 199) == kBlue && d.pixel(201, 101) != kBlue);
+
+    // Bars that are shown and hidden take their room from the inside.
+    const Rect inside = d.rectOf(framed, "GetClientRect");
+    d.userCall("ShowScrollBar", framed, 1, 1);
+    CHECK(d.rectOf(framed, "GetClientRect").width() == inside.width() - kScrollBarSize);
+    d.userCall("ShowScrollBar", framed, 3, 0);
+    CHECK(d.rectOf(framed, "GetClientRect") == inside);
+
+    // Redrawn at once with its children, or taken as drawn.
+    d.settle();
+    d.seen.clear();
+    CHECK(d.userCall("RedrawWindow", w, Long{0}, 0, 0x1 | 0x4 | 0x80 | 0x100));
+    CHECK(d.count(kPaint, w) == 1 && d.count(kPaint, one) == 1 && d.count(kPaint, two) == 1);
+    d.userCall("RedrawWindow", w, Long{0}, 0, 0x1 | 0x40);
+    d.userCall("ValidateRect", w, Long{0});
+    d.settle();
+    CHECK(d.count(kPaint) == 3);
+}
+
+void testRects() {
+    Desk d;
+    const FarPointer r = d.room(8);
+    d.userCall("SetRect", Long{r}, 1, 2, 30, 40);
+    d.userCall("OffsetRect", Long{r}, -1, 3);
+    d.userCall("InflateRect", Long{r}, 2, -1);
+    CHECK(x86::readRect16(d.cpu, r) == Rect(-2, 6, 31, 42));
+    const FarPointer copy = d.room(8);
+    d.userCall("CopyRect", Long{copy}, Long{r});
+    CHECK(x86::readRect16(d.cpu, copy) == Rect(-2, 6, 31, 42));
+    d.userCall("SetRectEmpty", Long{copy});
+    CHECK(x86::readRect16(d.cpu, copy) == Rect());
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
+                                        {
+                                            {"words", [](const stdfs::path &) { testWords(); }},
+                                            {"places", [](const stdfs::path &) { testPlaces(); }},
+                                            {"rectangles", [](const stdfs::path &) { testRects(); }},
+                                        });

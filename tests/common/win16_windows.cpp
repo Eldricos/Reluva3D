@@ -7,7 +7,7 @@
 //   reluva-tests common.unit.win16_windows
 
 #include "tests/support/test.h"
-#include "tests/support/win16_desktop.h"
+#include "tests/support/win16_watched.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -22,7 +22,6 @@ namespace {
 using namespace reluva;
 using namespace reluva::x86::win16;
 using test::Long;
-using test::Win16Desktop;
 using x86::FarPointer;
 using x86::wordPair;
 namespace stdfs = std::filesystem;
@@ -32,50 +31,9 @@ constexpr uint32_t kGray = 0xc0c0c0; // the desktop's
 constexpr uint32_t kRed = 0x0000ff;
 constexpr uint32_t kBlue = 0xff0000;
 
-struct Seen {
-    uint16_t window = 0;
-    uint16_t message = 0;
-    uint16_t word = 0;
-    uint32_t data = 0;
-};
-
-// Whose windows' messages are all kept.
-struct Desk : Win16Desktop {
-    using Win16Desktop::Win16Desktop;
-    std::vector<Seen> seen;
-
-    void addWatched(const char *name, uint16_t background = kColorWindow + 1, uint16_t style = 0) {
-        addClass(
-            name,
-            [this](uint16_t w, uint16_t m, uint16_t p, uint32_t l) {
-                seen.push_back({w, m, p, l});
-                if (m == kUser && onUser)
-                    onUser();
-                if (m == kDestroy && closing)
-                    userCall("PostQuitMessage", 5);
-                return defaultFor(w, m, p, l);
-            },
-            background, style);
-    }
-    bool closing = false;
-    std::function<void()> onUser;
-    int count(uint16_t message, uint16_t window = 0) const {
-        return int(std::ranges::count_if(
-            seen, [&](const Seen &s) { return s.message == message && (!window || s.window == window); }));
-    }
-    // The last of a message; its number is 0 if there was none.
-    Seen last(uint16_t message) const {
-        for (auto i = seen.rbegin(); i != seen.rend(); ++i)
-            if (i->message == message)
-                return *i;
-        return {};
-    }
-    int placeOf(uint16_t message) const {
-        const auto found = std::ranges::find(seen, message, &Seen::message);
-        return found == seen.end() ? -1 : int(found - seen.begin());
-    }
-    uint16_t brush(uint32_t color) { return uint16_t(call("GDI", "CreateSolidBrush", Long{color})); }
-};
+using Desk = test::Win16Watched;
+using Template = test::DialogTemplate;
+using test::Seen;
 
 void testCreating() {
     Desk d;
@@ -516,47 +474,13 @@ void testMenus() {
     CHECK(d.userCall("CheckMenuItem", file, 105, 0) == 0 && d.userCall("CheckMenuItem", file, 101, 0) == 0xffff);
 }
 
-// A dialog template's parts.
-struct Template {
-    test::Bytes bytes;
-    Template(uint32_t style, int controls, const Rect &at, const std::string &title) {
-        dword(style);
-        bytes.push_back(uint8_t(controls));
-        place(at);
-        bytes.insert(bytes.end(), 2, 0); // no menu, no class of its own
-        string(title);
-    }
-    void dword(uint32_t v) {
-        test::add16(bytes, v);
-        test::add16(bytes, v >> 16);
-    }
-    void place(const Rect &r) {
-        for (const int v : {r.left, r.top, r.width(), r.height()})
-            test::add16(bytes, uint32_t(v));
-    }
-    void string(const std::string &s) { bytes.insert(bytes.end(), s.c_str(), s.c_str() + s.size() + 1); }
-    void control(uint8_t type, uint16_t id, uint32_t style, const Rect &at, const std::string &text) {
-        place(at);
-        test::add16(bytes, id);
-        dword(style | kVisible | kChild);
-        bytes.push_back(type);
-        string(text);
-        bytes.push_back(0);
-    }
-};
-constexpr uint8_t kButton = 0x80;
-constexpr uint8_t kEdit = 0x81;
-constexpr uint8_t kStatic = 0x82;
-constexpr uint8_t kList = 0x83;
-constexpr uint32_t kTabStop = kMaximizeBox;
-
 test::TestResource dialog() {
     Template t(kPopup | kCaption | kSystemMenu | 0x80, 5, Rect(5, 5, 125, 85), "Ask");
-    t.control(kStatic, 0xffff, 0, Rect(4, 4, 44, 12), "&Name");
-    t.control(kEdit, 10, kTabStop | kBorder, Rect(48, 4, 108, 16), "");
-    t.control(kList, 11, kTabStop | kBorder | kVScrollBar | 3, Rect(4, 20, 64, 60), "");
-    t.control(kButton, 1, kTabStop | 1, Rect(4, 64, 44, 78), "OK");
-    t.control(kButton, 2, kTabStop, Rect(48, 64, 88, 78), "&Cancel");
+    t.control(Template::kStatic, 0xffff, 0, Rect(4, 4, 44, 12), "&Name");
+    t.control(Template::kEdit, 10, Template::kTabStop | kBorder, Rect(48, 4, 108, 16), "");
+    t.control(Template::kList, 11, Template::kTabStop | kBorder | kVScrollBar | 3, Rect(4, 20, 64, 60), "");
+    t.control(Template::kButton, 1, Template::kTabStop | 1, Rect(4, 64, 44, 78), "OK");
+    t.control(Template::kButton, 2, Template::kTabStop, Rect(48, 64, 88, 78), "&Cancel");
     return {.type = 5, .id = 3, .data = t.bytes};
 }
 

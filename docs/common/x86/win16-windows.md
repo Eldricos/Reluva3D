@@ -16,11 +16,17 @@ are, whatever the player has bound them to.
 
 ## What Reluva supports
 
-The functions SimAnt for Windows calls, and a few that go with them:
+The functions SimAnt and SimFarm for Windows call, and a few that go with
+them. SimFarm is written with Microsoft's class library, MFC, which uses
+many that a plain program doesn't.
 
 - **Windows** (`win16_windows.cpp`): classes, creating and destroying,
   children and owned windows, their order, minimizing and maximizing,
   painting only what came into sight, and scrolling.
+- **Windows as a program changes them** (`win16_user.cpp`): another
+  procedure for a window or a control, with `CallWindowProc` for the one
+  before; its styles, number and memory of its own; several moved at once;
+  what's drawn on its frame.
 - **Messages and input** (`win16_input.cpp`): sending, posting, timers, the
   mouse with its capture and double clicks, the keyboard, who is active and
   who has the focus.
@@ -63,6 +69,7 @@ Differences from Windows:
 - A colour from outside the palette is drawn as the nearest of Windows' 20,
   not as a pattern of two.
 - Message boxes have no icons, and Windows' own cursors are all the arrow.
+- `GetFreeSystemResources` always gives 90 per cent.
 - The keyboard is an American one.
 - A dialog's font is Windows' system font, whatever its template says.
 - Text is in Reluva's own font (`src/graphics/font.h`), or in
@@ -133,9 +140,10 @@ one under the given edge *(inferred)*.
   17, are those commonly given for Windows' VGA driver *(inferred)*. How
   buttons, arrows, ticks and message boxes are laid out and drawn is
   *(guessed)*: it hasn't been compared with Windows itself.
-- `common.unit.win16_windows`, `win16_gdi` and `win16_bitmaps` call the
-  functions as a program does, with a player who clicks and types;
-  `common.unit.area` compares `Area` with sets of pixels.
+- `common.unit.win16_windows`, `win16_windows_more`,
+  `win16_gdi` and `win16_bitmaps` call the functions as a
+  program does, with a player who clicks and types; `common.unit.area`
+  compares `Area` with sets of pixels.
 - **Checked by hand** with SimAnt for Windows (1.34, 1992): its title and
   new game, playing, its menus by mouse and keyboard, moving, scrolling,
   maximizing and minimizing its windows, saving a game and loading it, and

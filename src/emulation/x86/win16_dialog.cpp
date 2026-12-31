@@ -200,10 +200,8 @@ uint16_t Win16User::runDialog(uint16_t instance, FarPointer name, uint16_t owner
 uint16_t Win16User::dialogLoop(uint16_t window, uint16_t owner) {
     owner = topLevel(owner);
     const bool disabled = find(owner) && find(owner)->style & kDisabled;
-    if (find(owner) && !disabled) {
-        find(owner)->style |= kDisabled;
-        send(owner, kEnable, 0, 0);
-    }
+    if (!disabled)
+        enableWindow(owner, false);
     const auto running = [&] { return find(window) && !find(window)->dialog->ended; };
     if (running())
         showWindow(window, 1);
@@ -221,9 +219,8 @@ uint16_t Win16User::dialogLoop(uint16_t window, uint16_t owner) {
         }
     }
     const uint16_t result = find(window) ? find(window)->dialog->result : uint16_t(0);
-    if (find(owner) && !disabled) {
-        find(owner)->style &= ~uint32_t(kDisabled);
-        send(owner, kEnable, 1, 0);
+    if (!disabled) {
+        enableWindow(owner, true);
         if (_active == window)
             activate(owner, false);
     }
