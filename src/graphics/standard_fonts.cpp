@@ -8,9 +8,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
-#include <utility>
-#include <vector>
+#include <span>
 
 namespace reluva::ttf {
 
@@ -29,23 +27,26 @@ extern const std::uint64_t kGothicRegular[];
 extern const std::size_t kGothicRegularSize;
 } // namespace embedded
 
-Error loadStandardFont(StandardFont which, Font &out) {
-    const auto load = [&out](const std::uint64_t *words, std::size_t size) {
-        std::vector<uint8_t> bytes(size);
-        std::memcpy(bytes.data(), words, size);
-        return out.load(std::move(bytes));
+std::span<const uint8_t> standardFontFile(StandardFont which) {
+    const auto file = [](const std::uint64_t *words, std::size_t size) {
+        return std::span(reinterpret_cast<const uint8_t *>(words), size);
     };
     switch (which) {
     case StandardFont::kArial:
-        return load(embedded::kSansRegular, embedded::kSansRegularSize);
+        return file(embedded::kSansRegular, embedded::kSansRegularSize);
     case StandardFont::kArialBold:
-        return load(embedded::kSansBold, embedded::kSansBoldSize);
+        return file(embedded::kSansBold, embedded::kSansBoldSize);
     case StandardFont::kMsGothic:
-        return load(embedded::kGothicRegular, embedded::kGothicRegularSize);
+        return file(embedded::kGothicRegular, embedded::kGothicRegularSize);
     case StandardFont::kTimesNewRoman:
         break;
     }
-    return load(embedded::kSerifRegular, embedded::kSerifRegularSize);
+    return file(embedded::kSerifRegular, embedded::kSerifRegularSize);
+}
+
+Error loadStandardFont(StandardFont which, Font &out) {
+    const std::span<const uint8_t> file = standardFontFile(which);
+    return out.load({file.begin(), file.end()});
 }
 
 } // namespace reluva::ttf

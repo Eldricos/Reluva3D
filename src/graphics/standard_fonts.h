@@ -5,6 +5,9 @@
 
 #include "common/types.h"
 
+#include <cstdint>
+#include <span>
+
 namespace reluva::ttf {
 
 class Font;
@@ -21,6 +24,8 @@ enum class StandardFont {
     kMsGothic
 };
 
+/** The stand-in's TrueType file, built in: there as long as the program runs. */
+std::span<const uint8_t> standardFontFile(StandardFont which);
 /** Loads the stand-in, built in: Liberation Sans or Serif, or BIZ UDGothic (third_party/). */
 Error loadStandardFont(StandardFont which, Font &out);
 

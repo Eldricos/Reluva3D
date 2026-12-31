@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "gui/launcher_fonts.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "engines/registry.h"
@@ -68,6 +69,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     _windowPositionValid = _config.get(section, "launcher_position_valid") == "1";
     _windowMaximized = _config.get(section, "launcher_maximized") == "1";
     applyAppearance();
+    addLauncherFonts();
 
     ImGui_ImplSDL3_InitForSDLRenderer(_sys.window(), _sys.renderer());
     ImGui_ImplSDLRenderer3_Init(_sys.renderer());

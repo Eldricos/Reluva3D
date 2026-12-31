@@ -120,6 +120,9 @@ for small sizes, so its text takes the same room but doesn't look the same.
 
 ## Used by
 
+- **The launcher** (`src/gui/launcher_fonts.cpp`), for the characters its
+  own font lacks: Japanese titles, messages and paths. Dear ImGui draws
+  them from the font's file, unhinted (`gui.unit.fonts`).
 - **A Japanese PC's GDI** in the x86 emulator, in the stand-in for MS Gothic
   ([x86/windows.md](x86/windows.md#a-japanese-pc-setlanguage)).
 - **`ishell`**: The Crystal Key's fields, in the built-in typefaces

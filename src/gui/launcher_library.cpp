@@ -3,6 +3,7 @@
 
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
+#include "common/text.h"
 #include "gui/library_layout.h"
 #include "gui/library_maintenance.h"
 
@@ -12,6 +13,7 @@
 #include <imgui.h>
 #include <limits>
 #include <set>
+#include <string>
 #include <utility>
 
 namespace reluva {
@@ -329,12 +331,15 @@ void Launcher::drawLibraryIcon(const std::string &target, const std::string &lab
                                ? IM_COL32(70 + (hash & 63), 70 + ((hash >> 8) & 63), 90 + ((hash >> 16) & 63), 255)
                                : IM_COL32(75, 75, 75, 255);
         draw->AddRectFilled(pos, end, color, 3);
-        const char initial[] = {label.empty() || static_cast<unsigned char>(label[0]) >= 128
-                                    ? '?'
-                                    : static_cast<char>(SDL_toupper(static_cast<unsigned char>(label[0]))),
-                                0};
-        const auto text = ImGui::CalcTextSize(initial);
-        draw->AddText(ImVec2(pos.x + (size - text.x) / 2, pos.y + (size - text.y) / 2), IM_COL32_WHITE, initial);
+        size_t length = 0;
+        if (!label.empty())
+            text::nextUtf8(label, length);
+        std::string initial = label.empty() ? "?" : label.substr(0, length);
+        if (length == 1)
+            initial[0] = static_cast<char>(SDL_toupper(static_cast<unsigned char>(initial[0])));
+        const auto extent = ImGui::CalcTextSize(initial.c_str());
+        draw->AddText(ImVec2(pos.x + (size - extent.x) / 2, pos.y + (size - extent.y) / 2), IM_COL32_WHITE,
+                      initial.c_str());
     }
 }
 
