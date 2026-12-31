@@ -51,6 +51,14 @@ void testAsProgram(const stdfs::path &tmp) {
     playAsProgram(played, "scenes");
 }
 
+// Rooms of the same day have pictures of the same names.
+void testNamesUsedAgain(const stdfs::path &tmp) {
+    Played played(tmp);
+    played.add("ghost_hunter/one.xpng", tgb::test::writePicture(quarters(64), kKeyText));
+    played.add("ghost_hunter/two.xpng", tgb::test::writePicture(quarters(32), kKeyText));
+    playAsProgram(played, "reuse");
+}
+
 // A picture drawn on black by a camera that shows a unit as a pixel, 0, 0 in the middle.
 class Canvas40 {
 public:
@@ -242,6 +250,7 @@ void testEffect(const stdfs::path &tmp) {
 static const reluva::test::Suite kSuite("tgb.unit.scene",
                                         {
                                             {"as the program", testAsProgram},
+                                            {"names used again", testNamesUsedAgain},
                                             {"sprites", [](const stdfs::path &) { testSprites(); }},
                                             {"turned alike", [](const stdfs::path &) { testTurnedAlike(); }},
                                             {"graphs", [](const stdfs::path &) { testGraphs(); }},

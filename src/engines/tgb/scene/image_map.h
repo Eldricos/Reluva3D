@@ -38,10 +38,11 @@ private:
         int height = 0;
     };
     Cells cells(Machine &machine, const image::Image &picture) const;
-    std::shared_ptr<const image::Image> picture(Machine &machine, Resources &resources) const;
     std::string value(Machine &machine, const char *name) const {
         return field(machine, machine.names().add(name), {});
     }
+
+    std::string _file; // as it was when the object was made, whatever its field says since
 };
 
 /** By its name in the scripts; null for none. */

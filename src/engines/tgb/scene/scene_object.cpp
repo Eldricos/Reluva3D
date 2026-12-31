@@ -219,7 +219,7 @@ Colour SceneObject::tint() const {
 void StaticSprite::describe(Fields &fields) {
     SceneObject::describe(fields);
     fields.add("imageMap",
-               {[](const Object &o, std::string_view) { return static_cast<const StaticSprite &>(o)._imageMap; },
+               {[](const Object &o, std::string_view) { return static_cast<const StaticSprite &>(o)._imageMapGiven; },
                 [](Object &o, std::string_view, const std::string &value) {
                     static_cast<StaticSprite &>(o).setImageMap(value);
                 }});
@@ -232,16 +232,27 @@ void StaticSprite::describe(Fields &fields) {
 }
 
 void StaticSprite::setImageMap(const std::string &name) {
-    if (!findImageMap(machine(), name)) {
+    const ImageMap *const map = findImageMap(machine(), name);
+    if (!map) {
         warn(machine(), "t2dStaticSprite::setImageMap() - t2dImageMapDatablock Datablock is invalid! (" + name + ")");
         return;
     }
-    _imageMap = name;
+    _imageMap = map->id();
+    _imageMapGiven = name;
     _frame = 0;
 }
 
+std::string StaticSprite::imageMap() const {
+    const ImageMap *const map = shown();
+    return map && map->name() ? *map->name() : std::string();
+}
+
+const ImageMap *StaticSprite::shown() const {
+    return dynamic_cast<const ImageMap *>(machine().objects().find(_imageMap));
+}
+
 void StaticSprite::setFrame(int frame) {
-    const ImageMap *const map = findImageMap(machine(), _imageMap);
+    const ImageMap *const map = shown();
     // Every picture has the first, without having to be read for it.
     if (map && (!frame || (frame > 0 && uint32_t(frame) < map->frameCount(machine(), interface().resources()))))
         _frame = frame;
@@ -254,7 +265,7 @@ void StaticSprite::setFrame(int frame) {
 }
 
 void StaticSprite::draw(const SceneView &view) const {
-    const ImageMap *const map = findImageMap(machine(), _imageMap);
+    const ImageMap *const map = shown();
     if (!map)
         return;
     const ImageMap::Frame frame = map->frame(machine(), view.resources, uint32_t(_frame));

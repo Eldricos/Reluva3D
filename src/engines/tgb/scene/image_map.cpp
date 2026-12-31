@@ -14,12 +14,8 @@ namespace reluva::tgb {
 void ImageMap::onAdd(Machine &machine) {
     // Its file's name becomes one of the program's names. The game's list
     // shows an item called "key" as "Key" because its picture was named first.
-    const std::string file = value(machine, "imageName");
-    machine.names().add(std::string_view(file).substr(file.rfind('/') + 1));
-}
-
-std::shared_ptr<const image::Image> ImageMap::picture(Machine &machine, Resources &resources) const {
-    return resources.picture(value(machine, "imageName"));
+    _file = value(machine, "imageName");
+    machine.names().add(std::string_view(_file).substr(_file.rfind('/') + 1));
 }
 
 ImageMap::Cells ImageMap::cells(Machine &machine, const image::Image &picture) const {
@@ -34,7 +30,7 @@ ImageMap::Cells ImageMap::cells(Machine &machine, const image::Image &picture) c
 }
 
 uint32_t ImageMap::frameCount(Machine &machine, Resources &resources) const {
-    const auto picture = this->picture(machine, resources);
+    const auto picture = resources.picture(_file);
     if (!picture)
         return 0;
     const Cells cells = this->cells(machine, *picture);
@@ -42,7 +38,7 @@ uint32_t ImageMap::frameCount(Machine &machine, Resources &resources) const {
 }
 
 ImageMap::Frame ImageMap::frame(Machine &machine, Resources &resources, uint32_t number) const {
-    Frame frame{picture(machine, resources), {}};
+    Frame frame{resources.picture(_file), {}};
     if (!frame.picture)
         return frame;
     const Cells cells = this->cells(machine, *frame.picture);

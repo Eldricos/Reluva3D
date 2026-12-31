@@ -16,6 +16,7 @@
 
 namespace reluva::tgb {
 
+class ImageMap;
 class Scene;
 
 /** Two numbers in a text, or `otherwise` for those it hasn't got. */
@@ -107,7 +108,7 @@ public:
 
     /** By its name; an unknown one is logged, and leaves it as it was. */
     void setImageMap(const std::string &name);
-    const std::string &imageMap() const { return _imageMap; }
+    std::string imageMap() const; ///< The name it goes by now.
     /** One that its picture hasn't got is logged, and leaves it as it was. */
     void setFrame(int frame);
     int frame() const { return _frame; }
@@ -115,7 +116,13 @@ public:
     void draw(const SceneView &view) const override;
 
 private:
-    std::string _imageMap;
+    /** What it shows; null if that's gone. */
+    const ImageMap *shown() const;
+
+    // Its number: the rooms of a day have pictures of the same names, and a
+    // sprite keeps the one it was given.
+    uint32_t _imageMap = 0;
+    std::string _imageMapGiven;
     int _frame = 0;
 };
 

@@ -44,7 +44,10 @@ public:
     }
 
 protected:
-    void onWake() override { load(); }
+    void onWake() override {
+        setActive(true); // as the buttons with pictures do
+        load();
+    }
     void onSleep() override { _picture = nullptr; }
 
     void drawPicture(Painter &painter, Point at, uint8_t opacity) {
@@ -66,7 +69,6 @@ protected:
     bool _isTiled = false;
     bool _hasBorder = true;
 
-private:
     void load() {
         _picture = interface().resources().picture(_name);
         if (!_picture && !_name.empty())
@@ -92,6 +94,8 @@ public:
     }
 
 protected:
+    void onWake() override { load(); }
+
     // In squares, each stretched by itself to where its edges come, rounded
     // down, so that it isn't quite what a whole one would be.
     void stretch(Painter &painter, const image::Image &picture, const Rect &area, uint8_t opacity) const override {

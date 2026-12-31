@@ -220,7 +220,11 @@ public:
     }
 
 protected:
-    void onWake() override { load(); }
+    // One that was turned off comes back on: the game never does it itself.
+    void onWake() override {
+        setActive(true);
+        load();
+    }
     void onSleep() override {
         Button::onSleep();
         for (auto &picture : _pictures)
