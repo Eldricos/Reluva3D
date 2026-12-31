@@ -57,8 +57,10 @@ x86 emulator with the stand-ins there are and about 40 small ones added.
   *(inferred)*. The heaviest, Galeas Wrecks, took 15 million: 26 to 33.
 - **Drawing on the processor isn't.** Ansala Village ran at 13 frames a
   second at 1024 by 768 on four cores, with 76% of the time spent filling
-  triangles. The same scene drawn on the GPU path gave the same picture,
-  on Mesa's software Vulkan; no real GPU has been tried.
+  triangles. Drawn on the GPU path, by Mesa's software Vulkan, a frame of
+  it was the same to the pixel over 98% of the picture, with 74 pixels
+  more than 8 levels of 255 apart. How fast a real GPU draws it hasn't
+  been measured.
 - **What was missing:** wide text, file searches and files by number in
   the C runtime, Visual C++'s old streams (the game's own `msvcirt.dll`
   ran in their place), glyphs from the game's own font
