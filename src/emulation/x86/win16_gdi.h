@@ -186,6 +186,12 @@ private:
 
         uint8_t at(int x, int y) const { return colors[pattern ? pattern->row(y & 7)[x & 7] : 0]; }
     };
+    // ExtTextOut's rectangle, filled before the text, or all that shows of it.
+    struct TextBox {
+        Rect rect;
+        bool fills = false;
+        bool clips = false;
+    };
     // The part of a DIB that a program's pointers and numbers give.
     struct Dib {
         FarPointer info = 0;
@@ -249,8 +255,8 @@ private:
     Font &fontOf(const DeviceContext &dc);
     const Glyph &glyph(Font &font, uint8_t character);
     int width(Font &font, std::string_view text);
-    void drawText(DeviceContext &dc, Point at, std::string_view text, uint8_t slot);
-    void textOut(DeviceContext &dc, Point at, std::string_view text);
+    void drawText(DeviceContext &dc, Point at, std::string_view text, uint8_t slot, std::span<const int> advances = {});
+    void textOut(DeviceContext &dc, Point at, std::string_view text, const TextBox &box, std::span<const int> advances);
     uint32_t addFonts(const std::string &path);
     bool removeFonts(const std::string &path);
 

@@ -41,7 +41,8 @@ The functions SimAnt for Windows calls, and a few that go with them:
 - **Bitmaps** (`win16_bitmaps.cpp`): of two colours or as the screen's, made,
   loaded, and copied from context to context by any raster operation; and
   DIBs of 1, 4 and 8 bits, copied, stretched or made into bitmaps.
-- **Text** (`win16_text.cpp`): fonts, their measures, and text.
+- **Text** (`win16_text.cpp`): fonts, their measures, and text in a
+  rectangle or at distances the program gives.
 
 These end the run with a message that names them:
 

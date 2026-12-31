@@ -44,6 +44,13 @@ void testObjects() {
     const auto pen = uint16_t(g.gdiCall("CreatePen", 2, 3, Long{0x123456}));
     CHECK(g.gdiCall("GetObject", pen, 0, Long{0}) == 10 && g.gdiCall("GetObject", pen, 4, Long{about}) == 4);
     CHECK(g.cpu.read16(about) == 2 && g.cpu.read16(about + 2) == 3 && g.cpu.read32(about + 6) == 0);
+    const FarPointer face = g.words({-13, 0, 0, 0, 700, 0x100, 0, 0, 0, 'B' | 'o' << 8, 'x'});
+    const auto font = uint16_t(g.gdiCall("CreateFontIndirect", Long{face}));
+    CHECK(font && g.gdiCall("GetObject", font, 50, Long{about}) == 50);
+    CHECK(g.cpu.read16(about) == uint16_t(-13) && g.cpu.read16(about + 10) == 0x100 &&
+          g.cpu.string(about + 18) == "Box");
+    CHECK(g.gdiCall("SelectObject", g.dc, font) == g.gdiCall("GetStockObject", 13));
+    CHECK(g.gdiCall("GetTextFace", g.dc, 50, Long{about}) == 3 && g.cpu.string(about) == "Box");
     CHECK(!g.gdiCall("GetObject", 0x7777, 50, Long{about}));
 
     // Each of Windows' colours has its opposite at the other end of the
@@ -194,6 +201,29 @@ void testText() {
     font(16, 400, 1);
     CHECK((g.gdiCall("GetTextExtent", g.dc, "iii", 3) & 0xffff) ==
           (g.gdiCall("GetTextExtent", g.dc, "WWW", 3) & 0xffff));
+    const FarPointer widths = g.room(8);
+    CHECK(g.gdiCall("GetCharWidth", g.dc, 'i', 'k', Long{widths}) && !g.gdiCall("GetCharWidth", g.dc, 0, 256, Long{0}));
+    CHECK(g.cpu.read16(widths) * 3 == (g.gdiCall("GetTextExtent", g.dc, "iii", 3) & 0xffff));
+    CHECK(g.cpu.read16(widths) == g.cpu.read16(widths + 4) && !g.cpu.read16(widths + 6));
+}
+
+void testTextBoxes() {
+    Gdi g;
+    const Rect whole(0, 0, 320, 240);
+    g.gdiCall("SetTextColor", g.dc, Long{kRed});
+    g.gdiCall("SetBkColor", g.dc, Long{kBlue});
+    g.gdiCall("SetBkMode", g.dc, 1);
+    // ETO_OPAQUE fills the rectangle even with nothing behind the text, and
+    // ETO_CLIPPED keeps the text in it.
+    g.gdiCall("ExtTextOut", g.dc, 10, 10, 2, Long{g.rect(10, 10, 14, 26)}, "HH", 2, Long{0});
+    const int all = g.count(whole, kRed);
+    CHECK(g.count(Rect(10, 10, 14, 26), kRed) + g.count(whole, kBlue) == 4 * 16 && all > 0);
+    g.gdiCall("ExtTextOut", g.dc, 110, 10, 4, Long{g.rect(110, 10, 114, 26)}, "HH", 2, Long{0});
+    CHECK(g.count(Rect(110, 10, 114, 26), kRed) == g.count(Rect(10, 10, 14, 26), kRed));
+    CHECK(g.count(Rect(114, 0, 320, 240), kRed) == 0);
+    // Each character may be given its own width.
+    g.gdiCall("ExtTextOut", g.dc, 10, 100, 0, Long{0}, "HH", 2, Long{g.words({50, 50})});
+    CHECK(g.count(Rect(10, 100, 60, 116), kRed) == all / 2 && g.count(Rect(60, 100, 110, 116), kRed) == all / 2);
 }
 
 void testPictures() {
@@ -277,6 +307,7 @@ static const reluva::test::Suite kSuite("common.unit.win16_gdi",
                                             {"origins", [](const std::filesystem::path &) { testOrigins(); }},
                                             {"clipping", [](const std::filesystem::path &) { testClipping(); }},
                                             {"text", [](const std::filesystem::path &) { testText(); }},
+                                            {"text in boxes", [](const std::filesystem::path &) { testTextBoxes(); }},
                                             {"pictures", [](const std::filesystem::path &) { testPictures(); }},
                                             {"palettes", [](const std::filesystem::path &) { testPalettes(); }},
                                         });
