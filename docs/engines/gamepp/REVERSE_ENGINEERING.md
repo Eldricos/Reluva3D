@@ -30,6 +30,8 @@ extended. The facts themselves are on their pages, each with its source.
   compared with the install file by file.
 - **The archives and scripts** were worked out from their bytes, with
   scripts that read every one to its end and stop at what doesn't fit.
+  What the archives' last bytes are came from the code that writes them,
+  found from the mark's address.
 - **The commands** were listed by finding each place the program registers
   one, with the name and help it passes.
 
@@ -41,6 +43,8 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool gamepp files` | Lists every file in a game's folder, with its size |
+| `reluva-tool gamepp rpk` | An archive's directory; `-check` reads every file in it |
+| `reluva-tool gamepp extract` | Takes files out of an archive, all or those matching a pattern |
 | `reluva-tool media-needs` | The libraries the program and its DLLs need, and what of them Reluva lacks |
 | `reluva-tool pe-info`, `pe-disasm` | What the program imports, and its instructions from an address |
 

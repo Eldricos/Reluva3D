@@ -16,10 +16,21 @@ namespace reluva::gamepp {
 inline constexpr const char *kGameId = "forcecommander";
 
 /**
- * The release of Force Commander installed in `dir`: one known by its
- * files' hashes, else the game by its files' names as an unknown release.
+ * The files an install is recognised by. The first CD has the program and
+ * the game's data, the second the speech, an install all three.
  */
-std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir);
+///@{
+inline constexpr const char *kProgram = "Resource/focom.exe";
+inline constexpr const char *kMainArchive = "Resource/forcecommand/forcecommand.rpk";
+inline constexpr const char *kSpeechArchive = "Resource/forcecommand/Voice Lines.rpk";
+///@}
+
+/**
+ * The release of Force Commander whose files `files` finds: one known by
+ * its files' hashes, else the game by its files' names as an unknown
+ * release; none unless it's an install.
+ */
+std::vector<DetectedGame> detectGame(const std::string &engineId, const FileLookup &files);
 
 /** Whether `dir` holds a release known by its files' hashes. */
 bool knownRelease(const std::filesystem::path &dir);

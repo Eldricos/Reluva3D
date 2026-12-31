@@ -38,7 +38,9 @@ public:
     const char *id() const override { return "gamepp"; }
     const char *name() const override { return "Game++"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
+        return detectGame(id(), folderLookup(dir));
+    }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)

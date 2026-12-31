@@ -50,7 +50,7 @@ A file both CDs and an install have is the same in each, but for
 
 | File | What it is | State |
 |---|---|---|
-| `.rpk` | Archive | [Read in full](../formats/rpk.md), but for one value |
+| `.rpk` | Archive | [Read in full](../formats/rpk.md) |
 | `code.bin` | Script | [Every line found and typed](../formats/code-bin.md) |
 | `.pro` | Text: an object's id, its parent's, its events | Readable |
 | `.rto`, `.rta` | Models (725) and animations (395), named by an id | Not decoded |
@@ -76,8 +76,8 @@ only.
 - **The first CD isn't taken for an install:** it lacks the speech.
   Importing from the CDs isn't done yet ([PLAN.md](../PLAN.md)).
 - **Verify Game Files** checks those three files, and that each archive
-  has its mark at both ends and is as long as it says, so a copy cut
-  short is named.
+  has its mark at both ends and a whole directory
+  ([rpk.md](../formats/rpk.md)), so a copy cut short is named.
 
 ## Sources and checks
 

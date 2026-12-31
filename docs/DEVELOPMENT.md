@@ -348,7 +348,9 @@ Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
 [NFS III's TESTING.md](engines/nfs/games/nfs3/TESTING.md) and
 [NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Scooby-Doo: Jinx at
 the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
-[its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), SimAnt
+[its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), Force
+Commander (`gamepp`, `RELUVA_FORCECOMMANDER`, see
+[its TESTING.md](engines/gamepp/TESTING.md)), SimAnt
 (`simant`, `RELUVA_SIMANT`, see
 [its TESTING.md](engines/simant/TESTING.md)), and Jedi Knight and
 Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see

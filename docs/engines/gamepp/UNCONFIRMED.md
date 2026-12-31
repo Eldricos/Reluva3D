@@ -4,7 +4,8 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None yet: nothing of the game runs in Reluva.
+- **Of two files with one path in the archives, the first is used**
+  ([formats/rpk.md](formats/rpk.md)). The game's own archives have none.
 
 ## Seen running, not traced in the code
 

@@ -10,7 +10,8 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `gamepp.unit.detection` | An install recognised as an unknown release, the first CD not taken for one, Verify Game Files, an archive cut short |
+| `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
+| `gamepp.unit.rpk` | Archives read, and damaged ones refused |
 
 `gui.unit.library_maintenance` checks the game's details, name, icon,
 documents and the reasons it gives for what isn't offered.
@@ -23,12 +24,19 @@ can't be played yet, against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-Not yet: there's nothing to play.
+`gamepp.gamedata.<step>` (`tests/engines/gamepp/gamedata.cmake`), with
+`RELUVA_FORCECOMMANDER` naming the game's folder, or the launcher's entry
+for it; skipped without either. The records are in
+`tests/engines/gamepp/data/gamedata/`, for `english-1.0`.
+
+| Step | What it records |
+|---|---|
+| `release` | What the game is |
+| `archives` | Every file in both archives read: how many, and a checksum of each kind's |
 
 ### What the automated checks don't cover
 
-That the real release is recognised by its files, and how the game looks
-in the launcher.
+How the game looks in the launcher.
 
 ## A playthrough by hand
 
