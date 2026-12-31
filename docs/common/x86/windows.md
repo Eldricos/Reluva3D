@@ -469,7 +469,7 @@ commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
 `win32_registry.cpp`). An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
-the engine tests' records hold stay as they are. No engine asks for it yet.
+the engine tests' records hold stay as they are.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
   text in code page 1252 ('?' for what that lacks), so both do the same.
@@ -684,3 +684,6 @@ always at its end). Calling one names it as missing.
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).
+- **`lithtech`**: Mysterious Journey II's whole program, on drives, with
+  host threads, Windows XP's calls and its MSVCRT.dll
+  ([running.md](../../engines/lithtech/games/mj2/systems/running.md)).

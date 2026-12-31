@@ -80,3 +80,5 @@ reads, the vftables it builds for its own subclasses):
 
 - **`netimmerse`**: LEGO Alpha Team imports it
   ([running.md](../../engines/netimmerse/games/legoalphateam/systems/running.md)).
+- **`lithtech`**: Mysterious Journey II's `Lithtech.exe` imports it
+  ([running.md](../../engines/lithtech/games/mj2/systems/running.md)).

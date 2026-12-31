@@ -13,7 +13,8 @@ None yet.
 
 ## Not yet as the original
 
-- **The game isn't played yet,** only recognised. See [PLAN.md](PLAN.md).
+- **The game can't be played in the launcher yet,** only run by a command
+  without a window or sound. See [PLAN.md](PLAN.md).
 - **It can't be imported from its CDs yet:** an installed copy has to be
   added.
 

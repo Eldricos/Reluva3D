@@ -1,0 +1,36 @@
+prison: b6e6596905d982af | 181 frames, 1189631449 instructions
+prison.frame_00001.tga: f03e739be7ed7df3
+prison.frame_00091.tga: ef7c929eaf984934
+prison.frame_00181.tga: 7fa1d132d112e189
+promenade: 94983a119f6e99a8 | 181 frames, 2792091466 instructions
+promenade.frame_00001.tga: f03e739be7ed7df3
+promenade.frame_00091.tga: 81370c23c704ad28
+promenade.frame_00181.tga: 3d89263bc72d0d8f
+shuttlebay: 5229d0c9738588ab | 181 frames, 2941141823 instructions
+shuttlebay.frame_00001.tga: f03e739be7ed7df3
+shuttlebay.frame_00091.tga: 092812e3f728b737
+shuttlebay.frame_00181.tga: f218bf2f7e9d6cfe
+transaitower: 5fb7bfc20923dc3e | 181 frames, 2654282087 instructions
+transaitower.frame_00001.tga: f03e739be7ed7df3
+transaitower.frame_00091.tga: 2c1105c6114bf6de
+transaitower.frame_00181.tga: 817e4bfa95de24f4
+transaivillage: c0db7831a5ab391c | 181 frames, 2531870695 instructions
+transaivillage.frame_00001.tga: f03e739be7ed7df3
+transaivillage.frame_00091.tga: cdeb3fb9c1434c03
+transaivillage.frame_00181.tga: 27dc517703700653
+underwaterport: 9d8dd0ba498531fe | 181 frames, 3327602274 instructions
+underwaterport.frame_00001.tga: f03e739be7ed7df3
+underwaterport.frame_00091.tga: 2703162fe0b6973f
+underwaterport.frame_00181.tga: 94cf0664b76c453e
+windmills: 88d2b85327b91656 | 181 frames, 2147315955 instructions
+windmills.frame_00001.tga: f03e739be7ed7df3
+windmills.frame_00091.tga: f1391941897a4689
+windmills.frame_00181.tga: 2a554334cbd060ab
+windylabyrinth: cabc993f0851a151 | 181 frames, 1746357886 instructions
+windylabyrinth.frame_00001.tga: f03e739be7ed7df3
+windylabyrinth.frame_00091.tga: 9f70625bcfba1c72
+windylabyrinth.frame_00181.tga: 0e6b04479355ee01
+woods: e3131749b3efb984 | 181 frames, 1905778573 instructions
+woods.frame_00001.tga: f03e739be7ed7df3
+woods.frame_00091.tga: 248a2e4e3d552c12
+woods.frame_00181.tga: 008687e327c7b880

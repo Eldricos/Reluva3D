@@ -1,0 +1,18 @@
+# After new_game.txt, on its save folder: Load Game, the second of the
+# list (the first is the game's own save), and walking on from there.
+wait 40
+key escape,2
+wait 40
+key escape,2
+wait 40
+key escape,2
+wait 40
+click 140,149
+wait 30
+shot list
+click 200,268
+wait 120
+shot loaded
+key w,40
+wait 10
+shot walked

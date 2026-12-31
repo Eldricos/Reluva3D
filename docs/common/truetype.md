@@ -108,3 +108,6 @@ on every platform.
   ([drawing.md](../engines/ishell/games/crystalkey/systems/drawing.md#text)).
 - **`awe`**: both games' text: the dialogue, the interface, the menus
   ([../engines/awe/games/attwn/systems/interface.md](../engines/awe/games/attwn/systems/interface.md)).
+- **`lithtech`**: Mysterious Journey II's font, "Goodfish", through GDI's
+  stand-in
+  ([../engines/lithtech/games/mj2/systems/running.md](../engines/lithtech/games/mj2/systems/running.md)).

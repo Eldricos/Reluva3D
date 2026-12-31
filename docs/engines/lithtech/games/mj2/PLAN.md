@@ -34,14 +34,15 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the engine `lithtech` in the family
    layout, with this game as `mj2`; its pages; the English release
    recognised by its files, with its icon, details and readme.
-2. **Hosting** (next): `Lithtech.exe` run as shipped, by a command of
+2. **Hosting** (done): `Lithtech.exe` run as shipped, by a command of
    `reluva-tool`, with the missing stand-ins written properly in
    `src/emulation/x86/`, tested and documented there. The keyboard and the
    bones' blending are mended here. Gate: a new game goes from the menu
    through the opening into the first world; the player walks, opens
-   something, saves, quits and loads; and every world still starts.
-3. **Drawing on the GPU:** what this game draws that the GPU path sends
-   back to the processor: pixel shaders (one or two, in 23 of the worlds),
+   something, saves, quits and loads; and every world still starts. How it
+   runs: [running.md](systems/running.md).
+3. **Drawing on the GPU** (next): what this game draws that the GPU path
+   sends back to the processor: pixel shaders (one or two, in 23 of the worlds),
    cube textures (in 17) and blended vertices. Gate, measured at 1024 by
    768 on an ordinary computer with a GPU: 30 frames a second where each of
    the 27 worlds starts, and 60 in most.

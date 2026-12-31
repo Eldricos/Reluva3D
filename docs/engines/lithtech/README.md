@@ -17,8 +17,10 @@ recognised, though the files' names are partly the same.
 
 ## Where it stands
 
-The engine recognises its game and shows its details. Running it says it
-can't be played yet. What comes next is in
+The engine recognises its game and shows its details. Started from the
+launcher, it says it can't be played yet. A command of `reluva-tool` runs
+the game's own program with scripted input, into every world
+([running.md](games/mj2/systems/running.md)). What comes next is in
 [the game's plan](games/mj2/PLAN.md).
 
 ## Using it
@@ -42,6 +44,7 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `lithtech.cpp` | The `MetaEngine` (name, details, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The releases it recognises |
+| `host/` | `GameProcess`: the game's own program in the x86 emulator |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool lithtech` commands (`reluva-tool help lithtech` lists them) |
 

@@ -95,9 +95,9 @@ puzzles are compiled code: there is no script to interpret.
 three keys, as `"##17@##4@ "`: DirectInput's key numbers in decimal, here
 **W** and **3** *(inferred)*.
 
-The game writes the player's files under `Save/`:
-`Player/Slot01/Slot01.sav` with a picture of the scene (`.dtx`), and a
-text for each world in `Worlds/`. They haven't been read.
+The game writes the player's files under `Save/`, a folder for each saved
+game ([running.md](../systems/running.md#saved-games)), and a text for
+each world in `Worlds/`. They haven't been read.
 
 ## In Reluva
 

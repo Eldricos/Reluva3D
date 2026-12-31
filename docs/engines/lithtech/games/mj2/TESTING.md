@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `lithtech.unit.detection` | Recognising the game's releases, an unknown one, and not another LithTech game |
+| `lithtech.unit.host` | The process the game's program runs in: a run's leftovers cleared away and nothing else, and what it says when files are missing or damaged |
 
 ### The basic engine test
 
@@ -27,19 +28,54 @@ cap aren't offered.
 
 ### The game-files test
 
-Not yet.
+`tests/engines/lithtech/gamedata.cmake`, for those who have the game
+([how such tests work](../../../../DEVELOPMENT.md#engine-tests)). It runs
+the game's own program without a window, on the fixed clock, at 640 by 480,
+and compares what it printed, the pictures kept and the files saved with
+the records in `tests/engines/lithtech/data/gamedata/english-1.01/`:
+
+| Step | What it does |
+|---|---|
+| `lithtech.gamedata.release` | Which release it is |
+| `lithtech.gamedata.play` | A new game from the menu, past the film into the first world; round to the door, which opens; saved, and quit by the menus. Then in another run the save loaded, and a walk from there |
+| `lithtech.gamedata.worlds1` to `3` | Each of the 27 worlds started, nine to a step, with its picture at frames 1, 91 and 181 |
+
+```sh
+RELUVA_MJ2=/path/to/the/game ctest --test-dir build -R lithtech.gamedata -j3
+```
+
+About six minutes on four cores. The moves are in
+`tests/engines/lithtech/playthroughs/`. After a change to what's drawn,
+look at the pictures (`build/gamedata/lithtech/<step>/shots/`) before
+keeping a new record with `RELUVA_GAMEDATA_UPDATE=1`.
 
 ### What the automated checks don't cover
 
-- **The release's signatures:** checked by hand, on an installed copy
-  (below).
+- **The release's signatures** without the game's files: they are checked
+  by the game-files test.
+- **The opening film,** which the test leaves by **Space**.
+- **Sound, drawing on the GPU,** and anything past the first door.
 
 ## A playthrough by hand
 
-Not yet: the game isn't played.
+The game can't be played by hand yet, but a run can be steered as it goes,
+a step at a time from the standard input
+([the steps](systems/running.md#in-reluva)):
+
+```sh
+build/reluva-tool lithtech run /path/to/the/game -set screenwidth=640 -set screenheight=480 -save /tmp/mj2/save -shots /tmp/mj2/shots -every 100 -play -
+```
+
+This leaves the logos, clicks New Game and lets the whole film play, into
+the first world. It takes seven minutes:
+
+```sh
+build/reluva-tool lithtech run /path/to/the/game -set screenwidth=640 -set screenheight=480 -save /tmp/mj2/save -shots /tmp/mj2/shots -every 100 -key 60@escape,3 -key 120@escape,3 -key 180@escape,3 -click 300@140,124 -seconds 420
+```
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 31 December 2026 | English 1.01 | Linux | An installed copy is recognised (`reluva-tool detect`); the launcher lists it with its icon and details, and says it can't be played when started |
+| 31 December 2026 | English 1.01 | Linux | Run by `reluva-tool lithtech run`: the whole film from New Game to the first world; walking, the first door, saving, quitting, loading; the 27 worlds' first pictures looked at |

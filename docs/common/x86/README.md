@@ -87,3 +87,5 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
 - **`nfs`**: Need for Speed III's whole program, with its threads, drives,
   DirectX of its own and its Voodoo renderers on the Glide stand-in
   ([its README](../../engines/nfs/games/nfs3/README.md)).
+- **`lithtech`**: Mysterious Journey II's whole program
+  ([running.md](../../engines/lithtech/games/mj2/systems/running.md)).

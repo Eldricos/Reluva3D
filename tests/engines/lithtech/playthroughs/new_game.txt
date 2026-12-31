@@ -1,0 +1,51 @@
+# Mysterious Journey II, 640 by 480, on the fixed clock: a new game, from the
+# logos into the first world, saved there and quit by the menus (-play of
+# reluva-tool lithtech run; docs/engines/lithtech/games/mj2/TESTING.md).
+wait 40
+key escape,2
+wait 40
+key escape,2
+wait 40
+key escape,2
+wait 40
+shot menu
+click 140,124
+# The opening film, left by Space.
+wait 90
+shot film
+key space,2
+wait 220
+shot cabin
+# Round to the cabin's door, which opens as the player comes to it.
+key s,30
+look -60,0,1
+wait 2
+key a,15
+look 50,0,1
+wait 2
+key w,50
+wait 5
+shot door
+key w,28
+wait 15
+shot opening
+# Save Game, and Save.
+key escape,2
+wait 20
+click 150,105
+wait 30
+shot save
+click 150,417
+wait 40
+shot corridor
+# Main Menu, Yes; Quit, Yes.
+key escape,2
+wait 20
+click 180,198
+wait 20
+click 290,252
+wait 40
+click 140,213
+wait 20
+click 290,252
+wait 60

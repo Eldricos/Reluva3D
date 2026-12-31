@@ -22,8 +22,9 @@ extended. The facts themselves are on their pages, each with its source.
 - **Its programs,** disassembled: `Lithtech.exe`, `SndDrv.dll`,
   `server.dll`, and `CSHELL.DLL` and `OBJECT.LTO` from `Game.rez`. The
   first is loaded at 0x400000; addresses in the docs are there.
-- **Its programs running in Reluva's emulator,** in a trial
-  ([hosting-trial.md](research/hosting-trial.md)).
+- **Its programs running in Reluva's emulator:** first in a trial
+  ([hosting-trial.md](research/hosting-trial.md)), then by the command
+  below ([running.md](systems/running.md)).
 
 The original hasn't been seen running on Windows.
 
@@ -37,6 +38,10 @@ The original hasn't been seen running on Windows.
   ([cabinets.md](formats/cabinets.md#sources-and-checks)).
 - **The programs** were read for what they import, how they load each
   other, and whether anything stands in the way of running them.
+- **What the programs do as they run** was seen from the files they
+  opened, the calls they made to Windows (`-files`, `-log`) and the
+  registers at an address (`-at`), and by playing them: `-play -` reads a
+  script's steps as they are typed.
 
 ## The tools
 
@@ -47,6 +52,7 @@ The original hasn't been seen running on Windows.
 |---|---|
 | `reluva-tool detect <folder>` | says which release a folder holds |
 | `reluva-tool lithtech files <folder>` | lists every file, with its size |
+| `reluva-tool lithtech run <folder>` | runs the game's own program with scripted input ([its options](systems/running.md#in-reluva)) |
 
 ## Working files not included
 
@@ -56,4 +62,4 @@ The original hasn't been seen running on Windows.
 - **The scripts** that read the archives and compared the CDs with the
   install.
 - **The trial's host,** which ran `Lithtech.exe`. It was made to be thrown
-  away: the proper one is the plan's phase 2.
+  away: `reluva-tool lithtech run` is the proper one.

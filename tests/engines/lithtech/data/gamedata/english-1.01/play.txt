@@ -1,0 +1,32 @@
+new: 977ae5e3363787da | 847 frames, 5658958026 instructions
+new.cabin.tga: 625149ae6fec89e3
+new.corridor.tga: 1bc8bd1d7d4c5c52
+new.door.tga: 77fe857e158505a6
+new.film.tga: 63dc3eff46d77d67
+new.menu.tga: a929b8218535c6d2
+new.opening.tga: 7e696217150d258a
+new.save.tga: 563a55702ea9aeeb
+new.Player/Kpalv.sav: 3f66fb1d5f484b85
+new.Player/Reload/level0.sav: 51d3ef71eddaf98e
+new.Player/Save1001.ini: f5643e1c87c95603
+new.Player/Slot01/Reload/level0.sav: 51d3ef71eddaf98e
+new.Player/Slot01/Slot01.sav: 4803cfe64a6a33b0
+new.Player/Slot01/thumb_1.dtx: fbbbb239e17ee8cb
+new.Player/Slot02/Reload/level0.sav: 51d3ef71eddaf98e
+new.Player/Slot02/Slot02.sav: 35c5ddcac8073581
+new.Player/Slot02/thumb_2.dtx: 8295aced5d5224b4
+new.Player/thumb.dtx: 8295aced5d5224b4
+load: 835f863c4b54c6d8 | 375 frames, 3458449798 instructions
+load.list.tga: 550dee9e6ecf139f
+load.loaded.tga: d43b1247dd3282da
+load.walked.tga: 95386c632ded0587
+load.Player/Kpalv.sav: 3f66fb1d5f484b85
+load.Player/Reload/level0.sav: 51d3ef71eddaf98e
+load.Player/Save1001.ini: f5643e1c87c95603
+load.Player/Slot01/Reload/level0.sav: 51d3ef71eddaf98e
+load.Player/Slot01/Slot01.sav: 4803cfe64a6a33b0
+load.Player/Slot01/thumb_1.dtx: fbbbb239e17ee8cb
+load.Player/Slot02/Reload/level0.sav: 51d3ef71eddaf98e
+load.Player/Slot02/Slot02.sav: 35c5ddcac8073581
+load.Player/Slot02/thumb_2.dtx: 8295aced5d5224b4
+load.Player/thumb.dtx: 8295aced5d5224b4
