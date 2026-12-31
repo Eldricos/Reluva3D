@@ -210,6 +210,8 @@ void testBlocker() {
     down.world.placePlayer(middle(6), foot(0));
     down.run(60, press(&Controls::down));
     CHECK(down.p().y == 3 * kTileUnits && down.p().x == middle(6));
+    down.world.tick(press(&Controls::jump));
+    CHECK(down.world.takeMessage() == "Not yet.");
     // Without a message, a bump.
     map.objects.back().props.erase("text");
     Play quiet(map);
@@ -298,7 +300,8 @@ bool has(const std::vector<std::string> &found, const std::string &line) {
 }
 
 // What Check says: a blocker that needs nothing or what the game can't give, a wanderer's level not in the game,
-// either in a level; and an arrow on a map is no problem.
+// either in a level; and an arrow on a map, or the Arrive At of a level played from a wanderer alone, is no
+// problem.
 void testCheck() {
     Level map = mapLevel();
     map.objects.push_back(object("entrance", 5, 3, {{"level", "a.lvl"}}));
@@ -309,24 +312,34 @@ void testCheck() {
     map.objects.push_back(object("wanderer", 11, 3, {{"level", "gone.lvl"}})); // 6: no such level
     map.objects.push_back(object("wanderer", 12, 3, {{"level", "a.lvl"}}));    // 7: fine
     map.objects.push_back(object("arrow", 13, 3, {{"dir", "down"}}));          // 8: fine
+    map.objects.push_back(object("wanderer", 14, 3, {{"level", "b.lvl"}}));    // 9: fine
+    map.objects.push_back(object("teleport", 15, 3, {{"id", "home"}}));        // 10: where b.lvl's exit puts one
     Level a;
     a.create(10, 5);
     a.final = true;
     a.objects.push_back(object("start", 1, 1));
     a.objects.push_back({"exit", 3, 0, 1, 2, {}});
     a.objects.push_back(object("wanderer", 5, 1));
+    // Played from the wanderer alone, its exit's Arrive At is on the wanderer's map.
+    Level b;
+    b.create(10, 5);
+    b.objects.push_back(object("start", 1, 1));
+    b.objects.push_back({"exit", 3, 0, 1, 2, {{"arrive", "home"}}});
     Project project;
     project.start = "world.lvl";
     project.abilities = kAbilityPogo | kAbilityShoot;
-    const std::set<std::string> files = {"levels/world.lvl", "levels/a.lvl"};
-    const std::vector<std::string> found = lines(checkGame(
-        project, {{"world.lvl", map}, {"a.lvl", a}}, [&](const std::string &file) { return files.count(file) > 0; }));
+    const std::set<std::string> files = {"levels/world.lvl", "levels/a.lvl", "levels/b.lvl"};
+    const std::vector<std::string> found =
+        lines(checkGame(project, {{"world.lvl", map}, {"a.lvl", a}, {"b.lvl", b}},
+                        [&](const std::string &file) { return files.count(file) > 0; }));
     CHECK(has(found, "world.lvl: The Blocker at 7,3 needs nothing to leave, so it never does"));
     CHECK(has(found, "world.lvl: The Blocker at 8,3 needs the ability swim, which the game doesn't start with and no "
                      "Power-Up gives, so it never leaves"));
     CHECK(has(found, "world.lvl: The Blocker at 9,3 needs lost-way, which no Exit Door marks done"));
     CHECK(has(found, "world.lvl: The Wanderer at 11,3's level gone.lvl isn't in the game"));
     CHECK(has(found, "a.lvl: A Wanderer does nothing in a level at 5,1"));
+    CHECK(std::none_of(found.begin(), found.end(),
+                       [](const std::string &l) { return l.find("arrives at") != std::string::npos; }));
     CHECK(found.size() == 5);
 }
 

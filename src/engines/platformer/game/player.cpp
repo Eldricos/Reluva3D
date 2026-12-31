@@ -61,8 +61,9 @@ void World::tickPlayer(const Controls &in) {
         if (water && !p.water && p.vy > _project->tuning.waterFall)
             sound(Sfx::kSplash);
         p.water = water;
-        // One who can't swim drowns in water up to the middle of the body, out of reach or not, as in a hazard.
-        if (water && !can(kAbilitySwim)) {
+        // One who can't swim drowns in water up to the middle of the body, out of reach or not, as in a hazard; but
+        // not going in at the exit, which nothing stops, though it puts them at the door's middle.
+        if (water && !can(kAbilitySwim) && p.state != PlayerState::kDoor) {
             kill();
             return;
         }
@@ -998,7 +999,7 @@ void World::mapAction() {
             return;
         }
     }
-    // A blocker is never stood on: beside it, side to side, it says its message.
+    // A blocker is never stood on: touching it on any side, it says its message.
     const Box reach = {feet.left - kUnit, feet.top - kUnit, feet.right + kUnit, feet.bottom + kUnit};
     for (const Actor &a : _actors)
         if (a.alive && a.type == ActorType::kBlocker && reach.overlaps(a.box())) {

@@ -76,7 +76,9 @@ Without one:
 - **Swim:** water up to the middle of the player's body, where swimming
   starts, drowns them: the life is lost, as in a hazard, and as hazard
   tiles do, it does so in the moment out of reach after a lost life too.
-  Water lower than that, at the feet, does nothing. Enemies swim as ever.
+  Water lower than that, at the feet, does nothing, and going in at the
+  exit nothing stops, though the door's middle is in water. Enemies swim
+  as ever.
 - **Pogo:** its button does nothing in a level, on the ground or in the
   air; on a map it still enters a level, as jump does.
 - **Shoot:** its button does nothing in a level: no shot, none spent,
@@ -323,7 +325,7 @@ light goes with the dark, and switched on again, they're back as they were.
 | `gate` | 1 x 1 | Its front tiles go as the map starts, once it has all it needs | `level` (Opened By; unset), `needs` (Also Needs: levels' files and exits' marks, between spaces or commas), `levels_done` (Levels Done: how many levels finished, 0 to 1000; 0), `goals` (Goal Items: how many collected, 0 to 10000; 0), `ability` (Ability: none, swim, pogo or shoot; none) |
 | `teleport` | | Jump on it to go to its target teleporter, at once | `id`, `target` |
 | `wanderer` | | Walks the map to and fro along a path; met, it sends the player back, or with a level plays it ([below](#wanderers-and-blockers)) | `dir` (Moving: any of eight directions or stop; right), `speed` (units a tick, 0 to 64: 0 stands; 8), `level` (Plays Level; unset) |
-| `blocker` | | Stands on its tile in the way, a wall to the player, until it has all it needs, as a gate's are ([below](#wanderers-and-blockers)) | `level` (Leaves After; unset), `needs`, `levels_done`, `goals`, `ability`, as a gate's; `text` (Message: shown at a jump beside it; none unless set, up to 4096 characters) |
+| `blocker` | | Stands on its tile in the way, a wall to the player, until it has all it needs, as a gate's are ([below](#wanderers-and-blockers)) | `level` (Leaves After; unset), `needs`, `levels_done`, `goals`, `ability`, as a gate's; `text` (Message: shown at a jump touching it, on any side; none unless set, up to 4096 characters) |
 
 A gate needs each of the names in its Opened By and Also Needs finished,
 at least its Levels Done of levels finished, at least its Goal Items
@@ -376,7 +378,7 @@ the map keeps where they are ([sav.md](../formats/sav.md#a-saved-game)).
 A blocker stands in the way as a wall does, to the player's feet alone:
 it opens, as the map starts, on what a gate opens on, and is then not
 there, so that what's in the way is someone rather than a wall of tiles,
-and needs no tiles of its own. A jump beside it, side to side, shows its
+and needs no tiles of its own. A jump touching it, on any side, shows its
 Message, as a sign's, or bumps without one: "Come back once you can
 swim." A player put where one stands walks out of it. One that needs
 nothing never goes, as a gate that needs nothing never opens.
@@ -469,7 +471,8 @@ around, and what would keep it from being finished. In a level:
   starts with, which the player always has, so it's never in its level;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
   To when that's a map; else any map the level is played from: one with
-  an entrance to it, or to a level whose exit's Leads To leads on to it),
+  an entrance or a wanderer that plays it, or that plays a level whose
+  exit's Leads To leads on to it),
   or that leads to a level, where there's nowhere to arrive.
 
 In the game as a whole:

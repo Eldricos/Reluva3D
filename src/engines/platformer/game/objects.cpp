@@ -784,8 +784,8 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         return std::any_of(map.objects.begin(), map.objects.end(),
                            [&](const LevelObject &o) { return o.prop("id") == id; });
     };
-    // The maps each level is played from, by its name in lower case: those with an entrance to it, and those of a
-    // level whose exit leads on to it, as the game goes back to the map it came from.
+    // The maps each level is played from, by its name in lower case: those with an entrance or a wanderer that
+    // plays it, and those of a level whose exit leads on to it, as the game goes back to the map it came from.
     std::map<std::string, std::vector<const Level *>> fromMaps;
     for (const auto &entry : levels) {
         const Level &map = entry.second;
@@ -793,7 +793,7 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
             continue;
         std::vector<std::string> todo;
         for (const LevelObject &o : map.objects)
-            if (o.type == "entrance")
+            if (o.type == "entrance" || o.type == "wanderer")
                 todo.push_back(text::toLower(objectProp(o, "level")));
         std::set<std::string> seen;
         while (!todo.empty()) {

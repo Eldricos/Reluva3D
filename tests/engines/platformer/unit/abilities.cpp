@@ -150,6 +150,18 @@ void testSwim() {
         sinker.world.tick(press(&Controls::right));
     CHECK(sinker.world.player().state == PlayerState::kDead);
     CHECK(sinker.world.player().x >= 8 * kTileUnits && sinker.world.player().x < 8 * kTileUnits + 3 * kUnit);
+
+    // Gone in at an exit whose middle is in water, from the dry tile beside it, the player goes on out of the level,
+    // as nothing harms them going in.
+    Level door = flatLevel();
+    for (int y = 10; y <= 11; ++y)
+        door.setTile(kFrontPlane, 30, y, tile::kWaterDeep);
+    Play leaver(door, 0);
+    leaver.world.placePlayer(30 * kTileUnits - kPlayerHalfWidth + kUnit, 12 * kTileUnits);
+    leaver.world.tick(press(&Controls::up));
+    CHECK(leaver.world.player().state == PlayerState::kDoor);
+    leaver.run(60);
+    CHECK(leaver.world.outcome() == Outcome::kExited);
 }
 
 // Without the pogo stick, its button does nothing, on the ground or in the air; without shoot, no shot is fired
