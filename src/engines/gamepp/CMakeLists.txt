@@ -17,7 +17,12 @@ reluva_add_engine(gamepp
         gamepp.cpp
         host/game_process.cpp
         host/script_commands.cpp
-        import.cpp)
+        import.cpp
+        script/angles.cpp
+        script/machine.cpp
+        script/members.cpp
+        script/operators.cpp
+        script/templates.cpp)
 
 # Its data viewer, in reluva-viewer only (docs/engines/gamepp/systems/data-viewer.md).
 reluva_add_engine_viewers(gamepp
@@ -46,6 +51,7 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/detection.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/machine.cpp
         ${tests}/unit/maps.cpp
         ${tests}/unit/model.cpp
         ${tests}/unit/rpk.cpp
@@ -53,7 +59,8 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.host unit.import unit.maps unit.model unit.rpk unit.script unit.text engine)
+        unit.detection unit.host unit.import unit.machine unit.maps unit.model unit.rpk
+        unit.script unit.text engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):
 # RELUVA_FORCECOMMANDER=<the install's folder> ctest -L gamedata. See

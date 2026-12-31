@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/gamepp/script/angles.h"
+
+#include "common/maths.h"
+
+#include <cmath>
+
+namespace reluva::gamepp {
+
+namespace {
+
+constexpr int kSines = 4096;
+constexpr int kTangents = 2048;
+constexpr double kPi = 3.141592; // to as many places as the tables were made with
+constexpr int32_t kQuarter = 0x4000;
+constexpr int32_t kHalf = 0x8000;
+
+// 0x85b72c: a turn's sines, to six places. 48 of the program's are a
+// millionth off these.
+const std::array<float, kSines + 1> &sines() {
+    static const std::array<float, kSines + 1> kTable = [] {
+        std::array<float, kSines + 1> t;
+        for (int i = 0; i <= kSines; ++i)
+            t[size_t(i)] = float(std::round(maths::sin(i * 2 * kPi / kSines) * 1e6) / 1e6);
+        return t;
+    }();
+    return kTable;
+}
+
+// 0x860730: the angles whose tangents go from -1 to 1.
+const std::array<int32_t, kTangents + 2> &tangents() {
+    static const std::array<int32_t, kTangents + 2> kTable = [] {
+        std::array<int32_t, kTangents + 2> t;
+        for (int i = 0; i <= kTangents; ++i)
+            t[size_t(i)] = int32_t(maths::atan(double(i) / (kTangents / 2) - 1) * kHalf / kPi);
+        t.back() = t[kTangents];
+        return t;
+    }();
+    return kTable;
+}
+
+int32_t angleOfTangent(float tangent) {
+    const float at = (tangent + 1) * (kTangents / 2);
+    if (!(at >= 0 && at <= kTangents))
+        return 0;
+    const size_t i = size_t(at);
+    const double past = double(at) - double(i);
+    return int32_t(tangents()[i] * (1 - past) + tangents()[i + 1] * past);
+}
+
+} // namespace
+
+float sineOf(int32_t angle) {
+    const double past = (angle & 15) * 0.0625;
+    const size_t i = size_t(angle >> 4 & (kSines - 1));
+    return float((1 - past) * double(sines()[i]) + past * double(sines()[i + 1]));
+}
+
+float cosineOf(int32_t angle) {
+    return sineOf(int32_t(uint32_t(angle) + uint32_t(kQuarter)));
+}
+
+// By whichever of the two is the longer (0x649a60).
+int32_t angleOf(float across, float along) {
+    if (along > across)
+        return along > -across ? angleOfTangent(across / along) : -kQuarter - angleOfTangent(along / across);
+    if (along > -across)
+        return kQuarter - angleOfTangent(along / across);
+    return across == 0 && along == 0 ? 0 : angleOfTangent(across / along) - kHalf;
+}
+
+// 0x5fe7f0
+std::array<float, 9> turned(int32_t roll, int32_t pitch, int32_t yaw) {
+    const float sr = sineOf(roll);
+    const float cr = cosineOf(roll);
+    const float sp = sineOf(pitch);
+    const float cp = cosineOf(pitch);
+    const float sy = sineOf(yaw);
+    const float cy = cosineOf(yaw);
+    return {sy * sr * sp + cy * cr,
+            -(cp * sr),
+            cy * sr * sp - sy * cr,
+            cy * sr - sy * cr * sp,
+            cp * cr,
+            -(sy * sr) - cy * cr * sp,
+            cp * sy,
+            sp,
+            cy * cp};
+}
+
+} // namespace reluva::gamepp

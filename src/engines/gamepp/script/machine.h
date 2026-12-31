@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/gamepp/script/members.h"
+#include "engines/gamepp/script/templates.h"
+
+#include <array>
+#include <bit>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <random>
+#include <set>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace reluva::gamepp {
+
+class ScriptMachine;
+
+/** The project's events, by their numbers in project.gam, which are also the order a frame goes through them. */
+enum ScriptEvent : int32_t {
+    kEventPreCamera = 0, ///< Before each picture.
+    kEventCamera = 1,
+    kEventDraw = 2,
+    kEventMouse = 3,
+    kEventKey = 4,
+    kEventUpdate = 5, ///< Once a frame.
+    kEventPostCamera = 8,
+    kEventMove = 9,
+    kEventCollide = 10,
+    kEventFire = 11,
+    kEventLoad = 26,
+    kEventKeyAscii = 28,
+};
+
+/** What an event is given, by the numbers scripts ask for it by. */
+struct ScriptEventValue {
+    uint32_t type = 0;
+    ScriptValue value{};
+};
+using ScriptEventValues = std::map<uint32_t, ScriptEventValue>;
+
+/** Where a run through a routine has got to. */
+struct ScriptCursor {
+    uint32_t line = 0;
+    bool came = false; ///< By a jump, which some lines take otherwise than from the line above.
+    bool waiting = false;
+    bool finished = false;
+    int32_t waited = 0;
+    uint32_t switched = 0;           ///< What the last Switch is of.
+    std::array<int32_t, 16> loops{}; ///< How often each has gone round, by how deep it's nested.
+};
+
+/** A thread of an object's, in one of its states. */
+struct ScriptThread {
+    const ScriptRoutine *state = nullptr;
+    ScriptCursor cursor;
+    bool running = false;
+    uint32_t starts = 0; ///< How often it's been started, or its state changed.
+};
+
+struct ScriptObject {
+    const ScriptTemplate *is = nullptr;
+    uint32_t id = 0; ///< From 1; its place among all there have been.
+    std::vector<uint32_t> data;
+    std::vector<ScriptThread> threads; ///< As its template lists them.
+    bool stopped = false;
+};
+
+/** What a routine runs with. */
+struct ScriptFrame {
+    ScriptObject *object = nullptr;
+    const ScriptRoutine *routine = nullptr;
+    std::vector<uint32_t *> arguments;        ///< A message's: where each value is, so it can be written.
+    const ScriptEventValues *event = nullptr; ///< An event's, by number.
+    ScriptThread *thread = nullptr;           ///< Whose run it is; null for a message's or an event's.
+    bool drawing = false;                     ///< Between frames, when things are shown part of the way.
+};
+
+/** A command as a line gives it. */
+class ScriptCall {
+public:
+    ScriptCall(ScriptMachine &machine, ScriptFrame &frame, uint32_t library, std::span<const uint32_t> words)
+        : machine(machine), frame(frame), library(library), command(words[0]), words(words.subspan(1)) {}
+
+    /** The part at a word after the command; parts are 3 words each. */
+    ///@{
+    uint32_t *at(size_t word);
+    uint32_t bits(size_t word) { return *at(word); }
+    int32_t integer(size_t word) { return int32_t(*at(word)); }
+    float number(size_t word) { return std::bit_cast<float>(*at(word)); }
+    const std::string &string(size_t word);
+    ///@}
+
+    ScriptMachine &machine;
+    ScriptFrame &frame;
+    const uint32_t library;
+    const uint32_t command;
+    const std::span<const uint32_t> words; ///< What follows the command.
+};
+using ScriptCommand = std::function<void(ScriptCall &)>;
+
+/**
+ * Runs the game's scripts, as docs/engines/gamepp/systems/scripts.md
+ * describes: its objects, their threads and messages, and the language.
+ * What the commands of the game's other libraries do is given to it.
+ */
+class ScriptMachine {
+public:
+    static constexpr int kStepsAFrame = 4;
+    static constexpr int kFramesASecond = 8;
+    static constexpr uint32_t kNoObject = 0xffffffff;
+
+    /** `templates` has to last as long as this. */
+    explicit ScriptMachine(ScriptTemplates &templates, uint32_t seed = 1);
+
+    ScriptTemplates &templates() { return _templates; }
+
+    /** What a command does; `command` is as in a line, its group in the high half. */
+    void setCommand(uint32_t library, uint32_t command, ScriptCommand does);
+    bool hasCommand(uint32_t library, uint32_t command) const { return _commands.contains({library, command}); }
+    /** The program's own numbers that scripts read, by library and member. */
+    void setSystemVariable(uint32_t library, uint32_t member, std::function<uint32_t()> value);
+
+    /** Makes an object of a template, its first thread to run at the next step. */
+    ScriptObject &boot(const ScriptTemplate &is);
+    /** By its id; nullptr if it's gone, or never was. */
+    ScriptObject *object(uint32_t id);
+    /** Those there are, in the order they were made. */
+    std::vector<ScriptObject *> objects();
+    void stop(ScriptObject &object);
+
+    /** One step of the game's: messages and threads, and at a frame's first, its updates. */
+    void step();
+    /** The events of a picture, shown `part` (0 to 1) of the way from the last frame to the next. */
+    void draw(float part);
+    /** Gives an event to every object that answers it. */
+    void event(int32_t which, const ScriptEventValues &arguments = {});
+    /** Calls an object's message at once; false if it has none of that name. */
+    bool call(ScriptObject &object, const std::string &message, const std::vector<uint32_t *> &arguments = {});
+
+    bool ended() const { return _ended; }
+    uint64_t steps() const { return _steps; }
+    /** How far a picture being drawn is from the last frame to the next. */
+    float part() const { return _part; }
+    std::mt19937 &generator() { return _generator; }
+
+    /** Strings are kept apart from the data, which has a number for each in its first word. */
+    ///@{
+    const std::string &string(const uint32_t *value) const;
+    void setString(uint32_t *value, std::string text);
+    ///@}
+
+    /** A part of a line: where its value is, or a copy where it has no place of its own. */
+    uint32_t *part(const ScriptFrame &frame, std::span<const uint32_t> words);
+    /** Its type; 0 if that can't be told. */
+    uint32_t typeOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
+    /** A whole expression's value. */
+    const uint32_t *evaluate(const ScriptFrame &frame, std::span<const uint32_t> words);
+    /** Somewhere for a value, good until many more are asked for. */
+    uint32_t *scratch();
+
+    /** Lines, commands and operators it couldn't do, and how often it came to each. */
+    const std::map<std::string, uint64_t> &unsupported() const { return _unsupported; }
+    void addUnsupported(const std::string &what) { ++_unsupported[what]; }
+    /** Called before each line runs, for a log of it. */
+    std::function<void(const ScriptFrame &, uint32_t line)> watch;
+
+private:
+    struct Waiting {
+        uint32_t object = 0;
+        std::string message;
+        std::vector<ScriptValue> values;
+    };
+    /** Where a routine's names lead in an object of a template: worked out once for each two. */
+    struct Links {
+        std::vector<const ScriptSlot *> slots;
+    };
+
+    void run(ScriptFrame &frame, ScriptCursor &cursor);
+    void runLine(ScriptFrame &frame, ScriptCursor &cursor, const ScriptLine &line);
+    bool condition(ScriptFrame &frame, ScriptCursor &cursor, std::span<const uint32_t> words);
+    void next(const ScriptFrame &frame, ScriptCursor &cursor) const;
+    void jump(const ScriptFrame &frame, ScriptCursor &cursor, uint32_t line) const;
+    void loop(ScriptFrame &frame, ScriptCursor &cursor, const ScriptLine &line);
+    void choose(ScriptFrame &frame, ScriptCursor &cursor, const ScriptLine &line);
+    void runMessage(ScriptFrame &frame, std::span<const uint32_t> words);
+    void runThreads(ScriptFrame &frame, std::span<const uint32_t> words);
+    void bootFrom(ScriptFrame &frame, std::span<const uint32_t> words);
+    void findObject(ScriptCall &call);
+    void copyFrom(ScriptCall &call, ScriptObject &from);
+    void addOwnCommands();
+    void start(ScriptObject &object, const ScriptRoutine &state);
+    /** By its name; nullptr for one its template hasn't. */
+    static ScriptThread *threadOf(ScriptObject &object, const std::string &name);
+    /** A message's arguments. Values with no place of their own go in `kept`, which has to outlast the call. */
+    struct Arguments {
+        std::vector<uint32_t *> values;
+        std::deque<ScriptValue> kept;
+    };
+    Arguments argumentsOf(const ScriptFrame &frame, std::span<const uint32_t> words);
+    std::string nameAt(const ScriptFrame &frame, uint32_t index) const;
+    const ScriptSlot *slotOf(const ScriptFrame &frame, uint32_t name) const;
+    const Links &linksOf(const ScriptTemplate &code, const ScriptTemplate &object) const;
+    const ScriptTemplate *templateOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
+    const uint32_t *operate(const ScriptFrame &frame, std::span<const uint32_t> words);
+    void clearStopped();
+
+    ScriptTemplates &_templates;
+    std::map<std::pair<uint32_t, uint32_t>, ScriptCommand> _commands;
+    std::map<std::pair<uint32_t, uint32_t>, std::function<uint32_t()>> _systemVariables;
+    std::vector<std::unique_ptr<ScriptObject>> _objects; ///< By id - 1; null for one that's gone.
+    std::vector<Waiting> _sent;
+    mutable std::map<std::pair<const ScriptTemplate *, const ScriptTemplate *>, Links> _links;
+    std::vector<std::string> _strings; ///< From 1.
+    std::vector<ScriptValue> _scratch;
+    size_t _nextScratch = 0;
+    std::map<std::string, uint64_t> _unsupported;
+    std::mt19937 _generator;
+    uint64_t _steps = 0;
+    float _part = 0;
+    int _depth = 0;
+    bool _ended = false;
+};
+
+} // namespace reluva::gamepp
