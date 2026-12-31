@@ -299,7 +299,7 @@ struct MadeHandler {
     Bytes code;
 };
 
-/** A script. */
+/** A movie script. */
 inline Bytes makeScript(const std::vector<MadeHandler> &handlers, const std::vector<std::string> &literals = {},
                         const std::vector<int> &properties = {}, const std::vector<int> &globals = {},
                         int literalKind = 1) {
@@ -352,6 +352,13 @@ inline Bytes makeScript(const std::vector<MadeHandler> &handlers, const std::vec
     append(header, words({int(literals.size())}));
     append(header, longs({literalsAt, int64_t(values.size()), valuesAt}));
     return joined({header, body});
+}
+
+/** The same script as a sprite's or a frame's: its handlers aren't for all. */
+inline Bytes makeAttached(Bytes script) {
+    constexpr ptrdiff_t kKind = 38;
+    std::fill_n(script.begin() + kKind, 4, uint8_t{0});
+    return script;
 }
 
 /** The chunks of a file's scripts, to go into it from chunk number `at` on. */
