@@ -218,6 +218,15 @@ the CD, not broken, and how to get it.
   to a plan, or says why the file isn't one the engine knows. Import Game
   uses it, and so do *Apply Patch...* and *Add Expansion...* on a game
   already in the library.
+- `ImportPlan::choice` and `chooseInImport(plan, option)`: a choice
+  between versions of some of the files, such as Galaxy Angel's movies in
+  two sizes. Import Game shows it as a list, the first option taken unless
+  the player picks another, and the engine then makes the plan over: its
+  files, its notes, and which discs it still needs. What only changes how
+  the game plays is a [setting](#options), not this.
+- `gameDiscsIn(source)` (`common/game_disc.h`) finds a game's CDs as
+  folders or images, side by side or one at a time, for an import that
+  takes both.
 - `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
   adds a folder's files, keeping the spelling of folders the plan has
   already, for an install and its CD merged into one folder. The games

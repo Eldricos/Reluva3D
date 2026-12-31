@@ -122,6 +122,17 @@ struct ImportPlan {
      * another country (Clue and Cluedo, from one CD).
      */
     std::string languageGroup;
+    /**
+     * A choice the person importing has between versions of some of the
+     * files (movies in two sizes, say): the launcher shows it, and tells the
+     * engine (MetaEngine::chooseInImport).
+     */
+    struct Choice {
+        std::string label;                ///< what's chosen ("Movies")
+        std::vector<std::string> options; ///< as shown; the first is what's copied unless another is chosen
+        size_t chosen = 0;
+    };
+    std::optional<Choice> choice;
     /** Why the game couldn't be played if it were imported now (its CDs not added yet, say); empty when it could. */
     std::string incomplete;
     // What else the person importing may add (MetaEngine::addToImport): a

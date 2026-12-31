@@ -229,7 +229,8 @@ render check and troubleshooting.
   nothing has to be installed, on any system. Some engines can apply a
   game's patches and expansions as they're copied. If the source offers
   more than one supported language for the game, **Language** lets you
-  pick the edition to import.
+  pick the edition to import. A game whose CDs hold some files in two
+  versions, such as movies in two sizes, asks which to copy.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 - **Keys** in the list: Enter starts the selected game, Delete asks

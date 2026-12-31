@@ -230,6 +230,12 @@ public:
         message = "not a file Reluva can use for this game";
         return false;
     }
+    /**
+     * Takes option `option` of `plan.choice`: sets it, and makes the plan's
+     * files, notes and what it's waiting for over to suit, keeping what
+     * addToImport has added.
+     */
+    virtual void chooseInImport(ImportPlan & /*plan*/, size_t /*option*/) const {}
     /** Declare only capabilities verified for this game and its supported modes. */
     virtual GameplayCapabilities gameplayCapabilities(const std::string &gameId) const {
         (void)gameId;

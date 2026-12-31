@@ -1443,6 +1443,8 @@ void Launcher::drawImport() {
     if (!plan.incomplete.empty())
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1), "%s", plan.incomplete.c_str());
     ImGui::Spacing();
+    if (plan.choice && !patching)
+        drawImportChoice();
     ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
                 patching ? "written into the game's folder" : "copied to");
     ImGui::TextWrapped("%s", _importDest.string().c_str());
@@ -1502,6 +1504,27 @@ void Launcher::drawImport() {
         }
     }
     ImGui::EndPopup();
+}
+
+void Launcher::drawImportChoice() {
+    const ImportPlan::Choice &choice = *_importPlan->choice;
+    if (choice.chosen >= choice.options.size())
+        return;
+    size_t picked = choice.chosen;
+    ImGui::BeginDisabled(_importRunning || _pickState->pending);
+    if (ImGui::BeginCombo(choice.label.c_str(), choice.options[choice.chosen].c_str())) {
+        for (size_t i = 0; i < choice.options.size(); ++i) {
+            if (ImGui::Selectable(choice.options[i].c_str(), i == choice.chosen))
+                picked = i;
+            if (i == choice.chosen)
+                ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (picked != choice.chosen)
+        if (const MetaEngine *meta = findEngine(_importPlan->game.engineId))
+            meta->chooseInImport(*_importPlan, picked);
 }
 
 void Launcher::startImport() {

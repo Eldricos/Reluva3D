@@ -137,6 +137,7 @@ private:
     GameTarget launchTarget(const std::string &name);
     void offerImport(std::vector<ImportPlan> plans, const std::string &source);
     void drawImport();
+    void drawImportChoice();
     void drawMaintenance();
     void handleMaintenancePick(const std::string &path);
     enum class Pick;

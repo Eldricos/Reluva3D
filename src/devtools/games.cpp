@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -38,7 +39,8 @@ int cmdDetect(int argc, char **argv) {
 
 int cmdImport(int argc, char **argv) {
     constexpr const char *kUsage =
-        "usage: reluva-tool import <source folder> [destination folder] [--language <code>] [-patch file]...\n";
+        "usage: reluva-tool import <source folder> [destination folder] [--language <code>] [--choose <number>] "
+        "[-patch file]...\n";
     if (argc < 3) {
         std::fputs(kUsage, stderr);
         return 1;
@@ -46,6 +48,7 @@ int cmdImport(int argc, char **argv) {
     std::vector<std::string> patches;
     std::vector<std::string> positional;
     std::string language;
+    size_t chosen = 0; // from 1; 0: as the plan has it
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-patch") == 0 && i + 1 < argc)
             patches.emplace_back(argv[++i]);
@@ -55,6 +58,12 @@ int cmdImport(int argc, char **argv) {
                 return 1;
             }
             language = argv[++i];
+        } else if (std::strcmp(argv[i], "--choose") == 0) {
+            chosen = i + 1 < argc ? size_t(std::strtoul(argv[++i], nullptr, 10)) : 0;
+            if (chosen == 0) {
+                std::fputs(kUsage, stderr);
+                return 1;
+            }
         } else
             positional.emplace_back(argv[i]);
     }
@@ -83,6 +92,15 @@ int cmdImport(int argc, char **argv) {
             std::printf(" %s", plans[index].game.language.c_str());
         std::fputc('\n', stdout);
     }
+    if (chosen) {
+        reluva::ImportPlan &plan = plans.front();
+        const reluva::MetaEngine *meta = reluva::findEngine(plan.game.engineId);
+        if (!meta || !plan.choice || chosen > plan.choice->options.size()) {
+            std::fprintf(stderr, "%zu isn't one of this import's choices\n", chosen);
+            return 1;
+        }
+        meta->chooseInImport(plan, chosen - 1);
+    }
     for (const std::string &patch : patches) {
         std::string message;
         const reluva::MetaEngine *meta = reluva::findEngine(plans.front().game.engineId);
@@ -94,6 +112,15 @@ int cmdImport(int argc, char **argv) {
                     double(plan.totalBytes()) / (1024 * 1024));
         for (const std::string &note : plan.notes)
             std::printf("  %s\n", note.c_str());
+        if (plan.choice) {
+            std::printf("  %s (--choose):", plan.choice->label.c_str());
+            for (size_t n = 0; n < plan.choice->options.size(); ++n)
+                std::printf("%s %zu %s%s", n ? "," : "", n + 1, plan.choice->options[n].c_str(),
+                            n == plan.choice->chosen ? " (chosen)" : "");
+            std::fputc('\n', stdout);
+        }
+        if (!plan.incomplete.empty())
+            std::printf("  %s\n", plan.incomplete.c_str());
         for (const reluva::ImportPlan::File &f : plan.files) {
             std::string where;
             if (f.packed)
@@ -128,7 +155,9 @@ int cmdImport(int argc, char **argv) {
 const Commands kCommands("",
                          {
                              {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
-                             {"import", "<source folder> [destination folder] [--language <code>] [-patch file]...",
+                             {"import",
+                              "<source folder> [destination folder] [--language <code>] [--choose <number>] "
+                              "[-patch file]...",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",
                               cmdImport},
