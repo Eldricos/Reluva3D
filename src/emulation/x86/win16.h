@@ -204,8 +204,11 @@ private:
     int32_t writeFile(int handle, FarPointer from, uint16_t size);
     int64_t seekFile(int handle, int32_t offset, int from);
     std::optional<std::filesystem::path> hostPath(std::string_view path, bool forWriting) const;
-    std::vector<std::string> readProfile() const;
-    bool writeProfile(const std::string &section, const std::string &key, std::optional<std::string> value);
+    std::vector<std::string> readProfile(const std::string &file) const;
+    std::string profileString(const std::string &file, std::string_view section, std::string_view key) const;
+    uint32_t profileText(const std::string &file, const Arguments &a);
+    bool writeProfile(const std::string &file, const std::string &section, const std::string &key,
+                      std::optional<std::string> value);
 
     Cpu16 &_cpu;
     SegmentMemory _memory;

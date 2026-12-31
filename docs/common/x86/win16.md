@@ -27,9 +27,11 @@ come.
   to 64 KB.
 - **Files** (`win16_files.cpp`): `_lopen` and its kind, and interrupt 21h's
   functions for files, folders, drives, interrupt vectors and ending the
-  program. Paths become this machine's through `mapPath`, which
-  [the host](win16-host.md) gives; one of the program's folders may be several here, listed as one
-  (`listedFolders`). Settings are read from and written to `WIN.INI`.
+  program. Paths become this machine's through
+  `mapPath`, which [the host](win16-host.md) gives; one of the program's
+  folders may be several here, listed as one (`listedFolders`). Settings are
+  read from and written to `WIN.INI`, or a file of the program's own, which
+  is in Windows' folder if it's named without one.
 - **Anything else** ends the run, named, when it's called:
   `KERNEL.103 isn't supported`, or `DOS function 73h`.
 

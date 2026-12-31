@@ -262,6 +262,41 @@ void testProfile() {
     CHECK(m.process.profileString("Other", "Sound") == "Game");
 }
 
+void testPrivateProfile() {
+    Machine m(folderFor("private"));
+    const uint16_t s = m.scratch;
+    m.text(0, "Farm");
+    m.text(0x10, "User Name");
+    m.text(0x20, "\"Maxine \"");
+    m.text(0x30, "FARM.INI");
+    m.text(0x40, "Fields");
+    m.text(0x50, "-3");
+    m.text(0x60, "none");
+    const auto get = [&](uint16_t key, uint16_t room) {
+        return m.call16("GetPrivateProfileString",
+                        {s, 0, key ? s : uint16_t(0), key, s, 0x60, s, 0x100, room, s, 0x30});
+    };
+    // Without a folder it's in Windows'.
+    CHECK(get(0x10, 40) == 4 && m.string(0x100) == "none");
+    CHECK(m.call16("WritePrivateProfileString", {s, 0, s, 0x40, s, 0x50, s, 0x30}) &&
+          m.call16("WritePrivateProfileString", {s, 0, s, 0x10, s, 0x20, s, 0x30}));
+    CHECK(stdfs::exists(m.folder / "FARM.INI") && !stdfs::exists(m.folder / "WIN.INI"));
+    CHECK(m.call16("GetPrivateProfileInt", {s, 0, s, 0x40, 5, s, 0x30}) == 0xfffd &&
+          m.call16("GetPrivateProfileInt", {s, 0, s, 0x60, 5, s, 0x30}) == 5);
+    // Quotes go; it's cut to the room there is.
+    CHECK(get(0x10, 40) == 7 && m.string(0x100) == "Maxine ");
+    CHECK(get(0x10, 4) == 3 && m.string(0x100) == "Max" && get(0x10, 0) == 0);
+    // With no key it's the keys, a NUL after each and one more.
+    CHECK(get(0, 40) == 17 && m.string(0x100) == "User Name" && m.string(0x10a) == "Fields" && m.string(0x111).empty());
+    CHECK(get(0, 8) == 6 && m.string(0x100) == "User N");
+    CHECK(m.call16("WritePrivateProfileString", {s, 0, s, 0x10, 0, 0, s, 0x30}) && get(0x10, 40) == 4);
+    CHECK(!m.call16("WritePrivateProfileString", {0, 0, 0, 0, 0, 0, s, 0x30}));
+    // In a folder of its own, and a note isn't a key.
+    m.text(0x30, "c:\\game\\my.ini");
+    std::ofstream(m.folder / "MY.INI", std::ios::binary) << "[farm]\r\n;Fields=1\r\nFields = 8 \r\n";
+    CHECK(m.call16("GetPrivateProfileInt", {s, 0, s, 0x40, 5, s, 0x30}) == 8);
+}
+
 void testResources() {
     Machine m(folderFor("resources"), {{10, 5, test::Bytes(0x20, 0x11)}, {10, 6, test::Bytes(0x20, 0x22)}});
     const uint16_t s = m.scratch;
@@ -316,6 +351,7 @@ static const reluva::test::Suite kSuite("common.unit.win16",
                                             {"local", [](const stdfs::path &) { testLocal(); }},
                                             {"files", [](const stdfs::path &) { testFiles(); }},
                                             {"profile", [](const stdfs::path &) { testProfile(); }},
+                                            {"private", [](const stdfs::path &) { testPrivateProfile(); }},
                                             {"resources", [](const stdfs::path &) { testResources(); }},
                                             {"modules", [](const stdfs::path &) { testModules(); }},
                                         });
