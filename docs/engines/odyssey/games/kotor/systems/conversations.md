@@ -108,10 +108,13 @@ line's camera fields as it begins (0x59e570, called at 0x5a29c9 and
 
 The camera is chosen at 0x62a889 *(from the code)*:
 
-- **While the player's in it.** When two fields of the game's client,
-  +0x3c and +0x40, are equal and set, the line goes to 0x628ee0 with
-  its angle and five more of its values. Otherwise only angle 6 is
-  taken, through its placed camera (0x6245a0). The conversation keeps
+- **On the conversation's screen.** The conversation keeps the screen
+  it shows at +0x3c: the one of `dialog.gui` it made at 0x627ede (kept
+  at +0x40) or the computer's of `computer.gui` made at 0x620c69 (kept
+  at +0x44). On the first, a line goes to the cut-scene's camera
+  (0x6244e0) or else to 0x628ee0, with its angle and five more of its
+  values. On a computer's screen only angle 6 is taken, through its
+  placed camera (0x6245a0). The conversation keeps
   the line's speaker at +0x170 and listener at +0x174, and the last
   line's at +0x178 and +0x17c.
 - **Angle 5** puts the last line's speaker and listener back, so the
@@ -304,7 +307,8 @@ skills in the `_VAL` labels, isn't traced.
   camera. Angles 0 and 4 stand where the last line's camera stood,
   where the program stands at the last placed camera's eye; the two
   agree after a line of angle 6 *(guessed)*. A 5, and a 3 after a 3,
-  keep the last shot. The camera stands on the second of its two
+  keep the last shot. A computer's screen takes only placed cameras.
+  The camera stands on the second of its two
   sides, as the program does with nothing in the way; nothing is
   tested for what it can see.
 - `ActionPauseConversation` and `ActionResumeConversation` are run as
@@ -423,10 +427,9 @@ skills in the `_VAL` labels, isn't traced.
 - The two other conditions for a voiceless line's words with Subtitles
   off, and the third test of the bit, at 0x62a75d.
 
-- What the client's +0x3c and +0x40 are, which decide whether a line's
-  shot is taken at all; what the scene's sight test at +0x38 counts;
-  the path for `OldHitCheck`; and the height an object without a camera
-  hook gives (0x6b7a3e).
+- What the scene's sight test at +0x38 counts, the path for
+  `OldHitCheck`, and the height an object without a camera hook gives
+  (0x6b7a3e).
 - Where the program places a cut-scene's camera model and its stunts,
   and how wide the hook's camera sees; what `cut001` and the `l` names
   are for, which no conversation names.

@@ -1125,11 +1125,16 @@ std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
 
 // As a line begins: 5 keeps the last line's shot, of its speaker and
 // listener (0x628f77), and 3 after a 3 keeps it too (0x6b75e0); 6 and a
-// cut-scene's 4 have their own. Angle 1 pulls back by the speaker's
+// cut-scene's 4 have their own. A computer's screen takes no shot, only
+// a placed camera (0x62a889). Angle 1 pulls back by the speaker's
 // animation's cu_pb_range, by its number less 10000, Talk_Normal's if
 // the line gives it none (0x6297b6).
 void AreaPlay::startShot(const Conversation &c, const DialogNode &entry) {
     const uint32_t angle = entry.cameraAngle;
+    if (_dialog && _dialog->computer()) {
+        _shot.reset();
+        return;
+    }
     if (angle == 5 || (angle == 3 && _shot && _shot->angle == 3))
         return;
     if (angle > 4 || (angle == 4 && _cut && _cut->camera.animation >= 0)) {
@@ -1166,7 +1171,7 @@ void AreaPlay::lineCamera() {
     const DialogNode &entry = c->dialog->entries()[c->entry];
     // The hook looks down its -z (inferred: so turned, the opening's
     // looks at the player's bunk); the model stands at the area's origin.
-    if (entry.cameraAngle == 4 && _cut && _cut->camera.animation >= 0 && _cut->hook >= 0) {
+    if (entry.cameraAngle == 4 && _cut && _cut->camera.animation >= 0 && _cut->hook >= 0 && !_dialog->computer()) {
         const gfx::Mat4 m = _cut->camera.model->nodeMatrix(_cut->hook);
         const float r = std::sqrt(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
         if (r > 0)
