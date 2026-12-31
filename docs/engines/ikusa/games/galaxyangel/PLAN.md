@@ -14,8 +14,8 @@ needs for that is built as shared code, for the next one too.
 
 ### What it starts from
 
-- **The files:** the archives, the tables and the way the movies are
-  scrambled are worked out, and the scripts' layout. A page for each is in
+- **The files:** the archives, tables, pictures and animations are worked
+  out, the way the movies are scrambled, and the scripts' layout. A page for each is in
   [formats/](README.md#this-folder).
 - **The program** runs in Reluva's x86 emulator, from its title screen to
   the first conversation. What it asks for and how far it gets are in
@@ -60,9 +60,11 @@ Each phase ends with something that runs, is tested and is committed.
    its frames shown and mouse and keys passed on; `reluva-tool ikusa run`,
    with clicks by frame. It plays from the title screen through the first
    conversation, text right, in Reluva's window.
-5. **The archives, scripts and tables** (next): readers and a data viewer, which
-   also list every scene, movie and battle, for the later phases to be
-   checked against.
+5. **The archives, scripts and tables** (next): readers of
+   [each format](README.md#this-folder), the pictures and animations too
+   (done), and a data viewer. They list all 786
+   scenes, 30 movies and 22 battles, for the later phases to be checked
+   against.
 6. **Sound**: music, effects and voices, through DirectSound 8 and the
    Audio Compression Manager.
 7. **Movies**: a shared MPEG-1 decoder in `src/video/`, from the published

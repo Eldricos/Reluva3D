@@ -7,7 +7,13 @@ reluva_add_engine(ikusa
     ACCESSOR ikusaMetaEngine
     SOURCES
         ikusa.cpp
+        galaxyangel/describe.cpp
+        galaxyangel/game_data.cpp
         galaxyangel/release.cpp
+        galaxyangel/formats/pak.cpp
+        galaxyangel/formats/picture.cpp
+        galaxyangel/formats/script.cpp
+        galaxyangel/formats/table.cpp
         galaxyangel/import.cpp
         galaxyangel/host/game_process.cpp
         galaxyangel/host/player.cpp)
@@ -15,6 +21,7 @@ reluva_add_engine(ikusa
 # Its reluva-tool commands (reluva-tool help ikusa lists them).
 reluva_add_engine_tools(ikusa
     SOURCES
+        tools/data.cpp
         tools/files.cpp
         tools/run.cpp)
 
@@ -24,11 +31,14 @@ reluva_add_engine_tools(ikusa
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/ikusa)
 reluva_add_engine_tests(ikusa
     SOURCES
+        ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/pictures.cpp
+        ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.archives unit.detection unit.import unit.pictures unit.scripts engine)
 
 # Its engine test with the game's own files (tests/engines/ikusa/gamedata.cmake):
 # RELUVA_GALAXYANGEL=<Galaxy Angel's folder> ctest -L gamedata, and for the
@@ -38,4 +48,4 @@ reluva_add_gamedata_test(ikusa
     GAME galaxyangel
     ENV RELUVA_GALAXYANGEL
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import story screens)
+    STEPS release files import data story screens)

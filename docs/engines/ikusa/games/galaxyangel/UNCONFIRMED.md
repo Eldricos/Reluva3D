@@ -10,6 +10,9 @@ for.
 - **How a movie is played:** its file rewritten on the disk, played, and
   scrambled again ([movies.md](formats/movies.md#behaviour)). Reluva plays
   none yet.
+- **How pictures and animations are drawn** from their files
+  ([pictures.md](formats/pictures.md)): the decoded pictures haven't
+  been compared with the original's.
 - **How text is made smooth**, from shapes of twice the size
   ([text.md](systems/text.md#drawing-a-character)).
 
@@ -28,6 +31,9 @@ for.
 - **Setup asks which set of movies to install:** the cabinet has both, under
   the same names ([files.md](formats/files.md#the-installer)). Setup itself
   hasn't been run.
+- **What the tables' values mean**, the map's and the battles'
+  ([tables.md](formats/tables.md#the-map-tbi_01tbl-to-tbi_10tbl)), and where
+  each `\Exit` leads ([scripts.md](formats/scripts.md#leaving-the-scripts)).
 - **The battles' rules are in `GA.exe`:** only tables and models have been
   found for them in the files.
 

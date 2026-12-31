@@ -53,7 +53,7 @@ reluva-tool import <CDs> <destination> --choose 2
 | Page | What's in it |
 |---|---|
 | This page | The game's releases, where it stands |
-| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md), [archives](formats/archives.md), [tables](formats/tables.md), [scripts](formats/scripts.md), [movies](formats/movies.md) |
+| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md), [archives](formats/archives.md), [tables](formats/tables.md), [scripts](formats/scripts.md), [pictures and animations](formats/pictures.md), [movies](formats/movies.md) |
 | [systems/](systems/) | How it works: [its program, and what it needs](systems/running.md), [text](systems/text.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

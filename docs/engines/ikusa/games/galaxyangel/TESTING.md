@@ -10,8 +10,11 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `ikusa.unit.archives` | An archive's ids, its entries plain, compressed and damaged, a movie refused; tables, whole, cut short and with a wrong hash |
 | `ikusa.unit.detection` | The engine is there, and takes an empty folder for no game |
 | `ikusa.unit.import` | Four made-up CDs, as folders and as images: imported together and one at a time, which are still wanted, both sets of movies, another game's CD and damaged voices refused; missing content; damaged files named |
+| `ikusa.unit.pictures` | Each kind of picture's colours, pieces and clear parts, several frames, a shape, and an animation; ones cut short or that don't add up refused |
+| `ikusa.unit.scripts` | Every kind of line, text with a backslash for a second byte; and, on a small made-up game, the lists of scenes, movies and battles, and entries' names |
 
 ### The basic engine test
 
@@ -37,6 +40,7 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 | `release` | The folder is recognised |
 | `files` | Every file the game needs, whole, by its MD5 (`reluva-tool ikusa check`) |
 | `import` | The game imported from its four CDs, folders or images, with each set of movies, and every file of both checked the same way. It needs 2 GB free in the build's folder |
+| `data` | Every entry of the archives read and decoded, and the lists of scenes, movies and battles |
 | `story` | The game run on a fixed clock from a new save folder: a new game, its prologue and first conversation clicked through to frame 2,400, a picture every 200, and the saved game (about half a minute) |
 | `screens` | The settings, the list of saved games, and the way out, which ends the program |
 
@@ -49,6 +53,9 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 - **Whether text is right.** Wrong Japanese is easy to miss for someone
   who can't read it. A checksum of a screen says that it changed, not that
   it's right.
+
+- **Whether the decoded pictures are the game's.** They were looked at,
+  not compared with it.
 
 ## A playthrough by hand
 

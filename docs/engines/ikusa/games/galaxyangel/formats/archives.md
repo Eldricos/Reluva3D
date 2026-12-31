@@ -1,6 +1,6 @@
 # Galaxy Angel: archives (`.pak`, `.p00`...)
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** version 1.00, all 12 archives · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/ikusa/galaxyangel/formats/pak.cpp` · **Checked on:** version 1.00, all 12 archives · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -37,9 +37,13 @@ with `CharLowerBuffA`, so by the PC's own code page. Then, for each byte
 2. `e` = `e` x 256 + `c`, in 32 bits
 3. if any of the top 9 bits of `e` is set, `e` = `e` mod 0xfff9d7
 
-The id is the low 8 bits of `sum`, then the 24 of `e`. All 9,926 names
-found in the tables and scripts are ASCII, so the code page makes no
-difference to them.
+The id is the low 8 bits of `sum`, then the 24 of `e`. All the names
+found are ASCII, so the code page makes no difference to them.
+
+22,237 of the 22,940 entries have a name in the tables, scripts,
+animations or models, or one the program makes by filling in a number.
+That leaves 185 voices, two effects, 257 pictures and animations in each
+of `032` and `042`, and two entries of `002`.
 
 ### A compressed entry
 
@@ -60,19 +64,20 @@ By the first bytes of each entry:
 | Archive | Entries | What |
 |---|---|---|
 | `gadat000` | 33 | [tables](tables.md), `ga_base.tbl` among them, which names much of the rest |
-| `gadat001` | 330 | 318 [scripts](scripts.md), 12 tables |
-| `gadat002` | 425 | 331 tables, 94 models (`xof `): the battles' *(inferred)* |
+| `gadat001` | 330 | 318 [scripts](scripts.md), 12 tables: the scripts' own, and [the map's](tables.md#the-map-tbi_01tbl-to-tbi_10tbl) |
+| `gadat002` | 425 | 331 tables, 94 models (`xof `): [the battles'](tables.md#a-battle-mp01_1_1tbl) |
 | `gadat010` | 43 | music: WAV, IMA ADPCM, 44,100 Hz stereo; 72 minutes |
 | `gadat011` | 12,728 | voices: WAV, 22,050 Hz mono; about 16 hours. 12,721 are IMA ADPCM, one Microsoft ADPCM, and 6 plain at 44,100 Hz |
 | `gadat012` | 159 | sound effects: WAV, 22,050 Hz mono; 153 Microsoft ADPCM, 6 IMA |
-| `gadat020` | 3,517 | 1,980 models (`xof `), 876 tables, 661 textures (`BM8`, `BM6`, `DDS `) |
+| `gadat020` | 3,517 | 1,980 models (`xof `), 876 tables, 661 textures: 655 BMP, 6 `DDS ` |
 | `gadat030` | 328 | backgrounds (`TBM `) |
 | `gadat031` | 511 | portraits, 32-bit (`T32 `) |
 | `gadat032` | 2,177 | the screens' pictures, 32-bit: `T32 `, `TBM `, and 502 entries of `RAT `, `PRM ` and `TAN ` |
 | `gadat041` | 511 | the portraits again, 16-bit (`1555`) |
 | `gadat042` | 2,178 | the screens' pictures again, 16-bit (`4444`, `1555`) |
 
-Models are [DirectX's `.x`](../../../../../common/x-files.md). 7,275 of the
+The pictures have [their page](pictures.md). Models are
+[DirectX's `.x`](../../../../../common/x-files.md). 7,275 of the
 22,940 entries are compressed: all of `gadat000`, `001`, `030`, `031`,
 `032`, `041` and `042`, and the tables of `002` and `020`.
 
@@ -91,18 +96,18 @@ behind Windows' own file calls.
 
 The game's own code reads them, through Windows' file calls, which
 [ask its procedure](../../../../../common/x86/windows.md#windows-xps-calls-providexpcalls).
-Reluva has no reader of its own yet.
+Reluva's own reader is for
+`reluva-tool ikusa`, which also gather the entries' names.
 
 ## Sources and checks
 
 - **Where the facts come from:** `IksBase.dll`, at the addresses given,
   and the files.
-- **How it was checked:** a script read every one of the 22,940 entries.
-  Each compressed one unpacks to the size it says, with the CRC-32 it
-  says. The ids of 9,926 names found in the tables and scripts are in the
-  indexes.
+- **How it was checked:** `reluva-tool ikusa archives` reads and decodes
+  every one of the 22,940 entries, but for the models and `DDS ` textures,
+  which are only read. Each compressed one unpacks to the size it says,
+  with the CRC-32 it says.
 
 ## Open questions
 
-- The layouts of the pictures (`T32 `, `TBM `, `BM8`...) and of the
-  entries that go with them (`RAT `, `PRM `, `TAN `).
+- The names of the other 703 entries.

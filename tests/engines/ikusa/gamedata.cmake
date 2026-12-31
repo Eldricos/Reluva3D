@@ -18,6 +18,9 @@
 #   files    every file read whole and matched with its MD5 (ikusa check)
 #   import   the game imported from its CDs, with each set of movies
 #            (import), and every file of both checked the same way
+#   data     every entry of the archives read and decoded (archives), and
+#            the lists of scenes, movies and battles (scenes, movies,
+#            battles)
 #   story    the game run on a fixed clock from a new save folder (run
 #            -fixed-clock): a new game from the title screen, its prologue
 #            and its first conversation clicked through, a frame kept
@@ -89,6 +92,11 @@ else()
         set(record "${record}release: ${release}\n")
     elseif(STEP STREQUAL "files")
         record_run(files "whole" ikusa check "${game_dir}")
+    elseif(STEP STREQUAL "data")
+        record_run(archives "every entry read whole" ikusa archives "${game_dir}")
+        record_run(scenes "[0-9]+ scenes" ikusa scenes "${game_dir}")
+        record_run(movies "[0-9]+ movies" ikusa movies "${game_dir}")
+        record_run(battles "[0-9]+ battles" ikusa battles "${game_dir}")
     elseif(STEP STREQUAL "story")
         # A new game, then a click every 60 frames, past the prologue's
         # pages and the conversation's.

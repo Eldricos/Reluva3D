@@ -1,0 +1,4 @@
+archives: 8441ccdae3e71e60 | every entry read whole
+scenes: 81dd50775e830ebb | 786 scenes, 318 scripts, 18006 texts, 10280 voices, nothing found leads to 45
+movies: fb6cd51382912148 | 30 movies
+battles: c997916e450d235d | 22 battles

@@ -18,7 +18,8 @@ checked.
 ## Where it stands
 
 It recognises Galaxy Angel, imports it from its four CDs, checks its
-files, and runs it as far as its first conversation. That's Reluva's first
+files, and runs it as far as its first conversation. It reads
+all that's in its archives, and lists its scenes, movies and battles. That's Reluva's first
 game that isn't in a Western language, and what it needs for that is shared
 code: Japanese text in the emulated PC, in the launcher, on CDs and in installers
 ([its plan](games/galaxyangel/PLAN.md)).
@@ -44,6 +45,9 @@ moves up to this folder once another game is found to share it.
 | `ikusa.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
 | `galaxyangel/release.cpp` | Galaxy Angel's release: its files, how it's recognised, checking them |
 | `galaxyangel/import.cpp` | Importing it from its CDs |
+| `galaxyangel/formats/` | Readers of the archives, tables, scripts, pictures and animations |
+| `galaxyangel/game_data.cpp` | All of its data together: the entries' names, and the lists of scenes, movies and battles |
+| `galaxyangel/describe.cpp` | Any of it as lines of text, for the tools |
 | `galaxyangel/host/` | Running its program: the emulated PC (`GameProcess`), and playing on it (`Player`) |
 | `metadata/` | The launcher's details of each game |
 | `tools/` | `reluva-tool ikusa` commands (`reluva-tool help ikusa` lists them) |

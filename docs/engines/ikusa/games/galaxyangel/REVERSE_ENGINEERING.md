@@ -37,10 +37,17 @@ extended. The facts themselves are on their pages, each with its source.
   readers in `IksBase.dll` read. Known only once every entry of every file
   could be read by the rules, and every checksum and hash was right.
 - **The names:** the archives keep only a number for each. Names were
-  gathered from the tables and scripts and their numbers looked up.
+  gathered from the tables, scripts, animations and models and their
+  numbers looked up. The map's tables, which nothing names, have numbers a
+  fixed step apart, as names that differ in a digit have, which led to the
+  program's own `tbi_%02d.tbl`.
 - **The scripts:** every line sorted by its shape and counted. A meaning
   taken from a pattern was tested on all of them: that the number before
   `->` is a script's name holds for all 1,238.
+- **The pictures and animations:** their readers in `Iks2DGrp.dll` read,
+  then every file by those rules to its last byte.
+- **The scenes:** every way to a block followed. That 214 blocks seemed to
+  have none is what led to the map's tables.
 - **The program:** run by a small host written for it, which logged each
   file opened, each call missing and each character asked for, clicked at
   chosen frames and kept pictures. It was run twice, with the Japanese and
@@ -53,7 +60,12 @@ extended. The facts themselves are on their pages, each with its source.
 
 | Command | What it does |
 |---|---|
-| `reluva-tool ikusa files <folder>` | lists every file, with its size |
+| `files <folder>` | lists every file, with its size |
+| `check <game folder>` | compares every file with version 1.00's |
+| `run <game folder>` | runs the game with no window, with clicks and pictures by frame |
+| `archives <game folder>` | reads and decodes every entry of the archives |
+| `list`, `show`, `extract` | an archive's entries; one as text; one as a file, or a picture as a PNG |
+| `scenes`, `movies`, `battles` | the lists of each |
 
 The scripts used for the above were short ones of our own, in Python, and
 aren't kept: each page gives the rules they followed.
@@ -62,5 +74,5 @@ aren't kept: each page gives the rules they followed.
 
 - The disassembly of the program and the libraries: disassemble your own
   copy's, at the base addresses given.
-- The entries of the archives: take them out by the rules in
-  [archives.md](formats/archives.md).
+- The entries of the archives: take them out with
+  `reluva-tool ikusa extract`.

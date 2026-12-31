@@ -54,6 +54,8 @@ stopped during a movie leaves it restored.
 
 ## In Reluva
 
+`reluva-tool ikusa movies` lists them, with the scenes that show each.
+
 Not played yet: Reluva has no MPEG-1 decoder. The game finds no DirectShow
 and passes each movie over, without opening its file. Once they play, the
 game mustn't change an imported file ([PLAN.md](../PLAN.md#risks)).
@@ -69,4 +71,5 @@ game mustn't change an imported file ([PLAN.md](../PLAN.md#risks)).
 
 ## Open questions
 
-- Which movie each number is, in the scripts and in the appendix.
+- What the appendix calls each. The scripts' numbers are
+  [`movie.tbl`'s](tables.md#movies-movietbl).
