@@ -92,6 +92,27 @@ Win16Multimedia::Win16Multimedia(Win16Process &process, Win16User &user, audio::
     provide("mmsystemGetVersion", {}, [](const Arguments &) { return 0x030au; });
     provide("timeGetTime", {}, [this](const Arguments &) { return _user.tickCount(); });
     provide("midiOutGetNumDevs", {}, [](const Arguments &) { return 1u; });
+    // midiOutGetDevCaps(device, MIDIOUTCAPS, size)
+    provide("midiOutGetDevCaps", {2, 4, 2}, [this](const Arguments &a) {
+        constexpr uint16_t kSize = 50;
+        constexpr uint16_t kSynth = 2;
+        constexpr uint16_t kVoices = 64;
+        if (a.word(0) && a.word(0) != kMapper)
+            return kBadDevice;
+        const FarPointer out = a.dword(1);
+        uint8_t *caps = a.word(2) >= kSize ? _cpu.at(out, kSize) : nullptr;
+        if (!caps)
+            return kInvalidParameter;
+        std::fill_n(caps, kSize, uint8_t(0));
+        _cpu.write16(out + 4, 0x0100);
+        constexpr std::string_view kName = "Reluva MIDI synthesizer";
+        std::memcpy(caps + 6, kName.data(), kName.size());
+        _cpu.write16(out + 38, kSynth);
+        _cpu.write16(out + 40, kVoices);
+        _cpu.write16(out + 42, kVoices); // notes at once
+        _cpu.write16(out + 44, 0xffff);  // every channel
+        return 0u;
+    });
     for (const char *name : {"waveInGetNumDevs", "midiInGetNumDevs", "auxGetNumDevs", "joyGetNumDevs"})
         provide(name, {}, [](const Arguments &) { return 0u; });
     _user.watch = [this] { return watch(); };
@@ -102,10 +123,17 @@ Win16Multimedia::~Win16Multimedia() {
     stopSound();
 }
 
-// By name alone: MMSYSTEM's ordinals aren't in any source there is a right to use.
+// By name, and by number for those whose number a program's own calls show
+// (docs/common/x86/win16-multimedia.md); the others' isn't in any source
+// there is a right to use.
 void Win16Multimedia::provide(std::string_view name, std::initializer_list<uint8_t> sizes,
                               std::function<uint32_t(const Arguments &a)> function) {
-    _process.provide("MMSYSTEM", 0, name, sizes, std::move(function));
+    static const std::map<std::string_view, uint16_t> kNumbers = {
+        {"sndPlaySound", 2},        {"midiOutGetNumDevs", 201}, {"midiOutGetDevCaps", 202},
+        {"waveOutGetNumDevs", 401}, {"mciSendCommand", 701},    {"mciGetErrorString", 706}};
+    const auto number = kNumbers.find(name);
+    _process.provide("MMSYSTEM", number == kNumbers.end() ? uint16_t(0) : number->second, name, sizes,
+                     std::move(function));
 }
 
 // Tells the program what has ended, and gives how soon to look again.

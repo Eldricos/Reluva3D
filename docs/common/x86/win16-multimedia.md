@@ -22,15 +22,18 @@ library.
 - **`sndPlaySound`:** a WAV file, one in the program's memory, or an event's
   from `WIN.INI`'s `[sounds]`. Without `SND_ASYNC` it returns at the sound's
   end.
-- **The rest:** `timeGetTime`, `mmsystemGetVersion`, and how many devices
-  there are of each kind.
+- **The rest:** `timeGetTime`, `mmsystemGetVersion`, how many devices
+  there are of each kind, and what the MIDI one can do
+  (`midiOutGetDevCaps`).
 - **Not supported:** MIDI messages a program sends one by one, though it's
   told there's a MIDI device; timers (`timeSetEvent`); movies and CDs;
   recording, joysticks and `mmio`. `GetProcAddress` doesn't find these.
-- **Importing by number:** the functions are known by name alone, as
-  `GetProcAddress` asks for them. A program that imports them by ordinal
-  ends with a message that names the number: no source that may be used
-  lists them.
+- **Importing by number:** six functions, those that SimFarm imports so:
+  `sndPlaySound` is 2, `midiOutGetNumDevs` 201, `midiOutGetDevCaps` 202,
+  `waveOutGetNumDevs` 401, `mciSendCommand` 701 and `mciGetErrorString` 706.
+  The others are known by name alone, as `GetProcAddress` asks for them, and
+  a program that imports them by ordinal ends with a message that names the
+  number: no source that may be used lists them.
 
 Differences from Windows:
 
@@ -63,6 +66,10 @@ of Windows' whose functions are given in C++.
 - **Where the facts come from:** Microsoft's multimedia documentation;
   arguments, structures and numbers are those of Open Watcom 1.9's
   `mmsystem.h`.
+- The six numbers are *(inferred)* from SimFarm's own calls: how many
+  arguments each has and of what sizes, what they hold, such as the path of
+  a sound with `SND_ASYNC` or an MCI command with its structure, and what's
+  done with the answer.
 - `common.unit.win16_multimedia` calls the functions as a program does, and
   checks what's heard, sample by sample for waves, and what a window, the
   queue and a function are told.
@@ -70,7 +77,9 @@ of Windows' whose functions are given in C++.
   and stops with its menu, and the two effects tried, which the game
   unpacks to 8-bit sound at 4096 Hz itself, are what its files hold. How the music sounds hasn't
   been compared with a sound card of the time.
-- **Confidence:** published.
+- **Checked by hand** with SimFarm for Windows (Maxis, 1.0c): that its music
+  and sounds play. They haven't been compared with anything.
+- **Confidence:** published, unless marked.
 
 ## Used by
 

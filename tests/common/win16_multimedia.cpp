@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -106,6 +107,19 @@ void testLibrary() {
     const auto library = uint16_t(s.call("KERNEL", "LoadLibrary", "MMSYSTEM.DLL"));
     CHECK(library >= 32 && s.call("KERNEL", "GetProcAddress", library, "waveOutOpen") ==
                                s.process.loader().procedure("MMSYSTEM", "WAVEOUTOPEN"));
+    // Some are imported by number.
+    for (const auto &[number, name] : {std::pair{2, "sndPlaySound"},
+                                       {201, "midiOutGetNumDevs"},
+                                       {202, "midiOutGetDevCaps"},
+                                       {401, "waveOutGetNumDevs"},
+                                       {701, "mciSendCommand"},
+                                       {706, "mciGetErrorString"}})
+        CHECK(s.process.loader().procedure("MMSYSTEM", "", uint16_t(number)) ==
+              s.process.loader().procedure("MMSYSTEM", name));
+    const FarPointer caps = s.room(50);
+    CHECK(s.sound("midiOutGetDevCaps", 0, Long{caps}, 50) == 0 && s.cpu.string(caps + 6).starts_with("Reluva"));
+    CHECK(s.cpu.read16(caps + 38) == 2 && s.cpu.read16(caps + 44) == 0xffff); // a synthesizer, on every channel
+    CHECK(s.sound("midiOutGetDevCaps", 1, Long{caps}, 50) == 2 && s.sound("midiOutGetDevCaps", 0, Long{caps}, 10));
     CHECK(s.sound("waveOutGetNumDevs") == 1 && s.sound("midiOutGetNumDevs") == 1 && s.sound("auxGetNumDevs") == 0);
 }
 
