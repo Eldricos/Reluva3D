@@ -78,7 +78,10 @@ are framed and blank.
 `.fnt`, found by their frames, with their advances, and draws UTF-8 text.
 reluva-viewer's Birth of the Federation Fonts page shows each glyph sheet
 and sample text, drawn as stored. The unit tests (`botf.unit.fonts`) cover
-fonts and line wrapping.
+fonts and line wrapping. For a translation, `Font::letters` gives its
+glyphs by code point, and `Font::addLetters` adds the letters a pack
+needs in cells below the sheet ([translation.md](../systems/translation.md),
+`botf.unit.translation`).
 
 ## Sources and checks
 

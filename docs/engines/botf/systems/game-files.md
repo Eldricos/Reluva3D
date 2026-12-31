@@ -155,6 +155,10 @@ made.
   names and its language folder, each ignoring case. So a minimum install
   finds `music.snd` on the CD, or beside the install if it's been copied
   there. Without `Stbof.ini`, the language is English and there's no CD.
+  A profile's mods' folders come first, the highest first, for the name
+  and for its language folder's; the CD last. A file loose at the top of
+  a mod is read in place of `stbof.res`'s member of its name
+  (`StbofArchive`, [content.md](content.md)).
   When it finds no `music.snd` or no `open.avi`, the launcher's details
   show it under *Missing Content* (`missingContent`).
 - **Import** (`planImport`, `addToImport`): the install whole, and from

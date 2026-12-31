@@ -4270,7 +4270,8 @@ change is recorded, as T44 and T51 did.
     release files, layout and choices, and a `content` step; an adapter
     for its words where T52 finds them; its fonts' letters; both by
     the launcher checklist (T46). Only what the engine plays now: the
-    main menu, its screens and the start of a new game.
+    main menu, its screens and the start of a new game. Done:
+    [T56](#t56-birth-of-the-federation-2026-12-31).
 57. **T57, New Worlds**: the same for New Worlds: mods, release files,
     layout, choices and a `content` step; its words and fonts' letters
     in the campaign and tutorials the engine plays.
@@ -4464,6 +4465,52 @@ lost; the game asks for it again then.
 The step passed 20 runs of 20 through ctest, and 12 of 12 run alone,
 7 of those by the lost click. Every Yahtzee game step passes as
 recorded.
+
+#### T56: Birth of the Federation (2026-12-31)
+
+Measured with an import of the English retail release (the install, the
+CD's `music.snd` and its `ENGLISH` folder's movies and narration) and the
+current build. Its four game-files steps pass as recorded
+([TESTING.md](../engines/botf/TESTING.md)).
+
+- *Mods* ([content.md](../engines/botf/systems/content.md)): a mod's
+  files are found before the game's, and a file loose at a mod's top is
+  read in place of `stbof.res`'s member of its name (`StbofArchive`).
+  The release's 59 files are signed; its saved games, `Stbof.ini` and
+  `Uninst.isu` are the player's own. The content check passes: the
+  same 76 files with an empty profile as with none, a test mod's
+  `mnbkgrnd.tga` opened by the main menu, a rival's `sfx.snd` taken
+  from the release.
+- *A choice can't name a member of `stbof.res`*: the content system's
+  choices are made against the release's files, and `stbof.res` is one
+  file to it. The first content check chose against `mcquit1.tga`, and
+  failed so; between two mods' loose members, the profile's order
+  decides. The check's rival is `sfx.snd`.
+- *Words* ([translation.md](../engines/botf/systems/translation.md)):
+  `lexicon.dic`'s 1,460 entries in `lexicon.tsv`, by number, written
+  back into a copy of the file in the pack's code page. The `.tdb`
+  tables are left out: no screen Reluva plays shows them. The main
+  menu's and the screens' buttons are pictures of words.
+- *Letters*: each font, as it is loaded, gets the pack's letters it
+  lacks, built of its own or made from the pack's `font.ttf`, in cells
+  below its sheet. The check holds a line against every font the
+  screens draw with, and Options' title, the one line in `human28.fnt`
+  (which has no small letters), against that alone. A space has no
+  glyph in these fonts, and is given a blank one for the check.
+- *Drawn*: `reluva-tool botf screens` draws each screen Reluva plays as
+  it opens. With a made-up pack every line, Options, game setup and
+  empire selection are drawn otherwise. The other four draw no lexicon
+  line on a fresh install. With the English as its own translation,
+  all seven are the game's.
+- *By hand*: the made-up Cyrillic pack, with DejaVu Sans as its
+  `font.ttf`, checks with nothing to report, and Options draws it in
+  Cyrillic. Without a `font.ttf` its letters can't be built. The Latin
+  made-up pack's letters past Windows-1252 can't be written in its code
+  page, and its `Å` can't be built, as no glyph has a ring to lend; the
+  check names each line.
+- *Not done*: lines aren't measured against their boxes (a made-up
+  setting runs into its arrows on Options); no game is saved, so a
+  typed description isn't written.
 
 ### Decisions
 

@@ -56,7 +56,10 @@ How the screens use them is on [screens.md](../systems/screens.md).
 
 `Lexicon` (`src/engines/botf/formats/lexicon.cpp`) reads the entries; the
 game setup and empire selection screens take their words from it. The unit
-tests (`botf.unit.tables`, "lexicon") cover it.
+tests (`botf.unit.tables`, "lexicon") cover it. It reads the game's bytes
+as Windows-1252, and a translation's in the pack's code page; a pack's
+copy of the file is written as the release lays it out
+([translation.md](../systems/translation.md)).
 
 ## Sources and checks
 

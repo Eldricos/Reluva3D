@@ -25,6 +25,11 @@ Engine id `botf`, in `src/engines/botf/`.
   menu's Options opens the options screen, Load Game the saved games'
   slots, Hall of Fame its list, empty so far, and New Multiplayer Game the
   multiplayer setup, without connecting to anyone.
+- **Mods and translations:** a mod's files are read over the game's, and
+  over `stbof.res`'s members, loose at its top
+  ([systems/content.md](systems/content.md)); a translation pack gives
+  `lexicon.dic`'s words, with the letters its fonts lack added to them
+  ([systems/translation.md](systems/translation.md)).
 - **The data viewer** (`reluva-viewer`) shows the pictures, fonts, sounds,
   text and data tables, and the window layouts.
 - **Not yet:** the empires' movies, saving and loading a game, playing
@@ -76,7 +81,7 @@ The plan is in [PLAN.md](PLAN.md).
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | A page per file format: [stbof-res.md](formats/stbof-res.md), [alt-res.md](formats/alt-res.md), [snd.md](formats/snd.md), [fnt.md](formats/fnt.md), [tdb.md](formats/tdb.md), [tables.md](formats/tables.md), [wdf.md](formats/wdf.md), [mnu.md](formats/mnu.md), [lexicon.md](formats/lexicon.md), [sav.md](formats/sav.md), [executable.md](formats/executable.md) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (where it finds its files), [screens.md](systems/screens.md) (the screens rebuilt so far), [sound.md](systems/sound.md) (the main menu's music and sounds), [movies.md](systems/movies.md) (the opening movie) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (where it finds its files), [screens.md](systems/screens.md) (the screens rebuilt so far), [sound.md](systems/sound.md) (the main menu's music and sounds), [movies.md](systems/movies.md) (the opening movie), [content.md](systems/content.md) (mods), [translation.md](systems/translation.md) (translation packs) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
