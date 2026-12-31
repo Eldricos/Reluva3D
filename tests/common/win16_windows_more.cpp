@@ -462,6 +462,48 @@ void testOwnButtons() {
     CHECK(drawn.back().state == 4);
 }
 
+void testClicksAndFocus() {
+    Desk d;
+    d.addWatched("Watched");
+    const uint16_t w = d.create("Watched", "", kPopup | kVisible, Rect(10, 10, 210, 160));
+    const uint16_t child = d.create("Watched", "", kChild | kVisible, Rect(20, 20, 80, 80), w);
+    const uint16_t inside = d.create("Watched", "", kChild | kVisible, Rect(5, 5, 25, 25), child);
+    d.settle();
+    d.seen.clear();
+    // Every window that the clicked one is in hears of it, from its own corner.
+    d.click(Point(40, 40));
+    d.settle();
+    CHECK(d.count(kParentNotify) == 2 && d.count(kParentNotify, inside) == 0);
+    CHECK(d.last(kParentNotify).window == w && d.last(kParentNotify).word == kLeftDown);
+    CHECK(d.last(kParentNotify).data == wordPair(30, 30) && d.last(kLeftDown).window == inside);
+
+    // A window has the focus when it's active, though its procedure keeps
+    // WM_ACTIVATE to itself.
+    d.addClass("Keeps", [&d](uint16_t h, uint16_t m, uint16_t p, uint32_t l) {
+        return m == kActivate ? 0 : d.defaultFor(h, m, p, l);
+    });
+    const uint16_t other = d.create("Keeps", "", kPopup | kVisible, Rect(220, 10, 300, 90));
+    CHECK(d.userCall("GetActiveWindow") == other && d.userCall("GetFocus") == other);
+    CHECK(d.userCall("SetActiveWindow", w) == other && d.userCall("GetFocus") == w);
+
+    // Messages for the program itself, and its wait for any.
+    d.userCall("PostAppMessage", 0, kUser + 5, 1, Long{2});
+    const FarPointer m = d.room(18);
+    CHECK(d.userCall("PeekMessage", Long{m}, 0, 0, 0, 1) && !d.cpu.read16(m) && d.cpu.read16(m + 2) == kUser + 5);
+    d.settle();
+    int waited = 0;
+    d.steps = {[&] { ++waited; },
+               [&] {
+                   ++waited;
+                   d.user.mouseMove(Point(50, 60));
+               }};
+    d.userCall("WaitMessage");
+    CHECK(waited == 2 && d.userCall("PeekMessage", Long{m}, 0, kMouseMove, kMouseMove, 1));
+    CHECK(d.call("USER", "GetMessagePos") == wordPair(50, 60) && d.call("USER", "GetMessageTime") == d.time);
+    CHECK(d.userCall("RegisterClipboardFormat", "Farm") == d.userCall("RegisterClipboardFormat", "FARM"));
+    CHECK(d.userCall("GetFreeSystemResources", 0) > 50 && d.pixel(0, 0) == kGray);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
@@ -475,4 +517,5 @@ static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
                                             {"modeless dialogs", [](const stdfs::path &) { testModelessDialogs(); }},
                                             {"other dialogs", [](const stdfs::path &) { testOtherDialogs(); }},
                                             {"own buttons", [](const stdfs::path &) { testOwnButtons(); }},
+                                            {"clicks and focus", [](const stdfs::path &) { testClicksAndFocus(); }},
                                         });

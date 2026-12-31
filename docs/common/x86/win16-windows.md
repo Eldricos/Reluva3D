@@ -126,6 +126,14 @@ let go of both.
 `WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that
 itself, with `WM_NCACTIVATE`.
 
+**Clicks.** Every window that the clicked one is in hears of a button going
+down, by `WM_PARENTNOTIFY`.
+
+**The focus.** `DefWindowProc` gives an active window the focus as it
+answers `WM_ACTIVATE`. SimFarm's main window keeps that message to itself
+and still has its keys: a window that has become active, and hasn't the
+focus after that message, is given it *(guessed)*.
+
 **Contexts in memory** draw on a bitmap that a program selects into them. A
 bitmap of two colours has a byte to a pixel here all the same, 0 or 1. As
 it's copied to one of many, 0 gets the target's text colour and 1 its

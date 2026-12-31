@@ -408,6 +408,14 @@ bool Win16User::translateMouse(const Input &i, Message &m) {
                 beep();
             return false;
         }
+        if (down) // those it's in hear of the click, from their own corners
+            for (const Window *w = find(m.window); w && w->style & kChild && !(w->extended & kNoParentNotifyEx);
+                 w = find(w->parent))
+                if (const Window *above = find(w->parent))
+                    send(above->handle, kParentNotify, i.message,
+                         wordPair(i.at.x - above->client.left, i.at.y - above->client.top));
+        if (!find(m.window))
+            return false;
         if (down && topLevel(m.window) != _active) {
             constexpr uint32_t kActivateAndEat = 2;
             constexpr uint32_t kNoActivateAnswer = 3;
@@ -530,6 +538,9 @@ void Win16User::activate(uint16_t window, bool byMouse) {
     send(window, kNcActivate, 1, 0);
     if (find(window))
         send(window, kActivate, byMouse ? 2 : 1, wordPair(before, find(window)->style & kMinimized ? 1 : 0));
+    // DefWindowProc gives it the focus; SimFarm keeps the message to itself, and expects keys.
+    if (_active == window && find(window) && !(find(window)->style & kMinimized) && !isWithin(_focus, window))
+        setFocus(window);
 }
 
 void Win16User::setFocus(uint16_t window) {
