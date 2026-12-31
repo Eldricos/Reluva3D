@@ -61,6 +61,8 @@ using FileLookup = std::function<std::optional<FoundFile>(const std::string &nam
 
 /** A FileLookup for the files under `dir`. */
 FileLookup folderLookup(const std::filesystem::path &dir);
+/** A FileLookup for the files on a disc's image, which it keeps. */
+FileLookup imageLookup(std::shared_ptr<const IsoImage> image);
 
 /** A game found in a folder: which engine runs it, and which release it is. */
 struct DetectedGame {

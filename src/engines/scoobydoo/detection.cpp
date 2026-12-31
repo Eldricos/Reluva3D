@@ -9,7 +9,6 @@
 
 #include "common/fs.h"
 #include "common/iso9660.h"
-#include "common/md5.h"
 #include "common/text.h"
 #include "engines/scoobydoo/formats/mmfw.h"
 
@@ -128,21 +127,7 @@ public:
     FileLookup lookup(const std::string &prefix) const {
         if (!_image)
             return folderLookup(prefix.empty() ? _folder : _folder / prefix);
-        return [image = _image, prefix](const std::string &name) -> std::optional<FoundFile> {
-            const IsoFile *f = image->find(prefix + name);
-            if (!f)
-                return std::nullopt;
-            return FoundFile{f->size, [image, file = *f]() -> std::optional<std::string> {
-                                 IsoTrackReader reader;
-                                 std::vector<uint8_t> bytes(size_t(std::min<uint64_t>(file.size, kDetectionHashBytes)));
-                                 if (reader.open(image->track()) ||
-                                     reader.read(file.sector, 0, bytes.data(), bytes.size()))
-                                     return std::nullopt;
-                                 Md5 md5;
-                                 md5.update(bytes.data(), bytes.size());
-                                 return md5.hexDigest();
-                             }};
-        };
+        return [files = imageLookup(_image), prefix](const std::string &name) { return files(prefix + name); };
     }
 
 private:

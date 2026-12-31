@@ -993,6 +993,14 @@ static void testIso(const std::filesystem::path &tmp) {
         CHECK(!runImport(plan, dest, nullptr));
         std::ifstream in(dest / "out/game.exe", std::ios::binary);
         CHECK(std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {}) == big);
+
+        // Detection sees the same file on the image as in the folder.
+        const FileLookup onDisc = imageLookup(std::make_shared<IsoImage>(image));
+        const auto found = onDisc("GameData/Exe/Game.exe");
+        const auto copied = folderLookup(dest)("out/game.exe");
+        CHECK(found && copied && found->size == big.size());
+        CHECK(found && copied && found->md5() && found->md5() == copied->md5());
+        CHECK(!onDisc("GAMEDATA/EXE/OTHER.EXE"));
     }
 
     // Not an image, or a cue sheet without its data track.

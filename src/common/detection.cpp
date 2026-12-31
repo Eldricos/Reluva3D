@@ -3,6 +3,7 @@
 
 #include "common/detection.h"
 #include "common/fs.h"
+#include "common/md5.h"
 
 #include <algorithm>
 #include <chrono>
@@ -10,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <utility>
 
 namespace reluva {
 
@@ -91,6 +93,23 @@ FileLookup folderLookup(const std::filesystem::path &dir) {
         if (ec)
             return std::nullopt;
         return FoundFile{size, [p = *path] { return fs::md5File(p, kDetectionHashBytes); }};
+    };
+}
+
+FileLookup imageLookup(std::shared_ptr<const IsoImage> image) {
+    return [image = std::move(image)](const std::string &name) -> std::optional<FoundFile> {
+        const IsoFile *found = image->find(name);
+        if (!found)
+            return std::nullopt;
+        return FoundFile{found->size, [image, file = *found]() -> std::optional<std::string> {
+                             IsoTrackReader reader;
+                             std::vector<uint8_t> bytes(size_t(std::min(file.size, kDetectionHashBytes)));
+                             if (reader.open(image->track()) || reader.read(file.sector, 0, bytes.data(), bytes.size()))
+                                 return std::nullopt;
+                             Md5 md5;
+                             md5.update(bytes.data(), bytes.size());
+                             return md5.hexDigest();
+                         }};
     };
 }
 

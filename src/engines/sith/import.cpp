@@ -6,7 +6,6 @@
 #include "common/cue.h"
 #include "common/fs.h"
 #include "common/iso9660.h"
-#include "common/md5.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
 
@@ -117,25 +116,7 @@ public:
         return out;
     }
 
-    FileLookup lookup() const {
-        if (!_image)
-            return folderLookup(_folder);
-        return [image = _image](const std::string &name) -> std::optional<FoundFile> {
-            const IsoFile *f = image->find(name);
-            if (!f)
-                return std::nullopt;
-            return FoundFile{f->size, [image, file = *f]() -> std::optional<std::string> {
-                                 IsoTrackReader reader;
-                                 std::vector<uint8_t> bytes(size_t(std::min<uint64_t>(file.size, kDetectionHashBytes)));
-                                 if (reader.open(image->track()) ||
-                                     reader.read(file.sector, 0, bytes.data(), bytes.size()))
-                                     return std::nullopt;
-                                 Md5 md5;
-                                 md5.update(bytes.data(), bytes.size());
-                                 return md5.hexDigest();
-                             }};
-        };
-    }
+    FileLookup lookup() const { return _image ? imageLookup(_image) : folderLookup(_folder); }
 
     // The file at `onCd` copied to `to`; none if it isn't there.
     std::optional<ImportPlan::File> file(const std::string &onCd, const std::string &to) const {
