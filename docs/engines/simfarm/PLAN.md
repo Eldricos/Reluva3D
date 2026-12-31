@@ -18,12 +18,12 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
 1. **The engine's start** (done): the template, its pages, this plan, and
    what the game's files show ([the archive](formats/megadata.md),
    [the crops](formats/crp.md), [the files and settings](systems/game-files.md)).
-2. **Detection and import** (next): the 1.0c release recognised from
-   `WSIMFARM.EXE` and `MEGADATA.EEA`; *Import Game...* from an install, the
+2. **Detection and import** (done): the 1.0c release recognised from
+   `WSIMFARM.EXE` and its archive; *Import Game...* from an install, the
    CD, or an image of it (`.cue`, `.iso`), whose `SIMFARM` folder holds the
    game unpacked; *Verify Game Files*, the metadata and the icon. Ends with
    the game in the library.
-3. **The Windows 3.1 host, shared**: the parts of SimAnt's engine that
+3. **The Windows 3.1 host, shared** (next): the parts of SimAnt's engine that
    aren't about SimAnt move to shared code, SimAnt playing as before: the
    program's pump, input, picture and pointer, the player's folder read and
    Reluva's written, the help over the game, and the scripted player. Ends
@@ -65,4 +65,5 @@ own pull requests; the engine's work is on `engine/simfarm-start`.
 | December 2026 | The shared Windows work goes in before the engine that needs it, on its own branches | A pull request is one engine or topic; and SimAnt has to be checked again after each |
 | December 2026 | Printing and MDI windows are left out until something calls them | MFC names them in every program; the game isn't known to use them |
 | December 2026 | `WSIMFARM.INI` is made by Reluva, as the CD's installer writes it | It's in the Windows folder, so a copy of the game's folder doesn't have it, and without it the program takes music and sound effects as off and plays each sound to its end before going on |
+| December 2026 | An import leaves out the CD's manual, its viewer, its registration and the DOS tools | The program never opens them, and Reluva has nothing that shows the manual (phase 8) |
 | December 2026 | Published pages about SimFarm's files are read as references, each fact checked against the files; no extractor's code is read | [CONTRIBUTING.md](../../../CONTRIBUTING.md): every line is Reluva's own |

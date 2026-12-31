@@ -14,7 +14,9 @@ None yet. One to decide on is the
 
 ## Not yet as the original
 
-- **The game doesn't play yet:** see [PLAN.md](PLAN.md).
+- **The game can't be played yet:** it's only recognised, imported and
+  checked. What's to come is in [PLAN.md](PLAN.md).
+- **The CD's on-screen manual isn't imported:** Reluva can't show it.
 
 ## Additions outside the game
 

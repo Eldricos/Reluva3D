@@ -1,6 +1,6 @@
 # SimFarm: its files and settings
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the files and the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/simfarm/detection.cpp` · **Checked against:** the files and the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -28,6 +28,10 @@ packed, and an install's files match it byte for byte (confirmed).
 | `INFO.EXE`, `UNIVBE.EXE` | DOS tools, which the program doesn't name |
 
 An install may also have `DeIsL1.isu`, its uninstaller's log.
+
+Six of the sound effects (`BULLDOZE`, `CLICK`, `COMPBEEP`, `PLOPTOOL`,
+`SMACK` and `UHOH`) go on past the length given in their first bytes, by
+5,511 to 22,049 bytes, which aren't part of the sound (confirmed).
 
 ### The CD
 
@@ -86,14 +90,34 @@ Microsoft's documentation *(published)*.
 
 ## In Reluva
 
-Not done yet: [PLAN.md](../PLAN.md).
+The game doesn't run yet ([PLAN.md](../PLAN.md)), so none of what's above
+about its writing and its settings is done. Its files are found, imported
+and checked:
+
+- **Detection:** 1.0c by the size of `WSIMFARM.EXE`, `MEGADATA.EEA` and
+  `MEGADATA.IDX` and a hash of their start; otherwise the three by their
+  names, as an unknown release.
+- **Import:** from the folder with the game's files, from its `SIMFARM`
+  folder, or from the same folder in a CD's image. Copied are the program,
+  the archive, the help, the readme and the history, and every `.CRP`,
+  `.SSM`, `.SFM`, `.WAV` and `.MID`, so a player's own crops and saved games
+  too. Left out are the on-screen manual with its viewer and `SIMFARM.VTI`,
+  the registration, `INFO.EXE`, `UNIVBE.EXE` and the uninstaller's log.
+- **Verify Game Files:** the program, the archive with its index, the
+  history, the help, and each scenario, crop, effect and song by name. A
+  crop is checked by its size, and in 1.0c a scenario too; an index by where
+  it says the archive ends; effects and songs by being read whole. In an
+  unknown release the program is checked by its code and data being there,
+  so one that lost only some of its resources passes. The readme isn't
+  needed.
 
 ## Sources and checks
 
 - **Where the facts come from:** `WSIMFARM.EXE` at the addresses given, the
   CD's setup script (`SIMFARM.MST`), and the files of an install and a CD.
 - **How it was checked:** the install's files compared with the CD's, byte
-  for byte. The program hasn't been seen running.
+  for byte; and an import from the install, a copy of the CD and its image,
+  each compared with the install. The program hasn't been seen running.
 
 ## Open questions
 

@@ -60,3 +60,4 @@ big-endian UCS-2, up to 64 characters.
 
 - Ultimate Yahtzee [imports CD images and plays their tracks](../engines/yahtzee/systems/audio.md).
 - The Crystal Key [imports its CDs](../engines/ishell/games/crystalkey/README.md#using-it) by their long names.
+- SimFarm [is recognised on its CD's image and imported from it](../engines/simfarm/systems/game-files.md#in-reluva).

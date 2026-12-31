@@ -1,3 +1,10 @@
 # The record of simfarm.engine (tests/engines/simfarm/engine.cpp).
 # Written by `reluva-tests simfarm.engine --update`; review its diff before committing.
-detect.games: 0
+detect.empty: 0
+detect.games: 1
+import.plans: 1
+import.files: 71
+import.bytes: 143024
+import.done: 1
+verify.whole: 1
+run.played: 0

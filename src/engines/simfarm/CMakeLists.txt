@@ -6,6 +6,7 @@
 reluva_add_engine(simfarm
     ACCESSOR simfarmMetaEngine
     SOURCES
+        detection.cpp
         simfarm.cpp)
 
 # Its reluva-tool commands (reluva-tool help simfarm lists them).

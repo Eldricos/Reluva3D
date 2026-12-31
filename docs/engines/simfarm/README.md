@@ -8,20 +8,27 @@ Engine id `simfarm`, in `src/engines/simfarm/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | None yet | Not yet recognised |
+| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | 1.0c, English | Recognised, imported and checked; can't be played yet |
 
-The release being worked on is 1.0c, English. The DOS version is another
-program, which this doesn't run.
+Another release of the Windows program is taken for an *unknown release*,
+by its files' names. The DOS version is another program, which this doesn't
+run.
 
 ## Where it stands
 
-Nothing plays yet: the engine recognises no release, and shows an empty
-screen. [PLAN.md](PLAN.md) has what's to come, and in what order.
+The game can be added to the library, with its name, icon and details,
+imported and verified. It can't be played yet: *Start* says so.
+[PLAN.md](PLAN.md) has what's to come, and in what order.
 
 ## Using it
 
-There's nothing to use yet. What an install holds, and what's on the CD, is
-in [systems/game-files.md](systems/game-files.md).
+- **From an install:** *Add Game...* with its folder, or *Import Game...* to
+  copy it into the library, with the crops and saved games added to it.
+- **From the CD:** *Import Game...* with the CD's drive, a copy of its
+  files, or a folder with an image of it (`.cue` or `.iso`). The game is on
+  it ready to run, so its setup isn't needed.
+- What's copied, and what an install and the CD hold:
+  [systems/game-files.md](systems/game-files.md).
 
 ## This folder
 
@@ -41,7 +48,9 @@ in [systems/game-files.md](systems/game-files.md).
 
 | Path | What |
 |---|---|
-| `simfarm.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `simfarm.cpp` | The `MetaEngine`, and the `Engine`, which says the game can't be played yet |
+| `detection.cpp` | The releases recognised, *Import Game...* and *Verify Game Files* |
+| `metadata/simfarm.ini` | The launcher's details of the game |
 | `tools/` | `reluva-tool simfarm` commands (`reluva-tool help simfarm` lists them) |
 
 ## Tests

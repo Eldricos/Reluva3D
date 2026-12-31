@@ -1,75 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// SimFarm: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// SimFarm's MetaEngine, and an Engine that can't play it yet
+// (docs/engines/simfarm/PLAN.md).
 
 #include "engines/engine.h"
+#include "engines/simfarm/detection.h"
 
 namespace reluva::simfarm {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
-
-/**
- * The game running: for now an empty screen until the player quits.
- */
+/** The game's own program, once Reluva's Windows 3.1 has what it calls. */
 class SimfarmEngine : public Engine {
 public:
-    SimfarmEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
-
+    // The launcher puts the game's name before this in its status line.
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail("The game can't be played yet: Reluva only recognizes it and imports it.");
     }
-
-private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
-    GameTarget _target;
 };
 
-/**
- * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a SimfarmEngine to run one.
- */
+/** The engine as the launcher sees it. */
 class SimfarmMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "simfarm"; }
     const char *name() const override { return "SimFarm"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return simfarm::planImport(source);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<SimfarmEngine>(system, target);
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == kGameId ? verifyFiles(dir, gameFileChecks(dir)) : MetaEngine::verifyGameFiles(gameId, dir);
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{kProgram} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        const bool known = isKnownRelease(dir);
+        return {"SimFarm", "", known ? "1.0c" : "", known ? "English" : ""};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.resumeRestriction = "SimFarm can't be played in Reluva yet.";
+        caps.pauseRestriction = caps.resumeRestriction;
+        caps.fpsRestriction = caps.resumeRestriction;
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
+        return std::make_unique<SimfarmEngine>();
     }
 };
 

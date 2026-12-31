@@ -10,13 +10,13 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `simfarm.unit.detection` | The engine is registered, and doesn't take an empty folder for the game |
+| `simfarm.unit.detection` | Recognising a made-up install; importing it with a player's own files, and from a CD's folders and image; Verify Game Files naming what's missing or damaged; and starting it, which says it can't be played yet |
 
 ### The basic engine test
 
 `simfarm.engine` (`tests/engines/simfarm/engine.cpp`), without the
-game's files: that an empty install isn't taken for the game, against its
-record (`data/engine-record.txt`).
+game's files: a made-up install is found, imported, verified and started,
+against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -31,6 +31,8 @@ The game itself, as it doesn't run yet.
 For when it runs. The menus are the program's own.
 
 - [ ] Add the game's folder: its name, icon, version and details show.
+- [ ] *Import Game...* from an install, from the CD and from an image of it;
+      then *Verify Game Files* on each.
 - [ ] Start it, and go past the title.
 - [ ] File: *New Game*, then *Load Game...* with each of the eight
       scenarios.
@@ -53,4 +55,4 @@ For when it runs. The menus are the program's own.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | Nothing yet |
+| December 2026 | 1.0c, English | Linux | With the game's own files, an install and its CD: recognised in the install and in the CD's `SIMFARM` folder; imported from the install, a copy of the CD and its image, by `reluva-tool import`, each copy the same as the install byte for byte; Verify Game Files on each, and naming all six files spoilt or removed on purpose. In the launcher: its name, icon and details, *Verify Game Files*, and *Start* saying it can't be played yet. Not checked: the *Import Game...* window itself, a real CD drive, Windows and macOS |
