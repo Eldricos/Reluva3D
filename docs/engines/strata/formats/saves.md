@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 16; 6 to 15 are read too, as they differ only in lacking what each version after them adds (below): 15 no marks on the walls, 14 no breath, 13 no pack or script, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 17; 6 to 16 are read too, as they differ only in lacking what each version after them adds (below): 16 no walls' damage, 15 no marks on the walls, 14 no breath, 13 no pack or script, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -103,7 +103,11 @@ many (4 bytes, at most 256), how many were ever left (4 bytes, to seed
 the next), and each mark's wall (4 bytes), side (1 byte, 1 for the
 back), part (1 byte: 0 upper, 1 middle, 2 lower), kind (1 byte: 0 a
 hole, 1 a scorch), distance along the wall, height over its part's edge
-and radius (floats), and seed (4 bytes); an older save has none.
+and radius (floats), and seed (4 bytes); an older save has none. From
+version 17, after them: every wall's damage still to take before it
+breaks (2 bytes each, 0 for one broken or that doesn't break); an older
+save has them as the map does. A broken wall's middles and flags are
+kept with the rest of the wall's, as a switch's are.
 Otherwise the map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the

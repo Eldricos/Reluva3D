@@ -89,6 +89,8 @@ is back where it began, and the drawing can wrap its time there.
 | `by=` | Or how far, in units from 1 to 4096, the way its action goes; for `stairs`, each step's height; for `push`, how far back the block slides (128 without it) |
 | `monsters=` | `1`: monsters set its special off too, `0` (the same as none): only the player and the two kinds monsters always do |
 | `tag=` | The sectors its special works on, by their tag |
+| `break=` | An opening that breaks: the damage, 1 to 10,000, it takes first ([gameplay.md](../systems/gameplay.md#what-breaks)). On a solid wall it does nothing |
+| `broken=` | The texture its middles become when it breaks; none when not given, so it's an opening then |
 | `fu=`, `fm=`, `fl=` | The front side's upper, middle and lower textures |
 | `bu=`, `bm=`, `bl=` | The back side's |
 | `fx=`, `fy=`, `bx=`, `by=` | A side's texture offsets, in texels |

@@ -45,7 +45,7 @@ void World::heightsAt(const Actor &a, Vec2 pos, float &floorZ, float &ceilZ) con
 }
 
 bool World::wallBlocks(const Actor &a, const Wall &w, bool monster) const {
-    if (!w.twoSided() || (w.flags & wallflag::kImpassable))
+    if (!w.twoSided() || (w.flags & wallflag::kImpassable) || w.health > 0)
         return true;
     const ThingDef &d = _catalog[a.def];
     // Not only walking: a monster knocked back by a blast, or its corpse, is held too.

@@ -88,9 +88,13 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
             ++_totalSecrets;
     }
     _scrollSpeed.assign(level.walls.size(), 0);
-    for (size_t w = 0; w < level.walls.size(); ++w)
+    for (size_t w = 0; w < level.walls.size(); ++w) {
         if (level.walls[w].special.action == Action::kScroll)
             _scrollSpeed[w] = specialSpeed(level.walls[w].special);
+        // Only an opening breaks: a solid wall has nothing behind it to open onto.
+        Wall &wall = _level.walls[w];
+        wall.health = wall.twoSided() ? wall.strength : 0;
+    }
 
     _defPlayer = catalog.find("player1");
     _defPuff = catalog.find("puff");
@@ -1394,6 +1398,7 @@ uint32_t World::checksum() const {
         // Not whether it's been seen: the view marks it, on the machine it's drawn on.
         f.add(w.flags & ~wallflag::kMapped);
         f.add(int(w.special.action));
+        f.add(w.health);
     }
     for (const Mover &m : _movers) {
         f.add(m.sector);
@@ -1794,6 +1799,10 @@ void World::sync(Serializer &s) {
             s.syncAsUint32(m.seed);
         }
     }
+    // The damage each wall that breaks can still take; an older save's are as the map has them.
+    if (since(s, 17))
+        for (Wall &w : _level.walls)
+            s.syncAsInt(w.health, 2);
     s.syncAsBool(god);
     s.syncAsBool(noclip);
     if (s.isLoading() && !s.err() && !loadedInRange())
@@ -1846,6 +1855,9 @@ bool World::loadedInRange() const {
     }
     for (const int v : _variables)
         if (!in(v, -rules::kScriptMost, rules::kScriptMost + 1))
+            return false;
+    for (const Wall &w : _level.walls)
+        if (!in(w.health, 0, (w.twoSided() ? w.strength : 0) + 1))
             return false;
     for (const WallMark &m : _marks)
         if (!in(m.wall, 0, int(_level.walls.size())) || !in(m.part, WallMark::kUpper, WallMark::kLower + 1) ||

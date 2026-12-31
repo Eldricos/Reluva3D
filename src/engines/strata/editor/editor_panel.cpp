@@ -603,6 +603,19 @@ void Editor::panelWalls(int &y) {
                   {"Delete", [this] { deleteSelection(); }}});
     flag("Middle half see-through", wallflag::kTranslucent);
     flag("Ladder", wallflag::kLadder);
+    // Only an opening breaks, into the opening it was.
+    if (!w.twoSided())
+        return;
+    heading(y, "Breaks");
+    textField(
+        y, "Damage to break (0: never)", std::to_string(w.strength),
+        [each](const std::string &s) {
+            each([&](Wall &x) { x.strength = std::clamp(std::atoi(s.c_str()), 0, kMaxWallStrength); });
+        },
+        [each](int d) { each([&](Wall &x) { x.strength = std::clamp(x.strength + d * 10, 0, kMaxWallStrength); }); });
+    if (w.strength > 0)
+        field(y, "Broken texture", w.brokenTex == kNone ? std::string("(none)") : _content.textures.name(w.brokenTex),
+              [this, each] { chooseTexture([each](int t) { each([&](Wall &x) { x.brokenTex = t; }); }, false); });
 }
 
 void Editor::panelSectors(int &y) {

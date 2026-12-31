@@ -323,6 +323,37 @@ follows; theirs were pictures, these are made by code
 Nothing marks floors, ceilings, a see-through middle (a grate's), or a
 thing; and a mark stays on a wall whose texture a switch changes.
 
+#### What breaks
+
+The floor lamp, the potted plant and the small crate break when shot:
+after 10, 15 and 30 damage. Each is left as pieces on the floor, which
+are walked over, with a sound; autoaim aims at them, as at a barrel, as
+they're in the way. Things a project adds break the same way when given
+`health`, the `shootable` flag and a `death` run (see
+[things.md](../formats/things.md)).
+
+An opening between two sectors breaks when its map gives it `break=`,
+the damage it takes first ([smap.md](../formats/smap.md#walls)). Until
+then it's a wall, whatever its middle shows: it stops players,
+monsters, shots, bolts and rockets, and monsters' routes go round it.
+What hits it hurts it: a bullet by its damage, a punch, a bolt or a
+rocket by theirs, and a blast near it by what it would do to a thing
+there, if it can see the wall. Once its damage is taken, it breaks,
+with a sound: its middles become its `broken=` texture, or nothing, and
+it's an opening, which sound passes now even if it blocked sound. A
+see-through one (the `translucent` flag: glass) lets monsters see
+through it before it breaks; one that isn't (a cracked wall) hides what's
+beyond it until it does. Its strength is a wall's of the map, so a save
+keeps what's left of it.
+
+A solid wall can't break: there's no sector behind it to open onto.
+Breaking sets off nothing, as Strata has no trigger for it; a wall's
+shoot special is set off by the shot that hits it, as any. Monsters
+don't shoot at a wall to break it, but break it by their shots at the
+player. The pieces of scenery and of glass stay where they fell.
+As in the games after the ones Strata follows; theirs could break
+windows, scenery and the odd wall too. *(inferred)*
+
 ### Monsters
 
 | Monster | Health | Attack |

@@ -239,6 +239,10 @@ Replaced replaceTexture(Level &level, int from, int to, const TextureScope &scop
             any |= swap(w.frontSide);
         if (hasBack(w) && (whole || scope.sectors.contains(w.back)))
             any |= swap(w.backSide);
+        if (whole && w.brokenTex == from) {
+            w.brokenTex = to;
+            any = true;
+        }
         count.walls += any ? 1 : 0;
     }
     for (size_t i = 0; i < level.sectors.size(); ++i) {
@@ -267,7 +271,7 @@ std::vector<int> wallsUsing(const Level &level, int texture) {
     };
     for (size_t i = 0; i < level.walls.size(); ++i) {
         const Wall &w = level.walls[i];
-        if (has(w.frontSide) || (hasBack(w) && has(w.backSide)))
+        if (has(w.frontSide) || (hasBack(w) && has(w.backSide)) || w.brokenTex == texture)
             found.push_back(int(i));
     }
     return found;
@@ -324,6 +328,8 @@ void pasteWall(Wall &to, const Wall &from, bool everything) {
         to.flags = from.flags;
         to.special = from.special;
         to.tag = from.tag;
+        to.strength = from.strength;
+        to.brokenTex = from.brokenTex;
     }
 }
 

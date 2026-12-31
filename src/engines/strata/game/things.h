@@ -101,6 +101,7 @@ enum class Sound : uint16_t {
     kClaw,
     kBolt,
     kSplash,
+    kBreak,
     kMessage,
     kMenu,
     kMenuChoose,

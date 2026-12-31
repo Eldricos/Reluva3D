@@ -18,6 +18,8 @@ constexpr int kNone = -1;
 
 /** How far from 0 a map's corners may be, either way: 512 grid cells across at most. */
 constexpr float kMaxCoordinate = 32768;
+/** The most damage a wall that breaks can take before it does. */
+constexpr int kMaxWallStrength = 10000;
 /** The most a floor's or ceiling's texture is moved, in texels, and a floor's scroll, in texels a second. */
 ///@{
 constexpr float kMaxFlatOffset = 4096;
@@ -101,6 +103,11 @@ struct Wall {
     uint32_t flags = 0; // wallflag bits
     Special special;
     int tag = 0; // the sectors (or, for some specials, things) it acts on; the monsters that set off a killed one
+    // An opening that breaks: the damage it takes first (0: it doesn't), and what its middles become then.
+    int strength = 0;
+    int brokenTex = kNone;
+    // In play, the damage it can take still; 0 once broken, or for one that doesn't break.
+    int health = 0;
 
     /** Whether it's an opening between two sectors rather than a solid wall. */
     bool twoSided() const { return back != kNone; }

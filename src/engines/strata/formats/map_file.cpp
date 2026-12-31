@@ -331,6 +331,10 @@ private:
                 ok = toInt(v, monsters) && (monsters == 0 || monsters == 1);
             else if (k == "tag")
                 ok = toInt(v, wall.tag);
+            else if (k == "break")
+                ok = toInt(v, wall.strength) && wall.strength >= 1 && wall.strength <= kMaxWallStrength;
+            else if (k == "broken")
+                wall.brokenTex = v == "-" ? kNone : _textures.findOrAdd(v);
             else if (k.size() == 2 && (k[0] == 'f' || k[0] == 'b')) {
                 switch (k[1]) {
                 case 'u':
@@ -539,6 +543,10 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
         }
         if (w.tag)
             out += " tag=" + std::to_string(w.tag);
+        if (w.strength > 0)
+            out += " break=" + std::to_string(w.strength);
+        if (w.brokenTex != kNone)
+            out += " broken=" + oneWord(textures.name(w.brokenTex));
         writeSide(out, 'f', w.frontSide, textures, w.back == kNone);
         if (w.back != kNone)
             writeSide(out, 'b', w.backSide, textures, false);

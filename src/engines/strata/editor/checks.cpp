@@ -526,6 +526,7 @@ void checkNames(const Level &level, const TextureSet &textures, const ProjectFac
             if (side)
                 for (int tex : {side->upper, side->middle, side->lower})
                     use(tex, W::kWall, int(i), middle(level, w));
+        use(w.brokenTex, W::kWall, int(i), middle(level, w));
     }
     for (int tex : order) {
         const Use &u = uses[tex];
@@ -776,6 +777,18 @@ void checkLaddersAndWater(const Level &level, std::vector<Problem> &out) {
             out.push_back({S::kWarning, W::kWall, int(i), middle(level, w),
                            "Wall " + std::to_string(i) +
                                " is a ladder, but the floors either side of it are level: there's nothing to climb."});
+    }
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.strength <= 0)
+            continue;
+        const std::string name = "Wall " + std::to_string(i);
+        if (!w.twoSided())
+            out.push_back({S::kWarning, W::kWall, int(i), middle(level, w),
+                           name + " is set to break, but it's solid: only an opening between two sectors breaks."});
+        else if (w.frontSide.middle == kNone && w.backSide.middle == kNone)
+            out.push_back({S::kWarning, W::kWall, int(i), middle(level, w),
+                           name + " breaks, but it has no middle texture: it stops the player and shots unseen."});
     }
     for (size_t i = 0; i < level.sectors.size(); ++i) {
         const Sector &s = level.sectors[i];

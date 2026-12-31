@@ -30,10 +30,11 @@ frame a few ticks), and three skies. Their names are what maps use:
 
 `BARS`, `BLUE_PANEL`, `BRICK`, `BRICK_BROWN`, `BRICK_GRAY`,
 `CARPET_BLUE`, `CARPET_RED`, `CEIL_LIGHT`, `CEIL_METAL`, `CEIL_TILE`,
-`COMPUTER`, `CONCRETE`, `CRATE`, `DIRT`, `DOOR`, `DOOR_BLUE`,
+`COMPUTER`, `CONCRETE`, `CRACKED` (stone blocks split by cracks), `CRATE`, `DIRT`, `DOOR`, `DOOR_BLUE`,
 `DOOR_RED`, `DOOR_TRACK`, `DOOR_YELLOW`, `EXIT_SIGN`, `FLESH`,
 `FLOOR_CONCRETE`, `FLOOR_GRATE`, `FLOOR_PLATE`, `FLOOR_TILE`,
-`FLOOR_WOOD`, `GRASS`, `GRATE`, `HAZARD`, `LAB_STRIPE`, `LAB_TILE`,
+`FLOOR_WOOD`, `GLASS` (a pane in a frame), `GLASS_BROKEN` (shards left
+in the frame), `GRASS`, `GRATE`, `HAZARD`, `LAB_STRIPE`, `LAB_TILE`,
 `LAVA`, `LIGHT_PANEL`, `MARBLE`, `METAL`, `METAL_RUST`, `PIPES`,
 `SANDSTONE`, `SKY` (makes a ceiling the sky), `SKY1`, `SKY2`, `SKY3`,
 `SLIME`, `STEP`, `STONE`, `SUPPORT`, `SWITCH_OFF`, `SWITCH_ON`, `TECH`,
@@ -90,7 +91,9 @@ one painting `SKY` (which only marks the sky), is left out.
 
 Every frame of every thing is painted by code: the monsters in their
 walking, attacking, hurt and dying frames, items, keys, decorations,
-projectiles and explosions, and the player's weapons with their flashes.
+projectiles and explosions, the scenery that breaks broken
+(`CRATE_BROKEN`, `LAMP_BROKEN`, `PLANT_BROKEN`), and the player's
+weapons with their flashes.
 A picture in `sprites/` named as a frame (`GRUNT_WALK1`) replaces it;
 its bottom row's middle stands on the thing's place. `reluva-tool strata
 sprites` draws every frame on one sheet.
@@ -122,7 +125,8 @@ FLAC, MP3 or VOC in `sounds/` named as one replaces it:
 `teleport`, `secret`, `human_sight`, `human_pain`, `human_die`,
 `drone_sight`, `drone_pain`, `drone_die`, `beast_sight`, `beast_pain`,
 `beast_die`, `brute_sight`, `brute_die`, `active`, `claw`, `bolt`,
-`splash`, `message`, `menu`, `menu_choose`.
+`splash`, `break` (glass or scenery breaking), `message`, `menu`,
+`menu_choose`.
 
 A sound file named as none of these is a new sound, named after its file
 in lower case (`Growl.wav` is `growl`), for `things.ini` to give a thing

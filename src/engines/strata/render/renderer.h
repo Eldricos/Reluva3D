@@ -136,6 +136,7 @@ private:
         const uint8_t *shade; // its colour map
         uint32_t pickId;
         bool translucent;
+        bool repeats; // its texture repeated up and down the opening, as a wall that breaks fills it
     };
 
     // What a strip of columns is drawn with, apart from every other strip's, as strips are drawn at once.

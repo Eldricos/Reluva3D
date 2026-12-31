@@ -291,7 +291,7 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             const float topZ = std::min(here.ceilZ, here.floorZ + float(tex.height)) - w.frontSide.offsetY;
             strip.masked.push_back({x, std::max(t, kNearest), w.frontSide.middle, texU, topZ, 0, 0, top, bottom,
                                     shadeOf(sec, lightLevel(sec.light, t), t), pickValue(Pick::kMiddle, wi, false),
-                                    (w.flags & wallflag::kTranslucent) != 0});
+                                    (w.flags & wallflag::kTranslucent) != 0, false});
         }
 
         const float t = std::max(bestT, kNearest);
@@ -388,7 +388,8 @@ void Renderer::column(const Level &level, int x, Strip &strip) {
             const float topZ =
                 ((w.flags & wallflag::kLowerUnpegged) ? openBottom + float(tex.height) : openTop) - side.offsetY;
             strip.masked.push_back({x, t, side.middle, texU, topZ, openTop, openBottom, top, bottom, wallShade,
-                                    pickValue(Pick::kMiddle, best, back), (w.flags & wallflag::kTranslucent) != 0});
+                                    pickValue(Pick::kMiddle, best, back), (w.flags & wallflag::kTranslucent) != 0,
+                                    w.strength > 0});
         }
         if (top >= bottom)
             break;
@@ -578,7 +579,9 @@ void Renderer::drawMasked(const Masked &m) {
     const float step = m.depth / _focal;
     for (int y = m.top; y < m.bottom; ++y) {
         const float z = _cam.z - (float(y) + 0.5f - _horizon) * step;
-        const int v = int(std::floor(m.topZ - z));
+        int v = int(std::floor(m.topZ - z));
+        if (m.repeats)
+            v &= tex.height - 1;
         if (v < 0 || v >= tex.height)
             continue;
         const uint8_t c = column[v];

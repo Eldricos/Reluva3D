@@ -416,6 +416,43 @@ Pic bars() {
     return p;
 }
 
+// A pane in a frame; broken, only jagged shards along the frame are left.
+Pic glass(bool broken) {
+    Pic p(64, 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const int edge = std::min({x, y, 63 - x, 63 - y});
+            if (edge < 3) {
+                p.at(x, y) = rampIndex(kGray, edge == 0 ? 4 : 8);
+                continue;
+            }
+            // Shards reach in from the frame by 4 to 16 texels, by a noise along it.
+            const float reach = 4 + paint::valueNoise(float(x + y) / 3, float(x - y) / 3, 8, 8, 17) * 12;
+            if (broken && float(edge) > reach)
+                continue;
+            const bool streak = (x + 2 * y) % 29 < 2 || (x + 2 * y) % 41 < 1;
+            p.at(x, y) = rampIndex(kTeal, streak ? 12 : 8 + int(paint::hash(x / 8, y / 8, 15) * 2));
+        }
+    return p;
+}
+
+// Stone blocks split by cracks: a wall that looks as if a blast would open it.
+Pic cracked() {
+    Pic p(64, 64);
+    blocks(p, kGray, 32, 32, 8, 4);
+    const int crack[][2] = {{30, 0}, {26, 12}, {34, 22}, {28, 34}, {38, 44}, {31, 56}, {36, 63}};
+    for (size_t i = 0; i + 1 < std::size(crack); ++i) {
+        paint::line(p, float(crack[i][0]), float(crack[i][1]), float(crack[i + 1][0]), float(crack[i + 1][1]), 2,
+                    rampIndex(kGray, 2));
+        paint::line(p, float(crack[i][0]), float(crack[i][1]), float(crack[i + 1][0]), float(crack[i + 1][1]), 1,
+                    rampIndex(kGray, 1));
+    }
+    paint::line(p, 34, 22, 52, 18, 1, rampIndex(kGray, 2));
+    paint::line(p, 28, 34, 10, 40, 1, rampIndex(kGray, 2));
+    paint::line(p, 38, 44, 56, 50, 1, rampIndex(kGray, 2));
+    return p;
+}
+
 Pic lightPanel() {
     Pic p(64, 64);
     plates(p, kGray, 64, 64, 6, 101);
@@ -758,6 +795,9 @@ TextureSet::TextureSet(const Palette &palette) : _palette(palette) {
     add1("PIPES", pipes());
     add1("FLESH", flesh());
     add1("STEP", stepFront());
+    add1("GLASS", glass(false));
+    add1("GLASS_BROKEN", glass(true));
+    add1("CRACKED", cracked());
 
     add1("FLOOR_TILE", checker(), TextureUse::kFlat);
     add1("FLOOR_GRATE", floorGrate(), TextureUse::kFlat);

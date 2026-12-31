@@ -51,13 +51,13 @@ private:
 };
 
 constexpr std::array kSoundNames = {
-    "",          "pistol",      "shotgun",     "rifle",       "plasma",      "rocket",
-    "explode",   "punch",       "player_pain", "player_die",  "oof",         "noway",
-    "item",      "weapon_up",   "powerup",     "door_open",   "door_close",  "lift",
-    "lift_stop", "switch",      "teleport",    "secret",      "human_sight", "human_pain",
-    "human_die", "drone_sight", "drone_pain",  "drone_die",   "beast_sight", "beast_pain",
-    "beast_die", "brute_sight", "brute_die",   "active",      "claw",        "bolt",
-    "splash",    "message",     "menu",        "menu_choose",
+    "",          "pistol",      "shotgun",     "rifle",      "plasma",      "rocket",
+    "explode",   "punch",       "player_pain", "player_die", "oof",         "noway",
+    "item",      "weapon_up",   "powerup",     "door_open",  "door_close",  "lift",
+    "lift_stop", "switch",      "teleport",    "secret",     "human_sight", "human_pain",
+    "human_die", "drone_sight", "drone_pain",  "drone_die",  "beast_sight", "beast_pain",
+    "beast_die", "brute_sight", "brute_die",   "active",     "claw",        "bolt",
+    "splash",    "break",       "message",     "menu",       "menu_choose",
 };
 static_assert(kSoundNames.size() == size_t(Sound::kCount));
 
@@ -1342,10 +1342,17 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         barrel.splash = 128;
         barrel.damageMax = 128;
     }
-    deco("lamp", "Floor lamp", still("LAMP", true), 12, 64, defflag::kSolid);
+    // Scenery that breaks when shot enough, into pieces that are passed over.
+    auto breakable = [&](ThingDef &d, int health, const char *broken) {
+        d.flags |= defflag::kShootable | defflag::kNoBlood;
+        d.health = health;
+        d.death = b.run({{broken, -1, Act::kScream}}, kStop);
+        d.deathSound = Sound::kBreak;
+    };
+    breakable(deco("lamp", "Floor lamp (breaks)", still("LAMP", true), 12, 64, defflag::kSolid), 10, "LAMP_BROKEN");
     deco("column", "Tech column", still("COLUMN"), 16, 64, defflag::kSolid);
-    deco("plant", "Potted plant", still("PLANT"), 14, 48, defflag::kSolid);
-    deco("crate", "Small crate", still("CRATE_SMALL"), 16, 32, defflag::kSolid);
+    breakable(deco("plant", "Potted plant (breaks)", still("PLANT"), 14, 48, defflag::kSolid), 15, "PLANT_BROKEN");
+    breakable(deco("crate", "Small crate (breaks)", still("CRATE_SMALL"), 16, 32, defflag::kSolid), 30, "CRATE_BROKEN");
     deco("hanging_light", "Hanging light", still("HANGING_LIGHT", true), 8, 32, defflag::kHanging);
     deco("pipes", "Hanging pipes", still("HANGING_PIPES"), 8, 48, defflag::kHanging);
     // A ceiling hazard: acid drops on whoever stands under it, then it takes a second and a half to fill again.

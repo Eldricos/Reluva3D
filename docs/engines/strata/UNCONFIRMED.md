@@ -48,6 +48,9 @@ None.
 - **The marks' sizes.** A hole's 3 units, a scorch's quarter of the
   blast's reach and 48 at most, its darkness and ragged edge, and the 256
   kept, are set by eye ([gameplay.md](systems/gameplay.md#marks-on-the-walls)).
+- **What breaks, and how easily.** The lamp's 10, the plant's 15 and the
+  crate's 30 damage are set by feel, as the break sound is
+  ([gameplay.md](systems/gameplay.md#what-breaks)).
 - **The pack's sizes.** 8 kinds, 9 of each, and the field kit's 25
   health and shield charge's 10 seconds
   ([gameplay.md](systems/gameplay.md#the-pack)).

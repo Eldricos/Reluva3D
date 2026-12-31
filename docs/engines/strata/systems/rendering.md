@@ -141,6 +141,15 @@ Where the surface is higher than the floor beside it, the wall between
 needs a lower texture there, as any step down does, or the gap is drawn
 empty: the map checks say so.
 
+### Openings that break
+
+An opening's middle texture, a grate's, is drawn once from the
+opening's top (or, lower unpegged, up from its bottom). One that breaks
+([gameplay.md](gameplay.md#what-breaks)) has its texture repeated up and
+down instead, so a cracked wall or a pane fills the opening whatever its
+height, as it stops whatever its height; after it breaks, its broken
+texture is repeated the same way.
+
 ### Marks on the walls
 
 A wall's holes and scorches ([gameplay.md](gameplay.md#marks-on-the-walls))

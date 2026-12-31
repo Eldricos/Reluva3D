@@ -1439,6 +1439,19 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
         standing("LAMP", p, true);
     }
     {
+        // Its post snapped, the bulb gone, glass about its foot.
+        Pic p(24, 40);
+        slab(p, 10, 14, 14, 36, kGray, 6, 2);
+        paint::line(p, 12, 14, 19, 8, 3, rampIndex(kGray, 5));
+        slab(p, 6, 36, 18, 40, kGray, 4, 2);
+        for (int i = 0; i < 7; ++i)
+            paint::rect(p, int(2 + paint::hash(i, 0, 81) * 19), int(36 + paint::hash(i, 1, 81) * 3),
+                        int(3 + paint::hash(i, 0, 81) * 19), int(37 + paint::hash(i, 1, 81) * 3),
+                        rampIndex(kTeal, 10 + i % 3));
+        edge(p);
+        standing("LAMP_BROKEN", p);
+    }
+    {
         Pic p(32, 64);
         slab(p, 4, 0, 28, 64, kGray, 8, 4);
         paint::rect(p, 13, 6, 18, 56, glow::kPaleBlue);
@@ -1459,6 +1472,20 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
         standing("PLANT", p);
     }
     {
+        // The pot in pieces and the leaves strewn flat.
+        Pic p(32, 16);
+        poly(p, {4, 16, 12, 16, 10, 8, 5, 10}, kBrown, 6, 3);
+        poly(p, {16, 16, 27, 16, 25, 10, 18, 9}, kBrown, 5, 3);
+        slab(p, 8, 13, 22, 16, kBrown, 3, 2);
+        for (int l = 0; l < 6; ++l) {
+            const float x = 3 + float(l) * 5;
+            paint::line(p, x, 15, x + 4 + paint::hash(l, 0, 83) * 4, 11 + paint::hash(l, 1, 83) * 3, 2,
+                        rampIndex(kGreen, 4 + l % 4));
+        }
+        edge(p);
+        standing("PLANT_BROKEN", p);
+    }
+    {
         Pic p(32, 32);
         slab(p, 0, 0, 32, 32, kBrown, 8, 2);
         paint::rect(p, 0, 0, 31, 2, rampIndex(kBrown, 4));
@@ -1466,6 +1493,18 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
         paint::line(p, 2, 2, 29, 15, 2, rampIndex(kBrown, 5));
         edge(p);
         standing("CRATE_SMALL", p);
+    }
+    {
+        // Split boards in a heap.
+        Pic p(36, 14);
+        for (int i = 0; i < 6; ++i) {
+            const float x = 2 + float(i) * 5;
+            const float lean = (paint::hash(i, 0, 85) - 0.5f) * 10;
+            paint::line(p, x, 14, x + 6 + lean, 6 + paint::hash(i, 1, 85) * 5, 3, rampIndex(kBrown, 6 + i % 3));
+        }
+        slab(p, 4, 11, 32, 14, kBrown, 5, 2);
+        edge(p);
+        standing("CRATE_BROKEN", p);
     }
     {
         Pic p(16, 32);

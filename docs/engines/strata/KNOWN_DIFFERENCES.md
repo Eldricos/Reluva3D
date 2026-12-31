@@ -21,6 +21,9 @@ way, and what Reluva adds around it. What hasn't been tried by hand is in
 - **Marks on the walls.** Bullets leave holes and blasts scorches
   ([gameplay.md](systems/gameplay.md#marks-on-the-walls)), as the games
   after them did; theirs left none.
+- **Walls and scenery that break** when shot or blasted
+  ([gameplay.md](systems/gameplay.md#what-breaks)), as the games after
+  them had.
 - **Crouching, ladders and swimming**, from the games after them
   ([gameplay.md](systems/gameplay.md#the-player)). None of the three
   had them; a map that uses none of them plays as before.

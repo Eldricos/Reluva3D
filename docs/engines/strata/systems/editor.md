@@ -179,7 +179,9 @@ file, after asking.
 
 What's selected, to change: a vertex's place; a wall's sides and
 textures, offsets, special, tag and flags, with **Flip** and **Split**
-(and, after them, **Middle half see-through** and **Ladder**); a
+(and, after them, **Middle half see-through** and **Ladder**, then, for
+an opening, under **Breaks**, **Damage to break (0: never)**, the wheel
+moving it by 10, and once it breaks, **Broken texture**); a
 sector's heights, textures, light, light effect, damage, secret flag and
 tag (**New tag** picks one no sector has), and **Door**, keyed doors and
 **Lift** (O and J), which set the sector and its walls up as one; with
@@ -420,6 +422,7 @@ one selects what's at fault and goes to it.
 | The map's script's mistake, by its line ([script.md](../formats/script.md)), with which the map plays without its script | A Run Script wall whose tag has no `on trigger` block in the script; a script's `on trigger` no wall sets off, `on enter` for a tag no sector has, or `on killed` for one no monster has; a script's `special` or `light` for a tag no sector has, or `spawn` for one no Teleport Destination has |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
 | | A ladder between level floors, with nothing to climb; water at or under its sector's floor, which is dry |
+| | A solid wall set to break, which can't; an opening that breaks with no middle texture, stopping all unseen |
 | | A push wall not on a free-standing block, so there's nothing to push; pushed against a wall, so it can't move; meeting a wall short of its distance (how far it gets, and how far it would go); pushed by walking over or shooting it, which does nothing |
 | | In a project, a travel when no episode has floors, or to a floor beyond the most any has (a map's checks don't know which episode it's in); a travel for monsters too. A travel counts as the map's exit |
 

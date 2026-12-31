@@ -73,6 +73,7 @@ endif()
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/strata)
 reluva_add_engine_tests(strata
     SOURCES
+        ${tests}/unit/breaking.cpp
         ${tests}/unit/checks.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
@@ -91,4 +92,4 @@ reluva_add_engine_tests(strata
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.marks unit.moves unit.multiplayer unit.network unit.recordings unit.render unit.robustness unit.scripts unit.specials unit.world engine)
+        unit.breaking unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.marks unit.moves unit.multiplayer unit.network unit.recordings unit.render unit.robustness unit.scripts unit.specials unit.world engine)

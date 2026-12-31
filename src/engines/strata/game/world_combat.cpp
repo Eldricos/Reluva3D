@@ -352,7 +352,8 @@ bool World::sightLine(Vec2 a, float za, Vec2 b, float zb) const {
         float u = 0;
         if (!raySegment(a, dir, _level.start(w), _level.end(w), t, u) || t <= 0 || t >= len)
             continue;
-        if (!w.twoSided())
+        // A wall that breaks hides what's beyond it until it does, unless it's see-through: a window's glass.
+        if (!w.twoSided() || (w.health > 0 && !(w.flags & wallflag::kTranslucent)))
             return false;
         const Sector &f = _level.sectors[size_t(w.front)];
         const Sector &k = _level.sectors[size_t(w.back)];
@@ -448,7 +449,7 @@ World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float sl
             other = w.other(sector);
             const Sector &f = _level.sectors[size_t(w.front)];
             const Sector &b = _level.sectors[size_t(w.back)];
-            blocked = zt < std::max(f.floorZ, b.floorZ) || zt > std::min(f.ceilZ, b.ceilZ);
+            blocked = zt < std::max(f.floorZ, b.floorZ) || zt > std::min(f.ceilZ, b.ceilZ) || w.health > 0;
         }
         if (blocked) {
             r.wall = wi;
@@ -527,7 +528,28 @@ void World::hitscan(int shooter, float angle, float slope, float range, int amou
         // A punch leaves no hole.
         if (t.wall != kNone && range > rules::kMeleeRange)
             mark(t.wall, t.wallFrom, t.wallAt, t.z, WallMark::kHole, rules::kHoleRadius);
+        if (t.wall != kNone)
+            damageWall(t.wall, amount);
     }
+}
+
+void World::damageWall(int wall, int amount) {
+    Wall &w = _level.walls[size_t(wall)];
+    if (w.health <= 0 || amount <= 0)
+        return;
+    w.health = std::max(0, w.health - amount);
+    if (w.health > 0)
+        return;
+    // Broken: open, its middles what it breaks into, and sound passing through it now.
+    w.frontSide.middle = w.brokenTex;
+    w.backSide.middle = w.brokenTex;
+    w.flags &= ~wallflag::kBlockSound;
+    soundAt(Sound::kBreak, wallMiddle(wall));
+}
+
+Vec2 World::wallMiddle(int wall) const {
+    const Wall &w = _level.walls[size_t(wall)];
+    return (_level.start(w) + _level.end(w)) * 0.5f;
 }
 
 void World::mark(int wall, int from, Vec2 at, float z, WallMark::Kind kind, float radius) {
@@ -762,6 +784,25 @@ void World::splash(int center, int source, int radius, int amount) {
             continue;
         damage(int(i), center, source, int(float(amount) * (float(radius) - distance) / float(radius)));
     }
+    // And the walls that break, within its reach, that it sees.
+    _level.wallsNear(at, float(radius), _near);
+    const std::vector<int> walls = _near;
+    for (const int wi : walls) {
+        const Wall &w = _level.walls[size_t(wi)];
+        if (w.health <= 0)
+            continue;
+        const Vec2 a = _level.start(w);
+        const Vec2 b = _level.end(w);
+        const float len2 = dot(b - a, b - a);
+        if (len2 <= 0)
+            continue;
+        const Vec2 p = a + (b - a) * std::clamp(dot(at - a, b - a) / len2, 0.0f, 1.0f);
+        const float distance = length(p - at);
+        const Vec2 near = distance > 1 ? p + (at - p) * (1 / distance) : at;
+        if (distance >= float(radius) || !sightLine(at, z, near, z))
+            continue;
+        damageWall(wi, int(float(amount) * (float(radius) - distance) / float(radius)));
+    }
 }
 
 int World::fireProjectile(int shooter, const std::string &projectile, float angle, float slope) {
@@ -822,7 +863,7 @@ void World::tickProjectile(int actor) {
                 const Sector &b = _level.sectors[size_t(w.back)];
                 const float top = std::min(f.ceilZ, b.ceilZ);
                 // Through the opening: unlike a hit-scan shot, a projectile sets off a shoot wall only by hitting it.
-                if (z >= std::max(f.floorZ, b.floorZ) && z + d.height <= top)
+                if (z >= std::max(f.floorZ, b.floorZ) && z + d.height <= top && w.health <= 0)
                     continue;
                 // Into the sky above a lower roof: gone, without a bang.
                 if (z + d.height > top && f.ceilTex == sky && b.ceilTex == sky) {
@@ -837,6 +878,10 @@ void World::tickProjectile(int actor) {
             // A shot that bursts leaves its blast's scorch; one that doesn't, a smaller one where it hit.
             if (d.splash <= 0)
                 mark(wi, side, from, z + d.height * 0.5f, WallMark::kScorch, std::max(d.radius, 4.0f));
+            if (w.health > 0) {
+                const int hurt = random::between(_rng, d.damageMin, d.damageMax);
+                damageWall(wi, hurt);
+            }
             explodeProjectile(actor);
             return;
         }

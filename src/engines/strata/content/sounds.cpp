@@ -371,6 +371,15 @@ std::shared_ptr<audio::Sound> make(Sound s) {
         c.tone(0, 0.15f, Wave::kSine, 400, 100, 0.4f, 0.001f, 20);
         return c.finish(0.6f);
     }
+    case Sound::kBreak: {
+        // A crack, then pieces falling: noise bursts, brighter first, that ring a little.
+        Clip c(0.7f);
+        c.noise(0, 0.12f, 1, 0.001f, 18, 6000, 2500, 38);
+        c.noise(0.08f, 0.55f, 0.5f, 0.01f, 6, 4000, 800, 39);
+        c.tone(0, 0.3f, Wave::kSine, 2600, 1900, 0.15f, 0.001f, 12);
+        c.tone(0.05f, 0.25f, Wave::kSine, 3400, 3100, 0.1f, 0.001f, 14);
+        return c.finish(0.7f);
+    }
     case Sound::kMessage: {
         Clip c(0.25f);
         c.tone(0, 0.08f, Wave::kSquare, 1047, 1047, 0.4f, 0.001f, 5);
@@ -438,6 +447,7 @@ const char *builtInCaption(Sound s) {
         "Claws slash",
         "Bolt fired",
         "Bolt hits",
+        "Something breaks",
         "",
         "",
         "",

@@ -735,7 +735,7 @@ void World::enterSector(int player, int sector) {
 }
 
 bool World::routePasses(const Wall &w, int from, bool flying) const {
-    if (!w.twoSided() || (w.flags & (wallflag::kImpassable | wallflag::kBlockMonsters)))
+    if (!w.twoSided() || (w.flags & (wallflag::kImpassable | wallflag::kBlockMonsters)) || w.health > 0)
         return false;
     const Sector &a = _level.sectors[size_t(from)];
     const Sector &b = _level.sectors[size_t(w.other(from))];

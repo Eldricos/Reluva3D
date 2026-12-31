@@ -465,6 +465,10 @@ private:
     void mark(int wall, int from, Vec2 at, float z, WallMark::Kind kind, float radius);
     // A blast's scorches on the walls within `radius` of it that it can see.
     void scorch(Vec2 at, float z, float radius);
+    // Wall `wall` takes `amount` of damage, breaking if that's the last of it; a wall that doesn't break takes none.
+    void damageWall(int wall, int amount);
+    // The middle of wall `wall`: where a sound it makes comes from.
+    Vec2 wallMiddle(int wall) const;
     // The ladder a player at `pos` is holding, facing `forward`, or kNone; `top` is how high it goes, and
     // `away` the way off it.
     int ladderAt(const Actor &player, Vec2 forward, float &top, Vec2 &away) const;
