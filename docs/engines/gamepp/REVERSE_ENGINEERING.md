@@ -32,6 +32,13 @@ extended. The facts themselves are on their pages, each with its source.
   scripts that read every one to its end and stop at what doesn't fit.
   What the archives' last bytes are came from the code that writes them,
   found from the mark's address.
+- **The models** were read by following the program's reader, then drawn:
+  a wrong turn or a wrong joint shows at once. What the reader doesn't
+  tell, how joints and levels of detail are used, came from the code that
+  poses and picks them.
+- **A landscape's maps** were laid over each other. Which way round each
+  goes, and how large its cells are, is the way that agrees with the
+  heights on nearly all of them.
 - **The commands** were listed as the program registers them, running in
   the emulator, by the entries of its classes' tables they go through
   ([systems/hosting.md](systems/hosting.md#the-script-commands-told-of)).
@@ -49,11 +56,15 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool gamepp extract` | Takes files out of an archive, all or those matching a pattern |
 | `reluva-tool gamepp import` | What *Import Game...* copies from the CDs, their images or an install; `-to` copies it |
 | `reluva-tool gamepp host` | Runs the retail program in the emulator, played by a script; `-commands` logs what its scripts call, by name |
+| `reluva-tool gamepp data` | Reads every file whose contents are known, and counts what they hold |
+| `reluva-tool gamepp script` | Lists an object's script as text, or counts how much of all of them reads |
+| `reluva-tool gamepp picture` | Draws a model, at rest or in a frame of an animation |
+| `reluva-tool gamepp view` | Types keys into the data viewer, and saves what it shows |
 | `reluva-tool media-needs` | The libraries the program and its DLLs need, and what of them Reluva lacks |
 | `reluva-tool pe-info`, `pe-disasm` | What the program imports, and its instructions from an address |
 
 ## Working files not included
 
-The extracted archives, the lists of the program's text and commands, and
+The extracted archives, the scripts' listings, the lists of the program's text and commands, and
 the logs of what its scripts call.
 Each is made again from your own copy by the methods above.

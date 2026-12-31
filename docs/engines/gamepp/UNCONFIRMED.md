@@ -21,9 +21,21 @@ None yet.
 - **An install has all of the music or none.** *Missing Content* looks for
   the main menu's alone. The same install would settle it.
 
+- **What's seen through in a texture** goes by its material's second
+  number ([formats/rto.md](formats/rto.md)); a frame of the hosted game
+  beside the viewer's would settle it.
+- **What a landscape's numbers mean** ([formats/maps.md](formats/maps.md)):
+  they agree with the heights, but the program's use of them hasn't been
+  traced.
+- **A script's line switched off does nothing**
+  ([formats/code-bin.md](formats/code-bin.md)). The log of the hosted
+  game's calls could show it.
+
 ## Guessed
 
-None yet.
+- **The data viewer plays animations at 30 frames a second**
+  ([formats/rta.md](formats/rta.md)). The hosted game's frames of a walk
+  would tell.
 
 ## Settled
 

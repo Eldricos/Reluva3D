@@ -19,10 +19,11 @@ its two CDs, checks its files, and shows its details, icon and documents
 in the launcher ([systems/game-files.md](systems/game-files.md)). It can't
 play the game, and says so when it's started.
 
-It reads the game's archives ([formats/rpk.md](formats/rpk.md)). The
-scripts' layout is known in part
-([formats/code-bin.md](formats/code-bin.md)), and all the commands they
-call have names ([systems/scripts.md](systems/scripts.md)).
+It reads the game's archives ([formats/rpk.md](formats/rpk.md)) and what
+they hold: models, animations, landscapes, fonts, texts, pictures, sounds
+and scripts ([formats/](formats/)). `reluva-viewer` shows them all, the
+scripts as text ([systems/data-viewer.md](systems/data-viewer.md)). It
+doesn't run the scripts yet, nor read the music and cut scenes.
 
 `reluva-tool gamepp host` runs the retail program in the x86 emulator, to
 compare with: through its menus and cut scenes into the first tutorial
@@ -56,8 +57,8 @@ that bring them ([PLAN.md](PLAN.md)).
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts) |
-| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [hosting.md](systems/hosting.md) (its own program, run in the emulator) |
+| [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts), [rto.md](formats/rto.md) (models), [rta.md](formats/rta.md) (animations), [maps.md](formats/maps.md) (landscapes), [fnt.md](formats/fnt.md) (fonts), [gtx.md](formats/gtx.md) (texts), [pro.md](formats/pro.md) (properties) |
+| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [hosting.md](systems/hosting.md) (its own program, run in the emulator), [data-viewer.md](systems/data-viewer.md) (a look at its files) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -69,10 +70,12 @@ that bring them ([PLAN.md](PLAN.md)).
 |---|---|
 | `gamepp.cpp` | The `MetaEngine` (what the launcher knows of the game) and the `Engine` |
 | `detection.cpp` | Recognising the game, and checking its files |
-| `formats/` | Readers for the game's formats, a file each |
+| `formats/` | Readers for the game's formats, and the scripts' listing |
+| `game_files.cpp` | Its archives, and what's found in them |
 | `host/` | The retail program in the x86 emulator, and its script commands |
 | `import.cpp` | Importing the game from its CDs, and what an install lacks |
 | `metadata/` | The game's details in the launcher |
+| `pages/` | The data viewer's pages |
 | `tools/` | `reluva-tool gamepp` commands (`reluva-tool help gamepp` lists them) |
 
 ## Tests

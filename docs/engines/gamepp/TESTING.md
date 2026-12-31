@@ -13,7 +13,11 @@ files):
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
+| `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
+| `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
+| `gamepp.unit.script` | A script read and listed as text, with names and without; damaged ones |
+| `gamepp.unit.text` | Fonts, texts and properties read, and damaged ones |
 
 `gui.unit.library_maintenance` checks the game's details, name, icon,
 documents and the reasons it gives for what isn't offered.
@@ -22,7 +26,8 @@ documents and the reasons it gives for what isn't offered.
 
 `gamepp.engine` (`tests/engines/gamepp/engine.cpp`), without the game's
 files: a small install of its own, recognised and started, which says it
-can't be played yet, against its record (`data/engine-record.txt`).
+can't be played yet; then every page of the data viewer, with made-up
+files of each kind. Its record is `data/engine-record.txt`.
 
 ### The game-files test
 
@@ -35,11 +40,14 @@ for it; skipped without either. The records are in
 |---|---|
 | `release` | What the game is |
 | `archives` | Every file in both archives read: how many, and a checksum of each kind's |
+| `contents` | Every file whose contents are known read, and what they hold counted; every script listed, with its commands' names and without |
+| `viewer` | A checksum of the data viewer's pages |
 | `host` | The retail program run for 10 seconds: the script commands it registers, and the first its scripts call |
 
 ### What the automated checks don't cover
 
-How the game looks in the launcher, and the hosted program past its first
+How the game looks in the launcher, the viewer in a window and what it
+plays, and the hosted program past its first
 seconds.
 
 ## A playthrough by hand
@@ -57,6 +65,9 @@ seconds.
   <file>`): the menus, a new player, and Campaign, into Desert Training. A
   point is 1.25 times the picture's
   ([systems/hosting.md](systems/hosting.md#the-mouse)).
+- `reluva-viewer <the game's folder>`: every page, with its keys
+  ([systems/data-viewer.md](systems/data-viewer.md)); a model turned with
+  the mouse and animated, a sound and a line of speech played.
 - An install added with *Add Game...* shows its cut scenes under *Missing
   Content*, until the second CD's are copied into it.
 
@@ -67,3 +78,4 @@ seconds.
 | 2026-12-31 | English 1.0, an install made from the CDs | Linux, under Xvfb | Recognised, and neither CD taken for an install; listed in the launcher with its icon and details; started, it says it can't be played yet. Verify Game Files run on its own, not from the launcher: the install passes, and a speech archive missing or cut short is named. Its documents not opened |
 | 2026-12-31 | English 1.0, both CDs' images, their copies, and an install | Linux | Imported from the images with `reluva-tool gamepp import`, not from the launcher's window: 96 files, those of the install the same byte for byte, the 18 cut scenes the second CD's. The import recognised, whole, and with nothing missing; the install shown in the launcher (under Xvfb) as without its cut scenes. The game-files test passes |
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card | The retail program with `reluva-tool gamepp host`, twice from an empty save folder: opening movies, menus, a player made, the campaign's first cut scene, and Desert Training as far as the tutorial's second task. Seen in pictures, not listened to |
+| 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | Every file of the kinds known read, with none refused. The data viewer's pages looked at in pictures, saved with `reluva-tool gamepp view`; not used in a window, and no sound listened to |

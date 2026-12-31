@@ -1,6 +1,6 @@
 # Game++: the scripts and their commands
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the scripts, and `focom.exe` running in the emulator · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/gamepp/formats/script.cpp` · **Checked against:** the scripts, and `focom.exe` running in the emulator · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -64,7 +64,8 @@ cut scenes; DirectInput.
 
 ## In Reluva
 
-Not started: it's the plan's [sixth phase](../PLAN.md).
+They're read and listed as text ([code-bin.md](../formats/code-bin.md)).
+Running them isn't started: it's the plan's [sixth phase](../PLAN.md).
 
 ## Sources and checks
 

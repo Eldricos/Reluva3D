@@ -69,10 +69,11 @@ Each ends with something that runs, committed with its tests and pages.
    `mss32.dll` and `Smush.dll` in it too, as far as the first tutorial
    mission, and its commands' calls logged by name, to compare with
    ([systems/hosting.md](systems/hosting.md)).
-4. **What the files hold** (next): scripts listed as readable text, models and
-   animations, landscapes and height maps, fonts, text and sounds, each
-   read on every file of the release and shown in the data viewer.
-5. **Cut scenes and music**, as shared code for any LucasArts game of the
+4. **What the files hold** (done): scripts listed as readable text, models
+   and animations, landscapes and their maps, fonts, text and sounds, each
+   read on every file of the release and shown in the data viewer
+   ([systems/data-viewer.md](systems/data-viewer.md)).
+5. **Cut scenes and music** (next), as shared code for any LucasArts game of the
    time: `SANM` movies (`Bl16`, VIMA) beside the SMUSH there is, `MCMP`
    and `iMUS` music in `src/audio/`.
 6. **The script machine:** types, expressions, inheritance, threads,
@@ -115,4 +116,5 @@ Each ends with something that runs, committed with its tests and pages.
 | December 2026 | 1.0 first, 1.1 later | 1.0 is the copy there is; the maintainer has the patch, for when it's wanted |
 | December 2026 | A folder is an install only with the speech, `Voice Lines.rpk`, in it | It's on the second CD alone, so the first CD isn't taken for one |
 | December 2026 | The import has the cut scenes in `Resource/Movies/`, and is complete without them only from an install | An install plays without them; someone with the CDs has them to hand |
+| December 2026 | The script commands' names are taken from the player's `focom.exe` as it runs, not kept in Reluva | They're the game's, and running it gives them in 2 seconds |
 | December 2026 | No other program's source is read or copied; the scripts' text stays in the player's files | [CONTRIBUTING.md](../../../CONTRIBUTING.md); the scripts and their comments are the game's |

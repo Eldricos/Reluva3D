@@ -53,12 +53,13 @@ game's scripts name all 18 cut scenes, without the `.znm`.
 | File | What it is | State |
 |---|---|---|
 | `.rpk` | Archive | [Read in full](../formats/rpk.md) |
-| `code.bin` | Script | [Every line found and typed](../formats/code-bin.md) |
-| `.pro` | Text: an object's id, its parent's, its events | Readable |
-| `.rto`, `.rta` | Models (725) and animations (395), named by an id | Not decoded |
-| `.3dm`, `.3da` | The id of the model or animation to use, 4 bytes, as every one of the 1,321 is | Known |
-| `.foc`, `.hmp`, `.gmp`, `.vmp` | Landscapes, heights, slopes, what can be seen, by the program's commands *(inferred)* | Headers of `.hmp` and `.gmp` only |
-| `.gtx`, `.fnt` | Text and fonts | `.gtx` is text; `.fnt` not decoded |
+| `code.bin` | Script | [Read in full, and listed as text](../formats/code-bin.md) |
+| `.pro` | Text: an object's id, its parent's, its events; an enumeration's options | [Read](../formats/pro.md), but for three |
+| `.rto`, `.3dm` | Models (725), and the id of the one to use | [Read in full](../formats/rto.md) |
+| `.rta`, `.3da` | Animations (395), and the id of the one to use | [Read in full](../formats/rta.md) |
+| `.hmp`, `.gmp`, `.vmp`, `.foc` | A landscape's heights, slopes, what can be seen, where units can go | [Read in full](../formats/maps.md) |
+| `.gtx` | Text | [Read in full](../formats/gtx.md) |
+| `.fnt` | Fonts | [Read in full](../formats/fnt.md) |
 | `.bmp`, `.tga`, `.wav` | Pictures and sounds, in the usual formats | Readable |
 | `.znm` | Cut scenes: gzip of SMUSH's `SANM`, 640 by 480, video `Bl16`, sound `Wave` (VIMA) | Frames counted, not decoded |
 | `.imu` | Music: `MCMP` blocks, VIMA among them, holding an `iMUS` file | Structure read, not decoded |
