@@ -490,6 +490,67 @@ struct Run {
     }
 };
 
+// Classic Rules: a death costs a life and starts the map again with a pistol and the score it started with; the
+// last one lost, the game's over, to the title. A map's bonus is 10,000 for each of all its kills, items and
+// secrets, and 500 a second under par, and goes on with the score to the next map, with the lives.
+void testClassicRules(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    CHECK(!r.game->world()->rules().classic);
+    r.game->options().classicRules = true;
+    CHECK(!r.game->newGame(0, 0));
+    r.frames(100);
+    CHECK(r.game->world()->rules().classic && r.game->world()->playerState().lives == 3);
+    const auto die = [&r] {
+        World &w = *r.game->world();
+        w.god = false;
+        w.level().sectors[size_t(w.player().sector)].damage = 1000;
+        for (int i = 0; i < 10 * kTicRate && w.player().health > 0; ++i)
+            r.frames(20);
+        CHECK(w.player().health <= 0);
+        r.frames(1500);
+        TickInput use;
+        use.use = true;
+        w.tick(use);
+        r.frames(100);
+    };
+    {
+        World &w = *r.game->world();
+        w.giveAll();
+        w.award(0, 1234);
+    }
+    die();
+    CHECK(r.game->playing() && r.game->mapName() == "map01");
+    {
+        const World &w = *r.game->world();
+        CHECK(w.playerState().lives == 2 && w.playerState().score == 0 && w.player().health == 100);
+        CHECK(!w.playerState().weapons[kLauncher] && w.playerState().weapons[kPistol]);
+    }
+    die();
+    CHECK(r.game->playing() && r.game->world()->playerState().lives == 1);
+    die();
+    CHECK(!r.game->playing() && !r.game->world());
+
+    // Every kill and item but no secret, 20 seconds under par.
+    Run b(tmp / "bonus", 60, false);
+    b.game->options().classicRules = true;
+    CHECK(!b.game->newGame(0, 0));
+    b.frames(100);
+    World &w = *b.game->world();
+    w.god = true;
+    w.killAll();
+    const int par = int(w.time() / kTicRate) + 20;
+    Game::Bonus bonus = Game::bonusFor(w, par);
+    CHECK(bonus.kills == 10000 && bonus.items == 0 && bonus.secrets == 0 && bonus.time == 20 * 500);
+    const int before = w.playerState().score;
+    w.level().info.par = 0;
+    b.exitMap();
+    b.frames(3000);
+    b.tap();
+    b.frames(200);
+    CHECK(b.game->playing() && b.game->mapName() == "map02");
+    CHECK(b.game->world()->playerState().score == before + 10000 && b.game->world()->playerState().lives == 3);
+}
+
 // Split screen: two players a half each, the second on the first pad, saving refused; the tally a row each.
 void testSplitScreen(const std::filesystem::path &tmp) {
     Run r(tmp, 60, false);
@@ -1625,7 +1686,7 @@ void testCaptions(const std::filesystem::path &tmp) {
     press(key::kDown, 3);
     press(key::kReturn);
     CHECK(r.game->menuTitle() == "Options");
-    press(key::kUp, 2);
+    press(key::kUp, 3); // past Controls and Classic Rules
     press(key::kReturn);
     press(key::kEscape, 2);
     CHECK(r.game->playing());
@@ -1672,6 +1733,7 @@ static const reluva::test::Suite
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
                {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
                {"face", [](const std::filesystem::path &tmp) { testFace(tmp); }},
+               {"classic rules", [](const std::filesystem::path &tmp) { testClassicRules(tmp); }},
                {"network deathmatch", [](const std::filesystem::path &tmp) { testNetworkDeathmatch(tmp); }},
                {"network game", [](const std::filesystem::path &tmp) { testNetworkGame(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},

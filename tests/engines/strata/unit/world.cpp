@@ -455,6 +455,54 @@ void testRecharge(const std::filesystem::path &) {
     CHECK(ps.charge == 0 && p.world->cellSize(0) == 0);
 }
 
+// The score: treasure picked up, a monster the player kills, the staff helped and killed, never below 0; a life more each 40,000 points and from an extra life, up to 9; all saved, and carried.
+void testScore(const std::filesystem::path &) {
+    Play p({768}, 0,
+           {thing("player1", 64, 0), thing("credit_chip", 80, 0), thing("gold_bar", 96, 0), thing("jewel", 112, 0),
+            thing("strongbox", 128, 0), thing("extra_life", 144, 0), thing("grunt", 600, 180),
+            thing("brute", 700, 180)});
+    const PlayerState &ps = p.world->playerState();
+    CHECK(ps.score == 0 && ps.lives == 3 && p.world->totalItems() == 5);
+    p.walk(40);
+    CHECK(ps.score == 6600 && ps.lives == 4 && ps.items == 5);
+    // The cheat's kills are the player's: the grunt's 100 and the brute's 5000.
+    p.world->killAll();
+    p.run(5);
+    CHECK(ps.score == 11700 && ps.kills == 2);
+    p.world->award(0, 28300);
+    CHECK(ps.score == 40000 && ps.lives == 5 && ps.message == "An extra life!");
+    p.world->award(0, -50000);
+    CHECK(ps.score == 0 && ps.lives == 5);
+    p.world->award(0, 10 * 40000);
+    CHECK(ps.lives == 9);
+    const Inventory carried = p.world->inventory();
+    CHECK(carried.score == 400000 && carried.lives == 9);
+
+    Play loaded({768}, 0, {thing("player1", 64, 0)});
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    loaded.world->sync(load);
+    CHECK(!load.err() && loaded.world->playerState().score == 400000 && loaded.world->playerState().lives == 9);
+
+    // Shot by the player: the grunt's 100 points; a technician helped, then killed.
+    Play shot({256}, 0, {thing("player1", 64, 0), thingAt("grunt", 200, 24, 180), thing("technician", 110, 90, 1)});
+    shot.world->god = true;
+    shot.use();
+    CHECK(shot.world->playerState().score == 500);
+    TickInput fire;
+    fire.fire = true;
+    shot.at(64, 24, 0);
+    shot.run(kTicRate * 3, fire);
+    CHECK(shot.world->playerState().score == 600);
+    shot.at(64, 64, 0);
+    shot.run(kTicRate * 3, fire);
+    CHECK(shot.world->playerState().kills == 1 && shot.world->playerState().harmed == 1);
+    CHECK(shot.world->playerState().score == 0);
+}
+
 // The pistol kills the corridor's grunt.
 void testShooting(const std::filesystem::path &) {
     Play p("map01");
@@ -1549,6 +1597,7 @@ static const reluva::test::Suite
                {"teleport", [](const std::filesystem::path &tmp) { testTeleport(tmp); }},
                {"secret", [](const std::filesystem::path &tmp) { testSecret(tmp); }},
                {"pickup", [](const std::filesystem::path &tmp) { testPickup(tmp); }},
+               {"score", [](const std::filesystem::path &tmp) { testScore(tmp); }},
                {"recharge", [](const std::filesystem::path &tmp) { testRecharge(tmp); }},
                {"merciless", [](const std::filesystem::path &tmp) { testMerciless(tmp); }},
                {"goggles and cloak", [](const std::filesystem::path &tmp) { testGogglesAndCloak(tmp); }},

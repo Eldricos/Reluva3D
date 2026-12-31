@@ -58,6 +58,7 @@ struct GameRules {
     bool monsters = true; // a deathmatch's: the map's monsters there too
     int fragLimit = 0;    // a deathmatch ends when a player has this many frags; 0 for none
     int timeLimit = 0;    // minutes a deathmatch lasts; 0 for no end but the exit
+    bool classic = false; // one player's: a death costs a life and starts the map with nothing, the score shown
 
     bool operator==(const GameRules &) const = default;
 };
@@ -224,6 +225,8 @@ struct PlayerState {
     int secrets = 0;
     int helped = 0; // characters talked to first
     int harmed = 0; // characters killed
+    int score = 0;
+    int lives = 3; // with this one: Classic Rules' game ends when the last is lost
     std::string message;
     int messageTics = 0;
     int terminal = 0;    // a terminal's message shown full-screen, 0 for none
@@ -243,6 +246,8 @@ struct Inventory {
     std::array<bool, kWeapons> weapons{true, true, false, false, false, false};
     bool backpack = false;
     int weapon = kPistol;
+    int score = 0;
+    int lives = 3;
 };
 
 /** How a map ended. */
@@ -301,6 +306,11 @@ public:
     bool shadowy(int actor) const;
     /** Whether something solid stands where a thing of kind `def` put at `pos` would be. */
     bool placeTaken(int def, Vec2 pos) const;
+    /**
+     * Adds `points` (fewer if negative, never below 0) to player `player`'s score, with a life more for each
+     * rules::kLifeEvery points it passes, up to rules::kMostLives.
+     */
+    void award(int player, int points);
     /**
      * The biggest cell (WeaponDef::charge) of the weapons player `player` holds.
      * @param rechargeTics if given, set to the quickest of those cells' refills, in ticks a shot; 0 with no cell.

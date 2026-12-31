@@ -45,8 +45,9 @@ from any game's code or data.
   helped them, once each; a player who kills one is told it will be held
   against them. The tally counts both, in a *People* row, on a map that
   has characters. Blake Stone took points for shooting its people and
-  gave them for some help, as seen when playing it. Strata has no score,
-  so the tally row is the only cost. *(guessed)*
+  gave them for some help, as seen when playing it. Strata's score
+  gains 500 for the help and loses 1000 for the killing
+  ([below](#score-and-classic-rules)). *(guessed)*
 - **Stations:** a station gives what the player lacks, up to 100 health
   or as much ammunition as they can carry, out of its charge. The status
   line says how much it gave and has left, or that it's empty or the
@@ -367,6 +368,41 @@ games are known to do, not from any game's code.
 The tally shows the kills, items and secrets found, out of the map's
 totals, and the time against the map's par. The last map of an episode
 ends in the episode's ending.
+
+### Score and classic rules
+
+Every game keeps a score, carried from map to map with what the player
+holds:
+
+| Points | For |
+|---|---|
+| 100, 200, 300, 400 | A grunt, an enforcer, a crawler or stalker, a drone the player kills (`points` in [things.md](../formats/things.md)) |
+| 5000 | The brute |
+| 100, 500, 1000, 5000 | Treasure: a `credit_chip`, `gold_bar`, `jewel`, `strongbox`, each an item in the map's count |
+| 500 | Talking to one of the staff, the first time |
+| −1000 | Killing one; the score never goes below 0 |
+
+A life more comes with each 40,000 points and with an `extra_life`,
+which also heals to 100. The player has 3 lives to start with and at
+most 9. A monster that Merciless brings back is worth its points again.
+
+*Classic Rules*, in the Options menu, is for a game of one player,
+from the next new game; a save keeps whether its game has them. With
+them, the score and lives show on a strip above the status bar. A
+death costs a life, and the map starts again with the kit a new game
+has (100 health, the fists and pistol, 50 bullets) and the score the
+map was started with. Losing the last life ends the game: the title,
+with the score. The tally adds a bonus, put into the score before it
+goes on to the next map: 10,000 for each of all of the map's kills,
+all its items and all its secrets, where it has some, and 500 a second
+under its par. Without Classic Rules the score is kept but not shown,
+and a death plays as it always has.
+
+These rules are like Wolfenstein 3D's and Blake Stone's: a score from
+kills and treasure, extra lives, a death starting the map again with
+little, and a bonus at the end. *(inferred)* All the numbers are
+Strata's own. *(guessed)* A game of several players has no classic
+rules: there, a player comes back as before.
 
 ### Several players
 

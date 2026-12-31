@@ -562,6 +562,9 @@ void World::kill(int target, int source) {
     if ((d.flags & defflag::kCountKill) && !(t.flags & actorflag::kCountedKill)) {
         t.flags |= actorflag::kCountedKill;
         ++_players[size_t(isPlayer(source) ? source : 0)].kills;
+        // Points only for a kill of the player's own, not for one monsters made of each other.
+        if (isPlayer(source) && d.points > 0 && !isPlayer(target))
+            award(source, d.points);
     }
     if (isPlayer(target)) {
         PlayerState &ps = _players[size_t(target)];
@@ -588,6 +591,7 @@ void World::kill(int target, int source) {
     // One of the staff killed is held against whoever killed them.
     if (d.kind == ThingKind::kCharacter && isPlayer(source)) {
         ++_players[size_t(source)].harmed;
+        award(source, rules::kHarmPoints);
         tell(source, "You killed one of the staff. That will be held against you.");
     }
     // Merciless: a monster comes back where the map put it, a while after, unless it's a boss.

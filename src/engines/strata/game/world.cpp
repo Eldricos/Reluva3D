@@ -879,7 +879,8 @@ void World::touchPickups(int player) {
         tell(player, d.message);
         ps.bonusFlash = std::min(ps.bonusFlash + 10, 30);
         const bool power = d.pickup == Pickup::kSuit || d.pickup == Pickup::kMap || d.pickup == Pickup::kShield ||
-                           d.pickup == Pickup::kBerserk || d.pickup == Pickup::kGoggles || d.pickup == Pickup::kCloak;
+                           d.pickup == Pickup::kBerserk || d.pickup == Pickup::kGoggles || d.pickup == Pickup::kCloak ||
+                           d.pickup == Pickup::kLife;
         sound(d.pickup == Pickup::kWeapon ? Sound::kWeaponUp : power ? Sound::kPowerup : Sound::kItem, player);
         if (pickupStays(a))
             continue;
@@ -980,6 +981,13 @@ bool World::givePickup(int player, const Actor &item) {
     case Pickup::kCloak:
         ps.cloakTics = d.amount;
         return true;
+    case Pickup::kTreasure:
+        award(player, d.amount);
+        return true;
+    case Pickup::kLife:
+        ps.lives = std::min(ps.lives + 1, rules::kMostLives);
+        p.health = std::max(p.health, d.amount);
+        return true;
     case Pickup::kBerserk:
         ps.berserk = true;
         p.health = std::max(p.health, d.amount);
@@ -1030,7 +1038,9 @@ std::vector<SoundEvent> World::takeSounds() {
 Inventory World::inventory(int player) const {
     const PlayerState &ps = _players[size_t(player)];
     Inventory inv;
-    // One dead as the map ends starts the next afresh.
+    inv.score = ps.score;
+    inv.lives = ps.lives;
+    // One dead as the map ends starts the next afresh, but for the score and lives.
     if (_actors[size_t(player)].health <= 0)
         return inv;
     inv.health = _actors[size_t(player)].health;
@@ -1057,6 +1067,20 @@ void World::carry(const Inventory &inventory, int player) {
     ps.pendingWeapon = -1;
     ps.charge = cellSize(player);
     ps.chargeTics = 0;
+    ps.score = std::clamp(inventory.score, 0, rules::kMostScore);
+    ps.lives = std::clamp(inventory.lives, 1, rules::kMostLives);
+}
+
+void World::award(int player, int points) {
+    PlayerState &ps = _players[size_t(player)];
+    const int before = ps.score;
+    ps.score = int(std::clamp(int64_t(ps.score) + points, int64_t(0), int64_t(rules::kMostScore)));
+    const int more = ps.score / rules::kLifeEvery - before / rules::kLifeEvery;
+    if (more > 0 && ps.lives < rules::kMostLives) {
+        ps.lives = std::min(ps.lives + more, rules::kMostLives);
+        tell(player, "An extra life!");
+        sound(Sound::kPowerup, player);
+    }
 }
 
 bool World::arrive(int tag) {
@@ -1191,6 +1215,8 @@ uint32_t World::checksum() const {
         f.add(p.chargeTics);
         f.add(p.helped);
         f.add(p.harmed);
+        f.add(p.score);
+        f.add(p.lives);
         f.add(p.viewHeight);
         f.add(p.pitch);
         f.add(p.floorDamage);
@@ -1281,6 +1307,10 @@ void World::sync(Serializer &s) {
         s.syncAsBool(_rules.monsters);
         s.syncAsInt(_rules.fragLimit, 4);
         s.syncAsInt(_rules.timeLimit, 4);
+        if (since(s, 13))
+            s.syncAsBool(_rules.classic);
+        else if (s.isLoading())
+            _rules.classic = false;
     } else if (s.isLoading()) {
         _rules = GameRules();
         players = 1;
@@ -1526,6 +1556,10 @@ void World::sync(Serializer &s) {
             s.syncAsInt(p.helped, 4);
             s.syncAsInt(p.harmed, 4);
         }
+        if (since(s, 13)) {
+            s.syncAsInt(p.score, 4);
+            s.syncAsInt(p.lives, 1);
+        }
         if (s.isLoading())
             p.useHeld = true;
     }
@@ -1624,7 +1658,8 @@ bool World::loadedInRange() const {
         if (a.flags & actorflag::kRemoved || a.def != _defPlayer)
             return false;
         if (!in(p.charge, 0, 101) || !in(p.chargeTics, 0, 3601) || !in(p.helped, 0, actors + 1) ||
-            !in(p.harmed, 0, actors + 1))
+            !in(p.harmed, 0, actors + 1) || !in(p.score, 0, rules::kMostScore + 1) ||
+            !in(p.lives, 1, rules::kMostLives + 1))
             return false;
         if (!numbers({p.viewHeight, p.bob, p.bobPhase}) || !within(p.pitch, rules::kMaxPitch) ||
             !(p.floorDamage >= 0 && p.floorDamage < 1))

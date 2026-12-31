@@ -123,8 +123,10 @@ enum class Pickup {
     kMap,
     kShield,
     kBerserk,
-    kGoggles, // everything seen in full light, for a time
-    kCloak,   // hard for monsters to see, for a time: their aim goes wide
+    kGoggles,  // everything seen in full light, for a time
+    kCloak,    // hard for monsters to see, for a time: their aim goes wide
+    kTreasure, // its amount in points, and nothing else
+    kLife,     // a life more, and health up to 100
 };
 
 /** Bits of ThingDef::flags. */
@@ -155,6 +157,7 @@ struct ThingDef {
     float speed = 0; // map units a tick
     int health = 0;
     int painChance = 0; // out of 256
+    int points = 0;     // to the score of the player who kills it
     uint32_t flags = 0;
     int spawn = -1; // states
     int see = -1;

@@ -128,7 +128,13 @@ void syncInventory(Serializer &s, Inventory &inv) {
     }
     s.syncAsBool(inv.backpack);
     s.syncAsInt(inv.weapon, 1);
-    if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons || inv.armorClass < 0 || inv.armorClass > 2))
+    // A recording's version is its own, below this: it keeps no score.
+    if (s.version() >= 13) {
+        s.syncAsInt(inv.score, 4);
+        s.syncAsInt(inv.lives, 1);
+    }
+    if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons || inv.armorClass < 0 || inv.armorClass > 2 ||
+                          inv.score < 0 || inv.lives < 1))
         s.fail();
 }
 

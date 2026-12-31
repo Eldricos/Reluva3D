@@ -146,6 +146,7 @@ void World::useLines(int player) {
             if (!(a.flags & actorflag::kHelped)) {
                 a.flags |= actorflag::kHelped;
                 ++ps.helped;
+                award(player, rules::kHelpPoints);
             }
         }
         sound(Sound::kMessage, player);

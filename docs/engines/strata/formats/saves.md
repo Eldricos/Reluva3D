@@ -81,7 +81,11 @@ angle, for Merciless to bring it back there (an older save takes where
 it is); after each item to come back, the body that goes when it does, or -1
 for an item; and, after each player's frags, the light goggles' and
 the cloak's ticks left, the cell's shots and ticks towards the next,
-and how many characters the player has helped and killed. Otherwise the map's shape isn't saved: it's read from its
+and how many characters the player has helped and killed. From version
+13: the inventory the map started with, its score (4 bytes) and lives
+(1 byte) after it; each player's score and lives, after those; and
+after the rules' time limit, whether they're Classic Rules (a byte).
+Otherwise the map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the
 project's `textures/` holds and on the order maps were read in; a
@@ -112,7 +116,7 @@ An `[options]` section: `detail` (0 low, 1 high, 2 full), `fov` (60 to
 `mouse_look`, `crosshair`, `show_fps`, `effects_volume` and
 `music_volume` (0 to 100), `brightness` (0 to 4), `view_bob` (0 to 100,
 in steps of 25), `less_flashing`, `text_size` (100 to 150, in steps
-of 25) and `captions`. A number out of its range is taken as the nearest end of it, and
+of 25), `captions` and `classic_rules`. A number out of its range is taken as the nearest end of it, and
 one between the steps as the step below. With them, `launcher_detail`,
 `launcher_always_run`, `launcher_autoaim`, `launcher_mouse_look` and
 `launcher_brightness`: the launcher's own setting of each when the file

@@ -39,9 +39,10 @@ None.
   face's stages every 20 health are first tries, set by feel
   ([gameplay.md](systems/gameplay.md#items),
   [interface.md](systems/interface.md#the-status-bar)).
-- **The cost of killing one of the staff.** It's a row in the tally:
-  with no score there's nothing more to take
-  ([gameplay.md](systems/gameplay.md#characters-and-stations)).
+- **Classic Rules' numbers.** Each monster's and treasure's points, a
+  life each 40,000, 3 lives to start, the bonuses of 10,000 and of 500 a
+  second under par, and the staff's 500 and −1000
+  ([gameplay.md](systems/gameplay.md#score-and-classic-rules)).
 
 ## Settled
 

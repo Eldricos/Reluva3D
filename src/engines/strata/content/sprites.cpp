@@ -1275,6 +1275,46 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
                         (s + i) % 2 ? glow::kPaleBlue : glow::kBlue);
         standing(i ? "CLOAK2" : "CLOAK", p, true);
     }
+    // Treasure: a credit chip, a gold bar, a jewel glinting by turns, and a strongbox.
+    {
+        Pic p(14, 10);
+        slab(p, 0, 2, 14, 10, kTeal, 7, 2);
+        paint::rect(p, 3, 4, 7, 7, rampIndex(kYellow, 12));
+        edge(p);
+        standing("CHIP", p);
+    }
+    {
+        Pic p(22, 10);
+        poly(p, {4, 0, 18, 0, 22, 10, 0, 10}, kYellow, 9, 3);
+        paint::line(p, 5, 2, 17, 2, 1, glow::kPaleYellow);
+        edge(p);
+        standing("GOLDBAR", p);
+    }
+    for (int i = 0; i < 2; ++i) {
+        Pic p(16, 16);
+        poly(p, {8, 0, 16, 6, 8, 16, 0, 6}, kPurple, 9, 3);
+        glowBall(p, i ? 10 : 6, 5, 2, glow::kWhite, glow::kWhite, glow::kMagenta);
+        edge(p);
+        standing(i ? "JEWEL2" : "JEWEL", p, true);
+    }
+    {
+        Pic p(26, 20);
+        slab(p, 0, 4, 26, 20, kBrown, 7, 3);
+        slab(p, 0, 0, 26, 6, kBrown, 9, 2);
+        paint::rect(p, 0, 8, 25, 9, rampIndex(kGray, 10));
+        paint::rect(p, 11, 6, 15, 12, rampIndex(kYellow, 11));
+        edge(p);
+        standing("STRONGBOX", p);
+    }
+    // An extra life: a glowing heart that beats.
+    for (int i = 0; i < 2; ++i) {
+        Pic p(20, 20);
+        const float r = i ? 5.5f : 5.0f;
+        glowBall(p, 6, 7, r, glow::kWhite, glow::kRedOrange, glow::kRed);
+        glowBall(p, 14, 7, r, glow::kWhite, glow::kRedOrange, glow::kRed);
+        poly(p, {1, 9, 19, 9, 10, 19}, kRed, 12, 2);
+        standing(i ? "LIFE2" : "LIFE", p, true);
+    }
     {
         Pic p(10, 22);
         slab(p, 2, 6, 8, 18, kRed, 8, 3);

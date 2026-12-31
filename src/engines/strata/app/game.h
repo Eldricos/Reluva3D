@@ -194,6 +194,8 @@ private:
     // Starts the map in play again after a death or from the menu: a floor as it was come to, any other map from
     // its start with what was carried onto it.
     void restartMap();
+    // Classic Rules' last life lost: the title, and the score.
+    void gameOver(int score);
     // The episode in play's floors: none for most.
     const std::vector<std::string> &floors() const;
     // Which of them the map in play is, from 1; 0 for none.
@@ -365,6 +367,20 @@ private:
     uint64_t _fpsSince = 0;
     int _fps = 0;
 
+public:
+    /** Classic Rules' points for a map ended, a part each: every kill, item and secret, and seconds under par. */
+    struct Bonus {
+        int kills = 0;
+        int items = 0;
+        int secrets = 0;
+        int time = 0;
+    };
+    static constexpr int kPerfectBonus = 10000; // all of a kind on a map that has some
+    static constexpr int kParPoints = 500;      // each second under par
+    /** The bonus for one player's map just ended, its par `par` in seconds (0: none). */
+    static Bonus bonusFor(const World &world, int par);
+
+private:
     struct Tally {
         std::string title;
         std::string next;
@@ -377,7 +393,11 @@ private:
         int totalSecrets = 0;
         int helped = 0;
         int harmed = 0;
-        int totalPeople = 0; // none: no people row
+        int totalPeople = 0;  // none: no people row
+        bool classic = false; // GameRules::classic: the bonuses, score and lives shown
+        Bonus bonus;
+        int score = 0; // with the bonuses
+        int lives = 0;
         uint32_t ticks = 0;
         int par = 0;
         uint32_t shownSince = 0;

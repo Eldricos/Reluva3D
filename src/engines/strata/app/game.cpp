@@ -470,6 +470,21 @@ void Game::restartMap() {
         testPlay(_testLevel, _mapName, _testFrom, _skill);
         return;
     }
+    // Classic Rules: a death costs a life, and the map starts again with the kit a game starts with and the score
+    // it was started with; the last life lost, the game's over.
+    const bool classic = _rules.classic && !several() && _world && _world->player().health <= 0;
+    if (classic) {
+        const int lives = _world->playerState().lives - 1;
+        const int score = _startInventories.empty() ? 0 : _startInventories[0].score;
+        if (lives < 1) {
+            gameOver(_world->playerState().score);
+            return;
+        }
+        Inventory kit;
+        kit.score = score;
+        kit.lives = lives;
+        _startInventories = {kit};
+    }
     if (_floors.arrival.empty()) {
         if (Error e = startMap(_mapName, _startInventories, false))
             showMessage("Can't start the map again", e.message);
@@ -484,6 +499,8 @@ void Game::restartMap() {
         showMessage("Can't start the map again", e.message);
         return;
     }
+    if (classic)
+        world->carry(_startInventories[0]);
     stopRecording();
     _level = std::move(level);
     _world = std::move(world);
@@ -799,6 +816,7 @@ Error Game::newGame(int episode, int skill) {
     _testing = false;
     _floors = {};
     _rules = GameRules();
+    _rules.classic = _options.classicRules;
     return startMap(_content.project.episodes[size_t(_episode)].start, {}, true);
 }
 
@@ -848,6 +866,23 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
     _world->message("Testing " + mapName + ": Escape for the menu, and the way back to the editor.");
 }
 
+void Game::gameOver(int score) {
+    showTitle();
+    showMessage("Game Over", "Your score: " + std::to_string(score) + ".");
+}
+
+Game::Bonus Game::bonusFor(const World &world, int par) {
+    const PlayerState &ps = world.playerState();
+    Bonus b;
+    const auto perfect = [](int got, int total) { return total > 0 && got >= total ? kPerfectBonus : 0; };
+    b.kills = perfect(ps.kills, world.totalKills());
+    b.items = perfect(ps.items, world.totalItems());
+    b.secrets = perfect(ps.secrets, world.totalSecrets());
+    const int seconds = int(world.time() / kTicRate);
+    b.time = par > seconds ? (par - seconds) * kParPoints : 0;
+    return b;
+}
+
 void Game::endMap() {
     stopRecording();
     if (_testing) {
@@ -873,6 +908,14 @@ void Game::endMap() {
     t.ticks = _world->time();
     t.par = _level->info.par;
     t.shownSince = _uiTick;
+    // Classic Rules' bonuses go to the score before it's carried on.
+    t.classic = _rules.classic && !several();
+    if (t.classic && _world->player().health > 0) {
+        t.bonus = bonusFor(*_world, t.par);
+        _world->award(0, t.bonus.kills + t.bonus.items + t.bonus.secrets + t.bonus.time);
+    }
+    t.score = ps.score;
+    t.lives = ps.lives;
     t.inventories = carried();
     t.mode = _rules.mode;
     for (int i = 0; several() && i < _world->players(); ++i) {
@@ -1502,8 +1545,10 @@ void Game::openOptions() {
     toggle("Less Flashing", _options.lessFlashing);
     number("Text Size", _options.textSize, 100, 150, 25, "%");
     toggle("Captions", _options.captions);
+    toggle("Classic Rules", _options.classicRules);
     m.items.push_back({"Controls", [this] { openControls(); }, {}, {}, true});
-    m.footer = "Left and right change a setting. The controls are changed in the launcher's Game Controls.";
+    m.footer = "Left and right change a setting. The controls are changed in the launcher's Game Controls. Classic "
+               "Rules, from a new game alone: a score, and lives; a death starts the map again with nothing.";
     _menus.push(std::move(m));
 }
 

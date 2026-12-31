@@ -65,7 +65,9 @@ power running out not blinking) and *Text Size* (100, 125 or 150%: the menus, th
 the death prompt and terminals; a menu's box grows with it, as far as
 the screen allows, and scrolls what no longer fits; the status bar and
 the automap stay as they are) and *Captions* (each sound heard shown in
-words over the bar, off unless chosen; see below). All are kept in the save folder's `options.ini`
+words over the bar, off unless chosen; see below). *Classic Rules*,
+off unless chosen, gives the next new game of one player a score and
+lives ([gameplay.md](gameplay.md#score-and-classic-rules)). All are kept in the save folder's `options.ini`
 ([saves.md](../formats/saves.md#optionsini)). *Brightness*, 0 to 4,
 raises the view's colours by a gamma curve, the darker the more, black
 and white left as they are: each step takes a tenth off the curve's
@@ -108,7 +110,11 @@ came from ahead. It grins on a pickup, its eyes shine gold while it
 can't be hurt (the shield, or god mode), and its eyes are crosses once
 dead. The stages follow how Doom's and Wolfenstein 3D's faces work, as
 seen when playing them; the cut-offs every 20 health and the second it
-looks are Strata's own. *(guessed)* Hurt by a monster, a red arc shows around the crosshair toward
+looks are Strata's own. *(guessed)*
+
+With Classic Rules, a strip above the bar's left shows the score and
+the lives. Dead, the prompt says how many lives the next try leaves, or
+*Game over* on the last. Hurt by a monster, a red arc shows around the crosshair toward
 where it was when it hurt them, up being ahead, fading over a second;
 a damaging floor or crusher, with no one to point at, shows none.
 
@@ -145,7 +151,8 @@ with no message says "They have nothing to say."
 ### The tally and the ending
 
 After an exit, the tally shows a line at a time the kills, items and secrets as
-shares of the map's totals, and the time against the par; use or fire
+shares of the map's totals, and the time against the par; with Classic
+Rules, then the bonus and the score with the lives; use or fire
 goes on, though not in its first half second. After an episode's last
 map, its ending plays to `@victory`; a key goes on to the title after its
 first second.

@@ -58,9 +58,9 @@ What games of the kind had that Strata doesn't:
   looks a little less smooth than theirs. A push wall needs a block
   standing free, not a wall of the room
   ([gameplay.md](systems/gameplay.md#push-walls)).
-- **No score:** killing one of the staff is shown in the tally, not
-  taken from points, as there are none to take
-  ([gameplay.md](systems/gameplay.md#characters-and-stations)).
+- **Classic Rules are for one player.** A game of several has no lives:
+  a player killed comes back, as in Doom
+  ([gameplay.md](systems/gameplay.md#score-and-classic-rules)).
 - **The launcher's pause and frame cap aren't offered**, not yet having
   been tried by hand on displays; Escape pauses the game in its menu.
 

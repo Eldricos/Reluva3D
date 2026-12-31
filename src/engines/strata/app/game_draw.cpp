@@ -364,7 +364,14 @@ void Game::drawHud() {
         const bool back = _world->players() > 1;
         const std::string keys =
             _viewer > 0 && !_net ? "X or the right trigger" : boundTo("use") + " or " + boundTo("fire");
-        const std::string again = keys + (back ? " to come back" : " to try the map again");
+        // Classic Rules: what the death has cost, and the last one the game.
+        const bool classic = _rules.classic && !back && !_testing;
+        const int lives = ps.lives - 1;
+        const std::string livesLeft = std::to_string(lives) + (lives == 1 ? " life" : " lives");
+        const std::string again = classic && lives < 1 ? keys + " to go on"
+                                  : classic
+                                      ? keys + " to try the map again, with " + livesLeft + " left and only a pistol"
+                                      : keys + (back ? " to come back" : " to try the map again");
         // A test play has no saves to load, nor a game of several.
         const std::string prompt =
             _testing || back ? again : again + ", or " + boundTo("pause_menu") + " for the menu to load a game";
@@ -372,8 +379,8 @@ void Game::drawHud() {
         const auto lines = c.wrap(prompt, size, c.width() - int(40 * u));
         const int linesH = c.lineHeight(size) * int(lines.size());
         c.fill(0, c.height() / 2 - int(40 * u), c.width(), int(60 * u) + linesH, {0, 0, 0, 140});
-        c.centred(c.width() / 2, c.height() / 2 - int(30 * u), "You are dead", 34 * u * textScale(),
-                  {255, 120, 100, 255}, true);
+        c.centred(c.width() / 2, c.height() / 2 - int(30 * u), classic && lives < 1 ? "Game over" : "You are dead",
+                  34 * u * textScale(), {255, 120, 100, 255}, true);
         int y = c.height() / 2 + int(10 * u * textScale());
         for (const std::string &l : lines) {
             c.centred(c.width() / 2, y, l, size, {230, 230, 230, 255});
@@ -384,6 +391,13 @@ void Game::drawHud() {
     // The bar along the bottom.
     const int barH = barHeight(c.height());
     const int y0 = c.height() - barH;
+    // Classic Rules' score and lives, on a strip above the bar's left.
+    if (_rules.classic && !several()) {
+        const std::string line = "SCORE " + std::to_string(ps.score) + "   LIVES " + std::to_string(ps.lives);
+        const float size = 18 * u;
+        c.fill(0, y0 - int(28 * u), c.textWidth(line, size, true) + int(36 * u), int(28 * u), kPanel);
+        c.text(int(24 * u), y0 - int(24 * u), line, size, kNumber, true);
+    }
     c.fill(0, y0, c.width(), barH, kPanel);
     c.fill(0, y0, c.width(), std::max(1, int(2 * u)), kEdge);
     const float big = 46 * u;
@@ -624,9 +638,15 @@ void Game::drawTally() {
                                        (t.harmed > 0 ? ", " + std::to_string(t.harmed) + " killed" : "")});
     lines.push_back({"Time", clockText(t.ticks)});
     lines.push_back({"Par", t.par > 0 ? clockText(uint32_t(t.par) * kTicRate) : "-"});
+    if (t.classic) {
+        const int bonus = t.bonus.kills + t.bonus.items + t.bonus.secrets + t.bonus.time;
+        lines.push_back({"Bonus", std::to_string(bonus)});
+        lines.push_back(
+            {"Score", std::to_string(t.score) + ", " + std::to_string(t.lives) + (t.lives == 1 ? " life" : " lives")});
+    }
     const int count = int(lines.size());
     const int rows = std::min<int>(count, int(shown / 20));
-    const int step = count > 5 ? int(46 * u) : int(52 * u);
+    const int step = count > 7 ? int(36 * u) : count > 5 ? int(44 * u) : int(52 * u);
     for (int i = 0; i < rows; ++i) {
         const int y = int(250 * u) + i * step;
         const auto &line = lines[size_t(i)];
@@ -635,9 +655,11 @@ void Game::drawTally() {
     }
     if (rows == count) {
         const std::string next = t.next.empty() ? "The end of the episode" : "Next: " + t.nextTitle;
-        c.centred(cx, int(560 * u), next, 28 * u, {255, 255, 255, 255}, true);
+        // Below the last row, however many there are.
+        const int nextY = std::max(int(560 * u), int(250 * u) + count * step + int(20 * u));
+        c.centred(cx, nextY, next, 28 * u, {255, 255, 255, 255}, true);
         if ((_uiTick / 30) % 2 == 0)
-            c.centred(cx, int(640 * u), "Press a key to go on", 20 * u, kLabel);
+            c.centred(cx, nextY + int(80 * u), "Press a key to go on", 20 * u, kLabel);
     }
 }
 

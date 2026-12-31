@@ -19,7 +19,7 @@ The editor's **Things** list shows each by its label, in its category.
 |---|---|
 | Places | `player1` (where the player starts; its states are how the other players see one), `player2` to `player4` (where the others start), `dm_start` (where a deathmatch's players start and come back), `teleport_dest` (where teleporters go, by its tag) |
 | Monsters | `grunt` (rifle), `enforcer` (scattergun), `crawler` (claws), `stalker`, `drone` (plasma bolts, floats), `brute` (rockets; the demo's boss) |
-| Items | `health_bonus`, `stimpack`, `medkit`, `armor_bonus`, `armor_light`, `armor_heavy`, `clip`, `bullet_box`, `shells`, `shell_box`, `cell`, `cell_pack`, `rocket_ammo`, `rocket_box`, `backpack`, `scattergun`, `autorifle`, `plasma_gun`, `launcher`, `key_red`, `key_blue`, `key_yellow`, `suit` (the floors can't hurt), `scanner` (the whole automap), `shield` (invulnerable for a time), `adrenaline` (health, and strong fists), `goggles` (all seen in full light), `cloak` (monsters' aim goes wide) |
+| Items | `health_bonus`, `stimpack`, `medkit`, `armor_bonus`, `armor_light`, `armor_heavy`, `clip`, `bullet_box`, `shells`, `shell_box`, `cell`, `cell_pack`, `rocket_ammo`, `rocket_box`, `backpack`, `scattergun`, `autorifle`, `plasma_gun`, `launcher`, `key_red`, `key_blue`, `key_yellow`, `suit` (the floors can't hurt), `scanner` (the whole automap), `shield` (invulnerable for a time), `adrenaline` (health, and strong fists), `goggles` (all seen in full light), `cloak` (monsters' aim goes wide), `credit_chip`, `gold_bar`, `jewel`, `strongbox` (treasure: points), `extra_life` (a life more) |
 | Decorations | `barrel` (explodes when shot), `lamp`, `column`, `plant`, `crate`, `hanging_light`, `pipes` (both hanging from the ceiling), `blood_pool`, `bones`, `torch`, `dead_grunt`, `dead_enforcer`, `dead_crawler`, `dead_drone`, `terminal` (shows its tag's message when used) |
 | Characters | `technician`, `worker`: each says its tag's message when used |
 | Stations | `health_station` (100 health to give), `ammo_station` (200 bullets) |
@@ -43,6 +43,7 @@ stays as it is:
 | `speed` | Map units a tick | 0 to 64 |
 | `radius`, `height` | Its size, in map units | 1 to 256, 1 to 512 |
 | `pain_chance` | Out of 256: how often a hit makes a monster flinch | 0 to 256 |
+| `points` | To the score of the player who kills it ([gameplay.md](../systems/gameplay.md#score-and-classic-rules)) | 0 to 1,000,000 |
 | `pellets` | Shots a hit-scan attack fires at once | 0 to 64 |
 | `spread` | Radians each of those shots may stray, either way; twice that at a `shadow` target | 0 to 1 |
 | `damage_min`, `damage_max` | A hit-scan or projectile attack's damage | 0 to 10000, the least no more than the most |

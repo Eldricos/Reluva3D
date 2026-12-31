@@ -41,6 +41,7 @@ struct Options {
     bool lessFlashing = false;      // strobing and flickering lights drawn steady, the view's flashes softened
     int textSize = 100;             // percent: the menus', messages' and prompts' text, 100 to 150, in steps of 25
     bool captions = false;          // each sound heard shown in words, with where it's from
+    bool classicRules = false;      // a new game alone kept score, with lives (GameRules::classic)
     std::string netName = "Player"; // what the others see this player called in a network game
     std::string meetingServer;      // "host" or "host:port" to list and find network games at; empty for none
     /**

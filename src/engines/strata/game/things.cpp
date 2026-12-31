@@ -575,6 +575,8 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             set.toFloat(d.height, 1, 512);
         } else if (key == "pain_chance") {
             set.toInt(d.painChance, 0, 256);
+        } else if (key == "points") {
+            set.toInt(d.points, 0, 1000000);
         } else if (key == "pellets") {
             set.toInt(d.pellets, 0, 64);
         } else if (key == "spread") {
@@ -850,6 +852,8 @@ std::string ThingCatalog::settingsText(const std::vector<std::string> &sounds) c
             s.put("health", d.health);
             s.put("pain_chance", d.painChance);
         }
+        if (d.points > 0)
+            s.put("points", d.points);
         if (d.damageMax > 0) {
             s.put("pellets", d.pellets);
             s.put("damage_min", d.damageMin);
@@ -1029,6 +1033,7 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         ThingDef d = makeDef("grunt", "Grunt (rifle)", "Monsters", ThingKind::kMonster, 18, 56);
         d.speed = 1.5f;
         d.health = 30;
+        d.points = 100;
         d.painChance = 200;
         d.flags = defflag::kSolid | defflag::kShootable | defflag::kCountKill;
         d.spawn = b.run({{"GRUNT_STAND", 12, Act::kLook}, {"GRUNT_STAND2", 12, Act::kLook}}, kLoop);
@@ -1061,6 +1066,7 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         e.name = "enforcer";
         e.label = "Enforcer (shotgun)";
         e.health = 60;
+        e.points = 200;
         e.painChance = 170;
         e.spawn = b.run({{"ENFORCER_STAND", 12, Act::kLook}, {"ENFORCER_STAND2", 12, Act::kLook}}, kLoop);
         e.see = b.run({{"ENFORCER_WALK1", 7, Act::kChase},
@@ -1087,6 +1093,7 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         ThingDef c = makeDef("crawler", "Crawler (claws)", "Monsters", ThingKind::kMonster, 24, 48);
         c.speed = 3.2f;
         c.health = 120;
+        c.points = 300;
         c.painChance = 180;
         c.flags = defflag::kSolid | defflag::kShootable | defflag::kCountKill;
         c.spawn = b.run({{"CRAWLER_STAND", 12, Act::kLook}, {"CRAWLER_STAND2", 12, Act::kLook}}, kLoop);
@@ -1122,6 +1129,7 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         ThingDef dr = makeDef("drone", "Drone (plasma)", "Monsters", ThingKind::kMonster, 20, 40);
         dr.speed = 1.8f;
         dr.health = 80;
+        dr.points = 400;
         dr.painChance = 128;
         dr.flags = defflag::kSolid | defflag::kShootable | defflag::kCountKill | defflag::kFlying | defflag::kNoBlood;
         dr.spawn = b.run({{"DRONE1", 10, Act::kLook, true}, {"DRONE2", 10, Act::kLook, true}}, kLoop);
@@ -1147,6 +1155,7 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         ThingDef br = makeDef("brute", "Brute (rockets)", "Monsters", ThingKind::kMonster, 32, 88);
         br.speed = 1.6f;
         br.health = 1000;
+        br.points = 5000;
         br.painChance = 40;
         br.flags = defflag::kSolid | defflag::kShootable | defflag::kCountKill | defflag::kBoss;
         br.spawn = b.run({{"BRUTE_STAND", 12, Act::kLook}, {"BRUTE_STAND2", 12, Act::kLook}}, kLoop);
@@ -1247,6 +1256,13 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
     pickup("cloak", "Cloak", blink("CLOAK", "CLOAK2", 6, true), Pickup::kCloak, 60 * 60, 0,
            "Cloak! Monsters can hardly see you.")
         .flags |= defflag::kTranslucent;
+    // Worth points and nothing else: the score is shown with Classic Rules on, but kept in every game.
+    pickup("credit_chip", "Credit chip (100 points)", still("CHIP"), Pickup::kTreasure, 100, 0, "A credit chip.");
+    pickup("gold_bar", "Gold bar (500 points)", still("GOLDBAR"), Pickup::kTreasure, 500, 0, "A gold bar.");
+    pickup("jewel", "Jewel (1000 points)", blink("JEWEL", "JEWEL2", 10, true), Pickup::kTreasure, 1000, 0, "A jewel!");
+    pickup("strongbox", "Strongbox (5000 points)", still("STRONGBOX"), Pickup::kTreasure, 5000, 0,
+           "A strongbox, full!");
+    pickup("extra_life", "Extra life", blink("LIFE", "LIFE2", 8, true), Pickup::kLife, 100, 0, "An extra life!");
 
     // Decorations.
     auto deco = [&](const char *name, const char *label, int spawn, float radius, float height,
