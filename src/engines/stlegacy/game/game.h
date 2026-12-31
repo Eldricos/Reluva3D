@@ -244,7 +244,6 @@ private:
         uint64_t due = 0;
         int32_t target = 0;
         size_t type = 0;
-        std::array<float, 3> to = {0, 0, 0}; // the warp key's point, as the key found the craft
     };
     std::vector<Input> _inputs;
     std::vector<Command> _commands;

@@ -81,7 +81,24 @@ struct CraftOrder {
     /** The way to that point the AI planned (+0x16c), when `planned`. */
     PathLeg leg;
     bool planned = false;
+    /** Whether it has had its first pass. */
+    bool begun = false;
 };
+
+/**
+ * The rules of RTS_CFG.h the world goes by, as the program's parser
+ * reads them into its own (0x47d930); without the file, or a name, the
+ * program's own.
+ */
+struct RuleSettings {
+    float pursuitAngle = 0.785398185f; // ANCHOR_PURSUIT_POINT_ANGLE (0x736c0c): (3.14159/6) in each release's file
+    float pursuitForce = 10;           // ANCHOR_PURSUIT_FORCE (0x736c14)
+    float mapEdgeBuffer = 100;         // MAP_EDGE_BUFFER (0x736c30)
+    float reverseSpin = 0.1f;          // cfgPLANET_REVERSE_ROT_CHANCE (0x73a950): 0.5 in each release's file
+};
+
+/** RTS_CFG.h's rules, by its name and the files it includes by theirs (GameFiles::findByName). */
+RuleSettings readRuleSettings(const GameFiles &files);
 
 /** The middle orbits are about: a planet's node's position (0x485cf0), not +0xe8. */
 struct Orbit {
@@ -101,16 +118,16 @@ struct Orbit {
 std::array<float, 3> orbitApproach(const Orbit &orbit, const std::array<float, 3> &at);
 
 /**
- * The way a craft at `at` (+0xe8) on its orbit steers, ten long
- * (0x4431d0): to the orbit's point at the middle's height an eighth of a
- * turn on from the craft about the middle, the way from +x to +z, or
- * from +z to +x when `back`; that point kept 100 within the map's
- * extent, `low` to `high` (0x482700, 0x736c30); and not climbing above
- * the extent's top, nor falling below its bottom, once the craft is past
- * it (0x43c300).
+ * The way a craft at `at` (+0xe8) on its orbit steers, the rules'
+ * pursuitForce long (0x4431d0): to the orbit's point at the middle's
+ * height the rules' pursuitAngle on from the craft about the middle, the
+ * way from +x to +z, or from +z to +x when `back`; that point kept the
+ * rules' mapEdgeBuffer within the map's extent, `low` to `high`
+ * (0x482700); and not climbing above the extent's top, nor falling below
+ * its bottom, once the craft is past it (0x43c300).
  */
 std::array<float, 3> orbitHeading(const Orbit &orbit, const std::array<float, 3> &at, const std::array<float, 3> &low,
-                                  const std::array<float, 3> &high);
+                                  const std::array<float, 3> &high, const RuleSettings &rules);
 
 /**
  * The point the warp key sends a craft to (0x5404d0, 0x41cf90): 80000
@@ -242,6 +259,18 @@ struct GameObject {
     FlightDefinition flightDefinition;
     FlightState flight;
     CraftOrder order;
+    /**
+     * The way its AI last planned and the goal at its end (the AI's
+     * +0x16c and +0x9c's last point), held from one order to the next
+     * until the craft arrives: a path's or a point's first pass follows
+     * it still (0x448d81).
+     */
+    struct Way {
+        bool held = false;
+        PathLeg leg;
+        std::array<float, 3> goal = {0, 0, 0};
+    };
+    Way way;
     /**
      * Flown by the player's keys rather than its AI (+0x43c, which has
      * the smooth control take the craft's own place, +0x2a8: 0x4bfdc2).
@@ -379,9 +408,9 @@ public:
     const IdTable &ids() const { return _ids; }
 
     /**
-     * The crafts' part of the world's cycle (0x474880): each with an order
-     * and a physics definition flies `dt` game seconds along it, as
-     * World::stepCraft says, or by the player's keys when flown directly
+     * The crafts' part of the world's cycle (0x474880): each with a
+     * physics definition flies `dt` game seconds along its order, or
+     * without one, as World::stepCraft says, or by the player's keys when flown directly
      * (flyDirect()); then each with a physics definition looks
      * whether it may warp (World::checkWarp), and its warp drive engages.
      */
@@ -391,10 +420,17 @@ public:
      * its flight (0x4bfd80). Along a path it steers for a point a look
      * ahead beyond where it is on the way to the path's next point, which
      * it takes once within the look ahead of it, and stops at the path's
-     * last; to an object it steers for and stops at its position. See
+     * last, where the order ends once within a fifth of its sphere; to
+     * an object it steers for and stops at its position. See
      * docs/engines/stlegacy/systems/native-game.md (Flight).
      */
     void stepCraft(GameObject &o, float dt, const std::vector<SolPath> &paths) const;
+    /**
+     * A craft's flight given nothing by its AI, without an order or at a
+     * path's end (0x4be720 resets the control each pass): it slows to a
+     * stop, stops turning and comes level, as fly() says.
+     */
+    void stepIdle(GameObject &o, float dt) const;
     /**
      * Where a craft at `at` making for `goal` stops (0x438130): a goal in
      * a planet's sphere moves to before the planet. The program also goes
@@ -414,7 +450,7 @@ public:
     /**
      * A craft's collisions with the planets near it, after its check
      * (0x4a8560, 0x4a80c0): one within the planet's warp suppression and
-     * its own radius, seen level from node to node, has the check made
+     * its own radius, node to node, has the check made
      * again the next pass (0x4a84c5). How near a planet has to be for the
      * collisions to find it (0x487ac0), and what they do within its
      * sphere, aren't followed.
@@ -422,6 +458,8 @@ public:
     void nearPlanets(GameObject &o) const;
     /** The engines' settings config.cfg gave, read by spawn(). */
     const EngineSettings &engineSettings() const { return _engineSettings; }
+    /** The rules RTS_CFG.h gave, read by spawn(). */
+    const RuleSettings &ruleSettings() const { return _rules; }
     /** The map's extent, its least corner and its greatest, as spawn() read it. */
     ///@{
     const std::array<float, 3> &low() const { return _low; }
@@ -434,6 +472,7 @@ private:
     std::map<int32_t, std::vector<int32_t>> _teams;
     Skipped _skipped;
     EngineSettings _engineSettings;
+    RuleSettings _rules;
     IdTable _ids;
     bool _planetsInTeams = true;
     // The map's extent (0x766f08, from SolMap::extent: each axis's least, then its greatest).

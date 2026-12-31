@@ -393,7 +393,7 @@ void Game::readInterface(const GameFiles &files) {
         const ConfigFile config =
             parseConfig(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()));
         if (const ConfigStatement *st = config.find("cfg_CameraFOV"); st && st->number)
-            _fovY = odfReal(st->value);
+            _fovY = configNumber(st->value);
     }
 }
 
@@ -457,12 +457,13 @@ void Game::carryOut(const Command &c) {
         break;
     case Command::Kind::kWarp:
         // The warp key orders the player's craft to warp to a point ahead
-        // of it (0x540530), whatever it was doing.
+        // of it as it is when the order is given (0x540530), whatever it
+        // was doing.
         if (ship && !ship->dead) {
             ship->order = {};
             ship->order.kind = CraftOrder::Kind::kPoint;
             ship->order.type = CraftOrder::kWarpOrder;
-            ship->order.to = c.to;
+            ship->order.to = warpKeyPoint(ship->transform);
             ship->direct = false;
         }
         break;
@@ -538,7 +539,6 @@ void Game::interfaceStep(float dt) {
         case Input::Kind::kWarp:
             if (in.down && !_objectives && p) {
                 send(Command::Kind::kWarp, 0, 0, 1);
-                _commands.back().to = warpKeyPoint(p->transform);
             }
             break;
         }

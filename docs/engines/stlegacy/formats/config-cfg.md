@@ -53,7 +53,7 @@ Each line (0x660a10) is matched against, in order:
   `cfg_enginePerformanceSlope = 0.3333` saw 21,841/65,536, 0.333267,
   stored at 0x737440 as 0x3eaaa200, where `0.3333` as a float is
   0x3eaaa64c). Whether the reals' variables all go through it isn't
-  traced.
+  traced; those Reluva reads so (below) do.
 - The file's own header describes `INCLUDE file` and handler prefixes
   (`LOG:`, `CAM:`, `MAP:`); the file uses none of them.
 
@@ -68,8 +68,9 @@ Each line (0x660a10) is matched against, in order:
   ([game-files.md](../systems/game-files.md#reading-the-games-data)).
 - `reluva-tool stlegacy config <game folder>` reads both, and says
   whether `db.pak` is used.
-- `stlegacy::configNumber` makes a number's value as the reader does.
-  A fraction past 31 digits, where the program's divisor wraps to
+- `stlegacy::configNumber` makes a number's value as the reader does;
+  the native game reads the engines' settings and `cfg_CameraFOV` with
+  it. A fraction past 31 digits, where the program's divisor wraps to
   0, is left out; the program would fault there *(guessed)*.
 - A string's value is taken between double quotes. How the program reads
   one isn't traced, and no file of the game's sets one *(guessed)*.

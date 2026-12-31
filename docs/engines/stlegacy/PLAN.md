@@ -574,8 +574,9 @@ test's `native` step, and its own unit tests.
 | 4b (done) | Past the mission's start in the hosted run: the screens that hold the passes ([0x765c9c] from the objectives' and the messages' displays, 0x5253b0, 0x524ac0; the objectives' mode and the tutorial's dialogs pausing the game, 0x5490b0) and how a run gets past them (the objectives' Close; the options' tutorial off, 0x60aac2); the keys' way through the interface's modes to its commands (0x4cf490): F's highlighting and timer, the default order (0x4cf120), the context menu's scan (`doUse`, 0x4ce3f0, 0x5b6e70) and the use it records (0x48a270), which `+0x604` reads, answered natively with `+0x608` and `+0x60c`; Q's warp; input scripts' `hold` and `release`; `stlegacy play -tutorial off` | Unit tests of the use and its record, and of a key held through a click; the `trace` step: STL12 played by script from the menu through the scan to the ambush on each release, the program's three ambushers spawned at pass 3,781, 3,279 and 3,483, none natively (below); the first divergences kept (495 for 1.0's speech a pass earlier in this run, 451, 474), with `-hosted-speech` `+0x484` at 1,705, 1,440 and 1,561 |
 | 4c (done) | The player's commands and the HUD's calls STL12 makes past its start: the free camera turned by the pointer (measured, 0.2532° a display pixel), the crosshair's pick (0x547070, cfg_CameraFOV, the reticle radius), F's timer, the default command's order of type 0x1c and its goal (0x4cf120, 0x4468f2), the context menu laid out from its own file at run time and its Scan, Q's order of type 0x22; `+0x218`, `+0x328`, `+0x458`, `+0x464`, `+0x484`, `+0x5f4`, `+0x5f8` answered; the hosted run's inputs in its trace (`InputScript::onInput`) and replayed at their passes by `stlegacy play -compare` | Unit tests of the boxes, the camera's turn, the pick, the timer, the goals, the menu and the commands given, worked by hand from made-up figures; the `trace` step: the first divergences without the speech kept (495, 451, 474), with it past the HUD and the scan to 3,781 on 1.0 (the ambush's trigger), 2,906 on 1.1 and 3,115 on 1.2 (the scan a pass late); still no ambusher natively (below) |
 | 4d (done) | The player's ship after the commands: the orbit the default command orders of a planet (type 0x16, not 0x1c as 4c read it; the AI's mode 0x34, 0x440e20, 0x4431d0), the planets' turning that picks its way round (0x4b8c90), the map's extent by axis (0x4829d0), the control's speed held to what is asked (0x4c0670); the warp held near a planet every pass (0x4a8560, 0x4a80c0) and Q's warp to a point 80,000 ahead (0x540380, 0x41cf90); the flight interface choosing the player's ship and stopping it as the objectives' screen goes (0x53fb60, 0x4da2b0, 0x4dc4e0), `+0x52c`; each input recorded where the program takes it (`Win32Process::inputTaken`: a message removed, a DirectInput device read) and the native interface's step before the missions' pass; the planets' turning in the hosted trace (`spin`) for a comparison | Unit tests of the orbit, the speed's hold, the extent, the warp's hold near a planet, the turning, the ship chosen, the warp key's point and the inputs taken, worked by hand from made-up figures; the `trace` step: the first divergences without the speech kept (495, 451, 474), with it to the ambush on every release (`+0x108` at 3,781, 3,279 and 3,483), the three ambushers spawned natively with the program's ids, definitions and places, but 16, 7 and 16 passes late (below) |
+| 4e (done) | The ship's way through the orbit and the warp, the program's: the orbit's angle, force and map edge and the planets' chance of turning backwards from `RTS_CFG.h` (0x736c0c, 0x736c14, 0x736c30, 0x73a950), not the program's data; a craft with no order levelling and stopping (0x4c0445, 0x4c05c2, 0x4b7430); a path's or point's order done near its goal (0x43f4e0) and a new order's first pass on the old way (0x448d81); the warp key's point at the order; the hold near a planet in three dimensions (0x4a80c0); config.cfg's numbers as LConfig makes them (0x671700); the axes squared as floats (0x59eae0, 0x4083c0) | Unit tests of the rules read, the orbit by them, a path's order done, the idle control, the check near a planet and the numbers, worked by hand from made-up figures; the `trace` step: the first divergences without the speech kept (495, 451, 474), with it to the ambush (`+0x3dc` at 3,781, 3,279 and 3,483), the three ambushers spawned natively at the program's passes with its ids, definitions, states and places (within 0.021); the ship within 0.5 at every pass to 3,780 on 1.0, on 1.1 and 1.2 to 3,218 and 3,444 (below) |
 | 5 | Weapons and damage: beams and torpedoes from the weapons' definitions, shields, hull and its ratios (`+0x174`, `+0x178`, `+0x1b0`, `+0x3b8`, `+0x5e8`), systems, explosions; the teams' strengths, which the program sets from the second pass | A duel made up, its damage by hash; STL12's ambush fought by a script |
-| 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`); going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges | STL12's ambush fought by the AI against a scripted player |
+| 6 | AI: the computer's ships' orders, attacking, retreating (the AI's own); the scripted crafts' orders (`+0x26c`, `+0x288`, `+0x2a4` to `+0x2ac`, `+0x1bc`, `+0x304`); going round craft, starbases and moving planets (0x48b5b0), a path's end (0x441897), a stopped warp's orders (0x4a7d32); the asteroids' drift and the idle craft's nudges; the player's ship's heading 6e-5 of a radian from the program's before STL12's warp on 1.1 and 1.2, and the program's speed falling at warp (4e's) | STL12's ambush fought by the AI against a scripted player |
 | 7 | The camera and cinematics: the chase camera, `+0x488` to `+0x490`, `+0x4d4` to `+0x504`, letterboxing | STL12's cinematics run to their end, in counts |
 | 8 | Sound: voices (`+0x4a8`), music (`+0x4ac`, `+0x4c4`), effects, on the mixer | Counts of what is played, by name hash |
 | 9 | The HUD from `hud/hud.xml`: interface elements (`+0x600`), titles and messages (`+0x328` to `+0x338`), objectives (`+0x464` to `+0x470`), trackers (`+0x5f4` to `+0x5fc`), targeting; the flight's keys through the interface's events (0x544ef0, 0x547d70) | The HUD's pages drawn by `stlegacy play -png`, element counts in the record |
@@ -595,6 +596,33 @@ native game's fixed one may change how a mission's timers fall. The
 comparison takes the hosted cycle's seconds pass by pass, so the trace
 compares answers, not timing; a later slice's trace may need a longer
 run (`data/runs/stl12-trace.txt`) as the native game gets further.
+
+Slice 4e met slice 4's gate: with `-hosted-speech`, the native game
+spawns STL12's three ambushers at the program's passes on every
+release, with its ids, definitions and states, within 0.021 of its
+places (`compare spawns`: three at the same pass), and runs to the
+ambush's first call the native mission makes otherwise (`+0x3dc`, a
+global flag, slice 9's, at 3,781, 3,279 and 3,483). What 4d left
+was the native ship's way round the planet: the orbit's angle was the
+program's data's eighth of a turn where `RTS_CFG.h` gives a sixth
+(read at its start), and the control, the arrival, a new order's
+first pass, the warp key's point and the hold near the planet were
+each a little off ([native-game.md](systems/native-game.md#flight)).
+With them the ship is within 0.09 of the program's through the orbit
+and the scan on every release, and within 0.5 at every pass through
+the warp on 1.0 (0.25 at most); not on 1.1 and 1.2, where its heading
+is 6e-5 of a radian off from a turn before the warp (2,790 to 2,820 on
+1.1), which the warp's 2,113.65 a second makes 0.5 from 3,219 and 1.18
+by 3,278 on 1.1, 0.5 from 3,445 and 0.69 by 3,482 on 1.2. Where that
+heading comes apart, at the fifth figure, and why the program's speed
+at warp falls by a 0.0007 (1.0) go to **6** with the AI's flight; the
+places compared with `kTraceTolerance` are each 50th pass, so the
+trace step's record holds the ambushers, not the ship's every pass.
+`planet_nothing`'s turning scale stays open (6): a comparison gives
+the program's turning, so it doesn't move the ship. What was pulled
+forward, and why: `RTS_CFG.h`'s four figures (6's AI rules), and
+config.cfg's numbers as LConfig makes them (the engines' 0.3333 is the
+warp's speed), as the ship's way needs them.
 
 Slice 4d moved on, and slice 4's gate, **still not met** though near:
 the native game, given the hosted run's input where the program took

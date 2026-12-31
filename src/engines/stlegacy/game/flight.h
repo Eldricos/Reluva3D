@@ -285,6 +285,13 @@ struct PathLeg {
 };
 
 /**
+ * A vector at unit length as the program makes one (0x4083c0): each
+ * part times one over its length, kept as floats; none for one whose
+ * every part is under 1e-6.
+ */
+std::array<float, 3> unitOf(const std::array<float, 3> &v);
+
+/**
  * Where on a leg a craft at `at` steers for (0x43f050): `ahead` beyond the
  * nearest point of it, no further than its end.
  */

@@ -615,6 +615,10 @@ std::filesystem::path makeMotionGame(const std::filesystem::path &tmp) {
     writeText(game / "input.map", "pitch_right {\r\n+ keyboard D\r\n- keyboard Control\r\n}\r\n"
                                   "throttle_up {\r\n+ keyboard Equal\r\n}\r\nother {\r\n+ keyboard X\r\n}\r\n");
     writeText(game / "Data" / "myconfig.cfg", "cfg_WARP_SPEED_MODIFIER = 3\r\n");
+    // Made-up rules: an angle by arithmetic, one from the file included, the reverse chance left out.
+    writeText(game / "RTS_CFG.h", "#include \"more_cfg.h\"\r\nfloat ANCHOR_PURSUIT_POINT_ANGLE = (3.0/4);\r\n"
+                                  "float MAP_EDGE_BUFFER = 20.0;\r\n");
+    writeText(game / "more_cfg.h", "float ANCHOR_PURSUIT_FORCE = 5.0;\r\n");
     Bytes model = makeModel(2.06f, 0);
     Bytes from;
     from.floats({1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6});
@@ -683,7 +687,8 @@ void testMotion(const std::filesystem::path &) {
 
     // Along a path: within the look ahead (6 for a radius of 1) of its
     // first point at once, so making for the second, planned straight
-    // from where it is; then braking to stop at it, the order done.
+    // from where it is; then braking for it, the order done within a
+    // fifth of its sphere, 0.2; given nothing then, it stops.
     World w;
     SolPath way;
     way.points = {{0, 0, 4}, {3, 0, 8}};
@@ -705,8 +710,39 @@ void testMotion(const std::filesystem::path &) {
     CHECK(o.order.leg.from == (std::array<float, 3>{0, 0, 0}) && o.flight.velocity[2] > 0);
     for (int i = 0; i < 2000 && o.order.kind != CraftOrder::Kind::kNone; ++i)
         w.stepCraft(o, 0.05f, paths);
-    CHECK(o.order.kind == CraftOrder::Kind::kNone && o.flight.velocity == (std::array<float, 3>{0, 0, 0}));
-    CHECK(std::fabs(o.transform[9] - 3) < 0.01f && std::fabs(o.transform[11] - 8) < 0.01f);
+    CHECK(o.order.kind == CraftOrder::Kind::kNone && !o.flight.steering && o.flight.desiredSpeed == 1e9f);
+    CHECK(maths::hypot(o.transform[9] - 3, o.transform[10], o.transform[11] - 8) < 0.21f);
+    for (int i = 0; i < 100; ++i)
+        w.stepCraft(o, 0.05f, paths);
+    CHECK(o.flight.velocity == (std::array<float, 3>{0, 0, 0}) && o.flight.omega == (std::array<float, 3>{0, 0, 0}));
+
+    // Given nothing, at full performance (health 2), nose 0.3 down,
+    // going 2 with 10 to slow by, for 0.1: its pitch's rate goes for
+    // -0.3 at its alpha, 2, reaching -0.2 and turning it 0.01 up; level
+    // about its forward, it stays so; it slows to 1.
+    GameObject idle;
+    idle.type = ObjectClass::kCraft;
+    idle.flightDefinition = o.flightDefinition;
+    idle.flightDefinition.pitchAlpha = 2;
+    idle.flightDefinition.turnAlpha = 4;
+    idle.flightDefinition.bankAlpha = 3;
+    idle.flight.engines.health = 2;
+    idle.flight.engines.acceleration = 10;
+    const float c3 = maths::cos(0.3f);
+    const float s3 = maths::sin(0.3f);
+    idle.transform = {1, 0, 0, 0, c3, s3, 0, -s3, c3, 0, 0, 0};
+    idle.flight.velocity = {0, -2 * s3, 2 * c3};
+    w.stepCraft(idle, 0.1f, paths);
+    CHECK(near(idle.flight.omega[0], -0.2f) && idle.flight.omega[1] == 0 && idle.flight.omega[2] == 0);
+    CHECK(near(maths::asin(-idle.transform[7]), 0.29f) && near(idle.transform[1], 0));
+    CHECK(near(maths::hypot(idle.flight.velocity[0], idle.flight.velocity[1], idle.flight.velocity[2]), 1));
+    // Rolled 0.2 to the right instead and turning at 1: its roll's rate
+    // goes for -0.2 at its alpha, 3, there by 0.1; its turn's slows by
+    // its alpha, 4, as it stands, to 0.6.
+    idle.transform = {maths::cos(0.2f), maths::sin(0.2f), 0, -maths::sin(0.2f), maths::cos(0.2f), 0, 0, 0, 1, 0, 0, 0};
+    idle.flight.omega = {0, 1, 0};
+    w.stepCraft(idle, 0.1f, paths);
+    CHECK(near(idle.flight.omega[2], -0.2f) && near(idle.flight.omega[1], 0.6f) && near(idle.flight.omega[0], 0));
 
     // Points along a path, by its length: 5 then 5.
     SolPath bent;
@@ -920,16 +956,30 @@ void testOrbit(const std::filesystem::path &) {
     auto close = [](const std::array<float, 3> &a, float x, float y, float z) {
         return std::fabs(a[0] - x) < 1e-3f && std::fabs(a[1] - y) < 1e-3f && std::fabs(a[2] - z) < 1e-3f;
     };
-    // From +x the point is at 225 degrees from the way to the middle: (70.7, 0, 70.7).
-    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high), -8.77355f, 0, 4.79841f));
+    // By the program's own rules, an eighth of a turn, 10 long, 100 in:
+    // from +x the point is at 225 degrees from the way to the middle, (70.7, 0, 70.7).
+    const RuleSettings own;
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high, own), -8.77355f, 0, 4.79841f));
     orbit.back = true;
-    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high), -8.77355f, 0, -4.79841f));
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high, own), -8.77355f, 0, -4.79841f));
     orbit.back = false;
     // The map's end at 150: the point held to (50, 0, 50).
-    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, {150, 10000, 150}), -9.48683f, 0, 3.16228f));
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, {150, 10000, 150}, own), -9.48683f, 0, 3.16228f));
     // A map 50 high: the point at its floor and 100 (the floor's rule
     // winning), and the craft above the map at 60 goes no higher.
-    CHECK(close(orbitHeading(orbit, {200, 60, 0}, {-10000, 0, -10000}, {10000, 50, 10000}), -8.46717f, 0, 4.63085f));
+    CHECK(
+        close(orbitHeading(orbit, {200, 60, 0}, {-10000, 0, -10000}, {10000, 50, 10000}, own), -8.46717f, 0, 4.63085f));
+    // A quarter turn, 5 long, 20 in: the point (0, 0, 100), or (0, 0,
+    // -100) back; with the map's end at 90, held to (0, 0, 70).
+    RuleSettings rules;
+    rules.pursuitAngle = float(1.57079632679489662);
+    rules.pursuitForce = 5;
+    rules.mapEdgeBuffer = 20;
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high, rules), -4.47214f, 0, 2.23607f));
+    orbit.back = true;
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, high, rules), -4.47214f, 0, -2.23607f));
+    orbit.back = false;
+    CHECK(close(orbitHeading(orbit, {200, 0, 0}, low, {10000, 10000, 90}, rules), -4.71929f, 0, 1.65175f));
 
     // The control holds the speed it keeps to what the AI asks, either way.
     FlightDefinition d;
@@ -1118,9 +1168,14 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(flyer->order.kind == CraftOrder::Kind::kNone);
     ask(h, 0x2b8, {kFlyer, textIn(h, "way"), 1});
     CHECK(flyer->order.kind == CraftOrder::Kind::kPath && flyer->order.type == 0x2d && flyer->order.path == 0);
-    // The engines' settings config.cfg gives, myconfig.cfg's over them; the rest the program's own.
-    CHECK(w.engineSettings().minPower == 0.25f && w.engineSettings().warpSpeedModifier == 3);
+    // The engines' settings config.cfg gives, myconfig.cfg's over them,
+    // as the program reads them (0.25 as 13107 + 3276 65536ths); the rest the program's own.
+    CHECK(w.engineSettings().minPower == 16383.0f / 65536 && w.engineSettings().warpSpeedModifier == 3);
     CHECK(w.engineSettings().performanceSlope == 0.33333f && w.engineSettings().stopReduction == 0.1f);
+    // The rules RTS_CFG.h gives, with what it includes; the rest the program's own.
+    const RuleSettings &rules = w.ruleSettings();
+    CHECK(rules.pursuitAngle == 0.75f && rules.pursuitForce == 5 && rules.mapEdgeBuffer == 20);
+    CHECK(rules.reverseSpin == 0.1f);
     // Its physics definition, by the loader's other spellings too, and its engines' levels.
     const FlightDefinition &fd = flyer->flightDefinition;
     CHECK(fd.found && fd.maxShipSpeed == 8 && fd.minShipSpeed == 4 && fd.maxForwardAccel == 6);
@@ -1209,12 +1264,17 @@ void testOrders(const std::filesystem::path &tmp) {
     w.checkWarp(*flyer, 1);
     CHECK(!warp.inhibited);
     base->warpSuppression = 2;
-    // Near a planet, seen level, within its sphere twice over and its own
-    // (31), the check is made again the next pass, however high it is.
-    flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 500, 29.5f};
+    // Near a planet, within its sphere twice over and its own (31), the
+    // check is made again the next pass; not so high above it.
+    flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 29.5f};
     warp.inhibitTimer = 0.7f;
     w.nearPlanets(*flyer);
     CHECK(warp.inhibitTimer == 0);
+    flyer->transform[10] = 500;
+    warp.inhibitTimer = 0.7f;
+    w.nearPlanets(*flyer);
+    CHECK(warp.inhibitTimer == 0.7f);
+    flyer->transform[10] = 0;
     flyer->transform[11] = 28.5f;
     warp.inhibitTimer = 0.7f;
     w.nearPlanets(*flyer);
@@ -1239,13 +1299,13 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(planetLike->spin == 0.25f && w.find(int32_t(kBase))->spin == 0);
     w.stepCraft(*flyer, 0.1f, g.map().paths);
     CHECK(flyer->flight.steering && flyer->flight.desiredSpeed <= 50);
-    CHECK(flyer->flight.steer == orbitHeading(orbit, {0, 0, 29.5f}, w.low(), w.high()));
+    CHECK(flyer->flight.steer == orbitHeading(orbit, {0, 0, 29.5f}, w.low(), w.high(), w.ruleSettings()));
     CHECK(flyer->flight.keepSpeed <= flyer->flight.desiredSpeed);
     g.setSpins({{int32_t(kPlanetLike), -0.25f}});
     flyer->transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 29.5f};
     w.stepCraft(*flyer, 0.1f, g.map().paths);
     orbit.back = true;
-    CHECK(flyer->flight.steer == orbitHeading(orbit, {0, 0, 29.5f}, w.low(), w.high()));
+    CHECK(flyer->flight.steer == orbitHeading(orbit, {0, 0, 29.5f}, w.low(), w.high(), w.ruleSettings()));
     planetLike->dead = true;
     w.stepCraft(*flyer, 0.1f, g.map().paths);
     CHECK(flyer->order.kind == CraftOrder::Kind::kNone);

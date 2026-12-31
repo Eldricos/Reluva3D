@@ -397,6 +397,26 @@ extended. The facts themselves are on their pages, each with its source.
   comparisons after each change, with the objects every 50th pass,
   showed what each fix moved
   ([systems/native-game.md](systems/native-game.md#flight)).
+- **The orbit's turn, an idle craft and config's numbers** (phase 8's
+  slice 4e): the program and the native game stepped side by side
+  through STL12's orbit and warp on each release, a temporary probe
+  (not kept) in the hosted runs dumping the Enterprise's object, its
+  control and engines every pass (+4, +0x2e0, +0x1c8), and a temporary
+  dump (not kept) of the native ship each pass, compared field by field
+  by scratch scripts (not kept) for the first pass and field that
+  differed. A field off at the first pass was then read back in the
+  linear disassembly: the orbit's angle at 0x736c0c to its value at run
+  time, not the data's, and so to `RTS_CFG.h`; the control's step for
+  nothing (0x4c0445) and the axes' angles (0x4b7430, 0x59e5b0); the
+  arrival (0x43f4e0) and a new order's first pass (0x448d81); the
+  collision near planets (0x4a80c0, 0x4a811d). The engines' 0.3333 came
+  from a watch on the instruction at 0x671815 as config.cfg was read,
+  then the reader (0x671700) read; the axes' squaring as floats from
+  0x59eae0 and 0x4083c0 when a craft's velocity, worked from the
+  program's dumped axes in doubles and in floats, matched it in
+  doubles at 398 passes of 400
+  ([systems/native-game.md](systems/native-game.md#flight),
+  [formats/config-cfg.md](formats/config-cfg.md)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,

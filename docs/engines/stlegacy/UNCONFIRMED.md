@@ -90,8 +90,7 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/native-game.md](systems/native-game.md#answered-so-far)).
   Settled by a trace that reaches them.
 - **The flight's stand-ins** (slices 3b and 3c): a planet's sphere is
-  1.5 times its `radius`, as all of STL12's are; an order ends once the
-  craft is stopped at its path's last point (0x441897 not traced); the
+  1.5 times its `radius`, as all of STL12's are; the
   AI goes round no craft, starbase or moving planet; a stopped warp
   gives no order (0x4a7d32 not followed); the warp system is always
   ready (0x6344e0), no player's craft jumps at once (+0x24c), and the
@@ -399,6 +398,20 @@ What Reluva does that hasn't been checked against the running original.
   but STL12's `planet_nothing` turns at 0.04925 for 0.015, so a scale is
   missing; the native game uses the definition's as read. Settled by
   tracing where def+0x4f0 is set (from 0x4c462b).
+- **The collision mode near planets** (December 2026): the check that holds
+  a craft's warp near a planet (0x4a80c0) is taken in three
+  dimensions, as 0x4a811d has it when the mode at
+  [[[0x7a413c]+0x50]+0x10]+0x110 is 2; the mode isn't read, but the
+  program's checks in STL12 stop where the distance with the height
+  says and not where the level one would. Settled by reading the mode
+  in a hosted run.
+- **`RTS_CFG.h`'s figures** (December 2026): the program's orbit angle,
+  force, map edge and a planet's chance of turning backwards are taken
+  as the header's `ANCHOR_PURSUIT_POINT_ANGLE`, `ANCHOR_PURSUIT_FORCE`,
+  `MAP_EDGE_BUFFER` and `cfgPLANET_REVERSE_ROT_CHANCE`, as the hosted
+  run's values at 0x736c0c and 0x73a950 are the file's and not the
+  data's; which call stores them isn't traced. Settled by a watch on
+  the four addresses through the program's start.
 
 ## Guessed
 

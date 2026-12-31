@@ -650,7 +650,7 @@ EngineSettings readEngineSettings(const GameFiles &files) {
             parseConfig(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()));
         const auto take = [&](const char *key, float &out) {
             if (const ConfigStatement *st = config.find(key); st && st->number)
-                out = odfReal(st->value);
+                out = configNumber(st->value);
         };
         take("cfg_minEngineSystemPerformance", s.minSystemPerformance);
         take("cfg_enginePerformanceSlope", s.performanceSlope);
@@ -670,6 +670,15 @@ EngineSettings readEngineSettings(const GameFiles &files) {
 
 float lookAhead(const FlightState &f, float radius) {
     return std::max(2 * float(length(vec(f.velocity))), radius * 6);
+}
+
+std::array<float, 3> unitOf(const std::array<float, 3> &v) {
+    if (!(std::fabs(v[0]) >= 1e-6f) && !(std::fabs(v[1]) >= 1e-6f) && !(std::fabs(v[2]) >= 1e-6f)) // 0x6ab9a4
+        return {0, 0, 0};
+    // Its squares added as the program adds them, y's and z's first.
+    const double length = std::sqrt(double(v[1]) * v[1] + double(v[2]) * v[2] + double(v[0]) * v[0]);
+    const double over = 1 / length;
+    return {float(over * v[0]), float(over * v[1]), float(over * v[2])};
 }
 
 std::array<float, 3> pointAhead(const PathLeg &leg, const std::array<float, 3> &at, float ahead) {
@@ -725,9 +734,30 @@ void fly(std::array<float, 12> &t, FlightState &f, const FlightDefinition &d, co
     const double speed = float(dot(forward, velocity)); // its velocity along its forward (0x45d350)
     std::array<float, 3> turned = {0, 0, 0};
     Curve curve;
-    // At warp it neither turns nor steers (0x4bfeb9); on the point it
-    // steers for, there's no way to turn to (not followed in the program).
-    if (f.steering && !(e.throttle > 1) && length(vec(f.steer)) > 1e-6) {
+    if (!f.steering) {
+        // Steering for nothing, it stops turning at its turn's alpha as
+        // it stands (0x4c0445), and pitches and rolls back to level at a
+        // rate of each angle the other way, at their alphas by its
+        // performance (0x4c05c2); the angles its node's axes give
+        // (0x4b7430, 0x59e5b0). The program's other way, for a craft
+        // flown by keys with its control's +0x118 set (0x4c0494), isn't
+        // followed.
+        const float down = -float(forward[1]);
+        float pitch = down > 0 ? float(kPi / 2) : float(-kPi / 2);
+        float roll = 0;
+        // Its nose straight up or down, no roll (0x6da400).
+        if (std::fabs(down) < 0.9999f) {
+            pitch = float(maths::asin(down));
+            roll = float(maths::atan2(float(right[1]), float(up[1])));
+        }
+        const auto pitchAlpha = float(d.pitchAlpha * strength);
+        const auto bankAlpha = float(d.bankAlpha * strength);
+        reachSpeed(turned[1], f.omega[1], 0, d.turnAlpha, d.turnAlpha, 1e-4f, dt);
+        reachSpeed(turned[0], f.omega[0], -pitch, pitchAlpha, pitchAlpha, 1e-4f, dt);
+        reachSpeed(turned[2], f.omega[2], -roll, bankAlpha, bankAlpha, 1e-4f, dt);
+    } else if (!(e.throttle > 1) && length(vec(f.steer)) > 1e-6) {
+        // At warp it neither turns nor steers (0x4bfeb9); on the point it
+        // steers for, there's no way to turn to (not followed in the program).
         const std::array<Vec, 3> look = facing(vec(f.steer), t);
         curve = curveFor(f, t, look, speed, limits);
         if (!curve.found) {
@@ -857,14 +887,18 @@ void fly(std::array<float, 12> &t, FlightState &f, const FlightDefinition &d, co
     std::array<Vec, 3> m;
     for (size_t i = 0; i < 3; ++i)
         m[i] = plus(plus(scaled(right, r[i][0]), scaled(up, r[i][1])), scaled(forward, r[i][2]));
-    // Kept square (0x59eae0): up as it came, right from it and forward, forward from them.
-    const Vec u = normalised(m[1]);
-    const Vec rr = normalised(cross(u, m[2]));
-    const Vec ff = cross(rr, u);
+    // Kept square (0x59eae0): up as it came, right from it and forward,
+    // forward from them, each kept as floats as it is made.
+    const auto crossed = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        return floats(cross(vec(a), vec(b)));
+    };
+    const std::array<float, 3> u = unitOf(floats(m[1]));
+    const std::array<float, 3> rr = unitOf(crossed(u, floats(m[2])));
+    const std::array<float, 3> ff = crossed(rr, u);
     for (size_t k = 0; k < 3; ++k) {
-        t[k] = float(rr[k]);
-        t[3 + k] = float(u[k]);
-        t[6 + k] = float(ff[k]);
+        t[k] = rr[k];
+        t[3 + k] = u[k];
+        t[6 + k] = ff[k];
         t[9 + k] = float(place[k]);
     }
 }

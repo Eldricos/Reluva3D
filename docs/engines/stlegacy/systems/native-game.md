@@ -323,8 +323,9 @@ along a path or to an object:
 | `+0x2b4` | 0x408670 | (id, target, flag): the same, to an object that is made (0x485eb0, +0x18 bit 4): the order 0x404730 |
 | `+0x3e0` | 0x409110 | (id, speed): through `+0x3d4` (0x409150), a live craft's top speed (its engine's +0x30) and its acceleration, twice it (+0x34); a craft that is dead, or has no engine (+0x1c8), is left |
 
-A craft with an order and a physics definition flies it every cycle
-(`World::step`, after the missions' pass), as [Flight](#flight) has it.
+A craft with a physics definition flies every cycle (`World::step`,
+after the missions' pass), as [Flight](#flight) has it: its order, or
+none.
 
 #### Flight
 
@@ -353,7 +354,12 @@ under them, the highest over); its performance is its health times
 most 1 (0x484710); its power factor, 1.25 times its share of the craft's
 power (a third, as STL12's crafts start) times (1 - `cfg_minEnginePower`)
 plus that (0x484760). The settings are config.cfg's (registered at
-0x69b480 to 0x69b560). Then:
+0x69b480 to 0x69b560), each number as LConfig makes it, its fraction
+in 65536ths ([config-cfg.md](../formats/config-cfg.md)): the slope's
+0.3333 is 0.333267, so STL12's Enterprise's top speed is 105.6824 and
+its warp 2,113.648 (**traced**: the hosted run's 0x737440 holds
+0x3eaaa200; with 0.3333 the native ship's warp was 0.083 a second
+faster). Then:
 
 - top speed (0x484950): the mission's (+0x30, 0 or more, set by
   `+0x3e0`) or the figure times power and performance and the throttle,
@@ -428,7 +434,9 @@ the position is +0x78, not the centre's +0xe8):
    speed until it has to brake for the goal.
 6. Moved along its forward by the distance, its velocity its forward
    times the speed; its axes turned by the three angles (0x59e130) and
-   made square again (0x59eae0: up kept, right from it, forward last).
+   made square again (0x59eae0: up kept, right from it, forward last,
+   each product stored as a float; 0x4083c0's unit adds y's and z's
+   squares before x's, a double over a float).
 
 At warp (the throttle over 1) it neither turns nor steers (0x4a5500).
 
@@ -472,11 +480,15 @@ both the program's to the float. A planet's is 1.5 times its `radius`
    The shuttle is inhibited by newearth2 until the check of pass 365.
    Near a planet the check is made every pass: the collision step after
    it (0x4a8560, each planet by 0x4a80c0) sets the timer to 0 while the
-   craft's node is, seen level (x and z, 0x4a822b), within the planet's
-   sphere times the multiplier and its own (0x4a84c5) (**traced**: on
-   1.0 STL12's Enterprise is checked each pass from 3,440 to 3,652, then
-   at 3,665, and starts its warp at 3,666, 0x4a7940; natively
-   `World::nearPlanets`). Nearer still, within the planet's radius and
+   craft's node is within the planet's sphere times the multiplier and
+   its own (0x4b8c20, 0x4a84c5), node to node. 0x4a822b leaves the
+   height out unless a mode, [[[0x7a413c]+0x50]+0x10]+0x110, is 2
+   (0x4a811d); which mode STL12 has isn't read, but the program's
+   checks fall where the distance with the height falls in and not where
+   the level one would (**traced**: on 1.0 STL12's Enterprise is checked
+   each pass from 3,440 to 3,652, where the level distance would go on
+   to 3,653, then at 3,665, and starts its warp at 3,666, 0x4a7940; the
+   native ship at the same passes; natively `World::nearPlanets`). Nearer still, within the planet's radius and
    its own, 0x4a8266 pushes the craft out, which isn't followed.
 3. *Starting* (0x4b7810, from the steering 0x4bf323): let warp (0x4a7820:
    not inhibited, the engines' performance 0.6 or more, its warp system
@@ -516,21 +528,57 @@ Reluva doesn't.
 **read**, and traced at STL12's planet on 1.0): about the planet's node,
 at the two spheres and 700 apart (0x732c20; 2,264.8 for
 `planet_nothing`). Further than that and 100 from it, the craft makes
-for the point of the orbit towards it (0x43ff70) as for a path's end,
-short of the planet ([Orders](#orders)). Nearer, each pass (0x4431d0):
-the way from the craft's +0xe8 to the middle, seen level, as an angle
-(`fpatan`), an eighth of a turn (0x736c0c, a float) and a half turn
-(0x6b0830, a double) on, or a half turn on less the eighth for a planet
-turning backwards (its +0xf8 under 0, 0x44122b); the point that far
-round at the planet's height, kept 100 within the map's extent
-(0x482700, 0x736c30); the way to it as a unit times 10 (0x4083c0,
-0x736c14), not climbing above the extent's top nor falling below its
+for the point of the orbit towards it (0x43ff70, with no path, 0x440f69)
+as for a path's end, short of the planet ([Orders](#orders)), the way
+there planned once and followed by 0x441400 (from 0x442137). Nearer,
+each pass (0x4431d0): the way from the craft's +0xe8 to the middle,
+seen level, as an angle (`fpatan`), `ANCHOR_PURSUIT_POINT_ANGLE` on
+(0x736c0c, a float) and a half turn (0x6b0830, a double), or a half
+turn on less it for a planet turning backwards (its +0xf8 under 0,
+0x44122b); the point that far round at the planet's height, kept
+`MAP_EDGE_BUFFER` within the map's extent (0x482700, 0x736c30); the
+way to it as a unit times `ANCHOR_PURSUIT_FORCE` (0x4083c0, 0x736c14), not climbing above the extent's top nor falling below its
 bottom once past it (0x43c300). The control is given it (its +0x30,
 0x4bf450: the speed it keeps, the way's length up to 1 times the
 engines' top, +0x34, then the way, +0x2c), no faster than 50 (0x4411fb,
 0x732d18); the control holds the speed it keeps to what the AI asks,
 either way (0x4c0670). A planet gone ends the order (0x44126d). Natively
 `orbitApproach`, `orbitHeading` and `World::stepCraft`.
+
+The three figures, and the chance a planet turns backwards (0x73a950,
+below), are `RTS_CFG.h`'s, the rules' C header the program reads at
+its start (0x47d930, 0x627c40; [c-headers.md](../formats/c-headers.md)):
+the program's own data has an eighth of a turn, 10, 100 and 0.1, which
+the file's `3.14159/6`, 10, 100 and 0.5 replace (**traced**: in the
+hosted run on 1.0, 0x736c0c holds 0x3f060a8a, 0.5235983, and 0x73a950
+0.5; the file is the same on every release; natively
+`readRuleSettings`, the program's figures where the file has none).
+That the eighth was the turn is what put the native ship wide of the
+program's orbit before (slice 4d's 200 off): with the file's, it is
+within 0.05 of it through the orbit.
+
+When the craft has its order's way, as it does from its first pass: an
+order along a path or to a point is done when the node is nearer the
+goal (cleared of the planets) than the less of the control's +8 and a
+fifth of its sphere, the squares compared (0x43f4e0, 0x6afcd4); the
+order ends then (0x48d7d0 with 4), and the craft has none
+(**read**). On a new order's first pass the AI still follows the
+way it had (0x448d81 calls 0x441400 with the old +0x9c and +0x16c)
+and plans the new one after (**traced**: the native ship turned a pass
+early at 3,445 on 1.0 until it did the same; natively `GameObject::way`).
+
+A craft following nothing, with no order or done with one, is still
+stepped (0x4be720 resets its control each cycle, 0x4be700): steering
+for nothing (0x4c0445), it stops turning at its turn's alpha as it
+stands, and pitches and rolls back to level at its pitch's and bank's
+alphas times its performance (0x4c05c2), the angles as its node's axes
+give them (0x4b7430 to 0x59e5b0: the pitch the arcsine of −forward's y,
+the roll from right's and up's y; straight up or down, within 0.9999 of
+it, a quarter turn and no roll, 0x6da400); its speed goes to the one it
+keeps, 0. The program's other way, for a craft flown by keys with its
+control's +0x118 set (0x4c0494), isn't followed (**read**; the
+program's ship levels out the same way after its orbit, **traced**;
+natively `World::stepIdle`).
 
 A planet's turning (+0xf8) is drawn as it is made (0x4b8c90, from the
 planet's start 0x4ba5b5): its definition's `rotationSpeed` (def+0x4f0,
@@ -547,13 +595,17 @@ gives the native planets (`Game::setSpins`). `planet_nothing`'s is
 
 **What isn't made yet:**
 
-- *The orbit's turning.* Ten passes into STL12's orbit on 1.0 the native
-  ship climbs less than the program's (17 a second up where the
-  program's is at 24, twenty passes in) and goes wider; from 6 off as
-  the orbit begins it is 56 off by pass 3,399 and 200 by 3,649, so its
-  warp starts later (above). The way it is given is the program's; how
-  the control turns to a way in its mode 0 is the native one of the
-  player's keys, and where that differs from the program's isn't found.
+- *The last of the ship's way.* With the program's rules, way and
+  numbers the native ship keeps within 0.09 of the program's through
+  STL12's orbit and the scan on each release, but not quite at warp:
+  on 1.1 its heading is 6e-5 of a radian off the program's from the
+  turn it makes at 2,790 to 2,820 (the program's slows to 50 there),
+  which 2,113.65 a second at warp makes 0.5 off by pass 3,219 and 1.18
+  by 3,278; on 1.2 0.5 by 3,445 and 0.69 by 3,482; on 1.0 0.25 at most.
+  Where the heading comes apart isn't found: it is at the fifth figure,
+  the rounding of the axes' squaring and the speed's hold. The
+  program's speed at warp also falls, 2,113.6479 to 2,113.6472 on 1.0,
+  where the native one keeps its; why isn't traced.
 - *After the warp.* Put at a point and given an order at pass 454, the
   shuttle starts again at 51.7 a second, as the program's; from 456 the
   program's moves 0.2 to 0.3 a pass for four passes where Reluva's
@@ -563,10 +615,10 @@ gives the native planets (`Game::setSpins`). `planet_nothing`'s is
   meshes (0x48b5b0), moving planets (over 5 a second, 0x438296), and the
   search's radius (0x487ac0, three times the craft's). No craft of STL12
   meets one before pass 400.
-- *A path's end* (0x441897): Reluva ends the order once stopped there.
 - *Drift*: the asteroids' own motion, and the small moves (0.02 to 1.2
   units) the program gives craft with no order, aren't traced; Reluva
-  keeps both still.
+  keeps the asteroids still, and levels and stops craft with no order
+  (above).
 
 #### The player's keys
 
@@ -716,8 +768,11 @@ the program's draws (the screen's places); the native game's are in
   have it). Whatever it was doing (STL12's ship is orbiting
   the planet) it then turns for the point, and warps once the planet no
   longer holds it ([Flight](#flight)): on 1.0 from pass 3,666, dropping
-  out at 3,781 by the iceteroid. Natively the warp key's point is
-  `warpKeyPoint`, taken as the interface takes the key.
+  out at 3,781 by the iceteroid. The point is ahead of the ship as it is
+  when the order is given, at the AI's pass after the key's
+  (**traced**: taken at the key, the native ship's way to it was
+  turned from the program's); natively `warpKeyPoint`, at
+  `Game::carryOut`.
 - **The flight interface chooses the player's craft.** Until the
   opening's end no craft of the player's is chosen ([0x790f8c] 0, read
   by 0x4da200, live and made). Each frame the flight interface
@@ -1360,7 +1415,11 @@ draws one frame on SDL's offscreen driver.
   orbit order flown round a planet the way the trace's turning says and
   ended when the planet is gone, a planet's turning drawn within 0.3 of
   its definition's, and `+0x52c` choosing the player's ship once,
-  ordering it to stop.
+  ordering it to stop. Slice 4e's: the orbit's way by rules made up,
+  and `RTS_CFG.h`'s figures read through a header it includes; a path's
+  order done near its goal and the craft then levelling and stopping;
+  a craft with no order pitched and rolled back to level at its alphas,
+  its turn stopped; the check near a planet in three dimensions.
 - `stlegacy.unit.commands`: slice 4c's commands against values worked
   by hand: Regions placed and laid out through their elements and a
   template; the camera's turn and direction; the crosshair's pick; the
@@ -1371,7 +1430,8 @@ draws one frame on SDL's offscreen driver.
   the camera turned by the pointer and held by the open menu, and
   Scan's use, each at its cycle; a trace's `input` and `spin` lines read.
 - `stlegacy.unit.data`'s key map: a file made up, as
-  [formats/key-map.md](../formats/key-map.md) says.
+  [formats/key-map.md](../formats/key-map.md) says; and config.cfg's
+  numbers as LConfig makes them, worked by hand.
 - `stlegacy.engine`: the engine started with **Developer: Native Game**
   on the made-up install.
 - The game-files test's `native` step: STL12 for 3,000 cycles, its
@@ -1405,13 +1465,15 @@ draws one frame on SDL's offscreen driver.
 - What starts the flight interface at the opening's end (`+0x52c` is
   taken for it), and how the type 2 order flies; the type the default
   command gives an object that isn't a planet.
-- Why the native ship climbs less than the program's going round a
-  planet; what scale makes `planet_nothing`'s turning 0.04925 of its
-  definition's 0.015.
+- Where the native ship's heading comes 6e-5 of a radian apart from
+  the program's in STL12 on 1.1 and 1.2, and why the program's speed
+  at warp falls; what scale makes `planet_nothing`'s turning 0.04925
+  of its definition's 0.015; which collision mode (0x4a811d) STL12
+  has.
 - How the program picks the player's ship, and its camera's; what the
   interface's events for the flight's keys do to the craft, and its
   direct control.
-- What a craft does at a path's end; what it goes round besides
+- What it goes round besides
   planets; where a planet's 1.5 comes from; why the shuttle starts
   slower than Reluva's after its warp; the orders a stopped warp gives;
   which players' craft jump at once (+0x24c).

@@ -64,13 +64,15 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   context menu's Scan, Q's warp) only as `stlegacy play -compare`
   replays a hosted run's input: the game window doesn't give the game
   its pointer, the menu isn't drawn and does only Scan, the default
-  command orders only a planet's orbit, which the native ship flies
-  wider than the program's (200 off after 350 passes on 1.0), the
-  planets turning by Reluva's own draws but in a comparison; the
+  command orders only a planet's orbit, which the native ship flies as
+  the program's does (within 0.09 in STL12) but for a heading 6e-5 of
+  a radian off on 1.1 and 1.2 that its warp after makes up to 1.2
+  units, the planets turning by Reluva's own draws but in a comparison; the
   HUD's calls are answered as state (`+0x328`'s count, the objectives'
   screen, the trackers) and nothing of them is drawn; the options' tutorial is on,
-  with no way to turn it off but `stlegacy play -tutorial off`; the asteroids, and craft with no orders,
-  don't drift as the program's do; six
+  with no way to turn it off but `stlegacy play -tutorial off`; the asteroids don't drift as
+  the program's do, and craft with no orders level out and stop,
+  without the program's small moves; six
   models' centres are up to a unit from the program's; every interface
   slot it doesn't answer yet gives 0, and with no sound the mission
   waits at its first speech; the camera follows a cinematic's shot
