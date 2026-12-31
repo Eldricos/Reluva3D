@@ -1,10 +1,10 @@
 # Mini Golf Master 2: running the game's own program
 
-> **Status:** not started · **Code:** none yet · **Checked against:** runs of `client.exe` in the x86 emulator with a throwaway host, and the programs' code · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/lithtech/host/`, `src/engines/lithtech/lithtech.cpp` · **Checked against:** runs of `client.exe` in the x86 emulator, and the programs' code · **Confidence:** confirmed unless marked
 
 ## Overview
 
-The plan is for Reluva to run `client.exe` in its x86 emulator, with
+Reluva runs `client.exe` in its x86 emulator, with
 [Windows](../../../../../common/x86/windows.md) and
 [DirectX](../../../../../common/x86/directx.md) stood in for, as LEGO
 Island and Jinx at the Sphinx run. This page says how the game is started,
@@ -33,8 +33,9 @@ options and then starts `client.exe` with a command line (0x404ef6 on, in
 
 - **The third `-rez` matters.** Without it `default.cfg` isn't found, so
   no key works in play, and the engine's messages show over the picture.
-- **The game has to be in a folder.** With `-exedir "C:\"`, the program
-  didn't find `de_msg.dll` and stopped.
+- **A folder in quotes can't end in a backslash.** C's reading of a command
+  line takes `\"` for a quote in the name, so with `-exedir "C:\"` the
+  program doesn't find `de_msg.dll`, and stops. `-exedir C:\` works.
 - **The display options can be left out.** The program then takes
   `d3d.ren`, at 640 x 480 in 16 bits.
 
@@ -53,6 +54,32 @@ reads the keyboard and the mouse in play with DirectInput. The menus take
 the keyboard from the window's messages *(inferred: they worked while
 DirectInput didn't)*.
 
+### The panels
+
+A hole's picture is drawn anew each frame, in the window the panels leave.
+The panels themselves are drawn only when something on them changes, once
+into each of the display's buffers:
+
+- The renderer asks for two buffers behind the screen, three in all, and
+  flips once a frame.
+- The client shell asks the engine how many there are behind the screen
+  (0x1009ba0d in `cshell.dll`), and keeps that number plus one as how many
+  buffers there are to draw in. The engine passes it on to the renderer,
+  which reads it from the screen's surface (`GetSurfaceDesc`'s
+  `dwBackBufferCount`, 0x100249ad in `d3d.ren`).
+
+Told of none, the shell draws the panels into one buffer of the three, and
+they flicker between the new picture and an older one.
+
+### The pointer
+
+The menu's pointer goes by the mouse's movement alone, as DirectInput gives
+it. The program puts Windows' own pointer back in the middle of the screen
+each time round its loop (0x1ca699f) and ignores `WM_MOUSEMOVE`. A count of
+the mouse moves it by 2.3125 pixels, 0.04625 times 50 *(inferred from its
+settings)*, and it stops at the screen's edges. After a key is pressed the
+pointer hides; the next movement only shows it again.
+
 ### Settings and saves
 
 Every setting is a console variable, a name and a value in quotes. Key
@@ -65,7 +92,13 @@ bindings are lines of the same files:
 | `game.cfg` | The profile named `game`: settings, and each course's progress (`completed_…`, `belowpar_…`, `unlock_…`) | Written as a hole starts |
 | `save\game\AutoSave\gameinfo.nmc`, `save\game\__LastSave\gameinfo.nmc` | Not known | Written in play |
 
+| `stats\WOODRIDGE-A.stt` | Not known, one for a course | Written as a course is played |
+
 All are in the game's folder.
+
+The menu's Settings has the renderer, the display device, the resolution,
+and the music and the sound effects, each on or off with a volume. It has
+no list of keys.
 
 ### What it needs of the emulator
 
@@ -82,6 +115,8 @@ All are in the game's folder.
 - **Searches that see the game's files and the saves together.** The game
   finds `MiniGolf.rez` with `FindFirstFileA`, in the folder it writes its
   settings in. Without it, it quits after four frames.
+- **A flipping chain's length.** The screen's surface has to say how many
+  buffers are behind it ([the panels](#the-panels)).
 - **What a host has to ask for:** the later Windows calls
   (`provideXpCalls`, for `GetTempFileNameA`, `LoadLibraryExA` and others),
   GDI drawing (`useEraGdi`, for `Rectangle`), Winsock with no network, and
@@ -106,38 +141,82 @@ fault of its own, which a slower machine shows more often *(inferred)*:
   finds the old request still there. It sends nothing, and the reply it
   waits for has come already.
 
-One start of 18 stopped at that place, its messages not looked at. With
-delays put in on purpose two of 19 did, and the messages went in that
-order in both.
+With the main thread's clock put forward whenever a loader is between the
+two, a hole's load stops there within its first requests.
 
-### How fast it runs
+The loaders run at the lowest priority there is, -15 (0x1cde893).
 
-At 640 x 480, with Direct3D drawn on the processor by a four-core machine:
-about 100 to 120 frames a second in the menu, and 40 to 77 on the holes of
-Wood Ridge A with two more copies running.
+### A ball held at a corner
+
+A ball that goes into a corner of a wall, such as the point of the wedge on
+Wood Ridge A's eighth hole, can stay there for good. It stands still, the
+game takes it for still rolling, and the putt never ends. It's a fault of
+the engine's own *(inferred)*, not yet seen on Windows:
+
+- An object that has moved into a corner is pushed back along its way, one
+  unit at a time, until it's free (0x1cb91e3). After five tries it's put back
+  where the frame began (0x1cb9251, 0x1cb9266).
+- Nothing is told to the game, so the ball keeps its speed, tries the same
+  move the next frame, and fails the same way.
+- A putt's ball starts at about 1000 units a second and moves 11 units a
+  frame at the wedge, at 60 frames a second. More than five of them can be
+  inside it. At a higher frame rate it moves less in each, and is held less
+  often.
+- A putt counts as over once the ball's speed is 25 or less, or 5 on a slope
+  (0x10056bbc to 0x10056c03 in `object.lto`). A ball held is far above both.
+
+It takes a putt nearly straight at the point. On that hole, a putt from the
+tee that the player hasn't turned is one.
+
+### Quitting
+
+`WM_SYSCOMMAND` with `SC_CLOSE` ends the program as its menu's Quit does:
+it sets the flag its loop looks at (0x1ca7178), and `autoexec.cfg` is
+written on the way out.
 
 ## In Reluva
 
-Not done yet: the engine shows an empty screen. What was tried is above,
-and the phases are in [PLAN.md](../PLAN.md#phases).
+- **The folder** is drive C:'s root, with the saves folder over it: what the
+  game writes goes there, and is read from there first.
+- **Loaders come first.** A thread the program asks to be idle gets a
+  priority above the main thread's instead (`Win32Process::threadPriority`).
+  A loader then can't be interrupted by the main thread between its reply
+  and the end of its request, so none is lost.
+- **A corner lets go.** The engine gets 64 tries, not five, to push an object
+  off a corner. The two numbers are changed in memory as `client.exe` loads,
+  if the instructions there are the ones expected. Only an object the engine
+  had given up on moves otherwise than it did.
+- **Sixty frames a second.** The host holds each flip until the next is due,
+  as waiting for the display's blank does. The other threads, the sound's
+  among them, run meanwhile.
+- **Input** is given at each frame, one change of a key or button to a frame,
+  so that a press and its release are both seen. The mouse gives its
+  movement only.
+- **Leaving** asks the program to quit, and stops it if it hasn't in three
+  seconds.
 
 ## Sources and checks
 
 - **Where the facts come from:** `MiniGolf.exe` and `client.exe` at the
   addresses given; the files the program opened, the libraries it loaded
   and the calls it made as it ran.
-- **How it was checked:** by the pictures it drew. The main menu, the
-  course selection, the nine holes of Wood Ridge A in practice, and a
-  putt: the meter swings, the ball rolls, the camera follows it and the
-  next putt is set up. The keyboard and the mouse each played one. The
-  nine holes and the keyboard's putt were run with nothing stood in for by
-  the host.
+- **How it was checked:** by the pictures it drew. The nine holes of Wood
+  Ridge A were played for two players from the menu to the last score card,
+  twice, with the same saves folder. It drew 60 frames a second, with no
+  gap longer than 1.6 seconds, which is a load. The course was ticked in
+  the menu of a new start after. The panels are the same from frame to
+  frame.
+- **The lost request:** the first three holes of a course loaded with the
+  main thread's clock put 3 ms forward whenever a loader was between its
+  reply and the end of its request. With the priority the program asks
+  for, both of two runs stopped at a load; with Reluva's, both went on.
+- **The ball at the corner:** a trace of one frame with the ball held, which
+  shows the five tries and the ball put back. Of 62 putts sent straight at
+  the wedge, at 820 to 1000 units a second, 11 were held; with 64 tries, none
+  of 41.
 
 ## Open questions
 
-- **The panels under the course flicker.** The game draws them only when
-  they change, and each of the screen's buffers keeps an older picture.
-- **The menu's pointer stays near the left edge,** though clicks reach the
-  menu.
-- **Nobody has listened to the sound.** Buffers are filled and played.
+- **Nobody has listened to the sound.** It plays from start to end, by its
+  recorded level.
 - **What `gameinfo.nmc` holds,** and where the hall of fame is kept.

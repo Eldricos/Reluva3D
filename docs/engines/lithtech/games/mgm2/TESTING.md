@@ -12,6 +12,7 @@ files):
 |---|---|
 | `lithtech.unit.detection` | The game found by an install's folder and by `Game` in it; an empty folder, and one without the archive, taken for no game |
 | `lithtech.unit.import` | The import from an install, the CD's installer, and images of bare and of raw sectors; a copy that lacks a file; a damaged installer; another game's |
+| `lithtech.unit.player` | The host without the game's programs: what it says of a missing or a broken one, and leaving it before and as it starts |
 | `lithtech.unit.rez_archive` | The archive's folders and files; one cut short at every byte, with every byte changed, or with a folder inside itself |
 
 ### The basic engine test
@@ -23,7 +24,7 @@ and with files missing and damaged, against its record
 
 ### The game-files test
 
-Not yet: it comes with the game's playing.
+Not yet: it comes with phase 8 ([PLAN.md](PLAN.md#phases)).
 
 ### What the automated checks don't cover
 
@@ -32,7 +33,21 @@ recorded on the pages of what they checked.
 
 ## A playthrough by hand
 
-To come with the game's playing.
+`reluva-tool lithtech play` runs the game with no window, for scripted
+checks: keys, clicks and pictures at given frames, or by the lines of a file
+it follows as it plays (alone, it lists them).
+
+1. **The menus.** New Game, two players, one of each skill, a character and
+   a name each, with the mouse and with the keys. *Expect* the pointer to
+   reach every corner, and the names typed to show.
+2. **A course.** Bronze, Wood Ridge A, all nine holes. *Expect* the panels
+   steady, the ball followed, each player's strokes counted, a score card
+   after each hole, and the course ticked in the menu after the ninth, with
+   sound throughout.
+3. **Leaving.** Quit from the menu, then play again and close the window on a
+   hole. *Expect* the launcher back within a few seconds each time.
+4. **Again,** with the same saves. *Expect* the settings and the courses
+   finished as they were left.
 
 ## Last checked
 
@@ -40,3 +55,4 @@ To come with the game's playing.
 |---|---|---|---|
 | 31 December 2026 | English | Linux | The game's own program in the x86 emulator, by a throwaway host: the menus, the nine holes of Wood Ridge A loaded and drawn, a putt by keyboard and by mouse |
 | 31 December 2026 | English | Linux | With `reluva-tool`: the CD's image and the install each found, imported and verified, every imported file the same as the install's; a changed byte and a missing file named. The game's own program, by the throwaway host, played the first two holes from the import |
+| 31 December 2026 | English | Linux | Steps 2 to 4, in a scripted run of `reluva-tool lithtech play`: two games in a row for two players, all of Wood Ridge A, with the same saves. In `reluva` on a virtual display: the menu's pointer, a putt in Practice, the window closed on the hole. The sound's level was measured, not listened to |

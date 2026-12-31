@@ -22,9 +22,8 @@ It's also the first game on a LithTech engine that others could join.
 - **The CD alone is enough.** Reluva's zip reader opens the installer as it
   is, and every file of the game comes out as the install has it
   ([files.md](formats/files.md#the-installer)).
-- **The game's own program runs in the x86 emulator.** A throwaway host,
-  not kept, took it through the menus and nine holes and played a putt, at
-  40 to 77 frames a second, and left some questions open
+- **The game's own program runs in the x86 emulator,** at 60 frames a
+  second, from the menu to a course's last score card
   ([running.md](systems/running.md)).
 
 ## Phases
@@ -45,7 +44,7 @@ Each phase ends with something that runs, is tested and is committed.
    *Add Game...* on an installed folder. *Import Game...* from the CD, its
    image or an installed folder, into one folder that needs no CD. The
    installer is opened by `ZipArchive`.
-4. **The host, with a gate** (next): `client.exe` run by the engine as the
+4. **The host, with a gate** (done): `client.exe` run by the engine as the
    launcher starts it, with the picture, keys, mouse and sound passed on.
    Gate: from the menu, a nine-hole game for two played to its score card,
    with no flicker or stall, twice in a row with the same saves folder. The
@@ -53,7 +52,7 @@ Each phase ends with something that runs, is tested and is committed.
    reply and the end of its request
    ([running.md](systems/running.md#a-request-lost-between-two-threads)).
    If the gate can't be met, the decision to host is looked at again.
-5. **Settings and saves:** the profiles, `autoexec.cfg`, the hall of fame
+5. **Settings and saves** (next): the profiles, `autoexec.cfg`, the hall of fame
    and the unlocked courses kept under the player's saves folder, and what
    the launcher and the game's Settings menu offer as the engine's
    options. The software renderer, other resolutions and joysticks tried,
@@ -92,14 +91,14 @@ Each phase ends with something that runs, is tested and is committed.
   They have textures but no worlds under that name, bar perhaps one
   ([dat.md](formats/dat.md#open-questions)).
 - **Movies are named but not shipped** (`ThirdLaw.smk`, `IntroCine` and
-  others). They look like leftovers, to confirm in phase 4.
+  others). None was missed in play; the original has yet to confirm it.
 
 ## Decisions
 
 | Date | Decision | Why |
 |---|---|---|
 | December 2026 | One engine, `lithtech`, in the family layout, with this game as `mgm2` | The engine and its formats are Monolith's, shared by many games, so it's named for them, as `phoenixvr` and `ishell` are. The CD's own label is `MGM2`. Pages stay in this game's folder until a second game shares them |
-| December 2026 | Run the game's own code in the x86 emulator, as LEGO Island and Jinx at the Sphinx do, with a gate (phase 4) | The throwaway host already plays a putt, with a few gaps to fill in shared code. The rules, the ball and the renderer are then the original's. A native engine would need the whole world format, the physics and the menus worked out first |
+| December 2026 | Run the game's own code in the x86 emulator, as LEGO Island and Jinx at the Sphinx do, with a gate (phase 4) | A throwaway host played a putt, with a few gaps to fill in shared code, and the host kept meets the gate. The rules, the ball and the renderer are then the original's. A native engine would need the whole world format, the physics and the menus worked out first |
 | December 2026 | Write the readers and the viewer all the same | They're how the files are checked and documented, and they keep a native engine possible: the worlds use only 16 classes |
 | December 2026 | The game's launcher isn't run | Reluva's launcher takes its place. All it gives the game is a command line, which has been read |
 | December 2026 | Gaps in Windows and DirectX are filled in the shared folders | They're faults or missing calls any hosted game could meet |

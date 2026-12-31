@@ -1,21 +1,22 @@
 # Mini Golf Master 2: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original.
-Reluva doesn't play the game yet, so what's here is what the pages say and
-the coming phases rest on.
 
 ## Read from the code, not seen running
 
-None yet.
+- **The original holds a ball at a corner too.** Its code does so at 60
+  frames a second in the emulator. Straight putts at the wedge of Wood Ridge
+  A's eighth hole, on Windows with a 60 Hz display, would settle it
+  ([running.md](systems/running.md#a-ball-held-at-a-corner)).
 
 ## Seen running, not traced in the code
 
-- **The panels under the course flicker** between an older picture and the
-  latest, in the emulator. A trace of what the renderer copies as it flips
-  would settle whose fault it is
-  ([running.md](systems/running.md#open-questions)).
-- **The menu's pointer stays near the screen's left edge,** in the emulator
-  ([running.md](systems/running.md#open-questions)).
+- **The ball's roll at 60 frames a second.** The game was made to run at any
+  display's rate. The same putt in the original would settle whether it
+  rolls alike ([running.md](systems/running.md#in-reluva)).
+- **The pointer's speed,** which is the emulated mouse's: a count to a pixel
+  of the window. The original beside it would settle it
+  ([running.md](systems/running.md#the-pointer)).
 
 ## Inferred
 

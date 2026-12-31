@@ -11,14 +11,15 @@ and its window and main menu keep that name. Game id `mgm2`, run by
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD (label `MGM2`, June 2005) | `client.exe`, `cshell.dll`, `object.lto` and `MINIGOLF.REZ` ([files.md](formats/files.md#recognising-it)) | Added, imported and verified; not played |
+| English, Windows, one CD (label `MGM2`, June 2005) | `client.exe`, `cshell.dll`, `object.lto` and `MINIGOLF.REZ` ([files.md](formats/files.md#recognising-it)) | Added, imported, verified and played |
 
 ## Where it stands
 
-Recognised, imported and verified, but not yet playable: starting it only
-says so. Its own program has been run in the x86 emulator by a throwaway host, as far as
-playing a putt ([running.md](systems/running.md)). What comes next is in
-[PLAN.md](PLAN.md).
+Partial: its own program runs in the x86 emulator, with its menus,
+pictures, sound, keyboard and mouse ([running.md](systems/running.md)). One
+course has been played for two players from the menu to its last score card.
+The other courses, the settings and the hall of fame haven't been gone
+through yet. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -27,6 +28,10 @@ playing a putt ([running.md](systems/running.md)). What comes next is in
   of its own and doesn't need the CD again.
 - **An install:** *Add Game...*, then its folder, or the `Game` folder in
   it. *Import Game...* copies it instead.
+- **Playing.** Space or the left button starts the putt's meter, sets its
+  power, and for a Pro its aim. The arrow keys or the mouse turn the view;
+  F1 shows the rest, Tab the score card, Escape the menu.
+- **Progress** is kept in the game's saves folder, not among its files.
 
 ## This folder
 

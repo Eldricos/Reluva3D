@@ -2,7 +2,7 @@
 
 LithTech is Monolith Productions' 3D game engine for Windows, which other
 studios used too. A LithTech game is the engine's programs, two libraries
-of the game's own code, and its data in `.REZ` archives. Reluva is to run
+of the game's own code, and its data in `.REZ` archives. Reluva runs
 those programs in its x86 emulator. Engine id `lithtech`, in
 `src/engines/lithtech/`.
 
@@ -10,7 +10,7 @@ those programs in its x86 emulator. Engine id `lithtech`, in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Mini Golf Master 2](games/mgm2/README.md) | `mgm2` | eGames, 2002 | Windows | English | Added and imported, not played |
+| [Mini Golf Master 2](games/mgm2/README.md) | `mgm2` | eGames, 2002 | Windows | English | Partial: one course of its 18 played to its last score card |
 
 Many other games were made with LithTech, over several versions of it.
 None has been looked at. The nearest is KISS: Psycho Circus, as Mini Golf
@@ -20,14 +20,14 @@ launcher's Settings offers no *All LithTech Games*.
 
 ## Where it stands
 
-It recognises, imports and verifies Mini Golf Master 2, and can't play it
-yet. The game's page says how far that game has got:
+It recognises, imports, verifies and plays Mini Golf Master 2, by running
+the game's own program. The game's page says how far that game has got:
 [games/mgm2/](games/mgm2/README.md#where-it-stands).
 
 ## Using it
 
 [Mini Golf Master 2's page](games/mgm2/README.md#using-it) says how to add
-it.
+and play it.
 
 ## This folder
 
@@ -45,6 +45,8 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `lithtech.cpp` | The `MetaEngine` (name, what the launcher asks of it, making an `Engine`) and the `Engine` |
 | `detection.cpp` | Recognising, importing and verifying the game |
+| `host/game_process.cpp` | The game's program in the x86 emulator, with what it needs of Windows and DirectX |
+| `host/player.cpp` | That program on a thread of its own: its pace, its input, pausing and leaving |
 | `formats/rez_archive.cpp` | The `.REZ` archive |
 | `metadata/` | The games' details for the launcher |
 | `tools/` | `reluva-tool lithtech` commands (`reluva-tool help lithtech` lists them) |

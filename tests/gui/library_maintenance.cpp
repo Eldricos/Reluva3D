@@ -408,8 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        // Not played yet, so its controls menu hasn't been looked at.
-        {"lithtech", "mgm2", Group::kUnreviewed},
+        // Its Settings has no list of keys.
+        {"lithtech", "mgm2", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

@@ -46,10 +46,13 @@ The original hasn't been seen running on Windows.
 | Command | What it does |
 |---|---|
 | `reluva-tool lithtech files <folder>` | lists every file, with its size |
+| `reluva-tool lithtech play <folder>` | plays the game with no window, its input and pictures by frame number or from a file of commands, its calls listed on request |
 | `reluva-tool media-needs <folder>` | lists what a game's programs ask of the graphics and sound libraries |
 
 ## Working files not included
 
 - The files out of `MINIGOLF.REZ`: read it as [rez.md](formats/rez.md)
   says.
-- The throwaway host. [running.md](systems/running.md) says what it did.
+- The scripts that played the course for two, and the build of `play` that
+  set a putt's speed and traced a frame. [running.md](systems/running.md)
+  says what they found.
