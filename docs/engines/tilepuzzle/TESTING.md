@@ -42,7 +42,8 @@ None: there are no original files. The starter game is checked by
 
 ## A playthrough by hand
 
-1. Add a copy of the starter game's folder in the launcher, and start it.
+1. In the launcher, use *Create Game...* and start from *The Sunken Temple*;
+   start the copy.
 2. Look around the hub: the gates to the east and the south are shut. Go west,
    and in by the first door. Play *First Steps*, whose
    story is told first, to its end. Walk with the arrows, then with W A S D;

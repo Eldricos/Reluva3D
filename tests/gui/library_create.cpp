@@ -55,6 +55,11 @@ public:
             std::ofstream(dir / "game") << "x";
         return problem.empty() ? Error::success() : Error::fail(problem);
     }
+    std::vector<IncludedGame> includedGames() const override { return {{"First", ""}, {"Second", ""}}; }
+    Error copyIncludedGame(size_t which, const fs::path &dir, const std::string &title) const override {
+        std::ofstream(dir / "copy") << which << title;
+        return makeNewGame(dir, title);
+    }
     std::unique_ptr<Engine> create(System &, const GameTarget &) const override { return nullptr; }
 
     bool whole = true; // detect() will find it
@@ -67,6 +72,11 @@ void testCreating(const fs::path &tmp) {
     CHECK(engine.newGameNote().empty());
     CHECK(!maintenance::createGame(engine, tmp / "library" / "one", "One", made));
     CHECK(made.gameId == "made" && fs::exists(tmp / "library" / "one" / "game"));
+    CHECK(!fs::exists(tmp / "library" / "one" / "copy"));
+    CHECK(!maintenance::createGame(engine, tmp / "library" / "copy", "Mine", made, 1));
+    std::string which;
+    std::ifstream(tmp / "library" / "copy" / "copy") >> which;
+    CHECK(which == "1Mine");
     // An empty folder will do; one with something in it is left as it is.
     fs::create_directories(tmp / "empty");
     CHECK(!maintenance::createGame(engine, tmp / "empty", "Two", made));
@@ -97,6 +107,14 @@ void testEngines(const fs::path &tmp) {
             const fs::path dir = tmp / engine->id();
             CHECK(maintenance::createGame(*engine, dir, "Mine", made) && !fs::exists(dir));
             continue;
+        }
+        const std::vector<IncludedGame> included = engine->includedGames();
+        for (size_t i = 0; i < included.size(); ++i) {
+            const fs::path dir = tmp / std::to_string(folder++);
+            CHECK(!included[i].title.empty() && !included[i].note.empty());
+            CHECK(!maintenance::createGame(*engine, dir, included[i].title, made, i));
+            CHECK(made.engineId == engine->id() && made.description == included[i].title);
+            CHECK(!engine->verifyGameFiles(made.gameId, dir) && engine->missingContent(made.gameId, dir).empty());
         }
         for (const std::string title : {"Mine", "title: # \"x\"", "Caf\xc3\xa9", "9"}) {
             const fs::path dir = tmp / std::to_string(folder++);

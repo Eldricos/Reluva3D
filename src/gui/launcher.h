@@ -140,6 +140,7 @@ private:
     // Create Game: opens it, draws it, and makes the game asked for.
     void offerNewGame();
     void drawNewGame();
+    void drawNewGameStart(); // what it starts from: nothing, or a game that comes with Reluva
     void createNewGame();
     void drawMaintenance();
     void handleMaintenancePick(const std::string &path);
@@ -392,6 +393,7 @@ private:
     // The game Create Game is asking about: none when it isn't open.
     struct NewGame {
         const MetaEngine *engine = nullptr;
+        std::optional<size_t> included; // which of the engine's own it's a copy of; none for an empty one
         std::array<char, 64> title{};
         std::filesystem::path library; // the folder its own goes in
         std::string problem;           // why it couldn't be made

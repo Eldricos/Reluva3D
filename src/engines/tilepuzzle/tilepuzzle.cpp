@@ -8,6 +8,7 @@
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/tilepuzzle/formats/starter.h"
 #include "engines/tilepuzzle/game/world.h"
 #include "engines/tilepuzzle/ui/menus.h"
 #include "engines/tilepuzzle/ui/play_screen.h"
@@ -220,6 +221,15 @@ public:
     }
     Error makeNewGame(const std::filesystem::path &dir, const std::string &title) const override {
         return createPack(dir, title);
+    }
+
+    std::vector<IncludedGame> includedGames() const override {
+        return {{starterTitle(),
+                 "A copy of the game that comes with Reluva, to play, or to take apart in its Level Editor."}};
+    }
+    Error copyIncludedGame(size_t /*which*/, const std::filesystem::path &dir,
+                           const std::string &title) const override {
+        return copyStarter(dir, title);
     }
 
     std::vector<GameOption> engineOptions() const override {

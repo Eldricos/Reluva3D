@@ -501,6 +501,15 @@ bool canCreateGames() {
                        [](const MetaEngine *engine) { return !engine->newGameNote().empty(); });
 }
 
+std::vector<std::string> includedGameTitles() {
+    std::vector<std::string> titles;
+    for (const MetaEngine *engine : allEngines())
+        if (!engine->newGameNote().empty())
+            for (const IncludedGame &game : engine->includedGames())
+                titles.push_back(game.title);
+    return titles;
+}
+
 } // namespace launcher_parts
 
 void Launcher::startMoveGame() {
@@ -1520,6 +1529,32 @@ void Launcher::offerNewGame() {
     _newGame = std::move(game);
 }
 
+void Launcher::drawNewGameStart() {
+    NewGame &game = *_newGame;
+    const std::vector<IncludedGame> games = game.engine->includedGames();
+    if (games.empty())
+        return;
+    const std::string before = game.included ? games[*game.included].title : std::string();
+    const auto pick = [&](std::optional<size_t> included) {
+        // A title that's been typed stays.
+        if (text::trim(game.title.data()) == before) {
+            const std::string title = included ? games[*included].title : std::string();
+            game.title = {};
+            title.copy(game.title.data(), game.title.size() - 1);
+        }
+        game.included = included;
+    };
+    const char *kEmpty = "An empty game";
+    if (!ImGui::BeginCombo("Start From", game.included ? before.c_str() : kEmpty))
+        return;
+    if (ImGui::Selectable(kEmpty, !game.included))
+        pick(std::nullopt);
+    for (size_t i = 0; i < games.size(); ++i)
+        if (ImGui::Selectable(games[i].title.c_str(), game.included == i))
+            pick(i);
+    ImGui::EndCombo();
+}
+
 void Launcher::drawNewGame() {
     if (!_newGame)
         return;
@@ -1533,10 +1568,14 @@ void Launcher::drawNewGame() {
     ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.8f);
     if (ImGui::BeginCombo("Kind of Game", game.engine->name())) {
         for (const MetaEngine *engine : allEngines())
-            if (!engine->newGameNote().empty() && ImGui::Selectable(engine->name(), engine == game.engine))
+            if (!engine->newGameNote().empty() && ImGui::Selectable(engine->name(), engine == game.engine) &&
+                engine != game.engine) {
                 game.engine = engine;
+                game.included.reset();
+            }
         ImGui::EndCombo();
     }
+    drawNewGameStart();
     if (ImGui::IsWindowAppearing())
         ImGui::SetKeyboardFocusHere();
     bool create = ImGui::InputTextWithHint("Title", "What the game is called", game.title.data(), game.title.size(),
@@ -1553,7 +1592,9 @@ void Launcher::drawNewGame() {
     ImGui::TextDisabled("Its folder:");
     ImGui::TextWrapped("%s", freeGameFolder(game.library, maintenance::folderNameFor(title)).string().c_str());
     ImGui::Spacing();
-    ImGui::TextWrapped("%s", game.engine->newGameNote().c_str());
+    const std::string note =
+        game.included ? game.engine->includedGames()[*game.included].note : game.engine->newGameNote();
+    ImGui::TextWrapped("%s", note.c_str());
     if (!game.problem.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.5f, 0.4f, 1));
         ImGui::TextWrapped("%s", game.problem.c_str());
@@ -1583,7 +1624,7 @@ void Launcher::createNewGame() {
     const std::string title = text::trim(_newGame->title.data());
     const std::filesystem::path dir = freeGameFolder(_newGame->library, maintenance::folderNameFor(title));
     DetectedGame made;
-    if (Error err = maintenance::createGame(engine, dir, title, made)) {
+    if (Error err = maintenance::createGame(engine, dir, title, made, _newGame->included)) {
         _newGame->problem = err.message;
         return;
     }
@@ -1591,7 +1632,8 @@ void Launcher::createNewGame() {
     // player's work, which removing the game must never delete.
     addGame(made, dir.string());
     if (maintenance::sameFolder(_config.get(_selected, "path"), dir))
-        _status = "Created " + title + ". " + engine.newGameNote();
+        _status = "Created " + title + ". " +
+                  (_newGame->included ? std::string("It's ready to play.") : engine.newGameNote());
     else
         _status += ". The new game is in " + dir.string() + ": add it with Add Game.";
     _newGame.reset();

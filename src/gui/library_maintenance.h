@@ -124,9 +124,11 @@ std::string folderNameFor(const std::string &title);
  * Makes a new game of an engine's (MetaEngine::makeNewGame) in `dir`, which
  * must be empty or not there yet, and finds it there. A failure leaves
  * nothing behind.
+ * @param included the engine's included game to make a copy of, by its
+ *        place in MetaEngine::includedGames; none for an empty game
  */
 Error createGame(const MetaEngine &engine, const std::filesystem::path &dir, const std::string &title,
-                 DetectedGame &made);
+                 DetectedGame &made, std::optional<size_t> included = std::nullopt);
 
 /** The target that already has `game` in the folder `path`, or "" if none has. */
 std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path);

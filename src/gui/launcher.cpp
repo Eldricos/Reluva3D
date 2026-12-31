@@ -492,6 +492,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                   [&](const std::string &name) { return !matchesFilter(_config, name, filter, gameAvailable(name)); });
     if (libraryEmpty)
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
+    if (libraryEmpty)
+        for (const std::string &title : includedGameTitles())
+            ImGui::TextDisabled("%s comes with Reluva: \"Create Game...\" can start from it.", title.c_str());
     if (!libraryEmpty && targets.empty())
         ImGui::TextDisabled("No games match the current filters.");
     if (std::find(targets.begin(), targets.end(), _selected) == targets.end())
@@ -799,7 +802,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         if (ImGui::Button("Create Game...", bsize))
             offerNewGame();
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Make a game of your own, with its engine's editor");
+            ImGui::SetTooltip(
+                "Make a game of your own with its engine's editor, or a copy of one that comes with Reluva");
     }
     if (ImGui::Button("Scan for Games...", bsize))
         pickMaintenance(Pick::kScanGames);

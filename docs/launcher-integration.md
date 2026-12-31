@@ -245,6 +245,12 @@ make a new game there. The button shows only when an engine built in can.
 - `makeNewGame(dir, title)`: makes it, in a folder that's empty or not there
   yet. It has to be found by `detect` at once, pass Verify Game Files, and
   start. `title` is whatever was typed: up to 63 bytes, any characters.
+- `includedGames()`: games built into Reluva that a copy can be made of, each
+  with its title and a sentence about it. *Create Game* offers them under
+  *Start From*, beside an empty game, and an empty library names them. None by
+  default.
+- `copyIncludedGame(which, dir, title)`: makes the copy, under the same rules
+  as `makeNewGame`.
 - The folder's name comes from the title (`maintenance::folderNameFor`), and
   what a failure leaves behind is deleted: that is the launcher's, not the
   engine's.

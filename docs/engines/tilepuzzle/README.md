@@ -33,9 +33,10 @@ game's pictures. What it doesn't do yet is in
 
 ## Using it
 
-**To play the starter game,** copy `src/engines/tilepuzzle/starter/` to a
-folder of your own (its editor changes the files it's started from), then
-use **Add Game** in the launcher on the copy.
+**To play the starter game,** use *Create Game...* in the launcher and pick
+*The Sunken Temple* under *Start From*: it makes a copy of the game, which is
+built into Reluva. The copy is yours: its editor changes nothing but its own
+files.
 
 **To make a game,** use *Create Game...* in the launcher, start the new game,
 and pick *Level Editor* on its title screen.
@@ -92,7 +93,7 @@ the launcher's settings for the game.
 | `audio/` | The sound effects and the music |
 | `ui/` | The controls, the title, the lists of chapters and levels, the hub, playing a level, the map, telling a story, progress and the games left unfinished |
 | `editor/` | The level editor: its changes to a level (`level_edit.h`), pieces of levels (`pieces.h`), a story (`story_edit.h`), its pictures (`tile_edit.h`) and the game (`game_list.h`), its screens and its dialogs |
-| `starter/` | The starter game |
+| `starter/` | The starter game; its files are built into the program (`formats/starter.h`) |
 | `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |
 
 ## Tests

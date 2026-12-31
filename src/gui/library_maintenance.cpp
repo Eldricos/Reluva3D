@@ -722,14 +722,15 @@ std::string folderNameFor(const std::string &title) {
     return safeTarget(name) ? name : name + "-game";
 }
 
-Error createGame(const MetaEngine &engine, const fs::path &dir, const std::string &title, DetectedGame &made) {
+Error createGame(const MetaEngine &engine, const fs::path &dir, const std::string &title, DetectedGame &made,
+                 std::optional<size_t> included) {
     std::error_code ec;
     const bool there = fs::exists(dir, ec);
     if (ec || (there && (!fs::is_directory(dir, ec) || !fs::is_empty(dir, ec) || ec)))
         return Error::fail(dir.string() + " isn't an empty folder");
     if (!there && (!fs::create_directories(dir, ec) || ec))
         return Error::fail("Can't make the folder " + dir.string() + (ec ? ": " + ec.message() : std::string()));
-    Error err = engine.makeNewGame(dir, title);
+    Error err = included ? engine.copyIncludedGame(*included, dir, title) : engine.makeNewGame(dir, title);
     if (!err) {
         const std::vector<DetectedGame> found = engine.detect(dir);
         if (found.size() == 1) {

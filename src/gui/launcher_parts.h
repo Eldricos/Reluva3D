@@ -84,6 +84,8 @@ std::string languageName(const std::string &code);
 std::string sizeLabel(uint64_t bytes);
 /** Whether an engine's games can be made in Reluva (MetaEngine::newGameNote). */
 bool canCreateGames();
+/** The games Create Game can make a copy of (MetaEngine::includedGames). */
+std::vector<std::string> includedGameTitles();
 /** A folder in `root` for a game imported into it: `gameId`, or `gameId`-2, -3... when that's taken. */
 std::filesystem::path freeGameFolder(const std::filesystem::path &root, const std::string &gameId);
 

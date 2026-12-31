@@ -6,6 +6,7 @@
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
+#include "engines/tilepuzzle/formats/game_files.h"
 #include "engines/tilepuzzle/formats/pack.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/render/art.h"
@@ -237,6 +238,32 @@ void testDetection(const fs::path &tmp) {
     std::ofstream(tmp / "game" / kTilesFile) << "not a picture";
     CHECK(!engine->verifyGameFiles("tilepuzzle", tmp / "game").ok);
     fs::remove(tmp / "game" / kTilesFile);
+
+    // The starter game: as it is, or under a name of its own.
+    const std::vector<IncludedGame> included = engine->includedGames();
+    CHECK(included.size() == 1 && included[0].title == "The Sunken Temple");
+    CHECK(!engine->copyIncludedGame(0, tmp / "starter", "The Sunken Temple"));
+    CHECK(!engine->copyIncludedGame(0, tmp / "mine", "Mine: a \"copy\""));
+    CHECK(!engine->copyIncludedGame(0, tmp / "mine", "Mine").ok);
+    const fs::path source = RELUVA_SOURCE_DIR "/src/engines/tilepuzzle/starter";
+    size_t files = 0;
+    for (const auto &entry : fs::recursive_directory_iterator(source)) {
+        if (!entry.is_regular_file())
+            continue;
+        ++files;
+        std::vector<uint8_t> original;
+        std::vector<uint8_t> copy;
+        const fs::path name = fs::relative(entry.path(), source);
+        CHECK(!readGameFile(entry.path(), 1 << 20, original) && !readGameFile(tmp / "starter" / name, 1 << 20, copy));
+        CHECK(!original.empty() && original == copy);
+    }
+    CHECK(files > 30);
+    Pack starter;
+    Pack mine;
+    CHECK(!Pack::load(tmp / "starter", starter) && !Pack::load(tmp / "mine", mine));
+    CHECK(mine.title == "Mine: a \"copy\"" && mine.levels.size() == starter.levels.size());
+    CHECK(mine.chapters == starter.chapters && mine.hub.file == starter.hub.file &&
+          Pack::missingFiles(tmp / "mine").empty());
 
     CHECK(!createPack(tmp / "broken", "Broken"));
     Pack pack;

@@ -230,7 +230,8 @@ render check and troubleshooting.
   more than one supported language for the game, **Language** lets you
   pick the edition to import.
 - **Create Game...** makes a new game of your own, for an engine that has an
-  editor: [Tile Puzzle](docs/engines/tilepuzzle/README.md).
+  editor: [Tile Puzzle](docs/engines/tilepuzzle/README.md). It can start from
+  a copy of the game that comes with that engine, which is also how to play it.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 - **Keys** in the list: Enter starts the selected game, Delete asks

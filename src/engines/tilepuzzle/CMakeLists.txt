@@ -25,6 +25,7 @@ reluva_add_engine(tilepuzzle
         formats/game_files.cpp
         formats/level.cpp
         formats/pack.cpp
+        formats/starter.cpp
         formats/story.cpp
         formats/text_file.cpp
         game/breakage.cpp
@@ -48,6 +49,17 @@ reluva_add_engine(tilepuzzle
         ui/standing.cpp
         ui/story_screen.cpp
         ui/unfinished.cpp)
+
+# The starter game, built into the engine (cmake/EmbedFileTable.cmake), so that
+# the launcher can make a copy of it.
+include(${PROJECT_SOURCE_DIR}/cmake/EmbedFileTable.cmake)
+file(GLOB_RECURSE starter CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/starter
+    ${CMAKE_CURRENT_SOURCE_DIR}/starter/*)
+reluva_embed_files(reluva_engine_tilepuzzle starter_data.cpp
+    BASE ${CMAKE_CURRENT_SOURCE_DIR}/starter
+    HEADER engines/tilepuzzle/formats/embedded_files.h
+    NAMESPACE reluva::tilepuzzle
+    FILES ${starter})
 
 # Its reluva-tool commands (reluva-tool help tilepuzzle lists them).
 reluva_add_engine_tools(tilepuzzle

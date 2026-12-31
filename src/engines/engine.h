@@ -132,6 +132,12 @@ public:
     virtual Error run() = 0;
 };
 
+/** A game built into Reluva (MetaEngine::includedGames). */
+struct IncludedGame {
+    std::string title;
+    std::string note; // what it is, in a sentence for the player
+};
+
 /**
  * Static description of an engine: its name, how to recognise its games,
  * and how to create an instance.
@@ -243,6 +249,17 @@ public:
      */
     virtual Error makeNewGame(const std::filesystem::path & /*dir*/, const std::string & /*title*/) const {
         return Error::fail("This engine's games can't be made in Reluva");
+    }
+    /**
+     * The games built into Reluva that a copy can be made of, to play or to
+     * change: Create Game offers them beside an empty one, if newGameNote()
+     * says anything.
+     */
+    virtual std::vector<IncludedGame> includedGames() const { return {}; }
+    /** Makes a copy of includedGames()[which] called `title` in `dir`, as makeNewGame() makes an empty one. */
+    virtual Error copyIncludedGame(size_t /*which*/, const std::filesystem::path & /*dir*/,
+                                   const std::string & /*title*/) const {
+        return Error::fail("This engine has no games of its own");
     }
     /** Declare only capabilities verified for this game and its supported modes. */
     virtual GameplayCapabilities gameplayCapabilities(const std::string &gameId) const {
