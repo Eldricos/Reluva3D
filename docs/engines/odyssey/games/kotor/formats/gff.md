@@ -195,7 +195,7 @@ than one string, and every string's ID is 0, English *(published)*.
 | `UTT ` | 1,121 | 21, 1,100 | Triggers |
 | `UTW ` | 2,058 | 9, 2,049 | Waypoints |
 | `DLG ` | 1,167 | 32, 1,135 | [Conversations](dlg.md): entries, replies, where they start, cameras, voices |
-| `JRL ` | 4 | `_newbif.bif` 1 (`global`), `modules/*_s.rim` 3 (`module`) | The journal's quests and their entries |
+| `JRL ` | 4 | `_newbif.bif` 1 (`global`), `modules/*_s.rim` 3 (`module`) | [The journal](jrl.md)'s quests and their entries |
 | `FAC ` | 20 | `modules/*_s.rim`, all `repute` | Factions and how each regards the others |
 | `PTH ` | 132 | `modules/*_s.rim` | Paths: points and the connections between them ([moving.md](../systems/moving.md#path-points)) |
 | `GUI ` | 84 | `gui.bif` | The menus' layouts, some in a version for each screen size (`mainmenu8x6` to `mainmenu16x12`) |

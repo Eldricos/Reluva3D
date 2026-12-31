@@ -368,6 +368,19 @@ public:
     /** A global Boolean or Number's value; 0 for a name the catalogue lacks. */
     int32_t global(const std::string &name) const;
 
+    /** A quest's state, the ID of the journal entry it's at; 0 if it has none (systems/journal.md). */
+    uint32_t journalState(const std::string &quest) const;
+    /**
+     * Puts a quest at `state`, as AddJournalQuestEntry does: not to a lower
+     * one unless `allowLower`.
+     * @return whether its state changed.
+     */
+    bool setJournalState(const std::string &quest, uint32_t state, bool allowLower = false);
+    /** Takes a quest out of the journal. */
+    void removeJournalState(const std::string &quest);
+    /** Each quest given a state, by its tag in lower case. */
+    const std::map<std::string, uint32_t> &journal() const { return _journal; }
+
     /** The names of the routines written. */
     static std::vector<std::string> written();
 
@@ -421,7 +434,8 @@ private:
     ObjectId _module = kInvalidObject;
     ObjectId _area = kInvalidObject;
     ObjectId _player = kInvalidObject;
-    std::map<std::string, int32_t> _globals; // by name in lower case
+    std::map<std::string, int32_t> _globals;  // by name in lower case
+    std::map<std::string, uint32_t> _journal; // by quest tag in lower case
     std::vector<Held> _held;
     uint64_t _heldCount = 0;
     std::vector<Sent> _sent;

@@ -58,7 +58,7 @@ used:
 | 2051 | `utm` | Stores' blueprints | 38 | Modules | [GFF](gff.md) |
 | 2052 | `dwk` | Doors' walkmeshes | 156 | `models.bif` | [Walkmeshes](bwm.md) |
 | 2053 | `pwk` | Placeables' walkmeshes | 196 | `models.bif` | [Walkmeshes](bwm.md) |
-| 2056 | `jrl` | Journals | 4 | `_newbif.bif` 1 (`global`); modules 3 | [GFF](gff.md) |
+| 2056 | `jrl` | Journals | 4 | `_newbif.bif` 1 (`global`); modules 3 | [The journal](jrl.md) |
 | 2058 | `utw` | Waypoints' blueprints | 2,058 | `templates.bif` 9; modules 2,049 | [GFF](gff.md) |
 | 2060 | `ssf` | Sound sets | 316 | `templates.bif` 106; `rims/` 210 | [Sound sets](ssf.md) |
 | 3000 | `lyt` | Rooms' layouts, as text | 124 | `layouts.bif` | [LYT](lyt.md) |

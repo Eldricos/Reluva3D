@@ -6,6 +6,7 @@
 
 #include "engines/odyssey/formats/dlg.h"
 #include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/formats/jrl.h"
 #include "engines/odyssey/formats/nwscript.h"
 #include "engines/odyssey/formats/resource_type.h"
 #include "engines/odyssey/formats/two_da.h"
@@ -201,7 +202,10 @@ GFF talkTree() {
     root.addResRef("EndConversation", "end");
     root.addResRef("EndConverAbort", "abort");
     std::vector<GFFStruct> &entries = root.addList("EntryList");
-    std::vector<GFFStruct> &offered = addNode(entries, 10, 0, "say").addList("RepliesList");
+    GFFStruct &first = addNode(entries, 10, 0, "say");
+    first.addString("Quest", "Escape");
+    first.addDword("QuestEntry", 10);
+    std::vector<GFFStruct> &offered = first.addList("RepliesList");
     addLink(offered, 0, "speaking");
     addLink(offered, 1, "no");
     addLink(offered, 2, "");
@@ -272,6 +276,7 @@ void testWorld() {
     CHECK(c && c->entry == 0 && c->speaker == owner && c->listener == player);
     CHECK(c && c->replies == std::vector<size_t>({0, 2}));
     CHECK(world.global("G") == 5);
+    CHECK(world.journalState("escape") == 10);
     CHECK(!world.startConversation(owner, player, "talk"));
 
     // The owner's pause holds it until the resume's turn, a tick later.
@@ -296,6 +301,41 @@ void testWorld() {
     CHECK(world.global("G") == 11);
     CHECK(!world.startConversation(owner, player, "missing"));
     CHECK(!world.conversation());
+}
+
+// A journal of one quest with two entries, the second its end; a quest's
+// state raised, not lowered unless asked, and taken out.
+void testJournal() {
+    GFF jrl("JRL ");
+    GFFStruct &q = jrl.root().addList("Categories").emplace_back(0);
+    q.addString("Tag", "end_attack");
+    q.addDword("Priority", 2);
+    q.addInt("PlanetID", 0);
+    std::vector<GFFStruct> &entries = q.addList("EntryList");
+    for (const auto &[id, end] : {std::pair{10u, 0}, std::pair{20u, 1}}) {
+        GFFStruct &e = entries.emplace_back(0);
+        e.addDword("ID", id);
+        e.addWord("End", uint16_t(end));
+        e.addFloat("XP_Percentage", 0.5f);
+    }
+    Journal journal;
+    CHECK(!journal.read(jrl));
+    const JournalQuest *quest = journal.find("END_Attack");
+    CHECK(quest && quest->priority == 2 && quest->planetID == 0 && quest->plotIndex == -1);
+    CHECK(quest && quest->entries.size() == 2 && quest->entry(20) && quest->entry(20)->end && !quest->entry(10)->end);
+    CHECK(quest && !quest->entry(30) && !journal.find("other"));
+    CHECK(journal.read(GFF("DLG ")) && journal.quests().empty());
+
+    NWScript routines;
+    World world(routines, [](const std::string &) { return std::shared_ptr<const NCSScript>(); });
+    CHECK(world.journalState("end_attack") == 0);
+    CHECK(world.setJournalState("End_Attack", 20) && world.journalState("end_attack") == 20);
+    CHECK(!world.setJournalState("end_attack", 10) && world.journalState("end_attack") == 20);
+    CHECK(!world.setJournalState("end_attack", 20));
+    CHECK(world.setJournalState("end_attack", 10, true) && world.journalState("end_attack") == 10);
+    CHECK(world.journal().size() == 1 && world.journal().count("end_attack") == 1);
+    world.removeJournalState("END_ATTACK");
+    CHECK(world.journalState("end_attack") == 0 && world.journal().empty());
 }
 
 // The Endar Spire's camera 17, which frames Trask's first line.
@@ -329,4 +369,5 @@ static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                             {"rejects", [](const std::filesystem::path &) { testRejects(); }},
                                             {"world", [](const std::filesystem::path &) { testWorld(); }},
                                             {"cameras", [](const std::filesystem::path &) { testCameras(); }},
+                                            {"journal", [](const std::filesystem::path &) { testJournal(); }},
                                         });

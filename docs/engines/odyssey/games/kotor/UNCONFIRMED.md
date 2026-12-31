@@ -478,6 +478,9 @@ rest.
   from east, `Pitch` from straight down, and a paused line not ended by
   a click or a key
   ([conversations.md](systems/conversations.md#cameras)).
+- **The journal:** a line's quest set as it's said, with no override,
+  and a state set again changing nothing
+  ([journal.md](systems/journal.md#in-reluva)).
 
 ## Settled
 

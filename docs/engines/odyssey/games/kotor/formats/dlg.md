@@ -172,7 +172,8 @@ step and by `odyssey.unit.conversations` ([TESTING.md](../TESTING.md)).
 - The fields the program reads, and its defaults, come from its reader at
   0x5a25b0, 0x59f0c0 and 0x59e570 *(from the code)*.
 - What a start, a link's script, an entry's speaker, the end scripts, the
-  journal fields and the second ways mean: BioWare's description of the
+  journal fields ([journal.md](../systems/journal.md)) and the second
+  ways mean: BioWare's description of the
   Aurora engine's conversation format, written for Neverwinter Nights,
   whose files share these fields *(published)*.
 

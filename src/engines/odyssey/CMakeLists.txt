@@ -10,6 +10,7 @@ reluva_add_engine(odyssey
         formats/bwm.cpp
         formats/erf_archive.cpp
         formats/dlg.cpp
+        formats/jrl.cpp
         formats/gff.cpp
         formats/gui.cpp
         formats/key.cpp
@@ -66,6 +67,7 @@ reluva_add_engine(odyssey
         script/machine.cpp
         world/animations.cpp
         world/conversation.cpp
+        world/journal.cpp
         world/module_save.cpp
         world/objects.cpp
         world/routines.cpp

@@ -62,6 +62,7 @@ the four CDs' files gives the install, file for file
 | [formats/lip.md](formats/lip.md) | Lip-sync |
 | [formats/ssf.md](formats/ssf.md) | Sound sets: each creature's cries |
 | [formats/dlg.md](formats/dlg.md) | Conversations: their lines, the links between them with their scripts, and where they start |
+| [formats/jrl.md](formats/jrl.md) | The journal: the quests and the states each may be at |
 | [formats/ltr.md](formats/ltr.md) | The letter tables random names are made from |
 | [formats/tpc.md](formats/tpc.md) | Textures, the world's three packs, and the TGA pictures |
 | [formats/txi.md](formats/txi.md) | Texture settings, and the fonts' glyphs |
@@ -86,6 +87,7 @@ the four CDs' files gives the install, file for file
 | [systems/sounds.md](systems/sounds.md) | An area's sounds: its music, its ambient loop, and the sounds its GIT places |
 | [systems/triggers.md](systems/triggers.md) | Triggers: outlines whose scripts run as a creature crosses them |
 | [systems/conversations.md](systems/conversations.md) | Conversations: how one starts, the lines and replies its scripts let through, and its end |
+| [systems/journal.md](systems/journal.md) | The journal: the quests' states, set by scripts and conversations |
 | [systems/doors.md](systems/doors.md) | Doors: clicked, run to and opened, their animations and walkmeshes |
 | [systems/moving.md](systems/moving.md) | Moving in an area: the move rates, the path points, and the player kept on the walkmesh |
 | [systems/camera.md](systems/camera.md) | The camera in an area: the camera styles, and where it stands behind the player |

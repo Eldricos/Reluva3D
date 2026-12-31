@@ -89,6 +89,10 @@ void World::enterLine(size_t entry) {
     c.listener = byTag(line.listener, c.with);
     c.lines = ++_conversationLines;
     c.replies.clear();
+    // A line's quest is put at its entry as it's said (published: the
+    // Aurora conversation format's Quest and QuestEntry), as a script's
+    // AddJournalQuestEntry puts it (guessed).
+    setJournalState(line.quest, line.questEntry);
     runScript(line.script, c.owner);
     if (!_conversation)
         return;
@@ -110,6 +114,7 @@ void World::chooseReply(size_t index) {
     const size_t r = _conversation->replies[index];
     const DialogNode &reply = _conversation->dialog->replies()[r];
     _log.push_back("conversation: reply " + std::to_string(r) + ", text " + std::to_string(reply.text.strRef));
+    setJournalState(reply.quest, reply.questEntry);
     runScript(reply.script, _conversation->owner);
     if (!_conversation)
         return;

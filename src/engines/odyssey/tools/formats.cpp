@@ -12,6 +12,7 @@
 #include "devtools/tool.h"
 #include "engines/odyssey/formats/bwm.h"
 #include "engines/odyssey/formats/dlg.h"
+#include "engines/odyssey/formats/jrl.h"
 #include "engines/odyssey/formats/erf_archive.h"
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/key.h"
@@ -145,6 +146,8 @@ public:
                 hashText(_gffMd5, name, odyssey::gffText(_gff.tree()));
             if (_gff.tree().kind() == "DLG ")
                 readDialog(name);
+            else if (_gff.tree().kind() == "JRL ")
+                readJournal(name);
         } else if (type == kTwoDAType) {
             odyssey::TwoDA table;
             if (Error err = table.parse(data)) {
@@ -440,6 +443,9 @@ public:
         std::printf(
             "dlg: %zu conversations, %zu entries, %zu replies, %zu starts, %zu links, %zu of them second ways\n",
             _dialogs, _entries, _replies, _starts, _links, _childLinks);
+        std::printf(
+            "jrl: %zu files, %zu quests, %zu entries, %zu of them ends; %zu conversations' lines name a quest\n",
+            _journals, _quests, _questEntries, _questEnds, _questLines);
         printCalls();
         std::vector<std::string> failures = _failures;
         failures.insert(failures.end(), _gff.failures().begin(), _gff.failures().end());
@@ -486,12 +492,33 @@ private:
         for (const auto *nodes : {&dialog.entries(), &dialog.replies()})
             for (const odyssey::DialogNode &n : *nodes) {
                 _links += n.links.size();
+                _questLines += !n.quest.empty();
                 for (const odyssey::DialogLink &l : n.links)
                     _childLinks += l.isChild;
             }
     }
 
+    void readJournal(const std::string &name) {
+        odyssey::Journal journal;
+        if (Error err = journal.read(_gff.tree())) {
+            _failures.push_back(name + ": " + err.message);
+            return;
+        }
+        ++_journals;
+        _quests += journal.quests().size();
+        for (const odyssey::JournalQuest &q : journal.quests()) {
+            _questEntries += q.entries.size();
+            for (const odyssey::JournalEntry &e : q.entries)
+                _questEnds += e.end;
+        }
+    }
+
     GFFCheck _gff;
+    size_t _journals = 0;
+    size_t _quests = 0;
+    size_t _questEntries = 0;
+    size_t _questEnds = 0;
+    size_t _questLines = 0;
     size_t _dialogs = 0;
     size_t _entries = 0;
     size_t _replies = 0;

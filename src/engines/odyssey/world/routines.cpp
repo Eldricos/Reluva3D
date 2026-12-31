@@ -726,6 +726,11 @@ struct Routines {
     static void getGlobal(World &w, ScriptCall &c) { c.returnInt(w.global(c.stringArgument(0))); }
     static void setGlobalBoolean(World &w, ScriptCall &c) { setGlobal(w, c, c.intArgument(1) != 0); }
     static void setGlobalNumber(World &w, ScriptCall &c) { setGlobal(w, c, int8_t(c.intArgument(1))); }
+    static void addJournalQuestEntry(World &w, ScriptCall &c) {
+        w.setJournalState(c.stringArgument(0), uint32_t(c.intArgument(1)), c.intArgument(2) != 0);
+    }
+    static void removeJournalQuestEntry(World &w, ScriptCall &c) { w.removeJournalState(c.stringArgument(0)); }
+    static void getJournalEntry(World &w, ScriptCall &c) { c.returnInt(int32_t(w.journalState(c.stringArgument(0)))); }
     static void setGlobal(World &w, ScriptCall &c, int32_t value) {
         const auto it = w._globals.find(text::toLower(c.stringArgument(0)));
         if (it != w._globals.end())
@@ -837,6 +842,9 @@ struct Routines {
         {"SetGlobalBoolean", setGlobalBoolean},
         {"GetGlobalNumber", getGlobal},
         {"SetGlobalNumber", setGlobalNumber},
+        {"AddJournalQuestEntry", addJournalQuestEntry},
+        {"RemoveJournalQuestEntry", removeJournalQuestEntry},
+        {"GetJournalEntry", getJournalEntry},
         {"GetLocalBoolean", getLocalBoolean},
         {"SetLocalBoolean", setLocalBoolean},
         {"SetLocked", setLocked},

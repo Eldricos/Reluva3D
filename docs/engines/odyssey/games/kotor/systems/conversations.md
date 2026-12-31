@@ -129,8 +129,8 @@ as the follow camera's is ([camera.md](camera.md)) *(inferred)*.
 Entry 54 has a `Delay` of 0. Its script, `k_pend_traskdl40`, opens the
 bunk room's door, then queues `ActionPauseConversation`, a move and
 `ActionResumeConversation` for Trask *(confirmed)*. A paused
-conversation holds its line until the resume's turn comes *(published:
-`nwscript.nss`)*. The move's target is `GetObjectByTag("")`, which
+conversation holds its line until the resume's turn comes, as
+`nwscript.nss` says *(published)*. The move's target is `GetObjectByTag("")`, which
 finds nothing here, so the pause is short.
 
 ## In Reluva
