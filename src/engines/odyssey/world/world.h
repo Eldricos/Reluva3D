@@ -10,6 +10,7 @@
 // a routine not written yet is counted and gives back its type's nothing
 // (systems/routines.md).
 
+#include "engines/odyssey/formats/dlg.h"
 #include "engines/odyssey/formats/two_da.h"
 #include "engines/odyssey/script/machine.h"
 #include "engines/odyssey/world/objects.h"
@@ -50,6 +51,27 @@ struct QueuedAction {
     std::vector<ScriptCall::Argument> arguments;
     std::optional<ScriptSituation> code; ///< ActionDoCommand's.
 };
+
+/**
+ * A conversation going on (systems/conversations.md): the line it's on,
+ * who says it to whom, and the replies the player may give.
+ */
+struct Conversation {
+    std::string resref;
+    std::shared_ptr<const Dialog> dialog;
+    ObjectId owner = kInvalidObject; ///< Its scripts run as this object
+    ObjectId with = kInvalidObject;  ///< The one spoken to: GetPCSpeaker's
+    size_t entry = 0;                ///< Into dialog->entries()
+    ObjectId speaker = kInvalidObject;
+    ObjectId listener = kInvalidObject;
+    /** Into dialog->replies(), those the entry's links offer now, in order; none if it ends here. */
+    std::vector<size_t> replies;
+    uint64_t lines = 0; ///< How many entries it has been on, so a new one can be told from the last
+};
+
+struct GameObject;
+/** How the log names an object: its kind, tag and number; "nothing" for nullptr. */
+std::string describe(const GameObject *o);
 
 /** tutorial.2da's row for ShowTutorialWindow's number, by 0x547020; -1 for one it has none for. */
 int tutorialRowOf(int window);
@@ -103,8 +125,11 @@ public:
     void load(const ModuleObjects &objects);
     /** Adds the player, a creature, where the module's IFO puts them; its number. */
     ObjectId addPlayer(const std::array<float, 3> &position, const std::array<float, 3> &facing);
-    /** The player's class, classes.2da's row, at level 1, and their rank in each skill by SKILL_ number. */
-    void describePlayer(int classRow, std::vector<int> skills);
+    /**
+     * The player's class, classes.2da's row, at level 1, their rank in each
+     * skill by SKILL_ number, and their GENDER_ number.
+     */
+    void describePlayer(int classRow, std::vector<int> skills, int gender = 0);
     /** Where the party members' templates are read from. */
     void setBlueprints(BlueprintReader read) { _blueprints = std::move(read); }
 
@@ -295,6 +320,24 @@ public:
      * they leave to do is done.
      */
     void moveTo(ObjectId creature, const std::array<float, 3> &to);
+    /**
+     * Starts the conversation `resref` with `owner` speaking to `with`, on
+     * the first start whose script says true; `resref` "" is the owner's
+     * own. False, and none started, if one is going on, the DLG can't be
+     * had, or no start's script says true.
+     */
+    bool startConversation(ObjectId owner, ObjectId with, const std::string &resref);
+    /** The conversation going on; nullptr if none. */
+    const Conversation *conversation() const { return _conversation ? &*_conversation : nullptr; }
+    /**
+     * Gives the reply at `index` of conversation()->replies: runs its
+     * script, then goes on to the first entry its links offer, or ends the
+     * conversation if none does. With no replies, ends it.
+     */
+    void chooseReply(size_t index);
+    /** Ends the conversation, running its abort script, not its end one, if `aborted`. */
+    void endConversation(bool aborted = false);
+
     /** How long an action not written yet takes, and time's step: Reluva's own. */
     static constexpr double kTick = 0.05;
 
@@ -358,6 +401,10 @@ private:
     bool runItemAction(const std::string &name, const QueuedAction &a);
     bool runAnimation(const std::string &name, GameObject &o, const QueuedAction &a);
     bool runMove(const std::string &name, GameObject &o, const QueuedAction &a);
+    bool runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a);
+    bool condition(const std::string &resref, ObjectId self);
+    void enterLine(size_t entry);
+    ObjectId byTag(const std::string &tag, ObjectId otherwise);
     std::vector<std::string> *carried(ObjectId holder);
     std::map<int, std::string> *worn(ObjectId holder);
     ObjectId item(ObjectId holder, int slot, const std::string &resref);
@@ -406,6 +453,8 @@ private:
     std::vector<Feedback> _feedback;
     ReturnOffer _returnOffer;
     std::vector<MoveOrder> _moves;
+    std::optional<Conversation> _conversation;
+    uint64_t _conversationLines = 0;
     bool _movesShown = false;
     AnimationLength _animationLength;
     std::map<std::string, std::string> _itemTags;             // by resref, as the UTI gives

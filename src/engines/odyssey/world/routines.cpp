@@ -267,6 +267,23 @@ struct Routines {
         c.returnObject(o && o->info.kind != ObjectKind::kModule ? w._area : kInvalidObject);
     }
     static void firstPC(World &w, ScriptCall &c) { c.returnObject(w._player); }
+    // The one the conversation going on is with; none if none is.
+    static void pcSpeaker(World &w, ScriptCall &c) {
+        c.returnObject(w._conversation ? w._conversation->with : kInvalidObject);
+    }
+    // Its owner, the one spoken to, or the speaker or listener of its line.
+    static void inConversation(World &w, ScriptCall &c) {
+        const ObjectId o = c.objectArgument(0);
+        const Conversation *talk = w.conversation();
+        c.returnInt(talk && o != kInvalidObject &&
+                    (o == talk->owner || o == talk->with || o == talk->speaker || o == talk->listener));
+    }
+    // Now, not queued, with the caller the owner; the player is the one
+    // spoken to for OBJECT_INVALID (guessed: the program's isn't traced).
+    static void beginConversation(World &w, ScriptCall &c) {
+        const ObjectId with = w.find(c.objectArgument(1)) ? c.objectArgument(1) : w._player;
+        c.returnInt(w.startConversation(c.self, with, c.stringArgument(0)));
+    }
     static void noObject(World &, ScriptCall &c) { c.returnObject(kInvalidObject); }
     static void isPC(World &w, ScriptCall &c) {
         c.returnInt(c.objectArgument(0) == w._player && w._player != kInvalidObject);
@@ -535,6 +552,11 @@ struct Routines {
         const GameObject *o = object(w, c, 0);
         c.returnInt(o && o->info.kind == ObjectKind::kCreature ? o->info.race : 8);
     }
+    // GENDER_NONE for what isn't a creature (guessed).
+    static void getGender(World &w, ScriptCall &c) {
+        const GameObject *o = object(w, c, 0);
+        c.returnInt(o && o->info.kind == ObjectKind::kCreature ? o->info.gender : 4);
+    }
     static void getSubRace(World &w, ScriptCall &c) {
         const GameObject *o = object(w, c, 0);
         c.returnInt(o && o->info.kind == ObjectKind::kCreature ? o->info.subrace : 0);
@@ -794,6 +816,9 @@ struct Routines {
         {"GetExitingObject", enteringObject},
         {"GetRunScriptVar", runScriptVar},
         {"GetFirstPC", firstPC},
+        {"GetPCSpeaker", pcSpeaker},
+        {"GetIsInConversation", inConversation},
+        {"BeginConversation", beginConversation},
         {"GetNextPC", noObject},
         {"GetPartyMemberByIndex", partyMember},
         {"IsObjectPartyMember", isPartyMember},
@@ -822,6 +847,7 @@ struct Routines {
         {"SetReturnStrref", setReturnStrref},
         {"GetRacialType", getRacialType},
         {"GetSubRace", getSubRace},
+        {"GetGender", getGender},
         {"GetStandardFaction", getStandardFaction},
         {"ChangeToStandardFaction", changeToStandardFaction},
         {"GetIsEncounterCreature", getIsEncounterCreature},
@@ -863,9 +889,9 @@ std::vector<std::string> World::written() {
     for (const Routines::Entry &e : Routines::kTable)
         out.emplace_back(e.name);
     // Run as their turn in the queue comes, by World::runFirstAction.
-    for (const char *name :
-         {"ActionOpenDoor", "ActionCloseDoor", "ActionEquipItem", "ActionUnequipItem", "ActionPlayAnimation",
-          "ActionMoveToObject", "ActionMoveToLocation", "ActionForceMoveToObject", "ActionForceMoveToLocation"})
+    for (const char *name : {"ActionOpenDoor", "ActionCloseDoor", "ActionEquipItem", "ActionUnequipItem",
+                             "ActionPlayAnimation", "ActionMoveToObject", "ActionMoveToLocation",
+                             "ActionForceMoveToObject", "ActionForceMoveToLocation", "ActionStartConversation"})
         out.emplace_back(name);
     return out;
 }

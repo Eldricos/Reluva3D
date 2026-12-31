@@ -2,17 +2,28 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Conversations: DLG files read (docs/engines/odyssey/games/kotor/formats/
-// dlg.md).
+// dlg.md), and played in the world (systems/conversations.md).
 
 #include "engines/odyssey/formats/dlg.h"
 #include "engines/odyssey/formats/gff.h"
+#include "engines/odyssey/formats/nwscript.h"
+#include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/formats/two_da.h"
+#include "engines/odyssey/world/objects.h"
+#include "engines/odyssey/world/world.h"
 
+#include "tests/engines/odyssey/code.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
 
 using namespace reluva;
 using namespace reluva::odyssey;
+using namespace reluva::odyssey::testing;
 
 namespace {
 
@@ -142,10 +153,143 @@ void testRejects() {
     CHECK(d.replies().empty());
 }
 
+// The routines the world's scripts call, by these numbers.
+const char *const kRoutines = "void SetGlobalNumber(string sIdentifier, int nValue);\n"                         // 0
+                              "object GetPCSpeaker();\n"                                                        // 1
+                              "int GetIsInConversation(object oObject);\n"                                      // 2
+                              "void ActionStartConversation(object oObjectToConverse, string sDialogResRef);\n" // 3
+                              "object GetFirstPC();\n";                                                         // 4
+
+Code setG(int value) {
+    Code c;
+    constInt(c, value);
+    constString(c, "G");
+    action(c, 0, 2);
+    return c.op(NCSOp::kReturn, 0);
+}
+
+// A start, link or line in four turns: one that's false, one that sets G
+// to each number, one that's true if the one spoken to is in it, and the
+// owner queuing the conversation with the player.
+std::map<std::string, Code> worldScripts() {
+    std::map<std::string, Code> out;
+    constInt(out["no"], 0).op(NCSOp::kReturn, 0);
+    out["say"] = setG(5);
+    out["pick"] = setG(7);
+    out["end"] = setG(9);
+    out["abort"] = setG(11);
+    action(out["speaking"], 1, 0);
+    action(out["speaking"], 2, 1).op(NCSOp::kReturn, 0);
+    constString(out["talk"], "talk");
+    action(out["talk"], 4, 0);
+    action(out["talk"], 3, 2).op(NCSOp::kReturn, 0);
+    return out;
+}
+
+// Two starts, the first refused; entry 0 offers replies 0 and 2, reply 1
+// refused; reply 0 leads on to entry 2, entry 1 refused; entry 2 and reply
+// 2 end it.
+GFF talkTree() {
+    GFF gff("DLG ");
+    GFFStruct &root = gff.root();
+    root.addResRef("EndConversation", "end");
+    root.addResRef("EndConverAbort", "abort");
+    std::vector<GFFStruct> &entries = root.addList("EntryList");
+    std::vector<GFFStruct> &offered = addNode(entries, 10, 0, "say").addList("RepliesList");
+    addLink(offered, 0, "speaking");
+    addLink(offered, 1, "no");
+    addLink(offered, 2, "");
+    addNode(entries, 11, 0).addList("RepliesList");
+    addNode(entries, 12, 0).addList("RepliesList");
+    std::vector<GFFStruct> &replies = root.addList("ReplyList");
+    std::vector<GFFStruct> &next = addNode(replies, 20, 0, "pick").addList("EntriesList");
+    addLink(next, 1, "no");
+    addLink(next, 2, "");
+    addNode(replies, 21, 0).addList("EntriesList");
+    addNode(replies, 22, 0).addList("EntriesList");
+    std::vector<GFFStruct> &starts = root.addList("StartingList");
+    addLink(starts, 1, "no");
+    addLink(starts, 0, "");
+    return gff;
+}
+
+// A conversation queued by its owner, its lines and replies as their
+// scripts let through, a reply given, and its end; then one broken off.
+void testWorld() {
+    NWScript routines;
+    CHECK(!routines.parse(kRoutines));
+    std::map<std::string, std::shared_ptr<const NCSScript>> scripts;
+    for (const auto &[name, code] : worldScripts()) {
+        auto script = std::make_shared<NCSScript>();
+        CHECK(!script->parse(code.script()));
+        scripts[name] = script;
+    }
+    World world(routines, [&](const std::string &resref) -> std::shared_ptr<const NCSScript> {
+        const auto it = scripts.find(resref);
+        return it == scripts.end() ? nullptr : it->second;
+    });
+    TwoDA globals;
+    const std::string_view table = "2DA V2.0\n\nname type\n0 G Number\n";
+    CHECK(!globals.parse(std::vector<uint8_t>(table.begin(), table.end())));
+    world.setGlobals(globals);
+
+    GFF utc("UTC ");
+    utc.root().addString("Tag", "trask");
+    const GFF talk = talkTree();
+    const auto read = [&](const std::string &resref, uint16_t type, GFF &out) {
+        if (type == resourceTypeOf("utc"))
+            out = utc;
+        else if (type == resourceTypeOf("dlg") && resref == "talk")
+            out = talk;
+        else
+            return false;
+        return true;
+    };
+    GFF ifo("IFO ");
+    ifo.root().addList("Mod_Area_list").emplace_back(6).addResRef("Area_Name", "a");
+    GFF git("GIT ");
+    git.root().addList("Creature List").emplace_back(4).addResRef("TemplateResRef", "c");
+    ModuleObjects objects;
+    CHECK(!objects.load(ifo, GFF("ARE "), git, read));
+    world.setBlueprints(read);
+    world.load(objects);
+    const ObjectId player = world.addPlayer({0, 0, 0}, {1, 0, 0});
+    world.start();
+    const WorldObject *trask = objects.findTag("trask");
+    const ObjectId owner = trask ? trask->id : kInvalidObject;
+
+    CHECK(world.runScript("talk", owner));
+    CHECK(!world.conversation());
+    world.advance(0.1f);
+    const Conversation *c = world.conversation();
+    CHECK(c && c->resref == "talk" && c->owner == owner && c->with == player);
+    CHECK(c && c->entry == 0 && c->speaker == owner && c->listener == player);
+    CHECK(c && c->replies == std::vector<size_t>({0, 2}));
+    CHECK(world.global("G") == 5);
+    CHECK(!world.startConversation(owner, player, "talk"));
+
+    const uint64_t first = c ? c->lines : 0;
+    world.chooseReply(0);
+    c = world.conversation();
+    CHECK(world.global("G") == 7);
+    CHECK(c && c->entry == 2 && c->replies.empty() && c->lines > first);
+    world.chooseReply(0);
+    CHECK(!world.conversation());
+    CHECK(world.global("G") == 9);
+
+    CHECK(world.startConversation(owner, player, "talk"));
+    world.endConversation(true);
+    CHECK(!world.conversation());
+    CHECK(world.global("G") == 11);
+    CHECK(!world.startConversation(owner, player, "missing"));
+    CHECK(!world.conversation());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("odyssey.unit.conversations",
                                         {
                                             {"read", [](const std::filesystem::path &) { testRead(); }},
                                             {"rejects", [](const std::filesystem::path &) { testRejects(); }},
+                                            {"world", [](const std::filesystem::path &) { testWorld(); }},
                                         });

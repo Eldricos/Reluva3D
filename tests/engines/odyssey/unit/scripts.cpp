@@ -15,6 +15,7 @@
 #include "engines/odyssey/world/animations.h"
 #include "engines/odyssey/world/world.h"
 
+#include "tests/engines/odyssey/code.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -28,43 +29,11 @@
 
 using namespace reluva;
 using namespace reluva::odyssey;
+using namespace reluva::odyssey::testing;
 
 namespace {
 
 using Bytes = std::vector<uint8_t>;
-
-struct Code {
-    Bytes bytes;
-
-    Code &op(NCSOp o, uint8_t type) {
-        bytes.push_back(uint8_t(o));
-        bytes.push_back(type);
-        return *this;
-    }
-    Code &u16(uint16_t v) {
-        bytes.push_back(uint8_t(v >> 8));
-        bytes.push_back(uint8_t(v));
-        return *this;
-    }
-    Code &u32(uint32_t v) {
-        uint8_t b[4];
-        writeBE32(b, v);
-        bytes.insert(bytes.end(), b, b + 4);
-        return *this;
-    }
-    Code &text(std::string_view s) {
-        u16(uint16_t(s.size()));
-        bytes.insert(bytes.end(), s.begin(), s.end());
-        return *this;
-    }
-    // The script: the header, its size field the whole file's.
-    Bytes script() const {
-        Bytes out{'N', 'C', 'S', ' ', 'V', '1', '.', '0', 0x42, 0, 0, 0, 0};
-        out.insert(out.end(), bytes.begin(), bytes.end());
-        writeBE32(&out[9], uint32_t(out.size()));
-        return out;
-    }
-};
 
 // What `void main() { DelayCommand(1.5, ...); }` might compile to, with
 // one of every operand layout.
@@ -241,30 +210,6 @@ struct Machine {
         return machine->run(script, "test", self);
     }
 };
-
-Code &action(Code &c, uint16_t routine, uint8_t args) {
-    c.op(NCSOp::kAction, 0).u16(routine).bytes.push_back(args);
-    return c;
-}
-
-Code &constInt(Code &c, int32_t v) {
-    return c.op(NCSOp::kConst, ncs_type::kInt).u32(uint32_t(v));
-}
-
-Code &constFloat(Code &c, float v) {
-    return c.op(NCSOp::kConst, ncs_type::kFloat).u32(std::bit_cast<uint32_t>(v));
-}
-
-Code &constString(Code &c, std::string_view v) {
-    return c.op(NCSOp::kConst, ncs_type::kString).text(v);
-}
-
-// Writes the top into the RSADD below it, and returns.
-Code &giveBack(Code &c) {
-    c.op(NCSOp::kCopyDownSP, 1).u32(uint32_t(-8)).u16(4);
-    c.op(NCSOp::kMoveSP, 0).u32(uint32_t(-4));
-    return c.op(NCSOp::kReturn, 0);
-}
 
 void testArithmetic() {
     // int StartingConditional() { return (7 - 2) * 3 / 2 % 4 == 3 && -1 < 0; }

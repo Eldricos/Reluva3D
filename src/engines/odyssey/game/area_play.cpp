@@ -193,7 +193,11 @@ void AreaPlay::startWorld(kotor::Resources &resources) {
     _world->load(objects);
     const std::array<float, 2> &facing = _area->entryFacing();
     _world->addPlayer(_feet, {facing[0], facing[1], 0});
-    _world->describePlayer(_look.classRow, _look.skills);
+    // portraits.2da's sex is the scripts' GENDER_ number: 1 for the female faces.
+    const int gender = _look.portrait >= 0
+                           ? int(std::strtol(_area->cell("portraits", _look.portrait, "sex").c_str(), nullptr, 10))
+                           : 0;
+    _world->describePlayer(_look.classRow, _look.skills, gender);
     // The area's doors are the GIT's it could place, in its order, so each
     // is the world's door at its place (inferred: both read the same list).
     for (const Area::Door &d : _area->doors()) {

@@ -184,10 +184,15 @@ int cmdStartup(int argc, char **argv) {
         return script;
     });
     world.setGlobals(globals);
+    world.setBlueprints([&](const std::string &resref, uint16_t type, odyssey::GFF &out) {
+        return readGFF(resources, resref, type, out);
+    });
     world.load(objects);
     const odyssey::GFFStruct &top = ifo.root();
     world.addPlayer({top.getFloat("Mod_Entry_X"), top.getFloat("Mod_Entry_Y"), top.getFloat("Mod_Entry_Z")},
                     {top.getFloat("Mod_Entry_Dir_X"), top.getFloat("Mod_Entry_Dir_Y"), 0});
+    // A male soldier, as the first of character creation's buttons makes (chargen.md).
+    world.describePlayer(0, {}, 0);
     world.start();
     if (seconds > 0)
         world.advance(seconds);

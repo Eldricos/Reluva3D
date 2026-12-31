@@ -64,6 +64,7 @@ reluva_add_engine(odyssey
         render/scene.cpp
         script/machine.cpp
         world/animations.cpp
+        world/conversation.cpp
         world/module_save.cpp
         world/objects.cpp
         world/routines.cpp

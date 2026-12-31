@@ -74,6 +74,8 @@ struct WorldObject {
     /** A creature's Race and SubraceIndex, as RACIAL_TYPE_ and SUBRACE_ numbers; the race 8, invalid, for no creature. */
     int race = 8;
     int subrace = 0;
+    /** A creature's Gender, a GENDER_ number: 0 male, 1 female. */
+    int gender = 0;
     /** A creature's FactionID, or a door's or placeable's Faction: repute.2da's row; -1 for none. */
     int faction = -1;
     /** A creature's Appearance_Type: appearance.2da's row; -1 for none. */

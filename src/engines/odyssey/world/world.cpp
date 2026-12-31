@@ -34,6 +34,8 @@ const char *userDefinedField(ObjectKind kind) {
     }
 }
 
+} // namespace
+
 std::string describe(const GameObject *o) {
     if (!o)
         return "nothing";
@@ -42,8 +44,6 @@ std::string describe(const GameObject *o) {
     return std::string(objectKindName(o->info.kind)) + " " + (o->info.tag.empty() ? "\"\"" : o->info.tag) + " (" + id +
            ")";
 }
-
-} // namespace
 
 bool Location::equals(const EngineValue &other) const {
     const auto *l = dynamic_cast<const Location *>(&other);
@@ -111,9 +111,10 @@ ObjectId World::addPlayer(const std::array<float, 3> &position, const std::array
 // the Endar Spire's first experience); human, RACIAL_TYPE_HUMAN, as every
 // portrait character creation offers is; of repute.2da's first faction,
 // labelled Player.
-void World::describePlayer(int classRow, std::vector<int> skills) {
+void World::describePlayer(int classRow, std::vector<int> skills, int gender) {
     if (GameObject *p = find(_player)) {
         p->info.classes = {{classRow, 1}};
+        p->info.gender = gender;
         p->info.race = 6;
         p->info.faction = 0;
         p->info.skills = std::move(skills);
@@ -531,7 +532,7 @@ void World::runFirstAction(GameObject &o) {
     }
     const NWScriptRoutine *r = _routines.routine(a.routine);
     if (r && (runDoorAction(r->name, a) || runItemAction(r->name, a) || runAnimation(r->name, o, a) ||
-              runMove(r->name, o, a)))
+              runMove(r->name, o, a) || runConversationAction(r->name, o, a)))
         return;
     ++_notWritten[r ? r->name : std::to_string(a.routine)];
     o.busyUntil = _time + kTick;

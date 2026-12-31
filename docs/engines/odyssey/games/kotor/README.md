@@ -85,6 +85,7 @@ the four CDs' files gives the install, file for file
 | [systems/creatures.md](systems/creatures.md) | How creatures look: their body, texture and head from `appearance.2da`, and the player's from their portrait and class |
 | [systems/sounds.md](systems/sounds.md) | An area's sounds: its music, its ambient loop, and the sounds its GIT places |
 | [systems/triggers.md](systems/triggers.md) | Triggers: outlines whose scripts run as a creature crosses them |
+| [systems/conversations.md](systems/conversations.md) | Conversations: how one starts, the lines and replies its scripts let through, and its end |
 | [systems/doors.md](systems/doors.md) | Doors: clicked, run to and opened, their animations and walkmeshes |
 | [systems/moving.md](systems/moving.md) | Moving in an area: the move rates, the path points, and the player kept on the walkmesh |
 | [systems/camera.md](systems/camera.md) | The camera in an area: the camera styles, and where it stands behind the player |

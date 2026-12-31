@@ -111,9 +111,15 @@ comment doesn't settle something, Reluva's choice is marked guessed in
   encounter spawns one yet;
 - `SetListening`, `SetListenPattern`, `SetMinOneHP` and
   `SetIsDestroyable` kept on the object, for when something is said
-  aloud and creatures are hurt.
+  aloud and creatures are hurt;
+- `GetGender` a creature's template's `Gender`, the player's their
+  portrait's `sex`, and `GENDER_NONE` for anything else *(guessed)*;
+- `ActionStartConversation`, as its turn comes, and `BeginConversation`,
+  at once, starting a conversation, with `GetPCSpeaker` and
+  `GetIsInConversation` answering from it
+  ([conversations.md](conversations.md)).
 
-No script is ever in a conversation. `GetExitingObject` gives the
+`GetExitingObject` gives the
 creature a trigger's `ScriptOnExit` is run for, as `GetEnteringObject`
 does for `ScriptOnEnter` ([triggers.md](triggers.md)).
 
@@ -135,22 +141,22 @@ does for `ScriptOnEnter` ([triggers.md](triggers.md)).
   opened runs its `OnOpen` ([doors.md](doors.md)), and the doors'
   locks, opening and closing by scripts show in the area.
 - `reluva-tool odyssey startup <game folder> <module> [seconds]` starts a
-  module that way, lets the seconds pass, and lists each script run,
-  each fault, and each routine not written with its count. The Endar
-  Spire, `end_m01aa`, with 3 seconds: 336 runs, none stopped, 1,601 calls
-  to 43 routines, 3 of them to the 3 not written:
-  `ActionStartConversation`, `ApplyEffectToObject` and
-  `EffectAssuredHit`. The area's
-  `OnEnter` starts the opening: the film, the fades and Trask's
-  conversation.
-- Every one of the 117 modules started the same way, in turn: 14,442
-  runs, none stopped, none looping and no global missing; 314,976 calls,
-  2,367 of them to 50 routines not written. Since a creature's loop
+  module that way, its player a male soldier with the templates to hand,
+  lets the seconds pass, and lists each script run, each fault, and each
+  routine not written with its count. The Endar Spire, `end_m01aa`, with
+  3 seconds: 343 runs, none stopped, 1,613 calls to 47 routines, 4 of
+  them to the 4 not written: `ApplyEffectToObject`, `EffectAssuredHit`,
+  and `PlayRumblePattern` and `SoundObjectPlay` from the conversation's
+  first line. The area's `OnEnter` starts the opening: the film, the
+  fades and Trask's conversation.
+- Every one of the 117 modules started the same way, in turn: 14,628
+  runs, none stopped, none looping and no global missing; 317,029 calls,
+  2,335 of them to 48 routines not written. Since a creature's loop
   plays for the seconds its script asks ([animations.md](animations.md)),
   those that queue a loop and then themselves again, as Dantooine's
   kath hounds do, run less often in the 3 seconds.
 - `reluva-tool odyssey scripts` counts the routines the install's scripts
-  call: 465 of the 772, 116 of them written.
+  call: 465 of the 772, 120 of them written.
 - `odyssey.unit.scripts` starts a module built in the test: a spawn
   script setting a local boolean, sending itself an event, holding code
   for a second and queuing two animations; its user-defined script; and

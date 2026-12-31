@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The world's side of a conversation (docs/engines/odyssey/games/kotor/
+// systems/conversations.md): which line it's on, the links its scripts
+// let through, and the scripts its lines and its end run.
+
+#include "engines/odyssey/formats/resource_type.h"
+#include "engines/odyssey/world/world.h"
+
+#include "common/text.h"
+
+namespace reluva::odyssey {
+
+// A link with no script is always taken, and so is one whose script can't
+// be had (guessed: the program's choice for a missing one isn't traced).
+bool World::condition(const std::string &resref, ObjectId self) {
+    if (resref.empty())
+        return true;
+    std::shared_ptr<const NCSScript> &script = _scripts[text::toLower(resref)];
+    if (!script)
+        script = _loadScript(resref);
+    if (!script) {
+        _log.push_back(resref + " isn't found, for " + describe(find(self)) + "; taken as true");
+        return true;
+    }
+    _log.push_back(resref + " as " + describe(find(self)));
+    _contexts.push_back({self});
+    const ScriptMachine::Result r = _machine.run(script, resref, self);
+    _contexts.pop_back();
+    if (!r.finished)
+        _log.push_back("  stopped: " + r.error);
+    return r.finished && r.value.value_or(0) != 0;
+}
+
+// The first creature or placeable with the tag, case ignored, in the
+// objects' order; `otherwise` for "" or none (guessed: not traced).
+ObjectId World::byTag(const std::string &tag, ObjectId otherwise) {
+    if (tag.empty())
+        return otherwise;
+    for (const auto &o : _objects)
+        if (!o->destroyed && text::equalsIgnoreCase(o->info.tag, tag))
+            return o->info.id;
+    return otherwise;
+}
+
+bool World::startConversation(ObjectId owner, ObjectId with, const std::string &resref) {
+    GameObject *o = find(owner);
+    if (_conversation || !o)
+        return false;
+    const std::string name = resref.empty() ? o->info.conversation : resref;
+    GFF gff;
+    auto dialog = std::make_shared<Dialog>();
+    if (name.empty() || !_blueprints || !_blueprints(name, resourceTypeOf("dlg"), gff)) {
+        _log.push_back("conversation: " + name + " isn't found, for " + describe(o));
+        return false;
+    }
+    if (Error err = dialog->read(gff)) {
+        _log.push_back("conversation: " + name + ": " + err.message);
+        return false;
+    }
+    // The first start whose script says true; the scripts after it aren't run
+    // (published).
+    for (const DialogLink &start : dialog->starts()) {
+        if (!condition(start.active, owner))
+            continue;
+        _conversation.emplace();
+        _conversation->resref = name;
+        _conversation->dialog = dialog;
+        _conversation->owner = owner;
+        _conversation->with = with;
+        _log.push_back("conversation: " + name + " started by " + describe(o));
+        enterLine(start.index);
+        return true;
+    }
+    _log.push_back("conversation: " + name + " has no start for " + describe(o));
+    return false;
+}
+
+// Goes on to an entry, leaving what its scripts leave to do for the caller
+// to settle, as it may be settling already: who says it, its script, and the replies whose
+// scripts say true, each tried in turn (published: every reply's script is
+// run, as the player is offered all that pass).
+void World::enterLine(size_t entry) {
+    Conversation &c = *_conversation;
+    const DialogNode &line = c.dialog->entries()[entry];
+    c.entry = entry;
+    c.speaker = byTag(line.speaker, c.owner);
+    c.listener = byTag(line.listener, c.with);
+    c.lines = ++_conversationLines;
+    c.replies.clear();
+    runScript(line.script, c.owner);
+    if (!_conversation)
+        return;
+    for (const DialogLink &link : line.links)
+        if (condition(link.active, _conversation->owner))
+            _conversation->replies.push_back(link.index);
+    const size_t offered = _conversation->replies.size();
+    _log.push_back("conversation: entry " + std::to_string(entry) + ", text " + std::to_string(line.text.strRef) +
+                   ", " + std::to_string(offered) + (offered == 1 ? " reply" : " replies"));
+}
+
+void World::chooseReply(size_t index) {
+    if (!_conversation)
+        return;
+    if (index >= _conversation->replies.size()) {
+        endConversation();
+        return;
+    }
+    const size_t r = _conversation->replies[index];
+    const DialogNode &reply = _conversation->dialog->replies()[r];
+    _log.push_back("conversation: reply " + std::to_string(r) + ", text " + std::to_string(reply.text.strRef));
+    runScript(reply.script, _conversation->owner);
+    if (!_conversation)
+        return;
+    for (const DialogLink &link : reply.links)
+        if (condition(link.active, _conversation->owner)) {
+            enterLine(link.index);
+            settle();
+            return;
+        }
+    endConversation();
+}
+
+void World::endConversation(bool aborted) {
+    if (!_conversation)
+        return;
+    const Conversation c = std::move(*_conversation);
+    _conversation.reset();
+    _log.push_back("conversation: " + c.resref + (aborted ? " broken off" : " ended"));
+    runScript(aborted ? c.dialog->abortScript() : c.dialog->endScript(), c.owner);
+    settle();
+}
+
+// ActionStartConversation, as its turn in the owner's queue comes. Its range
+// isn't walked yet: the conversation starts where they stand.
+bool World::runConversationAction(const std::string &name, GameObject &o, const QueuedAction &a) {
+    if (name != "ActionStartConversation")
+        return false;
+    o.busyUntil = _time + kTick;
+    const ObjectId with = a.arguments.empty() ? kInvalidObject : ObjectId(a.arguments[0].value.integer);
+    const std::string resref = a.arguments.size() > 1 ? a.arguments[1].value.text : std::string();
+    startConversation(o.info.id, find(with) ? with : _player, resref);
+    return true;
+}
+
+} // namespace reluva::odyssey

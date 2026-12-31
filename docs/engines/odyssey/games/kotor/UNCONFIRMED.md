@@ -244,6 +244,9 @@ rest.
 - **A save is a MOD archive**: the reader that opens a `sav` wants `MOD `
   ([erf.md](formats/erf.md#overview)). A save made by the original would
   settle it.
+- **The Endar Spire's four beds are the player's sizes**, by class and
+  gender, and a portrait's `sex` is the scripts' gender
+  ([conversations.md](systems/conversations.md#the-endar-spires-opening)).
 - **`SoundExists` was added to the conversations after the rest**:
   numbered after every other field, though last in each struct
   ([gff.md](formats/gff.md#the-order-of-the-records)).
@@ -458,6 +461,11 @@ rest.
   ([camera.md](systems/camera.md#in-reluva)).
 - **The letter tables' 28 letters are a to z and two marks**
   ([ltr.md](formats/ltr.md)).
+- **Conversations:** one at a time, started where its two stand, a
+  missing condition script taken as true, `GetIsInConversation` true of
+  its owner, the one it's with and its line's speaker and listener, and
+  `GetGender` `GENDER_NONE` for what isn't a creature
+  ([conversations.md](systems/conversations.md#in-reluva)).
 
 ## Settled
 
