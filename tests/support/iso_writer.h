@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -19,6 +22,20 @@ struct IsoEntry {
     std::string path;
     std::vector<uint8_t> data;
 };
+
+/** Every file under `folder`, to put on a disc as it is there. */
+inline std::vector<IsoEntry> isoEntriesIn(const std::filesystem::path &folder) {
+    std::vector<IsoEntry> out;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(folder)) {
+        if (!entry.is_regular_file())
+            continue;
+        std::ifstream in(entry.path(), std::ios::binary);
+        out.push_back({entry.path().lexically_relative(folder).generic_string(),
+                       {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()}});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const IsoEntry &a, const IsoEntry &b) { return a.path < b.path; });
+    return out;
+}
 
 /**
  * A data track with `files` on it, named in capitals with ";1" as a disc

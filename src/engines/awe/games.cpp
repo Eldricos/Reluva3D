@@ -6,8 +6,6 @@
 #include "engines/awe/attwn/attwn.h"
 #include "engines/awe/motoe/motoe.h"
 
-#include "common/fs.h"
-
 #include <algorithm>
 
 namespace reluva::awe {
@@ -78,11 +76,12 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
             const InstallShieldFile &f = cabinet->files[i];
             if (f.path.empty())
                 continue;
-            plan.files.push_back({cabinet->header, f.path, f.size, std::nullopt, i});
+            plan.files.push_back({cabinet->header.path, f.path, f.size, std::nullopt, i});
             if (cabinet->reachable(i))
                 continue;
             for (size_t v = cabinet->files[f.data].volume; v < cabinet->volumes.size(); ++v)
-                if (cabinet->volumes[v].path.empty() && std::find(wanted.begin(), wanted.end(), int(v)) == wanted.end())
+                if (cabinet->volumes[v].file.path.empty() &&
+                    std::find(wanted.begin(), wanted.end(), int(v)) == wanted.end())
                     wanted.push_back(int(v));
         }
     if (wanted.empty())
@@ -99,11 +98,8 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
 } // namespace
 
 std::vector<ImportPlan> planImport(const std::filesystem::path &source) {
-    const auto header = fs::findFile(source, "data1.hdr");
-    if (!header)
-        return {};
     auto cabinet = std::make_shared<InstallShieldCabinet>();
-    if (readInstallShieldCabinet(*header, *cabinet))
+    if (readInstallShieldCabinet(GameDisc(source), "data1.hdr", *cabinet))
         return {};
     for (const GameInfo *game : games()) {
         const std::vector<InstallShieldGroup> groups = setupGroups(*game, *cabinet);
@@ -136,10 +132,10 @@ bool addToImport(ImportPlan &plan, const std::filesystem::path &folder, std::str
     auto cabinet = std::make_shared<InstallShieldCabinet>(*plan.cabinet);
     std::error_code ec;
     const std::filesystem::path dir = std::filesystem::is_directory(folder, ec) ? folder : folder.parent_path();
-    if (findInstallShieldVolumes(*cabinet, dir) == 0) {
+    if (findInstallShieldVolumes(*cabinet, GameDisc(dir)) == 0) {
         std::string names;
         for (size_t v = 1; v < cabinet->volumes.size(); ++v)
-            if (cabinet->volumes[v].path.empty())
+            if (cabinet->volumes[v].file.path.empty())
                 names += (names.empty() ? "" : ", ") + cabinet->volumeName(int(v));
         message = names.empty() ? "the game's CDs are both added already"
                                 : "not the game's other CD: none of " + names + " is here";

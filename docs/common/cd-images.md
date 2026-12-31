@@ -16,6 +16,11 @@ They're given in UTF-8, the primary volume's read by the
 [code page](code-pages.md) the import says, Western if it says none.
 Rock Ridge and multi-extent files are outside this subset.
 
+`src/common/game_disc.cpp` is for imports that take a CD either way: a
+`GameDisc` is a folder (the CD, a copy of it, a mounted image) or an image,
+its files found and read alike. `gameDiscsIn` gives all those a folder may
+hold, so CDs copied or imaged side by side are found together.
+
 ## The format
 
 CUE indices express track positions in sectors at 75 sectors per second.
@@ -49,6 +54,8 @@ big-endian UCS-2, up to 64 characters.
   with Japanese names. Galaxy Angel's first CD has such a name, and no
   Joliet tree. By its long names, both of The Crystal Key's CDs list as
   Windows shows them.
+- `common.unit.game_disc` reads the same file from a folder, an ISO image
+  and a raw track, and finds CDs side by side.
 - The mixed-mode import test constructs a raw Mode 1 track with a file
   crossing a sector boundary and one audio sector. It checks extracted
   bytes, WAV output and cancellation cleanup.

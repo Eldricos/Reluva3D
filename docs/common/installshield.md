@@ -6,8 +6,9 @@ How InstallShield's setup programs kept a game's files on its CDs: a
 header, `data1.hdr`, naming every file and the groups setup installs them
 in, and the files' data in volumes, `data1.cab`, `data2.cab`..., which can
 be on different CDs, a file's data running on from the end of one into
-the next. As far as Reluva reads them: enough to install a game's files
-from its CDs on any system, without running setup.
+the next. Some files can be left loose on a CD, only named in the header.
+As far as Reluva reads them: enough to install a game's files from its
+CDs on any system, without running setup.
 
 For older installers that use `DATA.Z`, see
 [InstallShield .Z archives](installshield-z.md).
@@ -16,13 +17,14 @@ For older installers that use `DATA.Z`, see
 
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
-header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Names are given in UTF-8, read by
-the [code page](code-pages.md) the import says the CD was made for,
-Western if it says none. Only version 7's header is read
-(InstallShield 7's; the only one seen yet). An engine's import says which
-groups are the game's, and takes them as setup would install them:
-Murder on the Orient Express's and And Then There Were None's (`awe`).
+header, finds the volumes beside it or on another CD, and takes a file
+out, its MD5 checked. A CD is a folder or
+[its image](cd-images.md#what-reluva-supports). Names are given in UTF-8,
+read by the [code page](code-pages.md) the import says the CD was made
+for, Western if it says none. Versions 6 and 7 are read, the two seen so
+far, which are laid out alike; any other is refused. An engine's import
+says which groups are the game's, takes them as setup would install them,
+and copies the loose files itself, by their names (`InstallShieldFile::loose`).
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
 
 ## The format
@@ -35,7 +37,7 @@ every volume:
 | Offset | Size | What |
 |---|---|---|
 | 0x00 | 4 | `ISc(` (0x28635349) |
-| 0x04 | 4 | the version: 0x01007000, InstallShield 7 in bits 12–15 |
+| 0x04 | 4 | the version, InstallShield's own in bits 12–15: 0x01007000 for 7, 0x0100600c for a 6 |
 | 0x08 | 4 | not read |
 | 0x0c | 4 | the header's: where the cab descriptor is (0x200) |
 | 0x10 | 4 | the header's: its size |
@@ -94,6 +96,14 @@ from one volume into the next has the first part at its offset and the
 rest at the next volume's 0x24, the sizes from the two volumes' headers;
 the chunks don't start again where it's cut.
 
+**A loose file** has 0 for where its data starts, which is a volume's own
+header, and its size for its data's size. The number its entry gives for a
+volume is then the CD's *(inferred)*: Galaxy Angel's six voice files give
+2 and are on its second CD, whose volume is `data3.cab`. It goes by its
+name there; four others of that game's are in a folder, `DirectX`, that
+the header doesn't name. A CD with nothing but loose files still has its
+volume, all header.
+
 Not read: the rest of a group's descriptor and the components, which say
 which groups setup offers; the link entries' other fields (+80, the next
 file sharing the data); flag 2 (never set here).
@@ -127,8 +137,16 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
-- **Confidence:** confirmed (worked out on these CDs, version 7's
-  header) unless marked.
+- **Checked on** Galaxy Angel's four Japanese CDs, version 6
+  (`data1.hdr`, 22,559 bytes, 124 entries): the game's three groups in the
+  volumes, 92 files, come out of the CDs' images with the MD5s the header
+  has, one of them split between `data4.cab` and `data5.cab`. Its six loose
+  files, on the second CD beside a `data3.cab` of 512 bytes, have those
+  MD5s as they are.
+- `common.unit.files` and `common.unit.game_disc` read cabinets made in
+  code: split, shared and loose files, both versions, volumes in folders
+  and in images.
+- **Confidence:** confirmed (worked out on these CDs) unless marked.
 
 ## Used by
 

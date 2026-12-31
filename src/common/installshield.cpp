@@ -2,19 +2,16 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The layout here was worked out from And Then There Were None's two CDs
-// (data1.hdr, three volumes): see docs/common/installshield.md.
+// (data1.hdr, three volumes), and version 6's found the same on Galaxy
+// Angel's four: see docs/common/installshield.md.
 
 #include "common/installshield.h"
 
-#include "common/fs.h"
 #include "common/md5.h"
 #include "common/text.h"
 #include "common/zip.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <system_error>
 
 namespace reluva {
 
@@ -52,14 +49,10 @@ struct Bytes {
     }
 };
 
-bool readFile(const std::filesystem::path &file, std::vector<uint8_t> &data, size_t limit) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in)
-        return false;
-    data.resize(limit);
-    in.read(reinterpret_cast<char *>(data.data()), std::streamsize(limit));
-    data.resize(size_t(in.gcount()));
-    return true;
+// All of a small file, or its first `limit` bytes.
+Error readStart(const GameDiscFile &file, std::vector<uint8_t> &data, uint64_t limit) {
+    data.resize(size_t(std::min(file.size, limit)));
+    return file.read(0, data.data(), data.size());
 }
 
 // Where a file's data is: a piece in each volume it's in.
@@ -74,9 +67,12 @@ bool pieces(const InstallShieldCabinet &cab, size_t index, std::vector<Piece> &o
     out.clear();
     const uint32_t data = cab.files[index].data;
     const InstallShieldFile &f = cab.files[data];
+    missing = f.volume;
+    if (f.loose)
+        return false;
     uint64_t left = f.packedSize;
     for (size_t v = f.volume;; ++v) {
-        if (v >= cab.volumes.size() || cab.volumes[v].path.empty()) {
+        if (v >= cab.volumes.size() || cab.volumes[v].file.path.empty()) {
             missing = v;
             return false;
         }
@@ -102,7 +98,7 @@ bool pieces(const InstallShieldCabinet &cab, size_t index, std::vector<Piece> &o
 } // namespace
 
 std::string InstallShieldCabinet::volumeName(int n) const {
-    std::string stem = header.stem().string();
+    std::string stem = name.substr(0, name.rfind('.'));
     if (!stem.empty() && stem.back() == '1')
         stem.pop_back();
     return stem + std::to_string(n) + ".cab";
@@ -121,20 +117,23 @@ long InstallShieldCabinet::find(const InstallShieldGroup &group, std::string_vie
     return -1;
 }
 
-Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out,
+Error readInstallShieldCabinet(const GameDisc &disc, const std::string &name, InstallShieldCabinet &out,
                                text::CodePage codePage) {
     out = {};
-    out.header = header;
+    out.name = name;
+    const auto header = disc.find(name);
+    if (!header)
+        return Error::fail("There's no " + name);
+    out.header = *header;
     std::vector<uint8_t> d;
-    if (!readFile(header, d, size_t(64) << 20))
-        return Error::fail("Couldn't read " + header.string());
+    if (Error err = readStart(*header, d, uint64_t(64) << 20))
+        return err;
     Bytes b{d, codePage};
-    const std::string name = header.filename().string();
     if (b.u32(0) != kSignature)
         return Error::fail(name + " isn't an InstallShield cabinet");
-    // The version is 0x01007000 for InstallShield 7's, its 7 in bits 12-15.
+    // InstallShield's version is in bits 12-15: 0x01007000 for 7's, 0x0100600c for a 6's.
     const uint32_t version = b.u32(4);
-    if (version >> 24 != 1 || (version >> 12 & 0xf) != 7)
+    if (const uint32_t major = version >> 12 & 0xf; version >> 24 != 1 || (major != 6 && major != 7))
         return Error::fail(name + " is an InstallShield cabinet of a version Reluva doesn't read");
     const size_t cd = b.u32(12); // the cab descriptor
     const size_t table = cd + b.u32(cd + 0x0c);
@@ -160,6 +159,8 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
         for (size_t k = 0; k < 16; ++k)
             f.md5[k] = uint8_t(b.u8(e + 26 + k));
         f.volume = uint16_t(b.u16(e + 85));
+        // A volume's own header is at its start, so no file's data is.
+        f.loose = f.offset == 0 && f.packedSize > 0;
         f.data = i;
         lastVolume = std::max(lastVolume, f.volume);
         // Flag 8: an entry for no file.
@@ -203,18 +204,18 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
     if (b.bad)
         return Error::fail(name + " is damaged");
     out.volumes.resize(size_t(lastVolume) + 1);
-    findInstallShieldVolumes(out, header.parent_path());
+    findInstallShieldVolumes(out, disc);
     return Error::success();
 }
 
-int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesystem::path &dir) {
+int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const GameDisc &disc) {
     int added = 0;
     for (size_t n = 1; n < cabinet.volumes.size(); ++n) {
-        if (!cabinet.volumes[n].path.empty())
+        if (!cabinet.volumes[n].file.path.empty())
             continue;
-        const auto path = fs::findFile(dir, cabinet.volumeName(int(n)));
+        const auto file = disc.find(cabinet.volumeName(int(n)));
         std::vector<uint8_t> d;
-        if (!path || !readFile(*path, d, kCommonHeader + 0x40))
+        if (!file || readStart(*file, d, kCommonHeader + 0x40))
             continue;
         Bytes b{d};
         // After the common header: its data's offset, a word not known,
@@ -222,7 +223,7 @@ int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesyste
         // offset and its sizes here, then the last's.
         const size_t v = kCommonHeader;
         InstallShieldVolume vol;
-        vol.path = *path;
+        vol.file = *file;
         vol.first = b.u32(v + 8);
         vol.last = b.u32(v + 12);
         vol.firstOffset = b.u64(v + 16);
@@ -241,25 +242,26 @@ int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesyste
 Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index, std::vector<uint8_t> &out) {
     out.clear();
     if (index >= cabinet.files.size() || cabinet.files[index].path.empty())
-        return Error::fail("No such file in " + cabinet.header.filename().string());
+        return Error::fail("No such file in " + cabinet.name);
     const InstallShieldFile &named = cabinet.files[index];
     const InstallShieldFile &f = cabinet.files[named.data];
+    if (f.loose)
+        return Error::fail(named.path + " isn't in " + cabinet.name + ": it's a file of its own on the CD");
     std::vector<Piece> parts;
     size_t missing = 0;
     if (!pieces(cabinet, index, parts, missing))
         return Error::fail(named.path + " needs " + cabinet.volumeName(int(missing)));
     std::vector<uint8_t> packed;
     for (const Piece &p : parts) {
-        std::ifstream in(cabinet.volumes[p.volume].path, std::ios::binary);
+        const GameDiscFile &volume = cabinet.volumes[p.volume].file;
+        const std::string from = named.path + " from " + cabinet.volumeName(int(p.volume));
+        // Checked before there's room made for what a damaged header says is there.
+        if (p.size > volume.size || p.offset > volume.size - p.size)
+            return Error::fail("Couldn't take " + from + ": it ends early");
         const size_t at = packed.size();
-        std::error_code ec;
-        if (const uint64_t held = std::filesystem::file_size(cabinet.volumes[p.volume].path, ec);
-            ec || p.size > held || p.offset > held - p.size)
-            return Error::fail("Couldn't read " + named.path + " from " + cabinet.volumes[p.volume].path.string());
         packed.resize(at + size_t(p.size));
-        if (!in.seekg(std::streamoff(p.offset)) ||
-            !in.read(reinterpret_cast<char *>(packed.data() + at), std::streamsize(p.size)))
-            return Error::fail("Couldn't read " + named.path + " from " + cabinet.volumes[p.volume].path.string());
+        if (Error err = volume.read(p.offset, packed.data() + at, size_t(p.size)))
+            return Error::fail("Couldn't take " + from + ": " + err.message);
     }
     if (!f.compressed) {
         out = std::move(packed);
@@ -273,7 +275,7 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
             at += 2;
             const uint64_t want = std::min<uint64_t>(kChunk, f.size - out.size());
             if (at + length > packed.size() || want == 0 || inflateRaw(packed.data() + at, length, size_t(want), chunk))
-                return Error::fail(named.path + " is damaged in " + cabinet.header.filename().string());
+                return Error::fail(named.path + " is damaged in " + cabinet.name);
             out.insert(out.end(), chunk.begin(), chunk.end());
             at += length;
         }
@@ -284,7 +286,7 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
     for (uint8_t byte : f.md5)
         expected += text::format("%02x", byte);
     if (out.size() != f.size || md5.hexDigest() != expected)
-        return Error::fail(named.path + " doesn't come out whole from " + cabinet.header.filename().string());
+        return Error::fail(named.path + " doesn't come out whole from " + cabinet.name);
     return Error::success();
 }
 

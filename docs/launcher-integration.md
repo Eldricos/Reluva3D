@@ -160,7 +160,7 @@ game itself looks as it starts.
 
 | Game | What's missing |
 |---|---|
-| Star Trek: Deep Space Nine - The Fallen | Discs Needed: its compact install leaves its levels, textures and sounds on the CD, but Add Game takes it and it fails when a level starts; importing from the CD needs InstallShield 6's cabinets read |
+| Star Trek: Deep Space Nine - The Fallen | Discs Needed: its compact install leaves its levels, textures and sounds on the CD, but Add Game takes it and it fails when a level starts; importing from the CD isn't written, though [its cabinet](common/installshield.md), InstallShield 6's, is of a kind Reluva reads (this one hasn't been tried) |
 
 ### Discs Needed
 

@@ -23,6 +23,7 @@ add_library(reluva_common STATIC
     config.cpp
     cue.cpp
     iso9660.cpp
+    game_disc.cpp
     dcl.cpp
     detection.cpp
     verify.cpp

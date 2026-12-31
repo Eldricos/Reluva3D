@@ -718,7 +718,7 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     test::writeCabinet({tmp / "cd1", tmp / "cd2"}, files, {{"Game", 0, 5}, {"Other", 2, 2}});
 
     InstallShieldCabinet cab;
-    CHECK(!readInstallShieldCabinet(tmp / "cd1" / "data1.hdr", cab));
+    CHECK(!readInstallShieldCabinet(GameDisc(tmp / "cd1"), "data1.hdr", cab));
     CHECK(cab.files.size() == 6 && cab.files[3].path == "Data/Sub/big.bin" && cab.files[0].path == "readme.txt" &&
           cab.files[2].path.empty());
     CHECK(cab.groups.size() == 2 && cab.groups[0].name == "Game" && cab.groups[0].last == 5);
@@ -732,7 +732,8 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(!extractInstallShieldFile(cab, 4, out) && out == toBytes("the first file's bytes"));
     CHECK(extractInstallShieldFile(cab, 2, out)); // no file
 
-    CHECK(findInstallShieldVolumes(cab, tmp / "cd2") == 1 && findInstallShieldVolumes(cab, tmp / "cd2") == 0);
+    CHECK(findInstallShieldVolumes(cab, GameDisc(tmp / "cd2")) == 1 &&
+          findInstallShieldVolumes(cab, GameDisc(tmp / "cd2")) == 0);
     CHECK(!extractInstallShieldFile(cab, 0, out) && out == toBytes("Read me."));
     CHECK(!extractInstallShieldFile(cab, 3, out) && out == big);
     CHECK(!extractInstallShieldFile(cab, 5, out) && out == toBytes("on the second CD"));
@@ -751,16 +752,16 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     InstallShieldCabinet other;
     test::writeCabinet({tmp / "lone"}, {files[0], files[1]}, {{"Game", 0, 1}});
     test::writeCabinet({tmp / "cd1b", tmp / "cd2b"}, files, {{"Game", 0, 5}});
-    CHECK(!readInstallShieldCabinet(tmp / "lone" / "data1.hdr", other));
+    CHECK(!readInstallShieldCabinet(GameDisc(tmp / "lone"), "data1.hdr", other));
     other.volumes.resize(3);
-    CHECK(findInstallShieldVolumes(other, tmp / "cd2b") == 0);
+    CHECK(findInstallShieldVolumes(other, GameDisc(tmp / "cd2b")) == 0);
 
     test::writeFile(tmp / "bad" / "data1.hdr", toBytes("not a cabinet"));
-    CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
+    CHECK(readInstallShieldCabinet(GameDisc(tmp / "bad"), "data1.hdr", cab));
 
     // Names from a Japanese Windows, three of their characters ending in the byte of a backslash.
     test::writeCabinet({tmp / "ja"}, {{"\x8b\x40\x94\x5c\\\x95\x5c", "\x83\x5c.txt", toBytes("x")}}, {{"Game", 0, 0}});
-    CHECK(!readInstallShieldCabinet(tmp / "ja" / "data1.hdr", cab, text::CodePage::kJapanese));
+    CHECK(!readInstallShieldCabinet(GameDisc(tmp / "ja"), "data1.hdr", cab, text::CodePage::kJapanese));
     CHECK(cab.files.size() == 1 && cab.files[0].path == "機能/表/ソ.txt" && !extractInstallShieldFile(cab, 0, out) &&
           out == toBytes("x"));
 }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/cue.h"
+#include "common/game_disc.h"
 #include "common/installshield.h"
 #include "common/installshield_z.h"
 #include "common/iso9660.h"
@@ -88,13 +89,16 @@ struct ImportPlan {
              std::optional<size_t> cabinetFile = {})
             : from(std::move(from)), to(std::move(to)), size(size), packed(std::move(packed)),
               cabinetFile(cabinetFile) {}
+        /** `file`, off a disc or its image, copied to `to`. */
+        File(const GameDiscFile &file, std::string to)
+            : from(file.path), to(std::move(to)), size(file.size), disc(file.track), discSector(file.sector) {}
 
         std::filesystem::path from;
         std::string to;
         uint64_t size = 0;
         // When `from` is an installer (a patch) holding the file: where.
         std::optional<WiseStream> packed;
-        // When `from` is `cabinet`'s header (data1.hdr): which of its files.
+        // When `from` is `cabinet`'s header (data1.hdr), or the disc's image it's in: which of its files.
         std::optional<size_t> cabinetFile;
         // When importing a CD audio track as a WAV.
         std::optional<CueTrack> audioTrack;
