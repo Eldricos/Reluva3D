@@ -23,6 +23,11 @@ Error check(const std::vector<uint8_t> &pilot) {
     return pilot.size() == kSize ? Error::success() : Error::fail("not a pilot of X-Wing Alliance's");
 }
 
+// Counted down where the pilot does badly.
+int number(const std::vector<uint8_t> &pilot, size_t at) {
+    return int(int32_t(readLE32(&pilot[at])));
+}
+
 size_t record(int mission) {
     return kRecords + size_t(mission) * kRecordSize;
 }
@@ -51,6 +56,27 @@ Error setCampaignMission(std::vector<uint8_t> &pilot, int mission) {
             writeLE32(at + kFlown, std::max(readLE32(at + kFlown), uint32_t(1)));
             writeLE32(at + kWon, 1);
         }
+    }
+    return Error::success();
+}
+
+// By the function that adds a flight to them (0x42c310).
+Error pilotStanding(const std::vector<uint8_t> &pilot, PilotStanding &out) {
+    out = PilotStanding();
+    if (Error err = check(pilot))
+        return err;
+    constexpr size_t kNameSize = 14;
+    out.name = std::string(pilot.begin(), std::find(pilot.begin(), pilot.begin() + kNameSize, uint8_t(0)));
+    out.score = number(pilot, 0xe);
+    out.ratingPoints = number(pilot, 0x8e);
+    out.rating = number(pilot, 0x10e9e);
+    out.rank = number(pilot, 0x10ea2);
+    out.crescent = number(pilot, 0x10ea6);
+    out.flights = number(pilot, 0x10eaa);
+    for (int i = 0; i < kCampaignMissions; ++i) {
+        const size_t at = record(i);
+        out.campaign[size_t(i)] = {number(pilot, at + kFlown), number(pilot, at + kWon), number(pilot, at + 0x14),
+                                   number(pilot, at + 0x18),   number(pilot, at + 0x1c), number(pilot, at + 0x24)};
     }
     return Error::success();
 }

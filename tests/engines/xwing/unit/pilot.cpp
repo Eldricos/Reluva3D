@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// X-Wing's unit tests: a pilot's place in the campaign.
+// X-Wing's unit tests: a pilot's place in the campaign, and how it
+// has done.
 
 #include "common/bytes.h"
 #include "engines/xwing/formats/pilot.h"
@@ -39,9 +40,39 @@ void testCampaign() {
     CHECK(campaignMission(pilot, mission) && setCampaignMission(pilot, 1));
 }
 
+void testStanding() {
+    std::vector<uint8_t> pilot(0x2520c, 0);
+    pilot[0] = 'A';
+    pilot[1] = 'c';
+    pilot[2] = 'e';
+    writeLE32(&pilot[0xe], 41250);
+    writeLE32(&pilot[0x8e], uint32_t(-300));
+    writeLE32(&pilot[0x10e9e], 5);
+    writeLE32(&pilot[0x10ea2], 6);
+    writeLE32(&pilot[0x10ea6], 1);
+    writeLE32(&pilot[0x10eaa], 12);
+    const size_t last = 0xacfe + 52 * 48;
+    writeLE32(&pilot[last], 3);
+    writeLE32(&pilot[last + 0x10], 1);
+    writeLE32(&pilot[last + 0x14], 2);
+    writeLE32(&pilot[last + 0x18], 20000);
+    writeLE32(&pilot[last + 0x1c], 610);
+    writeLE32(&pilot[last + 0x24], 2);
+    PilotStanding p;
+    CHECK(!pilotStanding(pilot, p));
+    CHECK(p.name == "Ace" && p.score == 41250 && p.flights == 12);
+    CHECK(p.rating == 5 && p.ratingPoints == -300 && p.rank == 6 && p.crescent == 1);
+    const PilotStanding::Record &r = p.campaign[52];
+    CHECK(r.flown == 3 && r.won == 1 && r.lost == 2 && r.bestScore == 20000 && r.bestTime == 610 && r.bestAward == 2);
+    CHECK(p.campaign[51].flown == 0);
+    pilot.pop_back();
+    CHECK(pilotStanding(pilot, p) && p.name.empty());
+}
+
 } // namespace
 
 static const test::Suite kTests("xwing.unit.pilot",
                                 {
                                     {"campaign", [](const std::filesystem::path &) { testCampaign(); }},
+                                    {"standing", [](const std::filesystem::path &) { testStanding(); }},
                                 });
