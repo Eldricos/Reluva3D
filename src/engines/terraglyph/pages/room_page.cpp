@@ -7,6 +7,7 @@
 //   Home/End: first/last   [ ]: scroll a wide room   O: objects on or off
 //   Space: play or hold the animations
 
+#include "engines/terraglyph/formats/draw_order.h"
 #include "engines/terraglyph/pages/pages.h"
 
 #include "common/events.h"
@@ -19,11 +20,11 @@ namespace reluva::terraglyph {
 namespace {
 
 struct Placed {
+    bool background = false;
     uint32_t object = 0;
     uint32_t animation = 0;
     int x = 0;
     int y = 0;
-    uint32_t layer = 0;
 };
 
 class RoomPage : public Page {
@@ -108,17 +109,19 @@ private:
         _width = room.width;
         _height = room.height;
         _objectCount = room.placements.size();
-        for (const ArtPlacement &p : room.placements) {
-            Placed placed{0, 0, p.x, p.y, p.layer};
+        const std::string name = _data.art().nameOf(ArtKind::kRoom, uint32_t(_room));
+        for (size_t i : drawOrder(name, room.placements, _data.objects())) {
+            if (i == kBackgroundPicture) {
+                _placed.push_back({true});
+                continue;
+            }
+            const ArtPlacement &p = room.placements[i];
+            Placed placed{false, 0, 0, p.x, p.y};
             if (_data.findAnimation(p.animation, placed.object, placed.animation))
                 _placed.push_back(placed);
             else
                 _missing++;
         }
-        // Lower numbers behind: the characters, highest, stand in front of
-        // the room's own pieces, as the game shows them (inferred).
-        std::stable_sort(_placed.begin(), _placed.end(),
-                         [](const Placed &a, const Placed &b) { return a.layer < b.layer; });
     }
 
     void draw(uint64_t nowMs) {
@@ -129,12 +132,14 @@ private:
             drawInfo(_screen, "#" + std::to_string(_room) + " " + name, _error);
             return;
         }
-        image::blit(_screen, _background.toImage(false), -_scroll, 0);
         _drawnStep = step(nowMs);
         size_t shown = 0;
-        if (_showObjects)
-            for (const Placed &p : _placed)
+        for (const Placed &p : _placed) {
+            if (p.background)
+                image::blit(_screen, _background.toImage(false), -_scroll, 0);
+            else if (_showObjects)
                 shown += _data.drawStep(_screen, p.object, p.animation, _drawnStep, p.x - _scroll, p.y);
+        }
         char line[160];
         std::snprintf(line, sizeof line, "#%d %s   %d/%zu   %u by %u, its background %u by %u", _room, name.c_str(),
                       _room + 1, count(), _width, _height, _background.width, _background.height);

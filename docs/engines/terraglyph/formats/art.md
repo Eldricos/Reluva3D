@@ -1,6 +1,6 @@
 # TerraGlyph: the art file (`TGIFILE.ART`)
 
-> **Status:** partial · **Code:** `src/engines/terraglyph/formats/art.cpp` · **Checked on:** the English GSP CD's file, every picture drawn (December 2026) · **Confidence:** the layout inferred from the data; the pixels from the code
+> **Status:** partial · **Code:** `src/engines/terraglyph/formats/art.cpp`, `src/engines/terraglyph/formats/draw_order.cpp` · **Checked on:** the English GSP CD's file, every picture drawn (December 2026) · **Confidence:** the layout inferred from the data; the pixels from the code
 
 ## Overview
 
@@ -124,6 +124,7 @@ inner, 58 only the outer, and one neither. Reluva doesn't read them yet.
 | 14 | 2 | Height: 480 |
 | 16 | 4 | 2, or 1 in 10 rooms; not worked out |
 | 0x80 | 4 | Where its background's picture is: 16 bytes, as an object's, the frame's offset last |
+| 0x84 to 0xa4 | 4 each | 0 in every room: the program reads ten such pictures from 0x80, a layer each ([Drawing a room](#drawing-a-room)) *(from the code)* |
 | 0xa8, 0xac | 4 each | 1, and the offset of a record near the block's end; not worked out |
 | 0xc0 | 4 | How many objects it places |
 | 0xc4 | 4 | Where they are: 0xd8 |
@@ -137,7 +138,7 @@ Each placed object is 0x94 bytes:
 | 128 | 4 | 0 |
 | 132 | 2 | x |
 | 134 | 2 | y |
-| 136 | 4 | 1 to 437: in most rooms the order they're drawn in, lower behind, but not in all ([In Reluva](#in-reluva)) *(inferred)* |
+| 136 | 4 | 1 to 437; not worked out, and not the order they're drawn in ([Drawing a room](#drawing-a-room)) *(from the code)* |
 | 140 | 8 | 0 |
 
 The background follows them. It's 640 by 480; the two that scroll,
@@ -146,8 +147,42 @@ background is plain pink.
 
 ## Behaviour
 
-How the program draws a room and its objects, and in what order, is not
-yet traced.
+### Drawing a room
+
+The program keeps what it shows as a tree. Each object has a parent
+and a number, its key. A parent keeps its children by key, highest
+first, and a new child goes after those with a key equal to its own
+(0x431c70). The renderer takes the tree front first, and each picture
+covers what comes after it (0x43a930). So among one parent's children
+the highest key is in front, and of two with the same key the first
+made. A child whose key is at least its parent's is drawn in front of
+the parent, the rest behind it (0x431d30). All of this is
+*(from the code)*.
+
+Loading a room, the program makes one layer for each picture its block
+names at 0x80 to 0xa4. Layer *n*'s key is −110,000 + 10,000 *n*, and
+its parent is the room (0x436bcb). No room has more than the first
+layer, its background. Then it makes the objects in the file's order.
+The room's own code goes first and may make an object itself (0x436c93);
+the rest are made by their kind in `object.ini` (0x408f90):
+
+| Kind | Parent | Key |
+|---|---|---|
+| `inventoryobject` | The background | −100 |
+| `requiresobject` | The background | 0 |
+| `exitobject` | The background | −1,000 |
+| `clickableobject` | The layer its `layer` names, the background if it has none; the room if no such layer exists | Its `priority`, 0 if it has none |
+| A character, `OBJ_` and one of 20 names, with or without `_` and a letter after; and `OBJ_GHOST` | The background | Its y less 200 |
+| Anything else | The room | 0 |
+
+So the characters stand in front of the background and of each other
+by where they stand. An object of the room's own, such as a table's
+front, covers them all. About 20 rooms' own code places some objects
+differently: on the drawbridge, the flags, the gate and its overlay are
+the background's, at keys 0 and −1 (0x426a80), behind the gang. In the
+dining room, the mug is the room's at 1,000, in front of the table
+(0x40ff66). Traced as the drawbridge and the dining room load, the keys
+are as above *(confirmed)*.
 
 ## In Reluva
 
@@ -155,19 +190,16 @@ yet traced.
 the directory, and a room's or an object's block when asked, with their
 frames. The hosted game reads the file itself.
 
-The data viewer draws a room as the game first shows it: its background,
-then each object it places, lower 136th bytes first. Each shows the
+The data viewer draws a room as the game first shows it, in the
+program's order (`formats/draw_order.cpp`). Each object shows the
 first step of its animation, its picture's offset from the object's
-point. Drawn so, the drawbridge has the gang in front of the gate and
-the flags, standing where the game's own screen has them, and the town,
-the souvenir shop, the royal gallery and the wizard's bedroom are
-layered as the original draws them in a longplay of it *(confirmed)*.
-Two rooms aren't: in the dining room the original draws the table
-(`OBJ_P12_DINING_ROOM_OVERLAY`, 21) over the gang (297 to 330) and
-Maria (167), and in the wizard's game the bottles (`OBJ_WFR_BOTTLES`,
-202) over the table (`OBJ_WFR_TABLE`, 208), and the viewer draws each
-pair the other way round. Reluva's hosted game draws both as the
-original does. The flags
+point. The objects that rooms' own code places differently are in a
+table there, as the code was read; rooms that build their screens
+wholly in code, as the menus and the knights' and the wizard's games,
+aren't, and may differ. Drawn so, ten rooms are layered as a longplay of
+the original draws them *(confirmed)*: the drawbridge, the town, the
+souvenir shop, the royal gallery, the dining room, the wizard's bedroom
+and his game, the maze's centre and well, and the balcony. The flags
 differ: the game shows them as the puzzle has left them. The viewer
 plays the animations at ten steps a second, a rate of Reluva's own, as
 the file gives no times.
@@ -190,7 +222,9 @@ the file gives no times.
   room's 8th byte holds its own number; the backgrounds, and the
   knight's frames in the Knights of the Snack Table, looked right.
   `terraglyph.unit.art` checks the reader on a file built in the test.
-  Six rooms, drawn from the file by their 136th bytes, were compared
+  The draw order was read from `Scooby.exe`'s code, and its keys
+  traced with `reluva-tool terraglyph play -trace` as the drawbridge
+  and the dining room loaded. Ten rooms, drawn so, were compared
   with the same rooms in a longplay of the original on Windows,
   published on YouTube (video `lOh_45DBjPo`).
 
@@ -200,6 +234,5 @@ the file gives no times.
 - How long each step of an animation lasts.
 - The outlines' layout in full, and what the program does with them.
 - Whether the hit areas are where an object can be clicked.
-- What else decides the order a room's objects are drawn in, where the
-  136th byte's order isn't the original's: the dining room's table and
-  the wizard's bottles.
+- What a placed object's 136th byte is for.
+- Where the objects of rooms built wholly in code are drawn.

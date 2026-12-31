@@ -1,5 +1,5 @@
 rooms: be330003ec5d123c
-rooms.png: e1dd0d99529a2126
+rooms.png: 27ba7259143ccb9b
 objects: c19b5307a965dbe5
 objects.png: bdd4b6d4f42917b8
 sounds: 122627d47b3ff956

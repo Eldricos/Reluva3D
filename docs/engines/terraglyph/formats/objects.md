@@ -30,7 +30,7 @@ is (0x408fd4 to 0x40918d):
 
 | `ID` | Key | What it holds |
 |---|---|---|
-| `clickableobject` | `priority`, `layer` | Numbers: −1000 to 150, and −1 to 3; not worked out |
+| `clickableobject` | `priority`, `layer` | Numbers: −1000 to 150, and −1 to 3. The layer it's drawn with, and its key there, higher in front ([art.md](art.md#drawing-a-room)) *(from the code)* |
 | `exitobject` | `destinationroom` | The room it leads to, as `ROOM_P04_Town` |
 | | `rolloveranim` | The cursor over it, as `ANIM_CURSOREU` (up) or `ANIM_CURSOREL` (left) |
 | | `movie` | A film to play on the way, by its number, 56 for `BK.056` *(inferred)*, or −1 (0x40ac60) |
@@ -69,6 +69,5 @@ the art file doesn't have.
 
 ## Open questions
 
-- What `priority` and `layer` change, and what the characters' keys do.
 - How the program finds an object's section: by its art file name, as
   the names suggest.

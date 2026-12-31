@@ -8,6 +8,7 @@ reluva_add_engine(terraglyph
     SOURCES
         detection.cpp
         formats/art.cpp
+        formats/draw_order.cpp
         formats/objects.cpp
         formats/sounds.cpp
         formats/strings.cpp

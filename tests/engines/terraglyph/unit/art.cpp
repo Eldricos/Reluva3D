@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// TerraGlyph's unit tests: the art file, on one built here.
+// TerraGlyph's unit tests: the art file, on one built here, and the
+// order a room's objects are drawn in.
 //
 //   reluva-tests terraglyph.unit.art
 
 #include "common/bytes.h"
 #include "engines/terraglyph/formats/art.h"
+#include "engines/terraglyph/formats/draw_order.h"
+#include "engines/terraglyph/formats/objects.h"
 
 #include "tests/support/test.h"
 
@@ -219,6 +222,30 @@ void testRefused(const std::filesystem::path &tmp) {
     CHECK(file.open(tmp / "missing.art"));
 }
 
+// Characters by where they stand, behind what the room itself holds;
+// equal keys in the file's order, the first in front.
+void testDrawOrder() {
+    ObjectIni ini;
+    ini.load("[OBJ_EXIT]\nID=exitobject\n"
+             "[OBJ_HOT]\nID=clickableobject\nlayer=1\npriority=5\n"
+             "[OBJ_DEEP]\nID=clickableobject\nlayer=0\npriority=-200000\n");
+    std::vector<ArtPlacement> placed = {
+        {"OBJ_FRED_A", "", 40, 320, 0}, {"OBJ_SCOOBY", "", 280, 330, 0}, {"OBJ_OVERLAY", "", 0, 0, 0},
+        {"OBJ_EXIT", "", 0, 0, 0},      {"OBJ_HOT", "", 0, 0, 0},        {"OBJ_DEEP", "", 0, 0, 0},
+        {"OBJ_TABLE", "", 0, 0, 0},
+    };
+    CHECK(drawSlot("ROOM_X", placed[0], ini).key == 120 && drawSlot("ROOM_X", placed[0], ini).inBackground);
+    CHECK(!drawSlot("ROOM_X", placed[4], ini).inBackground && drawSlot("ROOM_X", placed[4], ini).key == 5);
+    const std::vector<size_t> expected = {5, kBackgroundPicture, 3, 0, 1, 6, 2, 4};
+    CHECK(drawOrder("ROOM_X", placed, ini) == expected);
+
+    // A room's own code: the maze's fountain stays behind the gang.
+    const ArtPlacement water{"OBJ_P23_MAZE_CENTER_WATER", "", 0, 0, 0};
+    CHECK(!drawSlot("ROOM_X", water, ini).inBackground);
+    CHECK(drawSlot("ROOM_P23_Maze_Center", water, ini).inBackground);
+    CHECK(drawSlot("ROOM_P23_Maze_Center", water, ini).key == -1500);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("terraglyph.unit.art",
@@ -229,4 +256,5 @@ static const reluva::test::Suite kSuite("terraglyph.unit.art",
                                             {"frame", [](const std::filesystem::path &tmp) { testFrame(tmp); }},
                                             {"room", [](const std::filesystem::path &tmp) { testRoom(tmp); }},
                                             {"refused", [](const std::filesystem::path &tmp) { testRefused(tmp); }},
+                                            {"draw order", [](const std::filesystem::path &) { testDrawOrder(); }},
                                         });
