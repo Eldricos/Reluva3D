@@ -52,8 +52,9 @@ Each engine is a module that can run a family of games.
 
 - CMake 3.24 or later, Git, and a C++20 compiler: GCC, Clang, Visual Studio
   2022, or Apple's command line tools.
-- SDL3 and Dear ImGui are downloaded and built by CMake. The first configure
-  needs internet access and takes a few minutes.
+- SDL3 and Dear ImGui are downloaded and built by CMake, and a Japanese font
+  downloaded. The first configure needs internet access and takes a few
+  minutes.
 - On Linux, the system headers SDL builds against (below).
 
 ## Building
@@ -396,7 +397,7 @@ tests/               the tests (reluva-tests) and their data: shared code's in c
 tools/               scripts for working on Reluva (docs checks, moving files)
 third_party/         outside code built in, each with its licence (minimp3, stb_image,
                      stb_truetype, stb_vorbis, dr_flac, Nuked OPL3, musl's maths, the Liberation
-                     fonts, Unicode's table of code page 932)
+                     fonts, Unicode's table of code page 932, BIZ UDGothic's licence)
 docs/                documentation: shared in docs/common/, each engine's in docs/engines/<engine>/
 ```
 
@@ -456,8 +457,9 @@ the license's "How to Apply These Terms" asks; `tools/check-headers.py`
 checks that every file does. Code in `third_party/` keeps its own
 licenses.
 
-The Liberation fonts built in (`third_party/liberation/`) are under the SIL
-Open Font License 1.1. The table of Windows' Japanese code page
+The Liberation fonts built in (`third_party/liberation/`) and BIZ UDGothic,
+the Japanese font the build downloads and builds in
+(`third_party/bizud_gothic/`), are under the SIL Open Font License 1.1. The table of Windows' Japanese code page
 (`third_party/unicode/`) is under the Unicode License v3.
 
 The Indeo 5 decoder (`src/video/indeo5*`) is derived from FFmpeg's

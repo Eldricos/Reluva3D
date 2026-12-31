@@ -14,8 +14,16 @@ add_custom_command(OUTPUT ${embedded_fonts}
     DEPENDS ${fonts}/LiberationSans-Regular.ttf ${fonts}/LiberationSans-Bold.ttf ${fonts}/LiberationSerif-Regular.ttf
         ${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake
     VERBATIM)
+set(embedded_japanese_font ${CMAKE_CURRENT_BINARY_DIR}/embedded_japanese_font.cpp)
+add_custom_command(OUTPUT ${embedded_japanese_font}
+    COMMAND ${CMAKE_COMMAND} -DOUTPUT=${embedded_japanese_font} -DNAMESPACE=reluva::ttf::embedded
+        "-DFILES=kGothicRegular=${RELUVA_JAPANESE_FONT}"
+        -P ${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake
+    DEPENDS ${RELUVA_JAPANESE_FONT} ${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake
+    VERBATIM)
 add_library(reluva_graphics STATIC
     ${embedded_fonts}
+    ${embedded_japanese_font}
     area.cpp
     cursor.cpp
     draw.cpp

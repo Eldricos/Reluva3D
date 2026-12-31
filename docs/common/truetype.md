@@ -55,10 +55,23 @@ IEEE 754 fixes to the bit (fused multiply-adds are off,
 
 Many games draw text in a typeface that came with Windows and can't be
 given away. `loadStandardFont` (`src/graphics/standard_fonts.h`) loads a
-free one with the same widths, Liberation Sans for Arial and Liberation
-Serif for Times New Roman (`third_party/liberation/`). The build writes
-them into the program (`cmake/EmbedFiles.cmake`), so text looks the same
-on every platform.
+free one with the same widths:
+
+| Windows' | Reluva's | From |
+| --- | --- | --- |
+| Arial, regular and bold | Liberation Sans | `third_party/liberation/` |
+| Times New Roman | Liberation Serif | `third_party/liberation/` |
+| MS Gothic (`ＭＳ ゴシック`), Japanese | BIZ UDGothic | downloaded by the build (`third_party/bizud_gothic/README.md`) |
+
+The build writes them into the program (`cmake/EmbedFiles.cmake`), so text
+looks the same on every platform.
+
+BIZ UDGothic is laid out as MS Gothic is: a half-width letter is half an em
+wide, a full-width one a whole em, and a line, from ascent to descent, is
+exactly an em high. It has every character of code page 932 but the ones
+left for a program's own use (U+E000 to U+F8FF). Its strokes are heavier
+and its shapes its own, and it has none of the bitmaps that MS Gothic has
+for small sizes, so its text takes the same room but doesn't look the same.
 
 ## Sources and checks
 
@@ -92,6 +105,10 @@ on every platform.
   IUP, control values changed by the control value program through a
   function, IF and ELSE on the size, and LOOPCALL; a DELTAP at one size;
   and a point shifted along a vector set to (3, 4), its 2.14 values.
+
+- **The built-in typefaces** (`common.unit.standard_fonts`): the width of a
+  letter of each, BIZ UDGothic's half and whole ems at four sizes, and a
+  glyph in it for every character of [code page 932](code-pages.md).
 
 - **Confidence:** published (the specification) for the instructions,
   confirmed against FreeType's interpreter and the original's screen;
