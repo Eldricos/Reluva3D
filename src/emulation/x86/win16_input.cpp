@@ -64,6 +64,15 @@ uint32_t Win16User::send(uint16_t window, uint16_t message, uint16_t word, uint3
             send(handle, message, word, data);
         return 1;
     }
+    if (isHooked(kHookCallProcedure)) { // the message, its last part first
+        constexpr uint32_t kSize = 10;
+        Block block(_process, kSize);
+        _cpu.write32(block.at(), data);
+        _cpu.write16(block.at(4), word);
+        _cpu.write16(block.at(6), message);
+        _cpu.write16(block.at(8), window);
+        callHooks(kHookCallProcedure, 0, 1, block.at());
+    }
     const Window *w = find(window);
     if (!w || !w->procedure)
         return 0;

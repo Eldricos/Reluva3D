@@ -27,6 +27,9 @@ many that a plain program doesn't.
   procedure for a window or a control, with `CallWindowProc` for the one
   before; its styles, number and memory of its own; several moved at once;
   what's drawn on its frame.
+- **Hooks** (`win16_hooks.cpp`), called for a message that a dialog is about
+  to have, one that's given out, one that's sent, and a window about to be
+  made.
 - **Messages and input** (`win16_input.cpp`): sending, posting, timers, the
   mouse with its capture and double clicks, the keyboard, who is active and
   who has the focus.
@@ -58,6 +61,7 @@ These end the run with a message that names them:
   combo boxes, and dialogs with a menu or a class of their own;
 - menu items that are bitmaps or drawn by the program, and classes with a
   menu;
+- hooks of other kinds: for the keyboard, the mouse and journals;
 - `DrawText` with tabs;
 - mapping modes other than a unit to a pixel, bitmaps of more than 256
   colours, those that are Windows' own, and DIBs that are compressed or have

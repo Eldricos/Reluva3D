@@ -48,6 +48,7 @@ Win16User::Win16User(Win16Process &process, Win16Gdi &gdi) : _process(process), 
     provideInput();
     provideRest();
     provideStrings();
+    provideHooks();
     provideMenus();
     provideDialogs();
     addControls();
@@ -235,16 +236,18 @@ void Win16User::setSystemColors(int count, FarPointer which, FarPointer colors) 
 
 void Win16User::provideMessages() {
     provide(5, "InitApp", {2}, [](const Arguments &) { return 1u; });
-    const auto give = [this](const Message &m, FarPointer to) {
+    // As the program is given it: a hook may change it first.
+    const auto give = [this](const Message &m, FarPointer to, bool removed) {
         writeMessage(to, m);
         _lastMessage = m;
+        callHooks(kHookGetMessage, 0, removed, to);
+        return _cpu.read16(to + 2);
     };
     provide(108, "GetMessage", {4, 2, 2, 2}, [this, give](const Arguments &a) -> uint32_t {
         Message m;
         if (!waitMessage(m, a.word(1), a.word(2), a.word(3)))
             return 0;
-        give(m, a.dword(0));
-        return m.message != kQuit;
+        return give(m, a.dword(0), true) != kQuit;
     });
     provide(109, "PeekMessage", {4, 2, 2, 2, 2}, [this, give](const Arguments &a) -> uint32_t {
         constexpr uint16_t kRemove = 1;
@@ -255,7 +258,7 @@ void Win16User::provideMessages() {
             if (!nextMessage(m, a.word(1), a.word(2), a.word(3), remove, isInputTheMenus()))
                 return 0;
         }
-        give(m, a.dword(0));
+        give(m, a.dword(0), remove);
         return 1;
     });
     provide(112, "WaitMessage", {}, [this](const Arguments &) -> uint32_t {

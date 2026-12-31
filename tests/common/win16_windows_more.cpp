@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The part of Windows 3.1's USER that class libraries such as MFC build on:
-// windows given other procedures and memory of their own, and strings.
+// windows given other procedures and memory of their own, strings, and hooks.
 //
 //   reluva-tests common.unit.win16_windows_more
 
@@ -21,6 +21,7 @@ using namespace reluva;
 using namespace reluva::x86::win16;
 using Desk = test::Win16Watched;
 using test::Long;
+using test::Seen;
 using x86::FarPointer;
 using x86::wordPair;
 namespace stdfs = std::filesystem;
@@ -161,6 +162,76 @@ void testRects() {
     CHECK(x86::readRect16(d.cpu, copy) == Rect());
 }
 
+void testHooks() {
+    Desk d;
+    d.addWatched("Watched");
+    std::vector<std::string> calls;
+    const auto hook = [&](const char *name,
+                          std::function<uint32_t(uint16_t code, uint16_t word, FarPointer data)> does) {
+        return d.cpu.addNative("test hook", [&calls, name, does = std::move(does)](x86::Cpu16 &c) {
+            calls.emplace_back(name);
+            const uint32_t result = does(c.arg16(6), c.arg16(4), c.arg32(0));
+            c.set16(x86::Cpu16::AX, uint16_t(result));
+            c.set16(x86::Cpu16::DX, uint16_t(result >> 16));
+            return uint16_t(8);
+        });
+    };
+    const auto add = [&](int kind, FarPointer procedure) {
+        return d.call("USER", "SetWindowsHookEx", kind, Long{procedure}, int(d.instance()), 0);
+    };
+
+    // As a window is made, one may refuse it. It hears of it before the
+    // window does.
+    bool refuses = false;
+    uint16_t made = 0;
+    const uint32_t creation = add(kHookCreation, hook("creation", [&](uint16_t code, uint16_t word, FarPointer data) {
+                                      made = word;
+                                      CHECK(code == 3 && d.count(kNcCreate, word) == 0);
+                                      const FarPointer about = d.cpu.read32(data);
+                                      CHECK(x86::signedWord(d.cpu.read16(about + 10)) == 30); // the height
+                                      return uint32_t(refuses);
+                                  }));
+    const uint16_t w = d.create("Watched", "", kPopup | kVisible, Rect(10, 10, 50, 40));
+    CHECK(creation && w && made == w && calls == std::vector<std::string>{"creation"});
+    refuses = true;
+    CHECK(!d.create("Watched", "", kPopup, Rect(10, 10, 50, 40)) && !d.count(kNcCreate, made));
+    CHECK(d.userCall("UnhookWindowsHookEx", Long{creation}) && !d.userCall("UnhookWindowsHookEx", Long{creation}));
+    d.settle();
+
+    // Before each message that's sent; the last added first, which calls the others.
+    calls.clear();
+    Seen sent;
+    const uint32_t first =
+        add(kHookCallProcedure, hook("first", [&](uint16_t, uint16_t, FarPointer data) {
+                sent = {d.cpu.read16(data + 8), d.cpu.read16(data + 6), d.cpu.read16(data + 4), d.cpu.read32(data)};
+                return 0u;
+            }));
+    uint32_t second = 0;
+    second = add(kHookCallProcedure, hook("second", [&](uint16_t code, uint16_t word, FarPointer data) {
+                     return d.call("USER", "CallNextHookEx", Long{second}, code, word, Long{data});
+                 }));
+    d.userCall("SendMessage", w, kUser + 1, 5, Long{0x60007});
+    CHECK((calls == std::vector<std::string>{"second", "first"}));
+    CHECK(sent.window == w && sent.message == kUser + 1 && sent.word == 5 && sent.data == 0x60007);
+    d.userCall("UnhookWindowsHookEx", Long{second});
+    d.userCall("UnhookWindowsHookEx", Long{first});
+
+    // As a message is given out, which it may change; Windows 3.0's way.
+    const FarPointer changes = hook("get", [&](uint16_t, uint16_t removed, FarPointer data) {
+        if (removed && d.cpu.read16(data + 2) == kUser)
+            d.cpu.write16(data + 2, kUser + 2);
+        return 0u;
+    });
+    CHECK(!d.call("USER", "SetWindowsHook", kHookGetMessage, Long{changes}));
+    d.userCall("PostMessage", w, kUser, 0, Long{0});
+    d.seen.clear();
+    d.settle();
+    CHECK(d.count(kUser) == 0 && d.count(kUser + 2) == 1);
+    CHECK(d.userCall("UnhookWindowsHook", kHookGetMessage, Long{changes}));
+    uint32_t result = 0;
+    CHECK(d.tryCall(result, "USER", "SetWindowsHookEx", 2, Long{changes}, 0, 0)); // the keyboard's
+}
+
 void testStrings() {
     test::Bytes strings;
     for (int i = 0; i < 16; ++i)
@@ -190,5 +261,6 @@ static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
                                             {"words", [](const stdfs::path &) { testWords(); }},
                                             {"places", [](const stdfs::path &) { testPlaces(); }},
                                             {"rectangles", [](const stdfs::path &) { testRects(); }},
+                                            {"hooks", [](const stdfs::path &) { testHooks(); }},
                                             {"strings", [](const stdfs::path &) { testStrings(); }},
                                         });

@@ -221,7 +221,15 @@ uint16_t Win16User::createWindow(const Creation &how) {
         _cpu.write32(s + 22, how.textAt ? how.textAt : block.at(kBytes));
         _cpu.write32(s + 26, how.classAt ? how.classAt : block.at(uint16_t(kBytes + how.text.size() + 1)));
         _cpu.write32(s + 30, how.extended);
-        created = send(handle, kNcCreate, 0, s);
+        if (isHooked(kHookCreation)) {        // which may give it another procedure, or refuse it
+            constexpr int kCreatesWindow = 3; // HCBT_CREATEWND
+            constexpr uint32_t kCreateSize = 6;
+            Block about(_process, kCreateSize);
+            _cpu.write32(about.at(), s);
+            _cpu.write16(about.at(4), child ? kBack : kFront);
+            created = !callHooks(kHookCreation, kCreatesWindow, handle, about.at());
+        }
+        created = created && find(handle) ? send(handle, kNcCreate, 0, s) : 0;
         if (created && find(handle)) {
             find(handle)->client = clientOf(*find(handle), find(handle)->frame);
             _gdi.layoutChanged();

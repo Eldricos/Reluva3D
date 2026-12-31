@@ -213,6 +213,8 @@ uint16_t Win16User::dialogLoop(uint16_t window, uint16_t owner) {
             _quit = m.word;
             break;
         }
+        if (isFiltered(m))
+            continue;
         if (!isWithin(m.window, window) || !dialogKey(window, m)) {
             translateKey(m);
             dispatch(m);

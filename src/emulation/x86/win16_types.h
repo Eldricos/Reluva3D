@@ -154,6 +154,14 @@ enum Style : uint32_t {
 constexpr uint32_t kModalFrameEx = 1;
 constexpr uint32_t kNoParentNotifyEx = 4;
 
+/** Hooks (WH_) that are called. */
+enum HookKind : int8_t {
+    kHookMessageFilter = -1,
+    kHookGetMessage = 3,
+    kHookCallProcedure = 4,
+    kHookCreation = 5, // WH_CBT: windows are about to be made, and so on
+};
+
 /** What's under the mouse (HT). */
 enum HitTest : int16_t {
     kHitError = -2,

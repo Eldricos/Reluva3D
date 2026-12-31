@@ -180,6 +180,12 @@ private:
         Message message;
         std::array<uint8_t, 256> keys{};
     };
+    struct Hook {
+        uint32_t handle = 0;
+        int kind = 0;
+        FarPointer procedure = 0;
+        uint16_t instance = 0;
+    };
     // SetWindowPos's arguments, kept until EndDeferWindowPos.
     struct Placement {
         uint16_t window = 0;
@@ -257,6 +263,14 @@ private:
     std::string resourceString(uint16_t instance, uint16_t id);
     std::vector<std::string> linesOf(const Win16Gdi::DeviceContext &dc, const std::string &text, int width);
     int drawText(Win16Gdi::DeviceContext &dc, const std::string &text, Rect &r, uint16_t flags);
+
+    // win16_hooks.cpp.
+    void provideHooks();
+    uint32_t addHook(int kind, FarPointer procedure, uint16_t instance);
+    bool isHooked(int kind) const;
+    uint32_t callHooks(int kind, int code, uint16_t word, uint32_t data);
+    uint32_t callHook(Hook hook, int code, uint16_t word, uint32_t data);
+    bool isFiltered(const Message &m);
 
     // win16_windows.cpp: the windows there are, and what of them is in sight.
     Window *find(uint16_t handle);
@@ -421,6 +435,8 @@ private:
     std::deque<Input> _input;
     std::deque<Ready> _ready;
     std::vector<Timer> _timers;
+    std::vector<Hook> _hooks; // the last added is called first
+    uint32_t _lastHook = 0;
     std::map<uint16_t, std::vector<Placement>> _placements; // by BeginDeferWindowPos's number
     Message _lastMessage;                                   // that the program was given
     std::optional<uint16_t> _quit;

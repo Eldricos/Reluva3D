@@ -37,6 +37,7 @@ add_library(reluva_emulation STATIC
     x86/win16_frame.cpp
     x86/win16_gdi.cpp
     x86/win16_help.cpp
+    x86/win16_hooks.cpp
     x86/win16_host.cpp
     x86/win16_input.cpp
     x86/win16_memory.cpp
