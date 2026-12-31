@@ -31,7 +31,7 @@ public:
         out.flags.resize(_f.count(12));
         for (Script::Flag &flag : out.flags) {
             flag.name = _f.string();
-            flag.id = _f.u32();
+            flag.bits = _f.u32();
             flag.options.resize(_f.count(8));
             for (auto &[name, number] : flag.options) {
                 name = _f.string();

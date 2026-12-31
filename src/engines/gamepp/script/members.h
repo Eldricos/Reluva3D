@@ -10,8 +10,8 @@
 
 namespace reluva::gamepp {
 
-/** The most words a value takes: a Transformation's. */
-constexpr uint32_t kMostWords = 12;
+/** The most words a value takes: a Position's. */
+constexpr uint32_t kMostWords = 42;
 using ScriptValue = std::array<uint32_t, kMostWords>;
 
 /** How many 4-byte words a type's value takes; 1 for a type it doesn't know. */

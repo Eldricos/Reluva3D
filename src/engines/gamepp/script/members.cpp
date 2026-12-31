@@ -13,14 +13,13 @@ namespace reluva::gamepp {
 
 namespace {
 
-constexpr uint32_t kPosition = 0x1ae;
-
 struct Row {
     uint32_t type;
     uint32_t member;
     ScriptMember is;
 };
-// As the types' own lists have them (0x5f3c00, 0x5f8370, 0x5fdb00, 0x60a600);
+// As the types' own lists have them (from 0x5f3c00, 0x5f8370,
+// 0x5fdb00 and 0x60a600 on);
 // the offsets are those the scripts' own lines give.
 constexpr Row kMembers[] = {
     {kVector, 1, {kFloat, 0}},
@@ -94,6 +93,20 @@ uint32_t wordsOf(uint32_t type) {
         return 9;
     case kTransformation:
         return 12;
+    case kPosition:
+        return 42;
+    case kTemplateFlags:
+    case kObjectList:
+    case kUnitList:
+        return 4;
+    case kSky:
+        return 25;
+    case kMovement:
+        return 42;
+    case kUnitMove:
+        return 184;
+    case kEmitter:
+        return 17;
     default:
         return 1;
     }

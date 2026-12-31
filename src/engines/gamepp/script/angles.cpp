@@ -71,14 +71,9 @@ int32_t angleOf(float across, float along) {
     return across == 0 && along == 0 ? 0 : angleOfTangent(across / along) - kHalf;
 }
 
-// 0x5fe7f0
-std::array<float, 9> turned(int32_t roll, int32_t pitch, int32_t yaw) {
-    const float sr = sineOf(roll);
-    const float cr = cosineOf(roll);
-    const float sp = sineOf(pitch);
-    const float cp = cosineOf(pitch);
-    const float sy = sineOf(yaw);
-    const float cy = cosineOf(yaw);
+namespace {
+
+std::array<float, 9> turnedBy(float sr, float cr, float sp, float cp, float sy, float cy) {
     return {sy * sr * sp + cy * cr,
             -(cp * sr),
             cy * sr * sp - sy * cr,
@@ -88,6 +83,26 @@ std::array<float, 9> turned(int32_t roll, int32_t pitch, int32_t yaw) {
             cp * sy,
             sp,
             cy * cp};
+}
+
+} // namespace
+
+// 0x5fe7f0
+std::array<float, 9> turned(int32_t roll, int32_t pitch, int32_t yaw) {
+    return turnedBy(sineOf(roll), cosineOf(roll), sineOf(pitch), cosineOf(pitch), sineOf(yaw), cosineOf(yaw));
+}
+
+// 0x5fad50
+std::array<float, 9> facing(const std::array<float, 3> &ahead, int32_t roll) {
+    constexpr float kLeastAcross = 0.001f; // of the height, both squared
+    const float across = ahead[0] * ahead[0] + ahead[2] * ahead[2];
+    const float up = ahead[1] * ahead[1];
+    if (across <= up * kLeastAcross)
+        return turned(roll, -kQuarter, 0);
+    const float length = std::sqrt(across + up);
+    const float level = std::sqrt(across);
+    return turnedBy(sineOf(roll), cosineOf(roll), ahead[1] / length, level / length, ahead[0] / level,
+                    ahead[2] / level);
 }
 
 } // namespace reluva::gamepp

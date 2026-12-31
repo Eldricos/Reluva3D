@@ -16,7 +16,8 @@ namespace reluva::gamepp {
 
 namespace {
 
-constexpr int kDeepest = 16; // templates inheriting from one another (0x6c5e90)
+constexpr int kDeepest = 16;           // templates inheriting from one another (0x6c5e90)
+constexpr int32_t kWhileAsleep = 0x10; // of an event's flags
 constexpr uint32_t kNoTemplate = UINT32_MAX;
 constexpr uint32_t kMostDataWords = 1u << 20; // far past any object's
 
@@ -69,6 +70,11 @@ std::vector<ScriptSlot> ScriptTemplate::slotsOf(uint32_t type) const {
     return out;
 }
 
+const ScriptFlag *ScriptTemplate::flag(const std::string &name) const {
+    const auto it = _flags.find(name);
+    return it != _flags.end() ? &it->second : nullptr;
+}
+
 const ScriptRoutine *ScriptTemplate::message(const std::string &name) const {
     const auto it = _messages.find(name);
     return it != _messages.end() ? it->second.get() : nullptr;
@@ -109,6 +115,22 @@ void ScriptTemplate::inherit(const ScriptTemplate &parent) {
     _states = parent._states;
     _events = parent._events;
     _threads = parent._threads;
+    _flags = parent._flags;
+    _flagBits = parent._flagBits;
+}
+
+// One after another, after the parent's, none across two words (0x6ce800).
+void ScriptTemplate::addFlags() {
+    constexpr uint32_t kWord = 32;
+    constexpr uint32_t kWidest = 5;
+    for (const Script::Flag &f : _script.flags) {
+        const uint32_t width = std::min(f.bits, kWidest);
+        if (_flagBits % kWord + width >= kWord)
+            _flagBits += kWord - _flagBits % kWord;
+        if (_flagBits / kWord < 2)
+            _flags[f.name] = {_flagBits / kWord, _flagBits % kWord, ((1u << width) - 1) << _flagBits % kWord};
+        _flagBits += width;
+    }
 }
 
 uint32_t ScriptTemplate::place(uint32_t kind, const Script::Data &data, uint32_t words) {
@@ -178,6 +200,7 @@ void ScriptTemplate::addRoutines() {
         if (e) {
             ScriptRoutine r = routine(e->section);
             r.event = e->kind[0];
+            r.asleep = e->section.unknown[2] & kWhileAsleep;
             const auto same = std::find_if(_events.begin(), _events.end(), [&](const auto &other) {
                 return other->owner != this && other->name == r.name && other->event == r.event;
             });
@@ -268,6 +291,7 @@ const ScriptTemplate *ScriptTemplates::find(uint32_t id) {
         log::warning("%s: its data is too large to be right", files.folder.c_str());
         return nullptr;
     }
+    t->addFlags();
     t->addRoutines();
     const int32_t first = files.properties.number("bootThread", -1);
     if (first >= 0)

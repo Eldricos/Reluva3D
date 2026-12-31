@@ -18,5 +18,7 @@ float cosineOf(int32_t angle);
 int32_t angleOf(float across, float along);
 /** The matrix that turns by a roll, a pitch and a yaw, the row vectors of its axes one after another. */
 std::array<float, 9> turned(int32_t roll, int32_t pitch, int32_t yaw);
+/** The same, for what looks along a vector of any length; one straight up or down looks down. */
+std::array<float, 9> facing(const std::array<float, 3> &ahead, int32_t roll);
 
 } // namespace reluva::gamepp

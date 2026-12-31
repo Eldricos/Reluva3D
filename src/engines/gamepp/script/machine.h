@@ -71,6 +71,10 @@ struct ScriptObject {
     uint32_t id = 0; ///< From 1; its place among all there have been.
     std::vector<uint32_t> data;
     std::vector<ScriptThread> threads; ///< As its template lists them.
+    uint32_t context = 0;              ///< The group it's in, which can be stopped as one.
+    std::array<uint32_t, 2> flags{};   ///< What it's marked as; its template says where each flag is.
+    bool whilePaused = false;          ///< It runs while the game is paused, and only then.
+    bool asleep = false;               ///< Its threads wait; messages still reach it.
     bool stopped = false;
 };
 
@@ -84,11 +88,14 @@ struct ScriptFrame {
     bool drawing = false;                     ///< Between frames, when things are shown part of the way.
 };
 
-/** A command as a line gives it. */
+/** A command, or an operator, as a line gives it. */
 class ScriptCall {
 public:
-    ScriptCall(ScriptMachine &machine, ScriptFrame &frame, uint32_t library, std::span<const uint32_t> words)
-        : machine(machine), frame(frame), library(library), command(words[0]), words(words.subspan(1)) {}
+    ScriptCall(ScriptMachine &machine, const ScriptFrame &frame, uint32_t library, std::span<const uint32_t> words)
+        : ScriptCall(machine, frame, library, words[0], words.subspan(1)) {}
+    ScriptCall(ScriptMachine &machine, const ScriptFrame &frame, uint32_t library, uint32_t command,
+               std::span<const uint32_t> words)
+        : machine(machine), frame(frame), library(library), command(command), words(words) {}
 
     /** The part at a word after the command; parts are 3 words each. */
     ///@{
@@ -98,14 +105,27 @@ public:
     float number(size_t word) { return std::bit_cast<float>(*at(word)); }
     const std::string &string(size_t word);
     ///@}
+    /** What all the words from there on work out as. */
+    const uint32_t *worked(size_t word);
+    /** The flag a part names, in objects of a template, and the option's bits; no mask for one they don't have. */
+    struct Flag {
+        uint32_t word = 0;
+        uint32_t mask = 0;
+        uint32_t bits = 0;
+    };
+    Flag flag(size_t word, const ScriptTemplate &of) const;
 
     ScriptMachine &machine;
-    ScriptFrame &frame;
+    const ScriptFrame &frame;
     const uint32_t library;
     const uint32_t command;
     const std::span<const uint32_t> words; ///< What follows the command.
 };
+/** Puts an option in a TemplateFlag: two words of which flags count, then two of what they are. */
+void addFlag(uint32_t *flags, const ScriptCall::Flag &option);
 using ScriptCommand = std::function<void(ScriptCall &)>;
+/** An operator's, which gives the value. Its words are what's before it, a part, itself, and what's after. */
+using ScriptOperator = std::function<const uint32_t *(ScriptCall &)>;
 
 /**
  * Runs the game's scripts, as docs/engines/gamepp/systems/scripts.md
@@ -125,17 +145,24 @@ public:
 
     /** What a command does; `command` is as in a line, its group in the high half. */
     void setCommand(uint32_t library, uint32_t command, ScriptCommand does);
+    /** What an operator of a type does, one that this doesn't work out itself. */
+    void setOperator(uint32_t type, uint32_t which, ScriptOperator does);
+    bool hasOperator(uint32_t type, uint32_t which) const { return _operators.contains({type, which}); }
     bool hasCommand(uint32_t library, uint32_t command) const { return _commands.contains({library, command}); }
     /** The program's own numbers that scripts read, by library and member. */
     void setSystemVariable(uint32_t library, uint32_t member, std::function<uint32_t()> value);
 
-    /** Makes an object of a template, its first thread to run at the next step. */
-    ScriptObject &boot(const ScriptTemplate &is);
+    /** Makes an object of a template, in a context, its first thread to run at the next step. */
+    ScriptObject &boot(const ScriptTemplate &is, uint32_t context = 0);
     /** By its id; nullptr if it's gone, or never was. */
     ScriptObject *object(uint32_t id);
     /** Those there are, in the order they were made. */
     std::vector<ScriptObject *> objects();
     void stop(ScriptObject &object);
+    /** Stops all the objects of a context and of those made within it. */
+    void stopContext(uint32_t context);
+    /** From the next step on. While paused, only objects made for it run, on a clock of their own. */
+    void pause(bool paused) { _pausing = paused; }
 
     /** One step of the game's: messages and threads, and at a frame's first, its updates. */
     void step();
@@ -143,11 +170,14 @@ public:
     void draw(float part);
     /** Gives an event to every object that answers it. */
     void event(int32_t which, const ScriptEventValues &arguments = {});
+    /** Runs those of an object's events of a kind that have a name, as a picture is made. */
+    void drawingEvent(ScriptObject &object, const std::string &name, int32_t which, const ScriptEventValues &arguments);
     /** Calls an object's message at once; false if it has none of that name. */
     bool call(ScriptObject &object, const std::string &message, const std::vector<uint32_t *> &arguments = {});
 
     bool ended() const { return _ended; }
-    uint64_t steps() const { return _steps; }
+    /** Of the clock that's running: the game's, or the one for pauses. */
+    uint64_t steps() const { return _steps[size_t(_paused)]; }
     /** How far a picture being drawn is from the last frame to the next. */
     float part() const { return _part; }
     std::mt19937 &generator() { return _generator; }
@@ -212,9 +242,13 @@ private:
     const ScriptTemplate *templateOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
     const uint32_t *operate(const ScriptFrame &frame, std::span<const uint32_t> words);
     void clearStopped();
+    void addContextCommands();
+    /** Whether the clock it goes by is running. */
+    bool isRunning(const ScriptObject &object) const { return object.whilePaused == _paused; }
 
     ScriptTemplates &_templates;
     std::map<std::pair<uint32_t, uint32_t>, ScriptCommand> _commands;
+    std::map<std::pair<uint32_t, uint32_t>, ScriptOperator> _operators;
     std::map<std::pair<uint32_t, uint32_t>, std::function<uint32_t()>> _systemVariables;
     std::vector<std::unique_ptr<ScriptObject>> _objects; ///< By id - 1; null for one that's gone.
     std::vector<Waiting> _sent;
@@ -224,7 +258,10 @@ private:
     size_t _nextScratch = 0;
     std::map<std::string, uint64_t> _unsupported;
     std::mt19937 _generator;
-    uint64_t _steps = 0;
+    std::array<uint64_t, 2> _steps{};
+    std::vector<uint32_t> _contexts{0}; ///< The one each was made within; the first is within itself.
+    bool _paused = false;
+    bool _pausing = false;
     float _part = 0;
     int _depth = 0;
     bool _ended = false;

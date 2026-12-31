@@ -34,7 +34,7 @@ struct Script {
     /** Something each object of the template can be, one of several ways. */
     struct Flag {
         std::string name;
-        uint32_t id = 0;
+        uint32_t bits = 0;                                     ///< Of the 64 an object has, how many it takes.
         std::vector<std::pair<std::string, uint32_t>> options; ///< With their numbers.
     };
     /** What every kind of data has. */

@@ -132,6 +132,8 @@ private:
     const uint32_t *workPoint();
     const uint32_t *workRect();
     const uint32_t *workColor();
+    const uint32_t *workPosition();
+    const uint32_t *workFlags();
     template<typename Number>
     const uint32_t *workNumber();
     std::string joined();
@@ -844,6 +846,7 @@ const uint32_t *Operation::workTransformation() {
     enum : uint32_t {
         kIdentity = 0x10a,
         kFromPlaceAndAngles = 0x10c,
+        kLookAt = 0x10d,
         kMoveAfter = 0x11e,
         kMoveBefore = 0x128,
         kTransform = 0x137,
@@ -872,10 +875,28 @@ const uint32_t *Operation::workTransformation() {
         std::copy_n(place, 3, to + kPlace);
         return to;
     }
+    case kLookAt: {
+        // From one place to another, and a roll (0x5fad50).
+        std::array<float, 3> from{};
+        std::array<float, 3> ahead{};
+        const uint32_t *eye = given(0);
+        const uint32_t *at = given(1);
+        const int32_t roll = int32_t(*given(2));
+        for (size_t i = 0; i < 3; ++i) {
+            from[i] = asFloat(eye[i]);
+            ahead[i] = asFloat(at[i]) - from[i];
+        }
+        const auto m = facing(ahead, roll);
+        for (size_t i = 0; i < m.size(); ++i)
+            to[i] = bitsOf(m[i]);
+        for (size_t i = 0; i < 3; ++i)
+            to[kPlace + i] = bitsOf(from[i]);
+        return to;
+    }
     case kMoveAfter: {
         const uint32_t *by = given(0);
         uint32_t *out = _machine.scratch();
-        std::copy_n(to, kMostWords, out);
+        std::copy_n(to, kPlace + 3, out);
         for (size_t i = 0; i < 3; ++i)
             out[kPlace + i] = bitsOf(asFloat(out[kPlace + i]) + asFloat(by[i]));
         return out;
@@ -1055,7 +1076,15 @@ const uint32_t *Operation::workRect() {
 }
 
 const uint32_t *Operation::workColor() {
-    enum : uint32_t { kFromThree = 0x10a, kFromFour = 0x10b, kSetRed = 0x114, kSetAlpha = 0x117 };
+    constexpr size_t kAlpha = 3;
+    enum : uint32_t {
+        kTimes = 0x47,
+        kTimesNumber = 0x64,
+        kFromThree = 0x10a,
+        kFromFour = 0x10b,
+        kSetRed = 0x114,
+        kSetAlpha = 0x117,
+    };
     // A share of a hundred: 127 of the colours, 255 of the alpha.
     const auto channel = [](size_t which, uint32_t percent) {
         const double scale = double(which == 3 ? 2.55f : 1.27f);
@@ -1076,6 +1105,17 @@ const uint32_t *Operation::workColor() {
         for (size_t i = 0; i < (which == kFromThree ? 3u : 4u); ++i)
             c |= channel(i, *given(i));
         *to = c;
+        return to;
+    }
+    case kTimes:
+        return value(
+            four(*to, *given(0), [](int32_t a, int32_t b, size_t i) { return a * b >> (i == kAlpha ? 8 : 7); }));
+    case kTimesNumber: {
+        const float by = asFloat(*rest());
+        *to = four(*to, 0, [&](int32_t a, int32_t, size_t i) {
+            return i == kAlpha ? std::clamp(whole(float(a) * by), 0, 0xff)
+                               : std::clamp(whole(float(int8_t(a)) * by), -0x80, 0x7f);
+        });
         return to;
     }
     case kTimeInterpolate: {
@@ -1107,6 +1147,109 @@ const uint32_t *Operation::workColor() {
     return nullptr;
 }
 
+// A place, three angles and two sizes, each four times: as set, at this
+// frame, at the last, and between the two for a picture; then what comes of
+// the last.
+const uint32_t *Operation::workPosition() {
+    enum : uint32_t {
+        kFromPlace = 0x10a,
+        kFromPlaceAndAngles = 0x10b,
+        kSnap = 0x10f,
+        kUpdate = 0x110,
+        kTransform = 0x111
+    };
+    constexpr size_t kAngles = 9;
+    constexpr size_t kScale = 21;
+    constexpr size_t kMatrix9 = 30;
+    constexpr size_t kPlace = 39;
+    uint32_t *p = target();
+    // The numbers start four words apart.
+    const auto snap = [p] {
+        std::copy_n(p, 3, p + 3);
+        std::copy_n(p, 3, p + 6);
+        for (size_t at = kAngles; at < kMatrix9 - 1; at += 4)
+            p[at + 1] = p[at + 2] = p[at];
+        return p;
+    };
+    switch (which) {
+    case kFromPlace:
+    case kFromPlaceAndAngles: {
+        std::array<uint32_t, 3> place{};
+        std::copy_n(which == kFromPlace ? rest() : given(0), 3, place.begin());
+        std::array<uint32_t, 3> angles{};
+        if (which == kFromPlaceAndAngles)
+            for (size_t i = 0; i < 3; ++i)
+                angles[i] = *given(1 + i);
+        std::copy(place.begin(), place.end(), p);
+        for (size_t i = 0; i < 3; ++i)
+            p[kAngles + 4 * i] = angles[i];
+        p[kScale] = bitsOf(1.0f);
+        p[kScale + 4] = 0;
+        p[kMatrix9 - 1] = 0;
+        return snap();
+    }
+    case kSnap:
+        return snap();
+    case kUpdate:
+        std::copy_n(p + 3, 3, p + 6);
+        std::copy_n(p, 3, p + 3);
+        for (size_t at = kAngles; at < kMatrix9 - 1; at += 4) {
+            p[at + 2] = p[at + 1];
+            p[at + 1] = p[at];
+        }
+        return p;
+    case kTransform: {
+        const float part = _machine.part();
+        const auto between = [part](uint32_t now, uint32_t last) {
+            return bitsOf((asFloat(now) - asFloat(last)) * part + asFloat(last));
+        };
+        for (size_t at = kAngles; at < kScale; at += 4) {
+            // The short way round.
+            const auto turn = float(int16_t(p[at + 1] - p[at + 2])) * part;
+            p[at + 3] =
+                p[at + 1] == p[at + 2] ? p[at + 2] : uint32_t(int32_t(int16_t(uint32_t(whole(turn)) + p[at + 2])));
+        }
+        for (size_t at = kScale; at < kMatrix9 - 1; at += 4)
+            p[at + 3] = between(p[at + 1], p[at + 2]);
+        const auto m = turned(int32_t(p[kAngles + 3]), int32_t(p[kAngles + 7]), int32_t(p[kAngles + 11]));
+        const float scale = asFloat(p[kScale + 3]);
+        for (size_t i = 0; i < m.size(); ++i)
+            p[kMatrix9 + i] = bitsOf(m[i] * scale);
+        for (size_t i = 0; i < 3; ++i)
+            p[kPlace + i] = between(p[3 + i], p[6 + i]);
+        return p;
+    }
+    default:
+        return nullptr;
+    }
+}
+
+// Two words of which flags count, then two of what they are.
+const uint32_t *Operation::workFlags() {
+    enum : uint32_t { kMarkSelf = 0x104, kFromSelf = 0x105, kBecome = 0x114, kJoinTo = 0x115 };
+    uint32_t *to = target();
+    ScriptObject &self = *_frame.object;
+    switch (which) {
+    case kMarkSelf:
+        std::copy_n(to + 2, 2, self.flags.begin());
+        return to;
+    case kFromSelf:
+        to[0] = to[1] = UINT32_MAX;
+        std::copy(self.flags.begin(), self.flags.end(), to + 2);
+        return to;
+    case kBecome:
+    case kJoinTo: {
+        const ScriptCall::Flag f = ScriptCall(_machine, _frame, type, which, _words).flag(kAssignedAt, *self.is);
+        if (which == kBecome)
+            std::fill_n(to, 4, 0u);
+        addFlag(to, f);
+        return to;
+    }
+    default:
+        return nullptr;
+    }
+}
+
 const uint32_t *Operation::work() {
     // These two and a clear are the same for all but text.
     if (which == kEnd)
@@ -1115,7 +1258,7 @@ const uint32_t *Operation::work() {
         return workString();
     if (which == kAssign || which == kClear) {
         ScriptValue v{};
-        const uint32_t words = wordsOf(type);
+        const uint32_t words = std::min(wordsOf(type), kMostWords);
         if (which == kAssign)
             std::copy_n(rest(), words, v.begin());
         uint32_t *to = target();
@@ -1136,6 +1279,10 @@ const uint32_t *Operation::work() {
         return workRect();
     case kColor:
         return workColor();
+    case kPosition:
+        return workPosition();
+    case kTemplateFlags:
+        return workFlags();
     case kBool:
         return workBool();
     case kFloat: {
@@ -1166,6 +1313,12 @@ const uint32_t *ScriptMachine::operate(const ScriptFrame &frame, std::span<const
     Operation operation(*this, frame, words);
     if (const uint32_t *v = operation.work())
         return v;
+    if (const auto it = _operators.find({operation.type, operation.which}); it != _operators.end()) {
+        ScriptCall call(*this, frame, operation.type, operation.which, words);
+        if (const uint32_t *v = it->second(call))
+            return v;
+        return scratch();
+    }
     addUnsupported(text::format("operator %x/%x", operation.type, operation.which));
     return scratch();
 }

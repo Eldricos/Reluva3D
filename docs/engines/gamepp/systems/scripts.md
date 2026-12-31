@@ -44,6 +44,22 @@ their numbers. A picture between two frames is told how far it is between
 them, and the drawing events' lines work out places for it
 (*Time Interpolate*, operator `0x79`).
 
+### Contexts, pauses and sleep
+
+An object is in a context: that of the one that made it, unless it's
+given a new one (`0x230`/`0x28`), which is then within the old. Stopping a
+context (`0x32`) stops every object in it and in those within it; that's
+how the front end goes and a mission comes.
+
+The game has two clocks. While it's paused (`0x380`/`0x19`; `0x1a` goes
+on), only the objects set to the other clock run (`0x3c`; `0x41` puts one
+back), and their steps are counted apart. Pausing counts from the next
+step. The drawing events run on whichever clock an object is.
+
+One that sleeps (`0x46`, until `0x4b`) runs no threads, and of its events
+only those marked to run while it does (flag `0x10` of the event); its
+messages still work.
+
 ### Messages
 
 A message called runs at once, with the caller's own variables: what it
@@ -81,6 +97,16 @@ handlers of each:
 - A String is made of up to 4 parts, each after a number for what goes
   before it (0x5f9380): 1 nothing, 2 a space, 3 `, `, 4 `.  `, 5 `:  `,
   6 `; `, 7 a new line. A Char joins as itself, a Bool as TRUE or FALSE.
+- A Position (`0x1ae`) is a place, three angles and two sizes, each four
+  times: as set, at this frame, at the last, and between the two for a
+  picture; then the matrix and the place that come of the fourth. Angles
+  go the short way round. Each frame moves the first to the second, and
+  the second to the third.
+- A template's flags lie in two words, each in as many bits as its
+  options need, after its parent's; one that would reach a word's end
+  goes in the next (0x6ce800). A line gives an option by its number from
+  1, and none is the first too (0x6574e0). A TemplateFlag (`0x1ab`) is two
+  words of which bits count, then two of what they are.
 - A smooth approach goes no more than half of what's left (0x6033b0).
 - A command or an operator without a function does nothing (0x596250,
   0x6c6d30).

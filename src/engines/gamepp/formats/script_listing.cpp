@@ -270,7 +270,7 @@ private:
         for (const Script::Flag &flag : _script.flags)
             if (name < _script.names.size() && flag.name == _script.names[name].name)
                 for (const auto &[text, number] : flag.options)
-                    if (number == option)
+                    if (number + 1 == option)
                         return text;
         return text::format("%u", option);
     }

@@ -140,7 +140,7 @@ A part is 3 words:
 | Word | What |
 |---|---|
 | 1 | In the low 12 bits, the library that reads the part (0x506161); in the 4 above, which of the program's quick ways to read it (0x7c45d8): 1 a variable or a structure, 2 a Const, 3 a Value, 0 none; in the high half, which it is |
-| 2 | The value, or in the high half the member of a structure or the option of an enumeration |
+| 2 | The value, or in the high half the member of a structure or the option of an enumeration, from 1 |
 | 3 | An id, or `0xffffffff` |
 
 | Library | Which it is | Second word |

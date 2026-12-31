@@ -54,6 +54,19 @@ enum : uint32_t {
 // And of ObjectID; TemplateID has the first.
 constexpr uint32_t kCopy = 0x5;
 constexpr uint32_t kFind = 0xa;
+// And of ObjectID's, those of contexts, clocks and sleep.
+enum : uint32_t {
+    kCreateContext = 0x28,
+    kSwitchContext = 0x2d,
+    kDeleteContext = 0x32,
+    kSetPauseClock = 0x3c,
+    kClearPauseClock = 0x41,
+    kSleep = 0x46,
+    kAwaken = 0x4b,
+};
+// And of System's.
+constexpr uint32_t kPauseGame = 0x19;
+constexpr uint32_t kResumeGame = 0x1a;
 
 // Whether a line is passed over: a blank one, one switched off, or one a condition above it has taken in.
 bool passedOver(const ScriptLine &line) {
@@ -70,6 +83,28 @@ const std::string &ScriptCall::string(size_t word) {
     return machine.string(at(word));
 }
 
+const uint32_t *ScriptCall::worked(size_t word) {
+    return word < words.size() ? machine.evaluate(frame, words.subspan(word)) : machine.scratch();
+}
+
+ScriptCall::Flag ScriptCall::flag(size_t word, const ScriptTemplate &of) const {
+    if (word + 1 >= words.size() || (words[word] & 0xfff) != kTemplateFlag)
+        return {};
+    const std::vector<Script::Name> &names = frame.routine->owner->script().names;
+    const uint32_t name = words[word] >> 16;
+    const ScriptFlag *f = name < names.size() ? of.flag(names[name].name) : nullptr;
+    if (!f)
+        return {};
+    // The options are counted from 1, none being the first of them too (0x6574e0).
+    const uint32_t option = words[word + 1] >> 16;
+    return {f->word, f->mask, (option ? option - 1 : 0) << f->shift & f->mask};
+}
+
+void addFlag(uint32_t *flags, const ScriptCall::Flag &option) {
+    flags[option.word] |= option.mask;
+    flags[option.word + 2] = (flags[option.word + 2] & ~option.mask) | option.bits;
+}
+
 ScriptMachine::ScriptMachine(ScriptTemplates &templates, uint32_t seed)
     : _templates(templates), _scratch(kScratch), _generator(seed) {
     addOwnCommands();
@@ -77,6 +112,10 @@ ScriptMachine::ScriptMachine(ScriptTemplates &templates, uint32_t seed)
 
 void ScriptMachine::setCommand(uint32_t library, uint32_t command, ScriptCommand does) {
     _commands[{library, command}] = std::move(does);
+}
+
+void ScriptMachine::setOperator(uint32_t type, uint32_t which, ScriptOperator does) {
+    _operators[{type, which}] = std::move(does);
 }
 
 void ScriptMachine::setSystemVariable(uint32_t library, uint32_t member, std::function<uint32_t()> value) {
@@ -106,10 +145,11 @@ void ScriptMachine::setString(uint32_t *value, std::string text) {
     _strings[*value - 1] = std::move(text);
 }
 
-ScriptObject &ScriptMachine::boot(const ScriptTemplate &is) {
+ScriptObject &ScriptMachine::boot(const ScriptTemplate &is, uint32_t context) {
     auto o = std::make_unique<ScriptObject>();
     o->is = &is;
     o->id = uint32_t(_objects.size()) + 1;
+    o->context = context;
     o->data = is.data();
     o->threads.resize(is.threads().size());
     ScriptObject &out = *_objects.emplace_back(std::move(o));
@@ -136,6 +176,19 @@ void ScriptMachine::stop(ScriptObject &object) {
     object.stopped = true;
 }
 
+void ScriptMachine::stopContext(uint32_t context) {
+    for (const auto &o : _objects) {
+        if (!o)
+            continue;
+        uint32_t c = o->context;
+        // One can be put within another of its own; then it ends nowhere.
+        for (size_t i = 0; c && c != context && i < _contexts.size(); ++i)
+            c = _contexts[c];
+        if (c == context)
+            stop(*o);
+    }
+}
+
 void ScriptMachine::clearStopped() {
     if (_depth)
         return;
@@ -159,7 +212,8 @@ void ScriptMachine::start(ScriptObject &object, const ScriptRoutine &state) {
 }
 
 void ScriptMachine::step() {
-    const int inFrame = int(_steps % kStepsAFrame);
+    _paused = _pausing;
+    const int inFrame = int(steps() % kStepsAFrame);
     if (!inFrame)
         event(kEventUpdate);
     // Those sent while these are given wait for the next step (0x6b8390).
@@ -174,7 +228,7 @@ void ScriptMachine::step() {
         }
     for (ScriptObject *o : objects()) {
         // Threads run once a frame, an object's all on the one step.
-        if (int(o->id % kStepsAFrame) != inFrame)
+        if (int(o->id % kStepsAFrame) != inFrame || o->asleep || !isRunning(*o))
             continue;
         for (ScriptThread &thread : o->threads) {
             if (!thread.running || o->stopped)
@@ -189,7 +243,7 @@ void ScriptMachine::step() {
         }
     }
     clearStopped();
-    ++_steps;
+    ++_steps[size_t(_paused)];
 }
 
 void ScriptMachine::draw(float part) {
@@ -201,7 +255,9 @@ void ScriptMachine::draw(float part) {
 void ScriptMachine::event(int32_t which, const ScriptEventValues &arguments) {
     for (ScriptObject *o : objects())
         for (const ScriptRoutine *routine : o->is->events()) {
-            if (routine->event != which || o->stopped)
+            // The drawing is the one that a pause doesn't stop (its type's +0x1d2).
+            if (routine->event != which || o->stopped || routine->asleep != o->asleep ||
+                (which != kEventDraw && !isRunning(*o)))
                 continue;
             ScriptFrame frame;
             frame.object = o;
@@ -212,6 +268,21 @@ void ScriptMachine::event(int32_t which, const ScriptEventValues &arguments) {
             run(frame, cursor);
         }
     clearStopped();
+}
+
+void ScriptMachine::drawingEvent(ScriptObject &object, const std::string &name, int32_t which,
+                                 const ScriptEventValues &arguments) {
+    for (const ScriptRoutine *routine : object.is->events()) {
+        if (routine->event != which || routine->name != name)
+            continue;
+        ScriptFrame frame;
+        frame.object = &object;
+        frame.routine = routine;
+        frame.event = &arguments;
+        frame.drawing = true;
+        ScriptCursor cursor;
+        run(frame, cursor);
+    }
 }
 
 bool ScriptMachine::call(ScriptObject &object, const std::string &message, const std::vector<uint32_t *> &arguments) {
@@ -518,7 +589,7 @@ void ScriptMachine::runMessage(ScriptFrame &frame, std::span<const uint32_t> w) 
         if (type == kString)
             setString(v.data(), string(arguments[i]));
         else
-            std::copy_n(arguments[i], wordsOf(type), v.begin());
+            std::copy_n(arguments[i], std::min(wordsOf(type), kMostWords), v.begin());
         sent.values.push_back(v);
     }
     _sent.push_back(std::move(sent));
@@ -558,7 +629,7 @@ void ScriptMachine::bootFrom(ScriptFrame &frame, std::span<const uint32_t> w) {
         *out = 0;
         return;
     }
-    ScriptObject &made = boot(*is);
+    ScriptObject &made = boot(*is, frame.object->context);
     *out = made.id;
     const size_t name = id + kPartWords;
     if (message && w.size() > name) {
@@ -809,7 +880,7 @@ void ScriptMachine::copyFrom(ScriptCall &c, ScriptObject &from) {
     if (type == kString)
         setString(out, string(value));
     else
-        std::copy_n(value, wordsOf(type), out);
+        std::copy_n(value, std::min(wordsOf(type), kMostWords), out);
 }
 
 void ScriptMachine::addOwnCommands() {
@@ -827,6 +898,33 @@ void ScriptMachine::addOwnCommands() {
             copyFrom(c, from);
         }
     });
+    addContextCommands();
+}
+
+void ScriptMachine::addContextCommands() {
+    const auto of = [this](uint32_t command, std::function<void(ScriptObject &)> does) {
+        setCommand(kObjectID, command, [this, does = std::move(does)](ScriptCall &c) {
+            if (ScriptObject *o = object(c.bits(0)))
+                does(*o);
+        });
+    };
+    of(kCreateContext, [this](ScriptObject &o) {
+        _contexts.push_back(o.context);
+        o.context = uint32_t(_contexts.size() - 1);
+    });
+    setCommand(kObjectID, kSwitchContext, [this](ScriptCall &c) {
+        const ScriptObject *within = object(c.bits(0));
+        const ScriptObject *o = object(c.bits(3));
+        if (within && o && o->context)
+            _contexts[o->context] = within->context;
+    });
+    of(kDeleteContext, [this](ScriptObject &o) { stopContext(o.context); });
+    of(kSetPauseClock, [](ScriptObject &o) { o.whilePaused = true; });
+    of(kClearPauseClock, [](ScriptObject &o) { o.whilePaused = false; });
+    of(kSleep, [](ScriptObject &o) { o.asleep = true; });
+    of(kAwaken, [](ScriptObject &o) { o.asleep = false; });
+    setCommand(kSystem, kPauseGame, [this](ScriptCall &) { pause(true); });
+    setCommand(kSystem, kResumeGame, [this](ScriptCall &) { pause(false); });
 }
 
 } // namespace reluva::gamepp

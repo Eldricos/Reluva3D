@@ -29,7 +29,15 @@ struct ScriptRoutine {
     std::vector<uint32_t> argumentTypes;         ///< A message's, in the order it's given them.
     std::map<uint32_t, uint32_t> argumentPlaces; ///< Where each is in that order, by the number lines call it by.
     int32_t event = -1;                          ///< Which event it answers; an event's only.
+    bool asleep = false;                         ///< It answers while its object sleeps, and only then.
     const ScriptRoutine *inherited = nullptr;    ///< What it replaces of its owner's parent, which Call Parent runs.
+};
+
+/** Where a flag's option is among the 64 bits an object is marked with. */
+struct ScriptFlag {
+    uint32_t word = 0;
+    uint32_t shift = 0;
+    uint32_t mask = 0;
 };
 
 /** Where an item of an object's data is in it. */
@@ -58,6 +66,7 @@ public:
     /** Its own or inherited; nullptr for one it doesn't have. */
     ///@{
     const ScriptSlot *slot(uint32_t kind, uint32_t type, const std::string &name) const;
+    const ScriptFlag *flag(const std::string &name) const;
     /** All of a type's. */
     std::vector<ScriptSlot> slotsOf(uint32_t type) const;
     const ScriptRoutine *message(const std::string &name) const;
@@ -79,6 +88,7 @@ private:
     void placeArray(uint32_t kind, const Script::Data &data, uint32_t sizeName, uint32_t words);
     void addData(const std::vector<int32_t> &references);
     void addRoutines();
+    void addFlags();
     uint32_t place(uint32_t kind, const Script::Data &data, uint32_t words);
     ScriptRoutine routine(const Script::Section &section) const;
 
@@ -90,6 +100,8 @@ private:
     Script _script;
     std::vector<uint32_t> _data;
     std::map<Key, ScriptSlot> _slots;
+    std::map<std::string, ScriptFlag> _flags;
+    uint32_t _flagBits = 0; ///< Taken so far.
     std::map<std::string, std::shared_ptr<const ScriptRoutine>> _messages;
     std::map<Key, std::shared_ptr<const ScriptRoutine>> _states; ///< By a thread's name, in its key, and theirs.
     std::vector<std::string> _threads;

@@ -23,7 +23,6 @@ namespace {
 // The libraries, and their commands by group and number.
 constexpr uint32_t kText = 0x300;
 constexpr uint32_t kSmush = 0x335;
-constexpr uint32_t kSystem = 0x380;
 constexpr uint32_t kSaveGame = 0x382;
 constexpr uint32_t kPlayer = 0x383;
 constexpr uint32_t kKeyboard = 0x398;

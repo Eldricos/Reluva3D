@@ -287,6 +287,112 @@ void testNumbers(const std::filesystem::path &dir) {
                      setInt(variable(3), 0x82, number(100))}) == kExpectedDraws);
 }
 
+// The ObjectID commands that the tests use.
+enum : uint32_t { kNewContext = 0x28, kEndContext = 0x32, kOnPauseClock = 0x3c, kSleepNow = 0x46, kWake = 0x4b };
+
+void testContexts(const std::filesystem::path &dir) {
+    MadeUpScript s = withGo({});
+    s.references = {5, 2};
+    s.names.push_back({"Me", kVariable, kObjectID});   // 4
+    s.names.push_back({"Made", kVariable, kObjectID}); // 5
+    s.variables.push_back({"Me", kObjectID, 0});
+    s.variables.push_back({"Made", kObjectID, 1});
+    const auto tell = [](uint32_t which) { return MadeUpLine{kObjectID, join({{which}, variable(4)})}; };
+    s.messages = {{{}, {"New", {tell(kNewContext)}}},   {{}, {"Make", {command(kRun, {{0x11}, variable(5), {0}})}}},
+                  {{}, {"End", {tell(kEndContext)}}},   {{}, {"Clock", {tell(kOnPauseClock)}}},
+                  {{}, {"Sleep", {tell(kSleepNow)}}},   {{}, {"Wake", {tell(kWake)}}},
+                  {{}, {"Pause", {{kSystem, {0x19}}}}}, {{}, {"Resume", {{kSystem, {0x1a}}}}}};
+    s.events = {{kEventUpdate, {"Each", {setInt(variable(0), kPlus, number(1))}}}};
+    MadeUpScript other = withGo({});
+    other.events = s.events;
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}, {"Two", property("id", "0 0 2"), other}});
+    ScriptMachine &m = *w.machine;
+    const auto frames = [&m](int n) {
+        for (int i = 0; i < n * ScriptMachine::kStepsAFrame; ++i)
+            m.step();
+    };
+    const auto boot = [&] {
+        ScriptObject &o = m.boot(*w.templates.find("One"));
+        o.data[o.is->slot(kVariable, kObjectID, "Me")->offset] = o.id;
+        return &o;
+    };
+    ScriptObject *o = boot();
+    frames(1);
+    CHECK(m.call(*o, "Sleep"));
+    frames(2);
+    CHECK(w.value(*o, "A") == 1 && m.call(*o, "Wake"));
+    // Paused, only what's made for it goes on, and it no longer does after.
+    ScriptObject *menu = boot();
+    CHECK(m.call(*menu, "Clock") && m.call(*o, "Pause"));
+    frames(3);
+    const uint32_t whilePaused = w.value(*menu, "A");
+    CHECK(w.value(*o, "A") <= 2 && whilePaused >= 2 && m.call(*o, "Resume"));
+    frames(3);
+    CHECK(w.value(*o, "A") >= 3 && w.value(*menu, "A") <= whilePaused + 1);
+    // What one makes is in its context, and ends with it.
+    CHECK(m.call(*o, "New") && m.call(*o, "Make") && m.objects().size() == 3 && m.call(*o, "End"));
+    frames(1);
+    CHECK(m.objects().size() == 1 && m.objects()[0] == menu && m.unsupported().empty());
+}
+
+void testFlags(const std::filesystem::path &dir) {
+    MadeUpScript s = withGo({});
+    s.flags = {{"Kind", {"None", "Tank", "Plane"}}, {"Side", {"Ours", "Theirs"}}};
+    s.names.push_back({"Marks", kStructure, kTemplateFlags}); // 4
+    s.names.push_back({"Side", kTemplateFlag, 0});            // 5
+    s.names.push_back({"Kind", kTemplateFlag, 0});            // 6
+    s.structures = {{"Marks", kTemplateFlags}};
+    const auto mark = [](uint32_t which, const Words &with) {
+        return MadeUpLine{kSet,
+                          join({structure(4), operation(kTemplateFlags, which), with, operation(kTemplateFlags, 0xa)})};
+    };
+    s.messages = {{{},
+                   {"Go",
+                    {mark(0x114, part(kTemplateFlag, 6, 3)),
+                     mark(0x115, part(kTemplateFlag, 5, 2)),
+                     {kSet, join({structure(4), operation(kTemplateFlags, 0x104)})}}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    const ScriptTemplate *is = w.templates.find("One");
+    CHECK(is && is->flag("Side") && !is->flag("Other"));
+    const ScriptFlag kind = *is->flag("Kind");
+    const ScriptFlag side = *is->flag("Side");
+    CHECK((kind.mask & side.mask) == 0 && kind.word == 0 && side.word == 0);
+    ScriptObject &o = w.machine->boot(*is);
+    CHECK(w.machine->call(o, "Go") && w.machine->unsupported().empty());
+    CHECK((o.flags[0] & kind.mask) == 2u << kind.shift && (o.flags[0] & side.mask) == 1u << side.shift);
+}
+
+void testPositions(const std::filesystem::path &dir) {
+    MadeUpScript s = withGo({});
+    s.names.push_back({"Where", kStructure, kPosition}); // 4
+    s.names.push_back({"From", kStructure, kVector});    // 5
+    s.structures = {{"Where", kPosition}, {"From", kVector}};
+    const auto work = [](uint32_t which) {
+        return MadeUpLine{kSet, join({structure(4), operation(kPosition, which)})};
+    };
+    s.messages = {
+        {{},
+         {"Go", {{kSet, join({structure(4), operation(kPosition, 0x10a), structure(5), operation(kPosition, 0xa)})}}}},
+        {{}, {"Next", {work(0x110)}}}};
+    s.events = {{kEventDraw, {"Each", {work(0x111)}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+    uint32_t *from = &o.data[o.is->slot(kStructure, kVector, "From")->offset];
+    uint32_t *at = &o.data[o.is->slot(kStructure, kPosition, "Where")->offset];
+    from[0] = std::bit_cast<uint32_t>(4.0f);
+    CHECK(w.machine->call(o, "Go"));
+    // Its first angle goes from just under a turn to just over none, the short way.
+    at[9] = at[10] = uint32_t(-0x100);
+    at[0] = std::bit_cast<uint32_t>(8.0f);
+    CHECK(w.machine->call(o, "Next"));
+    at[9] = 0x100;
+    CHECK(w.machine->call(o, "Next"));
+    at[3] = std::bit_cast<uint32_t>(8.0f);
+    at[6] = std::bit_cast<uint32_t>(4.0f);
+    w.machine->draw(0.5f);
+    CHECK(std::bit_cast<float>(at[39]) == 6 && at[12] == 0 && w.machine->unsupported().empty());
+}
+
 void testText(const std::filesystem::path &dir) {
     MadeUpScript s = withGo({});
     s.names.push_back({"Word", kStructure, kString}); // 4
@@ -383,6 +489,9 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"events", testEvents},
                                                                 {"commands", testCommands},
                                                                 {"numbers", testNumbers},
+                                                                {"contexts", testContexts},
+                                                                {"flags", testFlags},
+                                                                {"positions", testPositions},
                                                                 {"text", testText},
                                                                 {"angles", testAngles},
                                                                 {"damaged", testDamaged}});

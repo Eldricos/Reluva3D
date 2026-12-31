@@ -403,7 +403,7 @@ inline std::vector<MadeUpLine> madeUpLines() {
         {0x85, {0x10025, 0x8002, 1, 0x2080005, 0x20d3020, 0x3fc00000, none, 0x208000a}, 1},                // Set
         {0x39, {0xf, 3, 0x39, 0, 0}, 1, true},                                                             // Call Self
         {0x9f, {1, 2}},                                                                                    // EndIf
-        {0x200, {0x10002, 0x2002b, 0x20000, none, 0x6002d, 0x10000, none, 0x2003020, 1, none, 0x39, 0, 0}} // a command
+        {0x200, {0x10002, 0x2002b, 0x30000, none, 0x6002d, 0x10000, none, 0x2003020, 1, none, 0x39, 0, 0}} // a command
     };
 }
 

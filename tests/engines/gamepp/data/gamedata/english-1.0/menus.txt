@@ -1,7 +1,7 @@
-main: c9bb4e62e6ddd314 | 25 objects after 60 frames, 18 things not done
+main: 8650474dc6199dfc | 25 objects after 60 frames, 17 things not done
 main.shown: 525325327bfc1887
-player: 4a229ed390318f4a | 25 objects after 145 frames, 18 things not done
+player: 166e91d8cd9bdcfe | 25 objects after 145 frames, 17 things not done
 player.shown: 83e07ac8b144302c
 player.saved: 20669dfa76bdb6b6
-skirmish: 29217db223c41641 | 25 objects after 260 frames, 18 things not done
+skirmish: e565988a101fbef5 | 25 objects after 260 frames, 17 things not done
 skirmish.shown: 260d589dc0a87107
