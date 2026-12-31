@@ -11,7 +11,9 @@ C++ library have pages of their own ([directx.md](directx.md),
 ## What Reluva supports
 
 - **`win32.h`, `win32.cpp`: a Windows process.** It loads a DLL or an EXE
-  (relocated if its preferred address is taken), binds its imports
+  (relocated if its preferred address is taken: to the first room in
+  memory, or where the engine's `placeMoved` rule puts it, given the
+  DLL's name, the address it asked for and its size), binds its imports
   (functions, and variables for data imports), and runs its `DllMain`, or
   an EXE's entry point. Where the stack and thread blocks go is the
   engine's choice (`Win32Process`'s constructor): by default first in

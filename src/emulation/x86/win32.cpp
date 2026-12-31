@@ -543,7 +543,10 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
         base = uint32_t(pe.imageBase);
     else if (pe.relocationCount || !(pe.characteristics & 1)) {
         const bool kept = programsPlace && _arena->claim(_programArea, _programAreaSize);
-        base = _arena->alloc(size, 0x10000);
+        if (placeMoved)
+            base = placeMoved(name, uint32_t(pe.imageBase), size);
+        if (!base)
+            base = _arena->alloc(size, 0x10000);
         if (kept)
             _arena->free(_programArea);
     }

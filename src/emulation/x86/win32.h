@@ -159,6 +159,13 @@ public:
      * @param out The module loaded, or null if it failed.
      */
     Error load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out);
+    /**
+     * Where a DLL goes whose own base is taken, if the engine has a rule:
+     * given its name, the base it asks for and its size (whole pages), an
+     * address it has claimed for it in memory() (Arena::claim), 64 KB
+     * aligned; 0 for the first room there is.
+     */
+    std::function<uint32_t(const std::string &name, uint32_t wanted, uint32_t size)> placeMoved;
     /** Optional notification after imports are bound and before the module can run. */
     std::function<void(const Module &)> moduleLoaded;
     /** The modules loaded, in order. */

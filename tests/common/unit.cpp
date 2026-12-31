@@ -1304,6 +1304,27 @@ static void testX86Dll() {
     const x86::Win32Process::Module *movedAgain = nullptr;
     CHECK(!small.load("early.dll", atProgram, movedAgain));
     CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
+
+    // The engine's rule for a DLL whose base is taken: told its name, the
+    // base it asked for and its size, it claims the place; 0 leaves it to
+    // the first room there is. A DLL whose base is free isn't asked about.
+    x86::Cpu cpu4(512u << 20);
+    x86::Win32Process ruled(cpu4);
+    std::vector<std::string> asked;
+    ruled.placeMoved = [&](const std::string &name, uint32_t wanted, uint32_t size) {
+        asked.push_back(name + " " + std::to_string(wanted) + " " + std::to_string(size));
+        return name == "third.dll" ? 0u : ruled.memory().claim(0x2000000, size) ? 0x2000000u : 0u;
+    };
+    const x86::Win32Process::Module *first = nullptr;
+    const x86::Win32Process::Module *second = nullptr;
+    const x86::Win32Process::Module *third = nullptr;
+    CHECK(!ruled.load("first.dll", file, first) && first && first->base == 0x10000000);
+    CHECK(!ruled.load("second.dll", file, second) && second && second->base == 0x2000000);
+    CHECK(!ruled.load("third.dll", file, third) && third && third->base != 0x10000000 && third->base != 0x2000000);
+    CHECK(asked == std::vector<std::string>({"second.dll 268435456 20480", "third.dll 268435456 20480"}));
+    uint32_t ran = 0;
+    CHECK(second && !cpu4.call(second->exportAddress("testdll_run"), {13, 7, 3}, ran) &&
+          ran == kX86TestExpected[13][2]);
 }
 
 static void testStreams(const std::filesystem::path &tmp) {
