@@ -13,6 +13,8 @@
 
 # Generated (each names the script that writes it)
 src/backends/graphics/sdl3/shaders/compiled.h
+src/backends/graphics/sdl3/shaders/smooth.h
+src/backends/platform/sdl3/shaders/post.h
 src/emulation/x86/directx/shaders/dx_kernels.h
 src/graphics/glide/shaders/glide_kernels.h
 src/emulation/x86/runtime/msvcp60_dll.h
