@@ -375,7 +375,8 @@ for an id and makes it, with a folder in `levels/` named by it and a
 first level there; in a game of one episode it first makes that game's
 levels `episode1`, "Episode 1", in `levels/` itself, so nothing moves.
 Delete takes the episode out of game.ini, after asking, and leaves its
-levels where they are. Both save game.ini at once, so ask first to save
+levels where they are; the first taken out keeps, by its id, the saved
+games and tables it had for being first ([sav.md](../formats/sav.md#episodes)). Both save game.ini at once, so ask first to save
 any changes. Its abilities are game.ini's only, not on the page.
 
 A level renamed in an episode's folder changes the names in that
@@ -930,7 +931,8 @@ the next step.
   a level in the second's folder, renames its first level, which its
   start follows and the first's doesn't, won't delete it, switches back,
   checks with the other's problems first after their episode and opens
-  one by a click, and deletes an episode, its levels left;
+  one by a click, and deletes an episode, its levels left, and the
+  first, a save without `episode` and `scores.txt` made its;
   `platformer.unit.formats` (comments kept) writes a level, a
   game.ini, a tiles.ini and a sprites.ini with comments back the same,
   and changed (keys and rows added and taken out, objects moved, swapped

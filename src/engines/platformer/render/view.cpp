@@ -751,9 +751,9 @@ void drawActor(Surface &s, const Art &art, const Project &project, const Actor &
     std::string own;
     int scale = 1;
     if (a.type == ActorType::kEnemy && a.kind >= 0 && size_t(a.kind) < project.enemies.size()) {
-        // Drawn as its phase's type, at its own type's size.
+        // Drawn as its phase's type, at its own type's size; one carried has no phases.
         const EnemyType &type = project.enemies[size_t(a.kind)];
-        own = enemyFrame(a, enemyPhase(project, type, a.health), art, ticks);
+        own = enemyFrame(a, a.state == kAttached ? type : enemyPhase(project, type, a.health), art, ticks);
         scale = std::clamp(type.scale, 1, 4);
     }
     std::string_view name = a.type == ActorType::kEnemy ? std::string_view(own) : actorFrame(a, ticks);

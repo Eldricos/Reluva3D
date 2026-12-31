@@ -215,15 +215,19 @@ std::filesystem::path episodeFile(const std::filesystem::path &savePath, const s
 }
 
 std::set<std::string> parseFinished(std::string_view text) {
+    // A line at a time, not splitSections, which refuses the whole file for one bad line: what it loses would be
+    // written over, and the episodes it names locked again, the next time one is finished.
     std::set<std::string> out;
-    std::vector<TextSection> sections;
-    if (splitSections(text, sections, 1u << 16))
-        return out;
-    for (const TextSection &s : sections)
-        if (s.name == "finished")
-            for (const std::string &line : s.lines)
-                if (const std::string id = text::trim(line); enemyTypeName(id))
-                    out.insert(id);
+    bool finished = false;
+    if (text.starts_with("\xEF\xBB\xBF"))
+        text.remove_prefix(3);
+    for (const std::string &part : text::split(text.substr(0, std::min<size_t>(text.size(), 1u << 16)), '\n')) {
+        const std::string line = text::trim(part);
+        if (line.starts_with("["))
+            finished = line == "[finished]";
+        else if (finished && enemyTypeName(line))
+            out.insert(line);
+    }
     return out;
 }
 

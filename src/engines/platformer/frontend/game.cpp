@@ -1224,7 +1224,8 @@ std::filesystem::path Game::levelPath(const std::string &file) const {
 
 void Game::useEpisode(int episode) {
     _episode = episode;
-    // The worlds hold the project by its address, so it's changed in place, and only with none being played.
+    // The worlds hold the project by its address, so it's changed in place, between ticks: one still there is
+    // replaced at once (newGame, loadSlot), or, that failing, has its episode put back (loadSlot).
     _project = episodeProject(_game, episode);
     _levelNames.clear();
     _hasStory = !text::trim(readGameText(storyFile())).empty();

@@ -1242,7 +1242,9 @@ bool World::hitEnemy(Actor &e, const Box *hit) {
         sound(Sfx::kBump);
         return true;
     }
-    const EnemyType *t = own ? &enemyPhase(*_project, *own, e.health) : nullptr;
+    // One carried has no phases: its link to its boss is in the fields a phase begun afresh would clear.
+    const bool phases = own && e.state != kAttached;
+    const EnemyType *t = own ? (phases ? &enemyPhase(*_project, *own, e.health) : own) : nullptr;
     if (t && (own->shots == 0 || e.health > 1)) {
         e.speed = std::max(e.speed, t->pause);
         if (own->shots == 0)
@@ -1250,7 +1252,7 @@ bool World::hitEnemy(Actor &e, const Box *hit) {
     }
     if (--e.health > 0) {
         sound(Sfx::kStun);
-        if (t)
+        if (phases)
             if (const EnemyType &now = enemyPhase(*_project, *own, e.health); &now != t)
                 enterPhase(e, now);
         return true;

@@ -2523,6 +2523,30 @@ Error writeGameIni(const std::filesystem::path &dir, const Project &project) {
     return writeKeepingComments(ini ? *ini : dir / kProjectFile, writeProject(project));
 }
 
+// The saved games that name no episode, and the plain scores.txt and times.txt the first episode reads till it has
+// its own, made the first episode's, `id`, by name: so that, it taken out, they don't become the next one's.
+void keepFirstEpisodeFiles(const std::filesystem::path &savePath, const std::string &id) {
+    if (savePath.empty())
+        return;
+    for (int slot = 1; slot <= kSaveSlots; ++slot) {
+        const std::filesystem::path file = saveFile(savePath, slot);
+        std::string text;
+        Progress progress;
+        if (!readText(file, text) || parseProgress(text, progress) || !progress.episode.empty())
+            continue;
+        progress.episode = id;
+        if (const Error e = writeText(file, writeProgress(progress)))
+            log::warning("Platformer: %s", e.message.c_str());
+    }
+    for (const char *name : {"scores", "times"}) {
+        std::error_code ec;
+        const std::filesystem::path plain = episodeFile(savePath, name, "");
+        const std::filesystem::path own = episodeFile(savePath, name, id);
+        if (std::filesystem::exists(plain, ec) && !std::filesystem::exists(own, ec))
+            std::filesystem::rename(plain, own, ec);
+    }
+}
+
 } // namespace
 
 bool Editor::newEpisode(const std::string &id) {
@@ -2583,6 +2607,9 @@ bool Editor::deleteEpisode(int episode) {
         message("Couldn't save game.ini: " + err.message);
         return false;
     }
+    // What names no episode is the first's: the first gone, what it had stays its, not the next's.
+    if (episode == 0 && !project.episodes.empty())
+        keepFirstEpisodeFiles(_target.savePath, gone.id);
     const std::string folder = levelsFolder(_project, episode);
     _project = project;
     _history.reset(_level, _art.tiles(), _project);

@@ -326,6 +326,16 @@ void testAttached() {
     open.shoot();
     CHECK(open.enemy(0).health == 1);
 
+    // A carried type's phases are left out: shot down into one, it stays on its boss, drawn as itself.
+    Project phased = project;
+    phased.enemies[1].phase2 = 1;
+    phased.enemies[1].phase2As = "plate";
+    Play held(level, phased);
+    held.shoot();
+    held.run(5);
+    CHECK(held.enemy(1).health == 1 && held.enemy(1).state == kAttached && held.enemy(1).dx == 1);
+    CHECK(held.enemy(1).x == held.enemy(0).x - held.enemy(0).halfWidth && held.enemy(0).health == 2);
+
     // Saved with what it carries, the level plays on the same.
     Play saved(level, project);
     saved.shoot();
@@ -336,7 +346,7 @@ void testAttached() {
     CHECK(loaded.world.saveState() == saved.world.saveState());
 }
 
-// Its own frames drawn at its type's scale, and as its phase's type.
+// Its own frames drawn at its type's scale, and as its phase's type, but for one carried.
 void testDrawn() {
     Project project = withTypes("[enemy boss]\nspeed=0\nshots=4\nphase2=2\nphase2_as=other\n\n[enemy other]\n"
                                 "speed=0\nlooks=charger\n");
@@ -359,6 +369,11 @@ void testDrawn() {
     later.enemy().health = 2;
     drawWorld(phase, later.world, art, Camera{});
     CHECK(phase.pixels != plain.pixels);
+    // Carried, it has no phases: drawn as its own type whatever its shots left.
+    Surface carried = plain;
+    later.enemy().state = kAttached;
+    drawWorld(carried, later.world, art, Camera{});
+    CHECK(carried.pixels == plain.pixels);
 }
 
 std::vector<std::string> gameProblems(const Project &project) {

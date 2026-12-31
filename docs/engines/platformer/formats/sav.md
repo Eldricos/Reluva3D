@@ -115,8 +115,16 @@ own from then on, and leaves them as they were. A game without episodes
 reads and writes only `scores.txt` and `times.txt`, as it always did.
 
 `episodes.txt` holds a `[finished]` section, a line to each episode
-finished, by its id. A line that isn't an id is left out, and an id the
-game no longer has is kept. A game without episodes never writes it.
+finished, by its id. A line that isn't an id, or a section's that isn't
+`[finished]`, is left out, the rest read all the same; an id the game no
+longer has is kept. A game without episodes never writes it.
+
+The editor taking out the first episode
+([editor.md](../systems/editor.md#episodes)) makes what was its by
+being first its by name: a saved game without `episode` is given its
+id, and `scores.txt` and `times.txt`, while it has no files of its own,
+become `scores-<id>.txt` and `times-<id>.txt`. So the episode that's
+first after it doesn't take its saves or tables.
 
 ```ini
 # The episodes finished of a Reluva platformer game.
@@ -212,7 +220,10 @@ written to a new file and then put in place. `savedGames`
   level and goes on with both where they were.
   `platformer.unit.episodes` writes and reads `episode`, finds none in a
   save without it, refuses one that isn't an id, reads and writes
-  `episodes.txt` and names the episodes' files; the engine test's
+  `episodes.txt`, a line it can't read left out alone, and names the
+  episodes' files; its `editor` case takes the first episode out and
+  finds a save without `episode` given its id, and `scores.txt` become
+  its `scores-<id>.txt`; the engine test's
   `episodes` case saves in each of two episodes, lists both in the menu
   and the launcher with their episodes, goes on with each in its own, an
   older save without `episode` in the first, refuses one of an episode

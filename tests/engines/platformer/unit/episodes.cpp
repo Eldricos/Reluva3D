@@ -147,6 +147,10 @@ void testSaves() {
     CHECK(parseFinished(writeFinished(finished)) == finished);
     CHECK(parseFinished("[finished]\none\nnot one\n\n[other]\nthree\n") == std::set<std::string>{"one"});
     CHECK(parseFinished("").empty());
+    // A line it can't read is left out, not the rest with it.
+    CHECK(parseFinished("stray\n[finished]\none\n[bad\ntwo\n[finished]\nthree\n") ==
+          std::set<std::string>({"one", "three"}));
+    CHECK(parseFinished("\xEF\xBB\xBF[finished]\none\n") == std::set<std::string>{"one"});
 
     Demo d;
     d.level = "a.lvl";
@@ -306,6 +310,22 @@ void testEditor(const std::filesystem::path &tmp) {
     CHECK(!loadProject(e.target.path, saved));
     CHECK(saved.episodes.size() == 1 && ed.episode() == 0);
     CHECK(std::filesystem::exists(e.target.path / kLevelsFolder / "hills" / "peak.lvl"));
+
+    // The first taken out, what names no episode stays its: a saved game from before there were episodes, and the
+    // plain tables it read, aren't the next one's.
+    std::filesystem::create_directories(e.target.savePath / "saves");
+    Progress old;
+    old.level = "level1.lvl";
+    CHECK(!writeText(saveFile(e.target.savePath, 1), writeProgress(old)));
+    CHECK(!writeText(e.target.savePath / "scores.txt", writeHighScores({{"Ann", 900, 0}})));
+    CHECK(ed.newEpisode("cliffs") && ed.deleteEpisode(0));
+    CHECK(!loadProject(e.target.path, saved));
+    CHECK(saved.episodes.size() == 1 && saved.episodes[0].id == "cliffs");
+    std::string text;
+    Progress back;
+    CHECK(readText(saveFile(e.target.savePath, 1), text) && !parseProgress(text, back) && back.episode == "episode1");
+    CHECK(!std::filesystem::exists(e.target.savePath / "scores.txt") &&
+          std::filesystem::exists(e.target.savePath / "scores-episode1.txt"));
 }
 #endif
 

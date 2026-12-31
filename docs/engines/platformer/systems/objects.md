@@ -759,8 +759,9 @@ and its weak spot `World::onWeakSpot`, asked by `hitEnemy`.
   by tick, saved part way and played on the same; summoning up to its
   most; phases by the shots left and placed in one; a weak spot hit
   and missed, and mirrored; what it carries placed, turned, shot off
-  for its points, guarding the boss and left stunned; drawn at its
-  scale and as its phase; Check's problems and a boss with none; and the
+  for its points, guarding the boss and left stunned, and one with
+  phases kept on it as it's shot; drawn at its scale and as its phase,
+  one carried as its own type; Check's problems and a boss with none; and the
   editor's Boss page. The engine test's `secret way` plays a level whose
   collection shows a hidden exit, gone in at, counted at the level's
   end, and saved part way; `boss fight` saves a fight with what the

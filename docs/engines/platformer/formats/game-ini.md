@@ -266,7 +266,8 @@ shield. Each is a target of its own, in front of the boss: a shot that
 meets it is its, not the boss's. One with `shots=0` can't be shot off;
 one that can is gone once it's taken its shots, with its points, and
 fires its darts while it's there as its `shoot` says, but neither walks
-nor has a pattern or phases of its own. With `guarded=on` the boss
+nor has a pattern or phases of its own: it's drawn, rests a shot and
+stays on the boss as its own type whatever shots it has left. With `guarded=on` the boss
 can't be hurt while one that can be shot off is still there. Once the
 boss is beaten, what's left falls with it, stunned.
 
