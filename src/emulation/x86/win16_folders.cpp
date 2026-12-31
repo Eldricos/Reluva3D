@@ -15,7 +15,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-constexpr std::string_view kWindowsFolder = "C:\\WINDOWS\\";
+constexpr std::string_view kWindowsFolder = "C:\\WINDOWS";
 
 // A file or folder, in any case; the folder itself for no name.
 std::optional<stdfs::path> findIn(const stdfs::path &folder, const std::string &name) {
@@ -33,8 +33,11 @@ std::optional<stdfs::path> findIn(const stdfs::path &folder, const std::string &
 
 std::optional<stdfs::path> Win16Folders::find(const std::string &path, bool forWriting) const {
     const std::string_view game = kGame;
-    const bool isWindows = path.starts_with(kWindowsFolder);
-    const bool isGame = path.starts_with(game) && (path.size() == game.size() || path[game.size()] == '\\');
+    const auto isIn = [&path](std::string_view folder) {
+        return path.starts_with(folder) && (path.size() == folder.size() || path[folder.size()] == '\\');
+    };
+    const bool isWindows = isIn(kWindowsFolder);
+    const bool isGame = isIn(game);
     if (!isGame && !isWindows)
         return std::nullopt;
     std::string name = path.substr(isWindows ? 3 : std::min(path.size(), game.size() + 1));

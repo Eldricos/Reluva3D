@@ -8,7 +8,9 @@
 #include "emulation/x86/cpu16.h"
 #include "graphics/draw.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <string_view>
 
 namespace reluva::x86 {
 
@@ -44,6 +46,19 @@ inline void writePoint16(Cpu16 &c, FarPointer at, Point p) {
     c.write16(at + 2, uint16_t(p.y));
 }
 ///@}
+
+/** As much of a string as fits, NUL and all; gives its length without the NUL. */
+inline uint16_t copyString(Cpu16 &cpu, FarPointer to, uint32_t room, std::string_view s) {
+    if (!room || !to)
+        return 0;
+    const size_t length = std::min<size_t>(s.size(), room - 1);
+    uint8_t *at = cpu.at(to, uint32_t(length + 1));
+    if (!at)
+        return 0;
+    std::copy_n(s.begin(), length, at);
+    at[length] = 0;
+    return uint16_t(length);
+}
 
 namespace win16 {
 

@@ -177,7 +177,8 @@ Its steps, each ending in something tested:
    ([page](common/x86/ne-loader.md)).
 3. **`KERNEL`:** global and local heaps with movable blocks, tasks, files,
    resources, profile files; the DOS and DPMI interrupts programs call
-   themselves. Done for what SimAnt calls ([page](common/x86/win16.md)).
+   themselves. Done for what SimAnt and SimFarm call
+   ([page](common/x86/win16.md)).
 4. **`USER` and `GDI`:** 16-bit handles, messages and structures over the
    windows and drawing there are, with Pascal calls and far pointers. Done
    for what SimAnt calls ([page](common/x86/win16-windows.md)).

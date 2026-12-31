@@ -8,6 +8,7 @@
 
 #include "common/bytes.h"
 #include "common/text.h"
+#include "emulation/x86/win16_types.h"
 
 #include <algorithm>
 #include <utility>
@@ -27,19 +28,6 @@ constexpr uint16_t kFileNotFound = 2;
 constexpr uint16_t kSelectorShift = 3;
 constexpr const char *kWindowsFolder = "C:\\WINDOWS";
 constexpr const char *kSystemFolder = "C:\\WINDOWS\\SYSTEM";
-
-// As much of a string as fits, NUL and all; its length without the NUL.
-uint16_t copyString(Cpu16 &cpu, FarPointer to, uint32_t room, std::string_view s) {
-    if (!room || !to)
-        return 0;
-    const size_t length = std::min<size_t>(s.size(), room - 1);
-    if (uint8_t *at = cpu.at(to, uint32_t(length + 1))) {
-        std::copy_n(s.begin(), length, at);
-        at[length] = 0;
-        return uint16_t(length);
-    }
-    return 0;
-}
 
 // `MMSYSTEM` of `C:\WINDOWS\SYSTEM\MMSYSTEM.DLL`.
 std::string moduleOfPath(std::string_view path) {
@@ -108,6 +96,7 @@ Error Win16Process::load(std::vector<uint8_t> file, const std::string &path, con
     constexpr uint32_t kRoom = kPspSize - kCommandLine - 1;
     const uint16_t length = copyString(_cpu, farPointer(_psp, kCommandLine + 1), kRoom, arguments);
     _cpu.write8(farPointer(_psp, kCommandLine), uint8_t(length));
+    _found = farPointer(_psp, kCommandLine);
     return Error::success();
 }
 
@@ -308,6 +297,8 @@ void Win16Process::provideModules() {
     provide("KERNEL", 95, "LoadLibrary", {4}, [this](const Arguments &a) { return loadLibrary(a.string(0)); });
     // Kept: another LoadLibrary of it is likely, and nothing can tell.
     provide("KERNEL", 96, "FreeLibrary", {2}, [](const Arguments &) { return 0u; });
+    provide("KERNEL", 131, "GetDOSEnvironment", {},
+            [this](const Arguments &) { return farPointer(_cpu.read16(farPointer(_psp, kEnvironmentField)), 0); });
     provide("KERNEL", 134, "GetWindowsDirectory", {4, 2},
             [this](const Arguments &a) { return copyString(_cpu, a.dword(0), a.word(1), kWindowsFolder); });
     provide("KERNEL", 135, "GetSystemDirectory", {4, 2},

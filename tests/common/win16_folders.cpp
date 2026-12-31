@@ -44,6 +44,8 @@ void testFolders(const stdfs::path &tmp) {
 
     CHECK(folders.list("C:\\GAME\\") == std::vector<stdfs::path>({game, saves}));
     CHECK(folders.list("C:\\GAME\\SOUND") == std::vector<stdfs::path>({game / "Sound"}));
+    // Windows' own folder is among what's saved.
+    CHECK(folders.find("C:\\WINDOWS", true) == saves / "WINDOWS" && !folders.find("C:\\WINDOWSX", true));
     CHECK(folders.list("C:\\").empty() && folders.list("C:\\GAMES").empty());
 }
 

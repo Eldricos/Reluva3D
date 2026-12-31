@@ -106,6 +106,15 @@ public:
     std::string fullPath(std::string_view path) const;
     /** Makes a folder the current one, or its drive's if that's another drive; false if it isn't there. */
     bool setFolder(std::string_view path);
+    /** A file or folder DOS finds. */
+    struct Listed {
+        std::string name; // in capitals
+        bool isFolder = false;
+        uint32_t size = 0;
+        uint32_t written = 0; // DOS's date and time, the date high
+    };
+    /** Those in a path's folder that match its last part, such as `C:\GAME\*.SAV`, by name; not "." and "..". */
+    std::vector<Listed> list(const std::string &path) const;
     /** The bytes of a resource, by its type's number and FindResource's name for it; none if it isn't there. */
     std::vector<uint8_t> resource(uint16_t instance, uint16_t type, FarPointer name);
     /** Settings in WIN.INI, by section and key in any case; empty if there's none. */
@@ -150,6 +159,11 @@ private:
         uint16_t start = 0;
         uint32_t end = 0;
         std::map<uint16_t, LocalBlock> blocks; // by where they are
+    };
+    // What a program is going through by DOS's functions.
+    struct Search {
+        std::vector<Listed> found;
+        size_t next = 0;
     };
     struct FileCloser {
         void operator()(std::FILE *f) const { std::fclose(f); }
@@ -202,6 +216,8 @@ private:
     bool dos(uint8_t number);
     bool dosFunction(uint8_t function);
     void dosResult(uint32_t result, int error);
+    void findFirst(const std::string &path, uint16_t attributes);
+    void findNext();
     int openFile(const std::string &path, int access, bool create);
     int closeFile(int handle);
     int32_t readFile(int handle, FarPointer to, uint16_t size);
@@ -228,6 +244,9 @@ private:
     std::map<uint16_t, GlobalBlock> _globals;
     std::map<uint16_t, LocalHeap> _locals; // by segment
     std::map<int, OpenFile> _files;
+    FarPointer _found = 0;            // where DOS puts what it finds
+    std::array<Search, 16> _searches; // the latest, by the number put there
+    uint32_t _searchCount = 0;
     std::array<FarPointer, 256> _vectors{};
 };
 

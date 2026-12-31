@@ -11,6 +11,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -244,6 +245,48 @@ void testFiles() {
     CHECK((m.dos(0x1900, 0, 0, 0) & 0xff) == 3 && m.process.fullPath("x") == "D:\\X");
 }
 
+// DOS's search for files by a pattern.
+void testSearches() {
+    Machine m(folderFor("searches"));
+    std::ofstream(m.folder / "B.CRP") << "beans";
+    std::ofstream(m.folder / "a.crp") << "wheat and barley";
+    for (const char *name : {"C.TXT", "D", "much too long.crp", "E.CRPS", ".CRP"})
+        std::ofstream(m.folder / name) << "x";
+    // 12:34:57 on the 6th of May 1995, which DOS has in steps of 2 seconds.
+    const auto day = std::chrono::sys_days(std::chrono::year(1995) / 5 / 6);
+    const auto written = day + std::chrono::hours(12) + std::chrono::minutes(34) + std::chrono::seconds(57);
+    stdfs::last_write_time(m.folder / "a.crp",
+                           stdfs::file_time_type::clock::now() + (written - std::chrono::system_clock::now()));
+
+    const uint16_t s = m.scratch;
+    m.dos(0x2f00, 0, 0, 0);
+    CHECK(m.cpu.get16(Cpu16::BX) == 0x80); // until the program says where: over its command line
+    m.dos(0x1a00, 0, 0, 0x100);
+    m.dos(0x2f00, 0, 0, 0);
+    CHECK(m.cpu.get16(Cpu16::BX) == 0x100 && m.cpu.segment(Cpu16::ES) == s);
+    const auto name = [&m] { return m.string(0x100 + 30); };
+    m.text(0, ".\\*.crp");
+    CHECK(m.dos(0x4e00, 0, 0, 0) == 0 && name() == "A.CRP");
+    CHECK(m.cpu.read8(farPointer(s, 0x115)) == 0x20 && m.cpu.read32(farPointer(s, 0x11a)) == 16);
+    CHECK(m.cpu.read16(farPointer(s, 0x118)) == (15 << 9 | 5 << 5 | 6));
+    CHECK(m.cpu.read16(farPointer(s, 0x116)) == (12 << 11 | 34 << 5 | 28));
+
+    // Another search meanwhile, for folders too; each goes on by its own block.
+    m.text(0x40, "*.");
+    m.dos(0x1a00, 0, 0, 0x200);
+    CHECK(m.dos(0x4e00, 0, 0x10, 0x40) == 0 && m.string(0x200 + 30) == "D");
+    CHECK(m.dos(0x4f00, 0, 0, 0) == 0 && m.string(0x200 + 30) == "SUB" && m.cpu.read8(farPointer(s, 0x215)) == 0x10);
+    CHECK(m.dos(0x4f00, 0, 0, 0) == -18);
+    m.dos(0x1a00, 0, 0, 0x100);
+    CHECK(m.dos(0x4f00, 0, 0, 0) == 0 && name() == "B.CRP" && m.dos(0x4f00, 0, 0, 0) == -18);
+    m.text(0, "*.sav");
+    CHECK(m.dos(0x4e00, 0, 0, 0) == -18);
+
+    // The folder the program is in is there, though nothing here stands for the drive's own.
+    const std::vector<Win16Process::Listed> root = m.process.list("C:\\*.*");
+    CHECK(root.size() == 1 && root[0].name == "GAME" && root[0].isFolder);
+}
+
 void testProfile() {
     Machine m(folderFor("profile"));
     const uint16_t s = m.scratch;
@@ -400,6 +443,7 @@ static const reluva::test::Suite kSuite("common.unit.win16",
                                             {"global", [](const stdfs::path &) { testGlobal(); }},
                                             {"local", [](const stdfs::path &) { testLocal(); }},
                                             {"files", [](const stdfs::path &) { testFiles(); }},
+                                            {"searches", [](const stdfs::path &) { testSearches(); }},
                                             {"profile", [](const stdfs::path &) { testProfile(); }},
                                             {"private", [](const stdfs::path &) { testPrivateProfile(); }},
                                             {"resources", [](const stdfs::path &) { testResources(); }},

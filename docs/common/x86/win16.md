@@ -14,9 +14,9 @@ come.
 ## What Reluva supports
 
 - **Tasks and modules** (`win16.cpp`): the program segment prefix and
-  environment, `InitTask`, `LoadLibrary`, `GetModuleHandle`,
-  `GetProcAddress`, `MakeProcInstance`, the version (3.10, on DOS 5.0) and
-  the computer (`GetWinFlags`: a 386 in enhanced mode, with an x87),
+  environment (`GetDOSEnvironment`), `InitTask`, `LoadLibrary`,
+  `GetModuleHandle`, `GetProcAddress`, `MakeProcInstance`, the version
+  (3.10, on DOS 5.0) and the computer (`GetWinFlags`: a 386 in enhanced mode, with an x87),
   `Catch` and `Throw`, and `WIN87EM`'s start and end. `FreeLibrary` keeps
   the library. Only one task runs, so `WaitEvent` never waits.
 - **Resources** (`win16_resources.cpp`): `FindResource`, `LoadResource`,
@@ -28,7 +28,8 @@ come.
   to 64 KB.
 - **Files** (`win16_files.cpp`): `_lopen` and its kind, and interrupt 21h's
   functions for files, folders, drives, interrupt vectors and ending the
-  program, which `DOS3Call` gives too. Paths become this machine's through
+  program, which `DOS3Call` gives too. DOS's search for files by a pattern
+  is there, with several going on at once. Paths become this machine's through
   `mapPath`, which [the host](win16-host.md) gives; one of the program's
   folders may be several here, listed as one (`listedFolders`). Settings are
   read from and written to `WIN.INI`, or a file of the program's own, which
@@ -43,7 +44,10 @@ Differences from Windows:
   in the same memory.
 - A drive always has 512 MB free, and interrupt vectors are kept but never
   called.
-- Setting a file's attributes does nothing.
+- Setting a file's attributes does nothing. The dates of files that are
+  found are in UTC.
+- A folder of the drive that has the program's own somewhere in it is found,
+  though nothing else that would be beside it is.
 - `Throw` only goes back to a `Catch` in the same window procedure, or in the
   program's code outside them all: Windows' own code in between, here C++,
   can't be left halfway. Any other ends the run, and says so. MFC catches
@@ -65,6 +69,11 @@ some programs read it without `LocalLock`.
 publish; here they're the return address, the stack, `BP`, `SI`, `DI`, `DS`,
 and how deep the call was among window procedures.
 
+DOS keeps what it needs to go on with a search in the first 21 bytes of the
+block where it puts what's found; what they hold is its own business, and
+here it's the search's number. The last 16 are kept, since a program needn't
+say that it's done with one.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's documentation of Windows 3.1's
@@ -79,8 +88,9 @@ and how deep the call was among window procedures.
   *(inferred)* from how Open Watcom's and Microsoft's C runtimes call it.
 - `common.unit.win16` starts a program built in the test, which ends itself,
   and calls each function by itself.
-- **Checked by hand** with SimAnt for Windows (1.34, 1992), which plays, with
-  its sound ([what was tried](win16-windows.md#sources-and-checks)).
+- **Checked by hand** with SimAnt for Windows (1.34, 1992) and SimFarm for
+  Windows (Maxis, 1.0c), which play, with their sound
+  ([what was tried](win16-windows.md#sources-and-checks)).
 - **Confidence:** published, unless marked.
 
 ## Used by
