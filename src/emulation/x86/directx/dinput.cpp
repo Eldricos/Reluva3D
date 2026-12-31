@@ -494,7 +494,7 @@ public:
         const uint32_t flags = c.read32(p + 8);
         const uint32_t count = c.read32(p + 16);
         const uint32_t list = c.read32(p + 20);
-        if (!c.valid(list, objSize * count))
+        if (count && !c.valid(list, objSize * count)) // none is a format too: nothing to report
             return kErrInvalidParam;
         std::vector<Object> found;
         std::vector<uint32_t> absent;

@@ -2321,6 +2321,10 @@ static void testInput8() {
         cpu.write32(objects + 16 * i + 8, 0x3 | 0xffff00u);
         cpu.write32(objects + 16 * i + 12, 0);
     }
+    const uint32_t nothing[6] = {24, 16, 2, 0, 0, 0}; // a format too (Mysterious Journey II's first)
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(format + 4 * i, nothing[i]);
+    CHECK(call(mouse, 11, {format}) == 0);
     const uint32_t axes[6] = {24, 16, 2, 12, 3, objects};
     for (uint32_t i = 0; i < 6; ++i)
         cpu.write32(format + 4 * i, axes[i]);

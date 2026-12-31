@@ -645,10 +645,12 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   the last read, its buffer) and keyboard. `testInput8` checks
   DirectInput 8's: both ways to make it, the versions and interfaces
   refused, the devices listed by class and type, the Unicode names, a
-  buffer of 20-byte records and a key. `testInputGamepads` checks the
+  buffer of 20-byte records, a data format with no objects and a key.
+  `testInputGamepads` checks the
   controllers: listed in both versions, their objects, a data format with
   objects they lack, ranges, dead zones and saturation, the buffer, and
-  one unplugged. No game has run on DirectInput 8 or the controllers yet.
+  one unplugged. Mysterious Journey II reads DirectInput 8's mouse and
+  keyboard; no game has run on the controllers yet.
 - **Confidence:** published unless marked. Inferred, with no game or
   original run to check them against:
   - attenuation before Direct3D 7, from Microsoft's note in its
