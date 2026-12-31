@@ -1967,24 +1967,35 @@ void Win32Process::addUserStandIns() {
     // TranslateMessage: a key that types a character (letters, digits,
     // marks, the keypad's, space, Enter, Backspace, Escape, Tab) queues
     // WM_CHAR for it, unshifted, as on a US keyboard.
+    // TranslateMessage: what a key types on a US keyboard, by Shift and
+    // Ctrl as they are now. Caps Lock isn't followed: whether it was on
+    // when the program started isn't known.
     stdcall(u, "TranslateMessage", 1, [this](Cpu &c) {
         const uint32_t m = c.arg(0);
         if (!c.valid(m, 16) || c.read32(m + 4) != kWmKeyDown)
             return 0u;
         const uint32_t key = c.read32(m + 8);
-        static const std::map<uint32_t, char> kMarks = {
-            {0xba, ';'},  {0xbb, '='}, {0xbc, ','},  {0xbd, '-'}, {0xbe, '.'}, {0xbf, '/'}, {0xc0, '`'}, {0xdb, '['},
-            {0xdc, '\\'}, {0xdd, ']'}, {0xde, '\''}, {0x6a, '*'}, {0x6b, '+'}, {0x6d, '-'}, {0x6e, '.'}, {0x6f, '/'},
+        // Each mark's key, and what it types without Shift and with it.
+        static const std::map<uint32_t, const char *> kMarks = {
+            {0xba, ";:"}, {0xbb, "=+"}, {0xbc, ",<"},  {0xbd, "-_"}, {0xbe, ".>"},  {0xbf, "/?"},
+            {0xc0, "`~"}, {0xdb, "[{"}, {0xdc, "\\|"}, {0xdd, "]}"}, {0xde, "'\""}, {0x6a, "**"},
+            {0x6b, "++"}, {0x6d, "--"}, {0x6e, ".."},  {0x6f, "//"},
         };
+        const bool shift = _keysDown[0x10] != 0;
+        const bool control = _keysDown[0x11] != 0;
         uint32_t ch = 0;
         if (key >= 'A' && key <= 'Z')
-            ch = key - 'A' + 'a';
-        else if ((key >= '0' && key <= '9') || key == ' ' || key == 8 || key == 9 || key == 13 || key == 27)
+            ch = control ? key - 'A' + 1 : shift ? key : key - 'A' + 'a';
+        else if (key == ' ' || key == 8 || key == 9 || key == 13 || key == 27)
             ch = key;
+        else if (control)
+            ch = 0;
+        else if (key >= '0' && key <= '9')
+            ch = shift ? uint8_t(")!@#$%^&*("[key - '0']) : key;
         else if (key >= 0x60 && key <= 0x69) // the keypad's digits
             ch = '0' + (key - 0x60);
         else if (auto mark = kMarks.find(key); mark != kMarks.end())
-            ch = uint8_t(mark->second);
+            ch = uint8_t(mark->second[shift ? 1 : 0]);
         if (!ch)
             return 0u;
         postMessage(c.read32(m), kWmChar, ch, c.read32(m + 12));

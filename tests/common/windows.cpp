@@ -809,6 +809,24 @@ static void testWindowsAndRegistry() {
         CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1 &&
               cpu.read32(msg + 4) == 0x102 && cpu.read32(msg + 8) == ch);
     }
+    // With Shift, the keys' other characters; with Ctrl, a letter's control
+    // character, and nothing for the rest.
+    const auto typed = [&](uint32_t held, uint32_t vk) {
+        process.key(held, 0, true);
+        process.key(vk, 0, true);
+        uint32_t ch = 0;
+        while (!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1)
+            if (cpu.read32(msg + 4) == 0x102)
+                ch = cpu.read32(msg + 8);
+            else
+                CHECK(!cpu.call(fn("USER32.dll", "TranslateMessage"), {msg}, r));
+        process.key(vk, 0, false);
+        process.key(held, 0, false);
+        while (!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 1}, r) && r == 1) {}
+        return ch;
+    };
+    CHECK(typed(0x10, 'Q') == 'Q' && typed(0x10, '2') == '@' && typed(0x10, 0xbf) == '?' && typed(0x10, 13) == 13);
+    CHECK(typed(0x11, 'V') == 22 && typed(0x11, '2') == 0 && typed(0x11, 0xbf) == 0);
     // GetMessageA takes what's queued, and says 0 for WM_QUIT.
     process.postMessage(hwnd, 0x400, 7, 0); // WM_USER
     CHECK(!cpu.call(fn("USER32.dll", "GetMessageA"), {msg, 0, 0, 0}, r) && r == 1 && cpu.read32(msg + 4) == 0x400 &&
