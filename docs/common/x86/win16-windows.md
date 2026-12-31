@@ -34,10 +34,14 @@ The functions SimAnt for Windows calls, and a few that go with them:
   edit, lists, and scroll bars.
 - **Resources and the rest** (`win16_user.cpp`): icons, cursors, shortcut
   keys, `wsprintf`, atoms.
-- **Drawing** (`win16_gdi.cpp`): pens, solid brushes, polygons, clipping and
-  regions, [palettes](../graphics/system-palette.md), and
-  `SetDIBitsToDevice` for pictures of 1, 4 and 8 bits; text
-  (`win16_text.cpp`).
+- **Drawing** (`win16_gdi.cpp`): on the screen, or on a bitmap in memory:
+  pens, brushes of a colour or a pattern, lines, rectangles and polygons,
+  the raster operations, clipping and regions, where a program's points
+  start from, and [palettes](../graphics/system-palette.md).
+- **Bitmaps** (`win16_bitmaps.cpp`): of two colours or as the screen's, made,
+  and copied from context to context by any raster operation; and
+  `SetDIBitsToDevice` for pictures of 1, 4 and 8 bits.
+- **Text** (`win16_text.cpp`): fonts, their measures, and text.
 
 These end the run with a message that names them:
 
@@ -45,8 +49,8 @@ These end the run with a message that names them:
   combo boxes, and dialogs with a menu or a class of their own;
 - menu items that are bitmaps or drawn by the program, and classes with a
   menu;
-- mapping modes other than a unit to a pixel, and pictures that are
-  compressed or have more colours.
+- mapping modes other than a unit to a pixel, bitmaps of more than 256
+  colours, and DIBs that are compressed or have more colours.
 
 Differences from Windows:
 
@@ -103,6 +107,12 @@ let go of both.
 `WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that
 itself, with `WM_NCACTIVATE`.
 
+**Contexts in memory** draw on a bitmap that a program selects into them. A
+bitmap of two colours has a byte to a pixel here all the same, 0 or 1. As
+it's copied to one of many, 0 gets the target's text colour and 1 its
+background's; the other way, the source's background becomes 1 and
+everything else 0. Programs cut pictures out of their background with that.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's documentation of Windows 3.1's
@@ -116,8 +126,8 @@ itself, with `WM_NCACTIVATE`.
   17, are those commonly given for Windows' VGA driver *(inferred)*. How
   buttons, arrows, ticks and message boxes are laid out and drawn is
   *(guessed)*: it hasn't been compared with Windows itself.
-- `common.unit.win16_windows` and `common.unit.win16_gdi` call the functions
-  as a program does, with a player who clicks and types;
+- `common.unit.win16_windows`, `win16_gdi` and `win16_bitmaps` call the
+  functions as a program does, with a player who clicks and types;
   `common.unit.area` compares `Area` with sets of pixels.
 - **Checked by hand** with SimAnt for Windows (1.34, 1992): its title and
   new game, playing, its menus by mouse and keyboard, moving, scrolling,

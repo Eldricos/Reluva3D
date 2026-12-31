@@ -29,15 +29,23 @@ constexpr uint16_t kAlignBottom = 8;
 constexpr uint16_t kAlignBaseline = 24;
 
 constexpr int kBoldWeight = 700;
-constexpr uint8_t kFixedPitch = 1; // as CreateFont and LOGFONT take it
+
+// What's looked at of a FontRequest's numbers and bytes, and the pitch that's fixed.
+constexpr size_t kHeight = 0;
+constexpr size_t kWeight = 4;
+constexpr size_t kItalic = 0;
+constexpr size_t kUnderline = 1;
+constexpr size_t kStrikeOut = 2;
+constexpr size_t kPitch = 7;
+constexpr uint8_t kFixedPitch = 1;
 
 } // namespace
 
 // The closest font added by AddFontResource with that face, or Reluva's own
 // at the height asked for.
-Win16Gdi::Font Win16Gdi::makeFont(int height, int weight, bool italic, bool underline, bool strikeOut, uint8_t pitch,
-                                  const std::string &face) const {
+Win16Gdi::Font Win16Gdi::makeFont(FontRequest request) const {
     constexpr int kUsualHeight = 16;
+    const int height = request.numbers[kHeight];
     Font f;
     // Above 0 it's the whole line's, below 0 without the room for accents.
     const auto off = [&](const WindowsFont &font) {
@@ -46,7 +54,7 @@ Win16Gdi::Font Win16Gdi::makeFont(int height, int weight, bool italic, bool unde
     };
     for (const FontFile &file : _fontFiles)
         for (const auto &font : file.fonts)
-            if (!font->isVector() && text::equalsIgnoreCase(font->metrics().face, face) &&
+            if (!font->isVector() && text::equalsIgnoreCase(font->metrics().face, request.face) &&
                 (!f.own || off(*font) < off(*f.own)))
                 f.own = font;
     if (f.own) {
@@ -54,23 +62,24 @@ Win16Gdi::Font Win16Gdi::makeFont(int height, int weight, bool italic, bool unde
     } else {
         // In a line of 16: capitals of 10, 3 above them for accents, 3 below.
         const int line = std::clamp(height == 0 ? kUsualHeight : height < 0 ? -height * 16 / 13 : height, 6, 200);
-        f.metrics.face = face.empty() ? "System" : face;
+        f.metrics.face = request.face.empty() ? "System" : request.face;
         f.metrics.height = line;
         f.metrics.ascent = line * 13 / 16;
         f.metrics.internalLeading = line * 3 / 16;
         f.metrics.averageWidth = std::max(4, line * 7 / 16);
         f.metrics.maxWidth = line;
-        f.metrics.pitchAndFamily = (pitch & 3) == kFixedPitch ? 0 : 1; // set: not fixed
+        f.metrics.pitchAndFamily = (request.bytes[kPitch] & 3) == kFixedPitch ? 0 : 1; // set: not fixed
         f.metrics.firstChar = 32;
         f.metrics.lastChar = 255;
         f.metrics.defaultChar = '?';
         f.metrics.breakChar = ' ';
     }
-    if (weight >= kBoldWeight)
-        f.metrics.weight = std::max(f.metrics.weight, weight);
-    f.metrics.italic |= italic;
-    f.metrics.underline |= underline;
-    f.metrics.strikeOut |= strikeOut;
+    if (request.numbers[kWeight] >= kBoldWeight)
+        f.metrics.weight = std::max(f.metrics.weight, request.numbers[kWeight]);
+    f.metrics.italic |= request.bytes[kItalic] != 0;
+    f.metrics.underline |= request.bytes[kUnderline] != 0;
+    f.metrics.strikeOut |= request.bytes[kStrikeOut] != 0;
+    f.request = std::move(request);
     return f;
 }
 
@@ -131,58 +140,56 @@ Point Win16Gdi::measure(const DeviceContext &dc, std::string_view text) {
     return {width(font, text), font.metrics.height};
 }
 
-// At a place on the screen.
-void Win16Gdi::drawText(DeviceContext &dc, int x, int y, std::string_view text, uint8_t slot) {
+// At a pixel of what the context draws on.
+void Win16Gdi::drawText(DeviceContext &dc, Point at, std::string_view text, uint8_t slot) {
+    const Area clip = clipOf(dc);
     Font &font = fontOf(dc);
     const WindowsFont::Metrics &m = font.metrics;
-    const Rect all(x, y, x + width(font, text), y + m.height);
-    Area clip = clipOf(dc);
-    clip.clip(all);
-    if (clip.isEmpty())
-        return;
-    for (const char c : text) {
-        const Glyph &g = glyph(font, uint8_t(c));
+    Surface &target = targetOf(dc);
+    const int left = at.x;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const Glyph &g = glyph(font, uint8_t(text[i]));
         for (Rect r : clip.rects()) {
-            r.clip(Rect(x, y, x + g.width, y + m.height));
-            for (int py = r.top; py < r.bottom; ++py)
-                for (int px = r.left; px < r.right; ++px)
-                    if (g.pixels[size_t(py - y) * size_t(g.width) + size_t(px - x)])
-                        _screen.row(py)[px] = slot;
+            r.clip(Rect(at.x, at.y, at.x + g.width, at.y + m.height));
+            for (int y = r.top; y < r.bottom; ++y)
+                for (int x = r.left; x < r.right; ++x)
+                    if (g.pixels[size_t(y - at.y) * size_t(g.width) + size_t(x - at.x)])
+                        target.row(y)[x] = slot;
         }
-        x += g.width;
+        at.x += g.width;
     }
-    const auto line = [&](int row) {
+    const auto line = [&](int y) {
         Area a = clip;
-        a.clip(Rect(all.left, row, all.right, row + 1));
+        a.clip(Rect(left, y, at.x, y + 1));
         for (const Rect &r : a.rects())
-            std::fill(_screen.row(row) + r.left, _screen.row(row) + r.right, slot);
+            std::fill(target.row(y) + r.left, target.row(y) + r.right, slot);
     };
     if (m.underline)
-        line(y + std::min(m.ascent + 1, m.height - 1));
+        line(at.y + std::min(m.ascent + 1, m.height - 1));
     if (m.strikeOut)
-        line(y + m.ascent * 2 / 3);
-    _changed = true;
+        line(at.y + m.ascent * 2 / 3);
+    drawn(dc);
 }
 
 void Win16Gdi::text(DeviceContext &dc, int x, int y, std::string_view text, uint32_t color) {
-    drawText(dc, dc.origin.x + x, dc.origin.y + y, text, slotOf(dc, color));
+    drawText(dc, toTarget(dc, Point(x, y)), text, slotOf(dc, color));
 }
 
-uint32_t Win16Gdi::textOut(DeviceContext &dc, int x, int y, std::string_view text) {
+// At the place SetTextAlign has made of (x, y).
+void Win16Gdi::textOut(DeviceContext &dc, Point at, std::string_view text) {
     const Point size = measure(dc, text);
     State &s = dc.state;
     if (s.align & kAlignUpdate)
-        x = s.at.x, y = s.at.y;
+        at = s.at;
     const uint16_t across = s.align & kAlignCenter;
     if (s.align & kAlignUpdate)
         s.at.x += across == kAlignCenter ? 0 : across == kAlignRight ? -size.x : size.x;
-    x -= across == kAlignCenter ? size.x / 2 : across == kAlignRight ? size.x : 0;
+    at.x -= across == kAlignCenter ? size.x / 2 : across == kAlignRight ? size.x : 0;
     const uint16_t down = s.align & kAlignBaseline;
-    y -= down == kAlignBaseline ? fontOf(dc).metrics.ascent : down == kAlignBottom ? size.y : 0;
+    at.y -= down == kAlignBaseline ? fontOf(dc).metrics.ascent : down == kAlignBottom ? size.y : 0;
     if (s.opaque)
-        fill(dc, Rect(x, y, x + size.x, y + size.y), s.backColor);
-    this->text(dc, x, y, text, s.textColor);
-    return 1;
+        fill(dc, Rect(at.x, at.y, at.x + size.x, at.y + size.y), s.backColor);
+    drawText(dc, toTarget(dc, at), text, slotOf(dc, s.textColor));
 }
 
 // The number of fonts added.
@@ -210,34 +217,40 @@ bool Win16Gdi::removeFonts(const std::string &path) {
 }
 
 void Win16Gdi::provideText() {
+    using Arguments = Win16Process::Arguments;
     _process.provide(kGdi, 56, "CreateFont", {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 4},
-                     [this](const Win16Process::Arguments &a) -> uint32_t {
-                         return addObject(makeFont(signedWord(a.word(0)), a.word(4), a.word(5) & 0xff, a.word(6) & 0xff,
-                                                   a.word(7) & 0xff, uint8_t(a.word(12)), a.string(13)));
+                     [this](const Arguments &a) -> uint32_t {
+                         constexpr size_t kFirstByte = 5;
+                         FontRequest request;
+                         for (size_t i = 0; i < request.numbers.size(); ++i)
+                             request.numbers[i] = signedWord(a.word(i));
+                         for (size_t i = 0; i < request.bytes.size(); ++i)
+                             request.bytes[i] = uint8_t(a.word(kFirstByte + i));
+                         request.face = a.string(13);
+                         return addObject(makeFont(std::move(request)));
                      });
-    _process.provide(kGdi, 119, "AddFontResource", {4},
-                     [this](const Win16Process::Arguments &a) { return addFonts(a.string(0)); });
+    _process.provide(kGdi, 119, "AddFontResource", {4}, [this](const Arguments &a) { return addFonts(a.string(0)); });
     _process.provide(kGdi, 136, "RemoveFontResource", {4},
-                     [this](const Win16Process::Arguments &a) -> uint32_t { return removeFonts(a.string(0)); });
+                     [this](const Arguments &a) -> uint32_t { return removeFonts(a.string(0)); });
     const auto textAt = [this](FarPointer at, uint16_t length) {
         const uint8_t *bytes = _process.cpu().at(at, length);
         return bytes ? std::string(bytes, bytes + length) : std::string();
     };
-    _process.provide(
-        kGdi, 33, "TextOut", {2, 2, 2, 4, 2}, [this, textAt](const Win16Process::Arguments &a) -> uint32_t {
-            DeviceContext *dc = context(a.word(0));
-            return dc ? textOut(*dc, signedWord(a.word(1)), signedWord(a.word(2)), textAt(a.dword(3), a.word(4))) : 0;
-        });
-    _process.provide(kGdi, 91, "GetTextExtent", {2, 4, 2},
-                     [this, textAt](const Win16Process::Arguments &a) -> uint32_t {
-                         const DeviceContext *dc = context(a.word(0));
-                         if (!dc)
-                             return 0;
-                         const Point size = measure(*dc, textAt(a.dword(1), a.word(2)));
-                         return wordPair(size.x, size.y);
-                     });
+    _process.provide(kGdi, 33, "TextOut", {2, 2, 2, 4, 2}, [this, textAt](const Arguments &a) -> uint32_t {
+        DeviceContext *dc = context(a.word(0));
+        if (dc)
+            textOut(*dc, Point(signedWord(a.word(1)), signedWord(a.word(2))), textAt(a.dword(3), a.word(4)));
+        return dc != nullptr;
+    });
+    _process.provide(kGdi, 91, "GetTextExtent", {2, 4, 2}, [this, textAt](const Arguments &a) -> uint32_t {
+        const DeviceContext *dc = context(a.word(0));
+        if (!dc)
+            return 0;
+        const Point size = measure(*dc, textAt(a.dword(1), a.word(2)));
+        return wordPair(size.x, size.y);
+    });
     // TEXTMETRIC: eight words, nine bytes, three words.
-    _process.provide(kGdi, 93, "GetTextMetrics", {2, 4}, [this](const Win16Process::Arguments &a) -> uint32_t {
+    _process.provide(kGdi, 93, "GetTextMetrics", {2, 4}, [this](const Arguments &a) -> uint32_t {
         constexpr uint32_t kSize = 31;
         const DeviceContext *dc = context(a.word(0));
         uint8_t *out = _process.cpu().at(a.dword(1), kSize);

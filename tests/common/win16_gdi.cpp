@@ -7,7 +7,7 @@
 //   reluva-tests common.unit.win16_gdi
 
 #include "tests/support/test.h"
-#include "tests/support/win16_desktop.h"
+#include "tests/support/win16_drawing.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -17,26 +17,14 @@ namespace {
 
 using namespace reluva;
 using test::Long;
-using test::Win16Desktop;
 using x86::FarPointer;
+using x86::wordPair;
 
 constexpr uint32_t kGray = 0xc0c0c0; // the desktop's
 constexpr uint32_t kRed = 0x0000ff;
 constexpr uint32_t kBlue = 0xff0000;
 
-struct Gdi : Win16Desktop {
-    uint16_t dc = userCall("GetDC", int(call("USER", "GetDesktopWindow")));
-
-    template<typename... A>
-    uint32_t gdiCall(const char *name, const A &...arguments) {
-        return call("GDI", name, arguments...);
-    }
-    FarPointer rect(int left, int top, int right, int bottom) {
-        const FarPointer r = room(8);
-        x86::writeRect16(cpu, r, Rect(left, top, right, bottom));
-        return r;
-    }
-};
+using Gdi = test::Win16Drawing;
 
 void testObjects() {
     Gdi g;
@@ -50,6 +38,13 @@ void testObjects() {
     CHECK(g.gdiCall("SelectObject", g.dc, before) == brush && g.gdiCall("DeleteObject", brush));
     CHECK(!g.gdiCall("SelectObject", g.dc, brush));
     CHECK(!g.gdiCall("GetStockObject", 9) && !g.gdiCall("GetStockObject", 17));
+
+    // GetObject gives as much as there's room for, or how much there is.
+    const FarPointer about = g.room(50);
+    const auto pen = uint16_t(g.gdiCall("CreatePen", 2, 3, Long{0x123456}));
+    CHECK(g.gdiCall("GetObject", pen, 0, Long{0}) == 10 && g.gdiCall("GetObject", pen, 4, Long{about}) == 4);
+    CHECK(g.cpu.read16(about) == 2 && g.cpu.read16(about + 2) == 3 && g.cpu.read32(about + 6) == 0);
+    CHECK(!g.gdiCall("GetObject", 0x7777, 50, Long{about}));
 
     // Each of Windows' colours has its opposite at the other end of the
     // palette: red's is dark cyan. Twice gives back what was there.
@@ -68,7 +63,7 @@ void testLines() {
     g.gdiCall("LineTo", g.dc, 15, 6);
     // The last point isn't drawn, but it's where the next line starts.
     CHECK(g.pixel(5, 6) == kBlue && g.pixel(14, 6) == kBlue && g.pixel(15, 6) == kGray);
-    CHECK(g.gdiCall("MoveTo", g.dc, 0, 0) == x86::wordPair(15, 6));
+    CHECK(g.gdiCall("MoveTo", g.dc, 0, 0) == wordPair(15, 6));
 
     const FarPointer points = g.room(12);
     const Point corners[] = {{50, 50}, {70, 50}, {50, 70}};
@@ -79,6 +74,67 @@ void testLines() {
     CHECK(g.gdiCall("Polygon", g.dc, Long{points}, 3));
     CHECK(g.pixel(50, 50) == kBlue && g.pixel(54, 54) == kRed && g.pixel(68, 68) == kGray);
     CHECK(!g.gdiCall("Polygon", g.dc, Long{points}, 1));
+
+    // A rectangle's right and bottom edges are inside the corner given.
+    CHECK(g.gdiCall("Rectangle", g.dc, 100, 100, 110, 108));
+    CHECK(g.pixel(100, 100) == kBlue && g.pixel(109, 107) == kBlue && g.pixel(101, 101) == kRed);
+    CHECK(g.pixel(108, 106) == kRed && g.pixel(110, 100) == kGray && g.pixel(100, 108) == kGray);
+    CHECK(g.gdiCall("GetCurrentPosition", g.dc) == 0);
+}
+
+// Raster operations: a pen's or brush's bits with those that are there.
+void testOperations() {
+    Gdi g;
+    constexpr uint32_t kInvert = 0x00550009;  // DSTINVERT
+    constexpr uint32_t kPattern = 0x00f00021; // PATCOPY
+    const auto brush = uint16_t(g.gdiCall("CreateSolidBrush", Long{kRed}));
+    g.gdiCall("SelectObject", g.dc, brush);
+    CHECK(g.gdiCall("PatBlt", g.dc, 30, 30, -10, -5, Long{kPattern}));
+    CHECK(g.count(Rect(0, 0, 320, 240), kRed) == 50 && g.pixel(20, 25) == kRed && g.pixel(29, 29) == kRed);
+    g.gdiCall("PatBlt", g.dc, 20, 25, 1, 1, Long{kInvert});
+    CHECK(g.pixel(20, 25) == 0x808000);
+    g.gdiCall("SelectObject", g.dc, int(g.gdiCall("GetStockObject", 5)));
+    g.gdiCall("PatBlt", g.dc, 0, 0, 320, 240, Long{kPattern}); // with no brush, nothing
+    CHECK(g.count(Rect(0, 0, 320, 240), kRed) == 49);
+
+    // R2_NOT turns what's there over, and once more back.
+    CHECK(g.gdiCall("SetROP2", g.dc, 6) == 13 && g.gdiCall("GetROP2", g.dc) == 6);
+    CHECK(!g.gdiCall("SetROP2", g.dc, 17));
+    for (const uint32_t expected : {0x808000u, kRed}) {
+        g.gdiCall("MoveTo", g.dc, 21, 27);
+        g.gdiCall("LineTo", g.dc, 29, 27);
+        CHECK(g.pixel(21, 27) == expected && g.pixel(28, 27) == expected && g.pixel(29, 27) == kRed);
+    }
+
+    const auto mulDiv = [&g](int a, int b, int c) { return x86::signedWord(uint16_t(g.gdiCall("MulDiv", a, b, c))); };
+    CHECK(mulDiv(7, 3, 2) == 11 && mulDiv(-7, 3, 2) == -11 && mulDiv(300, 300, 300) == 300);
+    CHECK(mulDiv(1, 1, 0) == -0x8000 && mulDiv(30000, 30000, 2) == -0x8000);
+}
+
+// The program's points, moved to the display's by the two origins.
+void testOrigins() {
+    Gdi g;
+    CHECK(g.gdiCall("SetWindowOrg", g.dc, 100, 50) == 0 && g.gdiCall("SetViewportOrg", g.dc, 10, 20) == 0);
+    CHECK(g.gdiCall("OffsetViewportOrg", g.dc, 5, -5) == wordPair(10, 20));
+    CHECK(g.gdiCall("GetViewportOrg", g.dc) == wordPair(15, 15) &&
+          g.gdiCall("GetWindowOrg", g.dc) == wordPair(100, 50));
+    const auto black = uint16_t(g.gdiCall("GetStockObject", 4));
+    g.userCall("FillRect", g.dc, Long{g.rect(100, 50, 103, 53)}, black);
+    CHECK(g.count(Rect(0, 0, 320, 240), 0) == 9 && g.pixel(15, 15) == 0);
+
+    const FarPointer points = g.words({100, 50, 0, 0});
+    CHECK(g.gdiCall("LPtoDP", g.dc, Long{points}, 2));
+    CHECK(x86::readPoint16(g.cpu, points) == Point(15, 15) && x86::readPoint16(g.cpu, points + 4) == Point(-85, -35));
+    CHECK(g.gdiCall("DPtoLP", g.dc, Long{points}, 2));
+    CHECK(x86::readPoint16(g.cpu, points) == Point(100, 50) && x86::readPoint16(g.cpu, points + 4) == Point());
+
+    // What may be drawn on is in the program's points too.
+    g.gdiCall("IntersectClipRect", g.dc, 100, 50, 120, 60);
+    const FarPointer box = g.room(8);
+    CHECK(g.gdiCall("GetClipBox", g.dc, Long{box}) == 2 && x86::readRect16(g.cpu, box) == Rect(100, 50, 120, 60));
+    CHECK(g.gdiCall("PtVisible", g.dc, 119, 59) && !g.gdiCall("PtVisible", g.dc, 120, 59));
+    CHECK(g.gdiCall("RectVisible", g.dc, Long{g.rect(0, 0, 101, 51)}));
+    CHECK(!g.gdiCall("RectVisible", g.dc, Long{g.rect(0, 0, 100, 51)}));
 }
 
 void testClipping() {
@@ -116,24 +172,17 @@ void testText() {
 
     CHECK(g.gdiCall("SetTextColor", g.dc, Long{kRed}) == 0);
     CHECK(g.gdiCall("SetBkColor", g.dc, Long{kBlue}) == 0xffffff);
-    const auto count = [&](const Rect &r, uint32_t color) {
-        int n = 0;
-        for (int y = r.top; y < r.bottom; ++y)
-            for (int x = r.left; x < r.right; ++x)
-                n += g.pixel(x, y) == color;
-        return n;
-    };
     const Rect whole(0, 0, 320, 240);
     g.gdiCall("TextOut", g.dc, 100, 50, "Hello", 5);
-    const int ink = count(whole, kRed);
-    CHECK(ink > 20 && ink + count(whole, kBlue) == width * height);
-    CHECK(ink == count(Rect(100, 50, 100 + width, 50 + height), kRed));
+    const int ink = g.count(whole, kRed);
+    CHECK(ink > 20 && ink + g.count(whole, kBlue) == width * height);
+    CHECK(ink == g.count(Rect(100, 50, 100 + width, 50 + height), kRed));
 
     // With nothing behind it, right-aligned on its baseline.
     CHECK(g.gdiCall("SetBkMode", g.dc, 1) == 2 && g.gdiCall("SetTextAlign", g.dc, 2 | 24) == 0);
     g.gdiCall("TextOut", g.dc, 300, 200, "Hello", 5);
-    CHECK(count(Rect(300 - width, 200 - 13, 300, 200 + 3), kRed) == ink && count(whole, kRed) == 2 * ink);
-    CHECK(count(Rect(300 - width, 200 - 13, 300, 200 + 3), kBlue) == 0);
+    CHECK(g.count(Rect(300 - width, 200 - 13, 300, 200 + 3), kRed) == ink && g.count(whole, kRed) == 2 * ink);
+    CHECK(g.count(Rect(300 - width, 200 - 13, 300, 200 + 3), kBlue) == 0);
 
     // Bold is wider; a fixed font's characters are all as wide.
     const auto font = [&](int size, int weight, int pitch) {
@@ -147,22 +196,10 @@ void testText() {
           (g.gdiCall("GetTextExtent", g.dc, "WWW", 3) & 0xffff));
 }
 
-// A DIB's header for SetDIBitsToDevice, with room for its colours.
-FarPointer header(Gdi &g, int width, int height, int bits, int colors) {
-    const FarPointer h = g.room(uint16_t(40 + colors * 4));
-    g.cpu.write32(h, 40);
-    g.cpu.write32(h + 4, uint32_t(width));
-    g.cpu.write32(h + 8, uint32_t(height));
-    g.cpu.write16(h + 12, 1);
-    g.cpu.write16(h + 14, uint16_t(bits));
-    g.cpu.write32(h + 32, uint32_t(colors));
-    return h;
-}
-
 void testPictures() {
     Gdi g;
     // 3 by 2, 4 bits: the bottom row first, each made up to 4 bytes.
-    const FarPointer h = header(g, 3, 2, 4, 3);
+    const FarPointer h = g.header(3, 2, 4, 3);
     g.cpu.write32(h + 40, 0x000000);
     g.cpu.write32(h + 44, 0xff0000); // red, as a DIB has it
     g.cpu.write32(h + 48, 0x0000ff);
@@ -180,7 +217,7 @@ void testPictures() {
     CHECK(g.pixel(80, 81) == kGray && g.pixel(80, 79) == kGray);
 
     // One bit a pixel, the highest first.
-    const FarPointer mono = header(g, 9, 1, 1, 2);
+    const FarPointer mono = g.header(9, 1, 1, 2);
     g.cpu.write32(mono + 44, 0xffffff);
     const FarPointer row = g.room(4);
     g.cpu.write16(row, 0x8081);
@@ -189,7 +226,7 @@ void testPictures() {
 
     uint32_t result = 0;
     const Error e = g.tryCall(result, "GDI", "SetDIBitsToDevice", g.dc, 0, 0, 3, 2, 0, 0, 0, 2, Long{bits},
-                              Long{header(g, 3, 2, 24, 0)}, 0);
+                              Long{g.header(3, 2, 24, 0)}, 0);
     CHECK(e && e.message.find("24 bits") != std::string::npos);
 }
 
@@ -216,7 +253,7 @@ void testPalettes() {
     CHECK(fill(kOrange) != kOrange);
 
     // A DIB may name the palette's entries.
-    const FarPointer h = header(g, 1, 1, 8, 2);
+    const FarPointer h = g.header(1, 1, 8, 2);
     g.cpu.write16(h + 40, 1);
     g.cpu.write16(h + 42, 0);
     const FarPointer bits = g.room(4);
@@ -236,6 +273,8 @@ static const reluva::test::Suite kSuite("common.unit.win16_gdi",
                                         {
                                             {"objects", [](const std::filesystem::path &) { testObjects(); }},
                                             {"lines", [](const std::filesystem::path &) { testLines(); }},
+                                            {"operations", [](const std::filesystem::path &) { testOperations(); }},
+                                            {"origins", [](const std::filesystem::path &) { testOrigins(); }},
                                             {"clipping", [](const std::filesystem::path &) { testClipping(); }},
                                             {"text", [](const std::filesystem::path &) { testText(); }},
                                             {"pictures", [](const std::filesystem::path &) { testPictures(); }},
