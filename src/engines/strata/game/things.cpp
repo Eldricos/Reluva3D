@@ -93,6 +93,8 @@ std::array<WeaponDef, kWeapons> builtInWeapons() {
     w[kPistol].sound = Sound::kPistol;
     w[kPistol].flash = 6;
     w[kPistol].flashLight = 32;
+    w[kPistol].charge = 5;
+    w[kPistol].rechargeTics = 60;
 
     w[kScattergun] = makeWeapon("scattergun", "Scattergun", kShells, 52, "SCATTER", "SCATTER_FIRE", "SCATTER_PUMP");
     w[kScattergun].pellets = 7;
@@ -715,6 +717,10 @@ void applyWeapon(const Reading &r, WeaponDef &w, const IniSection &section) {
             set.toInt(w.flashLight, 0, 255);
         } else if (key == "berserk") {
             set.toInt(w.berserk, 1, 100);
+        } else if (key == "charge") {
+            set.toInt(w.charge, 0, 100);
+        } else if (key == "recharge") {
+            set.toInt(w.rechargeTics, 1, 3600);
         } else {
             set.warn("no such setting");
         }
@@ -904,6 +910,8 @@ std::string ThingCatalog::settingsText(const std::vector<std::string> &sounds) c
         s.put("sound", w.sound == Sound::kNone || named(w.sound).empty() ? "-" : named(w.sound));
         s.put("flash", w.flash);
         s.put("flash_light", w.flashLight);
+        s.put("charge", w.charge);
+        s.put("recharge", std::max(1, w.rechargeTics));
     }
     return out;
 }
@@ -1234,6 +1242,11 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
            "Shield! Nothing can hurt you for a while.");
     pickup("adrenaline", "Adrenaline", still("ADRENALINE"), Pickup::kBerserk, 100, 0,
            "Adrenaline! Your fists hit like hammers.");
+    pickup("goggles", "Light goggles", blink("GOGGLES", "GOGGLES2", 8, true), Pickup::kGoggles, 120 * 60, 0,
+           "Light goggles: you see as well in the dark.");
+    pickup("cloak", "Cloak", blink("CLOAK", "CLOAK2", 6, true), Pickup::kCloak, 60 * 60, 0,
+           "Cloak! Monsters can hardly see you.")
+        .flags |= defflag::kTranslucent;
 
     // Decorations.
     auto deco = [&](const char *name, const char *label, int spawn, float radius, float height,

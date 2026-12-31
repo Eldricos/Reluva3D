@@ -36,7 +36,7 @@ float specialSpeed(const Special &s);
 int specialWait(const Special &s);
 
 /** The skills, from easiest. */
-enum Skill { kTrainee, kEasy, kStandard, kHardened, kRelentless, kSkills };
+enum Skill { kTrainee, kEasy, kStandard, kHardened, kRelentless, kMerciless, kSkills };
 
 /** A skill's name in the menus. */
 const char *skillName(int skill);
@@ -111,6 +111,7 @@ constexpr uint32_t kOnFloor = 1 << 5; // standing (not falling or jumping)
 constexpr uint32_t kCountedKill = 1 << 6;
 constexpr uint32_t kCountedItem = 1 << 7;
 constexpr uint32_t kJustAttacked = 1 << 8; // a monster moves before it attacks again
+constexpr uint32_t kHelped = 1 << 9;       // a character a player has talked to: counted helped, once
 } // namespace actorflag
 
 /** A thing in play: the player, a monster, an item, a projectile. */
@@ -139,6 +140,8 @@ struct Actor {
     int tag = 0;          // the map thing's
     bool hearing = false; // woken by a noise: going to where it was made (`heard`) until it sees its target
     Vec2 heard;
+    Vec2 home;           // where it was put, the map's place for a map thing: a monster comes back there (Merciless)
+    float homeAngle = 0; // radians
 };
 
 /** A floor or ceiling going up or down. */
@@ -156,6 +159,13 @@ struct Mover {
     int hold = 0;        // ticks a door waits open or a lift down, each time
     bool paused = false; // an endless lift or crusher stopped, until set off again
     bool done = false;
+};
+
+/** A push wall sliding: a free-standing block's corners going back, a step a tick. */
+struct Push {
+    std::vector<int> corners; // Level::freeBlock's
+    Vec2 step;                // map units a tick
+    float left = 0;           // map units still to go
 };
 
 /** A sound to play: where, and from what (for moving it with the thing). */
@@ -184,6 +194,10 @@ struct PlayerState {
     int refire = 0;         // shots held without a break: each a little wilder
     int suitTics = 0;
     int shieldTics = 0;
+    int gogglesTics = 0;
+    int cloakTics = 0;
+    int charge = 0;     // shots in the weapons' own cell (WeaponDef::charge)
+    int chargeTics = 0; // ticks towards the next
     bool berserk = false;
     bool scanner = false;
     int damageFlash = 0;   // a red tint, falling a tick at a time
@@ -208,6 +222,8 @@ struct PlayerState {
     int kills = 0;
     int items = 0;
     int secrets = 0;
+    int helped = 0; // characters talked to first
+    int harmed = 0; // characters killed
     std::string message;
     int messageTics = 0;
     int terminal = 0;    // a terminal's message shown full-screen, 0 for none
@@ -281,6 +297,15 @@ public:
     ///@}
     /** Whether actor `actor` is a player, and so their index too. */
     bool isPlayer(int actor) const { return actor >= 0 && actor < players(); }
+    /** Whether actor `actor` is hard to see, and so to aim at: a shadowy monster, or a player with a cloak on. */
+    bool shadowy(int actor) const;
+    /** Whether something solid stands where a thing of kind `def` put at `pos` would be. */
+    bool placeTaken(int def, Vec2 pos) const;
+    /**
+     * The biggest cell (WeaponDef::charge) of the weapons player `player` holds.
+     * @param rechargeTics if given, set to the quickest of those cells' refills, in ticks a shot; 0 with no cell.
+     */
+    int cellSize(int player, int *rechargeTics = nullptr) const;
     const Actor &player(int i = 0) const { return _actors[size_t(i)]; }
     const PlayerState &playerState(int i = 0) const { return _players[size_t(i)]; }
     /** A player's frags: the players they've killed, less their deaths no other player caused. */
@@ -314,6 +339,8 @@ public:
     int totalKills() const { return _totalKills; }
     int totalItems() const { return _totalItems; }
     int totalSecrets() const { return _totalSecrets; }
+    /** The characters the map started with, people to help and not to shoot. */
+    int totalPeople() const { return _totalPeople; }
     ///@}
     /** How the map ended, kNone while it plays. */
     Exit exit() const { return _exit; }
@@ -496,6 +523,11 @@ private:
     /** Sector `sector`'s floor and ceiling together, to floor height `to`. */
     bool startElevator(int sector, const Special &sp, float to);
     bool teleport(int actor, int tag);
+    // A push wall used at `wall` from its front: its block slides back, as far as `sp` says or it can go.
+    bool startPush(int wall, const Special &sp);
+    void tickPushes();
+    // Whether a solid actor stands where the block of `corners` is, or so near that it'd overlap.
+    bool blockHitsActor(const std::vector<int> &corners) const;
     bool touchesSector(const Actor &a, int sector) const;
     void switchTexture(int wall, int sideSector, bool repeat);
     void touchPickups(int player);
@@ -529,6 +561,7 @@ private:
     std::deque<Actor> _actors;       // a deque, so an Actor & holds while spawning adds more
     std::vector<PlayerState> _players;
     std::vector<Mover> _movers;
+    std::vector<Push> _pushes;
     std::vector<int> _floorMover; // by sector: a mover's index, or kNone
     std::vector<int> _ceilMover;
     std::vector<int> _baseLight;  // each sector's light before its effect
@@ -549,12 +582,14 @@ private:
     };
     std::vector<SwitchBack> _switchBacks;
     // A deathmatch's items taken, each to come back where the map has it at a time.
+    // A monster killed on Merciless comes back the same way, its body going: `corpse` is that, kNone for an item.
     struct Comeback {
         int def;
         Vec2 pos;
         float angle;
         int tag;
         uint32_t at; // World::time()
+        int corpse = kNone;
     };
     std::vector<Comeback> _comebacks;
     std::vector<SoundEvent> _sounds;
@@ -567,6 +602,7 @@ private:
     int _totalKills = 0;
     int _totalItems = 0;
     int _totalSecrets = 0;
+    int _totalPeople = 0;
     Exit _exit = Exit::kNone;
     int _travelTo = 0;
     bool _restart = false;

@@ -55,6 +55,8 @@ float specialSpeed(const Special &s) {
         return rules::kCrusherSpeed;
     case Action::kScroll:
         return rules::kScrollSpeed;
+    case Action::kPush:
+        return rules::kPushSpeed;
     default:
         return 0;
     }
@@ -140,6 +142,11 @@ void World::useLines(int player) {
         if (kind == ThingKind::kCharacter) {
             ps.speaker = used;
             a.angle = angleOf(p.pos - a.pos);
+            // Talked to, a character's helped: by the first to, the once.
+            if (!(a.flags & actorflag::kHelped)) {
+                a.flags |= actorflag::kHelped;
+                ++ps.helped;
+            }
         }
         sound(Sound::kMessage, player);
         return;
@@ -358,6 +365,10 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     case Action::kSecretExit:
         _exit = Exit::kSecret;
         did = true;
+        break;
+    case Action::kPush:
+        if (sideSector == w.front)
+            did = startPush(wall, sp);
         break;
     case Action::kTravel:
         _exit = Exit::kTravel;
@@ -915,6 +926,78 @@ void World::tickMovers() {
         if (_movers[i].kind == Mover::kElevator)
             _ceilMover[size_t(_movers[i].sector)] = int(i);
     }
+}
+
+bool World::startPush(int wall, const Special &sp) {
+    std::vector<int> corners;
+    if (!_level.freeBlock(wall, corners))
+        return false;
+    for (const Push &p : _pushes)
+        for (const int c : p.corners)
+            if (std::find(corners.begin(), corners.end(), c) != corners.end())
+                return false;
+    // Back from the face pushed: its front, where the pusher is, is on its left.
+    const Wall &w = _level.walls[size_t(wall)];
+    const Vec2 along = _level.end(w) - _level.start(w);
+    const float len = length(along);
+    if (len <= 0)
+        return false;
+    const Vec2 back{along.y / len, -along.x / len};
+    const float most = sp.to == MoveTo::kBy && sp.by >= 1 ? std::min(sp.by, kMaxSpecialBy) : kPushDistance;
+    const float slide = _level.blockSlide(corners, back, most);
+    if (slide <= 0)
+        return false;
+    Push p;
+    p.corners = std::move(corners);
+    p.step = back * specialSpeed(sp);
+    p.left = slide;
+    Vec2 middle;
+    for (const int c : p.corners)
+        middle += _level.vertices[size_t(c)];
+    soundAt(Sound::kLift, middle * (1.0f / float(p.corners.size())));
+    _pushes.push_back(std::move(p));
+    return true;
+}
+
+bool World::blockHitsActor(const std::vector<int> &corners) const {
+    const std::vector<Vec2> &v = _level.vertices;
+    for (const Actor &a : _actors) {
+        if (a.flags & (actorflag::kRemoved | actorflag::kCorpse) || !(_catalog[a.def].flags & defflag::kSolid))
+            continue;
+        const float r = _catalog[a.def].radius;
+        bool inside = false;
+        for (size_t i = 0, j = corners.size() - 1; i < corners.size(); j = i++) {
+            const Vec2 p = v[size_t(corners[i])];
+            const Vec2 q = v[size_t(corners[j])];
+            if (distanceToSegment(a.pos, p, q) < r)
+                return true;
+            if ((p.y > a.pos.y) != (q.y > a.pos.y) && a.pos.x < (q.x - p.x) * (a.pos.y - p.y) / (q.y - p.y) + p.x)
+                inside = !inside;
+        }
+        if (inside)
+            return true;
+    }
+    return false;
+}
+
+void World::tickPushes() {
+    if (_pushes.empty())
+        return;
+    for (Push &p : _pushes) {
+        const float go = std::min(p.left, length(p.step));
+        const Vec2 move = p.step * (go / length(p.step));
+        for (const int c : p.corners)
+            _level.vertices[size_t(c)] += move;
+        // Something in the way holds it, as a lift waits: it goes on once it's clear.
+        if (blockHitsActor(p.corners)) {
+            for (const int c : p.corners)
+                _level.vertices[size_t(c)] -= move;
+            continue;
+        }
+        p.left -= go;
+    }
+    _level.rebuild();
+    std::erase_if(_pushes, [](const Push &p) { return p.left <= 0; });
 }
 
 void World::tickSectors() {

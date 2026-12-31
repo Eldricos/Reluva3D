@@ -249,4 +249,83 @@ int Level::darkestNeighbourLight(int s) const {
     return l;
 }
 
+bool Level::freeBlock(int wall, std::vector<int> &corners) const {
+    corners.clear();
+    if (wall < 0 || size_t(wall) >= walls.size() || walls[size_t(wall)].twoSided())
+        return false;
+    const int sector = walls[size_t(wall)].front;
+    // Each corner's walls: a block's have two each, both its own.
+    std::vector<std::vector<int>> at(vertices.size());
+    for (size_t i = 0; i < walls.size(); ++i)
+        for (const int v : {walls[i].v1, walls[i].v2})
+            if (v >= 0 && size_t(v) < vertices.size())
+                at[size_t(v)].push_back(int(i));
+    int w = wall;
+    int v = walls[size_t(wall)].v2;
+    for (size_t steps = 0; steps <= walls.size(); ++steps) {
+        const Wall &here = walls[size_t(w)];
+        if (here.twoSided() || here.front != sector || at[size_t(v)].size() != 2 || here.v1 == here.v2) {
+            corners.clear();
+            return false;
+        }
+        corners.push_back(v);
+        const int next = at[size_t(v)][0] == w ? at[size_t(v)][1] : at[size_t(v)][0];
+        // Going round, each wall starts where the last ends: the loop has its fronts all outward or all inward.
+        if (walls[size_t(next)].v1 != v) {
+            corners.clear();
+            return false;
+        }
+        w = next;
+        v = walls[size_t(w)].v2;
+        if (w == wall)
+            break;
+    }
+    if (w != wall || corners.size() < 3) {
+        corners.clear();
+        return false;
+    }
+    // Outward, its fronts face the room round it, the loop going clockwise; inward, it'd be a room of its own.
+    float area = 0;
+    for (size_t i = 0; i < corners.size(); ++i)
+        area += cross(vertices[size_t(corners[i])], vertices[size_t(corners[(i + 1) % corners.size()])]);
+    if (area >= 0) {
+        corners.clear();
+        return false;
+    }
+    return true;
+}
+
+float Level::blockSlide(const std::vector<int> &corners, Vec2 dir, float most) const {
+    std::vector<bool> own(vertices.size(), false);
+    for (const int c : corners)
+        own[size_t(c)] = true;
+    float reach = most + 1;
+    for (const Wall &w : walls) {
+        const bool ours = own[size_t(w.v1)] && own[size_t(w.v2)];
+        if (ours)
+            continue;
+        const Vec2 a = start(w);
+        const Vec2 b = end(w);
+        // A block corner's path across another wall, or another wall's corner across the block's, going back.
+        for (const int c : corners) {
+            float t = 0;
+            float u = 0;
+            if (raySegment(vertices[size_t(c)], dir, a, b, t, u) && t >= 0)
+                reach = std::min(reach, t);
+        }
+        for (size_t i = 0; i < corners.size(); ++i) {
+            const Vec2 c = vertices[size_t(corners[i])];
+            const Vec2 d = vertices[size_t(corners[(i + 1) % corners.size()])];
+            for (const Vec2 q : {a, b}) {
+                float t = 0;
+                float u = 0;
+                if (raySegment(q, dir * -1.0f, c, d, t, u) && t >= 0)
+                    reach = std::min(reach, t);
+            }
+        }
+    }
+    const float slide = std::min(most, reach - 1);
+    return slide >= 1 ? slide : 0;
+}
+
 } // namespace reluva::strata

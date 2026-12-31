@@ -31,7 +31,17 @@ None.
 - **How hard the skills are.** Monsters' health, damage and reaction
   times, and the ammunition on the demo's maps, are first tries; a few
   playthroughs at each skill would settle them
-  ([gameplay.md](systems/gameplay.md#skills)).
+  ([gameplay.md](systems/gameplay.md#skills)). Merciless's 12 seconds
+  before a monster comes back, and its bolts half as fast again, too.
+- **The classic items' numbers.** A push wall's 60 units a second and
+  128 back, the goggles' two minutes and the cloak's one, how wide a
+  cloak throws aim, the pistol's cell of five shots a second, and the
+  face's stages every 20 health are first tries, set by feel
+  ([gameplay.md](systems/gameplay.md#items),
+  [interface.md](systems/interface.md#the-status-bar)).
+- **The cost of killing one of the staff.** It's a row in the tally:
+  with no score there's nothing more to take
+  ([gameplay.md](systems/gameplay.md#characters-and-stations)).
 
 ## Settled
 

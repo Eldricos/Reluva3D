@@ -41,6 +41,12 @@ from any game's code or data.
   no monster goes after it. Shot dead, it isn't a kill and isn't counted
   in the map's kills, and its speech, if it was speaking, stops. Aim
   passes characters by, so a shot that hits one is aimed at it.
+- **Helped and killed:** the first player to talk to a character has
+  helped them, once each; a player who kills one is told it will be held
+  against them. The tally counts both, in a *People* row, on a map that
+  has characters. Blake Stone took points for shooting its people and
+  gave them for some help, as seen when playing it. Strata has no score,
+  so the tally row is the only cost. *(guessed)*
 - **Stations:** a station gives what the player lacks, up to 100 health
   or as much ammunition as they can carry, out of its charge. The status
   line says how much it gave and has left, or that it's empty or the
@@ -93,6 +99,7 @@ it was drawn has none on that side.
 | `travel` | Goes to the episode's floor numbered the wall's tag, or with tag 0 asks which, keeping the map as it's left ([below](#floors)) |
 | `message` | Shows the map's message with the wall's tag: full-screen, as a terminal does, when used; as a line otherwise |
 | `scroll` | The wall's texture scrolls sideways, from the start: nothing sets it off, and it wants no key |
+| `push` | Used from its front, slides the block the wall belongs to straight back: 128 units, or its `by=` ([below](#push-walls)) |
 
 A wall's own speed and wait, where its map gives them, are used instead
 of its action's:
@@ -103,6 +110,7 @@ of its action's:
 | `lift`, `lift_endless` | 150 units a second | 3 seconds |
 | `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `stairs`, `elevator`, `crusher` | 60 units a second | None |
 | `scroll` | 36 texels a second | None |
+| `push` | 60 units a second | None |
 
 What's moving keeps the speed and wait it started with, however the
 wall changes after; others take neither.
@@ -123,6 +131,24 @@ either.
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
 what it presses 10 points every four ticks until it's out of the way.
+
+#### Push walls
+
+A push wall, as in Wolfenstein 3D, is a free-standing block: a loop of
+one-sided walls with the same sector in front, running clockwise, each
+corner its own and joined to only those two walls (a pillar drawn and
+its inside sector deleted). Used from its front, the whole block slides
+directly away from that wall, at 60 units a second, 128 units or its
+`by=`. It stops 1 unit short of any wall in its way. It waits while it
+would run into a solid living thing, and goes on once that has moved.
+Its corners really move: the map is rebuilt each tick it moves, saves
+keep every corner, and the world's checksum takes them in. One whose
+wall isn't on such a block, or that's blocked from the start, does
+nothing. The editor's checks say so, and say when a wall stops it
+short. A push wall moves in tick-sized steps. The view doesn't draw it
+between ticks, as it does for floors and ceilings, so its slide is a
+little less smooth. The speed and distance are Wolfenstein 3D's as they
+look when played, not measured. *(guessed)*
 
 #### Where floors and ceilings go
 
@@ -185,7 +211,7 @@ sound and a message.
 | Weapon | Ammunition | What it does |
 |---|---|---|
 | Fists | None | A close blow; with adrenaline, eight times as hard |
-| Pistol | Bullets | One accurate shot |
+| Pistol | Bullets, then its own cell | One accurate shot; with no bullets, five more from a cell that makes one a second |
 | Scattergun | Shells | Seven pellets, spread |
 | Autorifle | Bullets | Fast single shots, a little spread |
 | Plasma gun | Cells | Fast bolts that fly |
@@ -198,6 +224,16 @@ numbers, and what a project's `things.ini` changes of them, are in
 whatever the view's pitch; without it, along the view. Weapons are taken
 out of the way and the new one brought up when changed. A backpack
 doubles what ammunition can be carried, and gives some of each.
+
+A weapon may have a cell of its own (`charge` and `recharge` in
+[things.md](../formats/things.md#weapons)), as Blake Stone's backup
+gun does. It fires from its ammunition first. Once that's gone, it fires
+from the cell, and it stays in hand while empty, waiting for its next
+shot, rather than changing to another weapon. A player has one cell: as
+big as the biggest of the weapons they hold, refilling at the quickest's
+rate. It starts each map full, and saves keep it. On the status bar,
+while firing from the cell, the ammunition shows as "N charged". The
+pistol's five shots, one a second, are Strata's own. *(guessed)*
 
 ### Monsters
 
@@ -255,7 +291,18 @@ heals to 100 at least, makes the fists strong for the rest of the map,
 and puts them in hand. Light armour is 100 points, taking a third of
 the damage; heavy armour 200, taking half; shards add a point each, to
 200. Powerups last a time: the hazard suit a minute, the shield half a
-minute. The map scanner shows the whole automap.
+minute, the light goggles two minutes and the cloak one. The map scanner
+shows the whole automap.
+
+- **Light goggles** show everything at full light, near or far: sector
+  light and distance fading are both set aside. They flicker off in
+  their last four seconds, unless *Less flashing* is on.
+- **Cloak:** monsters aim at a cloaked player as they aim at a shadowy
+  monster: they turn to it a little wrong, and their shots spread twice
+  as wide. Other players see the wearer as a shadow, and the wearer's
+  own view is dimmed a little. These are like Doom's light amplification
+  and partial invisibility; how far the aim goes off is Strata's own.
+  *(guessed)*
 
 ### Skills
 
@@ -266,6 +313,11 @@ minute. The map scanner shows the whole automap.
 | Standard issue | Things flagged `medium` |
 | Hardened | Things flagged `hard` |
 | Relentless | Things flagged `hard`; monsters faster, quicker to react and attacking again at once; ammunition doubled |
+| Merciless | As Relentless; and a monster killed, except a boss, comes back where the map put it 12 seconds later, its body gone, waiting a second at a time while something solid stands there; monsters' bolts and rockets fly half as fast again |
+
+Merciless is like Doom's skill where monsters come back. The 12 seconds
+and the bolts' speed are Strata's own. *(guessed)* A monster that
+wasn't on the map comes back where it was made.
 
 How hard each is was set by playing, not measured
 ([UNCONFIRMED.md](../UNCONFIRMED.md#guessed)). *(guessed)*

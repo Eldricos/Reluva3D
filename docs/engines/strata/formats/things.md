@@ -19,7 +19,7 @@ The editor's **Things** list shows each by its label, in its category.
 |---|---|
 | Places | `player1` (where the player starts; its states are how the other players see one), `player2` to `player4` (where the others start), `dm_start` (where a deathmatch's players start and come back), `teleport_dest` (where teleporters go, by its tag) |
 | Monsters | `grunt` (rifle), `enforcer` (scattergun), `crawler` (claws), `stalker`, `drone` (plasma bolts, floats), `brute` (rockets; the demo's boss) |
-| Items | `health_bonus`, `stimpack`, `medkit`, `armor_bonus`, `armor_light`, `armor_heavy`, `clip`, `bullet_box`, `shells`, `shell_box`, `cell`, `cell_pack`, `rocket_ammo`, `rocket_box`, `backpack`, `scattergun`, `autorifle`, `plasma_gun`, `launcher`, `key_red`, `key_blue`, `key_yellow`, `suit` (the floors can't hurt), `scanner` (the whole automap), `shield` (invulnerable for a time), `adrenaline` (health, and strong fists) |
+| Items | `health_bonus`, `stimpack`, `medkit`, `armor_bonus`, `armor_light`, `armor_heavy`, `clip`, `bullet_box`, `shells`, `shell_box`, `cell`, `cell_pack`, `rocket_ammo`, `rocket_box`, `backpack`, `scattergun`, `autorifle`, `plasma_gun`, `launcher`, `key_red`, `key_blue`, `key_yellow`, `suit` (the floors can't hurt), `scanner` (the whole automap), `shield` (invulnerable for a time), `adrenaline` (health, and strong fists), `goggles` (all seen in full light), `cloak` (monsters' aim goes wide) |
 | Decorations | `barrel` (explodes when shot), `lamp`, `column`, `plant`, `crate`, `hanging_light`, `pipes` (both hanging from the ceiling), `blood_pool`, `bones`, `torch`, `dead_grunt`, `dead_enforcer`, `dead_crawler`, `dead_drone`, `terminal` (shows its tag's message when used) |
 | Characters | `technician`, `worker`: each says its tag's message when used |
 | Stations | `health_station` (100 health to give), `ammo_station` (200 bullets) |
@@ -210,6 +210,8 @@ A `[weapon:<name>]` section changes one of the player's weapons:
 | `flash` | Ticks of muzzle flash | 0 to 60 |
 | `flash_light` | Light the flash adds to the whole view while it lasts ([rendering.md](../systems/rendering.md#light)) | 0 to 255 |
 | `berserk` | How many times as hard the fists hit with adrenaline | 1 to 100 |
+| `charge` | Shots in a cell of the weapon's own, fired once its ammunition is out; 0 for none ([gameplay.md](../systems/gameplay.md#weapons)) | 0 to 100 |
+| `recharge` | Ticks the cell takes to make a shot again | 1 to 3600 |
 
 Strata's own:
 
@@ -221,6 +223,9 @@ Strata's own:
 | `autorifle` | `bullets`, 1 | 7 | 5 to 15 | 1 | 0 | 0.015, 4 | 0 | | `rifle` | 4, 32 |
 | `plasma_gun` | `cells`, 1 | 6 | `plasma`'s | 1 | 0 | 0, 0 | 0 | `plasma` | | 4, 24 |
 | `launcher` | `rockets`, 1 | 36 | `rocket`'s | 1 | 0 | 0, 0 | 0 | `rocket` | | 8, 48 |
+
+The pistol has `charge` 5 and `recharge` 60, a shot a second; the
+others have no cell.
 
 ```ini
 [weapon:scattergun]

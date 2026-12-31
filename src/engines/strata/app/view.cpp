@@ -54,7 +54,7 @@ void worldSprites(const World &world, const SpriteSet &sprites, float frac, Vec2
         s.frame = &sprites.view(colour > 0 ? std::string_view(coloured) : std::string_view(st.frame),
                                 viewFrom(s.pos, a.angle, eye), s.flip);
         s.sector = a.sector;
-        s.shadow = (d.flags & defflag::kShadow) && !(a.flags & actorflag::kCorpse);
+        s.shadow = world.shadowy(int(i)) && !(a.flags & actorflag::kCorpse);
         s.translucent = (d.flags & defflag::kTranslucent) != 0;
         s.id = uint32_t(i);
         s.bright = st.bright;

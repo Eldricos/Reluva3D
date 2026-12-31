@@ -83,7 +83,7 @@ is back where it began, and the drawing can wrap its time there.
 | `speed=` | How fast its special moves what it moves, in units a second (a scroll's texture, in texels a second), from 1 to 4096 |
 | `wait=` | How long its special's door stays open, or lift down, in seconds, from 0.01 to 3600 |
 | `to=` | Where its floor, ceiling or elevator special takes the plane: `lowest`, `highest` or `next` beside it, `ceiling` (a floor's own ceiling) or `floor` (a ceiling's own floor) ([gameplay.md](../systems/gameplay.md#where-floors-and-ceilings-go)) |
-| `by=` | Or how far, in units from 1 to 4096, the way its action goes; for `stairs`, each step's height |
+| `by=` | Or how far, in units from 1 to 4096, the way its action goes; for `stairs`, each step's height; for `push`, how far back the block slides (128 without it) |
 | `monsters=` | `1`: monsters set its special off too, `0` (the same as none): only the player and the two kinds monsters always do |
 | `tag=` | The sectors its special works on, by their tag |
 | `fu=`, `fm=`, `fl=` | The front side's upper, middle and lower textures |
@@ -129,7 +129,7 @@ for none. The keys may come in any order on the line.
 | `special=` | Its own trigger |
 |---|---|
 | `door`, `lift`, `lights_on`, `lights_off`, `message`, `elevator`, `travel` | `use_repeat` |
-| `door_open`, `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `stairs`, `lift_endless`, `lift_stop`, `crusher_stop`, `exit`, `exit_secret` | `use_once` |
+| `door_open`, `floor_raise`, `floor_lower`, `ceiling_raise`, `ceiling_lower`, `stairs`, `lift_endless`, `lift_stop`, `crusher_stop`, `exit`, `exit_secret`, `push` | `use_once` |
 | `door_close`, `crusher` | `walk_once` |
 | `teleport` | `walk_repeat` |
 | `scroll` | `none` |

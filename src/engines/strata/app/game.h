@@ -375,6 +375,9 @@ private:
         int totalItems = 0;
         int secrets = 0;
         int totalSecrets = 0;
+        int helped = 0;
+        int harmed = 0;
+        int totalPeople = 0; // none: no people row
         uint32_t ticks = 0;
         int par = 0;
         uint32_t shownSince = 0;

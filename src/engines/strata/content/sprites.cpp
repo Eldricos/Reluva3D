@@ -1255,6 +1255,26 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
         glowBall(p, 13, 12, i ? 11.0f : 10.0f, glow::kWhite, glow::kPaleBlue, glow::kBlue);
         standing(i ? "SHIELD2" : "SHIELD", p, true);
     }
+    // Light goggles: two green lenses on a strap, the lenses glinting by turns.
+    for (int i = 0; i < 2; ++i) {
+        Pic p(30, 14);
+        slab(p, 0, 5, 30, 8, kGray, 4, 2);
+        ball(p, 8, 7, 6, 6, kGray, 7, 2);
+        ball(p, 22, 7, 6, 6, kGray, 7, 2);
+        glowBall(p, 8, 7, 4, i ? glow::kWhite : glow::kPaleGreen, glow::kPaleGreen, glow::kGreen);
+        glowBall(p, 22, 7, 4, i ? glow::kPaleGreen : glow::kWhite, glow::kPaleGreen, glow::kGreen);
+        standing(i ? "GOGGLES2" : "GOGGLES", p, true);
+    }
+    // A cloak: a dark fold of cloth with a shimmer moving over it, drawn half see-through.
+    for (int i = 0; i < 2; ++i) {
+        Pic p(26, 34);
+        ball(p, 13, 10, 8, 8, kNavy, 6, 2);
+        slab(p, 4, 12, 22, 34, kNavy, 6, 2);
+        for (int s = 0; s < 6; ++s)
+            paint::line(p, 6 + float(s) * 3, 14 + float((s + i) % 3) * 4, 8 + float(s) * 3, 32, 1,
+                        (s + i) % 2 ? glow::kPaleBlue : glow::kBlue);
+        standing(i ? "CLOAK2" : "CLOAK", p, true);
+    }
     {
         Pic p(10, 22);
         slab(p, 2, 6, 8, 18, kRed, 8, 3);

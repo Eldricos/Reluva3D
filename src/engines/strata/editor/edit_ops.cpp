@@ -357,9 +357,11 @@ int drawSector(Level &level, const std::vector<Vec2> &points, const SectorStyle 
                 continue;
             const Vec2 mid = (sa + sb) * 0.5f;
             const Vec2 normal = normalized(Vec2{sb.y - sa.y, sa.x - sb.x}); // to the right: outside
-            edges.push_back({sa, sb, level.sectorAt(mid + normal * 1.0f)});
+            // Looked for nearer than any other wall can be, so an edge drawn close to one finds the sector between.
+            const float off = kMerge * 0.5f;
+            edges.push_back({sa, sb, level.sectorAt(mid + normal * off)});
             if (enclosing == kNone)
-                enclosing = level.sectorAt(mid - normal * 1.0f);
+                enclosing = level.sectorAt(mid - normal * off);
         }
     }
     std::vector<int> inside;

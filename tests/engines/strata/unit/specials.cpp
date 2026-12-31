@@ -1354,6 +1354,135 @@ void testSetAction(const std::filesystem::path &) {
     CHECK(s == Special());
 }
 
+// A corridor 128 wide from x 0 to `end`, with a block in it from x 136 to 200 that the editor made a pillar,
+// 1 unit clear of each side, its west face a push wall; the player at x 100 facing it.
+struct Corridor {
+    TextureSet &textures = kit().textures;
+    const ThingCatalog &things = kit().things;
+    Level level;
+    std::unique_ptr<World> world;
+    int face = kNone;
+
+    explicit Corridor(float end = 512, std::vector<Thing> more = {}) {
+        edit::SectorStyle s;
+        s.sector.floorTex = textures.find("FLOOR_TILE");
+        s.sector.ceilTex = textures.find("CEIL_TILE");
+        s.wall = textures.find("TECH");
+        std::string error;
+        CHECK(edit::drawRectangle(level, {0, 0}, {end, 128}, s, error) != kNone);
+        const int block = edit::drawRectangle(level, {136, 1}, {200, 127}, s, error);
+        CHECK(block != kNone);
+        level.rebuild();
+        edit::deleteSector(level, block, s.wall);
+        level.rebuild();
+        for (size_t i = 0; i < level.walls.size(); ++i)
+            if (level.start(level.walls[i]).x == 136 && level.end(level.walls[i]).x == 136)
+                face = int(i);
+        CHECK(face != kNone);
+        level.walls[size_t(face)].special = {Trigger::kUseOnce, Action::kPush};
+        level.things = {thing("player1", 100, 64)};
+        level.things.insert(level.things.end(), more.begin(), more.end());
+        level.rebuild();
+    }
+    void start() {
+        world = std::make_unique<World>(level, things, textures, kStandard, Inventory(), 99);
+        world->deafMonsters = true;
+    }
+    void run(int ticks) const {
+        for (int i = 0; i < ticks; ++i)
+            world->tick(TickInput());
+    }
+    void push() const {
+        TickInput use;
+        use.use = true;
+        world->tick(use);
+        world->tick(TickInput());
+    }
+    // Where the block's west face is.
+    float west() const { return level.start(level.walls[size_t(face)]).x; }
+};
+
+// A push wall: used, the block slides back 128 at 60 units a second, and the corridor it stood in is open; a block
+// nearer the corridor's end stops 1 short of it, and one used again or from behind goes nowhere.
+void testPushWall(const std::filesystem::path &) {
+    Corridor c;
+    std::vector<int> corners;
+    CHECK(c.level.freeBlock(c.face, corners) && corners.size() == 4);
+    CHECK(!c.level.freeBlock(c.level.sectors[0].walls[0], corners) && corners.empty());
+    c.start();
+    // From behind (its east face, not the special's), or walked into, nothing.
+    TickInput walk;
+    walk.forward = 1;
+    for (int i = 0; i < 30; ++i)
+        c.world->tick(walk);
+    CHECK(c.west() == 136 && c.world->player().pos.x < 120);
+    c.world->placePlayer({100, 64}, kEast);
+    c.push();
+    c.run(60);
+    CHECK(c.west() > 190 && c.west() < 200);
+    c.run(90);
+    CHECK(c.west() == 264 && !c.level.walls[size_t(c.face)].special);
+    c.push();
+    c.run(60);
+    CHECK(c.west() == 264);
+    // The way it went is open.
+    for (int i = 0; i < 60; ++i)
+        c.world->tick(walk);
+    CHECK(c.world->player().pos.x > 200 && c.world->player().pos.x < 264 - 15);
+
+    Corridor shorter(300);
+    shorter.start();
+    shorter.push();
+    shorter.run(200);
+    CHECK(shorter.west() == 136 + 99);
+}
+
+// Something solid in its way holds a push wall where it is until it's gone; a block mid-slide goes on from a save.
+void testPushHeldAndSaved(const std::filesystem::path &) {
+    Corridor c(512, {thing("barrel", 230, 64)});
+    c.start();
+    c.push();
+    c.run(120);
+    // Its east face 1 unit short of the barrel's 10-unit radius, or so: held, not through it.
+    const float held = c.west();
+    CHECK(held > 136 && held < 230 - 64 - 9);
+    c.run(30);
+    CHECK(c.west() == held);
+
+    Corridor a;
+    Corridor b;
+    a.start();
+    b.start();
+    a.push();
+    a.run(40);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err() && b.west() == a.west() && b.world->checksum() == a.world->checksum());
+    a.run(120);
+    b.run(120);
+    CHECK(a.west() == 264 && b.west() == 264 && b.world->checksum() == a.world->checksum());
+}
+
+// The editor's checks of push walls: one not on a free block, one that can't move, and one cut short.
+void testPushChecks(const std::filesystem::path &) {
+    Corridor c(300);
+    auto problems = checkMap(c.level, c.textures, c.things);
+    CHECK(has(problems, c.face, "meets a wall 100 units back"));
+    c.level.walls[size_t(c.face)].special = {Trigger::kWalkOnce, Action::kPush};
+    CHECK(has(checkMap(c.level, c.textures, c.things), c.face, "pushed by using it"));
+    Corridor tight(201);
+    CHECK(has(checkMap(tight.level, tight.textures, tight.things), tight.face, "can't move"));
+    Corridor ok;
+    CHECK(!has(checkMap(ok.level, ok.textures, ok.things), ok.face, "Wall"));
+    const int room = ok.level.sectors[0].walls[0];
+    ok.level.walls[size_t(room)].special = {Trigger::kUseOnce, Action::kPush};
+    CHECK(has(checkMap(ok.level, ok.textures, ok.things), room, "nothing to push"));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1390,4 +1519,7 @@ static const reluva::test::Suite
                {"stairs", [](const std::filesystem::path &tmp) { testStairs(tmp); }},
                {"endless and stops", [](const std::filesystem::path &tmp) { testEndlessAndStops(tmp); }},
                {"elevator", [](const std::filesystem::path &tmp) { testElevator(tmp); }},
+               {"push wall", [](const std::filesystem::path &tmp) { testPushWall(tmp); }},
+               {"push held and saved", [](const std::filesystem::path &tmp) { testPushHeldAndSaved(tmp); }},
+               {"push checks", [](const std::filesystem::path &tmp) { testPushChecks(tmp); }},
            });

@@ -409,6 +409,7 @@ one selects what's at fault and goes to it.
 | The project's: an episode starting at a map that isn't in `maps/`, or with a floor that isn't; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
 | A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
+| | A push wall not on a free-standing block, so there's nothing to push; pushed against a wall, so it can't move; meeting a wall short of its distance (how far it gets, and how far it would go); pushed by walking over or shooting it, which does nothing |
 | | In a project, a travel when no episode has floors, or to a floor beyond the most any has (a map's checks don't know which episode it's in); a travel for monsters too. A travel counts as the map's exit |
 
 A name that names nothing is an error, as a thing Strata doesn't
@@ -420,6 +421,11 @@ of Strata's own things and weapons comes with it; the frames that can be
 missing are those `things.ini` gives a thing or a weapon, the thing's
 `editor_frame` among them ([things.md](../formats/things.md)), when
 `sprites/` has no picture of that name.
+
+A sector drawn with an edge close beside an existing wall finds the
+sector between the two from a point a quarter unit out from the edge,
+nearer than any other wall can be. That's how a block drawn 1 unit
+from a room's wall gets the room as its outside on that side too.
 
 The shapes are checked as the editor joins them: points within 0.5 of
 each other are in the same place, and a vertex within 0.5 of a wall is

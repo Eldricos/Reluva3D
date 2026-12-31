@@ -77,10 +77,25 @@ void World::faceTarget(int actor) {
         return;
     const Actor &t = _actors[size_t(a.target)];
     a.angle = angleOf(t.pos - a.pos);
-    if (_catalog[t.def].flags & defflag::kShadow) {
+    if (shadowy(a.target)) {
         const float off = random::between(_rng, -0.25f, 0.25f);
         a.angle += off;
     }
+}
+
+bool World::placeTaken(int def, Vec2 pos) const {
+    const float r = _catalog[def].radius;
+    for (const Actor &a : _actors)
+        if (!(a.flags & (actorflag::kRemoved | actorflag::kCorpse)) && (_catalog[a.def].flags & defflag::kSolid) &&
+            length(a.pos - pos) < r + _catalog[a.def].radius)
+            return true;
+    return false;
+}
+
+bool World::shadowy(int actor) const {
+    if (isPlayer(actor) && _players[size_t(actor)].cloakTics > 0)
+        return true;
+    return (_catalog[_actors[size_t(actor)].def].flags & defflag::kShadow) != 0;
 }
 
 bool World::checkMeleeRange(int actor) const {
@@ -570,6 +585,14 @@ void World::kill(int target, int source) {
         return;
     }
     noteDeath(target);
+    // One of the staff killed is held against whoever killed them.
+    if (d.kind == ThingKind::kCharacter && isPlayer(source)) {
+        ++_players[size_t(source)].harmed;
+        tell(source, "You killed one of the staff. That will be held against you.");
+    }
+    // Merciless: a monster comes back where the map put it, a while after, unless it's a boss.
+    if (_skill >= kMerciless && d.kind == ThingKind::kMonster && !(d.flags & defflag::kBoss))
+        _comebacks.push_back({t.def, t.home, t.homeAngle, t.tag, _time + rules::kRiseTics, target});
     // A character dead says no more.
     for (PlayerState &ps : _players)
         if (ps.speaker == target) {
@@ -634,8 +657,10 @@ int World::fireProjectile(int shooter, const std::string &projectile, float angl
     Actor &p = _actors[size_t(i)];
     p.owner = shooter;
     p.target = _actors[size_t(shooter)].target;
-    p.vel = direction(angle) * d.speed;
-    p.velZ = slope * d.speed;
+    // Merciless's monsters' shots come half as fast again.
+    const float speed = d.speed * (!isPlayer(shooter) && _skill >= kMerciless ? 1.5f : 1.0f);
+    p.vel = direction(angle) * speed;
+    p.velZ = slope * speed;
     p.flags &= ~actorflag::kOnFloor;
     sound(d.attackSound, shooter);
     // Half a step out at once, so one fired against a wall still hits it.

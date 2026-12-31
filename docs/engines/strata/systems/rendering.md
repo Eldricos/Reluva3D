@@ -97,6 +97,10 @@ half on the last tick, are our own design, from what looked right on the
 demo's maps, not Doom's numbers. Things that glow and the weapon in hand,
 already at full light, don't change.
 
+With light goggles on ([gameplay.md](gameplay.md#items)) the view is
+drawn at full light with no fading by distance, as if every sector had
+light 255; sector fog still hides what's far in it.
+
 A sector's light can have a colour, and a sector can have fog
 ([smap.md](../formats/smap.md#sectors)). Each colour and fog has its own
 light tables, made from the plain ones the first time a sector with

@@ -18,7 +18,8 @@ namespace reluva::strata {
 
 namespace {
 
-constexpr const char *kSkillNames[kSkills] = {"Trainee", "Easy going", "Standard issue", "Hardened", "Relentless"};
+constexpr const char *kSkillNames[kSkills] = {"Trainee",  "Easy going", "Standard issue",
+                                              "Hardened", "Relentless", "Merciless"};
 
 } // namespace
 
@@ -31,7 +32,7 @@ uint32_t skillFlag(int skill) {
 }
 
 bool doublesAmmo(int skill) {
-    return skill == kTrainee || skill == kRelentless;
+    return skill == kTrainee || skill >= kRelentless;
 }
 
 std::string playerStartType(int player) {
@@ -119,12 +120,16 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
         const int i = spawn(def, t.pos, rules::kOnFloor, radians(t.angle));
         Actor &a = _actors[size_t(i)];
         a.tag = t.tag;
+        a.home = t.pos;
+        a.homeAngle = radians(t.angle);
         if (t.flags & thingflag::kAmbush)
             a.flags |= actorflag::kAmbush;
         if (d.flags & defflag::kCountKill)
             ++_totalKills;
         if (d.flags & defflag::kCountItem)
             ++_totalItems;
+        if (d.kind == ThingKind::kCharacter)
+            ++_totalPeople;
     }
     for (int i = 0; i < players(); ++i)
         enterSector(i, _actors[size_t(i)].sector);
@@ -150,7 +155,8 @@ void World::initActor(size_t slot, int def, Vec2 pos, float z, float angle) {
     const ThingDef &d = _catalog[def];
     a.def = def;
     a.pos = a.prevPos = pos;
-    a.angle = angle;
+    a.home = pos;
+    a.angle = a.homeAngle = angle;
     a.health = d.health;
     a.moveDir = 8;
     a.reaction = _skill >= kRelentless ? 0 : rules::kReactionTics;
@@ -411,7 +417,7 @@ void World::runAct(int actor, Act act) {
         const float distance = std::max(1.0f, length(t.pos - a.pos));
         const float slope = (t.z + _catalog[t.def].height * 0.5f - eye) / distance;
         // A cloaked target is harder to hit.
-        const float spread = _catalog[t.def].flags & defflag::kShadow ? d.spread * 2 : d.spread;
+        const float spread = shadowy(a.target) ? d.spread * 2 : d.spread;
         for (int p = 0; p < d.pellets; ++p) {
             const float off = random::between(_rng, -spread, spread);
             const int hurt = random::between(_rng, d.damageMin, d.damageMax);
@@ -467,16 +473,29 @@ void World::tick(const std::vector<TickInput> &inputs) {
         if (!(_actors[i].flags & actorflag::kRemoved))
             tickActor(int(i));
     tickMovers();
+    tickPushes();
     tickSectors();
     fireDeaths();
-    // A deathmatch's items come back where they were, each as it's due.
+    // A deathmatch's items come back where they were, and Merciless's monsters, each as it's due.
     for (size_t i = 0; i < _comebacks.size();) {
-        const Comeback c = _comebacks[i];
-        if (c.at > _time) {
+        Comeback &due = _comebacks[i];
+        if (due.at > _time) {
             ++i;
             continue;
         }
+        // A monster waits while something stands where it'd come back, trying again a second on.
+        if (due.corpse != kNone && placeTaken(due.def, due.pos)) {
+            due.at = _time + kTicRate;
+            ++i;
+            continue;
+        }
+        const Comeback c = due;
         _comebacks.erase(_comebacks.begin() + std::ptrdiff_t(i));
+        if (c.corpse != kNone) {
+            const Actor &body = _actors[size_t(c.corpse)];
+            if (!(body.flags & actorflag::kRemoved) && (body.flags & actorflag::kCorpse) && body.def == c.def)
+                remove(c.corpse);
+        }
         const int k = spawn(c.def, c.pos, rules::kOnFloor, c.angle);
         _actors[size_t(k)].tag = c.tag;
         spawn(_defFog, c.pos, _actors[size_t(k)].z, 0);
@@ -563,6 +582,17 @@ void World::tickPlayer(int player, const TickInput &input) {
         --ps.suitTics;
     if (ps.shieldTics > 0)
         --ps.shieldTics;
+    if (ps.gogglesTics > 0)
+        --ps.gogglesTics;
+    if (ps.cloakTics > 0)
+        --ps.cloakTics;
+    int every = 0;
+    const int cell = cellSize(player, &every);
+    if (ps.charge < cell && every > 0 && ++ps.chargeTics >= every) {
+        ++ps.charge;
+        ps.chargeTics = 0;
+    }
+    ps.charge = std::min(ps.charge, cell);
 
     if (p.health <= 0) {
         ++ps.deadTics;
@@ -687,7 +717,25 @@ void World::animatePlayer(int player, bool fired) {
 
 bool World::hasAmmoFor(int player, int weapon) const {
     const WeaponDef &w = _catalog.weapon(weapon);
-    return w.ammo < 0 || _players[size_t(player)].ammo[size_t(w.ammo)] >= w.perShot;
+    const PlayerState &ps = _players[size_t(player)];
+    return w.ammo < 0 || ps.ammo[size_t(w.ammo)] >= w.perShot || (w.charge > 0 && ps.charge > 0);
+}
+
+int World::cellSize(int player, int *rechargeTics) const {
+    const PlayerState &ps = _players[size_t(player)];
+    int most = 0;
+    int quickest = 0;
+    for (int i = 0; i < kWeapons; ++i) {
+        const WeaponDef &w = _catalog.weapon(i);
+        if (!ps.weapons[size_t(i)] || w.charge <= 0)
+            continue;
+        most = std::max(most, w.charge);
+        const int every = std::max(1, w.rechargeTics);
+        quickest = quickest == 0 ? every : std::min(quickest, every);
+    }
+    if (rechargeTics)
+        *rechargeTics = quickest;
+    return most;
 }
 
 void World::bestWeapon(int player) {
@@ -745,7 +793,9 @@ bool World::tickWeapon(int player, const TickInput &input) {
     if (ps.cooldown > 0)
         return false;
     if (!hasAmmoFor(player, ps.weapon)) {
-        bestWeapon(player);
+        // A gun with a cell is kept up, its next shot on the way.
+        if (_catalog.weapon(ps.weapon).charge <= 0)
+            bestWeapon(player);
         return false;
     }
     fireWeapon(player);
@@ -757,8 +807,11 @@ void World::fireWeapon(int player) {
     PlayerState &ps = _players[size_t(player)];
     Actor &p = _actors[size_t(player)];
     const WeaponDef &w = _catalog.weapon(ps.weapon);
-    if (w.ammo >= 0)
+    // Its ammo first, its cell once that's out.
+    if (w.ammo >= 0 && ps.ammo[size_t(w.ammo)] >= w.perShot)
         ps.ammo[size_t(w.ammo)] -= w.perShot;
+    else if (w.ammo >= 0)
+        --ps.charge;
     ps.cooldown = w.cooldown;
     ps.flashTics = w.flash;
     noiseAlert(player, ps.weapon == kFist ? rules::kFistReach : rules::kShotReach);
@@ -826,7 +879,7 @@ void World::touchPickups(int player) {
         tell(player, d.message);
         ps.bonusFlash = std::min(ps.bonusFlash + 10, 30);
         const bool power = d.pickup == Pickup::kSuit || d.pickup == Pickup::kMap || d.pickup == Pickup::kShield ||
-                           d.pickup == Pickup::kBerserk;
+                           d.pickup == Pickup::kBerserk || d.pickup == Pickup::kGoggles || d.pickup == Pickup::kCloak;
         sound(d.pickup == Pickup::kWeapon ? Sound::kWeaponUp : power ? Sound::kPowerup : Sound::kItem, player);
         if (pickupStays(a))
             continue;
@@ -921,6 +974,12 @@ bool World::givePickup(int player, const Actor &item) {
     case Pickup::kShield:
         ps.shieldTics = d.amount;
         return true;
+    case Pickup::kGoggles:
+        ps.gogglesTics = d.amount;
+        return true;
+    case Pickup::kCloak:
+        ps.cloakTics = d.amount;
+        return true;
     case Pickup::kBerserk:
         ps.berserk = true;
         p.health = std::max(p.health, d.amount);
@@ -996,6 +1055,8 @@ void World::carry(const Inventory &inventory, int player) {
     ps.backpack = inventory.backpack;
     ps.weapon = inventory.weapons[size_t(inventory.weapon)] ? inventory.weapon : kFist;
     ps.pendingWeapon = -1;
+    ps.charge = cellSize(player);
+    ps.chargeTics = 0;
 }
 
 bool World::arrive(int tag) {
@@ -1124,6 +1185,12 @@ uint32_t World::checksum() const {
         f.add(p.refire);
         f.add(p.suitTics);
         f.add(p.shieldTics);
+        f.add(p.gogglesTics);
+        f.add(p.cloakTics);
+        f.add(p.charge);
+        f.add(p.chargeTics);
+        f.add(p.helped);
+        f.add(p.harmed);
         f.add(p.viewHeight);
         f.add(p.pitch);
         f.add(p.floorDamage);
@@ -1148,6 +1215,11 @@ uint32_t World::checksum() const {
         f.add(m.direction);
         f.add(m.wait);
     }
+    // Where push walls have gone, and how far each still goes.
+    for (const Vec2 &v : _level.vertices)
+        f.add(v);
+    for (const Push &p : _pushes)
+        f.add(p.left);
     f.add(uint32_t(_comebacks.size()));
     return f.h;
 }
@@ -1295,6 +1367,25 @@ void World::sync(Serializer &s) {
         s.syncAsBool(m.paused);
         s.syncAsBool(m.done);
     });
+    // The corners push walls have moved, and those still going: version 12 on.
+    if (since(s, 12)) {
+        s.syncCount(uint32_t(_level.vertices.size()));
+        bool moved = false;
+        for (Vec2 &v : _level.vertices) {
+            const Vec2 was = v;
+            syncVec(s, v);
+            moved |= v.x != was.x || v.y != was.y;
+        }
+        s.syncVector(_pushes, [](Serializer &s, Push &p) {
+            s.syncVector(p.corners, [](Serializer &s, int &c) { s.syncAsInt(c, 4); });
+            syncVec(s, p.step);
+            syncFloat(s, p.left);
+        });
+        if (s.isLoading() && moved && !s.err())
+            _level.rebuild();
+    } else if (s.isLoading()) {
+        _pushes.clear();
+    }
     s.syncVector(_switchBacks, [](Serializer &s, SwitchBack &b) {
         s.syncAsInt(b.wall, 4);
         s.syncAsInt(b.sideSector, 4);
@@ -1310,6 +1401,8 @@ void World::sync(Serializer &s) {
             syncFloat(s, c.angle);
             s.syncAsInt(c.tag, 4);
             s.syncAsUint32(c.at);
+            if (since(s, 12))
+                s.syncAsInt(c.corpse, 4);
         });
     } else if (s.isLoading()) {
         _comebacks.clear();
@@ -1372,6 +1465,13 @@ void World::sync(Serializer &s) {
             s.syncAsBool(a.hearing);
             syncVec(s, a.heard);
         }
+        if (since(s, 12)) {
+            syncVec(s, a.home);
+            syncFloat(s, a.homeAngle);
+        } else if (s.isLoading()) {
+            a.home = a.pos;
+            a.homeAngle = a.angle;
+        }
         if (s.isLoading()) {
             a.prevPos = a.pos;
             a.prevZ = a.z;
@@ -1418,6 +1518,14 @@ void World::sync(Serializer &s) {
         s.syncAsBool(p.jumpHeld);
         if (since(s, 11))
             syncInts(s, p.frags);
+        if (since(s, 12)) {
+            s.syncAsInt(p.gogglesTics, 4);
+            s.syncAsInt(p.cloakTics, 4);
+            s.syncAsInt(p.charge, 4);
+            s.syncAsInt(p.chargeTics, 4);
+            s.syncAsInt(p.helped, 4);
+            s.syncAsInt(p.harmed, 4);
+        }
         if (s.isLoading())
             p.useHeld = true;
     }
@@ -1446,6 +1554,17 @@ bool World::loadedInRange() const {
             return false;
     for (const SwitchBack &b : _switchBacks)
         if (!in(b.wall, 0, int(_level.walls.size())) || !in(b.sideSector, kNone, sectors))
+            return false;
+    for (const Push &p : _pushes) {
+        if (p.corners.empty() || !(p.left >= 0 && p.left <= kMaxSpecialBy) || !std::isfinite(p.step.x) ||
+            !std::isfinite(p.step.y) || length(p.step) > kMaxSpecialSpeed / float(kTicRate) || length(p.step) <= 0)
+            return false;
+        for (const int c : p.corners)
+            if (!in(c, 0, int(_level.vertices.size())))
+                return false;
+    }
+    for (const Vec2 &v : _level.vertices)
+        if (!(std::fabs(v.x) <= kMaxCoordinate && std::fabs(v.y) <= kMaxCoordinate))
             return false;
     for (const Wall &w : _level.walls) {
         const Special &sp = w.special;
@@ -1493,12 +1612,19 @@ bool World::loadedInRange() const {
             return false;
     for (const Comeback &c : _comebacks)
         if (!in(c.def, 0, int(_catalog.defs().size())) || !numbers({c.angle}) || !within(c.pos.x, kFarPlace) ||
-            !within(c.pos.y, kFarPlace))
+            !within(c.pos.y, kFarPlace) || !in(c.corpse, kNone, actors))
+            return false;
+    for (const Actor &a : _actors)
+        if (!(a.flags & actorflag::kRemoved) &&
+            !(numbers({a.homeAngle}) && within(a.home.x, kFarPlace) && within(a.home.y, kFarPlace)))
             return false;
     for (int i = 0; i < players(); ++i) {
         const Actor &a = _actors[size_t(i)];
         const PlayerState &p = _players[size_t(i)];
         if (a.flags & actorflag::kRemoved || a.def != _defPlayer)
+            return false;
+        if (!in(p.charge, 0, 101) || !in(p.chargeTics, 0, 3601) || !in(p.helped, 0, actors + 1) ||
+            !in(p.harmed, 0, actors + 1))
             return false;
         if (!numbers({p.viewHeight, p.bob, p.bobPhase}) || !within(p.pitch, rules::kMaxPitch) ||
             !(p.floorDamage >= 0 && p.floorDamage < 1))

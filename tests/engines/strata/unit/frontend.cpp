@@ -14,6 +14,7 @@
 #include "engines/strata/app/canvas.h"
 #include "engines/strata/app/content.h"
 #include "engines/strata/app/controls.h"
+#include "engines/strata/app/face.h"
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/menu.h"
 #include "engines/strata/app/recording.h"
@@ -29,6 +30,7 @@
 
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -41,6 +43,62 @@ using namespace reluva;
 using namespace reluva::strata;
 
 namespace {
+
+// The status bar's face: bruised more as health falls, looking where a hit came from for a second, grinning at a
+// pickup, shining when invulnerable, and dead; each drawn differently from the others.
+void testFace(const std::filesystem::path &) {
+    CHECK(faceFor(100, 10, 0, 0, 0, false) == Face{});
+    CHECK(faceFor(79, 10, 0, 0, 0, false).hurt == 1 && faceFor(40, 10, 0, 0, 0, false).hurt == 2);
+    CHECK(faceFor(39, 10, 0, 0, 0, false).hurt == 3 && faceFor(39, 10, 0, 0, 0, false).mouth == FaceMouth::kGrim);
+    CHECK(faceFor(1, 10, 0, 0, 0, false).hurt == 4);
+    const Face dead = faceFor(0, 10, 0, 0, 0, true);
+    CHECK(dead.dead && !dead.glow);
+    // Hit from the left, the right and ahead, then a second on: looking about again.
+    CHECK(faceFor(100, 100, 90, 1.0f, 0, false).look == FaceLook::kLeft);
+    CHECK(faceFor(100, 100, 90, -1.0f, 0, false).look == FaceLook::kRight);
+    CHECK(faceFor(100, 100, 90, -1.0f, 0, false).mouth == FaceMouth::kGrim);
+    CHECK(faceFor(100, 100, 90, 0.2f, 5, false).mouth == FaceMouth::kOuch);
+    CHECK(faceFor(100, 100 + kTicRate, 100, 1.0f, 0, false).mouth == FaceMouth::kCalm);
+    CHECK(faceFor(100, 100, 0, 0, 5, false).mouth == FaceMouth::kGrin);
+    CHECK(faceFor(100, 100, 0, 0, 0, true).glow);
+    // Now and then a glance: some of every nine seconds to each side.
+    int left = 0;
+    int right = 0;
+    for (uint32_t t = 0; t < 9 * kTicRate; ++t) {
+        left += faceFor(100, t, 0, 0, 0, false).look == FaceLook::kLeft;
+        right += faceFor(100, t, 0, 0, 0, false).look == FaceLook::kRight;
+    }
+    CHECK(left == 90 && right == 90);
+
+    Canvas canvas;
+    CHECK(!canvas.init());
+    const std::vector<Face> faces = {
+        Face{},
+        {1, FaceLook::kAhead, FaceMouth::kCalm, false, false},
+        {2, FaceLook::kAhead, FaceMouth::kCalm, false, false},
+        {3, FaceLook::kAhead, FaceMouth::kGrim, false, false},
+        {4, FaceLook::kAhead, FaceMouth::kGrim, false, false},
+        {0, FaceLook::kLeft, FaceMouth::kCalm, false, false},
+        {0, FaceLook::kRight, FaceMouth::kCalm, false, false},
+        {0, FaceLook::kAhead, FaceMouth::kOuch, false, false},
+        {0, FaceLook::kAhead, FaceMouth::kGrin, false, false},
+        {0, FaceLook::kAhead, FaceMouth::kCalm, false, true},
+        {4, FaceLook::kAhead, FaceMouth::kCalm, true, false},
+    };
+    std::vector<std::vector<uint8_t>> drawn;
+    for (const Face &f : faces) {
+        Surface s;
+        s.create(84, 84, PixelFormat::kRGBA32);
+        canvas.target(s);
+        drawFace(canvas, 6, 0, 84, f);
+        CHECK(std::count(s.pixels.begin(), s.pixels.end(), uint8_t(0)) < int(s.pixels.size()) / 2);
+        drawn.push_back(s.pixels);
+    }
+    for (size_t i = 0; i < drawn.size(); ++i)
+        for (size_t j = i + 1; j < drawn.size(); ++j)
+            if (drawn[i] == drawn[j])
+                test::fail("faces " + std::to_string(i) + " and " + std::to_string(j) + " are drawn the same");
+}
 
 // A line that can't be chosen chooses nothing when clicked: not the line selected before it.
 void testDisabledLine(const std::filesystem::path &) {
@@ -1613,6 +1671,7 @@ static const reluva::test::Suite
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
                {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
+               {"face", [](const std::filesystem::path &tmp) { testFace(tmp); }},
                {"network deathmatch", [](const std::filesystem::path &tmp) { testNetworkDeathmatch(tmp); }},
                {"network game", [](const std::filesystem::path &tmp) { testNetworkGame(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},

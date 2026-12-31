@@ -56,7 +56,7 @@ void syncInventory(Serializer &s, Inventory &inv);
 
 /** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
 ///@{
-constexpr uint32_t kSaveVersion = 11;
+constexpr uint32_t kSaveVersion = 12;
 constexpr uint32_t kOldestSaveVersion = 6;
 ///@}
 

@@ -13,6 +13,7 @@ reluva_add_engine(strata
         app/audio_out.cpp
         app/canvas.cpp
         app/content.cpp
+        app/face.cpp
         app/controls.cpp
         app/pads.cpp
         app/game.cpp

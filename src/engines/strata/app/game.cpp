@@ -867,6 +867,9 @@ void Game::endMap() {
     t.totalItems = _world->totalItems();
     t.secrets = ps.secrets;
     t.totalSecrets = _world->totalSecrets();
+    t.helped = ps.helped;
+    t.harmed = ps.harmed;
+    t.totalPeople = _world->totalPeople();
     t.ticks = _world->time();
     t.par = _level->info.par;
     t.shownSince = _uiTick;
@@ -1250,7 +1253,7 @@ void Game::openSkillMenu(int episode) {
                            true});
     m.selected = kStandard;
     m.footer = "Trainee halves the damage you take and doubles the ammo you find; Relentless's monsters are faster "
-               "and quicker to shoot.";
+               "and quicker to shoot; on Merciless they come back.";
     _menus.push(std::move(m));
 }
 

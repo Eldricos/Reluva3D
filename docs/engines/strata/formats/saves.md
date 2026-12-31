@@ -39,7 +39,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | The map's name (`map01`) | string |
 | The map's title | string |
 | The project's title | string |
-| The skill, 0 to 4 | 1 |
+| The skill, 0 to 5 | 1 |
 | The episode, from 0 | 2 |
 | The ticks played on the map | 4 |
 | When it was written, seconds since 1970 | 8 |
@@ -72,7 +72,16 @@ made, by which player (a byte); after the switches, the items to come
 back, each by its thing's type with its place, angle, tag and the tick
 it's due; and every player's state in turn, as the one player's was,
 with their frags of each player after it. The players are the first
-actors. A save older is of one player. The map's shape isn't saved: it's read from its
+actors. A save older is of one player. From version 12: after the
+movers, the count of vertices and every vertex's place, then the push
+walls sliding, each with its block's corners, its step a tick and how
+far it has left, the map rebuilt if any vertex has moved (an older save
+has none sliding); after each actor's noise, where it was put and its
+angle, for Merciless to bring it back there (an older save takes where
+it is); after each item to come back, the body that goes when it does, or -1
+for an item; and, after each player's frags, the light goggles' and
+the cloak's ticks left, the cell's shots and ticks towards the next,
+and how many characters the player has helped and killed. Otherwise the map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the
 project's `textures/` holds and on the order maps were read in; a

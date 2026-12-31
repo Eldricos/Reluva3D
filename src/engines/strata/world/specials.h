@@ -50,6 +50,7 @@ enum class Action {
     kCrusherStop,  // stop a crusher where it is
     kElevator,     // floor and ceiling together, to the floor of the sector it's set off from
     kTravel,       // to the episode's floor numbered the wall's tag, the map left kept; tag 0 asks which
+    kPush,         // slide the free-standing block the wall is on back, away from whoever pushed it
     kCount
 };
 
@@ -74,6 +75,9 @@ constexpr float kMaxSpecialBy = 4096;
 
 /** How high each step of a stairs special is when its map gives no by=, in map units. */
 constexpr float kStairStep = 16;
+
+/** How far a push wall slides when its map gives no by=, in map units: two cells of the editor's 64 grid. */
+constexpr float kPushDistance = 128;
 
 /** Which key a special asks for. */
 enum class KeyColor { kNone, kRed, kBlue, kYellow, kCount };

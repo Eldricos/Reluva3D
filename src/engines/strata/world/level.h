@@ -211,6 +211,20 @@ public:
     /** The nearest floor (or ceiling) next to sector `s` above (or below) its own; its own if none. */
     float nextNeighbourHeight(int s, bool ceiling, bool up) const;
 
+    /**
+     * The free-standing block wall `wall` is one of, as a push wall moves:
+     * a closed loop of solid walls, all with the same sector in front and
+     * none inside, whose corners no other wall shares. Its corners go into
+     * `corners`, each once; false, and `corners` empty, if it isn't one.
+     */
+    bool freeBlock(int wall, std::vector<int> &corners) const;
+    /**
+     * How far the block with corners `corners` slides along `dir` (of
+     * length 1), up to `most`, before it meets another wall: 1 short of it,
+     * or 0 if it can't go so far.
+     */
+    float blockSlide(const std::vector<int> &corners, Vec2 dir, float most) const;
+
 private:
     static constexpr float kCell = 128; // the wall grid's cells, in map units
 

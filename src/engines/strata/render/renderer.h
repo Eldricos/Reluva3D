@@ -96,7 +96,8 @@ public:
     /** Light (of 255) added to every sector's, before it fades with distance: a muzzle flash's. */
     int extraLight = 0;
     /** How many map units it takes for light to fall by half; 0: no fading. */
-    float fade = 1400;
+    static constexpr float kFade = 1400;
+    float fade = kFade;
     /** How far from the view a sector's fog hides what's in it wholly, in map units. */
     static constexpr float kFogReach = 1024;
 

@@ -609,6 +609,25 @@ void checkCombinations(const Level &level, std::vector<Problem> &out) {
         } else if (walk && (!w.twoSided() || (w.flags & wallflag::kImpassable))) {
             warn(" is set off by walking over it, but nothing can cross it.");
         }
+        if (sp.action == Action::kPush) {
+            std::vector<int> corners;
+            if (!level.freeBlock(int(i), corners)) {
+                warn(" isn't on a block standing free in a sector, so there's nothing to push: draw a pillar, its "
+                     "walls solid and their corners its own.");
+            } else {
+                const Vec2 along = level.end(w) - level.start(w);
+                const Vec2 back = Vec2{along.y, -along.x} * (1.0f / length(along));
+                const float most = sp.to == MoveTo::kBy && sp.by >= 1 ? sp.by : kPushDistance;
+                const float slide = level.blockSlide(corners, back, most);
+                if (slide <= 0)
+                    warn(" is pushed against a wall: it can't move.");
+                else if (slide < most - 0.5f)
+                    warn(" meets a wall " + std::to_string(int(slide + 1)) + " units back, short of the " +
+                         std::to_string(int(most)) + " it would go.");
+            }
+            if (sp.trigger != Trigger::kUseOnce && sp.trigger != Trigger::kUseRepeat)
+                warn(" is pushed by using it: walked over or shot, it does nothing.");
+        }
         if (sp.speed > 0 && !takesSpeed(sp.action))
             warn(" has a speed, but its action moves nothing.");
         if (sp.wait > 0 && !takesWait(sp.action))

@@ -53,6 +53,14 @@ What games of the kind had that Strata doesn't:
 - **No sloped floors, and no rooms over rooms.** A place on a map is in
   one sector, with one floor and one ceiling.
 - **No swimming:** water and slime are floors that can hurt.
+- **A push wall moves in tick steps:** the view draws it where it is at
+  each tick, not between ticks as it draws moving floors, so its slide
+  looks a little less smooth than theirs. A push wall needs a block
+  standing free, not a wall of the room
+  ([gameplay.md](systems/gameplay.md#push-walls)).
+- **No score:** killing one of the staff is shown in the tally, not
+  taken from points, as there are none to take
+  ([gameplay.md](systems/gameplay.md#characters-and-stations)).
 - **The launcher's pause and frame cap aren't offered**, not yet having
   been tried by hand on displays; Escape pauses the game in its menu.
 

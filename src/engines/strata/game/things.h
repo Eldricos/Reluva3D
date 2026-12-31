@@ -122,7 +122,9 @@ enum class Pickup {
     kSuit,
     kMap,
     kShield,
-    kBerserk
+    kBerserk,
+    kGoggles, // everything seen in full light, for a time
+    kCloak,   // hard for monsters to see, for a time: their aim goes wide
 };
 
 /** Bits of ThingDef::flags. */
@@ -214,6 +216,10 @@ struct WeaponDef {
     int flash = 0;              // ticks of muzzle flash
     int flashLight = 0;         // light (of 255) the flash adds to everything in view
     int berserk = 1;            // a blow's damage times this, with adrenaline
+    // Shots a cell of its own holds, fired when its ammo's out, and the ticks it takes to make one again: a gun
+    // never left empty. The player's cell is one, as big as the biggest of the weapons held.
+    int charge = 0;
+    int rechargeTics = 0;
 };
 
 /**

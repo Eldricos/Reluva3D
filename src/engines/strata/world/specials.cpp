@@ -91,6 +91,7 @@ constexpr std::array<ActionInfo, size_t(Action::kCount)> kActions = {{
     {"crusher_stop", "Stop Crusher", Trigger::kUseOnce},
     {"elevator", "Elevator", Trigger::kUseRepeat},
     {"travel", "Travel to a Floor", Trigger::kUseRepeat},
+    {"push", "Push Wall", Trigger::kUseOnce},
 }};
 
 constexpr std::array<Named, size_t(MoveTo::kCount)> kMoveTos = {{
@@ -172,6 +173,7 @@ bool takesSpeed(Action a) {
     case Action::kStairs:
     case Action::kLiftEndless:
     case Action::kElevator:
+    case Action::kPush:
         return true;
     default:
         return false;
@@ -184,7 +186,7 @@ bool takesWait(Action a) {
 
 bool takesMoveTo(Action a) {
     return a == Action::kFloorRaise || a == Action::kFloorLower || a == Action::kCeilingRaise ||
-           a == Action::kCeilingLower || a == Action::kStairs || a == Action::kElevator;
+           a == Action::kCeilingLower || a == Action::kStairs || a == Action::kElevator || a == Action::kPush;
 }
 
 bool movesCeiling(Action a) {
@@ -194,7 +196,7 @@ bool movesCeiling(Action a) {
 bool validMoveTo(Action a, MoveTo to) {
     if (!takesMoveTo(a) || to >= MoveTo::kCount)
         return to == MoveTo::kOwn;
-    if (a == Action::kStairs)
+    if (a == Action::kStairs || a == Action::kPush)
         return to == MoveTo::kOwn || to == MoveTo::kBy;
     if (a == Action::kElevator)
         return to == MoveTo::kOwn || to == MoveTo::kLowest || to == MoveTo::kHighest;
@@ -253,6 +255,8 @@ const char *moveToLabel(MoveTo to, Action a) {
         return "Own, steps of 16";
     case Action::kElevator:
         return "Own, the floor it's called from";
+    case Action::kPush:
+        return "Own, 128 back";
     default:
         return entry(kMoveTos, to).label;
     }

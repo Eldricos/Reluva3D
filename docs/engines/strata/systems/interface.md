@@ -95,8 +95,20 @@ every kind of ammunition against what can be carried. Each keycard's
 slot has its letter, R, B or Y, as well as its colour. Over the view: a
 crosshair, messages for a few seconds, the time left on powerups, and
 the screen tinted red when hurt, gold on a pickup, green in the hazard
-suit and pale blue with the shield, blinking in a powerup's last four
-seconds. Hurt by a monster, a red arc shows around the crosshair toward
+suit, pale blue with the shield and dusky with the cloak, blinking in a
+powerup's last four seconds. A weapon firing from its own cell shows
+"N charged" in blue in place of its ammunition.
+
+The face in the middle of the bar is Strata's own, drawn by code as a
+grid of blocks in a helmet. It shows five stages of hurt: at 80 health
+and above, 60, 40, 20, and below 20, each bloodier, with a grim mouth
+from 40 down. It glances left and right now and then. For a second
+after a hit it looks toward where the hit came from, or winces if it
+came from ahead. It grins on a pickup, its eyes shine gold while it
+can't be hurt (the shield, or god mode), and its eyes are crosses once
+dead. The stages follow how Doom's and Wolfenstein 3D's faces work, as
+seen when playing them; the cut-offs every 20 health and the second it
+looks are Strata's own. *(guessed)* Hurt by a monster, a red arc shows around the crosshair toward
 where it was when it hurt them, up being ahead, fading over a second;
 a damaging floor or crusher, with no one to point at, shows none.
 

@@ -7,11 +7,14 @@
 
 #include "engines/strata/app/game.h"
 
+#include "engines/strata/app/face.h"
+
 #include "common/maths.h"
 #include "engines/strata/app/view.h"
 #include "engines/strata/game/world_rules.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -189,6 +192,11 @@ void Game::drawView(Surface &screen) {
         _frame.create(w, h, 0);
     _renderer.fov = float(_options.fov);
     _renderer.extraLight = muzzleLight(*_world, _options.lessFlashing, _viewer);
+    // Light goggles: all in full light, near or far; their last four seconds they flicker off.
+    const int goggles = _world->playerState(_viewer).gogglesTics;
+    const bool seeing = goggles > 0 && (goggles > 4 * kTicRate || _options.lessFlashing || (goggles / 8) % 2 == 0);
+    _renderer.extraLight = seeing ? 255 : _renderer.extraLight;
+    _renderer.fade = seeing ? 0 : Renderer::kFade;
     const Camera cam = camera(_viewer);
     worldSprites(*_world, _content.sprites, _frac, cam.pos, _sprites, _viewer);
     drawnPlanes(*_world, _frac, _planes);
@@ -216,6 +224,9 @@ void Game::drawView(Surface &screen) {
         stronger({40, 255, 70, 45});
     if (ps.shieldTics > 0 && blinking(ps.shieldTics))
         stronger({200, 230, 255, 55});
+    // A cloak dims the view a little, as if seen through it.
+    if (ps.cloakTics > 0 && blinking(ps.cloakTics))
+        stronger({20, 16, 40, 50});
     if (_world->player(_viewer).health <= 0)
         stronger({120, 0, 0, uint8_t(std::min(60 + ps.deadTics, 140))});
     _canvas.fill(0, 0, screen.w, viewH, {0, 0, 0, 255});
@@ -333,6 +344,10 @@ void Game::drawHud() {
             power("Hazard suit", ps.suitTics, {90, 255, 110, 255});
         if (ps.shieldTics > 0)
             power("Shield", ps.shieldTics, {200, 230, 255, 255});
+        if (ps.gogglesTics > 0)
+            power("Light goggles", ps.gogglesTics, {190, 255, 150, 255});
+        if (ps.cloakTics > 0)
+            power("Cloak", ps.cloakTics, {170, 160, 230, 255});
         if (ps.berserk)
             power("Adrenaline", 0, {255, 110, 90, 255});
         if (world.god)
@@ -386,11 +401,21 @@ void Game::drawHud() {
     const WeaponDef &wd = world.catalog().weapon(ps.weapon);
     const int ammoX = int(400 * u);
     c.text(ammoX, labelY, wd.label, small, kLabel, true);
-    if (wd.ammo >= 0)
+    // Out of ammo, a weapon with a cell shows what's in it, in the cell's blue.
+    const bool fromCell = wd.ammo >= 0 && wd.charge > 0 && ps.ammo[size_t(wd.ammo)] < wd.perShot;
+    if (fromCell)
+        c.text(ammoX, numberY, std::to_string(ps.charge) + " charged", 30 * u, Rgba{120, 220, 255, 255}, true);
+    else if (wd.ammo >= 0)
         c.text(ammoX, numberY, std::to_string(ps.ammo[size_t(wd.ammo)]), big,
                ps.ammo[size_t(wd.ammo)] < wd.perShot * 5 ? kLow : kNumber, true);
     else
         c.text(ammoX, numberY + int(14 * u), wd.label, 26 * u, kNumber, true);
+
+    // The face, between the ammo and the arms.
+    const float toward = wrapAngle(angleOf(ps.hurtFrom - p.pos) - p.angle);
+    const Face face = faceFor(p.health, world.time(), ps.hurtAt, toward, ps.bonusFlash, ps.shieldTics > 0 || world.god);
+    const int faceH = barH - int(12 * u);
+    drawFace(c, int(528 * u), y0 + int(8 * u), faceH, face);
 
     // The weapons held, by their keys.
     const int slotX = int(600 * u);
@@ -588,20 +613,27 @@ void Game::drawTally() {
         drawScoresTally(shown);
         return;
     }
-    const int rows = std::min<int>(5, int(shown / 20));
-    const std::string lines[5][2] = {
+    std::vector<std::array<std::string, 2>> lines = {
         {"Kills", fraction(t.kills, t.totalKills)},
         {"Items", fraction(t.items, t.totalItems)},
         {"Secrets", fraction(t.secrets, t.totalSecrets)},
-        {"Time", clockText(t.ticks)},
-        {"Par", t.par > 0 ? clockText(uint32_t(t.par) * kTicRate) : "-"},
     };
+    // On a map with people, how many were helped, and any killed.
+    if (t.totalPeople > 0)
+        lines.push_back({"People", std::to_string(t.helped) + " helped" +
+                                       (t.harmed > 0 ? ", " + std::to_string(t.harmed) + " killed" : "")});
+    lines.push_back({"Time", clockText(t.ticks)});
+    lines.push_back({"Par", t.par > 0 ? clockText(uint32_t(t.par) * kTicRate) : "-"});
+    const int count = int(lines.size());
+    const int rows = std::min<int>(count, int(shown / 20));
+    const int step = count > 5 ? int(46 * u) : int(52 * u);
     for (int i = 0; i < rows; ++i) {
-        const int y = int(250 * u) + i * int(52 * u);
-        c.text(cx - int(260 * u), y, lines[i][0], 30 * u, kLabel, true);
-        c.text(cx + int(260 * u) - c.textWidth(lines[i][1], 30 * u, true), y, lines[i][1], 30 * u, kNumber, true);
+        const int y = int(250 * u) + i * step;
+        const auto &line = lines[size_t(i)];
+        c.text(cx - int(260 * u), y, line[0], 30 * u, kLabel, true);
+        c.text(cx + int(260 * u) - c.textWidth(line[1], 30 * u, true), y, line[1], 30 * u, kNumber, true);
     }
-    if (rows == 5) {
+    if (rows == count) {
         const std::string next = t.next.empty() ? "The end of the episode" : "Next: " + t.nextTitle;
         c.centred(cx, int(560 * u), next, 28 * u, {255, 255, 255, 255}, true);
         if ((_uiTick / 30) % 2 == 0)
@@ -677,6 +709,7 @@ void Game::drawTitle(Surface &screen) {
         cam.angle += _titleAngle;
         _renderer.fov = float(_options.fov);
         _renderer.extraLight = 0;
+        _renderer.fade = Renderer::kFade;
         _sprites.clear();
         _renderer.render(*_titleLevel, cam, _sprites, _uiTick, _frame);
         c.picture(_frame, _content.palette, 0, 0, scale, {0, 0, 0, 120}, _options.brightness);

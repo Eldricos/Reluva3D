@@ -15,6 +15,7 @@ constexpr float kPlayerRadius = 16;
 constexpr float kPlayerHeight = 56;
 constexpr int kHealthMax = 100;        // what health pickups and stations fill to; bonuses go past it
 constexpr int kComebackTics = 30 * 60; // ticks before a deathmatch's item taken comes back: 30 seconds
+constexpr int kRiseTics = 12 * 60;     // and a monster killed on Merciless: 12 seconds
 constexpr float kViewHeight = 41;
 constexpr float kDeadViewHeight = 8;
 constexpr float kStepHeight = 24; // the highest step walked up
@@ -45,6 +46,7 @@ constexpr int kLiftWait = 3 * 60;
 constexpr float kFloorSpeed = 1;
 constexpr float kCrusherSpeed = 1;
 constexpr float kScrollSpeed = 0.6f; // texels a tick
+constexpr float kPushSpeed = 1;      // a push wall's: 60 units a second
 constexpr int kSwitchBackTics = 60;
 
 } // namespace reluva::strata::rules

@@ -314,6 +314,147 @@ void testDamagingFloor(const std::filesystem::path &) {
     CHECK(suited.world->player().health == 100);
 }
 
+// Light goggles and a cloak, picked up: each for its time, saved with the game; cloaked, a grunt's shots go wide,
+// so the same fight costs less.
+void testGogglesAndCloak(const std::filesystem::path &) {
+    Play p({768}, 0, {thing("player1", 64, 0), thing("goggles", 80, 0), thing("cloak", 96, 0)});
+    p.walk(10);
+    const PlayerState &ps = p.world->playerState();
+    CHECK(ps.gogglesTics > 110 * kTicRate && ps.cloakTics > 50 * kTicRate && p.world->shadowy(0));
+    p.run(60 * kTicRate);
+    CHECK(ps.cloakTics == 0 && !p.world->shadowy(0) && ps.gogglesTics > 0);
+    p.run(60 * kTicRate);
+    CHECK(ps.gogglesTics == 0);
+
+    Play saved({768}, 0, {thing("player1", 64, 0), thing("goggles", 80, 0), thing("cloak", 96, 0)});
+    saved.walk(10);
+    Play loaded({768}, 0, {thing("player1", 64, 0), thing("goggles", 80, 0), thing("cloak", 96, 0)});
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    saved.world->sync(save);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    loaded.world->sync(load);
+    CHECK(!load.err() && loaded.world->playerState().cloakTics == saved.world->playerState().cloakTics &&
+          loaded.world->playerState().gogglesTics == saved.world->playerState().gogglesTics);
+
+    const auto fight = [](bool cloaked) {
+        Play f({768}, 0, {thing("player1", 64, 0), thing("grunt", 600, 180)});
+        if (cloaked) {
+            f.level.things.push_back(thing("cloak", 64, 0));
+            f.start(kStandard);
+        }
+        f.world->deafMonsters = false;
+        f.run(6 * kTicRate);
+        CHECK(f.world->shadowy(0) == cloaked);
+        return f.world->player().health;
+    };
+    const int seen = fight(false);
+    const int cloaked = fight(true);
+    CHECK(seen < 100 && cloaked > seen);
+}
+
+// Merciless: a monster killed comes back where the map put it twelve seconds on, its body gone, waiting while
+// the place is taken; a boss doesn't. On Relentless none comes back. A drone's bolts fly half as fast again.
+void testMerciless(const std::filesystem::path &) {
+    const auto living = [](const Play &p, const char *type) {
+        int n = 0;
+        for (const Actor &a : p.world->actors())
+            if (!(a.flags & (actorflag::kRemoved | actorflag::kCorpse)) && p.things[a.def].name == type)
+                ++n;
+        return n;
+    };
+    const auto bodies = [](const Play &p) {
+        int n = 0;
+        for (const Actor &a : p.world->actors())
+            if (!(a.flags & actorflag::kRemoved) && (a.flags & actorflag::kCorpse) && p.things[a.def].name == "grunt")
+                ++n;
+        return n;
+    };
+    for (const int skill : {int(kRelentless), int(kMerciless)}) {
+        Play p({768}, 0, {thing("player1", 64, 0), thing("grunt", 600, 180), thing("brute", 400, 180)});
+        p.start(skill);
+        p.world->god = true;
+        p.world->killAll();
+        p.run(30);
+        CHECK(living(p, "grunt") == 0 && living(p, "brute") == 0 && bodies(p) == 1);
+        p.run(12 * kTicRate);
+        const bool back = skill == kMerciless;
+        CHECK(living(p, "grunt") == (back ? 1 : 0) && bodies(p) == (back ? 0 : 1) && living(p, "brute") == 0);
+        if (back)
+            for (const Actor &a : p.world->actors())
+                if (!(a.flags & actorflag::kRemoved) && p.things[a.def].name == "grunt")
+                    CHECK(a.home.x == 600 && a.home.y == 64 && length(a.pos - a.home) < 64);
+    }
+    // The player standing on its place keeps it away.
+    Play held({768}, 0, {thing("player1", 64, 0), thing("grunt", 600, 180)});
+    held.start(kMerciless);
+    held.world->god = true;
+    held.world->killAll();
+    held.at(600, 64, 0);
+    held.run(14 * kTicRate);
+    CHECK(living(held, "grunt") == 0);
+    held.at(64, 64, 0);
+    held.run(kTicRate + 2);
+    CHECK(living(held, "grunt") == 1);
+
+    const auto boltSpeed = [](int skill) {
+        Play p({768}, 0, {thing("player1", 64, 0), thing("drone", 500, 180)});
+        p.start(skill);
+        p.world->god = true;
+        p.world->deafMonsters = false;
+        for (int i = 0; i < 10 * kTicRate; ++i) {
+            p.run(1);
+            for (const Actor &a : p.world->actors())
+                if (!(a.flags & (actorflag::kRemoved | actorflag::kCorpse)) &&
+                    p.things[a.def].kind == ThingKind::kProjectile)
+                    return length(a.vel);
+        }
+        return 0.0f;
+    };
+    const float hard = boltSpeed(kHardened);
+    CHECK(hard > 0 && std::fabs(boltSpeed(kMerciless) - hard * 1.5f) < 0.01f);
+    CHECK(std::string(skillName(kMerciless)) == "Merciless" && doublesAmmo(kMerciless));
+}
+
+// The pistol's cell: its bullets out, five shots more, then one back each second, full up to five and no more;
+// a bullet picked up is spent before the cell. The cell is saved with the game.
+void testRecharge(const std::filesystem::path &) {
+    Play p({768}, 0, {thing("player1", 64, 0)});
+    Inventory empty;
+    empty.ammo[kBullets] = 2;
+    empty.weapon = kPistol;
+    p.world->carry(empty);
+    const PlayerState &ps = p.world->playerState();
+    CHECK(ps.charge == 5 && p.world->cellSize(0) == 5);
+    TickInput fire;
+    fire.fire = true;
+    int shots = 0;
+    for (int i = 0; i < 4 * kTicRate && ps.weapon == kPistol; ++i) {
+        const int before = ps.cooldown;
+        p.run(1, fire);
+        shots += ps.cooldown > before ? 1 : 0;
+    }
+    // 2 shots from the bullets, 5 from the cell, then one as each is made: the pistol is kept up, never empty.
+    CHECK(ps.ammo[kBullets] == 0 && shots >= 9 && ps.weapon == kPistol);
+    p.run(10 * kTicRate);
+    CHECK(ps.charge == 5);
+    Play loaded({768}, 0, {thing("player1", 64, 0)});
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    loaded.world->sync(load);
+    CHECK(!load.err() && loaded.world->playerState().charge == 5 && loaded.world->checksum() == p.world->checksum());
+    // Without the pistol there's no cell.
+    Inventory fists;
+    fists.weapons = {true, false, false, false, false, false};
+    fists.weapon = kFist;
+    p.world->carry(fists);
+    CHECK(ps.charge == 0 && p.world->cellSize(0) == 0);
+}
+
 // The pistol kills the corridor's grunt.
 void testShooting(const std::filesystem::path &) {
     Play p("map01");
@@ -998,17 +1139,20 @@ size_t actorOf(const Play &p, const char *type) {
     return 0;
 }
 
-// A character used turns to the player and says its message, as a terminal shows one, until moved from; one shot dies
-// uncounted, and says nothing more, and a save keeps who's speaking.
+// A character used turns to the player and says its message, as a terminal shows one, until moved from, and counts
+// as helped the first time only; one shot dies uncounted as a kill but counted against the player, and says nothing
+// more, and a save keeps who's speaking.
 void testCharacter(const std::filesystem::path &) {
     Play p({256}, 0, {thing("player1", 64, 0), thing("technician", 110, 90, 1)});
     const size_t tech = actorOf(p, "technician");
     CHECK(tech != 0);
     if (tech == 0)
         return;
+    CHECK(p.world->totalPeople() == 1 && p.world->playerState().helped == 0);
     p.use();
     CHECK(p.world->playerState().terminal == 1);
     CHECK(p.world->playerState().speaker == int(tech));
+    CHECK(p.world->playerState().helped == 1);
     CHECK(std::fabs(wrapAngle(p.world->actors()[tech].angle - kPi)) < 0.01f);
 
     MemoryWriteStream out;
@@ -1024,6 +1168,10 @@ void testCharacter(const std::filesystem::path &) {
     p.walk(2);
     CHECK(p.world->playerState().terminal == 0);
     CHECK(p.world->playerState().speaker == kNone);
+    p.at(64, 64, 0);
+    p.use();
+    CHECK(p.world->playerState().helped == 1);
+    p.walk(2);
 
     // Aim passes it by, but a shot straight at it hits it all the same.
     p.at(64, 64, 0);
@@ -1033,6 +1181,7 @@ void testCharacter(const std::filesystem::path &) {
     CHECK(p.world->actors()[tech].flags & actorflag::kCorpse);
     CHECK(p.world->playerState().kills == 0);
     CHECK(p.world->totalKills() == 0);
+    CHECK(p.world->playerState().harmed == 1 && p.world->playerState().message.find("staff") != std::string::npos);
     p.run(kTicRate);
     p.use();
     CHECK(p.world->playerState().terminal == 0);
@@ -1400,6 +1549,9 @@ static const reluva::test::Suite
                {"teleport", [](const std::filesystem::path &tmp) { testTeleport(tmp); }},
                {"secret", [](const std::filesystem::path &tmp) { testSecret(tmp); }},
                {"pickup", [](const std::filesystem::path &tmp) { testPickup(tmp); }},
+               {"recharge", [](const std::filesystem::path &tmp) { testRecharge(tmp); }},
+               {"merciless", [](const std::filesystem::path &tmp) { testMerciless(tmp); }},
+               {"goggles and cloak", [](const std::filesystem::path &tmp) { testGogglesAndCloak(tmp); }},
                {"damaging floor", [](const std::filesystem::path &tmp) { testDamagingFloor(tmp); }},
                {"shooting", [](const std::filesystem::path &tmp) { testShooting(tmp); }},
                {"monsters wake", [](const std::filesystem::path &tmp) { testMonstersWake(tmp); }},
