@@ -3,6 +3,10 @@
 
 #include "common/crypto.h"
 
+#include "common/bytes.h"
+
+#include <algorithm>
+#include <bit>
 #include <cstring>
 #include <random>
 
@@ -376,6 +380,243 @@ bool open(const Key &key, const Nonce &nonce, const uint8_t *aad, size_t aadSize
         return false;
     plain.assign(sealed, sealed + n);
     chacha20(key, nonce, 1, plain.data(), plain.size());
+    return true;
+}
+
+namespace {
+
+// --- SHA-256 ----------------------------------------------------------------
+constexpr std::array<uint32_t, 64> kShaConstants = {
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+};
+
+void addShaBlock(std::array<uint32_t, 8> &hash, const uint8_t *block) {
+    std::array<uint32_t, 64> w;
+    for (size_t i = 0; i < 16; ++i)
+        w[i] = readBE32(block + 4 * i);
+    for (size_t i = 16; i < 64; ++i) {
+        const uint32_t s0 = std::rotr(w[i - 15], 7) ^ std::rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+        const uint32_t s1 = std::rotr(w[i - 2], 17) ^ std::rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+    }
+    auto [a, b, c, d, e, f, g, h] = hash;
+    for (size_t i = 0; i < 64; ++i) {
+        const uint32_t s1 = std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25);
+        const uint32_t t1 = h + s1 + ((e & f) ^ (~e & g)) + kShaConstants[i] + w[i];
+        const uint32_t s0 = std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22);
+        const uint32_t t2 = s0 + ((a & b) ^ (a & c) ^ (b & c));
+        h = g;
+        g = f;
+        f = e;
+        e = d + t1;
+        d = c;
+        c = b;
+        b = a;
+        a = t1 + t2;
+    }
+    const std::array<uint32_t, 8> after = {a, b, c, d, e, f, g, h};
+    for (size_t i = 0; i < 8; ++i)
+        hash[i] += after[i];
+}
+
+} // namespace
+
+Key sha256(const uint8_t *data, size_t size) {
+    std::array<uint32_t, 8> hash = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    size_t at = 0;
+    for (; size - at >= 64; at += 64)
+        addShaBlock(hash, data + at);
+    // What's left, a bit set after it, and the size in bits at the end of a block.
+    std::array<uint8_t, 128> last{};
+    const size_t left = size - at;
+    std::copy_n(data + at, left, last.begin());
+    last[left] = 0x80;
+    const size_t end = left + 9 <= 64 ? 64 : 128;
+    writeBE32(&last[end - 8], uint32_t(uint64_t(size) >> 29));
+    writeBE32(&last[end - 4], uint32_t(uint64_t(size) << 3));
+    for (size_t i = 0; i < end; i += 64)
+        addShaBlock(hash, &last[i]);
+    Key digest;
+    for (size_t i = 0; i < 8; ++i)
+        writeBE32(&digest[4 * i], hash[i]);
+    return digest;
+}
+
+namespace {
+
+// --- AES-256 ----------------------------------------------------------------
+// The block is four columns of four bytes, each held as a word with the top
+// byte first. A round's steps on a column are looked up together: what each
+// byte turns into, times what the mixing makes of it in each of the four.
+
+constexpr uint8_t timesTwo(uint8_t a) {
+    return uint8_t(a << 1 ^ (a & 0x80 ? 0x1b : 0));
+}
+
+/** The product in AES's field of 256 numbers. */
+constexpr uint8_t times(uint8_t a, uint8_t b) {
+    uint8_t product = 0;
+    for (; b; b >>= 1, a = timesTwo(a))
+        if (b & 1)
+            product ^= a;
+    return product;
+}
+
+/** A byte times each of four numbers, given as a word. */
+constexpr uint32_t timesEach(uint8_t a, uint32_t by) {
+    return uint32_t(times(a, uint8_t(by >> 24))) << 24 | uint32_t(times(a, uint8_t(by >> 16))) << 16 |
+           uint32_t(times(a, uint8_t(by >> 8))) << 8 | times(a, uint8_t(by));
+}
+
+constexpr uint32_t kMix = 0x02010103;
+constexpr uint32_t kUnmix = 0x0e090d0b;
+
+/** What a byte turns into, alone and mixed; one table each way. */
+struct AesTable {
+    std::array<uint8_t, 256> bytes{};
+    std::array<uint32_t, 256> mixed{};
+};
+
+struct AesTables {
+    AesTable encrypt;
+    AesTable decrypt;
+
+    constexpr AesTables() {
+        set(0, 0);
+        // Every other number is a power of 3, and its inverse that of 0xf6.
+        uint8_t power = 1;
+        uint8_t inverse = 1;
+        for (int i = 0; i < 255; ++i) {
+            set(power, inverse);
+            power = times(power, 3);
+            inverse = times(inverse, 0xf6);
+        }
+    }
+
+private:
+    constexpr void set(uint8_t from, uint8_t inverse) {
+        const auto to = uint8_t(inverse ^ std::rotl(inverse, 1) ^ std::rotl(inverse, 2) ^ std::rotl(inverse, 3) ^
+                                std::rotl(inverse, 4) ^ 0x63);
+        encrypt.bytes[from] = to;
+        encrypt.mixed[from] = timesEach(to, kMix);
+        decrypt.bytes[to] = from;
+        decrypt.mixed[to] = timesEach(from, kUnmix);
+    }
+};
+
+constexpr AesTables kAes;
+
+using Columns = std::array<uint32_t, 4>;
+constexpr size_t kAesRounds = 14;
+using RoundKeys = std::array<Columns, kAesRounds + 1>;
+
+constexpr uint8_t byteOf(uint32_t word, size_t i) {
+    return uint8_t(word >> (24 - 8 * i));
+}
+
+uint32_t substituteEach(uint32_t word) {
+    uint32_t out = 0;
+    for (size_t i = 0; i < 4; ++i)
+        out = out << 8 | kAes.encrypt.bytes[byteOf(word, i)];
+    return out;
+}
+
+RoundKeys encryptingKeys(const Key &key) {
+    std::array<uint32_t, 4 * (kAesRounds + 1)> words;
+    for (size_t i = 0; i < 8; ++i)
+        words[i] = readBE32(&key[4 * i]);
+    uint8_t constant = 1;
+    for (size_t i = 8; i < words.size(); ++i) {
+        uint32_t word = words[i - 1];
+        if (i % 8 == 0) {
+            word = substituteEach(std::rotl(word, 8)) ^ uint32_t(constant) << 24;
+            constant = timesTwo(constant);
+        } else if (i % 8 == 4) {
+            word = substituteEach(word);
+        }
+        words[i] = words[i - 8] ^ word;
+    }
+    RoundKeys keys;
+    for (size_t i = 0; i < words.size(); ++i)
+        keys[i / 4][i % 4] = words[i];
+    return keys;
+}
+
+/** The same, for the rounds the other way (FIPS 197, section 5.3.5). */
+RoundKeys decryptingKeys(const Key &key) {
+    RoundKeys keys = encryptingKeys(key);
+    std::reverse(keys.begin(), keys.end());
+    for (size_t round = 1; round < kAesRounds; ++round)
+        for (uint32_t &column : keys[round]) {
+            uint32_t unmixed = 0;
+            for (size_t i = 0; i < 4; ++i)
+                unmixed ^= std::rotr(timesEach(byteOf(column, i), kUnmix), int(8 * i));
+            column = unmixed;
+        }
+    return keys;
+}
+
+/**
+ * One block, either way: a column's byte `i` comes from the column `i`
+ * times `step` further on, which is 1 to encrypt and 3 (or 1 back) to
+ * decrypt.
+ */
+void applyAes(const RoundKeys &keys, const AesTable &table, size_t step, uint8_t *block) {
+    Columns columns;
+    for (size_t c = 0; c < 4; ++c)
+        columns[c] = readBE32(block + 4 * c) ^ keys[0][c];
+    for (size_t round = 1; round < kAesRounds; ++round) {
+        Columns next = keys[round];
+        for (size_t c = 0; c < 4; ++c)
+            for (size_t i = 0; i < 4; ++i)
+                next[c] ^= std::rotr(table.mixed[byteOf(columns[(c + i * step) % 4], i)], int(8 * i));
+        columns = next;
+    }
+    for (size_t c = 0; c < 4; ++c) {
+        uint32_t last = 0;
+        for (size_t i = 0; i < 4; ++i)
+            last = last << 8 | table.bytes[byteOf(columns[(c + i * step) % 4], i)];
+        writeBE32(block + 4 * c, last ^ keys[kAesRounds][c]);
+    }
+}
+
+} // namespace
+
+bool encryptAes256Cbc(const Key &key, const Block &start, uint8_t *data, size_t size) {
+    if (size % 16 != 0)
+        return false;
+    const RoundKeys keys = encryptingKeys(key);
+    const uint8_t *before = start.data();
+    for (size_t at = 0; at < size; at += 16) {
+        for (size_t i = 0; i < 16; ++i)
+            data[at + i] ^= before[i];
+        applyAes(keys, kAes.encrypt, 1, data + at);
+        before = data + at;
+    }
+    return true;
+}
+
+bool decryptAes256Cbc(const Key &key, const Block &start, uint8_t *data, size_t size) {
+    if (size % 16 != 0)
+        return false;
+    const RoundKeys keys = decryptingKeys(key);
+    Block before = start;
+    for (size_t at = 0; at < size; at += 16) {
+        Block sealed;
+        std::copy_n(data + at, 16, sealed.begin());
+        applyAes(keys, kAes.decrypt, 3, data + at);
+        for (size_t i = 0; i < 16; ++i)
+            data[at + i] ^= before[i];
+        before = sealed;
+    }
     return true;
 }
 
