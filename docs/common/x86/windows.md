@@ -616,8 +616,9 @@ always at its end). Calling one names it as missing.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
-  serial port read plainly and overlapped.
+  paths, a new file's folder, a search of a folder the program has written
+  in, My Documents from `SHFOLDER.DLL`, and a serial port read plainly and
+  overlapped.
 - `tests/common/libraries.cpp` (`common.unit.libraries`) checks the
   libraries a program loads: found by name and by path, two of one name in
   two folders, one that refuses to start, and one only to be read.

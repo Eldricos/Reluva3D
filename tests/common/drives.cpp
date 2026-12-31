@@ -16,6 +16,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -109,6 +110,47 @@ void testWin32Files() {
     CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
+
+// A search lists a folder's files from the drive and from the writes, a file
+// in both as it was written.
+void testWin32Search(const std::filesystem::path &root) {
+    namespace stdfs = std::filesystem;
+    stdfs::create_directories(root / "game" / "Data");
+    std::ofstream(root / "game" / "Data" / "Levels.rez") << "12345";
+    std::ofstream(root / "game" / "Data" / "Player.cfg") << "1";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root / "game";
+    c.writable = root / "save";
+    process.addDrive(c);
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
+        return r;
+    };
+    // Each name found, and its size.
+    const auto search = [&](const std::string &pattern) {
+        std::vector<std::pair<std::string, uint32_t>> found;
+        const uint32_t text = process.memory().alloc(64);
+        const uint32_t data = process.memory().alloc(320);
+        cpu.writeString(text, pattern, 64);
+        const uint32_t h = call("FindFirstFileA", {text, data});
+        for (uint32_t more = h != 0xffffffffu; more; more = call("FindNextFileA", {h, data}))
+            found.emplace_back(cpu.string(data + 44), cpu.read32(data + 32));
+        return found;
+    };
+    using Found = std::vector<std::pair<std::string, uint32_t>>;
+    CHECK((search("C:\\Data\\*.*") == Found{{"Levels.rez", 5}, {"Player.cfg", 1}}));
+    // The game writes in the folder: one of its files, and a new one.
+    stdfs::create_directories(root / "save" / "Data");
+    std::ofstream(root / "save" / "Data" / "Player.cfg") << "123";
+    std::ofstream(root / "save" / "Data" / "Score.cfg") << "12";
+    CHECK((search("C:\\data\\*.*") == Found{{"Levels.rez", 5}, {"Player.cfg", 3}, {"Score.cfg", 2}}));
+    CHECK((search("C:\\Data\\*.rez") == Found{{"Levels.rez", 5}}));
+    CHECK(search("C:\\Data\\*.txt").empty());
+}
+
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -183,5 +225,6 @@ void testWin32SerialPort() {
 static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
+                                     {"search", testWin32Search},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });
