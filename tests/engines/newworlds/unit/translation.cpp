@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// New Worlds' unit tests for translations: string tables written back,
+// the mission lists' titles, the adapter's lines and fills, a pack's
+// tables written over the game's as a layer, the scripts' lines, and
+// letters added to a font.
+//
+//   reluva-tests newworlds.unit.translation
+
+#include "common/archive.h"
+#include "common/own_text.h"
+#include "common/translation.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game_files.h"
+#include "engines/newworlds/translation.h"
+#include "engines/newworlds/ui/game_folder.h"
+
+#include "tests/engines/newworlds/fixtures.h"
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::newworlds;
+using namespace reluva::newworlds::testing;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+void write(const stdfs::path &file, const std::string &text) {
+    stdfs::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+std::string text(const std::vector<uint8_t> &bytes) {
+    return {bytes.begin(), bytes.end()};
+}
+
+std::string readFile(const stdfs::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void testStringTable(const stdfs::path & /*dir*/) {
+    const std::vector<uint8_t> bytes = makeTable({{1, "~TITLE~Power"}, {24, "Stardate"}, {2, ""}});
+    StringTable table;
+    CHECK(!table.parse(bytes));
+    // Unchanged, it's written as it was read.
+    CHECK(table.write() == bytes);
+    CHECK(table.setText(24, "Sternzeit \xc3\xa9 \xf0\x9f\x96\x96") && !table.setText(3, "none"));
+    StringTable again;
+    CHECK(!again.parse(table.write()));
+    CHECK(again.strings().size() == 3 && again.strings()[1].id == 24);
+    // A letter past U+FFFF as a surrogate pair, read back as itself.
+    CHECK(*again.find(24) == "Sternzeit \xc3\xa9 \xf0\x9f\x96\x96" && *again.find(1) == "~TITLE~Power");
+}
+
+// A game folder: an archive with a mission's table and a font, and the
+// two lists.
+stdfs::path makeGame(const stdfs::path &dir) {
+    const stdfs::path game = dir / "game";
+    const std::vector<uint8_t> table = makeTable({{1, " 'Power Corrupts.'"}, {16, "Build a power generator."}});
+    Builder b;
+    b.add({file(std::string(kPrefix) + "str\\eng\\miss\\fed01.stb", cattag::kStrings,
+                std::string(table.begin(), table.end())),
+           file(std::string(kPrefix) + "str\\eng\\frend.stb", cattag::kStrings, "not shown")});
+    writeArchive(game, b.build());
+    write(game / "level.dat", "// comment\r\nF1,2,Power Corrupts\r\n// C9,1,Bonus, with a comma\r\n");
+    write(game / "kapla.rse", "F1,2,Power Corrupts\r\nD1,2,Head to Head\r\n");
+    return game;
+}
+
+void testAdapter(const stdfs::path &dir) {
+    const stdfs::path game = makeGame(dir);
+    const GameFiles files(game);
+    std::unique_ptr<Archive> view;
+    CHECK(!textFiles(files, view));
+    const std::vector<std::string> names = view->list();
+    // The tables of the missions the lists name, not the front end's.
+    CHECK(std::count(names.begin(), names.end(), "str/eng/miss/fed01.stb") == 1);
+    CHECK(std::none_of(names.begin(), names.end(), [](const std::string &n) { return n == "str/eng/frend.stb"; }));
+    CHECK(view->has("level.dat") && view->has("KAPLA.RSE") && view->has(kOwnTextFile));
+
+    const auto adapter = translationAdapter();
+    const std::vector<TranslatableText> lines = adapter->text(*view);
+    std::map<TranslationKey, std::string> english;
+    for (const TranslatableText &line : lines)
+        english[line.key] = line.english;
+    // A title once, under the first list that has it.
+    CHECK(english.at({"level.dat", "F1", ""}) == "Power Corrupts");
+    CHECK(english.at({"level.dat", "C9", ""}) == "Bonus, with a comma");
+    CHECK(english.at({"kapla.rse", "D1", ""}) == "Head to Head" && !english.count({"kapla.rse", "F1", ""}));
+    CHECK(english.at({"str/eng/miss/fed01.stb", "16", ""}) == "Build a power generator.");
+    CHECK(english.count({std::string(kOwnTextFile), "Intelligence", ""}) == 1);
+    CHECK(adapter->table("str/eng/miss/fed01.stb") == "strings.tsv" && adapter->table("level.dat") == "missions.tsv" &&
+          adapter->table(kOwnTextFile) == kOwnTextTable);
+    CHECK(adapter->forLanguage("ru")->codePage() == text::CodePage::kUnicode);
+    // A made-up page keeps its ~HEADING~ where the game reads it.
+    CHECK(madeUpTranslation("~HEAD~text", "fr", adapter->madeUpMarks()).starts_with("~"));
+
+    // Filled: a title in place, line ends and comments kept; one with a
+    // line end left out.
+    std::vector<uint8_t> bytes;
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    CHECK(!view->read("level.dat", bytes));
+    CHECK(!adapter->fill("level.dat", bytes,
+                         {{{"level.dat", "F1", ""}, "Le pouvoir corrompt"}, {{"level.dat", "C9", ""}, "two\nlines"}},
+                         out, &filled));
+    CHECK(text(out) == "// comment\r\nF1,2,Le pouvoir corrompt\r\n// C9,1,Bonus, with a comma\r\n" && filled == 1);
+    CHECK(!view->read("str/eng/miss/fed01.stb", bytes));
+    CHECK(!adapter->fill("str/eng/miss/fed01.stb", bytes, {{{"str/eng/miss/fed01.stb", "16", ""}, "Bâtir"}}, out,
+                         &filled));
+    StringTable table;
+    CHECK(!table.parse(out) && *table.find(16) == "Bâtir" && *table.find(1) == " 'Power Corrupts.'" && filled == 1);
+}
+
+void testTranslateFiles(const stdfs::path &dir) {
+    const stdfs::path game = makeGame(dir);
+    const stdfs::path pack = dir / "pack";
+    write(pack / "reluva.mod.ini", "[mod]\nschema = 1\nid = newworlds-fr\nname = New Worlds (fr)\nversion = 1\n"
+                                   "type = translation\n\n[compatibility]\nengine = newworlds\ngame = newworlds\n\n"
+                                   "[translation]\nlanguage = fr\n");
+    write(pack / "missions.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n"
+                                 "level.dat\tF1\t\tPower Corrupts\tLe pouvoir corrompt\n"
+                                 "kapla.rse\tD1\t\tHead to Head\tFace \xc3\xa0 face\n");
+    write(pack / "strings.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n"
+                                "str/eng/miss/fed01.stb\t16\t\tBuild a power generator.\tB\xc3\xa2tir un g\xc3\xa9n\xc3"
+                                "\xa9rateur.\n");
+    write(pack / "reluva.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n"
+                               "reluva.txt\tIntelligence\t\tIntelligence\tRenseignement\n");
+
+    GameFiles files(game);
+    TranslatedText translated;
+    std::vector<std::string> told;
+    const stdfs::path folder = dir / "translation";
+    CHECK(!translateFiles(files, nullptr, pack, folder, translated, &told));
+    CHECK(translated.translated && !told.empty());
+    // The pack's letters past ASCII, for the fonts.
+    const std::set<uint32_t> letters = {0xe0, 0xe2, 0xe9};
+    CHECK(translated.letters == letters);
+    // Written as a layer over the game's: both lists, the table by its
+    // name in the archive.
+    CHECK(files.layers().size() == 1 && files.layers()[0].folder == folder);
+    CHECK(readFile(folder / "level.dat").find("F1,2,Le pouvoir corrompt\r\n") != std::string::npos);
+    CHECK(readFile(folder / "kapla.rse") == "F1,2,Le pouvoir corrompt\r\nD1,2,Face \xc3\xa0 face\r\n");
+    Archives archives;
+    CHECK(!openArchives(files, archives));
+    std::vector<uint8_t> bytes;
+    CHECK(!archives[0]->read(*archives[0]->find("str/eng/miss/fed01.stb"), bytes));
+    StringTable table;
+    CHECK(!table.parse(bytes) && *table.find(16) == "B\xc3\xa2tir un g\xc3\xa9n\xc3\xa9rateur.");
+    CHECK(readLevels(files).at(0).title == "Le pouvoir corrompt");
+
+    // The scripts' lines, as a run says them.
+    const MissionScript *f1 = findMissionScript("F1", 'F');
+    CHECK(f1 != nullptr);
+    MissionRun run(*f1, findMissionScript("generic", 'F'));
+    bool said = false;
+    std::vector<MissionRun::Output> out = run.fire({"start", {}});
+    for (int t = 0; t < 30 && !said; ++t) {
+        for (const MissionRun::Output &o : out)
+            said = said || (o.kind == MissionRun::Output::kMessage && o.sender == "Renseignement");
+        out = run.advance(1);
+    }
+    CHECK(said);
+    setScriptWords({});
+
+    // Without a pack, nothing.
+    GameFiles plain(game);
+    TranslatedText none;
+    CHECK(!translateFiles(plain, nullptr, {}, dir / "none", none) && !none.translated && plain.layers().empty());
+}
+
+void testFontLetters(const stdfs::path & /*dir*/) {
+    // Two glyphs, ' ' and '!', each 2x4, in a 4x4 image.
+    std::vector<uint8_t> b(std::begin("FONTPROP"), std::end("FONTPROP") - 1);
+    put16(b, 32);
+    put16(b, 2);
+    put32(b, 2);
+    put32(b, 4);
+    put32(b, 0);
+    for (uint32_t v : {0u, 0u, 2u, 4u, 2u, 0u, 2u, 4u})
+        put32(b, v);
+    GameFont font;
+    CHECK(!parseFif(b, font) && !setFontImage(textureBytes(4, 4), font));
+    // Cells mostly 1 where nothing is drawn, as fe5pt's are: that's its clear.
+    std::fill(font.coverage.begin(), font.coverage.end(), uint8_t(1));
+    font.coverage[2] = font.coverage[6] = 255;
+    const auto own = font.letters();
+    CHECK(own->glyph('!') && own->glyph('!')->width == 2 && !own->glyph('a'));
+    CHECK(own->clear() == 1);
+
+    BitmapGlyph wide{3, 4, std::vector<uint8_t>(12, 200)};
+    font.addLetters({{0x416, wide}, {'!', wide}});
+    // Its own glyph kept, the new one in a row below the image, as wide
+    // as it was.
+    CHECK(font.added.size() == 1 && font.glyph('!')->width == 2);
+    const GameFont::Glyph *zhe = font.glyph(0x416);
+    CHECK(zhe && zhe->width == 3 && zhe->y == 4 && font.imageWidth == 4 && font.imageHeight == 8);
+    CHECK(font.coverage[size_t(zhe->y) * 4 + size_t(zhe->x)] == 200);
+    CHECK(font.textWidth("\xd0\x96!") == 5);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("newworlds.unit.translation", {{"string table", testStringTable},
+                                                                       {"adapter", testAdapter},
+                                                                       {"translate files", testTranslateFiles},
+                                                                       {"font letters", testFontLetters}});

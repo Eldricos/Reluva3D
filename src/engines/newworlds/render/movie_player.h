@@ -7,6 +7,7 @@
 #include "common/events.h"
 #include "common/system.h"
 #include "common/types.h"
+#include "engines/newworlds/game_files.h"
 #include "video/bink.h"
 
 #include <cstdint>
@@ -23,12 +24,12 @@ namespace reluva::newworlds {
 // one after another, until they end or are skipped (docs/engines/newworlds/formats/media.md#movies).
 class MoviePlayer {
 public:
-    MoviePlayer(System &sys, Surface &screen, audio::Mixer *mixer, std::filesystem::path gameDir);
+    MoviePlayer(System &sys, Surface &screen, audio::Mixer *mixer, GameFiles files);
     ~MoviePlayer();
 
     // Where a movie is: the game folder's MOVIES folder (where the CD keeps
     // them), else the game folder itself.
-    static std::optional<std::filesystem::path> find(const std::filesystem::path &dir, std::string_view name);
+    static std::optional<std::filesystem::path> find(const GameFiles &files, std::string_view name);
 
     // Queues movies to play in turn (missing ones left out); returns how
     // many were found.
@@ -53,7 +54,7 @@ private:
     System &_sys;
     Surface &_screen;
     audio::Mixer *_mixer;
-    std::filesystem::path _dir;
+    GameFiles _files;
     std::deque<std::filesystem::path> _queue;
     bink::Movie _movie;
     bool _active = false;

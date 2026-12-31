@@ -12,12 +12,16 @@
 // runs the missions. What the engine reads is shown by its data viewer
 // (pages/), in reluva-viewer.
 
+#include "common/content_code.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/newworlds/content.h"
 #include "engines/newworlds/formats/levels.h"
 #include "engines/newworlds/formats/paths.h"
 #include "engines/newworlds/render/movie_player.h"
+#include "engines/newworlds/translation.h"
 #include "engines/newworlds/ui/controls.h"
 #include "engines/newworlds/ui/cursors.h"
 #include "engines/newworlds/ui/front_end.h"
@@ -73,11 +77,50 @@ constexpr int kScreenH = 480;
 class NewWorldsEngine : public Engine {
 public:
     NewWorldsEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
+    // The translation's hooks are the program's, and this one's letters
+    // go with it.
+    ~NewWorldsEngine() override {
+        newworlds::setFontLettering(nullptr);
+        newworlds::setScriptWords({});
+    }
+    NewWorldsEngine(const NewWorldsEngine &) = delete;
+    NewWorldsEngine &operator=(const NewWorldsEngine &) = delete;
 
     Error run() override {
-        if (Error err = newworlds::openArchives(_target.path, _archives))
+        // A mod profile's folders, over the game's.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = newworlds::startContent(_target, layers, &unmet, &printed))
             return err;
-        const std::vector<newworlds::Level> levels = newworlds::readLevels(_target.path);
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        _files = newworlds::GameFiles(_target.path, std::move(layers));
+        // A translation's tables and lists, written where the profile keeps
+        // its own and read over the mods'; its letters added to the fonts
+        // as they're read. Without a profile's, the tools name a pack.
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-newworlds"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            std::vector<std::string> told;
+            if (Error err = newworlds::translateFiles(_files, _target.content.get(),
+                                                      pack == _target.settings.end() ? "" : pack->second, folder,
+                                                      _translated, &told))
+                return err;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+            if (_translated.translated)
+                newworlds::setFontLettering(
+                    [this](newworlds::GameFont &font) { newworlds::addPackLetters(font, _translated); });
+        }
+        if (Error err = newworlds::openArchives(_files, _archives))
+            return err;
+        const std::vector<newworlds::Level> levels = newworlds::readLevels(_files);
         // One mixer for the whole game, playing for as long as the engine
         // runs; without an audio device the game shows and doesn't play.
         audio::Mixer mixer(_sys.audioRate());
@@ -96,13 +139,13 @@ public:
         // without it. game.ini, which it and the missions write, is kept in
         // the player's saves folder (game_folder.h).
         const newworlds::GameIni gameIni = newworlds::findGameIni(_target.path, _target.savePath);
-        newworlds::FrontEnd front(_screen, _archives, _target.path, gameIni, output);
+        newworlds::FrontEnd front(_screen, _archives, _files, gameIni, output);
         if (!front.ready())
             return Error::fail("Star Trek: New Worlds can't start: " + front.why() + ".");
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
-        Mission missions(_sys, _screen, _archives, levels, output, _target.path);
+        Mission missions(_sys, _screen, _archives, levels, output, _files);
         newworlds::useGameIni(gameIni, missions);
         // The system's pause on losing the focus (and its Pause key, the
         // game's own) stops play, rather than the mission's own freeze.
@@ -115,7 +158,7 @@ public:
         Mode mode = Mode::kFront;
         // The game's movies (docs/engines/newworlds/formats/media.md#movies): the logos and the intro at
         // launch; a race's movie when its campaign is won.
-        newworlds::MoviePlayer movies(_sys, _screen, output, _target.path);
+        newworlds::MoviePlayer movies(_sys, _screen, output, _files);
         // The options' volumes, for the session (the music's is the
         // missions' own, under the movies' sound).
         auto applyVolumes = [&] {
@@ -294,16 +337,15 @@ private:
     System &_sys;
     GameTarget _target;
     Surface _screen;
+    // Before the archives, which read a mod's members through it.
+    newworlds::GameFiles _files{std::filesystem::path()};
     newworlds::Archives _archives;
+    newworlds::TranslatedText _translated;
 };
 
 class NewWorldsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "newworlds"; }
-    std::string contentNotYet() const override {
-        return "the game finds its archives' members by number as well as by name, so a mod's file can't stand "
-               "in for one yet";
-    }
     const char *name() const override { return "New Worlds"; }
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
@@ -419,6 +461,48 @@ public:
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         return gameId == "newworlds" ? newworlds::controlActions() : std::vector<InputAction>{};
     }
+
+    // Mods are folders of files found before the game's, and members of
+    // its archives as files of their names, kept at their numbers: it has
+    // no mods of its own to switch between. A translation's text is
+    // written into the string tables and mission lists, and given to
+    // Reluva's scripts; its letters into the fonts as Reluva draws them.
+    // The briefings' voices have no subtitles: their pages are on screen
+    // as they speak.
+    ContentSupport contentSupport() const override { return {true, false, true, false}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (Error e = newworlds::releaseFiles(target.path, over, files))
+            return e;
+        adapter = newworlds::translationAdapter();
+        return Error::success();
+    }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return newworlds::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return newworlds::secretFiles(gameId);
+    }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId != "newworlds")
+            return std::nullopt;
+        return newworlds::contentLayout(target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, newworlds::scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return newworlds::scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<NewWorldsEngine>(system, target);

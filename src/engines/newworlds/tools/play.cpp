@@ -35,9 +35,12 @@
 #include "engines/newworlds/formats/paths.h"
 #include "engines/newworlds/game/savestate.h"
 #include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game_files.h"
 #include "engines/newworlds/formats/string_table.h"
 #include "engines/newworlds/formats/texture.h"
 #include "engines/newworlds/formats/x86_calls.h"
+#include "engines/newworlds/translation.h"
+#include "engines/newworlds/ui/game_folder.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -163,10 +166,13 @@ int cmdBriefingShots(int argc, char **argv) {
     int height = 768;
     int at = 1500;
     int every = 0;
+    std::filesystem::path pack;
     int i = 2;
     for (; i + 1 < argc && argv[i][0] == '-'; i += 2) {
         const std::string o = argv[i];
-        if (o == "-s")
+        if (o == "-p")
+            pack = reluva::newworlds::fs::fromUtf8(argv[i + 1]);
+        else if (o == "-s")
             side = argv[i + 1][0];
         else if (o == "-w")
             width = std::atoi(argv[i + 1]);
@@ -181,31 +187,38 @@ int cmdBriefingShots(int argc, char **argv) {
     }
     if (argc - i != 3 || width < 64 || height < 64) {
         std::fprintf(stderr, "usage: reluva-tool briefing-shots [-s F|K|R] [-w width] [-h height] [-t ms] [-e ms] "
-                             "<mission> <out folder> <game folder>\n");
+                             "[-p translation pack] <mission> <out folder> <game folder>\n");
         return 2;
     }
     const std::string mission = argv[i];
     const std::filesystem::path out = reluva::newworlds::fs::fromUtf8(argv[i + 1]);
     const std::filesystem::path game = reluva::newworlds::fs::fromUtf8(argv[i + 2]);
-    nw::Archives archives;
-    for (const auto &e : std::filesystem::directory_iterator(game)) {
-        std::string ext = e.path().extension().string();
-        for (char &c : ext)
-            c = char(std::tolower(static_cast<unsigned char>(c)));
-        if (ext != ".cat")
-            continue;
-        auto cat = std::make_unique<nw::CatArchive>();
-        if (!cat->open(e.path()))
-            archives.push_back(std::move(cat));
-    }
-    std::vector<nw::Level> levels;
-    {
-        std::ifstream lf(game / "level.dat", std::ios::binary);
-        const std::string text((std::istreambuf_iterator<char>(lf)), std::istreambuf_iterator<char>());
-        if (text.empty() || nw::parseLevelList(text, levels)) {
-            std::fprintf(stderr, "no level.dat in %s\n", argv[i + 2]);
+    nw::GameFiles files(game);
+    nw::TranslatedText translated;
+    // (The hooks are the program's; they go before what they point at.)
+    struct Unhook {
+        ~Unhook() {
+            nw::setFontLettering(nullptr);
+            nw::setScriptWords({});
+        }
+    } unhook;
+    if (!pack.empty()) {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "reluva-newworlds-briefing-shots";
+        if (reluva::Error err = nw::translateFiles(files, nullptr, pack, folder, translated, nullptr)) {
+            std::fprintf(stderr, "%s: %s\n", argv[i + 2], err.message.c_str());
             return 1;
         }
+        nw::setFontLettering([&translated](nw::GameFont &font) { nw::addPackLetters(font, translated); });
+    }
+    nw::Archives archives;
+    if (reluva::Error err = nw::openArchives(files, archives)) {
+        std::fprintf(stderr, "%s: %s\n", argv[i + 2], err.message.c_str());
+        return 1;
+    }
+    const std::vector<nw::Level> levels = nw::readLevels(files);
+    if (levels.empty()) {
+        std::fprintf(stderr, "no level.dat in %s\n", argv[i + 2]);
+        return 1;
     }
     // A system with no window, no sound and a clock the run moves on.
     struct Headless : reluva::System {
@@ -223,7 +236,7 @@ int cmdBriefingShots(int argc, char **argv) {
     } sys;
     reluva::Surface screen;
     screen.create(width, height, reluva::PixelFormat::kRGBA32);
-    nw::Mission v(sys, screen, archives, levels, nullptr, game);
+    nw::Mission v(sys, screen, archives, levels, nullptr, files);
     v.seed(1);
     bool found = false;
     for (size_t n = 0; n < v.count() && !found; ++n)
@@ -578,7 +591,7 @@ int cmdScriptCheck(int argc, char **argv) {
 const Commands kCommands(
     "newworlds",
     {
-        {"briefing-shots", "[-s F|K|R] [-w W] [-h H] [-t ms] [-e ms] <mission> <out folder> <game folder>",
+        {"briefing-shots", "[-s F|K|R] [-w W] [-h H] [-t ms] [-e ms] [-p pack] <mission> <out folder> <game folder>",
          "play a mission's briefing headless and write each step's screen as a PPM", cmdBriefingShots},
         {"play-check", "[-v] [-s F|K|R] <mission|all> <seconds> <file.cat>...",
          "play missions without a screen and report what gets stuck (TESTING.md#the-game-files-test)", cmdPlayCheck},

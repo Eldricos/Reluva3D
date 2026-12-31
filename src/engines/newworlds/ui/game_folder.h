@@ -11,6 +11,7 @@
 #include "common/types.h"
 #include "engines/newworlds/formats/cat_archive.h"
 #include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/game_files.h"
 #include "engines/newworlds/render/model_textures.h"
 
 #include <filesystem>
@@ -21,15 +22,16 @@ namespace reluva::newworlds {
 
 class Mission;
 
-// Every .cat archive in `dir`, sorted by name. One that won't open
-// (unreadable, or not the game's) is left out, the rest kept; an error
-// only when none is left.
-Error openArchives(const std::filesystem::path &dir, Archives &out);
+// Every .cat archive of `files` (GameFiles::archives), sorted by name. One
+// that won't open (unreadable, or not the game's) is left out, the rest
+// kept; an error only when none is left. With layers, each reads a mod's
+// files over its members, so `files` must outlive the archives.
+Error openArchives(const GameFiles &files, Archives &out);
 
 // The main menu's mission list, if the game folder has one; a missing or
 // unreadable level.dat only loses the missions' names, a line in it that
 // isn't a mission only that line.
-std::vector<Level> readLevels(const std::filesystem::path &dir);
+std::vector<Level> readLevels(const GameFiles &files);
 
 // The game's game.ini (docs/engines/newworlds/formats/level.md: the campaign's progress and the screen
 // size), which the game writes as it goes. Reluva writes it in the

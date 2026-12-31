@@ -75,10 +75,9 @@ std::string frontEndProblem(const std::filesystem::path &exe);
 
 class FrontEnd {
 public:
-    // gameDir holds STNW.exe (the art) and kapla.rse (the mission list);
+    // files hold STNW.exe (the art) and kapla.rse (the mission list);
     // gameIni the progress and screen size, which Accept Settings writes.
-    FrontEnd(Surface &screen, const Archives &archives, const std::filesystem::path &gameDir, GameIni gameIni,
-             audio::Mixer *mixer);
+    FrontEnd(Surface &screen, const Archives &archives, const GameFiles &files, GameIni gameIni, audio::Mixer *mixer);
 
     // Whether the exe's art was read; why not, if it wasn't.
     bool ready() const { return _ready; }
@@ -166,7 +165,7 @@ private:
     void setTrack(int slot, int px);
 
     Surface &_screen;
-    std::filesystem::path _gameDir;
+    GameFiles _files;
     GameIni _gameIni;
     audio::Mixer *_mixer;
     bool _ready = false;

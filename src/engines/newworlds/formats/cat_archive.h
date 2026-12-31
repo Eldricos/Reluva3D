@@ -15,6 +15,8 @@
 
 namespace reluva::newworlds {
 
+class GameFiles;
+
 // Chunk tags in .cat archives. See docs/engines/newworlds/formats/cat.md.
 namespace cattag {
 constexpr uint16_t kGroup = 0x00; // container, purpose unknown
@@ -61,6 +63,10 @@ public:
     // The archive's number in resource ids (their top byte; misc.cat is 0, glblgame.cat 23); -1 if empty.
     int number() const { return _entries.empty() ? -1 : int(_entries.front().id >> 24); }
     Error read(const CatEntry &entry, std::vector<uint8_t> &out);
+    // A mod's files over the members (GameFiles::findMember): read reads
+    // a member's file of its name in their place, its number kept. Kept
+    // by pointer: `files` outlives the archive's reads.
+    void setFiles(const GameFiles *files) { _files = files; }
 
     // "c:\prjs\game\stc\bin\rsc\dat\pc_win32\str\eng\miss\rom01.stb" -> "str/eng/miss/rom01.stb"
     static std::string normalizeName(std::string_view originalPath);
@@ -71,6 +77,7 @@ private:
     std::vector<CatEntry> _entries;
     std::unordered_map<std::string, size_t> _byName;
     std::unordered_map<uint32_t, size_t> _byId;
+    const GameFiles *_files = nullptr;
 };
 
 } // namespace reluva::newworlds

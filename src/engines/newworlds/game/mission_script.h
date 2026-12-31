@@ -149,6 +149,15 @@ Error parseMissionScripts(std::string_view text, std::vector<MissionScript> &out
 const std::vector<MissionScript> &missionScripts();
 const MissionScript *findMissionScript(std::string_view shortName, char side);
 
+// The words a pack gives the scripts' messages (scriptLines), by their
+// English; those it hasn't stay English. Set once, before play: every
+// MissionRun reads them.
+void setScriptWords(std::map<std::string, std::string, std::less<>> words);
+// The English of what the scripts' messages show, a line each, once: each
+// say's sender (as shown: "Intelligence", "Incoming transmission from
+// Narok") and text, in the scripts' order.
+std::vector<std::string> scriptLines();
+
 // A mission being played: feed it events, get back what happens.
 class MissionRun {
 public:

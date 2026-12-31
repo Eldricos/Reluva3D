@@ -18,15 +18,11 @@
 
 namespace reluva::newworlds {
 
-Error openArchives(const std::filesystem::path &dir, Archives &out) {
-    std::vector<std::filesystem::path> paths;
-    std::error_code ec;
-    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-        if (fs::toLower(fs::toUtf8(it->path().extension())) == ".cat")
-            paths.push_back(it->path());
+Error openArchives(const GameFiles &files, Archives &out) {
+    const std::filesystem::path &dir = files.dir();
+    const std::vector<std::filesystem::path> paths = files.archives();
     if (paths.empty())
         return Error::fail("No .cat archives in " + fs::toUtf8(dir));
-    std::sort(paths.begin(), paths.end());
 
     for (const auto &p : paths) {
         auto cat = std::make_unique<CatArchive>();
@@ -34,6 +30,8 @@ Error openArchives(const std::filesystem::path &dir, Archives &out) {
             std::fprintf(stderr, "New Worlds: %s, skipped\n", err.message.c_str());
             continue;
         }
+        if (!files.layers().empty())
+            cat->setFiles(&files);
         out.push_back(std::move(cat));
     }
     if (out.empty())
@@ -41,9 +39,9 @@ Error openArchives(const std::filesystem::path &dir, Archives &out) {
     return Error::success();
 }
 
-std::vector<Level> readLevels(const std::filesystem::path &dir) {
+std::vector<Level> readLevels(const GameFiles &files) {
     std::vector<Level> levels;
-    const auto path = fs::findFile(dir, "level.dat");
+    const auto path = files.find("level.dat");
     if (!path)
         return levels;
     std::ifstream in(*path, std::ios::binary);

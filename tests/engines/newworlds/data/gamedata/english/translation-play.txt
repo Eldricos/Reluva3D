@@ -1,0 +1,37 @@
+export: 7ee405cbbeb14865 | made up: 1510 lines, in Latin letters
+check: 9e8a28cab2213dbd (exit 1)
+check: translated: 1510 of the game's 1510 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 1358
+check: too long for where it's drawn: 0
+check: translation check: 1358 problem(s)
+made: Translation: translation-play-pack, 1510 of the game's 1510 lines shown
+english: Translation: translation-play-pack-english, 1510 of the game's 1510 lines shown
+game: C4-briefing 42 1df5c316ea6e0e6a
+game: C4-play 108 79eed7981a3ed83a
+game: C4-panels 140 5306917802dcabf8
+game: C4-tricorder 144 134cb7e1b8156487
+game: C4-mid 260 5bf9e2c7638f366c
+game: C4-end 00 357 ad05a8b8842674b0
+game: F1-briefing 399 0f02e52933b81fa8
+game: F1-play 520 354d4d0edd6ad120
+game: F1-panels 552 bc93a09c9fb5163b
+game: F1-tricorder 556 db1300741765895f
+game: F1-mid 675 efed92d0320210d5
+game: F1-end 00 796 15a77b65f34d54d8
+game: done 797 ae7bb7f95607dc84
+made: C4-briefing 42 1df5c316ea6e0e6a
+made: C4-play 108 1a66ccc69a8f1318
+made: C4-panels 140 c0cf697458ca51ab
+made: C4-tricorder 144 7e15b2f7bb42c0fc
+made: C4-mid 260 decfcccd2b710e26
+made: C4-end 00 357 724ee04d7674d5b2
+made: F1-briefing 399 a932da7987e898b4
+made: F1-play 520 1a738f85658f53f2
+made: F1-panels 552 24bb77fda570bf19
+made: F1-tricorder 556 ded4e5fa228b295d
+made: F1-mid 675 309cc9849c3eca36
+made: F1-end 00 796 f594b4aef749b4a7
+made: done 797 8882434ad9230993

@@ -26,6 +26,22 @@
 #             (play-check -r -s <side> all 600): each mission's ending,
 #             its stuck units and what it waits for, and whether the
 #             savestate's run came out the same
+#   content   mod profiles over the game: the files it takes with none, an
+#             empty profile and a test mod (the main menu's font, a member of
+#             fedgui.cat, by its name in the archive; a script), a rival's
+#             level.dat chosen against, the front end loaded and the game
+#             run, safe mode, the game and mods unchanged (content-check)
+#   translation  a pack made from the game's text (translation-export):
+#             its three tables, made again, held up to the game
+#             (translation-check); and the English as its own translation
+#             held up to it
+#   translation-play  a made-up pack (translation-export -made-up) checked,
+#             its counts kept (it has no font.ttf, so letters the fonts
+#             can't build are counted, by design); then C4 and F1 played as
+#             the game step plays them (game-run -m C4 -m F1): with the
+#             English as a pack, every point as the game draws it; with the
+#             made-up pack, the communications panel's script line drawn
+#             otherwise
 #   game      the game's missions (F1, K2, R8, J1, C4) played headless with
 #             seeded input: the briefing, play, its panels, the Tricorder,
 #             random keys and clicks, left by the quit box; a hash of every
@@ -175,6 +191,78 @@ elseif(STEP MATCHES "^play_(federation|klingon|romulan)$")
             set(record "${record}  ${CMAKE_MATCH_1}\n")
         endif()
     endforeach()
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" newworlds content-check "${game_dir}" "${OUTPUT}/content-scratch")
+elseif(STEP STREQUAL "translation" OR STEP STREQUAL "translation-play")
+    set(pack "${OUTPUT}/${STEP}-pack")
+    file(REMOVE_RECURSE "${pack}" "${pack}-english")
+    if(STEP STREQUAL "translation")
+        record_run(export "translation:" translation-export "${game_dir}" "${pack}" -language fr)
+        foreach(name strings.tsv missions.tsv reluva.tsv)
+            file(SHA256 "${pack}/${name}" sum)
+            string(SUBSTRING "${sum}" 0 16 sum)
+            set(record "${record}${name}: ${sum}\n")
+        endforeach()
+        record_run(again "translation:" translation-export "${game_dir}" "${pack}")
+        record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
+    else()
+        record_run(export "made up:" translation-export "${game_dir}" "${pack}" -language qps -made-up)
+        record_codes(out check "0;1" translation-check "${game_dir}" "${pack}")
+        string(REGEX MATCHALL "(^|\n)[a-z][^\n]*: [0-9]+[^\n]*" counts "${out}")
+        foreach(line IN LISTS counts)
+            string(STRIP "${line}" line)
+            set(record "${record}check: ${line}\n")
+        endforeach()
+    endif()
+    # The English as its translation: each line's translation cell its English.
+    file(GLOB tables RELATIVE "${pack}" "${pack}/*")
+    foreach(name IN LISTS tables)
+        file(READ "${pack}/${name}" table)
+        if(name MATCHES "\\.tsv$")
+            string(REGEX REPLACE "\n([^\t\n]*\t[^\t\n]*\t[^\t\n]*\t([^\t\n]*))\t[^\n]*" "\n\\1\t\\2"
+                table "${table}")
+        endif()
+        file(WRITE "${pack}-english/${name}" "${table}")
+    endforeach()
+    if(STEP STREQUAL "translation")
+        record_run(english "translation check:" translation-check "${game_dir}" "${pack}-english")
+    else()
+        foreach(run game made english)
+            if(run STREQUAL "game")
+                set(using "")
+            elseif(run STREQUAL "made")
+                set(using --translation "${pack}")
+            else()
+                set(using --translation "${pack}-english")
+            endif()
+            run_tool(out newworlds game-run -m C4 -m F1 ${using} "${game_dir}")
+            string(REGEX MATCHALL "[^\n]* [0-9]+ [0-9a-f]+\n" points "${out}")
+            string(REPLACE ";" "" points "${points}")
+            set(${run}_points "${points}")
+            string(REGEX MATCH "Translation: [^\n]*lines shown" told "${out}")
+            if(told)
+                string(REPLACE "${pack}" "<pack>" told "${told}")
+                set(record "${record}${run}: ${told}\n")
+            endif()
+        endforeach()
+        if(NOT english_points STREQUAL game_points)
+            message(FATAL_ERROR "The English as a pack drew otherwise than the game:\n${game_points}\n${english_points}")
+        endif()
+        string(REGEX MATCH "C4-panels [^\n]*" was "${game_points}")
+        string(REGEX MATCH "C4-panels [^\n]*" now "${made_points}")
+        if(NOT was OR was STREQUAL now)
+            message(FATAL_ERROR "The made-up pack left C4's communications panel as the game draws it")
+        endif()
+        foreach(run game made)
+            string(REPLACE "\n" ";" lines "${${run}_points}")
+            foreach(l IN LISTS lines)
+                if(l)
+                    set(record "${record}${run}: ${l}\n")
+                endif()
+            endforeach()
+        endforeach()
+    endif()
+    file(REMOVE_RECURSE "${pack}" "${pack}-english")
 elseif(STEP STREQUAL "game")
     record_run(game "points, " newworlds game-run "${game_dir}")
     # Each point's line: "F1-play 207 ef87936604180f4f".

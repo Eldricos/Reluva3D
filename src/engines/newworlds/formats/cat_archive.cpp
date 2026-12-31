@@ -2,12 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/formats/cat_archive.h"
+
+#include "engines/newworlds/game_files.h"
 #include "engines/newworlds/formats/bytes.h"
 #include "engines/newworlds/formats/paths.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 namespace reluva::newworlds {
 
@@ -144,6 +147,15 @@ const CatEntry *CatArchive::findById(uint32_t id) const {
 }
 
 Error CatArchive::read(const CatEntry &entry, std::vector<uint8_t> &out) {
+    // A container's bytes are its members': only a member is replaced.
+    if (const auto loose = _files && !entry.container ? _files->findMember(entry.name) : std::nullopt) {
+        std::ifstream in(*loose, std::ios::binary);
+        if (!in)
+            return Error::fail("Cannot read " + fs::toUtf8(*loose));
+        out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        _files->tell(*loose);
+        return Error::success();
+    }
     out.resize(entry.size);
     _file.clear();
     _file.seekg(std::streamoff(entry.offset));

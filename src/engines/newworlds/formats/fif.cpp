@@ -10,6 +10,7 @@
 #include "engines/newworlds/formats/texture.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 
 namespace reluva::newworlds {
@@ -72,9 +73,77 @@ const GameFont::Glyph *GameFont::glyph(uint32_t codePoint) const {
     };
     if (const Glyph *g = own(codePoint))
         return g;
+    if (const auto it = added.find(codePoint); it != added.end())
+        return &it->second;
     if (const Glyph *g = own(text::toLatin1(codePoint)))
         return g;
     return own('?');
+}
+
+std::shared_ptr<const BitmapLetters> GameFont::letters() const {
+    // Copies, so the letters outlive a font moved or added to.
+    std::map<uint32_t, BitmapGlyph> own;
+    std::array<size_t, 256> counts{};
+    for (size_t i = 0; i < glyphs.size(); ++i) {
+        const Glyph &g = glyphs[i];
+        if (g.height == 0 || coverage.empty())
+            continue;
+        BitmapGlyph b{g.width, g.height, {}};
+        b.pixels.reserve(size_t(g.width) * size_t(g.height));
+        for (int y = 0; y < g.height; ++y)
+            for (int x = 0; x < g.width; ++x)
+                b.pixels.push_back(coverage[size_t(g.y + y) * size_t(imageWidth) + size_t(g.x + x)]);
+        for (const uint8_t v : b.pixels)
+            ++counts[v];
+        own.emplace(first + uint32_t(i), std::move(b));
+    }
+    // What its cells hold where nothing is drawn: fe5pt's are 1, not 0.
+    const auto clear = uint8_t(std::max_element(counts.begin(), counts.end()) - counts.begin());
+    return std::make_shared<BitmapLetters>(
+        [own = std::move(own)](uint32_t letter) -> const BitmapGlyph * {
+            const auto it = own.find(letter);
+            return it == own.end() ? nullptr : &it->second;
+        },
+        clear);
+}
+
+void GameFont::addLetters(const std::map<uint32_t, BitmapGlyph> &letters) {
+    int x = 0;
+    int y = imageHeight;
+    int rowHeight = 0;
+    std::vector<std::pair<Glyph, const BitmapGlyph *>> placed;
+    for (const auto &[letter, b] : letters) {
+        const bool own = letter >= first && letter - first < glyphs.size() && glyphs[letter - first].height > 0;
+        if (own || added.count(letter) || b.width <= 0 || b.height <= 0 ||
+            b.pixels.size() != size_t(b.width) * size_t(b.height))
+            continue;
+        if (x > 0 && x + b.width > std::max(imageWidth, b.width)) {
+            x = 0;
+            y += rowHeight + 1;
+            rowHeight = 0;
+        }
+        const Glyph g{x, y, b.width, b.height};
+        added.emplace(letter, g);
+        placed.emplace_back(g, &b);
+        x += b.width + 1;
+        rowHeight = std::max(rowHeight, b.height);
+    }
+    if (placed.empty())
+        return;
+    int width = imageWidth;
+    for (const auto &[g, b] : placed)
+        width = std::max(width, g.x + g.width);
+    std::vector<uint8_t> grown(size_t(width) * size_t(y + rowHeight), 0);
+    for (int row = 0; row < imageHeight; ++row)
+        std::copy_n(coverage.begin() + std::ptrdiff_t(size_t(row) * size_t(imageWidth)), imageWidth,
+                    grown.begin() + std::ptrdiff_t(size_t(row) * size_t(width)));
+    for (const auto &[g, b] : placed)
+        for (int row = 0; row < g.height; ++row)
+            std::copy_n(b->pixels.begin() + std::ptrdiff_t(size_t(row) * size_t(g.width)), g.width,
+                        grown.begin() + std::ptrdiff_t(size_t(g.y + row) * size_t(width) + size_t(g.x)));
+    coverage = std::move(grown);
+    imageWidth = width;
+    imageHeight = y + rowHeight;
 }
 
 int GameFont::textWidth(std::string_view utf8) const {
@@ -114,6 +183,19 @@ int GameFont::drawText(Surface &surface, int x, int y, std::string_view utf8, Co
     return x;
 }
 
+namespace {
+
+std::function<void(GameFont &)> &fontLettering() {
+    static std::function<void(GameFont &)> lettering;
+    return lettering;
+}
+
+} // namespace
+
+void setFontLettering(std::function<void(GameFont &)> lettering) {
+    fontLettering() = std::move(lettering);
+}
+
 std::vector<GameFont> loadGameFonts(const Archives &archives) {
     std::vector<GameFont> fonts;
     for (const auto &cat : archives)
@@ -131,6 +213,8 @@ std::vector<GameFont> loadGameFonts(const Archives &archives) {
                 continue;
             font.name = stem;
             font.archive = fs::toUtf8(cat->path().filename());
+            if (fontLettering())
+                fontLettering()(font);
             fonts.push_back(std::move(font));
         }
     return fonts;

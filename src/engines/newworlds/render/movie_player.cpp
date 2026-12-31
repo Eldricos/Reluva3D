@@ -28,24 +28,24 @@ double fpsOf(const bink::Movie &m) {
 
 } // namespace
 
-MoviePlayer::MoviePlayer(System &sys, Surface &screen, audio::Mixer *mixer, std::filesystem::path gameDir)
-    : _sys(sys), _screen(screen), _mixer(mixer), _dir(std::move(gameDir)) {
+MoviePlayer::MoviePlayer(System &sys, Surface &screen, audio::Mixer *mixer, GameFiles files)
+    : _sys(sys), _screen(screen), _mixer(mixer), _files(std::move(files)) {
 }
 
 MoviePlayer::~MoviePlayer() {
     stop();
 }
 
-std::optional<std::filesystem::path> MoviePlayer::find(const std::filesystem::path &dir, std::string_view name) {
-    if (auto p = fs::findFile(dir, "movies/" + std::string(name)))
+std::optional<std::filesystem::path> MoviePlayer::find(const GameFiles &files, std::string_view name) {
+    if (auto p = files.find("movies/" + std::string(name)))
         return p;
-    return fs::findFile(dir, name);
+    return files.find(name);
 }
 
 int MoviePlayer::play(std::initializer_list<std::string_view> names) {
     int found = 0;
     for (std::string_view n : names)
-        if (auto p = find(_dir, n)) {
+        if (auto p = find(_files, n)) {
             _queue.push_back(*p);
             ++found;
         }

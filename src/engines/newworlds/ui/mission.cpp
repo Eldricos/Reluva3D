@@ -27,7 +27,7 @@ constexpr float kEdgeTop = 6400;
 } // namespace
 
 Mission::Mission(System &sys, Surface &screen, const Archives &archives, std::vector<Level> levels, audio::Mixer *mixer,
-                 const std::filesystem::path &gameDir)
+                 const GameFiles &files)
     : _sys(sys), _screen(screen), _archives(archives), _missions(std::move(levels)), _mixer(mixer),
       _view(sys, screen, archives) {
     _pageW = screen.w, _pageH = screen.h;
@@ -40,13 +40,8 @@ Mission::Mission(System &sys, Surface &screen, const Archives &archives, std::ve
         if (f.name == "fnt/fe8pt")
             _font = &f;
 
-    std::error_code ec;
-    if (!gameDir.empty())
-        for (std::filesystem::recursive_directory_iterator it(gameDir, ec), end; !ec && it != end; it.increment(ec)) {
-            const std::string ext = fs::toLower(fs::toUtf8(it->path().extension()));
-            if (it->is_regular_file(ec) && (ext == ".mp3" || ext == ".wav"))
-                _mediaFiles.emplace(upperCase(fs::toUtf8(it->path().stem())), it->path());
-        }
+    if (!files.dir().empty())
+        _mediaFiles = files.mediaFiles();
 
     // Without any of the missions' maps or text there's nothing to show.
     const bool any = std::any_of(_missions.begin(), _missions.end(), [&](const Level &l) {

@@ -6,6 +6,10 @@ reluva_add_engine(newworlds
     ACCESSOR newWorldsMetaEngine
     SOURCES
         newworlds.cpp
+        content.cpp
+        translation.cpp
+        release_files.cpp
+        game_files.cpp
         ui/game_folder.cpp
         game/savestate.cpp
         formats/cat_archive.cpp
@@ -95,7 +99,8 @@ reluva_add_engine_tools(newworlds
         tools/media.cpp
         tools/play.cpp
         tools/game_run.cpp
-        tools/exe.cpp)
+        tools/exe.cpp
+        tools/content.cpp)
 
 # Its tests (tests/engines/newworlds/), in reluva-tests: the unit tests by
 # topic, their data built in code, and the engine test, without game files
@@ -115,10 +120,12 @@ reluva_add_engine_tests(newworlds
         ${tests}/unit/world.cpp
         ${tests}/unit/ai.cpp
         ${tests}/unit/robustness.cpp
+        ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.archives unit.formats unit.render unit.front_end unit.scripts unit.economy unit.starts unit.transport
-        unit.world unit.ai unit.robustness engine)
+        unit.world unit.ai unit.robustness unit.content unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/newworlds/gamedata.cmake):
 # RELUVA_NEWWORLDS=<the game's folder> ctest -L gamedata. See
@@ -127,4 +134,5 @@ reluva_add_gamedata_test(newworlds
     GAME newworlds
     ENV RELUVA_NEWWORLDS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files formats exe play_federation play_klingon play_romulan game)
+    STEPS release files formats exe play_federation play_klingon play_romulan game content translation
+        translation-play)

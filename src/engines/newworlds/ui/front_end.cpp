@@ -371,14 +371,14 @@ FrontEnd::Control *FrontEnd::Dialog::find(uint32_t id) {
     return nullptr;
 }
 
-FrontEnd::FrontEnd(Surface &screen, const Archives &archives, const std::filesystem::path &gameDir, GameIni gameIni,
+FrontEnd::FrontEnd(Surface &screen, const Archives &archives, const GameFiles &files, GameIni gameIni,
                    audio::Mixer *mixer)
-    : _screen(screen), _gameDir(gameDir), _gameIni(std::move(gameIni)), _mixer(mixer) {
+    : _screen(screen), _files(files), _gameIni(std::move(gameIni)), _mixer(mixer) {
     _fonts = loadGameFonts(archives);
     for (const GameFont &f : _fonts)
         if (f.name == "fnt/fe8pt")
             _font = &f;
-    const auto exePath = fs::findFile(gameDir, "STNW.exe");
+    const auto exePath = files.find("STNW.exe");
     if (!exePath) {
         _why = "no STNW.exe in the game folder";
         return;
@@ -402,7 +402,7 @@ FrontEnd::FrontEnd(Surface &screen, const Archives &archives, const std::filesys
 
     // The mission list: kapla.rse (as level.dat), else level.dat.
     for (const char *name : {"kapla.rse", "level.dat"}) {
-        const auto path = fs::findFile(gameDir, name);
+        const auto path = files.find(name);
         if (!path)
             continue;
         std::ifstream in(*path, std::ios::binary);
@@ -465,7 +465,7 @@ const DibImage *FrontEnd::bitmap(int id) {
 void FrontEnd::activate(bool fanfare) {
     open(Screen::kMain);
     if (fanfare && _mixer)
-        if (const auto path = fs::findFile(_gameDir, "MEDIA/startrek.wav")) {
+        if (const auto path = _files.find("MEDIA/startrek.wav")) {
             std::ifstream in(*path, std::ios::binary);
             const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             auto sound = std::make_shared<audio::Sound>();

@@ -10,8 +10,12 @@
 #include "common/events.h"
 #include "common/headless_system.h"
 #include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/formats/fif.h"
 #include "engines/newworlds/formats/levels.h"
 #include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game_files.h"
+#include "engines/newworlds/translation.h"
 #include "engines/newworlds/ui/game_folder.h"
 #include "engines/newworlds/ui/mission.h"
 
@@ -67,6 +71,7 @@ int cmdGameRun(int argc, char **argv) {
     std::vector<std::string> only;
     std::filesystem::path shots;
     std::filesystem::path logFile;
+    std::filesystem::path pack;
     int i = 2;
     for (; i + 1 < argc && argv[i][0] == '-'; i += 2) {
         const std::string o = argv[i];
@@ -78,21 +83,45 @@ int cmdGameRun(int argc, char **argv) {
             shots = nw::fs::fromUtf8(argv[i + 1]);
         else if (o == "--log")
             logFile = nw::fs::fromUtf8(argv[i + 1]);
+        else if (o == "--translation")
+            pack = nw::fs::fromUtf8(argv[i + 1]);
         else
             break;
     }
     if (argc - i != 1) {
         std::fprintf(stderr, "usage: reluva-tool newworlds game-run [-a actions] [-m mission]... [--shots folder] "
-                             "[--log file] <game folder>\n");
+                             "[--log file] [--translation pack] <game folder>\n");
         return 2;
     }
     const std::filesystem::path game = nw::fs::fromUtf8(argv[i]);
+    // A pack's tables written where the engine writes them without a
+    // profile's folder, as the engine plays them.
+    nw::GameFiles files(game);
+    nw::TranslatedText translated;
+    // (The hooks are the program's; they go before what they point at.)
+    struct Unhook {
+        ~Unhook() {
+            nw::setFontLettering(nullptr);
+            nw::setScriptWords({});
+        }
+    } unhook;
+    if (!pack.empty()) {
+        std::vector<std::string> told;
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "reluva-newworlds-game-run";
+        if (reluva::Error err = nw::translateFiles(files, nullptr, pack, folder, translated, &told)) {
+            std::fprintf(stderr, "%s: %s\n", argv[i], err.message.c_str());
+            return 1;
+        }
+        for (const std::string &line : told)
+            std::printf("%s\n", line.c_str());
+        nw::setFontLettering([&translated](nw::GameFont &font) { nw::addPackLetters(font, translated); });
+    }
     nw::Archives archives;
-    if (reluva::Error err = nw::openArchives(game, archives)) {
+    if (reluva::Error err = nw::openArchives(files, archives)) {
         std::fprintf(stderr, "%s: %s\n", argv[i], err.message.c_str());
         return 1;
     }
-    const std::vector<nw::Level> levels = nw::readLevels(game);
+    const std::vector<nw::Level> levels = nw::readLevels(files);
     if (levels.empty()) {
         std::fprintf(stderr, "no missions in %s's level.dat\n", argv[i]);
         return 1;
@@ -110,7 +139,7 @@ int cmdGameRun(int argc, char **argv) {
     reluva::audio::Mixer mixer(kRate);
     // As the engine makes it, without game.ini: every level counts as
     // reached, and nothing is written.
-    nw::Mission mission(sys, screen, archives, levels, &mixer, game);
+    nw::Mission mission(sys, screen, archives, levels, &mixer, files);
     mission.setFocusFreeze(false);
     mission.seed(7);
 
@@ -377,12 +406,13 @@ int cmdGameRun(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("newworlds",
-                         {
-                             {"game-run", "[-a actions] [-m mission]... [--shots folder] [--log file] <game folder>",
-                              "play missions headless with seeded input and print a hash of the frames, sound and "
-                              "state at named points",
-                              cmdGameRun},
-                         });
+const Commands kCommands(
+    "newworlds",
+    {
+        {"game-run", "[-a actions] [-m mission]... [--shots folder] [--log file] [--translation pack] <game folder>",
+         "play missions headless with seeded input and print a hash of the frames, sound and "
+         "state at named points",
+         cmdGameRun},
+    });
 
 } // namespace

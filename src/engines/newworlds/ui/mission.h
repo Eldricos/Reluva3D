@@ -67,7 +67,7 @@ namespace reluva::newworlds {
 class Mission {
 public:
     Mission(System &sys, Surface &screen, const Archives &archives, std::vector<Level> levels, audio::Mixer *mixer,
-            const std::filesystem::path &gameDir);
+            const GameFiles &files);
     virtual ~Mission() = default;
     // The game's game.ini, which keeps the campaign's progress
     // (campaign.h): read now, and updated after each win (in the saves

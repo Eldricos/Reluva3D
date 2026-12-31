@@ -406,6 +406,46 @@ Error parseMissionScripts(std::string_view text, std::vector<MissionScript> &out
     return Error::success();
 }
 
+namespace {
+
+std::map<std::string, std::string, std::less<>> &scriptWords() {
+    static std::map<std::string, std::string, std::less<>> words;
+    return words;
+}
+
+const std::string &translated(const std::string &english) {
+    const auto &words = scriptWords();
+    const auto it = words.find(english);
+    return it == words.end() ? english : it->second;
+}
+
+} // namespace
+
+void setScriptWords(std::map<std::string, std::string, std::less<>> words) {
+    scriptWords() = std::move(words);
+}
+
+std::vector<std::string> scriptLines() {
+    std::vector<std::string> out;
+    std::set<std::string, std::less<>> seen;
+    auto add = [&](std::string line) {
+        if (!line.empty() && seen.insert(line).second)
+            out.push_back(std::move(line));
+    };
+    for (const MissionScript &s : missionScripts())
+        for (const MissionScript::Handler &h : s.handlers)
+            for (const MissionScript::Action &a : h.actions) {
+                const Verb *v = findVerb(a.verb);
+                if (!v || v->op != Op::kSay || a.args.size() < 2)
+                    continue;
+                const std::string who = a.args[0].substr(0, a.args[0].find(':'));
+                const char *section = sectionName(who);
+                add(section ? section : who);
+                add(a.args[1]);
+            }
+    return out;
+}
+
 const MissionScript *findMissionScript(std::string_view shortName, char side) {
     for (const MissionScript &s : missionScripts())
         if (sameName(s.mission, shortName) && s.side == std::toupper(static_cast<unsigned char>(side)))
@@ -583,7 +623,7 @@ void MissionRun::run(const MissionScript::Handler &h, const ScriptEvent &ev, std
             const size_t colon = a.args[0].find(':');
             const std::string who = a.args[0].substr(0, colon);
             const char *section = sectionName(who);
-            Output o{Output::kMessage, section ? section : who, expand(a.args[1], ev), 0,
+            Output o{Output::kMessage, translated(section ? section : who), expand(translated(a.args[1]), ev), 0,
                      a.args.size() > 2 ? a.args[2] : std::string()};
             if (colon != std::string::npos)
                 o.face = std::atoi(a.args[0].c_str() + colon + 1);

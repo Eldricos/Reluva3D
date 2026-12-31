@@ -42,6 +42,44 @@ Error StringTable::parse(const std::vector<uint8_t> &data) {
     return Error::success();
 }
 
+bool StringTable::setText(uint32_t id, std::string text) {
+    for (String &s : _strings)
+        if (s.id == id) {
+            s.text = std::move(text);
+            return true;
+        }
+    return false;
+}
+
+std::vector<uint8_t> StringTable::write() const {
+    std::vector<uint8_t> out;
+    auto put16 = [&](uint32_t v) {
+        out.push_back(uint8_t(v));
+        out.push_back(uint8_t(v >> 8));
+    };
+    auto put32 = [&](uint32_t v) {
+        put16(v & 0xffff);
+        put16(v >> 16);
+    };
+    put32(uint32_t(_strings.size()));
+    for (const String &s : _strings) {
+        put32(s.id);
+        for (size_t i = 0; i < s.text.size();) {
+            const uint32_t c = text::nextUtf8(s.text, i);
+            if (c == 0)
+                continue; // (it would end the string)
+            if (c >= 0x10000) {
+                put16(0xd800 + ((c - 0x10000) >> 10));
+                put16(0xdc00 + ((c - 0x10000) & 0x3ff));
+            } else {
+                put16(c);
+            }
+        }
+        put16(0);
+    }
+    return out;
+}
+
 const std::string *StringTable::find(uint32_t id) const {
     for (const String &s : _strings)
         if (s.id == id)
