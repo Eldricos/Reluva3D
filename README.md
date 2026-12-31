@@ -382,7 +382,7 @@ src/
   graphics/          surfaces and 8-bit drawing, palettes, fonts (built-in and TrueType),
                      cursors, the 3D rendering interface (gfx3d.h) and software 3D (soft3d/),
                      GPU compute, and the Glide stand-in's pipeline (glide/)
-  image/             pictures (TGA, JPEG, PNG, BMP)
+  image/             pictures (TGA, JPEG, PNG, BMP, GIF)
   emulation/x86/     an x86 emulator (with a JIT on x86-64) and stand-ins for Windows,
                      DirectX, A3D and Glide, for games' native code
   backends/          the only code that touches SDL or the system: platform/sdl3/ (window,

@@ -1309,6 +1309,13 @@ static void testImage() {
     CHECK(img.w == 3 && img.h == 1 && is(0, 0, 30, 20, 10, 128) && is(2, 0, 30, 20, 10, 128));
     CHECK(image::decode({1, 2, 3}, img));
 
+    // A GIF of two colours, 2x1.
+    const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '7', 'a', 2, 0, 1, 0, 0x81, 0, 0, 255, 0,
+                                      0,   0,   0,   255, 0,   0,   0, 0, 0, 0, 44,   0, 0, 0,   0,
+                                      2,   0,   1,   0,   0,   8,   5, 0, 1, 4, 8,    8, 0, 59};
+    CHECK(!image::decode(gif, img));
+    CHECK(img.w == 2 && img.h == 1 && is(0, 0, 255, 0, 0, 255) && is(1, 0, 0, 0, 255, 255));
+
     // Encoding a TGA and reading it back (alpha dropped).
     image::Image two;
     two.w = 2;
