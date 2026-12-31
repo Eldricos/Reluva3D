@@ -5,6 +5,7 @@
 
 #include "common/log.h"
 #include "emulation/x86/jit.h"
+#include "emulation/x86/time_split.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -1348,6 +1349,7 @@ void Cpu::callNative(uint32_t address) {
     uint32_t popBytes;
     {
         Taking taking(*this);
+        const TimeSplit::Scope timed(split, TimeSplit::kNative);
         if (nativeTrace)
             nativeTrace(*this, _natives[i].name);
         popBytes = _natives[i].fn(*this);
@@ -1440,6 +1442,7 @@ Error Cpu::call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &r
         faultEip = 0;
     }
     const Entered run(*this, savedEsp);
+    const TimeSplit::Scope timed(split, TimeSplit::kGuest);
     try {
         for (auto it = args.rbegin(); it != args.rend(); ++it)
             push(*it);

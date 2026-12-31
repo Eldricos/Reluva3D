@@ -116,6 +116,26 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
   system's, live at reserved addresses at the top of memory; a call there
   runs a C++ function, which reads its arguments off the stack and sets
   the result. They may call back into emulated code.
+- **The wall clock's time split by what it went on** (`Cpu::split`, an
+  `x86::TimeSplit` of `time_split.h`), for finding where a hosted game's
+  time goes: `call()` is the program's code and a native function a
+  stand-in's, and the stand-ins mark their own parts inside that
+  (Direct3D's vertices, draws, waits for the draw threads and frames
+  shown, DirectSound's methods, every thread waiting:
+  [directx.md](directx.md), [windows.md](windows.md)). A part entered
+  inside another is the inner one's alone. How exact:
+  - the program's threads run one at a time, so one split serves them
+    all; each host thread keeps its own nesting, and what passes while
+    the turn changes hands goes to the part the last thread to move
+    between parts was in, a few microseconds a change;
+  - a native function that waits for another thread's turn (a wait,
+    `Sleep`) has that thread's time charged as that thread moves, not to
+    itself;
+  - with no split (the default) each native call and `call()` tests a
+    pointer and nothing else; with one, each reads the steady clock
+    twice. In Nightfire's frames that cost was lost in the runs' own
+    spread: 300 frames of `m1_austria01` ran at 12.9 and 13.0 frames a
+    second without it, 12.8 and 14.6 with it.
 
 ## How it works
 
@@ -251,6 +271,10 @@ was decoded (the test of it in `common.unit.x86_more` has the jump).
   from Intel's reference: the saturation edges, shifts past the width,
   packs and unpacks, the memory forms, the aliasing with the x87, the
   thread context, and CPUID's MMX bit.
+- `common.unit.time_split` checks the split on a clock of its own: parts
+  inside parts, another thread taking its turn inside one, and the
+  processor's own, the program's code by its instructions and a native
+  function's time.
 - `common.unit.jit`'s count by module loads the test DLL twice, the
   second after counting began, runs both, a loop in the heap and a block
   that faults part way, and checks each module's count, that they add up

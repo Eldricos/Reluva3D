@@ -11,6 +11,7 @@
 #include "emulation/x86/win32.h"
 
 #include "common/fs.h"
+#include "emulation/x86/time_split.h"
 
 #include <cstdio>
 #include <algorithm>
@@ -198,6 +199,7 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
             // Everyone waits: for time to pass.
             lock.unlock();
             const auto from = std::chrono::steady_clock::now();
+            const TimeSplit::Scope timed(_cpu.split, TimeSplit::kIdle);
             if (idleTick)
                 idleTick();
             else

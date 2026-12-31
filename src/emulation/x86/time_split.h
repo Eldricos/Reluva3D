@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+
+namespace reluva::x86 {
+
+/**
+ * The wall clock's time split by what it went on, for finding where a
+ * hosted game's time goes: its own code, the stand-ins' work by kind, and
+ * the time every thread waited. A process runs one of its threads at a
+ * time (Win32Process), so one split serves them all; each host thread
+ * keeps its own nesting, and time is charged to the part the thread that
+ * last moved between parts was in. One split at a time on a thread.
+ */
+class TimeSplit {
+public:
+    /** What time is spent on; a part entered inside another is the inner one's alone. */
+    enum Part : uint8_t {
+        kHost,     // the host's own code, outside the program
+        kGuest,    // the program's code, in the emulator
+        kNative,   // the stand-ins without a part of their own
+        kDirect3D, // DirectX's methods, but for the parts below
+        kVertices, // Direct3D's vertices transformed, lit or shaded
+        kDrawing,  // Direct3D's draws: set up, queued, or drawn on this thread
+        kDrawWait, // waiting for the draw threads, or the GPU
+        kPresent,  // a frame shown
+        kSound,    // DirectSound's methods
+        kIdle,     // every thread waiting
+    };
+    static constexpr size_t kParts = 10;
+    /** Nanoseconds from any fixed point, never going back. */
+    using Clock = std::function<uint64_t()>;
+
+    /** A split by `clock`; without one, the steady clock's. */
+    explicit TimeSplit(Clock clock = {});
+
+    /** From now on time goes to `part`, on the calling thread, until the leave() that matches. */
+    ///@{
+    void enter(Part part);
+    void leave();
+    ///@}
+
+    /** Nanoseconds spent on each part, by Part, the one now up to now. */
+    std::array<uint64_t, kParts> spent() const;
+    /** Its name, for a report. */
+    static const char *name(Part part);
+
+    /** enter() and leave() around a block; nothing with no split. */
+    class Scope {
+    public:
+        /** Enters `part` of `split`, if there's one. */
+        Scope(TimeSplit *split, Part part) : _split(split) {
+            if (_split) [[unlikely]]
+                _split->enter(part);
+        }
+        ~Scope() {
+            if (_split) [[unlikely]]
+                _split->leave();
+        }
+        Scope(const Scope &) = delete;
+        Scope &operator=(const Scope &) = delete;
+
+    private:
+        TimeSplit *_split;
+    };
+
+private:
+    // What went on `_current` since `_since`, charged to it.
+    void charge(uint64_t now);
+
+    Clock _clock;
+    Part _current = kHost;
+    uint64_t _since = 0;
+    std::array<uint64_t, kParts> _spent{};
+};
+
+} // namespace reluva::x86

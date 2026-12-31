@@ -4,6 +4,7 @@
 #pragma once
 
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/time_split.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -108,6 +109,14 @@ public:
 
     /** Called once the program has released its last pointer to an object, and what it held has gone with it. */
     std::function<void()> released;
+    /**
+     * Called with each method's failure: a result with its top bit set
+     * (an HRESULT's failure; AddRef's and Release's counts aside), or,
+     * `ended` true, a method not stood in for, which ends the run.
+     */
+    std::function<void(const ComInterface &iface, int index, uint32_t result, bool ended)> refused;
+    /** What the methods' time goes to while it's measured (Cpu::split). */
+    TimeSplit::Part timedAs = TimeSplit::kNative;
 
     /** The process the host makes its pointers in. */
     Win32Process &process() { return _process; }
@@ -123,6 +132,8 @@ private:
     // without walking every one made.
     std::unordered_map<const ComObject *, std::vector<std::pair<const ComInterface *, uint32_t>>> _byObject;
     uint32_t dispatch(const ComInterface &iface, int index, Cpu &c);
+    // The method's result, dispatch()'s but for the refusals told.
+    uint32_t answer(const ComInterface &iface, int index, Cpu &c, bool &ended);
 };
 
 /** COM's HRESULTs that the stand-ins return. */

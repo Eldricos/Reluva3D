@@ -75,8 +75,18 @@ void ComHost::unreference(ComObject &object) {
 }
 
 uint32_t ComHost::dispatch(const ComInterface &iface, int index, Cpu &c) {
+    const TimeSplit::Scope timed(c.split, timedAs);
+    bool ended = false;
+    const uint32_t result = answer(iface, index, c, ended);
+    if (refused && (ended || ((result & 0x80000000u) && index != 1 && index != 2))) [[unlikely]]
+        refused(iface, index, result, ended);
+    return result;
+}
+
+uint32_t ComHost::answer(const ComInterface &iface, int index, Cpu &c, bool &ended) {
     auto it = _pointers.find(c.arg(0));
     if (it == _pointers.end()) {
+        ended = true;
         c.abort(iface.name + "::" + iface.methods[size_t(index)].name + " called on something that isn't one");
         return kEFail;
     }
@@ -115,6 +125,7 @@ uint32_t ComHost::dispatch(const ComInterface &iface, int index, Cpu &c) {
     default: {
         std::optional<uint32_t> r = object->invoke(iface, index, c);
         if (!r) {
+            ended = true;
             c.abort(iface.name + "::" + iface.methods[size_t(index)].name + " isn't stood in for");
             return kENotImpl;
         }

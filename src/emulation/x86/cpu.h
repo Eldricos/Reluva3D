@@ -66,6 +66,7 @@ struct PageAllocator {
 using Memory = std::vector<uint8_t, PageAllocator<uint8_t>>;
 
 class Jit;
+class TimeSplit;
 
 /**
  * A 32-bit x86 processor, interpreted (written from Intel's published
@@ -341,6 +342,9 @@ public:
     std::function<void(Cpu &cpu, uint32_t address, uint32_t value, int size)> onWatchedStore;
     // Called before each native function runs, with its name; for logs.
     std::function<void(Cpu &cpu, const std::string &name)> nativeTrace;
+    // Where the wall clock's time goes, while it's measured: the program's
+    // code (call()) and native functions are told apart. Not owned.
+    TimeSplit *split = nullptr;
     /** The instructions run so far. */
     uint64_t executed() const { return _executed; }
     /**

@@ -331,6 +331,12 @@ C++ library have pages of their own ([directx.md](directx.md),
     (`ComObject::aggregate`), as COM's aggregation does: Direct3D 1's
     device asked of a DirectDraw surface.
   - A method an object doesn't stand in for ends the run, naming it.
+  - For measuring: `refused` is told of each method that fails (a
+    result with its top bit set, as an HRESULT's failure is, AddRef's
+    and Release's counts aside) and of each that ends the run, and the
+    methods' time goes to `timedAs`'s part of the processor's time split
+    ([cpu.md](cpu.md)): DirectX's objects are Direct3D's, DirectSound's
+    sound's.
 - **Input** (`win32_user.cpp`): the engine passes the mouse and keyboard
   to the process with `mouseMoveTo`, `mouseButton`, `mouseWheel` and
   `key`; joysticks through `x86::Joysticks`
@@ -358,6 +364,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - Code a thread shares with the main thread is never run by both at
     once, so the critical sections can stay no-ops. `testThreads` checks
     the turns.
+- When every thread waits, the time it waits goes to the processor's
+  time split as every thread waiting ([cpu.md](cpu.md)).
 - `countByModule` counts the instructions run in each module's image,
   those loaded already and those after, and `instructionsByModule`
   gives the counts, with those run outside every image
