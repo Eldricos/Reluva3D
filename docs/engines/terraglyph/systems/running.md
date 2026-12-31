@@ -159,7 +159,8 @@ In order (the frames with no input):
     below the balcony (step 16), the original plays `BK.057`
     *(confirmed)*. Sung, it thanks the gang, and tells them that while
     the Black Knight moves the throne, "one way down is by the silver
-    man", as speech recognition heard the films' sound *(inferred)*.
+    man", as speech recognition heard the films' sound, three of
+    Whisper's models alike (small, medium and large) *(inferred)*.
     Only then does the red ball lie on the gallery's floor: the gallery
     shows it while it hasn't been found and the jester is among the five
     suspects (0x416b1c, by the names at 0x40a930). Clicked, it is found
@@ -592,7 +593,10 @@ through the game is the same for all of them.
   each by itself: the same words, in the order the lines were read,
   Shaggy's at *Play* ("Like, groovy, hip, outta sight..."), then, in the
   town, Fred's, Daphne's and Velma's (`Town.110_1_FRED` to `_3_VELMA`)
-  *(inferred)*. Any line's words can be had the same way, from
+  *(inferred)*. Whisper's small, medium and large models heard the
+  same words in these lines, the drawbridge's and both films of the
+  poem, but for "outta" or "out of", and a word in the poem that's
+  "stand" or "Stan". Any line's words can be had the same way, from
   `VOICE.DAT` by `dat-sound` ([sounds.md](../formats/sounds.md)).
 - **The music** (from the code, and played): most rooms share seven
   tracks, `Group1_1.Music` to `Group1_7.Music`, in turn. The program
@@ -805,6 +809,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     three logo films decoded by FFmpeg, frame by frame, and every
     film's sound put through speech recognition (Whisper's small
     English model), as were the lines a run read and its recording;
+    the poem's films and the lines quoted here again by its medium and
+    large models;
     the recording's samples measured where they clip;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`

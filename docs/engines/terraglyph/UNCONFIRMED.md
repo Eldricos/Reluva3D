@@ -26,13 +26,14 @@ None now.
   ([systems/running.md](systems/running.md#how-far-it-gets)).
 
 - The words of the jester's poem, and of the lines past the Guest Book,
-  are as speech recognition heard them; to settle, by listening
+  are as speech recognition heard them, three of Whisper's models
+  alike; to settle, by listening, to `BK.057` above all, for the word
+  heard as "stand" or "Stan"
   ([systems/running.md](systems/running.md#how-far-it-gets)).
 
 ## Guessed
 
-- The hit areas' outlines are their shapes; to settle, by the code that
-  uses them ([formats/art.md](formats/art.md#an-objects-block)).
+None now.
 
 ## Settled
 
@@ -50,3 +51,4 @@ it belongs to says so, an item can go. -->
 | December 2026 | A sound's 13th byte is its lip shapes a second, its 11th a volume | Traced: the shape shown is the rate times the sound's place (0x443b96); the volume goes to DirectSound in decibels below 100 (0x445d1d) ([formats/sounds.md](formats/sounds.md#the-entries)) |
 | December 2026 | The game acts on the left button, Escape and typed letters only | Corrected: it also takes the right button as a click, Space, Delete in the Guest Book and F12 for the cheat room, all of which reach it as they are ([systems/running.md](systems/running.md#how-far-it-gets)) |
 | December 2026 | Hit areas are where an object can be clicked | A step with none can't be pointed at, in a hosted run ([formats/art.md](formats/art.md#an-objects-block)) |
+| December 2026 | The hit areas' points and the frames' outlines are shapes the pointer is tested against | Traced: an animated object's step by its hit area's box and four-sided shape, a picture's frames by their pixels and outlines (0x431fd0, 0x432130, 0x438f40) ([formats/art.md](formats/art.md#the-frames)) |

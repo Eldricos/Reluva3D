@@ -150,3 +150,4 @@ was made in.
 | December 2026 | English, GSP CD | Linux | The ghost brought by clicks in the first arena, its chase in `ROOM_Ghost_Spot` and the town after, compared with the longplay; `ROOM_Cheat` opened by F12 with `CheatRoom=On`, a fingerprint's room name read and the room reached |
 | December 2026 | English, GSP CD | Linux | The open items settled from the code: the drawbridge flags' clicks (the pointer held on a flag, how often it was found), the mirror's snacks by the saves, the keys and buttons the program asks for (a right click in the menus, Delete in the Guest Book), the lips' rate and the volume byte |
 | December 2026 | English, GSP CD | Linux | The cheat room's room names in the TrueType font Windows would choose, Liberation Mono Bold here |
+| December 2026 | English, GSP CD | Linux | The pointer's tests traced (hit areas, frames' pixels and outlines); the poem's films and the quoted lines put through Whisper's small, medium and large models |

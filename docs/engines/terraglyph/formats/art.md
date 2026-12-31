@@ -87,7 +87,11 @@ nothing is shown at that step.
 **A hit area** is 32 bytes: 32, 4, a box (x, y, width and height, 16
 bits each), then four points of its outline. Each step that has one
 points to it, 993 steps in all. They're where the object can be
-pointed at and clicked: a step without one can't be. In Reluva, with
+pointed at and clicked: a step without one can't be. The pointer is
+on it when it's inside the box, its edges left out, and inside the
+four-sided shape the points make, by how many of its sides a line
+from it crosses (0x432080, 0x431fd0); 4 is how many points *(from the
+code)*. In Reluva, with
 the pointer held on a drawbridge flag whose loop has a hit area in one
 step of four, the program found the flag under it in about a quarter
 of the frames *(confirmed)*. `art-object` marks the steps that have
@@ -116,11 +120,22 @@ characters. In two frames the last run goes past the frame's end; the
 reader stops at the last pixel.
 
 The two outlines follow the pixels, each padded to 4 bytes. Each is
-its size, a box, then a row at a time a repeat count and a list of
-gaps and lengths. The outer one's box is the frame's; the inner one's
-is a pixel in on each side. They are the frame's shape, for working out
-what the mouse is over *(guessed)*. 5,144 frames have both, 554 only the
-inner, 58 only the outer, and one neither. Reluva doesn't read them yet.
+its size, a box (x, y, width and height, 16 bits each), then rows:
+how many rows alike, how many numbers follow, then gaps and lengths
+in turn across the row. One of 20 bytes, a box alone, is all of it.
+The outer one's box is the frame's; the inner one's is a pixel in on
+each side. 5,144 frames have both, 554 only the inner, 58 only the
+outer, and one neither. Reluva doesn't read them yet.
+
+They're what the pointer is tested against on an object that's drawn
+as a picture rather than played as an animation (0x432130), with its
+hit areas for the animated ones (above). Within one of the picture's
+frames' boxes, it's on the object where the frame's pixel there isn't
+see-through, or where it's in a length of the outer outline or the
+inner one. A frame whose field at 16 has a low byte other than 0 is
+tested by its outlines alone (0x432208, 0x438f40) *(from the code)*:
+three do, one of 257 in `OBJ_FADETEST` and two in the Guest Book's
+name field. The other ten that aren't 256 are 0, in hot spots.
 
 ### A room's block
 
@@ -281,5 +296,4 @@ the file gives no times.
 
 - The fields of a room's block not worked out (16, 0xa8 and 0xac).
 - How long each step of an animation lasts.
-- The outlines' layout in full, and what the program does with them.
 - What a placed object's 136th byte is for.
