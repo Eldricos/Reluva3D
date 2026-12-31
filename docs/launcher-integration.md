@@ -178,8 +178,8 @@ would fail later, and leads them to a copy that works.
   being played, or finished: Harbinger starts from disc 1, but reads its
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
-- **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight,
-  Mysteries of the Sith and Need for Speed II SE. The rules
+- **Used by** Star Trek: Generations, LEGO Chess, LEGO Island, Harbinger,
+  Jedi Knight, Mysteries of the Sith and Need for Speed II SE. The rules
   are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
@@ -194,8 +194,8 @@ the CD, not broken, and how to get it.
 - **What the engine does:** says what's missing (music, movies, modes only
   the CD has) and how to add it.
 - **Used by** Birth of the Federation (music and movies), Clue (music),
-  Jedi Knight and Mysteries of the Sith (music), Midtown Madness 2 (all
-  but one of each city's announcers) and Ultimate Yahtzee (movies, and
+  Jedi Knight and Mysteries of the Sith (music), LEGO Chess (films),
+  Midtown Madness 2 (all but one of each city's announcers) and Ultimate Yahtzee (movies, and
   every mode but Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
@@ -260,10 +260,10 @@ viewer, or says where the game shows the document itself. Tested by
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
-  Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
-  Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
-  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
-  games ship and why it isn't offered is in
+  Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Chess, LEGO
+  Island, Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt,
+  Star Trek: Generations, Harbinger, The Fallen and Ultimate Yahtzee. What
+  other games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves

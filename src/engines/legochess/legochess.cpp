@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// LEGO Chess: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// LEGO Chess: the engine's MetaEngine (what the launcher asks of the game,
+// making an Engine to run it) and its Engine, so far an empty screen.
 
 #include "engines/engine.h"
+#include "engines/legochess/detection.h"
 
 namespace reluva::legochess {
 
 namespace {
-
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
 
 /**
  * The game running: for now an empty screen until the player quits.
@@ -52,22 +43,67 @@ private:
 };
 
 /**
- * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a LegochessEngine to run one.
+ * The engine as the launcher sees it: its name, the game it recognises and
+ * imports, and making a LegochessEngine to run it.
  */
 class LegochessMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "legochess"; }
     const char *name() const override { return "LEGO Chess"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{"Lego Chess.exe"} : std::vector<std::string>{};
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
+    // Its window's title is "LEGO Chess V 2.05" (0x477464, the number at
+    // 0x407477); its version resource says 1.0.0.1.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        return {"LEGO Chess", "", knownRelease(dir) ? "2.05" : "", ""};
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"readme.txt", "Readme", ""}};
+    }
+
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kGameId ? legochess::missingParts(dir) : std::string();
+    }
+
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == kGameId ? legochess::missingContent(dir) : std::string();
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return legochess::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        return legochess::addToImport(id(), plan, file, message);
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.resumeRestriction = "LEGO Chess isn't played yet";
+        caps.pauseRestriction = "LEGO Chess isn't played yet";
+        caps.fpsRestriction = "LEGO Chess isn't played yet";
+        return caps;
+    }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<LegochessEngine>(system, target);
     }

@@ -2073,7 +2073,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Six games are:
+library as it is. Seven games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2086,6 +2086,10 @@ library as it is. Six games are:
   ([game-files.md](engines/legoisland/systems/game-files.md)). A folder
   passes with any other of the CD's archives under `LEGO/SCRIPTS`: the
   CD, an import, or an install with them copied in.
+- **LEGO Chess** can't start without its three `.res` archives, which it
+  opens in its install or else on its CD
+  ([game-files.md](engines/legochess/systems/game-files.md#without-the-cd)).
+  A folder with all three passes.
 - **Harbinger** reads disc 2's scenes from it when they're reached, and
   can't ask for it ([KNOWN_DIFFERENCES.md](engines/stharbinger/KNOWN_DIFFERENCES.md)).
   A folder with disc 1 and not disc 2 is asked for it; both CDs, side by
@@ -2117,13 +2121,13 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
   the popup open, with why.
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
-  CDs' files are in it; for LEGO Island, until the game's own files and
-  the CD's scripts are; for Harbinger, until both CDs are; for NFS II
+  CDs' files are in it; for LEGO Chess, until the program, its text and the
+  three archives are; for LEGO Island, until the game's own files and the
+  CD's scripts are; for Harbinger, until both CDs are; for NFS II
   SE, until its CD is; for Jedi Knight, until CD 2 is, and for Mysteries
   of the Sith until Jedi Knight's CD 2 is (CD 1 or the game's own CD is
   what the import starts from). The reason is shown under the plan's
-  notes and on
-  the disabled Import button.
+  notes and on the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
   with *Add Discs...* beside it, which closes the scan and opens Discs
@@ -2191,6 +2195,12 @@ and the games that still need one, are in
     Mysteries of the Sith's own (Jedi Knight's CD 2 isn't its music).
     It says which, and to import again from an image or put the ripped
     tracks there. Tested by sith.unit.folders' "missing music".
+  - **LEGO Chess:** the 22 films are only on the CD, and the game passes
+    over those it doesn't find
+    ([game-files.md](engines/legochess/systems/game-files.md#without-the-cd)).
+    Missing when any isn't under the game's `intro` folder. It says to
+    import again from the CD or its image, or copy the folder in. Tested
+    by legochess.unit.import's "install alone".
   - **Ultimate Yahtzee:** the movies and every mode but Classic read the
     CD's files, found beside the game (`YAHTZEE.ID` above or in its
     folder). Missing when they aren't, as after an import from the SETUP
@@ -2239,6 +2249,9 @@ be recorded where an install has it, not guessed.
     Other languages' setups copy their own, presumably by the same
     names. The CD's `EAHELP.HLP` is Windows Help, which nothing here
     opens.
+  - **LEGO Chess:** `readme.txt`, on the CD's top and copied beside the
+    program by the installer and by Reluva's import
+    ([game-files.md](engines/legochess/systems/game-files.md)).
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
@@ -2275,7 +2288,7 @@ be recorded where an install has it, not guessed.
 ## Import for more games
 
 *Import Game...* copies a game into Reluva's library folder from its CD
-and install, so the entry plays from one folder of its own. Four more
+and install, so the entry plays from one folder of its own. Five more
 games have it, each copying only files recorded in its docs. The folder
 copy they share (`addFolderToImport`, `common/detection.h`) keeps the
 spelling of a folder already in the plan, so a CD in capitals merged
@@ -2306,6 +2319,9 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   The game finds them beside it, so Missing Content goes. The CD alone
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
+- **LEGO Chess:** the CD, its image or the install; the CD alone has
+  everything, its installer's archives unpacked, and its films go in
+  `intro` ([game-files.md](engines/legochess/systems/game-files.md#importing-it)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.
@@ -2314,11 +2330,12 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   and what's missing.
 - **Tested** by common.unit.files' "folder into an import" (the merged
   spelling, `;1`, a folder skipped), age.unit.detection's "import",
-  netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
-  import" (the folder then played from: its tracks and 3dfx program found), and
-  botf.unit.detection's "import": each with made-up files, from the
-  install and the CD apart and together, then imported and found again.
-  None has been tried with a real CD.
+  legochess.unit.import, netimmerse.unit.import, nfs.unit.detection's
+  "import" and "nfs2se import" (the folder then played from: its tracks and
+  3dfx program found), and botf.unit.detection's "import": each with
+  made-up files, from the install and the CD apart and together, then
+  imported and found again. Only LEGO Chess's has been tried with a real
+  CD's files, by `reluva-tool`.
 
 ## Patches and versions
 

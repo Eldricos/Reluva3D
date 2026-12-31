@@ -342,6 +342,8 @@ what an engine does is caught, even where no unit test looks. Elite Force
 Express (`awe`, `RELUVA_MOTOE`, see [its TESTING.md](engines/awe/games/motoe/TESTING.md)),
 LEGO Alpha Team (`netimmerse`, `RELUVA_ALPHATEAM`, see
 [its TESTING.md](engines/netimmerse/games/legoalphateam/TESTING.md)),
+LEGO Chess (`legochess`, `RELUVA_LEGOCHESS`, see
+[its TESTING.md](engines/legochess/TESTING.md)),
 LEGO Island (`legoisland`, `RELUVA_LEGOISLAND`, see
 [its TESTING.md](engines/legoisland/TESTING.md)),
 Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see

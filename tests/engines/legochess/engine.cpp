@@ -9,14 +9,15 @@
 //
 //   reluva-tests legochess.engine [--update]
 //
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
+// So far it checks only that the install is taken for the game, and what's
+// said to be missing: add steps as the engine learns to read and run it (see
 // tests/engines/idtech3/engine.cpp), then --update and review the record.
 
 #include "engines/registry.h"
 
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 using namespace reluva;
 
@@ -24,12 +25,18 @@ namespace {
 
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
-    std::filesystem::create_directories(dir);
+    test::writeFile(dir / "Lego Chess.exe", test::toBytes("a program"));
+    test::writeFile(dir / "Text.txt", test::toBytes("its words"));
     test::Record rec;
     const MetaEngine *engine = findEngine("legochess");
     if (!engine)
         return test::fail("legochess isn't registered");
-    rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+    const std::vector<DetectedGame> games = engine->detect(dir);
+    rec.add("detect.games", static_cast<int64_t>(games.size()));
+    if (!games.empty())
+        rec.add("detect.release", games[0].description);
+    rec.add("missing.parts", engine->missingParts("legochess", dir, {}));
+    rec.add("missing.content", engine->missingContent("legochess", dir));
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/legochess/data/engine-record.txt", "legochess.engine",
               "tests/engines/legochess/engine.cpp");
 }

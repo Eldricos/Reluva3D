@@ -28,16 +28,15 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the engine from the template as
    `legochess`, an engine for one game; its five pages filled in from the
    survey; its row in the main README.
-2. **Detection and import** (next): `kVariants` for the English release, by
-   `Lego Chess.exe` and `western.res`; *Import Game...* from the CD, its
-   image, or an install with the CD. The shared reader
-   ([installshield-z.md](../../common/installshield-z.md)) unpacks the CD's
-   `main.z`, and its `_setup.lib`, which holds the game's text; with the
-   three archives beside them, that's every file of an install. An
-   install alone lacks the 22 movies, which are only on the CD: the
-   launcher says *Discs Needed*. Ends with the game in the library from
-   the CD alone.
-3. **What the emulator lacks,** as shared code with unit tests, each a
+2. **Detection and import** (done): the English release recognised by
+   `Lego Chess.exe` and `Text.txt`; *Import Game...* from the CD, its
+   image, or an install with the CD, the CD's `main.z` and `_setup.lib`
+   unpacked by the shared reader
+   ([installshield-z.md](../../common/installshield-z.md)); *Discs Needed*
+   for an install without the three archives, *Missing Content* for one
+   without the films; *Verify Game Files...*, and the game's details, icon
+   and readme ([game-files.md](systems/game-files.md)).
+3. **What the emulator lacks** (next), as shared code with unit tests, each a
    commit of its own. All of it is small, and found by the trial:
    - A film's stream header of 64 bytes holds its frame as four 32-bit
      numbers, not four 16-bit ones. Read as the short ones, the size is
@@ -62,9 +61,9 @@ Each phase ends with something that runs, is tested and is committed.
    loaded on the way.
 5. **The launcher's checklist**
    ([launcher-integration.md](../../launcher-integration.md#checklist)):
-   details and icon, *Verify Game Files...*, saves, controls, options, the
-   readme as a document, pausing, *Continue Game* if the program allows
-   it, and the test lists that name every game.
+   saves, controls, options, pausing, *Continue Game* if the program allows
+   it, and the details' compatibility. What's already there from phase 2 is
+   checked again in the launcher.
 6. **Readers and the data viewer:** the archives first (their layout is
    known and checked), then the pictures and sounds, which are ordinary
    files, then the models: meshes, faces, animations, texture changes
@@ -101,4 +100,6 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | Run the game's own program in the x86 emulator, rather than write the game anew | The trial plays with only the small gaps of phase 3 filled. The computer's play, the tutorial's checks and the timing are then the original's by construction. A native engine is possible (the program is 467 KB and most of the game is in its data files), but its chess player has to be worked out from the code, move for move, before a game plays as the original's |
 | December 2026 | The game hosted first, the readers after | LEGO Island needed its readers to know whether hosting would work; here the trial has answered that. The readers then serve the viewer, and any part drawn natively later |
 | December 2026 | The CD's movies, bumpers and archives copied into the game's folder on import | It then runs with no CD. The whole is about 370 MB |
+| December 2026 | Missing films are *Missing Content*, missing `.res` archives *Discs Needed* | The program can't start without the archives, but passes over a film that isn't there, so an install without the films can still be played ([game-files.md](systems/game-files.md#without-the-cd)) |
+| December 2026 | The release recognised by the program and its text, not by an archive | An install without the archives has to be recognised to be told it needs the CD, and the text tells the language |
 | December 2026 | The published QuickBMS script for the `.res` archives isn't used | The layout is worked out from the files themselves, every byte accounted for, so nothing of the script's is needed |

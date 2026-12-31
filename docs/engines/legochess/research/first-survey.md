@@ -72,7 +72,8 @@ Scacchi, LEGO Sjakk, Ajedrez LEGO. Only the English one has been seen.
   never shifts them, so it only looks if the PC has a drive A: **code**.
   That's why players on today's PCs are told to give a drive the letter A
   ([Rock Raiders United](https://www.rockraidersunited.com/topic/8582-lego-chess-crash-fix/))
-  **published**. Without the CD: "MISSING CDROM" (0x4077f0).
+  **published**. What the program does without its CD is in
+  [game-files.md](../systems/game-files.md#without-the-cd).
 - **One copy at a time:** the mutex `ChessGameMutex` (0x4071f9).
 - **Settings:** binary values in the user's registry, `Video Drivers`,
   `Video Devices`, `Video Settings`, `Video Mode` (0x448ac0).

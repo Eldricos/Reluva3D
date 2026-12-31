@@ -1,0 +1,2 @@
+release: 8dbd6d218de282f6 | legochess/legochess: LEGO Chess (English) (en, windows)
+verify: affa0f93e7baf0d4 | 31 files checked, all there and whole

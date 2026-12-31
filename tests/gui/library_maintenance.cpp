@@ -270,6 +270,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
+                                                            {"legochess", "legochess"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
@@ -352,6 +353,7 @@ const std::vector<KnownGame> &everyGame() {
         {"nfs", "nfs2se", "Need for Speed II SE"},
         {"nfs", "nfs3", "Need for Speed III: Hot Pursuit"},
         {"newworlds", "newworlds", "Star Trek: New Worlds"},
+        {"legochess", "legochess", "LEGO Chess"},
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
@@ -406,7 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        // A diagnostic: nothing to say of the game's own.
+        // Not played yet, or a diagnostic: nothing to say of the game's own.
+        {"legochess", "legochess", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
@@ -468,6 +471,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
+                                                            {"legochess", "legochess"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs2se"},

@@ -1,3 +1,6 @@
 # The record of legochess.engine (tests/engines/legochess/engine.cpp).
 # Written by `reluva-tests legochess.engine --update`; review its diff before committing.
-detect.games: 0
+detect.games: 1
+detect.release: LEGO Chess (unknown release)
+missing.parts: LEGO Chess can't start without pirates.res, tutorial.res and western.res. They're on its CD, but not in this folder.
+missing.content: The films (the logos, the introduction, the stories' and the ending) are missing: they're only on the CD. Import the game again from the CD or its image, or copy the CD's intro folder into the game's.
