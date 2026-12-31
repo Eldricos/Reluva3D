@@ -26,6 +26,19 @@ namespace reluva::nightfire {
 
 class OfflineNetwork;
 
+/** The key of the launcher's setting for the player's CD key (Reluva's settings, never logged or shown). */
+inline constexpr const char *kCdKeySetting = "nightfire_cd_key";
+/** Why the game isn't started without a CD key, as the player is told. */
+inline constexpr const char *kNoCdKey =
+    "James Bond 007: Nightfire needs your own copy's CD key, as the original does, single player too: "
+    "enter it in Game Settings, CD Key.";
+/**
+ * Whether `key` can be passed to the engine: 1 to 255 characters with no
+ * blanks or control characters at its ends. Whether it's a valid key is
+ * the engine's and the servers' to say, not Reluva's.
+ */
+bool usableCdKey(const std::string &key);
+
 /**
  * James Bond 007: Nightfire's own DLLs run in the x86 emulator, with
  * Reluva in the launcher's place (docs/engines/nightfire/systems/hosting.md):
@@ -55,6 +68,9 @@ public:
         // A map to start, as `+map` on the launcher's command line: its
         // console command, once the engine has started.
         std::string map;
+        // The player's CD key, passed to the engine at its start
+        // (usableCdKey); without one start() refuses ("cdkey"). Never logged.
+        std::string cdKey;
         // Frames to run once started, each the engine's frame entry called
         // until the renderer presents (0: none, the run stops once started).
         uint32_t frames = 0;
@@ -73,7 +89,8 @@ public:
         // function nothing stands in for). Or it went wrong: "dllmain" (a
         // DLL refused to load), "api" (an export missing or refusing what
         // it was given), "fault", "limit" (Options::instructionLimit),
-        // "exit" (the engine asked to quit). Or it finished: "started" (the
+        // "exit" (the engine asked to quit), "cdkey" (no usable
+        // Options::cdKey, kNoCdKey). Or it finished: "started" (the
         // engine's start and its second stage returned, with no frames
         // asked for) or "frames" (Options::frames presented).
         std::string code;

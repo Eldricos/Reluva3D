@@ -11,6 +11,7 @@
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/nightfire/formats/assets.h"
+#include "engines/nightfire/host/game_host.h"
 #include "engines/nightfire/import.h"
 
 namespace reluva::nightfire {
@@ -52,13 +53,18 @@ const std::vector<GameVariant> kFallback = {
 const char *const kNotRunYet = "Reluva doesn't run the game's own program yet.";
 
 /**
- * The game running: for now an empty screen until the player quits.
+ * The game running: for now an empty screen until the player quits, once
+ * the player has entered their CD key, which the game needs to start, as
+ * the original does (docs/engines/nightfire/PLAN.md, Decisions).
  */
 class NightfireEngine : public Engine {
 public:
     NightfireEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        const auto key = _target.settings.find(kCdKeySetting);
+        if (key == _target.settings.end() || !usableCdKey(key->second))
+            return Error::fail(kNoCdKey);
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
             return err;
         Surface screen;
@@ -147,6 +153,20 @@ public:
         if (gameId == "nightfire")
             checks.push_back({"bond/assets.007", archiveTest<AssetsArchive>()});
         return verifyFiles(dir, checks);
+    }
+
+    // The player's own CD key, entered once for every game (PLAN.md,
+    // Decisions): kept in Reluva's settings, never shown or logged.
+    std::vector<GameOption> engineOptions() const override {
+        GameOption key{kCdKeySetting,
+                       "CD Key",
+                       "Your own copy's CD key, as on its case or manual, which the game needs to start, single "
+                       "player too, as the original does. It's kept in Reluva's settings and never shown",
+                       true,
+                       {}};
+        key.text = true;
+        key.secret = true;
+        return {key};
     }
 
     // nativeControls stays kUnreviewed until the game runs and its own key

@@ -50,9 +50,10 @@ None yet.
 
 - **Reluva doesn't run the game yet:** it recognises and imports it, and
   Run shows an empty screen until Escape ([PLAN.md](PLAN.md#phases)).
-  `reluva-tool nightfire host` loads its modules, opens the renderer,
-  starts its engine and a map, and runs frames, but the local player
-  isn't let into the game without a CD key, so nothing is drawn
+  Run needs the player's CD key first (Game Settings, *CD Key*), and
+  says so without one. `reluva-tool nightfire host` loads its modules,
+  opens the renderer, starts its engine with a CD key and a map, and
+  runs frames, but nothing is drawn yet
   ([systems/hosting.md](systems/hosting.md#in-reluva)). There, movies
   are skipped, the sound is silent and there's no input.
   So Continue Game, pausing by hand and the shared frame cap aren't

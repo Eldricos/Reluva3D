@@ -119,6 +119,15 @@ std::string hex(uint32_t v) {
 
 } // namespace
 
+bool usableCdKey(const std::string &key) {
+    // The engine takes 1 to 255 bytes (0x43031721-0x43031732).
+    constexpr size_t kMost = 255;
+    if (key.empty() || key.size() > kMost)
+        return false;
+    const auto blank = [](char ch) { return uint8_t(ch) <= ' ' || ch == 0x7f; };
+    return !blank(key.front()) && !blank(key.back());
+}
+
 GameHost::GameHost(Options options) : _options(std::move(options)) {
     _cpu = std::make_unique<x86::Cpu>(Layout::kMemory);
     _cpu->setInstructionLimit(_options.instructionLimit);
@@ -466,18 +475,24 @@ bool GameHost::startEngine() {
         c.reg[x86::Cpu::EAX] = 1;
         return 0u;
     }));
-    // The CD key (0x430316f7): the player's own, entered in Reluva, and
-    // none until they do (docs/engines/nightfire/PLAN.md, Decisions). Given
-    // the buffer, its size, where the key's length goes and a byte set for
-    // a dedicated server. With a length of 0 the engine goes on without one
-    // (0x430317c3), but its own server then turns the local player away
-    // (0x43084470), so no game is joined.
-    _cpu->write32(block + kHostCdKey, _cpu->addNative("nightfire host: the CD key", [](x86::Cpu &c) {
-        if (c.arg(1) > 0)
-            c.write8(c.arg(0), 0);
-        c.write32(c.arg(2), 0);
+    // The CD key (0x430316f7), the player's own, entered in Reluva
+    // (docs/engines/nightfire/PLAN.md, Decisions): given a buffer of 256
+    // bytes, where its length goes and a byte set for a dedicated server,
+    // as the demo's launcher fills them (0x401010). The engine sends the
+    // key's MD5 to its own server, which turns the local player away
+    // without one (0x430317c3, 0x43084470), so start() refuses to go on
+    // with none.
+    _cpu->write32(block + kHostCdKey, _cpu->addNative("nightfire host: the CD key", [this](x86::Cpu &c) {
+        const uint32_t room = c.arg(1);
+        const std::string &key = _options.cdKey;
+        const uint32_t length = room ? std::min(uint32_t(key.size()), room - 1) : 0;
+        for (uint32_t i = 0; i < length; ++i)
+            c.write8(c.arg(0) + i, uint8_t(key[i]));
+        if (room)
+            c.write8(c.arg(0) + length, 0);
+        c.write32(c.arg(2), length);
         c.write8(c.arg(3), 0);
-        c.reg[x86::Cpu::EAX] = 0;
+        c.reg[x86::Cpu::EAX] = length;
         return 0u;
     }));
     // The menus' manager, which the engine gives its menu actions to
@@ -529,6 +544,8 @@ bool GameHost::runFrames() {
 }
 
 GameHost::Stop GameHost::start() {
+    if (!usableCdKey(_options.cdKey))
+        return {"cdkey", kNoCdKey};
     const uint32_t size = std::min(_options.heapMb, Layout::kHeapMbMost) << 20;
     if (_process->memory().claim(Layout::kHeapBase, size))
         _heapBase = Layout::kHeapBase, _heapSize = size;

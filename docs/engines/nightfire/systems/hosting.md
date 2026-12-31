@@ -116,7 +116,9 @@ connection carries a certificate made from the CD key that +0x48 gives
 protocol 2 one not 32 characters long, turning the player away
 (0x43084390–0x43084474), the local player too: no exception for the
 local player was found there, and running it shows it. The demo's
-launcher gives a key of its own (0x401010).
+launcher gives a key of its own (0x401010). So, as in the original,
+single player needs the player's own key too
+([PLAN.md](../PLAN.md#decisions)).
 
 ### The memory layout
 
@@ -179,6 +181,14 @@ The reasons:
   and the GUI's tables, the renderer opened, the GUI started, the engine
   started, the map's console command, and the frames. There's no EXE
   (`Win32Process::runWithoutExe`).
+- **The CD key** is the player's own, entered once in Reluva's settings
+  (Game Settings, *CD Key*: `GameOption::secret`, typed in hidden, never
+  shown, and left out of diagnostic reports), and given to the engine at
+  every start through the host block's +0x48. Without one the game isn't
+  started, and the player is told why (`kNoCdKey`); Reluva doesn't judge
+  whether a key is valid. It's never logged. The tests and the
+  game-files steps give an obviously made-up one
+  ([PLAN.md](../PLAN.md#decisions)).
 - **The window** is Reluva's: a popup the size of the picture, with
   Windows' default window procedure. Nothing is sent to it, so there's
   no input. Direct3D 8 is the emulator's stand-in, drawing in memory,
@@ -189,7 +199,7 @@ The reasons:
   and 0x440240c0), as the demo passes them on (0x4017f0, 0x401810);
   those the demo does nothing in do nothing; a game's launch is always
   let go ahead; a movie is skipped, as if it had ended; the CD key is
-  none ([PLAN.md](../PLAN.md#decisions)). The menus' manager is GUI.dll's.
+  the player's. The menus' manager is GUI.dll's.
 - **What it doesn't give yet** stops the run, saying what was asked for:
   the rest of the host block's functions, and the renderer's calls back
   when its window ends or becomes active.
@@ -222,7 +232,8 @@ The reasons:
   bases, the engine's heap, the main stack, the memory bank's size,
   where it stopped and why, the datagrams lost, the frames presented and
   the engine's frames, a checksum of the presented frames' pixels, and
-  with `-count` the instructions run in each module. `-map` gives a map
+  with `-count` the instructions run in each module. `-cdkey` gives the
+  CD key (never printed), `-map` a map
   to start, `-frames` the frames to run until (none: it stops once
   started), `-shots` a folder to save each presented frame to as a TGA,
   `-save` the save folder (a temporary one if not), `-args` the engine's
@@ -237,10 +248,11 @@ filters: about 1.17 billion instructions on the instruction clock. With
 `-map m1_austria01` the engine spawns the map's server and loads its
 world, models, textures and sounds, and presents a frame each time
 round; 30 frames take about 12.8 billion instructions, most of them
-`RenderD3D.dll` converting textures and `engine.dll`. Its server turns
-the local player away for want of a CD key, so the game is never joined
-and each frame is only cleared, black: the renderer draws nothing. That
-is attempt 1's blocker ([TESTING.md](../TESTING.md#attempt-1)).
+`RenderD3D.dll` converting textures and `engine.dll`. Without a CD
+key its server turns the local player away, so the game is never
+joined; with the player's key the local player joins, but each frame is
+still only cleared, black: the renderer draws nothing. That is attempt
+1's blocker ([TESTING.md](../TESTING.md#attempt-1)).
 
 ## Sources and checks
 

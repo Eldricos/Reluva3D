@@ -55,9 +55,10 @@ void saveFrame(const std::filesystem::path &path, const reluva::x86::DirectX::Fr
 
 int cmdHost(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool nightfire host <install> [-map name] [-frames N] [-shots dir] "
-                             "[-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
-                             "[-limit instructions] [-count] [-log]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool nightfire host <install> [-cdkey key] [-map name] [-frames N] "
+                     "[-shots dir] [-save dir] [-args \"...\"] [-heap MB] [-membank MB] [-clock instructionsPerMs] "
+                     "[-limit instructions] [-count] [-log]\n");
         return 2;
     }
     GameHost::Options options;
@@ -77,6 +78,8 @@ int cmdHost(int argc, char **argv) {
             options.frames = uint32_t(std::strtoul(argv[++a], nullptr, 10));
         else if (arg == "-shots" && more)
             shots = argv[++a];
+        else if (arg == "-cdkey" && more)
+            options.cdKey = argv[++a];
         else if (arg == "-args" && more)
             options.commandLine = argv[++a];
         else if (arg == "-heap" && more)
@@ -140,16 +143,18 @@ int cmdHost(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("nightfire",
-                         {
-                             {"host",
-                              "<install> [-map name] [-frames N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
-                              "[-membank MB] [-clock N] [-limit N] [-count] [-log]",
-                              "load the game's modules in the x86 emulator and start its engine, with -map a map, "
-                              "running -frames frames (saved to -shots as TGA): the modules and their bases, where it "
-                              "stopped and why, the frames presented and their checksum, and with -count the "
-                              "instructions run in each module",
-                              cmdHost},
-                         });
+const Commands
+    kCommands("nightfire",
+              {
+                  {"host",
+                   "<install> [-cdkey key] [-map name] [-frames N] [-shots dir] [-save dir] [-args \"...\"] [-heap MB] "
+                   "[-membank MB] [-clock N] [-limit N] [-count] [-log]",
+                   "load the game's modules in the x86 emulator and start its engine with the CD key -cdkey (never "
+                   "printed; tests use an obviously made-up one), with -map a map, "
+                   "running -frames frames (saved to -shots as TGA): the modules and their bases, where it "
+                   "stopped and why, the frames presented and their checksum, and with -count the "
+                   "instructions run in each module",
+                   cmdHost},
+              });
 
 } // namespace

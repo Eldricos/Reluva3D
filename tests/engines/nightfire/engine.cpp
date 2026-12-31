@@ -14,6 +14,8 @@
 // run its games (see tests/engines/idtech3/engine.cpp), then --update and
 // review the record.
 
+#include "common/headless_system.h"
+#include "engines/nightfire/host/game_host.h"
 #include "engines/registry.h"
 
 #include "tests/engines/nightfire/archive_writer.h"
@@ -79,10 +81,60 @@ void verifyTest(const std::filesystem::path &tmp) {
     CHECK(err && err.message.find("bond/assets.007: its file maps/made-up.bsp can't be read") != std::string::npos);
 }
 
+// A headless System whose player quits once a frame has been shown.
+class QuitAfterAFrame : public HeadlessSystem {
+public:
+    bool pollEvent(Event &ev) override {
+        if (frames() == 0 || _quit)
+            return false;
+        _quit = true;
+        ev.type = EventType::kQuit;
+        return true;
+    }
+
+private:
+    bool _quit = false;
+};
+
+// The CD key: an option for all the engine's games, typed in and kept
+// secret; without one the game doesn't start, and says why.
+void cdKeyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    const MetaEngine *engine = findEngine("nightfire");
+    if (!engine)
+        return test::fail("nightfire isn't registered");
+    const std::vector<GameOption> options = engine->engineOptions();
+    CHECK(options.size() == 1 && options[0].key == nightfire::kCdKeySetting && options[0].label == "CD Key");
+    CHECK(!options.empty() && options[0].text && options[0].secret);
+    for (const char *key : {"", " AAAA", static_cast<const char *>(nullptr)}) {
+        GameTarget target{"nightfire",     "nightfire",  "nightfire", "James Bond 007: Nightfire",
+                          tmp / "install", tmp / "save", {},          {},
+                          nullptr};
+        if (key)
+            target.settings[nightfire::kCdKeySetting] = key;
+        QuitAfterAFrame system;
+        const Error err = engine->create(system, target)->run();
+        CHECK(err && err.message == nightfire::kNoCdKey && system.frames() == 0);
+    }
+    // Obviously made up: never a real key, nor the demo's.
+    GameTarget target{"nightfire",
+                      "nightfire",
+                      "nightfire",
+                      "James Bond 007: Nightfire",
+                      tmp / "install",
+                      tmp / "save",
+                      {{nightfire::kCdKeySetting, "AAAAAAAAAAAAAAAAAAAA"}},
+                      {},
+                      nullptr};
+    QuitAfterAFrame system;
+    CHECK(!engine->create(system, target)->run() && system.frames() > 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nightfire.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                                             {"verify game files", verifyTest},
+                                            {"cd key", cdKeyTest},
                                         });

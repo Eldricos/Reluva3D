@@ -63,6 +63,8 @@ GameHost::Options options(const std::filesystem::path &tmp) {
     GameHost::Options o;
     o.install = makeInstall(tmp);
     o.saveFolder = tmp / "save";
+    // Obviously made up: never a real key, nor the demo's.
+    o.cdKey = "AAAAAAAAAAAAAAAAAAAA";
     return o;
 }
 
@@ -123,6 +125,24 @@ void testLayout(const std::filesystem::path &tmp) {
     CHECK(stop.code == "api" && stop.detail.find("MembankInitialize") != std::string::npos);
     CHECK(host.framesPresented() == 0 && host.engineFrames() == 0);
     CHECK(host.heap() == std::make_pair(Layout::kHeapBase, Layout::kHeapMb << 20));
+}
+
+// The CD key: the game isn't started without one it can be given, and
+// says why; whether it's valid is the engine's to say.
+void testCdKey(const std::filesystem::path &tmp) {
+    CHECK(nightfire::usableCdKey("AAAAAAAAAAAAAAAAAAAA"));
+    CHECK(nightfire::usableCdKey("A") && nightfire::usableCdKey("AAAA-AAAA AAAA"));
+    CHECK(nightfire::usableCdKey(std::string(255, 'A')) && !nightfire::usableCdKey(std::string(256, 'A')));
+    CHECK(!nightfire::usableCdKey("") && !nightfire::usableCdKey(" AAAA") && !nightfire::usableCdKey("AAAA\n"));
+    for (const char *key : {"", " "}) {
+        GameHost::Options o = options(tmp);
+        o.cdKey = key;
+        GameHost host(o);
+        CHECK(!host.load());
+        const GameHost::Stop stop = host.start();
+        CHECK(stop.code == "cdkey" && stop.detail == nightfire::kNoCdKey);
+        CHECK(host.instructions() == 0 && host.framesPresented() == 0);
+    }
 }
 
 // A module that isn't in the install: nothing is started.
@@ -304,6 +324,7 @@ static const reluva::test::Suite
            {
                {"place above", [](const std::filesystem::path &) { testPlaceAbove(); }},
                {"layout", [](const std::filesystem::path &tmp) { testLayout(tmp); }},
+               {"cd key", [](const std::filesystem::path &tmp) { testCdKey(tmp); }},
                {"module missing", [](const std::filesystem::path &tmp) { testModuleMissing(tmp); }},
                {"registry", [](const std::filesystem::path &tmp) { testRegistry(tmp); }},
                {"save folder", [](const std::filesystem::path &tmp) { testSaveFolder(tmp); }},

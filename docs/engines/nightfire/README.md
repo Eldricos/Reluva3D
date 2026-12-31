@@ -24,7 +24,8 @@ archive, `bond/assets.007` ([formats/assets.md](formats/assets.md)),
 with `bond/`'s loose files above it, as the game finds them: Verify
 Game Files reads every file in it, and `reluva-tool` lists, extracts and
 checks it. It doesn't run the game
-yet: Run shows an empty screen until Escape. `reluva-tool nightfire
+yet: Run asks for the player's CD key, then shows an empty screen until
+Escape. `reluva-tool nightfire
 host` loads the game's modules in its emulator, in the launcher's
 place, and starts its engine, which runs until it first calls the
 renderer, which isn't there yet ([systems/hosting.md](systems/hosting.md)).
@@ -55,6 +56,11 @@ does with it, is in [systems/game-files.md](systems/game-files.md).
 - **Saves** from the original on Windows aren't in the install, and
   aren't imported: the game keeps them in the user's local application
   data ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
+- **The CD key:** the game needs your own copy's CD key, single player
+  too, as the original does. Enter it once in Game Settings, *CD Key*;
+  Reluva keeps it in its settings, never shows it, and passes it to the
+  game at every start. Without it, Run says so
+  ([PLAN.md](PLAN.md#decisions)).
 - **Not read:** images as `.mds` and `.mdf`, of either CD
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported)).
 

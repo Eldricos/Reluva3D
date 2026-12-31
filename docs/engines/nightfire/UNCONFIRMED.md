@@ -11,11 +11,12 @@ What Reluva does that hasn't been checked against the running original.
   import brings none
   ([systems/game-files.md](systems/game-files.md#where-the-game-writes)).
   Settled by finding the saves of the original, run on Windows.
-- **The CD key.** For network play the engine asks its launcher for a CD
-  key, into a 256-byte buffer (engine.dll 0x430316f7), hashes it with
-  MD5 and sends the hash to the server, which may refuse it. Reluva is to
-  pass it only the key the player enters, and to offer network play only
-  with one ([PLAN.md](PLAN.md#decisions)). Settled by watching the
+- **The CD key.** The engine asks its launcher for a CD key at every
+  start, into a 256-byte buffer (engine.dll 0x430316f7), hashes it with
+  MD5 and sends the hash to the server, its own in single player, which
+  may refuse it. Reluva passes only the key the player enters, and
+  doesn't start the game without one ([PLAN.md](PLAN.md#decisions)).
+  What network servers check of it isn't known. Settled by watching the
   original's network play with a key; what a dedicated server does with
   no key, by trying one.
 

@@ -12,7 +12,7 @@ files):
 |---|---|
 | `nightfire.unit.archive` | The game's archive, on archives built in the test: a two-level tree with a stored file, a compressed one (a zlib stream of two stored deflate blocks) and an empty folder, every file read back, with its offset, the folders, the depth and the directory's digest; names in any case, with `/` or `\` between folders, folders not taken for files; refused with the reason given: a bad header, a file too short for one, a byte of a name changed (the digest), a trailer not giving 16, cut short in the data and in the directory, a name running past the end of the file and into the trailer, a name over 255 characters, a stored file's sizes differing, stored sizes not filling the data, a wrong name pool, a compressed flag of 2, an unpacked size deflate can't reach, a folder without a name, names `..` and with a `\`, folders nested 33 deep (32 opens); opened but its compressed file refused, named: a bad zlib header, a changed byte (the Adler-32), a reserved block type, an unpacked size one more and one less than the stream's; the game's files from an install (`Bond/Assets.007` in capitals), a loose file winning over the archive's of the same name in another case, the archive's own and a loose one alone read, the archive itself among the loose files, the loose files alone without the archive, and a damaged archive or no `bond` folder failing with nothing left open; and 300 damaged copies refused or read without harm |
 | `nightfire.unit.detection` | Recognising the game's releases: the engine registered; nothing in an empty folder; the four key files with made-up contents found as an unknown release, not as 1.0; nothing found with any one of the four left out, `Bond.exe` there; nothing found a folder down, or with `bond/`'s files laid out at the top; names in any letter case, folders' too; its icon candidates, `Bond.exe` then `engine.dll`, and none for another game |
-| `nightfire.unit.host` | The host, on made-up DLLs (the emulator's test DLL at the bases the game's modules ask for): the placement rule, the first room at or above a base in 64 KB steps, a base off a boundary taken to the next, no room before the end; the launcher's seven modules mapped in its order, `engine.dll` at 0x43000000, `RenderD3D.dll` moved past its image to 0x44bb0000, the three that share 0x10000000 with `Platform.dll` one after another from 0x10010000, `GUI.dll` at its own base, in a 2 GiB space; the start stopping, as the made-up `Platform.dll` has no memory bank, before the renderer, a map asked for or any frame, with the engine's heap at 0x20000000; a module missing from the install refused, naming it; the registry's region, `EN` as text, and the six display values as DWORDs, the size given, vertical sync off from Reluva's setting and on without it, and the region read as the engine reads it; files written to the install's `bond/`, the current folder and the drive's root, and to the per-user folder, all in the save folder and none in the install, the current folder the drive's root, an install's file read in another letter case, and a copy written over it read back first, the install's own unchanged; Winsock started as the engine starts it (version 1.1), a socket made, bound and set not to block, a datagram sent and lost, nothing to receive, the machine's own name found at 127.0.0.1 and another name not, a connection refused, the sockets closed and Winsock stopped; and the offline network itself: a port taken, an address no interface has, a port given for port 0, the bytes lost counted, a closed socket refused |
+| `nightfire.unit.host` | The host, on made-up DLLs (the emulator's test DLL at the bases the game's modules ask for): the placement rule, the first room at or above a base in 64 KB steps, a base off a boundary taken to the next, no room before the end; the launcher's seven modules mapped in its order, `engine.dll` at 0x43000000, `RenderD3D.dll` moved past its image to 0x44bb0000, the three that share 0x10000000 with `Platform.dll` one after another from 0x10010000, `GUI.dll` at its own base, in a 2 GiB space; the start stopping, as the made-up `Platform.dll` has no memory bank, before the renderer, a map asked for or any frame, with the engine's heap at 0x20000000; a module missing from the install refused, naming it; the CD key: one of 1 to 255 characters with no blank at either end taken, an empty one, a blank one, one of 256 and one with a blank at an end not, and the game not started without one, saying why, before any instruction runs; the registry's region, `EN` as text, and the six display values as DWORDs, the size given, vertical sync off from Reluva's setting and on without it, and the region read as the engine reads it; files written to the install's `bond/`, the current folder and the drive's root, and to the per-user folder, all in the save folder and none in the install, the current folder the drive's root, an install's file read in another letter case, and a copy written over it read back first, the install's own unchanged; Winsock started as the engine starts it (version 1.1), a socket made, bound and set not to block, a datagram sent and lost, nothing to receive, the machine's own name found at 127.0.0.1 and another name not, a connection refused, the sockets closed and Winsock stopped; and the offline network itself: a port taken, an address no interface has, a port given for port 0, the bytes lost counted, a closed socket refused |
 | `nightfire.unit.import` | Import Game from an install (the files kept and left out, the readme kept, the copy recognised again); with a copy of CD 2's files; with an image of CD 2 built in the test, with 8.3 names in its primary tree and the long ones in its Joliet tree, as the disc has (its movies taken by their long names, its bytes read off it, an install's own spelling of its movies folder kept, the image given as the file); an install named `Nightfire` beside CD 2's image; CD 2 alone incomplete, then completed by the install; a copy of CD 1's files, from it and from the folder it's in (only its `Nightfire/` and the readme planned, not the setup, `Support/`'s other files, the autorun and SafeDisc files or any other folder; the mission movies noted; the copy recognised again, with its readme); an image of CD 1 built the same way, as the file and beside CD 2's (the same taken off it); an image shaped like CD 1's but without `engine.dll` taken for neither CD, so its front-end movie isn't planned beside an install; CD 1 and CD 2 together complete; CD 1 and its image each added to CD 2's plan, and CD 2 to CD 1's, and either added twice refused; a copy of CD 2's own `Nightfire`, `Nightfire/bond` or `Nightfire/bond/movies` folder, in any letter case, and the last also with a trailing separator, taken for CD 2, alone and added to an install's plan, but not another folder of CD 2's copy, a `bond` folder at its top among them, nor another folder's `bond/movies`; the release the first part's, an install added to CD 1's plan leaving it as it was; the notes claiming no more than the plan holds (a disc's movies folder with no mission movie not said to hold CD 2's, and a plan with `engine.dll` but nothing of `bond/` saying the game's `bond` folder couldn't be read); unrelated folders and a part added twice refused; an `.mds` and `.mdf` pair not taken; Missing Content with none, one (said in the singular, as in the plan's note) and all of the mission movies missing; a path that isn't there, beside an install or inside it, planned as nothing, and refused when added to CD 2's plan, and CD 2's own `Nightfire` folder named in another case planned as nothing where the file system tells cases apart; the readme in an added and an imported install; the files the import leaves out |
 
 ### The basic engine test
@@ -27,7 +27,10 @@ them compressed:
 - **verify game files:** Verify Game Files passes on that install; fails
   without `engine.dll` and with the archive overwritten, naming both but
   not `bond/dlls/game.dll`; and, on another copy with a byte of the
-  archive's compressed file changed, names that file.
+  archive's compressed file changed, names that file;
+- **cd key:** the engine's one option, *CD Key*, typed in and secret;
+  Run refusing to start with no key, an empty one or one starting with a
+  blank, saying why, and starting with an obviously made-up one.
 
 ### The launcher's shared tests
 
@@ -52,7 +55,7 @@ Linux.
 |---|---|
 | `nightfire.gamedata.release` | The install recognised as the 1.0 release (`reluva-tool detect`) |
 | `nightfire.gamedata.archive` | Every file in `bond/assets.007` read and inflated (`reluva-tool nightfire archive-check`): the directory's MD5, as the trailer has it, the 126 folders, 4 deep, the 8,395 files, the 916,139,456 bytes they unpack to and the 2,888 compressed, and a checksum of the output, its counts by extension among them, and one of every file's contents |
-| `nightfire.gamedata.host` | The game's modules loaded, the renderer opened and the engine started in the x86 emulator (`reluva-tool nightfire host`), on an instruction clock, 100,000 to the millisecond, with a save folder made afresh: the 14 modules and their bases, in order, the launcher's seven and those the engine loads, where it stopped as a short code (`started`), and the instructions run, in all and a checksum of them by module ([systems/hosting.md](systems/hosting.md#in-reluva)) |
+| `nightfire.gamedata.host` | The game's modules loaded, the renderer opened and the engine started in the x86 emulator (`reluva-tool nightfire host`), on an instruction clock, 100,000 to the millisecond, with a save folder made afresh and an obviously made-up CD key: the 14 modules and their bases, in order, the launcher's seven and those the engine loads, where it stopped as a short code (`started`), and the instructions run, in all and a checksum of them by module ([systems/hosting.md](systems/hosting.md#in-reluva)) |
 | `nightfire.gamedata.level` | The same, then `m1_austria01` started and 30 frames run with no input (`-map m1_austria01 -frames 30`): the 15 modules, `game.dll` among them, the stop (`frames`), the frames presented and the engine's frames, a checksum of the presented frames' pixels, the same each run, and the instructions, in all and by module |
 
 A record that differs fails the step; if the change is meant, run it
@@ -60,9 +63,12 @@ again with `RELUVA_GAMEDATA_UPDATE=1` and review the record's diff.
 
 ### What the automated checks don't cover
 
-- The game itself: Reluva runs a map's server and presents frames, but
-  the local player isn't let in without a CD key, so no frame is drawn
+- The game itself: Reluva runs a map's server and presents frames, and
+  the local player joins with the made-up key, but no frame is drawn yet
   ([Attempt 1](#attempt-1)).
+- The *CD Key* setting as the launcher shows it: typed in hidden, its
+  value never shown; only the report's leaving it out is tested
+  (`gui.unit.library_maintenance`).
 - Winsock's use in the game: only the unit test checks the network of
   none; the game-files steps start it but check only their counts.
 - What the host gives that only a joined game reaches: the movie's skip
@@ -104,9 +110,11 @@ With a retail install, both CDs or their images:
    seven modules at the bases in
    [systems/hosting.md](systems/hosting.md#the-memory-layout), then
    `client.dll`, `Audio.dll` and its filters, and a stop once started;
-   the install unchanged. With `-map m1_austria01 -frames 30 -shots
-   <folder>`, `game.dll` too and 30 frames presented, each black (see
-   [Attempt 1](#attempt-1)).
+   the install unchanged. Without `-cdkey`, it stops at once, saying the
+   game needs the player's CD key. With `-cdkey` and an obviously
+   made-up key, `-map m1_austria01 -frames 30 -shots <folder>`:
+   `game.dll` too and 30 frames presented, the loading screen and then
+   black (see [Attempt 1](#attempt-1)).
 
 ## Last checked
 

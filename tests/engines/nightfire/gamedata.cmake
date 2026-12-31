@@ -26,6 +26,9 @@
 #            same counts, the modules the engine loaded too, the frames the
 #            renderer presented and the engine ran, and a checksum of the
 #            presented frames' pixels
+# The host and level steps give the game an obviously made-up CD key, as
+# it needs one to start (docs/engines/nightfire/PLAN.md, Decisions); never
+# a real one.
 # A command that fails fails the step. The records, in
 # tests/engines/nightfire/data/gamedata/<release>/<step>.txt, hold only
 # counts and checksums. The step passes when its record is the same as the
@@ -68,7 +71,8 @@ elseif(STEP STREQUAL "host" OR STEP STREQUAL "level")
     if(STEP STREQUAL "level")
         set(level -map m1_austria01 -frames 30)
     endif()
-    run_tool(out nightfire host "${game_dir}" -save "${save}" -clock 100000 -count ${level})
+    run_tool(out nightfire host "${game_dir}" -save "${save}" -cdkey AAAAAAAAAAAAAAAAAAAA -clock 100000 -count
+             ${level})
     file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
     file(WRITE "${OUTPUT}/${STEP}/${STEP}.txt" "${out}")
     string(REGEX MATCHALL "\n  0x[0-9a-f]+ " bases "${out}")
