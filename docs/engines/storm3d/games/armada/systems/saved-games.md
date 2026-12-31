@@ -938,7 +938,9 @@ fields, and there was no saved game of the program's to check one on.
   even from one save in the program itself. Ships in a wormhole's
   queue counted as held there ([computer
   player](computer-player.md)), as the program does, the score is the
-  same 25 *(confirmed)*.
+  same 25, Call to Power's the same 30, and A Line in the Sand's 142,
+  still 5 before 422.8; of the 20 missions only A Line in the Sand
+  plays out otherwise *(confirmed)*.
   The rest is on the way to the station, a second a round: the
   program's rounding the moon wider, and slowing to 29 as it goes
   round its station ([mining](mining.md)) (open).
