@@ -119,8 +119,10 @@ struct Reader {
                 s->suggestedBuffer = le32(b, r.at + 36);
                 s->quality = le32(b, r.at + 40);
                 s->sampleSize = le32(b, r.at + 44);
+                // Its frame is in short numbers, or in a header of 64 bytes, long ones.
                 for (size_t i = 0; i < 4 && r.size >= 56; ++i)
-                    s->frame[i] = int16_t(le16(b, r.at + 48 + 2 * i));
+                    s->frame[i] =
+                        r.size >= 64 ? int32_t(le32(b, r.at + 48 + 4 * i)) : int16_t(le16(b, r.at + 48 + 2 * i));
             } else if (r.code == fourcc("strf")) {
                 s->format = contents(b, r);
             } else if (r.code == fourcc("strn")) {

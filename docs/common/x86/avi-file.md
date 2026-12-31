@@ -29,7 +29,7 @@ or plays its sound through DirectSound. `src/emulation/x86/avi_file.{h,cpp}`
   or as read only. Nor are handlers of a program's own for files or
   streams, its own codecs for `AVIStreamGetFrame`, and changes of palette
   within a film.
-- No game has been tried on it.
+- LEGO Chess gets its films' frames with it.
 
 ## How it works
 
@@ -41,6 +41,11 @@ The index is used only for which frames are key ones, its entries matched
 to the chunks in their order. Without it, only the first is taken to be
 one. A frame is got by decoding on from the last one shown, or from the
 key frame before it.
+
+A stream's header ends with its frame, the rectangle its pictures fill:
+four short numbers in one of 56 bytes, four long ones in one of 64
+*(confirmed: LEGO Chess' films have both, the long ones being their
+pictures' sizes)*.
 
 A stream's rate left out of its header is taken from the file's header, or
 from the sound's format.
@@ -59,10 +64,11 @@ from the sound's format.
     documentation lists none for it.
   - A film without an index having one key frame is Reluva's caution.
 - `common.unit.avi_file` reads a film made for it with sound, dropped
-  frames and an index, gets its frames in and out of order and in formats
-  asked for, and opens a wave file, a film cut short and what isn't one.
+  frames and an index, its stream's header short and long, gets its
+  frames in and out of order and in formats asked for, and opens a wave file, a film cut short and what isn't one.
 - **Confidence:** published unless marked.
 
 ## Used by
 
+- [LEGO Chess](../../engines/legochess/README.md), for its films.
 - Any program hosted with [all the libraries](media-libraries.md).

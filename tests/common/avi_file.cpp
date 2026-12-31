@@ -63,10 +63,14 @@ Bytes text(const std::string &s) {
 
 // 4 by 4 in Microsoft Video 1 of 16 bits, 15 a second: red, nothing new,
 // green, a dropped one, and blue, the first and third key frames; with 8
-// bytes of sound in chunks of 3, 0 and 5 (samples of 2).
-Bytes film() {
+// bytes of sound in chunks of 3, 0 and 5 (samples of 2). The pictures'
+// header ends with their frame, in short numbers or in long ones.
+Bytes film(bool longFrame = false) {
     const uint32_t cram = fourcc("CRAM");
-    const Bytes picture = words({kVideo, cram, 0, 7 | 9u << 16, 1, 2, 30, 0, 5, 100, 5000, 0, 0, 4u | 4u << 16});
+    std::vector<uint32_t> header{kVideo, cram, 0, 7 | 9u << 16, 1, 2, 30, 0, 5, 100, 5000, 0};
+    for (const uint32_t v : longFrame ? std::vector<uint32_t>{0, 0, 4, 4} : std::vector<uint32_t>{0, 4u | 4u << 16})
+        header.push_back(v);
+    const Bytes picture = words(header);
     const Bytes sound = words({kSound, 0, 0, 0, 0, 1, 11025, 0, 4, 0, 0, 2, 0, 0});
     const auto entry = [](const char(&code)[5], bool key) { return words({fourcc(code), key ? 0x10u : 0u, 0, 0}); };
     Bytes index;
@@ -186,6 +190,19 @@ void testStreams(const std::filesystem::path &tmp) {
     p.avi("AVIFileExit", {});
 }
 
+// A stream's header of 64 bytes, its frame in long numbers, as LEGO Chess' films have.
+void testLongHeaders(const std::filesystem::path &tmp) {
+    Program p(tmp);
+    p.save("long.avi", film(true));
+    p.avi("AVIFileInit", {});
+    const uint32_t video = p.stream(p.open("C:\\long.avi"), kVideo);
+    const uint32_t info = p.memory(140);
+    CHECK(p.avi("AVIStreamInfoA", {video, info, 140}) == 0);
+    CHECK(p.cpu.read32(info + 40) == 100 && p.cpu.read32(info + 44) == 5000); // the buffer, the quality
+    for (uint32_t i = 0; i < 4; ++i)
+        CHECK(p.cpu.read32(info + 52 + 4 * i) == (i < 2 ? 0u : 4u));
+}
+
 void testOpening(const std::filesystem::path &tmp) {
     Program p(tmp);
     p.save("film.avi", film());
@@ -260,6 +277,7 @@ void testFrames(const std::filesystem::path &tmp) {
 
 const test::Suite kSuite("common.unit.avi_file",
                          {{"streams", [](const std::filesystem::path &tmp) { testStreams(tmp); }},
+                          {"long headers", [](const std::filesystem::path &tmp) { testLongHeaders(tmp); }},
                           {"opening", [](const std::filesystem::path &tmp) { testOpening(tmp); }},
                           {"frames", [](const std::filesystem::path &tmp) { testFrames(tmp); }}});
 
