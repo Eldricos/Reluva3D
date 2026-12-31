@@ -86,9 +86,11 @@ The first text is always empty, so in UTF-16 the block starts with two 0s.
   NSIS 3.09. No source code of NSIS was read.
 - **How it was checked:** the checksum matches, the sizes lead from one
   file to the next up to exactly the end, and all 2,171 files are byte for
-  byte what 7-Zip takes out. A folder it installed has 202 files: 200 are
-  the same, and the other two are ones the installer makes (its
-  uninstaller, and a link to a website). `common.unit.archives` reads
+  byte what 7-Zip takes out. A folder it installed has the same 2,171
+  names, and two files that the installer makes: its uninstaller and a
+  link to a website. 200 of the 2,171 were compared with the folder's own
+  and are the same; the other 1,971, the encrypted pictures (`.xpng`) and
+  the sounds, were matched by name only. `common.unit.archives` reads
   installers made in code, also from a CD's image, cut short and damaged.
 - **Confidence:** confirmed on that one installer. Inferred: the flag for
   no checksum in NSIS 2, a packed size without the top bit for the header,
