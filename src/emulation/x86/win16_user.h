@@ -147,12 +147,14 @@ private:
         uint16_t systemMenu = 0;
         FarPointer procedure = 0;
         std::string text;
-        Rect frame;                     // on the screen
-        Rect client;                    // on the screen
-        Rect normal;                    // the frame before it was minimized or maximized
-        std::vector<uint16_t> children; // from the front
-        Area update;                    // of the screen, what has to be painted
-        bool erase = false;             // and its background first
+        Rect frame;                      // on the screen
+        Rect client;                     // on the screen
+        Rect normal;                     // the frame before it was minimized or maximized
+        std::vector<uint16_t> children;  // from the front
+        Area update;                     // of the screen, what has to be painted
+        bool erase = false;              // and its background first
+        std::optional<uint32_t> drawnAt; // by the program, since it was painted
+        std::optional<uint32_t> keptTo;  // what's to be painted waits so long
         bool frameDirty = false;
         bool active = false;                 // as its caption shows
         uint16_t context = 0;                // CS_OWNDC's
@@ -306,6 +308,7 @@ private:
     void expose(uint16_t handle, const Area &area);
     void paintExposed(uint16_t handle);
     void invalidate(uint16_t handle, const Area &area, bool erase, bool withChildren = true);
+    void invalidateLater(uint16_t handle, const Area &area, bool erase);
     void validate(uint16_t handle, const Area &area);
     void updateWindow(uint16_t handle);
     void redrawWindow(uint16_t handle, const Area &area, uint16_t flags);
@@ -335,7 +338,7 @@ private:
     void makeKeyState(const Input &i);
     void takeKeyState(const Input &i);
     uint16_t mouseKeys() const;
-    int untilTimer();
+    int untilNext();
     void idle(bool wait);
     uint32_t now() const { return clock ? clock() : 0; }
     uint16_t setTimer(uint16_t window, uint16_t id, uint32_t period, FarPointer procedure);

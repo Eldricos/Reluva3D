@@ -143,6 +143,14 @@ timer asked for every millisecond comes 18.2 times a second *(published)*.
 SimFarm asks for that, and counts on it. A timer that's late is told of
 once, and the next is due when it would have been.
 
+**What's drawn stays a moment.** SimFarm draws its airplane on a window and
+then gives up the place to be painted (`InvalidateRect`), over and over. On
+a PC the airplane was there until the paint came, and flickered. Reluva
+shows a picture only so often, and might never have one with the airplane
+in it: so after drawing by a window's own context, a paint that a program
+asks for so waits until 60 milliseconds after it. `UpdateWindow` and what
+comes into sight don't wait. The time is Reluva's own.
+
 **A child's caption.** Clicking one brings the child to the front with
 `WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that
 itself, with `WM_NCACTIVATE`. A document's is drawn as active by the client

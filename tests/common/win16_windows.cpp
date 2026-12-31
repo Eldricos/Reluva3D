@@ -192,6 +192,32 @@ void testPainting() {
     d.settle();
     CHECK(painted == 1 && last == Rect(0, 0, 100, 10));
     CHECK(d.pixel(50, 15) == kBlue && d.pixel(50, 25) == 0 && d.pixel(50, 35) == kBlue);
+
+    // What's drawn outside of painting shows for just over a tick of the clock before a
+    // paint asked for after it, which goes ahead when asked for at once.
+    const auto draw = [&] {
+        const uint16_t own = d.userCall("GetDC", w);
+        d.userCall("FillRect", own, Long{r}, d.brush(kRed));
+        d.userCall("InvalidateRect", w, Long{0}, 0);
+        d.userCall("ReleaseDC", w, own);
+    };
+    d.settle();
+    painted = 0;
+    draw();
+    d.settle();
+    CHECK(painted == 0);
+    d.time += 59;
+    d.settle();
+    CHECK(painted == 0);
+    d.time += 1;
+    d.settle();
+    CHECK(painted == 1);
+    draw();
+    d.userCall("UpdateWindow", w);
+    CHECK(painted == 2);
+    d.userCall("InvalidateRect", w, Long{0}, 0);
+    d.settle();
+    CHECK(painted == 3);
 }
 
 void testMouse() {

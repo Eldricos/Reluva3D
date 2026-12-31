@@ -20,6 +20,7 @@ constexpr uint16_t kFirstWindow = 0x2004;
 constexpr uint16_t kLastWindow = 0x3ffc;
 constexpr uint16_t kOwnContext = 0x20; // CS_OWNDC
 constexpr int kUseDefault = -0x8000;   // CW_USEDEFAULT
+constexpr uint32_t kDrawnStays = 60;   // milliseconds: just over a tick of the PC's clock
 // ShowWindow's.
 constexpr uint16_t kShowHide = 0;
 constexpr uint16_t kShowNormal = 1;
@@ -721,11 +722,23 @@ void Win16User::invalidate(uint16_t handle, const Area &area, bool erase, bool w
     w->erase |= erase;
 }
 
+// The program asks for a paint: what it has just drawn shows for a moment
+// before that. SimFarm draws its airplane and at once has the place painted
+// again: it was seen because a PC took its time.
+void Win16User::invalidateLater(uint16_t handle, const Area &area, bool erase) {
+    Window *w = find(handle);
+    if (w && w->update.isEmpty() && w->drawnAt)
+        w->keptTo = *w->drawnAt + kDrawnStays;
+    invalidate(handle, area, erase);
+}
+
 void Win16User::validate(uint16_t handle, const Area &area) {
     if (Window *w = find(handle)) {
         w->update.subtract(area);
-        if (w->update.isEmpty())
+        if (w->update.isEmpty()) {
             w->erase = false;
+            w->keptTo.reset();
+        }
     }
 }
 
@@ -785,7 +798,7 @@ uint16_t Win16User::firstToPaint(uint16_t under) const {
     const Window *w = find(under);
     if (!w || !(w->style & kVisible))
         return 0;
-    if (under != kDesktop && !w->update.isEmpty())
+    if (under != kDesktop && !w->update.isEmpty() && (!w->keptTo || int32_t(now() - *w->keptTo) >= 0))
         return under;
     if (w->style & kMinimized)
         return 0;
@@ -866,6 +879,8 @@ uint16_t Win16User::beginPaint(uint16_t handle, FarPointer out) {
     _cpu.write16(out + 2, std::exchange(w->erase, false));
     writeRect16(_cpu, out + 4, part);
     w->update = Area();
+    w->drawnAt.reset();
+    w->keptTo.reset();
     return dc;
 }
 

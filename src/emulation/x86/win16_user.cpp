@@ -40,6 +40,10 @@ Win16User::Win16User(Win16Process &process, Win16Gdi &gdi) : _process(process), 
     _windows.emplace(kDesktop, std::move(w));
     _gdi.locate = [this](Win16Gdi::DeviceContext &dc) { locate(dc); };
     _gdi.colorsChanged = [this](uint16_t window) { colorsChanged(window); };
+    _gdi.drawnOn = [this](uint16_t window) {
+        if (Window *w = find(window))
+            w->drawnAt = now();
+    };
     provideMessages();
     provideWindows();
     provideWindowWords();
@@ -60,6 +64,7 @@ Win16User::Win16User(Win16Process &process, Win16Gdi &gdi) : _process(process), 
 Win16User::~Win16User() {
     _gdi.locate = nullptr;
     _gdi.colorsChanged = nullptr;
+    _gdi.drawnOn = nullptr;
 }
 
 void Win16User::provide(uint16_t ordinal, std::string_view name, std::initializer_list<uint8_t> sizes,
@@ -663,7 +668,7 @@ void Win16User::providePainting() {
             r = readRect16(_cpu, a.dword(1));
             r.translate(w->client.left, w->client.top);
         }
-        invalidate(a.word(0), Area(r), a.word(2));
+        invalidateLater(a.word(0), Area(r), a.word(2));
         return 0;
     });
     const auto onScreen = [this](const Window &w, uint16_t region) {
@@ -676,7 +681,7 @@ void Win16User::providePainting() {
     };
     provide(126, "InvalidateRgn", {2, 2, 2}, [this, onScreen](const Arguments &a) -> uint32_t {
         if (const Window *w = find(a.word(0)))
-            invalidate(a.word(0), onScreen(*w, a.word(1)), a.word(2));
+            invalidateLater(a.word(0), onScreen(*w, a.word(1)), a.word(2));
         return 0;
     });
     provide(127, "ValidateRect", {2, 4}, [this](const Arguments &a) -> uint32_t {

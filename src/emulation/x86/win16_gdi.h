@@ -94,6 +94,8 @@ public:
     void layoutChanged() { ++_layout; }
     // The display's colours have changed, for the palette of a window.
     std::function<void(uint16_t window)> colorsChanged;
+    /** The program has drawn in a window, not while painting it. */
+    std::function<void(uint16_t window)> drawnOn;
 
     // Drawing for Win16User: in a context's own units, with colours as above.
 
@@ -223,7 +225,13 @@ private:
     void fitToBitmap(DeviceContext &dc);
     // The pixels a context draws on.
     Surface &targetOf(const DeviceContext &dc);
-    void drawn(const DeviceContext &dc) { _changed |= !dc.inMemory; }
+    void drawn(const DeviceContext &dc) {
+        if (dc.inMemory)
+            return;
+        _changed = true;
+        if (dc.window && !dc.limit && drawnOn)
+            drawnOn(dc.window);
+    }
     bool isMono(const DeviceContext &dc);
     // From a context's units to pixels of what it draws on, and back to
     // pixels from its origin and to units.

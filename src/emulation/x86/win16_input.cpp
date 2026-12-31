@@ -125,12 +125,17 @@ Win16User::Message Win16User::readMessage(FarPointer from) const {
 
 // The queue.
 
-int Win16User::untilTimer() {
+int Win16User::untilNext() {
     int least = -1;
-    for (const Timer &t : _timers) {
-        const int left = std::max(0, int32_t(t.due - now()));
+    const auto count = [&](uint32_t due) {
+        const int left = std::max(0, int32_t(due - now()));
         least = least < 0 ? left : std::min(least, left);
-    }
+    };
+    for (const Timer &t : _timers)
+        count(t.due);
+    for (const auto &[handle, w] : _windows)
+        if (w->keptTo && int32_t(*w->keptTo - now()) > 0)
+            count(*w->keptTo);
     return least;
 }
 
@@ -146,7 +151,7 @@ void Win16User::idle(bool wait) {
     }
     const size_t posted = _posted.size();
     const int next = watch ? watch() : -1;
-    int milliseconds = wait ? untilTimer() : 0;
+    int milliseconds = wait ? untilNext() : 0;
     if (next >= 0)
         milliseconds = milliseconds < 0 ? next : std::min(milliseconds, next);
     pump(wait && _posted.size() == posted, milliseconds);
