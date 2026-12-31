@@ -312,7 +312,8 @@ void testSelfDamage() {
 }
 
 // A door or a holder that asks for a card opens touched by a player who carries one, which is used up unless it's
-// kept; without one it stays shut, whatever key gems are held; one that asks for what isn't a card never opens.
+// kept; without one it stays shut, whatever key gems are held; one that asks for what isn't a card, or for an item
+// the game doesn't make, never opens.
 void testCards() {
     Level level = flatLevel();
     level.objects.push_back(object("item", 5, 11, {{"item", "pass"}}));
@@ -367,6 +368,29 @@ void testCards() {
     Play wrong(bombDoor, itemGame());
     wrong.run(200, press(&Controls::right));
     CHECK(wrong.items(0) == 2 && wrong.world.player().x < 9 * kTileUnits);
+
+    // One asking for an item game.ini doesn't make, in a game with items or without, stays shut to its colour's gem
+    // too; and a holder likewise, its target shut.
+    for (const bool items : {true, false}) {
+        Level gone = flatLevel();
+        gone.objects.push_back(object("key", 5, 11, {{"color", "red"}}));
+        for (int y = 9; y < 12; ++y) {
+            gone.setTile(kFrontPlane, 9, y, tile::kDoorPlain);
+            gone.setTile(kFrontPlane, 14, y, tile::kDoorPlain);
+        }
+        gone.objects.push_back(object("door", 9, 9, {{"item", "lost"}, {"color", "red"}}, 1, 3));
+        Play lost(gone, items ? itemGame() : Project{});
+        lost.run(200, press(&Controls::right));
+        CHECK(lost.world.keys()[0] == 1 && lost.world.player().x < 9 * kTileUnits);
+        gone.objects.back() = object("holder", 7, 11, {{"item", "lost"}, {"color", "red"}, {"target", "way"}});
+        gone.objects.push_back(object("door", 9, 9, {{"id", "way"}}, 1, 3));
+        Play unworked(gone, items ? itemGame() : Project{});
+        unworked.run(200, press(&Controls::right));
+        CHECK(unworked.world.keys()[0] == 1 && unworked.world.level().tile(kFrontPlane, 9, 10) != 0);
+        const std::vector<std::string> saved = unworked.world.saveState();
+        Play again(gone, items ? itemGame() : Project{});
+        CHECK(again.world.loadState(saved));
+    }
 }
 
 // A pickup gives its count, or its item's own, up to the most carried; with that many it's left where it is. The
@@ -422,7 +446,7 @@ void testPickupsAndControls() {
 }
 
 // Saved mid-fuse, the world plays on the same, the bomb going off on the same tick; what's carried and chosen is
-// saved with it. A saved game keeps the items by name.
+// saved with it, and it's this game.ini's alone. A saved game keeps the items by name.
 void testState() {
     Level level = flatLevel();
     level.setTile(kFrontPlane, 4, 11, tile::kCrackedBrick);
@@ -453,6 +477,17 @@ void testState() {
             line += " kind=9";
     Play refused(level, itemGame());
     CHECK(!refused.world.loadState(bad));
+    // Nor one saved with other items in game.ini, which the state has by place: one of them taken out, or a weapon
+    // added.
+    Project fewer = itemGame();
+    fewer.items.erase(fewer.items.begin() + 1);
+    Play changed(level, fewer);
+    CHECK(!changed.world.loadState(state));
+    Project armed = itemGame();
+    armed.weapons.push_back(Weapon{});
+    armed.weapons.back().name = "fan";
+    Play rearmed(level, armed);
+    CHECK(!rearmed.world.loadState(state));
 
     Progress p;
     p.map = "world.lvl";

@@ -237,7 +237,8 @@ Then a ring of fire shows where it reached for 24 ticks, harming
 nothing. Each sound is made once, however much one blast breaks.
 
 A door or holder asks for a card by its `item`; one asking for an item
-that isn't a card never opens, and Check says so. Its `color` is then
+that isn't a card, or that game.ini doesn't make (in a game without
+items too), never opens by touch, and Check says so. Its `color` is then
 only its look: a key gem doesn't open it.
 
 A grappling hook, a tool used by aiming, isn't made: it's a move of its

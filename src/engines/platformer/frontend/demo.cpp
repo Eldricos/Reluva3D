@@ -62,6 +62,14 @@ DemoTick demoPresses(const Controls &in) {
                     (in.nextItem ? kPressNextItem : 0));
 }
 
+DemoTick demoPresses(const Controls &in, const Project &project) {
+    Controls kept = in;
+    kept.weapon = kept.weapon && !project.weapons.empty();
+    kept.item = kept.item && !project.items.empty();
+    kept.nextItem = kept.nextItem && !project.items.empty();
+    return demoPresses(kept);
+}
+
 Controls demoControls(DemoTick presses) {
     Controls in;
     in.left = (presses & kPressLeft) != 0;

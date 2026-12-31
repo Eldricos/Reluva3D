@@ -472,9 +472,11 @@ two-player game. Next
 Weapon does something only in a game with weapons
 ([objects.md](objects.md#weapons)), and Use Item and Next Item only in a
 game with items ([objects.md](objects.md#items-to-carry)); the main
-menu's Controls lists each only there. Use Item is B or Right Ctrl and
-Next Item Tab, Player 2's K and Q: the letters no cheat word has, so
-that typing a cheat uses nothing. Their defaults are in
+menu's Controls lists each only there. Next Weapon is Right Shift,
+Player 2's Left Shift, as every letter is another control's or in a
+cheat word; Use Item is B or Right Ctrl and Next Item Tab, Player 2's K
+and Q: the letters no cheat word has, so that typing a cheat uses
+nothing. Their defaults are in
 the engine's README ([Using it](../README.md#using-it)). The launcher
 offers Player 2's controller, and its Game Controls a Bindings For
 choice: Player 2's controller bound to a playing action (`pad2:`,
@@ -524,7 +526,9 @@ launcher's *Developer Mode* switched on. They are apart from the cheats:
 neither the launcher's *Allow Cheats* nor game.ini's `cheats` turns them
 off, and a build without cheats keeps them. Each is Shift and an F key,
 in play, which no control has by default; held with Ctrl or Alt, or out
-of developer mode, the key is a control's as ever.
+of developer mode, the key is a control's as ever. In a game with
+weapons the Shift itself is Next Weapon's, so pressing it for a debug
+key changes the weapon in hand too.
 
 | Keys | What it does | Note shown |
 |---|---|---|

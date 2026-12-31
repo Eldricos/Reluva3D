@@ -337,6 +337,18 @@ uint64_t World::fingerprint() const {
             for (const char c : value)
                 add(uint8_t(c));
     }
+    // The state has the game's weapons and items by place: with others in game.ini since, it isn't this one's.
+    // A game without either has nothing added, and its fingerprints are as before there were any.
+    for (const Weapon &w : _project->weapons) {
+        for (const char c : w.name)
+            add(uint8_t(c));
+        add(0);
+    }
+    for (const ItemType &item : _project->items) {
+        for (const char c : item.name)
+            add(uint8_t(c));
+        add(1);
+    }
     return h;
 }
 
@@ -515,7 +527,7 @@ bool World::loadState(const std::vector<std::string> &lines) {
             if (a.type != was.type || a.object != was.object || a.areaW != was.areaW || a.areaH != was.areaH)
                 return false;
             if ((a.type == ActorType::kDoor || a.type == ActorType::kHolder) &&
-                (a.kind < -1 || a.kind >= kKeyColors || a.value < 0 || a.value > int(_project->items.size())))
+                (a.kind < -1 || a.kind >= kKeyColors || a.value < 0 || a.value > int(_project->items.size()) + 1))
                 return false;
             if (a.type == ActorType::kEnemy && a.kind != was.kind)
                 return false;

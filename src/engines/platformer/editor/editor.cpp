@@ -3431,7 +3431,7 @@ void Editor::testFrame() {
         const Controls in = _input.takeControls();
         world.tick(in);
         if (_recording)
-            _demo.push_back(demoPresses(in));
+            _demo.push_back(demoPresses(in, _project));
         if (_recording && int(_demo.size()) >= kMaxDemoTicks) {
             _recording = false;
             _testNotice = saveDemo();

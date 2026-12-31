@@ -31,6 +31,7 @@
 #include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/times.h"
+#include "engines/platformer/frontend/controls.h"
 #include "engines/platformer/frontend/editor_built.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
@@ -49,6 +50,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <ctime>
 #include <map>
@@ -2481,6 +2483,35 @@ void testCheats(const std::filesystem::path &tmp) {
     CHECK(c.game.world()->carried().lives == lives && !c.game.progress().cheated);
 }
 
+// Typing a cheat uses no control: no letter of a cheat word is a playing control's by default, the second player's
+// included, and in a game with weapons, typed in play, the weapon in hand stays.
+void testCheatLetters(const std::filesystem::path &tmp) {
+    for (const input::Action &action : controlActions())
+        for (const std::string &binding : action.defaultBindings)
+            if (binding.size() == 5 && binding.starts_with("key:") && std::isalpha(uint8_t(binding[4])))
+                for (const char *word : {"plenty", "lively", "jumpover"})
+                    CHECK(std::string_view(word).find(char(std::tolower(uint8_t(binding[4])))) ==
+                          std::string_view::npos);
+    if (!kCheatsBuilt)
+        return;
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    Project project;
+    project.title = "Test Game";
+    project.start = "one.lvl";
+    Weapon fan;
+    fan.name = "fan";
+    project.weapons.push_back(fan);
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    Clocked c(target, 60);
+    c.newGame();
+    c.runScript();
+    for (const char letter : std::string("plentylively"))
+        c.script.press(uint32_t(letter), 50);
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->carried().weapons == 1 && c.game.note() == "Cheat: 5 more lives");
+    CHECK(c.game.world()->carried().weapon[0] == -1);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2531,4 +2562,5 @@ static const reluva::test::Suite
                {"debug keys", [](const std::filesystem::path &tmp) { testDebugKeys(tmp); }},
                {"debug keys kept", [](const std::filesystem::path &tmp) { testDebugKeysKept(tmp); }},
                {"cheats", [](const std::filesystem::path &tmp) { testCheats(tmp); }},
+               {"cheat letters", [](const std::filesystem::path &tmp) { testCheatLetters(tmp); }},
            });

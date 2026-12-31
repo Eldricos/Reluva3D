@@ -358,17 +358,54 @@ void testRecord(const std::filesystem::path &tmp) {
     std::string after;
     CHECK(readText(e.target.path / kDemosFolder / "level1.txt", after) && after == text);
 }
+
+// A game without weapons or items records none of their presses, whatever's pressed, so that its demo is as one
+// from before there were any; one with them records them.
+void testRecordGameControls(const std::filesystem::path &tmp) {
+    Controls all;
+    all.weapon = all.item = all.nextItem = all.jump = true;
+    CHECK(demoPresses(all, Project{}) == kPressJump);
+    Project armed;
+    armed.weapons.push_back(Weapon{});
+    armed.items.push_back(ItemType{});
+    CHECK(demoPresses(all, armed) == (kPressJump | kPressWeapon | kPressItem | kPressNextItem));
+
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    e.sys.key(key::kF1 + 4);
+    CHECK(ed.step());
+    e.sys.key(key::kF1 + 8);
+    CHECK(ed.step() && ed.recording());
+    for (const uint32_t k : {uint32_t(key::kRShift), uint32_t('b'), uint32_t(key::kTab)}) {
+        Event down;
+        down.type = EventType::kKeyDown;
+        down.key = k;
+        e.sys.events.push_back(down);
+    }
+    for (int i = 0; i < 60; ++i)
+        ed.step();
+    e.sys.key(key::kF1 + 8);
+    CHECK(ed.step() && !ed.recording());
+    std::string text;
+    Demo demo;
+    CHECK(readText(e.target.path / kDemosFolder / "level1.txt", text) && !parseDemo(text, demo));
+    CHECK(!demo.ticks.empty() && std::none_of(demo.ticks.begin(), demo.ticks.end(), [](DemoTick t) {
+        return (t & (kPressWeapon | kPressItem | kPressNextItem)) != 0;
+    }));
+}
 #endif
 
 } // namespace
 
-static const reluva::test::Suite kSuite("platformer.unit.demo",
-                                        {
-                                            {"file", [](const std::filesystem::path &) { testFile(); }},
-                                            {"play", [](const std::filesystem::path &) { testPlay(); }},
+static const reluva::test::Suite
+    kSuite("platformer.unit.demo",
+           {
+               {"file", [](const std::filesystem::path &) { testFile(); }},
+               {"play", [](const std::filesystem::path &) { testPlay(); }},
 #if RELUVA_PLATFORMER_EDITOR
-                                            {"record", [](const std::filesystem::path &tmp) { testRecord(tmp); }},
+               {"record", [](const std::filesystem::path &tmp) { testRecord(tmp); }},
+               {"record game controls", [](const std::filesystem::path &tmp) { testRecordGameControls(tmp); }},
 #endif
-                                            {"further", [](const std::filesystem::path &) { testFurther(); }},
-                                            {"stuck", [](const std::filesystem::path &) { testStuck(); }},
-                                        });
+               {"further", [](const std::filesystem::path &) { testFurther(); }},
+               {"stuck", [](const std::filesystem::path &) { testStuck(); }},
+           });

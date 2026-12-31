@@ -1277,7 +1277,8 @@ bool Game::cheatsOn() const {
 }
 
 bool Game::developerKey(const Event &ev) {
-    // Shift and an F key, in play: Shift is no control's by default, and the F keys none at all.
+    // Shift and an F key, in play: the F keys are no control's by default. A Shift pressed for one is still Next
+    // Weapon's, which has gone to the controls before the F key comes.
     const uint16_t mods = ev.mods & (keymod::kShift | keymod::kCtrl | keymod::kAlt);
     const int which = int(ev.key) - int(key::kF1) + 1;
     if (!developerMode() || ev.type != EventType::kKeyDown || mods != keymod::kShift || which < kGodKey ||

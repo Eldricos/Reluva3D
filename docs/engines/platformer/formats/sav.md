@@ -77,7 +77,7 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 
 | Line | What |
 |---|---|
-| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back, or on a map where a wanderer sends them (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
+| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began, the difficulty, and in a game with weapons or items their names in game.ini, in order; the ticks played (the tally's clock); where a lost life puts the player back, or on a map where a wanderer sends them (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none. With two players, `players=2 lost= apart=` after: the lives lost by one falling while the other played on, and the ticks they've been too far apart ([physics.md](../systems/physics.md#two-players)) |
 | `carried score= next_life= lives= ammo= drops= goals= abilities=` | What the player has; `abilities` all the abilities had, as bits (1 swim, 2 pogo, 4 shoot), those the game starts with among them; without it, those the level began with. In a game with health or weapons, after: `health_ups=`, `weapons=` (bits, by the weapons' places in game.ini), `weapon_ammo=` (8 numbers between commas) and `weapon=` (each player's in hand, by place, -1 the blaster), each only when it isn't 0 or none; in a game with items, `items=` (8 counts between commas, by the items' places) and `item=` (each player's chosen, by place, -1 none), likewise |
 | `keys <red> <blue> <green> <yellow>` | Key gems held |
 | `taken <x>,<y> ...` | This level's goal items collected, by their tiles |
@@ -92,7 +92,8 @@ words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
 Going on, the level is made afresh from its file, at the saved
 difficulty, and the state put on it. It is used only whole: if the
 fingerprint isn't the level's (the level has changed since, or it's
-another), or a line can't be read, or would make something the level
+another, or game.ini's weapons or items have, which the state has by
+place), or a line can't be read, or would make something the level
 can't have (a thing of the level's another type or from another object,
 its area changed, a thing made in play of a kind that isn't, or a
 summoned enemy of a type the game hasn't or carried, a tile out
@@ -211,8 +212,10 @@ written to a new file and then put in place. `savedGames`
 
 - **Where the facts come from:** the engine's own design. Weapons and
   items are saved by name, not by place, so that a game whose `[weapon]`s are
-  reordered or added to keeps what a player had; a level's state, made
-  and loaded with the same game.ini, has them by place. The episodes'
+  reordered or added to keeps what a player had; a level's state has them by place, and
+  its fingerprint their names, so that a level saved before game.ini's
+  weapons or items changed starts afresh, with what the saved game
+  keeps by name. The episodes'
   files are named by the episode's id, not its place in game.ini, so
   that an episode moved or put before another keeps the tables named by
   it and the saves that name it; the first falls back to the plain
@@ -234,8 +237,9 @@ written to a new file and then put in place. `savedGames`
   finds no word of health, a weapon or a boost in the state of a game
   without them; `platformer.unit.items` writes and reads a saved game's
   items and each player's chosen, writes none without, refuses an item
-  without its count, plays on the same from a level saved mid-fuse, and
-  finds no word of items in the state of a game without them;
+  without its count, plays on the same from a level saved mid-fuse,
+  finds no word of items in the state of a game without them, and
+  refuses a level's state once game.ini's weapons or items have changed;
   `platformer.unit.detection` lists saves as the launcher does; the engine
   test saves in a level from the menu and goes on with it there, and sees
   settings.ini written from Options; its `save in a level` case goes on

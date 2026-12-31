@@ -35,6 +35,16 @@ std::string goalName(const std::string &file, const LevelObject &o) {
     return file + "#" + std::to_string(o.x) + "," + std::to_string(o.y);
 }
 
+// A door's or holder's card asked for, as Actor::value has it: its place in Project::items + 1, 0 none. One the game
+// doesn't make is past them all, so that no card opens it, as Check says, and its colour's gem doesn't either.
+int cardAskedFor(const Project &project, const LevelObject &o) {
+    const std::string name = objectProp(o, "item");
+    if (name.empty())
+        return 0;
+    const int at = itemIndex(project, name);
+    return at >= 0 ? at + 1 : int(project.items.size()) + 1;
+}
+
 } // namespace
 
 void World::spawn(const LevelObject &o, int index, const std::set<std::string> &done) {
@@ -231,12 +241,12 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "door") {
         area(ActorType::kDoor);
         a.kind = keyColor(objectProp(o, "color"));
-        a.value = itemIndex(*_project, objectProp(o, "item")) + 1;
+        a.value = cardAskedFor(*_project, o);
     } else if (type == "holder") {
         a.type = ActorType::kHolder;
         a.kind = std::max(0, keyColor(objectProp(o, "color")));
         a.on = false;
-        a.value = itemIndex(*_project, objectProp(o, "item")) + 1;
+        a.value = cardAskedFor(*_project, o);
     } else if (type == "zapper") {
         area(ActorType::kZapper);
         a.value = objectNumber(o, "on_ticks", 90);

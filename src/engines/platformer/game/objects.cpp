@@ -613,6 +613,9 @@ std::vector<std::string> playerProblems(const Project &project) {
             if (now != was)
                 unused(std::string("[player]'s ") + key + " is set");
         }
+        for (size_t i = 0; i < project.skills.size(); ++i)
+            if (project.skills[i].extraHealth != kSkillDefaults[i].extraHealth)
+                unused(std::string("[") + (i == 0 ? "easy" : i == 1 ? "normal" : "hard") + "]'s extra_health is set");
         for (const EnemyType &type : project.enemies)
             for (const auto &[key, value, fallback] :
                  {std::tuple{"damage", type.damage, 1}, std::tuple{"dart_damage", type.dartDamage, 1}})

@@ -19,6 +19,14 @@ DemoTick demoPresses(const Controls &in);
 Controls demoControls(DemoTick presses);
 ///@}
 
+/**
+ * A tick's controls as a demo of the game records them: Next Weapon only
+ * in a game with weapons and the item controls only in one with items, so
+ * that a demo of a game without them has none of their letters, as one
+ * recorded before there were any.
+ */
+DemoTick demoPresses(const Controls &in, const Project &project);
+
 /** How long the engine's own demo plays, in ticks: twenty seconds. */
 constexpr int kOwnDemoTicks = 20 * kTicksPerSecond;
 

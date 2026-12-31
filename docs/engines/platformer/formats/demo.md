@@ -42,6 +42,11 @@ for none:
 | `I` | Use item, in a game with items ([objects.md](../systems/objects.md#items-to-carry)) |
 | `N` | Next item, likewise |
 
+The editor records `W` only in a game with weapons and `I` and `N` only
+in one with items, whatever was pressed, so that a demo of a game
+without them is as one recorded before they were made, and a Reluva
+from before reads it.
+
 ```ini
 [demo]
 level=meadow.lvl
@@ -95,7 +100,8 @@ from the ticks it kept.
   the sample's meadow, and records one in the editor and plays it back;
   `platformer.unit.episodes` writes and reads `episode`, and refuses one
   that isn't an id; `platformer.unit.health` writes and reads a `W`;
-  `platformer.unit.items` an `I` and an `N`;
+  `platformer.unit.items` an `I` and an `N`, and records none of the
+  three in the editor for a game without weapons or items;
   `platformer.unit.sample` plays the sample game's own demo,
   `demos/meadow.txt`, to the meadow's exit;
   the engine test's `title demo` waits on the title for them.

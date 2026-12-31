@@ -126,7 +126,7 @@ step by step, from an empty folder to one to share.
   level ([front-end.md](systems/front-end.md#screen-shape)).
 - **The keys, playing:** arrows to walk and look, Up to use a door, a
   switch or a sign; Ctrl (or Z) to jump, Alt (or X) for the pogo stick,
-  Space (or C) to shoot, V (or Right Shift) for the next weapon in a game
+  Space (or C) to shoot, Right Shift for the next weapon in a game
   with weapons; B (or Right Ctrl) to use an item and Tab for the next in
   a game with items; Enter for the status window, Esc for the menu.
   A gamepad's D-pad, A, B, X, Y, shoulders and Back do the same. The launcher's Game
@@ -140,8 +140,8 @@ step by step, from an empty folder to one to share.
   mode's alone. Either keeps the game out of the high scores
   ([front-end.md](systems/front-end.md#cheats)).
 - **Two players:** New Game's Two Players. The second plays with W A S
-  D to walk and look, F to jump, G for the pogo stick, H to shoot, J
-  for the next weapon, K to use an item and Q for the next,
+  D to walk and look, F to jump, G for the pogo stick, H to shoot, Left
+  Shift for the next weapon, K to use an item and Q for the next,
   or Player 2's controller, which the launcher's Game Settings assigns;
   both share one screen, the score, lives and key gems
   ([front-end.md](systems/front-end.md#two-players)).

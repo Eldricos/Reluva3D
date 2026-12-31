@@ -184,8 +184,8 @@ struct Actor {
     int value = 0;     // an item's points, shots, colour or Ability bit (ItemKind); a shooter's or zapper's interval; a
                        // switch's or plate's ticks; a piece's tile; a game's enemy's ticks to its next dart; 1 for a
                        // level's teleporter worked by touch; a collection's items at the start; a dart's damage, 0
-                       // for 1; a door's or holder's item asked for, its place in Project::items + 1, 0 none; a
-                       // blast's reach
+                       // for 1; a door's or holder's item asked for, its place in Project::items + 1, 0 none, past
+                       // them all one the game doesn't make; a blast's reach
     int homeX = 0;     // where it started, for those that go back; a carried enemy's feet from its boss's, facing right
     int homeY = 0;
     int dx = 0; // a platform's, shooter's or wanderer's way; a game's enemy's step of its pattern, or a carried one's

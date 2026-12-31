@@ -66,7 +66,8 @@ made before there were abilities.
 `health`, `max_health`, `hazard_damage` and `boosts` are there with
 them, as what the game has; each is written only when it isn't its
 default, so a game without health or boosts has none of them. Check
-names `max_health` and `hazard_damage` set in a game without health
+names `max_health` and `hazard_damage`, and a difficulty's
+`extra_health` other than its default, set in a game without health
 (`health=0`), and `max_health` less than `health`.
 
 `start`, `title_music` and `map_music` are file names as the game takes

@@ -121,8 +121,9 @@ std::vector<input::Action> controlActions() {
         {"jump", "Jump", kPlay, {"key:LeftCtrl", "key:Z", "pad:GamepadFaceDown"}},
         {"pogo", "Pogo Stick", kPlay, {"key:LeftAlt", "key:X", "pad:GamepadFaceRight"}},
         {"shoot", "Shoot", kPlay, {"key:Space", "key:C", "pad:GamepadFaceLeft"}},
-        {"weapon", "Next Weapon", kPlay, {"key:V", "key:RightShift", "pad:GamepadR1"}},
-        // B here and K and Q for the second player: letters no cheat has, so that typing one uses nothing.
+        // Right Shift here and Left Shift for the second player, as every letter is a control's or a cheat's; B here
+        // and K and Q for the second player: letters no cheat has, so that typing one uses nothing.
+        {"weapon", "Next Weapon", kPlay, {"key:RightShift", "pad:GamepadR1"}},
         {"item", "Use Item", kPlay, {"key:B", "key:RightCtrl", "pad:GamepadL1"}},
         {"next_item", "Next Item", kPlay, {"key:Tab", "pad:GamepadBack"}},
         {"status", "Status Window", kPlay, {"key:Enter", "pad:GamepadFaceUp"}},
@@ -141,7 +142,7 @@ std::vector<input::Action> controlActions() {
         {"jump", "Jump", kPlayer2Context, {"key:F", "pad2:GamepadFaceDown"}},
         {"pogo", "Pogo Stick", kPlayer2Context, {"key:G", "pad2:GamepadFaceRight"}},
         {"shoot", "Shoot", kPlayer2Context, {"key:H", "pad2:GamepadFaceLeft"}},
-        {"weapon", "Next Weapon", kPlayer2Context, {"key:J", "pad2:GamepadR1"}},
+        {"weapon", "Next Weapon", kPlayer2Context, {"key:LeftShift", "pad2:GamepadR1"}},
         {"item", "Use Item", kPlayer2Context, {"key:K", "pad2:GamepadL1"}},
         {"next_item", "Next Item", kPlayer2Context, {"key:Q", "pad2:GamepadBack"}},
     };

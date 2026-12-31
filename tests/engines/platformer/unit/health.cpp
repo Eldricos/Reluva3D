@@ -432,6 +432,9 @@ void testCheck() {
     unused.tuning.knockBack = 40;
     CHECK(has(checkGame(unused, {{"a.lvl", flatLevel()}}, all), "hazard_damage is set"));
     CHECK(has(checkGame(unused, {{"a.lvl", flatLevel()}}, all), "knock_back is set"));
+    unused.skills[2].extraHealth = 2;
+    CHECK(has(checkGame(unused, {{"a.lvl", flatLevel()}}, all), "[hard]'s extra_health is set"));
+    CHECK(!has(checkGame(unused, {{"a.lvl", flatLevel()}}, all), "[easy]'s extra_health"));
     CHECK(!has(checkGame(Project{}, {{"a.lvl", flatLevel()}}, all), "health"));
     CHECK(!objectOffered("health", Project{}) && objectOffered("health", game) && objectOffered("walker", unused));
     CHECK(!objectOffered("weapon", Project{}) && !objectOffered("boost", Project{}));
