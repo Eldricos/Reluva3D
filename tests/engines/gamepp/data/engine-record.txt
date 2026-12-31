@@ -1,0 +1,3 @@
+# The record of gamepp.engine (tests/engines/gamepp/engine.cpp).
+# Written by `reluva-tests gamepp.engine --update`; review its diff before committing.
+detect.games: 0
