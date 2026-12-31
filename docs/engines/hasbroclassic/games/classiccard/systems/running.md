@@ -122,6 +122,7 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   26 ms. The newest picture is kept for the window every 5 ms at most.
 - **Leaving the window** pauses the game: the program is held where it is,
   its clock with it.
+- **Pause/Break** holds it in the same way, where *Manual Pause* is on.
 - **`mendLeaving`** puts the check and the reading at 0x4a5a18 in their
   right order, if the program's code there is as expected. Quitting from
   the **?** menu then ends the program, and goes back to the launcher.

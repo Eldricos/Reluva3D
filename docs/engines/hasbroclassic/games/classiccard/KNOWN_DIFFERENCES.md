@@ -31,3 +31,5 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([systems/running.md](systems/running.md#continue-game)).
 - **The opening movies can be left out,** by an option
   ([systems/running.md](systems/running.md#opening-movies)).
+- **Pause:** leaving the window holds the game, and so does Pause/Break
+  where it's turned on.

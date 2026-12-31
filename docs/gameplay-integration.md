@@ -1776,6 +1776,7 @@ remains open.
 | AWE (Orient Express) | Yes | Outside active puzzles | 30–60 |
 | BOTF | No | Implemented menus only | 30–60 |
 | Clue / Cluedo | Yes | Local sessions | 30–60 |
+| Hasbro Classic Games (the card games, hosted) | Yes | Everywhere | None: its animations go by its turns |
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No (the game has no saves) | Local gameplay | 30–60 |
@@ -1857,13 +1858,16 @@ answer for it: it offers the feature, or says why not.
 
 ### Decisions
 
-- **Continue Game** gained no game. mm2 has no saved games; botf has no
-  game to start after setup; nfs2se and nfs3 have none that can be loaded
-  (the maintainer); legoalphateam's Adventures resume through its own
-  menu; jk's and mots' `.jks` saves are known, but no way to start the
-  hosted program in one is (no command-line option recorded or known to
-  the maintainer; the loader at `0x4dab70` is reached only from *Load
-  Game*, untraced).
+- **Continue Game** gained no game at first. Parker Brothers Classic Card
+  Games has it since: its own program is taken to the save by what its
+  buttons call
+  ([running.md](engines/hasbroclassic/games/classiccard/systems/running.md#continue-game)).
+  mm2 has no saved games; botf has no game to start after setup; nfs2se
+  and nfs3 have none that can be loaded (the maintainer);
+  legoalphateam's Adventures resume through its own menu; jk's and mots'
+  `.jks` saves are known, but no way to start the hosted program in one
+  is (no command-line option recorded or known to the maintainer; the
+  loader at `0x4dab70` is reached only from *Load Game*, untraced).
 - **Verify Game Files** for awe, clue and stharbinger, kept to
   detection's check at first, now reads their files with each game's own
   readers (December 2026; [Deeper Verify Game Files](#deeper-verify-game-files)).

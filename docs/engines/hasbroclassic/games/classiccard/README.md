@@ -46,7 +46,8 @@ the volumes and quit.
 Games...* to any other. The program keeps one for each player and game.
 
 **Settings:** *Play Opening Movies*, off, leaves out the two at the start
-and Ace's for a new player.
+and Ace's for a new player. With *Manual Pause* on, Pause/Break holds the
+game.
 
 **Several people** play at one computer by *Multiplayer*, then *Hot Seat*:
 they take turns with the one mouse. The program doesn't let such a game

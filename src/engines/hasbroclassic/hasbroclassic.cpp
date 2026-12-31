@@ -215,8 +215,7 @@ public:
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resume = true;
-        caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
-                                "hasn't been tried with it yet.";
+        caps.manualPause = true;
         caps.fpsRestriction = "The game's animations move on by how often its program draws, so a frame limit would "
                               "slow them down.";
         return caps;

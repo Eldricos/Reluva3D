@@ -85,6 +85,9 @@ From the launcher, with an import from the CD:
    is there, and the saved game loads.
 8. **Continue Game** after that: the table as it was saved, with its sound,
    and the game plays on.
+9. **Pause/Break,** with *Manual Pause* on: the game and its sound stop,
+   and go on from there. Try it with a card held, during a deal and in a
+   movie, and quit while paused.
 
 ## Last checked
 
@@ -107,4 +110,6 @@ made from it:
   its own menu. The other eight games were started by `reluva-tool` only.
 - In the launcher, *Saved Games...* with five saves, newest first, and
   *Continue Game* with a save of Spades: shown within a second, and played
-  on.
+  on. Pause/Break in play and as a save was loading: the
+  program took no processor time, clicks meanwhile did nothing, and it
+  went on from there. Quit while paused, by its question.

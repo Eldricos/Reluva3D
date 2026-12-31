@@ -40,9 +40,10 @@ Each phase ends with something that runs, is tested and is committed.
    [`formats/`](formats/) and a reader checked on every one of its files;
    the viewer draws the menus with them, shows the pictures and texts, and
    plays the sounds and movies.
-6. **The launcher's checklist** (next; [below](#the-launchers-checklist)), and
-   the saves' layout as far as Continue Game needs it.
-7. **A full playthrough:** each game played to its end at each level and
+6. **The launcher's checklist** (done; [below](#the-launchers-checklist)), and
+   the saves' layout as far as Continue Game needs it
+   ([formats/sav.md](formats/sav.md), [formats/dat.md](formats/dat.md)).
+7. **A full playthrough** (next): each game played to its end at each level and
    in each variation, a saved game loaded back, high scores, tutorials,
    Hot Seat and the credits, by a checklist in `TESTING.md`, against
    the original running on Windows 95 or 98, or recordings of it. A
@@ -53,22 +54,22 @@ Each phase ends with something that runs, is tested and is committed.
 
 ### The launcher's checklist
 
-What [each item](../../../../launcher-integration.md#checklist) should come to:
+What [each item](../../../../launcher-integration.md#checklist) comes to:
 
-| Item | Plan |
+| Item | State |
 |---|---|
 | Game details, icon, name and title | Done: `metadata/classiccard.ini`, from the credits, the CD's dates and the program's icon |
 | Verify Game Files | Done: every file of the install, by size |
-| Saves and backups | `Player_Card9.dat` and `saved games/`, sent to the save path by the emulator's drives |
-| Controls | Played with the mouse; keys are for typing names and the menus' shortcuts. Escape skips a movie |
+| Saves and backups | Done: `Player_Card9.dat` and `saved games/`, sent to the save path by the emulator's drives |
+| Controls | Nothing to set: played with the mouse; keys are for typing names and the menus' shortcuts. Escape skips a movie |
 | Several games | `runsSeveralGames` is on, as the engine is made for both collections |
 | Discs Needed, Missing Content | Done: nothing is needed, and the movies and music are missing content |
 | Import | Done |
-| Options | Skip the movies. Not `DirDrawFullScreen` or `DirDrawBitDepth`: only full screen at 256 colours draws properly |
+| Options | Done: *Play Opening Movies*. Not `DirDrawFullScreen` or `DirDrawBitDepth`: only full screen at 256 colours draws properly |
 | Documents | Done: `ReadmeCard.txt` |
-| Players and joysticks | `localPlayers` for Hot Seat's most; no joystick is read |
-| Continue Game | `resumeRestriction` at first. The [numbers on the command line](research/program.md#its-developers-ways-in) or scripted clicks may make it possible |
-| Manual pause, frame rate | Pause is safe in play with no network. No frame limit: the animations go by the program's turns, which it would slow down |
+| Players and joysticks | One, by the launcher's count: Hot Seat's players take turns with one mouse, so there are no controls to share out. No joystick is read |
+| Continue Game | Done for all nine games, by [what the program's own buttons call](systems/running.md#continue-game) |
+| Manual pause, frame rate | Done: Pause/Break, as there's no network play to hold up. No frame limit: the animations go by the program's turns, which it would slow down |
 
 ### Open questions
 
