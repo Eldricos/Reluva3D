@@ -448,8 +448,8 @@ executable's entry point on the main thread until it ends the process.
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
 call more than the above. `Win32Process::provideXpCalls` adds what they
 commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, `win32_clipboard.cpp`,
-and the registry's in `win32_registry.cpp`), some of it as old as
-Windows 95. An engine asks for it, after `addDrive`,
+`win32_file_dialogs.cpp`, and the registry's in `win32_registry.cpp`),
+some of it as old as Windows 95. An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
 the engine tests' records hold stay as they are. No engine asks for it yet.
@@ -487,6 +487,13 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `CF_UNICODETEXT` and the other way. Data a program would only make when
   asked for it (`SetClipboardData` with no block) is refused, and no window
   is told of a change.
+- **Open and Save As:** `GetOpenFileNameA` and `GetSaveFileNameA` ask the
+  engine for a file (`Win32Process::chooseFile`), giving it what the
+  program asked for; with nobody to ask, they're cancelled. The default
+  extension is added, the current folder follows the file
+  (`OFN_NOCHANGEDIR` aside), and `CommDlgExtendedError` says of a name too
+  long for its room. The program's own hook and template aren't used, nor
+  several files chosen at once.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
@@ -632,9 +639,11 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; paths; and the clipboard's two forms
-  of text and who may open it. No program has run
-  on it yet.
+  modes and monitor; the keyboard; paths; the clipboard's two forms of
+  text and who may open it; and what passes between a file dialog, the
+  engine and the program. Parker Brothers Classic Card Games' program has
+  run on it in a trial
+  ([trial.md](../../engines/hasbroclassic/games/classiccard/research/trial.md)).
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

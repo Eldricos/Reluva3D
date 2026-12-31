@@ -4,7 +4,7 @@
 // The calls Win32Process::provideXpCalls adds to the Windows a program
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
 // files, the registry, windows, the display and the keyboard, paths, the
-// clipboard.
+// clipboard, and the dialogs that choose a file.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -443,6 +443,55 @@ void testClipboard() {
     CHECK(call("IsClipboardFormatAvailable", {kUnicode}) == 0);
 }
 
+// What the engine is told of a file dialog, and the program of the file.
+void testFileDialogs() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    const char *d = "COMDLG32.dll";
+    h.process.setProgram("game.exe", "C:\\Game\\");
+    const uint32_t file = h.block(64);
+    const uint32_t name = h.block(16);
+    const uint32_t dialog = h.block(76);
+    CHECK(h.call(d, "GetOpenFileNameA", {dialog}) == 0 && h.call(d, "CommDlgExtendedError", {}) == 1);
+    cpu.write32(dialog, 76);
+    cpu.write32(dialog + 12, h.text(std::string("Games\0*.sav;*.dat\0All\0*.*\0", 28)));
+    cpu.write32(dialog + 24, 2);
+    cpu.write32(dialog + 28, file);
+    cpu.write32(dialog + 32, 64);
+    cpu.write32(dialog + 36, name);
+    cpu.write32(dialog + 40, 16);
+    cpu.write32(dialog + 48, h.text("Save the Game"));
+    cpu.write32(dialog + 52, 8); // OFN_NOCHANGEDIR
+    cpu.write32(dialog + 60, h.text("sav"));
+    // Nobody to choose: cancelled, which is no error.
+    CHECK(h.call(d, "GetSaveFileNameA", {dialog}) == 0 && h.call(d, "CommDlgExtendedError", {}) == 0);
+
+    x86::Win32Process::FileDialog asked;
+    std::optional<std::string> answer = "Saved.Games\\one";
+    h.process.chooseFile = [&](const x86::Win32Process::FileDialog &shown) {
+        asked = shown;
+        return answer;
+    };
+    CHECK(h.call(d, "GetSaveFileNameA", {dialog}) == 1);
+    CHECK(asked.save && asked.title == "Save the Game" && asked.extension == "sav" && asked.filter == 2);
+    CHECK(asked.filters.size() == 2 && asked.filters[0].second == "*.sav;*.dat" && asked.filters[1].first == "All");
+    CHECK(cpu.string(file) == "C:\\Game\\Saved.Games\\one.sav" && cpu.string(name) == "one.sav");
+    CHECK(cpu.read16(dialog + 56) == 20 && cpu.read16(dialog + 58) == 24);
+    CHECK(h.process.currentFolder() == "C:\\Game\\");
+    // The current folder follows the file, unless it's not to.
+    cpu.write32(dialog + 52, 0);
+    answer = "D:\\Old\\two.dat";
+    CHECK(h.call(d, "GetOpenFileNameA", {dialog}) == 1 && !asked.save && asked.file.ends_with("one.sav"));
+    CHECK(cpu.string(file) == "D:\\Old\\two.dat" && h.process.currentFolder() == "D:\\Old\\");
+    // No room: how much it takes.
+    cpu.write32(dialog + 32, 14);
+    CHECK(h.call(d, "GetOpenFileNameA", {dialog}) == 0 && h.call(d, "CommDlgExtendedError", {}) == 0x3003 &&
+          cpu.read16(file) == 15);
+    answer.reset();
+    CHECK(h.call(d, "GetOpenFileNameA", {dialog}) == 0 && h.call(d, "CommDlgExtendedError", {}) == 0);
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -583,6 +632,7 @@ const test::Suite
                {"registry", [](const std::filesystem::path &) { testRegistry(); }},
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
                {"clipboard", [](const std::filesystem::path &) { testClipboard(); }},
+               {"file dialogs", [](const std::filesystem::path &) { testFileDialogs(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

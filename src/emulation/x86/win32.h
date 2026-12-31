@@ -818,6 +818,29 @@ public:
      */
     std::function<uint32_t(const DialogShown &dialog)> dialogBox;
 
+    /** An Open or Save As dialog (COMDLG32), as the program asks for it. */
+    struct FileDialog {
+        bool save = false;
+        std::string title;
+        /** The folder it starts in; empty for the current one. */
+        std::string folder;
+        /** The name it starts with, with or without a folder. */
+        std::string file;
+        /** What a name typed without an extension gets, with no dot. */
+        std::string extension;
+        /** The kinds of file: each one's name and its patterns ("*.sav;*.dat"). */
+        std::vector<std::pair<std::string, std::string>> filters;
+        /** The kind it starts with, from 1; 0 for none said. */
+        uint32_t filter = 0;
+    };
+    /**
+     * Chooses the file for one (provideXpCalls' GetOpenFileNameA and
+     * GetSaveFileNameA), on the program's thread: its path as the program
+     * is to see it, or nothing if the player cancelled. Unset, each is
+     * cancelled.
+     */
+    std::function<std::optional<std::string>(const FileDialog &dialog)> chooseFile;
+
     // The registry (ADVAPI32).
 
     /**
@@ -950,7 +973,8 @@ private:
     void addXpFileCalls();
     void addXpUserCalls();
     void addXpKeyboardCalls();
-    void addXpClipboardCalls(); // win32_clipboard.cpp
+    void addXpClipboardCalls();  // win32_clipboard.cpp
+    void addXpFileDialogCalls(); // win32_file_dialogs.cpp
     void addXpDisplayCalls();
     void addXpRegistryCalls();
     void addXpLibraryCalls();
