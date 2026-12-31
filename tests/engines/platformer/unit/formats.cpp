@@ -1168,8 +1168,10 @@ void testCheckGameFolder(const std::filesystem::path &tmp) {
     CHECK(!writeText(dir / kLevelsFolder / "notes.txt", ""));
     Project project;
     project.start = "One.LVL";
+    TileSet tiles;
+    tiles.info.resize(kMaxTiles);
     int count = 0;
-    auto found = checkGameFolder(dir, project, kMaxTiles, {}, nullptr, &count);
+    auto found = checkGameFolder(dir, project, tiles, {}, nullptr, &count);
     const auto has = [&](const std::string &line) {
         return std::any_of(found.begin(), found.end(), [&](const Problem &p) { return p.line() == line; });
     };
@@ -1185,21 +1187,21 @@ void testCheckGameFolder(const std::filesystem::path &tmp) {
     edited.objects.push_back({"exit", 3, 0, 1, 2, {}});
     edited.next.clear();
     edited.final = true;
-    found = checkGameFolder(dir, project, kMaxTiles, "new.lvl", &edited, &count);
+    found = checkGameFolder(dir, project, tiles, "new.lvl", &edited, &count);
     CHECK(count == 3);
     CHECK(!has("One.LVL: The next level, new.lvl, isn't in the game"));
     CHECK(std::none_of(found.begin(), found.end(), [](const Problem &p) { return p.level == "new.lvl"; }));
-    found = checkGameFolder(dir, project, kMaxTiles, "One.LVL", &edited);
+    found = checkGameFolder(dir, project, tiles, "One.LVL", &edited);
     CHECK(!has("One.LVL: It has no Exit Door"));
     // Opened by another case of its name, it's still in place of its file, once, by the file's name.
     Level twice = level;
     twice.next.clear();
-    found = checkGameFolder(dir, project, kMaxTiles, "one.lvl", &twice, &count);
+    found = checkGameFolder(dir, project, tiles, "one.lvl", &twice, &count);
     CHECK(count == 2);
     CHECK(has("One.LVL: It has no Exit Door"));
     CHECK(std::count_if(found.begin(), found.end(), [](const Problem &p) { return p.text == "It has no Exit Door"; }) ==
           1);
-    CHECK(checkGameFolder(tmp / "none", project, kMaxTiles).size() == 1);
+    CHECK(checkGameFolder(tmp / "none", project, tiles).size() == 1);
 }
 
 } // namespace

@@ -14,7 +14,7 @@ defaults.
 
 ### Every object
 
-An item or an enemy with `skill=normal` is only there at Normal and Hard,
+An item, an enemy or a light with `skill=normal` is only there at Normal and Hard,
 `skill=hard` at Hard only; the default, `easy`, is there at every
 difficulty. A difficulty changes more, as game.ini's `[easy]`, `[normal]`
 and `[hard]` say ([game-ini.md](../formats/game-ini.md#easy-normal-hard)):
@@ -28,7 +28,11 @@ level says. An object stands on the bottom of its tile, in its middle.
 Objects with an `id` can be the `target` of a switch, a floor plate, a
 holder, an enemy or a teleporter. A property not set takes its default, as does a choice that
 isn't one of its own; a number outside its range is taken as the nearest
-it can be, and one that isn't a number as its default.
+it can be, and one that isn't a number as its default. So a level file
+changed by hand can't give a platform's Lamp more than 256 pixels, nor a
+platform or a wanderer a speed past 64 units a tick, a quarter of a tile:
+much faster, a wanderer could step past the middle of the tile before a
+wall, and a platform past an arrow's tile. Check names each such value.
 
 ### The player
 
@@ -224,7 +228,7 @@ reaches its own.
 | `holder` | | Takes a key gem of its colour, touched, and works its target, once | `color`, `target` |
 | `door` | 1 x 3 | Its front tiles go when the player touches it with a key gem of its colour, or a switch, plate or holder opens it; `color=none` takes no key | `id`, `color` (none) |
 | `zapper` | 1 x 4 | A beam along its area (down a tall one, across a wide one), fatal while lit: on for `on_ticks`, off for `off_ticks`, starting `delay` ticks late; a switch turns it off and on, and with `on=off` it starts off | `id`, `on` (on), `on_ticks` (90), `off_ticks` (90), `delay` (0) |
-| `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only) |
+| `teleport` | | Takes the player to its target teleporter in the same level: Up at it, or touched, as `by` says ([below](#teleporters-in-a-level)); on a map, jumped on ([below](#the-world-map)) | `id`, `target`, `by`: up or touch (up; a level's only: the editor offers it only in a level, and Check names one set on a map) |
 
 A switch's, plate's, holder's or enemy's target can be a bridge, a door, a
 platform (stopped and started), a zapper, a light or the level's darkness
@@ -294,7 +298,7 @@ level's end gives game.ini's `secret_bonus` for each
 
 | Type | Area | What | Properties |
 |---|---|---|---|
-| `light` | | Lights a dark level round its tile's middle ([lvl.md](../formats/lvl.md#effects)), in a level or a map. The editor shows it as a lantern | `radius` (Reach: pixels, 8 to 256; 48), `id`, `on`: off or on at first (on) |
+| `light` | | Lights a dark level round its tile's middle ([lvl.md](../formats/lvl.md#effects)), in a level or a map. The editor shows it as a lantern | `radius` (Reach: pixels, 8 to 256; 48), `id`, `on`: off or on at first (on), `skill` |
 | `darkness` | | In a level: while it's on, the level is as dark as its `dark` says; switched off, the whole level is lit, as one that isn't dark. Play doesn't draw it; the editor shows it as a night sky | `id`, `on` (on) |
 
 A light without an `id` is never switched, so it isn't in the world: it's
@@ -311,7 +315,8 @@ all that's left. With more than one darkness, the level is dark only
 while all of them are on. A moving platform with a Lamp carries a light
 with it, wherever it goes, lit always, so that the player rides a lamp
 through a dark cave; its light, as a light's without a name, is drawn
-alone and changes nothing of the platform.
+alone and changes nothing of the platform. A light whose `skill` is above
+the difficulty played, named or not, is neither drawn nor switched.
 
 The player's own light is the level's `light=`, beside `dark`
 ([lvl.md](../formats/lvl.md#effects)); the darkness switched off, every
@@ -323,7 +328,7 @@ light goes with the dark, and switched on again, they're back as they were.
 |---|---|---|---|
 | `entrance` | | Jump (or shoot, or pogo) on it to play its level; once done, it is marked, and can't be played again unless `replay=yes`; standing on it shows its level's name ([front-end.md](front-end.md#playing)) | `level`, `replay` (no), `id` |
 | `gate` | 1 x 1 | Its front tiles go as the map starts, once it has all it needs | `level` (Opened By; unset), `needs` (Also Needs: levels' files and exits' marks, between spaces or commas), `levels_done` (Levels Done: how many levels finished, 0 to 1000; 0), `goals` (Goal Items: how many collected, 0 to 10000; 0), `ability` (Ability: none, swim, pogo or shoot; none) |
-| `teleport` | | Jump on it to go to its target teleporter, at once | `id`, `target` |
+| `teleport` | | Jump on it to go to its target teleporter, at once; on a map with wanderers, the player lands a moment out of their reach, blinking, as wherever else the map puts them | `id`, `target` |
 | `wanderer` | | Walks the map to and fro along a path; met, it sends the player back, or with a level plays it ([below](#wanderers-and-blockers)) | `dir` (Moving: any of eight directions or stop; right), `speed` (units a tick, 0 to 64: 0 stands; 8), `level` (Plays Level; unset) |
 | `blocker` | | Stands on its tile in the way, a wall to the player, until it has all it needs, as a gate's are ([below](#wanderers-and-blockers)) | `level` (Leaves After; unset), `needs`, `levels_done`, `goals`, `ability`, as a gate's; `text` (Message: shown at a jump touching it, on any side; none unless set, up to 4096 characters) |
 
@@ -439,8 +444,10 @@ around, and what would keep it from being finished. In a level:
   plate whose target is a door, which opens for good;
 - a level that isn't in the game (the level's `next` among them), and a
   level with no exit;
-- a value a property can't have (and what the game uses instead), and
-  two goal items on one tile;
+- a value a property can't have (and what the game uses instead), a
+  property set where it does nothing (a teleporter's Worked By on a
+  map, where it's taken by a jump; the editor offers it only in a
+  level), and two goal items on one tile;
 - a door that nothing in its level opens: no switch, plate, holder or enemy
   works it, and it takes no key (`color=none`) or the level has no key
   gem of its colour; and a holder of a colour the level has no gem of.
@@ -457,6 +464,13 @@ around, and what would keep it from being finished. In a level:
   level stays as it starts;
 - a teleporter whose target is itself, or isn't a teleporter (one whose
   target isn't there, as any link); in a level or a map;
+- by the game's tile settings, a Player Start, a Checkpoint, or a
+  teleporter another takes the player to, with solid tiles where the
+  player standing there would be (5 pixels either side of the tile's
+  middle and 22 up from its foot, a checkpoint's foot that of its lower
+  tile): a ceiling or a wall the player would start, come back or arrive
+  in. A tile solid only on top, a ledge, is no problem, nor a slope; on
+  a map the walker is 8 pixels high, and any solid tile counts;
 - music or a backdrop that isn't in `music/` or the game's folder;
 - a gate or a blocker that needs a world map: a map has no exit, so it's
   never done, and the gate stays shut. An entrance to a map is no
@@ -544,7 +558,9 @@ built-in enemy calling them with its own numbers, so that it moves as
 it did before there were parts. Check is `checkLevel` for a
 level, `checkGame` for a game's levels and game.ini, and
 `checkGameFolder` for a game's folder, which the editor and
-`reluva-tool platformer check` both use (`src/engines/platformer/game/objects.cpp`),
+`reluva-tool platformer check` both use, adding each level's
+`roomProblems`, which need the game's tiles (`src/engines/platformer/game/objects.cpp`);
+a property's `PropSpec::where` says where it does anything, `propHere` asking it,
 with `mediaProblems` for the art and sounds
 (`src/engines/platformer/render/view.cpp`, `src/engines/platformer/audio/sound.cpp`).
 The abilities are `Ability` bits (`src/engines/platformer/formats/project.h`),
@@ -597,20 +613,27 @@ from `objectLights` (`src/engines/platformer/render/effects.cpp`).
   harming the player on the way, two players taken together in step
   whichever takes it, enemies passing over, a level saved on the way,
   a map's teleporters as before, the view dark at the half and following
-  at once, and Check's problems; the engine test's `abilities` plays a
+  at once, and Check's problems, a Worked By on a map among them, and
+  its `room` case a start, checkpoint and teleporter arrived at with a
+  ceiling or wall where the player would be, at the player's own size,
+  in a level and on a map; the engine test's `abilities` plays a
   game that starts without swimming through a power-up, its message, the
   status window, the next level and a saved game.
   `platformer.unit.wanderers` checks a wanderer's walk between walls,
-  standing walled in and at speed 0, a loop of arrows and a stop arrow,
+  standing walled in and at speed 0, a speed past 64 held to it, a loop
+  of arrows and a stop arrow,
   sending back to where the player came on and to an entrance stood on,
-  the moment out of reach, a level played and gone once done, a blocker
+  the moment out of reach, given too by a map's teleporter only on a map
+  with wanderers, a level played and gone once done, a blocker
   stopping the player across and from above, its message and bump, gone
   on its needs, one needing nothing staying, the two players walking as
   one, the map's state saved and played on the same, and Check's
   problems; `platformer.unit.lights` checks a darkness switched, timed
   and starting off, a dark level drawn with it off as the same level lit,
   a named light switched and off at first, a light without a name not in
-  the world, a platform's lamp moving with it, both saved in a level's
+  the world, a platform's lamp moving with it, a Lamp, a Reach and a
+  platform's speed past their ranges held to them, lights the difficulty
+  leaves out not drawn nor switched, named or not, both saved in a level's
   state, and Check's problems; the engine test's `map wanderers` plays
   a wanderer's level from the map, finds it gone after, and saves on the
   map and goes on with the wanderers where they were.

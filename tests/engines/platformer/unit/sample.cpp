@@ -287,7 +287,7 @@ void testWritten(const std::filesystem::path &tmp) {
     Project project;
     std::string text;
     CHECK(readText(dir / kProjectFile, text) && !parseProject(text, project));
-    for (const Problem &problem : checkGameFolder(dir, project, builtinTiles().count()))
+    for (const Problem &problem : checkGameFolder(dir, project, builtinTiles()))
         reluva::test::fail("the sample: " + problem.line());
     Art art;
     for (const std::string &problem : art.load(dir))

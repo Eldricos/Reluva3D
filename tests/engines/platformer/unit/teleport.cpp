@@ -274,6 +274,64 @@ void testCheck() {
     CHECK(has(said, "The Teleporter at 60,11's target out isn't a Teleporter, so it takes the player nowhere"));
     CHECK(has(said, "The Teleporter at 10,11's target gone isn't there"));
     CHECK(said.size() == 3);
+
+    // On a map a teleporter is taken by a jump, so a Worked By there does nothing, and the editor doesn't offer it.
+    Level map;
+    map.kind = LevelKind::kMap;
+    map.create(20, 10);
+    map.objects.push_back(object("start", 3, 3));
+    map.objects.push_back(object("teleport", 3, 3, {{"id", "a"}, {"target", "b"}, {"by", "touch"}}));
+    map.objects.push_back(object("teleport", 9, 3, {{"id", "b"}}));
+    CHECK((lines(checkLevel(map, all)) ==
+           std::vector<std::string>{"The Teleporter at 3,3 sets Worked By, which does nothing in a map"}));
+    const PropSpec *by = findPropSpec(*findObjectSpec("teleport"), "by");
+    CHECK(by && propHere(*by, LevelKind::kLevel) && !propHere(*by, LevelKind::kMap));
+}
+
+// Check, by the tiles' settings: a start, a checkpoint or a teleporter arrived at with a ceiling or a wall where the
+// player's body would be; a ledge there is no problem, nor a ceiling just above their head, nor a teleporter nothing
+// takes the player to. On a map, the walker's smaller body, and any solid tile.
+void testRoom() {
+    Level level = padLevel();
+    CHECK(roomProblems(level, builtinTiles()).empty());
+    level.objects.push_back(object("checkpoint", 20, 10, {}, 1, 2));
+    level.objects.push_back(object("checkpoint", 30, 10, {}, 1, 2));
+    level.objects.push_back(object("start", 40, 11));
+    level.objects.push_back(object("teleport", 50, 11, {{"id", "c"}}));
+    level.setTile(kFrontPlane, 60, 10, tile::kDirt);  // over the teleporter a takes the player to
+    level.setTile(kFrontPlane, 20, 10, tile::kBrick); // in the checkpoint's top
+    level.setTile(kFrontPlane, 30, 9, tile::kBrick);  // above the checkpoint's head: fine
+    level.setTile(kFrontPlane, 3, 10, tile::kPlank);  // a ledge over the start: fine
+    level.setTile(kFrontPlane, 50, 10, tile::kDirt);  // over a teleporter nothing goes to: fine
+    level.setTile(kFrontPlane, 40, 10, tile::kStone);
+    CHECK((lines(roomProblems(level, builtinTiles())) ==
+           std::vector<std::string>{
+               "The Teleporter at 60,11 has solid tiles where the player stands, so they arrive in a wall",
+               "The Checkpoint at 20,10 has solid tiles where the player stands, so they come back in a wall",
+               "The Player Start at 40,11 has solid tiles where the player stands, so they start in a wall"}));
+
+    // The player's real box: 22 pixels high, so a ceiling two tiles up is in the way, three isn't; 10 wide, inside
+    // its tile, so walls either side aren't.
+    Level low = padLevel();
+    low.setTile(kFrontPlane, 2, 11, tile::kBrick);
+    low.setTile(kFrontPlane, 4, 11, tile::kBrick);
+    low.setTile(kFrontPlane, 3, 9, tile::kBrick);
+    CHECK(roomProblems(low, builtinTiles()).empty());
+    low.setTile(kFrontPlane, 3, 10, tile::kBrick);
+    CHECK(roomProblems(low, builtinTiles()).size() == 2);
+
+    Level map;
+    map.kind = LevelKind::kMap;
+    map.create(20, 10);
+    map.objects.push_back(object("start", 3, 3));
+    map.objects.push_back(object("teleport", 3, 3, {{"id", "a"}, {"target", "b"}}));
+    map.objects.push_back(object("teleport", 9, 3, {{"id", "b"}}));
+    map.setTile(kFrontPlane, 9, 2, tile::kMapTree); // above the walker's 8 pixels: fine
+    CHECK(roomProblems(map, builtinTiles()).empty());
+    map.setTile(kFrontPlane, 9, 3, tile::kMapTree);
+    CHECK((lines(roomProblems(map, builtinTiles())) ==
+           std::vector<std::string>{
+               "The Teleporter at 9,3 has solid tiles where the player stands, so they arrive in a wall"}));
 }
 
 } // namespace
@@ -289,4 +347,5 @@ static const reluva::test::Suite kSuite("platformer.unit.teleport",
                                             {"level state", [](const std::filesystem::path &) { testState(); }},
                                             {"view", [](const std::filesystem::path &) { testView(); }},
                                             {"check", [](const std::filesystem::path &) { testCheck(); }},
+                                            {"room", [](const std::filesystem::path &) { testRoom(); }},
                                         });

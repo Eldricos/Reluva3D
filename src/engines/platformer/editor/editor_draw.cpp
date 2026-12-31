@@ -842,6 +842,8 @@ void Editor::drawObjectProps(int x, int y, int w) {
             });
         });
     for (const PropSpec &prop : spec->props) {
+        if (!propHere(prop, _level.kind))
+            continue;
         const std::string key = prop.key;
         const std::string value = objectProp(o, key);
         std::string shown = value;
@@ -1192,6 +1194,10 @@ void Editor::drawLevelProps(int x, int y, int w) {
     y = row(
         x, y, w, "Try At", skills[_testSkill], [this] { _testSkill = (_testSkill + 1) % 3; },
         [this] { _testSkill = (_testSkill + 2) % 3; });
+    // Only a game that has abilities to find: one found in an earlier level, a gate or a blocker that needs it.
+    if (_project.abilities != kAllAbilities)
+        y = row(x, y, w, "Try Abilities", _testFound ? "All Found" : "From the Start",
+                [this] { _testFound = !_testFound; });
     y += 6;
     for (const std::string &line : wrapText("Click a value to change it; right-click goes back through a list. "
                                             "Play (F5) tries the level; Shift+F5 from the mouse.",

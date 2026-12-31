@@ -162,7 +162,9 @@ void testCheck(const std::filesystem::path &tmp) {
 
     Project project;
     project.start = "one.lvl";
-    const std::vector<Problem> all = checkGameFolder(dir, project, 16);
+    TileSet tiles;
+    tiles.info.resize(16);
+    const std::vector<Problem> all = checkGameFolder(dir, project, tiles);
     CHECK(std::ranges::any_of(all, [](const Problem &p) {
         return p.level.empty() && p.text.find("hud.player1 is too long") != std::string::npos;
     }));

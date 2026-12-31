@@ -132,7 +132,7 @@ int cmdCheck(int argc, char **argv) {
         ++problems;
     }
     int count = 0;
-    for (const Problem &problem : checkGameFolder(dir, project, art.tiles().count(), {}, nullptr, &count)) {
+    for (const Problem &problem : checkGameFolder(dir, project, art.tiles(), {}, nullptr, &count)) {
         std::printf("%s\n", problem.line().c_str());
         ++problems;
     }

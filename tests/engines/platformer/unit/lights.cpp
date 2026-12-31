@@ -170,6 +170,54 @@ void testPlatformLamp() {
     CHECK(without.world.saveState() == play.world.saveState());
 }
 
+// A hand-edited Lamp past the furthest a light reaches is held to it, as a Reach is; one below 0 is none. A speed
+// past the editor's 64 is held to it too, so that the platform doesn't skip past an arrow's tile.
+void testLampRange() {
+    Level level = darkLevel();
+    level.objects.push_back(object("platform", 10, 6, {{"light", "5000"}, {"dir", "stop"}}));
+    level.objects.push_back(object("light", 30, 5, {{"radius", "5000"}}));
+    CHECK((Play(level).lights() ==
+           std::vector<Light>{{30 * kTileSize + kTileSize / 2, 5 * kTileSize + kTileSize / 2, kMaxLight},
+                              {11 * kTileSize, 6 * kTileSize + kTileSize / 4, kMaxLight}}));
+    CHECK((objectLights(level) ==
+           std::vector<Light>{{30 * kTileSize + kTileSize / 2, 5 * kTileSize + kTileSize / 2, kMaxLight},
+                              {11 * kTileSize, 6 * kTileSize + kTileSize / 4, kMaxLight}}));
+    level.objects[2].props["light"] = "-40";
+    level.objects.pop_back();
+    CHECK(Play(level).lights().empty() && objectLights(level).empty());
+
+    Level fast = darkLevel();
+    fast.objects.push_back(object("platform", 10, 6, {{"dir", "right"}, {"speed", "1000"}}));
+    Play play(fast);
+    const Actor *platform = nullptr;
+    for (const Actor &a : play.world.actors())
+        platform = a.type == ActorType::kPlatform ? &a : platform;
+    if (!platform)
+        return test::fail("no platform");
+    const int from = platform->x;
+    play.run(1);
+    CHECK(platform->x == from + 64);
+}
+
+// A light the difficulty leaves out isn't drawn, named or not, and a switch naming one works nothing.
+void testSkill() {
+    Level level = darkLevel();
+    level.objects.push_back(object("light", 10, 5, {{"id", "lamp"}, {"skill", "hard"}}));
+    level.objects.push_back(object("light", 20, 5, {{"skill", "hard"}}));
+    level.objects.push_back(object("light", 30, 5, {{"skill", "normal"}}));
+    level.objects.push_back(object("switch", 3, 11, {{"target", "lamp"}}));
+    Play play(level);
+    play.run(10);
+    const Light normal = {30 * kTileSize + kTileSize / 2, 5 * kTileSize + kTileSize / 2, 48};
+    CHECK((play.lights() == std::vector<Light>{normal}));
+    play.up();
+    CHECK((play.lights() == std::vector<Light>{normal}));
+
+    Project project;
+    World hard(level, "dark.lvl", builtinTiles(), project, kHard, Carried{});
+    CHECK(worldLights(hard, builtinTiles(), Camera{}, 640, 256).size() == 3);
+}
+
 // Saved in a level, the darkness and the lights are as they were: a switched darkness, a light held off by a plate.
 void testState() {
     Level level = darkLevel();
@@ -237,6 +285,8 @@ static const reluva::test::Suite
                                          {"drawn", [](const std::filesystem::path &) { testDrawn(); }},
                                          {"switched light", [](const std::filesystem::path &) { testSwitchedLight(); }},
                                          {"platform lamp", [](const std::filesystem::path &) { testPlatformLamp(); }},
+                                         {"lamp range", [](const std::filesystem::path &) { testLampRange(); }},
+                                         {"skill", [](const std::filesystem::path &) { testSkill(); }},
                                          {"state", [](const std::filesystem::path &) { testState(); }},
                                          {"check", [](const std::filesystem::path &) { testCheck(); }},
                                      });

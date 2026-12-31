@@ -127,7 +127,7 @@ void testRename(const std::filesystem::path &tmp) {
     CHECK(readText(saveFile(e.target.savePath, 2), text) && !parseProgress(text, progress));
     CHECK(progress.level == "grottoes.lvl" && progress.done.count("grottoes.lvl") && progress.done.count("meadow.lvl"));
     // The game still passes Check.
-    CHECK(checkGameFolder(game, ed.project(), ed.tiles().count()).empty());
+    CHECK(checkGameFolder(game, ed.project(), ed.tiles()).empty());
 
     // The open one, the first level: game.ini follows it, and the editor is in it under its new name.
     CHECK(ed.renameLevel("world.lvl", "valley"));
@@ -137,7 +137,7 @@ void testRename(const std::filesystem::path &tmp) {
     CHECK(project.start == "valley.lvl");
     CHECK(readText(saveFile(e.target.savePath, 2), text) && !parseProgress(text, progress));
     CHECK(progress.map == "valley.lvl");
-    CHECK(checkGameFolder(game, ed.project(), ed.tiles().count()).empty());
+    CHECK(checkGameFolder(game, ed.project(), ed.tiles()).empty());
 }
 
 // Duplicated, a level is copied as saved, the editor staying where it was; deleted, it's gone, but not the first.
@@ -162,7 +162,7 @@ void testDuplicateAndDelete(const std::filesystem::path &tmp) {
     CHECK(ed.deleteLevel("meadow.lvl"));
     CHECK(!std::filesystem::exists(game / kLevelsFolder / "meadow.lvl"));
     CHECK(ed.status().find("still name") != std::string::npos);
-    const std::vector<Problem> problems = checkGameFolder(game, ed.project(), ed.tiles().count());
+    const std::vector<Problem> problems = checkGameFolder(game, ed.project(), ed.tiles());
     CHECK(std::any_of(problems.begin(), problems.end(),
                       [](const Problem &p) { return p.text.find("meadow.lvl") != std::string::npos; }));
 

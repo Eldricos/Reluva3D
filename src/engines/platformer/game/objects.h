@@ -6,6 +6,7 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/stamp.h"
+#include "engines/platformer/formats/tileset.h"
 
 #include <filesystem>
 #include <functional>
@@ -26,6 +27,9 @@ enum class PropKind {
     kLevel,  // a level's file in levels/
 };
 
+/** Where an object type, or one of its properties, does anything. */
+enum class Where { kLevel, kMap, kBoth };
+
 /** One property an object type takes. */
 struct PropSpec {
     const char *key;
@@ -35,12 +39,10 @@ struct PropSpec {
     std::vector<const char *> choices = {};
     int min = 0;
     int max = 0;
-    bool optional = false; // a kLevel that can be left unset
-    bool lines = false;    // a kText of several lines, typed in a box: a sign's message
+    bool optional = false;      // a kLevel that can be left unset
+    bool lines = false;         // a kText of several lines, typed in a box: a sign's message
+    Where where = Where::kBoth; // of a type placed in both, where it does anything; the editor offers it only there
 };
-
-/** Where an object type can be placed. */
-enum class Where { kLevel, kMap, kBoth };
 
 /**
  * A type of object a level can hold: its name in level files, how the
@@ -67,6 +69,9 @@ const ObjectSpec *findObjectSpec(std::string_view type);
 
 /** A property's spec in a type's; null when the type takes none of that name. */
 const PropSpec *findPropSpec(const ObjectSpec &spec, std::string_view key);
+
+/** Whether a property does anything in a level, or a map, as `kind` says: its PropSpec::where. */
+bool propHere(const PropSpec &prop, LevelKind kind);
 
 /** An object's size in tiles: an area's own, else its type's. */
 void objectSize(const LevelObject &object, int &w, int &h);
@@ -109,6 +114,9 @@ std::vector<std::string> gateNeeds(const LevelObject &gate);
  * @param abilities The player's Ability bits.
  */
 bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals, int abilities = kAllAbilities);
+
+/** The Ability bits a level's power-ups give; none on a map, where a power-up does nothing. */
+int abilitiesGiven(const Level &level);
 
 /** The colours of keys, holders and doors. */
 ///@{
@@ -171,17 +179,27 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
 std::vector<std::string> stampProblems(const std::string &name, const Stamp &stamp, int tiles);
 
 /**
+ * Where a level puts the player with no room for them, which only its
+ * tiles' settings tell: its start, a checkpoint or a teleporter another
+ * takes them to, where the player's body standing would be in tiles solid
+ * at its sides or below (a ledge stood in from below is no problem); on a
+ * map, any solid tile, as the map's walker has it. Each with
+ * Problem::level empty.
+ */
+std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles);
+
+/**
  * checkGame on a game's folder, as the editor's Check and reluva-tool
  * check it: each level in levels/ named so the game can use it (.lvl in
  * any case) read, one that can't be read a problem, and the files named so
- * that it can't (badlyNamedFiles) problems too; then each stamp's, one
- * that can't be read and stampProblems.
- * @param tiles How many tiles the game's tileset has.
+ * that it can't (badlyNamedFiles) problems too; each level's roomProblems;
+ * then each stamp's, one that can't be read and stampProblems.
+ * @param tiles The game's tileset.
  * @param open A level being edited, checked in place of what its file,
  *        `openFile`, holds; null for none.
  * @param levelCount Set to how many levels it found, read or not; null for none.
  */
-std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, int tiles,
+std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, const TileSet &tiles,
                                      const std::string &openFile = {}, const Level *open = nullptr,
                                      int *levelCount = nullptr);
 

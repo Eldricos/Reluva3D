@@ -694,6 +694,7 @@ private:
     bool textProblemAt(const Problem &problem, GameText &which, int &line) const;
 
     // Trying a level.
+    int testAbilities() const; // the Ability bits it's tried with
     void startTest();
     void stopTest(const std::string &why);
     void recordDemo();
@@ -890,10 +891,11 @@ private:
     std::vector<uint8_t> _demo; // a tick each, DemoPress bits
     std::string _testNotice;    // said along the trial's foot in place of its keys
     int _testSkill = 1;
-    int _backdrop = 0;   // the backdrop layer the Level panel shows, by its place in Level::backdrops
-    int _gamePage = 0;   // which page of the Game panel's settings shows, as drawGameProps names them
-    int _enemyShown = 0; // the Enemies page's type, by its place in game.ini's
-    int _enemyPage = 0;  // and its page of parts, as drawEnemyTypes names them
+    bool _testFound = false; // tried with every ability the game gives, not only those it starts with
+    int _backdrop = 0;       // the backdrop layer the Level panel shows, by its place in Level::backdrops
+    int _gamePage = 0;       // which page of the Game panel's settings shows, as drawGameProps names them
+    int _enemyShown = 0;     // the Enemies page's type, by its place in game.ini's
+    int _enemyPage = 0;      // and its page of parts, as drawEnemyTypes names them
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked
 

@@ -373,6 +373,8 @@ public:
     uint64_t ticks() const { return _ticks; }
     /** Whether it's a world map. */
     bool isMap() const { return _level.kind == LevelKind::kMap; }
+    /** The difficulty it's played at, a Skill. */
+    int skill() const { return _skill; }
 
     /** How it has ended, if it has. */
     Outcome outcome() const { return _outcome; }

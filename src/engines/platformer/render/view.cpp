@@ -813,8 +813,8 @@ std::vector<Light> worldLights(const World &world, const TileSet &tiles, const C
         if (!p.out)
             lights.push_back({pixels(p.x) - camera.x, pixels(p.y - kPlayerHeight / 2) - camera.y, light});
     }
-    // The objects' as they are now: a light a switch names by its actor, the rest as the level has them; then the
-    // platforms' lamps where the platforms have got to.
+    // The objects' as they are now: a light a switch names by its actor, the rest as the level has them, none the
+    // difficulty leaves out; then the platforms' lamps where the platforms have got to.
     const Level &level = world.level();
     std::vector<const Actor *> actorOf(level.objects.size(), nullptr);
     for (const Actor &a : world.actors())
@@ -825,7 +825,7 @@ std::vector<Light> worldLights(const World &world, const TileSet &tiles, const C
         const LevelObject &o = level.objects[i];
         const Actor *a = actorOf[i];
         const bool lit = a && a->type == ActorType::kLight ? a->on : objectProp(o, "on") != "off";
-        if (o.type == "light" && lit)
+        if (o.type == "light" && lit && objectAtSkill(o, world.skill()))
             objects.push_back({o.x * kTileSize + kTileSize / 2, o.y * kTileSize + kTileSize / 2,
                                std::clamp(objectNumber(o, "radius", 48), 8, kMaxLight)});
     }

@@ -118,7 +118,8 @@ dark level:
   each, but not one out of play till they're back;
 - a `light` object, at its tile's middle, as far as its Reach, while
   it's on: one with a name a switch can turn off and on
-  ([objects.md](../systems/objects.md#effects));
+  ([objects.md](../systems/objects.md#effects)); none whose `skill` is
+  above the difficulty played (the editor shows every one);
 - a moving platform with a Lamp, at the platform's middle wherever it
   has got to;
 - each tile, of either plane, that tiles.ini gives a `light`

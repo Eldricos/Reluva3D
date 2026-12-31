@@ -423,7 +423,8 @@ before playing: the paths a jump, held or tapped, and the pogo stick
 take from the tile under the mouse, with the game's own numbers, the
 level's platforms and enemies moving from where they start
 ([editor.md](editor.md#reach-and-the-ruler)). Try each level with F5 at each difficulty (the
-Level panel's Try At), and the game from its title.
+Level panel's Try At), with the abilities found before it (Try
+Abilities), and the game from its title.
 
 ### 10. Sharing it
 

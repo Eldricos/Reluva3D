@@ -7,6 +7,7 @@
 #include "common/text.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/words.h"
+#include "engines/platformer/game/world.h"
 
 #include <algorithm>
 #include <limits>
@@ -340,7 +341,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "light",
          "Lights a dark level round it, as far as its Reach; named, a switch turns it off and on",
-         {{"radius", "Reach", PropKind::kNumber, "48", {}, 8, kMaxLight}, idProp(), onProp("on")}},
+         {{"radius", "Reach", PropKind::kNumber, "48", {}, 8, kMaxLight}, idProp(), onProp("on"), skillProp()}},
         {"darkness",
          "Darkness",
          "Effects",
@@ -417,7 +418,7 @@ std::vector<ObjectSpec> makeSpecs() {
          "Takes the player to its target teleporter: on a map, jumped on; in a level, Up at it or touched, as set",
          {idProp(),
           {"target", "Target", PropKind::kLink, ""},
-          {"by", "Worked By", PropKind::kChoice, "up", {"up", "touch"}}}},
+          {"by", "Worked By", PropKind::kChoice, "up", {"up", "touch"}, 0, 0, false, false, Where::kLevel}}},
     };
 }
 
@@ -522,6 +523,18 @@ std::string objectProp(const LevelObject &object, const std::string &key) {
 int objectNumber(const LevelObject &object, const std::string &key, int fallback) {
     int value = 0;
     return parseNumber(objectProp(object, key), value, -1000000, 1000000) ? value : fallback;
+}
+
+int abilitiesGiven(const Level &level) {
+    int given = 0;
+    for (const LevelObject &object : level.objects)
+        if (object.type == "ability" && level.kind == LevelKind::kLevel)
+            given |= abilityBit(objectProp(object, "ability"));
+    return given;
+}
+
+bool propHere(const PropSpec &prop, LevelKind kind) {
+    return prop.where == Where::kBoth || (prop.where == Where::kMap) == (kind == LevelKind::kMap);
 }
 
 void objectSize(const LevelObject &object, int &w, int &h) {
@@ -662,6 +675,10 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             add(the + " is switched by nothing, so the level stays as it starts", index);
         for (const PropSpec &prop : spec->props) {
             const std::string value = object.prop(prop.key);
+            if (here && object.props.count(prop.key) && !propHere(prop, level.kind))
+                add(the + " sets " + prop.label + ", which does nothing in a " +
+                        (level.kind == LevelKind::kMap ? "map" : "level"),
+                    index);
             if (object.props.count(prop.key) && !allowed(prop, value)) {
                 const std::string used = objectProp(object, prop.key);
                 add(the + " can't have " + prop.label + " \"" + value + "\": the game uses " +
@@ -771,10 +788,9 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
     int given = project.abilities; // what the game starts with, and what its levels' power-ups give
     for (const auto &[file, level] : levels) {
         playable += level.kind == LevelKind::kLevel ? 1 : 0;
+        given |= abilitiesGiven(level);
         for (const LevelObject &object : level.objects) {
             goals += object.type == "goal" ? 1 : 0;
-            if (object.type == "ability" && level.kind == LevelKind::kLevel)
-                given |= abilityBit(objectProp(object, "ability"));
             if (object.type == "exit" && markName(objectProp(object, "mark")))
                 marks.insert(objectProp(object, "mark"));
         }
@@ -968,7 +984,54 @@ std::vector<std::string> stampProblems(const std::string &name, const Stamp &sta
     return problems;
 }
 
-std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, int tiles,
+std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
+    std::vector<Problem> problems;
+    const bool map = level.kind == LevelKind::kMap;
+    const int halfWidth = map ? kMapHalfWidth : kPlayerHalfWidth;
+    const int height = map ? kMapHeight : kPlayerHeight;
+    // A slope is a floor, stepped onto from beside it.
+    const auto blocks = [&](int tx, int ty) {
+        const TileInfo &info = tiles.at(level.tile(kFrontPlane, tx, ty));
+        return map ? info.solid != 0
+                   : (info.solid & (side::kBottom | side::kLeft | side::kRight)) != 0 && info.slope == Slope::kNone;
+    };
+    std::set<std::string> arrivedAt; // the teleporters' targets
+    for (const LevelObject &object : level.objects)
+        if (object.type == "teleport" && !object.prop("target").empty())
+            arrivedAt.insert(object.prop("target"));
+    for (size_t i = 0; i < level.objects.size(); ++i) {
+        const LevelObject &object = level.objects[i];
+        const char *how = nullptr;
+        if (object.type == "start")
+            how = "start";
+        else if (object.type == "checkpoint" && !map)
+            how = "come back";
+        else if (object.type == "teleport" && !object.prop("id").empty() && arrivedAt.count(object.prop("id")))
+            how = "arrive";
+        if (!how)
+            continue;
+        // As World puts them: the middle of its tile across, their feet at its foot; a checkpoint's is two tiles high.
+        const int x = object.x * kTileUnits + kTileUnits / 2;
+        const int y = (object.y + (object.type == "checkpoint" ? 2 : 1)) * kTileUnits;
+        bool walled = false;
+        for (int ty = std::max(0, (y - height) >> 8); ty <= (y - 1) >> 8; ++ty)
+            for (int tx = (x - halfWidth) >> 8; tx <= (x + halfWidth - 1) >> 8; ++tx)
+                walled = walled || (level.inside(tx, ty) && blocks(tx, ty));
+        if (!walled)
+            continue;
+        const ObjectSpec *spec = findObjectSpec(object.type);
+        problems.push_back({{},
+                            std::string("The ") + spec->label + " at " + std::to_string(object.x) + "," +
+                                std::to_string(object.y) + " has solid tiles where the player stands, so they " + how +
+                                " in a wall",
+                            int(i),
+                            object.x,
+                            object.y});
+    }
+    return problems;
+}
+
+std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Project &project, const TileSet &tiles,
                                      const std::string &openFile, const Level *open, int *levelCount) {
     std::vector<Problem> problems;
     for (const std::string &file : badlyNamedFiles(dir))
@@ -1007,7 +1070,7 @@ std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Pro
         Level level;
         if (!readText(*levelsDir / file, contents))
             problems.push_back({file, "It can't be read"});
-        else if (const Error e = parseLevel(contents, level, tiles))
+        else if (const Error e = parseLevel(contents, level, tiles.count()))
             problems.push_back({file, "It can't be read: " + e.message});
         else
             levels.emplace_back(file, std::move(level));
@@ -1018,6 +1081,11 @@ std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Pro
     };
     for (Problem &problem : checkGame(project, levels, hasFile))
         problems.push_back(std::move(problem));
+    for (const auto &[file, level] : levels)
+        for (Problem &problem : roomProblems(level, tiles)) {
+            problem.level = file;
+            problems.push_back(std::move(problem));
+        }
     for (const std::string &file : badlyNamedStamps(dir))
         problems.push_back({{},
                             std::string(kStampsFolder) + "/" + file +
@@ -1027,7 +1095,7 @@ std::vector<Problem> checkGameFolder(const std::filesystem::path &dir, const Pro
         if (const Error e = loadStamp(dir, name, stamp))
             problems.push_back({{}, "T" + e.message.substr(1)});
         else
-            for (std::string &problem : stampProblems(name, stamp, tiles))
+            for (std::string &problem : stampProblems(name, stamp, tiles.count()))
                 problems.push_back({{}, std::move(problem)});
     }
     for (std::string &problem : languageProblems(dir))

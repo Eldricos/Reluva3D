@@ -1801,7 +1801,7 @@ std::vector<const PropSpec *> Editor::sharedProps() const {
         return shared;
     for (const PropSpec &prop : first->props) {
         // Each object's name is its own.
-        if (std::string_view(prop.key) == "id")
+        if (std::string_view(prop.key) == "id" || !propHere(prop, _level.kind))
             continue;
         const bool everyOne = std::all_of(_chosen.begin(), _chosen.end(), [&](int i) {
             const ObjectSpec *spec = findObjectSpec(_level.objects[size_t(i)].type);
@@ -2482,7 +2482,7 @@ void Editor::showPanel(Panel panel) {
 
 void Editor::checkNow() {
     _art.setEnemyTypes(_project.enemies);
-    _problems = checkGameFolder(_dir, _project, _art.tiles().count(), _file, &_level);
+    _problems = checkGameFolder(_dir, _project, _art.tiles(), _file, &_level);
     for (const std::string &problem : _artProblems)
         _problems.push_back({{}, problem});
     // The story and the ending as they're typed here, saved or not.
@@ -2958,13 +2958,26 @@ void Editor::playtest(bool fromMouse) {
     _sounds.music(!_level.music.empty() ? _level.music : _level.kind == LevelKind::kMap ? _project.mapMusic : "");
 }
 
+int Editor::testAbilities() const {
+    if (!_testFound)
+        return _project.abilities;
+    // The level as it's edited, saved or not, in place of its file.
+    int abilities = _project.abilities | abilitiesGiven(_level);
+    for (const std::string &other : allFiles(kLevelsFolder, ".lvl")) {
+        Level read;
+        if (!sameLevelFile(other, _file) && !loadLevel(levelsDir() / other, read, _art.tiles().count()))
+            abilities |= abilitiesGiven(read);
+    }
+    return abilities & kAllAbilities;
+}
+
 void Editor::startTest() {
     // As the title screen's demo starts its level, so that one recorded here plays the same there.
     Carried carried;
     carried.lives = std::max(1, _project.lives);
     carried.ammo = std::max(0, _project.ammo);
     carried.nextLife = _project.extraLife;
-    carried.abilities = _project.abilities;
+    carried.abilities = testAbilities();
     _test.emplace(_level, _file, _art.tiles(), _project, _testSkill, carried);
     if (_testFromSpot)
         _test->startAt(_testX, _testY);
@@ -2990,6 +3003,11 @@ void Editor::recordDemo() {
     // The title screen plays it on the files as saved: recorded on changes not saved, it would play otherwise there.
     if (_dirty || _projectDirty || _tilesDirty) {
         _testNotice = "Save the level first: a demo plays it as it's saved";
+        return;
+    }
+    // The title screen plays it with game.ini's abilities alone.
+    if (testAbilities() != _project.abilities) {
+        _testNotice = "A demo has the abilities the game starts with: set Try Abilities to From the Start";
         return;
     }
     // From the trial's start again, with nothing held: a demo plays from a level just begun.

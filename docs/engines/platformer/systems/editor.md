@@ -130,7 +130,7 @@ On the Objects layer the panel lists the types a level (or a map) can
 have, with their icons ([objects.md](objects.md)). One chosen, a click
 places it; a click on an object selects it, a drag moves it, Shift and
 a drag resizes an area, the right button or Delete removes it. The panel
-then shows its properties, by kind: numbers and text typed ([typing](#typing)), choices
+then shows its properties, by kind, but those that do nothing where it is (a teleporter's Worked By on a map): numbers and text typed ([typing](#typing)), choices
 clicked through (the right button goes back), a level chosen from the
 game's, and a target picked by clicking the object it's to work, which
 is given a name if it hasn't one. A placed type that is named gets a
@@ -320,7 +320,7 @@ a step of its own to undo.
 
 | Button | Panel |
 |---|---|
-| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at |
+| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)); its Weather (None, Rain, Snow, Leaves, Dust), with its Density and whether it's Drawn behind the tiles or over all, and how Dark it is, with the player's Light ([lvl.md](../formats/lvl.md#effects)); and the difficulty to try it at (Try At), and, in a game with abilities to find, which it's tried with (Try Abilities, [below](#trying-a-level)) |
 | Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), with whether springs throw enemies and water slows them (Enemy Spring, Enemy Water: `enemy_springs`, `enemy_water`), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title); and how the view follows the player, `[view]`'s numbers each with its unit (Camera, a page back from Player) ([game-ini.md](../formats/game-ini.md)); and the game's own enemy types (Enemies, [below](#the-games-own-enemy-types)); and the abilities a new game starts with (Abilities, the last: Swim, Pogo Stick and Shoot, each From the Start or Found, game.ini's `abilities`, [objects.md](objects.md#abilities)); at its foot, Story, Ending, Readme (T) opens the game's texts ([below](#the-games-texts)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, the files whose names the game can't use, and the stamps ([objects.md](objects.md#checking-a-game)) |
@@ -775,6 +775,15 @@ aren't counted. Esc, or reaching the exit, goes back to editing where it
 was; on a map, an entrance says which level it would go into, and the
 map goes on.
 
+In a game that has abilities to find, the Level panel's Try Abilities
+says which the player is tried with: From the Start, game.ini's, or All
+Found, those and every one a power-up in any of the game's levels gives
+(the level open as it is, saved or not). So a level played after one
+that gives the pogo stick can be tried with it, and a map's gates and
+blockers that need an ability found open as they would. It's the
+editor's own, not saved: From the Start each time the editor opens. A
+game that starts with every ability has no such row.
+
 F9 in a level being tried records a demo for the title screen
 ([front-end.md](front-end.md#demos)): the level starts again from where
 the trial did, nothing held, and each tick's controls are kept from
@@ -784,7 +793,9 @@ over one of that name, and says so; one of ten minutes is saved then by
 itself. A message read pauses the recording as it pauses the trial. A map
 isn't recorded: a demo is of a level. Nor is a level, game.ini or tile
 settings with changes not saved: the title screen plays the demo on the
-files as saved, so the foot says to save first.
+files as saved, so the foot says to save first; nor one tried with All
+Found abilities that the game doesn't start with, as the title screen
+plays it with game.ini's alone.
 
 ## In Reluva
 

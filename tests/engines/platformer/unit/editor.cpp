@@ -181,6 +181,50 @@ void testPlaytest(const std::filesystem::path &tmp) {
     CHECK(writeLevel(e.level()) == before);
 }
 
+// Tried with game.ini's abilities, or, as the Level panel's Try Abilities says, with every one a level's power-up
+// gives too; a demo, which the title screen plays with game.ini's alone, isn't recorded then.
+void testTryAbilities(const std::filesystem::path &tmp) {
+    constexpr int kTryAbilitiesY = 248;
+    { Editing made(tmp); }
+    const std::filesystem::path dir = tmp / "game";
+    Project project;
+    std::string text;
+    CHECK(readText(dir / kProjectFile, text) && !parseProject(text, project));
+    project.abilities = kAbilityPogo;
+    CHECK(!writeText(dir / kProjectFile, writeProject(project)));
+    Level found;
+    found.create(10, 5);
+    found.objects.push_back({"ability", 2, 2, 1, 1, {{"ability", "swim"}}});
+    CHECK(!saveLevel(dir / kLevelsFolder / "found.lvl", found));
+    Editing e(tmp, true);
+    Editor &ed = e.ed();
+    const auto tried = [&](int ability) {
+        e.sys.key(key::kF1 + 4);
+        CHECK(ed.step());
+        const bool can = ed.trial() && ed.trial()->can(ability);
+        e.sys.key(key::kEscape);
+        CHECK(ed.step());
+        return can;
+    };
+    CHECK(tried(kAbilityPogo) && !tried(kAbilitySwim) && !tried(kAbilityShoot));
+    e.sys.click(kLevelButtonX, kToolbarY);
+    CHECK(ed.step());
+    e.sys.click(kPanelRowX, kTryAbilitiesY);
+    CHECK(ed.step());
+    CHECK(tried(kAbilityPogo) && tried(kAbilitySwim) && !tried(kAbilityShoot));
+    e.sys.key(key::kF1 + 4);
+    CHECK(ed.step());
+    e.sys.key(key::kF1 + 8);
+    CHECK(ed.step());
+    CHECK(ed.testing() && !ed.recording());
+    e.sys.key(key::kEscape);
+    CHECK(ed.step());
+    // Back to game.ini's.
+    e.sys.click(kPanelRowX, kTryAbilitiesY);
+    CHECK(ed.step());
+    CHECK(!tried(kAbilitySwim));
+}
+
 // Esc with nothing to save leaves for the game; with changes, it asks first.
 void testLeave(const std::filesystem::path &tmp) {
     Editing e(tmp);
@@ -1803,6 +1847,7 @@ static const reluva::test::Suite
                {"objects", [](const std::filesystem::path &tmp) { testObjects(tmp); }},
                {"resize and save", [](const std::filesystem::path &tmp) { testResizeAndSave(tmp); }},
                {"playtest", [](const std::filesystem::path &tmp) { testPlaytest(tmp); }},
+               {"try abilities", [](const std::filesystem::path &tmp) { testTryAbilities(tmp); }},
                {"leave", [](const std::filesystem::path &tmp) { testLeave(tmp); }},
                {"quick drag", [](const std::filesystem::path &tmp) { testQuickDrag(tmp); }},
                {"undo in a drag", [](const std::filesystem::path &tmp) { testUndoInDrag(tmp); }},

@@ -990,6 +990,9 @@ void World::mapAction() {
                     me().y = to.y;
                     _respawnX = to.x;
                     _respawnY = to.y;
+                    // As anywhere else the player is put, a moment to step out of a wanderer's way.
+                    if (wanderers())
+                        me().safeTicks = kRespawnSafeTicks;
                     sound(Sfx::kTeleport);
                     return;
                 }

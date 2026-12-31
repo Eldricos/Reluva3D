@@ -109,6 +109,19 @@ void testWalk() {
     for (const Actor &a : stuck.world.actors())
         if (a.type == ActorType::kWanderer)
             CHECK(a.y == foot(5) && (a.x == middle(10) || a.x == middle(20)));
+
+    // A hand-edited speed past the editor's 64 is held to it, so that it can't step past a tile's middle into the
+    // tree beyond.
+    map.objects.back().props["speed"] = "1000";
+    Play fast(map);
+    const Actor *quick = fast.find(ActorType::kWanderer);
+    if (!quick)
+        return test::fail("no wanderer");
+    CHECK(quick->speed == 64);
+    for (int i = 0; i < 400; ++i) {
+        fast.run(1);
+        CHECK(quick->x >= 0 && quick->x < 14 * kTileUnits);
+    }
 }
 
 // Arrows on a map turn a wanderer round a loop of its own, back to where it began; a stop arrow stands it there.
@@ -192,6 +205,30 @@ void testEncounter() {
     Play done(map, {"a.lvl"});
     CHECK(!done.world.wanderers() && !done.find(ActorType::kWanderer));
     CHECK(done.p().safeTicks == 0);
+}
+
+// Taken by a map's teleporter, the player lands out of reach a moment, as wherever else they're put, even with a
+// wanderer standing on the target; on a map without wanderers, as ever.
+void testTeleportSafe() {
+    Level map = mapLevel();
+    map.objects.push_back(object("teleport", 3, 3, {{"id", "a"}, {"target", "b"}}));
+    map.objects.push_back(object("teleport", 20, 3, {{"id", "b"}}));
+    map.objects.push_back(object("wanderer", 20, 3, {{"speed", "0"}}));
+    Play play(map);
+    play.run(kRespawnSafeTicks);
+    CHECK(play.p().safeTicks == 0);
+    play.run(1, press(&Controls::jump));
+    CHECK(play.p().x == middle(20) && play.p().y == foot(3));
+    CHECK(play.p().safeTicks == kRespawnSafeTicks);
+    play.run(10);
+    CHECK(play.p().x == middle(20) && play.p().y == foot(3));
+
+    Level plain = mapLevel();
+    plain.objects.push_back(object("teleport", 3, 3, {{"id", "a"}, {"target", "b"}}));
+    plain.objects.push_back(object("teleport", 20, 3, {{"id", "b"}}));
+    Play none(plain);
+    none.run(1, press(&Controls::jump));
+    CHECK(none.p().x == middle(20) && none.p().safeTicks == 0);
 }
 
 // A blocker is a wall to the player until it has what it needs, as a gate's needs are; beside it a jump shows its
@@ -345,14 +382,16 @@ void testCheck() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("platformer.unit.wanderers",
-                                        {
-                                            {"walk", [](const std::filesystem::path &) { testWalk(); }},
-                                            {"arrows", [](const std::filesystem::path &) { testArrows(); }},
-                                            {"send back", [](const std::filesystem::path &) { testSendBack(); }},
-                                            {"encounter", [](const std::filesystem::path &) { testEncounter(); }},
-                                            {"blocker", [](const std::filesystem::path &) { testBlocker(); }},
-                                            {"two players", [](const std::filesystem::path &) { testTwoPlayers(); }},
-                                            {"state", [](const std::filesystem::path &) { testState(); }},
-                                            {"check", [](const std::filesystem::path &) { testCheck(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("platformer.unit.wanderers",
+           {
+               {"walk", [](const std::filesystem::path &) { testWalk(); }},
+               {"arrows", [](const std::filesystem::path &) { testArrows(); }},
+               {"send back", [](const std::filesystem::path &) { testSendBack(); }},
+               {"encounter", [](const std::filesystem::path &) { testEncounter(); }},
+               {"teleport safe", [](const std::filesystem::path &) { testTeleportSafe(); }},
+               {"blocker", [](const std::filesystem::path &) { testBlocker(); }},
+               {"two players", [](const std::filesystem::path &) { testTwoPlayers(); }},
+               {"state", [](const std::filesystem::path &) { testState(); }},
+               {"check", [](const std::filesystem::path &) { testCheck(); }},
+           });

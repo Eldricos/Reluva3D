@@ -747,7 +747,7 @@ void testEditor(const std::filesystem::path &tmp) {
     Project now;
     CHECK(!loadProject(e.target.path, now));
     bool named = false;
-    for (const Problem &p : checkGameFolder(e.target.path, now, builtinTiles().count()))
+    for (const Problem &p : checkGameFolder(e.target.path, now, builtinTiles()))
         named = named || p.text.find("of the type leaper, which game.ini doesn't make") != std::string::npos;
     CHECK(named);
 }

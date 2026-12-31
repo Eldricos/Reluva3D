@@ -67,8 +67,9 @@ Not applicable: there is no original.
 - **Weather and darkness are drawn, not played.** Rain, snow, leaves
   and dust, and a dark level's lights ([lvl.md](formats/lvl.md#effects)),
   change nothing in the play: rain doesn't wet, wind doesn't push, the
-  dark hides nothing from the enemies, and a light can't be carried,
-  switched or moved with a platform.
+  dark hides nothing from the enemies, and the player can't carry a
+  light: only a platform's Lamp moves
+  ([objects.md](systems/objects.md#effects)).
 - **A game's own enemies are made of the engine's parts.** A game makes
   enemy types of its own from the seven kinds' ways of moving and their
   numbers, shooting, stunning and looks; it can't add behaviour none of
