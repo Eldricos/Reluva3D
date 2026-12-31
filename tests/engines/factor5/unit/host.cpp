@@ -88,8 +88,38 @@ void testProblems(const stdfs::path &tmp) {
     CHECK(problem(tmp, cd).find("isn't in") != std::string::npos);
     // The fixture's program is only a name.
     CHECK(problem(tmp / "install", cd).rfind("Rogue Squadron.EXE: ", 0) == 0);
-    stdfs::rename(tmp / "cd" / "ROGUE", tmp / "cd" / "copy");
-    CHECK(problem(tmp / "install", tmp / "cd" / "copy" / "DATA").find("a folder named ROGUE") != std::string::npos);
+}
+
+// The CD's folder copied under another name is still \ROGUE on the drive.
+void testRenamedCopy(const stdfs::path &tmp) {
+    writeFiles(tmp / "install", installFiles());
+    writeFiles(tmp / "cd", cdFiles());
+    stdfs::rename(tmp / "cd" / "ROGUE", tmp / "copy");
+    GameProcess game(tmp / "install", tmp / "copy" / "DATA", tmp / "save");
+    const stdfs::path found = game.process().hostPath("D:\\ROGUE\\data\\BUNDLE.001", false);
+    CHECK(stdfs::exists(found) && stdfs::equivalent(found, tmp / "copy" / "DATA" / "BUNDLE.001"));
+}
+
+// What the game writes to its registry key is there the next time; what
+// Reluva sets of its own isn't changed by it.
+void testRegistry(const stdfs::path &tmp) {
+    const char *key = "HKEY_LOCAL_MACHINE\\Software\\LucasArts Entertainment Company LLC\\Rogue Squadron\\v1.0";
+    {
+        GameProcess game(tmp / "install", {}, tmp / "save");
+        const uint32_t handle = game.process().memory().alloc(8);
+        const uint32_t value = game.process().memory().alloc(4);
+        game.cpu().write32(value, 2);
+        const std::string path = std::string(key).substr(19);
+        CHECK(call(game, "ADVAPI32.dll", "RegOpenKeyExA", {0x80000002u, text(game, path), 0, 0xf003f, handle}) == 0);
+        for (const char *name : {"CurrentPlayer", "CD Path"})
+            CHECK(call(game, "ADVAPI32.dll", "RegSetValueExA",
+                       {game.cpu().read32(handle), text(game, name), 0, 4, value, 4}) == 0);
+    }
+    GameProcess again(tmp / "install", {}, tmp / "save");
+    uint32_t type = 0;
+    CHECK((again.process().registryValue(key, "CurrentPlayer", &type) == std::vector<uint8_t>{2, 0, 0, 0}));
+    CHECK(type == 4);
+    CHECK((again.process().registryValue(key, "CD Path", &type) == std::vector<uint8_t>{'D', ':', '\\', 0}));
 }
 
 } // namespace
@@ -98,4 +128,6 @@ static const reluva::test::Suite kSuite("factor5.unit.host", {
                                                                  {"drives", testDrives},
                                                                  {"libraries", testLibraries},
                                                                  {"problems", testProblems},
+                                                                 {"renamed copy", testRenamedCopy},
+                                                                 {"registry", testRegistry},
                                                              });

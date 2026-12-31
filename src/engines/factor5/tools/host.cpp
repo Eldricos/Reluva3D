@@ -13,13 +13,13 @@
 #include "devtools/tool.h"
 #include "engines/factor5/detection.h"
 #include "engines/factor5/host/game_process.h"
+#include "engines/factor5/tools/inputs.h"
 #include "image/image.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -31,145 +31,24 @@ namespace {
 using namespace reluva::tool;
 using reluva::Error;
 namespace x86 = reluva::x86;
-namespace key = reluva::key;
 namespace factor5 = reluva::factor5;
 
-constexpr const char *kKeysHelp =
-    "-keys: \"<seconds>:<what>,...\", a <what> being:\n"
-    "  a letter, a digit, f1 to f12, esc, enter, space, tab, backspace, ctrl, shift, up, down, left or right,\n"
-    "  with /<seconds> after it to be held for;\n"
-    "  click<x>x<y>, the mouse's left button, or move<x>x<y>;\n"
-    "  with -pad, stick-x<value> or stick-y<value>, the left stick from -1 to 1, or pad-a or pad-b, held alike.\n";
-
-// Something a player does at a moment of the run (-keys).
-struct Input {
-    enum class Kind { kKey, kClick, kMove, kStickX, kStickY, kButton };
-    enum class Stage { kWaiting, kPointed, kDown, kDone };
-    Kind kind = Kind::kKey;
-    Stage stage = Stage::kWaiting;
-    double at = 0;      // seconds from the start
-    double held = 0.15; // seconds: a few of the game's frames
-    uint32_t virtualKey = 0;
-    uint32_t scanCode = 0;
-    int x = 0; // on the screen
-    int y = 0;
-    float stick = 0;
-    uint32_t button = 0; // GamepadButton
-};
-
-bool parseKey(const std::string &name, Input &input) {
-    static const std::map<std::string, uint32_t> kNames = {
-        {"esc", key::kEscape}, {"enter", key::kReturn},        {"space", key::kSpace}, {"tab", key::kTab},
-        {"up", key::kUp},      {"down", key::kDown},           {"left", key::kLeft},   {"right", key::kRight},
-        {"ctrl", key::kLCtrl}, {"backspace", key::kBackspace}, {"shift", key::kLShift}};
-    uint32_t code = 0;
-    if (const auto named = kNames.find(name); named != kNames.end())
-        code = named->second;
-    else if (name.size() == 1)
-        code = uint8_t(name[0]);
-    else if (const int f = name.size() > 1 && name[0] == 'f' ? std::atoi(name.c_str() + 1) : 0; f >= 1 && f <= 12)
-        code = key::kF1 + uint32_t(f - 1);
-    return code && x86::windowsKey(code, input.virtualKey, input.scanCode);
-}
-
-// The -keys argument; false if a part of it can't be read.
-bool parseInputs(const std::string &text, std::vector<Input> &out) {
-    using Kind = Input::Kind;
-    for (size_t at = 0; at < text.size();) {
-        const size_t end = std::min(text.find(',', at), text.size());
-        const std::string item = text.substr(at, end - at);
-        at = end + 1;
-        const size_t colon = item.find(':');
-        if (colon == std::string::npos)
-            return false;
-        std::string what = item.substr(colon + 1);
-        Input input;
-        input.at = std::atof(item.c_str());
-        if (const size_t slash = what.find('/'); slash != std::string::npos) {
-            input.held = std::atof(what.c_str() + slash + 1);
-            what.resize(slash);
-        }
-        if (std::sscanf(what.c_str(), "click%dx%d", &input.x, &input.y) == 2) {
-            input.kind = Kind::kClick;
-        } else if (std::sscanf(what.c_str(), "move%dx%d", &input.x, &input.y) == 2) {
-            input.kind = Kind::kMove;
-        } else if (what == "pad-a" || what == "pad-b") {
-            input.kind = Kind::kButton;
-            input.button = what == "pad-a" ? reluva::kPadSouth : reluva::kPadEast;
-        } else if (std::sscanf(what.c_str(), "stick-x%f", &input.stick) == 1) {
-            input.kind = Kind::kStickX;
-        } else if (std::sscanf(what.c_str(), "stick-y%f", &input.stick) == 1) {
-            input.kind = Kind::kStickY;
-        } else if (!parseKey(what, input)) {
-            return false;
-        }
-        out.push_back(input);
-    }
-    return true;
-}
-
 // Plays the inputs to the program as their moments come.
-class Player {
-public:
-    Player(factor5::GameProcess &game, std::vector<Input> inputs, bool pad) : _game(game), _inputs(std::move(inputs)) {
-        _pad.name = "Test pad";
-        if (!pad)
-            return;
-        const x86::Joysticks::Device device = x86::Joysticks::fromGamepad(_pad);
-        _game.joysticks().connect(0, &device);
-        _game.directInput().setGamepad(0, &_pad);
+void play(factor5::GameProcess &game, factor5::InputScript &script, double now) {
+    x86::Win32Process &p = game.process();
+    for (const reluva::Event &ev : script.due(now)) {
+        const bool down = ev.type == reluva::EventType::kKeyDown || ev.type == reluva::EventType::kMouseDown;
+        uint32_t virtualKey = 0;
+        uint32_t scanCode = 0;
+        if (ev.type == reluva::EventType::kMouseMove)
+            p.mouseMoveTo(p.cursorX + int(ev.moveX), p.cursorY + int(ev.moveY));
+        else if (ev.button == reluva::MouseButton::kLeft)
+            p.mouseButton(0, down);
+        else if (x86::windowsKey(ev.key, virtualKey, scanCode))
+            p.key(virtualKey, scanCode, down);
     }
-
-    void play(double now) {
-        using Stage = Input::Stage;
-        constexpr double kPointing = 0.15; // seconds, for the game to see where before the button's down
-        for (Input &i : _inputs) {
-            if (i.stage == Stage::kWaiting && now >= i.at) {
-                if (i.kind == Input::Kind::kClick || i.kind == Input::Kind::kMove)
-                    _game.process().mouseMoveTo(i.x, i.y);
-                else
-                    press(i, true);
-                i.stage = i.kind == Input::Kind::kClick  ? Stage::kPointed
-                          : i.kind == Input::Kind::kMove ? Stage::kDone
-                                                         : Stage::kDown;
-            } else if (i.stage == Stage::kPointed && now >= i.at + kPointing) {
-                _game.process().mouseButton(0, true);
-                i.at += kPointing;
-                i.stage = Stage::kDown;
-            } else if (i.stage == Stage::kDown && now >= i.at + i.held) {
-                if (i.kind == Input::Kind::kClick)
-                    _game.process().mouseButton(0, false);
-                else
-                    press(i, false);
-                i.stage = Stage::kDone;
-            }
-        }
-    }
-
-private:
-    void press(const Input &i, bool down) {
-        switch (i.kind) {
-        case Input::Kind::kStickX:
-            _pad.axes[0] = down ? i.stick : 0;
-            break;
-        case Input::Kind::kStickY:
-            _pad.axes[1] = down ? i.stick : 0;
-            break;
-        case Input::Kind::kButton:
-            _pad.buttons = down ? _pad.buttons | 1u << i.button : _pad.buttons & ~(1u << i.button);
-            break;
-        default:
-            _game.process().key(i.virtualKey, i.scanCode, down);
-            return;
-        }
-        _game.joysticks().set(0, x86::Joysticks::stateOf(_pad));
-        _game.directInput().setGamepad(0, &_pad);
-    }
-
-    factor5::GameProcess &_game;
-    std::vector<Input> _inputs;
-    reluva::GamepadState _pad;
-};
+    game.setController(script.pad());
+}
 
 void savePng(const std::filesystem::path &path, const x86::DirectX::Frame &frame) {
     reluva::image::Image img;
@@ -189,19 +68,18 @@ struct Options {
     std::string cd;
     std::string args;
     std::string wav;
-    std::vector<Input> inputs;
+    std::vector<factor5::TimedInput> inputs;
     double seconds = 20;
     double framesEvery = 0;
     bool listFiles = false;
     bool log = false;
-    bool pad = false;
 };
 
 bool parseOptions(int argc, char **argv, Options &out) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: reluva-tool factor5 host <install> [-seconds N] [-args \"...\"] [-cd folder] [-files] "
-                     "[-log] [-pad] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder]\n");
+                     "[-log] [-keys \"s:key,...\"] [-frames N folder] [-wav file] [-write folder]\n");
         return false;
     }
     out.install = argv[2];
@@ -211,8 +89,6 @@ bool parseOptions(int argc, char **argv, Options &out) {
             out.listFiles = true;
         } else if (a == "-log") {
             out.log = true;
-        } else if (a == "-pad") {
-            out.pad = true;
         } else if (i + 1 >= argc) {
             std::fprintf(stderr, "%s: not known, or without its value\n", a.c_str());
             return false;
@@ -230,8 +106,8 @@ bool parseOptions(int argc, char **argv, Options &out) {
             out.framesEvery = std::atof(argv[++i]);
             out.framesFolder = argv[++i];
         } else if (a == "-keys") {
-            if (!parseInputs(argv[++i], out.inputs)) {
-                std::fputs(kKeysHelp, stderr);
+            if (!factor5::parseInputs(argv[++i], out.inputs)) {
+                std::fputs(factor5::kInputsHelp, stderr);
                 return false;
             }
         } else {
@@ -269,7 +145,7 @@ int cmdHost(int argc, char **argv) {
         std::printf("not stood in for: %s\n", m.c_str());
     if (options.log && !game.followLog([](const std::string &line) { std::printf("log: %s", line.c_str()); }))
         std::printf("-log: not the release whose log is known\n");
-    Player player(game, options.inputs, options.pad);
+    factor5::InputScript script(options.inputs);
 
     const auto start = std::chrono::steady_clock::now();
     const auto elapsed = [&] {
@@ -294,7 +170,7 @@ int cmdHost(int argc, char **argv) {
     const auto tick = [&](x86::Cpu &c) {
         std::lock_guard<std::mutex> lock(mutex);
         const double now = elapsed();
-        player.play(now);
+        play(game, script, now);
         const size_t had = recorded.samples.size();
         if (const size_t due = size_t(now * kWavRate) * 2; record && due > had) {
             recorded.samples.resize(due);
@@ -367,7 +243,7 @@ const Commands
     kCommands("factor5",
               {
                   {"host",
-                   "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-pad] [-keys \"s:key,...\"] "
+                   "<install> [-seconds N] [-args \"...\"] [-cd folder] [-files] [-log] [-keys \"s:key,...\"] "
                    "[-frames N folder] [-wav file] [-write folder]",
                    "run Rogue Squadron 3D's program in the x86 emulator: how far it gets", cmdHost},
               });

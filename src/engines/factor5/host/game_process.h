@@ -3,19 +3,24 @@
 
 #pragma once
 
+#include "common/events.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
-#include "emulation/x86/joystick.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace reluva::factor5 {
 
@@ -32,13 +37,13 @@ public:
      * Sets up the process and its stand-ins; nothing is loaded until load().
      * @param install The game's install.
      * @param cdData The folder with the CD's two bundles (findCdData).
-     * @param saveFolder Where what the game writes goes, read back from there first.
+     * @param saveFolder Where what the game writes goes, its registry's values too, read back from there first.
      * @param commandLine Its arguments after the program's name, if any.
      */
     GameProcess(const std::filesystem::path &install, const std::filesystem::path &cdData,
                 const std::filesystem::path &saveFolder, const std::string &commandLine = {});
 
-    /** Loads the program from the install; fails if its CD's bundles can't be put in a drive. */
+    /** Loads the program from the install; fails without its CD's bundles. */
     Error load();
     /**
      * Runs the program until it ends or is stopped (Cpu::requestStop,
@@ -53,6 +58,23 @@ public:
      */
     bool followLog(std::function<void(const std::string &line)> line);
 
+    /**
+     * The player's controller now, at rest if there's none. The game always
+     * finds one, by the same name: it looks for them only as it starts, and
+     * a pilot made with none has the controller off and nothing set on it,
+     * whatever is connected later. Any thread may call it.
+     */
+    void setController(GamepadState pad);
+
+    /**
+     * Where the game's own pointer is on its screen, while one of its menus
+     * has it. Nothing in flight, where the mouse steers instead; as it
+     * starts, before the menus; and where pointerKnown() is false.
+     */
+    std::optional<std::array<int, 2>> pointer() const;
+    /** Whether the program is release 1.3, whose pointer's place in memory is known. After load(). */
+    bool pointerKnown() const { return _pointerKnown; }
+
     /** The interpreter, the Windows process and the stand-ins it runs with. */
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
@@ -60,17 +82,21 @@ public:
     x86::DirectX &directX() { return _media->directX(); }
     x86::DirectSound &directSound() { return *_media->directSound(); }
     x86::DirectInput &directInput() { return _media->directInput(); }
-    x86::Joysticks &joysticks() { return _media->joysticks(); }
     ///@}
 
 private:
+    bool matches(uint32_t at, const uint8_t *bytes, size_t count) const;
+    void saveRegistry();
+
     std::filesystem::path _install;
     std::filesystem::path _cdData;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;
     const x86::Win32Process::Module *_exe = nullptr;
-    bool _cdInDrive = false;
+    std::filesystem::path _registryFile;
+    std::vector<std::string> _registryNames; // the values the game has written
+    bool _pointerKnown = false;
 };
 
 } // namespace reluva::factor5

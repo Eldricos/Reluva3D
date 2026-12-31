@@ -11,14 +11,21 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
-None yet.
+- **A new pilot has every setting.** The game fills them in from its
+  defaults by a routine that can lose them, the mouse's sensitivity among
+  them, and the ship then banks hard to the left. In Reluva it doesn't
+  ([controls.md](systems/controls.md#a-new-pilots-setup)).
+- **A controller can be connected later.** A pilot made without one has it
+  turned off and nothing set on it, so to the game Reluva always has one
+  connected.
 
 ## Not yet as the original
 
-- **It can't be played yet** ([PLAN.md](PLAN.md#phases)).
+- **640 by 480 only** was tried, drawn on the processor
+  ([PLAN.md](PLAN.md#phases)).
 - **No force feedback:** the library for it answers, and does nothing
   ([systems/hosting.md](systems/hosting.md)).
 
 ## Additions outside the game
 
-None yet.
+- **The launcher's pause** stops the game anywhere, its menus too.

@@ -13,18 +13,17 @@ running original.
 
 ## Seen running, not traced in the code
 
-- **The hard bank to the left** with mouse control on and nothing moved.
-  Turning it off with Ctrl-M ends it. The game asks for the mouse's
-  relative movement, and gets none, so the turn comes from somewhere else.
-- **A controller that's polled but doesn't steer**, with Ctrl-J or
-  without. The pilot was made with no controller there, which may matter.
-- **The pointer off the screen** in the menus after the mouse moves.
+- **The menus don't end when their window is closed**, and flight does.
 
 ## Inferred
 
 - **What each kind of file holds**, where
   [data-dat.md](formats/data-dat.md) and [bundle.md](formats/bundle.md)
   don't mark it confirmed. Reading every file of a kind settles it.
+- **New pilots lost their mouse settings only on some versions of
+  Windows.** It depends on where a thread's stack begins
+  ([controls.md](systems/controls.md#a-new-pilots-setup)). A pilot made on
+  Windows 98 and one on Windows XP, their files compared, would settle it.
 - **Flight the same at any frame rate.** The game measures each frame's
   time, which suggests it; flying one path at two rates would settle it.
 
@@ -35,4 +34,10 @@ running original.
 
 ## Settled
 
-None yet.
+- **The hard bank to the left** with mouse control on and nothing moved:
+  a setting of the pilot's lost as the pilot was made
+  ([controls.md](systems/controls.md#a-new-pilots-setup)).
+- **A controller that's polled but doesn't steer:** a pilot made with none
+  connected has it turned off, with nothing set on it.
+- **The pointer off the screen** in the menus: the game puts its pointer
+  where it likes, and Reluva took it to have started in a corner.

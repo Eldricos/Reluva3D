@@ -98,11 +98,13 @@ and red and blue are swapped in the menus.
    repository's code alone ([systems/hosting.md](systems/hosting.md)).
    The other hosted games' unit tests pass; their game-files tests are
    still to be run with these changes.
-3. **The first playable game** (next): Reluva's window and sound; a CD drive
-   that answers the game's check from the imported files; the registry's
-   settings, which the retail launcher writes, from Reluva's; the players'
-   folder kept with Reluva's saves. Then the controls: the mouse's bank
-   first, then the controller, then the pointer in the menus.
+3. **The first playable game** (built, to be played by a person): Reluva's
+   window and sound; a CD drive that answers the game's check from the
+   imported files; the registry's settings, and the players' folder, kept
+   with Reluva's saves ([systems/hosting.md](systems/hosting.md)). The
+   mouse, a controller and the keyboard each steer, and the pointer works
+   in the menus ([systems/controls.md](systems/controls.md)). Scripted
+   runs show all that; none wins a mission.
    *Done when* a person has made a pilot, flown the first mission with
    each of keyboard, mouse and controller, heard it, finished it, quit,
    and gone on to the second from the save.

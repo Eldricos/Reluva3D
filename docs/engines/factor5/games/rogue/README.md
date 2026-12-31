@@ -7,7 +7,7 @@ Game id `rogue`, on the [Factor 5 engine](../../README.md); its code is in
 
 | Release | Recognised by | State |
 |---|---|---|
-| English retail, version 1.3, one CD (Windows); `Rogue Squadron.EXE` linked 28 June 1999 | `Rogue Squadron.EXE` and `DATA/OUT/DATA.HDR` (`detectionTable`, `src/engines/factor5/detection.cpp`) | Recognised, and imported from its CD or its image; not played yet |
+| English retail, version 1.3, one CD (Windows); `Rogue Squadron.EXE` linked 28 June 1999 | `Rogue Squadron.EXE` and `DATA/OUT/DATA.HDR` (`detectionTable`, `src/engines/factor5/detection.cpp`) | Recognised, imported from its CD or its image, and played as far as the first mission |
 | Versions 1.0, 1.2 and 1.21, and the one sold online *(published)* | The same two files present (`fallbackTable`): "unknown release" | Not seen |
 
 The version is the readme's. The program's own log says "Version 1.000,
@@ -52,11 +52,13 @@ X-Wing Alliance has too, not the `ANIM` kind
 
 ## Where it stands
 
-It's recognised, imported from its CD and its files verified; starting it
-says it can't be played yet. Its retail program runs in Reluva's x86
-emulator, by a command without a window, through its opening, its front
-end and minutes of flight in the first mission
-([systems/hosting.md](systems/hosting.md)).
+It's recognised, imported from its CD and its files verified. Its retail
+program is played in Reluva's x86 emulator
+([systems/hosting.md](systems/hosting.md)): its opening, its front end and
+the first mission's flight, with its sound, steered by the keyboard, the
+mouse or a controller. That's from scripted runs: nobody has played it
+through or listened to it, no run has won a mission, and the missions
+after the first haven't been tried.
 
 ## Using it
 
@@ -68,6 +70,10 @@ end and minutes of flight in the first mission
   Game...* asks for the CD (*Discs Needed*) unless they're in the
   install's folder, in a copy of the CD in it or beside it, or in one the
   setting `cdpath` names.
+- **To play:** make a pilot with *create*, then *start*. The keys, and what
+  the mouse and a controller do, are the game's own, changed in its
+  *settings* ([controls.md](systems/controls.md#a-new-pilots-setup)).
+  Escape opens the menu in flight.
 
 ## This folder
 
@@ -81,4 +87,5 @@ end and minutes of flight in the first mission
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 | [formats/](formats/) | The two containers: [data-dat.md](formats/data-dat.md), [bundle.md](formats/bundle.md) |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
+| [systems/controls.md](systems/controls.md) | The keyboard, the mouse and the controller, and what a new pilot gets |
 | [research/](research/README.md) | Working notes: the first survey |
