@@ -11,6 +11,7 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "engines/factor5/host/flight_controls.h"
 
 #include <array>
 #include <cstddef>
@@ -76,6 +77,13 @@ public:
     /** Whether the program is release 1.3, whose pointer's place in memory is known. After load(). */
     bool pointerKnown() const { return _pointerKnown; }
 
+    /**
+     * The controls the pilot flies with now, while they do: not in a menu,
+     * the one in flight included, nor once a mission is ending. Nothing for
+     * any release but 1.3, whose memory is known. After load().
+     */
+    std::optional<PilotControls> flying() const;
+
     /** The interpreter, the Windows process and the stand-ins it runs with. */
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
@@ -98,6 +106,7 @@ private:
     std::filesystem::path _registryFile;
     std::vector<std::string> _registryNames; // the values the game has written
     bool _pointerKnown = false;
+    bool _controlsKnown = false;
 };
 
 } // namespace reluva::factor5

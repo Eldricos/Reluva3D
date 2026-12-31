@@ -45,6 +45,26 @@ constexpr uint32_t kPointerUpdate = 0x4e95d3;
 constexpr std::array<uint8_t, 18> kPointerUpdateStart = {0x83, 0x3d, 0x84, 0x87, 0x65, 0x00, 0x00, 0x0f, 0x84,
                                                          0xc1, 0x01, 0x00, 0x00, 0xa1, 0xe0, 0x87, 0x65, 0x00};
 
+// The flight's state, release 1.3's: cleared as a level is loaded
+// (0x46a06b), and in it a level under way, its menu open (0x46b1c1) and its
+// end begun (0x46b037).
+constexpr uint32_t kProgram = 0x70423c;
+constexpr uint32_t kInLevel = 0x2000000;
+constexpr uint32_t kFlight = 0x704d24;
+constexpr uint32_t kMenuOrEnd = 0x1 | 0x40;
+// The setup in use: the controller's five axes, and from kInputs a word for
+// each command, the controller's, the mouse's, then three of keys; and
+// whether each device is on.
+constexpr uint32_t kPadAxes = 0x706c80;
+constexpr uint32_t kInputs = 0x706ca0;
+constexpr uint32_t kPadOn = 0x5f7fc8;
+constexpr uint32_t kMouseOn = 0x5f7fcc;
+constexpr uint32_t kKeysOn = 0x5f7fd0;
+// Its routine for whether a command is given, reading the controller's word
+// for it: mov dx, [ecx*2 + kInputs].
+constexpr uint32_t kCommandGiven = 0x46835e;
+constexpr std::array<uint8_t, 8> kCommandGivenStart = {0x66, 0x8b, 0x14, 0x4d, 0xa0, 0x6c, 0x70, 0x00};
+
 // The force feedback library of Immersion's the game comes with, by its
 // four functions the program imports: no project is loaded, no effects made.
 void addForceFeedback(x86::Win32Process &process) {
@@ -130,6 +150,7 @@ Error GameProcess::load() {
     if (Error e = _process->load(kRogueProgram, file, _exe))
         return Error::fail(std::string(kRogueProgram) + ": " + e.message);
     _pointerKnown = matches(kPointerUpdate, kPointerUpdateStart.data(), kPointerUpdateStart.size());
+    _controlsKnown = matches(kCommandGiven, kCommandGivenStart.data(), kCommandGivenStart.size());
     return Error::success();
 }
 
@@ -154,6 +175,25 @@ std::optional<std::array<int, 2>> GameProcess::pointer() const {
     if (!_pointerKnown || !_cpu->read32(kPointerShown))
         return std::nullopt;
     return std::array<int, 2>{int(_cpu->read32(kPointerX)), int(_cpu->read32(kPointerY))};
+}
+
+std::optional<PilotControls> GameProcess::flying() const {
+    if (!_pointerKnown || !_controlsKnown || pointer() || !(_cpu->read32(kProgram) & kInLevel) ||
+        (_cpu->read32(kFlight) & kMenuOrEnd))
+        return std::nullopt;
+    PilotControls pilot;
+    pilot.padOn = _cpu->read8(kPadOn) != 0;
+    pilot.mouseOn = _cpu->read8(kMouseOn) != 0;
+    pilot.keysOn = _cpu->read8(kKeysOn) != 0;
+    for (size_t i = 0; i < pilot.padAxes.size(); ++i)
+        pilot.padAxes[i] = _cpu->read16(kPadAxes + uint32_t(i) * 2);
+    uint32_t at = kInputs;
+    for (auto *inputs : {&pilot.padButtons, &pilot.mouseButtons, &pilot.keys[0], &pilot.keys[1], &pilot.keys[2]})
+        for (uint16_t &input : *inputs) {
+            input = _cpu->read16(at);
+            at += 2;
+        }
+    return pilot;
 }
 
 Error GameProcess::run(uint32_t &exitCode) {

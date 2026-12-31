@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "common/frame_pacer.h"
+#include "engines/factor5/host/flight_controls.h"
 #include "engines/factor5/host/menu_pointer.h"
 
 #include <array>
@@ -39,9 +40,10 @@ public:
      * What the game writes (its pilots and settings) goes to `saveFolder`;
      * its sound card plays through `mixer`, if there's one, which must
      * outlive the player.
+     * @param settings The game's: its `commandline`, and the controls set in the launcher.
      */
     Player(std::filesystem::path install, std::filesystem::path cdData, std::filesystem::path saveFolder,
-           audio::Mixer *mixer, std::string commandLine);
+           audio::Mixer *mixer, const std::map<std::string, std::string> &settings);
     /** In flight closes the game's window, as Windows would, and stops it if it hasn't ended in a few seconds. */
     ~Player();
 
@@ -76,7 +78,11 @@ public:
 
 private:
     void work();
-    void drain(); // on the game's thread: applies the queued input
+    // On the game's thread: gives the game the queued input, and once a
+    // frame works the controls set in the launcher.
+    void drain(bool frameShown);
+    void updateControls();
+    void pressKey(uint8_t code, bool down); // DirectInput's code for it
     void apply(const Event &event);
     void followPointer();
     void releaseHeld();
@@ -107,7 +113,10 @@ private:
     // The game thread's own.
     std::map<uint32_t, uint32_t> _heldKeys; // Windows key code to scan code
     std::array<bool, 3> _heldButtons{};
-    bool _menuSeen = false; // the game has got as far as its menus
+    FlightControls _controls;
+    GamepadState _playersPad;      // the player's own, before the controls
+    uint16_t _controlsButtons = 0; // the mouse's, held for the controls
+    bool _menuSeen = false;        // the game has got as far as its menus
     MenuPointer _pointer;
     std::array<float, 2> _movement{}; // of the mouse, less than a pixel of it, not yet given
     FramePacer _pacer;

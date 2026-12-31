@@ -9,6 +9,7 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/factor5/detection.h"
+#include "engines/factor5/host/flight_controls.h"
 #include "engines/factor5/host/player.h"
 #include "engines/factor5/import.h"
 #include "engines/factor5/verify.h"
@@ -62,9 +63,7 @@ public:
                     sys.stopAudio();
             }
         } audioOutput{_sys, !audio::startMixerOutput(_sys, mixer)};
-        const auto commandLine = _target.settings.find("commandline");
-        Player player(_target.path, cdData, _target.savePath, audioOutput.on ? &mixer : nullptr,
-                      commandLine == _target.settings.end() ? std::string() : commandLine->second);
+        Player player(_target.path, cdData, _target.savePath, audioOutput.on ? &mixer : nullptr, _target.settings);
         _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
         _sys.setWindowTitle("Reluva - " + _target.description);
         // The game draws its own pointer, which is free to leave the window.
@@ -215,10 +214,21 @@ public:
         if (gameId != kRogue)
             return caps;
         caps.manualPause = true;
+        caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        // Each pilot has their own, and which one flies is chosen in the game.
+        caps.nativeControls = NativeControls::kLimited;
+        caps.nativeControlsNotice = "Its Controls menu sets each pilot's own controls. An action set here works in "
+                                    "flight for every pilot, in place of theirs; the others stay as the pilot has "
+                                    "them. The game's menus have their own fixed keys.";
         caps.resumeRestriction = "The game asks for a pilot in its own menus as it starts, and goes on from there.";
         caps.fpsRestriction = "The game is shown at up to 60 frames a second, as on a display of its time. It times "
                               "its flight by each frame, which hasn't been checked at other rates.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kRogue ? flightActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

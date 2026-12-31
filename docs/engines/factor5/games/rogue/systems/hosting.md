@@ -77,7 +77,8 @@ heed).
   keeps pictures (`-frames`), the sound (`-wav`), the log (`-log`) and the
   files opened (`-files`). Run by itself it lists the rest.
 - **`reluva-tool factor5 play`** does the same with the whole engine, as
-  the launcher starts it, and can pause it (`-pause`).
+  the launcher starts it, and can pause it (`-pause`) and give it a setting
+  as the launcher keeps it (`-set binding.flight.menu key:Q`).
 
 Two runs that show what works, the first making pilots and the second
 flying as one of them:

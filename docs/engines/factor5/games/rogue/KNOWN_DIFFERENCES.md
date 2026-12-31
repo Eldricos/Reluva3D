@@ -29,3 +29,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## Additions outside the game
 
 - **The launcher's pause** stops the game anywhere, its menus too.
+- **Game Controls:** any of the flight's actions on any key, mouse or
+  controller input, for every pilot, in place of the pilot's own
+  ([controls.md](systems/controls.md#in-reluva)). The game's *Controls*
+  menu still shows the pilot's.
+- **F12 is Reluva's screenshot.** It was the game's own, which wrote a
+  `snap_000.bmp` in its folder. With Reluva's on another key, F12 is the
+  game's again, and the picture goes to the save folder.

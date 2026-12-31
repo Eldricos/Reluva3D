@@ -62,8 +62,8 @@ after the first haven't been tried.
 
 Its files are read too, 940 of the 1,011 in its archives: the data
 viewer ([Using it](#using-it)) shows its models, landscapes, pictures,
-movies, text, songs, samples and speech. Not read are the cut scenes, half of the sound
-library and the front end's scripts
+movies, text, songs, samples and speech. Not read are the cut scenes,
+half of the sound library and the front end's scripts
 ([formats/other-files.md](formats/other-files.md)).
 
 ## Using it
@@ -77,8 +77,9 @@ library and the front end's scripts
   install's folder, in a copy of the CD in it or beside it, or in one the
   setting `cdpath` names.
 - **To play:** make a pilot with *create*, then *start*. The keys, and what
-  the mouse and a controller do, are the game's own, changed in its
-  *settings* ([controls.md](systems/controls.md#a-new-pilots-setup)).
+  the mouse and a controller do, are the pilot's own, changed in the
+  game's *settings* ([controls.md](systems/controls.md#a-new-pilots-setup)),
+  or for every pilot in the launcher's *Game Controls*, which come first.
   Escape opens the menu in flight.
 - **To look at its files:** `reluva-viewer` with the game's name or its
   folder. Left and Right go through what a page has:

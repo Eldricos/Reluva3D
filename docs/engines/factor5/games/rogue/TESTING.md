@@ -5,6 +5,7 @@
 | Test | What it checks |
 |---|---|
 | `factor5.unit.archives` | The two containers read, and refused when damaged; each file's kind told by its name |
+| `factor5.unit.controls` | The controls set in the launcher, worked by a made-up pilot's keys, buttons and axes, in flight alone |
 | `factor5.unit.detection` | An install recognised and verified, data files cut short found, and the CD's files found in an install, beside it and by its setting |
 | `factor5.unit.formats` | Each format's reader, on files built in the test, whole, cut short and damaged |
 | `factor5.unit.host` | The machine the program runs on: its drives, the CD's label, the save folder, the registry kept, the libraries that answer it, and what's said when it can't be started |
@@ -34,12 +35,15 @@ Nobody has done this yet:
    each way, firing, the secondary weapon and the brake.
 3. Listen throughout: the opening, the menus, the music in flight, the
    speech, the guns.
-4. Press Escape in flight, and go on from its menu. Pause and go on with
+4. In *Game Controls*, put *Fire Primary* on another key, *Turn Left* and
+   *Turn Right* on the right stick, and *Menu* on a controller's button.
+   Fly with them, and use the menu in flight. Reset them.
+5. Press Escape in flight, and go on from its menu. Pause and go on with
    the launcher's pause. Switch to another window and back.
-5. Finish the mission. Note its medals.
-6. Quit from the game's roster, start again, and check that the pilot, the
+6. Finish the mission. Note its medals.
+7. Quit from the game's roster, start again, and check that the pilot, the
    medals and the second mission are there. Fly it.
-7. Close the window in flight, and check the pilot is still there.
+8. Close the window in flight, and check the pilot is still there.
 
 ## Last checked
 
@@ -50,3 +54,4 @@ Nobody has done this yet:
 | December 2026 | English 1.3 | Linux, no sound or window | `reluva-tool factor5 host` on that import: the opening, the front end, a pilot made and loaded by the next run, and four minutes of the first mission ([systems/hosting.md](systems/hosting.md#in-reluva)) |
 | December 2026 | English 1.3 | Linux, in a window on a virtual display, no loudspeaker | `reluva` and `reluva-tool factor5 play`: pilots made; the menus by mouse; the first mission steered by keyboard, mouse and controller, paused, gone on with and aborted; a setting changed and kept; left from flight, from the menus and by *Quit* |
 | December 2026 | English 1.3 | Linux, no sound | `reluva-tool factor5 formats`: 940 files read, none failed, 71 of kinds not read; the data viewer's pages looked at as pictures, and the speech compared with libsndfile's ([speech.md](formats/speech.md#sources-and-checks)) |
+| December 2026 | English 1.3 | Linux, no sound or window | `reluva-tool factor5 play`: every view, the turns and the climb in the first mission; controls set in the launcher ([controls.md](systems/controls.md#sources-and-checks)); the mission aborted, and gone back from its score to the choice of level |

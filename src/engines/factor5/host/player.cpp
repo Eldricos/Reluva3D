@@ -24,9 +24,11 @@ constexpr size_t kMostOutput = 1u << 20;
 } // namespace
 
 Player::Player(std::filesystem::path install, std::filesystem::path cdData, std::filesystem::path saveFolder,
-               audio::Mixer *mixer, std::string commandLine)
-    : _install(std::move(install)), _cdData(std::move(cdData)), _saveFolder(std::move(saveFolder)),
-      _commandLine(std::move(commandLine)), _mixer(mixer) {
+               audio::Mixer *mixer, const std::map<std::string, std::string> &settings)
+    : _install(std::move(install)), _cdData(std::move(cdData)), _saveFolder(std::move(saveFolder)), _mixer(mixer) {
+    if (const auto commandLine = settings.find("commandline"); commandLine != settings.end())
+        _commandLine = commandLine->second;
+    _controls.configure(settings);
 }
 
 Player::~Player() {
@@ -141,10 +143,10 @@ void Player::work() {
         }
         _frameReady.notify_all();
         _pointer.frameShown();
-        drain();
+        drain(true);
     };
-    process.beforeSuspension = [this] { drain(); };
-    process.idle = [this] { drain(); };
+    process.beforeSuspension = [this] { drain(false); };
+    process.idle = [this] { drain(false); };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -171,9 +173,8 @@ void Player::work() {
     _frameReady.notify_all();
 }
 
-void Player::drain() {
+void Player::drain(bool frameShown) {
     std::deque<Event> events;
-    GamepadState pad;
     bool close = false;
     GameProcess *game = nullptr;
     {
@@ -185,16 +186,46 @@ void Player::drain() {
         _menuSeen = _menuSeen || menu;
         _mouseSteers = !game->pointerKnown() || (_menuSeen && !menu);
         events.swap(_events);
-        pad = _pad;
+        _playersPad = _pad;
         close = _closing && !_closeSent && game->process().mainWindow();
         _closeSent = _closeSent || close;
     }
     if (close)
         game->process().postMessage(game->process().mainWindow(), kWmClose, 0, 0);
-    game->setController(std::move(pad));
-    for (const Event &event : events)
-        apply(event);
+    const FlightControls::SendKey send = [this](uint8_t code, bool down) { pressKey(code, down); };
+    if (_controls.active()) {
+        const auto pilot = game->flying();
+        _controls.setFlight(pilot.has_value(), pilot.value_or(PilotControls{}), send);
+    } else {
+        game->setController(_playersPad);
+    }
+    for (Event &event : events)
+        if (!_controls.active() || !_controls.event(event, send))
+            apply(event);
+    if (_controls.active() && frameShown)
+        updateControls();
     followPointer();
+}
+
+void Player::updateControls() {
+    GamepadState pad = _playersPad;
+    _controls.update(pad, [this](uint8_t code, bool down) { pressKey(code, down); });
+    _game->setController(std::move(pad));
+    const uint16_t buttons = _controls.mouseButtons();
+    for (int i = 0; i < 3; ++i)
+        if ((buttons ^ _controlsButtons) & (1u << i))
+            _game->process().mouseButton(i, (buttons & (1u << i)) != 0);
+    _controlsButtons = buttons;
+}
+
+void Player::pressKey(uint8_t code, bool down) {
+    // The keys in Reluva's codes, which Windows' are known by.
+    for (uint32_t key = 1; key <= key::kRAlt; ++key) {
+        uint32_t virtualKey = 0;
+        uint32_t scanCode = 0;
+        if (x86::windowsKey(key, virtualKey, scanCode) && directInputKey(key) == code)
+            return _game->process().key(virtualKey, scanCode, down);
+    }
 }
 
 void Player::followPointer() {

@@ -22,6 +22,7 @@
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -39,6 +40,7 @@ struct Options {
     std::filesystem::path framesFolder;
     std::string wav;
     std::vector<factor5::TimedInput> inputs;
+    std::map<std::string, std::string> settings;
     double seconds = 20;
     double framesEvery = 0;
     double pauseAt = 0;
@@ -149,7 +151,7 @@ private:
 bool parseOptions(int argc, char **argv, Options &out) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool factor5 play <install> [-seconds N] [-keys \"s:key,...\"] "
-                             "[-frames N folder] [-pause at for] [-wav file] [-write folder]\n");
+                             "[-frames N folder] [-pause at for] [-wav file] [-write folder] [-set name value]\n");
         return false;
     }
     out.install = argv[2];
@@ -167,6 +169,9 @@ bool parseOptions(int argc, char **argv, Options &out) {
         } else if (a == "-pause" && i + 2 < argc) {
             out.pauseAt = std::atof(argv[++i]);
             out.pauseFor = std::atof(argv[++i]);
+        } else if (a == "-set" && i + 2 < argc) {
+            const std::string name = argv[++i];
+            out.settings[name] = argv[++i];
         } else if (a == "-keys" && i + 1 < argc) {
             if (!factor5::parseInputs(argv[++i], out.inputs)) {
                 std::fputs(factor5::kInputsHelp, stderr);
@@ -197,6 +202,7 @@ int cmdPlay(int argc, char **argv) {
     target.description = found[0].description;
     target.path = options.install;
     target.savePath = options.saves;
+    target.settings = options.settings;
     ScriptedSystem system(options);
     const Error err = findEngine("factor5")->create(system, target)->run();
     std::printf("%s after %.1f s, %d frames shown\n", err ? err.message.c_str() : "left", system.seconds(),
@@ -217,7 +223,7 @@ const Commands kCommands("factor5",
                          {
                              {"play",
                               "<install> [-seconds N] [-keys \"s:key,...\"] [-frames N folder] [-pause at for] "
-                              "[-wav file] [-write folder]",
+                              "[-wav file] [-write folder] [-set name value]",
                               "play Rogue Squadron 3D as Reluva does, with no window: input at set times", cmdPlay},
                          });
 

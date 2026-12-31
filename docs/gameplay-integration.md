@@ -1338,6 +1338,7 @@ The titles, and why each is where it is:
 | Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
 | NFS II SE (hosted) | Limited | its `config.dat` is read for its keys, not written: the rest isn't recorded |
+| Rogue Squadron 3D (hosted) | Limited | each pilot has their own, in a file of theirs, and which one flies is chosen in the game ([controls.md](engines/factor5/games/rogue/systems/controls.md#in-reluva)) |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
@@ -1779,6 +1780,7 @@ remains open.
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No (the game has no saves) | Local gameplay | 30–60 |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
+| Factor 5 (Rogue Squadron 3D, hosted) | No | Everywhere | Its program's pace, to 60 |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |

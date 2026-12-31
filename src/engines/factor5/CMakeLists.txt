@@ -24,6 +24,7 @@ reluva_add_engine(factor5
         formats/song.cpp
         formats/sound.cpp
         formats/text.cpp
+        host/flight_controls.cpp
         host/game_process.cpp
         host/menu_pointer.cpp
         host/player.cpp
@@ -59,6 +60,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/factor5)
 reluva_add_engine_tests(factor5
     SOURCES
         ${tests}/unit/archives.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/host.cpp
@@ -66,7 +68,7 @@ reluva_add_engine_tests(factor5
         ${tests}/unit/player.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.detection unit.formats unit.host unit.import unit.player engine)
+        unit.archives unit.controls unit.detection unit.formats unit.host unit.import unit.player engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/factor5/gamedata.cmake).
