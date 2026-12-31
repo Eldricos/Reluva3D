@@ -7,7 +7,11 @@ reluva_add_engine(legochess
     ACCESSOR legochessMetaEngine
     SOURCES
         detection.cpp
-        legochess.cpp)
+        host/game_process.cpp
+        host/input_queue.cpp
+        host/player.cpp
+        legochess.cpp
+        play_settings.cpp)
 
 # Its reluva-tool commands (reluva-tool help legochess lists them).
 reluva_add_engine_tools(legochess
@@ -22,9 +26,11 @@ reluva_add_engine_tests(legochess
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/input_queue.cpp
+        ${tests}/unit/play_settings.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.import unit.input_queue unit.play_settings engine)
 
 # Its engine test with the game's own files (tests/engines/legochess/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).

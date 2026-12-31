@@ -9,10 +9,12 @@
 //
 //   reluva-tests legochess.engine [--update]
 //
-// So far it checks only that the install is taken for the game, and what's
-// said to be missing: add steps as the engine learns to read and run it (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// It checks that the install is taken for the game, what's said to be
+// missing, that the engine then won't start, and the options. The game's
+// own program is only run with its files (gamedata.cmake).
 
+#include "common/headless_system.h"
+#include "engines/engine.h"
 #include "engines/registry.h"
 
 #include "tests/support/record.h"
@@ -37,6 +39,17 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add("detect.release", games[0].description);
     rec.add("missing.parts", engine->missingParts("legochess", dir, {}));
     rec.add("missing.content", engine->missingContent("legochess", dir));
+    HeadlessSystem system;
+    GameTarget target;
+    target.gameId = "legochess";
+    target.path = dir;
+    rec.add("run.without.archives", engine->create(system, target)->run().message);
+    for (const GameOption &option : engine->engineOptions()) {
+        std::string choices;
+        for (const auto &[value, label] : option.choices)
+            choices += (choices.empty() ? "" : ", ") + value;
+        rec.add("option." + option.key, choices);
+    }
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/legochess/data/engine-record.txt", "legochess.engine",
               "tests/engines/legochess/engine.cpp");
 }
