@@ -246,6 +246,14 @@ void testDrawDib() {
     CHECK(at(0, 0) == 0x010101 && at(3, 1) == 0x020202 && at(1, 3) == 0x030303 && at(3, 3) == 0x040404);
     CHECK(p.vfw("DrawDibDraw", {hdd, dc, 6, 6, all, all, small, bits, 1, 0, 1, 1, 0}) == 1);
     CHECK(at(6, 6) == 0x020202 && at(7, 6) == 0);
+    // With no bits given, they follow the header and its 256 colours.
+    const uint32_t packed = p.memory(40 + 1024 + 8);
+    for (uint32_t i = 0; i < 40 + 1024; ++i)
+        p.cpu.write8(packed + i, p.cpu.read8(small + i));
+    for (uint32_t i = 0; i < 8; ++i)
+        p.cpu.write8(packed + 40 + 1024 + i, uint8_t(5 + i));
+    CHECK(p.vfw("DrawDibDraw", {hdd, dc, 4, 4, all, all, packed, 0, 0, 0, all, all, 0}) == 1);
+    CHECK(at(4, 4) == 0x090909 && at(5, 4) == 0x0a0a0a && at(4, 5) == 0x050505 && at(5, 5) == 0x060606);
 
     // A film's frames; one decoded and not drawn, and then drawn.
     uint32_t data = 0;

@@ -34,7 +34,7 @@ are read and drawn into by `src/emulation/x86/dib.{h,cpp}`.
   a codec's own drawing (`ICDraw`, `ICM_DRAW_*`), sound codecs' types,
   drivers installed as files, and the codecs the
   [frame decoder](../video/frame-decoder.md) hasn't.
-- No game has been tried on it. Birth of the Federation's films are played
+- LEGO Chess draws its films' frames with `DrawDibDraw`. Birth of the Federation's films are played
   with `ICLocate`, `ICDecompress` and `ICSendMessage`
   ([executable.md](../../engines/botf/formats/executable.md)).
 
@@ -46,6 +46,9 @@ format starts afresh. A frame to hurry past is decoded, not written.
 
 `DrawDibDraw` hands an uncompressed picture to `StretchDIBits`, and draws a
 compressed one from a buffer of 32 bits, which `DrawDibGetBuffer` gives.
+Given no bits, it takes them from after the header and its colours, as a
+frame from `AVIStreamGetFrame` has them *(confirmed: LEGO Chess'
+`KLIB_Software_PlugIn.dll` draws its films so, at 0x10001f7f)*.
 
 ## Sources and checks
 
@@ -67,4 +70,5 @@ compressed one from a buffer of 32 bits, which `DrawDibGetBuffer` gives.
 
 ## Used by
 
+- [LEGO Chess](../../engines/legochess/README.md), for its films.
 - Any program hosted with [all the libraries](media-libraries.md).

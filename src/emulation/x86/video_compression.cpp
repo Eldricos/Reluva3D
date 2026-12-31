@@ -608,15 +608,17 @@ struct VideoCompression::State {
         const bool same = (flags & kDrawSame) && d->format;
         const uint32_t info = same && !c.arg(6) ? d->format : c.arg(6);
         const std::optional<Dib> in = Dib::read(c, info);
-        if (!in || !c.arg(7))
+        if (!in)
             return false;
+        // With no bits given, they follow the header and its colours, as in what AVIStreamGetFrame returns.
+        const uint32_t bits = c.arg(7) ? c.arg(7) : info + in->headerSize();
         d->from[0] = int32_t(c.arg(8));
         d->from[1] = int32_t(c.arg(9));
         if (!same)
             measure(*d, info, *in, {int32_t(c.arg(4)), int32_t(c.arg(5)), int32_t(c.arg(10)), int32_t(c.arg(11))});
         if (in->writable() && !(flags & (kDrawNot | kDrawBuffered)))
-            return (flags & kDrawHurryUp) || show(c, dc, *d, info, *in, c.arg(7));
-        if (!decode(c, *d, *in, c.arg(7)))
+            return (flags & kDrawHurryUp) || show(c, dc, *d, info, *in, bits);
+        if (!decode(c, *d, *in, bits))
             return false;
         return (flags & (kDrawNot | kDrawHurryUp)) || showBuffer(c, dc, *d);
     }
