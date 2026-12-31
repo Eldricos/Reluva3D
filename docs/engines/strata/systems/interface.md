@@ -113,7 +113,8 @@ seen when playing them; the cut-offs every 20 health and the second it
 looks are Strata's own. *(guessed)*
 
 With Classic Rules, a strip above the bar's left shows the score and
-the lives. Dead, the prompt says how many lives the next try leaves, or
+the lives. With anything in the pack, a strip above the bar's right
+shows the chosen item, how many, and which of the pack's kinds it is. Dead, the prompt says how many lives the next try leaves, or
 *Game over* on the last. Hurt by a monster, a red arc shows around the crosshair toward
 where it was when it hurt them, up being ahead, fading over a second;
 a damaging floor or crusher, with no one to point at, shows none.
@@ -244,7 +245,9 @@ Every control is an action the launcher's **Game Controls** can bind to
 any key, mouse button, mouse movement, wheel or gamepad input. A gamepad
 is ready to play: the left stick moves and steps aside, the right one
 turns and looks, the right trigger fires, X uses, A jumps, the bumpers
-change weapons, Back is the automap and Start the menu.
+change weapons, Y uses the pack's chosen item and the pad's left and
+right choose it, Back is the automap and Start the menu. The keyboard's
+Use Item is R, and Next Item and Previous Item are ] and [.
 
 ## In Reluva
 

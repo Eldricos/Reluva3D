@@ -34,7 +34,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATADM` |
-| 8 | 4 | The format's version: 1 |
+| 8 | 4 | The format's version: 2, or 1 from before the pack was kept |
 | 12 | | The header (below) |
 | | 4 | How many ticks |
 | | 20 each | The ticks (below), as many as that: one with more bytes after, or fewer, is refused |
@@ -49,6 +49,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | The skill, 0 to 4 | 1 |
 | The world's seed | 4 |
 | The inventory the map was started with, as a save keeps it ([saves.md](saves.md#layout)) | |
+| From version 2: the pack the map was started with: how many kinds (4 bytes, 8 at most), then each kind's thing's name (a string) and how many (1 byte, 1 to 9) | |
 | Whether autoaim was on | 1 |
 
 ### A tick
@@ -56,12 +57,13 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Field | Size |
 |---|---|
 | Forward, from -1 (back) to 1; strafe, from -1 (left) to 1; turn, in radians, counter-clockwise; look, in heights of the picture, up positive | 4 floats |
-| Buttons: 1 run, 2 fire, 4 use, 8 jump, 16 centre the view | 1 |
+| Buttons: 1 run, 2 fire, 4 use, 8 jump, 16 centre the view, 32 use the pack's chosen item, 64 the pack's next item, 128 the one before | 1 |
 | The weapon chosen, its slot from 0, or -1 for none (a signed byte) | 1 |
 | The weapon after (1), before (-1) or neither (0) (a signed byte) | 1 |
 | The cheats chosen before it: 1 invulnerable on or off, 2 walking through walls on or off, 4 every weapon and key, 8 kill every monster, 16 reveal the map | 1 |
 
-A byte with other bits, or a weapon or cycle out of range, is refused.
+A tick with both the next item and the one before, or a weapon or cycle
+out of range, is refused.
 
 ## Behaviour
 

@@ -41,7 +41,9 @@ constexpr uint8_t kFire = 1 << 1;
 constexpr uint8_t kUse = 1 << 2;
 constexpr uint8_t kJump = 1 << 3;
 constexpr uint8_t kCentre = 1 << 4;
-constexpr uint8_t kAll = 0x1f;
+constexpr uint8_t kUseItem = 1 << 5;
+constexpr uint8_t kItemNext = 1 << 6;
+constexpr uint8_t kItemBack = 1 << 7;
 } // namespace bits
 
 } // namespace
@@ -50,7 +52,9 @@ void encodeInput(const TickInput &in, std::vector<uint8_t> &out) {
     for (const float f : {in.forward, in.strafe, in.turn, in.look})
         put32(out, std::bit_cast<uint32_t>(f));
     out.push_back(uint8_t((in.run ? bits::kRun : 0) | (in.fire ? bits::kFire : 0) | (in.use ? bits::kUse : 0) |
-                          (in.jump ? bits::kJump : 0) | (in.centre ? bits::kCentre : 0)));
+                          (in.jump ? bits::kJump : 0) | (in.centre ? bits::kCentre : 0) |
+                          (in.useItem ? bits::kUseItem : 0) | (in.itemCycle > 0 ? bits::kItemNext : 0) |
+                          (in.itemCycle < 0 ? bits::kItemBack : 0)));
     out.push_back(uint8_t(int8_t(in.weapon)));
     out.push_back(uint8_t(int8_t(in.cycle)));
 }
@@ -69,13 +73,16 @@ bool decodeInput(const uint8_t *&at, const uint8_t *end, TickInput &out) {
     // The ranges a machine's own input has: what's past them is damaged, or not a player's.
     const auto within = [](float v, float most) { return std::isfinite(v) && std::fabs(v) <= most; };
     if (!within(in.forward, 1) || !within(in.strafe, 1) || !within(in.turn, 10) || !within(in.look, 10) ||
-        (flags & ~bits::kAll) || in.weapon < -1 || in.weapon >= kWeapons || in.cycle < -1 || in.cycle > 1)
+        (flags & bits::kItemNext && flags & bits::kItemBack) || in.weapon < -1 || in.weapon >= kWeapons ||
+        in.cycle < -1 || in.cycle > 1)
         return false;
     in.run = flags & bits::kRun;
     in.fire = flags & bits::kFire;
     in.use = flags & bits::kUse;
     in.jump = flags & bits::kJump;
     in.centre = flags & bits::kCentre;
+    in.useItem = flags & bits::kUseItem;
+    in.itemCycle = (flags & bits::kItemNext) ? 1 : (flags & bits::kItemBack) ? -1 : 0;
     out = in;
     at += kInputSize;
     return true;

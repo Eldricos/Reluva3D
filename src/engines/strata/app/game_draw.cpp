@@ -398,6 +398,19 @@ void Game::drawHud() {
         c.fill(0, y0 - int(28 * u), c.textWidth(line, size, true) + int(36 * u), int(28 * u), kPanel);
         c.text(int(24 * u), y0 - int(24 * u), line, size, kNumber, true);
     }
+    // The pack's chosen item, and how many; on a strip above the bar's right.
+    if (!ps.pack.empty()) {
+        const size_t chosen = size_t(std::clamp(ps.chosen, 0, int(ps.pack.size()) - 1));
+        const Carried &item = ps.pack[chosen];
+        const std::string &label = world.catalog()[item.def].label;
+        std::string line = label.substr(0, label.find(" (")) + " " + std::to_string(item.count);
+        if (ps.pack.size() > 1)
+            line += "   " + std::to_string(chosen + 1) + "/" + std::to_string(ps.pack.size());
+        const float size = 18 * u;
+        const int w = c.textWidth(line, size, true) + int(36 * u);
+        c.fill(c.width() - w, y0 - int(28 * u), w, int(28 * u), kPanel);
+        c.text(c.width() - w + int(18 * u), y0 - int(24 * u), line, size, kNumber, true);
+    }
     c.fill(0, y0, c.width(), barH, kPanel);
     c.fill(0, y0, c.width(), std::max(1, int(2 * u)), kEdge);
     const float big = 46 * u;

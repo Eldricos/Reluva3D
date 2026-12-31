@@ -45,6 +45,11 @@ TickInput padInput(const GamepadState &pad, uint32_t &held, bool alwaysRun) {
         in.cycle = 1;
     else if (pressed(kPadLeftShoulder))
         in.cycle = -1;
+    in.useItem = pressed(kPadNorth);
+    if (pressed(kPadRight))
+        in.itemCycle = 1;
+    else if (pressed(kPadLeft))
+        in.itemCycle = -1;
     held = pad.buttons;
     return in;
 }

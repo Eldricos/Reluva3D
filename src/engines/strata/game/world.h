@@ -96,9 +96,25 @@ struct TickInput {
     bool fire = false;
     bool use = false; // held; acts as it's pressed
     bool jump = false;
-    int weapon = -1;     // a weapon slot chosen, -1 for none
-    int cycle = 0;       // -1 the weapon before, 1 the weapon after
-    bool centre = false; // the view level again
+    int weapon = -1;      // a weapon slot chosen, -1 for none
+    int cycle = 0;        // -1 the weapon before, 1 the weapon after
+    bool centre = false;  // the view level again
+    bool useItem = false; // the pack's chosen item used, as it's pressed
+    int itemCycle = 0;    // -1 the item before in the pack, 1 the item after
+};
+
+/** Some of one kind of thing in a player's pack (ThingDef::carried). */
+struct Carried {
+    int def = 0; // in the ThingCatalog
+    int count = 0;
+    bool operator==(const Carried &) const = default;
+};
+
+/** Carried, by the thing's name, as it goes from map to map and into saves. */
+struct PackItem {
+    std::string type;
+    int count = 0;
+    bool operator==(const PackItem &) const = default;
 };
 
 /** Bits of Actor::flags. */
@@ -201,10 +217,12 @@ struct PlayerState {
     int chargeTics = 0; // ticks towards the next
     bool berserk = false;
     bool scanner = false;
-    int damageFlash = 0;   // a red tint, falling a tick at a time
-    int bonusFlash = 0;    // a gold tint
-    float viewHeight = 41; // the eye above the feet
-    float bob = 0;         // the view's and weapon's sway
+    std::vector<Carried> pack; // in the order picked up, none with a count of 0
+    int chosen = 0;            // in the pack: what useItem uses
+    int damageFlash = 0;       // a red tint, falling a tick at a time
+    int bonusFlash = 0;        // a gold tint
+    float viewHeight = 41;     // the eye above the feet
+    float bob = 0;             // the view's and weapon's sway
     float bobPhase = 0;
     float pitch = 0;
     // The view as the last tick began, drawn moving on to the current one: never saved.
@@ -248,6 +266,7 @@ struct Inventory {
     int weapon = kPistol;
     int score = 0;
     int lives = 3;
+    std::vector<PackItem> pack;
 };
 
 /** How a map ended. */
@@ -454,7 +473,7 @@ private:
     void tickProjectile(int actor);
     void tickSectors();
     /** Moves what stands on a carrying floor by its scroll, as far as walls and solid things let it. */
-    void carry();
+    void carryOnFloors();
     void tickMovers();
     // What drawing between ticks moves from, made what is now: as a tick begins, and after a jump (the start,
     // a load, a teleport, the player put somewhere), so the jump isn't drawn as a sweep. It notes a jump for
@@ -545,6 +564,10 @@ private:
     bool touchesSector(const Actor &a, int sector) const;
     void switchTexture(int wall, int sideSector, bool repeat);
     void touchPickups(int player);
+    /** Puts one of `def` in the player's pack: false if it's full, of that kind or of kinds. */
+    bool stash(int player, int def);
+    /** Uses the chosen item in the player's pack, as picking it up would: kept if it would do nothing. */
+    void useItem(int player);
     bool givePickup(int player, const Actor &item);
     // Whether a pickup stays for others when a player takes it: weapons and keys, among several players.
     bool pickupStays(const Actor &item) const;

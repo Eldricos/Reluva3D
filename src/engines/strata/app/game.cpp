@@ -287,6 +287,8 @@ void Game::update(uint64_t millis) {
             rest.look = _keyLook;
             rest.weapon = -1;
             rest.cycle = 0;
+            rest.itemCycle = 0;
+            rest.useItem = false;
             rest.centre = false;
             _heldTurn = 0;
             _heldLook = 0;
@@ -321,6 +323,8 @@ void Game::update(uint64_t millis) {
                 for (size_t i = 1; i < inputs.size(); ++i) {
                     inputs[i].weapon = -1;
                     inputs[i].cycle = 0;
+                    inputs[i].itemCycle = 0;
+                    inputs[i].useItem = false;
                     inputs[i].centre = false;
                 }
                 if (const auto d = _loopback->desync(); d && !_desyncTold) {
@@ -334,6 +338,8 @@ void Game::update(uint64_t millis) {
                 for (size_t i = 1; i < inputs.size(); ++i) {
                     inputs[i].weapon = -1;
                     inputs[i].cycle = 0;
+                    inputs[i].itemCycle = 0;
+                    inputs[i].useItem = false;
                     inputs[i].centre = false;
                 }
             }
@@ -346,6 +352,8 @@ void Game::update(uint64_t millis) {
             in.look = _keyLook;
             in.weapon = -1;
             in.cycle = 0;
+            in.itemCycle = 0;
+            in.useItem = false;
             in.centre = false;
             _ticksDue -= 1;
             ++ran;
@@ -381,6 +389,11 @@ TickInput Game::readInput() {
         in.cycle = 1;
     if (pressed("prev_weapon"))
         in.cycle = -1;
+    in.useItem = pressed("use_item");
+    if (pressed("next_item"))
+        in.itemCycle = 1;
+    if (pressed("prev_item"))
+        in.itemCycle = -1;
     return in;
 }
 

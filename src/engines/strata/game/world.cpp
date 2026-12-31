@@ -481,7 +481,7 @@ void World::tick(const std::vector<TickInput> &inputs) {
     tickMovers();
     tickPushes();
     tickSectors();
-    carry();
+    carryOnFloors();
     fireDeaths();
     // A deathmatch's items come back where they were, and Merciless's monsters, each as it's due.
     for (size_t i = 0; i < _comebacks.size();) {
@@ -674,6 +674,12 @@ void World::tickPlayer(int player, const TickInput &input) {
     if (input.use && !ps.useHeld && !ps.terminal)
         useLines(player);
     ps.useHeld = input.use;
+    if (input.itemCycle != 0 && !ps.pack.empty()) {
+        const int n = int(ps.pack.size());
+        ps.chosen = ((ps.chosen + (input.itemCycle > 0 ? 1 : -1)) % n + n) % n;
+    }
+    if (input.useItem)
+        useItem(player);
 
     const bool fired = tickWeapon(player, input);
     touchPickups(player);
@@ -879,7 +885,7 @@ void World::touchPickups(int player) {
             continue;
         if (a.z > p.z + rules::kPlayerHeight || a.z + d.height < p.z - 8)
             continue;
-        if (!givePickup(player, a))
+        if (!(d.carried ? stash(player, a.def) : givePickup(player, a)))
             continue;
         if (d.flags & defflag::kCountItem)
             ++ps.items;
@@ -888,12 +894,57 @@ void World::touchPickups(int player) {
         const bool power = d.pickup == Pickup::kSuit || d.pickup == Pickup::kMap || d.pickup == Pickup::kShield ||
                            d.pickup == Pickup::kBerserk || d.pickup == Pickup::kGoggles || d.pickup == Pickup::kCloak ||
                            d.pickup == Pickup::kLife;
-        sound(d.pickup == Pickup::kWeapon ? Sound::kWeaponUp : power ? Sound::kPowerup : Sound::kItem, player);
+        sound(d.pickup == Pickup::kWeapon ? Sound::kWeaponUp
+              : power && !d.carried       ? Sound::kPowerup
+                                          : Sound::kItem,
+              player);
         if (pickupStays(a))
             continue;
         if (_rules.mode == PlayMode::kDeathmatch && !(a.flags & actorflag::kDropped))
             _comebacks.push_back({a.def, a.pos, a.angle, a.tag, _time + rules::kComebackTics});
         remove(int(i));
+    }
+}
+
+bool World::stash(int player, int def) {
+    std::vector<Carried> &pack = _players[size_t(player)].pack;
+    for (Carried &c : pack)
+        if (c.def == def) {
+            if (c.count >= rules::kPackMost)
+                return false;
+            ++c.count;
+            return true;
+        }
+    if (int(pack.size()) >= rules::kPackKinds)
+        return false;
+    pack.push_back({def, 1});
+    return true;
+}
+
+void World::useItem(int player) {
+    PlayerState &ps = _players[size_t(player)];
+    if (ps.pack.empty())
+        return;
+    ps.chosen = std::clamp(ps.chosen, 0, int(ps.pack.size()) - 1);
+    Carried &c = ps.pack[size_t(ps.chosen)];
+    const ThingDef &d = _catalog[c.def];
+    Actor item;
+    item.def = c.def;
+    // "Field kit (carried: ...)" said as "the field kit".
+    std::string name = d.label.substr(0, d.label.find(" ("));
+    if (!name.empty() && name[0] >= 'A' && name[0] <= 'Z')
+        name[0] = char(name[0] - 'A' + 'a');
+    if (!givePickup(player, item)) {
+        tell(player, "You don't need the " + name + " now.");
+        sound(Sound::kNoWay, player);
+        return;
+    }
+    tell(player, "Used the " + name + ".");
+    sound(Sound::kPowerup, player);
+    ps.bonusFlash = std::min(ps.bonusFlash + 10, 30);
+    if (--c.count == 0) {
+        ps.pack.erase(ps.pack.begin() + ps.chosen);
+        ps.chosen = std::min(ps.chosen, std::max(0, int(ps.pack.size()) - 1));
     }
 }
 
@@ -1058,6 +1109,8 @@ Inventory World::inventory(int player) const {
     inv.weapons = ps.weapons;
     inv.backpack = ps.backpack;
     inv.weapon = ps.pendingWeapon >= 0 ? ps.pendingWeapon : ps.weapon;
+    for (const Carried &c : ps.pack)
+        inv.pack.push_back({_catalog[c.def].name, c.count});
     return inv;
 }
 
@@ -1076,6 +1129,14 @@ void World::carry(const Inventory &inventory, int player) {
     ps.chargeTics = 0;
     ps.score = std::clamp(inventory.score, 0, rules::kMostScore);
     ps.lives = std::clamp(inventory.lives, 1, rules::kMostLives);
+    // What this project no longer has, or no longer carries, is left behind.
+    ps.pack.clear();
+    ps.chosen = 0;
+    for (const PackItem &item : inventory.pack) {
+        const int def = _catalog.find(item.type);
+        if (def >= 0 && _catalog[def].carried && item.count > 0 && int(ps.pack.size()) < rules::kPackKinds)
+            ps.pack.push_back({def, std::min(item.count, rules::kPackMost)});
+    }
 }
 
 void World::award(int player, int points) {
@@ -1224,6 +1285,11 @@ uint32_t World::checksum() const {
         f.add(p.harmed);
         f.add(p.score);
         f.add(p.lives);
+        for (const Carried &c : p.pack) {
+            f.add(c.def);
+            f.add(c.count);
+        }
+        f.add(p.chosen);
         f.add(p.viewHeight);
         f.add(p.pitch);
         f.add(p.floorDamage);
@@ -1567,6 +1633,25 @@ void World::sync(Serializer &s) {
             s.syncAsInt(p.score, 4);
             s.syncAsInt(p.lives, 1);
         }
+        if (since(s, 14)) {
+            uint32_t kinds = uint32_t(p.pack.size());
+            s.syncAsUint32(kinds);
+            if (s.isLoading()) {
+                if (kinds > uint32_t(rules::kPackKinds)) {
+                    s.fail();
+                    return;
+                }
+                p.pack.resize(kinds);
+            }
+            for (Carried &c : p.pack) {
+                std::string name = s.isLoading() ? std::string() : _catalog[c.def].name;
+                s.syncString(name);
+                s.syncAsInt(c.count, 1);
+                if (s.isLoading())
+                    c.def = _catalog.find(name);
+            }
+            s.syncAsInt(p.chosen, 1);
+        }
         if (s.isLoading())
             p.useHeld = true;
     }
@@ -1612,6 +1697,14 @@ bool World::loadedInRange() const {
         if (!in(int(sp.trigger), 0, int(Trigger::kCount)) || !in(int(sp.action), 0, int(Action::kCount)) ||
             !in(int(sp.key), 0, int(KeyColor::kCount)) || !validSpeed(sp.speed) || !validWait(sp.wait))
             return false;
+    }
+    for (const PlayerState &p : _players) {
+        if (!in(p.chosen, 0, std::max(1, int(p.pack.size()))))
+            return false;
+        for (const Carried &c : p.pack)
+            if (!in(c.def, 0, int(_catalog.defs().size())) || !_catalog[c.def].carried ||
+                !in(c.count, 1, rules::kPackMost + 1))
+                return false;
     }
     for (const Actor &a : _actors) {
         if (a.flags & actorflag::kRemoved)

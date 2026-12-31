@@ -578,6 +578,8 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             set.toInt(d.painChance, 0, 256);
         } else if (key == "points") {
             set.toInt(d.points, 0, 1000000);
+        } else if (key == "carried") {
+            set.toFlag(d.carried);
         } else if (key == "pellets") {
             set.toInt(d.pellets, 0, 64);
         } else if (key == "spread") {
@@ -855,6 +857,8 @@ std::string ThingCatalog::settingsText(const std::vector<std::string> &sounds) c
         }
         if (d.points > 0)
             s.put("points", d.points);
+        if (d.carried)
+            s.put("carried", 1);
         if (d.damageMax > 0) {
             s.put("pellets", d.pellets);
             s.put("damage_min", d.damageMin);
@@ -1309,6 +1313,13 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
     pickup("strongbox", "Strongbox (5000 points)", still("STRONGBOX"), Pickup::kTreasure, 5000, 0,
            "A strongbox, full!");
     pickup("extra_life", "Extra life", blink("LIFE", "LIFE2", 8, true), Pickup::kLife, 100, 0, "An extra life!");
+    // Carried: into the pack, to use when wanted.
+    pickup("field_kit", "Field kit (carried: 25 health)", still("FIELDKIT"), Pickup::kHealth, 25, 0,
+           "A field kit, for later.")
+        .carried = true;
+    pickup("shield_charge", "Shield charge (carried: 10 seconds' shield)", blink("SCHARGE", "SCHARGE2", 8, true),
+           Pickup::kShield, 10 * 60, 0, "A shield charge, for later.")
+        .carried = true;
 
     // Decorations.
     auto deco = [&](const char *name, const char *label, int spawn, float radius, float height,

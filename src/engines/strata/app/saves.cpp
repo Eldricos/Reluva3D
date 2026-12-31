@@ -5,6 +5,7 @@
 // (docs/engines/strata/formats/saves.md).
 
 #include "engines/strata/app/saves.h"
+#include "engines/strata/game/world_rules.h"
 
 #include "common/save_replace.h"
 #include "common/serializer.h"
@@ -133,9 +134,29 @@ void syncInventory(Serializer &s, Inventory &inv) {
         s.syncAsInt(inv.score, 4);
         s.syncAsInt(inv.lives, 1);
     }
+    if (s.version() >= 14)
+        syncPack(s, inv.pack);
     if (s.isLoading() && (inv.weapon < 0 || inv.weapon >= kWeapons || inv.armorClass < 0 || inv.armorClass > 2 ||
                           inv.score < 0 || inv.lives < 1))
         s.fail();
+}
+
+void syncPack(Serializer &s, std::vector<PackItem> &pack) {
+    uint32_t kinds = uint32_t(pack.size());
+    s.syncAsUint32(kinds);
+    if (s.isLoading()) {
+        if (kinds > uint32_t(rules::kPackKinds)) {
+            s.fail();
+            return;
+        }
+        pack.resize(kinds);
+    }
+    for (PackItem &item : pack) {
+        s.syncString(item.type);
+        s.syncAsInt(item.count, 1);
+        if (s.isLoading() && (item.count < 1 || item.count > rules::kPackMost))
+            s.fail();
+    }
 }
 
 Frame thumbnailOf(const Frame &view) {

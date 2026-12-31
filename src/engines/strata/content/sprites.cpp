@@ -1386,6 +1386,23 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
         edge(p);
         standing("STRONGBOX", p);
     }
+    // A field kit: an olive pouch with a strap and a green cross, small enough to carry.
+    {
+        Pic p(18, 16);
+        slab(p, 0, 3, 18, 16, kOlive, 7, 2);
+        paint::rect(p, 2, 0, 15, 2, rampIndex(kBrown, 6));
+        paint::rect(p, 8, 6, 9, 13, rampIndex(kGreen, 11));
+        paint::rect(p, 5, 9, 12, 10, rampIndex(kGreen, 11));
+        edge(p);
+        standing("FIELDKIT", p);
+    }
+    // A shield charge: a small blue cell on a grey cap, pulsing.
+    for (int i = 0; i < 2; ++i) {
+        Pic p(14, 22);
+        slab(p, 2, 16, 12, 22, kGray, 6, 2);
+        glowBall(p, 7, 9, i ? 6.0f : 5.0f, glow::kWhite, glow::kPaleBlue, glow::kBlue);
+        standing(i ? "SCHARGE2" : "SCHARGE", p, true);
+    }
     // An extra life: a glowing heart that beats.
     for (int i = 0; i < 2; ++i) {
         Pic p(20, 20);

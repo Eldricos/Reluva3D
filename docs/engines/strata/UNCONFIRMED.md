@@ -39,6 +39,9 @@ None.
   face's stages every 20 health are first tries, set by feel
   ([gameplay.md](systems/gameplay.md#items),
   [interface.md](systems/interface.md#the-status-bar)).
+- **The pack's sizes.** 8 kinds, 9 of each, and the field kit's 25
+  health and shield charge's 10 seconds
+  ([gameplay.md](systems/gameplay.md#the-pack)).
 - **Turrets' and drippers' numbers.** A turret's 1.5 radians a second
   and its health, a dripper's reach of 24 units, its acid's damage and
   its second and a half to fill again

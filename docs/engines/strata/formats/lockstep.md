@@ -51,7 +51,7 @@ The packet ends there; one with more bytes, or fewer, is refused.
 | Field | Size |
 |---|---|
 | Forward and strafe, from -1 to 1; turn and look, radians and heights of the picture, at most 10 either way | 4 floats, as IEEE 754 bits |
-| Buttons: 1 run, 2 fire, 4 use, 8 jump, 16 centre the view; the others 0 | 1 |
+| Buttons: 1 run, 2 fire, 4 use, 8 jump, 16 centre the view, 32 use the pack's chosen item, 64 the pack's next item, 128 the one before; not both of the last two | 1 |
 | The weapon chosen, from 0, or -1 for none (a signed byte) | 1 |
 | A weapon cycle: -1, 0 or 1 (a signed byte) | 1 |
 

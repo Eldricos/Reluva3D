@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 10; 9, 8, 7 and 6 are read too, as they differ only in having no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 14; 6 to 13 are read too, as they differ only in lacking what each version after them adds (below): 13 no pack, 12 no score or lives, 11 no push walls, places to come back to, powerups' times, cells or characters' counts, 10 no frags, 9 no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -85,6 +85,10 @@ and how many characters the player has helped and killed. From version
 13: the inventory the map started with, its score (4 bytes) and lives
 (1 byte) after it; each player's score and lives, after those; and
 after the rules' time limit, whether they're Classic Rules (a byte).
+From version 14: after the start's inventory's lives, its pack, as a
+recording keeps it ([recordings.md](recordings.md#the-header)); and
+after each player's lives, their pack the same way, then the place in
+the pack of the item chosen (1 byte).
 Otherwise the map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the

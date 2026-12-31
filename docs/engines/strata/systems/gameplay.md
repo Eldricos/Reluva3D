@@ -337,6 +337,28 @@ shows the whole automap.
   and partial invisibility; how far the aim goes off is Strata's own.
   *(guessed)*
 
+#### The pack
+
+An item that's `carried` in `things.ini` goes into the player's pack,
+not into effect: the field kit (25 health) and the shield charge (a
+shield for 10 seconds) are, and a project can make any pickup one. Its
+message says it's for later, and it counts as an item taken. The pack
+holds 8 kinds, 9 of each; an item that won't fit stays where it is.
+Use Item (R) uses the chosen one: it takes effect exactly as picking
+it up would have, and is gone. One that would do nothing, such as a
+field kit at full health, is kept, with "You don't need the field kit
+now." Next Item and Previous Item (] and [) go through the pack, round
+from the end. The chosen item and how many are on a strip above the
+bar's right, with its place in the pack when it holds more than one
+kind.
+
+The pack goes on to the next map, and the next floor, with the rest of
+what the player carries, and into saves and recordings; a death loses
+it. A pack carried from a project that has since stopped carrying a
+kind, or no longer has it, leaves that kind behind. This is like the
+artifacts of Doom's fantasy successors, used from an inventory bar, in
+what it does. *(inferred)* The sizes are Strata's own. *(guessed)*
+
 ### Skills
 
 | Skill | What changes |

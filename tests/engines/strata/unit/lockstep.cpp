@@ -66,6 +66,8 @@ void testInputBytes(const std::filesystem::path &) {
     in.centre = true;
     in.weapon = kLauncher;
     in.cycle = -1;
+    in.useItem = true;
+    in.itemCycle = -1;
     std::vector<uint8_t> bytes;
     encodeInput(in, bytes);
     CHECK(bytes.size() == 19);
@@ -74,7 +76,7 @@ void testInputBytes(const std::filesystem::path &) {
     CHECK(decodeInput(at, bytes.data() + bytes.size(), back));
     CHECK(at == bytes.data() + bytes.size());
     CHECK(back.forward == 0.1f && back.turn == 1e-7f && back.look == -0.013f && back.run && !back.fire && back.use &&
-          back.centre && back.weapon == kLauncher && back.cycle == -1);
+          back.centre && back.weapon == kLauncher && back.cycle == -1 && back.useItem && back.itemCycle == -1);
 
     const auto refused = [](const TickInput &bad, size_t keep = 19) {
         std::vector<uint8_t> b;
@@ -94,7 +96,8 @@ void testInputBytes(const std::filesystem::path &) {
     CHECK(refused(nan) && refused(fast) && refused(weapon) && refused(TickInput(), 18));
     std::vector<uint8_t> flags;
     encodeInput(TickInput(), flags);
-    flags[16] = 0x80;
+    // The pack's next item and the one before, both at once.
+    flags[16] = 0xc0;
     const uint8_t *p = flags.data();
     TickInput out;
     CHECK(!decodeInput(p, flags.data() + flags.size(), out));

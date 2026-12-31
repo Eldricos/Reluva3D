@@ -1187,6 +1187,70 @@ size_t actorOf(const Play &p, const char *type) {
     return 0;
 }
 
+// Carried items go into the pack, not into effect: one used takes effect as picking it up would, one that would
+// do nothing is kept, and the pack is chosen through. It goes on to the next map and into saves; a full pack
+// leaves an item where it is, and one the project doesn't carry is dropped.
+void testPack(const std::filesystem::path &) {
+    Play p({512}, 0,
+           {thing("player1", 32, 0), thing("field_kit", 100, 0), thing("field_kit", 140, 0),
+            thing("shield_charge", 180, 0)});
+    Inventory hurt;
+    hurt.health = 80;
+    p.world = std::make_unique<World>(p.level, p.things, p.textures, kStandard, hurt, 1234);
+    const int kit = p.things.find("field_kit");
+    const int charge = p.things.find("shield_charge");
+    for (const float x : {100.0f, 140.0f, 180.0f}) {
+        p.at(x, 64, 0);
+        p.run(1);
+    }
+    const PlayerState &ps = p.world->playerState();
+    CHECK(p.world->player().health == 80 && ps.shieldTics == 0);
+    CHECK((ps.pack == std::vector<Carried>{{kit, 2}, {charge, 1}}));
+    CHECK(p.world->actors()[actorOf(p, "field_kit")].flags & actorflag::kRemoved);
+    TickInput use;
+    use.useItem = true;
+    p.run(1, use);
+    CHECK(p.world->player().health == 100 && ps.pack[0].count == 1 && ps.message == "Used the field kit.");
+    p.run(1, use);
+    CHECK(ps.pack[0].count == 1 && ps.message == "You don't need the field kit now.");
+    TickInput next;
+    next.itemCycle = 1;
+    p.run(1, next);
+    CHECK(ps.chosen == 1);
+    p.run(1, use);
+    CHECK(ps.shieldTics > 0 && (ps.pack == std::vector<Carried>{{kit, 1}}) && ps.chosen == 0);
+    p.run(1, next);
+    CHECK(ps.chosen == 0);
+
+    const Inventory carried = p.world->inventory(0);
+    CHECK((carried.pack == std::vector<PackItem>{{"field_kit", 1}}));
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    Play b({512}, 0,
+           {thing("player1", 32, 0), thing("field_kit", 100, 0), thing("field_kit", 140, 0),
+            thing("shield_charge", 180, 0)});
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err() && b.world->playerState().pack == ps.pack && b.world->checksum() == p.world->checksum());
+
+    Inventory full;
+    full.pack = {{"field_kit", 9}, {"no_such_thing", 2}, {"clip", 1}};
+    Play q({512}, 0, {thing("player1", 32, 0), thing("field_kit", 100, 0)});
+    q.world = std::make_unique<World>(q.level, q.things, q.textures, kStandard, full, 1234);
+    CHECK((q.world->playerState().pack == std::vector<Carried>{{kit, 9}}));
+    q.at(100, 64, 0);
+    q.run(1);
+    CHECK(!(q.world->actors()[actorOf(q, "field_kit")].flags & actorflag::kRemoved));
+    CHECK(q.world->playerState().pack[0].count == 9);
+    // Dead, a player's pack is lost with the rest.
+    q.level.sectors[0].damage = 1000;
+    q.world = std::make_unique<World>(q.level, q.things, q.textures, kStandard, full, 1234);
+    q.run(2 * kTicRate);
+    CHECK(q.world->player().health <= 0 && q.world->inventory(0).pack.empty());
+}
+
 // A carrying floor moves the player, an item and a corpse east with its scroll, a bolted-down turret not at all,
 // and stops at a wall; once off it, the player stays put. A floor that only scrolls moves nothing.
 void testCarry(const std::filesystem::path &) {
@@ -1702,6 +1766,7 @@ static const reluva::test::Suite
                {"teleport", [](const std::filesystem::path &tmp) { testTeleport(tmp); }},
                {"secret", [](const std::filesystem::path &tmp) { testSecret(tmp); }},
                {"pickup", [](const std::filesystem::path &tmp) { testPickup(tmp); }},
+               {"pack", [](const std::filesystem::path &tmp) { testPack(tmp); }},
                {"carry", [](const std::filesystem::path &tmp) { testCarry(tmp); }},
                {"turret", [](const std::filesystem::path &tmp) { testTurret(tmp); }},
                {"dripper", [](const std::filesystem::path &tmp) { testDripper(tmp); }},

@@ -54,9 +54,12 @@ std::filesystem::path saveFile(const std::filesystem::path &saveDir, const std::
 /** An inventory as saves and recordings keep it; a load fails on a weapon or armour class out of range. */
 void syncInventory(Serializer &s, Inventory &inv);
 
+/** A pack as saves (from version 14) and recordings (from 2) keep it; a load fails on more than it holds. */
+void syncPack(Serializer &s, std::vector<PackItem> &pack);
+
 /** The newest version of a save, which writeSave() writes, and the oldest readSave() reads. */
 ///@{
-constexpr uint32_t kSaveVersion = 13;
+constexpr uint32_t kSaveVersion = 14;
 constexpr uint32_t kOldestSaveVersion = 6;
 ///@}
 

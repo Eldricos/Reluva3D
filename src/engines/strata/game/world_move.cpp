@@ -243,7 +243,7 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
     }
 }
 
-void World::carry() {
+void World::carryOnFloors() {
     for (size_t i = 0; i < _actors.size(); ++i) {
         Actor &a = _actors[i];
         if ((a.flags & actorflag::kRemoved) || a.sector == kNone || !(a.flags & actorflag::kOnFloor))

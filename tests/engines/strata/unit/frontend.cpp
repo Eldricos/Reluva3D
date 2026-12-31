@@ -551,6 +551,31 @@ void testClassicRules(const std::filesystem::path &tmp) {
     CHECK(b.game->world()->playerState().score == before + 10000 && b.game->world()->playerState().lives == 3);
 }
 
+// The pack's keys: R uses the chosen item, ] and [ choose through the pack; the chosen one is on a strip above
+// the bar.
+void testPackKeys(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    r.frames(100);
+    World &w = *r.game->world();
+    Inventory inv = w.inventory(0);
+    inv.pack = {{"field_kit", 2}, {"shield_charge", 1}};
+    w.carry(inv, 0);
+    const auto press = [&r](uint32_t which) {
+        r.key(EventType::kKeyDown, which);
+        r.frames(50);
+        r.key(EventType::kKeyUp, which);
+        r.frames(50);
+    };
+    press('r');
+    CHECK(w.playerState().message == "You don't need the field kit now." && w.playerState().pack[0].count == 2);
+    press(']');
+    CHECK(w.playerState().chosen == 1);
+    press('r');
+    CHECK(w.playerState().shieldTics > 0 && w.playerState().pack.size() == 1);
+    press('[');
+    CHECK(w.playerState().chosen == 0);
+}
+
 // Split screen: two players a half each, the second on the first pad, saving refused; the tally a row each.
 void testSplitScreen(const std::filesystem::path &tmp) {
     Run r(tmp, 60, false);
@@ -1733,6 +1758,7 @@ static const reluva::test::Suite
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
                {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
                {"face", [](const std::filesystem::path &tmp) { testFace(tmp); }},
+               {"pack keys", [](const std::filesystem::path &tmp) { testPackKeys(tmp); }},
                {"classic rules", [](const std::filesystem::path &tmp) { testClassicRules(tmp); }},
                {"network deathmatch", [](const std::filesystem::path &tmp) { testNetworkDeathmatch(tmp); }},
                {"network game", [](const std::filesystem::path &tmp) { testNetworkGame(tmp); }},

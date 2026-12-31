@@ -159,8 +159,9 @@ struct ThingDef {
     float height = 32;
     float speed = 0; // map units a tick
     int health = 0;
-    int painChance = 0; // out of 256
-    int points = 0;     // to the score of the player who kills it
+    int painChance = 0;   // out of 256
+    int points = 0;       // to the score of the player who kills it
+    bool carried = false; // a pickup put in the pack, to take effect when used (World::useItem())
     uint32_t flags = 0;
     int spawn = -1; // states
     int see = -1;

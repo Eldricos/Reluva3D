@@ -21,7 +21,8 @@ namespace reluva::strata {
 namespace {
 
 constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'D', 'M'};
-constexpr uint32_t kVersion = 1;
+// 2 keeps the pack the player starts with; 1, which didn't, still plays.
+constexpr uint32_t kVersion = 2;
 // A tick's bytes: four floats, the buttons, the weapon, the cycle and the cheats.
 constexpr uint32_t kTickBytes = 4 * 4 + 4;
 
@@ -31,7 +32,9 @@ constexpr uint8_t kFire = 1 << 1;
 constexpr uint8_t kUse = 1 << 2;
 constexpr uint8_t kJump = 1 << 3;
 constexpr uint8_t kCentre = 1 << 4;
-constexpr uint8_t kAll = (1 << 5) - 1;
+constexpr uint8_t kUseItem = 1 << 5;
+constexpr uint8_t kItemNext = 1 << 6;
+constexpr uint8_t kItemBack = 1 << 7;
 } // namespace button
 
 // A float by its bits, so the recording gives the world exactly what it was given.
@@ -49,6 +52,8 @@ void syncHeader(Serializer &s, RecordingHeader &h) {
     s.syncAsInt(h.skill, 1);
     s.syncAsUint32(h.seed);
     syncInventory(s, h.inventory);
+    if (s.version() >= 2)
+        syncPack(s, h.inventory.pack);
     s.syncAsBool(h.autoaim);
     if (s.isLoading() && (h.skill < 0 || h.skill >= kSkills || !validMapName(h.map)))
         s.fail();
@@ -60,9 +65,10 @@ void syncTick(Serializer &s, RecordedTick &t) {
     syncFloat(s, in.strafe);
     syncFloat(s, in.turn);
     syncFloat(s, in.look);
-    uint8_t buttons =
-        uint8_t((in.run ? button::kRun : 0) | (in.fire ? button::kFire : 0) | (in.use ? button::kUse : 0) |
-                (in.jump ? button::kJump : 0) | (in.centre ? button::kCentre : 0));
+    uint8_t buttons = uint8_t((in.run ? button::kRun : 0) | (in.fire ? button::kFire : 0) |
+                              (in.use ? button::kUse : 0) | (in.jump ? button::kJump : 0) |
+                              (in.centre ? button::kCentre : 0) | (in.useItem ? button::kUseItem : 0) |
+                              (in.itemCycle > 0 ? button::kItemNext : 0) | (in.itemCycle < 0 ? button::kItemBack : 0));
     s.syncAsByte(buttons);
     int8_t weapon = int8_t(in.weapon);
     int8_t cycle = int8_t(in.cycle);
@@ -78,9 +84,12 @@ void syncTick(Serializer &s, RecordedTick &t) {
     in.use = buttons & button::kUse;
     in.jump = buttons & button::kJump;
     in.centre = buttons & button::kCentre;
+    in.useItem = buttons & button::kUseItem;
+    in.itemCycle = (buttons & button::kItemNext) ? 1 : (buttons & button::kItemBack) ? -1 : 0;
     in.weapon = int8_t(w);
     in.cycle = int8_t(c);
-    if ((buttons & ~button::kAll) || (t.cheats & ~cheat::kAll) || in.weapon < -1 || in.weapon >= kWeapons ||
+    const uint8_t both = button::kItemNext | button::kItemBack;
+    if ((buttons & both) == both || (t.cheats & ~cheat::kAll) || in.weapon < -1 || in.weapon >= kWeapons ||
         in.cycle < -1 || in.cycle > 1)
         s.fail();
 }
@@ -127,7 +136,7 @@ Error readRecording(const std::filesystem::path &file, Recording &out) {
     Serializer s(&stream, nullptr);
     uint32_t version = 0;
     s.syncAsUint32(version);
-    if (version != kVersion)
+    if (version < 1 || version > kVersion)
         return Error::fail(file.filename().string() + " was recorded by a version of Strata this one can't play");
     s.setVersion(version);
     Recording r;
