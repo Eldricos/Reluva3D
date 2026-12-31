@@ -1,0 +1,3 @@
+# The record of lithtech.engine (tests/engines/lithtech/engine.cpp).
+# Written by `reluva-tests lithtech.engine --update`; review its diff before committing.
+detect.games: 0
