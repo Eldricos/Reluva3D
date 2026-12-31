@@ -1,0 +1,35 @@
+route: 0f5c177c9ff45d6f | Route: the credits, 677 things found, 14 not by the mouse
+Route: day 1 done with 2088 seconds left
+Route: day 2 done with 2687 seconds left
+Route: day 3 done with 1790 seconds left
+Route: day 4 done with 2059 seconds left
+Route: leaves, and comes back
+Route: day 5 done with 2688 seconds left
+Route: day 6 done with 2388 seconds left
+Route: day 7 done with 2090 seconds left
+Route: day 8 done with 1791 seconds left
+Route: day 9 done with 1790 seconds left
+Route: day 10 done with 2089 seconds left
+Route: day 11 done with 1491 seconds left
+Route: day 12 done with 1787 seconds left
+Route: day 13 done with 1311 seconds left
+Route: day 14 done with 2207 seconds left
+Route: day 15 done with 1312 seconds left
+Route: round 16 clears one, 86 bonus points
+Route: round 17 clears one, 86 bonus points
+Route: round 18 clears one, 86 bonus points
+Route: round 19 clears one, 86 bonus points
+Route: round 20 clears one, 86 bonus points
+Route: round 21 clears one, 86 bonus points
+Route: round 22 clears one, 86 bonus points
+Route: round 23 clears one, 86 bonus points
+Route: round 24 clears one, 86 bonus points
+Route: round 25 clears one, 86 bonus points
+Route: round 26 clears one, 86 bonus points
+Route: round 27 clears one, 86 bonus points
+Route: round 28 clears one, 86 bonus points
+Route: round 29 clears one, 86 bonus points
+Route: round 30 clears one, 86 bonus points
+Route: round 31 finds the culprit, 86 bonus points
+Route: the culprit is 8
+Route: the credits, 677 things found, 14 not by the mouse

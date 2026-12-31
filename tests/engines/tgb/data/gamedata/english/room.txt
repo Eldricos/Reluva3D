@@ -1,7 +1,7 @@
-route: a5dbb74e385dc7d9 | Drawn: a hint 9c426cfc
-Drawn: the instructions coming up d2623364
-Drawn: the bathroom 158f84eb
-Drawn: the barbell with orbs 353693aa
-Drawn: the barbell gone f5de8928
-Drawn: about hints 2d465036
-Drawn: a hint 9c426cfc
+route: 8d6102f1db1f20d8 | Drawn: a hint 935f83e9
+Drawn: the instructions coming up 9106db86
+Drawn: the bathroom 56eb6c09
+Drawn: the barbell with orbs d5096367
+Drawn: the barbell gone fac3663d
+Drawn: about hints dbd310a0
+Drawn: a hint 935f83e9

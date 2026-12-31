@@ -10,6 +10,7 @@
 #include "devtools/tool.h"
 #include "engines/tgb/formats/picture.h"
 #include "engines/tgb/program.h"
+#include "engines/tgb/script/values.h"
 #include "graphics/draw.h"
 #include "image/image.h"
 
@@ -28,12 +29,22 @@ using namespace reluva;
 using namespace reluva::tgb;
 using namespace reluva::tool;
 
-constexpr uint32_t kFrame = 16; // milliseconds, about what the screen of a player's has
+constexpr uint32_t kFrame = 16;  // milliseconds, about what the screen of a player's has
+constexpr uint32_t kSeldom = 32; // frames to a drawing, about two a second
 
 class Player {
 public:
-    Player(Program &program, std::filesystem::path pictures) : _program(program), _pictures(std::move(pictures)) {
+    /** `folder` is where scripts to load are. */
+    Player(Program &program, std::filesystem::path folder, std::filesystem::path pictures)
+        : _program(program), _folder(std::move(folder)), _pictures(std::move(pictures)) {
         _screen.create(kScreenWidth, kScreenHeight, PixelFormat::kRGBA32);
+        // For a script that plays: the click comes once the script is over, as a player's would.
+        program.machine().addFunction("clickAt", 2, 2, [this](Machine &, const Arguments &a) -> Answer {
+            _isToClick = true;
+            _x = textInteger(a[0]);
+            _y = textInteger(a[1]);
+            return {};
+        });
     }
 
     /** False if it isn't a step, or a picture can't be written. */
@@ -46,9 +57,13 @@ public:
         std::getline(words >> std::ws, rest);
         std::istringstream values(rest);
         if (what == "wait")
-            return wait(values);
+            return wait(values, 1);
+        if (what == "pass")
+            return wait(values, kSeldom);
         if (what == "run")
             _program.machine().evaluate(rest);
+        else if (what == "load")
+            return load(rest);
         else if (what == "move" || what == "click")
             return click(values, what == "click");
         else if (what == "down" || what == "up")
@@ -65,14 +80,28 @@ public:
     }
 
 private:
-    bool wait(std::istream &values) {
+    bool load(const std::string &name) {
+        std::ifstream file(_folder / name, std::ios::binary);
+        if (!file)
+            return false;
+        std::ostringstream text;
+        text << file.rdbuf();
+        _program.machine().evaluate(text.str());
+        return true;
+    }
+
+    // Drawn all along, or once in some frames, as some controls only go on when they're drawn.
+    bool wait(std::istream &values, uint32_t framesADrawing) {
         uint32_t milliseconds = 0;
         if (!(values >> milliseconds))
             return false;
-        // Drawn all along, as some controls only go on when they're drawn.
-        for (uint32_t passed = 0; passed < milliseconds; passed += kFrame) {
+        uint32_t frames = 0;
+        for (uint32_t passed = 0; passed < milliseconds && !_program.machine().hasQuit(); passed += kFrame) {
             _program.advance(std::min(kFrame, milliseconds - passed));
-            _program.draw(_screen);
+            if (std::exchange(_isToClick, false))
+                click();
+            if (++frames % framesADrawing == 0)
+                _program.draw(_screen);
         }
         return true;
     }
@@ -80,12 +109,16 @@ private:
     bool click(std::istream &values, bool presses) {
         if (!(values >> _x >> _y))
             return false;
-        send(EventType::kMouseMove);
-        if (presses) {
-            press(true);
-            press(false);
-        }
+        if (presses)
+            click();
+        else
+            send(EventType::kMouseMove);
         return true;
+    }
+    void click() {
+        send(EventType::kMouseMove);
+        press(true);
+        press(false);
     }
     void press(bool isDown) { send(isDown ? EventType::kMouseDown : EventType::kMouseUp); }
 
@@ -162,20 +195,23 @@ private:
     }
 
     Program &_program;
+    std::filesystem::path _folder;
     std::filesystem::path _pictures;
     Surface _screen;
     int _x = 0;
     int _y = 0;
+    bool _isToClick = false;
 };
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 5 || argc > 6) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool tgb play <game folder> <file of steps> <folder for pictures> "
-                     "[folder to write to]\n\n"
-                     "With - for the folder for pictures, only their checksums are printed.\n"
-                     "A step is a line: wait <milliseconds>, move <x> <y>, click <x> <y>, down, up, type <text>,\n"
-                     "key [shift] [ctrl] [alt] <name>, run <script text> or draw <the picture's name>.\n");
+        std::fprintf(stderr, "usage: reluva-tool tgb play <game folder> <file of steps> <folder for pictures> "
+                             "[folder to write to]\n\n"
+                             "With - for the folder for pictures, only their checksums are printed.\n"
+                             "A step is a line: wait <milliseconds>, pass <milliseconds> (hardly drawn, so faster),\n"
+                             "move <x> <y>, click <x> <y>, down, up, type <text>, key [shift] [ctrl] [alt] <name>,\n"
+                             "run <script text>, load <script beside the steps>, which can call clickAt(x, y), or\n"
+                             "draw <the picture's name>.\n");
         return 2;
     }
     ProgramOptions options;
@@ -195,7 +231,7 @@ int cmdPlay(int argc, char **argv) {
     Program program(std::move(options));
     if (!program.start())
         return 1;
-    Player player(program, argv[4]);
+    Player player(program, std::filesystem::path(argv[3]).parent_path(), argv[4]);
     std::string line;
     for (int number = 1; std::getline(steps, line); number++)
         if (!player.step(line)) {

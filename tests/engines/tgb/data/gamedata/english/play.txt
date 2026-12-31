@@ -1,4 +1,4 @@
-route: 26c9fa39bf668f71 | Drawn: the player saved 06f88f64
+route: f08d43af02c501b2 | Drawn: the player saved 06f88f64
 Drawn: the first logo 9b5946f2
 Drawn: the second logo, coming up e7ff338a
 Drawn: the title f3a7a64c
@@ -9,6 +9,6 @@ Drawn: no players yet abef7c9b
 Drawn: a name 94a4943e
 Drawn: the assignment 6d8254ff
 Drawn: the choice of rooms f8cab036
-Drawn: the options 6f94451b
+Drawn: the options 9c608532
 Drawn: the choice again f8cab036
 Drawn: the player saved 06f88f64
