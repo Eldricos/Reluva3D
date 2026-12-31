@@ -730,6 +730,13 @@ public:
     // Schedule the first paint when the host draws the window through GDI.
     bool paintOnShow = false;
     /**
+     * Whether input goes where Windows sends it, keys to the window with
+     * the focus and the mouse to the window it's over, for a program that
+     * makes others before the game's; else all goes to the first window
+     * made. It's so with paintOnShow too.
+     */
+    bool inputByWindow = false;
+    /**
      * Whether a move of the pointer sends WM_SETCURSOR first, as Windows
      * does, for a program that picks its cursor there.
      */

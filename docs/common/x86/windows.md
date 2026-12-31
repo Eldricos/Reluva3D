@@ -107,6 +107,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   `WM_ACTIVATE`, `WM_SETFOCUS`), whether by `ShowWindow` or by making it
   with `WS_VISIBLE`, as Windows does: Jedi Knight makes its window visible
   and waits for the activation before it starts. Other pieces:
+  - the engine's keys and mouse go to the first window made; with
+    `inputByWindow`, to the window with the focus and to the one the
+    pointer is over, as on Windows, for a program that makes others before
+    its game's (Force Commander's loading panel);
   - the active window and the focus (`SetFocus`, with `WM_KILLFOCUS` and
     `WM_SETFOCUS`), and window longs (`GetWindowLongA`, `SetWindowLongA`:
     the procedure, style, identifier and user data);

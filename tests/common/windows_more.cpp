@@ -925,6 +925,44 @@ void testWinG(int depth) {
     CHECK(h.call(g, "DeleteObject", {bitmap}) == 1 && h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == 0);
 }
 
+// Input to the first window made, or by window: keys to the focus, the mouse
+// to the one it's over.
+void testInputByWindow() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process &process = h.process;
+    process.useHostThreads();
+    const char *u = "USER32.dll";
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, process.provided(u, "DefWindowProcA"));
+    cpu.write32(wc + 36, h.text("Plain"));
+    h.call(u, "RegisterClassA", {wc});
+    const auto shown = [&](uint32_t x, uint32_t size) { // WS_POPUP | WS_VISIBLE
+        return h.call(u, "CreateWindowExA", {0, h.text("Plain"), 0, 0x90000000, x, 0, size, size, 0, 0, 0, 0});
+    };
+    const uint32_t panel = shown(0, 50);
+    const uint32_t game = shown(100, 200);
+    const uint32_t msg = process.memory().alloc(28);
+    // The window the next message of a kind is for; 0 if there's none.
+    const auto next = [&](uint32_t kind) {
+        uint32_t window = 0;
+        while (h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}))
+            if (cpu.read32(msg + 4) == kind)
+                window = cpu.read32(msg);
+        return window;
+    };
+    for (const bool byWindow : {false, true}) {
+        process.inputByWindow = byWindow;
+        process.key(0x41, 0x1e, true);
+        CHECK(next(0x100) == (byWindow ? game : panel)); // WM_KEYDOWN
+        process.key(0x41, 0x1e, false);
+        process.mouseMoveTo(150, 20);
+        CHECK(next(0x200) == (byWindow ? game : panel)); // WM_MOUSEMOVE
+        process.mouseMoveTo(20, 20);
+        CHECK(next(0x200) == panel);
+    }
+}
+
 // The heap's blocks where the first fit is, as a walk of every free one in
 // order has it, among many small and large blocks and alignments.
 void testArena() {
@@ -977,6 +1015,7 @@ const test::Suite
                {"heap", [](const std::filesystem::path &) { testArena(); }},
                {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
                {"user", [](const std::filesystem::path &) { testUser(); }},
+               {"input by window", [](const std::filesystem::path &) { testInputByWindow(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
                {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},

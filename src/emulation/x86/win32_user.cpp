@@ -420,7 +420,7 @@ uint32_t Win32Process::cursorResource(uint32_t cursor) {
 }
 
 uint32_t Win32Process::pointerWindow() const {
-    if (!paintOnShow)
+    if (!paintOnShow && !inputByWindow)
         return mainWindow();
     if (window(_captureWindow))
         return _captureWindow;
@@ -515,7 +515,7 @@ void Win32Process::key(uint32_t virtualKey, uint32_t scanCode, bool down) {
     const bool was = _keysDown[virtualKey & 0xff] != 0;
     _keysDown[virtualKey & 0xff] = down;
     notify({RawInput::Kind::kKey, int(scanCode), down});
-    const uint32_t w = paintOnShow && window(_focusWindow) ? _focusWindow : mainWindow();
+    const uint32_t w = (paintOnShow || inputByWindow) && window(_focusWindow) ? _focusWindow : mainWindow();
     if (!w)
         return;
     uint32_t lParam = 1 | (scanCode & 0xff) << 16 | (scanCode & 0x100 ? 1u << 24 : 0); // 0x100: an extended key
