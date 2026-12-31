@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# reluva-tool's Strata commands (new, render, check, plan, sprites and
-# tour), run on the demo as ctest runs this script (cmake -P), as
+# reluva-tool's Strata commands (new, render, check, plan, sprites,
+# textures, things and tour), run on the demo as ctest runs this script (cmake -P), as
 # registered in src/engines/strata/CMakeLists.txt: what each writes, the
 # size of its pictures, and what each refuses, by its exit code: 0 done, 1
 # what it was given was wrong or failed (no such map, a check's errors), 2
@@ -84,6 +84,29 @@ foreach(scale 0 6 1.5 x)
     run(2 sprites bad.png "${scale}")
 endforeach()
 run(2 sprites)
+
+# textures: 8 cells of 128 across, each 140 tall with its name, of Strata's own or a project's.
+run(0 textures textures.png)
+png_size("${OUT}/textures.png" w h)
+want("textures.png's width" ${w} 1024)
+math(EXPR rest "${h} % 140")
+want("textures.png's height left over from whole rows" ${rest} 0)
+run(2 textures)
+run(1 textures nowhere.png nowhere)
+if(EXISTS "${OUT}/nowhere.png")
+    message(FATAL_ERROR "textures wrote a picture of a project that isn't there")
+endif()
+
+# things: every thing's and weapon's section, of Strata's own; none of a project that isn't there.
+execute_process(COMMAND "${TOOL}" strata things RESULT_VARIABLE got OUTPUT_VARIABLE listed)
+want("things' exit code" "${got}" 0)
+foreach(section "[grunt]" "[health_station]" "[weapon:fist]" "[weapon:launcher]")
+    string(FIND "${listed}" "\n${section}\n" at)
+    if(at EQUAL -1)
+        message(FATAL_ERROR "things didn't list ${section}")
+    endif()
+endforeach()
+run(1 things nowhere)
 
 # tour: a new project played through its title, a map and the editor, 9 pictures at 1280 by 800.
 run(0 new project)

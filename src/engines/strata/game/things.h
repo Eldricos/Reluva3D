@@ -251,6 +251,14 @@ public:
     /** The weapon in a slot, 0 to kWeapons - 1. */
     const WeaponDef &weapon(int slot) const { return _weapons[size_t(slot)]; }
 
+    /**
+     * Every thing's and weapon's settings as they stand, written as a
+     * things.ini would set them: read back, it changes nothing of
+     * Strata's own. States aren't written, nor a new thing's base=.
+     * @param sounds As for applyOverrides: the names to write sounds by.
+     */
+    std::string settingsText(const std::vector<std::string> &sounds = {}) const;
+
 private:
     // Finds the run of states a kind's go through.
     void measureStates(ThingDef &d) const;

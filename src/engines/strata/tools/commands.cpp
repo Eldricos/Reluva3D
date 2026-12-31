@@ -8,6 +8,7 @@
 #include "common/headless_system.h"
 #include "devtools/tool.h"
 #include "engines/registry.h"
+#include "engines/strata/app/content.h"
 #include "engines/strata/content/paint.h"
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/sounds.h"
@@ -180,6 +181,74 @@ int cmdSprites(int argc, char **argv) {
                         sheet.row(cy + (kCell + y) * scale + sy)[cx + x * scale + sx] = label.at(x, y);
     }
     return writePng(palette, sheet, argv[2]) ? 0 : 1;
+}
+
+// A project's content as the game loads it, its warnings on stderr; Strata's own for "demo".
+bool loadContent(const std::string &where, Content &content, UnpackedPack &unpacked) {
+    if (where == "demo")
+        return true;
+    Project project;
+    if (Error e = loadProject(where, project, unpacked)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return false;
+    }
+    content.load(project);
+    for (const std::string &w : content.warnings)
+        std::fprintf(stderr, "%s\n", w.c_str());
+    return true;
+}
+
+// things [project folder|demo]: every thing's and weapon's settings, as things.ini would set them.
+int cmdThings(int argc, char **argv) {
+    Content content;
+    UnpackedPack unpacked;
+    if (!loadContent(argc > 2 ? argv[2] : "demo", content, unpacked))
+        return 1;
+    std::fputs(content.things.settingsText(content.sounds.names()).c_str(), stdout);
+    return 0;
+}
+
+// textures <out.png> [project folder|demo]: every texture on one sheet, each under its name.
+int cmdTextures(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool strata textures <out.png> [project folder|demo]\n");
+        return 2;
+    }
+    Content content;
+    UnpackedPack unpacked;
+    if (!loadContent(argc > 3 ? argv[3] : "demo", content, unpacked))
+        return 1;
+    constexpr int kCell = 128;
+    constexpr int kLabel = 12;
+    constexpr int kColumns = 8;
+    const TextureSet &textures = content.textures;
+    std::vector<int> shown;
+    for (int i = 0; i < textures.size(); ++i)
+        if (!textures[i].missing && textures[i].width > 0 && textures[i].height > 0)
+            shown.push_back(i);
+    const int rows = (int(shown.size()) + kColumns - 1) / kColumns;
+    const uint8_t back = rampIndex(kTeal, 4);
+    Frame sheet;
+    sheet.create(kCell * kColumns, (kCell + kLabel) * std::max(rows, 1), back);
+    for (size_t n = 0; n < shown.size(); ++n) {
+        const Texture &t = textures[shown[n]];
+        const int cx = int(n % kColumns) * kCell;
+        const int cy = int(n / kColumns) * (kCell + kLabel);
+        // One larger than a cell (the sky) is shown smaller, a whole number of its pixels to each of the sheet's.
+        const int step = (std::max(t.width, t.height) + kCell - 1) / kCell;
+        const uint8_t *px = t.pixels(0);
+        for (int x = 0; x * step < t.width; ++x)
+            for (int y = 0; y * step < t.height; ++y)
+                if (const uint8_t c = px[size_t(x * step * t.height + y * step)]; c != kTransparent)
+                    sheet.row(cy + y)[cx + x] = c;
+        const std::string name = t.name + (t.frames.size() > 1 ? " *" : "") + (t.builtIn ? "" : " +");
+        paint::Pic label(kCell, kLabel, back);
+        paint::text(label, 1, 2, name.substr(0, 20), rampIndex(kGray, 15));
+        for (int y = 0; y < kLabel; ++y)
+            for (int x = 0; x < kCell; ++x)
+                sheet.row(cy + kCell + y)[cx + x] = label.at(x, y);
+    }
+    return writePng(content.palette, sheet, argv[2]) ? 0 : 1;
 }
 
 // check <project folder|demo>: the project's problems and every map's, as the editor's Checks lists them.
@@ -465,6 +534,10 @@ const tool::Commands kCommands(
         {"render", "<project folder|demo> <map> <out.png> [x y z angle pitch [w h]]",
          "draw a map from the player's start, or from a place given", cmdRender},
         {"sprites", "<out.png> [scale]", "draw every built-in sprite on one sheet", cmdSprites},
+        {"textures", "<out.png> [project folder|demo]",
+         "draw every texture on one sheet, by name: * moves, + is the project's own", cmdTextures},
+        {"things", "[project folder|demo]", "list every thing's and weapon's settings, as things.ini sets them",
+         cmdThings},
         {"check", "<project folder|demo>", "list the project's problems and every map's, as the editor's Checks does",
          cmdCheck},
         {"pack", "<project folder> <out.spak>",

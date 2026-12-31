@@ -24,6 +24,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace reluva;
@@ -205,6 +206,60 @@ void writePicture(const std::filesystem::path &file, int w, int h, uint8_t r, ui
 // picture; sides that aren't powers of two are brought to them. An animated built-in (WATER) replaced by one
 // picture stands still, as its one picture. A picture that isn't one, or is too big, is left out with a warning and
 // the built-in kept.
+// What a things.ini sets of a thing and a weapon, as settingsText lists them.
+bool sameSettings(const ThingCatalog &a, const ThingCatalog &b) {
+    if (a.defs().size() != b.defs().size())
+        return false;
+    for (size_t i = 0; i < a.defs().size(); ++i) {
+        const ThingDef &x = a.defs()[i];
+        const ThingDef &y = b.defs()[i];
+        if (std::tie(x.name, x.label, x.category, x.flags, x.radius, x.height, x.speed, x.health, x.painChance) !=
+                std::tie(y.name, y.label, y.category, y.flags, y.radius, y.height, y.speed, y.health, y.painChance) ||
+            std::tie(x.pellets, x.damageMin, x.damageMax, x.spread, x.meleeMin, x.meleeMax, x.splash, x.projectile) !=
+                std::tie(y.pellets, y.damageMin, y.damageMax, y.spread, y.meleeMin, y.meleeMax, y.splash,
+                         y.projectile) ||
+            std::tie(x.drop, x.amount, x.pickup, x.sub, x.message, x.editorFrame) !=
+                std::tie(y.drop, y.amount, y.pickup, y.sub, y.message, y.editorFrame) ||
+            std::tie(x.sightSound, x.activeSound, x.attackSound, x.painSound, x.deathSound) !=
+                std::tie(y.sightSound, y.activeSound, y.attackSound, y.painSound, y.deathSound))
+            return false;
+    }
+    for (int s = 0; s < kWeapons; ++s) {
+        const WeaponDef &x = a.weapon(s);
+        const WeaponDef &y = b.weapon(s);
+        if (std::tie(x.label, x.ammo, x.perShot, x.cooldown, x.frames, x.pellets, x.damageMin, x.damageMax) !=
+                std::tie(y.label, y.ammo, y.perShot, y.cooldown, y.frames, y.pellets, y.damageMin, y.damageMax) ||
+            std::tie(x.spread, x.refireSpread, x.refireShots, x.steadyFirst, x.projectile, x.sound, x.flash) !=
+                std::tie(y.spread, y.refireSpread, y.refireShots, y.steadyFirst, y.projectile, y.sound, y.flash) ||
+            std::tie(x.flashLight, x.berserk) != std::tie(y.flashLight, y.berserk))
+            return false;
+    }
+    return true;
+}
+
+// The settings reluva-tool strata things lists, read back as a things.ini: Strata's own change nothing, without
+// a warning, and those a project changed make Strata's own the same again, to the last bit of a float.
+void testSettingsListed(const std::filesystem::path &tmp) {
+    const ThingCatalog own;
+    const std::string listed = own.settingsText();
+    CHECK(listed.find("\n[grunt]\n") != std::string::npos && listed.find("\n[weapon:pistol]\n") != std::string::npos);
+    std::ofstream(tmp / "own.ini") << listed;
+    ThingCatalog again;
+    CHECK(again.applyOverrides(tmp / "own.ini").empty());
+    CHECK(sameSettings(own, again));
+
+    ThingCatalog changed;
+    std::ofstream(tmp / "changed.ini") << "[grunt]\nhealth=33\nspeed=2.7\nspread=0.123\nflags=solid shootable\n"
+                                          "death_sound=-\ndrop=-\n[health_station]\ngives=shells\n"
+                                          "[weapon:pistol]\ndamage_min=4\nsound=-\n";
+    CHECK(changed.applyOverrides(tmp / "changed.ini").empty());
+    CHECK(!sameSettings(own, changed));
+    std::ofstream(tmp / "listed.ini") << changed.settingsText();
+    ThingCatalog fromList;
+    CHECK(fromList.applyOverrides(tmp / "listed.ini").empty());
+    CHECK(sameSettings(changed, fromList));
+}
+
 void testTexturesReplaced(const std::filesystem::path &tmp) {
     Palette palette;
     TextureSet textures(palette);
@@ -389,6 +444,7 @@ static const reluva::test::Suite
                {"damaged maps", [](const std::filesystem::path &tmp) { testDamagedMaps(tmp); }},
                {"oversized maps", [](const std::filesystem::path &tmp) { testOversizedMaps(tmp); }},
                {"damaged things.ini", [](const std::filesystem::path &tmp) { testDamagedThingsIni(tmp); }},
+               {"settings listed", [](const std::filesystem::path &tmp) { testSettingsListed(tmp); }},
                {"textures replaced", [](const std::filesystem::path &tmp) { testTexturesReplaced(tmp); }},
                {"project textures", [](const std::filesystem::path &tmp) { testProjectTextures(tmp); }},
                {"sprites replaced", [](const std::filesystem::path &tmp) { testSpritesReplaced(tmp); }},

@@ -37,7 +37,9 @@ frame a few ticks), and three skies. Their names are what maps use:
 `LAVA`, `LIGHT_PANEL`, `MARBLE`, `METAL`, `METAL_RUST`, `PIPES`,
 `SANDSTONE`, `SKY` (makes a ceiling the sky), `SKY1`, `SKY2`, `SKY3`,
 `SLIME`, `STEP`, `STONE`, `SUPPORT`, `SWITCH_OFF`, `SWITCH_ON`, `TECH`,
-`TELEPORT`, `WATER`, `WOOD`.
+`TELEPORT`, `WATER`, `WOOD`. `reluva-tool strata textures <out.png>`
+draws them all on one sheet, by name, and with a project folder given,
+the project's own as well.
 
 A project's PNG, TGA or BMP in `textures/` is a texture by its file's
 name, in capitals. Its sides are made powers of two, as the renderer

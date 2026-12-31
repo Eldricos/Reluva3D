@@ -50,6 +50,8 @@ with care.
 | `reluva-tool strata plan <project folder\|demo> <map> <out.png> [pixels a unit]` | Draws a map from above: walls, openings, specials and things, at 1/64 to 16 pixels a unit (0.5 unless given), no more than 8192 pixels each way |
 | `reluva-tool strata render <project folder\|demo> <map> <out.png>` | Draws a map's view from its player start, or from a place given |
 | `reluva-tool strata sprites <out.png> [scale]` | Draws every built-in sprite on one sheet, scaled 1 to 5 times (2 unless given) |
+| `reluva-tool strata textures <out.png> [project folder\|demo]` | Draws every texture on one sheet, 8 across in cells of 128, each over its name: `*` after one that moves, `+` after a project's own; one larger than a cell (a sky) drawn smaller |
+| `reluva-tool strata things [project folder\|demo]` | Prints every thing's and weapon's settings as a `things.ini` sets them, with the project's `things.ini` if one is given ([things.md](formats/things.md#listing-them)) |
 | `reluva-tool strata tour <project folder> <out folder>` | Plays a project through its title, a map and the editor, without a window, and saves pictures |
 
 ## Working files not included

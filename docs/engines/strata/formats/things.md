@@ -24,7 +24,9 @@ The editor's **Things** list shows each by its label, in its category.
 | Characters | `technician`, `worker`: each says its tag's message when used |
 | Stations | `health_station` (100 health to give), `ammo_station` (200 bullets) |
 
-`reluva-tool strata sprites` draws them all on one sheet.
+`reluva-tool strata sprites` draws them all on one sheet, and
+`reluva-tool strata things` lists their settings ([Listing
+them](#listing-them)).
 
 ### `things.ini`
 
@@ -63,6 +65,18 @@ drop=-
 amount=30
 message=Picked up a field kit.
 ```
+
+### Listing them
+
+`reluva-tool strata things` prints every thing's section and every
+weapon's, with the settings a `things.ini` could give it, as they stand:
+Strata's own, or a project's with its `things.ini` read, when a project
+folder or pack is given. A section can be copied into a project's
+`things.ini` and changed there. Read back as a `things.ini`, the whole
+listing changes nothing, to the last bit of a number: what a project
+took away of Strata's own (a sound, a drop) is listed as `-`. What it
+leaves out: a thing's states, and a new thing's `base=`, so a new
+thing's section copied to another project needs its `base=` again.
 
 ### New things
 

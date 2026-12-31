@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -785,6 +786,126 @@ ThingDef makeDef(std::string name, std::string label, std::string category, Thin
 
 const char *soundName(Sound s) {
     return size_t(s) < kSoundNames.size() ? kSoundNames[size_t(s)] : "";
+}
+
+namespace {
+
+// The shortest text that reads back as the same float.
+std::string shortest(float f) {
+    char text[32];
+    const auto [end, ec] = std::to_chars(text, text + sizeof(text), f);
+    return ec == std::errc() ? std::string(text, end) : "0";
+}
+
+// One section's lines, each key=value.
+class SectionText {
+public:
+    SectionText(std::string &out, const std::string &name) : _out(out) { _out += "\n[" + name + "]\n"; }
+    void put(const char *key, const std::string &value) const { _out += std::string(key) + "=" + value + "\n"; }
+    void put(const char *key, int value) const { put(key, std::to_string(value)); }
+    void put(const char *key, float value) const { put(key, shortest(value)); }
+
+private:
+    std::string &_out;
+};
+
+} // namespace
+
+std::string ThingCatalog::settingsText(const std::vector<std::string> &sounds) const {
+    const auto named = [&](Sound s) {
+        if (sounds.empty())
+            return std::string(soundName(s));
+        return size_t(s) < sounds.size() ? sounds[size_t(s)] : std::string();
+    };
+    // What a project took away of Strata's own is written as "-", or reading it back would bring it again.
+    const ThingCatalog own;
+    std::string out =
+        "; Every thing's and weapon's settings, as things.ini sets them (docs/engines/strata/formats/things.md).\n"
+        "; Copy a section into a project's things.ini to change it there; states aren't listed.\n";
+    for (const ThingDef &d : _defs) {
+        const int ownIndex = own.find(d.name);
+        const ThingDef *before = ownIndex >= 0 ? &own[ownIndex] : nullptr;
+        const SectionText s(out, d.name);
+        s.put("label", d.label);
+        s.put("category", d.category);
+        // Only what reading it back accepts of each kind, and settings a kind of it has at all.
+        if (d.kind != ThingKind::kPlayerStart && d.kind != ThingKind::kTeleportDest) {
+            std::string flags;
+            for (const FlagName &f : kFlagNames)
+                if (d.flags & f.bit)
+                    flags += (flags.empty() ? "" : " ") + std::string(f.name);
+            s.put("flags", flags.empty() ? "none" : flags);
+        }
+        s.put("radius", d.radius);
+        s.put("height", d.height);
+        if (d.speed > 0)
+            s.put("speed", d.speed);
+        if (d.health > 0) {
+            s.put("health", d.health);
+            s.put("pain_chance", d.painChance);
+        }
+        if (d.damageMax > 0) {
+            s.put("pellets", d.pellets);
+            s.put("damage_min", d.damageMin);
+            s.put("damage_max", d.damageMax);
+            s.put("spread", d.spread);
+        }
+        if (d.meleeMax > 0) {
+            s.put("melee_min", d.meleeMin);
+            s.put("melee_max", d.meleeMax);
+        }
+        if (d.splash > 0)
+            s.put("splash", d.splash);
+        if (!d.projectile.empty())
+            s.put("projectile", d.projectile);
+        if (!d.drop.empty() || (before && !before->drop.empty()))
+            s.put("drop", d.drop.empty() ? "-" : d.drop);
+        if (d.amount > 0)
+            s.put("amount", d.amount);
+        if (d.kind == ThingKind::kStation && d.pickup == Pickup::kHealth)
+            s.put("gives", std::string("health"));
+        else if (d.kind == ThingKind::kStation && d.pickup == Pickup::kAmmo && d.sub >= 0 && d.sub < kAmmoTypes)
+            s.put("gives", std::string(kAmmoNames[size_t(d.sub)]));
+        if (!d.message.empty())
+            s.put("message", d.message);
+        for (const auto &[key, field] : {std::pair{"sight_sound", &ThingDef::sightSound},
+                                         {"active_sound", &ThingDef::activeSound},
+                                         {"attack_sound", &ThingDef::attackSound},
+                                         {"pain_sound", &ThingDef::painSound},
+                                         {"death_sound", &ThingDef::deathSound}}) {
+            const Sound sound = d.*field;
+            if (sound != Sound::kNone && !named(sound).empty())
+                s.put(key, named(sound));
+            else if (before && before->*field != Sound::kNone)
+                s.put(key, std::string("-"));
+        }
+        if (!d.editorFrame.empty())
+            s.put("editor_frame", d.editorFrame);
+    }
+    for (const WeaponDef &w : _weapons) {
+        const SectionText s(out, kWeaponSection + w.name);
+        s.put("label", w.label);
+        s.put("ammo", w.ammo >= 0 && w.ammo < kAmmoTypes ? std::string(kAmmoNames[size_t(w.ammo)]) : "none");
+        s.put("per_shot", w.perShot);
+        s.put("cooldown", w.cooldown);
+        s.put("frames", w.frames[0] + " " + w.frames[1] + " " + w.frames[2]);
+        s.put("damage_min", w.damageMin);
+        s.put("damage_max", w.damageMax);
+        if (w.melee) {
+            s.put("berserk", w.berserk);
+        } else {
+            s.put("pellets", w.pellets);
+            s.put("spread", w.spread);
+            s.put("refire_spread", w.refireSpread);
+            s.put("refire_shots", w.refireShots);
+            s.put("steady_first", w.steadyFirst ? 1 : 0);
+            s.put("projectile", w.projectile.empty() ? "-" : w.projectile);
+        }
+        s.put("sound", w.sound == Sound::kNone || named(w.sound).empty() ? "-" : named(w.sound));
+        s.put("flash", w.flash);
+        s.put("flash_light", w.flashLight);
+    }
+    return out;
 }
 
 ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
