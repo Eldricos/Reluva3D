@@ -63,13 +63,16 @@ Win16Gdi::Font Win16Gdi::makeFont(FontRequest request) const {
     } else {
         // In a line of 16: capitals of 10, 3 above them for accents, 3 below.
         const int line = std::clamp(height == 0 ? kUsualHeight : height < 0 ? -height * 16 / 13 : height, 6, 200);
+        const bool fixed = (request.bytes[kPitch] & 3) == kFixedPitch;
         f.metrics.face = request.face.empty() ? "System" : request.face;
+        if (!fixed && text::equalsIgnoreCase(f.metrics.face, "System"))
+            f.metrics.weight = kBoldWeight; // Windows' own is bold
         f.metrics.height = line;
         f.metrics.ascent = line * 13 / 16;
         f.metrics.internalLeading = line * 3 / 16;
         f.metrics.averageWidth = std::max(4, line * 7 / 16);
         f.metrics.maxWidth = line;
-        f.metrics.pitchAndFamily = (request.bytes[kPitch] & 3) == kFixedPitch ? 0 : 1; // set: not fixed
+        f.metrics.pitchAndFamily = fixed ? 0 : 1; // set: not fixed
         f.metrics.firstChar = 32;
         f.metrics.lastChar = 255;
         f.metrics.defaultChar = '?';
@@ -111,19 +114,23 @@ const Win16Gdi::Glyph &Win16Gdi::glyph(Font &font, uint8_t character) {
     } else if (character >= ' ') {
         const std::string utf8 = text::windows1252ToUtf8({reinterpret_cast<const char *>(&character), 1});
         const bool fixed = !(m.pitchAndFamily & 1);
-        const font::RasterFont raster{.advance = std::max(4, m.averageWidth),
+        const bool bold = m.weight >= kBoldWeight;
+        // Three strokes side by side are bold by being twice as wide, gaps and all.
+        const bool wide = bold && !fixed && std::string_view("MWmw").find(char(character)) != std::string_view::npos;
+        const font::RasterFont raster{.advance = std::max(4, m.averageWidth * (wide ? 2 : 1)),
                                       .capHeight = std::max(4, m.ascent - m.internalLeading),
                                       .spacing = fixed ? font::Spacing::kFixed : font::Spacing::kProportional,
                                       .face = font::Face::kDefault,
-                                      .weight = m.weight >= kBoldWeight ? font::Weight::kBold : font::Weight::kRegular};
-        g.width = fixed ? m.averageWidth : raster.measure(utf8);
+                                      .weight = font::Weight::kRegular};
+        const bool again = bold && !wide; // as GDI makes it: once more, a pixel along
+        g.width = (fixed ? m.averageWidth : raster.measure(utf8)) + int(again);
         g.pixels.resize(size_t(g.width) * size_t(m.height));
         Surface s;
         s.create(std::max(1, g.width), m.height, PixelFormat::kRGBA32);
         raster.draw(s, 0, m.internalLeading, utf8, Color{255, 255, 255}, Rect(0, 0, s.w, s.h));
         for (int y = 0; y < m.height; ++y)
             for (int x = 0; x < g.width; ++x)
-                if (s.row(y)[x * 4])
+                if (s.row(y)[x * 4] || (again && x && s.row(y)[(x - 1) * 4]))
                     put(x, y);
     }
     return g;

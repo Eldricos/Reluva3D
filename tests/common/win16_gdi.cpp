@@ -175,7 +175,7 @@ void testText() {
     CHECK(g.gdiCall("GetTextMetrics", g.dc, Long{metrics}));
     const int height = g.cpu.read16(metrics);
     CHECK(width > 20 && int(extent >> 16) == height && height == 16);
-    CHECK(g.cpu.read16(metrics + 2) == 13 && g.cpu.read16(metrics + 14) == 400);
+    CHECK(g.cpu.read16(metrics + 2) == 13 && g.cpu.read16(metrics + 14) == 700);
 
     CHECK(g.gdiCall("SetTextColor", g.dc, Long{kRed}) == 0);
     CHECK(g.gdiCall("SetBkColor", g.dc, Long{kBlue}) == 0xffffff);
@@ -196,6 +196,14 @@ void testText() {
         const auto f = uint16_t(g.gdiCall("CreateFont", size, 0, 0, 0, weight, 0, 0, 0, 0, 0, 0, 0, pitch, "Nothing"));
         g.gdiCall("SelectObject", g.dc, f);
     };
+    const auto across = [&](const char *s) {
+        return int(g.gdiCall("GetTextExtent", g.dc, s, int(std::string(s).size())) & 0xffff);
+    };
+    font(16, 400, 0);
+    const int thin = across("Hello");
+    const int thinW = across("W");
+    font(16, 700, 0);
+    CHECK(across("Hello") == thin + 5 && across("W") > thinW + 1); // which would fill in
     font(32, 400, 0);
     CHECK((g.gdiCall("GetTextExtent", g.dc, "Hello", 5) >> 16) == 32);
     font(16, 400, 1);

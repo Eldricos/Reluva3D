@@ -100,7 +100,9 @@ Differences from Windows:
 - A dialog's font is Windows' system font, whatever its template says.
 - Text is in Reluva's own font (`src/graphics/font.h`), or in
   [one the program brings](../graphics/windows-fonts.md): Windows' fonts
-  aren't ours to give.
+  aren't ours to give. The one for `System` is bold, as Windows' was: each
+  letter drawn again a pixel along, but `m`, `w`, `M` and `W` drawn twice
+  as wide, which would fill in.
 
 ## How it works
 
