@@ -417,6 +417,17 @@ multimedia timer (`timeSetEvent`), whose callbacks run on one timer
 thread of time-critical priority, as WINMM's do. `run` runs an
 executable's entry point on the main thread until it ends the process.
 
+A program whose code is all DLLs, the engine playing its EXE's part, has
+`runWithoutExe` instead: on the main thread, with the stack, thread
+information block and TLS an EXE's start-up would have, it attaches the
+DLLs in the order given (each `DllMain`), then calls the function it's
+given, an export of one, until that returns or the process is ended. The
+threads they start run in turn with it all along, so a `DllMain` can
+start a thread and wait for it. A DLL that refuses to load stops it
+there, the rest left unattached. `DLL_THREAD_ATTACH` isn't sent, here or
+for an EXE's threads: a Visual C++ runtime's per-thread data is made as
+it's first needed.
+
 ### Executables
 
 - an EXE is loaded at 0x400000, which is kept clear (`loadsExe`);
@@ -641,7 +652,11 @@ always at its end). Calling one names it as missing.
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, and `GetObjectA`.
-  - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
+  - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie;
+  - a program of DLLs alone (`runWithoutExe`): their `DllMain`s in order
+    on the main thread, one starting a thread and waiting for it, the TLS
+    it set seen by the export called after, and a DLL that refuses to
+    load stopping the rest; and none without host threads.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with

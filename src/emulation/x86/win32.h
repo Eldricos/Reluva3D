@@ -498,6 +498,19 @@ public:
      * threads it starts: its exit code if it did, else why it stopped.
      */
     Error run(const Module &exe, uint32_t &exitCode);
+    /**
+     * As run(), for a program whose code is all DLLs, with no EXE: the
+     * engine plays the EXE's part. On the main thread, with its stack, its
+     * thread information block and TLS, as an EXE's start-up would have
+     * them, each of `dlls` is attached (DllMain) in order, and then
+     * `function` is called with `args`, the threads they start running in
+     * turn with it, until it returns or the process is ended. A DLL that
+     * fails to attach stops it there. Needs useHostThreads().
+     * @param exitCode What `function` returned, or the code the process was
+     *        ended with.
+     */
+    Error runWithoutExe(const std::vector<const Module *> &dlls, uint32_t function, const std::vector<uint32_t> &args,
+                        uint32_t &exitCode);
     /** A thread of the program, on a host thread of its own. */
     struct Thread : KernelObject {
         uint32_t id = 0;
@@ -1264,6 +1277,9 @@ private:
     std::shared_ptr<Thread> _timerThread;
     uint64_t _turnStart = 0; // instructions run when the running thread's turn began
     uint32_t runTimers();
+    // The main thread made, `body` run on it, and every thread ended after
+    // (run(), runWithoutExe()): the exit code, else why it stopped.
+    Error runMainThread(const std::function<Error(uint32_t &result)> &body, uint32_t &exitCode);
     uint32_t _nextThreadId = 0x104;
     std::vector<bool> _tlsUsed = std::vector<bool>(64);
 };

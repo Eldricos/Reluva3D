@@ -312,6 +312,27 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     exitCode = 0;
     if (!exe.entry)
         return Error::fail(exe.name + " has no entry point");
+    return runMainThread([this, &exe](uint32_t &result) { return _cpu.call(exe.entry, {}, result); }, exitCode);
+}
+
+Error Win32Process::runWithoutExe(const std::vector<const Module *> &dlls, uint32_t function,
+                                  const std::vector<uint32_t> &args, uint32_t &exitCode) {
+    exitCode = 0;
+    if (!_hostThreads)
+        return Error::fail("a program without an EXE needs host threads");
+    if (!function)
+        return Error::fail("no function to call on the main thread");
+    return runMainThread(
+        [&](uint32_t &result) {
+            for (const Module *dll : dlls)
+                if (Error e = attach(*dll); e || ending())
+                    return e;
+            return _cpu.call(function, args, result);
+        },
+        exitCode);
+}
+
+Error Win32Process::runMainThread(const std::function<Error(uint32_t &result)> &body, uint32_t &exitCode) {
     // The main thread is the caller's.
     auto main = std::make_shared<Thread>();
     main->id = 0x104;
@@ -330,7 +351,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     });
     _cpu.stopMessage = "the process is ending";
     uint32_t result = 0;
-    Error e = _cpu.call(exe.entry, {}, result);
+    Error e = body(result);
     {
         std::unique_lock<std::mutex> lock(_mutex);
         const bool ended = _exiting;

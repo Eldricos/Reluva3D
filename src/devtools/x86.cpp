@@ -131,11 +131,13 @@ int cmdPeDisasm(int argc, char **argv) {
 // (DllMain, its C runtime's initialisation) and, if asked, one of its
 // exports: to see how far emulation gets with a game's DLL and what it
 // calls. "table" as an argument passes a table of functions that report
-// their calls (an engine's import table, as GetGameAPI takes).
+// their calls (an engine's import table, as GetGameAPI takes). -threads
+// runs both on a main thread with host threads, as a program of DLLs alone.
 int cmdX86Run(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool x86-run <file.dll> [-call Export [arg|table]...] [-table slots]\n"
-                             "                           [-limit instructions] [-trace count] [-memory MB]\n");
+                             "                           [-limit instructions] [-trace count] [-memory MB]\n"
+                             "                           [-threads]\n");
         return 2;
     }
     std::string exportName;
@@ -144,6 +146,7 @@ int cmdX86Run(int argc, char **argv) {
     int traceCount = 16;
     uint64_t limit = 2000000000ull;
     uint32_t memoryMb = 512;
+    bool threads = false;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-call" && a + 1 < argc) {
@@ -158,6 +161,8 @@ int cmdX86Run(int argc, char **argv) {
             traceCount = std::atoi(argv[++a]);
         else if (arg == "-memory" && a + 1 < argc)
             memoryMb = uint32_t(std::atoi(argv[++a]));
+        else if (arg == "-threads")
+            threads = true;
     }
     Bytes file;
     if (!readFile(argv[2], file))
@@ -166,6 +171,8 @@ int cmdX86Run(int argc, char **argv) {
     cpu.setInstructionLimit(limit);
     reluva::x86::Win32Process process(cpu);
     process.output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
+    if (threads)
+        process.useHostThreads();
 
     // The last instructions run, to show where a failure happened.
     std::vector<uint32_t> recent(size_t(std::max(traceCount, 1)));
@@ -189,17 +196,13 @@ int cmdX86Run(int argc, char **argv) {
                 uint32_t(m->image.imageBase), m->size);
     for (const std::string &missing : process.missingImports())
         std::printf("  not stood in for: %s\n", missing.c_str());
-    uint64_t before = cpu.executed();
-    if (reluva::Error e = process.attach(*m))
-        return failed(e);
-    std::printf("start-up (DllMain) done: %llu instructions\n", (unsigned long long)(cpu.executed() - before));
-    if (exportName.empty())
-        return 0;
-
-    const uint32_t address = m->exportAddress(exportName);
-    if (!address) {
-        std::fprintf(stderr, "%s has no export %s\n", name.c_str(), exportName.c_str());
-        return 1;
+    uint32_t address = 0;
+    if (!exportName.empty()) {
+        address = m->exportAddress(exportName);
+        if (!address) {
+            std::fprintf(stderr, "%s has no export %s\n", name.c_str(), exportName.c_str());
+            return 1;
+        }
     }
     // The table: each slot a function that prints its call.
     int reported = 0;
@@ -231,11 +234,33 @@ int cmdX86Run(int argc, char **argv) {
     for (const std::string &a : callArgs)
         args.push_back(a == "table" ? table : uint32_t(std::strtoul(a.c_str(), nullptr, 0)));
     uint32_t result = 0;
-    before = cpu.executed();
-    if (reluva::Error e = cpu.call(address, args, result))
-        return failed(e);
-    std::printf("%s returned 0x%08x after %llu instructions\n", exportName.c_str(), result,
-                (unsigned long long)(cpu.executed() - before));
+    uint64_t before = cpu.executed();
+    if (threads) {
+        // Both on a main thread of the program's, as with no EXE, its
+        // threads running in turn with it.
+        const uint32_t function = address ? address : cpu.addNative("x86-run!nothing", [](reluva::x86::Cpu &c) {
+            c.reg[reluva::x86::Cpu::EAX] = 0;
+            return 0u;
+        });
+        if (reluva::Error e = process.runWithoutExe({m}, function, args, result))
+            return failed(e);
+        std::printf("start-up (DllMain)%s done on the main thread: %llu instructions\n",
+                    address ? (" and " + exportName).c_str() : "", (unsigned long long)(cpu.executed() - before));
+        if (!address)
+            return 0;
+        std::printf("%s returned 0x%08x\n", exportName.c_str(), result);
+    } else {
+        if (reluva::Error e = process.attach(*m))
+            return failed(e);
+        std::printf("start-up (DllMain) done: %llu instructions\n", (unsigned long long)(cpu.executed() - before));
+        if (!address)
+            return 0;
+        before = cpu.executed();
+        if (reluva::Error e = cpu.call(address, args, result))
+            return failed(e);
+        std::printf("%s returned 0x%08x after %llu instructions\n", exportName.c_str(), result,
+                    (unsigned long long)(cpu.executed() - before));
+    }
     // If it's a pointer, what it points at (a table of the DLL's functions, say).
     if (cpu.valid(result, 4)) {
         for (uint32_t i = 0; i < 64 && cpu.valid(result + 4 * i, 4); ++i) {

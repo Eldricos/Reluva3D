@@ -67,7 +67,9 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
   its start-up and, if asked, an export. An argument `table` passes a
   table of functions that print each call made to them. It's for seeing
   how far a game's DLL gets and what it asks of the engine. A failure
-  prints the addresses of the last instructions run.
+  prints the addresses of the last instructions run. With `-threads`, the
+  start-up and the export run on a main thread with host threads, as a
+  program of DLLs alone runs ([windows.md](windows.md#host-threads-usehostthreads)).
 - **Confidence:** published unless marked.
 
 ## Used by

@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -923,6 +924,87 @@ void testWinG(int depth) {
     CHECK(h.call(g, "DeleteObject", {bitmap}) == 1 && h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == 0);
 }
 
+// A program of DLLs alone: each attached in order on the main thread,
+// whose TLS the export called after sees, with threads that run meanwhile.
+void testWithoutExe() {
+    const char *k = "KERNEL32.dll";
+    std::string order;
+    // A process with three DLLs, made of natives: DllMain(module, reason,
+    // reserved) for each, and an export called after.
+    struct Program {
+        Harness h;
+        x86::Win32Process::Module first;
+        x86::Win32Process::Module second;
+        x86::Win32Process::Module refuses;
+        uint32_t start = 0;
+    };
+    const auto program = [&](Program &p, bool threads) {
+        x86::Win32Process &process = p.h.process;
+        if (threads)
+            process.useHostThreads();
+        auto slot = std::make_shared<uint32_t>(0);
+        auto threadRan = std::make_shared<bool>(false);
+        process.provideStdcall("TEST.dll", "Thread", 1, [threadRan](x86::Cpu &) {
+            *threadRan = true;
+            return 0u;
+        });
+        process.provideStdcall("TEST.dll", "FirstMain", 3, [&, slot, threadRan](x86::Cpu &c) {
+            CHECK(c.arg(1) == 1 && process.currentThread() && process.currentThread()->id == 0x104);
+            order += "first ";
+            *slot = p.h.call(k, "TlsAlloc", {});
+            p.h.call(k, "TlsSetValue", {*slot, 0x1234});
+            const uint32_t thread =
+                p.h.call(k, "CreateThread", {0, 0, process.provided("TEST.dll", "Thread"), 0, 0, 0});
+            CHECK(thread && p.h.call(k, "WaitForSingleObject", {thread, 0xffffffffu}) == 0 && *threadRan);
+            return 1u;
+        });
+        process.provideStdcall("TEST.dll", "SecondMain", 3, [&](x86::Cpu &) {
+            order += "second ";
+            return 1u;
+        });
+        process.provideStdcall("TEST.dll", "Refuses", 3, [&](x86::Cpu &) {
+            order += "refuses ";
+            return 0u;
+        });
+        process.provideStdcall("TEST.dll", "Start", 2, [&, slot](x86::Cpu &c) {
+            CHECK(c.arg(0) == 5 && c.arg(1) == 6 && process.currentThread()->id == 0x104);
+            CHECK(p.h.call(k, "TlsGetValue", {*slot}) == 0x1234);
+            order += "start";
+            return 7u;
+        });
+        const auto dll = [&](const char *name, const char *main) {
+            x86::Win32Process::Module m;
+            m.name = name;
+            m.base = 0x10000000;
+            m.entry = process.provided("TEST.dll", main);
+            return m;
+        };
+        p.first = dll("first.dll", "FirstMain");
+        p.second = dll("second.dll", "SecondMain");
+        p.refuses = dll("refuses.dll", "Refuses");
+        p.start = process.provided("TEST.dll", "Start");
+    };
+    uint32_t exitCode = 0;
+    {
+        Program p;
+        program(p, false);
+        const Error e = p.h.process.runWithoutExe({&p.first, &p.second}, p.start, {5, 6}, exitCode);
+        CHECK(e.message.find("host threads") != std::string::npos && order.empty());
+    }
+    {
+        Program p;
+        program(p, true);
+        CHECK(!p.h.process.runWithoutExe({&p.first, &p.second}, p.start, {5, 6}, exitCode));
+        CHECK(order == "first second start" && exitCode == 7);
+    }
+    // One that won't load stops the rest.
+    order.clear();
+    Program p;
+    program(p, true);
+    const Error e = p.h.process.runWithoutExe({&p.second, &p.refuses, &p.second}, p.start, {5, 6}, exitCode);
+    CHECK(e && e.message.find("refuses.dll") != std::string::npos && order == "second refuses ");
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
@@ -938,6 +1020,7 @@ const test::Suite
                {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "sounds"); }},
                {"play sound waits", [](const std::filesystem::path &tmp) { testPlaySoundWaits(tmp / "waits"); }},
                {"mci with threads", [](const std::filesystem::path &tmp) { testMciThreads(tmp / "mci-threads"); }},
+               {"without an exe", [](const std::filesystem::path &) { testWithoutExe(); }},
            });
 
 } // namespace
