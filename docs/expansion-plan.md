@@ -670,8 +670,12 @@ to compare machines; CI's macOS job builds for x86-64 too, and runs the
 tests and the benchmark under Rosetta 2. On its Apple M1 the made code
 ran integer loops 4.08 times as fast as the loop under Rosetta (3.43
 on ARM64), but SIMD 0.06, so SSE's arithmetic calls its handlers in a
-translated process. The macOS tests' Winsock failures (a refused
-connection, a stream's readiness) wait. E35: an AArch64 JIT (XL). E35
+translated process. The macOS tests' Winsock failures came from Linux's
+loopback timing in the tests (bytes and resets there when the call
+returns; a port bound but not listening refused at once), and pass on
+macOS now. Two still fail there: the speed limit, a 1 MHz processor
+running a quarter of its instructions under both processors, and the
+video filter's test on ARM64 alone, 3 levels off where Linux is 1. E35: an AArch64 JIT (XL). E35
 done ([jit.md](common/x86/jit.md#on-aarch64)): the dispatch, links,
 returns and faults in A64, with the moves, the ALU (its x86 flags
 worked out from the operands), IMUL, SETcc and the jumps made, every
