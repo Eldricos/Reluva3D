@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `hasbroclassic.unit.carrying` | The slip in Mille Bornes as a card is carried: what the code does as it is, put right, and another release's code left alone |
 | `hasbroclassic.unit.detection` | An unknown release is recognised by its files' names, and an empty folder and the CD's root aren't; *Missing Content* tells of the movies and the music; Verify Game Files, of a whole install, a movie cut short, and another release |
 | `hasbroclassic.unit.import` | The game imported from a CD, its image, an install, an install with the CD added or beside it, and an earlier import; a CD with a damaged cabinet; the board games' CD refused |
 | `hasbroclassic.unit.leaving` | The slip in the program's leaving code: what it does as it is, put right, and another release's code left alone |

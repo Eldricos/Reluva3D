@@ -24,6 +24,9 @@ What Reluva does that hasn't been checked against the running original.
   opponents and their scores ([formats/dat.md](formats/dat.md#layout)).
 - **That the original quits cleanly on Windows,** in spite of the slip
   Reluva puts right ([systems/running.md](systems/running.md#quitting)).
+- **That the original doesn't stop in Mille Bornes** either, as a card is
+  carried
+  ([systems/running.md](systems/running.md#carrying-a-card-in-mille-bornes)).
 
 ## Guessed
 

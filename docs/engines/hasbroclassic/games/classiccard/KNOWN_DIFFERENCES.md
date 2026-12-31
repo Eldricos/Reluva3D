@@ -18,6 +18,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Quitting:** as it leaves, the program looks for a picture before it
   has read which one, and could stop with an error
   ([systems/running.md](systems/running.md#quitting)).
+- **Carrying a card in Mille Bornes:** away from every place for one, the
+  program could look at a board that isn't there, and stop
+  ([systems/running.md](systems/running.md#carrying-a-card-in-mille-bornes)).
 
 ## Not yet as the original
 

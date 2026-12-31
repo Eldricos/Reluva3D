@@ -17,6 +17,7 @@ reluva_add_engine(hasbroclassic
         formats/texts.cpp
         game/game_files.cpp
         game/saved_games.cpp
+        host/carrying.cpp
         host/game_process.cpp
         host/leaving.cpp
         host/opening_movies.cpp
@@ -50,6 +51,7 @@ reluva_add_engine_viewers(hasbroclassic
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/hasbroclassic)
 reluva_add_engine_tests(hasbroclassic
     SOURCES
+        ${tests}/unit/carrying.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/leaving.cpp
@@ -61,7 +63,7 @@ reluva_add_engine_tests(hasbroclassic
         ${tests}/unit/sounds.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.leaving unit.menus unit.opening_movies unit.pictures unit.resuming
+        unit.carrying unit.detection unit.import unit.leaving unit.menus unit.opening_movies unit.pictures unit.resuming
         unit.saves unit.sounds engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine

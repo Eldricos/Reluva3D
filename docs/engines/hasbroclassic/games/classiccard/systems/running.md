@@ -4,8 +4,8 @@
 
 ## Overview
 
-`ClassicCard.exe` runs unchanged, but for one slip put right as it
-[quits](#quitting), in Reluva's
+`ClassicCard.exe` runs unchanged, but for two slips put right, as it
+[quits](#quitting) and in [Mille Bornes](#carrying-a-card-in-mille-bornes), in Reluva's
 [x86 emulator](../../../../../common/x86/README.md), with Windows stood in
 for. This page says what the program does as it runs, and what Reluva
 gives it. There's no network play yet.
@@ -102,6 +102,16 @@ That is what Windows' own code left there, from the call just before, so
 on Windows it probably passed *(inferred)*. In the emulator it doesn't, and
 the program reads address 0 and stops.
 
+### Carrying a card in Mille Bornes
+
+While a card is carried, the program looks for the board under the pointer
+(0x4e2344 to 0x4e23a8), and then for what of that board is under it. Over
+none, the variable that says which (`[ebp-0x30]`) was never set, and holds
+what was left on the stack. In the emulator that was often the number of a
+board that isn't there, and the program stopped, in three of four games
+within two minutes. On Windows its own calls probably leave something
+harmless there *(inferred)*.
+
 ### What's never used
 
 Nothing in the program calls its functions for Windows' Open and Save As
@@ -126,6 +136,8 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
 - **`mendLeaving`** puts the check and the reading at 0x4a5a18 in their
   right order, if the program's code there is as expected. Quitting from
   the **?** menu then ends the program, and goes back to the launcher.
+- **`mendCarrying`** has the loop at 0x4e2344 begin by saying that no board
+  is under the pointer, if the program's code there is as expected.
 - **`DirectPlayCreate`** fails, so only Hot Seat can be chosen under
   *Multiplayer*.
 - **`reluva-tool hasbroclassic play`** plays it with no window, with
@@ -168,8 +180,8 @@ written to.
 
 - **Where the facts come from:** `ClassicCard.exe`'s code at the addresses
   given, and runs of it with `reluva-tool hasbroclassic play`.
-- **How it was checked:** `hasbroclassic.unit.leaving`, `.opening_movies`
-  and `.resuming`, and with the game's own files
+- **How it was checked:** `hasbroclassic.unit.leaving`, `.carrying`,
+  `.opening_movies` and `.resuming`, and with the game's own files
   `hasbroclassic.gamedata.games`, `.saving`, `.resume` and
   `.resume_decided`
   ([TESTING.md](../TESTING.md)).
