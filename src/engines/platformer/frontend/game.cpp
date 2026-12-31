@@ -1287,11 +1287,20 @@ bool Game::developerKey(const Event &ev) {
         _progress.cheated = _progress.cheated || _powers.god;
         onOff("debug.god", _powers.god);
         break;
-    case kNoClipKey:
+    case kNoClipKey: {
+        // Turned off inside a wall, a player would be stuck there.
+        bool walled = false;
+        for (int i = 0; i < _world->players() && _powers.noClip; ++i)
+            walled = walled || (!_world->player(i).out && _world->inWall(i));
+        if (walled) {
+            showNote(_words.say("debug.no_clip_wall"));
+            break;
+        }
         _powers.noClip = !_powers.noClip;
         _progress.cheated = _progress.cheated || _powers.noClip;
         onOff("debug.no_clip", _powers.noClip);
         break;
+    }
     case kGiveKey:
         supplies(true);
         showNote(_words.say("debug.give"));
@@ -1874,7 +1883,6 @@ bool Game::loadSlot(int slot) {
         useEpisode(episode);
     _progress = p;
     _progress.episode = episodeId();
-    _powers = {};
     _input.setPlayers(p.players);
     // The world holds it from here on, and saves it afresh.
     _progress.levelState.clear();
@@ -1891,6 +1899,8 @@ bool Game::loadSlot(int slot) {
         _inGame = _world.has_value();
         return false;
     }
+    // Only once loaded: a saved game that can't be leaves the game being played its powers.
+    _powers = {};
     // A map's wanderers where they were; a map changed since is as it starts, the player where they stood.
     if (_world->isMap()) {
         if (!p.mapState.empty() && _world->loadState(p.mapState))

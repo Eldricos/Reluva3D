@@ -154,6 +154,25 @@ void testState() {
     CHECK(copy.powers() == (Powers{true, true}));
 }
 
+// inWall: in the stone wall, a player is; standing on the floor, on a slope or on a ledge's top, not.
+void testInWall() {
+    Level level = testLevel();
+    level.setTile(kFrontPlane, 5, 11, tile::kSlopeUp);
+    level.setTile(kFrontPlane, 12, 11, tile::kPlank);
+    Play play(level);
+    CHECK(!play.world.inWall(0));
+    Player &p = play.world.player();
+    p.x = 20 * kTileUnits + kTileUnits / 2;
+    p.y = 8 * kTileUnits;
+    CHECK(play.world.inWall(0));
+    p.x = 5 * kTileUnits + kTileUnits / 2;
+    p.y = 12 * kTileUnits - kTileUnits / 2;
+    CHECK(!play.world.inWall(0));
+    p.x = 12 * kTileUnits + kTileUnits / 2;
+    p.y = 12 * kTileUnits;
+    CHECK(!play.world.inWall(0));
+}
+
 // giveKeys gives a key of each colour, keeping those held.
 void testGiveKeys() {
     Play play(testLevel());
@@ -199,6 +218,7 @@ static const reluva::test::Suite kSuite("platformer.unit.powers",
                                             {"no clip", [](const std::filesystem::path &) { testNoClip(); }},
                                             {"no clip hurts", [](const std::filesystem::path &) { testNoClipHurts(); }},
                                             {"state", [](const std::filesystem::path &) { testState(); }},
+                                            {"in wall", [](const std::filesystem::path &) { testInWall(); }},
                                             {"give keys", [](const std::filesystem::path &) { testGiveKeys(); }},
                                             {"boxes", [](const std::filesystem::path &) { testBoxes(); }},
                                         });

@@ -110,6 +110,7 @@ constexpr WordSpec kWords[] = {
     {"cheat.skip", "Cheat: level skipped", 53},
     {"debug.god", "God Mode: {value}", 53},
     {"debug.no_clip", "No-Clip: {value}", 53},
+    {"debug.no_clip_wall", "No-Clip stays on inside a wall", 53},
     {"debug.boxes", "Collision Boxes: {value}", 53},
     {"debug.give", "Every key, full shots and every ability", 53},
     {"debug.levels", "Go to a Level", 48},

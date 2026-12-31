@@ -131,6 +131,15 @@ void World::giveKeys() {
         held = std::max(held, 1);
 }
 
+bool World::inWall(int which) const {
+    const Box body = _players[size_t(which)].box();
+    for (int ty = body.top >> 8; ty <= (body.bottom - 1) >> 8; ++ty)
+        for (int tx = body.left >> 8; tx <= (body.right - 1) >> 8; ++tx)
+            if (tileAt(tx, ty).solid == side::kAll && tileAt(tx, ty).slope == Slope::kNone)
+                return true;
+    return false;
+}
+
 bool World::standing(int which) const {
     const Player &p = _players[size_t(which)];
     return which < _count && !p.out && p.state != PlayerState::kDead;

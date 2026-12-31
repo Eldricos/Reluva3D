@@ -431,6 +431,11 @@ public:
     ///@}
     /** A key gem of each colour held, at least: the debug keys' and the cheats' supplies. */
     void giveKeys();
+    /**
+     * Whether a player's body is in a tile solid on every side: there, No-Clip
+     * turned off would leave them stuck, so the debug key keeps it on.
+     */
+    bool inWall(int which) const;
     /** Whether the player can do it, by the Ability bits carried. */
     bool can(int ability) const { return (_carried.abilities & ability) != 0; }
 

@@ -499,7 +499,7 @@ of developer mode, the key is a control's as ever.
 | Keys | What it does | Note shown |
 |---|---|---|
 | Shift+F2 | God Mode on and off: nothing kills, not hazards, enemies, darts, zapper beams nor water without the swim ability; a fall out of the level puts the player back where a life lost would, nothing lost | God Mode: On |
-| Shift+F3 | No-Clip on and off, in a level: through walls and floors with nothing pulling, two pixels a tick each way the controls go, kept inside the level. It still hurts, but for God Mode; turned off inside a wall, the player is stuck there till it's turned on again | No-Clip: On |
+| Shift+F3 | No-Clip on and off, in a level: through walls and floors with nothing pulling, two pixels a tick each way the controls go, kept inside the level. It still hurts, but for God Mode. Inside a wall (a tile solid on every side), it isn't turned off, which would leave the player stuck there, but says so | No-Clip: On; No-Clip stays on inside a wall |
 | Shift+F4 | A key gem of each colour, 99 shots and every ability | Every key, full shots and every ability |
 | Shift+F5 | Go to a Level: every `.lvl` in the episode's levels folder, by its name and file, sorted by file, the one played chosen. A level gone to plays as one entered from the map (back to the map after, in a game with one) or, for a map, walks it; what's carried goes with it | None |
 | Shift+F6 | Collision boxes on and off: each player's body in white, enemies, darts and lit zapper beams in red, the rest of the level's things in yellow | Collision Boxes: On |
@@ -508,8 +508,9 @@ of developer mode, the key is a control's as ever.
 God Mode, No-Clip, Shift+F4, Go to a Level and Shift+F7 mark the game
 as cheated, as a cheat does; the collision boxes don't, being only
 drawn. God Mode and No-Clip stay on from level to level till turned off,
-a new game or a saved game loaded; they aren't saved, a game saved with
-them on going on without them. A menu too long for the screen, as Go to a
+a new game or a saved game loaded (one that can't be loaded leaves
+them on); they aren't saved, a game saved with them on going on without
+them. A menu too long for the screen, as Go to a
 Level's can be, shows the part round the item chosen.
 
 Neither the debug keys nor the cheats are in the level editor's try
@@ -579,7 +580,8 @@ goes by the clock, the same at any frame rate.
   key out of developer mode and in it (God Mode over spikes, No-Clip up,
   the supplies, the boxes, Go to a Level twice, a skip that wins) and see
   the game kept out of the high scores and the next game unmarked
-  (`debug keys`), type each cheat with the launcher's Allow Cheats off,
+  (`debug keys`), see No-Clip kept on inside a wall and God Mode kept
+  by a saved game that can't be loaded (`debug keys kept`), type each cheat with the launcher's Allow Cheats off,
   on, and with `cheats=0`, a code broken by a letter, and see the
   cheated game's end keep no best time and no high score, a cheated save
   stay so once loaded (`cheats`); and start a

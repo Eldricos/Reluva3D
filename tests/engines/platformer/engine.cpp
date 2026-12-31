@@ -2301,6 +2301,43 @@ void testDebugKeys(const std::filesystem::path &tmp) {
     CHECK(c.game.world() && c.game.powers() == Powers{} && !c.game.progress().cheated);
 }
 
+// No-Clip isn't turned off inside a wall, which would leave the player stuck there, but once out of it; and a saved
+// game that can't be loaded leaves the game being played its powers.
+void testDebugKeysKept(const std::filesystem::path &tmp) {
+    if (!kDeveloperKeys)
+        return;
+    Level one = flatLevel("One");
+    for (int x = 4; x < 12; ++x)
+        for (int y = 0; y < 12; ++y)
+            one.setTile(kFrontPlane, x, y, tile::kStone);
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Progress gone;
+    gone.level = "gone.lvl";
+    writeSave(target, 1, gone);
+    Clocked c(target, 60);
+    Script &s = c.script;
+    const auto debug = [&](int f) { s.press(key::kF1 + uint32_t(f) - 1, 300, keymod::kShift); };
+    c.newGame();
+    debug(3);
+    s.hold(key::kRight, 400);
+    debug(3);
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->inWall(0));
+    CHECK(c.game.powers().noClip && c.game.note() == "No-Clip stays on inside a wall");
+    s.hold(key::kRight, 1000);
+    debug(3);
+    c.runScript();
+    CHECK(!c.game.world()->inWall(0) && !c.game.powers().noClip && c.game.note() == "No-Clip: Off");
+
+    // Main menu, Load, its first slot, Yes: the level it was saved in is gone.
+    debug(2);
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kReturn).press(key::kReturn);
+    s.press(key::kDown).press(key::kReturn).wait(300);
+    c.runScript();
+    CHECK(joined(c.game.lines()) == "That saved game can't be loaded.");
+    CHECK(c.game.powers().god && c.game.world() && c.game.world()->file() == "one.lvl");
+}
+
 // The players' cheats, typed in a level: they work only built in, allowed by the launcher's Allow Cheats and by the
 // game's cheats=, and a game played with one has no best time and no high score; a saved game remembers it.
 void testCheats(const std::filesystem::path &tmp) {
@@ -2432,5 +2469,6 @@ static const reluva::test::Suite
                {"boss fight", [](const std::filesystem::path &tmp) { testBossFight(tmp); }},
                {"episodes", [](const std::filesystem::path &tmp) { testEpisodes(tmp); }},
                {"debug keys", [](const std::filesystem::path &tmp) { testDebugKeys(tmp); }},
+               {"debug keys kept", [](const std::filesystem::path &tmp) { testDebugKeysKept(tmp); }},
                {"cheats", [](const std::filesystem::path &tmp) { testCheats(tmp); }},
            });
