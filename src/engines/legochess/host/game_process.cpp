@@ -7,6 +7,7 @@
 #include "common/stream.h"
 
 #include <array>
+#include <chrono>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@ constexpr const char *kCdLabel = "LEGOCHESS";                                   
 constexpr uint32_t kFixedDrive = 3;                                             // DRIVE_FIXED
 constexpr uint32_t kCdDrive = 5;                                                // DRIVE_CDROM
 constexpr uint32_t kRegBinary = 3;                                              // REG_BINARY
+constexpr int64_t kNetworkEveryMs = 20;
 constexpr uint32_t kMemory = 512u << 20;
 // When a text field's caret last came or went, by timeGetSystemTime: each
 // 200 ms while the program shows a field (0x445af0).
@@ -79,7 +81,23 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // Checked with these alone; what it would choose among them all isn't known.
     _media->directX().formats = x86::DirectX::Formats::kPlain;
     _process->useEraGdi(); // the certificates' printing calls it
+    x86::Win32Process::Printer printer;
+    printer.printed = [this](const std::string &, int, const std::vector<uint32_t> &pixels, int width, int height) {
+        if (printed)
+            printed(pixels, width, height);
+    };
+    _process->usePrinter(std::move(printer));
     provideWindows98(*_process);
+    // The network answered between the program's own calls to DirectPlay
+    // too, so that one busy loading isn't taken for lost by the other.
+    _process->onSlice = [this](x86::Cpu &) {
+        const int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+                .count();
+        int64_t last = _networkAt.load();
+        if (now - last >= kNetworkEveryMs && _networkAt.compare_exchange_strong(last, now))
+            directPlay().update();
+    };
 }
 
 Error GameProcess::load() {

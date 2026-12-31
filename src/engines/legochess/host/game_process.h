@@ -8,13 +8,17 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 #include "engines/legochess/play_settings.h"
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <vector>
 
 namespace reluva::audio {
 class MidiInstruments;
@@ -62,12 +66,19 @@ public:
      */
     bool typing() const;
 
-    /** The interpreter, the Windows process, and its DirectDraw and DirectSound. */
+    /**
+     * A certificate the program printed (Win32Process::Printer::printed), on
+     * its thread; set before run().
+     */
+    std::function<void(const std::vector<uint32_t> &pixels, int width, int height)> printed;
+
+    /** The interpreter, the Windows process, and the libraries it uses. */
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectX &directX() { return _media->directX(); }
     x86::DirectSound &directSound() { return *_media->directSound(); }
+    x86::DirectPlay &directPlay() { return _media->directPlay(); }
     ///@}
 
 private:
@@ -79,6 +90,7 @@ private:
     bool _isKnown = false; // the program is the one kCaretTurned is of
     int _mouseX = -1;      // the last place given
     int _mouseY = -1;
+    std::atomic<int64_t> _networkAt{0}; // when the network was last answered, in milliseconds
 };
 
 } // namespace reluva::legochess

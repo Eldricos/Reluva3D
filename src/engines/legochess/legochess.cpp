@@ -8,6 +8,7 @@
 #include "audio/general_midi.h"
 #include "audio/mixer.h"
 #include "audio/sample_synth.h"
+#include "common/net.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "engines/engine.h"
@@ -21,6 +22,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::legochess {
@@ -57,12 +59,16 @@ private:
             return e;
         _sys.setWindowTitle("Reluva - " + _target.description);
         Player player(_target.path, _target.savePath, settings, mixer, instruments());
+        player.network = network();
         player.start();
         // The program runs on a thread of its own, its clock with it: a
         // pause has to hold it too, not only the frames shown.
         struct PauseScope {
             System &sys;
-            ~PauseScope() { sys.setPauseHandshake({}); }
+            ~PauseScope() {
+                sys.setFocusPauseAllowed(true);
+                sys.setPauseHandshake({});
+            }
         } pauseScope{_sys};
         Controls controls(_target.settings);
         controls.send = [&player](const Event &event) { player.input(event); };
@@ -73,6 +79,7 @@ private:
         });
         std::vector<uint32_t> pixels;
         bool pointer = true;
+        bool inNetworkGame = false;
         while (true) {
             Event ev;
             while (_sys.pollEvent(ev)) {
@@ -103,6 +110,10 @@ private:
                     _sys.setMouseCursorVisible(shown);
                 }
             }
+            if (const bool networked = player.inNetworkGame(); networked != inNetworkGame) {
+                inNetworkGame = networked;
+                _sys.setFocusPauseAllowed(!networked);
+            }
             if (const std::string out = player.takeOutput(); !out.empty())
                 std::fputs(out.c_str(), stderr);
             std::string error;
@@ -111,6 +122,23 @@ private:
                                      : Error::fail("The game stopped, and what it hadn't saved is lost: " + error);
             _sys.delayMillis(2);
         }
+    }
+
+    // Network games over the machine's network: those open are looked for
+    // on the local networks and this machine, and where the game's own
+    // "Join" asks the player for an address, there.
+    x86::DirectPlay::Network network() {
+        x86::DirectPlay::Network n;
+        n.open = [this](uint16_t port) {
+            std::unique_ptr<net::UdpSocket> socket;
+            return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
+        };
+        n.resolve = [this](const std::string &host, uint32_t &ip) { return _sys.resolveHost(host, ip); };
+        n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
+        for (const uint32_t ip : _sys.broadcastAddresses())
+            n.search.push_back({ip, x86::kDirectPlayPort});
+        n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        return n;
     }
 
     // What the music plays on: the player's own sound font or DLS file, or

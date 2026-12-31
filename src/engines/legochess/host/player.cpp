@@ -3,6 +3,7 @@
 
 #include "engines/legochess/host/player.h"
 
+#include "engines/legochess/host/certificates.h"
 #include "engines/legochess/host/game_process.h"
 
 #include "audio/mixer.h"
@@ -67,6 +68,11 @@ bool Player::typing() {
     return _typing;
 }
 
+bool Player::inNetworkGame() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _networkGame;
+}
+
 bool Player::finished(std::string &error) {
     std::lock_guard<std::mutex> lock(_mutex);
     error = _error;
@@ -82,7 +88,7 @@ bool Player::pause(bool suspend) {
     std::shared_ptr<x86::PauseGate> gate;
     {
         std::lock_guard<std::mutex> lock(_mutex);
-        if (_game && !_stopping) {
+        if (_game && !_stopping && !(suspend && _networkGame)) {
             gate = _game->process().suspensionHandle();
             if (suspend)
                 _input.releaseAll();
@@ -100,6 +106,7 @@ bool Player::pause(bool suspend) {
 void Player::work() {
     GameProcess game(_dir, _saveDir, _settings, _mixer, _instruments);
     x86::Win32Process &process = game.process();
+    game.directPlay().network = network;
     process.output = [this](const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);
         if (_output.size() < (1u << 20))
@@ -120,7 +127,15 @@ void Player::work() {
         }
         drain(false);
     };
-    process.idle = [this] { drain(true); };
+    game.printed = [this, &process](const std::vector<uint32_t> &pixels, int width, int height) {
+        std::filesystem::path file;
+        const Error e = keepCertificate(_saveDir / "certificates", pixels, width, height, file);
+        process.output(e ? e.message : "Certificate kept: " + file.string());
+    };
+    process.idle = [this] {
+        _game->directPlay().update();
+        drain(true);
+    };
     // An arrow held is waited out in a loop that looks for no messages (0x4535c0).
     process.keyAsked = process.idle;
     {
@@ -149,10 +164,12 @@ void Player::work() {
 void Player::drain(bool idle) {
     const uint32_t now = _game->process().milliseconds();
     const bool typing = _game->typing();
+    const bool networkGame = _game->directPlay().inSession();
     std::vector<Event> events;
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _typing = typing;
+        _networkGame = networkGame;
         events = idle ? _input.takeWhenIdle(now) : _input.takeAtFrame(now);
     }
     for (const Event &event : events)

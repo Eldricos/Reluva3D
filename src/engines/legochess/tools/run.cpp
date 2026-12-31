@@ -4,10 +4,12 @@
 // reluva-tool's LEGO Chess command for running the game's own program in
 // the x86 emulator (docs/engines/legochess/systems/running.md).
 
+#include "backends/networking/sockets/socket_net.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "emulation/x86/com.h"
+#include "engines/legochess/host/certificates.h"
 #include "engines/legochess/host/game_process.h"
 #include "engines/legochess/host/input_queue.h"
 #include "engines/legochess/play_settings.h"
@@ -46,6 +48,7 @@ struct Options {
     uint64_t instructionsPerMs = 0;
     bool files = false;
     bool calls = false;
+    bool network = false;
 };
 
 // How long a scripted button or key is held: the program can take a third
@@ -98,6 +101,10 @@ bool parse(int argc, char **argv, Options &out) {
             out.files = true;
             continue;
         }
+        if (arg == "-network") {
+            out.network = true;
+            continue;
+        }
         if (arg == "-calls") {
             out.calls = true;
             continue;
@@ -147,6 +154,21 @@ void fixClock(GameProcess &game, uint64_t instructionsPerMs, std::atomic<uint64_
     game.process().fixedDate = x86::Win32Process::kTestDate;
 }
 
+// Network games between copies on this machine, and where the program's own
+// "Join" is told to look; what becomes of them is printed.
+void useNetwork(x86::DirectPlay &play) {
+    play.log = [](const std::string &line) { std::printf("[network] %s\n", line.c_str()); };
+    play.network.open = [](uint16_t port) {
+        std::string error;
+        auto socket = net::openSystemUdp(port, error);
+        if (!socket)
+            std::printf("[network] %s\n", error.c_str());
+        return socket;
+    };
+    play.network.resolve = net::resolveSystemHost;
+    play.network.search.push_back({0x7f000001, x86::kDirectPlayPort});
+}
+
 int cmdRun(int argc, char **argv) {
     Options options;
     if (argc < 3 || !parse(argc, argv, options)) {
@@ -168,6 +190,13 @@ int cmdRun(int argc, char **argv) {
     process.messageBox = [](const std::string &caption, const std::string &text) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
     };
+    game.printed = [&options](const std::vector<uint32_t> &pixels, int width, int height) {
+        std::filesystem::path file;
+        const Error e = keepCertificate(options.saveDir, pixels, width, height, file);
+        std::printf("[printer] %s\n", e ? e.message.c_str() : file.string().c_str());
+    };
+    if (options.network)
+        useNetwork(game.directPlay());
     if (options.files)
         process.fileOpened = [](const std::string &path, bool found) {
             std::printf("[file] %s%s\n", path.c_str(), found ? "" : "  (not found)");
@@ -195,6 +224,7 @@ int cmdRun(int argc, char **argv) {
         }
     };
     process.idle = [&] {
+        game.directPlay().update();
         const uint32_t now = process.milliseconds() - start;
         due(now);
         for (const Event &event : input.takeWhenIdle(now))
@@ -248,15 +278,15 @@ int cmdRun(int argc, char **argv) {
     return 0;
 }
 
-const reluva::tool::Commands
-    kCommands("legochess",
-              {
-                  {"run",
-                   "<game folder> [-save folder] [-set setting=value]... [-click ms@x,y]... [-key ms@key]... "
-                   "[-until ms] [-fixed-clock instructions-per-ms] [-shots folder] [-every ms] [-files] [-calls]",
-                   "run the game's program in the x86 emulator, with clicks and keys at times "
-                   "of its clock, and keep the pictures it shows",
-                   cmdRun},
-              });
+const reluva::tool::Commands kCommands(
+    "legochess",
+    {
+        {"run",
+         "<game folder> [-save folder] [-set setting=value]... [-click ms@x,y]... [-key ms@key]... "
+         "[-until ms] [-fixed-clock instructions-per-ms] [-shots folder] [-every ms] [-files] [-calls] [-network]",
+         "run the game's program in the x86 emulator, with clicks and keys at times "
+         "of its clock, and keep the pictures it shows",
+         cmdRun},
+    });
 
 } // namespace

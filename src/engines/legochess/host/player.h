@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "emulation/x86/dplay.h"
 #include "engines/legochess/host/input_queue.h"
 #include "engines/legochess/play_settings.h"
 
@@ -41,6 +42,9 @@ public:
     /** Stops the game and waits for its thread. */
     ~Player();
 
+    /** Where network games are played; set before start(). Without it there are none. */
+    x86::DirectPlay::Network network;
+
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Queues an input event; the game takes it as InputQueue says. */
@@ -54,6 +58,8 @@ public:
     bool pointerShown();
     /** Whether the program has a text field open (GameProcess::typing). */
     bool typing();
+    /** Whether a network game is open, which a pause would lose. */
+    bool inNetworkGame();
     /**
      * Whether the program has stopped.
      * @param error Set to why it stopped, if it wasn't by quitting: what its
@@ -92,6 +98,7 @@ private:
     bool _fresh = false;
     bool _pointer = false;
     bool _typing = false;
+    bool _networkGame = false;
     bool _stopping = false;
     bool _finished = false;
     std::string _error;
