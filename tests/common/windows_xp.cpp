@@ -564,6 +564,51 @@ void testImports() {
     CHECK(!cpu.call(alloc, {h.wide("By number")}, string) && h.wideAt(string) == "By number");
 }
 
+// The mouse's settings, kept for each process; the work area as before.
+void testMouseSettings() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    constexpr uint32_t kGetMouse = 0x03;
+    constexpr uint32_t kSetMouse = 0x04;
+    constexpr uint32_t kGetSpeed = 0x70;
+    constexpr uint32_t kSetSpeed = 0x71;
+    constexpr uint32_t kChangeAndTell = 3; // SPIF_UPDATEINIFILE | SPIF_SENDCHANGE
+    const uint32_t three = h.block(12);
+    const auto mouse = [&] {
+        CHECK(h.call(kUser, "SystemParametersInfoA", {kGetMouse, 0, three, 0}) == 1);
+        return std::vector<uint32_t>{cpu.read32(three), cpu.read32(three + 4), cpu.read32(three + 8)};
+    };
+    CHECK((mouse() == std::vector<uint32_t>{6, 10, 1}));
+    // Acceleration off, as a game asks while it has the mouse.
+    for (uint32_t i = 0; i < 3; ++i)
+        cpu.write32(three + 4 * i, 0);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kSetMouse, 0, three, kChangeAndTell}) == 1);
+    cpu.write32(three, 9);
+    CHECK((mouse() == std::vector<uint32_t>{0, 0, 0}));
+    CHECK(h.call(kUser, "SystemParametersInfoW", {kGetMouse, 0, three, 0}) == 1 && cpu.read32(three) == 0);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kGetMouse, 0, 0, 0}) == 0);
+
+    const uint32_t speed = h.block(4);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kGetSpeed, 0, speed, 0}) == 1 && cpu.read32(speed) == 10);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kSetSpeed, 0, 3, kChangeAndTell}) == 1);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kGetSpeed, 0, speed, 0}) == 1 && cpu.read32(speed) == 3);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kSetSpeed, 0, 21, 0}) == 0 && h.process.lastError() == 87);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kSetSpeed, 0, 0, 0}) == 0);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {kGetSpeed, 0, speed, 0}) == 1 && cpu.read32(speed) == 3);
+
+    // SPI_GETWORKAREA, still the desktop.
+    const uint32_t area = h.block(16);
+    CHECK(h.call(kUser, "SystemParametersInfoA", {0x30, 0, area, 0}) == 1 &&
+          cpu.read32(area + 8) == uint32_t(h.process.screenWidth));
+
+    // Another process has its own.
+    Harness other;
+    other.process.provideXpCalls();
+    const uint32_t its = other.block(12);
+    CHECK(other.call(kUser, "SystemParametersInfoA", {kGetMouse, 0, its, 0}) == 1 && other.cpu.read32(its) == 6);
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -707,6 +752,7 @@ const test::Suite
                {"fatal exit", [](const std::filesystem::path &) { testFatalExit(); }},
                {"automation", [](const std::filesystem::path &) { testAutomation(); }},
                {"imports", [](const std::filesystem::path &) { testImports(); }},
+               {"mouse settings", [](const std::filesystem::path &) { testMouseSettings(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

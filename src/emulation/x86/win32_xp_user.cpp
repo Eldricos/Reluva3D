@@ -284,6 +284,40 @@ void Win32Process::addXpUserCalls() {
         return 1u;
     });
 
+    // SystemParametersInfoA(action, value, pointer, flags), with the mouse's
+    // settings, kept for the process alone: nothing is written to the host
+    // or a profile, whatever the flags ask.
+    const uint32_t parameters = provided(u, "SystemParametersInfoA");
+    stdcall(u, "SystemParametersInfoA", 4, [this, parameters](Cpu &c) {
+        const uint32_t pointer = c.arg(2);
+        switch (c.arg(0)) {
+        case 0x03: // SPI_GETMOUSE
+        case 0x04: // SPI_SETMOUSE
+            if (!c.valid(pointer, 12))
+                return 0u;
+            for (uint32_t i = 0; i < 3; ++i)
+                if (c.arg(0) == 0x03)
+                    c.write32(pointer + 4 * i, _mouseAcceleration[i]);
+                else
+                    _mouseAcceleration[i] = c.read32(pointer + 4 * i);
+            return 1u;
+        case 0x70: // SPI_GETMOUSESPEED
+            if (!c.valid(pointer, 4))
+                return 0u;
+            c.write32(pointer, _mouseSpeed);
+            return 1u;
+        case 0x71: // SPI_SETMOUSESPEED: the speed is the pointer's place
+            if (pointer < 1 || pointer > 20) {
+                _lastError = kErrorInvalidParameter;
+                return 0u;
+            }
+            _mouseSpeed = pointer;
+            return 1u;
+        default:
+            return callGuest(parameters, {c.arg(0), c.arg(1), pointer, c.arg(3)});
+        }
+    });
+
     // Messages have the same numbers in both forms. Their text goes about
     // the process as Windows-1252: SendMessageW turns WM_SETTEXT's and
     // WM_GETTEXT's from and to UTF-16, and a procedure sees it narrow.

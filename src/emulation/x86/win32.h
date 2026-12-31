@@ -1142,6 +1142,10 @@ private:
     uint32_t queueStatus(uint32_t thread, uint32_t flags);
     // The thread that has the clipboard open (OpenClipboard); 0 if none.
     uint32_t _clipboardOwner = 0;
+    // The mouse's settings as SystemParametersInfoA sets and gives them: its
+    // two thresholds and acceleration (SPI_GETMOUSE), and its speed, 1 to 20.
+    std::array<uint32_t, 3> _mouseAcceleration = {6, 10, 1};
+    uint32_t _mouseSpeed = 10;
     // A message one thread sent to a window of another's, waiting for that
     // thread to take it in a GetMessage, PeekMessage or WaitMessage.
     struct SentMessage {

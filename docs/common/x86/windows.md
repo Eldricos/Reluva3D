@@ -489,6 +489,15 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `ERROR_ACCESS_DENIED` until it's closed), `GetClipboardData` gives
   nothing, and both it and `CloseClipboard` fail with
   `ERROR_CLIPBOARD_NOT_OPEN` for a thread that hasn't it open.
+- **The mouse's settings:** `SystemParametersInfoA` and its W form give
+  and set the two thresholds and the acceleration (`SPI_GETMOUSE`,
+  `SPI_SETMOUSE`) and the speed, 1 to 20 (`SPI_GETMOUSESPEED`,
+  `SPI_SETMOUSESPEED`, which takes it in place of a pointer, and fails
+  with `ERROR_INVALID_PARAMETER` beyond). They start as a new Windows XP
+  user's are, 6, 10 and 1, and 10 *(inferred)*, and are the process's
+  own: setting them changes nothing on the host, nor any profile,
+  whatever the flags say. They don't change how the engine's mouse
+  moves the pointer. Other actions are answered as before.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
@@ -642,7 +651,10 @@ always at its end). Calling one names it as missing.
   `FatalAppExitA` ending a run, with host threads and without; and
   `BSTR`s made by name and by ordinal, empty and not, and freed. A
   made-up DLL importing `ldexp` by name and `SysAllocString` by ordinal
-  has both bound, and `ldexp` scales and sets `errno` as documented. No program has run on it
+  has both bound, and `ldexp` scales and sets `errno` as documented.
+  The mouse's settings are given, set and kept apart from another
+  process's, a speed out of range refused, and the work area still
+  given. No program has run on it
   yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
