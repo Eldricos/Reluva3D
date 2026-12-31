@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `director.unit.backgammon` | The moves allowed, with one die and more, from the bar and off the board; pieces hit; the computer's choices and doubles |
 | `director.unit.battlegammon` | The pieces' places read; the opening position, the names and the labels as the scripts are told them; a saved game opened, cut short and damaged |
 | `director.unit.detection` | Recognising the game, an unknown release of it, and no game in an empty folder |
 | `director.unit.import` | Importing from the CD, its image and an install; what is asked for; what is left behind; Verify Game Files |
