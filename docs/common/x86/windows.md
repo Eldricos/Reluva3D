@@ -269,6 +269,18 @@ C++ library have pages of their own ([directx.md](directx.md),
   succeeds and lists none; `CreateDCA` gives the display's context, and
   none for a printer (`ERROR_INVALID_PRINTER_NAME`); `StartDocA`,
   `StartPage`, `EndPage` and `EndDoc` answer `SP_ERROR`.
+  With `Win32Process::usePrinter()` (after `useEraGdi()`, which it draws
+  by) there's one, and it's the engine that gets each page, as a picture:
+  - `EnumPrintersA` lists it at level 2, with its name and no more
+    (another level: `ERROR_INVALID_LEVEL`); `CreateDCA` by that name gives
+    its context; `GetDeviceCaps` tells its page and dots an inch;
+  - `StartDocA`, `StartPage`, `EndPage`, `EndDoc` and `AbortDoc` in their
+    order, else `SP_ERROR`. A page starts white and is handed over at
+    `EndPage`;
+  - `TextOutA`, `GetTextExtentPointA` and `GetTextExtentPoint32A` use
+    Reluva's own Liberation fonts, smooth and at the size asked for. The
+    other text functions still draw the small built-in font, which no
+    program run here asks of a printer.
 - **`win32_gdi_era.cpp`: GDI as games of Windows 3.1's time use it**, for
   an engine that calls `Win32Process::useEraGdi()` before its program
   runs. Without it, everything above holds. With it:
@@ -626,7 +638,9 @@ always at its end). Calling one names it as missing.
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, and `GetObjectA`;
-  - no printer listed, no context for one, and no document started.
+  - no printer listed, no context for one, and no document started;
+  - with a printer, it listed and described, and a page with a picture and
+    centred text handed over; what's out of order refused.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
@@ -658,7 +672,8 @@ always at its end). Calling one names it as missing.
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
 - **`legochess`**: LEGO Chess's whole program, on drives, with host threads
-  ([running.md](../../engines/legochess/systems/running.md)).
+  ([running.md](../../engines/legochess/systems/running.md)) and a printer
+  ([certificates.md](../../engines/legochess/systems/certificates.md)).
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).

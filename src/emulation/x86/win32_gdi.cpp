@@ -579,6 +579,7 @@ void Win32Process::addGdiStandIns() {
         const int32_t h = int32_t(c.arg(0));
         GdiFont f;
         f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.em = h < 0 ? -h : 0;
         f.weight = int(c.arg(4));
         f.face = c.arg(13) ? c.string(c.arg(13)) : std::string();
         const uint32_t handle = _nextGdiObject++;

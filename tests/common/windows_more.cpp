@@ -23,6 +23,7 @@
 #include "tests/support/test.h"
 #include "video/avi.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -221,6 +222,110 @@ void testPrinting() {
     CHECK(h.call(g, "StartDocA", {display, 0}) == 0xffffffffu); // SP_ERROR
     for (const char *name : {"StartPage", "EndPage", "EndDoc"})
         CHECK(h.call(g, name, {display}) == 0xffffffffu);
+}
+
+// Printing with a printer: listed and described; a page of a document drawn
+// and handed over; and what's out of order refused.
+void testPrinter() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    std::vector<std::string> printed;
+    std::vector<uint32_t> page;
+    x86::Win32Process::Printer printer;
+    printer.name = "A Printer";
+    printer.width = 200;
+    printer.height = 100;
+    printer.dotsPerInch = 50;
+    printer.printed = [&](const std::string &document, int number, const std::vector<uint32_t> &pixels, int width,
+                          int height) {
+        printed.push_back(document + " " + std::to_string(number) + " " + std::to_string(width) + "x" +
+                          std::to_string(height));
+        page = pixels;
+    };
+    h.process.useEraGdi();
+    h.process.usePrinter(printer);
+
+    // EnumPrintersA: how much room it takes, then a PRINTER_INFO_2.
+    const uint32_t counts = h.process.memory().alloc(8);
+    CHECK(h.call("WINSPOOL.DRV", "EnumPrintersA", {1, 0, 2, 0, 0, counts, counts + 4}) == 0);
+    CHECK(h.call("KERNEL32.dll", "GetLastError", {}) == 122); // ERROR_INSUFFICIENT_BUFFER
+    const uint32_t needed = cpu.read32(counts);
+    CHECK(needed > 84 && cpu.read32(counts + 4) == 0);
+    const uint32_t info = h.process.memory().alloc(needed);
+    CHECK(h.call("WINSPOOL.DRV", "EnumPrintersA", {1, 0, 2, info, needed, counts, counts + 4}) == 1);
+    CHECK(cpu.read32(counts + 4) == 1 && cpu.string(cpu.read32(info + 4)) == "A Printer");
+    CHECK(h.call("WINSPOOL.DRV", "EnumPrintersA", {1, 0, 9, info, needed, counts, counts + 4}) == 0);
+
+    CHECK(h.call(g, "CreateDCA", {0, h.text("Another"), 0, 0}) == 0);
+    const uint32_t display = h.call(g, "CreateDCA", {h.text("DISPLAY"), 0, 0, 0});
+    const uint32_t dc = h.call(g, "CreateDCA", {0, cpu.read32(info + 4), 0, 0});
+    CHECK(display != 0 && dc != 0 && dc != display);
+    CHECK(h.call(g, "GetDeviceCaps", {dc, 8}) == 200 && h.call(g, "GetDeviceCaps", {dc, 10}) == 100);
+    CHECK(h.call(g, "GetDeviceCaps", {dc, 90}) == 50 && h.call(g, "GetDeviceCaps", {dc, 2}) == 2);
+    CHECK(h.call(g, "GetDeviceCaps", {dc, 4}) == 102); // 200 dots at 50 an inch, in millimetres
+    CHECK(h.call(g, "GetDeviceCaps", {display, 8}) == uint32_t(h.process.screenWidth));
+
+    const uint32_t doc = h.process.memory().alloc(12);
+    cpu.write32(doc, 12);
+    cpu.write32(doc + 4, h.text("Award"));
+    cpu.write32(doc + 8, 0);
+    const uint32_t error = 0xffffffffu; // SP_ERROR
+    CHECK(h.call(g, "StartPage", {dc}) == error);
+    CHECK(h.call(g, "StartDocA", {display, doc}) == error);
+    CHECK(h.call(g, "StartDocA", {dc, doc}) == 1);
+    CHECK(h.call(g, "StartDocA", {dc, doc}) == error);
+    CHECK(h.call(g, "EndPage", {dc}) == error);
+
+    // A 2 by 1 DIB, red and blue, over the page's lower half; text centred in the upper.
+    const uint32_t dib = h.process.memory().alloc(40);
+    for (uint32_t i = 0; i < 40; i += 4)
+        cpu.write32(dib + i, 0);
+    cpu.write32(dib, 40);
+    cpu.write32(dib + 4, 2);
+    cpu.write32(dib + 8, 1);
+    cpu.write16(dib + 12, 1);
+    cpu.write16(dib + 14, 32);
+    const uint32_t bits = h.process.memory().alloc(8);
+    cpu.write32(bits, 0xff0000);
+    cpu.write32(bits + 4, 0x0000ff);
+    CHECK(h.call(g, "StartPage", {dc}) == 1);
+    CHECK(h.call(g, "StretchDIBits", {dc, 0, 50, 200, 50, 0, 0, 2, 1, bits, dib, 0, 0xcc0020}) == 1);
+    const uint32_t font =
+        h.call(g, "CreateFontA", {uint32_t(-20), 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, h.text("Arial")});
+    h.call(g, "SelectObject", {dc, font});
+    h.call(g, "SetTextAlign", {dc, 6});
+    h.call(g, "SetTextColor", {dc, 0x008000});
+    const uint32_t size = h.process.memory().alloc(8);
+    CHECK(h.call(g, "GetTextExtentPoint32A", {dc, h.text("HHH"), 3, size}) == 1);
+    const int wide = int(cpu.read32(size));
+    CHECK(wide > 35 && wide < 50); // an Arial H is 0.72 of the em
+    CHECK(h.call(g, "TextOutA", {dc, 100, 10, h.text("HHH"), 3}) == 1);
+    CHECK(printed.empty());
+    CHECK(h.call(g, "EndPage", {dc}) == 1);
+    CHECK(printed == std::vector<std::string>{"Award 1 200x100"});
+    CHECK(page.size() == 20000);
+    CHECK(page[0] == 0xffffff && page[75 * 200 + 10] == 0xff0000 && page[75 * 200 + 190] == 0x0000ff);
+    int left = 200;
+    int right = -1;
+    bool green = false;
+    for (int y = 0; y < 50; ++y)
+        for (int x = 0; x < 200; ++x)
+            if (const uint32_t v = page[size_t(y * 200 + x)]; v != 0xffffff) {
+                left = std::min(left, x);
+                right = std::max(right, x);
+                green = green || v == 0x008000;
+            }
+    CHECK(green && left >= 100 - wide / 2 - 1 && right <= 100 + wide / 2 + 1 && right - left > 30);
+
+    // The next page starts blank; one not ended isn't printed.
+    CHECK(h.call(g, "StartPage", {dc}) == 1 && h.call(g, "EndPage", {dc}) == 1);
+    CHECK(printed.size() == 2 && printed[1] == "Award 2 200x100");
+    CHECK(std::all_of(page.begin(), page.end(), [](uint32_t v) { return v == 0xffffff; }));
+    CHECK(h.call(g, "StartPage", {dc}) == 1 && h.call(g, "EndDoc", {dc}) == 1);
+    CHECK(h.call(g, "EndDoc", {dc}) == error && printed.size() == 2);
+    CHECK(h.call(g, "DeleteDC", {dc}) == 1);
+    CHECK(h.call(g, "StartDocA", {dc, doc}) == error);
 }
 
 // Brushes, FillRect and PatBlt in a clipping rectangle and a window
@@ -948,6 +1053,7 @@ const test::Suite
                {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
                {"user", [](const std::filesystem::path &) { testUser(); }},
                {"printing", [](const std::filesystem::path &) { testPrinting(); }},
+               {"printer", [](const std::filesystem::path &) { testPrinter(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
                {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},

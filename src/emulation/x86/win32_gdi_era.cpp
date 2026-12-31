@@ -1082,6 +1082,7 @@ void Win32Process::EraGdi::addText() {
         const auto h = int32_t(c.read32(at));
         GdiFont f;
         f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.em = h < 0 ? -h : 0;
         f.weight = int(c.read32(at + 16));
         for (uint32_t i = 0; i < 32 && c.read8(at + 28 + i); ++i)
             f.face += char(c.read8(at + 28 + i));

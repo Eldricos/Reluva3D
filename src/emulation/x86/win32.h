@@ -901,6 +901,30 @@ public:
      */
     void useEraGdi();
 
+    /**
+     * The PC's one printer, its default: the paper's size in dots, and how
+     * many an inch. Set `printed` for the pages.
+     */
+    struct Printer {
+        std::string name = "Reluva";
+        int width = 1240; // A4, all of it printed on
+        int height = 1754;
+        int dotsPerInch = 150;
+        /**
+         * A page finished (EndPage), on the program's thread: the name the
+         * program gave its document, the page's number from 1, and its
+         * pixels, 0x00rrggbb, a row after another, top first.
+         */
+        std::function<void(const std::string &document, int page, const std::vector<uint32_t> &pixels, int width,
+                           int height)>
+            printed;
+    };
+    /**
+     * Gives the PC a printer: without this it has none. To be called before
+     * the program runs, and after useEraGdi() (docs/common/x86/windows.md).
+     */
+    void usePrinter(Printer printer);
+
     // COM (ole32).
 
     // Makes the object CoCreateInstance asks for (its class and interface as
@@ -1069,10 +1093,14 @@ private:
     // useEraGdi()'s state and drawing (win32_gdi_era.h); null without it.
     struct EraGdi;
     std::shared_ptr<EraGdi> _era;
+    // usePrinter()'s printer and its documents (win32_printing.cpp); null without it.
+    struct Printing;
+    std::shared_ptr<Printing> _printing;
     // CreateRectRgn's rectangles: left, top, right, bottom.
     std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
         int height = 16; // its cell's, in pixels
+        int em = 0;      // its characters', where that's how it was asked for
         int weight = 400;
         std::string face;
     };
