@@ -43,7 +43,7 @@ there was sound; the pictures are left in `build/gamedata/simfarm/`.
 | `windows` | The control bar's windows, and the *Farm Expert* |
 | `map` | Each of the Map's views |
 | `disasters` | Each of the six disasters, with its warning and sound |
-| `airplane` | A year at *Ultra*, the town's vote for an airport, and a crop duster bought, filled, flown and wrecked. It takes about a minute |
+| `airplane` | A year at *Ultra*, the town's vote for an airport, and a crop duster bought, filled, flown round and landed, then flown again and wrecked. It takes about a minute |
 | `save` | A farm saved, in Reluva's folder and not the game's; loaded again; and the game's own *Exit* |
 | `help` | The help by F1, Alt+F1, the menu and the Map's `?`; a link, back, the topics; and leaving from it |
 | `controls` | Pause and the right button on other keys, which are letters again in a box for text; the Bank by its digits |

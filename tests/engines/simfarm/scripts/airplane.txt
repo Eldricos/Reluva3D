@@ -1,4 +1,5 @@
-# A year at Ultra, till the town votes for an airport; a crop duster bought and flown.
+# A year at Ultra, till the town votes for an airport; a crop duster bought,
+# flown round and landed there, and flown again and wrecked.
 # Times in ms; the commands are reluva-tool simfarm play's.
 14500 click 320 240 # past the title
 15500 click 170 304 # Use This Region
@@ -30,24 +31,41 @@
 199400 shot filled
 199500 key Ctrl+2
 199600 click 413 341 # Fly!
-200200 shot off
-200300 key PageUp
-200350 key PageUp
-200400 key PageUp
-200450 key PageUp
-200500 key PageUp
-200550 key PageUp
-200600 key PageUp
-200650 key PageUp
-201000 key Right
-201500 shot climbed
-201600 key Right
-201700 key Home
-202300 shot spraying
-202400 key Home
-202500 key PageDown
-202550 key PageDown
-203100 shot lower
-203200 key End
-204200 shot down
-204300 quit
+199640 key PageUp
+199660 key PageUp
+199680 key PageUp
+199765 key Left
+200040 key Left
+200315 key Left
+200590 key Left
+200865 key Left
+201140 key Left
+201635 key Left
+201910 key Left
+201970 shot home
+201980 key End # over the airport
+203200 shot landed
+203300 click 211 237 # the airplane
+204000 shot whole
+204100 click 413 341 # Fly!
+204700 shot off
+204800 key PageUp
+204850 key PageUp
+204900 key PageUp
+204950 key PageUp
+205000 key PageUp
+205050 key PageUp
+205100 key PageUp
+205150 key PageUp
+205500 key Right
+206000 shot climbed
+206100 key Right
+206200 key Home
+206800 shot spraying
+206900 key Home
+207000 key PageDown
+207050 key PageDown
+207600 shot lower
+207700 key End
+208700 shot down
+208800 quit
