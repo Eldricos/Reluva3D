@@ -20,6 +20,32 @@ Notes for developers. Building and running are covered in the
   on in the launcher's settings (`developer_mode` in `reluva.ini`); the
   data viewer and the tests have them on. The data viewer is never in
   `reluva` either way ([below](#the-data-viewer)).
+- **Cheats for players** are another switch, apart from the developer
+  keys: `-DRELUVA_CHEATS=OFF` leaves out the games' cheats (typed codes
+  and the like) and the launcher's *Allow Cheats* (`src/common/cheats.h`:
+  `kCheatsBuilt`, and `cheatsAllowed()` for the engines to ask). They're
+  built in by default, and `reluva` allows them until *Allow Cheats* is
+  switched off in the launcher's settings (`allow_cheats=0` in
+  `reluva.ini`); the data viewer and the tests leave them allowed. An
+  engine with cheats asks `cheatsAllowed()` before taking one, and a
+  game's own setting can refuse them too (the platformer's `cheats=0`).
+  The debug keys are for making and fixing games, and go with
+  `developerMode()`; cheats are for players, and go with
+  `cheatsAllowed()`: neither switch turns off the other.
+- **A release build** for players: the presets `player-release` (Linux
+  and macOS, Ninja) and `x64-player-release` and
+  `x64-clang-player-release` (Windows) are Release builds with
+  `RELUVA_DEVELOPER_KEYS` off; the `x64-release` and `x64-clang-release`
+  presets are for working on Reluva, and keep the keys.
+
+  ```sh
+  cmake --preset player-release
+  cmake --build out/build/player-release
+  ```
+
+  Add `-DRELUVA_CHEATS=OFF` for games with no cheats, and, releasing a
+  Platformer game, `-DRELUVA_PLATFORMER_EDITOR=OFF` for no level editor
+  (below). CI builds and tests the platformer with all three off.
 - **A game released with the Platformer engine** can leave out its level
   editor: `-DRELUVA_PLATFORMER_EDITOR=OFF` builds none of
   `src/engines/platformer/editor/`, and no game offers a way into it

@@ -47,6 +47,7 @@ struct Progress {
     std::set<std::string> done;  // the levels finished
     std::set<std::string> taken; // goal items collected, as "<level>#<x>,<y>", by the goal's tile
     bool assisted = false;       // a life kept by Lives Never Run Out, so no high score
+    bool cheated = false;        // a cheat or a debug key used, so no high score and no best time
     int64_t saved = 0;           // Unix seconds (UTC); 0 unknown
     // The level as it was saved, and as at its last checkpoint touched: World::saveState's lines; empty for none.
     std::vector<std::string> levelState;

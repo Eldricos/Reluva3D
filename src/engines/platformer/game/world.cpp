@@ -126,6 +126,11 @@ void World::respawn() {
         _players[size_t(i)].safeTicks = kRespawnSafeTicks;
 }
 
+void World::giveKeys() {
+    for (int &held : _keys)
+        held = std::max(held, 1);
+}
+
 bool World::standing(int which) const {
     const Player &p = _players[size_t(which)];
     return which < _count && !p.out && p.state != PlayerState::kDead;

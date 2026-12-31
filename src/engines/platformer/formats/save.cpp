@@ -116,6 +116,8 @@ Error parseProgress(std::string_view text, Progress &out) {
             p.place = kept(value);
         else if (key == "assisted")
             good = parseFlag(value, p.assisted);
+        else if (key == "cheated")
+            good = parseFlag(value, p.cheated);
         else if (key == "done")
             p.done = parseList(value, ',', plainFileName, good);
         else if (key == "taken")
@@ -164,7 +166,11 @@ std::string writeProgress(const Progress &p) {
         out += "place=" + kept(p.place) + "\n";
     out += "done=" + writeList(p.done, ',') + "\n";
     out += "taken=" + writeList(p.taken, ' ') + "\n";
-    out += text::format("assisted=%d\nsaved=%lld\n", int(p.assisted), static_cast<long long>(p.saved));
+    out += text::format("assisted=%d\n", int(p.assisted));
+    // Written only when it was: a game played without has no word of cheats.
+    if (p.cheated)
+        out += "cheated=1\n";
+    out += text::format("saved=%lld\n", static_cast<long long>(p.saved));
     for (const auto &[name, lines] :
          {std::pair{"level state", &p.levelState}, {"checkpoint state", &p.checkpointState}}) {
         if (p.level.empty() || lines->empty())

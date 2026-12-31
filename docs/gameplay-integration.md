@@ -300,6 +300,28 @@ launcher. Audio device selection uses a preferred playback name rather than
 ephemeral SDL device IDs. Identically named devices are currently ambiguous;
 test default fallback, stereo and supported multichannel layouts.
 
+## Debug keys and cheats
+
+Two switches, one for each kind, every engine to ask in the same way:
+
+- **Debug keys**, for working on a game (a level picker, collision
+  boxes, invincibility): only when `developerMode()` is true
+  (`src/common/developer.h`): built in (`RELUVA_DEVELOPER_KEYS`), and in
+  `reluva` the launcher's *Developer Mode* on. A release for players
+  turns the build option off ([DEVELOPMENT.md](DEVELOPMENT.md#build-folders)).
+- **Cheats**, for players (typed codes, key chords): only when
+  `cheatsAllowed()` is true (`src/common/cheats.h`): built in
+  (`RELUVA_CHEATS`), and the launcher's *Allow Cheats* on, as it is
+  unless switched off. A game may refuse its own besides, as the
+  platformer's game.ini `cheats=0` does.
+
+One doesn't turn off the other. A game played with either keeps its
+score and times out of its tables where it has them, and a demo or
+recording made has none of them; the platformer does both
+([front-end.md](engines/platformer/systems/front-end.md#cheats)). Its
+tests run with both switches on, and check that the keys and codes do
+nothing in a build without them.
+
 ## Per-game verification
 
 Record tested capabilities and unsupported modes in the game's own documentation.

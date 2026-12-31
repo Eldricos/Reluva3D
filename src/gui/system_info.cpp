@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/system_info.h"
+#include "common/cheats.h"
 #include "common/developer.h"
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
@@ -54,6 +55,9 @@ std::vector<Section> gather(SDL_Renderer *renderer, const std::filesystem::path 
                          {"Developer Mode", !kDeveloperKeys   ? "left out of this build"
                                             : developerMode() ? "on"
                                                               : "off"},
+                         {"Cheats", !kCheatsBuilt     ? "left out of this build"
+                                    : cheatsAllowed() ? "allowed"
+                                                      : "off"},
                          {"Update Checks", *updates ? updates : "built in"},
                          {"Discord Presence", *presence ? presence : "built in"},
                          {"Data Folder", dataFolder.string()},

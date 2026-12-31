@@ -56,6 +56,11 @@ void World::tickPlayer(const Controls &in) {
             p.dropped = -1;
     }
     const int want = in.left == in.right ? 0 : in.left ? -1 : 1;
+    if (_powers.noClip && p.state != PlayerState::kMap && p.state != PlayerState::kDead &&
+        p.state != PlayerState::kWarp && p.state != PlayerState::kDoor) {
+        flyThrough(in, want);
+        return;
+    }
     if (p.state != PlayerState::kMap && p.state != PlayerState::kDead && p.state != PlayerState::kWarp) {
         const bool water = inWater();
         if (water && !p.water && p.vy > _project->tuning.waterFall)
@@ -63,7 +68,7 @@ void World::tickPlayer(const Controls &in) {
         p.water = water;
         // One who can't swim drowns in water up to the middle of the body, out of reach or not, as in a hazard; but
         // not going in at the exit, which nothing stops, though it puts them at the door's middle.
-        if (water && !can(kAbilitySwim) && p.state != PlayerState::kDoor) {
+        if (water && !can(kAbilitySwim) && p.state != PlayerState::kDoor && !_powers.god) {
             kill();
             return;
         }
@@ -129,6 +134,10 @@ void World::tickPlayer(const Controls &in) {
     p.look = toward(p.look, lookTarget, view.lookSpeed);
 
     if (p.state != PlayerState::kDead && p.y - kPlayerHeight > _level.height * kTileUnits) {
+        if (_powers.god) {
+            godFall();
+            return;
+        }
         p.fell = true;
         kill();
     }
@@ -569,13 +578,44 @@ void World::shoot(const Controls &in, bool canShootDown) {
 
 void World::kill() {
     Player &p = me();
-    if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor || p.state == PlayerState::kWarp)
+    if (p.state == PlayerState::kDead || p.state == PlayerState::kDoor || p.state == PlayerState::kWarp || _powers.god)
         return;
     p.state = PlayerState::kDead;
     p.stateTicks = 0;
     p.vx = -p.dir * 12;
     p.vy = -40;
     sound(Sfx::kDie);
+}
+
+void World::godFall() {
+    // Back where a lost life would bring them, with nothing lost.
+    Player &p = me();
+    const int dir = p.dir;
+    p = Player{};
+    p.x = _respawnX;
+    p.y = _respawnY;
+    p.dir = dir;
+    p.teleporter = padUnder(p);
+}
+
+void World::flyThrough(const Controls &in, int want) {
+    // Through walls and floors, nothing pulling: two pixels a tick each way, kept inside the level.
+    constexpr int kFly = 2 * kUnit;
+    Player &p = me();
+    const int upDown = in.up == in.down ? 0 : in.up ? -1 : 1;
+    if (p.state != PlayerState::kAir)
+        p.stateTicks = 0;
+    p.state = PlayerState::kAir;
+    p.vx = p.vy = 0;
+    p.jumpTicks = p.coyote = p.jumpBuffer = 0;
+    p.platform = p.dropped = -1;
+    if (want != 0)
+        p.dir = want;
+    p.x = std::clamp(p.x + want * kFly, kPlayerHalfWidth,
+                     std::max(kPlayerHalfWidth, _level.width * kTileUnits - kPlayerHalfWidth));
+    p.y = std::clamp(p.y + upDown * kFly, kPlayerHeight, std::max(kPlayerHeight, _level.height * kTileUnits));
+    p.water = inWater();
+    touch(in);
 }
 
 void World::tickDead() {
@@ -762,12 +802,12 @@ void World::touch(const Controls &in) {
         (body.right % kTileUnits == 0 && hazard(ahead, down, ahead, downEnd, side::kLeft)) ||
         (body.left % kTileUnits == 0 && hazard(behind, down, behind, downEnd, side::kRight)) ||
         (body.top % kTileUnits == 0 && hazard(across, above, acrossEnd, above, side::kBottom));
-    if (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0)) {
+    if (!_powers.god && (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0))) {
         kill();
         return;
     }
     // Back after a life lost, what moves can't kill for a while; the tiles still can.
-    const bool safe = p.safeTicks > 0;
+    const bool safe = p.safeTicks > 0 || _powers.god;
     // The feet as they were before this tick's fall, so that a fast one can't pass an enemy's top half between two
     // ticks, nor count as going up once it's bounced off the floor.
     const bool stomping = p.stomping && p.state == PlayerState::kPogo;

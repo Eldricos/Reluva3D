@@ -132,7 +132,10 @@ Each engine is a module that can run a family of games.
       times slower). **x64 Release, Clang (fastest)** builds the x86
       emulator to faster code still; it needs **C++ Clang Compiler for
       Windows** and **MSBuild support for LLVM (clang-cl) toolset**, ticked
-      under **Individual components** in the installer. If the dropdown
+      under **Individual components** in the installer. **x64 Release
+      for players** is the same without the games' debug keys, for a
+      build to give away ([DEVELOPMENT.md](docs/DEVELOPMENT.md#build-folders)).
+      If the dropdown
       shows Visual Studio's own **x64-Debug** and **x64-Release** instead,
       turn on **Tools > Options > CMake > General > Use CMakePresets.json**
       and reopen the folder.

@@ -226,5 +226,11 @@ void drawScoreBox(Surface &s, const World &world, const Art &art, const Words &w
 void drawLevelTimer(Surface &s, const World &world);
 /** The health of an enemy with a Health Bar, in the view and not yet stunned, as a bar across the top. */
 void drawBossBar(Surface &s, const World &world, const Camera &camera);
+/**
+ * The debug keys' collision boxes (front-end.md#debug-keys): each player's
+ * body in white, what hurts in red (enemies, darts, lit zapper beams), the
+ * rest of what's in the level in yellow, each actor's box as World uses it.
+ */
+void drawCollisionBoxes(Surface &s, const World &world, const Camera &camera);
 
 } // namespace reluva::platformer

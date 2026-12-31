@@ -31,7 +31,8 @@ the title in it. The engine runs any number of them.
   level saved part way gone on with from there,
   options for sound and music levels, the game's speed, a help that
   keeps the last life and a level timer, the controls as bound, the story,
-  high scores), each level's best time kept,
+  high scores), each level's best time kept, cheats for players and
+  debug keys for makers,
   a story and an ending in pages with pictures, which can move (sprites
   walking over them, a picture sliding in or panning, words typed, a
   sound and music on cue) and be skipped to their end,
@@ -120,6 +121,13 @@ step by step, from an empty folder to one to share.
   A gamepad's D-pad, A, B, X and Y do the same. The launcher's Game
   Controls change any of them; the main menu's Controls shows them as
   they are.
+- **Cheats and debug keys:** players' cheats are words typed in a level
+  (`plenty`, `lively`, `jumpover`), unless the launcher's Allow Cheats, a
+  game's `cheats=0` or a build with `-DRELUVA_CHEATS=OFF` turns them off.
+  The maker's debug keys, Shift+F2 to F7 (God Mode, No-Clip, every key and
+  shot, Go to a Level, collision boxes, skip the level), are developer
+  mode's alone. Either keeps the game out of the high scores
+  ([front-end.md](systems/front-end.md#cheats)).
 - **Two players:** New Game's Two Players. The second plays with W A S
   D to walk and look, F to jump, G for the pogo stick and H to shoot,
   or Player 2's controller, which the launcher's Game Settings assigns;

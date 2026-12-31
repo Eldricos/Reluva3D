@@ -2600,6 +2600,8 @@ bool Editor::newEpisode(const std::string &id) {
         folder = id.substr(0, kLongest - number.size()) + number;
     }
     const bool found = !sharing && there(folder);
+    // Named now: the episodes are added to below, which can move them.
+    const std::string sharer = sharing ? sharing->shownName() : std::string();
     Episode e;
     e.id = id;
     e.title = "Episode " + std::to_string(project.episodes.size() + 1);
@@ -2615,8 +2617,8 @@ bool Editor::newEpisode(const std::string &id) {
     if (!openEpisode(int(_project.episodes.size()) - 1))
         return false;
     std::string where = "its levels in " + levelsFolderName() + "/";
-    if (sharing)
-        where += ", as " + std::string(kLevelsFolder) + "/" + id + "/ is the episode " + sharing->shownName() + "'s";
+    if (!sharer.empty())
+        where += ", as " + std::string(kLevelsFolder) + "/" + id + "/ is the episode " + sharer + "'s";
     else if (found)
         where = "its levels those already in " + levelsFolderName() + "/";
     message("Made the episode " + id + ", " + where + "; game.ini saved");

@@ -165,7 +165,17 @@ exception that's kept, in `scores.txt`, as it would be typed.
 | `message.changed` | This level has been changed since the game was saved, so it starts again from its beginning. | wraps |
 | `message.assisted_won` | Well done! Lives Never Run Out kept this game going, so its score of {score} isn't put in the high scores. | wraps |
 | `message.assisted_lost` | Game over. Lives Never Run Out kept this game going, so its score of {score} isn't put in the high scores. | wraps |
+| `message.cheated_won` | Well done! Cheats were used in this game, so its score of {score} isn't put in the high scores. | wraps |
+| `message.cheated_lost` | Game over. Cheats were used in this game, so its score of {score} isn't put in the high scores. | wraps |
 | `message.game_over` | Game Over | wraps |
+| `cheat.supplies` | Cheat: full shots and a key of each colour | 53 |
+| `cheat.lives` | Cheat: {lives} more lives | 53 |
+| `cheat.skip` | Cheat: level skipped | 53 |
+| `debug.god` | God Mode: {value} | 53 |
+| `debug.no_clip` | No-Clip: {value} | 53 |
+| `debug.boxes` | Collision Boxes: {value} | 53 |
+| `debug.give` | Every key, full shots and every ability | 53 |
+| `debug.levels` | Go to a Level | 48 |
 | `prompt.save_name` | Name the saved game: | 48 |
 | `prompt.score_won` | Well done! Your name for the high scores: | 48 |
 | `prompt.score_lost` | Game over. Your name for the high scores: | 48 |

@@ -18,6 +18,8 @@
 //
 //   reluva-tests platformer.engine [--update]
 
+#include "common/cheats.h"
+#include "common/developer.h"
 #include "common/headless_system.h"
 #include "common/settings.h"
 #include "common/stream.h"
@@ -2220,6 +2222,169 @@ void testEpisodes(const std::filesystem::path &tmp) {
     CHECK(findEngine("platformer")->savedGames(target).size() == 3);
 }
 
+// The debug keys, Shift and F2 to F7, are developer mode's: out of it they do nothing; in it God Mode walks over
+// spikes, No-Clip flies, the supplies are given, the collision boxes drawn, a level is gone to by the list of the
+// game's, and one is skipped. A game played with them keeps out of the high scores.
+void testDebugKeys(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    for (int x = 8; x < 10; ++x)
+        one.setTile(kFrontPlane, x, 11, tile::kSpikes);
+    Level two = flatLevel("Two");
+    two.final = true;
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", two}, {"three.lvl", flatLevel("Three")}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    const auto debug = [&](int f) { s.press(key::kF1 + uint32_t(f) - 1, 300, keymod::kShift); };
+    c.newGame();
+    c.runScript();
+    // Out of developer mode, as reluva has it unless the launcher's Developer Mode is on, and in a build without them.
+    setDeveloperMode(false);
+    for (int f = 2; f <= 6; ++f)
+        debug(f);
+    c.runScript();
+    setDeveloperMode(true);
+    CHECK(c.game.powers() == Powers{} && !c.game.collisionBoxes() && c.game.menuText().empty());
+    CHECK(!c.game.progress().cheated && c.game.note().empty());
+    if (!kDeveloperKeys)
+        return;
+
+    debug(2);
+    c.runScript();
+    CHECK(c.game.powers().god && c.game.note() == "God Mode: On" && c.game.progress().cheated);
+    s.hold(key::kRight, 2000).wait(500); // over the spikes
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->player().state == PlayerState::kGround && c.game.menuText().empty());
+    CHECK(c.game.world() && c.game.world()->player().x > 10 * kTileUnits);
+    debug(2);
+    debug(3);
+    c.runScript();
+    CHECK(!c.game.powers().god && c.game.powers().noClip && c.game.note() == "No-Clip: On");
+    const int y = c.game.world()->player().y;
+    s.hold(key::kUp, 500);
+    c.runScript();
+    CHECK(c.game.world()->player().y < y - 3 * kTileUnits);
+    debug(3);
+    debug(4);
+    debug(6);
+    c.runScript();
+    CHECK(c.game.powers() == Powers{} && c.game.collisionBoxes());
+    CHECK(c.game.world()->carried().ammo == 99 && c.game.world()->carried().abilities == kAllAbilities);
+    for (const int held : c.game.world()->keys())
+        CHECK(held == 1);
+    debug(6);
+
+    // Go to a Level: the game's levels by name and file, the one played chosen.
+    debug(5);
+    c.runScript();
+    CHECK((c.game.menuText() ==
+           std::vector<std::string>{"Go to a Level", "One  one.lvl", "Three  three.lvl", "Two  two.lvl"}));
+    s.press(key::kDown).press(key::kReturn).wait(1800);
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->file() == "three.lvl" && c.game.menuText().empty());
+    debug(5);
+    s.press(key::kDown).press(key::kReturn).wait(1800);
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->file() == "two.lvl");
+    // Skipped, the last level wins the game, which keeps out of the high scores.
+    debug(7);
+    s.press(key::kReturn, 500);
+    c.runScript();
+    CHECK(!c.sys.typing);
+    CHECK(joined(c.game.lines()) == "Well done! Cheats were used in this game, so its score of " +
+                                        std::to_string(c.game.progress().score) + " isn't put in the high scores.");
+    std::string text;
+    CHECK(!readText(target.savePath / "scores.txt", text) || parseHighScores(text).empty());
+    // A new game starts without the powers, and isn't marked.
+    s.press(key::kReturn).press(key::kReturn).press(key::kReturn).press(key::kReturn).press(key::kReturn).wait(1800);
+    c.runScript();
+    CHECK(c.game.world() && c.game.powers() == Powers{} && !c.game.progress().cheated);
+}
+
+// The players' cheats, typed in a level: they work only built in, allowed by the launcher's Allow Cheats and by the
+// game's cheats=, and a game played with one has no best time and no high score; a saved game remembers it.
+void testCheats(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    Level two = flatLevel("Two");
+    two.final = true;
+    two.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", two}});
+    {
+        Clocked c(target, 60);
+        Script &s = c.script;
+        const auto type = [&](const std::string &code) {
+            for (const char letter : code)
+                s.press(uint32_t(letter), 50);
+        };
+        c.newGame();
+        c.runScript();
+        const int lives = c.game.progress().lives;
+        // Not with the launcher's Allow Cheats off, nor in a build without them.
+        setCheatsAllowed(false);
+        CHECK(!c.game.cheatsOn());
+        type("lively");
+        c.runScript();
+        setCheatsAllowed(true);
+        CHECK(c.game.cheatsOn() == kCheatsBuilt);
+        CHECK(c.game.world()->carried().lives == lives && !c.game.progress().cheated && c.game.note().empty());
+        if (!kCheatsBuilt)
+            return;
+        // Other letters before and between codes don't matter; a code's own letters must come together.
+        type("qlively");
+        c.runScript();
+        CHECK(c.game.progress().lives == lives + 5 && c.game.world()->carried().lives == lives + 5);
+        CHECK(c.game.progress().cheated && c.game.note() == "Cheat: 5 more lives");
+        type("plenxty");
+        c.runScript();
+        CHECK(c.game.world()->carried().ammo == 5);
+        type("plenty");
+        c.runScript();
+        CHECK(c.game.world()->carried().ammo == 99 && c.game.note() == "Cheat: full shots and a key of each colour");
+        type("jumpover");
+        s.wait(1800);
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->file() == "two.lvl" && c.game.progress().done.count("one.lvl") == 1);
+        // In at the exit, past its end and the ending: no best time, no high score.
+        s.press(key::kUp, 1500).press(key::kReturn).press(key::kReturn);
+        c.runScript();
+        CHECK(!c.sys.typing);
+        CHECK(joined(c.game.lines()).rfind("Well done! Cheats were used in this game", 0) == 0);
+        std::string text;
+        CHECK(!readText(target.savePath / "scores.txt", text) || parseHighScores(text).empty());
+        CHECK(!readText(target.savePath / "times.txt", text) || !parseBestTimes(text).best(kNormal, "two.lvl"));
+    }
+    // A saved game played with cheats is still marked once loaded, and kept out of the high scores.
+    {
+        Progress cheated;
+        cheated.level = "two.lvl";
+        cheated.cheated = true;
+        writeSave(target, 1, cheated);
+        GameTarget resumed = target;
+        resumed.resumeSave = "slot1";
+        Clocked c(resumed, 60);
+        c.script.wait(1800).press(key::kUp, 1500).press(key::kReturn).press(key::kReturn);
+        c.runScript();
+        CHECK(c.game.progress().cheated && !c.sys.typing);
+        CHECK(joined(c.game.lines()).rfind("Well done! Cheats were used in this game", 0) == 0);
+    }
+    // A game whose game.ini says cheats=0 takes none.
+    Project project;
+    project.title = "Test Game";
+    project.start = "one.lvl";
+    project.cheats = false;
+    CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    Clocked c(target, 60);
+    c.newGame();
+    c.runScript();
+    const int lives = c.game.progress().lives;
+    CHECK(!c.game.cheatsOn());
+    for (const char letter : std::string("lively"))
+        c.script.press(uint32_t(letter), 50);
+    c.runScript();
+    CHECK(c.game.world()->carried().lives == lives && !c.game.progress().cheated);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2266,4 +2431,6 @@ static const reluva::test::Suite
                {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},
                {"boss fight", [](const std::filesystem::path &tmp) { testBossFight(tmp); }},
                {"episodes", [](const std::filesystem::path &tmp) { testEpisodes(tmp); }},
+               {"debug keys", [](const std::filesystem::path &tmp) { testDebugKeys(tmp); }},
+               {"cheats", [](const std::filesystem::path &tmp) { testCheats(tmp); }},
            });

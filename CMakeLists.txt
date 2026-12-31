@@ -51,6 +51,10 @@ option(RELUVA_BUILD_TESTS "Build unit tests" ON)
 # working on the engines: release builds for players turn them off
 # (src/common/developer.h).
 option(RELUVA_DEVELOPER_KEYS "Build in the games' debug keys and developer settings" ON)
+# The games' cheats for players, which the launcher's Allow Cheats can also
+# switch off: a build whose games are to have none turns them off
+# (src/common/cheats.h).
+option(RELUVA_CHEATS "Build in the games' cheats for players" ON)
 if(RELUVA_BUILD_TESTS)
     enable_testing()
 endif()
@@ -137,7 +141,8 @@ add_subdirectory(src/emulation)
 add_library(reluva_shared INTERFACE)
 target_link_libraries(reluva_shared INTERFACE reluva_common reluva_audio reluva_graphics reluva_image reluva_video
                                               reluva_emulation)
-target_compile_definitions(reluva_shared INTERFACE RELUVA_DEVELOPER_KEYS=$<BOOL:${RELUVA_DEVELOPER_KEYS}>)
+target_compile_definitions(reluva_shared INTERFACE RELUVA_DEVELOPER_KEYS=$<BOOL:${RELUVA_DEVELOPER_KEYS}>
+                                                   RELUVA_CHEATS=$<BOOL:${RELUVA_CHEATS}>)
 
 # --- engines: talk only to the shared code (reluva_shared) ---------------------
 # Each engine's own CMakeLists.txt (src/engines/<engine>/) declares it; the

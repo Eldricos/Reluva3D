@@ -524,6 +524,26 @@ Two ways keep players out of the editor:
   `reluva-tool platformer` keeps its commands, which don't use the
   editor: its `check` says what the editor's Check would.
 
+The debug keys ([front-end.md](front-end.md#debug-keys)), God Mode,
+No-Clip, Go to a Level and the rest, help while making a game: Shift+F2
+to F7 in play, with the launcher's Developer Mode on. A Reluva built with
+`-DRELUVA_DEVELOPER_KEYS=OFF`, as above, has none, whatever the launcher
+says; the `player-release` preset (`x64-player-release` on Windows)
+builds so ([DEVELOPMENT.md](../../../DEVELOPMENT.md#build-folders)).
+
+The players' cheats ([front-end.md](front-end.md#cheats)) are the
+game's unless turned off:
+
+- **`cheats=0` in game.ini** (the Game panel's Title page, Cheats
+  Allowed, No): none for this game.
+- **The launcher's Allow Cheats,** off: none for any game, in that
+  Reluva, till it's on again.
+- **A Reluva built with `-DRELUVA_CHEATS=OFF`:** none at all, and no
+  Allow Cheats.
+
+A game played with a cheat or a debug key keeps no high score and no
+best time, so the tables are only of games played without.
+
 #### Translating
 
 The engine's own words, its menus, windows and messages, are English

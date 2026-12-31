@@ -390,6 +390,7 @@ struct Project {
     std::string titleMusic; // files in music/
     std::string mapMusic;
     bool editor = true;            // whether the main menu offers the level editor
+    bool cheats = true;            // whether its players' cheats work (front-end.md#cheats)
     int timeBonus = 10;            // points at a level's end for each second left of its par
     int secretBonus = 1000;        // points at a level's end for each secret area found in it
     int itemsBonus = 0;            // points at a level's end for every item in it collected; 0: none

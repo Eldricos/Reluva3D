@@ -13,6 +13,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "gui/library_maintenance.h"
+#include "common/cheats.h"
 #include "common/developer.h"
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
@@ -97,6 +98,7 @@ int main(int argc, char **argv) {
     config.load(configPath());
     desktop::resolvePortablePaths(config, dataDir());
     setDeveloperMode(config.get(Config::kGlobalSection, "developer_mode", "0") == "1");
+    setCheatsAllowed(allowsCheats(config.get(Config::kGlobalSection, kAllowCheatsSetting)));
 
     // `reluva <target>` starts a configured game directly and exits when it
     // ends; otherwise the launcher runs. (The testbed is reluva-viewer's.)

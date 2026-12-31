@@ -372,7 +372,8 @@ Finished, a level's time is kept as its best at the difficulty played,
 when it has none or this one is less; "Best" on the Level Done window
 then says "New Best". A game Lives Never Run Out kept going keeps no
 time, as it keeps no high score ([options](#options)), and shows the
-best there was. The best times are kept for the next time the game is
+best there was; so does a game a cheat or a debug key was used in
+([below](#cheats)). The best times are kept for the next time the game is
 played, in the save folder's `times.txt`
 ([times.md](../formats/times.md)). Options' Level Timer shows the time
 in play, in a box at the top right, off unless it's turned on.
@@ -455,9 +456,74 @@ The main menu's Controls lists them as they're bound now, under "Playing",
 fit and the rest under them, or "Not Bound". Up and down read on, as the
 story does.
 
+### Cheats
+
+For players, as the genre's games had them: a word typed in a level (not
+on a map), its letters one after another, other keys between them or
+not. The words are the engine's own, of letters no default control has,
+so that typing one doesn't play; a letter bound to a control in the
+launcher still does that too.
+
+| Typed | What it does | Note shown |
+|---|---|---|
+| `plenty` | 99 shots, and a key gem of each colour held | Cheat: full shots and a key of each colour |
+| `lively` | Five more lives, up to 99 | Cheat: 5 more lives |
+| `jumpover` | Leaves the level as an exit with no way of its own does: marked done, on to the map or its `next`, or the game won; no tally, no bonus, no time kept | Cheat: level skipped |
+
+They work only when all three allow them: the build
+(`RELUVA_CHEATS`, on unless turned off), the launcher's *Allow Cheats*,
+on unless switched off (`allow_cheats` in reluva.ini;
+[DEVELOPMENT.md](../../../DEVELOPMENT.md#build-folders)), and the game,
+whose game.ini can say `cheats=0` ([game-ini.md](../formats/game-ini.md#game)).
+Otherwise the letters are only what they're bound to.
+
+A note says what each did for two seconds at the foot of the play, in
+the game's language ([lang.md](../formats/lang.md)). From the first, the
+game is marked as cheated: its score goes in no high-score table, its
+levels keep no best time, and at its end, won or lost, a message says so
+with the score, as for Lives Never Run Out ([options](#options)). A game
+saved after keeps the mark (`cheated=1`, [sav.md](../formats/sav.md#a-saved-game)),
+so that loading it doesn't clear it; a new game starts without.
+
+### Debug keys
+
+For the game's maker, not its players: they work only in developer mode
+(`developerMode()`, `src/common/developer.h`): built in
+(`RELUVA_DEVELOPER_KEYS`, which a release for players turns off) and the
+launcher's *Developer Mode* switched on. They are apart from the cheats:
+neither the launcher's *Allow Cheats* nor game.ini's `cheats` turns them
+off, and a build without cheats keeps them. Each is Shift and an F key,
+in play, which no control has by default; held with Ctrl or Alt, or out
+of developer mode, the key is a control's as ever.
+
+| Keys | What it does | Note shown |
+|---|---|---|
+| Shift+F2 | God Mode on and off: nothing kills, not hazards, enemies, darts, zapper beams nor water without the swim ability; a fall out of the level puts the player back where a life lost would, nothing lost | God Mode: On |
+| Shift+F3 | No-Clip on and off, in a level: through walls and floors with nothing pulling, two pixels a tick each way the controls go, kept inside the level. It still hurts, but for God Mode; turned off inside a wall, the player is stuck there till it's turned on again | No-Clip: On |
+| Shift+F4 | A key gem of each colour, 99 shots and every ability | Every key, full shots and every ability |
+| Shift+F5 | Go to a Level: every `.lvl` in the episode's levels folder, by its name and file, sorted by file, the one played chosen. A level gone to plays as one entered from the map (back to the map after, in a game with one) or, for a map, walks it; what's carried goes with it | None |
+| Shift+F6 | Collision boxes on and off: each player's body in white, enemies, darts and lit zapper beams in red, the rest of the level's things in yellow | Collision Boxes: On |
+| Shift+F7 | Skips the level, as the cheat `jumpover` does | None |
+
+God Mode, No-Clip, Shift+F4, Go to a Level and Shift+F7 mark the game
+as cheated, as a cheat does; the collision boxes don't, being only
+drawn. God Mode and No-Clip stay on from level to level till turned off,
+a new game or a saved game loaded; they aren't saved, a game saved with
+them on going on without them. A menu too long for the screen, as Go to a
+Level's can be, shows the part round the item chosen.
+
+Neither the debug keys nor the cheats are in the level editor's try
+(F5), which is where demos are recorded (F9,
+[editor.md](editor.md)): no demo has them. The title screen's demos are
+played without them, and with nothing set the world plays tick for tick
+as before there were any.
+
 ## In Reluva
 
-`Game` (`src/engines/platformer/frontend/game.cpp`) is every screen;
+`Game` (`src/engines/platformer/frontend/game.cpp`) is every screen, and
+reads the cheats' letters and the debug keys from the events before the
+controls do; the world has the debug keys' powers (`World::setPowers`,
+given each tick, none in what `saveState` writes);
 `ControlInput` (`src/engines/platformer/frontend/controls.cpp`) turns the
 launcher's bindings into what the game reads each tick. A key, a mouse
 button, or a joystick's button or hat pressed and let go between two
@@ -509,7 +575,14 @@ goes by the clock, the same at any frame rate.
   follow them in `platformer.unit.formats`), walk the same way tick by tick
   at each speed with the ticks a second as they should be, lose every
   life with Lives Never Run Out and see no name asked for, start a new
-  game at Easy and Normal with their lives and shots, start a
+  game at Easy and Normal with their lives and shots, try every debug
+  key out of developer mode and in it (God Mode over spikes, No-Clip up,
+  the supplies, the boxes, Go to a Level twice, a skip that wins) and see
+  the game kept out of the high scores and the next game unmarked
+  (`debug keys`), type each cheat with the launcher's Allow Cheats off,
+  on, and with `cheats=0`, a code broken by a letter, and see the
+  cheated game's end keep no best time and no high score, a cheated save
+  stay so once loaded (`cheats`); and start a
   two-player game, walk the second alone, save it in the level and go
   on there with both, and lose every life (one down, then both, then a
   game over), see a level's tally

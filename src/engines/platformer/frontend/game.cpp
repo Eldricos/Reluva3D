@@ -3,6 +3,8 @@
 
 #include "engines/platformer/frontend/game.h"
 
+#include "common/cheats.h"
+#include "common/developer.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/text.h"
@@ -57,6 +59,7 @@ enum MenuId {
     kLanguage,
     kSlot = 100,    // + the slot's number
     kEpisode = 200, // + the episode's place in game.ini's
+    kLevel = 1000,  // + the level's place in the debug keys' Go to Level
 };
 
 enum MenuKind {
@@ -71,7 +74,8 @@ enum MenuKind {
     kSaveOverMenu,
     kLoadOverMenu,
     kPlayersMenu,
-    kEpisodeMenu
+    kEpisodeMenu,
+    kLevelsMenu
 };
 enum NamePurpose { kForSave = 1, kForScore };
 
@@ -101,6 +105,25 @@ constexpr size_t kNameLength = 16;
 constexpr int kMenuMargin = 8;
 constexpr int kDetailLeft = 30;
 constexpr int kDetailRight = 10;
+
+// A debug key's or a cheat's note shows this long over the play, in milliseconds.
+constexpr uint64_t kNoteMillis = 2000;
+// The debug keys, with Shift: F2 to F7.
+enum DebugKey { kGodKey = 2, kNoClipKey, kGiveKey, kLevelsKey, kBoxesKey, kSkipKey };
+// The players' cheats, typed in a level: the engine's own words, of letters no default control has, so that typing
+// one doesn't also play. Each is at most kCodeLength letters.
+enum class Cheat { kSupplies, kLives, kSkip };
+struct CheatCode {
+    const char *letters;
+    Cheat cheat;
+};
+constexpr CheatCode kCheatCodes[] = {
+    {"plenty", Cheat::kSupplies}, {"lively", Cheat::kLives}, {"jumpover", Cheat::kSkip}};
+constexpr size_t kCodeLength = 8;
+// What the lives cheat gives, and the debug keys' and the supplies cheat's shots.
+constexpr int kCheatLives = 5;
+constexpr int kMaxLives = 99;
+constexpr int kMaxAmmo = 99;
 
 const Color kWhite = {255, 255, 255};
 const Color kYellow = {255, 255, 85};
@@ -521,6 +544,9 @@ bool Game::step() {
             }
             continue;
         }
+        if (developerKey(ev))
+            continue;
+        typed(ev);
         _input.event(ev);
     }
     const uint64_t now = _sys.getMillis();
@@ -1023,7 +1049,24 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         backToMap();
         break;
     default:
-        if (item.id >= kEpisode) {
+        if (item.id >= kLevel) {
+            const size_t at = size_t(item.id - kLevel);
+            _menus.clear();
+            if (at >= _jumpFiles.size() || !_world)
+                break;
+            const std::string file = _jumpFiles[at];
+            // As a map's entrance does: where on the map to come back to, and what's carried.
+            if (_world->isMap()) {
+                _progress.mapX = _world->player().x / kUnit;
+                _progress.mapY = _world->player().y / kUnit;
+            }
+            takeCarried(_world->carried());
+            _progress.cheated = true;
+            if (!enter(file, false)) {
+                _screenNow = Screen::kPlay;
+                showMessage(_words.say("message.no_level", {{"level", file}}));
+            }
+        } else if (item.id >= kEpisode) {
             _newEpisode = item.id - kEpisode;
             players();
         } else if (item.id > kSlot) {
@@ -1222,6 +1265,147 @@ std::filesystem::path Game::levelPath(const std::string &file) const {
     return path ? *path : std::filesystem::path();
 }
 
+bool Game::cheatsOn() const {
+    return cheatsAllowed() && _project.cheats;
+}
+
+bool Game::developerKey(const Event &ev) {
+    // Shift and an F key, in play: Shift is no control's by default, and the F keys none at all.
+    const uint16_t mods = ev.mods & (keymod::kShift | keymod::kCtrl | keymod::kAlt);
+    const int which = int(ev.key) - int(key::kF1) + 1;
+    if (!developerMode() || ev.type != EventType::kKeyDown || mods != keymod::kShift || which < kGodKey ||
+        which > kSkipKey || _screenNow != Screen::kPlay || !_world)
+        return false;
+    if (ev.repeat)
+        return true;
+    const auto onOff = [this](const char *name, bool on) {
+        showNote(_words.say(name, {{"value", _words.say(on ? "options.on" : "options.off")}}));
+    };
+    switch (which) {
+    case kGodKey:
+        _powers.god = !_powers.god;
+        _progress.cheated = _progress.cheated || _powers.god;
+        onOff("debug.god", _powers.god);
+        break;
+    case kNoClipKey:
+        _powers.noClip = !_powers.noClip;
+        _progress.cheated = _progress.cheated || _powers.noClip;
+        onOff("debug.no_clip", _powers.noClip);
+        break;
+    case kGiveKey:
+        supplies(true);
+        showNote(_words.say("debug.give"));
+        break;
+    case kLevelsKey: {
+        Menu menu = levelsMenu();
+        if (!menu.items.empty())
+            pushMenu(std::move(menu));
+        break;
+    }
+    case kBoxesKey:
+        _boxes = !_boxes;
+        onOff("debug.boxes", _boxes);
+        break;
+    case kSkipKey:
+        if (!_world->isMap())
+            skipLevel();
+        break;
+    default:
+        break;
+    }
+    // Not given to the controls, so that a key bound to one too is the debug key's alone.
+    return true;
+}
+
+void Game::typed(const Event &ev) {
+    if (ev.type != EventType::kKeyDown || ev.repeat || ev.key < 'a' || ev.key > 'z' ||
+        (ev.mods & (keymod::kCtrl | keymod::kAlt)) != 0)
+        return;
+    if (!cheatsOn() || _screenNow != Screen::kPlay || !_world || _world->isMap()) {
+        _typed.clear();
+        return;
+    }
+    _typed += char(ev.key);
+    if (_typed.size() > kCodeLength)
+        _typed.erase(0, _typed.size() - kCodeLength);
+    for (const CheatCode &code : kCheatCodes) {
+        const std::string_view letters = code.letters;
+        if (!_typed.ends_with(letters))
+            continue;
+        _typed.clear();
+        _progress.cheated = true;
+        _sounds.play(Sfx::kMenuPick);
+        switch (code.cheat) {
+        case Cheat::kSupplies:
+            supplies(false);
+            showNote(_words.say("cheat.supplies"));
+            break;
+        case Cheat::kLives:
+            addLives(kCheatLives);
+            showNote(_words.say("cheat.lives", {{"lives", std::to_string(kCheatLives)}}));
+            break;
+        case Cheat::kSkip:
+            showNote(_words.say("cheat.skip"));
+            skipLevel();
+            break;
+        }
+        return;
+    }
+}
+
+void Game::showNote(const std::string &text) {
+    _note = text;
+    _noteUntil = _sys.getMillis() + kNoteMillis;
+}
+
+void Game::supplies(bool abilities) {
+    World &world = *_world;
+    _progress.cheated = true;
+    world.giveKeys();
+    world.carried().ammo = std::max(world.carried().ammo, kMaxAmmo);
+    if (abilities)
+        world.carried().abilities = kAllAbilities;
+}
+
+void Game::addLives(int count) {
+    // Lost lives are counted from the level's (or its checkpoint's) start, so those are given them too.
+    _progress.lives = std::min(_progress.lives + count, kMaxLives);
+    _world->carried().lives = std::min(_world->carried().lives + count, kMaxLives);
+    if (_checkpoint)
+        _checkpoint->carried().lives = std::min(_checkpoint->carried().lives + count, kMaxLives);
+}
+
+void Game::skipLevel() {
+    // Left as by a plain exit: no tally, no bonus, no time kept; on to where the level leads.
+    _progress.cheated = true;
+    _menus.clear();
+    levelDone();
+}
+
+Game::Menu Game::levelsMenu() {
+    _jumpFiles.clear();
+    const auto folder = fs::findDirectory(_dir, levelsFolder(_game, _episode));
+    std::error_code ec;
+    if (folder)
+        for (const auto &entry : std::filesystem::directory_iterator(*folder, ec)) {
+            const std::string name = entry.path().filename().string();
+            if (entry.is_regular_file(ec) && text::toLower(entry.path().extension().string()) == ".lvl" &&
+                plainFileName(name))
+                _jumpFiles.push_back(name);
+        }
+    std::stable_sort(_jumpFiles.begin(), _jumpFiles.end());
+    Menu m;
+    m.kind = kLevelsMenu;
+    m.title = _words.say("debug.levels");
+    for (size_t i = 0; i < _jumpFiles.size(); ++i) {
+        const std::string &file = _jumpFiles[i];
+        m.items.push_back({levelName(file), kLevel + int(i), true, file});
+        if (_world && file == _world->file())
+            m.selected = int(i);
+    }
+    return m;
+}
+
 void Game::useEpisode(int episode) {
     _episode = episode;
     // The worlds hold the project by its address, so it's changed in place, between ticks: one still there is
@@ -1316,6 +1500,8 @@ void Game::newGame(int skill) {
     if (!_game.episodes.empty())
         useEpisode(std::clamp(_newEpisode, 0, int(_game.episodes.size()) - 1));
     _progress = {};
+    // The debug keys' powers are the game's being played, not the next one's.
+    _powers = {};
     _progress.episode = episodeId();
     _progress.skill = skill;
     _progress.players = _newPlayers;
@@ -1468,6 +1654,7 @@ void Game::endDemo() {
 
 void Game::tickPlay() {
     World &world = *_world;
+    world.setPowers(_powers);
     if (_progress.players == 2)
         world.tick(_input.takeControls(0), _input.takeControls(1));
     else
@@ -1638,11 +1825,12 @@ void Game::gameOver(bool won) {
     _checkpoint.reset();
     _inGame = false;
     _sounds.music(_project.titleMusic);
-    if (_progress.assisted) {
+    if (_progress.assisted || _progress.cheated) {
         _scorePlace = -1;
         _menus.clear();
-        showMessage(_words.say(won ? "message.assisted_won" : "message.assisted_lost",
-                               {{"score", std::to_string(_progress.score)}}));
+        const char *said = _progress.cheated ? (won ? "message.cheated_won" : "message.cheated_lost")
+                                             : (won ? "message.assisted_won" : "message.assisted_lost");
+        showMessage(_words.say(said, {{"score", std::to_string(_progress.score)}}));
         return;
     }
     _scorePlace = highScorePlace(_scores, _progress.score);
@@ -1686,6 +1874,7 @@ bool Game::loadSlot(int slot) {
         useEpisode(episode);
     _progress = p;
     _progress.episode = episodeId();
+    _powers = {};
     _input.setPlayers(p.players);
     // The world holds it from here on, and saves it afresh.
     _progress.levelState.clear();
@@ -1811,7 +2000,7 @@ void Game::recordTime(const World &world) {
     _doneBest = _times.best(_progress.skill, world.file());
     // As for the high scores: a game Lives Never Run Out has kept going keeps no time, and Game Speed changes none,
     // the time being the game's ticks.
-    _newBest = !_progress.assisted && _times.record(_progress.skill, world.file(), _doneTicks);
+    _newBest = !_progress.assisted && !_progress.cheated && _times.record(_progress.skill, world.file(), _doneTicks);
     if (_newBest)
         saveTimes();
 }
@@ -1830,6 +2019,8 @@ void Game::draw() {
         if (_prefs.levelTimer && !_world->isMap())
             drawLevelTimer(s, *_world);
         drawBossBar(s, *_world, _camera);
+        if (_boxes)
+            drawCollisionBoxes(s, *_world, _camera);
         if (_screenNow == Screen::kPlay)
             drawEntrance();
     } else {
@@ -1874,6 +2065,9 @@ void Game::draw() {
     case Screen::kPlay:
         break;
     }
+    // Over the card too, as a level skipped goes straight to the next one's.
+    if ((_screenNow == Screen::kPlay || _screenNow == Screen::kCard) && _millis < _noteUntil)
+        canvas::shadowText(s, (s.w - canvas::textWidth(_note)) / 2, s.h - 20, _note, kYellow);
     drawFade();
 }
 
@@ -1906,6 +2100,16 @@ void Game::drawMenu(const Menu &menu) {
             columns = std::max(columns, int(font::length(item.detail)) + 4);
         rows += item.detail.empty() ? 1 : 2;
     }
+    // A menu too long for the screen (the debug keys' levels) shows the part round the item chosen, a line an item.
+    const int fit = (s.h - 16) / font::kLineHeight - 2;
+    size_t first = 0;
+    size_t end = menu.items.size();
+    if (rows > fit && rows == int(menu.items.size())) {
+        const int n = int(menu.items.size());
+        first = size_t(std::clamp(menu.selected - fit / 2, 0, std::max(0, n - fit)));
+        end = std::min(menu.items.size(), first + size_t(fit));
+        rows = int(end - first);
+    }
     const int w = std::min(s.w - kMenuMargin, columns * font::kAdvance + 24);
     const int h = (rows + 2) * font::kLineHeight + 16;
     const int x = (s.w - w) / 2;
@@ -1913,7 +2117,7 @@ void Game::drawMenu(const Menu &menu) {
     canvas::panel(s, x, y, w, h);
     canvas::text(s, x + (w - canvas::textWidth(menu.title)) / 2, y + 9, menu.title, kYellow);
     int ty = y + 9 + 2 * font::kLineHeight;
-    for (size_t i = 0; i < menu.items.size(); ++i) {
+    for (size_t i = first; i < end; ++i) {
         const MenuItem &item = menu.items[i];
         const bool here = int(i) == menu.selected;
         if (here)

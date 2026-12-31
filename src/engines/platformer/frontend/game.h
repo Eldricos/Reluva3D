@@ -228,6 +228,17 @@ public:
     std::vector<std::string> statusText() const;
     /** The high scores window's lines as it shows them, for the tests. */
     std::vector<std::string> scoresText() const;
+    /** The debug keys' powers over the players now (front-end.md#debug-keys). */
+    const Powers &powers() const { return _powers; }
+    /** Whether the debug keys' collision boxes are drawn. */
+    bool collisionBoxes() const { return _boxes; }
+    /** The last short note shown over the play, a debug key's or a cheat's; empty before one. */
+    const std::string &note() const { return _note; }
+    /**
+     * Whether the players' cheats work now (front-end.md#cheats): built in,
+     * allowed by the launcher's Allow Cheats, and by the game's `cheats`.
+     */
+    bool cheatsOn() const;
 
 private:
     enum class Screen { kTitle, kDemo, kMenu, kPlay, kStatus, kMessage, kCard, kTally, kText, kScores, kNameEntry };
@@ -284,6 +295,15 @@ private:
     void typeName(const std::string &prompt, const std::string &start, int purpose);
     void nameForSave(int slot);
     void finishName();
+
+    // Debug keys and cheats.
+    bool developerKey(const Event &ev);
+    void typed(const Event &ev);
+    void showNote(const std::string &text);
+    void supplies(bool abilities);
+    void addLives(int count);
+    void skipLevel();
+    Menu levelsMenu();
 
     // Episodes.
     void useEpisode(int episode); // played from now on: its settings, levels, scores and times
@@ -396,6 +416,12 @@ private:
     uint64_t _behind = 0; // time not yet ticked: a millisecond is kTicksPerSecond times the speed's percent
     bool _quit = false;
     bool _editor = false;
+    Powers _powers;                      // the debug keys', given to the world each tick
+    bool _boxes = false;                 // collision boxes drawn
+    std::string _typed;                  // the last letters typed in play, for the cheats' codes
+    std::string _note;                   // over the play till _noteUntil
+    uint64_t _noteUntil = 0;             // by the clock
+    std::vector<std::string> _jumpFiles; // the levels the debug keys' Go to Level lists, by its items
 };
 
 } // namespace reluva::platformer

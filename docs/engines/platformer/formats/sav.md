@@ -39,6 +39,7 @@ One `[saved game]` section:
 | `taken` | Goal items collected, each `<level>#<x>,<y>`, the goal's tile, between spaces |
 | `place` | The name of the level or map it was saved in, as the menus and the launcher show it |
 | `assisted` | `1` when Lives Never Run Out has kept the game going, so that its score goes in no high-score table; `0` |
+| `cheated` | `1` when a cheat or a debug key has been used in the game ([front-end.md](../systems/front-end.md#cheats)), so that its score goes in no high-score table and its levels keep no best time; written only as `1`. The debug keys' God Mode and No-Clip themselves aren't saved |
 | `saved` | When, in seconds since 1970, for the launcher's list |
 
 Saved on a world map with wanderers ([objects.md](../systems/objects.md#wanderers-and-blockers)),
@@ -52,12 +53,13 @@ wanderers, or a game saved in a level, has no `[map state]`; a game
 saved on a map without one goes on from `map_x` and `map_y` alone.
 
 A saved game needs a `map` or a `level`; one with neither, or a value it
-can't have (a number out of its range, `assisted` other than `0` or `1`,
+can't have (a number out of its range, `assisted` or `cheated` other than `0` or `1`,
 an ability that isn't one, an `episode` that isn't an id, or a level named as the game doesn't take names, [lvl.md](lvl.md#overview)),
 isn't one. The name and the place are kept to their first 40 characters,
 as they're written and as they're read, cut between characters, not in
 one. A save without `place` is shown with its level's file name, or its
-map's; one without `assisted` wasn't helped.
+map's; one without `assisted` wasn't helped, and one without `cheated`
+wasn't cheated.
 
 ### Level state
 
@@ -211,7 +213,7 @@ written to a new file and then put in place. `savedGames`
   place follows the place when episodes are reordered by hand, and the
   editor's Delete names it by the first's id.
 - **How it was checked:** `platformer.unit.formats` writes and reads back
-  a saved game, with and without `place` and `assisted`, and the scores,
+  a saved game, with and without `place`, `assisted` and `cheated`, and the scores,
   and writes settings.ini and reads it back, reads one with the old
   `sound` and `music`, one with a volume between the levels and one with
   values it can't have, the Level Timer among them; `platformer.unit.state` plays each of the sample's

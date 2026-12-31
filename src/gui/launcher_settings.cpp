@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/cheats.h"
 #include "common/developer.h"
 #include "common/settings.h"
 #include "engines/registry.h"
@@ -1193,6 +1194,16 @@ void Launcher::drawDesktopSettings() {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("The games' debug keys and each game's Developer: settings. In builds for developers "
                               "only.");
+    }
+    if (kCheatsBuilt) {
+        bool cheats = cheatsAllowed();
+        if (ImGui::Checkbox("Allow Cheats", &cheats)) {
+            if (saveSetting(Config::kGlobalSection, kAllowCheatsSetting, cheats ? "1" : "0"))
+                setCheatsAllowed(cheats);
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("The games' cheats for players, where a game has them. A game played with one keeps "
+                              "its score out of the high scores.");
     }
     ImGui::Text("Version: %s", desktop::version());
     ImGui::SameLine();

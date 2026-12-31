@@ -1042,4 +1042,24 @@ void drawLevelTimer(Surface &s, const World &world) {
     canvas::text(s, x + w - 5 - canvas::textWidth(time), 5, time, {255, 255, 85});
 }
 
+void drawCollisionBoxes(Surface &s, const World &world, const Camera &camera) {
+    const auto outline = [&](const Box &b, Color c) {
+        const int x = pixels(b.left) - camera.x;
+        const int y = pixels(b.top) - camera.y;
+        canvas::frame(s, x, y, std::max(1, pixels(b.right) - pixels(b.left)),
+                      std::max(1, pixels(b.bottom) - pixels(b.top)), c);
+    };
+    for (const Actor &a : world.actors()) {
+        if (!a.alive || a.type == ActorType::kPopup || a.type == ActorType::kPiece || a.type == ActorType::kZap)
+            continue;
+        const bool harms = isEnemyType(a.type) || a.type == ActorType::kDart;
+        outline(a.box(), harms ? Color{255, 85, 85} : Color{255, 255, 85});
+        if (a.type == ActorType::kZapper && world.zapperLit(a))
+            outline(World::beamBox(a), {255, 85, 85});
+    }
+    for (int i = 0; i < world.players(); ++i)
+        if (!world.player(i).out)
+            outline(world.player(i).box(), {255, 255, 255});
+}
+
 } // namespace reluva::platformer

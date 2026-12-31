@@ -32,6 +32,27 @@
         "CMAKE_C_COMPILER": "clang-cl.exe",
         "CMAKE_CXX_COMPILER": "clang-cl.exe"
       }
-      }
+    },
+    {
+      "name": "player-release",
+      "displayName": "Release for players (no debug keys)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "installDir": "${sourceDir}/out/install/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "RELUVA_DEVELOPER_KEYS": "OFF" },
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "x64-player-release",
+      "displayName": "x64 Release for players (no debug keys)",
+      "inherits": "x64-release",
+      "cacheVariables": { "RELUVA_DEVELOPER_KEYS": "OFF" }
+    },
+    {
+      "name": "x64-clang-player-release",
+      "displayName": "x64 Release for players, Clang (no debug keys; needs the C++ Clang tools)",
+      "inherits": "x64-clang-release",
+      "cacheVariables": { "RELUVA_DEVELOPER_KEYS": "OFF" }
+    }
   ]
 }

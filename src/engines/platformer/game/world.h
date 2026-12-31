@@ -291,6 +291,18 @@ struct Controls {
     bool shoot = false;
 };
 
+/**
+ * The maker's debug keys' powers over the players (front-end.md#debug-keys):
+ * none in a world just made, nor in what saveState writes.
+ */
+struct Powers {
+    bool god = false; // nothing kills: hazards, enemies, darts, zappers, water; a fall out of the level puts them back
+    bool noClip = false; // in a level, flying through everything, gravity off: the controls' four ways move them
+
+    /** Equal when every field is. */
+    bool operator==(const Powers &) const = default;
+};
+
 /** How a level's play has ended, if it has. */
 enum class Outcome {
     kPlaying,
@@ -412,6 +424,13 @@ public:
      * game, and the player put on it is out of their reach a moment.
      */
     bool wanderers() const;
+    /** The debug keys' powers, from the next tick on; the front end sets them, a copy keeps them. */
+    ///@{
+    const Powers &powers() const { return _powers; }
+    void setPowers(const Powers &powers) { _powers = powers; }
+    ///@}
+    /** A key gem of each colour held, at least: the debug keys' and the cheats' supplies. */
+    void giveKeys();
     /** Whether the player can do it, by the Ability bits carried. */
     bool can(int ability) const { return (_carried.abilities & ability) != 0; }
 
@@ -472,6 +491,8 @@ private:
     void tickDead();
     void tickMap(const Controls &in);
     void tickWarp();
+    void flyThrough(const Controls &in, int want);
+    void godFall();
     int padUnder(const Player &p) const;
     const Actor *teleportTarget(const Actor &from) const;
     void startWarp(const Actor &to);
@@ -605,6 +626,7 @@ private:
     int _respawnX = 0;
     int _respawnY = 0;
     std::shared_ptr<const Start> _start;
+    Powers _powers;
     // Each of the game's enemy types' patterns as read, by its place in Project::enemies.
     std::vector<std::vector<PatternStep>> _patterns;
 };

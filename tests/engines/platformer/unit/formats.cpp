@@ -312,6 +312,7 @@ void testProject() {
     p.goalCount = 3;
     p.goalName = "stars";
     p.editor = false;
+    p.cheats = false;
     p.tuning.jump = 70;
     p.tuning.coyote = 0;
     p.tuning.jumpBuffer = 12;
@@ -320,6 +321,8 @@ void testProject() {
     CHECK(text.find("\ncoyote=0\n") != std::string::npos && text.find("\njump_buffer=12\n") != std::string::npos);
     CHECK(text.find("\ndemo_wait=0\n") != std::string::npos);
     CHECK(writeProject(Project{}).find("demo_wait") == std::string::npos); // only when it isn't the default
+    CHECK(text.find("\ncheats=0\n") != std::string::npos);
+    CHECK(writeProject(Project{}).find("cheats") == std::string::npos);
     CHECK(isProjectText(text));
     Project back;
     CHECK(!parseProject(text, back));
@@ -433,10 +436,12 @@ void testProgress() {
     p.done = {"a.lvl", "b.lvl"};
     p.taken = {"a.lvl#3,4", "b.lvl#10,2"};
     p.assisted = true;
+    p.cheated = true;
     p.saved = 1700000000;
     Progress back;
     CHECK(!parseProgress(writeProgress(p), back));
     CHECK(back == p);
+    CHECK(writeProgress(p).find("\ncheated=1\n") != std::string::npos);
     CHECK(progressSummary(p) == "The Wide World, Hard, score 123456789012");
     // Shortened, the place gives way to the difficulty and the score.
     CHECK(progressSummary(p, 37) == "The Wide..., Hard, score 123456789012");
@@ -456,6 +461,9 @@ void testProgress() {
     CHECK(!parseProgress("[saved game]\nmap=world.lvl\n", back));
     CHECK(back.place.empty() && !back.assisted && progressSummary(back) == "world.lvl, Normal, score 0");
     CHECK(parseProgress("[saved game]\nmap=world.lvl\nassisted=2\n", back));
+    // Nor cheated: and a game played without cheats is written with no word of them.
+    CHECK(!back.cheated && writeProgress(back).find("cheated") == std::string::npos);
+    CHECK(parseProgress("[saved game]\nmap=world.lvl\ncheated=yes\n", back));
     // A goal item is named by its tile, x and y.
     for (const char *taken : {"a.lvl#3", "a.lvl#3,x", "a.lvl", "../a.lvl#3,4", "a.lvl#-1,4"})
         CHECK(parseProgress(std::string("[saved game]\nlevel=a.lvl\ntaken=") + taken + "\n", back));

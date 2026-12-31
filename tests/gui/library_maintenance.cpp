@@ -12,6 +12,7 @@
 #include "emulation/x86/pause_gate.h"
 #include <thread>
 #include "gui/desktop_integration.h"
+#include "common/cheats.h"
 #include "common/developer.h"
 #include "gui/discord_presence.h"
 #include "gui/system_info.h"
@@ -622,6 +623,31 @@ void testSystemInformation(const fs::path &tmp) {
               .find(kDeveloperKeys ? "Developer Mode: off\n" : "Developer Mode: left out") != std::string::npos);
     setDeveloperMode(true);
     CHECK(developerMode() == kDeveloperKeys);
+
+    // Cheats the same: allowed in the tests, as the build has them, till the
+    // launcher's Allow Cheats is off. Its setting is on until set to 0, and
+    // read back so from reluva.ini.
+    CHECK(cheatsAllowed() == kCheatsBuilt);
+    setCheatsAllowed(false);
+    CHECK(!cheatsAllowed());
+    CHECK(sysinfo::text(sysinfo::gather(nullptr, tmp)).find(kCheatsBuilt ? "Cheats: off\n" : "Cheats: left out") !=
+          std::string::npos);
+    setCheatsAllowed(true);
+    CHECK(cheatsAllowed() == kCheatsBuilt);
+    CHECK(allowsCheats("") && allowsCheats("1") && !allowsCheats("0"));
+    {
+        Config config;
+        CHECK(!config.load(tmp / "cheats.ini"));
+        CHECK(allowsCheats(config.get(Config::kGlobalSection, kAllowCheatsSetting)));
+        config.set(Config::kGlobalSection, kAllowCheatsSetting, "0");
+        CHECK(!config.save());
+        Config back;
+        CHECK(!back.load(tmp / "cheats.ini"));
+        CHECK(!allowsCheats(back.get(Config::kGlobalSection, kAllowCheatsSetting)));
+        // Every game's settings have it, as the global section's are theirs.
+        back.set("a game", "engine", "testbed");
+        CHECK(back.settingsFor("a game").at(kAllowCheatsSetting) == "0");
+    }
     CHECK(sysinfo::hideHome("/home/al/x and /home/alex/y and /home/al", "/home/al/") == "~/x and /home/alex/y and ~");
     CHECK(sysinfo::hideHome("C:\\Users\\Al\\AppData", "C:\\Users\\Al") == "~\\AppData");
     CHECK(sysinfo::hideHome("/", "/") == "/");

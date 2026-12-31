@@ -1432,6 +1432,10 @@ void Editor::drawGameProps(int x, int y, int w) {
     } else if (page == 6) {
         y = row(x, y, w, "Demo After", p.demoWait > 0 ? std::to_string(p.demoWait) + " s" : "Never",
                 number("Seconds on the title screen before a demo plays (0: never)", &p.demoWait, 0, 3600));
+        y = row(x, y, w, "Cheats Allowed", p.cheats ? "Yes" : "No", [this] {
+            edit(Part::kGame);
+            _project.cheats = !_project.cheats;
+        });
     } else if (page == 7) {
         ViewTuning &v = p.view;
         // As game.ini's [view] has them, with its ranges.

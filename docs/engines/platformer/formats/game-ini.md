@@ -39,6 +39,7 @@ a game.ini it writes new has no comment but its own first line.
 | `goal_name` | What the goal items are called in the status window | goal items |
 | `title_music`, `map_music` | Files in `music/` for the title screen and the world map: MIDI, a tracker module or a recording ([sound.md](../systems/sound.md#music)) | None |
 | `editor` | `0` keeps the Level Editor out of the game: out of the main menu, and the launcher offers no Start In, nor opens it for a Start In kept from before. A build without the editor (`RELUVA_PLATFORMER_EDITOR` off) treats every game as `0` | `1` |
+| `cheats` | `0` turns the players' cheats off for the game: the letters typed are only what they're bound to ([front-end.md](../systems/front-end.md#cheats)). The maker's debug keys aren't cheats, and work either way. The editor's Game panel has it on its Title page, Cheats Allowed. Written only as `0` | `1` |
 | `time_bonus` | Points at a level's exit for each second left of its `par` ([lvl.md](lvl.md#level)), up to 10000 | 10 |
 | `secret_bonus` | Points at a level's exit for each secret area found in it, up to 1000000 | 1000 |
 | `items_bonus` | Points at a level's exit for every item in it collected, up to 1000000; 0 for none | 0 |

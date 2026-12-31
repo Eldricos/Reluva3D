@@ -93,6 +93,7 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/gameplay.cpp
         ${tests}/unit/lights.cpp
         ${tests}/unit/physics.cpp
+        ${tests}/unit/powers.cpp
         ${tests}/unit/sample.cpp
         ${tests}/unit/secrets.cpp
         ${tests}/unit/state.cpp
@@ -105,4 +106,4 @@ reluva_add_engine_tests(platformer
         ${tests}/engine.cpp
     TOPICS
         ${editor_topics} unit.abilities unit.bosses unit.demo unit.detection unit.effects unit.enemies unit.episodes unit.formats unit.gameplay unit.lights unit.physics
-        unit.sample unit.secrets unit.state unit.teleport unit.twoplayers unit.wanderers unit.view unit.words unit.worldmap engine)
+        unit.powers unit.sample unit.secrets unit.state unit.teleport unit.twoplayers unit.wanderers unit.view unit.words unit.worldmap engine)

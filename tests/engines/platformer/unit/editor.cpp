@@ -1777,8 +1777,8 @@ void testUndoNewLevel(const std::filesystem::path &tmp) {
     CHECK(fresh.tiles().info[size_t(t)].front != front);
 }
 
-// The new settings each from their panel: a tile's kind among them all, the level's par, and game.ini's difficulty
-// and bonus pages, saved.
+// The new settings each from their panel: a tile's kind among them all, the level's par, and game.ini's difficulty,
+// bonus and title pages, saved.
 void testNewSettings(const std::filesystem::path &tmp) {
     Editing e(tmp);
     Editor &ed = e.ed();
@@ -1821,6 +1821,7 @@ void testNewSettings(const std::filesystem::path &tmp) {
     setRow(firstY, "20");
     click(settingsY); // Title
     setRow(firstY, "45");
+    click(firstY + 11); // Cheats Allowed, No
     for (int i = 0; i < 6; ++i)
         click(settingsY); // Camera, Enemies, Abilities, Episodes, Player, Tiles
     setRow(firstY, "30");
@@ -1828,7 +1829,7 @@ void testNewSettings(const std::filesystem::path &tmp) {
     Project project;
     CHECK(!loadProject(e.target.path, project));
     CHECK(project.skills[kEasy].extraLives == 4 && project.skills[kNormal] == SkillTuning{});
-    CHECK(project.timeBonus == 20 && project.tuning.conveyor == 30 && project.demoWait == 45);
+    CHECK(project.timeBonus == 20 && project.tuning.conveyor == 30 && project.demoWait == 45 && !project.cheats);
     Level saved;
     CHECK(!loadLevel(e.target.path / kLevelsFolder / "level1.lvl", saved));
     CHECK(saved.par == 75);

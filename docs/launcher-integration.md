@@ -245,6 +245,11 @@ the CD, not broken, and how to get it.
   the file to `audio::loadInstruments`, as SimAnt does.
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
+- Two of the launcher's own settings are for every engine to follow, not
+  to offer again: *Developer Mode*, for a game's debug keys and
+  developer options (`developerMode()`), and *Allow Cheats*, for its
+  cheats for players (`cheatsAllowed()`), each also a build option
+  ([gameplay-integration.md](gameplay-integration.md#debug-keys-and-cheats)).
 
 ### Documents
 

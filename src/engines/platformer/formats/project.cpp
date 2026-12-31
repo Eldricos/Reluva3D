@@ -1009,6 +1009,8 @@ Error parseProject(std::string_view text, Project &out) {
                     good = file(p.mapMusic);
                 else if (key == "editor")
                     p.editor = value != "0";
+                else if (key == "cheats")
+                    p.cheats = value != "0";
                 else if (key == "time_bonus")
                     good = parseNumber(value, p.timeBonus, 0, 10000);
                 else if (key == "secret_bonus")
@@ -1071,6 +1073,8 @@ std::string writeProject(const Project &p) {
     if (!p.mapMusic.empty())
         out += "map_music=" + p.mapMusic + "\n";
     out += std::string("editor=") + (p.editor ? "1" : "0") + "\n";
+    if (!p.cheats)
+        out += "cheats=0\n";
     out += text::format("time_bonus=%d\nsecret_bonus=%d\nitems_bonus=%d\n", p.timeBonus, p.secretBonus, p.itemsBonus);
     if (p.demoWait != Project().demoWait)
         out += text::format("demo_wait=%d\n", p.demoWait);
