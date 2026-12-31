@@ -4,13 +4,24 @@
 
 | Test | What it checks |
 |---|---|
+| `factor5.unit.archives` | The two containers read, and refused when damaged; each file's kind told by its name |
 | `factor5.unit.detection` | An install recognised and verified, data files cut short found, and the CD's files found in an install, beside it and by its setting |
+| `factor5.unit.formats` | Each format's reader, on files built in the test, whole, cut short and damaged |
 | `factor5.unit.host` | The machine the program runs on: its drives, the CD's label, the save folder, the registry kept, the libraries that answer it, and what's said when it can't be started |
 | `factor5.unit.import` | Imported from a copy of the CD, from its image, from the folder it's in, and from an install; what's made compared file by file |
 | `factor5.unit.player` | The menus' pointer brought to the player's, movement the game loses given again, and what the player's told when the game stops |
 | `factor5.engine` | A made-up CD's image imported, recognised, complete and verified |
 
-There's no game-files test yet ([PLAN.md](PLAN.md#phases)).
+The game-files tests run with the game's own files, when `RELUVA_ROGUE`
+names an install or the launcher has one
+([DEVELOPMENT.md](../../../../DEVELOPMENT.md)):
+
+| Test | What it checks |
+|---|---|
+| `factor5.gamedata.release` | The release recognised |
+| `factor5.gamedata.formats` | Every file of the kinds Reluva reads decoded, the same as recorded; the others counted |
+
+They don't run the program yet ([PLAN.md](PLAN.md#phases), phase 5).
 
 ## A playthrough by hand
 
@@ -38,3 +49,4 @@ Nobody has done this yet:
 | December 2026 | English 1.3 | Linux, no window | With `reluva-tool import`, from the CD's image, from the folder it's in and from an install with the image added: every file the game has in a retail install made, byte for byte (the installer's, the registration's and the website's programs left out), and the CD's two bundles. What was made is recognised as 1.3, its files verified, and its icon found; the same with two files cut short and one deleted names those three |
 | December 2026 | English 1.3 | Linux, no sound or window | `reluva-tool factor5 host` on that import: the opening, the front end, a pilot made and loaded by the next run, and four minutes of the first mission ([systems/hosting.md](systems/hosting.md#in-reluva)) |
 | December 2026 | English 1.3 | Linux, in a window on a virtual display, no loudspeaker | `reluva` and `reluva-tool factor5 play`: pilots made; the menus by mouse; the first mission steered by keyboard, mouse and controller, paused, gone on with and aborted; a setting changed and kept; left from flight, from the menus and by *Quit* |
+| December 2026 | English 1.3 | Linux, no sound | `reluva-tool factor5 formats`: 940 files read, none failed, 71 of kinds not read; the data viewer's pages looked at as pictures, and the speech compared with libsndfile's ([speech.md](formats/speech.md#sources-and-checks)) |

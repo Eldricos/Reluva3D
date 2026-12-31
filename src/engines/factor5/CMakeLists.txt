@@ -8,6 +8,22 @@ reluva_add_engine(factor5
     SOURCES
         detection.cpp
         factor5.cpp
+        game_files.cpp
+        formats/bitmap.cpp
+        formats/bundle.cpp
+        formats/data_archive.cpp
+        formats/landscape.cpp
+        formats/level.cpp
+        formats/materials.cpp
+        formats/model.cpp
+        formats/motion.cpp
+        formats/picture.cpp
+        formats/read.cpp
+        formats/recording.cpp
+        formats/script.cpp
+        formats/song.cpp
+        formats/sound.cpp
+        formats/text.cpp
         host/game_process.cpp
         host/menu_pointer.cpp
         host/player.cpp
@@ -18,6 +34,7 @@ reluva_add_engine(factor5
 reluva_add_engine_tools(factor5
     SOURCES
         tools/files.cpp
+        tools/formats.cpp
         tools/host.cpp
         tools/inputs.cpp
         tools/play.cpp)
@@ -28,18 +45,20 @@ reluva_add_engine_tools(factor5
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/factor5)
 reluva_add_engine_tests(factor5
     SOURCES
+        ${tests}/unit/archives.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/formats.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/player.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.host unit.import unit.player engine)
+        unit.archives unit.detection unit.formats unit.host unit.import unit.player engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(factor5
-#     GAME rogue
-#     ENV RELUVA_ROGUE
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (see docs/DEVELOPMENT.md,
+# Engine tests, and tests/engines/factor5/gamedata.cmake).
+reluva_add_gamedata_test(factor5
+    GAME rogue
+    ENV RELUVA_ROGUE
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release formats)

@@ -18,7 +18,8 @@ underneath is a guess until a copy has been looked at.
 Rogue Squadron 3D's install is recognised, or made from its CD, and its
 files are verified. Its retail program is played in Reluva's x86 emulator
 ([games/rogue/systems/hosting.md](games/rogue/systems/hosting.md)), as far
-as flying the first mission in scripted runs. No playthrough by hand is
+as flying the first mission in scripted runs. Most of its files are
+read. No playthrough by hand is
 recorded.
 
 ## Using it
@@ -46,6 +47,8 @@ In `src/engines/factor5/`:
 | `detection.cpp` | The releases, and finding the CD's files for an install |
 | `import.cpp` | Making an install from the CD, a copy of it or its image |
 | `verify.cpp` | Checking the data files are whole |
+| `formats/` | Readers of the game's files: the two containers, and each kind of file in them |
+| `game_files.cpp` | A game's archives opened together, and each file's kind |
 | `host/` | The retail program in the x86 emulator (`game_process.cpp`), on a thread of its own (`player.cpp`), and its menus' pointer (`menu_pointer.cpp`) |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool factor5` commands (`reluva-tool help factor5` lists them) |

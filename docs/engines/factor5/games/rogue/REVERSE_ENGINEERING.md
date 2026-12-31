@@ -27,15 +27,20 @@ extended. The facts themselves are on their pages, each with its source.
   source of this program; decompilations of MusyX, Factor 5's sound
   library; and the code of mods that patch the program
   ([PLAN.md](PLAN.md#decisions)). None was opened.
-- **Could be used for facts**, not used so far: published notes on the
-  model format (`HOB`), once their terms have been checked.
+- **Published standards:** GSM 06.10, for the speech.
+- **Could be used for facts**, and not needed: published notes on the
+  model format (`HOB`).
 
 ## Methods
 
 - The CD image read as ISO 9660, and its files compared with the
   install's by MD5.
-- The two containers read by throwaway scripts, every entry checked for
-  its bounds and against its neighbours.
+- The files read by throwaway scripts first: sizes and places that have to
+  add up, every file of a kind compared, then what a field might be tried
+  on all of them, and the result drawn and looked at.
+- The speech's and the movies' decoders found in the program and read, and
+  written anew from what they do: the speech's turned out to be a
+  published standard.
 - The program run in the emulator, first by a throwaway host, now by
   `reluva-tool factor5 host`: input sent at set seconds, a picture kept
   every second or so, the files it opened and the calls it made logged,
@@ -46,7 +51,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 `reluva-tool factor5 host` runs the retail program
 ([systems/hosting.md](systems/hosting.md#in-reluva)); `files` lists a
-folder's files. `reluva-tool sith disasm` disassembles any program from an
+folder's files. `formats` reads every file in the archives, `extract`
+copies one out, and `page` draws a page of the data viewer to a PNG. `reluva-tool sith disasm` disassembles any program from an
 address on.
 
 ## Working files not included

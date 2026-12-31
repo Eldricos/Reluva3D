@@ -19,7 +19,7 @@ synthesizer for its music and effects.
 - For: portable, and a renderer of Reluva's own.
 - Against: the whole game's behaviour is in 1.8 MB of code, each part to
   be matched by reading it and watching the game. The missions' scripts
-  and the speech are in formats not worked out yet.
+  are in a language not worked out yet.
 
 **B. Hosted.** Run the retail `Rogue Squadron.EXE` in the x86 emulator
 ([docs/common/x86/](../../../../common/x86/README.md)), as Jedi Knight,
@@ -108,12 +108,14 @@ and red and blue are swapped in the menus.
    *Done when* a person has made a pilot, flown the first mission with
    each of keyboard, mouse and controller, heard it, finished it, quit,
    and gone on to the second from the save.
-4. **Files and the data viewer:** the two containers, whose layouts are
+4. **Files and the data viewer** (done): the two containers, whose layouts are
    known, first; then pictures, fonts and text, models and their
    materials, the landscape and levels, the sound banks and songs; then
    what isn't worked out yet, the speech, the scripts and the movies.
-   Each with its page in `formats/`, read on every retail file. It needs
-   nothing from phase 3, so the two can go side by side.
+   Each with its page in `formats/`, read on every retail file: 940 are,
+   and [other-files.md](formats/other-files.md) says why the other 71
+   aren't. The scripts' instructions aren't worked out
+   ([gvm.md](formats/gvm.md)).
    *Done when* the game-files test reads every file of every kind, or a
    page says why not.
 5. **The launcher's checklist**

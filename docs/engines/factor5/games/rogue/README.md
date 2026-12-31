@@ -46,9 +46,9 @@ front end's pictures.
 | `BUNDLE.003` | Force feedback effects, starting `ifpr`. Not a bundle |
 | `PlayerProfiles/` | The players' saves and the high scores, as the game writes them |
 
-The front end's movies (`.SNM`, starting `SANM`) are the kind of SMUSH
-X-Wing Alliance has too, not the `ANIM` kind
-[Reluva reads](../../../../common/video/smush.md).
+The front end's movies (`.SNM`) are
+[SMUSH's later kind](../../../../common/video/sanm.md), not the `ANIM` kind
+of [Mysteries of the Sith](../../../../common/video/smush.md).
 
 ## Where it stands
 
@@ -59,6 +59,12 @@ the first mission's flight, with its sound, steered by the keyboard, the
 mouse or a controller. That's from scripted runs: nobody has played it
 through or listened to it, no run has won a mission, and the missions
 after the first haven't been tried.
+
+Its files are read too, 940 of the 1,011 in its archives: the data
+viewer ([Using it](#using-it)) shows its models, landscapes, pictures,
+movies, text, songs, samples and speech. Not read are the cut scenes, half of the sound
+library and the front end's scripts
+([formats/other-files.md](formats/other-files.md)).
 
 ## Using it
 
@@ -74,6 +80,18 @@ after the first haven't been tried.
   the mouse and a controller do, are the game's own, changed in its
   *settings* ([controls.md](systems/controls.md#a-new-pilots-setup)).
   Escape opens the menu in flight.
+- **To look at its files:** `reluva-viewer` with the game's name or its
+  folder. Left and Right go through what a page has:
+
+| Page | More keys |
+|---|---|
+| *Models* | A, D, W, S turn it; + and - go nearer and away; T, textures; P, its points |
+| *Landscapes* | The same; O, the level's objects and paths |
+| *Pictures*, *Sprites*, *Textures*, *Landscape Textures* | Up and Down, more of the file; B, the background |
+| *Movies* | Space plays; N, the next picture |
+| *Text* | Up and Down; L, the language |
+| *Songs* | |
+| *Samples*, *Speech*, *Front End Sounds* | Space plays and stops |
 
 ## This folder
 
@@ -86,6 +104,11 @@ after the first haven't been tried.
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 | [formats/](formats/) | The two containers: [data-dat.md](formats/data-dat.md), [bundle.md](formats/bundle.md) |
+| | Pictures: [picture.md](formats/picture.md), [sprites.md](formats/sprites.md), [bm.md](formats/bm.md); [text](formats/txt.md) |
+| | 3D: [hob.md](formats/hob.md), [hmt.md](formats/hmt.md), [motion.md](formats/motion.md), [landscape.md](formats/landscape.md) |
+| | Sound: [snd.md](formats/snd.md), [sng.md](formats/sng.md), [speech.md](formats/speech.md) |
+| | Missions: [dat.md](formats/dat.md), [gvm.md](formats/gvm.md), [dem.md](formats/dem.md) |
+| | [other-files.md](formats/other-files.md): what isn't read, and why |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [systems/controls.md](systems/controls.md) | The keyboard, the mouse and the controller, and what a new pilot gets |
 | [research/](research/README.md) | Working notes: the first survey |

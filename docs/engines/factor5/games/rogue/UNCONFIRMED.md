@@ -17,20 +17,25 @@ running original.
 
 ## Inferred
 
-- **What each kind of file holds**, where
-  [data-dat.md](formats/data-dat.md) and [bundle.md](formats/bundle.md)
-  don't mark it confirmed. Reading every file of a kind settles it.
+- **What the fields of some files mean**, where their pages in
+  [formats/](formats/) say so: the songs, the recorded flights and the
+  medals' table the most.
 - **New pilots lost their mouse settings only on some versions of
   Windows.** It depends on where a thread's stack begins
   ([controls.md](systems/controls.md#a-new-pilots-setup)). A pilot made on
   Windows 98 and one on Windows XP, their files compared, would settle it.
 - **Flight the same at any frame rate.** The game measures each frame's
   time, which suggests it; flying one path at two rates would settle it.
+- **The samples, the speech and the movies are as the game plays them.**
+  The waveforms and the pictures have been looked at; nobody has listened
+  to the sounds, or seen the movies beside the game's own.
 
 ## Guessed
 
 - **Battle for Naboo has the same engine.** A look at a copy's program and
   files settles it.
+- **The cursor's colours** ([bm.md](formats/bm.md)): blue first. The
+  cursor seen in the game beside Reluva's reading settles it.
 
 ## Settled
 

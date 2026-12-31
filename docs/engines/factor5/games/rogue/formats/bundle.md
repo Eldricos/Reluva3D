@@ -1,6 +1,6 @@
 # Rogue Squadron 3D: the front end's bundles (`BUNDLE.000` to `.002`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English 1.3, all 5 files · **Confidence:** confirmed on the files unless marked
+> **Status:** decoded · **Code:** `src/engines/factor5/formats/bundle.cpp` · **Checked on:** English 1.3, all 5 files · **Confidence:** confirmed on the files unless marked
 
 ## Overview
 
@@ -55,17 +55,20 @@ Chunks: a 4-letter name and a **big-endian** size, which leaves out those
 
 ## In Reluva
 
-Not read yet: phase 4 of the [plan](../PLAN.md#phases).
+`factor5::BundleArchive`, which finds a file by its name in the entries, not
+by the table. `factor5::GameFiles` opens the bundles that hold files with
+the [game's data](data-dat.md). What they hold: [.BM](bm.md),
+[.SAD](snd.md#sad), [.SNM](../../../../../common/video/sanm.md), and
+[what isn't read](other-files.md).
 
 ## Sources and checks
 
 - **Where the facts come from:** the bytes of the five files.
-- **How it was checked:** a throwaway script read every entry. The sizes
+- **How it was checked:** `reluva-tool factor5 formats` reads every file;
+  `factor5.unit.archives` reads a bundle built in the test. The sizes
   add up to `BNDT`'s in the three that have it, every entry is in the
   table once, and each pair's indexes agree on every name, size and place.
 
 ## Open questions
 
 - How a name gives its slot in the table.
-- The game's own pictures and scripts in the bundles (`.SLB`, `.S`,
-  `.BM`): each gets a page of its own.
