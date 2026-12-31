@@ -46,7 +46,7 @@ struct Answer {
 };
 
 /** A script made ready to run (machine.cpp). */
-struct Program;
+struct LoadedScript;
 
 /** A function that scripts can call: a script's own, or one of the program's. */
 struct Function {
@@ -55,7 +55,7 @@ struct Function {
 
     /** A script's: its script, and where its declaration is in it. */
     ///@{
-    std::shared_ptr<const Program> program;
+    std::shared_ptr<const LoadedScript> program;
     size_t start = 0;
     ///@}
 

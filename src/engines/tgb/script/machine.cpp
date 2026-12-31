@@ -107,7 +107,7 @@ struct Machine::Step {
     std::vector<Name> arguments;
 };
 
-struct Program {
+struct LoadedScript {
     std::string file;
     std::vector<Machine::Step> steps;
     std::vector<ScriptParts::LineMark> lineMarks;
@@ -123,7 +123,7 @@ struct Program {
 };
 
 struct Machine::Frame {
-    std::shared_ptr<const Program> program;
+    std::shared_ptr<const LoadedScript> program;
     const Namespace *space = nullptr;
     size_t layer = 0;
     size_t at = 0; // the step it's at
@@ -417,7 +417,7 @@ void Machine::advance(uint32_t milliseconds) {
 
 // Running.
 
-std::shared_ptr<const Program> Machine::prepare(const CompiledScript &script, const std::string &file) {
+std::shared_ptr<const LoadedScript> Machine::prepare(const CompiledScript &script, const std::string &file) {
     std::vector<Instruction> code;
     if (Error err = script.takeApart(code)) {
         log(Tone::kError, file + ": " + err.message);
@@ -426,7 +426,7 @@ std::shared_ptr<const Program> Machine::prepare(const CompiledScript &script, co
     std::unordered_map<uint32_t, size_t> places;
     for (size_t n = 0; n < code.size(); n++)
         places.emplace(code[n].place, n);
-    auto program = std::make_shared<Program>();
+    auto program = std::make_shared<LoadedScript>();
     program->file = file;
     program->lineMarks = script.lineMarks();
     program->steps.reserve(code.size() + 1);
@@ -469,7 +469,7 @@ std::shared_ptr<const Program> Machine::prepare(const CompiledScript &script, co
     return program;
 }
 
-std::shared_ptr<const Program> Machine::compile(std::string_view text, const std::string &file) {
+std::shared_ptr<const LoadedScript> Machine::compile(std::string_view text, const std::string &file) {
     const CompiledText compiled = compileScript(text);
     if (compiled.errorLine) {
         log(Tone::kError,
@@ -488,7 +488,7 @@ bool Machine::runFile(const std::string &name) {
         log(Tone::kError, "exec: invalid script file name " + file + ".");
         return false;
     }
-    std::shared_ptr<const Program> program;
+    std::shared_ptr<const LoadedScript> program;
     if (const auto text = _files.read(file)) {
         if (text->empty()) {
             log(Tone::kError, "exec: invalid script file " + file + ".");
@@ -514,12 +514,12 @@ bool Machine::runFile(const std::string &name) {
 }
 
 std::string Machine::evaluate(const std::string &text) {
-    const std::shared_ptr<const Program> program = compile(text, "");
+    const std::shared_ptr<const LoadedScript> program = compile(text, "");
     return program ? runWhole(program) : "";
 }
 
 // It has the "%" variables of what runs it, a file as well as a text.
-std::string Machine::runWhole(const std::shared_ptr<const Program> &program) {
+std::string Machine::runWhole(const std::shared_ptr<const LoadedScript> &program) {
     Frame frame;
     frame.program = program;
     frame.locals = _frames.empty() ? &_outerLocals : _frames.back()->locals;
@@ -551,7 +551,7 @@ std::optional<std::string> Machine::callMethod(Object &object, std::string_view 
 }
 
 std::string Machine::runFunction(const Found &found, const Arguments &arguments) {
-    const std::shared_ptr<const Program> program = found.function->program;
+    const std::shared_ptr<const LoadedScript> program = found.function->program;
     const Step &declared = program->steps[found.function->start];
     std::unordered_map<Name, Variable> locals;
     for (size_t n = 0; n < declared.arguments.size() && n < arguments.size(); n++)

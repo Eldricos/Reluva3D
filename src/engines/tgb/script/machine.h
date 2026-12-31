@@ -154,7 +154,7 @@ public:
 private:
     struct Frame;
     struct Step;
-    friend struct Program;
+    friend struct LoadedScript;
 
     struct ObjectClass {
         Name name;
@@ -186,9 +186,9 @@ private:
         bool isDatablock = false;
     };
 
-    std::shared_ptr<const Program> prepare(const CompiledScript &script, const std::string &file);
-    std::shared_ptr<const Program> compile(std::string_view text, const std::string &file);
-    std::string runWhole(const std::shared_ptr<const Program> &program);
+    std::shared_ptr<const LoadedScript> prepare(const CompiledScript &script, const std::string &file);
+    std::shared_ptr<const LoadedScript> compile(std::string_view text, const std::string &file);
+    std::string runWhole(const std::shared_ptr<const LoadedScript> &program);
     std::string run(Frame &frame, size_t start);
     void step(Frame &frame, size_t &at);
     std::string runFunction(const Found &found, const Arguments &arguments);
