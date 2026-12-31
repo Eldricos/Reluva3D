@@ -517,6 +517,50 @@ void testLockstepSplit(const std::filesystem::path &tmp) {
     CHECK(r.game->loopback() && !r.game->loopback()->desync() && r.game->world()->time() > 50);
 }
 
+// A network deathmatch chosen in the host's lobby: the joiner is told, each machine shows the frags, and the delay
+// is the lobby's.
+void testNetworkDeathmatch(const std::filesystem::path &tmp) {
+    auto network = net::LoopbackNetwork::create();
+    Run a(tmp / "a", 60, false);
+    Run b(tmp / "b", 60, false);
+    a.sys.network = network;
+    b.sys.network = network;
+    const auto both = [&](uint64_t ms) {
+        for (uint64_t t = 0; t < ms; t += 16) {
+            a.frames(16);
+            b.frames(16);
+        }
+    };
+    const auto press = [&](uint32_t which) {
+        a.key(EventType::kKeyDown, which);
+        both(50);
+        a.key(EventType::kKeyUp, which);
+        both(50);
+    };
+    CHECK(!a.game->hostNetwork());
+    CHECK(!b.game->joinNetwork({0x7f000001, kNetPort}));
+    both(1000);
+    // From Start up past the limits, skill, monsters and map to the game, which goes to a deathmatch.
+    for (int i = 0; i < 6; ++i)
+        press(key::kUp);
+    press(key::kRight);
+    both(1000);
+    CHECK(b.game->network() && b.game->network()->settings().rules.mode == PlayMode::kDeathmatch);
+    for (int i = 0; i < 6; ++i)
+        press(key::kDown);
+    const Menu *lobby = a.game->topMenu();
+    CHECK(lobby && lobby->items[size_t(lobby->selected)].label == "Start");
+    press(key::kReturn);
+    both(1500);
+    CHECK(a.game->world() && b.game->world());
+    if (!a.game->world() || !b.game->world())
+        return;
+    CHECK(a.game->world()->rules().mode == PlayMode::kDeathmatch && b.game->world()->players() == 2);
+    CHECK(a.game->network()->started().delay == b.game->network()->started().delay);
+    CHECK(a.game->network()->started().delay >= 3 && a.game->network()->started().delay <= 4);
+    CHECK(b.game->world()->time() > 40 && !b.game->network()->lockstep()->desync());
+}
+
 // A network game of two machines: one hosts, the other joins its lobby by address, and both play the host's game,
 // each its own player in its own world, kept in step; a menu doesn't stop it; one leaving ends it for the other.
 void testNetworkGame(const std::filesystem::path &tmp) {
@@ -584,6 +628,32 @@ void testNetworkGame(const std::filesystem::path &tmp) {
     both(50);
     a.key(EventType::kKeyUp, key::kF1 + 5);
     CHECK(wa->playerState(0).message == "A network game can't be saved.");
+
+    // Bo says something, the game going on while he types; both read it, and the worlds call him by his name.
+    b.key(EventType::kKeyDown, key::kEscape);
+    both(50);
+    b.key(EventType::kKeyUp, key::kEscape);
+    both(50);
+    CHECK(!b.game->topMenu());
+    b.key(EventType::kKeyDown, uint32_t('t'));
+    both(50);
+    b.key(EventType::kKeyUp, uint32_t('t'));
+    CHECK(b.game->topMenu() && b.game->topMenu()->title == "Say");
+    const uint32_t typing = wa->time();
+    Event text;
+    text.type = EventType::kTextInput;
+    std::snprintf(text.text, sizeof text.text, "%s", "Go left.");
+    b.game->event(text);
+    both(500);
+    CHECK(wa->time() > typing + 20 && wb->time() > typing + 10);
+    b.key(EventType::kKeyDown, key::kReturn);
+    both(50);
+    b.key(EventType::kKeyUp, key::kReturn);
+    both(500);
+    CHECK(!b.game->topMenu());
+    CHECK(a.game->chatShown() == std::vector<std::string>({"Bo: Go left."}));
+    CHECK(b.game->chatShown() == std::vector<std::string>({"Bo: Go left."}));
+    CHECK(wa->nameOf(1) == "Bo" && wb->nameOf(0) == "Ann");
 
     // The exit used, on both: each tally goes on by itself after ten seconds, to the next map for both.
     for (Run *r : {&a, &b}) {
@@ -1543,6 +1613,7 @@ static const reluva::test::Suite
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
                {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
+               {"network deathmatch", [](const std::filesystem::path &tmp) { testNetworkDeathmatch(tmp); }},
                {"network game", [](const std::filesystem::path &tmp) { testNetworkGame(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},

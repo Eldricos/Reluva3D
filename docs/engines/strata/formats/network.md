@@ -12,10 +12,10 @@ the game. When the host starts it, every machine is sent what it needs
 to make the same world: the map, rules, skill, autoaim and seed. From
 then on the game is played in lockstep ([lockstep.md](lockstep.md)).
 
-Every packet goes between the host and one other machine. The host
-passes each player's lockstep packets on to the others, so a player only
-needs a way to the host and back. That is all a meeting server gives a
-player behind a router.
+The host passes each player's lockstep packets on to the others, so a
+player only needs a way to the host and back. That is all a meeting
+server gives a player behind a router. Players who can reach each other
+send their play straight instead, once each has heard the other.
 
 The host listens on UDP port 27990.
 
@@ -27,7 +27,7 @@ and its bytes. Every packet begins the same way:
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | `SN` |
-| 2 | 1 | The version: 1 |
+| 2 | 1 | The version: 2 |
 | 3 | 1 | The kind (below) |
 | 4 | | The kind's fields |
 
@@ -38,12 +38,16 @@ and its bytes. Every packet begins the same way:
 | 3 Join | a player | their name, the project's title, the project's check (4) |
 | 4 Welcome | the host | the player they are, from 1 (1) |
 | 5 Refuse | the host | why, as the player reads it |
-| 6 Lobby | the host | the player they are (1), how many players (1), each one's name, the settings (below) |
-| 7 Start | the host | the same as Lobby, the settings now the game's |
+| 6 Lobby | the host | the player they are (1), how many players (1), each one's name, each one's round trip to the host in milliseconds plus 1, 0 for not known (2 each), the settings (below) |
+| 7 Start | the host | the player they are (1), how many players (1), each one's name, the settings, now the game's, then where the host reaches each player: an IPv4 address (4) and port (2), all 0 for the host and for one reached through a meeting server |
 | 8 Started | a player | none |
 | 9 Hello | a player | none |
 | 10 Bye | either | the player gone (1): a player's own number, or, from the host, the one who left (0 the host) |
-| 11 Play | either | the player it's from (1), the player it's to (1), then a lockstep packet ([lockstep.md](lockstep.md#layout)) |
+| 11 Play | any | the player it's from (1), the player it's to (1), then a lockstep packet ([lockstep.md](lockstep.md#layout)) |
+| 12 Ping | the host | its clock in milliseconds (4) |
+| 13 Pong | a player | the Ping's clock, as it came (4) |
+| 14 Chat | either | the player who said it (1), their line's number (2), the line, at most 120 bytes |
+| 15 Probe | a player, to another | the player it's from (1), the game's seed (4), whether it hears the other straight (1) |
 
 ### The settings
 
@@ -85,20 +89,46 @@ ignored.
 - **The lobby.** The host sends Lobby to each player every half second,
   and whenever someone joins or leaves. A player sends Hello every half
   second. A player who leaves or is quiet for ten seconds is taken off
-  the list, and those after them move up a number.
+  the list, and those after them move up a number. A name someone has
+  already is given the player's number ("Bo 3"), and no name is
+  "Player".
+- **Round trips.** The host sends each player Ping every half second,
+  and they answer Pong at once. Each round trip is taken three parts the
+  last to one the new, and shown in the lobby.
 - **Starting.** The host sends Start to each player every half second
   until that player answers Started or sends play of their own. The seed
   is from the host's clock. Each world a game makes (its first map, each
   map after, each floor travelled to) has a seed mixed from that seed
-  and the world's count, so every machine makes the same one. The
-  lockstep delay is 6 ticks (100 ms), enough for one player's input to
-  reach another through the host. Autoaim is the host's, for everyone.
+  and the world's count, so every machine makes the same one. Autoaim is
+  the host's, for everyone.
+- **The delay** is chosen at the start from the two longest round trips
+  (a player's not known yet is taken as 200 ms): half their sum is how
+  long an input takes from one of them through the host to the other.
+  It's that in ticks, rounded up, and two more: one for the frame that
+  waits for it, one to spare. It's at least 3 ticks (50 ms) and at most
+  60 (one second). Two players a few milliseconds from the host play 3
+  ticks late; two 100 ms from it, 9.
 - **Play.** A Play packet goes to the host, which delivers those for its
   own player to its game and sends the others on as from the player they
-  came from. Each world has its own lockstep game number (its seed). A
+  came from. Two players who reach each other send it straight instead
+  (below). Each world has its own lockstep game number (its seed). A
   packet for a world not yet begun on a machine is dropped and comes
   again. A machine keeps sending for the last world until every player
   has sent input for the new one, so none is left waiting for the old.
+- **Straight between players.** Once play starts, each player sends a
+  Probe every half second to each other player, at the address the
+  host's Start gave. The seed in it shows it's from the game: only its
+  players were sent that. A Probe heard is where that player is
+  reached, whatever address the host saw. It says whether this side
+  hears the other. Once a player has heard the other's Probe in the
+  last three seconds, and that Probe said it hears them, Play to that
+  player goes straight. When the Probes stop, it goes through the host
+  again. Play is taken straight only from where a player's Probe came
+  from.
+- **Chat.** A line is sent three times, so one lost packet doesn't lose
+  it, to the host, which sends each to the others three times as well.
+  Each player's lines are numbered, so a copy is taken once. It can be
+  said in the lobby or in play.
 - **Leaving.** A player who quits, goes to the title or loads a game
   sends Bye. The host's Bye goes to everyone. A Bye during play ends the
   game on every machine, saying who left ("Bo left the game."). So does
@@ -136,22 +166,34 @@ included. `NetBrowser` asks the network, and `netInfo` and
     and for a player.
   - A game listed at a meeting server, joined from its list and played
     through it.
+  - Repeated names numbered, and no name a player.
+  - Chat in the lobby and in play, a quarter of the packets lost, each
+    line once, and a long one cut.
+  - Round trips through 100 ms of lag measured, shown to everyone, and
+    the delay chosen from them, as in play.
+  - Players who reach each other going straight, and walled off from
+    each other, through the host, the worlds in step either way.
 
   `strata.unit.frontend` plays two games against each other over a
   loopback network. They host and join, then start. Each player is
   moved by their own keys in both worlds, and each machine sees from its
   own player. Play goes on under a menu, saving is refused, and both
-  machines go through the tally to the next map. When one machine quits,
-  the other is told ([TESTING.md](../TESTING.md#automated-checks)).
+  machines go through the tally to the next map. A line said reaches
+  both, while play goes on. When one machine quits, the other is told. A
+  deathmatch chosen in the host's lobby reaches the other machine and is
+  played ([TESTING.md](../TESTING.md#automated-checks)).
 
 ## Open questions
 
-- **Every packet goes through the host.** Between two players, it takes
-  two trips where one would do. Players who can reach each other could
-  send straight.
+- **Straight play is tried only at the address the host saw.** Two
+  players behind the same router, or one reached through a meeting
+  server, play through the host. The meeting server could introduce
+  them.
+- **Chat isn't sure to arrive.** It goes three times, but isn't
+  answered.
 - **A game can't be joined once it has started**, nor rejoined after a
   player is lost. A player who leaves ends the game for everyone.
-- **The delay is fixed at 100 ms**, so a far-off player makes everyone
-  wait. It could follow the round trip.
+- **The delay is chosen once**, from the lobby's round trips, and isn't
+  changed in play. A connection that gets slower makes everyone wait.
 - **Nothing is encrypted or signed.** A host takes a player's packets
   from that player's address, and nothing more.

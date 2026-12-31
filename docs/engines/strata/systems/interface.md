@@ -186,8 +186,10 @@ own machine ([network.md](../formats/network.md)):
   if it isn't 28530. It finds games hosted behind routers. Leave it
   empty for none ([meeting-server.md](../../../common/meeting-server.md)).
 - **Host a Game** opens the host's lobby. It shows the players as they
-  join, and the same choices as Split Screen except how many play, which
-  is who has joined. **Start** begins the game for everyone.
+  join, with each one's round trip to the host, and the input delay
+  that would be chosen from them. It has the same choices as Split
+  Screen except how many play, which is who has joined. **Start** begins
+  the game for everyone.
 - **Join a Game** lists the games hosted on this network, and at the
   meeting server, with the host's name and how many have joined. A game
   of another project, or other files of it, is marked and can't be
@@ -195,14 +197,20 @@ own machine ([network.md](../formats/network.md)):
   it isn't 27990.
 
 A player who has joined sees the lobby's players and the host's game,
-and waits for the start. Escape leaves the lobby.
+and waits for the start. Escape leaves the lobby. **Say** in the lobby,
+or **T** in play, writes a line to everyone. Said lines show over the
+bottom left in the speaker's colour for ten seconds, and the play goes
+on while you write.
 
 Each machine shows its own player on the whole screen, with its own
 sounds and captions. The others are in their colours, as in split
-screen. Input is played 6 ticks (100 ms) after it's given, on every
-machine at once, so the mouse turns the view that much later. When
-another player's input is late, play waits for it. After half a second
-the screen says "Waiting for Bo...".
+screen. The players' names are used in what the game says ("You
+fragged Bo.") and the tally. In a deathmatch, everyone's frags show at
+the top right, most first. Input is played a few ticks after it's given,
+on every machine at once, so the mouse turns the view that much later:
+the delay the lobby showed, from 50 ms for players close by. When another
+player's input is late, play waits for it. After half a second the screen
+says "Waiting for Bo...".
 
 The menu doesn't pause a network game. Your player stands still under
 it while the others play on. The game can't be saved, and the tally

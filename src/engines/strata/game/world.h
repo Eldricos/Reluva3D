@@ -346,6 +346,10 @@ public:
     std::vector<SoundEvent> takeSounds();
     /** Shows a line of text to every player for a few seconds. */
     void message(const std::string &text);
+    /** What the players are called in messages, by player: a network game's names. Shown only, never played. */
+    void setNames(std::vector<std::string> names) { _names = std::move(names); }
+    /** What player `player` is called: their name, or "Player 2" and the like. */
+    std::string nameOf(int player) const;
     /** Puts a player somewhere at once: the editor's test play from its view. */
     void placePlayer(Vec2 pos, float angle, int player = 0);
     /** Cheats, from the console, for the first player: invulnerable, every weapon and key, through walls. */
@@ -521,7 +525,8 @@ private:
     Rng _rng;
     uint32_t _time = 0;
     GameRules _rules;
-    std::deque<Actor> _actors; // a deque, so an Actor & holds while spawning adds more
+    std::vector<std::string> _names; // as setNames says
+    std::deque<Actor> _actors;       // a deque, so an Actor & holds while spawning adds more
     std::vector<PlayerState> _players;
     std::vector<Mover> _movers;
     std::vector<int> _floorMover; // by sector: a mover's index, or kNone

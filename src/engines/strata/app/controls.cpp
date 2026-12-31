@@ -60,6 +60,7 @@ std::vector<input::Action> controls() {
         play("quicksave", "Quicksave", {"key:F6"}),
         play("quickload", "Quickload", {"key:F9"}),
         play("pause_menu", "Menu", {"key:Escape", "pad:GamepadStart"}),
+        play("say", "Say (Network Game)", {"key:T"}),
         menu("menu_up", "Up", {"key:UpArrow", "key:W", "pad:GamepadDpadUp", "axis:1-"}),
         menu("menu_down", "Down", {"key:DownArrow", "key:S", "pad:GamepadDpadDown", "axis:1+"}),
         menu("menu_left", "Less", {"key:LeftArrow", "key:A", "pad:GamepadDpadLeft"}),

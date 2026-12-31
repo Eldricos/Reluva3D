@@ -7,7 +7,9 @@
 #include "engines/strata/net/lockstep.h"
 
 #include <cstdint>
+#include <deque>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,8 @@ namespace reluva::strata {
 constexpr uint16_t kNetPort = 27990;
 /** The longest name a player goes by, in bytes. */
 constexpr size_t kMaxNetName = 24;
+/** The longest line a player can say, in bytes. */
+constexpr size_t kMaxChat = 120;
 
 /** What every machine makes the game's worlds from, as the host chose it. */
 struct NetStart {
@@ -25,7 +29,7 @@ struct NetStart {
     int skill = kStandard;
     bool autoaim = true;
     uint32_t seed = 1; // the first world's is made from it, and each one after
-    int delay = 4;     // Lockstep's
+    int delay = 4;     // Lockstep's: the host chooses it from the players' round trips
 };
 
 /** A game a host offers, as it answers a question on the network or a meeting server lists it. */
@@ -101,6 +105,25 @@ public:
     uint32_t newWorld();
     /** The current world's Lockstep, once newWorld() has made one. */
     Lockstep *lockstep() { return _lockstep.get(); }
+    /** A line said, by whom: a player's number. */
+    struct ChatLine {
+        int from = 0;
+        std::string text;
+    };
+    /** Says `text` to everyone, at most kMaxChat bytes: in the lobby or in play. */
+    void say(const std::string &text);
+    /** What's been said since last asked, this machine's own included, oldest first. */
+    std::vector<ChatLine> takeChat();
+    /** Player `player`'s round trip to the host in milliseconds (the host's 0), or -1 while it isn't known. */
+    int ping(int player) const;
+    /** Whether play goes straight between this machine and player `player`, not through the host. */
+    bool direct(int player) const;
+    /**
+     * The lockstep delay for players with round trips `pings` to the host
+     * (by player, -1 for one not known): enough for the slowest two's
+     * inputs to reach each other through it.
+     */
+    static int delayFor(const std::vector<int> &pings);
     /** Leaves: tells the others, and ends. */
     void leave();
     /** The socket it's on (a MeetingSocket, to keep a meeting server's listing). */
@@ -117,6 +140,8 @@ private:
         net::Address address;
         uint64_t heardMs = 0;
         bool started = false; // has said it has the game's start (a host's joiners)
+        int pingMs = -1;      // the round trip (a host's joiners)
+        bool hearsUs = false; // has said it hears this machine straight (a joiner's others)
     };
 
     NetSession(std::unique_ptr<net::UdpSocket> socket, bool hosting, const std::string &name,
@@ -124,6 +149,11 @@ private:
     void handle(const net::Address &from, const std::vector<uint8_t> &data);
     void handleAsHost(const net::Address &from, uint8_t kind, const uint8_t *at, const uint8_t *stop);
     void handleAsJoiner(uint8_t kind, const uint8_t *at, const uint8_t *stop);
+    // A joiner's packet from another player, straight: a Probe, or play.
+    void handleDirect(const net::Address &from, uint8_t kind, const uint8_t *at, const uint8_t *stop);
+    // Sends a line said, to the host, or from the host to everyone but player `except`.
+    void sendChat(int from, uint32_t seq, const std::string &text, int except);
+    void heardChat(int from, uint32_t seq, const std::string &text);
     void sendLobby();
     void sendStart(int player);
     // Ends with `why`; on a host, telling the others player `who` has gone (0: the host itself).
@@ -140,7 +170,12 @@ private:
     std::string _reason;
     int _me = 0;
     std::vector<std::string> _names;
-    std::vector<Peer> _peers; // by player: on a host, the joiners'; on a joiner, only the host's (0) is used
+    // By player: on a host, the joiners'; on a joiner, the host's (0), then the others' straight, once started.
+    std::vector<Peer> _peers;
+    std::vector<int> _pings; // by player, as ping() says
+    std::deque<ChatLine> _chat;
+    std::set<std::pair<int, uint32_t>> _chatSeen; // each line taken, by player and number, so a copy isn't again
+    uint32_t _chatSeq = 0;
     NetStart _settings;
     NetStart _started;
     // Each Lockstep's socket, made before it and gone after it.

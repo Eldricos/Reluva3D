@@ -340,6 +340,111 @@ void testMeeting(const std::filesystem::path &) {
     CHECK(n.alike() && n.machines[1].world->time() > 700);
 }
 
+// A second player of the same name has their number added, and one with none is a player.
+void testNames(const std::filesystem::path &) {
+    Net n(0);
+    for (const char *name : {"Host", "", "Host"}) {
+        n.machines.push_back({});
+        n.machines.back().session = NetSession::join(n.network->open(0), kHostAt, name, "Outpost", kCheck);
+        n.run(30);
+    }
+    CHECK(n.host().names() == std::vector<std::string>({"Host", "Host 2", "Player", "Host 4"}));
+    CHECK(n.machines[3].session->names() == n.host().names() && n.machines[3].session->me() == 3);
+}
+
+// Said in the lobby and in play, a line reaches every machine once, a quarter of the packets lost or not.
+void testChat(const std::filesystem::path &) {
+    Net n(2);
+    n.network->setDropFilter([](const net::Address &, const net::Address &, size_t i) { return i % 4 == 2; });
+    n.run(120);
+    n.host().say("Ready?");
+    n.machines[2].session->say(std::string(300, 'x'));
+    n.run(60);
+    for (const Machine &m : n.machines) {
+        const std::vector<NetSession::ChatLine> lines = m.session->takeChat();
+        CHECK(lines.size() == 2);
+        if (lines.size() != 2)
+            continue;
+        const auto &ready = lines[0].from == 0 ? lines[0] : lines[1];
+        const auto &cut = lines[0].from == 0 ? lines[1] : lines[0];
+        CHECK(ready.from == 0 && ready.text == "Ready?");
+        CHECK(cut.from == 2 && cut.text == std::string(kMaxChat, 'x'));
+        CHECK(m.session->takeChat().empty());
+    }
+    NetStart s;
+    s.map = "map01";
+    n.host().setSettings(s);
+    CHECK(n.host().start(3));
+    n.run(120);
+    n.machines[1].session->say("Go left.");
+    n.run(60);
+    for (const Machine &m : n.machines) {
+        const auto lines = m.session->takeChat();
+        CHECK(lines.size() == 1 && lines[0].from == 1 && lines[0].text == "Go left.");
+    }
+}
+
+// What a socket of the network's holds back for a lag: as a machine far off.
+struct Lagged : net::UdpSocket {
+    std::unique_ptr<net::UdpSocket> inner;
+    DelayedSocket delayed;
+    Lagged(std::unique_ptr<net::UdpSocket> socket, uint64_t lag, const uint64_t &ms)
+        : inner(std::move(socket)), delayed(*inner, lag, [&ms] { return ms; }) {}
+    uint16_t port() const override { return delayed.port(); }
+    bool send(const net::Address &to, const std::vector<uint8_t> &data) override { return delayed.send(to, data); }
+    bool receive(net::Address &from, std::vector<uint8_t> &data) override { return delayed.receive(from, data); }
+};
+
+// Each player's round trip is measured in the lobby, shown to all, and the delay is chosen from the slowest two.
+void testPingsAndDelay(const std::filesystem::path &) {
+    CHECK(NetSession::delayFor({0, 10}) == 3);
+    CHECK(NetSession::delayFor({0, 20, 40}) == 4);
+    CHECK(NetSession::delayFor({0, -1}) == 8);
+    CHECK(NetSession::delayFor({0, 5000, 5000}) == 60);
+
+    Net n(0);
+    for (int j = 1; j <= 2; ++j) {
+        n.machines.push_back({});
+        n.machines.back().session = NetSession::join(std::make_unique<Lagged>(n.network->open(0), 100, n.ms), kHostAt,
+                                                     "Far", "Outpost", kCheck);
+    }
+    n.run(200);
+    for (int p = 1; p <= 2; ++p) {
+        CHECK(n.host().ping(p) >= 95 && n.host().ping(p) <= 140);
+        CHECK(n.machines[2].session->ping(p) >= 95 && n.machines[2].session->ping(p) <= 140);
+    }
+    CHECK(n.host().ping(0) == 0 && n.host().ping(3) == -1);
+    NetStart s;
+    s.map = "map01";
+    n.host().setSettings(s);
+    CHECK(n.host().start(8));
+    // Half of two round trips of about 116 ms: 7 ticks, and 2 more.
+    CHECK(n.host().started().delay >= 8 && n.host().started().delay <= 11);
+    n.run(600);
+    CHECK(n.machines[1].session->started().delay == n.host().started().delay);
+    CHECK(n.alike() && n.machines[0].world->time() > 450);
+}
+
+// Players who can reach each other play straight; walled off from each other, through the host, as well.
+void testDirect(const std::filesystem::path &) {
+    for (const bool walled : {false, true}) {
+        Net n(2);
+        if (walled)
+            n.network->setDropFilter([](const net::Address &from, const net::Address &to, size_t) {
+                return from.port != kNetPort && to.port != kNetPort;
+            });
+        NetStart s;
+        s.map = "map01";
+        n.host().setSettings(s);
+        n.run(60);
+        CHECK(n.host().start(12));
+        n.run(600);
+        CHECK(n.machines[1].session->direct(2) == !walled && n.machines[2].session->direct(1) == !walled);
+        CHECK(!n.machines[1].session->direct(0) && !n.host().direct(1));
+        CHECK(n.alike() && n.machines[0].world->time() > 500);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -352,4 +457,8 @@ static const reluva::test::Suite
                {"refused", [](const std::filesystem::path &tmp) { testRefused(tmp); }},
                {"leaving", [](const std::filesystem::path &tmp) { testLeaving(tmp); }},
                {"meeting", [](const std::filesystem::path &tmp) { testMeeting(tmp); }},
+               {"names", [](const std::filesystem::path &tmp) { testNames(tmp); }},
+               {"chat", [](const std::filesystem::path &tmp) { testChat(tmp); }},
+               {"pings and delay", [](const std::filesystem::path &tmp) { testPingsAndDelay(tmp); }},
+               {"direct", [](const std::filesystem::path &tmp) { testDirect(tmp); }},
            });

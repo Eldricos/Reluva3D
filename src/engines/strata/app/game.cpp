@@ -27,8 +27,6 @@ constexpr const char *kOptionsFile = "options.ini";
 constexpr const char *kTitleMusic = "@drift";
 // A meeting server lists games by this: Strata's are found apart from other engines'.
 constexpr const char *kNetGame = "strata";
-// Ticks of input sent ahead in a network game: 100 ms, for a player's packets to reach another through the host.
-constexpr int kNetDelay = 6;
 constexpr size_t kGamesShown = 6;
 
 // When a game was saved, in the player's time zone: shown to them, never part of play.
@@ -153,7 +151,15 @@ void Game::update(uint64_t millis) {
         _textInput = typing;
         _sys.setTextInput(typing);
     }
+    // A network game goes on under a menu, as the others' do: this player just does nothing.
+    const auto playOnUnder = [&] {
+        if (_netWorld && _mode == Mode::kPlaying && _world) {
+            _ticksDue += double(elapsed) * kTicRate / 1000.0;
+            netTicks(TickInput(), TickInput());
+        }
+    };
     if (typing) {
+        playOnUnder();
         _input.beginFrame();
         return;
     }
@@ -181,11 +187,7 @@ void Game::update(uint64_t millis) {
             s = Sound::kMenuChoose;
         _audio.playLocal(_content.sounds, s);
         _titleAngle += float(elapsed) * 0.00012f;
-        // A network game goes on under a menu, as the others' do: this player just does nothing.
-        if (_netWorld && _mode == Mode::kPlaying && _world) {
-            _ticksDue += double(elapsed) * kTicRate / 1000.0;
-            netTicks(TickInput(), TickInput());
-        }
+        playOnUnder();
         _input.beginFrame();
         return;
     }
@@ -233,6 +235,11 @@ void Game::update(uint64_t millis) {
         }
         if (pressed("automap"))
             _automap = !_automap;
+        if (pressed("say") && _net) {
+            holdMouse();
+            openSayMenu();
+            break;
+        }
         if (_input.value("map_zoom_in") > 0.5f)
             _mapZoom = std::min(4.0f, _mapZoom * (1 + float(elapsed) * 0.002f));
         if (_input.value("map_zoom_out") > 0.5f)
@@ -431,6 +438,8 @@ std::unique_ptr<World> Game::makeWorld(Level &level, int skill, const std::vecto
     _seed = net ? _net->newWorld() : uint32_t(_sys.getMillis()) * 2654435761u + 1;
     auto world = std::make_unique<World>(level, _content.things, _content.textures, skill, rules, carried, _seed);
     world->autoaim = net ? _net->started().autoaim : _options.autoaim;
+    if (net)
+        world->setNames(_net->names());
     world->steadyLights = _options.lessFlashing;
     world->viewBob = float(_options.viewBob) / 100.0f;
     return world;
@@ -906,7 +915,7 @@ bool Game::typeInto(const Event &e) {
         for (const char *p = e.text; *p; ++p)
             if (static_cast<unsigned char>(*p) >= 0x20 && *p != 0x7f)
                 add += *p;
-        if (text.size() + add.size() <= kMaxSaveName)
+        if (text.size() + add.size() <= _menus.top().most)
             text += add;
         return true;
     }
@@ -1549,7 +1558,6 @@ NetStart Game::netSettings() const {
     s.map = maps.empty() ? std::string() : maps[std::min(_splitMap, maps.size() - 1)];
     s.skill = _splitSkill;
     s.autoaim = _options.autoaim;
-    s.delay = kNetDelay;
     return s;
 }
 
@@ -1667,6 +1675,15 @@ void Game::updateNetwork(uint64_t elapsed) {
     if (!_net)
         return;
     _net->update(ms);
+    for (NetSession::ChatLine &line : _net->takeChat()) {
+        const std::vector<std::string> &names = _net->names();
+        const std::string who = size_t(line.from) < names.size() ? names[size_t(line.from)] : "?";
+        _chatShown.push_back({who + ": " + line.text, line.from, ms + kChatShownMillis});
+        if (_chatShown.size() > kChatLinesShown)
+            _chatShown.pop_front();
+        if (line.from != _net->me())
+            _audio.playLocal(_content.sounds, Sound::kMenu);
+    }
     if (_net->state() == NetSession::State::kEnded) {
         // Kept: the session that says it goes.
         const std::string why = _net->reason();
@@ -1738,12 +1755,33 @@ void Game::openTextMenu(const std::string &title, std::string *target, size_t mo
     Menu m;
     m.title = title;
     m.typing = std::make_shared<std::string>(target->substr(0, most));
+    m.most = most;
     m.footer = footer;
     const auto text = m.typing;
     m.items.push_back({title,
                        [this, text, target, most] {
                            *target = text->substr(0, most);
                            _options.save(_target.savePath / kOptionsFile);
+                           _menus.pop();
+                       },
+                       [this, text] { return *text + ((_uiTick / 30) % 2 ? "_" : " "); },
+                       {},
+                       true});
+    _menus.push(std::move(m));
+}
+
+void Game::openSayMenu() {
+    Menu m;
+    m.title = "Say";
+    m.typing = std::make_shared<std::string>();
+    m.most = kMaxChat;
+    m.width = 720;
+    m.footer = "Everyone in the game reads it. Enter to say it, Escape not to.";
+    const auto text = m.typing;
+    m.items.push_back({"Say",
+                       [this, text] {
+                           if (_net)
+                               _net->say(*text);
                            _menus.pop();
                        },
                        [this, text] { return *text + ((_uiTick / 30) % 2 ? "_" : " "); },
@@ -1881,10 +1919,25 @@ void Game::openLobbyMenu() {
                                const auto &names = _net->names();
                                if (size_t(p) >= names.size())
                                    return std::string("Open");
-                               return names[size_t(p)] + (p == _net->me() ? " (You)" : "");
+                               const int ping = p == 0 ? -1 : _net->ping(p);
+                               return names[size_t(p)] + (p == _net->me() ? " (You)" : "") +
+                                      (ping >= 0 ? ", " + std::to_string(ping) + " ms" : "");
                            },
                            {},
                            false});
+    m.items.push_back({"Input Delay",
+                       {},
+                       [this] {
+                           if (!_net || _net->state() != NetSession::State::kLobby)
+                               return std::string();
+                           std::vector<int> pings;
+                           for (size_t p = 0; p < _net->names().size(); ++p)
+                               pings.push_back(_net->ping(int(p)));
+                           return std::to_string(NetSession::delayFor(pings) * 1000 / kTicRate) + " ms";
+                       },
+                       {},
+                       false});
+    m.items.push_back({"Say", [this] { openSayMenu(); }, {}, {}, true});
     if (hosting) {
         addGameChoices(m, maps);
         m.items.push_back({"Start",

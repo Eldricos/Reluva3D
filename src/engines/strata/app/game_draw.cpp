@@ -95,7 +95,11 @@ void Game::draw(Surface &screen) {
         _canvas.shadowed((screen.w - _canvas.textWidth(waiting, size)) / 2, screen.h * 2 / 5, waiting, size,
                          {255, 230, 160, 255});
     }
+    if (_netWorld && _mode == Mode::kPlaying && _world && _rules.mode == PlayMode::kDeathmatch)
+        drawFrags(screen.w, screen.h);
     _menus.draw(_canvas, textScale());
+    if (_net)
+        drawChat(screen.h);
     if (playingDemo()) {
         const std::string caption = "Demo: press any key for the menu";
         const float size = 18 * float(screen.h) / 800.0f * textScale();
@@ -165,7 +169,7 @@ void Game::drawScores() {
         const PlayerState &ps = _world->playerState(i);
         const std::string score =
             dm ? std::to_string(_world->frags(i)) + " frags" : std::to_string(ps.kills) + " kills";
-        c.text(x0 + int(30 * u), y, playerName(i), size, kPlayerRgba[i], true);
+        c.text(x0 + int(30 * u), y, nameOf(i), size, kPlayerRgba[i], true);
         c.text(c.width() - int(30 * u) - c.textWidth(score, size), y, score, size, kLabel);
         y += c.lineHeight(size) + int(8 * u);
     }
@@ -630,7 +634,7 @@ void Game::drawScoresTally(uint32_t shown) {
             dm ? std::vector<std::string>{std::to_string(s.frags), std::to_string(s.kills)}
                : std::vector<std::string>{percent(s.kills, t.totalKills), percent(s.items, t.totalItems),
                                           percent(s.secrets, t.totalSecrets)};
-        c.text(left, y, playerName(i), size, kPlayerRgba[i], true);
+        c.text(left, y, nameOf(i), size, kPlayerRgba[i], true);
         for (size_t k = 0; k < cells.size(); ++k)
             c.text(firstColumn + int(k) * columnW, y, cells[k], size, kNumber, true);
         y += int(50 * u);
@@ -686,6 +690,44 @@ void Game::drawTitle(Surface &screen) {
         const std::string w = std::to_string(_content.warnings.size()) +
                               " of the project's files couldn't be used: the level editor's Checks lists them.";
         c.shadowed(int(42 * u), screen.h - int(40 * u), w, 16 * u, {255, 170, 120, 255});
+    }
+}
+
+std::string Game::nameOf(int player) const {
+    if (_net && player >= 0 && size_t(player) < _net->names().size())
+        return _net->names()[size_t(player)];
+    return playerName(player);
+}
+
+void Game::drawFrags(int width, int height) {
+    const float u = float(height) / 800.0f;
+    const float size = 20 * u * textScale();
+    std::vector<int> order;
+    for (int i = 0; i < _world->players(); ++i)
+        order.push_back(i);
+    std::stable_sort(order.begin(), order.end(), [this](int a, int b) { return _world->frags(a) > _world->frags(b); });
+    int y = int(10 * u);
+    for (const int i : order) {
+        const std::string frags = std::to_string(_world->frags(i));
+        const int right = width - int(12 * u);
+        _canvas.shadowed(right - _canvas.textWidth(frags, size), y, frags, size, kPlayerRgba[i], true);
+        const std::string name = nameOf(i);
+        _canvas.shadowed(right - int(50 * u * textScale()) - _canvas.textWidth(name, size), y, name, size,
+                         kPlayerRgba[i], i == me());
+        y += _canvas.lineHeight(size);
+    }
+}
+
+void Game::drawChat(int height) {
+    std::erase_if(_chatShown, [this](const ChatShown &c) { return _netMillis > c.until; });
+    const float u = float(height) / 800.0f;
+    const float size = 20 * u * textScale();
+    // Above the status bar, the newest lowest.
+    int y = height - int(130 * u) - int(_chatShown.size()) * _canvas.lineHeight(size);
+    for (const ChatShown &c : _chatShown) {
+        const Rgba colour = c.from >= 0 && c.from < kMaxPlayers ? kPlayerRgba[c.from] : Rgba{255, 255, 255, 255};
+        _canvas.shadowed(int(12 * u), y, c.text, size, colour);
+        y += _canvas.lineHeight(size);
     }
 }
 

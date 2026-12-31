@@ -65,7 +65,7 @@ the left button or Ctrl to fire, E or Enter to use (doors, switches,
 terminals), Space to jump, Shift to run (or walk, with *Always Run*),
 1 to 6 or the wheel for the weapons, Page Up and Page Down to look and
 End to look ahead again, Tab for the automap, F6 and F9 to quicksave and
-quickload, Escape for the menu. A gamepad works as well
+quickload, T to say something in a network game, Escape for the menu. A gamepad works as well
 ([interface.md](systems/interface.md#controls)).
 
 **Game Options:** *Start In* opens the title screen or the level editor;

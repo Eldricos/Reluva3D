@@ -51,6 +51,12 @@ std::string playerName(int player) {
     return "Player " + std::to_string(player + 1);
 }
 
+std::string World::nameOf(int player) const {
+    if (player >= 0 && size_t(player) < _names.size() && !_names[size_t(player)].empty())
+        return _names[size_t(player)];
+    return playerName(player);
+}
+
 World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textures, int skill,
              const Inventory &inventory, uint32_t seed)
     : World(level, catalog, textures, skill, GameRules{}, {inventory}, seed) {

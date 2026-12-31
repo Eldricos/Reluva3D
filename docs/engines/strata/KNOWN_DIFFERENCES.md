@@ -34,9 +34,10 @@ None: there's no original to have them.
 What games of the kind had that Strata doesn't:
 
 - **Network play is for one game at a time**
-  ([network.md](formats/network.md)). Every packet goes through the
-  host. Nobody joins once a game has started, and a player who leaves
-  ends it for everyone. The lockstep delay is a fixed 100 ms.
+  ([network.md](formats/network.md)). Nobody joins once a game has
+  started, and a player who leaves ends it for everyone. The input delay
+  is chosen at the start and kept. Players behind one router, or met
+  through a meeting server, play through the host.
 - **A split screen game can't be saved or recorded**, and players 2
   to 4's pads have a fixed layout: the launcher binds player 1's
   controls only.

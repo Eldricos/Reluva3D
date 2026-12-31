@@ -562,8 +562,8 @@ void World::kill(int target, int source) {
         const int by = isPlayer(source) ? source : target;
         ++_players[size_t(by)].frags[size_t(target)];
         if (by != target) {
-            tell(by, "You fragged " + playerName(target) + ".");
-            tell(target, playerName(by) + " fragged you.");
+            tell(by, "You fragged " + nameOf(target) + ".");
+            tell(target, nameOf(by) + " fragged you.");
         }
         if (_rules.mode == PlayMode::kDeathmatch && _rules.fragLimit > 0 && frags(by) >= _rules.fragLimit)
             _exit = Exit::kNormal;

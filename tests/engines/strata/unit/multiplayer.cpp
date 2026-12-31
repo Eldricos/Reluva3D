@@ -147,7 +147,8 @@ void testNearestPlayer(const std::filesystem::path &) {
     CHECK(grunt && grunt->target == 1);
 }
 
-// A deathmatch: a kill is a frag, a death no player caused takes one off, and the frag limit ends the map.
+// A deathmatch: a kill is a frag, a death no player caused takes one off, and the frag limit ends the map. Players
+// with names, as in a network game, are called by them.
 void testFrags(const std::filesystem::path &) {
     GameRules r = deathmatch(2);
     r.fragLimit = 2;
@@ -180,9 +181,13 @@ void testFrags(const std::filesystem::path &) {
     CHECK(floor.world->frags(0) == -1);
 
     // Two frags: the limit.
+    p.world->setNames({"Ann", "Bo"});
+    CHECK(p.world->nameOf(2) == "Player 3");
     p.run(kTicRate);
     CHECK(shootDead(p, 1));
     CHECK(p.world->frags(0) == 2);
+    CHECK(p.world->playerState(0).message == "You fragged Bo.");
+    CHECK(p.world->playerState(1).message == "Ann fragged you.");
     CHECK(p.world->exit() == Exit::kNormal);
 }
 

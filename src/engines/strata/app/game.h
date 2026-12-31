@@ -21,6 +21,7 @@
 
 #include <array>
 #include <functional>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
@@ -100,6 +101,13 @@ public:
     Options &options() { return _options; }
     /** This machine's player: the first, but in a network game's world (not one under its lobby). */
     int me() const { return _net && _netWorld ? _net->me() : 0; }
+    /** The lines said in a network game still shown, oldest first: "Bo: Go left." */
+    std::vector<std::string> chatShown() const {
+        std::vector<std::string> out;
+        for (const ChatShown &c : _chatShown)
+            out.push_back(c.text);
+        return out;
+    }
     /** The lockstep test's worlds, if it's being played (for tests). */
     LoopbackPlay *loopback() { return _loopback.get(); }
     /** Whether a map is in play (not the title, a tally or a menu over it). */
@@ -160,6 +168,14 @@ private:
     void openNetworkMenu();
     void openJoinMenu();
     void openLobbyMenu();
+    // A line to say to the others in a network game.
+    void openSayMenu();
+    // What player `player` is called: in a network game, their name.
+    std::string nameOf(int player) const;
+    // The players' frags, most first, at the top right: a network deathmatch's.
+    void drawFrags(int width, int height);
+    // What was said lately, over the bottom left.
+    void drawChat(int height);
     // A line of text typed into `target`, at most `most` bytes, kept in the options.
     void openTextMenu(const std::string &title, std::string *target, size_t most, const std::string &footer);
     // The network's news each frame, `elapsed` milliseconds on: the lobby, the game's start and end.
@@ -292,6 +308,14 @@ private:
     size_t _lobbyDepth = 0;                             // the menus with the lobby on top; fewer, it's been left
     uint64_t _stalledSince = 0;                         // waiting for another player's input, since
     int _stalledFor = kNone;
+    struct ChatShown {
+        std::string text; // "Bo: Go left."
+        int from = 0;
+        uint64_t until = 0; // shown until, in _netMillis
+    };
+    static constexpr uint64_t kChatShownMillis = 10000;
+    static constexpr size_t kChatLinesShown = 5;
+    std::deque<ChatShown> _chatShown;
     uint32_t _seed = 1;
     bool _desyncTold = false;
 
