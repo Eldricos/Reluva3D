@@ -53,6 +53,7 @@ moves up to this folder once another game is found to share it.
 | `formats/font.cpp` | Fonts (`.PCF`) and courses (`.DEF`) |
 | `formats/model.cpp` | Models (`.ABC`), and how they stand at a time |
 | `formats/world.cpp` | Worlds (`.DAT`) |
+| `pages/` | The data viewer: holes, models, pictures, sprites, fonts and courses |
 | `metadata/` | The games' details for the launcher |
 | `tools/` | `reluva-tool lithtech` commands (`reluva-tool help lithtech` lists them) |
 

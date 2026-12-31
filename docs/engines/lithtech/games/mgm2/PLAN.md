@@ -17,8 +17,8 @@ It's also the first game on a LithTech engine that others could join.
   ([files.md](formats/files.md)).
 - **All the data is in one archive,** and every hole is a world of its own.
   The archive reads whole ([rez.md](formats/rez.md)), and so do the
-  objects of all 163 worlds, of only 16 classes. The worlds' geometry
-  hasn't been worked out ([dat.md](formats/dat.md)).
+  163 worlds, whose objects are of only 16 classes
+  ([dat.md](formats/dat.md)).
 - **The CD alone is enough.** Reluva's zip reader opens the installer as it
   is, and every file of the game comes out as the install has it
   ([files.md](formats/files.md#the-installer)).
@@ -57,14 +57,13 @@ Each phase ends with something that runs, is tested and is committed.
    the launcher and the game's Settings menu offer as the engine's
    options. The software renderer, other resolutions and joysticks tried,
    and each supported or explained.
-6. **Readers and the data viewer** (next): REZ (read already, for Verify Game
-   Files), DTX, SPR, PCF, DEF, ABC and DAT,
+6. **Readers and the data viewer** (done): REZ, DTX, SPR, PCF, DEF, ABC and DAT,
    each with a page in `formats/`, unit tests and a `reluva-tool lithtech`
    command that checks every file of its kind. The viewer shows textures,
    fonts, models and worlds. The DAT geometry is the hard part, and has a
    gate: all 163 worlds read to the last byte and look right drawn. The
    game doesn't wait for this phase, which can run beside 4 and 5.
-7. **The launcher checklist:** every item of the
+7. **The launcher checklist** (next): every item of the
    [checklist](../../../../launcher-integration.md#checklist), done or
    explained. The bindings are in the game's `default.cfg`; its manual is
    `instructions.htm`.

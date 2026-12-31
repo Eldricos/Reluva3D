@@ -34,6 +34,10 @@ What Reluva does that hasn't been checked against the running original.
   the CD. The original running would show whether anything is lost
   ([files.md](formats/files.md#named-but-not-there)).
 
+- **A model moves evenly between two keys** in the data viewer. The flag
+  of a hole beside the original's, frame by frame, would settle it
+  ([abc.md](formats/abc.md#behaviour)).
+
 ## Guessed
 
 - **`MEDIEVILLE-10.DAT` is one of the Lost Holes.** It belongs to no

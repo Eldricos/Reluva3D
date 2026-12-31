@@ -8,6 +8,7 @@
 
 #include "tests/support/zip_writer.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -15,8 +16,16 @@
 
 namespace reluva::test {
 
-/** An archive holding NOTE.TXT, and FACE.DTX in the folder ART. */
-inline std::vector<uint8_t> makeRez() {
+/** A file for makeRezOf(): "FACE", "DTX", what's in it, and how many keys it has. */
+struct RezFile {
+    std::string name;
+    std::string extension;
+    std::vector<uint8_t> contents;
+    uint32_t keys = 0;
+};
+
+/** An archive with files at its root, and more in the folder ART. */
+inline std::vector<uint8_t> makeRezOf(const std::vector<RezFile> &files, const std::vector<RezFile> &art = {}) {
     std::vector<uint8_t> out(168);
     const auto put32 = [](std::vector<uint8_t> &v, uint32_t x) {
         for (int i = 0; i < 4; ++i)
@@ -30,35 +39,45 @@ inline std::vector<uint8_t> makeRez() {
         v.insert(v.end(), s.begin(), s.end());
         v.push_back(0);
     };
-    const auto file = [&](std::vector<uint8_t> &folder, const std::string &name, const std::string &reversed,
-                          const std::string &contents, uint32_t keys) {
-        for (const uint32_t v : {0u, uint32_t(out.size()), uint32_t(contents.size()), 1u, 10000000u})
+    const auto add = [&](std::vector<uint8_t> &folder, const RezFile &file) {
+        for (const uint32_t v : {0u, uint32_t(out.size()), uint32_t(file.contents.size()), 1u, 10000000u})
             put32(folder, v);
-        for (size_t i = 0; i < 4; ++i)
-            folder.push_back(i < reversed.size() ? uint8_t(reversed[i]) : uint8_t(0));
-        put32(folder, keys);
-        text(folder, name);
+        // The extension's letters are the other way round.
+        std::string reversed(file.extension.rbegin(), file.extension.rend());
+        reversed.resize(4);
+        folder.insert(folder.end(), reversed.begin(), reversed.end());
+        put32(folder, file.keys);
+        text(folder, file.name);
         text(folder, "");
-        for (uint32_t i = 0; i < keys; ++i)
+        for (uint32_t i = 0; i < file.keys; ++i)
             put32(folder, i);
-        out.insert(out.end(), contents.begin(), contents.end());
+        out.insert(out.end(), file.contents.begin(), file.contents.end());
     };
     const std::string signature = "\r\nRezMgr Version 1 ";
     std::copy(signature.begin(), signature.end(), out.begin());
     set32(127, 1);
     std::vector<uint8_t> root;
-    std::vector<uint8_t> art;
-    file(art, "FACE", "XTD", "a face", 2);
-    file(root, "NOTE", "TXT", "a note", 0);
-    const uint32_t artAt = uint32_t(out.size());
-    out.insert(out.end(), art.begin(), art.end());
-    for (const uint32_t v : {1u, artAt, uint32_t(art.size()), 1u})
-        put32(root, v);
-    text(root, "ART");
+    std::vector<uint8_t> folder;
+    for (const RezFile &file : art)
+        add(folder, file);
+    for (const RezFile &file : files)
+        add(root, file);
+    if (!art.empty()) {
+        const uint32_t at = uint32_t(out.size());
+        out.insert(out.end(), folder.begin(), folder.end());
+        for (const uint32_t v : {1u, at, uint32_t(folder.size()), 1u})
+            put32(root, v);
+        text(root, "ART");
+    }
     set32(131, uint32_t(out.size()));
     set32(135, uint32_t(root.size()));
     out.insert(out.end(), root.begin(), root.end());
     return out;
+}
+
+/** An archive holding NOTE.TXT, and FACE.DTX in the folder ART. */
+inline std::vector<uint8_t> makeRez() {
+    return makeRezOf({{"NOTE", "TXT", toBytes("a note")}}, {{"FACE", "DTX", toBytes("a face"), 2}});
 }
 
 /** The files the game needs, by name, as its folder has them. */

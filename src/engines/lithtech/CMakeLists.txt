@@ -17,6 +17,15 @@ reluva_add_engine(lithtech
         host/game_process.cpp
         host/player.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(lithtech
+    ACCESSOR lithtechMetaViewer
+    SOURCES
+        pages/viewer.cpp
+        pages/flat_pages.cpp
+        pages/hole_scene.cpp
+        pages/solid_pages.cpp)
+
 # Its reluva-tool commands (reluva-tool help lithtech lists them).
 reluva_add_engine_tools(lithtech
     SOURCES
@@ -35,9 +44,10 @@ reluva_add_engine_tests(lithtech
         ${tests}/unit/import.cpp
         ${tests}/unit/player.cpp
         ${tests}/unit/rez_archive.cpp
+        ${tests}/unit/viewer.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.config_file unit.detection unit.formats unit.import unit.player unit.rez_archive
+        unit.config_file unit.detection unit.formats unit.import unit.player unit.rez_archive unit.viewer
         engine)
 
 # Its engine test with the game's own files, when it has one (see

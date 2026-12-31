@@ -16,6 +16,7 @@ files):
 | `lithtech.unit.import` | The import from an install, the CD's installer, and images of bare and of raw sectors; a copy that lacks a file; a damaged installer; another game's |
 | `lithtech.unit.player` | The host without the game's programs: what it says of a missing or a broken one, and leaving it before and as it starts |
 | `lithtech.unit.rez_archive` | The archive's folders and files; one cut short at every byte, with every byte changed, or with a folder inside itself |
+| `lithtech.unit.viewer` | A made-up hole made ready to draw: its order, lightmap, start and models; every page of the data viewer gone through, in 3D and without it |
 
 ### The basic engine test
 
@@ -58,6 +59,11 @@ it follows as it plays (alone, it lists them).
 7. **A controller.** *Expect* its left stick to turn the aim and, pulled back,
    change the view, and to do nothing with *Game Controller* off.
 
+8. **The data viewer.** `reluva-viewer` on the game's folder: each page with
+   Tab, and the files of each with the arrows. *Expect* every hole whole,
+   from behind its tee. The page names the textures the archive lacks: some
+   holes and most sprites have some.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -66,3 +72,4 @@ it follows as it plays (alone, it lists them).
 | 31 December 2026 | English | Linux | With `reluva-tool`: the CD's image and the install each found, imported and verified, every imported file the same as the install's; a changed byte and a missing file named. The game's own program, by the throwaway host, played the first two holes from the import |
 | 31 December 2026 | English | Linux | Steps 2 to 4, in a scripted run of `reluva-tool lithtech play`: two games in a row for two players, all of Wood Ridge A, with the same saves. In `reluva` on a virtual display: the menu's pointer, a putt in Practice, the window closed on the hole. The sound's level was measured, not listened to |
 | 31 December 2026 | English | Linux | Steps 4 to 7, in scripted runs of `reluva-tool lithtech play`: a game for two players added to an earlier one's scores; each size, the software renderer, the volumes and the music off, set in the menu and kept; every course opened and closed; the joystick and the keys V, C, R and Q |
+| 31 December 2026 | English | Linux, Vulkan in software | Step 8's holes, all 163 looked at, one beside the game's own picture; some of each other page. `reluva-tool lithtech` read every texture, picture, sprite, font, course, model and world |

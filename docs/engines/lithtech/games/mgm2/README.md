@@ -19,7 +19,9 @@ Partial: its own program runs in the x86 emulator, with its menus,
 pictures, sound, keyboard and mouse ([running.md](systems/running.md)). One
 course has been played for two players from the menu to its last score card.
 Its settings, its hall of fame and its averages are kept between games. The
-other courses haven't been gone through yet. What comes next is in [PLAN.md](PLAN.md).
+other courses haven't been gone through yet. Every kind of file it has is
+read and shown by a data viewer (`reluva-viewer`), its 163 holes among
+them. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -45,7 +47,7 @@ other courses haven't been gone through yet. What comes next is in [PLAN.md](PLA
 | Page | What's in it |
 |---|---|
 | This page | The game's releases, where it stands |
-| [formats/](formats/) | The game's files: [what is where](formats/files.md), [the archive](formats/rez.md), [the worlds](formats/dat.md), [settings and results](formats/cfg.md) |
+| [formats/](formats/) | The game's files: [what is where](formats/files.md), [the archive](formats/rez.md), [the worlds](formats/dat.md), [models](formats/abc.md), [textures](formats/dtx.md), [sprites](formats/spr.md), [fonts](formats/pcf.md), [courses](formats/def.md), [settings and results](formats/cfg.md) |
 | [systems/](systems/) | How the game behaves: [running its own program](systems/running.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
