@@ -204,6 +204,7 @@ void Win32Process::provideXpCalls() {
     addXpTextCalls();
     addXpFileCalls();
     addXpUserCalls();
+    addXpClipboardCalls();
     addXpRegistryCalls();
     addXpLibraryCalls();
 }

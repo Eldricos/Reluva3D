@@ -447,9 +447,9 @@ executable's entry point on the main thread until it ends the process.
 
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
 call more than the above. `Win32Process::provideXpCalls` adds what they
-commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
-`win32_registry.cpp`), some of it as old as Windows 95. An
-engine asks for it, after `addDrive`,
+commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, `win32_clipboard.cpp`,
+and the registry's in `win32_registry.cpp`), some of it as old as
+Windows 95. An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
 the engine tests' records hold stay as they are. No engine asks for it yet.
@@ -482,6 +482,11 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `SendMessageW`; a window procedure of the program's sees it, and the
   names in `WM_CREATE`'s structure, as code page 1252. No other message's
   text is turned (a list box's strings, say). `IsChild` and `PtInRect`.
+- **The clipboard:** the process's own, so nothing passes between it and
+  the host's. Memory blocks by format, text put there as `CF_TEXT` read as
+  `CF_UNICODETEXT` and the other way. Data a program would only make when
+  asked for it (`SetClipboardData` with no block) is refused, and no window
+  is told of a change.
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
   never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
   `LoadCursorA` do; for bitmaps and files it fails, saying so to
@@ -502,7 +507,7 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
   there's no input method.
 
-Not there yet: raw input, the clipboard, waitable timers and timer
+Not there yet: raw input, waitable timers and timer
 queues, completion ports, the lists of processes, files' version
 information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
 running a file by the shell (`ShellExecute`), and XInput.
@@ -627,8 +632,9 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  modes and monitor; the keyboard; paths; and the clipboard's two forms
+  of text and who may open it. No program has run
+  on it yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

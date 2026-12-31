@@ -3,7 +3,8 @@
 
 // The calls Win32Process::provideXpCalls adds to the Windows a program
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
-// files, the registry, windows, the display and the keyboard, paths.
+// files, the registry, windows, the display and the keyboard, paths, the
+// clipboard.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -414,6 +415,34 @@ void testWindows() {
     CHECK(h.call(kUser, "LoadImageA", {0, 101, 0, 0, 0, 0}) == 0);
 }
 
+// Text put on the clipboard in one character set and read in both; when it
+// may be reached, and by which window.
+void testClipboard() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    constexpr uint32_t kText = 1;
+    constexpr uint32_t kUnicode = 13;
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) { return h.call(kUser, name, args); };
+    CHECK(call("CloseClipboard", {}) == 0 && h.process.lastError() == 1418);
+    CHECK(call("SetClipboardData", {kText, h.text("early")}) == 0 && call("EmptyClipboard", {}) == 0);
+    CHECK(call("OpenClipboard", {7}) == 1 && call("OpenClipboard", {7}) == 1);
+    CHECK(call("OpenClipboard", {8}) == 0 && h.process.lastError() == 5);
+    CHECK(call("GetClipboardData", {kText}) == 0 && call("SetClipboardData", {kText, 0}) == 0);
+    const uint32_t first = h.text("Caf\xe9");
+    CHECK(call("SetClipboardData", {kText, first}) == first && call("GetClipboardData", {kText}) == first);
+    const uint32_t wide = call("GetClipboardData", {kUnicode});
+    CHECK(wide && h.wideAt(wide) == "Caf\xe9" && call("GetClipboardData", {kUnicode}) == wide);
+    // New text takes the place of both, and the blocks before are freed.
+    const uint32_t second = h.wide("Tea");
+    CHECK(call("SetClipboardData", {kUnicode, second}) == second && h.process.memory().size(first) == 0);
+    CHECK(h.process.memory().size(wide) == 0 && cpu.string(call("GetClipboardData", {kText})) == "Tea");
+    CHECK(call("CloseClipboard", {}) == 1 && call("GetClipboardData", {kText}) == 0);
+    CHECK(call("IsClipboardFormatAvailable", {kText}) == 1 && call("IsClipboardFormatAvailable", {2}) == 0);
+    CHECK(call("OpenClipboard", {0}) == 1 && call("EmptyClipboard", {}) == 1 && h.process.memory().size(second) == 0);
+    CHECK(call("IsClipboardFormatAvailable", {kUnicode}) == 0);
+}
+
 void testDisplay() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -553,6 +582,7 @@ const test::Suite
                {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
                {"registry", [](const std::filesystem::path &) { testRegistry(); }},
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"clipboard", [](const std::filesystem::path &) { testClipboard(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},

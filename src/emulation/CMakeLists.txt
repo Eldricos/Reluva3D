@@ -64,6 +64,7 @@ add_library(reluva_emulation STATIC
     x86/pokes.cpp
     x86/win32.cpp
     x86/win32_resources.cpp
+    x86/win32_clipboard.cpp
     x86/win32_dialog.cpp
     x86/win32_exceptions.cpp
     x86/win32_files.cpp

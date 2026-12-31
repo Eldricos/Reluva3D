@@ -950,6 +950,7 @@ private:
     void addXpFileCalls();
     void addXpUserCalls();
     void addXpKeyboardCalls();
+    void addXpClipboardCalls(); // win32_clipboard.cpp
     void addXpDisplayCalls();
     void addXpRegistryCalls();
     void addXpLibraryCalls();
