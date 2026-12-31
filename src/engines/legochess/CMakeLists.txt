@@ -8,6 +8,12 @@ reluva_add_engine(legochess
     SOURCES
         controls.cpp
         detection.cpp
+        formats/animation.cpp
+        formats/chess.cpp
+        formats/game_data.cpp
+        formats/model.cpp
+        formats/res_archive.cpp
+        formats/scene.cpp
         host/game_process.cpp
         host/input_queue.cpp
         host/player.cpp
@@ -26,14 +32,19 @@ reluva_add_engine_tools(legochess
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/legochess)
 reluva_add_engine_tests(legochess
     SOURCES
+        ${tests}/unit/chess.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/game_data.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/input_queue.cpp
+        ${tests}/unit/models.cpp
         ${tests}/unit/play_settings.cpp
+        ${tests}/unit/scenes.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.import unit.input_queue unit.play_settings engine)
+        unit.chess unit.controls unit.detection unit.game_data unit.import unit.input_queue
+        unit.models unit.play_settings unit.scenes engine)
 
 # Its engine test with the game's own files (tests/engines/legochess/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
