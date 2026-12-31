@@ -980,6 +980,9 @@ private:
     void addXpDisplayCalls();
     void addXpRegistryCalls();
     void addXpLibraryCalls();
+    void addRemoteProcedureCalls(); // RPCRT4's UUIDs
+    // The I/O procedures of a program's own, for provideXpCalls (win32_mmio.cpp).
+    void addMmioProcedures();
     // A Japanese PC's calls for text, in place of a Western one's (win32_japanese.cpp).
     void addJapaneseCalls();
     // Text in lower case, for finding a name.
@@ -1016,6 +1019,8 @@ private:
     void addGdiStandIns();
     void addMidiStandIns();
     void addMmioStandIns();
+    struct Mmio; // win32_mmio.cpp
+    std::shared_ptr<Mmio> _mmio;
     void addDialogStandIns();
     void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
     // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
@@ -1134,11 +1139,6 @@ private:
     Surface textPixels(const DeviceContext &dc, std::string_view text);
     // A character's code as text: its lead byte first, if it has two.
     static std::string characterText(uint32_t code);
-    ttf::Font &japaneseFont();
-    std::shared_ptr<ttf::Font> _japaneseFont; // loaded once it's needed
-    std::map<uint32_t, DeviceContext> _deviceContexts;
-    std::map<uint32_t, GdiFont> _fonts;
-    std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // A character's picture in the context's font, for GetGlyphOutlineA:
     // how much of each pixel it covers (0 to 255), its left edge from the
     // pen and its top above the baseline.
@@ -1151,6 +1151,11 @@ private:
         std::vector<uint8_t> coverage;
     };
     GlyphPicture glyphPicture(const DeviceContext &dc, uint32_t character);
+    ttf::Font &japaneseFont();
+    std::shared_ptr<ttf::Font> _japaneseFont; // loaded once it's needed
+    std::map<uint32_t, DeviceContext> _deviceContexts;
+    std::map<uint32_t, GdiFont> _fonts;
+    std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
     std::vector<uint32_t> _systemPalette; // systemPalette()'s
@@ -1322,6 +1327,10 @@ private:
         uint32_t callback = 0;
         uint32_t user = 0;
         bool periodic = false;
+        // `callback` is an event's handle, to set or to pulse
+        // (TIME_CALLBACK_EVENT_SET, _PULSE), not a function.
+        bool setsEvent = false;
+        bool pulsesEvent = false;
         uint64_t due = 0;
     };
     std::map<uint32_t, Timer> _timers; // by timeSetEvent's id

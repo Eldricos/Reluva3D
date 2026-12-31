@@ -20,9 +20,11 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -223,6 +225,8 @@ void Win32Process::provideXpCalls() {
     addXpUserCalls();
     addXpRegistryCalls();
     addXpLibraryCalls();
+    addRemoteProcedureCalls();
+    addMmioProcedures();
 }
 
 // KERNEL32: the process, its memory and its threads.
@@ -231,6 +235,29 @@ void Win32Process::addXpProcessCalls() {
     const char *k = "KERNEL32.dll";
     const auto yes = [](Cpu &) { return 1u; };
     const auto no = [](Cpu &) { return 0u; };
+
+    // FatalAppExitA(0, text): the text in a message box, then the end.
+    addMissing(k, "FatalAppExitA", 2, [this](Cpu &c) {
+        if (messageBox)
+            messageBox("", c.string(c.arg(1)));
+        exited = 3; // as abort() has it
+        c.abort("the program ended itself: " + c.string(c.arg(1)));
+        return 0u;
+    });
+    // ReadProcessMemory(process, from, to, size, read*): its own, as no
+    // other process runs.
+    addMissing(k, "ReadProcessMemory", 5, [this](Cpu &c) {
+        constexpr uint32_t kPartialCopy = 299; // ERROR_PARTIAL_COPY
+        const uint32_t size = c.arg(3);
+        const bool there = c.valid(c.arg(1), size) && c.valid(c.arg(2), size);
+        if (there && size)
+            std::memmove(&c.memory()[c.arg(2)], &c.memory()[c.arg(1)], size);
+        if (c.arg(4))
+            c.write32(c.arg(4), there ? size : 0);
+        if (!there)
+            _lastError = kPartialCopy;
+        return there ? 1u : 0u;
+    });
 
     // The version (GetVersionExA's), with no service pack. After the 20
     // bytes both forms share, OSVERSIONINFOEXW has the service pack's name
@@ -941,6 +968,41 @@ void Win32Process::addXpFileCalls() {
 }
 
 // The other libraries.
+
+void Win32Process::addRemoteProcedureCalls() {
+    const char *r = "RPCRT4.dll";
+    // UuidCreate: random ones (version 4), the same each run on a fixed date.
+    const uint32_t seed =
+        fixedDate ? uint32_t(fixedDate) : uint32_t(std::chrono::system_clock::now().time_since_epoch().count());
+    addMissing(r, "UuidCreate", 1, [generator = std::mt19937(seed)](Cpu &c) mutable {
+        constexpr uint32_t kInvalidArg = 87; // RPC_S_INVALID_ARG
+        if (!c.valid(c.arg(0), 16))
+            return kInvalidArg;
+        for (uint32_t i = 0; i < 16; i += 4)
+            c.write32(c.arg(0) + i, uint32_t(generator()));
+        c.write8(c.arg(0) + 7, uint8_t(0x40 | (c.read8(c.arg(0) + 7) & 0x0f)));
+        c.write8(c.arg(0) + 8, uint8_t(0x80 | (c.read8(c.arg(0) + 8) & 0x3f)));
+        return 0u;
+    });
+    // UuidCompare(a, b, status*): -1, 0 or 1, field by field; a null pointer
+    // is the UUID of zeros.
+    addMissing(r, "UuidCompare", 3, [](Cpu &c) {
+        const auto fields = [&c](uint32_t at) {
+            std::array<uint32_t, 11> out{};
+            if (at) {
+                out = {c.read32(at), c.read16(at + 4), c.read16(at + 6)};
+                for (uint32_t i = 0; i < 8; ++i)
+                    out[3 + i] = c.read8(at + 8 + i);
+            }
+            return out;
+        };
+        const auto a = fields(c.arg(0));
+        const auto b = fields(c.arg(1));
+        if (c.arg(2))
+            c.write32(c.arg(2), 0); // RPC_S_OK
+        return a < b ? 0xffffffffu : a > b ? 1u : 0u;
+    });
+}
 
 void Win32Process::addXpLibraryCalls() {
     const auto yes = [](Cpu &) { return 1u; };

@@ -317,9 +317,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
   file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
-  and `mmioAdvance`, for reading only. SHELL32's special folders
-  (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
-  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
+  and `mmioAdvance`, for reading only. A program's own I/O procedures come
+  with [Windows XP's calls](#windows-xps-calls-providexpcalls). SHELL32's
+  special folders (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`)
+  give Windows XP's folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
   engine is to make where C:'s writes go; `GetShortPathNameA` gives the
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
@@ -424,7 +425,9 @@ program runs, so a name the program hasn't made isn't there), semaphores,
 critical sections, the waits, thread-local storage (the TLS array at the
 block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
-thread of time-critical priority, as WINMM's do. `run` runs an
+thread of time-critical priority, as WINMM's do; asked to
+(`TIME_CALLBACK_EVENT_SET`, `TIME_CALLBACK_EVENT_PULSE`), it sets or pulses
+an event instead. `run` runs an
 executable's entry point on the main thread until it ends the process.
 
 ### Executables
@@ -574,7 +577,20 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `RegQueryInfoKey`), in the order of their names, and values deleted.
   Text is kept in the PC's code page whichever form wrote it. The engine
   isn't told of a deletion.
-- **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
+- **Rectangles and the rest:** `PtInRect`, `UnionRect`, `WindowFromPoint`,
+  `SetLastErrorEx`, `ReadProcessMemory` (of the program's own memory) and
+  `FatalAppExitA`, which ends the program with exit code 3 *(guessed)*.
+- **Files through a procedure of the program's:** `mmioInstallIOProcA`
+  installs one for a type of file, by a code of four letters, and `mmioOpenA`
+  of `game.pak+title.bmp` asks the one for `PAK ` for it: the extension
+  before the `+`, in capitals, padded with spaces *(inferred)*. It's given
+  the whole name *(inferred)*, then each read and seek, and
+  `mmioSendMessage`'s messages. RIFF chunks and the buffer work through
+  it as for any file. A procedure given to `mmioOpenA` itself (`pIOProc`)
+  isn't asked.
+- **Other libraries:** SHLWAPI's paths, SHELL32's folders, RPCRT4's
+  `UuidCreate` (the same ones each run on a fixed date) and
+  `UuidCompare`, ole32's
   memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
   there's no input method.
 

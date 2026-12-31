@@ -382,6 +382,17 @@ uint32_t Win32Process::runTimers() {
                 it->second.due = std::max(timer.due + timer.delay, now()); // no bursts to catch up
             else
                 _timers.erase(it);
+            if (timer.setsEvent || timer.pulsesEvent) {
+                if (const auto event = object<EventObject>(timer.callback)) {
+                    event->signaled = true;
+                    if (timer.pulsesEvent) {
+                        yield();
+                        event->signaled = false;
+                    }
+                }
+                it = _timers.upper_bound(id);
+                continue;
+            }
             uint32_t result = 0;
             if (Error e = _cpu.call(timer.callback, {id, 0, timer.user, 0, 0}, result)) {
                 if (!ending()) {
@@ -836,7 +847,9 @@ void Win32Process::addThreadStandIns() {
 
     // The multimedia timer: timeSetEvent(delay, resolution, callback, user,
     // flags) has callback(id, 0, user, 0, 0) called once or (TIME_PERIODIC,
-    // 1) every `delay` ms, on the one timer thread, as WINMM does.
+    // 1) every `delay` ms, on the one timer thread, as WINMM does. Or an
+    // event set or pulsed instead (TIME_CALLBACK_EVENT_SET, 0x10, or _PULSE,
+    // 0x20), its handle given for the callback.
     const char *w = "WINMM.dll";
     stdcall(w, "timeSetEvent", 5, [this](Cpu &c) {
         Timer t;
@@ -844,6 +857,8 @@ void Win32Process::addThreadStandIns() {
         t.callback = c.arg(2);
         t.user = c.arg(3);
         t.periodic = c.arg(4) & 1;
+        t.setsEvent = c.arg(4) & 0x10;
+        t.pulsesEvent = c.arg(4) & 0x20;
         t.due = now() + t.delay;
         const uint32_t id = _nextTimer++;
         _timers[id] = t;

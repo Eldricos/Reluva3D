@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -474,6 +475,64 @@ void Win32Process::addXpUserCalls() {
     // The pointer. It never leaves a window as far as the program is told,
     // so WM_MOUSELEAVE isn't sent.
     addMissing(u, "TrackMouseEvent", 1, yes);
+    // WindowFromPoint(x, y): the innermost window there that's shown and not
+    // disabled, the later made first.
+    addMissing(u, "WindowFromPoint", 2, [this](Cpu &c) {
+        constexpr uint32_t kDisabled = 0x08000000; // WS_DISABLED
+        const int x = int32_t(c.arg(0));
+        const int y = int32_t(c.arg(1));
+        uint32_t found = 0;
+        for (bool deeper = true; deeper;) {
+            deeper = false;
+            const auto outer = found ? clientArea(found) : std::nullopt;
+            for (auto it = _windows.rbegin(); it != _windows.rend() && !deeper; ++it) {
+                const Window &w = it->second;
+                const int left = w.x + (outer ? (*outer)[0] : 0);
+                const int top = w.y + (outer ? (*outer)[1] : 0);
+                deeper = w.parent == found && w.visible && !(w.style & kDisabled) && x >= left && y >= top &&
+                         x - left < w.width && y - top < w.height;
+                if (deeper)
+                    found = it->first;
+            }
+        }
+        return found;
+    });
+    addMissing(u, "SetLastErrorEx", 2, [this](Cpu &c) {
+        _lastError = c.arg(0);
+        return 0u;
+    });
+
+    // Rectangles: left, top, right and bottom, the last two outside.
+    addMissing(u, "PtInRect", 3, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 16))
+            return 0u;
+        const auto side = [&](uint32_t i) { return int32_t(c.read32(c.arg(0) + 4 * i)); };
+        const int x = int32_t(c.arg(1));
+        const int y = int32_t(c.arg(2));
+        return x >= side(0) && y >= side(1) && x < side(2) && y < side(3) ? 1u : 0u;
+    });
+    // UnionRect(out, a, b): the smallest that holds both; one that's empty
+    // counts for nothing, and two leave an empty one.
+    addMissing(u, "UnionRect", 3, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 16) || !c.valid(c.arg(1), 16) || !c.valid(c.arg(2), 16))
+            return 0u;
+        std::array<int32_t, 4> out{};
+        bool any = false;
+        for (uint32_t arg = 1; arg <= 2; ++arg) {
+            std::array<int32_t, 4> r;
+            for (uint32_t i = 0; i < 4; ++i)
+                r[i] = int32_t(c.read32(c.arg(arg) + 4 * i));
+            if (r[0] >= r[2] || r[1] >= r[3])
+                continue;
+            out = any ? std::array<int32_t, 4>{std::min(out[0], r[0]), std::min(out[1], r[1]), std::max(out[2], r[2]),
+                                               std::max(out[3], r[3])}
+                      : r;
+            any = true;
+        }
+        for (uint32_t i = 0; i < 4; ++i)
+            c.write32(c.arg(0) + 4 * i, uint32_t(out[i]));
+        return any ? 1u : 0u;
+    });
     addMissing("COMCTL32.dll", "_TrackMouseEvent", 1, yes);
     addMissing(u, "GetCursor", 0, [this](Cpu &) { return _cursor; });
     addMissing(u, "GetCursorInfo", 1, [this](Cpu &c) {

@@ -3,7 +3,8 @@
 
 // The calls Win32Process::provideXpCalls adds to the Windows a program
 // sees in the x86 emulator: the UTF-16 forms, the version, files and INI
-// files, the registry, windows, the display and the keyboard, paths.
+// files, the registry, windows, the display and the keyboard, paths,
+// rectangles, UUIDs, and files read through a procedure of the program's.
 //
 //   reluva-tests common.unit.windows_xp
 
@@ -28,6 +29,7 @@ namespace {
 constexpr const char *kKernel = "KERNEL32.dll";
 constexpr const char *kUser = "USER32.dll";
 constexpr const char *kPaths = "SHLWAPI.dll";
+constexpr const char *kMedia = "WINMM.dll";
 constexpr uint32_t kNone = 0xffffffffu;
 
 // A process with a way to call its stand-ins and put strings in its memory.
@@ -382,6 +384,14 @@ void testWindows() {
     CHECK(h.call(kUser, "SetWindowPlacement", {w, place}) == 1 && h.process.window(w)->visible);
     CHECK(h.process.window(w)->x == 5 && h.process.window(w)->height == 200);
     CHECK(h.call(kUser, "MonitorFromWindow", {w, 0}) != 0);
+    CHECK(h.call(kUser, "WindowFromPoint", {5, 6}) == w && h.call(kUser, "WindowFromPoint", {105, 6}) == 0);
+    const uint32_t child = h.call(kUser, "CreateWindowExW",
+                                  {0, h.wide("gameclass"), 0, 0x50000000, 10, 10, 20, 20, w, 0, 0, 0}); // WS_CHILD
+    const auto area = h.process.clientArea(w);
+    const uint32_t x = uint32_t((*area)[0]) + 12;
+    const uint32_t y = uint32_t((*area)[1]) + 12;
+    CHECK(h.call(kUser, "WindowFromPoint", {x, y}) == child && h.call(kUser, "WindowFromPoint", {x + 30, y}) == w);
+    h.call(kUser, "DestroyWindow", {child});
 
     CHECK(h.call(kUser, "UnregisterClassA", {h.text("GameClass"), 0}) == 0 && h.process.lastError() == 1412);
     h.call(kUser, "DestroyWindow", {w});
@@ -389,6 +399,143 @@ void testWindows() {
     CHECK(h.call(kUser, "UnregisterClassW", {h.wide("GameClass"), 0}) == 0 && h.process.lastError() == 1411);
     CHECK(h.call(kUser, "LoadImageW", {0, 32512, 2, 0, 0, 0x8000}) == h.call(kUser, "LoadCursorA", {0, 32512}));
     CHECK(h.call(kUser, "LoadImageA", {0, 101, 0, 0, 0, 0}) == 0);
+}
+
+void testRectangles() {
+    Harness h;
+    h.process.provideXpCalls();
+    const auto rect = [&](std::vector<int> sides) {
+        const uint32_t at = h.block(16);
+        for (uint32_t i = 0; i < 4; ++i)
+            h.cpu.write32(at + 4 * i, uint32_t(sides[i]));
+        return at;
+    };
+    const auto sides = [&](uint32_t at) {
+        std::vector<int> r;
+        for (uint32_t i = 0; i < 4; ++i)
+            r.push_back(int32_t(h.cpu.read32(at + 4 * i)));
+        return r;
+    };
+    const uint32_t a = rect({-5, 0, 10, 20});
+    CHECK(h.call(kUser, "PtInRect", {a, kNone, 19}) == 1 && h.call(kUser, "PtInRect", {a, 10, 5}) == 0);
+    const uint32_t out = rect({1, 1, 1, 1});
+    CHECK(h.call(kUser, "UnionRect", {out, a, rect({5, -3, 30, 6})}) == 1);
+    CHECK(sides(out) == std::vector<int>({-5, -3, 30, 20}));
+    CHECK(h.call(kUser, "UnionRect", {out, a, rect({50, 50, 50, 60})}) == 1 && sides(out) == sides(a));
+    CHECK(h.call(kUser, "UnionRect", {out, rect({0, 0, 0, 0}), rect({9, 9, 3, 3})}) == 0);
+    CHECK(sides(out) == std::vector<int>({0, 0, 0, 0}));
+}
+
+void testIdentifiers() {
+    const char *dll = "RPCRT4.dll";
+    const auto made = [&](Harness &h) {
+        h.process.fixedDate = x86::Win32Process::kTestDate;
+        h.process.provideXpCalls();
+        const uint32_t out = h.block(16);
+        CHECK(h.call(dll, "UuidCreate", {out}) == 0);
+        return out;
+    };
+    Harness h;
+    Harness again;
+    const uint32_t first = made(h);
+    CHECK((h.cpu.read8(first + 7) & 0xf0) == 0x40 && (h.cpu.read8(first + 8) & 0xc0) == 0x80); // random, version 4
+    CHECK(h.read64(first) == again.read64(made(again)));
+    const uint32_t second = h.block(16);
+    CHECK(h.call(dll, "UuidCreate", {second}) == 0 && h.read64(first) != h.read64(second));
+
+    const uint32_t status = h.block(4);
+    h.cpu.write32(status, 7);
+    CHECK(h.call(dll, "UuidCompare", {first, first, status}) == 0 && h.cpu.read32(status) == 0);
+    CHECK(h.call(dll, "UuidCompare", {0, h.block(16), status}) == 0);
+    // The second field goes before the third, each by its number, not its bytes.
+    const uint32_t a = h.block(16);
+    const uint32_t b = h.block(16);
+    h.cpu.write16(a + 4, 0x0100);
+    h.cpu.write16(b + 4, 0x00ff);
+    h.cpu.write16(b + 6, 0xffff);
+    CHECK(h.call(dll, "UuidCompare", {a, b, status}) == 1 && h.call(dll, "UuidCompare", {b, a, status}) == kNone);
+}
+
+void testOwnMemory() {
+    Harness h;
+    h.process.provideXpCalls();
+    const uint32_t from = h.text("as it was");
+    const uint32_t to = h.block(16);
+    const uint32_t read = h.block(4);
+    CHECK(h.call(kKernel, "ReadProcessMemory", {kNone, from, to, 9, read}) == 1);
+    CHECK(h.cpu.string(to) == "as it was" && h.cpu.read32(read) == 9);
+    CHECK(h.call(kKernel, "ReadProcessMemory", {kNone, 0xfffffff0, to, 64, read}) == 0);
+    CHECK(h.process.lastError() == 299 && h.cpu.read32(read) == 0);
+}
+
+// "a.toy+b" read through the procedure installed for its type: here a file
+// of the letters from "a" on, 26 of them, held in the test.
+void testFileProcedure() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.provideXpCalls();
+    constexpr uint32_t kType = 0x20594f54; // "TOY "
+    constexpr uint32_t kLetters = 26;
+    uint32_t place = 0;
+    std::vector<uint32_t> asked;
+    std::string opened;
+    const uint32_t procedure = cpu.addNative("procedure", [&](x86::Cpu &c) {
+        const uint32_t message = c.arg(1);
+        uint32_t answer = 0;
+        asked.push_back(message);
+        CHECK(c.read32(c.arg(0) + 4) == kType);
+        if (message == 3) { // MMIOM_OPEN
+            opened = c.string(c.arg(2));
+            answer = opened.ends_with("+none") ? 258 : 0;
+            place = 0;
+        } else if (message == 0) { // MMIOM_READ
+            for (; answer < c.arg(3) && place < kLetters; ++answer, ++place)
+                c.write8(c.arg(2) + answer, uint8_t('a' + place));
+        } else if (message == 2) { // MMIOM_SEEK
+            place = c.arg(3) == 2 ? kLetters + c.arg(2) : c.arg(2);
+            answer = place;
+        } else if (message == 0x8001) {
+            answer = c.arg(2) + c.arg(3);
+        }
+        c.reg[x86::Cpu::EAX] = answer;
+        return 16u;
+    });
+    CHECK(h.call(kMedia, "mmioInstallIOProcA", {kType, 0, 0x40000}) == 0); // MMIO_FINDPROC
+    CHECK(h.call(kMedia, "mmioInstallIOProcA", {kType, procedure, 0x10010000}) == procedure);
+    CHECK(h.call(kMedia, "mmioInstallIOProcA", {kType, 0, 0x40000}) == procedure);
+
+    const uint32_t info = h.block(72);
+    CHECK(h.call(kMedia, "mmioOpenA", {h.text("C:\\a.toy+none"), info, 0}) == 0 && cpu.read32(info + 12) == 258);
+    const uint32_t file = h.call(kMedia, "mmioOpenA", {h.text("C:\\a.toy+b"), 0, 0});
+    CHECK(file != 0 && opened == "C:\\a.toy+b");
+    const uint32_t out = h.block(64);
+    const auto read = [&](uint32_t handle, uint32_t size) {
+        const uint32_t n = h.call(kMedia, "mmioRead", {handle, out, size});
+        std::string s;
+        for (uint32_t i = 0; i < n; ++i)
+            s += char(cpu.read8(out + i));
+        return s;
+    };
+    CHECK(read(file, 3) == "abc" && read(file, 2) == "de");
+    CHECK(h.call(kMedia, "mmioSeek", {file, 4, 1}) == 9 && read(file, 1) == "j");
+    CHECK(h.call(kMedia, "mmioSeek", {file, uint32_t(-2), 2}) == 24 && read(file, 9) == "yz" && read(file, 9).empty());
+    CHECK(h.call(kMedia, "mmioSeek", {file, 1, 0}) == 1 && read(file, 1) == "b");
+    CHECK(h.call(kMedia, "mmioSendMessage", {file, 0x8001, 40, 2}) == 42);
+    CHECK(h.call(kMedia, "mmioClose", {file, 0}) == 0 && asked.back() == 4);
+    CHECK(h.call(kMedia, "mmioClose", {file, 0}) == 5);
+
+    // With a buffer (MMIO_ALLOCBUF), it's the buffer that's filled.
+    const uint32_t buffered = h.call(kMedia, "mmioOpenA", {h.text("a.toy+b"), 0, 0x10000});
+    CHECK(h.call(kMedia, "mmioGetInfo", {buffered, info, 0}) == 0);
+    CHECK(cpu.read32(info + 68) == buffered && cpu.read8(cpu.read32(info + 28)) == 'a');
+    CHECK(read(buffered, 4) == "abcd");
+    h.call(kMedia, "mmioClose", {buffered, 0});
+
+    // Another type's files, and the type's own once it's removed, are looked for on the disk.
+    const size_t before = asked.size();
+    CHECK(h.call(kMedia, "mmioOpenA", {h.text("a.other+b"), info, 0}) == 0 && cpu.read32(info + 12) == 257);
+    CHECK(h.call(kMedia, "mmioInstallIOProcA", {kType, 0, 0x20000}) == procedure);
+    CHECK(h.call(kMedia, "mmioOpenA", {h.text("a.toy+b"), 0, 0}) == 0 && asked.size() == before);
 }
 
 void testDisplay() {
@@ -518,6 +665,22 @@ void testThreads() {
     const uint32_t section = h.block(24);
     CHECK(h.call(kKernel, "InitializeCriticalSectionAndSpinCount", {section, 4000}) == 1);
     CHECK(h.call(kKernel, "TryEnterCriticalSection", {section}) == 1 && cpu.read32(section + 8) == 1);
+
+    // A timer that sets an event, again and again, in place of calling a function.
+    h.process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        const uint32_t event = h.call(kKernel, "CreateEventA", {0, 0, 0, 0});
+        CHECK(h.call(kKernel, "WaitForSingleObject", {event, 0}) == 0x102); // WAIT_TIMEOUT
+        const uint32_t timer = h.call(kMedia, "timeSetEvent", {1, 0, event, 0, 0x11});
+        CHECK(timer != 0);
+        for (int i = 0; i < 3; ++i)
+            CHECK(h.call(kKernel, "WaitForSingleObject", {event, 5000}) == 0);
+        CHECK(h.call(kMedia, "timeKillEvent", {timer}) == 0);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = h.process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!h.process.run(exe, exitCode));
 }
 
 const test::Suite
@@ -530,6 +693,10 @@ const test::Suite
                {"files on drives", [](const std::filesystem::path &tmp) { testFiles(tmp / "xp_drives", true); }},
                {"registry", [](const std::filesystem::path &) { testRegistry(); }},
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"rectangles", [](const std::filesystem::path &) { testRectangles(); }},
+               {"identifiers", [](const std::filesystem::path &) { testIdentifiers(); }},
+               {"own memory", [](const std::filesystem::path &) { testOwnMemory(); }},
+               {"file procedure", [](const std::filesystem::path &) { testFileProcedure(); }},
                {"display", [](const std::filesystem::path &) { testDisplay(); }},
                {"keyboard", [](const std::filesystem::path &) { testKeyboard(); }},
                {"paths", [](const std::filesystem::path &) { testPaths(); }},
