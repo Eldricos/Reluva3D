@@ -9,7 +9,7 @@ against the clock over 15 days, clearing its suspects one by one. Game id
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD (eGames) | `GHOST Hunters.exe` and `ghost_hunter/main.cs.dso` | Runs to the choice of rooms |
+| English, Windows, one CD (eGames) | `GHOST Hunters.exe` and `ghost_hunter/main.cs.dso` | Its rooms can be searched; no sound |
 
 Their sizes are in [setup.md](formats/setup.md#the-releases-files). A
 folder with other versions of these two files is taken for an unknown
@@ -18,8 +18,9 @@ release.
 ## Where it stands
 
 The launcher recognises it, imports it from its CD and checks its files.
-It plays from the logos to the choice of rooms, with its players and
-options, but without sound, and a room is only black. What's known of its
+It plays from the logos into the rooms, where things can be found and
+hints asked for, but without sound. What comes after the first rooms
+hasn't been tried. What's known of its
 files and how it works is in the pages here, and what comes next in
 [PLAN.md](PLAN.md).
 

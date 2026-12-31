@@ -276,8 +276,17 @@ inline Bytes writeFont(int letterX = 8) {
     return out.data();
 }
 
-/** An effect of one emitter, with a graph for each. */
-inline Bytes writeEffect() {
+/** A graph of an effect: its name, and the time and value of each point. */
+using GraphPoints = std::pair<std::string, std::vector<float>>;
+
+/**
+ * An effect of one emitter, with a graph for each: one that nothing plays.
+ * With graphs of its emitter's, it's one that can be: it never ends, and its
+ * particles come from its middle. They show the fourth part of orbImageMap.
+ */
+inline Bytes writeEffect(const std::vector<GraphPoints> &played = {}) {
+    const bool isPlayed = !played.empty();
+    const float most = isPlayed ? 1000 : 5;
     MemoryWriteStream out;
     const auto text = [&](const std::string &s) {
         out.writeByte(uint8_t(s.size()));
@@ -292,7 +301,7 @@ inline Bytes writeEffect() {
         text(name);
         out.writeString("2DGF");
         out.writeUint32LE(2);
-        numbers({1, 1, 1000, -5, 5, 2});
+        numbers({1, 1, 1000, -most, most, 2});
         out.writeUint32LE(uint32_t(points.size() / 2));
         numbers(points);
     };
@@ -316,8 +325,11 @@ inline Bytes writeEffect() {
     out.writeUint32LE(1);
     out.writeString("2DPE");
     out.writeUint32LE(3);
-    out.writeUint32LE(1);
-    graph("sizex_life", {0, 0.5f, 1, 2});
+    out.writeUint32LE(isPlayed ? uint32_t(played.size()) : 1);
+    if (!isPlayed)
+        graph("sizex_life", {0, 0.5f, 1, 2});
+    for (const auto &[name, points] : played)
+        graph(name, points);
     out.writeByte(0);
     text("orbs");
     zeros(37);
@@ -327,18 +339,18 @@ inline Bytes writeEffect() {
     numbers({0});
     out.writeByte(0);
     numbers({0, 360, 0});
-    out.writeUint32LE(3);
-    numbers({0.5f, 0.25f});
-    out.write(Bytes{0, 0, 1, 0, 0, 0, 1, 0, 1}.data(), 9);
+    out.writeUint32LE(isPlayed ? 0 : 3);
+    numbers({0.5f, isPlayed ? 0.5f : 0.25f});
+    out.write((isPlayed ? Bytes{0, 0, 0, 0, 0, 0, 0, 0, 1} : Bytes{0, 0, 1, 0, 0, 0, 1, 0, 1}).data(), 9);
     out.writeUint32LE(770);
-    out.writeUint32LE(1);
+    out.writeUint32LE(isPlayed ? 771 : 1);
     out.writeByte(1);
     out.writeByte(0);
     text("orbImageMap");
     out.writeUint32LE(3);
     out.writeUint32LE(0);
     zeros(7);
-    out.writeUint32LE(3);
+    out.writeUint32LE(isPlayed ? 0 : 3);
     numbers({1.5f});
     return out.data();
 }
@@ -402,6 +414,20 @@ inline void makeGame(const std::filesystem::path &dir) {
                 command = "keep(\"name\", Name.getText() SPC $focus SPC getWordCount(getLocalTime())); quit();";
             };
         };
+        // And a room of its own, whose lamp goes out when it's clicked.
+        exec("ghost_hunter/managed/datablocks.cs");
+        exec("ghost_hunter/data/rooms/datablocks/shed_datablock.cs");
+        new t2dSceneGraph(Shed) {
+            new t2dStaticSprite(Wall) { imageMap = "wallImageMap"; size = "844 768"; layer = 30; };
+            new t2dStaticSprite(Lamp) {
+                imageMap = "lampImageMap"; size = "161 240"; position = "-100 50"; rotation = 30; flipX = 1;
+                layer = 3; useMouseEvents = 1; collisionPolyList = "-1 -1 1 -1 0 1";
+            };
+        };
+        function Lamp::onMouseDown(%this) { %this.setBlendAlpha(0.25); }
+        Screen.add(new t2dSceneWindow(Room) { position = "300 100"; extent = "422 384"; useObjectMouseEvents = 1; });
+        Room.setSceneGraph(Shed);
+        Room.setCurrentCameraPosition("0 0", "844 768");
         Canvas.setContent(Screen);
         Canvas.setCursor(Hand);
     )";

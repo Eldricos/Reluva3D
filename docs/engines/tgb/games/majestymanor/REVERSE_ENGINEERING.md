@@ -53,9 +53,10 @@ extended. The facts themselves are on their pages, each with its source.
   Themes with a colour for each part showed what goes where. The mouse and
   keys were `xdotool`'s, and what the scripts were told was compared by
   the logs.
-- **A room was drawn** from the game's scripts and pictures, and compared
-  with a screenshot of the original
-  ([rooms.md](systems/rooms.md#sources-and-checks)).
+- **Rooms were asked** in the same way: the game's own 19, and scenes of
+  ours. Each sprite was made to log being clicked, and `xdotool` clicked
+  on all of them. The original crashes if a scene is deleted while the
+  pointer is on its sprites, so each stayed until the end.
 
 ## The tools
 

@@ -148,12 +148,17 @@ void Canvas::onMouseMoved(const MouseInput &mouse) {
         return;
     }
     updateOver();
-    if (Control *const over = find(_over))
-        over->mouseMoved(mouse);
+    if (Control *const over = find(_over)) {
+        if (_isPressed)
+            over->mouseDragged(mouse);
+        else
+            over->mouseMoved(mouse);
+    }
 }
 
 void Canvas::onMouseDown(const MouseInput &mouse) {
     _mouse = mouse;
+    _isPressed = true;
     updateOver();
     if (Control *const to = find(_captured ? _captured : _over))
         to->mouseDown(mouse);
@@ -161,6 +166,7 @@ void Canvas::onMouseDown(const MouseInput &mouse) {
 
 void Canvas::onMouseUp(const MouseInput &mouse) {
     _mouse = mouse;
+    _isPressed = false;
     if (Control *const to = find(_captured ? _captured : _over))
         to->mouseUp(mouse);
     updateOver();
@@ -242,9 +248,11 @@ bool Canvas::accelerate(const KeyInput &key) {
 }
 
 void Canvas::forget(const Control &control) {
-    for (uint32_t *const kept : {&_over, &_captured})
-        if (isWithin(find(*kept), control))
-            *kept = 0;
+    if (isWithin(find(_captured), control))
+        _captured = 0;
+    // One that's hidden is told that the mouse left it, once the mouse moves.
+    if (control.isVisible() && isWithin(find(_over), control))
+        _over = 0;
     if (isWithin(focus(), control))
         setFocus(nullptr);
 }

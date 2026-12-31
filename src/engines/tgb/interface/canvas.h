@@ -35,6 +35,8 @@ public:
     void showPointer(bool isShown) { _isPointerShown = isShown; }
     bool isPointerShown() const { return _isPointerShown; }
     Point mouse() const { return _mouse.at; }
+    /** The last that was told of it. */
+    const MouseInput &lastMouse() const { return _mouse; }
     /** Where a script has put the mouse, until it's asked for. */
     void setMouse(Point at) { _mouse.at = at; }
 
@@ -73,6 +75,7 @@ private:
     uint32_t _pointer = 0;
     bool _isPointerShown = true;
     MouseInput _mouse;
+    bool _isPressed = false;
     uint32_t _over = 0;
     uint32_t _captured = 0;
     uint32_t _focus = 0;

@@ -170,7 +170,8 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = caps.pauseRestriction = caps.fpsRestriction = "Its rooms can't be played yet";
+        caps.resumeRestriction = caps.pauseRestriction = caps.fpsRestriction =
+            "The game can't be played to its end yet";
         return caps;
     }
 

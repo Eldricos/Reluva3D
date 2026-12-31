@@ -3,18 +3,21 @@
 detect.empty: 0
 detect: majestymanor: G.H.O.S.T. Hunters: The Haunting of Majesty Manor (unknown release)
 play: ok
-play.screen.0: fa64a408c21629a5
-play.screen.1: fa64a408c21629a5
-play.screen.2: df3a521678c13a4f
-play.screen.3: df3a521678c13a4f
-play.screen.4: 353a3019ac346b3f
-play.screen.5: 353a3019ac346b3f
-play.screen.6: 891ca1ec5b7e144f
-play.screen.7: 1af855e5718362b5
+play.screen.0: 621a4949b42ea69f
+play.screen.1: 621a4949b42ea69f
+play.screen.2: 1032043c96e53ad9
+play.screen.3: 1032043c96e53ad9
+play.screen.4: 07f6f5d400f39d29
+play.screen.5: 07f6f5d400f39d29
+play.screen.6: 07f6f5d400f39d29
+play.screen.7: ead4cab5e04680b2
+play.screen.8: ead4cab5e04680b2
+play.screen.9: f4b0c59f1c5db222
+play.screen.10: 7f494b1c79124fa0
 play.size: 1024 x 768
 play.saved: A 0 6
-viewer.room: 8eda43ddf301ab1a
-viewer.room.outlines: 8505fa5f1bd4b1fe
+viewer.room: 6249f92f52e7b082
+viewer.room.outlines: ad8ca962d98b0805
 viewer.picture: 5af86463347c5731
 viewer.picture.next: a301ac97cd71f0d7
 viewer.font: 05be120f7defc58f

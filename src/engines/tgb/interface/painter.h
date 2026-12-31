@@ -24,6 +24,16 @@ struct Colour {
     bool operator==(const Colour &) const = default;
 };
 
+/** Where a picture is drawn, however it's turned: its first corner, and the ways along its top and down its left side. */
+struct Quad {
+    float x = 0;
+    float y = 0;
+    float acrossX = 0;
+    float acrossY = 0;
+    float downX = 0;
+    float downY = 0;
+};
+
 /** The colours that a text can change to as it goes, by characters under a space. */
 using TextColours = std::array<Colour, 10>;
 
@@ -47,6 +57,8 @@ public:
     void picture(const image::Image &picture, const Rect &area, uint8_t opacity = 255) {
         this->picture(picture, Rect(0, 0, picture.w, picture.h), area, opacity);
     }
+    /** A part of a picture, turned and stretched to be `where` that says, each of its colours by a share of `tint`'s. */
+    void quad(const image::Image &picture, const Rect &part, const Quad &where, Colour tint);
     /** A picture over and over at its own size, from the area's top left. */
     void tiles(const image::Image &picture, const Rect &area);
     /**

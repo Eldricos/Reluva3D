@@ -6,8 +6,10 @@
 #include "common/bytes.h"
 #include "common/stream.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstdio>
 #include <utility>
 
@@ -171,6 +173,23 @@ void listGraphs(const std::vector<Graph> &graphs, std::vector<std::string> &line
 }
 
 } // namespace
+
+float Graph::at(float time) const {
+    if (points.empty())
+        return normal;
+    // Over its longest time it runs `repeats` times (0x4eab42).
+    constexpr float kEnd = 0.0001f;
+    const float run = std::fmod(std::clamp(time, 0.0f, longest) * repeats, longest + kEnd);
+    const auto next =
+        std::find_if(points.begin(), points.end(), [run](const Point &point) { return point.time >= run; });
+    if (next == points.end())
+        return points.back().value * scale;
+    if (next == points.begin() || next->time == run)
+        return next->value * scale;
+    const Point &before = *(next - 1);
+    const float part = (run - before.time) / (next->time - before.time);
+    return (before.value * (1 - part) + next->value * part) * scale;
+}
 
 Error Effect::read(const std::vector<uint8_t> &file) {
     *this = {};

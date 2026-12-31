@@ -124,8 +124,7 @@ All of the game's have an offset of 0.
 - **The pointer** is the system's, with the game's picture.
 - **Fonts:** a letter or font that the game doesn't bring is taken from
   the nearest size it does, or from its Arial.
-- **Rooms** show black: their window is a control, and what's in them is
-  phase 7 of [the plan](../PLAN.md#phases).
+- **Rooms** are in a control of their own ([rooms.md](rooms.md)).
 
 ## Sources and checks
 

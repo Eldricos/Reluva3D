@@ -4,8 +4,12 @@
 #include "engines/tgb/interface/painter.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 namespace reluva::tgb {
 
@@ -62,6 +66,143 @@ Colour mix(const image::Image &picture, const Source &x, const Source &y) {
         mixed[channel] = uint8_t((above * (kOne - y.weight) + below * y.weight + kOne * kOne / 2) / (kOne * kOne));
     }
     return {mixed[0], mixed[1], mixed[2], mixed[3]};
+}
+
+// Four colours that lie together in a picture, mixed by how far a place is
+// from each. Two channels are worked on at once, 32 bits for each.
+class Mixer {
+public:
+    Mixer(const image::Image &picture, const Rect &part) : _picture(picture), _part(part) {}
+
+    // A place from the part's first corner, in 65536ths of a pixel.
+    Colour at(int64_t x, int64_t y) const {
+        // The middle of a pixel is where it's all that pixel's colour.
+        x -= kUnit / 2;
+        y -= kUnit / 2;
+        const int left = int(x >> 16);
+        const int top = int(y >> 16);
+        const auto across = uint64_t((x >> 8) & 255);
+        const auto down = uint64_t((y >> 8) & 255);
+        const uint8_t *const above = _picture.pixel(0, row(top));
+        const uint8_t *const below = _picture.pixel(0, row(top + 1));
+        const ptrdiff_t first = ptrdiff_t(column(left)) * 4;
+        const ptrdiff_t second = ptrdiff_t(column(left + 1)) * 4;
+        const uint32_t corners[4] = {read(above + first), read(above + second), read(below + first),
+                                     read(below + second)};
+        // Most of an item's picture is clear.
+        if (!((corners[0] | corners[1] | corners[2] | corners[3]) & kOpaque))
+            return {0, 0, 0, 0};
+        if (corners[0] == corners[1] && corners[0] == corners[2] && corners[0] == corners[3])
+            return colour(corners[0]);
+        const uint64_t weights[4] = {(256 - across) * (256 - down), across * (256 - down), (256 - across) * down,
+                                     across * down};
+        uint64_t even = kHalves;
+        uint64_t odd = kHalves;
+        for (int n = 0; n < 4; n++) {
+            even += spread(corners[n]) * weights[n];
+            odd += spread(corners[n] >> 8) * weights[n];
+        }
+        return colour(gather(even) | (gather(odd) << 8));
+    }
+
+    static constexpr int64_t kUnit = 65536;
+
+private:
+    static constexpr uint64_t kHalves = 0x0000800000008000;
+
+    // The bits of a pixel's opacity, its last byte.
+    static constexpr uint32_t kOpaque = std::endian::native == std::endian::little ? 0xff000000 : 0xff;
+
+    static uint32_t read(const uint8_t *pixel) {
+        uint32_t value;
+        std::memcpy(&value, pixel, 4);
+        return value;
+    }
+    static Colour colour(uint32_t value) {
+        std::array<uint8_t, 4> parts;
+        std::memcpy(parts.data(), &value, 4);
+        return {parts[0], parts[1], parts[2], parts[3]};
+    }
+    static uint64_t spread(uint32_t value) { return (value & 0xff) | (uint64_t(value & 0xff0000) << 16); }
+    static uint32_t gather(uint64_t sums) { return uint32_t((sums >> 16) & 0xff) | uint32_t((sums >> 32) & 0xff0000); }
+    int column(int x) const { return _part.left + std::clamp(x, 0, _part.width() - 1); }
+    int row(int y) const { return _part.top + std::clamp(y, 0, _part.height() - 1); }
+
+    const image::Image &_picture;
+    Rect _part;
+};
+
+// The same for a whole row of a picture that isn't turned: the two rows it's
+// between are mixed first, for all of its columns, which compilers do many at
+// a time. The mixing itself is the same, to the last bit.
+class RowMixer {
+public:
+    RowMixer(const image::Image &picture, const Rect &part)
+        : _picture(picture), _part(part), _row(size_t(part.width()) * 4) {}
+
+    // Where a column of the screen comes from, by its place in the picture, in 65536ths of a pixel.
+    void addColumn(int64_t x) {
+        x -= Mixer::kUnit / 2;
+        const int left = int(x >> 16);
+        const auto within = [this](int column) { return uint32_t(std::clamp(column, 0, _part.width() - 1)); };
+        _columns.push_back({within(left), within(left + 1), uint32_t((x >> 8) & 255)});
+    }
+
+    void setRow(int64_t y) {
+        y -= Mixer::kUnit / 2;
+        const int top = int(y >> 16);
+        const auto row = [this](int at) {
+            return _picture.pixel(_part.left, _part.top + std::clamp(at, 0, _part.height() - 1));
+        };
+        const uint8_t *const above = row(top);
+        const uint8_t *const below = row(top + 1);
+        const auto down = uint16_t((y >> 8) & 255);
+        const auto up = uint16_t(256 - down);
+        uint16_t *const mixed = _row.data();
+        const size_t count = _row.size();
+        for (size_t n = 0; n < count; n++)
+            mixed[n] = uint16_t(above[n] * up + below[n] * down);
+    }
+
+    Colour at(size_t n) const {
+        const Column &column = _columns[n];
+        const uint16_t *const first = _row.data() + size_t(column.first) * 4;
+        const uint16_t *const second = _row.data() + size_t(column.second) * 4;
+        // Most of an item's picture is clear.
+        if (!(first[3] | second[3]))
+            return {0, 0, 0, 0};
+        const uint32_t across = column.across;
+        const auto mixed = [&](int part) {
+            return uint8_t((first[part] * (256 - across) + second[part] * across + 32768) >> 16);
+        };
+        return {mixed(0), mixed(1), mixed(2), mixed(3)};
+    }
+
+private:
+    struct Column {
+        uint32_t first;
+        uint32_t second;
+        uint32_t across; // how much of the second, in 256ths
+    };
+
+    const image::Image &_picture;
+    Rect _part;
+    std::vector<Column> _columns;
+    std::vector<uint16_t> _row; // the row, in 256ths of a level
+};
+
+// Graphics cards put corners on a grid of 256ths of a pixel, which decides
+// whether a side takes in the pixels whose middle it all but goes through.
+Quad onGrid(const Quad &quad) {
+    const auto round = [](float value) { return std::floor(value * kOne + 0.5f) / kOne; };
+    const float x = round(quad.x);
+    const float y = round(quad.y);
+    return {x,
+            y,
+            round(quad.x + quad.acrossX) - x,
+            round(quad.y + quad.acrossY) - y,
+            round(quad.x + quad.downX) - x,
+            round(quad.y + quad.downY) - y};
 }
 
 bool isBreak(const uint8_t *pixel, const uint8_t *line) {
@@ -121,6 +262,86 @@ void Painter::picture(const image::Image &picture, const Rect &part, const Rect 
                 colour.a = share(colour.a, opacity);
             put(to, colour);
             to += 4;
+        }
+    }
+}
+
+void Painter::quad(const image::Image &picture, const Rect &part, const Quad &where, Colour tint) {
+    const Quad to = onGrid(where);
+    Rect source = part;
+    source.clip(Rect(0, 0, picture.w, picture.h));
+    const double turn = double(to.acrossX) * double(to.downY) - double(to.acrossY) * double(to.downX);
+    if (source.isEmpty() || turn == 0 || !std::isfinite(turn) || !tint.a)
+        return;
+    const auto bounds = [](float corner, float across, float down) {
+        const float from = corner + std::min(across, 0.0f) + std::min(down, 0.0f);
+        const float end = corner + std::max(across, 0.0f) + std::max(down, 0.0f);
+        // Far more than any screen, and still a whole number.
+        constexpr float kFar = 1e6f;
+        return std::pair(int(std::floor(std::clamp(from, -kFar, kFar))), int(std::ceil(std::clamp(end, -kFar, kFar))));
+    };
+    const auto [left, right] = bounds(to.x, to.acrossX, to.downX);
+    const auto [top, bottom] = bounds(to.y, to.acrossY, to.downY);
+    Rect inside(left, top, right, bottom);
+    inside.clip(_clip);
+
+    // How far a pixel along or down the screen is in the picture.
+    const double unit = double(Mixer::kUnit);
+    const double width = source.width() * unit;
+    const double height = source.height() * unit;
+    const double columnX = double(to.downY) / turn * width;
+    const double columnY = -double(to.acrossY) / turn * height;
+    const double rowX = -double(to.downX) / turn * width;
+    const double rowY = double(to.acrossX) / turn * height;
+    const Mixer mixer(picture, source);
+    const bool isTinted = tint != Colour{255, 255, 255, 255};
+    // A side right through a row's middle leaves that row out if it's the
+    // top one, and takes it in if it's the bottom one. So a pixel's middle is
+    // looked for a little higher, by less than the corners' grid can tell.
+    constexpr double kHigher = 1.0 / 4096;
+    const auto isIn = [&](int x, int y) {
+        const double across = x + 0.5 - double(to.x);
+        const double down = y + 0.5 - kHigher - double(to.y);
+        const double edgeX = across * columnX + down * rowX;
+        const double edgeY = across * columnY + down * rowY;
+        return edgeX >= 0 && edgeY >= 0 && edgeX < width && edgeY < height;
+    };
+    const auto paint = [&](uint8_t *pixel, Colour colour) {
+        if (isTinted)
+            colour = {share(colour.r, tint.r), share(colour.g, tint.g), share(colour.b, tint.b),
+                      share(colour.a, tint.a)};
+        put(pixel, colour);
+    };
+    const bool isTurned = columnY != 0 || rowX != 0;
+    RowMixer rows(picture, source);
+    if (!isTurned)
+        for (int x = inside.left; x < inside.right; x++)
+            rows.addColumn(int64_t((x + 0.5 - double(to.x)) * columnX));
+    for (int y = inside.top; y < inside.bottom; y++) {
+        // What a row of the screen has of it is all in one piece.
+        int first = inside.left;
+        int end = inside.right;
+        while (first < end && !isIn(first, y))
+            first++;
+        while (first < end && !isIn(end - 1, y))
+            end--;
+        if (first == end)
+            continue;
+        const double down = y + 0.5 - double(to.y);
+        uint8_t *pixel = _surface.row(y) + ptrdiff_t(first) * 4;
+        if (!isTurned) {
+            rows.setRow(int64_t(down * rowY));
+            for (int x = first; x < end; x++, pixel += 4)
+                if (const Colour colour = rows.at(size_t(x - inside.left)); colour.a)
+                    paint(pixel, colour);
+            continue;
+        }
+        for (int x = first; x < end; x++, pixel += 4) {
+            const double across = x + 0.5 - double(to.x);
+            const Colour colour =
+                mixer.at(int64_t(across * columnX + down * rowX), int64_t(across * columnY + down * rowY));
+            if (colour.a)
+                paint(pixel, colour);
         }
     }
 }

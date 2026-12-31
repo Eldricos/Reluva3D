@@ -62,11 +62,12 @@ Each phase ends with something that runs, is tested and is committed.
    and cursors ([interface.md](systems/interface.md)). From the logos to
    the choice of rooms, the scripts load in the original's order and each
    screen matches its screenshot.
-7. **The rooms** (next): scenes, layers, flips, rotation, mounting, which item a
-   click hits (166 have an outline), the flashlight's darkness and the
-   orbs. Gate: all 19 rooms match the original's, and a click on every
-   item gives the same one.
-8. **The whole game:** the sounds, hints, timer, batteries, days,
+7. **The rooms** (done): scenes, layers, flips, rotation, mounting, which
+   item a click hits, the flashlight's darkness and the orbs
+   ([rooms.md](systems/rooms.md)). All 19 rooms match the original's, and
+   a click on every item gives the same one. A room can be entered and its
+   things found.
+8. **The whole game** (next): the sounds, hints, timer, batteries, days,
    suspects, the attic, bonus rounds, saves, the ending and the credits.
    Gate: played to the credits without a window by a scripted route, and
    saves pass both ways between Reluva and the original.
@@ -97,8 +98,9 @@ Each phase ends with something that runs, is tested and is committed.
   player's name could need others. Reluva has TrueType drawing, but not
   the fonts the game asks Windows for.
 - **Edges.** Matching the original to the pixel depends on how OpenGL
-  filtered pictures at half pixels. Phase 7 measures it; a small
-  difference would go in `KNOWN_DIFFERENCES.md`.
+  filtered pictures at half pixels. On another graphics card than the one
+  measured, the original's may be a level or two off
+  ([rooms.md](systems/rooms.md#sources-and-checks)).
 - **What's remembered of Torque.** Its source has been passed around for
   years, and an AI tool may have seen it. Each rule needs its own source
   before its code is written: an address in the program, a file, or a
@@ -114,7 +116,7 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | A native engine that runs the game's own scripts, not the program hosted in the x86 emulator | The game is its scripts; the program is a general player of them, and this game uses a sixth of its classes. As with `idtech3`'s QVMs and `phoenixvr`'s scripts, playing them gives the original's behaviour with nothing written in C++ for one puzzle. Hosting stays possible, as the emulator has OpenGL, but would carry 3 MB of engine for a 2D game |
 | December 2026 | One engine, `tgb`, in the family layout, with this game as `majestymanor` | Named for the middleware, as `phoenixvr` and `ishell` are. Pages stay in the game's folder until another game shares them |
 | December 2026 | The game's scripts in `common/` are run too | They hold the canvas's dialogs and the start-up; running them keeps the original's order |
-| December 2026 | Drawn by the processor at 1024 x 768, not on the GPU | The game is about 85 flat pictures a frame at one fixed size. It then plays without a graphics driver, and each frame can be checked by its checksum. To be measured in phase 7, the darkness above all |
+| December 2026 | Drawn by the processor at 1024 x 768, not on the GPU | The game is about 85 flat pictures a frame at one fixed size. It then plays without a graphics driver, and each frame can be checked by its checksum. A room takes about 10 ms a frame |
 | December 2026 | The picture key is read from the player's own program, not written in Reluva | It's part of the game's files, and the copy that needs it has it |
 | December 2026 | The Torque Game Builder and Torque Game Engine source is never read | It was sold under a licence, and the copies online are not licensed ([CONTRIBUTING.md](../../../../../CONTRIBUTING.md)). The same goes for tools and notes made from it |
 | December 2026 | GarageGames' own later release, Torque 2D, under the MIT licence, and its manuals may be read for facts, never copied | As `idtech3` does with id's released source. It's a later version, so each fact is checked against this game's program before it's used, and marked *published* until then |

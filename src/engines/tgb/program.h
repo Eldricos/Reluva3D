@@ -20,6 +20,7 @@
 
 namespace reluva::tgb {
 
+class Scenes;
 class SoundBoard;
 
 /** What a program is started with. */
@@ -64,6 +65,7 @@ private:
 
     std::unique_ptr<Machine> _machine;
     std::unique_ptr<Interface> _interface;
+    std::unique_ptr<Scenes> _scenes;
     std::unique_ptr<SoundBoard> _sounds;
     std::string _title;
     bool _hasStopped = false;

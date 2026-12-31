@@ -19,6 +19,10 @@
 #   uses     what the scripts use of the program (uses)
 #   play     the game played from its logos to the choice of rooms, with a
 #            checksum of each screen (play, with data/routes/choice-of-rooms.txt)
+#   room     from the logos into a room, where something is found and a hint
+#            asked for (play, with data/routes/bathroom.txt)
+#   rooms    every room as its scripts make it (play, with
+#            data/routes/rooms.txt)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/tgb/data/gamedata/<release>/<step>.txt. The step passes when
 # its record is the same as the committed one. Records so far, made on Linux:
@@ -48,12 +52,18 @@ if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
 elseif(STEP STREQUAL "files")
     record_run(files "files read" tgb check "${game_dir}" -v)
-elseif(STEP STREQUAL "play")
-    set(saves "${OUTPUT}/play/saves")
+elseif(STEP MATCHES "^(play|room|rooms)$")
+    set(route_play "choice-of-rooms")
+    set(route_room "bathroom")
+    set(route_rooms "rooms")
+    set(last_play "the player saved")
+    set(last_room "a hint")
+    set(last_rooms "the workshop in the dark")
+    set(saves "${OUTPUT}/${STEP}/saves")
     file(REMOVE_RECURSE "${saves}")
-    record_run(route "Drawn: the player saved" tgb play "${game_dir}"
-        "${CMAKE_CURRENT_LIST_DIR}/data/routes/choice-of-rooms.txt" - "${saves}")
-    file(STRINGS "${OUTPUT}/play/route.txt" screens REGEX "^Drawn: ")
+    record_run(route "Drawn: ${last_${STEP}}" tgb play "${game_dir}"
+        "${CMAKE_CURRENT_LIST_DIR}/data/routes/${route_${STEP}}.txt" - "${saves}")
+    file(STRINGS "${OUTPUT}/${STEP}/route.txt" screens REGEX "^Drawn: ")
     foreach(screen IN LISTS screens)
         string(APPEND record "${screen}\n")
     endforeach()

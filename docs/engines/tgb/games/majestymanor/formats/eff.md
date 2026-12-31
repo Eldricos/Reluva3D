@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: the particle effect (`.eff`)
 
-> **Status:** decoded · **Code:** `src/engines/tgb/formats/effect.cpp` · **Checked on:** the CD release's one file, read to its end · **Confidence:** layout confirmed; what the graphs do is inferred
+> **Status:** decoded · **Code:** `src/engines/tgb/formats/effect.cpp`, `scene/particles.cpp` · **Checked on:** the CD release's one file, read to its end · **Confidence:** layout confirmed; what the graphs do from the code, and the orbs' look compared
 
 ## Overview
 
@@ -111,16 +111,49 @@ The game's two:
 
 | Emitter | Picture | Particles |
 |---|---|---|
-| `orb_emitter` | `particles5ImageMap`, part 3 | From a point, 25.6 a second *(inferred)*, up to 7.5 wide, living 1.5 to 1.75 seconds |
-| `glow` | `particles2ImageMap`, part 3 | 12.4 a second *(inferred)*, 65.3 wide, living 0.75 seconds |
+| `orb_emitter` | `particles5ImageMap`, part 3 | From a point, 25.6 a second, up to 7.5 wide, living 1.5 to 1.75 seconds |
+| `glow` | `particles2ImageMap`, part 3 | 12.4 a second, 65.3 wide, living 0.75 seconds |
+
+### How particles are made and moved
+
+Read from the program's code. Below, a graph's value is multiplied by its
+scale; its time is the effect's age, but for a `_life` graph, whose time is
+the particle's age as a share of its life.
+
+- **A value** is its `_base` and a random number up to half its `_var`
+  either way, all times the effect's `_scale`. It's kept within what the
+  `_base` graph can have (0x4eadd0).
+- **A new particle** (0x4f440e) has, chosen in this order: its life, width,
+  height unless that's its width, speed, spin, fixed force, random motion;
+  then the emission's force, angle and arc, and a way within the arc. 0 is
+  up, and it goes clockwise. It starts where the effect is.
+- **Each frame** (0x4f3197), a particle's size and speed are what
+  it was made with times their `_life` graphs, and its colour and
+  see-throughness are their graphs'. It moves by the emission's force
+  times its speed.
+- **Each frame, an emitter** (0x4f8b22) first ages its particles, takes
+  away those past their life and moves the others. Then it makes as many
+  as the time since the last one is worth at `quantity` a second, and
+  keeps what time is left over.
+- **Order:** the oldest particle is behind (0x4f7520), the first emitter's
+  behind the second's.
+- **`playEffect`** starts the effect's age again; its argument says whether
+  the particles there are go.
+- **`stopEffect(1)`** makes no more, and once the last is gone calls
+  `onStopEffect`. With 0 all go at once, and it's called at once.
 
 ## In Reluva
+
+`ParticleEffect` plays an effect, as above, and logs what one asks for that
+isn't supported: only what the game's needs is, which is particles from a
+point, not turned, blended, without spin, force or random motion, and an
+effect that never ends. `stopEffect`'s second argument, whether to delete
+the effect, isn't looked at.
 
 `Effect` reads a file, but not one that's fixed to another object, that
 has an animation, or that was saved with particles in the air: it says so.
 What's in the object is passed over. `reluva-tool tgb effect <file>`
 prints an effect, and the data viewer's scripts page shows the same.
-Drawing it is phase 7 of [the plan](../PLAN.md#phases).
 
 ## Sources and checks
 
@@ -129,10 +162,9 @@ Drawing it is phase 7 of [the plan](../PLAN.md#phases).
   (0x4f018a), a graph (0x4ea7ff) and an emitter (0x4f61b6). A field is
   named for the script method that sets it, found by the program's table
   of methods, which the program logs when asked.
-- **How it was checked:** Reluva reads the file to its last byte.
-
-## Open questions
-
-- **How particles are made and moved** from the graphs: how many are left
-  over from one frame to the next, and in what order random numbers are
-  drawn.
+- **How it was checked:** Reluva reads the file to its last byte. As the
+  orbs are random, 16 of them were photographed 9 times in both, and how
+  bright they are by the distance from their middle was compared: within
+  4% where they can be seen, and 2% in all. The original's are the brighter,
+  *(inferred)* as its slow first frame there made many at once. The rules
+  worked out apart from Reluva give Reluva's.

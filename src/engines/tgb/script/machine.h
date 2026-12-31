@@ -93,6 +93,8 @@ public:
     /** `make` may be null, for a class whose objects scripts can't make. */
     void addClass(std::string_view name, std::string_view parent,
                   std::function<std::unique_ptr<Object>(Name className)> make);
+    /** Makes an object with no name, of a class whose objects scripts can make. */
+    Object &create(std::string_view className);
     void addMethod(std::string_view className, std::string_view name, size_t least, size_t most, Function::Method run);
     /** Whether a class is another, or comes from it. */
     bool isClass(std::string_view name, std::string_view base) const;

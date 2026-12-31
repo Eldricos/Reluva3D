@@ -1,0 +1,153 @@
+** camera 0.000000 0.000000 -50.000000 -37.500000 49.000000 36.500000
+** add G
+** add Aside
+** shown 
+** camera 0.000000 0.000000 -422.000000 -384.000000 421.000000 383.000000
+** add answers
+** add sprite S
+** S at 0.000000 0.000000 size 10.000000 10.000000 area -5.000000 -5.000000 5.000000 5.000000
+** S layer 0 shown 1 flipped 0 0 turned 0 blend 1.000000 1.000000 1.000000 1.000000 1 mouse 0 frame  0
+** S layer 0 shown 1 flipped 0 0 turned 0 blend 1.000000 1.000000 1.000000 1.000000 1 mouse 0 frame CellsImageMap 2
+** scene 1
+** S at 1.250000 -2.500000 size 10.000000 10.000000 area -3.750000 -7.500000 6.250000 2.500000
+** S at 1.250000 -2.500000 size 12.000000 13.000000 area -5.250000 -8.500000 7.750000 3.500000
+** S at 1.250000 -2.500000 size 0.000200 0.000200 area 1.249900 -2.500100 1.250100 -2.499900
+** 7.000000 -2.500000
+** 0.000200 4.000000
+** S layer 31 shown 1 flipped 1 0 turned 270 blend 1.000000 1.000000 1.000000 1.500000 1.5 mouse 0 frame CellsImageMap 2
+** S layer 31 shown 0 flipped 1 0 turned 10 blend 0.500000 0.250000 1.000000 1.000000 1 mouse 1 frame CellsImageMap 2
+** 7.000 -2.500/0.000 4.000/31/0/1/2/0.5 0.25 1 1
+** -1.000 -1.000 1.000 -1.000 0.500 0.250
+** remove answers
+** remove sprite S
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** add sprite 
+** list Behind First Second Hidden Shown Deaf Corner Whole Turned Flipped Glass Off
+** in 0
+** list Behind First Second Hidden Shown Deaf Corner Whole Turned Flipped Off
+** list Behind First Second Hidden Shown Deaf Corner Whole Turned Flipped Off Glass
+** list Behind First Second Hidden Shown Deaf Corner Whole Turned Flipped Off Glass
+** updated 1 1
+** mounted -260.000000 -100.000000 1
+** enter window -300.144379 -300.000000
+** move window -300.144379 -300.000000
+** enter First -300.144379 -300.000000
+** enter Behind -300.144379 -300.000000
+** move First -300.144379 -300.000000
+** move Behind -300.144379 -300.000000
+** mounted -240.000000 -100.000000 1
+** down window -300.144379 -300.000000 1
+** down First 0 -300.144379 -300.000000 1
+** down Behind 0 -300.144379 -300.000000 1
+** up window -300.144379 -300.000000 1
+** up First 0 -300.144379 -300.000000 1
+** up Behind 0 -300.144379 -300.000000 1
+** move window -300.144379 -300.000000
+** move First -300.144379 -300.000000
+** move Behind -300.144379 -300.000000
+** move window -255.197632 -300.000000
+** enter Second -255.197632 -300.000000
+** move Second -255.197632 -300.000000
+** move First -255.197632 -300.000000
+** move Behind -255.197632 -300.000000
+** move window -200.262726 -300.000000
+** leave First -200.262726 -300.000000
+** leave Behind -200.262726 -300.000000
+** move Second -200.262726 -300.000000
+** down window -200.262726 -300.000000 1
+** down Second 0 -200.262726 -300.000000 1
+** up window -200.262726 -300.000000 1
+** up Second 0 -200.262726 -300.000000 1
+** move window -200.262726 -300.000000
+** move Second -200.262726 -300.000000
+** move window -260.191711 -100.000000
+** leave Second -260.191711 -100.000000
+** enter Shown -260.191711 -100.000000
+** move Shown -260.191711 -100.000000
+** move window -20.475746 -20.000000
+** leave Shown -20.475746 -20.000000
+** enter Corner -20.475746 -20.000000
+** enter Whole -20.475746 -20.000000
+** move Corner -20.475746 -20.000000
+** move Whole -20.475746 -20.000000
+** move window 30.463898 30.000000
+** leave Corner 30.463898 30.000000
+** move Whole 30.463898 30.000000
+** move window 200.262711 0.000000
+** leave Whole 200.262711 0.000000
+** enter Turned 200.262711 0.000000
+** move Turned 200.262711 0.000000
+** move window 230.227203 30.000000
+** move Turned 230.227203 30.000000
+** move window 220.239044 180.000000
+** leave Turned 220.239044 180.000000
+** enter Flipped 220.239044 180.000000
+** move Flipped 220.239044 180.000000
+** move window 180.286377 180.000000
+** move Flipped 180.286377 180.000000
+** move window -100.381073 200.000000
+** leave Flipped -100.381073 200.000000
+** enter Glass -100.381073 200.000000
+** move Glass -100.381073 200.000000
+** move window 0.499401 200.000000
+** leave Glass 0.499401 200.000000
+** move window -300.144379 -300.000000
+** enter First -300.144379 -300.000000
+** enter Behind -300.144379 -300.000000
+** move First -300.144379 -300.000000
+** move Behind -300.144379 -300.000000
+** down window -300.144379 -300.000000 1
+** down First 0 -300.144379 -300.000000 1
+** down Behind 0 -300.144379 -300.000000 1
+** drag window -200.262726 -300.000000
+** leave First -200.262726 -300.000000
+** leave Behind -200.262726 -300.000000
+** enter Second -200.262726 -300.000000
+** drag Second -200.262726 -300.000000
+** up window -200.262726 -300.000000 1
+** up Second 0 -200.262726 -300.000000 1
+** move window -200.262726 -300.000000
+** move Second -200.262726 -300.000000
+** down window -200.262726 -300.000000 1
+** down Second 0 -200.262726 -300.000000 1
+** up window -200.262726 -300.000000 1
+** up Second 0 -200.262726 -300.000000 1
+** move window -200.262726 -300.000000
+** move Second -200.262726 -300.000000
+** down window -200.262726 -300.000000 2
+** down Second 0 -200.262726 -300.000000 2
+** up window -200.262726 -300.000000 2
+** up Second 0 -200.262726 -300.000000 2
+** move window -200.262726 -300.000000
+** move Second -200.262726 -300.000000
+** leave window -500.906494 -284.000000
+** enter window -300.144379 -300.000000
+** move window -300.144379 -300.000000
+** leave Second -290.156219 -300.000000
+** enter First -290.156219 -300.000000
+** enter Behind -290.156219 -300.000000
+** move First -290.156219 -300.000000
+** move Behind -290.156219 -300.000000
+** remove sprite Shown
+** move window -280.168060 -300.000000
+** move First -280.168060 -300.000000
+** move Behind -280.168060 -300.000000
+** move window 98.383423 -50.000000
+** leave First 98.383423 -50.000000
+** leave Behind 98.383423 -50.000000
+** move window -20.475746 50.000000
+** mounted -240.000000 -100.000000 0
+** shown 
+** remove Aside
+** list
+** left 1

@@ -161,6 +161,11 @@ void Machine::addClass(std::string_view name, std::string_view parent,
         space(name);
 }
 
+Object &Machine::create(std::string_view className) {
+    const ObjectClass &made = _classes.at(_names.add(className));
+    return *_objects->find(_objects->add(made.make(made.name), nullptr, &space(className)));
+}
+
 void Machine::addMethod(std::string_view className, std::string_view name, size_t least, size_t most,
                         Function::Method run) {
     Function &function = space(className).functions[_names.add(name)];

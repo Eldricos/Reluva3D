@@ -30,7 +30,12 @@ reluva_add_engine(tgb
         interface/texts.cpp
         majestymanor/files.cpp
         program.cpp
+        scene/image_map.cpp
+        scene/particles.cpp
+        scene/placement.cpp
         scene/scene.cpp
+        scene/scene_object.cpp
+        scene/scene_window.cpp
         script/compiler.cpp
         script/escapes.cpp
         script/files.cpp
@@ -76,10 +81,12 @@ reluva_add_engine_tests(tgb
         ${tests}/unit/import.cpp
         ${tests}/unit/interface.cpp
         ${tests}/unit/machine.cpp
+        ${tests}/unit/scene.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.compiler unit.detection unit.formats unit.import unit.interface unit.machine unit.scripts engine)
+        unit.compiler unit.detection unit.formats unit.import unit.interface unit.machine unit.scene unit.scripts
+        engine)
 
 # Its engine test with the game's own files (tests/engines/tgb/gamedata.cmake):
 # RELUVA_MAJESTYMANOR=<the game's folder> ctest -L gamedata. See
@@ -88,4 +95,4 @@ reluva_add_gamedata_test(tgb
     GAME majestymanor
     ENV RELUVA_MAJESTYMANOR
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files uses play)
+    STEPS release files uses play room rooms)

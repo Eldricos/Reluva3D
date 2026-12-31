@@ -1,0 +1,65 @@
+# Every room as its scripts make it, without its orbs, and one in the flashlight's darkness (reluva-tool tgb play).
+wait 500
+run new GuiControl(RoomPage); new t2dSceneWindow(RoomWindow) { position = "179 0"; extent = "845 768"; }; RoomPage.add(RoomWindow); Canvas.setContent(RoomPage);
+run RoomWindow.setCurrentCameraPosition("0 0", "844 768");
+run function showRoom(%room) { exec("ghost_hunter/data/rooms/datablocks/" @ %room @ "_datablock.cs"); exec("ghost_hunter/data/rooms/init_" @ %room @ ".cs"); RoomWindow.setSceneGraph(%room); }
+run showRoom(Bedroom);
+wait 20
+draw Bedroom
+run showRoom(DiningRoom);
+wait 20
+draw DiningRoom
+run showRoom(attic);
+wait 20
+draw attic
+run showRoom(bathroom);
+wait 20
+draw bathroom
+run showRoom(billiards);
+wait 20
+draw billiards
+run showRoom(carriagehouse);
+wait 20
+draw carriagehouse
+run showRoom(entryhall);
+wait 20
+draw entryhall
+run showRoom(garage);
+wait 20
+draw garage
+run showRoom(gardenshed);
+wait 20
+draw gardenshed
+run showRoom(graveyard);
+wait 20
+draw graveyard
+run showRoom(kitchen);
+wait 20
+draw kitchen
+run showRoom(library);
+wait 20
+draw library
+run showRoom(maidsquarters);
+wait 20
+draw maidsquarters
+run showRoom(nursery);
+wait 20
+draw nursery
+run showRoom(pantry);
+wait 20
+draw pantry
+run showRoom(parlor);
+wait 20
+draw parlor
+run showRoom(pond);
+wait 20
+draw pond
+run showRoom(poolhouse);
+wait 20
+draw poolhouse
+run showRoom(workshop);
+wait 20
+draw workshop
+run darkness.setVisible(1); darkness.setPosition("100 -50");
+wait 20
+draw the workshop in the dark

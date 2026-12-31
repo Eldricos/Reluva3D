@@ -75,7 +75,7 @@ public:
     // What the player does.
     virtual void mouseDown(const MouseInput &mouse) { (void)mouse; }
     virtual void mouseUp(const MouseInput &mouse) { (void)mouse; }
-    /** The mouse moved with its button down, wherever it is now. */
+    /** The mouse moved with its button down: on it, or wherever it is if it has the mouse. */
     virtual void mouseDragged(const MouseInput &mouse) { (void)mouse; }
     virtual void mouseMoved(const MouseInput &mouse) { (void)mouse; }
     virtual void mouseEntered() {}

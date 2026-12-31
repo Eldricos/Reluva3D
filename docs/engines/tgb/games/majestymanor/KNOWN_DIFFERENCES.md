@@ -32,7 +32,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **Rooms are black, and nothing is heard**
+- **Nothing is heard**
   ([README.md](README.md#where-it-stands)).
 - **Letters that the game's fonts haven't got** are its nearest font's
   ([uft.md](formats/uft.md#open-questions)). The original has Windows draw
@@ -43,7 +43,18 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   own first.
 - **How a name is spelled** when a script asks for it: the program uses the
   spelling it saw first, its own names included, so `Cls` comes back as
-  `cls`. Reluva knows only the scripts'.
+  `cls`. Reluva knows the scripts', the pictures', and of the program's own
+  only the two that are on the player's list (`top`, `level`).
+- **A particle effect that isn't declared inside its scene** isn't shown by
+  the original until its file is loaded again. Reluva shows it. The game's
+  are all inside.
+- **A sprite put back into a scene** can't be clicked in the original until
+  it's moved. In Reluva it can. The game doesn't do this in its rooms.
+- **`getArea`** follows `setSizeX` and `setSizeY` only from the next frame
+  on in the original, and is 0 or senseless for a sprite in no scene.
+- **Particle effects of other kinds** than the game's
+  ([eff.md](formats/eff.md#in-reluva)) are logged, and shown without what
+  isn't supported.
 - **The order of an object's own fields** when they're listed: Reluva's is
   the order they were set in.
 - **Functions of the program that the game doesn't use** aren't there:

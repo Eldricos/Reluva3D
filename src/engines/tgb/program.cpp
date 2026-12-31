@@ -37,7 +37,7 @@ Program::Program(ProgramOptions options) {
     _interface = std::make_unique<Interface>(*_machine, options.key);
     _sounds = std::make_unique<SoundBoard>(*_machine);
     _interface->onSound = [this](const std::string &profile) { _sounds->play(profile); };
-    addScene(*_interface);
+    _scenes = std::make_unique<Scenes>(*_interface);
     addCipher(*_machine, options.key);
     addScreenFunctions();
     addOtherFunctions();
@@ -94,6 +94,7 @@ bool Program::start() {
 
 void Program::advance(uint32_t milliseconds) {
     _machine->advance(milliseconds);
+    _scenes->advance(milliseconds);
     _interface->setTime(_machine->time());
 }
 

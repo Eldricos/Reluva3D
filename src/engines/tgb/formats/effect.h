@@ -28,6 +28,9 @@ struct Graph {
     float greatest = 0;
     float normal = 0; ///< The value when nothing sets one.
     std::vector<Point> points;
+
+    /** Its value at a time: along a line from point to point, and the last one's after it. */
+    float at(float time) const;
 };
 
 /** What makes an effect's particles of one kind. */

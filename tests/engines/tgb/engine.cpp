@@ -66,7 +66,8 @@ Event mouse(EventType type, int x, int y) {
     return event;
 }
 
-// Someone writes a name into the made-up game and presses its button, at which it saves it and ends.
+// Someone writes a name into the made-up game, clicks a lamp in its room, and
+// presses its button, at which it saves the name and ends.
 void play(const MetaEngine &engine, const GameTarget &target, test::Record &rec) {
     PlayingSystem sys;
     Event typed;
@@ -74,13 +75,11 @@ void play(const MetaEngine &engine, const GameTarget &target, test::Record &rec)
     typed.text[0] = 'A';
     Event left;
     left.type = EventType::kFocusLost;
-    sys.events = {{500, mouse(EventType::kMouseMove, 150, 110)},
-                  {520, mouse(EventType::kMouseDown, 150, 110)},
-                  {540, mouse(EventType::kMouseUp, 150, 110)},
-                  {600, typed},
-                  {650, left},
-                  {700, mouse(EventType::kMouseMove, 150, 210)},
-                  {720, mouse(EventType::kMouseDown, 150, 210)},
+    sys.events = {{500, mouse(EventType::kMouseMove, 150, 110)}, {520, mouse(EventType::kMouseDown, 150, 110)},
+                  {540, mouse(EventType::kMouseUp, 150, 110)},   {600, typed},
+                  {620, mouse(EventType::kMouseMove, 465, 300)}, {630, mouse(EventType::kMouseDown, 465, 300)},
+                  {640, mouse(EventType::kMouseUp, 465, 300)},   {650, left},
+                  {700, mouse(EventType::kMouseMove, 150, 210)}, {720, mouse(EventType::kMouseDown, 150, 210)},
                   {740, mouse(EventType::kMouseUp, 150, 210)}};
     const Error err = engine.create(sys, target)->run();
     rec.add("play", err ? "error: " + err.message : std::string("ok"));

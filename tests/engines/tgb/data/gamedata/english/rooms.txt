@@ -1,0 +1,21 @@
+route: f24cdf8757a9ccca | Drawn: the workshop in the dark 3dabdfbc
+Drawn: Bedroom a1083b99
+Drawn: DiningRoom 0525bd0d
+Drawn: attic afc5d44f
+Drawn: bathroom cf61f4af
+Drawn: billiards 96cf2e56
+Drawn: carriagehouse 8fa89ec6
+Drawn: entryhall 189e079c
+Drawn: garage 4aacc353
+Drawn: gardenshed 51984d0a
+Drawn: graveyard 914b253a
+Drawn: kitchen 0da34829
+Drawn: library 8cea4514
+Drawn: maidsquarters d040fca3
+Drawn: nursery 6d40d3c8
+Drawn: pantry 77a24f63
+Drawn: parlor 39a50995
+Drawn: pond 1aadca8a
+Drawn: poolhouse d294365d
+Drawn: workshop 48d93c36
+Drawn: the workshop in the dark 3dabdfbc
