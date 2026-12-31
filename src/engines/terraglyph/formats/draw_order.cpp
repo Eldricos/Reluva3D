@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <iterator>
+#include <vector>
 
 namespace reluva::terraglyph {
 
@@ -48,8 +49,6 @@ struct RoomSlot {
 // Objects whose rooms' own code makes them, where the key or the parent
 // differ from what their kind would give. The knights' and the wizard's
 // games make their own pieces in place of the file's, and aren't here.
-// Brad's armour pieces are restacked once the room has loaded, by the
-// puzzle's own rule (0x41f2f2); here they keep the file's order.
 constexpr RoomSlot kRoomSlots[] = {
     {"ROOM_P01_Drawbridge", "OBJ_P01_DRAWBRIDGE_P1", {true, 0}}, // 0x426a80
     {"ROOM_P01_Drawbridge", "OBJ_P01_DRAWBRIDGE_P2", {true, 0}},
@@ -85,15 +84,12 @@ constexpr RoomSlot kRoomSlots[] = {
     {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_BODY", {false, -10}},                        // 0x41ec08
     {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_HEADS", {false, -9}},                        // 0x41ec70
     {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_MOUTHS", {false, -8}},                       // 0x41ecde
-    {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_EASY", {false, 10}},                         // 0x41dafa
     {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_BODY", {false, -10}},
     {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_HEADS", {false, -9}},
     {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_MOUTHS", {false, -8}},
-    {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_MED", {false, 10}},
     {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_BODY", {false, -10}},
     {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_HEADS", {false, -9}},
     {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_MOUTHS", {false, -8}},
-    {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_HARD", {false, 10}},
     {"ROOM_Options", "OBJ_OPTIONS_SWORDS", {false, 5000}}, // 0x408139
     {"ROOM_Ghost_Spot", "OBJ_TITLE_SHAGGY", {false, 1}},   // 0x4205f2
     {"ROOM_Ghost_Spot", "OBJ_TITLE_VELMA", {false, 1}},
@@ -104,6 +100,47 @@ constexpr RoomSlot kRoomSlots[] = {
     {"ROOM_Title_Screen", "OBJ_TITLE_DAPHNE", {false, -1}}, // 0x426637
     {"ROOM_Title_Screen", "OBJ_TITLE_LEGAL", {false, 100}}, // 0x4266aa
 };
+
+// Brad's armour pieces, made at the room's top level, are restacked once
+// the room has loaded (0x41f2f2): piece n, the one whose animation ends
+// in n, is listed at n - 1, and the first listed is in front at the
+// count's key, the last at 1. A list for each difficulty (0x41eec6).
+struct ArmourStack {
+    const char *room;
+    const char *object;
+    std::vector<int> pieces; // front first, each piece's number less 1
+};
+
+const ArmourStack kArmourStacks[] = {
+    {"ROOM_Brad_SPOOKY", "OBJ_BRADARMOR_EASY", {0, 2, 4, 5, 1, 3}},
+    {"ROOM_Brad_SPOOKIER", "OBJ_BRADARMOR_MED", {2, 1, 6, 4, 3, 7, 0, 5}},
+    {"ROOM_Brad_SPOOKTACULAR", "OBJ_BRADARMOR_HARD", {1, 2, 3, 8, 5, 4, 0, 9, 7, 6}},
+};
+
+// The number an animation's name ends in, or -1.
+int trailingNumber(const std::string &name) {
+    size_t at = name.size();
+    while (at > 0 && name[at - 1] >= '0' && name[at - 1] <= '9')
+        at--;
+    return at == name.size() ? -1 : std::atoi(name.c_str() + at);
+}
+
+bool armourSlot(const std::string &room, const ArtPlacement &placed, DrawSlot &out) {
+    for (const ArmourStack &s : kArmourStacks) {
+        if (!text::equalsIgnoreCase(room, s.room) || !text::equalsIgnoreCase(placed.object, s.object))
+            continue;
+        const int piece = trailingNumber(placed.animation) - 1;
+        for (size_t i = 0; i < s.pieces.size(); i++)
+            if (s.pieces[i] == piece) {
+                out = {false, int32_t(s.pieces.size() - i)};
+                return true;
+            }
+        // A piece the list doesn't name keeps the key it's made with (0x41dafa).
+        out = {false, 10};
+        return true;
+    }
+    return false;
+}
 
 // A child list as the program keeps one (0x431c70): highest key first,
 // and one with a key already there after those that have it.
@@ -122,6 +159,8 @@ void insert(std::vector<Child> &list, Child child) {
 } // namespace
 
 DrawSlot drawSlot(const std::string &room, const ArtPlacement &placed, const ObjectIni &objects) {
+    if (DrawSlot armour; armourSlot(room, placed, armour))
+        return armour;
     for (const RoomSlot &r : kRoomSlots)
         if (text::equalsIgnoreCase(room, r.room) && text::equalsIgnoreCase(placed.object, r.object))
             return r.slot;

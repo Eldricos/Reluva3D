@@ -206,16 +206,26 @@ The screens built mostly in code were compared with Reluva's hosted
 game, which runs the original program, as each came up *(confirmed)*:
 the title, the Guest Book, the main menu, the options, the difficulty,
 the quit screen, the maze's map, Brad's armour, Ewan's board, the
-knights' game, the hedge maze and the credits. All are layered alike
-but two cases, which the viewer leaves as they are:
+knights' game, the hedge maze and the credits. All are layered alike.
 
-- Brad's armour pieces are stacked once the room has loaded, by the
-  puzzle's own rule (0x41f2f2); the viewer keeps the file's order
-  among them, so a piece can be over another the game puts it under.
-- Some screens make their own pieces in place of the file's. The
-  knights' game makes its mugs, the options screen one sword a
-  setting, and the Guest Book doesn't draw the file's red boxes
-  where its names go. The viewer shows the file's.
+Brad's armour pieces are stacked again once his room has loaded
+(0x41f2f2). Each difficulty has a list of the pieces, front first
+(0x41eec6): piece *n* is the one whose animation ends in *n*. The first
+listed gets the count as its key and the last gets 1, all in front of
+Brad himself (−10 to −8). Traced on *Spookier*, the eight pieces' keys
+follow its list *(confirmed)*; the other two lists are
+*(from the code)*.
+
+| Difficulty | Pieces, front first |
+|---|---|
+| *Spooky* | 1, 3, 5, 6, 2, 4 |
+| *Spookier* | 3, 2, 7, 5, 4, 8, 1, 6 |
+| *Spooktacular* | 2, 3, 4, 9, 6, 5, 1, 10, 8, 7 |
+
+Some screens make their own pieces in place of the file's, and the
+viewer shows the file's. The knights' game makes its own mugs, and the
+options screen one sword for each setting. The Guest Book doesn't draw
+the file's red boxes where its names go.
 
 `ROOM_Ghost_Spot`, `ROOM_Big_Head` and `ROOM_Cheat` weren't reached,
 and are unchecked. The viewer
@@ -254,4 +264,3 @@ the file gives no times.
 - The outlines' layout in full, and what the program does with them.
 - Whether the hit areas are where an object can be clicked.
 - What a placed object's 136th byte is for.
-- The rule Brad's armour puzzle stacks its pieces by.
