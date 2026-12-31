@@ -193,7 +193,8 @@ void World::startAt(int x, int y) {
     placePlayer(x, y);
     _outcome = Outcome::kPlaying;
     _enter.clear();
-    // One going goes again from where they're put, else they'd be behind its view, or crushed at once.
+    // One going goes again from where they're put, else they'd be behind its view, or crushed at once; one stopped
+    // stays stopped there.
     for (const int i : _scrolls)
         if (_actors[size_t(i)].state == kScrollGoing)
             startScroll(_actors[size_t(i)]);

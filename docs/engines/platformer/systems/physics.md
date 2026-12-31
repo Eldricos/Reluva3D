@@ -155,7 +155,9 @@ Shooting on a pole is in any direction, up, down or across.
 Falling against a wall whose top is between the player's hands now and
 where they were the tick before, holding towards it, they grab its edge:
 it has to be solid from the top and that side, flat, and have room above
-for them. Up or jump pulls them up, in 24 ticks, first up and then
+for them, a crusher there filling it as tiles would, and one come down
+there while they climb makes them let go
+([objects.md](objects.md#scripted-events)). Up or jump pulls them up, in 24 ticks, first up and then
 across; away lets go, and so does down, once it's let up: held for a
 third of a second it looks down instead, and the player still hangs.
 
@@ -185,8 +187,9 @@ is pressed against it: stood on, bounced on with the pogo stick, walked
 into, or bumped into from below. A rising liquid's lava hurts as a
 hazard tile does once the hurt box reaches under its top
 ([objects.md](objects.md#scripted-events)).
-Caught between a crusher and the floor, or a ceiling, or pushed by an
-auto-scroll's edge into a wall, the player is crushed: the life is lost,
+Caught between a crusher and the floor, a platform, another crusher or
+a ceiling, or pushed by an auto-scroll's edge into a wall, the player is
+crushed: the life is lost,
 with health too.
 The player is thrown up and off the screen, through everything, and after
 100 ticks the life is lost. Falling below the level's bottom loses it too,

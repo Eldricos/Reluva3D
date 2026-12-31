@@ -25,6 +25,19 @@ constexpr int kShakeEase = 10;
 // Walls stop the part of a body above its feet as walking does, so that a push meets a step as a walk does.
 constexpr int kPushMargin = kPlayerHalfWidth + kUnit;
 
+// Pushed off what they stood on, the pole they held or the ledge they hung from or climbed onto, the player falls
+// from there; a pole or ledge isn't caught again at once, as one let go of isn't.
+void letGo(Player &p) {
+    if (p.state != PlayerState::kGround && p.state != PlayerState::kHang && p.state != PlayerState::kClimb &&
+        p.state != PlayerState::kPole)
+        return;
+    if (p.state != PlayerState::kGround)
+        p.noGrab = 20;
+    p.state = PlayerState::kAir;
+    p.stateTicks = 0;
+    p.platform = -1;
+}
+
 } // namespace
 
 void World::tickTrigger(Actor &a) {
@@ -163,19 +176,16 @@ void World::crushPlayers(const Actor &a, const Box &now, int step, int index) {
             continue;
         const bool rides = p.state == PlayerState::kGround && p.platform == index;
         if (step > 0 && !rides && p.y > was.bottom && p.y - kPlayerHeight < now.bottom) {
-            // Under it: pushed down, and crushed where there's no room below.
+            // Under it: pushed down, and crushed where there's no room below, a platform's or crusher's top too.
             const int want = now.bottom + kPlayerHeight;
-            if (floorBetween(p.x, kPlayerHalfWidth, p.y, want) >= 0) {
+            int platform = -1;
+            if (floorBetween(p.x, kPlayerHalfWidth, p.y, want, &platform, p.dropped) >= 0) {
                 squash(i);
                 continue;
             }
             p.y = want;
             p.vy = std::max(p.vy, step);
-            if (p.state == PlayerState::kGround) {
-                p.state = PlayerState::kAir;
-                p.stateTicks = 0;
-                p.platform = -1;
-            }
+            letGo(p);
         } else if (step < 0 && (rides || (p.y <= was.top && p.y > now.top))) {
             // On top: lifted, and crushed against a ceiling.
             int y = p.y;
@@ -200,7 +210,8 @@ void World::crushEnemies(const Actor &a, const Box &now, int step) {
             continue;
         if (step > 0 && e.y > was.bottom && e.y - e.height < now.bottom) {
             const int want = now.bottom + e.height;
-            if (floorBetween(e.x, e.halfWidth, e.y, want) >= 0) {
+            int platform = -1;
+            if (floorBetween(e.x, e.halfWidth, e.y, want, &platform) >= 0) {
                 crushed(e);
                 continue;
             }
@@ -278,7 +289,6 @@ void World::startScroll(Actor &a) {
     const int middle = across ? p.x : p.y - kPlayerHeight / 2;
     a.homeX = std::clamp(std::clamp(middle - size / 2, from, to), 0, levelSize - size);
     a.state = kScrollGoing;
-    a.on = true;
 }
 
 void World::tickScroll(Actor &a) {
@@ -323,7 +333,10 @@ void World::holdInView() {
             const int want = std::clamp(p.x, low, high);
             if (want == p.x)
                 continue;
+            const int from = p.x;
             moveAcross(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, want - p.x, kPushMargin);
+            if (p.x != from && p.state != PlayerState::kGround)
+                letGo(p);
             // Pushed by the edge behind into a wall: caught between the two.
             if (p.x != want && (want > p.x) == (way > 0))
                 squash(i);
@@ -338,7 +351,8 @@ void World::holdInView() {
         if (p.y - kPlayerHeight >= view.top)
             continue;
         const int want = view.top + kPlayerHeight;
-        if (floorBetween(p.x, kPlayerHalfWidth, p.y, want) >= 0) {
+        int platform = -1;
+        if (floorBetween(p.x, kPlayerHalfWidth, p.y, want, &platform, p.dropped) >= 0) {
             // Pushed down by the top onto a floor; above the top going up, a jump too high, it stays.
             if (way > 0)
                 squash(i);
@@ -347,11 +361,7 @@ void World::holdInView() {
         p.y = want;
         p.vy = std::max(p.vy, 0);
         p.jumpTicks = 0;
-        if (p.state == PlayerState::kGround) {
-            p.state = PlayerState::kAir;
-            p.stateTicks = 0;
-            p.platform = -1;
-        }
+        letGo(p);
     }
 }
 
@@ -379,9 +389,10 @@ void World::workEvent(Actor &a) {
         }
         break;
     case ActorType::kScroll:
-        if (a.state == kScrollWaiting)
+        if (a.state == kScrollWaiting) {
             startScroll(a);
-        else if (a.state == kScrollGoing)
+            a.on = true;
+        } else if (a.state == kScrollGoing)
             a.on = !a.on;
         break;
     default:
@@ -409,6 +420,13 @@ void World::releaseEvent(Actor &a) {
     default:
         break;
     }
+}
+
+bool World::crusherIn(const Box &box) const {
+    return std::any_of(_solids.begin(), _solids.end(), [&](int i) {
+        const Actor &c = _actors[size_t(i)];
+        return c.alive && c.box().overlaps(box);
+    });
 }
 
 bool World::lavaIn(const Box &hurt) const {

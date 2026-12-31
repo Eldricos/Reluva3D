@@ -463,8 +463,9 @@ bool World::tryGrabLedge(int want, int oldTop) {
     const uint8_t wall = want > 0 ? side::kLeft : side::kRight;
     if (!(edge.solid & side::kTop) || !(edge.solid & wall) || edge.slope != Slope::kNone)
         return false;
-    // Room to stand on it, and nothing in the way of the hands.
-    if (tileAt(column, row - 1).solid || tileAt(column, row - 2).solid)
+    // Room to stand on it, and nothing in the way of the hands: a crusher on it fills it as tiles would.
+    if (tileAt(column, row - 1).solid || tileAt(column, row - 2).solid ||
+        crusherIn({column * kTileUnits, ledge - 2 * kTileUnits, (column + 1) * kTileUnits, ledge}))
         return false;
     p.x = want > 0 ? column * kTileUnits - kPlayerHalfWidth : (column + 1) * kTileUnits + kPlayerHalfWidth;
     p.y = ledge - kHands + kPlayerHeight;
@@ -498,6 +499,12 @@ void World::tickHang(const Controls &in, int want) {
 void World::tickClimb() {
     // Up beside the ledge first, then across onto it: never into the wall.
     Player &p = me();
+    // A crusher come down onto the ledge leaves no room on it: the player lets go.
+    if (crusherIn({p.ledgeX - kPlayerHalfWidth, p.ledgeY - kPlayerHeight, p.ledgeX + kPlayerHalfWidth, p.ledgeY})) {
+        p.state = PlayerState::kAir;
+        p.noGrab = 20;
+        return;
+    }
     const int half = kClimbTicks / 2;
     const int t = std::min(p.stateTicks + 1, kClimbTicks);
     if (t <= half) {

@@ -885,6 +885,11 @@ std::vector<std::string> itemProblems(const Project &project, const LevelObject 
                 ", which is neither the engine's enemy nor one game.ini makes, so it brings none" +
                 (near.empty() ? std::string() : " (" + near + "?)")};
     }
+    // Not the engine's, its type is one the game makes: one it doesn't is said of above.
+    if (const std::string kind = objectProp(object, "kind");
+        object.type == "spawner" && !spawnable(kind) && !object.prop("target").empty() &&
+        project.enemies[size_t(enemyTypeIndex(project, kind))].shots == 0)
+        return {the + " brings " + kind + ", which is never stunned (shots 0), so its target is never worked"};
     // What a box holds is said of as that pickup alone would be, as the box's.
     if (object.type == "box") {
         const LevelObject inner = boxContents(object);

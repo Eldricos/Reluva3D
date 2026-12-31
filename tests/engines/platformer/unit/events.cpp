@@ -437,6 +437,68 @@ void testCrusher() {
     beaten.run(40);
     CHECK(!beaten.of(4)->alive && !beaten.of(5)->alive && !beaten.doorShut());
 
+    // On a platform, or another crusher, there's no room below: crushed there, not pushed through it. The crushers
+    // stop short of the floor, where one pushed through would land and live.
+    Level onPlatform = flatLevel();
+    onPlatform.objects[0] = object("start", 10, 7);
+    onPlatform.objects.push_back(object("platform", 9, 8, {{"on", "off"}}));
+    onPlatform.objects.push_back(object("crusher", 10, 2, {{"down", "32"}, {"wait_top", "10"}, {"reach", "5"}}, 2, 2));
+    Play stood(onPlatform);
+    stood.run(5);
+    CHECK(stood.world.player().platform >= 0);
+    for (int i = 0; i < 80 && !stood.dead(); ++i)
+        stood.world.tick({});
+    CHECK(stood.dead() && stood.world.player().y <= 8 * kTileUnits);
+    Level onCrusher = flatLevel();
+    onCrusher.objects[0] = object("start", 10, 7);
+    onCrusher.objects.push_back(object("crusher", 10, 8, {{"on", "off"}}, 2, 2));
+    onCrusher.objects.push_back(object("crusher", 10, 1, {{"down", "32"}, {"wait_top", "10"}, {"reach", "6"}}, 2, 2));
+    Play between(onCrusher);
+    for (int i = 0; i < 80 && !between.dead(); ++i)
+        between.world.tick({});
+    CHECK(between.dead() && between.world.player().y <= 8 * kTileUnits);
+    // An enemy on a platform likewise, the crusher wider than the platform so that it stays under it.
+    Level enemyOn = flatLevel();
+    enemyOn.objects.push_back(object("platform", 19, 8, {{"on", "off"}}));
+    enemyOn.objects.push_back(object("walker", 20, 7));
+    enemyOn.objects.push_back(object("crusher", 19, 2, {{"down", "32"}, {"wait_top", "10"}, {"reach", "5"}}, 3, 2));
+    Play flat(enemyOn);
+    flat.run(80);
+    CHECK(!flat.of(4)->alive);
+
+    // Hanging from a ledge under it, the player is pushed off, not left hanging to climb into it; one resting on the
+    // ledge leaves no room to catch it.
+    Level ledge = flatLevel();
+    for (int x = 8; x < 12; ++x)
+        for (int y = 8; y < 12; ++y)
+            ledge.setTile(kFrontPlane, x, y, tile::kStone);
+    Level resting = ledge;
+    ledge.objects.push_back(
+        object("crusher", 7, 2, {{"down", "64"}, {"wait_top", "200"}, {"wait_bottom", "100"}}, 2, 2));
+    resting.objects.push_back(object("crusher", 8, 6, {{"on", "off"}}, 2, 2));
+    Controls right;
+    right.right = true;
+    Controls leap = right;
+    leap.jump = true;
+    const auto hang = [&](Play &play) {
+        play.run(60, right);
+        for (int i = 0; i < 80 && play.world.player().state != PlayerState::kHang; ++i)
+            play.run(1, leap);
+        return play.world.player().state == PlayerState::kHang;
+    };
+    Play hung(ledge);
+    CHECK(hang(hung));
+    for (int i = 0; i < 200 && hung.of(3)->state != kCrusherDown; ++i)
+        hung.run(1);
+    CHECK(hung.world.player().state == PlayerState::kAir);
+    Controls up;
+    up.up = true;
+    hung.run(1, up);
+    hung.run(40);
+    CHECK(!hung.dead() && hung.world.player().y == kFloor && hung.world.player().x < 8 * kTileUnits);
+    Play full(resting);
+    CHECK(!hang(full));
+
     // Once, it drops each time it's worked, and waits up after.
     Level once = flatLevel();
     once.objects.push_back(object("crusher", 20, 4, {{"id", "c"}, {"cycle", "once"}, {"down", "64"}}, 2, 2));
@@ -518,6 +580,36 @@ void testScroll() {
     again.world.respawn();
     CHECK(again.world.scrollView(view, across) && view.left == 0);
     CHECK(again.world.player().x == 6 * kTileUnits + kTileUnits / 2);
+
+    // Stopped by a trigger, it stays stopped when the player is back at the checkpoint.
+    Level stop = flatLevel();
+    stop.objects.push_back(object("checkpoint", 6, 10));
+    stop.objects.push_back(object("scroll", 0, 0, {{"id", "a"}, {"on", "on"}, {"speed", "4"}}, 60, 16));
+    stop.objects.push_back(object("trigger", 9, 9, {{"target", "a"}}, 1, 3));
+    Play stopped(stop);
+    stopped.walkTo(10);
+    stopped.run(5);
+    CHECK(!stopped.of(4)->on);
+    stopped.world.respawn();
+    CHECK(stopped.world.scrollView(view, across));
+    const int placed = view.left;
+    stopped.run(30);
+    CHECK(stopped.world.scrollView(view, across) && view.left == placed && !stopped.of(4)->on);
+
+    // Going down, the top crushes one standing on a platform, rather than pushing them through it.
+    Level tall;
+    tall.create(60, 30);
+    for (int x = 0; x < tall.width; ++x)
+        tall.setTile(kFrontPlane, x, 28, tile::kGrass);
+    tall.objects.push_back(object("start", 10, 9));
+    tall.objects.push_back(object("platform", 9, 10, {{"on", "off"}}));
+    tall.objects.push_back(object("scroll", 0, 0, {{"on", "on"}, {"dir", "down"}, {"speed", "32"}}, 60, 30));
+    Play down(tall);
+    down.run(5);
+    CHECK(down.world.player().platform >= 0);
+    for (int i = 0; i < 300 && !down.dead(); ++i)
+        down.world.tick({});
+    CHECK(down.dead() && down.world.player().y <= 10 * kTileUnits);
 
     // Worked by a trigger, it begins from where the player is.
     Level later = flatLevel();
@@ -619,6 +711,21 @@ void testCheck() {
         lines(checkGame(eventGame(), {{"one.lvl", odd}}, [](const std::string &) { return true; }));
     CHECK(has(game, "The Spawner at 30,11 brings walkr, which is neither the engine's enemy nor one game.ini makes, "
                     "so it brings none (walker?)"));
+    // A game's type that's never stunned is never beaten, as a guard isn't.
+    Project tough = eventGame();
+    EnemyType rock;
+    rock.name = "rock";
+    rock.shots = 0;
+    tough.enemies = {rock};
+    Level rocks = flatLevel();
+    rocks.objects.push_back(object("spawner", 30, 11, {{"on", "on"}, {"kind", "rock"}, {"target", "d1"}}));
+    const std::vector<std::string> never =
+        lines(checkGame(tough, {{"one.lvl", rocks}}, [](const std::string &) { return true; }));
+    CHECK(has(never, "The Spawner at 30,11 brings rock, which is never stunned (shots 0), so its target is never "
+                     "worked"));
+    rocks.objects.back().props.erase("target");
+    CHECK(
+        !has(lines(checkGame(tough, {{"one.lvl", rocks}}, [](const std::string &) { return true; })), "never stunned"));
 }
 
 // A switch, a plate or a timed switch works each event as a target; a plate let up sends a liquid back.

@@ -742,6 +742,7 @@ private:
     void squash(int which);
     void crushed(Actor &e);
     bool lavaIn(const Box &hurt) const;
+    bool crusherIn(const Box &box) const;
     void addScore(int points, int x, int y);
     void popup(const std::string &words, int x, int y);
     void addPoints(int64_t points);

@@ -373,7 +373,7 @@ while no player is that close. An enemy stunned or crushed counts as
 beaten, and one that falls out of the level too, so the next comes in
 its place. With `count` 0 it has no end and its target is never worked;
 Check says so, as it does of a spawner of guards, which are never
-beaten. What it brings has no target or collection of its own, and
+beaten, or of a game's type with `shots=0`, never stunned. What it brings has no target or collection of its own, and
 gives its points as any enemy does. Turned off, it stops bringing, and
 turned on again, it goes on from where it was.
 
@@ -404,8 +404,12 @@ which carries them down and up as a platform does; a shot stops at it
 and breaks nothing behind it. It drops through platforms and stops on
 tiles solid on top, a shut box too; meeting the floor, it sounds.
 Dropping, it pushes down what's under it, and crushes the player, or an
-enemy, with no room below; rising, it lifts what's on it, and crushes
-what it meets a ceiling with. A player crushed loses a life, with
+enemy, with no room below: on the floor, a platform or another
+crusher's top, which it isn't pushed through; rising, it lifts what's
+on it, and crushes what it meets a ceiling with. A player pushed while
+hanging from a ledge, climbing onto it or on a pole lets go of it; a
+crusher on a ledge leaves no room on it, so it isn't caught, and one
+climbing onto it lets go. A player crushed loses a life, with
 health too, since there's nowhere to be thrown back to; an enemy
 crushed is gone and counts as beaten, for its target and Collection.
 Switched off, it finishes its round and waits up; with `cycle=once`, it
@@ -423,10 +427,11 @@ edge pushes the players on, and one pushed into a wall is crushed, as
 under a crusher; the leading edge stops one who runs ahead. Going up or
 down, a player whose body is wholly below the view is lost as one fallen
 out of the level, and going down, the top pushes them down, crushing one
-on a floor. Worked while it's going, it stops, and goes on when worked
+on a floor or a platform. Worked while it's going, it stops, and goes on when worked
 again; once at its end it's done for good. Back at a checkpoint, or
 tried from a place in the editor, one that's going begins again from
-where the player is put, so the view isn't left ahead of them; its area
+where the player is put, so the view isn't left ahead of them, and one
+stopped stays stopped there; its area
 is best laid over where the players are when it begins.
 
 **God Mode and No-Clip** ([front-end.md](front-end.md#debug-keys)):
