@@ -53,7 +53,7 @@ None yet.
   Run needs the player's CD key first (Game Settings, *CD Key*), and
   says so without one. `reluva-tool nightfire host` loads its modules,
   opens the renderer, starts its engine with a CD key and a map, and
-  runs frames, but nothing is drawn yet
+  runs frames, the level drawn
   ([systems/hosting.md](systems/hosting.md#in-reluva)). There, movies
   are skipped, the sound is silent and there's no input.
   So Continue Game, pausing by hand and the shared frame cap aren't

@@ -39,6 +39,9 @@ From its `WinMain`'s body (0x403453–0x4038b0) *(from the code)*:
    height, depth, refresh rate and multisampling, from the registry's
    display values; the features given; and the device opened. If that
    fails it tries again at 640 by 480 and 16 bits, and logs each try.
+   Once the device is open it logs the mode it got, then calls the
+   renderer's virtual base's first slot with 5 (0x401b36–0x401b4b): the
+   number of draw lists the renderer keeps (below).
 4. **The window** (0x401530): a class with its own window procedure
    (0x401f40), the window a popup of the size asked for. Its procedure
    takes the mouse when the application is activated (0x402075, calling
@@ -88,7 +91,11 @@ From its `WinMain`'s body (0x403453–0x4038b0) *(from the code)*:
 10. **The frame loop** (0x4037d0–0x4038b0): Windows' messages first, then
     entry 20 with the seconds since the last frame (its timer at
     0x402c20) as a float, 1, and a word for the engine to say it's
-    quitting in; 4 there, or a result of 3, ends it.
+    quitting in; 4 there, or a result of 3, ends it. After each call it
+    calls the renderer's virtual base's slot 0x10 (0x40388f–0x4038a3),
+    which empties the draw lists; the retail engine calls the same slot
+    itself at the end of each frame it draws, through the host block's
+    +0x24 (0x4305201b), so Reluva doesn't call it again.
 
 ## The retail renderer, where it differs
 
@@ -108,6 +115,21 @@ at +0x18.
 
 The engine calls the pair through its own block (0x43052006–0x4305201b):
 `+0x20`, then `+0x24` unless a console variable is set.
+
+**The draw lists.** The renderer's virtual base (its table at
+0x44092ad0, each slot a thunk to the base) keeps the lists a frame is
+drawn from. Slot 0x00 (0x44024160) sets how many, allocating each;
+0x04 (0x44024220) gives a list its viewport; 0x08 (0x44024240) adds an
+item to a list, up to 9,999, and refuses one for a list it doesn't
+have; 0x0c (0x440242a0) is the frame: the device checked, the target
+cleared (0x44024400), the scene begun, each list drawn with its
+viewport, then ended and presented (0x44024470, 0x44024880); 0x10
+(0x440240c0) empties them *(from the code)*. The engine adds to list 3
+(0x4304a5f6) and the GUI to list 5 (0x45010540), and the engine sets
+lists 0 to 5's viewports (0x430521e4–0x43052259). No call of slot 0x00 was found in the engine, the GUI or the renderer
+(`client.dll` wasn't searched): the launcher sets the count, as the
+demo's does with 5. With none, every item is refused, and each
+frame is cleared and presented with nothing drawn.
 
 ## What running showed
 
@@ -134,8 +156,17 @@ the demo's launcher does *(seen running)*:
 - With a made-up key, in a run not committed, the local player was let
   in and signed on (the sign-on's second stage, 0x43031d70, which starts
   the movie named by a console variable, 0x430560d0), and the server ran
-  its AI; still, in 600 frames the renderer made no draw call. Why is
-  open.
+  its AI; still, in 600 frames the renderer made no draw call.
+- **Why nothing was drawn** (attempt 2). Followed from the engine's
+  frame: once the client is active (its state, 0x431191b0, at 5, and the
+  sign-on, 0x4311c6c8, at 2: 0x43096cf8–0x43096d0c, from the 41st frame
+  of `m1_austria01`), the view is worked out each frame (0x43096cd0,
+  0x430519a0, 0x43051900) and the engine, the client and the GUI add
+  some 230 items a frame to the renderer's lists; but every one was
+  refused, as the renderer had been given no lists. The demo's launcher
+  gives them (above); with 6, the level is drawn
+  ([TESTING.md](../TESTING.md#attempt-2)). The window's activation and
+  the menus weren't needed for it.
 
 ## Where the original's key comes from
 
@@ -155,9 +186,8 @@ the demo's launcher does *(seen running)*:
 
 ## Still open
 
-- Why the client's view draws nothing once signed on: perhaps the menus,
-  which the demo starts before the frame loop and Reluva doesn't, or the
-  window's activation, which Reluva never sends.
+- How many draw lists the retail launcher gives: the demo's 5 is too few
+  for the retail GUI's list 5.
 - The renderer's three file callbacks (its slot 0x00), never given.
 - The host block's +0x28, +0x3c, +0x40, +0x54 and +0x58 in retail.
 - The GUI's +0x18 and +0x1c, and entries 7 and 8, beyond their

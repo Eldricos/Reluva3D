@@ -98,20 +98,24 @@ Each phase ends with something that runs, is tested and is committed.
      ([The memory layout](systems/hosting.md#the-memory-layout)).
    - **A level from the command line:** `m1_austria01`, then a map heavy
      with shaders, without the menus. The gate is measured here
-     ([The gate](#the-gate)). **Attempt 1 of 3 made; no frame drawn.**
-     The renderer opens its device in a window of Reluva's, the engine
-     starts with the GUI, `map m1_austria01` spawns the map's server and
-     loads the level, and frames are presented, as the demo's plain
-     launcher does it ([research/launcher.md](research/launcher.md));
+     ([The gate](#the-gate)). **Attempt 2 of 3 made; a frame drew.**
+     Attempt 1: the renderer opens its device in a window of Reluva's,
+     the engine starts with the GUI, `map m1_austria01` spawns the map's
+     server and loads the level, and frames are presented, as the demo's
+     plain launcher does it ([research/launcher.md](research/launcher.md));
      two emulator fixes on the way (a search listing a drive's own files
      beside the writable copies, and `LoadLibraryA` loading a DLL's
-     imports). It's blocked by the CD key: with none, the engine's own
-     server turns the local player away, so the game isn't joined and
-     each frame is only cleared. The maintainer has since decided that
-     single player needs the player's key too, as in the original; even
-     with an obviously made-up key, in a run not committed, nothing was
-     drawn
-     ([TESTING.md](TESTING.md#attempt-1)). No gate measurement yet.
+     imports). Without a CD key the engine's own server turned the local
+     player away, and even with one nothing was drawn
+     ([TESTING.md](TESTING.md#attempt-1)). Attempt 2: the player's own CD
+     key, entered once in a Reluva option, kept secret and passed at
+     every start, as the maintainer decided; and the renderer told how
+     many draw lists to keep, as the demo's launcher does, without which
+     it refused everything it was given. `m1_austria01` draws, and so
+     does the shader-heavy `m4_infiltrate05`; the gate's first
+     measurement, in a container, is only indicative
+     ([TESTING.md](TESTING.md#attempt-2)). Left: the gate measured on the
+     reference machine.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the

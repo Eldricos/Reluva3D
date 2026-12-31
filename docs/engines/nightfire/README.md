@@ -25,10 +25,10 @@ with `bond/`'s loose files above it, as the game finds them: Verify
 Game Files reads every file in it, and `reluva-tool` lists, extracts and
 checks it. It doesn't run the game
 yet: Run asks for the player's CD key, then shows an empty screen until
-Escape. `reluva-tool nightfire
-host` loads the game's modules in its emulator, in the launcher's
-place, and starts its engine, which runs until it first calls the
-renderer, which isn't there yet ([systems/hosting.md](systems/hosting.md)).
+Escape. `reluva-tool nightfire host` loads the game's modules in its
+emulator, in the launcher's place, starts its engine and a map, and
+runs it with no input, the level drawn
+([systems/hosting.md](systems/hosting.md)).
 What comes next, and the decisions it rests on, are in [PLAN.md](PLAN.md).
 
 ## Using it

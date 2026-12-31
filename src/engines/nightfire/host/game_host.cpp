@@ -106,6 +106,8 @@ constexpr uint32_t kRenderSetFeatures = 0x08;
 constexpr uint32_t kRenderOpen = 0x10;
 // Slots of the renderer's virtual base, which the engine calls through
 // too (0x43051fd9-0x43052003): its table is at 0x44092ad0.
+constexpr uint32_t kRenderBaseDrawLists = 0x00;
+constexpr uint32_t kDrawLists = 6;
 constexpr uint32_t kRenderBaseCheckDevice = 0x0c;
 constexpr uint32_t kRenderBaseEndCounts = 0x10;
 constexpr const char *kWindowClass = "Reluva Nightfire";
@@ -360,6 +362,14 @@ bool GameHost::openRenderer(const Module &render) {
         return false;
     }
     _cpu->write32(_windowHandle, _cpu->read32(_platform + kPlatformWindow));
+    // How many draw lists the renderer keeps, each drawn in its turn with a
+    // viewport of its own: until it's told, it keeps none and refuses every
+    // draw (0x44024160, 0x44024240). The demo's launcher gives 5 once the
+    // device is open (0x401b36-0x401b4b); the retail engine sets lists 0
+    // to 5 (0x430521e4-0x43052259) and the GUI draws into list 5
+    // (0x45010540), so 6.
+    if (!callMethod(renderBase(), kRenderBaseDrawLists, {kDrawLists}, result))
+        return false;
     return true;
 }
 

@@ -21,11 +21,12 @@
 #            emulator, on an instruction clock (nightfire host -clock): how
 #            many modules, their bases, why it stopped, as a short code, and
 #            the instructions run, in all and a checksum of them by module
-#   level    the same, then the first mission's first map started and 30
-#            frames run with no input (nightfire host -map -frames): the
-#            same counts, the modules the engine loaded too, the frames the
-#            renderer presented and the engine ran, and a checksum of the
-#            presented frames' pixels
+#   level    the same, then the first mission's first map started and 80
+#            frames run with no input (nightfire host -map -frames), the
+#            last 22 of them the level drawn: the same counts, the modules
+#            the engine loaded too, the frames the renderer presented and
+#            the engine ran, those of one colour (nothing drawn), and a
+#            checksum of the presented frames' pixels
 # The host and level steps give the game an obviously made-up CD key, as
 # it needs one to start (docs/engines/nightfire/PLAN.md, Decisions); never
 # a real one.
@@ -69,7 +70,7 @@ elseif(STEP STREQUAL "host" OR STEP STREQUAL "level")
     file(REMOVE_RECURSE "${save}")
     set(level)
     if(STEP STREQUAL "level")
-        set(level -map m1_austria01 -frames 30)
+        set(level -map m1_austria01 -frames 80)
     endif()
     run_tool(out nightfire host "${game_dir}" -save "${save}" -cdkey AAAAAAAAAAAAAAAAAAAA -clock 100000 -count
              ${level})
@@ -96,10 +97,13 @@ elseif(STEP STREQUAL "host" OR STEP STREQUAL "level")
         set(engine_frames "${CMAKE_MATCH_2}")
         string(REGEX MATCH "frames' checksum: ([0-9a-f]+)" pixels "${out}")
         set(pixels "${CMAKE_MATCH_1}")
-        if(presented STREQUAL "" OR pixels STREQUAL "")
+        string(REGEX MATCH "frames of one colour: ([0-9]+)" plain "${out}")
+        set(plain "${CMAKE_MATCH_1}")
+        if(presented STREQUAL "" OR pixels STREQUAL "" OR plain STREQUAL "")
             message(FATAL_ERROR "nightfire host's frames aren't as expected:\n${out}")
         endif()
-        set(record "${record}frames: ${presented} presented, ${engine_frames} run, pixels ${pixels}\n")
+        string(APPEND record "frames: ${presented} presented, ${engine_frames} run, ${plain} of one colour, "
+               "pixels ${pixels}\n")
     endif()
     set(record "${record}instructions: ${total}, by module ${sum}\n")
 else()

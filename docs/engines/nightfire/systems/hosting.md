@@ -10,10 +10,9 @@ game's launcher, `Bond.exe`, would do, without running it
 expect of their caller, where everything goes in memory, what the game
 sees of files, the registry and the network, and how far it gets. So
 far the game's modules all load, the renderer opens its device on
-Reluva's Direct3D 8, the engine starts, `m1_austria01`'s server is
-spawned and frames are presented; but its own server turns the local
-player away without a CD key, so the game isn't joined and each frame is
-only cleared.
+Reluva's Direct3D 8, the engine starts with the player's CD key,
+`m1_austria01`'s server is spawned, the local player joins, and the
+level is drawn, frame after frame, with no input.
 
 ## How it works
 
@@ -62,7 +61,9 @@ retail modules' code wins. In order:
    and 16 bits. The retail renderer's table has one slot more at the
    start than the demo's (slot 0x00, 0x44010870, keeps three file
    callbacks for its textures), so each of these is the demo's slot
-   plus 4 *(from the code)*.
+   plus 4 *(from the code)*. Then the renderer is told how many draw
+   lists to keep (the demo's 0x401b36–0x401b4b): see
+   [The renderer's draw lists](#the-renderers-draw-lists).
 5. **The GUI is started** (the demo's 0x402a70): Init (0x450143e0) takes
    a block of 16 dwords that must start with 1 and 0x40, copies it (to
    0x45030e18), makes the manager, and seeds the C runtime's random
@@ -105,6 +106,33 @@ then loads `Audio.dll` by name, after looking for it with
 `FindFirstFileA` (`Platform.dll`, 0x100058c0), and `Audio.dll` its
 sound filters, the Ogg Vorbis one needing `vorbisfile.dll`,
 `vorbis.dll` and `ogg.dll`.
+
+### The renderer's draw lists
+
+`RenderD3D.dll` draws a frame from lists that the engine, the client and
+the GUI fill as the frame is worked out, each list drawn in turn with a
+viewport of its own. They belong to the renderer's virtual base, whose
+table (0x44092ad0) holds *(from the code)*:
+
+| Slot | What |
+|---|---|
+| 0x00 | How many lists to keep (0x44024160): until it's called, none |
+| 0x04 | A list's viewport (0x44024220) |
+| 0x08 | A list given something to draw (0x44024240), at most 9,999 a frame; refused, returning false, for a list it doesn't keep |
+| 0x0c | The frame (0x440242a0): the device checked (`TestCooperativeLevel`), the target cleared, the scene begun, every list drawn, the scene ended and presented |
+| 0x10 | The lists emptied for the next frame (0x440240c0) |
+
+The engine fills list 3 (0x4304a5f6) and the GUI list 5 (0x45010540),
+and the engine gives lists 0 to 5 their viewports
+(0x430521e4–0x43052259); the client fills list 2 (called from
+`client.dll` 0x4101c1b2, *seen running*). Neither the engine nor
+the GUI says how many lists there are: the launcher does, once the
+device is open, through slot 0x00. The demo's launcher gives 5
+(0x401b49). Without the call every draw is refused and each frame is
+only cleared, which is what stopped attempt 1
+([TESTING.md](../TESTING.md#attempt-2)). The retail launcher's number
+is in its encrypted code; Reluva gives 6, the fewest that hold every
+list the retail modules use *(inferred)*.
 
 **A single-player game** is a server of the engine's own and its local
 player, who connects to it. Before starting one the engine asks the
@@ -178,9 +206,9 @@ The reasons:
   [The memory layout](#the-memory-layout) puts them, then on the main
   thread runs each DllMain, the memory bank set up after `Platform.dll`'s,
   and then does what the demo's launcher does, in its order: the engine's
-  and the GUI's tables, the renderer opened, the GUI started, the engine
-  started, the map's console command, and the frames. There's no EXE
-  (`Win32Process::runWithoutExe`).
+  and the GUI's tables, the renderer opened and given its draw lists, the
+  GUI started, the engine started, the map's console command, and the
+  frames. There's no EXE (`Win32Process::runWithoutExe`).
 - **The CD key** is the player's own, entered once in Reluva's settings
   (Game Settings, *CD Key*: `GameOption::secret`, typed in hidden, never
   shown, and left out of diagnostic reports), and given to the engine at
@@ -231,28 +259,30 @@ The reasons:
   starts the game this far, and prints the modules loaded and their
   bases, the engine's heap, the main stack, the memory bank's size,
   where it stopped and why, the datagrams lost, the frames presented and
-  the engine's frames, a checksum of the presented frames' pixels, and
-  with `-count` the instructions run in each module. `-cdkey` gives the
-  CD key (never printed), `-map` a map
-  to start, `-frames` the frames to run until (none: it stops once
-  started), `-shots` a folder to save each presented frame to as a TGA,
-  `-save` the save folder (a temporary one if not), `-args` the engine's
-  command line, `-heap` and `-membank` their sizes in MiB, `-clock` the
-  instructions to the millisecond, `-limit` a limit on instructions,
-  and `-log` logs the files opened and the program's output.
+  the engine's frames, a checksum of the presented frames' pixels, how
+  many were of one colour (nothing drawn), and with `-count` the
+  instructions run in each module. `-cdkey` gives the CD key (never
+  printed), `-map` a map to start, `-frames` the frames to run until
+  (none: it stops once started), `-from` a frame to measure from (the
+  instructions each frame took from it on, by module, and the frames
+  and instructions a second on this machine's clock), `-shots` a folder
+  to save each presented frame to as a TGA, `-save` the save folder (a
+  temporary one if not), `-args` the engine's command line, `-heap` and
+  `-membank` their sizes in MiB, `-clock` the instructions to the
+  millisecond, `-limit` a limit on instructions, and `-log` logs the
+  files opened and the program's output.
 
 **How far it gets.** On a retail 1.0 install every DllMain runs, the
 renderer makes its device in a 640 by 480 window, the GUI and the engine
 start, and the engine loads `client.dll`, `Audio.dll` and its sound
 filters: about 1.17 billion instructions on the instruction clock. With
 `-map m1_austria01` the engine spawns the map's server and loads its
-world, models, textures and sounds, and presents a frame each time
-round; 30 frames take about 12.8 billion instructions, most of them
-`RenderD3D.dll` converting textures and `engine.dll`. Without a CD
-key its server turns the local player away, so the game is never
-joined; with the player's key the local player joins, but each frame is
-still only cleared, black: the renderer draws nothing. That is attempt
-1's blocker ([TESTING.md](../TESTING.md#attempt-1)).
+world, models, textures and sounds, about 12.8 billion instructions,
+most of them `RenderD3D.dll` converting textures and `engine.dll`,
+showing its loading screen; the local player joins with the made-up
+key at the 41st frame, and from the 59th the level fades in: the castle
+in the snow, the player's pistol and the HUD, with no input
+([TESTING.md](../TESTING.md#attempt-2)).
 
 ## Sources and checks
 
@@ -270,10 +300,7 @@ still only cleared, black: the renderer draws nothing. That is attempt
 
 ## Open questions
 
-- Why the renderer draws nothing once the local player has joined: in a
-  run with a made-up key, not committed, the player was let in and
-  signed on, and 600 frames still drew nothing
-  ([TESTING.md](../TESTING.md#attempt-1)).
+- How many draw lists the retail launcher gives the renderer.
 - The host block's functions not yet reached, and the renderer's file
   callbacks (its slot 0x00), slot by slot: Phase 4's
   ([PLAN.md](../PLAN.md#phases)).

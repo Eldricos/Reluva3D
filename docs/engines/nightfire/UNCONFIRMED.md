@@ -79,6 +79,16 @@ None yet.
 
 ## Guessed
 
+- **How many draw lists the renderer keeps.** The launcher tells
+  `RenderD3D.dll` how many lists to draw a frame from, once its device
+  is open; the demo's launcher gives 5 (0x401b36–0x401b4b), and the
+  retail one's number is in its encrypted code. Reluva gives 6, the
+  fewest that hold every list the retail modules were seen to use, the
+  GUI's list 5 among them
+  ([systems/hosting.md](systems/hosting.md#the-renderers-draw-lists)).
+  A list beyond 6 would be refused, and what's in it not drawn. Settled
+  by a recording of the original's calls into the renderer.
+
 - **The memory bank's and the engine's heap's sizes.** The launcher
   gives `Platform.dll`'s memory bank a size, and the engine a heap and
   its size, but how much is in its encrypted code. The demo's launcher

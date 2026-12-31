@@ -56,16 +56,16 @@ Linux.
 | `nightfire.gamedata.release` | The install recognised as the 1.0 release (`reluva-tool detect`) |
 | `nightfire.gamedata.archive` | Every file in `bond/assets.007` read and inflated (`reluva-tool nightfire archive-check`): the directory's MD5, as the trailer has it, the 126 folders, 4 deep, the 8,395 files, the 916,139,456 bytes they unpack to and the 2,888 compressed, and a checksum of the output, its counts by extension among them, and one of every file's contents |
 | `nightfire.gamedata.host` | The game's modules loaded, the renderer opened and the engine started in the x86 emulator (`reluva-tool nightfire host`), on an instruction clock, 100,000 to the millisecond, with a save folder made afresh and an obviously made-up CD key: the 14 modules and their bases, in order, the launcher's seven and those the engine loads, where it stopped as a short code (`started`), and the instructions run, in all and a checksum of them by module ([systems/hosting.md](systems/hosting.md#in-reluva)) |
-| `nightfire.gamedata.level` | The same, then `m1_austria01` started and 30 frames run with no input (`-map m1_austria01 -frames 30`): the 15 modules, `game.dll` among them, the stop (`frames`), the frames presented and the engine's frames, a checksum of the presented frames' pixels, the same each run, and the instructions, in all and by module |
+| `nightfire.gamedata.level` | The same, then `m1_austria01` started and 80 frames run with no input (`-map m1_austria01 -frames 80`), the last 22 the level drawn: the 15 modules, `game.dll` among them, the stop (`frames`), the frames presented and the engine's frames, those of one colour (19, black, as the level fades in), a checksum of the presented frames' pixels, the same each run, and the instructions, in all and by module |
 
 A record that differs fails the step; if the change is meant, run it
 again with `RELUVA_GAMEDATA_UPDATE=1` and review the record's diff.
 
 ### What the automated checks don't cover
 
-- The game itself: Reluva runs a map's server and presents frames, and
-  the local player joins with the made-up key, but no frame is drawn yet
-  ([Attempt 1](#attempt-1)).
+- The game itself beyond its first frames: the level step checks a
+  frame's checksum, not what's in it; only looking at the frames says
+  it's the level ([Attempt 2](#attempt-2)).
 - The *CD Key* setting as the launcher shows it: typed in hidden, its
   value never shown; only the report's leaving it out is tested
   (`gui.unit.library_maintenance`).
@@ -112,9 +112,10 @@ With a retail install, both CDs or their images:
    `client.dll`, `Audio.dll` and its filters, and a stop once started;
    the install unchanged. Without `-cdkey`, it stops at once, saying the
    game needs the player's CD key. With `-cdkey` and an obviously
-   made-up key, `-map m1_austria01 -frames 30 -shots <folder>`:
-   `game.dll` too and 30 frames presented, the loading screen and then
-   black (see [Attempt 1](#attempt-1)).
+   made-up key, `-map m1_austria01 -frames 80 -shots <folder>`:
+   `game.dll` too, the loading screen, black frames, then from the 59th
+   frame the level, the castle in the snow, the pistol and the HUD (see
+   [Attempt 2](#attempt-2)).
 
 ## Last checked
 
@@ -127,6 +128,7 @@ With a retail install, both CDs or their images:
 | 2026-12-25 | English 1.0 | Linux | Import planned from inside a copy of disc 2's files, its `Nightfire/`, `Nightfire/bond/` and `Nightfire/bond/movies/`: alone, its 35 movies, with the note asking for CD 1 or the install; added to a copy of disc 1's files, the same 111 as from disc 2's top. From a path that isn't there, beside the install or inside it: nothing to import |
 | 2026-12-30 | English 1.0 | Linux | The archive on a retail 1.0 install: `reluva-tool nightfire archive-check` read and inflated all 8,395 files, 916,139,456 bytes, in 126 folders 4 deep, every count by extension as in [research/archive.md](research/archive.md), and the directory's MD5 the trailer's; `archive-extract` wrote every file as the survey script had, byte for byte; no loose file in its `bond/` sharing a name with an archived one; Verify Game Files passing on it; and the game-files test's two steps made and then passing against their records |
 | 2026-12-31 | English 1.0 | Linux | The host on a retail 1.0 install: `reluva-tool nightfire host` loaded the seven modules the launcher loads, at the bases in [systems/hosting.md](systems/hosting.md#the-memory-layout), ran each DllMain, the memory bank's and the GUI's start, `Sys_EngineAPI` and the engine's start, which opened `bond/assets.007` and made the per-user folder in the save folder, and stopped at the renderer's slot 0x1c, after 205,757,623 instructions on the instruction clock, the same three times; without the memory bank, the first allocation failed with 0x4303000c and stopped at `Platform.dll`'s breakpoint; and the game-files test's `host` step made and then passing against its record |
+| 2026-12-31 | English 1.0 | Linux | Attempt 2 on a retail 1.0 install ([Attempt 2](#attempt-2)): with an obviously made-up CD key and the renderer given its draw lists, `reluva-tool nightfire host -map m1_austria01` drew the level from the 59th frame, and `m4_infiltrate05` from the 200th; 300 frames of each measured; the `host` and `level` steps made again and then passing against their records, the same each run |
 | 2026-12-31 | English 1.0 | Linux | Attempt 1 on a retail 1.0 install ([Attempt 1](#attempt-1)): `reluva-tool nightfire host -map m1_austria01 -frames 300` opened the renderer, started the engine and the map's server, and presented 300 black frames, the local player turned away for want of a CD key; the `host` and `level` steps made and then passing against their records, the same each run |
 
 ### The spike's attempts
@@ -169,3 +171,62 @@ instruction clock. **No frame drew.**
   million in `client.dll`, about 720 million instructions a second.
   As nothing was drawn, these aren't the gate's measurement
   ([PLAN.md](PLAN.md#the-gate)).
+
+#### Attempt 2
+
+2026-12-31, on a retail 1.0 install, in a Linux container, on the
+instruction clock. **A frame of `m1_austria01` drew.**
+
+- **First, the CD key,** as the maintainer decided: the player enters
+  their own once, in Game Settings (*CD Key*, kept in Reluva's settings,
+  typed in hidden, never shown, logged or put in a diagnostic report),
+  and Reluva passes it at +0x48 at every start; without one the game
+  isn't started, and the player is told why. The tests, the tool
+  (`-cdkey`) and the game-files steps use an obviously made-up key of
+  repeated letters. Nothing of how the key is checked was changed.
+- **Why nothing was drawn:** not the key, nor the menus or the window's
+  activation that attempt 1 suspected. Followed from the engine's frame
+  to the renderer: once the player had joined, the engine, the client
+  and the GUI gave the renderer about 230 things to draw each frame, and
+  it refused every one, as it had been told to keep no draw lists. The
+  demo's launcher tells it, through the renderer's virtual base, once the
+  device is open (0x401b36–0x401b4b); Reluva now does the same, with 6
+  lists ([systems/hosting.md](systems/hosting.md#the-renderers-draw-lists)).
+- **What was seen** (frames saved outside the repository, looked at, not
+  committed): the game's loading screen to the 39th frame; from the
+  41st the player has joined and the level is drawn, black at first,
+  and from the 59th it fades in: the castle at night in the
+  snow, its lit windows and towers, the bridge, falling snow, the
+  player's hands and pistol, the crosshair and the HUD, with the first
+  objective's hint; `m4_infiltrate05`, from its 200th frame, a rooftop
+  of glass under a night sky, with its objective shown. No input was
+  given; movies are skipped and the sound is silent.
+- **The gate's first measurement, only indicative:** this container,
+  not the reference machine; a RelWithDebInfo build with native code for
+  the x86 blocks, the draw threads Reluva's default, 640 by 480, sound
+  silent, Reluva's Direct3D 8 as it is; 300 frames with no input, from
+  the first frame the player had joined (`m1_austria01`'s 41st, its
+  first 18 black as it fades in) and the first frame not black
+  (`m4_infiltrate05`'s 200th)
+  ([PLAN.md](PLAN.md#the-gate)):
+
+  | | `m1_austria01` | `m4_infiltrate05` |
+  |---|---|---|
+  | Guest instructions a frame | 9.06 million | 2.09 million |
+  | `engine.dll` | 4.53 million | 1.30 million |
+  | `client.dll` | 1.86 million | 0.17 million |
+  | The Vorbis DLLs | 1.41 million | 0.32 million |
+  | `RenderD3D.dll` | 0.67 million | 0.08 million |
+  | `Platform.dll` | 0.34 million | 0.14 million |
+  | `game.dll` | 0.25 million | 0.08 million |
+  | Frames a second, on the wall clock | 13.6 | 29.6 |
+  | Guest instructions a second | 124 million | 62 million |
+  | From the start to the first frame drawn | 14.1 billion instructions, 26 seconds | 12.2 billion instructions, 26 seconds |
+
+  The wall clock's figures include Reluva's own drawing, in software,
+  which these frames are mostly made of; how much isn't measured yet, as
+  the tool has no profile of it, and nor are the worst frame, the other
+  two capability profiles, or the sound.
+- **Left for attempt 3, or for after the box:** the gate measured on the
+  reference machine; the menus, input and sound
+  ([PLAN.md](PLAN.md#phases)).
