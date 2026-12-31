@@ -91,3 +91,4 @@ None: there are no original files. The starter game is checked by
 | 31 December 2026 | The starter game | Linux, without a display | *Trial by Fire*: the fires, the jets off and lit, burning, and the boots in the status bar; and the new tiles in the editor, in pictures taken by a script |
 | 31 December 2026 | The starter game | Linux, without a display | *Hold Still*: a mine set off, the traps set and open, and what they hold; and the tile painter with its seventh row, in pictures taken by a script |
 | 31 December 2026 | The starter game | Linux, without a display | *What Walls Hide*: its hidden walls before and after they're found, digging, and the hub's six doors to The Deep; and the editor's palette, in pictures taken by a script |
+| 31 December 2026 | The starter game | Linux, without a display | *The Temple*: its gem gates shut, counting down and open; and the editor asking for a gate's gems, in pictures taken by a script |
