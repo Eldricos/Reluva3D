@@ -165,6 +165,6 @@ prints an effect, and the data viewer's scripts page shows the same.
 - **How it was checked:** Reluva reads the file to its last byte. As the
   orbs are random, 16 of them were photographed 9 times in both, and how
   bright they are by the distance from their middle was compared: within
-  4% where they can be seen, and 2% in all. The original's are the brighter,
+  5% where they can be seen, and about 2% in all. The original's are the brighter,
   *(inferred)* as its slow first frame there made many at once. The rules
   worked out apart from Reluva give Reluva's.

@@ -137,9 +137,11 @@ what can be on the list.
     every pixel is within 3 levels of 255, and all but a few within 2.
   - Sprites at fractions of a pixel, turned over, rotated, tinted, in
     cells and by another camera: within 2 levels but for one pixel.
-  - 1,948 clicks over the 19 rooms, one in the middle of every sprite and
-    two more in the box of each that has an outline: the same 8,602
-    sprites are told, in the same order.
+  - 1,948 clicks over the 19 rooms: one in the middle of each of the 1,619
+    sprites up to 800 wide, and more at random in the boxes of the 166
+    with an outline. No click was aimed at the 68 wider ones, mostly
+    backgrounds and the hidden darkness. The same sprites are told, 8,602
+    times in all, in the same order.
   - What scenes and sprites answer, and what they're told of the mouse:
     `tests/engines/tgb/data/scripts/scenes.cs`.
 - All 1,687 sprites of the 19 rooms have a picture.
