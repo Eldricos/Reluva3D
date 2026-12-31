@@ -35,12 +35,12 @@ Each phase ends with something that runs, is tested and is committed.
    games started from the launcher, at the right speed, with sound a
    person has listened to. The nine games start, by a game-files test; the
    speed and the sound wait for a person, and a recording of the original.
-5. **Readers and the data viewer** (next): `.obj`/`.spr` pictures, the palette,
-   fonts, menus, strings and the sound index, each with a page in
-   `formats/`; the viewer shows pictures, plays sounds and movies, and
-   lists the menus. The trial readers show the layouts are right; the
-   code is written fresh. This can go alongside phase 4.
-6. **The launcher's checklist** ([below](#the-launchers-checklist)), and
+5. **Readers and the data viewer** (done): the pictures, the palette, the
+   fonts, the menus, the texts and the sounds, each with a page in
+   [`formats/`](formats/) and a reader checked on every one of its files;
+   the viewer draws the menus with them, shows the pictures and texts, and
+   plays the sounds and movies.
+6. **The launcher's checklist** (next; [below](#the-launchers-checklist)), and
    the saves' layout as far as Continue Game needs it.
 7. **A full playthrough:** each game played to its end at each level and
    in each variation, a saved game loaded back, high scores, tutorials,

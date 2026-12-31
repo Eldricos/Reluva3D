@@ -1,0 +1,10 @@
+menus: 583eda92ddce3291
+pictures: dc6ca336a0dfa64b
+fonts: d510340855c80700
+sounds: 287a1de167e015f8
+texts: 917c6c3544c18889
+menus.png: 8b16e382e70021d2
+pictures.png: 89e0ebd7a7408dd3
+fonts.png: 62fbaf165fc6bddb
+sounds.png: 86bb319aa0c48f3b
+texts.png: fa00f6380a970401

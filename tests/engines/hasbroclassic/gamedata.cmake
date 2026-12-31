@@ -14,7 +14,11 @@
 #   release   what the game is (detect)
 #   files     Verify Game Files (hasbroclassic verify)
 #   import    the game imported from its CD (import): each file as the
-#             game's own setup installed it, and the movies and music
+#             game's own setup installed it, and the movies and music,
+#             which are read and played for a while
+#   data      every picture and sound unpacked, and every menu, font and
+#             line of the characters' sounds read (pictures, sounds, menus)
+#   viewer    each of the data viewer's pages, a few keys pressed (page)
 #   games     ClassicCard.exe run on a fixed clock from a new save folder,
 #             once for each of the nine games: a player signed in, and the
 #             game dealt (play -fixed-clock)
@@ -114,7 +118,29 @@ elseif(STEP STREQUAL "import")
     run_tool(verified hasbroclassic verify "${into}")
     string(STRIP "${verified}" verified)
     set(record "${record}${verified}\n")
+    record_run(movies " movies" hasbroclassic movies "${into}")
+    record_run(sounds " sounds, " hasbroclassic sounds "${into}")
+    record_run(movie_page "" hasbroclassic page "${into}" movies "${OUTPUT}/movies.png" right wait3000)
+    record_file(movies.png "${OUTPUT}/movies.png")
     file(REMOVE_RECURSE "${into}")
+elseif(STEP STREQUAL "data")
+    # Without the CD's files, so an install and an import make the same record.
+    record_run(pictures " pictures in" hasbroclassic pictures "${game_dir}")
+    record_run(menus " menus, " hasbroclassic menus "${game_dir}")
+    record_run(sounds " sounds, " hasbroclassic sounds "${game_dir}" -no-cd)
+elseif(STEP STREQUAL "viewer")
+    set(dir "${OUTPUT}/${STEP}")
+    file(MAKE_DIRECTORY "${dir}")
+    # The choice of game, a part outlined; then a page each. The movies are
+    # the CD's, which an install hasn't.
+    record_run(menus "" hasbroclassic page "${game_dir}" menus "${dir}/menus.png" -no-cd right right down)
+    record_run(pictures "" hasbroclassic page "${game_dir}" pictures "${dir}/pictures.png" -no-cd down down right space wait300)
+    record_run(fonts "" hasbroclassic page "${game_dir}" fonts "${dir}/fonts.png" -no-cd right right)
+    record_run(sounds "" hasbroclassic page "${game_dir}" sounds "${dir}/sounds.png" -no-cd down down enter)
+    record_run(texts "" hasbroclassic page "${game_dir}" texts "${dir}/texts.png" -no-cd right down)
+    foreach(page menus pictures fonts sounds texts)
+        record_file(${page}.png "${dir}/${page}.png")
+    endforeach()
 elseif(STEP STREQUAL "games")
     # Where each is on the menu, by the choice of game's own order.
     set(gin_rummy 185 490)

@@ -1,6 +1,6 @@
 # Parker Brothers Classic Card Games: pictures (`.obj`, `.spr`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** all 21,187 pictures in the English CD's 178 files, unpacked by a trial reader, and some compared with what the program draws (December 2026) · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/hasbroclassic/formats/pictures.cpp` · **Checked on:** all 21,187 pictures in the English CD's 178 files, unpacked, and some compared with what the program draws (December 2026) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -58,24 +58,40 @@ A row's runs come to the picture's width exactly. The only exceptions are
 27 pictures of no width and one row, holding a single pixel (in
 `char809.obj` and others), which stand for an empty picture *(inferred)*.
 
+## Behaviour
+
+The program loads a file into one of a set of numbered places, its
+*areas*, and a [menu](mnu.md#which-pictures-a-menu-uses) names its
+pictures by the area and a number in it. A game's screen, its cards and
+its animations are three files in areas 8, 9 and 10 (`0x5615d1`)
+*(from the code)*.
+
+Each game's file has its own drawings, but the dialogs' are at the same
+numbers in all nine: 705 is the box, and 707, 710 and 713 its buttons.
+
 ## In Reluva
 
-Nothing reads them yet ([PLAN.md](../PLAN.md#phases), phase 5).
+`PictureFile` reads a file's table and headers, and unpacks a picture as
+it's asked for, with an alpha of 0 where it's see-through. A run past the
+picture's width or the file's end is an error.
+
+- The data viewer's Pictures page shows each picture at its own place.
+- `reluva-tool hasbroclassic pictures` unpacks every one, or saves one.
+- The [fonts](fnt.md) and the viewer's [menus](mnu.md) are drawn with
+  them.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files, compared with one another. No
   published write-up was found, and the program's own reader hasn't been
   traced.
-- **How it was checked:** a trial reader unpacked every picture to its
-  last byte. Pictures from `Cribbage.obj`, `hearts.obj`, `freepark.obj`,
+- **How it was checked:** the game-files test's `data` step unpacks every
+  picture ([TESTING.md](../TESTING.md#the-game-files-test)), and
+  `hasbroclassic.unit.pictures` reads made-up ones, good and bad. Pictures from `Cribbage.obj`, `hearts.obj`, `freepark.obj`,
   `solitaire.obj` and `Rummy.obj`, drawn at their own places with
   `Classic.col`, matched the running program's screen pixel for pixel
   where nothing was drawn over them.
 
 ## Open questions
 
-- Most of the games' files hold 716 pictures, many of them the smallest
-  ones: whether the numbers mean the same picture in each file, as the
-  menus' `SPRITEID` suggests.
 - The fields that are always 0.

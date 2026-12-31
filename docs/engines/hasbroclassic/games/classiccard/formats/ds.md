@@ -1,6 +1,6 @@
 # Parker Brothers Classic Card Games: the sound effects (`classic.ds`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the English CD's one file, `Sounds/classic.ds`, every entry (December 2026) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/hasbroclassic/formats/sounds.cpp` · **Checked on:** the English CD's one file, `Sounds/classic.ds`, every entry (December 2026) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -8,8 +8,8 @@ One file of 161 named sounds. It holds the data of 84 of them, the
 effects of both the card and the board games: `cardflip.wav`,
 `button.wav`, `Castling.wav`. The other 77 are names only, of files kept
 apart: 71 of the characters' voices, in the install's `Wav/`, and the six
-tracks of music, in the CD's. `Wav/` holds ten more that aren't named
-here, `G1.wav` and `VG6.wav` among them.
+tracks of music, in the CD's. The other ten files in the install's `Wav/`
+(`G1.wav`, `VG6.wav`) are voices whose sound is held here too.
 
 Beside it, `classic.dwd` has the same names, with no sizes and no data.
 The program never opened it in the [trial](../research/trial.md), and
@@ -45,6 +45,9 @@ sound held here is ADPCM, and a whole number of blocks.
 
 ## Behaviour
 
+Sounds go by their entry's number, counted from 1: `charsound.dat` gives
+[each character's voices](eng.md#charsounddat) so.
+
 The program opens it as `Classic.ds` once, and keeps it open. It unpacks
 each sound to PCM with Windows' ACM as it's needed, from one memory file
 to another (`0x578d53`, `0x5791a8`), and plays it with DirectSound
@@ -52,8 +55,12 @@ to another (`0x578d53`, `0x5791a8`), and plays it with DirectSound
 
 ## In Reluva
 
-Nothing reads it yet ([PLAN.md](../PLAN.md#phases), phase 5). The shared
-[ADPCM decoder](../../../../../common/audio/adpcm.md) has the format.
+`SoundBank` reads the entries, and unpacks a sound with the shared
+[ADPCM decoder](../../../../../common/audio/adpcm.md).
+
+- The data viewer's Sounds page lists and plays them, with the voices and
+  the music from the two `Wav` folders.
+- `reluva-tool hasbroclassic sounds` unpacks every one, or saves one.
 
 ## Sources and checks
 
@@ -61,7 +68,10 @@ Nothing reads it yet ([PLAN.md](../PLAN.md#phases), phase 5). The shared
   entry, and the addresses given.
 - **How it was checked:** the 84 sounds' offsets follow on from one
   another, from the entries' end to the file's last byte. In the trial
-  the program unpacked and played them.
+  the program unpacked and played them. The game-files test's `data` step
+  unpacks each, and the voices apart
+  ([TESTING.md](../TESTING.md#the-game-files-test));
+  `hasbroclassic.unit.sounds` reads a made-up file.
 
 ## Open questions
 

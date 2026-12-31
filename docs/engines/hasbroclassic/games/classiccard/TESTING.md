@@ -13,6 +13,9 @@ files):
 | `hasbroclassic.unit.detection` | An unknown release is recognised by its files' names, and an empty folder and the CD's root aren't; *Missing Content* tells of the movies and the music; Verify Game Files, of a whole install, a movie cut short, and another release |
 | `hasbroclassic.unit.import` | The game imported from a CD, its image, an install, an install with the CD added or beside it, and an earlier import; a CD with a damaged cabinet; the board games' CD refused |
 | `hasbroclassic.unit.leaving` | The slip in the program's leaving code: what it does as it is, put right, and another release's code left alone |
+| `hasbroclassic.unit.menus` | A script with its files' menus and parts, one cut short, and one whose file isn't there; which pictures a menu uses; a text's lines; the characters' voices |
+| `hasbroclassic.unit.pictures` | The palette; a picture's runs, an empty one, and ones that run off; a font's map, measuring and drawing with it |
+| `hasbroclassic.unit.sounds` | The sounds' entries, a sound unpacked, one that's a file of its own, and a file cut short |
 
 Reading the cabinets themselves is `common.unit.archives`' *installshield
 5* and *import source*.
@@ -38,12 +41,14 @@ RELUVA_CLASSICCARD=<an install> RELUVA_CLASSICCARD_CD=<a copy of the CD, or its 
 |---|---|
 | `release` | What the game is |
 | `files` | Verify Game Files |
-| `import` | The game imported from the CD, each file compared with the install's |
+| `import` | The game imported from the CD, each file compared with the install's; its movies and music read, and one movie played for three seconds in the data viewer |
+| `data` | Every picture and sound unpacked, and every menu, font and character's voice read |
+| `viewer` | The data viewer's other pages, each after a few keys, and the pictures they make |
 | `games` | The program run once for each of the nine games: a player signed in, the game dealt, and the picture kept |
 | `saving` | Gin Rummy saved, the program quit from its own menu, then another deal and the saved game loaded |
 
-`games` and `saving` run on a fixed clock and date, without the CD's
-files, so that a run repeats exactly, from an install or an import.
+`games` and `saving` run on a fixed clock and date. These and the two
+before them go without the CD's files, so that a run repeats exactly, from an install or an import.
 
 The records (`data/gamedata/english/`) were made on Linux from the English
 CD's image and an install made from it.
@@ -78,8 +83,10 @@ From the launcher, with an import from the CD:
 31 December 2026, on Linux, with the English CD's image and an install
 made from it:
 
-- The game-files test's five steps, `games` and `saving` with the same
-  record from the install and from an import.
+- The game-files test's seven steps; `data`, `viewer`, `games` and
+  `saving` with the same record from the install and from an import.
+- `reluva-viewer` in a window, on an import: a menu, the sounds and a
+  movie shown, the pages gone through with Tab, and left with Escape.
 - With `reluva-tool hasbroclassic play`, from an import: the movies, the
   music, Ace's movie and Gin Rummy's tutorial, by their pictures and their
   sound's length. Nobody has listened to the sound.

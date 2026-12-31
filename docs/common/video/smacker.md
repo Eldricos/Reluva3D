@@ -48,3 +48,7 @@ Reluva decodes SMK2 and SMK4 in `src/video/smacker.cpp`
   ([si.md](../../engines/legoisland/formats/si.md#each-formats-pieces)).
 - **`sith`**: Jedi Knight's cut scenes
   ([smk.md](../../engines/sith/games/jk/formats/smk.md)).
+- **`hasbroclassic`**: Parker Brothers Classic Card Games' movies, in its
+  program's own player's place
+  ([running.md](../../engines/hasbroclassic/games/classiccard/systems/running.md))
+  and in its data viewer.

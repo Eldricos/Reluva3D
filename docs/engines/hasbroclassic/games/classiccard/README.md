@@ -42,6 +42,10 @@ What each does is in [systems/game-files.md](systems/game-files.md).
 movie. The **?** at the bottom left opens the menu to save, load, change
 the volumes and quit.
 
+**What its files hold** is shown by `reluva-viewer <the game's folder>`:
+its menus, pictures, fonts, sounds, movies and texts. Tab goes to the next
+page.
+
 ## This folder
 
 | Page | What's in it |
@@ -52,6 +56,8 @@ the volumes and quit.
 | [systems/running.md](systems/running.md) | Its program in the emulator: its loop and clock, the movies, what it writes, quitting |
 | [formats/obj.md](formats/obj.md) | The pictures (`.obj`, `.spr`) |
 | [formats/col.md](formats/col.md) | The palette (`Classic.col`) |
+| [formats/fnt.md](formats/fnt.md) | The fonts (`.fnt`) |
+| [formats/eng.md](formats/eng.md) | The texts (`.eng`), the characters' voices and the credits |
 | [formats/ds.md](formats/ds.md) | The sound effects (`classic.ds`) |
 | [formats/mnu.md](formats/mnu.md) | The menus (`ClassicCard.mnu` and its `.inc` files) |
 | [research/](research/README.md) | Working notes: the CD's files, the program, and its trial in the emulator |

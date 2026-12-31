@@ -1,6 +1,6 @@
 # Parker Brothers Classic Card Games: the palette (`Classic.col`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the English CD's one file, `Data/Classic.col`, and the program's screen (December 2026) · **Confidence:** confirmed
+> **Status:** decoded · **Code:** `src/engines/hasbroclassic/formats/pictures.cpp` · **Checked on:** the English CD's one file, `Data/Classic.col`, and the program's screen (December 2026) · **Confidence:** confirmed
 
 ## Overview
 
@@ -22,7 +22,8 @@ itself on a screen of 256.
 
 ## In Reluva
 
-Nothing reads it yet ([PLAN.md](../PLAN.md#phases), phase 5).
+`readPalette` takes the 256 colours; a file that's short, or without its
+0xb123, is refused.
 
 ## Sources and checks
 

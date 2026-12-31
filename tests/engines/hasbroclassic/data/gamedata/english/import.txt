@@ -1,3 +1,7 @@
 import: Parker Brothers Classic Card Games (English): 343 files, 332.4 MB
 the same as the install: 324 files; the CD's: 19
 342 files checked, all as they should be
+movies: 19a6e6f8fb09e439 | 12 movies
+sounds: e38c46043633fb7a | 161 sounds, 0 of them not there
+movie_page: 44f10947dffeb2c2
+movies.png: 1b99e88055eac625

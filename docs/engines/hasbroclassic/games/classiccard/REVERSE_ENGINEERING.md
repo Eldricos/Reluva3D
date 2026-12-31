@@ -33,7 +33,7 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **File layouts** were worked out by comparing the files with one another
   in short scripts: a field is taken as known once it agrees with every
-  file. A trial reader of each then took every file to its last byte.
+  file. The engine's reader of each takes every file to its end.
 - **Pictures and the palette** were checked against the program itself:
   drawn from the files at the places stored in them, and compared pixel
   by pixel with what it showed in the trial.
@@ -53,6 +53,11 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool hasbroclassic files <game folder>` | Lists the game folder's files, with their sizes |
 | `reluva-tool hasbroclassic verify <game folder>` | Checks the game's files as Verify Game Files does, and says what of its CD's isn't there |
+| `reluva-tool hasbroclassic pictures <game folder>` | Unpacks every picture of every file, with each file's checksum; with a file, a number and a `.png`, saves one |
+| `reluva-tool hasbroclassic menus <game folder>` | Lists every menu and part, with their pictures and texts |
+| `reluva-tool hasbroclassic sounds <game folder>` | Unpacks every sound, and lists each character's voices; with a name and a `.wav`, saves one |
+| `reluva-tool hasbroclassic movies <game folder>` | Lists the CD's movies, with their size and length |
+| `reluva-tool hasbroclassic page <game folder> <page> <out.png>` | Draws a page of the data viewer after the keys given |
 | `reluva-tool hasbroclassic play <game folder> -save <folder>` | Plays the game with no window, with clicks, keys and pictures at the times given |
 
 ## Working files not included

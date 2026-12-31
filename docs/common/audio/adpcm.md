@@ -66,3 +66,6 @@ comes nearest. IMA's step carries on from the block before.
   files.
 - [The Audio Compression Manager](../x86/acm.md).
 - Birth of the Federation's sound archives.
+- Parker Brothers Classic Card Games'
+  [sound effects](../../engines/hasbroclassic/games/classiccard/formats/ds.md),
+  in its data viewer.
