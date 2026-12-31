@@ -338,8 +338,21 @@ public:
     std::function<void(const std::string &text)> output;
     // Milliseconds for timeGetTime and GetTickCount (default: since start).
     std::function<uint32_t()> milliseconds;
+    // Microseconds for QueryPerformanceCounter; empty (the default), it
+    // counts milliseconds() in steps of 1000 (useFineCounter()).
+    std::function<uint64_t()> microseconds;
     /** Default elapsed virtual time, excluding cooperative suspension. Worker only. */
     uint64_t elapsedGuestMillis() const;
+    /** elapsedGuestMillis() in microseconds. Worker only. */
+    uint64_t elapsedGuestMicros() const;
+    /**
+     * QueryPerformanceCounter counts the microseconds of elapsedGuestMicros(),
+     * as a PC's counter moved within a millisecond: for a program whose loop
+     * runs many times a millisecond and takes a frame's time from the
+     * counter, which would otherwise see most frames take none. Only with
+     * the default milliseconds(), whose clock it is.
+     */
+    void useFineCounter();
     /** Request cooperative suspension of guest execution (controller thread).
      * Only valid after the worker starts; resume or close before joining it.
      */
@@ -1218,7 +1231,7 @@ private:
     bool softwareInterrupt(Cpu &c, uint32_t vector);
     uint32_t _searchGuard = 0; // win32_exceptions.cpp's natives, once there's been an exception
     uint32_t _unwindGuard = 0;
-    uint64_t _startMs = 0;
+    uint64_t _startUs = 0;
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();

@@ -37,6 +37,12 @@ enum Part : uint32_t {
     kMsvcr80 = 1u << 11,        // addMsvcr80()
     kUnicodeWindows = 1u << 12, // useUnicodeWindows()
     kRaiseFaults = 1u << 13,    // raiseFaults()
+    // Winsock's sockets reaching only the machine itself (net::LocalSockets),
+    // for a game that won't start without a network; not an import's
+    // question, so the scan can't say.
+    kLocalNetwork = 1u << 14,
+    // Win32Process::useFineCounter(): the scan can't say either.
+    kFineCounter = 1u << 15,
 };
 
 /** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */

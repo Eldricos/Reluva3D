@@ -7,6 +7,7 @@
 //   reluva-tests common.unit.winsock
 
 #include "backends/networking/sockets/socket_net.h"
+#include "common/local_sockets.h"
 #include "emulation/x86/winsock.h"
 #include "tests/support/test.h"
 
@@ -642,6 +643,44 @@ void testThreads() {
     CHECK(trace == "connect ping error 10057");
 }
 
+// A network that reaches only the machine: Quake II's test's own player and
+// server talk over it, by datagrams at 127.0.0.1, and nothing leaves.
+void testOwnNetwork() {
+    Harness h(std::make_shared<net::LocalSockets>());
+    const uint32_t server = h.socket(kUdp);
+    CHECK(h.call("bind", {server, h.address(0, 0), 16}) == 0); // every address, as a server binds
+    const uint32_t player = h.bound(kUdp);
+    const uint32_t from = h.block(16);
+    const uint32_t buffer = h.block(64);
+    h.nonBlocking(server);
+    CHECK(h.fails("recvfrom", {server, buffer, 64, 0, from, h.words({16})}, kWouldBlock));
+    CHECK(h.call("sendto", {player, h.text("connect"), 7, 0, h.address(h.port(server)), 16}) == 7);
+    CHECK(h.ready(server, 0, 1) == 1);
+    CHECK(h.call("recvfrom", {server, buffer, 64, 0, from, h.words({16})}) == 7 && h.bytes(buffer, 7) == "connect");
+    CHECK(h.cpu.read16(from + 2) == h.port(player) && h.cpu.read32(from + 4) == kLoopback);
+    CHECK(h.call("sendto", {server, h.text("ok"), 2, 0, from, 16}) == 2 && h.receive(player) == "ok");
+
+    // Nothing else is there: no other machine, nor a network to broadcast on.
+    CHECK(h.fails("sendto", {player, buffer, 4, 0, h.address(h.port(server), 0x0100000a), 16}, 10051));
+    CHECK(h.setOption(player, 0x20, 1));
+    CHECK(h.fails("sendto", {player, buffer, 4, 0, h.address(h.port(server), 0xffffffff), 16}, 10051));
+    CHECK(h.fails("bind", {h.socket(kUdp), h.address(0, 0x0100000a), 16}, 10049));
+
+    // Streams to the machine itself, and none where nothing listens.
+    const auto [a, b] = h.pair();
+    CHECK(h.send(a, "hello") == 5 && h.receive(b) == "hello" && h.send(b, "back") == 4 && h.receive(a) == "back");
+    CHECK(h.call("closesocket", {a}) == 0 && h.receive(b).empty());
+    const uint32_t nobody = h.bound(kTcp);
+    CHECK(h.fails("connect", {h.socket(kTcp), h.address(h.port(nobody)), 16}, kRefused));
+
+    // Its name is its own, at 127.0.0.1; others aren't found.
+    const uint32_t name = h.block(64);
+    CHECK(h.call("gethostname", {name, 64}) == 0 && h.cpu.string(name) == net::LocalSockets::kHostName);
+    const uint32_t at = h.call("gethostbyname", {name});
+    CHECK(at && h.cpu.read32(h.cpu.read32(h.cpu.read32(at + 12))) == 0x0100007f);
+    CHECK(h.call("gethostbyname", {h.text("example.com")}) == 0 && h.error() == 11001);
+}
+
 const test::Suite kSuite("common.unit.winsock",
                          {
                              {"start-up", [](const std::filesystem::path &) { testStartUp(); }},
@@ -656,6 +695,7 @@ const test::Suite kSuite("common.unit.winsock",
                              {"overlapped", [](const std::filesystem::path &) { testOverlapped(); }},
                              {"names", [](const std::filesystem::path &) { testNames(); }},
                              {"threads", [](const std::filesystem::path &) { testThreads(); }},
+                             {"own network", [](const std::filesystem::path &) { testOwnNetwork(); }},
                          });
 
 } // namespace

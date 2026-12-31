@@ -1,6 +1,6 @@
 # A game's record
 
-> **Status:** partial · **Code:** `src/engines/windows/records.h`, `records.cpp`, `host.cpp` · **Checked against:** Flight Unlimited's and Unreal Tournament 2003's demos, run in Reluva
+> **Status:** partial · **Code:** `src/engines/windows/records.h`, `records.cpp`, `host.cpp` · **Checked against:** Flight Unlimited's and Unreal Tournament 2003's demos and Quake II's test, run in Reluva
 
 ## What it is
 
@@ -46,8 +46,14 @@ scan's verdict says which a game needs:
 | `kPalettized` | `DirectX::offerPalettized()` | The 8-bit display modes, listed first |
 | `kUnicodeWindows` | `useUnicodeWindows()` | Windows and their messages in UTF-16, with the XP-era calls |
 | `kRaiseFaults` | `raiseFaults()` | The program's own faults, and its `INT n`, raised for its handlers, as on Windows ([exceptions](../../common/x86/exceptions.md#the-programs-own-faults)) |
+| `kLocalNetwork` | `LocalSockets` | Winsock with a network that reaches only the machine itself, where it would otherwise have none ([Winsock](../../common/x86/winsock.md#the-machines-own-network)) |
+| `kFineCounter` | `useFineCounter()` | The performance counter moving every microsecond, not every millisecond ([windows.md](../../common/x86/windows.md#the-performance-counter)) |
 
-The scan can't find the last: it's a choice the program makes among the
+The scan names `Winsock` where a program imports it, not which network
+it needs: a program that won't start without one needs `kLocalNetwork`,
+which a run shows. Nor can it say a program needs `kFineCounter`, whose
+need is in how the program uses the counter's answers. It can't find
+`kPalettized` either: it's a choice the program makes among the
 modes it's offered, not an import. A game of 8-bit colour offered only
 16- and 32-bit modes, as DirectX offers by default, takes one of those.
 Flight Unlimited's demo then draws its 8-bit pixels into it, at half the

@@ -91,7 +91,7 @@ C++ library have pages of their own ([directx.md](directx.md),
 - **`win32_system.cpp`: the system.** System information (one processor,
   a Pentium II's family unless a [profile](#the-processor) says
   otherwise; 256 MB, or a [profile's](#memory-under-a-profile)), the
-  performance counter (microseconds),
+  [performance counter](#the-performance-counter) (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
   English (United States) pictures, and `GetProfileStringA`: WIN.INI
   holds nothing, so each key reads as its default. The time and the time zone are the
@@ -445,6 +445,25 @@ layout of Reluva's own: see
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
 thread of time-critical priority, as WINMM's do. `run` runs an
 executable's entry point on the main thread until it ends the process.
+
+### The performance counter
+
+`QueryPerformanceFrequency` gives 1,000,000 a second, and
+`QueryPerformanceCounter` counts `milliseconds()` in steps of 1,000: the
+clock that `GetTickCount` and `timeGetTime` give, which a host may set
+to one of its own (counted in instructions, say). So two readings within
+a millisecond are the same.
+
+A program that times each frame by the counter, and runs many frames a
+millisecond, sees most of them take no time. Quake II's test does: its
+loop takes a frame's time from two readings (`0x41b3e3`), and its world,
+moved by that time, never got far enough to finish loading
+*(seen, not traced)*. `useFineCounter()` has the counter count
+microseconds of the process's own clock (`elapsedGuestMicros()`), which
+stops while the process is suspended, as `milliseconds()`'s default
+does. It's for a host that keeps that default, and only where a record
+asks (the windows engine's `kFineCounter`), as the counter moving within
+a millisecond changes what a program's timings come to.
 
 ### Executables
 

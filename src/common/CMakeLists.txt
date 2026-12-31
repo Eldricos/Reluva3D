@@ -33,6 +33,7 @@ add_library(reluva_common STATIC
     md5.cpp
     ms_compress.cpp
     ne.cpp
+    local_sockets.cpp
     net.cpp
     net_link.cpp
     pe.cpp

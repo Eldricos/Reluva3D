@@ -271,6 +271,7 @@ void testMetadata(const fs::path &) {
                                                             {"dos", "fable"},
                                                             {"windows", "flightunlimiteddemo"},
                                                             {"windows", "ut2003demo"},
+                                                            {"windows", "quake2test"},
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
@@ -364,6 +365,7 @@ const std::vector<KnownGame> &everyGame() {
         {"dos", "fable", "Fable"},
         {"windows", "flightunlimiteddemo", "Flight Unlimited Demo"},
         {"windows", "ut2003demo", "Unreal Tournament 2003 Demo"},
+        {"windows", "quake2test", "Quake II Test"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -418,6 +420,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"windows", "flightunlimiteddemo", Group::kLauncherOnly},
         // Its Settings menu binds its own keys, kept in its User.ini.
         {"windows", "ut2003demo", Group::kLimited},
+        // Its Key Config menu binds its own keys, kept in its config.cfg.
+        {"windows", "quake2test", Group::kLimited},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -492,6 +496,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"unreal", "ds9fallen"},
                                                             {"windows", "flightunlimiteddemo"},
                                                             {"windows", "ut2003demo"},
+                                                            {"windows", "quake2test"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)

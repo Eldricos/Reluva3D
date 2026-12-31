@@ -450,7 +450,7 @@ void Win32Process::addSystemStandIns() {
     });
 
     // Timing: the performance counter counts microseconds (at the
-    // milliseconds' resolution).
+    // milliseconds' resolution, but with useFineCounter()).
     stdcall(k, "QueryPerformanceFrequency", 1, [](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;
@@ -461,7 +461,7 @@ void Win32Process::addSystemStandIns() {
     stdcall(k, "QueryPerformanceCounter", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;
-        const uint64_t us = uint64_t(milliseconds()) * 1000;
+        const uint64_t us = microseconds ? microseconds() : uint64_t(milliseconds()) * 1000;
         c.write32(c.arg(0), uint32_t(us));
         c.write32(c.arg(0) + 4, uint32_t(us >> 32));
         return 1u;

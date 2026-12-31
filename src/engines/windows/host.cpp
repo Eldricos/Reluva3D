@@ -8,6 +8,7 @@
 #include "engines/windows/host.h"
 
 #include "audio/mixer.h"
+#include "common/local_sockets.h"
 #include "common/settings.h"
 #include "common/text.h"
 #include "emulation/x86/cdaudio.h"
@@ -205,6 +206,8 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
         process.useUnicodeWindows();
     if (setup.parts & kRaiseFaults)
         process.raiseFaults();
+    if (setup.parts & kFineCounter)
+        process.useFineCounter();
     if (setup.parts & kXpCalls)
         process.provideXpCalls();
     x86::addMsvcrt(process);
@@ -233,8 +236,9 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     media.directX().textureDetail = setup.textures;
     if (setup.parts & kPalettized)
         media.directX().offerPalettized();
-    // Without a network: WSAStartup says there's none.
-    x86::Winsock winsock(process, nullptr);
+    // Without a network, WSAStartup says there's none, but where the
+    // record asks for the machine's own.
+    x86::Winsock winsock(process, setup.parts & kLocalNetwork ? std::make_shared<net::LocalSockets>() : nullptr);
     if (setup.mixer)
         media.cdAudio().mixer = setup.mixer;
 

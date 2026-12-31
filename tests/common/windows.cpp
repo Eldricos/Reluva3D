@@ -42,6 +42,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -51,6 +52,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -4693,9 +4695,52 @@ static void testA3dFiles(const std::filesystem::path &tmp) {
     CHECK(p.call(material, "Save", {name}) != 0);
 }
 
+// The performance counter, as a program reads it: microseconds from
+// milliseconds() by default, so a reading within the same millisecond is
+// the same; with useFineCounter(), the guest's own microseconds, the
+// tick count's clock.
+static void testPerformanceCounter() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const uint32_t out = process.memory().alloc(8);
+    const auto read = [&](const char *name) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", name), {out}, r) && r == 1);
+        return uint64_t(cpu.read32(out)) | uint64_t(cpu.read32(out + 4)) << 32;
+    };
+    CHECK(read("QueryPerformanceFrequency") == 1000000);
+    uint32_t ms = 4321;
+    process.milliseconds = [&] { return ms; };
+    CHECK(read("QueryPerformanceCounter") == 4321000 && read("QueryPerformanceCounter") == 4321000);
+    ms = 5000000; // past 32 bits of microseconds
+    CHECK(read("QueryPerformanceCounter") == 5000000000ull);
+
+    x86::Win32Process fine(cpu);
+    fine.useFineCounter();
+    const auto counter = [&] {
+        uint32_t r = 0;
+        CHECK(!cpu.call(fine.provided("KERNEL32.dll", "QueryPerformanceCounter"), {out}, r) && r == 1);
+        return uint64_t(cpu.read32(out)) | uint64_t(cpu.read32(out + 4)) << 32;
+    };
+    bool between = false; // at least one reading falls between two milliseconds
+    uint64_t last = counter();
+    for (int i = 0; i < 20; ++i) {
+        std::this_thread::sleep_for(std::chrono::microseconds(1500));
+        const uint64_t now = counter();
+        CHECK(now >= last + 1500);
+        between = between || now % 1000 != 0;
+        last = now;
+    }
+    CHECK(between);
+    uint32_t ticks = 0;
+    CHECK(!cpu.call(fine.provided("KERNEL32.dll", "GetTickCount"), {}, ticks));
+    CHECK(ticks >= last / 1000 && ticks <= counter() / 1000);
+}
+
 static const test::Suite kSuite(
     "common.unit.windows",
     {
+        {"performance counter", [](const std::filesystem::path &) { testPerformanceCounter(); }},
         {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
         {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
         {"WinMM wave output, all of it", [](const std::filesystem::path &) { testWaveOutAll(); }},

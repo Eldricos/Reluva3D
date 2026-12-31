@@ -12,6 +12,7 @@ folder of its own here.
 |---|---|---|---|---|---|
 | [Flight Unlimited Demo](games/flightunlimiteddemo/README.md) | `flightunlimiteddemo` | Looking Glass Technologies, 1996 | Windows 95 | The demo, as its installer leaves it | Experimental: the office, its tour, and quitting; flying not reached yet |
 | [Unreal Tournament 2003 Demo](games/ut2003demo/README.md) | `ut2003demo` | Atari, 2003 | Windows XP | Demo build 2206, as its installer leaves it | Experimental: its intro, menus and a match on DM-Antalus; sound and network play not checked |
+| [Quake II Test](games/quake2test/README.md) | `quake2test` | id Software, 1997 | Windows 95 | Test 3.00, as its archive has it | Experimental: its recorded demo, menus and a game, by its software renderer; OpenGL plays the demo, not on the MiniGL; sound not checked |
 
 ## Where it stands
 
@@ -24,6 +25,11 @@ Unreal Tournament 2003's demo runs its intro and its menus, drawn by
 Direct3D 8, and an Instant Action match against bots. Its sound and
 network play haven't been checked. See its
 [README](games/ut2003demo/README.md).
+
+Quake II's test plays its recorded demo, its menus and a game started
+from them, drawn by its software renderer; its OpenGL renderer plays
+the demo too, but not on 3dfx's MiniGL. Its sound hasn't been checked. See its
+[README](games/quake2test/README.md).
 
 ## Using it
 
@@ -56,7 +62,9 @@ host (`host.cpp`) builds the process from that:
   DirectShow.
 - **Libraries:** the PC's media libraries
   ([media libraries](../../common/x86/media-libraries.md)), their sound
-  at the launcher's volume, with Winsock and no network.
+  at the launcher's volume, with Winsock and no network, or, where the
+  record asks, a network reaching only the machine itself
+  ([Winsock](../../common/x86/winsock.md#the-machines-own-network)).
 - **Running:** on the
   [hosted program's runner](../../common/x86/hosted-program.md), 60
   frames a second at most. The pointer goes where it is in the main

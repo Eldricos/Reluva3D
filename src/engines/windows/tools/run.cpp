@@ -42,6 +42,8 @@ const std::map<std::string, uint32_t> kPartNames = {
     {"DirectX::offerPalettized()", windows::kPalettized},
     {"useUnicodeWindows()", windows::kUnicodeWindows},
     {"raiseFaults()", windows::kRaiseFaults},
+    {"LocalSockets", windows::kLocalNetwork},
+    {"useFineCounter()", windows::kFineCounter},
 };
 
 const std::map<std::string, uint32_t> kKeyNames = {

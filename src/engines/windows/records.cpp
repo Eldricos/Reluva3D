@@ -89,10 +89,47 @@ GameRecord unrealTournament2003Demo() {
     return r;
 }
 
+GameRecord quake2Test() {
+    GameRecord r;
+    r.gameId = "quake2test";
+    r.name = "Quake II Test";
+    r.release = "Test 3.00";
+    r.language = "en";
+    // Its program, its software renderer, its game's library and its pak,
+    // as the test's archive has them.
+    r.files = {{"q2test.exe", "29e32a2cd70aa61d83da1b1aad8f6624", 293888},
+               {"ref_soft.dll", "44d8a92c5069efcd9389a458216ceb72", 206336},
+               {"gamex86.dll", "96518671179df770b34d6928062e0325", 347648},
+               {"baseq2/pak0.pak", "f2117c133155efbda587e65d90822c60", 23917145}};
+    r.program = "q2test.exe";
+    r.driveLabel = "Q2TEST";
+    // As windows-needs finds: the later calls, and Winsock, which must
+    // start (0x4195d4), or the program stops in its shutdown, called before
+    // its player was set up. Its frames' time comes from the performance
+    // counter (0x41b3e3): in whole milliseconds, most of its frames take
+    // none, and its loading times out.
+    r.parts = kXpCalls | kLocalNetwork | kFineCounter;
+    r.windowsVersion = "95";
+    // Its renderer reserves 2 MB for each model it loads (0x10002cb0): at
+    // 128 MB a map's models run out of room.
+    r.memoryMb = 256;
+    r.icons = {"q2test.exe"};
+    r.documents = {{"readme.txt", "Read Me", ""}};
+    // Its Key Config menu (F4) binds its keys, kept in baseq2/config.cfg.
+    r.nativeControls = NativeControls::kLimited;
+    r.nativeControlsNotice = "The test's Key Config menu (F4) sets its own keys and mouse, kept with its saves; "
+                             "Reluva's bindings aren't passed to it.";
+    r.resumeRestriction = "The test saves and loads its own games, from its Save Game (F2) and Load Game (F3) "
+                          "menus; Reluva doesn't start one for it.";
+    r.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the test; Escape opens its own menu.";
+    r.fpsRestriction = "The test sets its own pace; Reluva shows at most 60 of its frames a second.";
+    return r;
+}
+
 } // namespace
 
 const std::vector<GameRecord> &gameRecords() {
-    static const std::vector<GameRecord> kRecords = {flightUnlimitedDemo(), unrealTournament2003Demo()};
+    static const std::vector<GameRecord> kRecords = {flightUnlimitedDemo(), unrealTournament2003Demo(), quake2Test()};
     return kRecords;
 }
 

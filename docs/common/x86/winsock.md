@@ -37,7 +37,8 @@ Windows: other copies of the game, Reluva's or not.
   `Winsock::broadcastTo` can list each network's own broadcast address
   (`net::systemBroadcastAddresses`).
 
-No engine uses it yet. Need for Speed III has a Winsock 1.1 of its own
+The windows engine gives it no network, or, where a game's record asks,
+the machine's own (below). Need for Speed III has a Winsock 1.1 of its own
 (`src/engines/nfs/host/winsock.cpp`), with IPX carried over UDP as
 [the network links](../net-links.md) carry it, and datagrams lost on
 purpose for its tests.
@@ -57,6 +58,30 @@ And, not refused:
 - Winsock 1.1's blocking hook is kept but never called.
 - Without host threads ([windows.md](windows.md)), a call that waits in a
   thread of the program's other than the main one holds up them all.
+
+## The machine's own network
+
+`net::LocalSockets` (`src/common/local_sockets.h`) is the network of a PC
+with its network software and no card: `WSAStartup` succeeds, and
+sockets reach each other in memory, at 127.0.0.1 and the machine's own
+name, `reluva`. A game that talks to its own server through its
+sockets, as Quake II does, plays alone on it, and nothing leaves the
+machine.
+
+- **Datagrams** reach the socket bound to their port, at the any-address
+  or 127.0.0.1; one to a port nothing is bound to is lost. One sent to
+  another address, a broadcast among them, is refused with
+  `WSAENETUNREACH`, as there's no network for it to go on.
+- **Streams** connect to a socket listening on their port, are refused
+  where none is, and end as each end closes or shuts its sending.
+- **Binding** to an address other than the machine's own is refused with
+  `WSAEADDRNOTAVAIL`. Ports given out start at 1025 and end at 5000, as
+  Windows of the time gave them.
+- **Names:** `localhost`, `reluva` and dotted addresses are found;
+  others aren't.
+- A real PC without a card may have answered otherwise *(inferred)*: the
+  refusals are the ones Microsoft's pages of `sendto` and `bind` give
+  for a network that can't be reached and an address not the machine's.
 
 ## How it works
 
@@ -99,7 +124,9 @@ the error, the bytes and the flags; that's Reluva's own choice.
 - `tests/common/winsock.cpp` (`common.unit.winsock`) has a program talk to
   itself over this machine's sockets: connections made, refused, ended and
   cut off; transfers larger than the system keeps; datagrams; messages,
-  events and overlapped calls; names; and threads.
+  events and overlapped calls; names; and threads. Its "own network" case
+  does the same over `LocalSockets`, as Quake II's test's player and
+  server talk, and has what would leave the machine refused.
 - A program compiled by clang with the SDK's headers and import libraries,
   for each version of Winsock, was run on it with and without host threads.
   It checks the structures' layouts. No game has been.
@@ -107,4 +134,6 @@ the error, the bytes and the flags; that's Reluva's own choice.
 
 ## Used by
 
-- Nothing yet: it's for an engine to make, before its program is loaded.
+- The [windows engine](../../engines/windows/README.md): its games get
+  no network, and Quake II's test the machine's own
+  ([its record](../../engines/windows/records.md#parts)).

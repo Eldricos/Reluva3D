@@ -35,9 +35,9 @@ std::string dllKey(const std::string &name) {
     return s;
 }
 
-uint64_t steadyMs() {
+uint64_t steadyUs() {
     return uint64_t(
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count());
 }
 
@@ -206,7 +206,7 @@ uint32_t Win32Process::Module::exportAddress(const std::string &function) const 
 Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool stackAtTop)
     : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
-    _startMs = steadyMs();
+    _startUs = steadyUs();
     cpu.osSavesSse = true; // XP's, the default answers'
 
     milliseconds = [this] { return uint32_t(elapsedGuestMillis()); };
@@ -892,13 +892,21 @@ Error Win32Process::loadModule(const std::string &name, const std::vector<uint8_
 }
 
 uint64_t Win32Process::elapsedGuestMillis() const {
-    return _guestClock.time(steadyMs()) - _startMs;
+    return elapsedGuestMicros() / 1000;
+}
+
+uint64_t Win32Process::elapsedGuestMicros() const {
+    return _guestClock.time(steadyUs()) - _startUs;
+}
+
+void Win32Process::useFineCounter() {
+    microseconds = [this] { return elapsedGuestMicros(); };
 }
 
 void Win32Process::suspensionCheckpoint() {
     if (_pauseGate->requested() && beforeSuspension)
         beforeSuspension();
-    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); }, [this] { _guestClock.resume(steadyMs()); });
+    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyUs()); }, [this] { _guestClock.resume(steadyUs()); });
 }
 
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
