@@ -1,6 +1,6 @@
 # Game++: the scripts and their commands
 
-> **Status:** partial · **Code:** `src/engines/gamepp/formats/script.cpp` · **Checked against:** the scripts, and `focom.exe` running in the emulator · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/gamepp/script/`, `src/engines/gamepp/commands/` · **Checked against:** the scripts, and `focom.exe` running in the emulator · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -17,9 +17,94 @@ commands they call.
 An object is made from a template, a folder of the archive, and has what
 the template's parent has (`inheritID` in its `info.pro`) where it hasn't
 its own: a call from the main menu's `GameLoader` can be a line of its
-parent's script. Its script has threads and answers events: the project's
-file (`project.gam`) names them, among them Camera, Game, Mouse, Key,
-Update, Message, Thread, Move, Collide and Fire.
+parent's script. Its script has threads and answers events, which the
+project's file (`project.gam`) names. The first object is
+`Force Commander/Game/GameLoader`, which makes the others.
+
+Its data starts as its parent's, then has its own. An item declared again
+under the same name, kind and type is the same item with a first value of
+its own. Lines find items, messages and states by name in the object that
+runs them, so a parent's line uses a child's. A message or an event of
+the child's replaces its parent's, which its Call Parent line runs
+(0x5d4d00). At most 16 templates inherit one from another (0x6c5e90).
+
+### Time
+
+There are 8 frames a second, of 4 steps each (0x526a20):
+
+| When | What runs |
+|---|---|
+| Before each picture | Pre Camera, Camera, Game (drawing) and Post Camera events; what came of the mouse and the keys |
+| A frame's first step | Update, and Move, Collide and Fire |
+| Each step | The messages sent, then the threads whose turn it is |
+
+An object's threads all have the same step of a frame, by its number, so
+each runs once a frame. Within an event the objects go in the order of
+their numbers. A picture between two frames is told how far it is between
+them, and the drawing events' lines work out places for it
+(*Time Interpolate*, operator `0x79`).
+
+### Messages
+
+A message called runs at once, with the caller's own variables: what it
+writes in an argument is written there. One sent runs at the next step,
+with what its arguments were when it was sent; those sent while messages
+are given wait for the step after (0x6b8390). Calls go at most 32 deep,
+and a run ends after 16,384 lines (0x6bf910).
+
+### Lines
+
+A thread goes on where it waited. Its lines' own rules, from the program's
+handlers of each:
+
+| Line | |
+|---|---|
+| If, ElseIf, While, Wait If, Until | The And and Or lines after it count from the first down: Or ends it if it's true so far, And is passed over if it's false |
+| Loop, Loop Var | Counts from 0, for each depth of nesting |
+| For | Goes round once whatever its end, then adds its step until it's past the end |
+| Case Range | Both ends are in it, either way round |
+| Wait | So many frames; 0 goes on at once |
+| Run Thread | Nothing if it's running (0x6c0190) |
+| Change State | The thread starts at the state's first line, at once if it's its own |
+| Boot Object Message | The new object's number is stored, then its message called |
+
+### Working things out
+
+- Whole numbers wrap round; a number divided by 0 is 0 (0x64fe80).
+- An array read past its end gives 0, and writing there does nothing
+  (0x65ba30).
+- An argument that a call leaves out, or a name the script doesn't have,
+  is 0 (0x506150).
+- An Angle's sine comes from a table of 4,096 steps to a turn, to six
+  places (0x85b72c), and is in proportion between two; the angle to a
+  point comes from a table of tangents (0x649a60).
+- A String is made of up to 4 parts, each after a number for what goes
+  before it (0x5f9380): 1 nothing, 2 a space, 3 `, `, 4 `.  `, 5 `:  `,
+  6 `; `, 7 a new line. A Char joins as itself, a Bool as TRUE or FALSE.
+- A smooth approach goes no more than half of what's left (0x6033b0).
+- A command or an operator without a function does nothing (0x596250,
+  0x6c6d30).
+
+### What an event is given
+
+Lines ask for its values by number:
+
+| Event | Number | Values |
+|---|---|---|
+| Mouse | 3 | 20 its place, a Point of the flat stages; 40 and 50 the left and right button: 0 up, 1 pressed, 2 held, 3 let go |
+| Key | 4 | 10 Windows' number for the key; 15 whether it's down; 20, 30, 40 Shift, Ctrl, Alt |
+| Key, as a character | 28 | 10 the character, a Char |
+| From the network | 16 to 32 | 10 the player; 20 a text; 30 a number |
+
+### Games between players
+
+A skirmish against the computer is a game between players too, with one
+player, over a connection of the program's own that goes nowhere (library
+`0x3a8`, command `0xa000d`). Its scripts change nothing by themselves:
+they ask (`0x6400c3`), the host's answer event 21 and approve what they
+allow (`0x6400c9`), and everyone gets event 32 and reads what's now so
+(`0x6400c5`). Requests are answered one at a time, the first before the
+next is taken. Event 18 is a new player, 16 the game's start, 27 its end.
 
 ### Libraries
 
@@ -46,7 +131,10 @@ and operators, used in an expression (`Float: Arithmetic\/`):
 
 Of the commands, the scripts' lines use 487. Another 646 lines call ones
 the retail program doesn't register, all in two of Network's groups, *Sync
-Checking* and *Logging*: it does nothing for them (0x5962f0).
+Checking* and *Logging*: it does nothing for them (0x596250). Four of
+Network's commands have a text in the line itself: two in *Logging*, the
+makers' notes, one that copies it to a String (0x472e50), and one that
+looks it up on the program's command line (0x473c00).
 
 ### A call
 
@@ -64,8 +152,21 @@ cut scenes; DirectInput.
 
 ## In Reluva
 
-They're read and listed as text ([code-bin.md](../formats/code-bin.md)).
-Running them isn't started: it's the plan's [sixth phase](../PLAN.md).
+- `script/templates.cpp`: a template joined with those it inherits from.
+- `script/machine.cpp`: the objects, their threads and messages, and the
+  lines; `script/operators.cpp`, `script/members.cpp` and
+  `script/angles.cpp`: what expressions work out.
+- `commands/`: what the front end's commands do: text, options, players
+  and settings (`settings.cpp`), games between players on a PC without a
+  network (`session.cpp`), and pictures ([scene.md](scene.md)).
+- `native_game.cpp` puts them together, and `play_page.cpp` gives it the
+  mouse, the keys, the time and the screen.
+
+What isn't done is counted and passed over: `reluva-tool gamepp run` lists
+it, and [mission-commands.md](mission-commands.md) has what the first
+mission needs. Where an operator gives chance, Reluva's own numbers are
+used, the same on every system ([random.md](../../../common/random.md)),
+not the program's.
 
 ## Sources and checks
 
@@ -74,12 +175,19 @@ Running them isn't started: it's the plan's [sixth phase](../PLAN.md).
   at the addresses given, and the scripts
   ([code-bin.md](../formats/code-bin.md)).
 - **How it was checked:** the commands' numbers against every line of
-  every script: 646 of 162,970 lines have one that isn't registered.
-- **Confidence:** confirmed; no command has been traced.
+  every script: 646 of 162,970 lines have one that isn't registered. The
+  front end runs from its scripts, from the first object to a skirmish's
+  settings, and shows what the hosted game does ([scene.md](scene.md));
+  the player it saves is the same byte for byte
+  ([sfe.md](../formats/sfe.md)). `gamepp.unit.machine` and
+  `gamepp.unit.commands` try each rule on made-up scripts, and
+  `gamepp.gamedata.menus` goes through the game's own menus.
+- **Confidence:** confirmed for what the front end uses; the rest as the
+  program's code reads, not seen running.
 
 ## Open questions
 
-- The order threads, events and messages run in.
-- What each command does, beyond its name and help.
+- What each command does, beyond its name and help, but for the front
+  end's.
 - What the 119 operators without a name are, and the 8 with a name and no
   function (`Limit\\is not absolute below`, of 8 types).

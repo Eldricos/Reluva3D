@@ -3,11 +3,12 @@
 
 // Game++, the engine of Star Wars: Force Commander: the engine's MetaEngine
 // (what the launcher knows of it and of the game) and its Engine, which
-// can't play the game yet and says so (docs/engines/gamepp/PLAN.md).
+// runs the menus but not the missions yet (docs/engines/gamepp/PLAN.md).
 
 #include "engines/engine.h"
 #include "engines/gamepp/detection.h"
 #include "engines/gamepp/import.h"
+#include "engines/gamepp/play_page.h"
 
 #include <memory>
 #include <string>
@@ -17,17 +18,15 @@ namespace reluva::gamepp {
 
 namespace {
 
-/** The game asked for: for now, only told that it can't be played. */
+/** Plays the game. */
 class GameppEngine : public Engine {
 public:
-    explicit GameppEngine(const GameTarget &target) : _target(target) {}
+    GameppEngine(System &system, const GameTarget &target) : _page(system, target.path, target.savePath) {}
 
-    Error run() override {
-        return Error::fail(_target.description + " can't be played yet: this version of Reluva only recognises it.");
-    }
+    Error run() override { return _page.run(); }
 
 private:
-    GameTarget _target;
+    PlayPage _page;
 };
 
 /**
@@ -84,14 +83,14 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = "Reluva can't play the game yet, so there's nothing to continue.";
-        caps.pauseRestriction = "Reluva can't play the game yet.";
-        caps.fpsRestriction = "Reluva can't play the game yet.";
+        caps.resumeRestriction = "Reluva doesn't play the game's missions yet, so there's nothing to continue.";
+        caps.pauseRestriction = "Reluva plays only the game's menus yet.";
+        caps.fpsRestriction = "Reluva plays only the game's menus yet.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
-        return std::make_unique<GameppEngine>(target);
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<GameppEngine>(system, target);
     }
 };
 

@@ -1,0 +1,117 @@
+# Game++: what the scripts show
+
+> **Status:** partial · **Code:** `src/engines/gamepp/scene/`, `src/engines/gamepp/commands/pictures.cpp` · **Checked against:** the hosted game's front end · **Confidence:** confirmed unless marked
+
+## Overview
+
+The scripts build what's on the screen from stages, lights, models, flat
+objects and text, through the commands of RE3D's libraries. This page is
+what the front end uses of it; landscapes, fog, particles and the rest of
+a mission's aren't worked out.
+
+## How it works
+
+### Stages
+
+A stage is a number, with a camera and lights of its own. The active ones
+are drawn one over another from the lowest order to the highest, each with
+depths of its own.
+
+| Command of `0x3ac` | What it sets |
+|---|---|
+| `0x50000` | A stage's order |
+| `0x5000a` | Whether it's active |
+| `0x5001e` | Its camera, a Transformation: three rows (right, up, ahead) and a place |
+| `0x50023` | Perspective: whether the width is given, or the height; and half of it, at a distance of 1 |
+| `0x50024` | None: the same, but the whole of it |
+| `0x50028` | The nearest and furthest it shows |
+| `0x50037` | Another stage, whose camera and lens it has |
+
+The picture is 4 across to 3 down. The flat stages of the front end are
+3200 by 2400 units, whatever the screen's size, and the mouse is given in
+the same.
+
+### Lights
+
+A light is ambient, directional or a point (`0x225`/`0x0`, `0x5`, `0xa`),
+and belongs to the stages it's added to. A vertex's colour is its
+material's times the sum of its lights', each at most 1. A point light of
+radii *i* and *o* gives at a distance *d*, up to *o*:
+
+```text
+1 / (1 + 16 d² / (o² + 3 i o))
+```
+
+*(inferred)*: it's Direct3D's own form, and agrees with the hosted game's
+picture for the front end's two, which have *i* = 0.
+
+A Color is four bytes, red first; red, green and blue go to 127, alpha to
+255 (0x8703f0 is white). In a flat object they're doubled, so that 127 is
+254 of 255.
+
+### Models
+
+An instance (`0x21f`) shows a model in a stage: where it is, a frame of an
+animation, between two of them too, how much it's faded, and materials of
+the scripts' own instead of the model's by their numbers in it. What's
+solid is drawn first, then what's seen through from the furthest. Only
+triangles facing the camera are drawn, unless the material is for both
+sides ([rto.md](../formats/rto.md#a-material)).
+
+### Flat objects
+
+A flat object (`0x221`) is a depth, the larger the nearer, and a list of
+groups: rectangles, with or without a texture, lines, and text. Each is
+shown or not by itself. A rectangle can be turned about its middle
+(0x696290). A line is one pixel wide at 640 by 480.
+
+### Text
+
+A character takes its width, as a whole number, and then a gap: a share
+of the characters' height, 2/37 of it (0x7d366c). A character the
+font hasn't is a space (0x692d10).
+
+Text in a rectangle is broken into lines (0x4db590): at the last space
+that fits, or where the text has a new line. A word too long by itself is
+broken where it no longer fits, and the letter there is lost, as the space
+would be. To measure a line for this the program adds 2 pixels after each
+character, not the gap, in whole numbers (0x693240). Lines are the
+characters' height and 2 pixels apart. What's outside the clipping
+rectangle isn't shown.
+
+A font's picture is how much of the text's colour shows, by its brightest
+channel.
+
+### What goes with its object
+
+An instance, a light or a flat object lives as long as an object of the
+scripts has its number in a variable *(inferred)*: the front end makes its
+buttons again and again, and takes none away.
+
+## In Reluva
+
+- `scene.cpp`: the stages and what's in them, and what they come to: lists
+  of lit triangles, in order.
+- `text_layout.cpp`: where each character goes.
+- `draw.cpp`: draws them with `gfx::Renderer3D`; `paint.cpp` without a
+  GPU, for the tests, the tool, and a system without 3D.
+- `pictures.cpp`: the commands.
+
+## Sources and checks
+
+- **Where the facts come from:** the program's code at the addresses
+  given, and the hosted game's pictures.
+- **How it was checked:** pictures of the same screens from the hosted
+  game and from Reluva, the average of their difference over blocks of
+  the picture, of 255: main menu 1.5, players 0.9, a new player's name
+  1.2, a player chosen 1.1, single player 1.3, skirmish 1.0, rebel
+  missions 1.2, the multiplayer connections 1.2. The imperial missions,
+  saved games, the exit question and the credits were compared by eye. The GPU's picture (Vulkan, in software) is within 0.12 of the
+  one painted without. `gamepp.unit.scene` and `gamepp.gamedata.menus`
+  keep to it.
+- **Confidence:** as marked; the front end alone was compared.
+
+## Open questions
+
+- How a point light with an inner radius falls off.
+- When the program takes away what no object has any more.

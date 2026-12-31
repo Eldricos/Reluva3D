@@ -13,9 +13,18 @@ None yet.
 
 ## Not yet as the original
 
-- **The game can't be played.** Reluva recognises Star Wars: Force
-  Commander and checks its files; started, it says it can't play it yet.
-  What's to come, and in what order, is in [PLAN.md](PLAN.md).
+- **No mission can be played.** The menus run; starting a campaign, a
+  tutorial, a single mission or a skirmish ends the game with a message
+  that says so. What's to come, and in what order, is in
+  [PLAN.md](PLAN.md).
+- **The menus are silent**, without their music, sounds and voice, and the
+  opening movies aren't shown.
+- **The options screen can't be reached.** The game itself opens it only
+  from within a mission.
+- **There's no game with other players.** *Multiplayer* finds no
+  connection, as on a PC without a network.
+- **Chance falls otherwise.** The computer player's name in a skirmish is
+  drawn with Reluva's own random numbers, not the program's.
 - **The 1.1 patch and other releases** are found by their files' names,
   as an unknown release, and nothing more is known of them
   ([systems/game-files.md](systems/game-files.md)).

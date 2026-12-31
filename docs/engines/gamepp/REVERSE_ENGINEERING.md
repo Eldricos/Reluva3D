@@ -43,7 +43,10 @@ extended. The facts themselves are on their pages, each with its source.
   the emulator, by the entries of its classes' tables they go through
   ([systems/hosting.md](systems/hosting.md#the-script-commands-told-of)).
   The classes were found by the names the compiler left in the program.
-
+- **The script machine** was read from the program's handler of each line
+  and each operator, whose addresses it registers, and then checked by
+  running the front end both ways: the hosted game's log of its commands
+  beside Reluva's, and pictures of the same screens.
 - **The cut scenes and the sound** were read by following `Smush.dll`, and
   the music by `focom.exe`. The library's two decoders were then run by
   themselves in an emulator, on every frame and on made-up ones, and what
@@ -63,6 +66,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool gamepp host` | Runs the retail program in the emulator, played by a script; `-commands` logs what its scripts call, by name |
 | `reluva-tool gamepp data` | Reads every file whose contents are known, and counts what they hold |
 | `reluva-tool gamepp script` | Lists an object's script as text, or counts how much of all of them reads |
+| `reluva-tool gamepp run` | Runs the scripts by themselves, clicks and types, and saves what they show; lists what they came to that isn't done |
+| `reluva-tool gamepp commands` | The commands and operators in some objects' scripts, where each is in the program, and whether Reluva does it |
 | `reluva-tool gamepp picture` | Draws a model, at rest or in a frame of an animation |
 | `reluva-tool gamepp view` | Types keys into the data viewer, and saves what it shows |
 | `reluva-tool gamepp movies` | Decodes every cut scene: its lengths and checksums |

@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// What the scripts show: text, flat objects, stages, and their painting.
+//
+//   reluva-tests gamepp.unit.scene
+
+#include "engines/gamepp/game_files.h"
+#include "engines/gamepp/scene/draw.h"
+#include "engines/gamepp/scene/paint.h"
+#include "engines/gamepp/scene/scene.h"
+
+#include "tests/engines/gamepp/install.h"
+#include "tests/engines/gamepp/made_up_data.h"
+#include "tests/support/test.h"
+
+using namespace reluva;
+using namespace reluva::gamepp;
+
+namespace {
+
+// 32 high, "A" 6 wide at 0 and "B" 5 wide at 8, and a space of 4.
+GameFont plainFont() {
+    GameFont font;
+    font.height = 32;
+    for (GameFont::Character &c : font.characters)
+        c = {-1, 4, 0, 0};
+    font.characters['A' - GameFont::kFirst] = {0, 6, 0, 0};
+    font.characters['B' - GameFont::kFirst] = {0, 5, 8, 0};
+    return font;
+}
+
+void testText(const std::filesystem::path &) {
+    const GameFont font = plainFont();
+    const std::vector<TextQuad> line = layText(font, "A B\x7f", 10, 20, {});
+    // The gap between characters is a share of the height; the ones without a picture take room.
+    CHECK(line.size() == 2 && line[0].on == (std::array<float, 4>{10, 20, 16, 52}));
+    CHECK(line[1].from == (std::array<float, 4>{8, 0, 13, 32}));
+    const float gap = (line[1].on[0] - 10 - 6 - 4) / 2;
+    CHECK(gap > 0 && gap < 4);
+    CHECK(sizeOfText(font, "A B", 1, 1) == (std::array<int32_t, 2>{int32_t(15 + 2 * gap), 32}));
+    CHECK(sizeOfText(font, "", 1, 1)[0] == 0);
+
+    TextLayout wrapped;
+    wrapped.wrapWidth = 30;
+    const std::vector<TextQuad> lines = layText(font, "AAA BBB\nA", 0, 0, wrapped);
+    CHECK(lines.size() == 7 && lines[2].on[1] == 0 && lines[3].on[0] == 0 && lines[3].on[1] == 34 &&
+          lines[6].on[0] == 0 && lines[6].on[1] == 68);
+    // A word too long by itself is broken, and loses a letter there.
+    wrapped.wrapWidth = 17;
+    CHECK(layText(font, "AAAAA", 0, 0, wrapped).size() == 4);
+
+    TextLayout clipped;
+    clipped.clip = TextRect{3, 8, 100, 100};
+    const std::vector<TextQuad> cut = layText(font, "A", 0, 0, clipped);
+    CHECK(cut.size() == 1 && cut[0].on == (std::array<float, 4>{3, 8, 6, 32}) && cut[0].from == cut[0].on);
+    clipped.clip = TextRect{7, 8, 100, 100};
+    CHECK(layText(font, "A", 0, 0, clipped).empty());
+}
+
+using Group = Scene::Group;
+
+// A square about the middle, on a flat object of its own.
+uint32_t addSquare(Scene &scene, int32_t stage, float depth, float half, const SceneColour &colour) {
+    const uint32_t flat = scene.addFlat(depth);
+    Group g;
+    g.shown = true;
+    g.colour = colour;
+    g.corners = {{-half, -half}, {half, -half}, {-half, half}, {half, half}};
+    scene.addGroup(flat, g);
+    Scene::Instance i;
+    i.shown = true;
+    i.stage = stage;
+    i.flat = flat;
+    return scene.addInstance(i);
+}
+
+void testStages(const std::filesystem::path &) {
+    const GameFiles files;
+    Scene scene(files);
+    for (const int32_t s : {3, 5}) {
+        Scene::Stage &stage = scene.stage(s);
+        stage.active = true;
+        stage.flat = true;
+        stage.width = 200;
+        stage.order = -s;
+    }
+    const uint32_t near = addSquare(scene, 3, 10, 50, {1, 0, 0, 1});
+    addSquare(scene, 3, 20, 25, {0, 0, 1, 1});
+    const uint32_t other = addSquare(scene, 5, 10, 90, {0, 1, 0, 1});
+    std::vector<SceneView> views = scene.views();
+    // The lowest order first, and in a stage the furthest.
+    CHECK(views.size() == 2 && views[0].batches.size() == 1 && views[1].batches.size() == 2);
+    CHECK(views[0].batches[0].vertices[0].colour[1] == 1 && views[1].batches[0].vertices.size() == 6);
+
+    Surface screen;
+    screen.create(64, 48, PixelFormat::kRGBA32);
+    TextureStore textures(files);
+    paint(screen, views, textures);
+    const auto at = [&](int x, int y) {
+        const uint8_t *p = &screen.pixels[size_t(y * 64 + x) * 4];
+        return p[0] / 255 * 100 + p[1] / 255 * 10 + p[2] / 255;
+    };
+    CHECK(at(20, 24) == 100 && at(5, 24) == 10 && at(0, 24) == 0);
+
+    scene.instance(near)->shown = false;
+    scene.keepOnly({near, other}, {}, {});
+    views = scene.views();
+    CHECK(views[0].batches.size() == 1 && views[1].batches.empty());
+    CHECK(scene.instance(0) == nullptr && scene.group(99, 0) == nullptr && scene.group(1, -1) == nullptr);
+    // One stage can have another's camera and lens.
+    scene.stage(5).extends = 3;
+    scene.stage(3).width = 77;
+    CHECK(scene.views()[0].width == 77);
+}
+
+// A renderer that keeps the textures, the vertices and the draws it's given.
+class Recorder : public gfx::Renderer3D {
+public:
+    std::vector<std::vector<uint8_t>> textures;
+    std::vector<gfx::Vertex> vertices;
+    std::vector<gfx::DrawCall> draws;
+    int meshes = 0;
+    int cleared = 0;
+
+    Error createTexture(int w, int h, const uint8_t *rgba, const gfx::TextureParams &, gfx::TextureId &out) override {
+        textures.emplace_back(rgba, rgba + size_t(w) * size_t(h) * 4);
+        out = gfx::TextureId(textures.size());
+        return Error::success();
+    }
+    void destroyTexture(gfx::TextureId) override {}
+    Error createMesh(const std::vector<gfx::Vertex> &v, const std::vector<uint32_t> &, gfx::MeshId &out) override {
+        vertices = v;
+        out = gfx::MeshId(++meshes);
+        return Error::success();
+    }
+    Error createIndexedMesh(gfx::MeshId, const std::vector<uint32_t> &, gfx::MeshId &) override { return {}; }
+    Error setMeshIndices(gfx::MeshId, const std::vector<uint32_t> &) override { return {}; }
+    Error setMeshVertices(gfx::MeshId, const std::vector<gfx::Vertex> &v) override {
+        vertices = v;
+        return Error::success();
+    }
+    void destroyMesh(gfx::MeshId) override {}
+    int width() const override { return 640; }
+    int height() const override { return 480; }
+    std::string deviceName() const override { return "recorder"; }
+    void beginFrame(const gfx::Mat4 &, const gfx::Vec3 &, Color) override { draws.clear(); }
+    void draw(const gfx::DrawCall &call) override { draws.push_back(call); }
+    void setView(const gfx::Mat4 &, const gfx::Vec3 &) override {}
+    void setDynamicLights(const std::vector<gfx::DynamicLight> &) override {}
+    void setViewport(int, int, int, int) override {}
+    void setDepthRange(float) override {}
+    void clearDepth() override { ++cleared; }
+    bool hasStencil() const override { return false; }
+    void setStencilMode(StencilMode) override {}
+    void setMirrored(bool) override {}
+    void setGamma(float) override {}
+    void endFrame(const Surface *) override {}
+    void captureNextFrame() override {}
+    bool takeCapture(std::vector<uint8_t> &) override { return false; }
+};
+
+void testDraw(const std::filesystem::path &dir) {
+    const std::vector<uint8_t> main = test::makeRpk({{"Subsystems/RE3D/Textures/half.bmp", [] {
+                                                          const test::Bytes b = test::makePicture();
+                                                          return std::string(b.begin(), b.end());
+                                                      }()}});
+    test::makeForceCommander(dir);
+    test::writeMadeUp(dir, {{gamepp::kMainArchive, std::string(main.begin(), main.end())}});
+    GameFiles files;
+    CHECK(!files.open(dir));
+    const std::vector<SceneVertex> triangle(3, SceneVertex{{1, 2, 3}, {0, 1}, {0.5f, 2, -1, 1}});
+    SceneBatch plain{"half.bmp", false, false, false, triangle};
+    SceneBatch keyed{"half.bmp", false, true, false, triangle};
+    SceneBatch bright{"half.bmp", true, false, true, triangle};
+    SceneBatch missing{"none.bmp", false, false, false, triangle};
+    SceneView first;
+    first.batches = {plain, keyed};
+    SceneView second;
+    second.flat = true;
+    second.batches = {bright, missing, {}};
+    Recorder recorder;
+    TextureStore textures(files);
+    SceneRenderer renderer(recorder, textures);
+    CHECK(!renderer.draw({first, second}) && !renderer.draw({first, second}));
+    // Each stage has depths of its own; a texture is made once for each way it's read.
+    CHECK(recorder.cleared == 4 && recorder.meshes == 1 && recorder.textures.size() == 3);
+    CHECK(recorder.draws.size() == 4 && recorder.draws[3].firstIndex == 9 && recorder.draws[3].indexCount == 3);
+    CHECK(recorder.draws[0].texture != recorder.draws[1].texture && !recorder.draws[3].texture);
+    CHECK(recorder.draws[1].state.alphaTest == gfx::AlphaTest::kGe128 && !recorder.draws[2].state.depthWrite);
+    // Magenta, on the right: shown, not shown, and as bright as it gets.
+    const size_t right = 15 * 4;
+    CHECK(recorder.textures[0][right + 3] == 255 && recorder.textures[1][right + 3] == 0 &&
+          recorder.textures[2][right + 1] == 255 && recorder.textures[2][right + 3] == 255);
+    CHECK(recorder.vertices[0].color[0] == 128 && recorder.vertices[0].color[1] == 255 &&
+          recorder.vertices[0].color[2] == 0);
+}
+
+void testFiles(const std::filesystem::path &dir) {
+    const auto text = [](const test::Bytes &b) { return std::string(b.begin(), b.end()); };
+    test::makeForceCommander(dir);
+    const std::vector<uint8_t> main =
+        test::makeRpk({{"Fonts/plain.fnt", text(test::makeFont())},
+                       {"Fonts/broken.fnt", "no font"},
+                       {"Subsystems/RE3D/Textures/_0_plain.bmp", text(test::makePicture())}});
+    test::writeMadeUp(dir, {{gamepp::kMainArchive, std::string(main.begin(), main.end())}});
+    GameFiles files;
+    CHECK(!files.open(dir));
+    Scene scene(files);
+    const uint32_t font = scene.fontOf("One/plain.fnt");
+    CHECK(font && scene.fontOf("One/plain.fnt") == font && !scene.fontOf("One/broken.fnt") && !scene.modelOf("None"));
+    const uint32_t flat = scene.addFlat(5);
+    Group g;
+    g.kind = Group::Kind::kText;
+    g.shown = true;
+    g.font = font;
+    g.text = layText(scene.font(font)->characters, "AB", 0, 0, {});
+    scene.addGroup(flat, g);
+    Scene::Instance i;
+    i.shown = true;
+    i.flat = flat;
+    scene.addInstance(i);
+    scene.stage(0).active = true;
+    const std::vector<SceneView> views = scene.views();
+    CHECK(views.size() == 1 && views[0].batches.size() == 1);
+    const SceneBatch &batch = views[0].batches[0];
+    CHECK(batch.texture == "_0_plain.bmp" && batch.brightAsAlpha && batch.vertices.size() == 12);
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("gamepp.unit.scene", {{"text", testText}, {"stages", testStages}, {"files", testFiles}, {"draw", testDraw}});

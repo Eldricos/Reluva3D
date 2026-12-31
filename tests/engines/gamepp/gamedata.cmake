@@ -22,6 +22,9 @@
 #             lengths (gamepp movies and music); it takes the cut scenes to
 #             be there, as in an import (setup leaves them on the CD)
 #   viewer    the data viewer's pages, a checksum of each (gamepp view)
+#   menus     the scripts run by Reluva: the main menu, a player made and
+#             chosen, and the skirmish's settings; what each shows, what it
+#             came to that isn't done, and the saved player (gamepp run)
 #   host      the retail program run in the emulator for its first seconds:
 #             the script commands it registers, and the first its scripts
 #             call (gamepp host -commands)
@@ -69,6 +72,22 @@ elseif(STEP STREQUAL "viewer")
     record_run(models "Reluva" gamepp view "${game_dir}" "tab,/,b,r,e,n,_,r,e,b,enter,v,v,b")
     record_run(landscapes "Reluva" gamepp view "${game_dir}" "tab,tab,/,r,u,u,l,1,enter,m,m,m")
     record_run(others "Reluva" gamepp view "${game_dir}" "right,tab,tab,tab,tab,tab,tab,right,tab,right,tab,k,k,tab,right")
+elseif(STEP STREQUAL "menus")
+    set(out "${OUTPUT}/menus")
+    file(REMOVE_RECURSE "${out}")
+    file(MAKE_DIRECTORY "${out}")
+    # The opening titles are over by the 60th frame.
+    set(player -do "60:click 192,152" -do "90:click 450,305" -do "115:type test" -do "120:click 575,425")
+    set(skirmish -do "150:click 150,127" -do "180:click 575,425" -do "215:click 200,235")
+    record_run(main "objects" gamepp run "${game_dir}" 60 -saves "${out}/none" -png "${out}/main.png")
+    record_file(main.shown "${out}/main.png")
+    record_run(player "objects" gamepp run "${game_dir}" 145 -saves "${out}/saves" -png "${out}/player.png" ${player})
+    record_file(player.shown "${out}/player.png")
+    record_file(player.saved "${out}/saves/Players/FoCom000.sfe")
+    file(REMOVE_RECURSE "${out}/saves")
+    record_run(skirmish "objects" gamepp run "${game_dir}" 260 -saves "${out}/saves" -png "${out}/skirmish.png"
+               ${player} ${skirmish})
+    record_file(skirmish.shown "${out}/skirmish.png")
 elseif(STEP STREQUAL "host")
     set(out "${OUTPUT}/host")
     file(REMOVE_RECURSE "${out}")

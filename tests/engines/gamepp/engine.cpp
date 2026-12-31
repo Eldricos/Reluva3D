@@ -9,8 +9,9 @@
 //
 //   reluva-tests gamepp.engine [--update]
 //
-// The engine can't play a game yet, so what's recorded is that it finds
-// one and says so, and its data viewer, a page after another.
+// What's recorded is that it finds a game, the menu of one with a script
+// of its own played with the mouse until it starts a mission, and the data
+// viewer, a page after another.
 
 #include "audio/mixer.h"
 #include "common/headless_system.h"
@@ -21,6 +22,7 @@
 
 #include "tests/engines/gamepp/install.h"
 #include "tests/engines/gamepp/made_up_data.h"
+#include "tests/engines/gamepp/scripts.h"
 #include "tests/support/lucasarts_writer.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
@@ -167,6 +169,105 @@ void viewerTest(const GameTarget &target, test::Record &rec) {
     rec.add("viewer.loudest", system.loudest);
 }
 
+// Clicks now and then, and keeps what was on the screen before.
+class ClickingSystem : public HeadlessSystem {
+public:
+    std::vector<std::string> seen;
+
+    void updateScreen(const Surface &s) override {
+        HeadlessSystem::updateScreen(s);
+        Md5 md5;
+        md5.update(s.pixels.data(), s.pixels.size());
+        _shown = md5.hexDigest();
+    }
+    bool pollEvent(Event &ev) override {
+        if (getMillis() < (_next / 2 + 1) * 1000)
+            return false;
+        ev = Event();
+        ev.type = _next % 2 ? EventType::kMouseUp : EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        ev.mouseX = 320;
+        ev.mouseY = 240;
+        if (_next++ % 2 == 0)
+            seen.push_back(_shown);
+        return true;
+    }
+
+private:
+    uint64_t _next = 0;
+    std::string _shown;
+};
+
+// The game's first object: a square and a word, another colour after a
+// click, and a mission after the next.
+std::string makeMenu() {
+    using namespace gamepp;
+    using namespace reluva::test;
+    constexpr uint32_t kFlat = 0x221;
+    constexpr uint32_t kInstance = 0x21f;
+    constexpr uint32_t kFont = 0x1a5;
+    constexpr uint32_t kStages = 0x3ac;
+    const auto command = [](uint32_t library, uint32_t which, std::initializer_list<Words> parts) {
+        return MadeUpLine{library, join({{which}, join(parts)})};
+    };
+    const auto boolean = [](bool b) { return Words{kBool << 16 | kValue, b, 0xffffffff}; };
+    const auto colour = [](uint32_t c) { return Words{kColor << 16 | kValue, c, 0xffffffff}; };
+    const Words square = variable(0);
+    const Words shown = variable(1);
+    const Words group = variable(2);
+    const Words clicks = variable(3);
+    const Words place = structure(4);
+    const Words word = structure(5);
+    const auto letter = [](char c) { return Words{kChar << 16 | kValue, uint32_t(c), 0xffffffff}; };
+    const Words angle{kAngle << 16 | kValue, 0, 0xffffffff};
+    MadeUpScript s;
+    s.names = {{"Square", kVariable, kFlat}, {"Shown", kVariable, kInstance},
+               {"Group", kVariable, kInt},   {"Clicks", kVariable, kInt},
+               {"Place", kStructure, kRect}, {"Word", kStructure, kString},
+               {"Font", kResource, kFont},   {"Main", kRun, 0, 8},
+               {"Begin", kState, 0, 7},      {"Text", kVariable, kInt}};
+    s.variables = {
+        {"Square", kFlat, 0}, {"Shown", kInstance, 0}, {"Group", kInt, 0}, {"Clicks", kInt, 0}, {"Text", kInt, 0}};
+    s.structures = {{"Place", kRect}, {"Word", kString}};
+    s.resources = {{"Font", kFont, "plain.fnt"}};
+    const auto side = [&](uint32_t member, int32_t n) { return setInt(structure(4, member), 0x5, number(n)); };
+    s.threads = {
+        {"Main",
+         {{"Begin",
+           {side(5, -400),
+            side(6, -300),
+            side(0xa, 400),
+            side(0xb, 300),
+            command(kStages, 0x50024, {number(0), boolean(true), number(1600.0f)}),
+            command(kStages, 0x5000a, {number(0), boolean(true)}),
+            command(kFlat, 0x50000, {square, number(10.0f)}),
+            command(kFlat, 0xf0000, {square, group, boolean(true)}),
+            command(kFlat, 0xf003c, {square, group, place, colour(0xff20407f), angle}),
+            {kSet, join({word,
+                         operation(kString, 0x114),
+                         {1},
+                         letter('A'),
+                         {1},
+                         letter('B'),
+                         {0},
+                         number(0),
+                         operation(kString, 0xa)})},
+            command(kFlat, 0xf0028, {square, variable(9), boolean(true), number(0), part(kResource, 6)}),
+            command(kFlat, 0xf006e,
+                    {square, variable(9), word, structure(4, 1), number(8.0f), number(8.0f), colour(0xff7f7f7f)}),
+            command(kInstance, 0x14, {shown, boolean(true), number(0), square})}}}}};
+    s.events = {{kEventMouse,
+                 {"Clicked",
+                  {{kIf, join({{4, 4}, part(kEventFunction, 40), operation(kInt, 0xdc), number(1)})},
+                   setInt(clicks, 0x32, number(1)),
+                   command(kFlat, 0xf003c, {square, group, place, colour(0xff7f4020), angle}),
+                   {kEndIf, {0, 0}},
+                   {kIf, join({{6, 6}, clicks, operation(kInt, 0xe6), number(1)})},
+                   command(kObjectID, 0x32, {}),
+                   {kEndIf, {0, 0}}}}}};
+    return text(makeScript(s));
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
     std::filesystem::create_directories(dir);
@@ -187,10 +288,23 @@ void engineTest(const std::filesystem::path &tmp) {
     target.description = found[0].description;
     target.path = dir;
     target.savePath = tmp / "saves";
-    HeadlessSystem system;
+    HeadlessSystem still;
+    const Error none = engine->create(still, target)->run();
+    CHECK(none.message.find("The game has no ") != std::string::npos);
+    const std::string first = "Force Commander/Game/GameLoader/";
+    const std::vector<uint8_t> menu =
+        test::makeRpk({{first + "info.pro", test::property("id", "1 2 3") + test::property("bootThread", "7")},
+                       {first + "code.bin", makeMenu()},
+                       {"Fonts/plain.fnt", text(test::makeFont())},
+                       {"Subsystems/RE3D/Textures/_0_plain.bmp", text(test::makePicture())}});
+    test::writeMadeUp(dir, {{gamepp::kMainArchive, text(menu)}});
+    ClickingSystem system;
     const Error e = engine->create(system, target)->run();
-    rec.add("run.ended", static_cast<int64_t>(!e));
-    CHECK(e.message.find(target.description + " can't be played yet") != std::string::npos);
+    CHECK(e.message.find("Missions can't be played yet") != std::string::npos);
+    CHECK(system.seen.size() == 2 && system.seen[0] != system.seen[1]);
+    rec.add("play.frames", system.frames());
+    for (const std::string &shown : system.seen)
+        rec.add("play.shown." + std::to_string(&shown - system.seen.data()), shown.substr(0, 16));
     makeContents(dir);
     viewerTest(target, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/gamepp/data/engine-record.txt", "gamepp.engine",

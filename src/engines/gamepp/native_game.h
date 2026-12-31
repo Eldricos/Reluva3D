@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/gamepp/commands/pictures.h"
+#include "engines/gamepp/commands/session.h"
+#include "engines/gamepp/commands/settings.h"
+#include "engines/gamepp/game_files.h"
+#include "engines/gamepp/scene/scene.h"
+#include "engines/gamepp/script/machine.h"
+#include "engines/gamepp/script/templates.h"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+
+namespace reluva::gamepp {
+
+/** The game run from its own scripts: docs/engines/gamepp/systems/scripts.md. */
+class NativeGame {
+public:
+    /** The flat stages' points, which the mouse is given in. */
+    static constexpr float kPointsAcross = 3200;
+    static constexpr float kPointsDown = 2400;
+
+    enum class Button : uint32_t { kLeft = 0, kRight = 1 };
+    struct Modifiers {
+        bool shift = false;
+        bool control = false;
+        bool alt = false;
+    };
+
+    /** @param files Outlives this. */
+    explicit NativeGame(const GameFiles &files) : _files(files) {}
+
+    /** Starts the first object. @param saveFolder Where players and options are kept. */
+    Error start(const std::filesystem::path &saveFolder);
+    /** Runs the steps of so much time, and what a picture then needs. */
+    void run(uint32_t milliseconds);
+    /** One step, a 32nd of a second. */
+    void step();
+    /** The events before a picture; scene() is then ready to be shown. */
+    void draw();
+
+    /** Where the pointer is, 0 to 1 of the picture's width and height. */
+    void moveMouse(float x, float y);
+    void pressMouse(Button button, bool down);
+    /** By Windows' number for it. */
+    void pressKey(uint32_t virtualKey, bool down, Modifiers with);
+    /** A character typed, in Windows-1252; 8 is the backspace. */
+    void type(uint8_t character);
+
+    ScriptMachine &machine() { return *_machine; }
+    const Scene &scene() const { return *_scene; }
+    /** Whether the player has started a mission, whose own things aren't done yet. */
+    bool wantsMission() const { return _wantsMission; }
+    bool ended() const { return _machine->ended(); }
+
+private:
+    void sendMouse();
+
+    const GameFiles &_files;
+    ScriptTemplates _templates;
+    std::unique_ptr<ScriptMachine> _machine;
+    std::unique_ptr<SettingsCommands> _settings;
+    std::unique_ptr<SessionCommands> _session;
+    std::unique_ptr<Scene> _scene;
+    std::unique_ptr<PictureCommands> _pictures;
+    bool _wantsMission = false;
+    uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
+    std::array<uint32_t, 2> _point{};
+    std::array<uint32_t, 2> _buttons{};
+};
+
+} // namespace reluva::gamepp

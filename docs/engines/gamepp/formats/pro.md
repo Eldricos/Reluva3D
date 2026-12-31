@@ -21,8 +21,8 @@ lines.
 | Property | |
 |---|---|
 | `id` | The object's: three numbers `a b c`, together a × 2²⁰ + b × 2¹⁰ + c |
-| `inheritID` | Its parent's |
-| `bootThread` | The thread it starts with *(inferred)* |
+| `inheritID` | Its parent's. The first numbers can be 0, for the object's own *(inferred)* |
+| `bootThread` | The thread it starts with, or the state, by the number of its name in the script |
 | `eventListID` | The events it answers |
 | `enumID` | An enumeration's number, which the scripts' lines give |
 | `flags`, `buildGroup`, `common`, `classID`, `depend`, `dataID`, `resourceID`, `leaveAsFiles` | Not worked out |

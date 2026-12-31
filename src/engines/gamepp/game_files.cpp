@@ -3,6 +3,8 @@
 
 #include "engines/gamepp/game_files.h"
 
+#include "engines/gamepp/formats/model.h"
+
 #include "common/fs.h"
 #include "common/stream.h"
 #include "common/text.h"
@@ -98,6 +100,21 @@ Error GameFiles::picture(const std::string &name, image::Image &out) const {
     if (Error err = _main.read(name, data))
         return err;
     return decodePicture(data, out);
+}
+
+Error GameFiles::shape(const std::string &name, std::vector<uint8_t> &out) const {
+    const size_t slash = name.rfind('/') + 1;
+    const std::string stem = name.substr(0, name.rfind('.'));
+    const bool model = name.ends_with(".rto");
+    std::vector<uint8_t> data;
+    int32_t id = 0;
+    if (Error err = _main.read(stem + (model ? ".3dm" : ".3da"), data))
+        return err;
+    if (Error err = readModelId(data, id))
+        return err;
+    return _main.read(std::string("Subsystems/RE3D/") + (model ? "Models/" : "Animations/") + std::to_string(id) + "_" +
+                          name.substr(slash),
+                      out);
 }
 
 Error decodePicture(const std::vector<uint8_t> &data, image::Image &out) {

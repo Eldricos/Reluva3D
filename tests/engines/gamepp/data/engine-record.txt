@@ -2,7 +2,9 @@
 # Written by `reluva-tests gamepp.engine --update`; review its diff before committing.
 detect.empty: 0
 detect.games: 1
-run.ended: 0
+play.frames: 125
+play.shown.0: ea72c606fd344c9a
+play.shown.1: 5e1ac34e5d909dd5
 viewer.00: d10d88e8c46a2200 Reluva - Star Wars: Force Commander (unknown release) - Archive
 viewer.01: 6e294af2b78c9549 Reluva - Star Wars: Force Commander (unknown release) - Archive
 viewer.02: a890ad442d6a5f77 Reluva - Star Wars: Force Commander (unknown release) - Model

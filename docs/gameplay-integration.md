@@ -1349,7 +1349,7 @@ The titles, and why each is where it is:
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 The testbed diagnostic has no group, nor has Star Wars: Force Commander
-yet: it's only recognised, and its controls aren't reviewed.
+yet: only its menus run, and its controls aren't reviewed.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not

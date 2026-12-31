@@ -6,6 +6,9 @@
 reluva_add_engine(gamepp
     ACCESSOR gameppMetaEngine
     SOURCES
+        commands/pictures.cpp
+        commands/session.cpp
+        commands/settings.cpp
         detection.cpp
         formats/maps.cpp
         formats/model.cpp
@@ -18,6 +21,13 @@ reluva_add_engine(gamepp
         host/game_process.cpp
         host/script_commands.cpp
         import.cpp
+        native_game.cpp
+        pages/picture.cpp
+        play_page.cpp
+        scene/draw.cpp
+        scene/paint.cpp
+        scene/scene.cpp
+        scene/text_layout.cpp
         script/angles.cpp
         script/machine.cpp
         script/members.cpp
@@ -30,7 +40,6 @@ reluva_add_engine_viewers(gamepp
     SOURCES
         pages/file_pages.cpp
         pages/media_pages.cpp
-        pages/picture.cpp
         pages/view_pages.cpp
         pages/viewer.cpp)
 
@@ -40,7 +49,8 @@ reluva_add_engine_tools(gamepp
         tools/data.cpp
         tools/files.cpp
         tools/host.cpp
-        tools/media.cpp)
+        tools/media.cpp
+        tools/scripts.cpp)
 
 # Its tests (tests/engines/gamepp/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -48,6 +58,7 @@ reluva_add_engine_tools(gamepp
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/gamepp)
 reluva_add_engine_tests(gamepp
     SOURCES
+        ${tests}/unit/commands.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
@@ -55,12 +66,13 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/maps.cpp
         ${tests}/unit/model.cpp
         ${tests}/unit/rpk.cpp
+        ${tests}/unit/scene.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.host unit.import unit.machine unit.maps unit.model unit.rpk
-        unit.script unit.text engine)
+        unit.commands unit.detection unit.host unit.import unit.machine unit.maps unit.model unit.rpk
+        unit.scene unit.script unit.text engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):
 # RELUVA_FORCECOMMANDER=<the install's folder> ctest -L gamedata. See
@@ -69,4 +81,4 @@ reluva_add_gamedata_test(gamepp
     GAME forcecommander
     ENV RELUVA_FORCECOMMANDER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives contents media viewer host)
+    STEPS release archives contents media viewer menus host)

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Commands of the game's libraries: what's saved, and games between players.
+//
+//   reluva-tests gamepp.unit.commands
+
+#include "engines/gamepp/commands/session.h"
+#include "engines/gamepp/commands/settings.h"
+
+#include "tests/engines/gamepp/scripts.h"
+#include "tests/support/test.h"
+
+using namespace reluva;
+using namespace reluva::gamepp;
+using namespace reluva::test;
+
+namespace {
+
+void testSaved(const std::filesystem::path &dir) {
+    const std::filesystem::path file = dir / "new" / "one.sfe";
+    SavedValues out;
+    out.create(file, "Ann");
+    out.writeBool(true);
+    out.writeNumber(0xfffffffe);
+    out.writeString("");
+    CHECK(!out.close());
+    std::vector<uint8_t> data;
+    CHECK(readFile(file, data));
+    CHECK(data == (std::vector<uint8_t>{3, 0, 0, 0, 'A', 'n', 'n', 1, 0xfe, 0xff, 0xff, 0xff, 0, 0, 0, 0}));
+    SavedValues in;
+    in.open(file);
+    CHECK(in.readBool() && in.readNumber() == 0xfffffffe && in.readString().empty());
+    // Past its end, and in a file there isn't, all's 0; and nothing's written.
+    CHECK(!in.readBool() && in.readNumber() == 0 && in.readString().empty() && !in.close());
+    in.open(dir / "none");
+    CHECK(in.readNumber() == 0 && in.readString().empty());
+    // A length past the end is as much as there is.
+    writeFile(file, {0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 'x'});
+    in.open(file);
+    CHECK(in.readString() == "x");
+}
+
+MadeUpLine command(uint32_t number, std::initializer_list<Words> parts) {
+    return {kNetwork, join({{number}, join(parts)})};
+}
+
+void testSession(const std::filesystem::path &dir) {
+    MadeUpScript s;
+    // The events' order, a digit each: starting 1, a player 2, a request 3, a change 4, the end 5.
+    s.names = {{"Order", kVariable, kInt},    {"Value", kVariable, kInt}, {"Player", kVariable, kInt},
+               {"Name", kStructure, kString}, {"Is", kVariable, kBool},   {"Slot", kVariable, kInt}};
+    s.variables = {{"Order", kInt, 0}, {"Value", kInt, 0}, {"Player", kInt, 0}, {"Is", kBool, 0}, {"Slot", kInt, 0}};
+    s.structures = {{"Name", kString}};
+    const auto note = [](int32_t digit) {
+        return std::vector<MadeUpLine>{setInt(variable(0), 0x46, number(10)), setInt(variable(0), 0x32, number(digit))};
+    };
+    const Words sentName = part(kEventFunction, 20);
+    const Words sentValue = part(kEventFunction, 30);
+    auto request = note(3);
+    // The scripts answer a request by approving it.
+    request.push_back(command(0x6400c9, {sentName, sentValue}));
+    auto change = note(4);
+    change.push_back(command(0x6400c5, {structure(3), variable(1)}));
+    s.events = {{16, {"Starting", note(1)}},
+                {18, {"Player", note(2)}},
+                {21, {"Request", request}},
+                {32, {"Change", change}},
+                {27, {"End", note(5)}}};
+    s.messages = {{{}, {"Begin", {command(0xa000d, {structure(3), structure(3), number(4)})}}},
+                  {{}, {"Ask", {command(0x6400c3, {structure(3), number(77)})}}},
+                  {{},
+                   {"Slots",
+                    {command(0x2800cb, {number(3), variable(4), variable(2)}),
+                     command(0x2800cb, {number(4), variable(5), variable(2)}), command(0x280098, {variable(2)})}}},
+                  {{}, {"Start", {command(0x23000a, {}), command(0x23000a, {})}}},
+                  {{}, {"End", {command(0x23001e, {}), command(0x23001e, {}), command(0xa000e, {variable(4)})}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    ScriptMachine &m = *w.machine;
+    SessionCommands session(m);
+    ScriptObject &o = m.boot(*w.templates.find("One"));
+    m.setString(&o.data[o.is->slot(kStructure, kString, "Name")->offset], "map");
+    const auto call = [&](const char *message) {
+        CHECK(m.call(o, message));
+        session.update();
+    };
+    call("Ask"); // without a session, nothing
+    CHECK(w.value(o, "Order") == 0);
+    call("Begin");
+    call("Ask");
+    CHECK(w.value(o, "Order") == 234 && w.value(o, "Value") == 77);
+    call("Slots");
+    CHECK(w.value(o, "Is", kBool) == 1 && w.value(o, "Slot") == 0 && w.value(o, "Player") == 1);
+    call("Start");
+    CHECK(w.value(o, "Order") == 2341);
+    call("End");
+    CHECK(w.value(o, "Order") == 23415 && w.value(o, "Is", kBool) == 0 && m.unsupported().empty());
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("gamepp.unit.commands", {{"saved", testSaved}, {"session", testSession}});

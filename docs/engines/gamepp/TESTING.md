@@ -10,12 +10,15 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `gamepp.unit.commands` | A saved player's values written and read, and damaged ones; a game between players set up, asked of, started and ended |
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
+| `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
+| `gamepp.unit.scene` | Text laid out, wrapped and clipped; stages and flat objects in order, painted, and as they're given to the 3D renderer |
 | `gamepp.unit.script` | A script read and listed as text, with names and without; damaged ones |
 | `gamepp.unit.text` | Fonts, texts and properties read, and damaged ones |
 
@@ -25,8 +28,9 @@ documents and the reasons it gives for what isn't offered.
 ### The basic engine test
 
 `gamepp.engine` (`tests/engines/gamepp/engine.cpp`), without the game's
-files: a small install of its own, recognised and started, which says it
-can't be played yet; then every page of the data viewer, with made-up
+files: a small install of its own, recognised and started, whose one menu,
+a script made for it, is clicked until it starts a mission, which can't be
+played yet; then every page of the data viewer, with made-up
 files of each kind. Its record is `data/engine-record.txt`.
 
 ### The game-files test
@@ -43,6 +47,7 @@ for it; skipped without either. The records are in
 | `contents` | Every file whose contents are known read, and what they hold counted; every script listed, with its commands' names and without |
 | `media` | Every cut scene and all the music decoded: their lengths and a checksum of each. It needs the cut scenes, which an import has |
 | `viewer` | A checksum of the data viewer's pages |
+| `menus` | The game's own menus run from its scripts: what the main menu, a player made and a skirmish's settings show, what they came to that isn't done, and the player's file |
 | `host` | The retail program run for 10 seconds: the script commands it registers, and the first its scripts call |
 
 ### What the automated checks don't cover
@@ -56,7 +61,10 @@ seconds.
 - *Add Game...* with the install's folder: the game is listed as Star
   Wars: Force Commander, version 1.0, English, with its icon.
 - *Verify Game Files* passes; *Manual and Documents* opens all three.
-- Started, it says the game can't be played yet, and the launcher goes on.
+- Started, it shows the main menu. A player can be made with the keyboard,
+  chosen and deleted; every screen opens and goes back; *Campaign* and a
+  skirmish's start end with a message that missions can't be played yet,
+  and the launcher goes on. The player is still there the next time.
 - *Import Game...* with a CD, a copy of it or its image's folder asks for
   the other CD; with both, it imports the game, which *Verify Game Files*
   then passes, and there's no *Missing Content*. *Add Game...* with a CD
@@ -82,3 +90,4 @@ seconds.
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card | The retail program with `reluva-tool gamepp host`, twice from an empty save folder: opening movies, menus, a player made, the campaign's first cut scene, and Desert Training as far as the tutorial's second task. Seen in pictures, not listened to |
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | Every file of the kinds known read, with none refused. The data viewer's pages looked at in pictures, saved with `reluva-tool gamepp view`; not used in a window, and no sound listened to |
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | All 18 cut scenes decoded, the same pixels and samples as the game's `Smush.dll` run in an emulator gives, and all 30 pieces of music unpacked. Frames of three cut scenes and both new viewer pages looked at in pictures; nothing listened to |
+| 2026-12-31 | English 1.0, an import | Linux, under Xvfb, without a graphics card (Vulkan in software) | The menus in Reluva's own window, with a mouse and keyboard given by a program: a player made and chosen, single player and its lists, a skirmish's settings, the credits, the exit question; Campaign ends with the message. Eight screens compared with the hosted game's by measure, the others by eye ([systems/scene.md](systems/scene.md#sources-and-checks)). The saved player the same byte for byte. Not tried on a real graphics card, nor by a person |

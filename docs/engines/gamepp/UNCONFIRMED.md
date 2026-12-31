@@ -10,9 +10,19 @@ What Reluva does that hasn't been checked against the running original.
   ([iMUSE](../../common/audio/imuse.md)). The hosted game's sound, kept
   while its main menu plays on, would show it.
 
+- **What the scripts' operators do past the front end's.** They follow the
+  program's code ([systems/scripts.md](systems/scripts.md)), but only
+  those the menus use were seen to give what the hosted game shows. A
+  mission's log beside Reluva's would show the rest.
+
 ## Seen running, not traced in the code
 
-None yet.
+- **How a point light falls off** ([systems/scene.md](systems/scene.md#lights)):
+  fitted to the hosted game's picture of two lights with an inner radius
+  of 0. A mission with another would settle it.
+- **What a script's object no longer names is taken off the screen**
+  ([systems/scene.md](systems/scene.md#what-goes-with-its-object)). The
+  menus look right for it; where the program does it wasn't found.
 
 ## Inferred
 

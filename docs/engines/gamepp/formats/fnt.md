@@ -22,7 +22,8 @@ All numbers are little-endian, 4 bytes each.
 | 224 | Each one's width; 0 for one the font hasn't |
 | 224, 224 | Each one's x and y in its picture |
 
-Characters are in Windows-1252 *(inferred)*.
+Characters are in Windows-1252 *(inferred)*. How they're set is in
+[scene.md](../systems/scene.md#text).
 
 ## In Reluva
 
@@ -39,4 +40,4 @@ The pictures are BMPs packed with RLE8, which `image::decodeBmp` reads.
 
 ## Open questions
 
-- The fifth number, and the space the game leaves between characters.
+- The fifth number.

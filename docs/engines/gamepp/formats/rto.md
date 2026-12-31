@@ -64,8 +64,8 @@ numbers, 2 bytes each, in that order. The game's have only triangles.
 | 1 | Flag: whether anything follows |
 | | From version 2: its name again (string) |
 | 12 | 3 numbers: the second says what of the texture is seen through; the others are 0 in all |
-| 4 | 4 flags; not worked out |
-| 16 | 4 colours, red, green, blue, alpha |
+| 4 | 4 flags: the fourth is whether it's seen from both sides; the others not worked out |
+| 16 | 4 colours, red, green, blue, to 127, and alpha, to 255 |
 | 24 | 6 numbers; not worked out |
 | | 2 textures: file name (string), 2 numbers, 2 flags, a number. The second's name is empty in all |
 
@@ -114,5 +114,5 @@ numbers, 2 bytes each, in that order. The game's have only triangles.
 
 - Twenty models name 29 textures the archive doesn't have, and are drawn
   plain. What the game does then hasn't been seen.
-- What a node's last number, a material's flags and numbers, and a
+- What a node's last number, a material's other flags and numbers, and a
   texture's are.

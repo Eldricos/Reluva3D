@@ -29,6 +29,12 @@ public:
 
     /** The main archive's files with this extension (".rto"), in name order. */
     std::vector<std::string> withExtension(std::string_view extension) const;
+    /**
+     * A model or an animation a script calls by its own folder's file,
+     * whose bytes are elsewhere, by the id in a small file beside it.
+     * @param name As a script gives it: .rto or .rta.
+     */
+    Error shape(const std::string &name, std::vector<uint8_t> &out) const;
     /** A picture of the main archive's, a .bmp or a .tga. */
     Error picture(const std::string &name, image::Image &out) const;
     /** The cut scenes and the music there are, as file names; setup leaves the cut scenes on the CD. */

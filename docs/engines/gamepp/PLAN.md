@@ -54,6 +54,14 @@ After phase 6, A goes on to missions if:
 If not, B is finished instead (phases 7 to 9 with `focom.exe` hosted),
 and the readers and the viewer stay as its reference.
 
+It's passed, so A goes on:
+
+| Condition | How it stands |
+|---|---|
+| The front end | Every screen that can be reached from it runs from the scripts and looks as the original's, without sound ([systems/scene.md](systems/scene.md#sources-and-checks)) |
+| Every script read | All 162,970 lines, with nothing unexplained; what's left are numbers of the files' own that don't change what a line does ([formats/code-bin.md](formats/code-bin.md#open-questions)) |
+| The first mission's commands | 679 commands and operators, 397 done; the other 282 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
+
 ## Phases
 
 Each ends with something that runs, committed with its tests and pages.
@@ -77,12 +85,14 @@ Each ends with something that runs, committed with its tests and pages.
    time: [`SANM` movies](../../common/video/sanm.md) beside the SMUSH there
    was, and [iMUSE music](../../common/audio/imuse.md), played round its
    loops; both in the data viewer.
-6. **The script machine** (next): types, expressions, inheritance, threads,
-   events and messages; then the commands the front end calls, drawn
-   through `src/graphics/gfx3d.h`. It ends at [the gate](#the-gate): the
-   main menu, options and players run natively, compared with the hosted
-   game's.
-7. **A first mission:** the first tutorial (`T01M01`) from its briefing to
+6. **The script machine** (done): types, expressions, inheritance, threads,
+   events and messages ([systems/scripts.md](systems/scripts.md)); then
+   the commands the front end calls, drawn through `src/graphics/gfx3d.h`
+   ([systems/scene.md](systems/scene.md)). The main menu, players and
+   every screen of the front end run natively, compared with the hosted
+   game's. The options screen is opened only from within a mission, and
+   comes with the first. [The gate](#the-gate) is passed.
+7. **A first mission** (next): the first tutorial (`T01M01`) from its briefing to
    its end: landscape, units, orders, finding a path, turrets, combat,
    what can be seen, radar, the camera and speech. This is the largest
    phase, and is split into commits by system.
@@ -119,3 +129,5 @@ Each ends with something that runs, committed with its tests and pages.
 | December 2026 | The import has the cut scenes in `Resource/Movies/`, and is complete without them only from an install | An install plays without them; someone with the CDs has them to hand |
 | December 2026 | The script commands' names are taken from the player's `focom.exe` as it runs, not kept in Reluva | They're the game's, and running it gives them in 2 seconds |
 | December 2026 | No other program's source is read or copied; the scripts' text stays in the player's files | [CONTRIBUTING.md](../../../CONTRIBUTING.md); the scripts and their comments are the game's |
+| December 2026 | The gate is passed: on with native | All three conditions are met ([the gate](#the-gate)) |
+| December 2026 | Each step and picture is worked out without the clock, and chance comes from Reluva's own numbers with a seed | Copies of Reluva have to play the same game in step |
