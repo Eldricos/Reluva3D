@@ -28,12 +28,15 @@ would need a record of its own, checked on its own files.
     written.
 - **Its OpenGL renderer** (`ref_gl.dll`), where its settings ask for
   it (`vid_ref gl`): the recorded demo at 640×480, on Reluva's
-  [OpenGL](../../../../common/x86/opengl.md).
-- **Not yet:** its sound hasn't been heard, and its OpenGL renderer on
-  3dfx's MiniGL (`gl_driver 3dfxgl`) stops as it starts
+  [OpenGL](../../../../common/x86/opengl.md), and on 3dfx's
+  [MiniGL](../../../../common/x86/opengl.md#3dfxs-minigl) where they
+  ask for that too (`gl_driver 3dfxgl`).
+- **Not yet:** its sound hasn't been heard
   ([known differences](KNOWN_DIFFERENCES.md)).
 
-Its machine: Windows 95, 256 MB for the program. Drive C: is the test's
+Its machine: Windows 95, 256 MB for the program, the larger room for
+native functions, and a Voodoo Graphics, whose video filter the MiniGL's
+frames go through. Drive C: is the test's
 folder, named `Q2TEST`. It has the XP era's calls, a network that
 reaches only the machine itself
 ([Winsock](../../../../common/x86/winsock.md#the-machines-own-network)),
@@ -48,8 +51,12 @@ The test comes as an archive. Unpack it and add the folder holding
 `q2test.exe` and `baseq2/` in the launcher. Its readme (`readme.txt`)
 is under *Documents*. The test answers the keyboard and mouse as window
 messages, as on Windows. Its own keys are set in its *Key Config* menu
-(F4) and kept in `baseq2/config.cfg`, with its saves. It has no settings
-in Reluva beyond the machine's (*Game Options*).
+(F4) and kept in `baseq2/config.cfg`, with its saves. Its renderer is set by `vid_ref` and `gl_driver` in
+`baseq2/config.cfg`; whether its *Video* menu sets them hasn't been
+tried. Beyond the machine's settings, *Game Options* has
+the Voodoo's *Glide Board* and *Glide Video Filter*
+([the record's Voodoo](../../records.md#a-voodoo)), which apply on the
+MiniGL alone.
 
 It saves and loads its own games, from its menus (F2, F3), so *Continue
 Game* isn't offered. Pausing isn't offered either, since the program

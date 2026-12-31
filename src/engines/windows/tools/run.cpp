@@ -44,6 +44,7 @@ const std::map<std::string, uint32_t> kPartNames = {
     {"raiseFaults()", windows::kRaiseFaults},
     {"LocalSockets", windows::kLocalNetwork},
     {"useFineCounter()", windows::kFineCounter},
+    {"Machine::voodooOpenGl", windows::kVoodooOpenGl},
 };
 
 const std::map<std::string, uint32_t> kKeyNames = {
@@ -210,6 +211,7 @@ int cmdRun(int argc, char **argv) {
     if (ownFunctions)
         setup.replacedFunctions.clear();
     setup.textures = windows::textureDetail(settings);
+    setup.voodoo = windows::voodooBoard(setup.parts, settings);
     if (!version.empty())
         setup.windowsVersion = version;
     if (!cpu.empty()) {

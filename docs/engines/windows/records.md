@@ -47,9 +47,11 @@ scan's verdict says which a game needs:
 | `kUnicodeWindows` | `useUnicodeWindows()` | Windows and their messages in UTF-16, with the XP-era calls |
 | `kRaiseFaults` | `raiseFaults()` | The program's own faults, and its `INT n`, raised for its handlers, as on Windows ([exceptions](../../common/x86/exceptions.md#the-programs-own-faults)) |
 | `kLocalNetwork` | `LocalSockets` | Winsock with a network that reaches only the machine itself, where it would otherwise have none ([Winsock](../../common/x86/winsock.md#the-machines-own-network)) |
+| `kVoodooOpenGl` | `Machine::voodooOpenGl` | Reluva's [MiniGL](../../common/x86/opengl.md#3dfxs-minigl) in place of the game's own `3dfxgl.dll`, and a Voodoo with Glide: a Voodoo Graphics unless the player's *Glide Board* names another ([below](#a-voodoo)) |
 | `kFineCounter` | `useFineCounter()` | The performance counter moving every microsecond, not every millisecond ([windows.md](../../common/x86/windows.md#the-performance-counter)) |
 
-The scan names `Winsock` where a program imports it, not which network
+The scan can't say a game needs `kVoodooOpenGl`: it sees a library the
+game loads by name, not that it's 3dfx's. The scan names `Winsock` where a program imports it, not which network
 it needs: a program that won't start without one needs `kLocalNetwork`,
 which a run shows. Nor can it say a program needs `kFineCounter`, whose
 need is in how the program uses the counter's answers. It can't find
@@ -61,6 +63,19 @@ width and in the wrong colours *(seen, not traced)*.
 
 The MSVCRT stand-in and the media libraries are always there, as every
 hosting engine has them.
+
+### A Voodoo
+
+A record with `kVoodooOpenGl` gets *Glide Board* and *Glide Video
+Filter* among its game's options (`settings::kGlideBoard` and
+`glide_video_filter`, two of the
+[player's overrides](../../common/graphics/glide.md#the-players-overrides)).
+A board the setting doesn't name rightly leaves the Voodoo Graphics. The
+MiniGL draws by Direct3D's pixel code, not on the board, so of the board
+its frames take only the video filter, and Glide's other options aren't
+offered. The Voodoo's Glide is there for a game that calls it itself;
+its natives don't fit the usual room, so such a record also sets
+`natives` to `Cpu::kMostNatives`.
 
 ### The exit list's guard
 

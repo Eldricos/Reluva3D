@@ -6,11 +6,13 @@
 #include "common/types.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/hosted_program.h"
+#include "graphics/glide/pipeline.h"
 #include "engines/hosted_machine.h"
 #include "engines/windows/records.h"
 
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace reluva::audio {
@@ -38,6 +40,7 @@ struct HostSetup {
     std::vector<x86::FunctionReplacement> replacedFunctions; // GameRecord's; none, for a developer's comparison
     HostedMachine machine;                                   // what the player's settings ask of it
     x86::DirectX::TextureDetail textures;                    // the Graphics page's, the same
+    std::optional<glide::Board> voodoo;                      // with kVoodooOpenGl: voodooBoard's
     audio::Mixer *mixer = nullptr;                           // where its sound goes; none, unheard
 };
 
@@ -52,6 +55,14 @@ Error runHosted(x86::HostedProgram &runner, const HostSetup &setup);
 
 /** The Graphics page's texture rows among `settings`, for DirectX::textureDetail. */
 x86::DirectX::TextureDetail textureDetail(const std::map<std::string, std::string> &settings);
+
+/**
+ * The Voodoo a game with kVoodooOpenGl among `parts` has: the board
+ * settings::kGlideBoard names, or a Voodoo Graphics, the MiniGL's own
+ * card, with the player's Glide options (glide::playerOptions), of which
+ * the MiniGL takes the video filter; none without the part.
+ */
+std::optional<glide::Board> voodooBoard(uint32_t parts, const std::map<std::string, std::string> &settings);
 
 /** The runner's options a game's program is played with. */
 x86::HostedProgram::Options runnerOptions();

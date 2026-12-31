@@ -9,7 +9,7 @@ record with the others ([Flight Unlimited's testing](../flightunlimiteddemo/TEST
 
 | Suite | What it checks |
 |---|---|
-| `windows.unit.detection` | Each record as a row of detection's table, the launcher's hooks giving what the record says |
+| `windows.unit.detection` | Each record as a row of detection's table, the launcher's hooks giving what the record says; "voodoo": the Voodoo a record with `kVoodooOpenGl` gets, by default and as the player's settings choose, and its two Glide options offered with that game alone |
 
 What the test needed that Windows lacked here is tested where it's
 stood in for, as a program calls it:
@@ -46,6 +46,11 @@ build/reluva-tool windows run <folder> 60 /tmp/q2.ppm -every 5 -writes /tmp/q2-w
 
 Left for 150 seconds without keys, the demo plays to its end and stops
 with its error, showing the console.
+
+On the MiniGL: in a copy's `baseq2/config.cfg`, `set vid_ref "gl"` and
+`set gl_driver "3dfxgl"`, then `-set glideboard=voodoo2,glide_video_filter=on`
+for a Voodoo2 with its filter. Its console log then names
+"3Dfx Interactive Voodoo(tm)" as its renderer.
 
 For the test's console log, add `set logfile 2` to a copy's
 `baseq2/config.cfg`: it's written to `baseq2/qconsole.log`.

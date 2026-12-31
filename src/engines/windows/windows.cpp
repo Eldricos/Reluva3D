@@ -34,6 +34,7 @@ public:
         HostSetup setup = setupFor(*record, _target.path, _target.savePath);
         setup.machine = hostedMachine(_target.settings);
         setup.textures = textureDetail(_target.settings);
+        setup.voodoo = voodooBoard(setup.parts, _target.settings);
         // Without an audio device nothing is heard; the game still plays.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -165,6 +166,34 @@ public:
     std::vector<GameDocument> documents(const std::string &gameId) const override {
         const GameRecord *r = recordById(gameId);
         return r ? r->documents : std::vector<GameDocument>();
+    }
+
+    // A game with a Voodoo: its board and its video filter, which the
+    // MiniGL's frames go through. The MiniGL draws by Direct3D's pixel code,
+    // so Glide's other options don't reach it.
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        const GameRecord *r = recordById(gameId);
+        if (!r || !(r->parts & kVoodooOpenGl))
+            return {};
+        GameOption board;
+        board.key = settings::kGlideBoard;
+        board.label = "Glide Board";
+        board.tooltip =
+            "With the game's 3dfx OpenGL: the 3dfx board its MiniGL shows its picture through. A Voodoo "
+            "Graphics, the MiniGL's own, unless another is chosen; the Voodoo Graphics has no video filter.";
+        board.choices = {{"", "Voodoo Graphics"},
+                         {"voodoo2", "Voodoo2"},
+                         {"voodoo2,sli=on", "Two Voodoo2s in SLI"},
+                         {"banshee", "Voodoo Banshee"},
+                         {"voodoo3", "Voodoo3"}};
+        GameOption filter;
+        filter.key = settings::kGlideVideoFilter;
+        filter.label = "Glide Video Filter";
+        filter.tooltip =
+            "With the game's 3dfx OpenGL: the Voodoo2's, Banshee's or Voodoo3's filter over the dither, as "
+            "the picture leaves the board.";
+        filter.choices = {{"off", "Off"}, {"on", "On"}};
+        return {board, filter};
     }
 
     // The machine the program is told of, as every engine hosting one offers.

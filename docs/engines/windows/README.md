@@ -12,7 +12,7 @@ folder of its own here.
 |---|---|---|---|---|---|
 | [Flight Unlimited Demo](games/flightunlimiteddemo/README.md) | `flightunlimiteddemo` | Looking Glass Technologies, 1996 | Windows 95 | The demo, as its installer leaves it | Experimental: the office, its tour, and quitting; flying not reached yet |
 | [Unreal Tournament 2003 Demo](games/ut2003demo/README.md) | `ut2003demo` | Atari, 2003 | Windows XP | Demo build 2206, as its installer leaves it | Experimental: its intro, menus and a match on DM-Antalus; sound and network play not checked |
-| [Quake II Test](games/quake2test/README.md) | `quake2test` | id Software, 1997 | Windows 95 | Test 3.00, as its archive has it | Experimental: its recorded demo, menus and a game, by its software renderer; OpenGL plays the demo, not on the MiniGL; sound not checked |
+| [Quake II Test](games/quake2test/README.md) | `quake2test` | id Software, 1997 | Windows 95 | Test 3.00, as its archive has it | Experimental: its recorded demo, menus and a game, by its software renderer; OpenGL plays the demo, on the MiniGL too; sound not checked |
 
 ## Where it stands
 
@@ -28,7 +28,8 @@ network play haven't been checked. See its
 
 Quake II's test plays its recorded demo, its menus and a game started
 from them, drawn by its software renderer; its OpenGL renderer plays
-the demo too, but not on 3dfx's MiniGL. Its sound hasn't been checked. See its
+the demo too, also on 3dfx's MiniGL. Its sound hasn't been
+checked. See its
 [README](games/quake2test/README.md).
 
 ## Using it

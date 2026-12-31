@@ -1406,6 +1406,10 @@ the processor's fallback is checked in its place).
   Voodoo ([DOS Glide](../dos/glide.md)). No game's record gives it one
   yet.
 
+- **`windows`**: a game whose record gives it a Voodoo, with Reluva's
+  MiniGL, whose frames go through the board's video filter: Quake II's
+  test's OpenGL renderer ([its record](../../engines/windows/records.md#a-voodoo)).
+
 - **`nfs`**: Need for Speed III's own Voodoo renderers (`voodoo2a.dll`,
   the Voodoo3 patch's, `voodooa.dll`), run unchanged with
   `renderer=glide` ([the game on the Glide stand-in](../../engines/nfs/games/nfs3/systems/glide.md)).

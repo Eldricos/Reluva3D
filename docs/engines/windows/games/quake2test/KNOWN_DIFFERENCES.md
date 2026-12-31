@@ -5,6 +5,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
+- **Its MiniGL.** Its own `3dfxgl.dll` is left unrun: Reluva's
+  [MiniGL](../../../../common/x86/opengl.md#3dfxs-minigl) answers in its
+  place, as 3dfx's does, but draws by Direct3D's pixel code at 8 bits a
+  channel before the board's 16, not through Glide, so its blending and
+  textures are close to a Voodoo's, not the same.
+
 - **Its writes.** The test writes its settings (`baseq2/config.cfg`)
   and its saves (`baseq2/save/`) into its own folder. Reluva keeps them
   in the game's saves folder, and leaves the game's folder as it was
@@ -21,11 +27,7 @@ None.
 
 - **Sound.** Its DirectSound goes through Reluva's DirectSound and
   mixer, but hasn't been heard: the runs checked had no sound output.
-- **3dfx's MiniGL.** With `gl_driver 3dfxgl` the test loads its own
-  `3dfxgl.dll`, which stops at its first Glide call: the windows engine
-  gives its games no Voodoo, nor Reluva's
-  [MiniGL](../../../../common/x86/opengl.md#3dfxs-minigl). `pvrgl.dll`
-  hasn't been tried.
+- **`pvrgl.dll`**, PowerVR's OpenGL driver, hasn't been tried.
 - **Its CD's music.** It finds no CD ("drive not ready") and plays
   none, as on a PC without its disc.
 

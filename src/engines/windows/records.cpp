@@ -97,10 +97,10 @@ GameRecord quake2Test() {
     r.language = "en";
     // Its program, its software renderer, its game's library and its pak,
     // as the test's archive has them.
-    r.files = {{"q2test.exe", "29e32a2cd70aa61d83da1b1aad8f6624", 293888},
-               {"ref_soft.dll", "44d8a92c5069efcd9389a458216ceb72", 206336},
-               {"gamex86.dll", "96518671179df770b34d6928062e0325", 347648},
-               {"baseq2/pak0.pak", "f2117c133155efbda587e65d90822c60", 23917145}};
+    r.files = {{"q2test.exe", "dd698517a9cd69aaca14d5ff1938be5a", 293888},
+               {"ref_soft.dll", "7b46cf6383f65ec899f9ca547c21a425", 206336},
+               {"gamex86.dll", "c6b0a427ad49f1ac2768c9993e943c93", 347648},
+               {"baseq2/pak0.pak", "77d75dc69b4e5656e834c819d7c217b0", 23917145}};
     r.program = "q2test.exe";
     r.driveLabel = "Q2TEST";
     // As windows-needs finds: the later calls, and Winsock, which must
@@ -108,7 +108,10 @@ GameRecord quake2Test() {
     // its player was set up. Its frames' time comes from the performance
     // counter (0x41b3e3): in whole milliseconds, most of its frames take
     // none, and its loading times out.
-    r.parts = kXpCalls | kLocalNetwork | kFineCounter;
+    // Its OpenGL renderer on 3dfx's MiniGL (gl_driver 3dfxgl) gets Reluva's
+    // MiniGL and a Voodoo, whose Glide needs more natives than the usual room.
+    r.parts = kXpCalls | kLocalNetwork | kFineCounter | kVoodooOpenGl;
+    r.natives = x86::Cpu::kMostNatives;
     r.windowsVersion = "95";
     // Its renderer reserves 2 MB for each model it loads (0x10002cb0): at
     // 128 MB a map's models run out of room.

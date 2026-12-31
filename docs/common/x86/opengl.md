@@ -198,9 +198,13 @@ same.
   contours, half of them on a coarse grid so that points and edges fall on
   one another, are cut up by four winding rules, and each of 40 places has
   to be in one triangle if it's inside and in none if not.
-- No game that uses it has been tried.
+- Quake II's test runs its OpenGL renderer on it, through `opengl32.dll`
+  and through 3dfx's MiniGL, both at 640×480
+  ([its page](../../engines/windows/games/quake2test/README.md)).
 - **Confidence:** published unless marked.
 
 ## Used by
 
 - Every program given [the media libraries](media-libraries.md).
+- The MiniGL: the windows engine's games whose record has
+  `kVoodooOpenGl` ([records](../../engines/windows/records.md#parts)).

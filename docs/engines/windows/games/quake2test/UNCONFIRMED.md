@@ -18,7 +18,7 @@ What Reluva does that hasn't been checked against the running original.
   256 MB has been enough for the demo and a game. Between them hasn't
   been tried.
 - **The OpenGL renderer's models.** Drawn by `ref_gl.dll` on Reluva's
-  OpenGL, the player's weapon and hand are much brighter and yellower
+  OpenGL, or its MiniGL alike, the player's weapon and hand are much brighter and yellower
   than the software renderer draws them; the walls aren't. Whether the
   test's own `intensity` setting does that on Windows hasn't been seen.
 - **"GetProcAddress found no IsTNT".** Reluva's output has this twice

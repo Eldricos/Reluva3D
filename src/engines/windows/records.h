@@ -43,6 +43,10 @@ enum Part : uint32_t {
     kLocalNetwork = 1u << 14,
     // Win32Process::useFineCounter(): the scan can't say either.
     kFineCounter = 1u << 15,
+    // Machine::voodooOpenGl: Reluva's MiniGL in place of the game's own
+    // 3dfxgl.dll, and a Voodoo with Glide whose video filter its frames go
+    // through; the scan sees only a library the game loads by name.
+    kVoodooOpenGl = 1u << 16,
 };
 
 /** One release of a game the engine plays, and how it's played (docs/engines/windows/records.md). */

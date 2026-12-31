@@ -16,6 +16,7 @@
 #include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
@@ -29,6 +30,18 @@
 #include <string>
 
 namespace reluva::windows {
+
+std::optional<glide::Board> voodooBoard(uint32_t parts, const std::map<std::string, std::string> &settings) {
+    if (!(parts & kVoodooOpenGl))
+        return std::nullopt;
+    glide::Board board = glide::voodoo1Board();
+    const auto named = settings.find(settings::kGlideBoard);
+    // A board the setting doesn't name rightly is left as the MiniGL's.
+    if (named != settings.end() && !named->second.empty() && !glide::boardByName(named->second, board))
+        board = glide::voodoo1Board();
+    glide::boardOptions(glide::playerOptions(settings), board);
+    return board;
+}
 
 HostSetup setupFor(const GameRecord &record, std::filesystem::path game, std::filesystem::path saves) {
     HostSetup s;
@@ -227,6 +240,8 @@ Error runProgram(x86::HostedProgram &runner, const HostSetup &setup, const Progr
     pc.midiMixer = setup.mixer;
     pc.directX8 = setup.parts & kDirectX8;
     pc.a3d = setup.parts & kA3d;
+    pc.voodoo = setup.voodoo;
+    pc.voodooOpenGl = setup.voodoo.has_value();
     if (setup.parts & kDirectMusic)
         pc.directMusicMixer = setup.mixer;
     if (setup.parts & kDirectShow)

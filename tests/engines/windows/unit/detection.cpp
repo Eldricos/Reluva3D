@@ -4,6 +4,7 @@
 // Windows's unit tests: detection. Add a file (and its topic, in the
 // engine's CMakeLists.txt) for each part of the engine as it grows.
 
+#include "common/settings.h"
 #include "emulation/x86/cpu_profile.h"
 #include "engines/registry.h"
 #include "engines/windows/host.h"
@@ -75,6 +76,31 @@ void testWrongFiles(const std::filesystem::path &tmp) {
 
 } // namespace
 
+// A record's Voodoo: none without the part; a Voodoo Graphics, or the
+// board the player names, with the player's Glide options; and those
+// options offered with the game alone.
+void testVoodoo() {
+    CHECK(!windows::voodooBoard(windows::kXpCalls, {{settings::kGlideBoard, "voodoo2"}}));
+    const auto plain = windows::voodooBoard(windows::kVoodooOpenGl, {});
+    CHECK(plain && plain->generation == glide::voodoo1Board().generation && plain->tmus == 1);
+    const auto chosen = windows::voodooBoard(windows::kVoodooOpenGl,
+                                             {{settings::kGlideBoard, "voodoo2"}, {settings::kGlideVideoFilter, "on"}});
+    CHECK(chosen && chosen->generation == glide::Generation::kVoodoo2 &&
+          chosen->videoFilter == glide::VideoFilter::kOn);
+    const auto unknown = windows::voodooBoard(windows::kVoodooOpenGl, {{settings::kGlideBoard, "voodoo9"}});
+    CHECK(unknown && unknown->generation == glide::voodoo1Board().generation);
+    const MetaEngine *engine = findEngine("windows");
+    if (!engine)
+        return;
+    for (const windows::GameRecord &r : windows::gameRecords()) {
+        const auto offered = engine->options(r.gameId, {});
+        const bool board = std::any_of(offered.begin(), offered.end(),
+                                       [](const GameOption &o) { return o.key == settings::kGlideBoard; });
+        CHECK(board == bool(r.parts & windows::kVoodooOpenGl));
+        CHECK(windows::setupFor(r, "game", "saves").natives >= (board ? x86::Cpu::kMostNatives : 0));
+    }
+}
+
 static const reluva::test::Suite
     kSuite("windows.unit.detection",
            {
@@ -82,4 +108,5 @@ static const reluva::test::Suite
                {"empty folder", [](const std::filesystem::path &tmp) { testEmptyFolder(tmp); }},
                {"records", [](const std::filesystem::path &) { testRecords(); }},
                {"wrong files", [](const std::filesystem::path &tmp) { testWrongFiles(tmp); }},
+               {"voodoo", [](const std::filesystem::path &) { testVoodoo(); }},
            });
