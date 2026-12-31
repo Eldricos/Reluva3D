@@ -51,6 +51,7 @@ Win16User::Win16User(Win16Process &process, Win16Gdi &gdi) : _process(process), 
     provideHooks();
     provideMenus();
     provideDialogs();
+    provideDocuments();
     addControls();
     paintExposed(kDesktop);
 }

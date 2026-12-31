@@ -129,6 +129,12 @@ private:
         Point unit;                               // a dialog unit's size: 4 across, 8 down
         std::function<void(uint16_t id)> command; // a message box's, which has no procedure
     };
+    // What a client area of documents' windows keeps.
+    struct Documents {
+        uint16_t menu = 0;    // where they're listed
+        uint16_t firstId = 0; // the first's number
+        uint16_t active = 0;
+    };
     struct Window {
         uint16_t handle = 0;
         std::shared_ptr<Class> type;
@@ -157,6 +163,7 @@ private:
         std::map<std::string, uint16_t> properties;
         std::unique_ptr<Control> control;
         std::unique_ptr<Dialog> dialog;
+        std::unique_ptr<Documents> documents;
         bool destroying = false;
     };
     struct Message {
@@ -406,6 +413,19 @@ private:
     uint16_t listFiles(uint16_t window, const std::string &spec, uint16_t list, uint16_t shown, uint16_t attributes);
     std::string windowText(uint16_t window) const;
     void setWindowText(uint16_t window, const std::string &text);
+
+    // win16_mdi.cpp.
+    void provideDocuments();
+    uint16_t documentsOf(uint16_t frame) const;
+    std::string captionText(const Window &w) const;
+    std::vector<uint16_t> documentsIn(uint16_t client) const;
+    void listDocuments(uint16_t client);
+    void activateDocument(uint16_t client, uint16_t document);
+    uint16_t createDocument(uint16_t client, FarPointer from);
+    uint32_t documentsProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
+    uint32_t frameProcedure(uint16_t frame, uint16_t client, uint16_t message, uint16_t word, uint32_t data);
+    uint32_t documentProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
+    bool translateDocumentKey(uint16_t client, const Message &m);
 
     // win16_controls.cpp.
     void addControls();

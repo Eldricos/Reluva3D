@@ -30,6 +30,9 @@ many that a plain program doesn't.
 - **Hooks** (`win16_hooks.cpp`), called for a message that a dialog is about
   to have, one that's given out, one that's sent, and a window about to be
   made.
+- **Documents** (`win16_mdi.cpp`): a frame with windows in it (MDI), one of
+  them active, switched between by mouse, keys and the menu that lists
+  them, or filling the frame.
 - **Messages and input** (`win16_input.cpp`): sending, posting, timers, the
   mouse with its capture and double clicks, the keyboard, who is active and
   who has the focus.
@@ -65,6 +68,7 @@ These end the run with a message that names them:
   their own;
 - menu items that are bitmaps or drawn by the program;
 - hooks of other kinds: for the keyboard, the mouse and journals;
+- tiling and cascading documents, or arranging their icons;
 - `DrawText` with tabs;
 - mapping modes other than a unit to a pixel, bitmaps of more than 256
   colours, those that are Windows' own, and DIBs that are compressed or have
@@ -79,6 +83,9 @@ Differences from Windows:
 - A colour from outside the palette is drawn as the nearest of Windows' 20,
   not as a pattern of two.
 - Message boxes have no icons, and Windows' own cursors are all the arrow.
+- A document that fills its frame has its name in the frame's caption, but
+  no boxes in the menu bar to restore or close it by: the *Window* menu,
+  Ctrl+F4 and Ctrl+F6 work.
 - `GetFreeSystemResources` always gives 90 per cent.
 - The keyboard is an American one.
 - A dialog's font is Windows' system font, whatever its template says.
@@ -124,15 +131,24 @@ let go of both.
 
 **A child's caption.** Clicking one brings the child to the front with
 `WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that
-itself, with `WM_NCACTIVATE`.
+itself, with `WM_NCACTIVATE`. A document's is drawn as active by the client
+window, for the one that is.
 
 **Clicks.** Every window that the clicked one is in hears of a button going
-down, by `WM_PARENTNOTIFY`.
+down, by `WM_PARENTNOTIFY`; the client window for documents makes the one
+that was clicked active by that.
 
 **The focus.** `DefWindowProc` gives an active window the focus as it
 answers `WM_ACTIVATE`. SimFarm's main window keeps that message to itself
 and still has its keys: a window that has become active, and hasn't the
 focus after that message, is given it *(guessed)*.
+
+**Documents' styles.** A client window made with `MDIS_ALLCHILDSTYLES` gives
+its documents the styles the program asks for. They're still kept off each
+other as they draw, by `WS_CLIPSIBLINGS` *(inferred)*: SimFarm doesn't ask
+for that, and its farm, which it draws all the time, lies under its map.
+Other documents are shown as they're made *(inferred)*: Microsoft's list of
+the styles they may ask for has no `WS_VISIBLE`.
 
 **Contexts in memory** draw on a bitmap that a program selects into them. A
 bitmap of two colours has a byte to a pixel here all the same, 0 or 1. As
@@ -158,7 +174,7 @@ one under the given edge *(inferred)*.
   17, are those commonly given for Windows' VGA driver *(inferred)*. How
   buttons, arrows, ticks and message boxes are laid out and drawn is
   *(guessed)*: it hasn't been compared with Windows itself.
-- `common.unit.win16_windows`, `win16_windows_more`,
+- `common.unit.win16_windows`, `win16_windows_more`, `win16_documents`,
   `win16_gdi` and `win16_bitmaps` call the functions as a
   program does, with a player who clicks and types; `common.unit.area`
   compares `Area` with sets of pixels.

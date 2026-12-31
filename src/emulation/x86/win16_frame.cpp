@@ -253,9 +253,9 @@ void Win16User::drawCaption(Win16Gdi::DeviceContext &dc, const Window &w) {
             drawArrow(dc, b, kPointsUp, ink);
         }
     }
-    const Point size = _gdi.measure(dc, w.text);
+    std::string text = captionText(w);
+    const Point size = _gdi.measure(dc, text);
     const int x = std::max(left + 2, (c.left + c.right - size.x) / 2);
-    std::string text = w.text;
     while (!text.empty() && x + _gdi.measure(dc, text).x > right)
         text.pop_back();
     _gdi.text(dc, x, c.top + (c.height() - 1 - size.y) / 2, text,
