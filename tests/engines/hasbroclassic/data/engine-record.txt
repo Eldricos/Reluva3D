@@ -1,0 +1,3 @@
+# The record of hasbroclassic.engine (tests/engines/hasbroclassic/engine.cpp).
+# Written by `reluva-tests hasbroclassic.engine --update`; review its diff before committing.
+detect.games: 0
