@@ -129,6 +129,83 @@ void testHints() {
     CHECK(needs.verdict() == Needs::Verdict::kNothingMissing);
 }
 
+std::vector<uint8_t> holding(const std::vector<std::string> &guids, const std::vector<std::string> &texts) {
+    std::vector<uint8_t> data;
+    for (const std::string &guid : guids) {
+        const std::string bytes = x86::guidBytes(guid);
+        data.insert(data.end(), bytes.begin(), bytes.end());
+    }
+    for (const std::string &text : texts)
+        data.insert(data.end(), text.begin(), text.end() + 1);
+    return data;
+}
+
+std::vector<uint8_t> library(const std::string &name,
+                             const std::vector<std::pair<std::string, std::vector<std::string>>> &imports,
+                             const std::vector<uint8_t> &data = {}) {
+    test::TestPe pe;
+    pe.exportName = name;
+    pe.imports = imports;
+    pe.code = data.empty() ? std::vector<uint8_t>{0xc3} : data;
+    return test::writePe(pe);
+}
+
+// The renderers a program offers: its own, by the newest Direct3D it
+// holds; and those of the DLLs beside it that it names in its data or an
+// .ini file names. Its own DirectDraw is software only where nothing
+// offers 3D; a DLL nothing names, or one stood in for, isn't looked at.
+void testRenderers() {
+    const x86::WindowsScanner scanner;
+    {
+        Folder folder;
+        folder.put("glided.dll",
+                   library("glided.dll", {{"KERNEL32.dll", {"GetTickCount"}}}, holding({}, {"glide2x.dll"})));
+        folder.put("gldrv.dll",
+                   library("gldrv.dll", {{"KERNEL32.dll", {"GetTickCount"}}}, holding({}, {"OPENGL32.DLL"})));
+        folder.put("soft.dll", library("soft.dll", {{"DDRAW.dll", {"DirectDrawCreate"}}}));
+        folder.put("unnamed.dll", library("unnamed.dll", {{"d3d8.dll", {"Direct3DCreate8"}}}));
+        folder.put("glide2x.dll", library("glide2x.dll", {{"KERNEL32.dll", {"GetTickCount"}}}));
+        const std::string ini = "[Engine]\nRenderDevice=GLDrv.GLRenderDevice\n";
+        folder.put("game.ini", std::vector<uint8_t>(ini.begin(), ini.end()));
+        const auto exe =
+            folder.put("game.exe", program({{"DDRAW.dll", {"DirectDrawCreate"}}},
+                                           holding({"{6aae1ec1-662a-11d0-889d-00aa00bbb76a}",  // IDirect3D2
+                                                    "{bb223240-e72b-11d0-a9b4-00aa00c0993e}"}, // IDirect3D3
+                                                   {"glided.dll", "soft.dll", "glide2x.dll"})));
+        const Needs needs = scanner.scan(exe);
+        const auto r = [&](size_t i) {
+            const Needs::Renderer &x = needs.renderers[i];
+            return x.api + "/" + x.what + "/" + x.module + "/" + x.why;
+        };
+        CHECK(needs.renderers.size() == 5);
+        if (needs.renderers.size() == 5) {
+            CHECK(r(0) == "glide/Glide 2/game.exe/names glide2x.dll");
+            CHECK(r(1) == "direct3d/Direct3D 6/game.exe/holds IDirect3D3");
+            CHECK(r(2) == "opengl/OpenGL/gldrv.dll/names opengl32.dll");
+            CHECK(r(3) == "glide/Glide 2/glided.dll/names glide2x.dll");
+            CHECK(r(4) == "software/DirectDraw/soft.dll/imports ddraw.dll");
+        }
+    }
+    {
+        Folder folder;
+        const auto exe =
+            folder.put("flight.exe", program({{"DDRAW.dll", {"DirectDrawCreate"}}}, holding({}, {"wing32.dll"})));
+        const Needs needs = scanner.scan(exe);
+        CHECK(needs.renderers.size() == 2 && needs.renderers[0].what == "DirectDraw" &&
+              needs.renderers[0].api == "software" && needs.renderers[0].why == "imports ddraw.dll" &&
+              needs.renderers[1].what == "WinG" && needs.renderers[1].why == "names wing32.dll");
+    }
+    {
+        Folder folder;
+        const auto exe =
+            folder.put("ut.exe", program({{"d3d8.dll", {"Direct3DCreate8"}}},
+                                         holding({"{1dd9e8da-1c77-4d40-b0cf-98fefdff9512}"}, {}))); // IDirect3D8
+        const Needs needs = scanner.scan(exe);
+        CHECK(needs.renderers.size() == 1 && needs.renderers[0].what == "Direct3D 8" &&
+              needs.renderers[0].why == "imports d3d8.dll");
+    }
+}
+
 // What isn't a missing function: a loop of the game's DLLs, delay-loaded
 // imports aren't made here; and what isn't hosted at all.
 void testGapsAndRefusals() {
@@ -216,6 +293,7 @@ const test::Suite kSuite("common.unit.windows_needs",
                          {
                              {"imports", [](const std::filesystem::path &) { testImports(); }},
                              {"hints", [](const std::filesystem::path &) { testHints(); }},
+                             {"renderers", [](const std::filesystem::path &) { testRenderers(); }},
                              {"gaps and refusals", [](const std::filesystem::path &) { testGapsAndRefusals(); }},
                              {"instructions", [](const std::filesystem::path &) { testInstructions(); }},
                          });

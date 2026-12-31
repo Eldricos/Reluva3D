@@ -47,7 +47,8 @@ graphics, sound and input libraries alone and stays as it was.
     not;
   - Direct3D's device types whose IDs they hold (`IDirect3DHALDevice`),
     as a program asks for those by `EnumDevices` and `CreateDevice`, not
-    as interfaces: the start of [C4](../../expansion-plan.md)'s renderers;
+    as interfaces;
+  - the renderers the program offers ([below](#the-renderers));
   - the known libraries named in their data and not imported, as a
     program loads one by `LoadLibrary`, usually only if it's there;
   - the instruction sets the program and each of the game's DLLs use
@@ -109,6 +110,72 @@ take it. The sets found only by the sweep were tables and constants
 - LEGO Island's SSE and SSE3 in `LEGO1.DLL` are switches' tables after
   their functions.
 
+### The renderers
+
+Each renderer is listed with its API, as the `renderer` key's values
+([C](../../expansion-plan.md#c-choosing-the-graphics-api-and-the-voodoo-look)):
+`direct3d`, `glide`, `opengl` or `software`. With it go a version, the
+file that has it, and why: *imports* a library, *names* it in its data,
+or *holds* an interface's ID. Each version is listed once a file, by an
+import before a name before an ID. The files are:
+
+- the program and the game's DLLs it imports;
+- the game's DLLs in the program's folder that it doesn't import but
+  names: by file name in the program's or its DLLs' data (NFS III's
+  `d3da.dll`), or by the name without `.dll`, as a whole word, in an
+  `.ini` file in the folder (UT2003's `D3DDrv.D3DRenderDevice`). A
+  program loads such a DLL by `LoadLibrary` and asks it for its
+  renderer. A DLL Reluva stands in for, or a known library, isn't one of
+  them.
+
+What counts:
+
+- **Glide:** `glide.dll` or `glide2x.dll` (Glide 2), `glide3x.dll`
+  (Glide 3).
+- **OpenGL:** `opengl32.dll`; 3dfx's `3dfxgl.dll` (MiniGL) and
+  `3dfxvgl.dll`.
+- **Direct3D:** `d3d8.dll` (Direct3D 8), `d3dim700.dll`, `d3dim.dll`,
+  `d3drm.dll` (Retained Mode). Without those, the newest main
+  interface whose ID the file holds: `IDirect3D` is DirectX 2's and 3's
+  (listed as Direct3D 3), `IDirect3D2` DirectX 5's, `IDirect3D3`
+  DirectX 6's, `IDirect3D7` 7's and `IDirect3D8` 8's *(published)*. A
+  program asks for the newest it was written for, and holds the older
+  IDs of the SDK's library too *(inferred)*.
+- **Software:** a file that draws into DirectDraw (`ddraw.dll`, or an
+  `IDirectDraw` ID), WinG (`wing32.dll`) or DCI (`dciman32.dll`), and
+  offers none of the above. A named DLL so is a software renderer. The
+  program and its imported DLLs count only where no file offers 3D, as
+  one with a 3D renderer may use DirectDraw only to show its frames.
+
+This is a hint, not what the game will do:
+
+- a software renderer built into a program that also has a 3D one isn't
+  seen (Jedi Knight's and Mysteries of the Sith's own);
+- a launcher or set-up program that only uses DirectDraw reads as
+  software (Mysteries of the Sith's `SITH.EXE`);
+- a program can name a library only to see whether it's there: NFS
+  III's `nfs3.exe` names `glide2x.dll`, and draws with Glide through
+  `voodoo2a.dll` and `voodooa.dll`;
+- a renderer named only in the registry, or in a file that isn't an
+  `.ini`, isn't found.
+
+On the games we have *(seen, not traced)*:
+
+| Program | Renderers |
+|---|---|
+| NFS III (`nfs3.exe`) | Glide 2 (names `glide2x.dll`); `d3da.dll`: Direct3D 5 (holds `IDirect3D2`); `softtria.dll`: software, DirectDraw; `voodoo2a.dll` and `voodooa.dll`: Glide 2 |
+| NFS II SE | `NFS2SEA.EXE`: Glide 2; `NFS2SEN.EXE`: software, DirectDraw |
+| LEGO Island (`ISLE.EXE`) | `LEGO1.DLL`: Direct3D Retained Mode, Direct3D 5 |
+| LEGO Alpha Team (`LEGOATeam.exe`) | `NiDirect3d.dll`: Direct3D 7 |
+| Mysteries of the Sith (`JKM.EXE`) | Direct3D 5 |
+| UT2003 demo (`UT2003.exe`) | Direct3D 8; `D3DDrv.dll`: Direct3D 8; `OpenGLDrv.dll`: OpenGL (names `opengl32.dll`) |
+| Flight Unlimited demo (`FLIGHT.EXE`) | software: DirectDraw, WinG |
+
+These are the renderers the games' own settings offer, as their engines'
+pages have them, but for Mysteries of the Sith's built-in software
+renderer, and NFS III's for cards the copy has no DLL for (`ragea.dll`,
+`powervra.dll`, named but not there) *(seen, not traced)*.
+
 ## How it works
 
 The scanner makes a process as every hosting engine does, and one more
@@ -129,7 +196,10 @@ characters with nothing before or after that could be more of a name
 
 - **Where the facts come from:** the PE/COFF specification's headers,
   import directory and data directories (delay import, CLR), and
-  Microsoft's page on the DLL search order. What each part gives is
+  Microsoft's page on the DLL search order. Which DirectX each Direct3D
+  interface came with is from the DirectX SDKs' documentation and
+  headers (`d3d.h`, `d3d8.h`). Which games load their renderers by name
+  is from their files, above. What each part gives is
   Reluva's own, read from its processes, so the scan can't disagree with
   what a host would get.
 - **Confidence:** from the code for what Reluva has; published for the
@@ -143,7 +213,17 @@ characters with nothing before or after that could be more of a name
   parts in order, the verdict gaps. Then the hints: `IDirect3D7`'s ID, the
   HAL device's, an unknown one, and three names (`glide2x.dll`,
   `a3d.dll`, and one that only ends in `glide2x.dll`), with the verdict
-  nothing missing and no parts. Then a loop of DLLs, and the refusals: a
+  nothing missing and no parts. Then the renderers: a program that
+  names Glide and holds `IDirect3D2` and `IDirect3D3` (Direct3D 6), with
+  DLLs beside it it names (one naming `glide2x.dll`, one importing
+  DirectDraw), one an `.ini` file names (naming `OPENGL32.DLL`), one
+  nothing names (importing `d3d8.dll`) and a copy of `glide2x.dll`: five
+  renderers in order, its own DirectDraw not among them, nor the
+  unnamed DLL nor the copy. A program with DirectDraw and WinG alone has
+  two software renderers; one importing `d3d8.dll` and holding
+  `IDirect3D8` has one. With the `.ini` matched as the name followed by
+  a dot (as `namesFile` takes it, wanting no letter after), the test
+  failed. Then a loop of DLLs, and the refusals: a
   DLL, a DOS program, a file that isn't a program and one that isn't
   there. Thread-local storage and delay-loaded imports aren't in the
   test images.

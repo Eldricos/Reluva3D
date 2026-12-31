@@ -91,6 +91,79 @@ std::string importName(const PeImage::Import &f) {
     return f.name.empty() ? "#" + std::to_string(f.ordinal) : f.name;
 }
 
+/** A library that is a renderer's, by its file. */
+struct RendererLibrary {
+    const char *dll;
+    const char *api;
+    const char *what;
+};
+
+// The 3D libraries first; software's only where a file has none of them.
+const RendererLibrary kRendererLibraries[] = {
+    {"d3d8.dll", "direct3d", "Direct3D 8"},    {"d3dim700.dll", "direct3d", "Direct3D 7"},
+    {"d3dim.dll", "direct3d", "Direct3D"},     {"d3drm.dll", "direct3d", "Direct3D Retained Mode"},
+    {"glide.dll", "glide", "Glide 2"},         {"glide2x.dll", "glide", "Glide 2"},
+    {"glide3x.dll", "glide", "Glide 3"},       {"opengl32.dll", "opengl", "OpenGL"},
+    {"3dfxgl.dll", "opengl", "3dfx's MiniGL"}, {"3dfxvgl.dll", "opengl", "3dfx's OpenGL"},
+};
+const RendererLibrary kSoftwareLibraries[] = {
+    {"ddraw.dll", "software", "DirectDraw"},
+    {"wing32.dll", "software", "WinG"},
+    {"dciman32.dll", "software", "DCI"},
+};
+
+// Direct3D's main interface for each DirectX, newest first: a program
+// asks for the newest it was written for.
+const std::pair<const char *, const char *> kDirect3D[] = {
+    {"IDirect3D8", "Direct3D 8"}, {"IDirect3D7", "Direct3D 7"}, {"IDirect3D3", "Direct3D 6"},
+    {"IDirect3D2", "Direct3D 5"}, {"IDirect3D", "Direct3D 3"},
+};
+
+/** What one file shows of the renderers it has. */
+struct RendererFile {
+    const std::string &name;
+    const PeImage &pe;
+    const std::string &lower;          // its bytes, in lower case
+    const std::set<std::string> &held; // the known IDs it holds
+};
+
+// The renderers in one file: each `what` once, by import before name
+// before an ID. Software's only if `software`, and the file has no 3D.
+void renderersOf(const RendererFile &file, bool software, std::vector<WindowsNeeds::Renderer> &out) {
+    const size_t first = out.size();
+    const auto add = [&](const char *api, const std::string &what, const std::string &why) {
+        for (size_t i = first; i < out.size(); ++i)
+            if (out[i].what == what)
+                return;
+        out.push_back({api, what, file.name, why});
+    };
+    const auto byLibrary = [&](const RendererLibrary &library) {
+        const bool imported =
+            std::any_of(file.pe.imports.begin(), file.pe.imports.end(),
+                        [&](const PeImage::ImportedDll &d) { return text::toLower(d.name) == library.dll; });
+        if (imported)
+            add(library.api, library.what, std::string("imports ") + library.dll);
+        else if (namesFile(file.lower, library.dll))
+            add(library.api, library.what, std::string("names ") + library.dll);
+    };
+    for (const RendererLibrary &library : kRendererLibraries)
+        byLibrary(library);
+    for (const auto &[id, what] : kDirect3D)
+        if (file.held.count(id)) {
+            add("direct3d", what, std::string("holds ") + id);
+            break;
+        }
+    if (out.size() > first || !software)
+        return;
+    for (const RendererLibrary &library : kSoftwareLibraries)
+        byLibrary(library);
+    for (const char *id : {"IDirectDraw7", "IDirectDraw4", "IDirectDraw2", "IDirectDraw"})
+        if (file.held.count(id)) {
+            add("software", "DirectDraw", std::string("holds ") + id);
+            break;
+        }
+}
+
 } // namespace
 
 WindowsNeeds::Verdict WindowsNeeds::verdict() const {
@@ -344,13 +417,24 @@ WindowsNeeds WindowsScanner::scan(const std::filesystem::path &program) const {
     // without importing (loaded by LoadLibrary).
     std::vector<bool> held(_s->ids.size());
     std::set<std::string> named;
+    std::vector<std::string> lowers;
+    std::vector<std::set<std::string>> heldBy;
+    const auto heldNames = [&](const std::vector<uint8_t> &bytes) {
+        const std::vector<bool> found = holdsGuids(bytes, _s->idBytes);
+        std::set<std::string> names;
+        for (size_t i = 0; i < found.size(); ++i)
+            if (found[i])
+                names.insert(_s->ids[i].name);
+        return std::pair{found, names};
+    };
     for (const Image &image : images) {
-        const std::vector<bool> found = holdsGuids(image.file, _s->idBytes);
+        auto [found, names] = heldNames(image.file);
         for (size_t i = 0; i < found.size(); ++i)
             held[i] = held[i] || found[i];
-        const std::string lower = lowerText(image.file);
+        heldBy.push_back(std::move(names));
+        lowers.push_back(lowerText(image.file));
         for (const KnownMediaLibrary &known : knownMediaLibraries())
-            if (namesFile(lower, known.dll))
+            if (namesFile(lowers.back(), known.dll))
                 named.insert(known.dll);
     }
     for (size_t i = 0; i < held.size(); ++i)
@@ -377,6 +461,56 @@ WindowsNeeds WindowsScanner::scan(const std::filesystem::path &program) const {
         std::tie(library.source, library.part) = _s->findDll(known.dll);
         needs.libraries.push_back(std::move(library));
     }
+    // The renderers: the program's and its DLLs', then those of the game's
+    // DLLs beside it that it names and doesn't import, as a program loads
+    // its renderers by LoadLibrary: by file name in its data, or (Unreal's
+    // "D3DDrv.D3DRenderDevice") by the name without ".dll" in an .ini file.
+    std::vector<std::string> inis;
+    std::vector<std::filesystem::path> dlls;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(folder.empty() ? "." : folder, ec), end; !ec && it != end;
+         it.increment(ec)) {
+        const std::string ext = text::toLower(it->path().extension().string());
+        std::vector<uint8_t> bytes;
+        if (ext == ".ini" && readAll(it->path(), bytes))
+            inis.push_back(lowerText(bytes));
+        else if (ext == ".dll")
+            dlls.push_back(it->path());
+    }
+    std::stable_sort(dlls.begin(), dlls.end());
+    std::vector<WindowsNeeds::Renderer> fromNamed; // the named DLLs'
+    for (const std::filesystem::path &path : dlls) {
+        const std::string name = text::toLower(path.filename().string());
+        const std::string stem = text::toLower(path.stem().string());
+        const bool loaded = std::any_of(images.begin(), images.end(),
+                                        [&](const Image &image) { return text::toLower(image.name) == name; });
+        const bool library = std::any_of(knownMediaLibraries().begin(), knownMediaLibraries().end(),
+                                         [&](const KnownMediaLibrary &known) { return name == known.dll; });
+        if (loaded || library || _s->findDll(name).first != Source::kMissing)
+            continue;
+        const bool namedHere =
+            std::any_of(lowers.begin(), lowers.end(), [&](const std::string &l) { return namesFile(l, name); }) ||
+            std::any_of(inis.begin(), inis.end(), [&](const std::string &l) { return namesFile(l, stem); });
+        Image image;
+        if (!namedHere || !readAll(path, image.file) || parsePe(image.file, image.pe))
+            continue;
+        const std::string lower = lowerText(image.file);
+        const std::set<std::string> names = heldNames(image.file).second;
+        renderersOf({path.filename().string(), image.pe, lower, names}, true, fromNamed);
+    }
+    // The program first (it's the last image), then its DLLs.
+    std::vector<size_t> order{images.size() - 1};
+    for (size_t i = 0; i + 1 < images.size(); ++i)
+        order.push_back(i);
+    for (const size_t i : order)
+        renderersOf({images[i].name, images[i].pe, lowers[i], heldBy[i]}, false, needs.renderers);
+    // A program's own use of DirectDraw or WinG is its software renderer
+    // only where nothing offers 3D: else it may only show the frames.
+    if (needs.renderers.empty() && fromNamed.empty())
+        for (const size_t i : order)
+            renderersOf({images[i].name, images[i].pe, lowers[i], heldBy[i]}, true, needs.renderers);
+    needs.renderers.insert(needs.renderers.end(), fromNamed.begin(), fromNamed.end());
+
     // Parts in the scanner's order, the loader's last.
     for (const Part &p : kParts)
         if (parts.count(p.name))

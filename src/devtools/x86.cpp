@@ -413,6 +413,8 @@ int cmdWindowsNeeds(int argc, char **argv) {
                 devices += (devices.empty() ? "" : ", ") + d;
             std::printf("  Direct3D devices named: %s\n", devices.c_str());
         }
+        for (const auto &r : needs.renderers)
+            std::printf("  renderer: %s (%s), %s %s\n", r.what.c_str(), r.api.c_str(), r.module.c_str(), r.why.c_str());
         for (const auto &library : needs.libraries)
             std::printf("  %s (%s), named only, %s%s%s\n", library.name.c_str(), library.what.c_str(),
                         sourceText(library.source), library.part.empty() ? "" : " ", library.part.c_str());

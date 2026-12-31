@@ -71,6 +71,19 @@ struct WindowsNeeds {
         InstructionScan scan;
     };
     std::vector<Instructions> instructions;
+    /**
+     * A renderer the program offers, as a hint too: from what the program,
+     * the game's DLLs it imports and the game's DLLs it names (in its data,
+     * or in an .ini file beside it) import, name and hold. A program draws
+     * with at most one at a time, chosen by its own settings.
+     */
+    struct Renderer {
+        std::string api;    // as the `renderer` key: "direct3d", "glide", "opengl" or "software"
+        std::string what;   // "Direct3D 6", "Glide 2", "3dfx's MiniGL"; for software, what it draws into
+        std::string module; // the file that has it
+        std::string why;    // "imports d3d8.dll", "names glide2x.dll", "holds IDirect3D3"
+    };
+    std::vector<Renderer> renderers;
     std::vector<std::string> parts; // what a host turns on for its imports, in the scanner's order
     std::vector<std::string> gaps;  // what isn't a missing function: delay-loaded imports, import loops
 
