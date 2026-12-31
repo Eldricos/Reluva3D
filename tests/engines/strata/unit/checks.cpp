@@ -398,7 +398,14 @@ void testPlaces(const std::filesystem::path &tmp) {
     Level destination = ledge;
     destination.things.push_back({"teleport_dest", {100, 200}, 0, thingflag::kAllSkills, 1});
     destination.things.push_back({"teleport_dest", {216, 128}, 0, thingflag::kAllSkills, 1});
-    CHECK(high(k.check(destination)) == 1);
+    const auto twice = k.check(destination);
+    CHECK(high(twice) == 1);
+    // The second of tag 1 is never gone to; one of another tag, or made from teleport_dest, is no second.
+    CHECK(count(twice, "Teleport destination 2 has tag 1, as destination 1 before it has", S::kWarning) == 1);
+    CHECK(count(twice, "as destination", S::kWarning) == 1);
+    destination.things[2].tag = 2;
+    destination.things.push_back({"pad", {100, 210}, 0, thingflag::kAllSkills, 1});
+    CHECK(count(k.check(destination), "as destination", S::kWarning) == 0);
 }
 
 // A wall with a sector behind it but none in front, which map files refuse: that's all that's said of it, as

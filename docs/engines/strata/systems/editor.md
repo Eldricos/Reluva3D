@@ -401,7 +401,7 @@ one selects what's at fault and goes to it.
 | A sector with no walls, or whose floor is above its ceiling | A terminal's or character's message missing; a station that gives neither health nor ammunition |
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
 | A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
-| A teleporter with no destination; a special's tag no sector has | No exit |
+| A teleporter with no destination; a special's tag no sector has | No exit; a teleport destination with the tag of one before it, which teleporters never go to |
 | Walls that cross, or lie along each other | Two vertices in the same place but not joined; a vertex on a wall that isn't split there |
 | A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
 | A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |

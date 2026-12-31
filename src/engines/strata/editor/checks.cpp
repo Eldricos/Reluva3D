@@ -749,7 +749,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
 
     // Things.
     int starts = 0;
-    std::set<int> teleportTags;
+    std::map<int, int> teleportTags; // each tag's first destination, the one play goes to
     std::set<int> keysPlaced;
     for (size_t i = 0; i < level.things.size(); ++i) {
         const Thing &t = level.things[i];
@@ -764,9 +764,15 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         const bool start = t.type == "player1";
         if (start)
             ++starts;
-        if (t.type == "teleport_dest")
-            teleportTags.insert(t.tag);
-        else if (!start && (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest))
+        if (t.type == "teleport_dest") {
+            const auto [first, added] = teleportTags.try_emplace(t.tag, int(i));
+            // Whatever its skills: play takes the first by the things' order alone.
+            if (!added)
+                add(S::kWarning, W::kThing, int(i), t.pos,
+                    "Teleport destination " + std::to_string(i) + " has tag " + std::to_string(t.tag) +
+                        ", as destination " + std::to_string(first->second) +
+                        " before it has: teleporters go there, never here.");
+        } else if (!start && (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest))
             add(S::kWarning, W::kThing, int(i), t.pos,
                 "Thing " + std::to_string(i) + " (" + d.label +
                     ") is made from a place, but play goes by player1 and teleport_dest themselves: it does nothing.");
