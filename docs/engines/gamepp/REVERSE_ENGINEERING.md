@@ -44,6 +44,11 @@ extended. The facts themselves are on their pages, each with its source.
   ([systems/hosting.md](systems/hosting.md#the-script-commands-told-of)).
   The classes were found by the names the compiler left in the program.
 
+- **The cut scenes and the sound** were read by following `Smush.dll`, and
+  the music by `focom.exe`. The library's two decoders were then run by
+  themselves in an emulator, on every frame and on made-up ones, and what
+  they gave compared with Reluva's.
+
 ## The tools
 
 `reluva-tool help gamepp` lists the engine's commands
@@ -60,6 +65,9 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool gamepp script` | Lists an object's script as text, or counts how much of all of them reads |
 | `reluva-tool gamepp picture` | Draws a model, at rest or in a frame of an animation |
 | `reluva-tool gamepp view` | Types keys into the data viewer, and saves what it shows |
+| `reluva-tool gamepp movies` | Decodes every cut scene: its lengths and checksums |
+| `reluva-tool gamepp movie` | Saves frames of a cut scene, or its sound |
+| `reluva-tool gamepp music` | Unpacks all the music and shows its jumps; or saves a piece as it plays, looping |
 | `reluva-tool media-needs` | The libraries the program and its DLLs need, and what of them Reluva lacks |
 | `reluva-tool pe-info`, `pe-disasm` | What the program imports, and its instructions from an address |
 

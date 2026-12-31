@@ -73,10 +73,11 @@ Each ends with something that runs, committed with its tests and pages.
    and animations, landscapes and their maps, fonts, text and sounds, each
    read on every file of the release and shown in the data viewer
    ([systems/data-viewer.md](systems/data-viewer.md)).
-5. **Cut scenes and music** (next), as shared code for any LucasArts game of the
-   time: `SANM` movies (`Bl16`, VIMA) beside the SMUSH there is, `MCMP`
-   and `iMUS` music in `src/audio/`.
-6. **The script machine:** types, expressions, inheritance, threads,
+5. **Cut scenes and music** (done), as shared code for any LucasArts game of the
+   time: [`SANM` movies](../../common/video/sanm.md) beside the SMUSH there
+   was, and [iMUSE music](../../common/audio/imuse.md), played round its
+   loops; both in the data viewer.
+6. **The script machine** (next): types, expressions, inheritance, threads,
    events and messages; then the commands the front end calls, drawn
    through `src/graphics/gfx3d.h`. It ends at [the gate](#the-gate): the
    main menu, options and players run natively, compared with the hosted

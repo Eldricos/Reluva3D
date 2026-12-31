@@ -6,6 +6,9 @@ What Reluva does that hasn't been checked against the running original.
 
 - **Of two files with one path in the archives, the first is used**
   ([formats/rpk.md](formats/rpk.md)). The game's own archives have none.
+- **How the music goes round its loops**, and the fade as it does
+  ([iMUSE](../../common/audio/imuse.md)). The hosted game's sound, kept
+  while its main menu plays on, would show it.
 
 ## Seen running, not traced in the code
 

@@ -22,8 +22,9 @@ play the game, and says so when it's started.
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)) and what
 they hold: models, animations, landscapes, fonts, texts, pictures, sounds
 and scripts ([formats/](formats/)). `reluva-viewer` shows them all, the
-scripts as text ([systems/data-viewer.md](systems/data-viewer.md)). It
-doesn't run the scripts yet, nor read the music and cut scenes.
+scripts as text ([systems/data-viewer.md](systems/data-viewer.md)), and
+plays the cut scenes ([SANM](../../common/video/sanm.md)) and the music
+([iMUSE](../../common/audio/imuse.md)). It doesn't run the scripts yet.
 
 `reluva-tool gamepp host` runs the retail program in the x86 emulator, to
 compare with: through its menus and cut scenes into the first tutorial
@@ -71,7 +72,7 @@ that bring them ([PLAN.md](PLAN.md)).
 | `gamepp.cpp` | The `MetaEngine` (what the launcher knows of the game) and the `Engine` |
 | `detection.cpp` | Recognising the game, and checking its files |
 | `formats/` | Readers for the game's formats, and the scripts' listing |
-| `game_files.cpp` | Its archives, and what's found in them |
+| `game_files.cpp` | Its archives, and what's found in them; its cut scenes and music |
 | `host/` | The retail program in the x86 emulator, and its script commands |
 | `import.cpp` | Importing the game from its CDs, and what an install lacks |
 | `metadata/` | The game's details in the launcher |

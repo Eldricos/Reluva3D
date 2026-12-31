@@ -41,6 +41,7 @@ for it; skipped without either. The records are in
 | `release` | What the game is |
 | `archives` | Every file in both archives read: how many, and a checksum of each kind's |
 | `contents` | Every file whose contents are known read, and what they hold counted; every script listed, with its commands' names and without |
+| `media` | Every cut scene and all the music decoded: their lengths and a checksum of each. It needs the cut scenes, which an import has |
 | `viewer` | A checksum of the data viewer's pages |
 | `host` | The retail program run for 10 seconds: the script commands it registers, and the first its scripts call |
 
@@ -67,7 +68,8 @@ seconds.
   ([systems/hosting.md](systems/hosting.md#the-mouse)).
 - `reluva-viewer <the game's folder>`: every page, with its keys
   ([systems/data-viewer.md](systems/data-viewer.md)); a model turned with
-  the mouse and animated, a sound and a line of speech played.
+  the mouse and animated, a sound and a line of speech played; a cut scene
+  played with its sound in step, and a piece of music past its loop.
 - An install added with *Add Game...* shows its cut scenes under *Missing
   Content*, until the second CD's are copied into it.
 
@@ -79,3 +81,4 @@ seconds.
 | 2026-12-31 | English 1.0, both CDs' images, their copies, and an install | Linux | Imported from the images with `reluva-tool gamepp import`, not from the launcher's window: 96 files, those of the install the same byte for byte, the 18 cut scenes the second CD's. The import recognised, whole, and with nothing missing; the install shown in the launcher (under Xvfb) as without its cut scenes. The game-files test passes |
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card | The retail program with `reluva-tool gamepp host`, twice from an empty save folder: opening movies, menus, a player made, the campaign's first cut scene, and Desert Training as far as the tutorial's second task. Seen in pictures, not listened to |
 | 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | Every file of the kinds known read, with none refused. The data viewer's pages looked at in pictures, saved with `reluva-tool gamepp view`; not used in a window, and no sound listened to |
+| 2026-12-31 | English 1.0, an import | Linux, without a graphics card or a window | All 18 cut scenes decoded, the same pixels and samples as the game's `Smush.dll` run in an emulator gives, and all 30 pieces of music unpacked. Frames of three cut scenes and both new viewer pages looked at in pictures; nothing listened to |

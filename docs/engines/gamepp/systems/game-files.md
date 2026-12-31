@@ -61,14 +61,13 @@ game's scripts name all 18 cut scenes, without the `.znm`.
 | `.gtx` | Text | [Read in full](../formats/gtx.md) |
 | `.fnt` | Fonts | [Read in full](../formats/fnt.md) |
 | `.bmp`, `.tga`, `.wav` | Pictures and sounds, in the usual formats | Readable |
-| `.znm` | Cut scenes: gzip of SMUSH's `SANM`, 640 by 480, video `Bl16`, sound `Wave` (VIMA) | Frames counted, not decoded |
-| `.imu` | Music: `MCMP` blocks, VIMA among them, holding an `iMUS` file | Structure read, not decoded |
+| `.znm` | Cut scenes: gzip of SMUSH's `SANM`, 640 by 480, video `Bl16`, sound `Wave` (VIMA) | [Read in full](../../../common/video/sanm.md) |
+| `.imu` | Music: `MCMP` blocks, VIMA among them, holding an `iMUS` file | [Read in full](../../../common/audio/imuse.md) |
 | `focom.txt`, `subtext.txt`, `keyboard.txt` | The game's text by number, the subtitles, the keys | Readable |
 
 Movies and music are LucasArts' formats of the time, described publicly
-([MultimediaWiki](https://wiki.multimedia.cx/index.php/Smush)). Reluva's
-[SMUSH reader](../../../common/video/smush.md) knows the older, 8-bit kind
-only.
+([MultimediaWiki](https://wiki.multimedia.cx/index.php/Smush)), so their
+readers are shared code.
 
 ## In Reluva
 
