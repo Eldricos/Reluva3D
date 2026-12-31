@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
+| `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
 
@@ -34,10 +35,12 @@ for it; skipped without either. The records are in
 |---|---|
 | `release` | What the game is |
 | `archives` | Every file in both archives read: how many, and a checksum of each kind's |
+| `host` | The retail program run for 10 seconds: the script commands it registers, and the first its scripts call |
 
 ### What the automated checks don't cover
 
-How the game looks in the launcher.
+How the game looks in the launcher, and the hosted program past its first
+seconds.
 
 ## A playthrough by hand
 
@@ -49,6 +52,11 @@ How the game looks in the launcher.
   the other CD; with both, it imports the game, which *Verify Game Files*
   then passes, and there's no *Missing Content*. *Add Game...* with a CD
   offers the same.
+- `reluva-tool gamepp host <the import> -seconds 200 -follow <file>`, with
+  actions added to the file as it runs (`click 300x182`, a key, `shot
+  <file>`): the menus, a new player, and Campaign, into Desert Training. A
+  point is 1.25 times the picture's
+  ([systems/hosting.md](systems/hosting.md#the-mouse)).
 - An install added with *Add Game...* shows its cut scenes under *Missing
   Content*, until the second CD's are copied into it.
 
@@ -58,3 +66,4 @@ How the game looks in the launcher.
 |---|---|---|---|
 | 2026-12-31 | English 1.0, an install made from the CDs | Linux, under Xvfb | Recognised, and neither CD taken for an install; listed in the launcher with its icon and details; started, it says it can't be played yet. Verify Game Files run on its own, not from the launcher: the install passes, and a speech archive missing or cut short is named. Its documents not opened |
 | 2026-12-31 | English 1.0, both CDs' images, their copies, and an install | Linux | Imported from the images with `reluva-tool gamepp import`, not from the launcher's window: 96 files, those of the install the same byte for byte, the 18 cut scenes the second CD's. The import recognised, whole, and with nothing missing; the install shown in the launcher (under Xvfb) as without its cut scenes. The game-files test passes |
+| 2026-12-31 | English 1.0, an import | Linux, without a graphics card | The retail program with `reluva-tool gamepp host`, twice from an empty save folder: opening movies, menus, a player made, the campaign's first cut scene, and Desert Training as far as the tutorial's second task. Seen in pictures, not listened to |

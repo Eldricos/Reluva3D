@@ -15,6 +15,9 @@
 #   release   what the game is (detect)
 #   archives  every file in both archives read, each kind as a checksum of
 #             its names and contents (gamepp rpk -check)
+#   host      the retail program run in the emulator for its first seconds:
+#             the script commands it registers, and the first its scripts
+#             call (gamepp host -commands)
 # A command that fails fails the step. The records, in
 # tests/engines/gamepp/data/gamedata/<release>/<step>.txt, hold only counts
 # and checksums. Records so far: english-1.0 (the US retail CDs, made on
@@ -43,6 +46,37 @@ elseif(STEP STREQUAL "archives")
     set(archives "${game_dir}/Resource/forcecommand")
     record_run(data "files in" gamepp rpk "${archives}/forcecommand.rpk" -check)
     record_run(speech "files in" gamepp rpk "${archives}/Voice Lines.rpk" -check)
+elseif(STEP STREQUAL "host")
+    set(out "${OUTPUT}/host")
+    file(REMOVE_RECURSE "${out}")
+    file(MAKE_DIRECTORY "${out}")
+    # The scripts start within 2 or 3 seconds; the opening movie is on after.
+    run_tool(log gamepp host "${game_dir}" -seconds 10 -write "${out}/write" -commands "${out}/commands.log")
+    file(REMOVE_RECURSE "${out}/write")
+    # As text, not lists, which names with ; or [ in them would break.
+    string(REPLACE ";" "," log "${log}")
+    foreach(kind library group command operator)
+        string(REGEX MATCHALL "\n${kind}: [0-9a-f]+" found "${log}")
+        list(LENGTH found count)
+        # Not how many times each was called.
+        string(REGEX REPLACE " x[0-9]+ " " " names "${log}")
+        string(REGEX MATCHALL "\n${kind}: [^\n]*" names "${names}")
+        string(SHA256 sum "${names}")
+        string(SUBSTRING "${sum}" 0 16 sum)
+        string(APPEND record "${kind}: ${sum} | ${count} registered\n")
+    endforeach()
+    # The first calls, without their times and arguments.
+    file(READ "${out}/commands.log" calls LIMIT 40000)
+    string(REGEX REPLACE "(^|\n)[0-9.]+ " "\\1" calls "${calls}")
+    string(REGEX REPLACE " \\([0-9a-f ]*\\)\n" "\n" calls "${calls}")
+    string(LENGTH "${calls}" length)
+    if(length LESS 3000)
+        message(FATAL_ERROR "The scripts called too little: see ${out}/commands.log")
+    endif()
+    string(SUBSTRING "${calls}" 0 3000 calls)
+    string(SHA256 sum "${calls}")
+    string(SUBSTRING "${sum}" 0 16 sum)
+    string(APPEND record "calls: ${sum} | the first 3000 characters\n")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

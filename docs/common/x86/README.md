@@ -84,6 +84,9 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
   ([running.md](../../engines/legoisland/systems/running.md)).
 - **`sith`**: Jedi Knight's whole program, in a trial of how far it gets
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`gamepp`**: Star Wars: Force Commander's whole program, by a tool, as
+  far as its first mission
+  ([hosting.md](../../engines/gamepp/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's whole program, with its threads, drives,
   DirectX of its own and its Voodoo renderers on the Glide stand-in
   ([its README](../../engines/nfs/games/nfs3/README.md)).

@@ -1,0 +1,5 @@
+library: 6210106d961ca804 | 116 registered
+group: ee39a59e015f8756 | 63 registered
+command: bd9ea4e69eac60a7 | 792 registered
+operator: 09d9be957d6cdf0c | 860 registered
+calls: 08afeff0f93546b5 | the first 3000 characters

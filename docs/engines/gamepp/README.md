@@ -21,7 +21,13 @@ play the game, and says so when it's started.
 
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)). The
 scripts' layout is known in part
-([formats/code-bin.md](formats/code-bin.md)). What comes next is in
+([formats/code-bin.md](formats/code-bin.md)), and all the commands they
+call have names ([systems/scripts.md](systems/scripts.md)).
+
+`reluva-tool gamepp host` runs the retail program in the x86 emulator, to
+compare with: through its menus and cut scenes into the first tutorial
+mission, with a log of what its scripts call
+([systems/hosting.md](systems/hosting.md)). What comes next is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -51,7 +57,7 @@ that bring them ([PLAN.md](PLAN.md)).
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | A page per file format: [rpk.md](formats/rpk.md) (the archives), [code-bin.md](formats/code-bin.md) (the scripts) |
-| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [hosting.md](systems/hosting.md) (what running its own program takes) |
+| [systems/](systems/) | How the game works: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [scripts.md](systems/scripts.md) (what runs the game), [hosting.md](systems/hosting.md) (its own program, run in the emulator) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -64,6 +70,7 @@ that bring them ([PLAN.md](PLAN.md)).
 | `gamepp.cpp` | The `MetaEngine` (what the launcher knows of the game) and the `Engine` |
 | `detection.cpp` | Recognising the game, and checking its files |
 | `formats/` | Readers for the game's formats, a file each |
+| `host/` | The retail program in the x86 emulator, and its script commands |
 | `import.cpp` | Importing the game from its CDs, and what an install lacks |
 | `metadata/` | The game's details in the launcher |
 | `tools/` | `reluva-tool gamepp` commands (`reluva-tool help gamepp` lists them) |

@@ -18,7 +18,7 @@ and sound behind them.
 - For: the game's rules are in script files, not in the program, so they
   are run as they are rather than worked out again. Portable, moddable,
   with a renderer of Reluva's own.
-- Against: about 780 commands to stand in for, and those with the game's
+- Against: 792 commands and 860 operators to stand in for, and those with the game's
   feel in them (finding a path, moving units, collision, what can be seen)
   have to be matched from `focom.exe`.
 
@@ -65,10 +65,11 @@ Each ends with something that runs, committed with its tests and pages.
    ([formats/rpk.md](formats/rpk.md)) and a command that lists and
    extracts; *Import Game...* from both CDs, their images or an install;
    the cut scenes taken from disc 2, and asked for when they're missing.
-3. **The hosted trial** (next): `focom.exe` in the emulator, with its own
+3. **The hosted trial** (done): `focom.exe` in the emulator, with its own
    `mss32.dll` and `Smush.dll` in it too, as far as the first tutorial
-   mission. Then its commands' calls logged by name, to compare with.
-4. **What the files hold:** scripts listed as readable text, models and
+   mission, and its commands' calls logged by name, to compare with
+   ([systems/hosting.md](systems/hosting.md)).
+4. **What the files hold** (next): scripts listed as readable text, models and
    animations, landscapes and height maps, fonts, text and sounds, each
    read on every file of the release and shown in the data viewer.
 5. **Cut scenes and music**, as shared code for any LucasArts game of the
@@ -102,9 +103,8 @@ Each ends with something that runs, committed with its tests and pages.
 |---|---|
 | Expressions or the order of events don't come clear from the files | The program's own reader is there to trace, and the hosted game shows the calls it makes |
 | Units move differently from the original's | Movement and path finding are traced, not invented, and checked on the hosted game's recorded positions |
-| Some 780 commands is a lot | In the order the scripts need them; those only the developers' tools used are never made |
+| 792 commands and 860 operators is a lot | In the order the scripts need them; those only the developers' tools used are never made |
 | There's nothing to compare the picture and the play with | The hosted game gives frames; a recording of the original on a real PC is better still |
-| The hosted trial stops on something large | It isn't on native's way: phases 4 to 6 need only the files |
 
 ## Decisions
 
