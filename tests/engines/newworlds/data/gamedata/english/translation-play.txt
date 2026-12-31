@@ -23,15 +23,15 @@ game: F1-mid 675 efed92d0320210d5
 game: F1-end 00 796 15a77b65f34d54d8
 game: done 797 ae7bb7f95607dc84
 made: C4-briefing 42 1df5c316ea6e0e6a
-made: C4-play 108 1a66ccc69a8f1318
-made: C4-panels 140 c0cf697458ca51ab
-made: C4-tricorder 144 7e15b2f7bb42c0fc
-made: C4-mid 260 decfcccd2b710e26
-made: C4-end 00 357 724ee04d7674d5b2
-made: F1-briefing 399 a932da7987e898b4
-made: F1-play 520 1a738f85658f53f2
-made: F1-panels 552 24bb77fda570bf19
-made: F1-tricorder 556 ded4e5fa228b295d
-made: F1-mid 675 309cc9849c3eca36
-made: F1-end 00 796 f594b4aef749b4a7
-made: done 797 8882434ad9230993
+made: C4-play 108 769e04dfbd973afd
+made: C4-panels 140 4e64504f5ce696f4
+made: C4-tricorder 144 de5a5e0a98259f5d
+made: C4-mid 260 d85832da4977c0c4
+made: C4-end 00 357 6d046d39cfe05b28
+made: F1-briefing 399 c0aa4e281988b3ee
+made: F1-play 520 7a584440f3665702
+made: F1-panels 552 92a6c97d773ef809
+made: F1-tricorder 556 ecd402457f7d9dad
+made: F1-mid 675 06cfd9397e0692b0
+made: F1-end 00 796 179608c9530475ad
+made: done 797 44d4d66873e0b7d1

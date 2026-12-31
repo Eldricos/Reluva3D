@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 and T60 done.
 
 ## What it is
 
@@ -374,7 +374,8 @@ played so, every file written is the game's own byte for byte, and the
 screen is the game's own. Played with a made-up translation (`unreal
 play <game> <map> translation <pack>`, 2026-12-24): the HUD's labels,
 the level's name and the messages the pack's; its spoken lines, which
-begin with `[`, hidden as notes.
+began with `[`, hidden as notes. A made-up line opens with nothing
+since T60, so the made-up pack's subtitles are shown.
 
 *Too long* is only that note: the HUD wraps its messages, subtitles
 and documents to its panels, so no length is measured.
@@ -1290,7 +1291,11 @@ from the player's own install, no translator's text needed:
 - `translation-export -made-up` fills each untranslated line with
   `madeUpTranslation` (`common/translation.h`): each Latin letter
   accented, the rest as it was, between brackets, a third longer with
-  tildes. *Monsieur Poirot!* is *[Mőńśíëůř Pőířőť!~~~~~]*. The accents
+  tildes. *Monsieur Poirot!* is *[Mőńśíëůř Pőířőť! ~~~~~]*. A line of
+  words gets its tildes as words of up to five (T60), so a game that
+  wraps at spaces wraps it as it would a translation; a line of one
+  word gets them in one run, as one word stays one word translated.
+  The accents
   are Latin-1's and Latin Extended-A's of each kind T6 draws: the
   font's own, composed, and Arial's `ł`. A line shown in English, cut
   short, or in a letter the font lacks stands out. It is a test, not a
@@ -4653,7 +4658,7 @@ says what the game does, with the cause recorded.
     the made-up one as it would a translation's; each game's
     `translation-play` record written again with the cause. Where a
     check already measures a line, its count is held to the new
-    padding.
+    padding. Done: [T60](#t60-the-made-up-padding-2026-12-31).
 61. **T61, Birth of the Federation**: each line held against its
     widget's box in the screens Reluva plays, in the widget's font, as
     the game draws it (one line or wrapped, which T59 finds); the
@@ -4814,6 +4819,43 @@ which aren't stores.
 The owner's files hold the games and their official patches only: no
 third-party mod, installer or signed package. The owner chose to stay
 offline, so T65 waits for the owner to bring one.
+
+#### T60: the made-up padding (2026-12-31)
+
+`madeUpWith` pads a line of words with words of up to five `~`, each
+after a space, as many `~` as before (a third of the letters). A line
+of one word keeps one run, as a one-word label stays one word
+translated. So a game that wraps at spaces wraps a made-up line as it
+would a translation's, rather than carrying the run with the last
+word. *Monsieur Poirot!* is now *[Mőńśíëůř Pőířőť! ~~~~~]*.
+
+The Fallen's made-up lines open with nothing, as New Worlds' do. A
+spoken line opening with `[` is a note the game hides, so every
+made-up subtitle was hidden, and counted too long. Now the made-up
+pack's subtitles are shown, and its screen is another
+(`5b90e8636b4bcfad`).
+
+Every game's `translation` and `translation-play` steps were run
+again, each release of Clue and Elite Force among them. The made-up
+lines changed, so each made-up record's hashes did. The counts of
+lines too long for where they're drawn:
+
+| Game | Before | After | Why |
+| --- | --- | --- | --- |
+| Orient Express | 59 | 74 | the dialogue's lines take more rows, wrapped at the padding's spaces |
+| And Then There Were None | 0 | 6 | as Orient Express |
+| Clue 2.0, CD, UK | 64, 64, 65 | 71, 71, 72 | dialog labels wrap to more lines |
+| Clue 2.2 | 197 | 359 | as 2.0, in more of 2.2's dialogs |
+| Generations | 87 | 100 | the spaces are pixels too |
+| Harbinger | 161 | 296 | the spaces are bytes: more labels pass 24 |
+| Jedi Knight, Mysteries of the Sith | 7, 1 | 13, 2 | more lines pass the reader's bytes |
+| Elite Force 1.0 and 1.2, Expansion | 11, 27 | 16, 41 | more strings pass their limits |
+| The Fallen | 1,948 | 0 | no made-up line opens with `[` |
+
+The rest stay 0, as T59 found nothing in them measured. NFS III's and
+NFS II SE's `translation` records and Yahtzee's change only in the
+made-up screen or line they keep. The unit tests show both paddings,
+and a line of six words padded with two.
 
 ### Decisions
 

@@ -10,10 +10,10 @@ game: 2780cbf0e12d0cac | stopped at frame 1800, after 5690555799 instructions
 game.frame00001: 6ed736103c019541
 game.frame00900: 387eb1fff77456f1
 game.frame01800: 231f459e6a829aef
-made_up: 9ef0acc24b4185ea | stopped at frame 1800, after 5867581345 instructions
+made_up: 408ebaed92cde46b | stopped at frame 1800, after 5861909683 instructions
 made_up.frame00001: 6ed736103c019541
-made_up.frame00900: e889489175d2549d
-made_up.frame01800: 20e1e4d2697217a1
+made_up.frame00900: 701a0d5adc28dc03
+made_up.frame01800: 0b13bf2b1d19a1ea
 english: 5bd95e68c8fbbc49 | stopped at frame 1800, after 5690555799 instructions
 english.frame00001: 6ed736103c019541
 english.frame00900: 387eb1fff77456f1

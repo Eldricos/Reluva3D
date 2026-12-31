@@ -1,10 +1,10 @@
 export: fc752ccc0810d085 | made up: 2409 lines, in Latin letters
-tutorial start: dd1fcc98, made up start: 329696b7
-tutorial second: fc20360a, made up second: c1576e82
-save save-as: e67fe200, made up save-as: 54b0d46c
-save saved: 42e4f20a, made up saved: 7fa621c8
-typed save-as-typed: a32138fd
-typed saved-typed: 4f06922e
+tutorial start: dd1fcc98, made up start: ffe83d68
+tutorial second: fc20360a, made up second: b440382e
+save save-as: e67fe200, made up save-as: f657d060
+save saved: 42e4f20a, made up saved: 0358de51
+typed save-as-typed: 01c63cf1
+typed saved-typed: 33f86db7
 typed saved as Z_Q.ANT
 greek: 6b08b9af437962b3 | made up: 2409 lines, in Greek letters
 typed in Greek saved as Z_Q.ANT

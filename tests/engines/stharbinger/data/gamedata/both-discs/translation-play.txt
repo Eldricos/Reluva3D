@@ -4,18 +4,18 @@ check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 1896
-check: too long for where it's drawn: 161
+check: too long for where it's drawn: 296
 check: subtitles: 5000 of the game's 5000 spoken lines translated
 check: subtitles untranslated: 0
 check: subtitles out of date (the game's English changed): 0
 check: subtitles not the game's lines (another span of a sound it has a line for): 0
 check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
 check: subtitles with letters their font can't draw: 0
-check: translation check: 2057 problem(s)
+check: translation check: 2192 problem(s)
 conversations: 951 labels shown, 951 of them the pack's
 own menu: 4 labels, 0ec1d4fd1b143ccc
-made up menu: 4 labels, ec37af711d86d690
+made up menu: 4 labels, c9c5a224b3b85213
 own new game?: f69fe0f74ee5f541
-made up new game?: 915956deeac2d877
+made up new game?: da94853b5307697b
 own credits: 8e1ac952c4851a1c
-made up credits: 845a706b3ccfad12
+made up credits: 21df5f598d41a64d

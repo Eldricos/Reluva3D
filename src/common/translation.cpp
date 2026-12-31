@@ -362,6 +362,9 @@ size_t printfConversion(std::string_view s, size_t at) {
 
 namespace {
 
+// Letters in a word of the padding: about an English word's.
+constexpr size_t kPaddingWord = 5;
+
 std::string madeUpWith(std::string_view english, const char *const *smallLetters, const char *const *capitalLetters,
                        std::array<std::string_view, 2> marks);
 
@@ -454,7 +457,20 @@ std::string madeUpWith(std::string_view english, const char *const *smallLetters
         else
             out.append(english.substr(from, i - from));
     }
-    out.append(std::max<size_t>(1, letters / 3), '~');
+    // The padding stands in for a translation's longer words. A line of
+    // words gets words, so a game that wraps at spaces wraps it as it would
+    // a translation; a line of one word stays one word, as it would be
+    // translated.
+    const size_t padding = std::max<size_t>(1, letters / 3);
+    if (english.find(' ') == std::string_view::npos) {
+        out.append(padding, '~');
+    } else {
+        for (size_t left = padding; left > 0;) {
+            const size_t word = std::min(kPaddingWord, left);
+            out.append(1, ' ').append(word, '~');
+            left -= word;
+        }
+    }
     return out.append(marks[1]);
 }
 

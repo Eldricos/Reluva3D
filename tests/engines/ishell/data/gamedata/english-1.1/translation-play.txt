@@ -1,7 +1,7 @@
 export: b1cdb38d023ea1eb | made up: 9 lines, in Latin letters
 made translated: 1 folder(s), in Windows-1252
 english translated: 0 folder(s), in Windows-1252
-made-up field: oPick_a_slot5: [?? ?ë????ë, ??í?? ?? á?ý ?ámë bë???:~~~~~~~~~~~~]
+made-up field: oPick_a_slot5: [?? ?ë????ë, ??í?? ?? á?ý ?ámë bë???: ~~~~~ ~~~~~ ~~]
 made-up field: oGame_16: ship4
 made-up field: oGame_27: <Empty>
 made-up field: oGame_38: <Empty>
@@ -22,7 +22,7 @@ made-up field: oGame_7_22: 7:
 made-up field: oGame_8_23: 8:
 made-up field: oGame_9_24: 9:
 made-up field: oGame_10_25: 10:
-made-up field: oPick_a_slot5: [?? ?ë????ë, ??í?? ?? á?ý ?ámë bë???:~~~~~~~~~~~~]
+made-up field: oPick_a_slot5: [?? ?ë????ë, ??í?? ?? á?ý ?ámë bë???: ~~~~~ ~~~~~ ~~]
 made-up field: oGame_16: ship4
 made-up field: oGame_27: <Empty>
 made-up field: oGame_38: <Empty>
@@ -43,9 +43,9 @@ made-up field: oGame_7_22: 7:
 made-up field: oGame_8_23: 8:
 made-up field: oGame_9_24: 9:
 made-up field: oGame_10_25: 10:
-made-up field: oDialogue_Prompt27: [Å?ë ý?? ???ë ý?? ?á?? ?? ?ë????ë:~~~~~~~~~~~]
+made-up field: oDialogue_Prompt27: [Å?ë ý?? ???ë ý?? ?á?? ?? ?ë????ë: ~~~~~ ~~~~~ ~]
 made-up field: oRestored_name30: ship4
-made-up field: oPick_a_slot5: [?? Šávë ?? ?ëp?á?ë, ??í?? í? á?ý ???? bë???:~~~~~~~~~~~~~~]
+made-up field: oPick_a_slot5: [?? Šávë ?? ?ëp?á?ë, ??í?? í? á?ý ???? bë???: ~~~~~ ~~~~~ ~~~~]
 made-up field: oGame_16: ship4
 made-up field: oGame_27: <Empty>
 made-up field: oGame_38: <Empty>
@@ -66,7 +66,7 @@ made-up field: oGame_7_22: 7:
 made-up field: oGame_8_23: 8:
 made-up field: oGame_9_24: 9:
 made-up field: oGame_10_25: 10:
-made-up field: oPick_a_slot5: [?? Šávë ?? ?ëp?á?ë, ??í?? í? á?ý ???? bë???:~~~~~~~~~~~~~~]
+made-up field: oPick_a_slot5: [?? Šávë ?? ?ëp?á?ë, ??í?? í? á?ý ???? bë???: ~~~~~ ~~~~~ ~~~~]
 made-up field: oGame_16: ship4
 made-up field: oGame_27: <Empty>
 made-up field: oGame_38: <Empty>
@@ -87,6 +87,6 @@ made-up field: oGame_7_22: 7:
 made-up field: oGame_8_23: 8:
 made-up field: oGame_9_24: 9:
 made-up field: oGame_10_25: 10:
-made-up field: oDialogue_Prompt27: [Ë??ë? á ?ë???íp?í?? f?? ?hë ?ámë ý?? á?ë áb??? ?? ?ávë:~~~~~~~~~~~~~~~~~~]
+made-up field: oDialogue_Prompt27: [Ë??ë? á ?ë???íp?í?? f?? ?hë ?ámë ý?? á?ë áb??? ?? ?ávë: ~~~~~ ~~~~~ ~~~~~ ~~~]
 made-up field: oSaved_game_name30: ship4
 the game ended

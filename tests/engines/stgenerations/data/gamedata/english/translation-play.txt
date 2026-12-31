@@ -4,11 +4,11 @@ check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 2731
-check: too long for where it's drawn: 87
-check: translation check: 2818 problem(s)
+check: too long for where it's drawn: 100
+check: translation check: 2831 problem(s)
 mission: subtitles said: 4, 4 of them the translation's
 combat: subtitles said: 5, 5 of them the translation's
-credits: 8f224d14b9efa54a | 3701 frames shown, until 40002 ms, the last e5e441eccc908254d588f14bb9a380cb
+credits: 6dc855552783b858 | 3701 frames shown, until 40002 ms, the last e5e441eccc908254d588f14bb9a380cb
 credits: 7 of 962 frames as the game's own
-ending: 13c94c3bb790b89e | 2000 frames shown, until 19990 ms, the last f1cefd0dc1109415c32ac718e6776b1f
+ending: ad5e230d335ecc77 | 2000 frames shown, until 19990 ms, the last b70b6b58e6be4f7528839570cdda9ccf
 ending: 1 of 598 frames as the game's own

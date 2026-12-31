@@ -2,5 +2,5 @@ export: 3bdcc3feeda311c6 | made up: 1460 lines, in Latin letters
 made up: Translation: translation-play-pack, 1460 of the game's 1460 lines shown
 made up: Translation: 1431 lines with letters Windows-1252 hasn't got, shown as ?
 game screens: 5868087cb6b45033
-made screens: e5d36230733437d7
+made screens: 86def18aa4ef5b32
 english screens: 5868087cb6b45033

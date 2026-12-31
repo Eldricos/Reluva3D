@@ -13,5 +13,5 @@ check: letters its font can't draw: 1
 check: too long for where it's drawn: 0
 check: translation check: 1 problem(s)
 game: 32c5f8d3434f1395 | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"
-made_up: 7a0a856eaa0602d9 | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "[Ëxí? Ÿáh??ëë~~~~]": "[Å?ë ý?? ???ë ý?? ?á?? ?? ëxí? Ÿáh??ëë?~~~~~~~~~~~~]"
+made_up: cffd9089ba5d9fac | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "[Ëxí? Ÿáh??ëë ~~~~]": "[Å?ë ý?? ???ë ý?? ?á?? ?? ëxí? Ÿáh??ëë? ~~~~~ ~~~~~ ~~]"
 english: caa9c52d5be36820 | Translation: the players' dialog, the Options menu, Game Settings, the File menu, the Save dialog and the help shown, leaving asked "Exit Yahtzee": "Are you sure you want to exit Yahtzee?"

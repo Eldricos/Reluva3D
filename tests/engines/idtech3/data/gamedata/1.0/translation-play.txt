@@ -1,18 +1,18 @@
-export: 7f8553d4575ada2f | made up: 2779 lines
+export: a2dfaeec358af8cf | made up: 2779 lines, in Latin letters
 check: translated: 2779 of the game's 2779 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
-check: letters its font can't draw: 2651
-check: too long for where it's drawn: 11
-check: translation check: 2662 problem(s)
+check: letters its font can't draw: 2615
+check: too long for where it's drawn: 16
+check: translation check: 2631 problem(s)
 holomatch game: 195a58a2e6c128e8
 holomatch made-up translation: Translation: translation-play-pack, 2779 of the game's 2779 lines shown
-holomatch made-up: 2602c30ea227dd48
+holomatch made-up: 217b3c91e8922674
 holomatch english translation: Translation: translation-play-pack-english, 2779 of the game's 2779 lines shown
 holomatch english: 195a58a2e6c128e8
 single-player game: e508b5a358db148a
 single-player made-up translation: Translation: translation-play-pack, 2779 of the game's 2779 lines shown
-single-player made-up: 0c7ae5cef925d677
+single-player made-up: eb5598e6042c36a1
 single-player english translation: Translation: translation-play-pack-english, 2779 of the game's 2779 lines shown
 single-player english: e508b5a358db148a

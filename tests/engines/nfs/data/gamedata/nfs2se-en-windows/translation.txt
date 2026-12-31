@@ -12,4 +12,4 @@ made up check: letters its font can't draw: 1418
 made up check: too long for where it's drawn: 0
 made up check: translation check: 1418 problem(s)
 made up: translation: 7 of the game's fonts written with the pack's letters
-made up main menu: 69b89e3470de137b
+made up main menu: f1b9e55250ae0a39

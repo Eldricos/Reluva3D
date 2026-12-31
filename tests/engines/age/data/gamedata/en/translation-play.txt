@@ -8,6 +8,6 @@ check: too long for where it's drawn: 0
 check: translation check: 3097 problem(s)
 game: races 6dc4099e544e779d, garage c07d184846394488
 made-up: Translation: <output>/translation-play-pack, 4296 of the game's 4296 lines shown
-made-up: races 6038fc8a7fc60492, garage 400b8f817e60d701
+made-up: races c04552d6e8c732d6, garage 83d2259d5ba4eb85
 english: Translation: <output>/translation-play-pack-english, 4296 of the game's 4296 lines shown
 english: races 6dc4099e544e779d, garage c07d184846394488

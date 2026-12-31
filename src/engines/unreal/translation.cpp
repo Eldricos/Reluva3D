@@ -464,6 +464,10 @@ public:
         };
     }
 
+    // Opening with nothing: a spoken line opening with '[' would be hidden
+    // as a note (overlong).
+    std::array<std::string_view, 2> madeUpMarks() const override { return {"", "]"}; }
+
     // A spoken line that begins with '[' is a note the game doesn't show.
     std::vector<TranslationOverflow> overlong(const Archive & /*files*/, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {

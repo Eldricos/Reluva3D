@@ -4,15 +4,15 @@ check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 2686
-check: too long for where it's drawn: 11
-check: translation check: 2697 problem(s)
+check: too long for where it's drawn: 16
+check: translation check: 2702 problem(s)
 holomatch game: a0e64a67b311bb06
 holomatch made-up translation: Translation: translation-play-pack, 2855 of the game's 2855 lines shown
-holomatch made-up: 0d538a6e0b7a49f8
+holomatch made-up: 45ac975130baad0a
 holomatch english translation: Translation: translation-play-pack-english, 2855 of the game's 2855 lines shown
 holomatch english: a0e64a67b311bb06
 single-player game: e8b92af8bff5c2fb
 single-player made-up translation: Translation: translation-play-pack, 2855 of the game's 2855 lines shown
-single-player made-up: ae5283e32be4c813
+single-player made-up: a5e12ea1d0e76869
 single-player english translation: Translation: translation-play-pack-english, 2855 of the game's 2855 lines shown
 single-player english: e8b92af8bff5c2fb

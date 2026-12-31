@@ -402,17 +402,18 @@ void testFiles(const std::filesystem::path &tmp) {
 } // namespace
 
 // Every letter accented, the rest as it was, between brackets and a
-// third longer.
+// third longer: in words of `~` where the English has words, else in one.
 void testMadeUp(const std::filesystem::path &) {
-    CHECK(madeUpTranslation("Monsieur Poirot!") == "[Mőńśíëůř Pőířőť!~~~~~]");
-    CHECK(madeUpTranslation("Az, 1:15 (é)") == "[Åż, 1:15 (é)~~~~]");
+    CHECK(madeUpTranslation("Monsieur Poirot!") == "[Mőńśíëůř Pőířőť! ~~~~~]");
+    CHECK(madeUpTranslation("Az, 1:15 (é)") == "[Åż, 1:15 (é) ~~~~]");
     CHECK(madeUpTranslation("") == "[~]");
+    CHECK(madeUpTranslation("You have won the game, Inspector") == "[Ÿőů hávë ŵőń ťhë ğámë, Ïńśpëčťőř ~~~~~ ~~~~~]");
     // A printf conversion kept as it is, and not counted as letters; Windows' %S too.
-    CHECK(madeUpTranslation("Load %s, %-3d at 50%%; %S") == "[Łőáď %s, %-3d áť 50%%; %S~~~~~]");
+    CHECK(madeUpTranslation("Load %s, %-3d at 50%%; %S") == "[Łőáď %s, %-3d áť 50%%; %S ~~~~~]");
     CHECK(madeUpTranslation("a%") == "[á%~]");
     // A help's marks kept too, as its viewer reads them; braces not one of them aren't.
-    CHECK(madeUpTranslation("{link 3}Go{/link} {picture 12}") == "[{link 3}Ğő{/link} {picture 12}~]");
-    CHECK(madeUpTranslation("{link}{picture x}") == "[{łíńķ}{píčťůřë x}~~~~~]");
+    CHECK(madeUpTranslation("{link 3}Go{/link} {picture 12}") == "[{link 3}Ğő{/link} {picture 12} ~]");
+    CHECK(madeUpTranslation("{link}{picture x}") == "[{łíńķ}{píčťůřë x} ~~~~~]");
     std::string all;
     for (char c = 'a'; c <= 'z'; c++)
         all += c;
@@ -422,7 +423,7 @@ void testMadeUp(const std::filesystem::path &) {
           "[ábčďëfğhíjķłmńőpqřśťůvŵxýżÅBÇĎËFĞHÏJKŁMÑÖPQŘŠŤÜVWXŸŽ" + std::string(17, '~') + "]");
     // In Cyrillic and Greek: each letter one of its code page's, the rest kept.
     CHECK(madeUpTranslation("English", TranslationScript::kCyrillic) == "[Ёнґлісх~~]");
-    CHECK(madeUpTranslation("Load %s!", TranslationScript::kGreek) == "[Λόάδ %s!~~]");
+    CHECK(madeUpTranslation("Load %s!", TranslationScript::kGreek) == "[Λόάδ %s! ~~]");
     // In a game's own marks where brackets mean something to it.
     CHECK(madeUpTranslation("English", TranslationScript::kCyrillic, {"\u00ab", "\u00bb"}) == "«Ёнґлісх~~»");
     const std::string cyrillic = madeUpTranslation(all, TranslationScript::kCyrillic);
