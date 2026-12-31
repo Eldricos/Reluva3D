@@ -93,6 +93,8 @@ public:
     bool fakeContrast = true;
     /** Whether pick() works: keeps what each pixel shows (the editor's 3D view). */
     bool picking = false;
+    /** Light (of 255) added to every sector's, before it fades with distance: a muzzle flash's. */
+    int extraLight = 0;
     /** How many map units it takes for light to fall by half; 0: no fading. */
     float fade = 1400;
     /** How far from the view a sector's fog hides what's in it wholly, in map units. */

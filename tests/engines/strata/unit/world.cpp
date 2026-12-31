@@ -1113,6 +1113,41 @@ void testOwnStation(const std::filesystem::path &tmp) {
     CHECK(things[things.find("odd")].kind == ThingKind::kStation);
 }
 
+// A shot lights the view by its weapon's flash_light while its flash lasts, half on its last tick, a third with Less
+// Flashing, and not at all after it, from the fists, or from things.ini's 0; things.ini's out of range is refused.
+void testMuzzleLight(const std::filesystem::path &tmp) {
+    Play p({256}, 0, {thing("player1", 64, 0)});
+    CHECK(muzzleLight(*p.world, false) == 0);
+    TickInput fire;
+    fire.fire = true;
+    p.run(1, fire);
+    const WeaponDef &pistol = p.things.weapon(kPistol);
+    CHECK(p.world->playerState().flashTics == pistol.flash);
+    CHECK(muzzleLight(*p.world, false) == 32);
+    CHECK(muzzleLight(*p.world, true) == 10);
+    while (p.world->playerState().flashTics > 1)
+        p.run(1);
+    CHECK(muzzleLight(*p.world, false) == 16);
+    p.run(1);
+    CHECK(muzzleLight(*p.world, false) == 0);
+
+    TickInput fists;
+    fists.weapon = kFist;
+    p.run(kTicRate, fists);
+    p.run(1, fire);
+    CHECK(p.world->playerState().weapon == kFist);
+    CHECK(muzzleLight(*p.world, false) == 0);
+
+    std::ofstream(tmp / "things.ini", std::ios::binary)
+        << "[weapon:pistol]\nflash_light=300\n[weapon:autorifle]\nflash_light=0\n[weapon:launcher]\nflash_light=200\n";
+    ThingCatalog things;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warnings.size() == 1 && warnings[0].rfind("things.ini line 2: [weapon:pistol] flash_light:", 0) == 0);
+    CHECK(things.weapon(kPistol).flashLight == 32);
+    CHECK(things.weapon(kRifle).flashLight == 0);
+    CHECK(things.weapon(kLauncher).flashLight == 200);
+}
+
 // The skills: what's on the easy ones only isn't on the hard, and the other way round.
 void testSkills(const std::filesystem::path &) {
     Play easy("map01", kEasy);
@@ -1393,6 +1428,7 @@ static const reluva::test::Suite
                {"character", [](const std::filesystem::path &tmp) { testCharacter(tmp); }},
                {"station", [](const std::filesystem::path &tmp) { testStation(tmp); }},
                {"own station", [](const std::filesystem::path &tmp) { testOwnStation(tmp); }},
+               {"muzzle light", [](const std::filesystem::path &tmp) { testMuzzleLight(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
                {"save of another map", [](const std::filesystem::path &tmp) { testSaveOfAnotherMap(tmp); }},

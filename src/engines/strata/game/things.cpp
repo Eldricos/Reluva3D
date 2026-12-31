@@ -91,6 +91,7 @@ std::array<WeaponDef, kWeapons> builtInWeapons() {
     w[kPistol].steadyFirst = true;
     w[kPistol].sound = Sound::kPistol;
     w[kPistol].flash = 6;
+    w[kPistol].flashLight = 32;
 
     w[kScattergun] = makeWeapon("scattergun", "Scattergun", kShells, 52, "SCATTER", "SCATTER_FIRE", "SCATTER_PUMP");
     w[kScattergun].pellets = 7;
@@ -99,6 +100,7 @@ std::array<WeaponDef, kWeapons> builtInWeapons() {
     w[kScattergun].spread = 0.09f;
     w[kScattergun].sound = Sound::kShotgun;
     w[kScattergun].flash = 8;
+    w[kScattergun].flashLight = 48;
 
     w[kRifle] = makeWeapon("autorifle", "Autorifle", kBullets, 7, "RIFLE", "RIFLE_FIRE", "RIFLE");
     w[kRifle].damageMin = 5;
@@ -107,14 +109,17 @@ std::array<WeaponDef, kWeapons> builtInWeapons() {
     w[kRifle].refireShots = 4;
     w[kRifle].sound = Sound::kRifle;
     w[kRifle].flash = 4;
+    w[kRifle].flashLight = 32;
 
     w[kPlasmaGun] = makeWeapon("plasma_gun", "Plasma Gun", kCells, 6, "PLASMAGUN", "PLASMAGUN_FIRE", "PLASMAGUN");
     w[kPlasmaGun].projectile = "plasma";
     w[kPlasmaGun].flash = 4;
+    w[kPlasmaGun].flashLight = 24;
 
     w[kLauncher] = makeWeapon("launcher", "Launcher", kRockets, 36, "LAUNCHER", "LAUNCHER_FIRE", "LAUNCHER");
     w[kLauncher].projectile = "rocket";
     w[kLauncher].flash = 8;
+    w[kLauncher].flashLight = 48;
     return w;
 }
 
@@ -705,6 +710,8 @@ void applyWeapon(const Reading &r, WeaponDef &w, const IniSection &section) {
                 set.warn("no sound called " + value);
         } else if (key == "flash") {
             set.toInt(w.flash, 0, 60);
+        } else if (key == "flash_light") {
+            set.toInt(w.flashLight, 0, 255);
         } else if (key == "berserk") {
             set.toInt(w.berserk, 1, 100);
         } else {

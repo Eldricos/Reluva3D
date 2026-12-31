@@ -212,6 +212,7 @@ struct WeaponDef {
     std::string projectile;     // a thing fired for each pellet, rather than a hit-scan shot
     Sound sound = Sound::kNone; // as it fires; a blow's as it lands
     int flash = 0;              // ticks of muzzle flash
+    int flashLight = 0;         // light (of 255) the flash adds to everything in view
     int berserk = 1;            // a blow's damage times this, with adrenaline
 };
 

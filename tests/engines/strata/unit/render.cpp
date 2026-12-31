@@ -479,6 +479,45 @@ void testFogAndTint(const std::filesystem::path &) {
     CHECK(redder > long(red.size()) * 20);
 }
 
+// A muzzle flash's light, added to the room's: nothing darker, most of it lighter; a dark room lit as much as a
+// lit one is with it added; the full 255 light as bright as can be, however dark the room; and none, as before.
+void testExtraLight(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    edit::SectorStyle s;
+    s.sector.ceilZ = 128;
+    s.sector.floorTex = k.textures.find("FLOOR_TILE");
+    s.sector.ceilTex = k.textures.find("CEIL_TILE");
+    s.wall = k.textures.find("TECH");
+    std::string error;
+    CHECK(edit::drawRectangle(level, {0, 0}, {512, 256}, s, error) != kNone);
+    level.rebuild();
+    Frame shown;
+    const auto draw = [&](int light, int extra) {
+        level.sectors[0].light = light;
+        k.renderer.extraLight = extra;
+        shown.create(160, 100);
+        k.renderer.render(level, view(level, {16, 128}, 0), {}, 0, shown);
+        return shown.px;
+    };
+    const auto bright = [&](uint8_t c) {
+        const Color col = k.palette.colors()[c];
+        return int(col.r) + col.g + col.b;
+    };
+    const std::vector<uint8_t> dark = draw(96, 0);
+    const std::vector<uint8_t> flashed = draw(96, 48);
+    int lighter = 0;
+    for (size_t i = 0; i < dark.size(); ++i) {
+        CHECK(bright(flashed[i]) >= bright(dark[i]));
+        lighter += bright(flashed[i]) > bright(dark[i]);
+    }
+    CHECK(lighter > int(dark.size()) / 2);
+    CHECK(draw(144, 0) == flashed);
+    CHECK(draw(0, 255) == draw(255, 0));
+    CHECK(draw(255, 255) == draw(255, 0));
+    CHECK(draw(96, 0) == dark);
+}
+
 // A monster is seen from the side the eye is on: its front, then a step of 45 degrees at a time round to its left, to
 // its back at 5; the sides a frame has no picture of are the opposite side's, mirrored; a frame with no sides at all is
 // itself from everywhere. In play, one seen from behind shows its back.
@@ -613,6 +652,7 @@ static const reluva::test::Suite
                {"blend", [](const std::filesystem::path &tmp) { testBlend(tmp); }},
                {"translucent", [](const std::filesystem::path &tmp) { testTranslucent(tmp); }},
                {"light maps", [](const std::filesystem::path &tmp) { testLightMaps(tmp); }},
+               {"extra light", [](const std::filesystem::path &tmp) { testExtraLight(tmp); }},
                {"fog and tint", [](const std::filesystem::path &tmp) { testFogAndTint(tmp); }},
                {"views", [](const std::filesystem::path &tmp) { testViews(tmp); }},
                {"flip", [](const std::filesystem::path &tmp) { testFlip(tmp); }},

@@ -66,6 +66,16 @@ void drawnPlanes(const World &world, float frac, std::vector<PlaneHeights> &out)
     }
 }
 
+int muzzleLight(const World &world, bool lessFlashing) {
+    const PlayerState &ps = world.playerState();
+    if (ps.flashTics <= 0 || world.player().health <= 0)
+        return 0;
+    const int full = world.catalog().weapon(ps.weapon).flashLight;
+    // The last tick dims it, so it falls away rather than going out at once.
+    const int light = ps.flashTics == 1 ? full / 2 : full;
+    return lessFlashing ? light / 3 : light;
+}
+
 void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, const Palette &palette, float frac) {
     const PlayerState &ps = world.playerState();
     const Actor &p = world.player();

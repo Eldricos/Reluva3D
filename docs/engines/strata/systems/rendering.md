@@ -86,6 +86,17 @@ Walls running north and south are drawn a little darker than those
 running east and west, so corners show. Sectors' lights can flicker,
 strobe or glow ([gameplay.md](gameplay.md#sectors)).
 
+A shot lights the view: while a weapon's muzzle flash lasts, its
+`flash_light` ([things.md](../formats/things.md#weapons)) is added to
+every sector's light before it falls with distance, up to 255, so near
+walls brighten most and a dark room shows. Its last tick adds half, so
+the light falls away rather than going out at once, and *Less Flashing*
+makes it a third. Doom brightens the view as its guns fire, which is
+where the idea comes from (*inferred*, from how it looks in play); how much, and the
+half on the last tick, are our own design, from what looked right on the
+demo's maps, not Doom's numbers. Things that glow and the weapon in hand,
+already at full light, don't change.
+
 A sector's light can have a colour, and a sector can have fog
 ([smap.md](../formats/smap.md#sectors)). Each colour and fog has its own
 light tables, made from the plain ones the first time a sector with

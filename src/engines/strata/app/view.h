@@ -47,6 +47,12 @@ void worldSprites(const World &world, const SpriteSet &sprites, float frac, Vec2
 void drawnPlanes(const World &world, float frac, std::vector<PlaneHeights> &out);
 
 /**
+ * The light the player's muzzle flash adds to the view now (Renderer::extraLight): the weapon's flash_light while its
+ * flash lasts, the last tick of it half, and a third of that with `lessFlashing`; 0 for none.
+ */
+int muzzleLight(const World &world, bool lessFlashing);
+
+/**
  * Draws the player's weapon over `frame`, swaying as they walk, lit by
  * where they stand: the weapon pictures are made for a frame 200 high,
  * and scaled to this one.

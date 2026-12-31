@@ -194,18 +194,19 @@ A `[weapon:<name>]` section changes one of the player's weapons:
 | `projectile` | A projectile fired for each pellet, rather than a hit-scan shot; `-` for none | A projectile's type |
 | `sound` | Its sound as it fires (the fists': as a blow lands); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)) |
 | `flash` | Ticks of muzzle flash | 0 to 60 |
+| `flash_light` | Light the flash adds to the whole view while it lasts ([rendering.md](../systems/rendering.md#light)) | 0 to 255 |
 | `berserk` | How many times as hard the fists hit with adrenaline | 1 to 100 |
 
 Strata's own:
 
-| Weapon | `ammo`, `per_shot` | `cooldown` | Damage | `pellets` | `spread` | `refire_spread`, `refire_shots` | `steady_first` | `projectile` | `sound` | `flash` |
+| Weapon | `ammo`, `per_shot` | `cooldown` | Damage | `pellets` | `spread` | `refire_spread`, `refire_shots` | `steady_first` | `projectile` | `sound` | `flash`, `flash_light` |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `fist` | `none`, 0 | 24 | 2 to 18, `berserk` 8 | | | | | | `punch` | 0 |
-| `pistol` | `bullets`, 1 | 22 | 5 to 15 | 1 | 0 | 0.04, 1 | 1 | | `pistol` | 6 |
-| `scattergun` | `shells`, 1 | 52 | 5 to 15 | 7 | 0.09 | 0, 0 | 0 | | `shotgun` | 8 |
-| `autorifle` | `bullets`, 1 | 7 | 5 to 15 | 1 | 0 | 0.015, 4 | 0 | | `rifle` | 4 |
-| `plasma_gun` | `cells`, 1 | 6 | `plasma`'s | 1 | 0 | 0, 0 | 0 | `plasma` | | 4 |
-| `launcher` | `rockets`, 1 | 36 | `rocket`'s | 1 | 0 | 0, 0 | 0 | `rocket` | | 8 |
+| `fist` | `none`, 0 | 24 | 2 to 18, `berserk` 8 | | | | | | `punch` | 0, 0 |
+| `pistol` | `bullets`, 1 | 22 | 5 to 15 | 1 | 0 | 0.04, 1 | 1 | | `pistol` | 6, 32 |
+| `scattergun` | `shells`, 1 | 52 | 5 to 15 | 7 | 0.09 | 0, 0 | 0 | | `shotgun` | 8, 48 |
+| `autorifle` | `bullets`, 1 | 7 | 5 to 15 | 1 | 0 | 0.015, 4 | 0 | | `rifle` | 4, 32 |
+| `plasma_gun` | `cells`, 1 | 6 | `plasma`'s | 1 | 0 | 0, 0 | 0 | `plasma` | | 4, 24 |
+| `launcher` | `rockets`, 1 | 36 | `rocket`'s | 1 | 0 | 0, 0 | 0 | `rocket` | | 8, 48 |
 
 ```ini
 [weapon:scattergun]

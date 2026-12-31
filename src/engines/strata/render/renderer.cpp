@@ -56,7 +56,7 @@ int Renderer::planeKey(const Sector &sec, float depth) const {
 }
 
 int Renderer::lightLevel(int light, float depth) const {
-    float f = float(light) / 255;
+    float f = float(std::min(light + std::max(extraLight, 0), 255)) / 255;
     if (fade > 0)
         f *= 1.25f * fade / (fade + std::max(depth, 0.0f));
     return std::clamp(int(f * (kLightLevels - 1) + 0.5f), 0, kLightLevels - 1);

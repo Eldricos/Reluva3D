@@ -112,6 +112,7 @@ void Game::drawView(Surface &screen) {
     if (_frame.w != w || _frame.h != h)
         _frame.create(w, h, 0);
     _renderer.fov = float(_options.fov);
+    _renderer.extraLight = muzzleLight(*_world, _options.lessFlashing);
     const Camera cam = camera();
     worldSprites(*_world, _content.sprites, _frac, cam.pos, _sprites);
     drawnPlanes(*_world, _frac, _planes);
@@ -544,6 +545,7 @@ void Game::drawTitle(Surface &screen) {
         Camera cam = startCamera(*_titleLevel);
         cam.angle += _titleAngle;
         _renderer.fov = float(_options.fov);
+        _renderer.extraLight = 0;
         _sprites.clear();
         _renderer.render(*_titleLevel, cam, _sprites, _uiTick, _frame);
         c.picture(_frame, _content.palette, 0, 0, scale, {0, 0, 0, 120}, _options.brightness);

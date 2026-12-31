@@ -58,8 +58,8 @@ degrees), *Mouse Speed*, *Mouse Look*, *Invert Mouse*, *Always Run*,
 Volume*, *Music Volume*, and four for those who need them: *View Bob*
 (0 to 100%, the eye's rise and fall and the weapon's sway while
 walking), *Less Flashing* (flickering and strobing lights held steady, a
-hit's and a pickup's flashes a third as strong, a power running out not
-blinking) and *Text Size* (100, 125 or 150%: the menus, the messages,
+hit's and a pickup's flashes and a shot's light a third as strong, a
+power running out not blinking) and *Text Size* (100, 125 or 150%: the menus, the messages,
 the death prompt and terminals; a menu's box grows with it, as far as
 the screen allows, and scrolls what no longer fits; the status bar and
 the automap stay as they are) and *Captions* (each sound heard shown in
