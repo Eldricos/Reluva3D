@@ -20,6 +20,16 @@ reluva_add_engine(legochess
         legochess.cpp
         play_settings.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(legochess
+    ACCESSOR legochessMetaViewer
+    SOURCES
+        pages/chess_viewer.cpp
+        pages/media_viewer.cpp
+        pages/model_viewer.cpp
+        pages/scene.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help legochess lists them).
 reluva_add_engine_tools(legochess
     SOURCES
