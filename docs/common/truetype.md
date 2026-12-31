@@ -26,6 +26,10 @@ and the instruction set. Then:
 - **The outline** is the hinted points (in 64ths of a pixel), the glyph's
   origin at its first phantom point; its **advance** the hinted distance
   between the two phantom points, in whole pixels.
+- **Its names,** the family's and the full one ("Liberation Sans", then
+  "Liberation Sans Bold"), are read from the font's Microsoft names in
+  English, by which GDI's stand-in
+  [finds it](x86/windows.md#fonts-a-program-adds-win32_fontscpp).
 - **The coverage** is raised to 1/2.2 before it's blended: Windows'
   smoothed text is heavier than the share of each pixel the outline
   covers *(seen, not traced)*: below.
@@ -91,7 +95,8 @@ on every platform.
   a stem rounded to the grid by MDAP and MIRP and the rest moved with it by
   IUP, control values changed by the control value program through a
   function, IF and ELSE on the size, and LOOPCALL; a DELTAP at one size;
-  and a point shifted along a vector set to (3, 4), its 2.14 values.
+  and a point shifted along a vector set to (3, 4), its 2.14 values. On
+  Liberation Sans they check the names, the sizes and a letter's picture.
 
 - **Confidence:** published (the specification) for the instructions,
   confirmed against FreeType's interpreter and the original's screen;

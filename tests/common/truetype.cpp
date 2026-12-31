@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The TrueType hinting interpreter (graphics/truetype_hinting.h), on a font
+// A font's names, sizes and pictures (graphics/truetype.h), and the
+// TrueType hinting interpreter (graphics/truetype_hinting.h), on a font
 // made here: at 1024 units to the em and 16 pixels to the em a font unit is
 // a 64th of a pixel, the interpreter's own unit, so what's expected can be
 // read straight off the outline.
 //
 //   reluva-tests common.unit.truetype
 
+#include "common/stream.h"
+#include "graphics/truetype.h"
 #include "graphics/truetype_hinting.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -206,9 +211,36 @@ void testHinting() {
     CHECK(!none.load(std::vector<uint8_t>(64, 0)));
 }
 
+void testFont() {
+    ttf::Font none;
+    CHECK(none.family().empty() && none.fullName().empty() && none.sizeForEm(16) == 16);
+    const auto load = [](ttf::Font &font, const char *name) {
+        std::vector<uint8_t> file;
+        CHECK(readFile(std::filesystem::path(RELUVA_SOURCE_DIR "/third_party/liberation") / name, file));
+        CHECK(!font.load(std::move(file)));
+    };
+    ttf::Font bold;
+    load(bold, "LiberationSans-Bold.ttf");
+    CHECK(bold.family() == "Liberation Sans" && bold.fullName() == "Liberation Sans Bold");
+    ttf::Font font;
+    load(font, "LiberationSans-Regular.ttf");
+    // Its lines are 1854 up and 434 down, of 2048 to the em.
+    const float size = font.sizeForEm(2048);
+    CHECK(std::lround(size) == 1854 + 434 && font.ascent(size) == 1854);
+    CHECK(font.sizeForPoints(12) == font.sizeForEm(16));
+    const float small = font.sizeForEm(32);
+    const ttf::Font::Glyph &h = font.glyph('H', small);
+    CHECK(h.width > 10 && h.height == -h.yoff && h.coverage.size() == size_t(h.width) * size_t(h.height));
+    CHECK(std::lround(h.advance) == 23); // 1479 of 2048
+    CHECK(*std::max_element(h.coverage.begin(), h.coverage.end()) == 255);
+    const ttf::Font::Glyph &blank = font.glyph(' ', small);
+    CHECK(blank.coverage.empty() && blank.advance > 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.truetype",
                                         {
+                                            {"font", [](const std::filesystem::path &) { testFont(); }},
                                             {"hinting", [](const std::filesystem::path &) { testHinting(); }},
                                         });

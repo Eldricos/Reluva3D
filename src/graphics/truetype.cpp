@@ -80,10 +80,30 @@ int Font::lineHeight(float pixels) const {
 }
 
 float Font::sizeForPoints(float points) const {
-    if (!_info)
-        return points;
-    const float em = points * 96.0f / 72.0f;
-    return em * stbtt_ScaleForMappingEmToPixels(&_info->font, 1.0f) * float(_ascent - _descent);
+    return _info ? sizeForEm(points * 96.0f / 72.0f) : points;
+}
+
+float Font::sizeForEm(float pixels) const {
+    return _info ? pixels * stbtt_ScaleForMappingEmToPixels(&_info->font, 1.0f) * float(_ascent - _descent) : pixels;
+}
+
+std::string Font::family() const {
+    return name(1);
+}
+
+std::string Font::fullName() const {
+    return name(4);
+}
+
+std::string Font::name(int id) const {
+    int length = 0;
+    const char *const text = _info ? stbtt_GetFontNameString(&_info->font, &length, STBTT_PLATFORM_ID_MICROSOFT,
+                                                             STBTT_MS_EID_UNICODE_BMP, STBTT_MS_LANG_ENGLISH, id)
+                                   : nullptr;
+    std::string out;
+    for (int i = 0; text && i + 1 < length; i += 2) // UTF-16, high byte first
+        out += text[i] || uint8_t(text[i + 1]) >= 0x80 ? '?' : text[i + 1];
+    return out;
 }
 
 int Font::ascent(float pixels) const {

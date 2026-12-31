@@ -23,11 +23,13 @@
 #include "tests/support/test.h"
 #include "video/avi.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -410,6 +412,107 @@ void testEraGdi() {
             inked |= at(x, y) == 0xff0000;
     }
     CHECK(inked);
+}
+
+// Text in a TrueType font the program adds, and in the built-in one.
+void testFonts(const std::filesystem::path &tmp) {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    std::filesystem::create_directories(tmp);
+    std::filesystem::copy_file(RELUVA_SOURCE_DIR "/third_party/liberation/LiberationSans-Bold.ttf", tmp / "Bold.ttf",
+                               std::filesystem::copy_options::overwrite_existing);
+    x86::Win32Process::Drive drive;
+    drive.root = tmp;
+    h.process.addDrive(drive);
+    h.process.useEraGdi();
+    const uint32_t path = h.text("C:\\bold.TTF");
+    CHECK(h.call(g, "AddFontResourceA", {h.text("C:\\none.ttf")}) == 0);
+    CHECK(h.call(g, "AddFontResourceA", {path}) == 1);
+
+    // A 64 by 40 top-down DIB section of 32 bits, white on black.
+    const uint32_t info = h.process.memory().alloc(40);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 64);
+    cpu.write32(info + 8, uint32_t(-40));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t out = h.process.memory().alloc(64);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateDIBSection", {dc, info, 0, out, 0, 0})});
+    const uint32_t pixels = cpu.read32(out);
+    h.call(g, "SetTextColor", {dc, 0xffffff});
+    h.call(g, "SetBkColor", {dc, 0});
+    // How many pixels a letter lights in full, and how many in part.
+    const auto drawn = [&] {
+        for (uint32_t i = 0; i < 64 * 40; ++i)
+            cpu.write32(pixels + 4 * i, 0);
+        CHECK(h.call(g, "TextOutA", {dc, 0, 0, h.text("S"), 1}) == 1);
+        std::pair<int, int> counts;
+        for (uint32_t i = 0; i < 64 * 40; ++i) {
+            const uint32_t c = cpu.read32(pixels + 4 * i) & 0xffffff;
+            CHECK(c == (c & 0xff) * 0x010101);
+            counts.first += c == 0xffffff;
+            counts.second += c && c != 0xffffff;
+        }
+        return counts;
+    };
+    const auto width = [&](const char *text, uint32_t count) {
+        CHECK(h.call(g, "GetTextExtentPoint32A", {dc, h.text(text), count, out}) == 1);
+        return cpu.read32(out);
+    };
+    const uint32_t identity = h.process.memory().alloc(16);
+    for (uint32_t i = 0; i < 4; ++i)
+        cpu.write32(identity + 4 * i, i == 0 || i == 3 ? 0x10000u : 0u);
+    const auto outline = [&](uint32_t format, uint32_t size = 0, uint32_t buffer = 0) {
+        return h.call(g, "GetGlyphOutlineA", {dc, 'S', format, out, size, buffer, identity});
+    };
+    const auto font = [&](int height, const char *face) {
+        return h.call(g, "CreateFontA", {uint32_t(height), 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, h.text(face)});
+    };
+
+    // The built-in font: whole pixels, and no outlines.
+    h.call(g, "SelectObject", {dc, font(32, "Arial")});
+    CHECK(drawn().first > 0 && drawn().second == 0 && outline(0) == 0xffffffffu);
+    const uint32_t plain = width("SS", 2);
+    CHECK(h.call(g, "SetTextCharacterExtra", {dc, 3}) == 0 && h.call(g, "GetTextCharacterExtra", {dc}) == 3);
+    CHECK(width("SS", 2) == plain + 6);
+    h.call(g, "SetTextCharacterExtra", {dc, 0});
+
+    // The one added, by its full name or its family's: smoothed, 32 pixels
+    // high from top to bottom, or of 32 to the em.
+    for (const char *face : {"Liberation Sans Bold", "LIBERATION SANS"}) {
+        h.call(g, "SelectObject", {dc, font(32, face)});
+        CHECK(h.call(g, "GetTextMetricsA", {dc, out}) == 1 && cpu.read32(out) == 32);
+        CHECK(cpu.read32(out + 4) == 26); // 1854 of 1854 + 434
+        CHECK(drawn().first > 0 && drawn().second > 0);
+    }
+    h.call(g, "SelectObject", {dc, font(-32, "Liberation Sans")});
+    CHECK(h.call(g, "GetTextMetricsA", {dc, out}) == 1 && cpu.read32(out) == 36);
+    CHECK(width("S", 1) == 21); // 1366 of 2048
+
+    // The letter's box, then its picture in bits and in 65 greys.
+    CHECK(outline(0) == 0);
+    const uint32_t across = cpu.read32(out);
+    const uint32_t down = cpu.read32(out + 4);
+    CHECK(across > 15 && across <= 21 && down > 20 && down < 32);
+    CHECK(int(cpu.read32(out + 12)) >= 22 && cpu.read16(out + 16) == 21 && cpu.read16(out + 18) == 0);
+    CHECK(outline(1) == 4 * down);
+    const uint32_t size = (across + 3) / 4 * 4 * down;
+    CHECK(outline(6) == size);
+    const uint32_t picture = h.process.memory().alloc(size);
+    CHECK(outline(6, size - 1, picture) == 0xffffffffu && outline(6, size, picture) == size);
+    uint32_t most = 0;
+    for (uint32_t i = 0; i < size; ++i)
+        most = std::max(most, uint32_t(cpu.read8(picture + i)));
+    CHECK(most == 64);
+    cpu.write32(identity + 4, 0x8000); // slanted
+    CHECK(outline(0) == 0xffffffffu);
+
+    // Taken away, a new font isn't made of it.
+    CHECK(h.call(g, "RemoveFontResourceA", {path}) == 1 && h.call(g, "RemoveFontResourceA", {path}) == 0);
+    h.call(g, "SelectObject", {dc, font(32, "Liberation Sans")});
+    CHECK(drawn().second == 0);
 }
 
 // The palette of an 8-bit display, shared by the windows and bitmaps on it.
@@ -930,6 +1033,7 @@ const test::Suite
                {"user", [](const std::filesystem::path &) { testUser(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
+               {"fonts", [](const std::filesystem::path &tmp) { testFonts(tmp / "fonts"); }},
                {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},
                {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
                {"mci", [](const std::filesystem::path &tmp) { testMci(tmp / "mci"); }},

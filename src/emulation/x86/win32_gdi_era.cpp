@@ -1079,45 +1079,40 @@ void Win32Process::EraGdi::addText() {
         const uint32_t at = c.arg(0);
         if (!c.valid(at, 60))
             return 0u;
-        const auto h = int32_t(c.read32(at));
-        GdiFont f;
-        f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
-        f.weight = int(c.read32(at + 16));
-        for (uint32_t i = 0; i < 32 && c.read8(at + 28 + i); ++i)
-            f.face += char(c.read8(at + 28 + i));
-        const uint32_t handle = process._nextGdiObject++;
-        process._fonts[handle] = f;
-        return handle;
+        return process.makeFont(int32_t(c.read32(at)), int(c.read32(at + 16)), c.string(at + 28, 32));
     });
-    const auto fontOf = [this](uint32_t dc) {
-        const auto found = process._fonts.find(process.deviceContext(dc).font);
-        return found == process._fonts.end() ? GdiFont() : found->second;
-    };
-    const auto scaleOf = [fontOf](uint32_t dc) {
-        return std::max(1, (fontOf(dc).height + font::kLineHeight / 2) / font::kLineHeight);
-    };
+    const auto fontOf = [this](uint32_t dc) -> const GdiFont & { return process.fontOf(process.deviceContext(dc)); };
     // TEXTMETRICA, of the font text is drawn in.
-    p.stdcall(kGdi, "GetTextMetricsA", 2, [fontOf, scaleOf](Cpu &c) {
+    p.stdcall(kGdi, "GetTextMetricsA", 2, [this, fontOf](Cpu &c) {
         const uint32_t out = c.arg(1);
         if (!c.valid(out, 53))
             return 0u;
-        const auto scale = uint32_t(scaleOf(c.arg(0)));
-        const uint32_t numbers[] = {font::kLineHeight * scale, // height, ascent, descent
-                                    font::kCapHeight * scale,
-                                    (font::kLineHeight - font::kCapHeight) * scale,
-                                    0, // leading, inside and outside
-                                    0,
-                                    font::kAdvance * scale, // widths: average, greatest
-                                    font::kAdvance * scale,
-                                    uint32_t(fontOf(c.arg(0)).weight),
+        const GdiFont &font = fontOf(c.arg(0));
+        const FontSizes sizes = fontSizes(font);
+        DeviceContext plain; // without the space SetTextCharacterExtra puts between letters
+        plain.font = process.deviceContext(c.arg(0)).font;
+        int widest = 0;
+        for (int ch = ' '; ch < 256; ++ch) {
+            const char text = char(ch);
+            widest = std::max(widest, process.textWidth(plain, {&text, 1}));
+        }
+        const uint32_t numbers[] = {uint32_t(sizes.height),
+                                    uint32_t(sizes.ascent),
+                                    uint32_t(sizes.height - sizes.ascent),
+                                    uint32_t(sizes.leading),
+                                    0,                                       // leading outside the cell
+                                    uint32_t(process.textWidth(plain, "x")), // the average width, as Microsoft has it
+                                    uint32_t(widest),
+                                    uint32_t(font.weight),
                                     0,  // overhang
                                     96, // the display's dots to an inch
                                     96};
         for (uint32_t i = 0; i < std::size(numbers); ++i)
             c.write32(out + i * 4, numbers[i]);
         // First and last characters, the default and the break; not italic,
-        // underlined or struck out; a fixed pitch; ANSI.
-        const uint8_t bytes[] = {32, 255, '?', ' ', 0, 0, 0, 0, 0};
+        // underlined or struck out; the pitch, 1 if it varies (and an
+        // outline's, 2, a TrueType font's, 4); ANSI.
+        const uint8_t bytes[] = {32, 255, '?', ' ', 0, 0, 0, uint8_t(font.outlines ? 7 : 0), 0};
         for (uint32_t i = 0; i < std::size(bytes); ++i)
             c.write8(out + 44 + i, bytes[i]);
         return 1u;
@@ -1128,16 +1123,18 @@ void Win32Process::EraGdi::addText() {
             return 0u;
         return uint32_t(c.arg(2) ? std::min<size_t>(face.size() + 1, c.arg(1)) : face.size() + 1);
     });
-    p.stdcall(kGdi, "GetCharWidthA", 4, [scaleOf](Cpu &c) {
+    p.stdcall(kGdi, "GetCharWidthA", 4, [this](Cpu &c) {
         if (c.arg(2) < c.arg(1) || c.arg(2) > 255 || !c.valid(c.arg(3), (c.arg(2) - c.arg(1) + 1) * 4))
             return 0u;
-        for (uint32_t i = 0; i <= c.arg(2) - c.arg(1); ++i)
-            c.write32(c.arg(3) + i * 4, uint32_t(font::kAdvance * scaleOf(c.arg(0))));
+        for (uint32_t i = 0; i <= c.arg(2) - c.arg(1); ++i) {
+            const char text = char(c.arg(1) + i);
+            c.write32(c.arg(3) + i * 4, uint32_t(process.textWidth(process.deviceContext(c.arg(0)), {&text, 1})));
+        }
         return 1u;
     });
 
     // DrawTextA(dc, text, count or -1, RECT*, DT_ flags): the text's height.
-    p.stdcall(kUser, "DrawTextA", 5, [this, scaleOf, output = p.provided(kGdi, "ExtTextOutA")](Cpu &c) {
+    p.stdcall(kUser, "DrawTextA", 5, [this, fontOf, output = p.provided(kGdi, "ExtTextOutA")](Cpu &c) {
         constexpr uint32_t kCenter = 1;
         constexpr uint32_t kRight = 2;
         constexpr uint32_t kVCenter = 4;
@@ -1159,9 +1156,10 @@ void Win32Process::EraGdi::addText() {
             for (size_t i = 0; i < text.size(); ++i)
                 if (text[i] == '&')
                     text.erase(i, 1);
-        const int advance = font::kAdvance * scaleOf(dc);
-        const int height = font::kLineHeight * scaleOf(dc);
-        const size_t most = flags & kWordBreak ? size_t(std::max(1, r->width() / advance)) : text.size() + 1;
+        const auto widthOf = [&](const std::string &line) {
+            return process.textWidth(process.deviceContext(dc), line);
+        };
+        const int height = fontSizes(fontOf(dc)).height;
         std::vector<std::string> lines(1);
         for (size_t i = 0; i < text.size(); ++i) {
             if (!(flags & kSingleLine) && (text[i] == '\n' || text[i] == '\r')) {
@@ -1170,7 +1168,8 @@ void Win32Process::EraGdi::addText() {
                 continue;
             }
             lines.back() += text[i];
-            if (lines.back().size() <= most || (flags & kSingleLine))
+            if (!(flags & kWordBreak) || (flags & kSingleLine) || lines.back().size() <= 1 ||
+                widthOf(lines.back()) <= r->width())
                 continue;
             // Too long: the last word goes to the next line, unless it's all there is.
             const size_t space = lines.back().rfind(' ');
@@ -1182,10 +1181,10 @@ void Win32Process::EraGdi::addText() {
         }
         const int total = int(lines.size()) * height;
         if (flags & kCalcRect) {
-            size_t longest = 0;
+            int longest = 0;
             for (const std::string &line : lines)
-                longest = std::max(longest, line.size());
-            writeRect(c, c.arg(3), {r->left, r->top, r->left + int(longest) * advance, r->top + total});
+                longest = std::max(longest, widthOf(line));
+            writeRect(c, c.arg(3), {r->left, r->top, r->left + longest, r->top + total});
             return uint32_t(total);
         }
         int y = r->top;
@@ -1198,7 +1197,7 @@ void Win32Process::EraGdi::addText() {
         // The rectangle says where, not the context's alignment.
         const uint32_t align = std::exchange(process.deviceContext(dc).textAlign, 0);
         for (const std::string &line : lines) {
-            const int width = int(line.size()) * advance;
+            const int width = widthOf(line);
             const int x = flags & kCenter  ? (r->left + r->right - width) / 2
                           : flags & kRight ? r->right - width
                                            : r->left;

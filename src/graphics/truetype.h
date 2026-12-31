@@ -48,6 +48,12 @@ public:
      * is loaded.
      */
     float sizeForPoints(float points) const;
+    /** The size of a font of so many pixels to the em; `pixels` itself before a font is loaded. */
+    float sizeForEm(float pixels) const;
+    /** The typeface's family as the font names it (ASCII, '?' for the rest); empty if it doesn't. */
+    std::string family() const;
+    /** The family with its style, as "Liberation Sans Bold", in the same way. */
+    std::string fullName() const;
     /** From the top of a line to its baseline, in whole pixels. */
     int ascent(float pixels) const;
     /** How far the text advances, in whole pixels rounded up. */
@@ -71,16 +77,22 @@ public:
      */
     std::vector<std::string> wrap(std::string_view utf8, float pixels, int maxWidth);
 
-private:
+    /** A character's picture: how much of each pixel it covers (0 to 255), in rows from the top. */
     struct Glyph {
         int width = 0;
         int height = 0;
+        // Its top left, right of the pen and down from the baseline.
         int xoff = 0;
         int yoff = 0;
-        float advance = 0;
+        float advance = 0; // how far the pen goes on
         std::vector<uint8_t> coverage;
     };
+    /** The one of a character, kept as long as the font: an empty box for a blank. */
     const Glyph &glyph(uint32_t codepoint, float pixels);
+
+private:
+    // A name of the font by its number in the name table.
+    std::string name(int id) const;
     // The glyph hinted, if the hinter can: false to draw it as scaled.
     bool hintedGlyph(uint32_t codepoint, float pixels, Glyph &out);
     float scale(float pixels) const;

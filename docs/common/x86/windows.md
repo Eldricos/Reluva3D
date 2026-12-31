@@ -217,7 +217,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
   `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  Windows is at hand, only those a program
+  [brings with it](#fonts-a-program-adds-win32_fontscpp). Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -391,6 +392,26 @@ a host folder:
   `DeviceObject`), read plainly or overlapped: an overlapped read with
   nothing there is left pending, its event signalled when there is, the
   bytes taken by `GetOverlappedResult`.
+
+### Fonts a program adds (`win32_fonts.cpp`)
+
+`AddFontResourceA` reads a TrueType file of the program's
+([truetype.md](../truetype.md)). A font then made with the name of its
+family, or its full name ("Goodfish Bold"), in any case, is drawn from it:
+
+- a positive height is the line's, from the top to the bottom the file
+  gives; a negative one is the pixels to the em;
+- text is smoothed, blended with what's behind it, and measured by the
+  file's advances, each rounded to a whole pixel;
+- the weight, slant and underline asked for change nothing, and letters
+  aren't kerned;
+- `GetGlyphOutlineA` gives a letter's box and its picture, in bits or in
+  5, 17 or 65 greys. Curves (`GGO_NATIVE`), glyphs by number and a
+  transformation other than none fail, as it does for the built-in font,
+  which has no outlines;
+- `RemoveFontResourceA` takes the file away; fonts made from it stay.
+
+`SetTextCharacterExtra` puts pixels between the letters of either font.
 
 ### Host threads (`useHostThreads`)
 
@@ -614,7 +635,9 @@ always at its end). Calling one names it as missing.
     notification sent at once, the thread's windows listed, properties,
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
-    origin, and `GetObjectA`.
+    origin, and `GetObjectA`;
+  - a TrueType font (Liberation Sans Bold) added, found by both its names,
+    measured, drawn smoothed and given as pictures, then taken away.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;

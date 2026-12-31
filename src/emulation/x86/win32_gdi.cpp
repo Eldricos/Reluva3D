@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// GDI32's device contexts, fonts and text, bitmaps, DIB sections, blits and
+// GDI32's device contexts, text, bitmaps, DIB sections, blits and
 // palettes, as Microsoft's API documentation describes them. Text is drawn
 // in Reluva's built-in bitmap font, scaled to the font's height: the shapes
 // aren't the font's. Bitmaps are of 8, 16, 24 or 32 bits; a window's device
@@ -47,11 +47,6 @@ constexpr uint32_t kWhiteBrush = 0x28000;
 constexpr uint32_t kWhitePen = 0x28006;
 constexpr uint32_t kBlackPen = 0x28007;
 constexpr uint32_t kNullPen = 0x28008;
-
-// The built-in font's scale for a font whose cell is `height` pixels high.
-int scaleFor(int height) {
-    return std::max(1, (height + font::kLineHeight / 2) / font::kLineHeight);
-}
 
 } // namespace
 
@@ -497,23 +492,6 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
     return true;
 }
 
-Win32Process::Glyph Win32Process::glyph(uint32_t dc, uint32_t character) {
-    const auto it = _fonts.find(deviceContext(dc).font);
-    const int scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
-    Glyph g;
-    g.width = font::kAdvance * scale;
-    g.height = font::kLineHeight * scale;
-    g.descent = (font::kLineHeight - font::kCapHeight) * scale;
-    Surface cell;
-    cell.create(g.width, g.height, PixelFormat::kRGBA32);
-    const char text = char(character);
-    font::drawText(cell, 0, 0, {&text, 1}, {255, 255, 255}, scale);
-    for (int y = 0; y < g.height; ++y)
-        for (int x = 0; x < g.width; ++x)
-            g.set.push_back(cell.pixels[size_t(y * g.width + x) * 4 + 3] != 0);
-    return g;
-}
-
 uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
     const uint32_t dc = _nextGdiObject++;
     _deviceContexts[dc].target = std::move(bitmap);
@@ -571,20 +549,6 @@ bool Win32Process::fillRect(Cpu &c, uint32_t dc, int left, int top, int right, i
 void Win32Process::addGdiStandIns() {
     const char *g = "GDI32.dll";
 
-    // CreateFontA(height, width, escapement, orientation, weight, italic,
-    // underline, strike out, charset, precision, clip precision, quality,
-    // pitch and family, face): a negative height is the characters', a
-    // positive one the cell's; 0 is a default.
-    stdcall(g, "CreateFontA", 14, [this](Cpu &c) {
-        const int32_t h = int32_t(c.arg(0));
-        GdiFont f;
-        f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
-        f.weight = int(c.arg(4));
-        f.face = c.arg(13) ? c.string(c.arg(13)) : std::string();
-        const uint32_t handle = _nextGdiObject++;
-        _fonts[handle] = f;
-        return handle;
-    });
     // SelectObject(dc, object): fonts are kept; the font selected before is
     // returned. A bitmap goes into a memory device context only, which then
     // draws into it; the one before is returned (0 for any other context).
@@ -652,62 +616,70 @@ void Win32Process::addGdiStandIns() {
     });
     stdcall(g, "GdiFlush", 0, [](Cpu &) { return 1u; });
 
-    auto fontScale = [this](const DeviceContext &dc) {
-        auto it = _fonts.find(dc.font);
-        return scaleFor(it == _fonts.end() ? 16 : it->second.height);
-    };
     // GetTextExtentPoint32A and GetTextExtentPointA(dc, text, count, SIZE*)
-    auto extent = [this, fontScale](Cpu &c) {
-        const int scale = fontScale(deviceContext(c.arg(0)));
-        if (!c.valid(c.arg(3), 8))
+    auto extent = [this](Cpu &c) {
+        const DeviceContext &dc = deviceContext(c.arg(0));
+        if (!c.valid(c.arg(3), 8) || (c.arg(2) && !c.valid(c.arg(1), c.arg(2))))
             return 0u;
-        c.write32(c.arg(3), c.arg(2) * uint32_t(font::kAdvance * scale));
-        c.write32(c.arg(3) + 4, uint32_t(font::kLineHeight * scale));
+        const std::string_view text(reinterpret_cast<const char *>(c.bytes() + c.arg(1)), c.arg(2));
+        c.write32(c.arg(3), uint32_t(textWidth(dc, text)));
+        c.write32(c.arg(3) + 4, uint32_t(fontSizes(fontOf(dc)).height));
         return 1u;
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
-    auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
-                                      std::array<int, 4> clip) {
+    auto drawText = [this](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
+                           std::array<int, 4> clip) {
         count = std::min(count, 4096u);
         if (!dc.target || !c.valid(text, count))
             return;
         const GdiBitmap &b = *dc.target;
         clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
-        const int scale = fontScale(dc);
+        const TextLine line = textLine(dc, {reinterpret_cast<const char *>(c.bytes() + text), count});
         if (_era) {
-            const Point at = EraGdi::placeText(dc, x0, y0, int(count) * font::kAdvance * scale,
-                                               font::kLineHeight * scale, font::kCapHeight * scale);
+            const Point at = EraGdi::placeText(dc, x0, y0, line.width, line.height, line.ascent);
             x0 = at.x;
             y0 = at.y;
             const Rect area = EraGdi::area(dc);
             clip = {std::max(clip[0], area.left), std::max(clip[1], area.top), std::min(clip[2], area.right),
                     std::min(clip[3], area.bottom)};
         }
-        std::string chars(count, '\0');
-        std::memcpy(chars.data(), c.bytes() + text, count);
-        Surface glyphs;
-        glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
-                      PixelFormat::kRGBA32);
-        font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
-        const uint32_t ink = _era ? _era->pixelFor(dc, b, dc.textColor) : b.pixelOf(dc.textColor);
-        const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
-        for (int y = 0; y < glyphs.h; ++y) {
+        const auto pixelFor = [&](uint32_t color) { return _era ? _era->pixelFor(dc, b, color) : b.pixelOf(color); };
+        const uint32_t ink = pixelFor(dc.textColor);
+        const uint32_t paper = pixelFor(dc.backColor);
+        // A smoothed letter's edge: ink over what's behind it, by how much it covers.
+        const auto edge = [&](uint32_t behind, uint32_t cover) {
+            uint32_t color = 0;
+            for (uint32_t shift = 0; shift < 24; shift += 8)
+                color |= ((dc.textColor >> shift & 0xff) * cover + (behind >> shift & 0xff) * (255 - cover) + 127) / 255
+                         << shift;
+            return pixelFor(color);
+        };
+        for (int y = 0; y < line.height; ++y) {
             const int ty = y0 + y;
             if (ty < clip[1] || ty >= clip[3])
                 continue;
-            for (int x = 0; x < glyphs.w; ++x) {
-                const int tx = x0 + x;
+            for (int x = 0; x < line.across; ++x) {
+                const int tx = x0 + x - line.before;
                 if (tx < clip[0] || tx >= clip[2])
                     continue;
-                const bool set = glyphs.row(y)[x * 4 + 3] != 0;
-                if (!set && dc.backMode == kTransparent)
+                const uint8_t cover = line.cover[size_t(y * line.across + x)];
+                const bool papered = dc.backMode != kTransparent && x >= line.before && x < line.before + line.width;
+                if (!cover && !papered)
                     continue;
                 const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * b.bits / 8);
-                if (c.valid(at, uint32_t(std::max(1, b.bits / 8))))
-                    writePixel(c, b, tx, ty, set ? ink : paper);
+                if (!c.valid(at, uint32_t(std::max(1, b.bits / 8))))
+                    continue;
+                if (!cover || cover == 255)
+                    writePixel(c, b, tx, ty, cover ? ink : paper);
+                else if (papered)
+                    writePixel(c, b, tx, ty, edge(dc.backColor, cover));
+                else if (b.colorOf)
+                    writePixel(c, b, tx, ty, edge(b.colorOf(readPixel(c, b, tx, ty)), cover));
+                else if (cover >= 128)
+                    writePixel(c, b, tx, ty, ink);
             }
         }
     };

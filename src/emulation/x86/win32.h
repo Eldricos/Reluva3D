@@ -24,8 +24,13 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
+
+namespace reluva::ttf {
+class Font;
+}
 
 namespace reluva::x86 {
 
@@ -1024,6 +1029,7 @@ private:
         int viewportX = 0; // SetViewportOrgEx's
         int viewportY = 0;
         bool palettesBehind = false; // SelectPalette's last argument
+        int textExtra = 0;           // SetTextCharacterExtra's: pixels after each letter
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
@@ -1070,7 +1076,42 @@ private:
         int height = 16; // its cell's, in pixels
         int weight = 400;
         std::string face;
+        // The program's own font of that name, and its size there; none: the built-in font.
+        std::shared_ptr<ttf::Font> outlines;
+        float size = 0;
     };
+    // Fonts and their text (win32_fonts.cpp).
+    void addFontStandIns();
+    // A font file the program added (AddFontResourceA), once for each time.
+    struct FontFile {
+        std::string path; // lower-case
+        std::shared_ptr<ttf::Font> font;
+    };
+    std::vector<FontFile> _fontFiles;
+    // CreateFontA's and CreateFontIndirectA's, their height as they take it.
+    uint32_t makeFont(int32_t height, int weight, const std::string &face);
+    const GdiFont &fontOf(const DeviceContext &dc) const;
+    // Of a font's cell, in pixels: how high, how much of that is above the
+    // baseline, and how much more it is than the letters' own height.
+    struct FontSizes {
+        int height = 0;
+        int ascent = 0;
+        int leading = 0;
+    };
+    static FontSizes fontSizes(const GdiFont &f);
+    int textWidth(const DeviceContext &dc, std::string_view text);
+    // A line of text as it's drawn: its cell's sizes, and how much of each
+    // pixel it covers (0 to 255), `across` a row, from `before` pixels left
+    // of where it starts.
+    struct TextLine {
+        int width = 0;
+        int height = 0;
+        int ascent = 0;
+        int before = 0;
+        int across = 0;
+        std::vector<uint8_t> cover;
+    };
+    TextLine textLine(const DeviceContext &dc, std::string_view text);
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
