@@ -85,7 +85,8 @@ int cmdRoom(int argc, char **argv) {
     return savePng(frame.toImage(false), argv[4]) ? 0 : 1;
 }
 
-// An object's frames as PNGs, and its animations and hit areas listed.
+// An object's frames as PNGs, and its animations listed: each step's
+// frame and place, with a * where it has a hit area.
 int cmdObject(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool terraglyph art-object <file> <object> <folder>\n");
@@ -123,7 +124,7 @@ int cmdObject(int argc, char **argv) {
             size_t f = 0;
             while (f < object.frames.size() && object.frames[f] != c.frame)
                 f++;
-            std::printf(" %zu@%d,%d", f, c.x, c.y);
+            std::printf(" %zu@%d,%d%s", f, c.x, c.y, s.area ? "*" : "");
         }
         std::printf("\n");
     }

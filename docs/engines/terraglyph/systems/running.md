@@ -73,15 +73,27 @@ In order (the frames with no input):
    clock (0x4049af). With the poles' flags made the same as the
    castle's, the drawbridge comes down. A flag takes no click while
    it's turning, about a second: a second click a second after the
-   first did nothing, one two seconds after turned it. Nor does it
-   take any until the gang have said what the flags are for ("If we
-   match the flags down here to those up there..."), from 5 s to 20 s
-   after the room came, and the pointer isn't shown till then: in new
-   games with the opening film watched through, a click 1 s, 3 s, 7 s
-   or 12 s after the room came did nothing, and one at 19 s, 29 s or
-   42 s turned the flag. Escape skips the lines: in eight new games
-   that pressed it as the room came, a click 0.2 s to 11 s later
-   always turned the flag *(seen, not traced)*. The original does the
+   first did nothing, one two seconds after turned it. A turn is the
+   old flag lowered and the next raised (0x427490), and of their
+   steps only the first, the flag at the pole's foot, has a hit area,
+   so for the rest the pointer finds nothing to click *(from the
+   code)*. Two of the four flags, as they fly, have a hit area in only
+   one step of four; in Reluva, with the pointer held on one, the
+   pointer found it in about a quarter of the frames, and some clicks
+   on it missed *(confirmed)*. Nor does a flag take any click until
+   the gang have said what the flags are for ("If we match the flags
+   down here to those up there..."), from 5 s to 20 s after the room
+   came, and the pointer isn't shown till then: in new games with the
+   opening film watched through, a click 1 s, 3 s, 7 s or 12 s after
+   the room came did nothing, and one at 19 s, 29 s or 42 s turned the
+   flag. Escape skips the lines: in eight new games that pressed it as
+   the room came, a click 0.2 s to 11 s later always turned the flag.
+   That's the room's opening lines, which every room has the same way
+   (0x40b490): a moment after the room starts, they're begun with the
+   pointer's input turned off (0x40b546, 0x40b475), and it's turned on
+   again when they end (0x40bab5) or Escape skips them (0x40b4f6), so
+   every room with opening lines takes no click till then *(from the
+   code)*. The original does the
    same, in a longplay of it: its pointer appears as the lines end,
    17.5 s after the room came, and the player's first flag turns a
    moment later *(confirmed)*. This and what follows
@@ -126,8 +138,9 @@ In order (the frames with no input):
     through it (`OBJ_P07_TO_P08`) is turned on only as the gallery is
     entered, once the mirror has been had and is no longer in the
     toolbar (0x416abb), so the gang have to leave and come back. Then,
-    clicked, the mirror brings up the toolbar, like the fallen door; a
-    snack given to Shaggy closes it, and clicked again it takes Shaggy,
+    clicked, the mirror brings up the toolbar, like the fallen door;
+    snacks given to Shaggy close it, as many as the level plus 2, two
+    here (0x4168a8), and clicked again it takes Shaggy,
     Scooby and Velma into the magic mirror room
     (`ROOM_P08_Magic_Mirror_Room`). There, four buttons show four
     cameras; the fourth shows a wizard touching four skulls on a shelf,
@@ -240,8 +253,8 @@ was played to the end, Ewan again the culprit. What changed:
   questions, not three; Brad's armour has more pieces.
 - The hedge maze has more ways back out to the garden: walking it to
   the centre meant skipping four of them, found one at a time.
-- The magic mirror took several snacks before its toolbar closed
-  *(seen, not traced)*.
+- The magic mirror took four snacks before its toolbar closed, the
+  level plus 2 (0x4168a8), as the save's `SnacksGiven=4` has it.
 - The gargoyle's fire wanted four snacks, the level plus 2
   *(confirmed)*.
 - Two of the five clues were red herrings (`RH_WIZARD_POTION`,
@@ -507,9 +520,18 @@ through the game is the same for all of them.
     game is won, before the credits (0x426312), which it never reads.
   - It reads DirectX's version, `Software\Microsoft\DirectX`'s
     `Version`, only to log it (0x4409e2).
-- **Input:** the films' loop polls `GetAsyncKeyState` for the four
-  arrow keys (0x43f840, from the table at 0x4702c4), and DirectInput's
-  keyboard and mouse.
+- **Input** (from the code, and played): the program asks whether a
+  key is down by `GetAsyncKeyState` (0x43f840), by its place in a
+  table of keys (0x4702c4): the arrows, Space, Escape, F1 to F12,
+  Delete and the left button. Of those it asks for Escape, which skips
+  a film or lines; Space, which skips a film too (0x43725e); F12, for
+  the cheat room (below); Delete, which in the Guest Book takes out
+  the chosen player and their save (0x422f3a); and in the films' loop,
+  the arrows. Names are typed as characters (0x43f7b0). The mouse's
+  buttons come from DirectInput (0x43f640), and either the left or the
+  right is a click (0x43678e). In Reluva, a right click worked the
+  menus as a left one does, and Delete took out a player and their
+  save.
 - **The pointer** is the program's own. It reads the mouse's motion
   from DirectInput (`GetDeviceState`, 0x43f4a0), raises it to a power
   (1.0, at 0x45f848), and adds it to where its input manager has the
@@ -618,7 +640,9 @@ through the game is the same for all of them.
   folder's `registry.txt`, a `name=value` a line, and read back as the
   next run starts (`GameProcess::loadRegistry`), as a Windows that had
   run it would keep it. So the logos can be skipped from the second
-  run on. With no save folder it lasts only as long as the run.
+  run on, as the program has it (0x426534 writes `FBFTitleMovies`,
+  0x4408f0 reads it): played so, with the registry kept, in every run
+  since. With no save folder it lasts only as long as the run.
 - The import's `cd/` folder is drive D:. The drive is a CD (type 5),
   the only kind the program looks for its CD on (0x43ff7d). It finds
   `D:\Phantom.CD` there, and so reads `D:\Scooby\`
@@ -655,7 +679,9 @@ through the game is the same for all of them.
   mouse and keyboard itself, so the engine gives it the mouse's motion
   and button, and Escape, from whatever input they're bound to; any
   other key or button goes to it as it is, so a name can still be
-  typed in the Guest Book. The game has no controls menu of its own.
+  typed in the Guest Book, and the right button, Space, Delete and F12
+  work as they do on Windows (see Input, above). The game has no
+  controls menu of its own.
 - **Continue Game, Pause/Break and the frame cap** aren't offered: the
   game picks a player's mystery in its own Guest Book, Pause/Break
   hasn't been tried, and the program paces itself. Leaving the window
@@ -692,7 +718,8 @@ real time, as a player would, with no window:
 
 - `-for <seconds>` is how long, 60 unless said;
 - `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then:
-  a key is `space`, `return`, `escape`, `f1` to `f12`, or a letter;
+  a key is `space`, `return`, `escape`, `delete`, an arrow (`up`,
+  `down`, `left`, `right`), `f1` to `f12`, or a letter;
 - `-shots <folder>` writes a frame a second;
 - `-save <folder>` is where its saves go;
 - `-every <ms>` writes a screen that often instead of each second, to
@@ -702,14 +729,18 @@ real time, as a player would, with no window:
   with silence before the sound starts, so that its times are the
   screens' (the tool's clock, as the game's, is the real one);
 - `-input <file>` follows a file as lines are added to it, for playing
-  by hand while it runs: `click x,y`, `down x,y` and `up x,y` (the
+  by hand while it runs: `click x,y`, `rclick x,y` (the right
+  button), `down x,y` and `up x,y` (the
   button pressed and let go, for a drag), `move x,y`, `key name`,
   `log on`
   (each stand-in called, with its thread and where it was called from),
   `log some` (the same, less what every frame calls), `log off`,
   `threads`, `at <address> [register]` (the registers each time the
   program gets there, and the words a register points at; with
-  `-trace`, which slows it), `at off` and `quit`.
+  `-trace`, which slows it), `at off` and `quit`. It's caught only
+  where the interpreter starts a run of code: a jump's target or a
+  call's return, a function called through a table, but not always one
+  called directly, so a miss doesn't show the code wasn't run.
 
 A puzzle that's set up at random, as the drawbridge's flags are, can't
 be solved by clicks given beforehand: look at the frames and add lines.
@@ -776,6 +807,4 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 
 ## Open questions
 
-- What in the code holds back the drawbridge's clicks while the gang
-  speak: the room's or the lines', and whether every room with lines
-  at its start does the same.
+None now: what holds back the drawbridge's clicks is under step 7.

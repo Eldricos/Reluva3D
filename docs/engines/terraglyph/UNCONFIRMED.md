@@ -7,44 +7,13 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-- Reluva keeps what the program writes in the registry between runs,
-  in the save folder, so from the second run on the logos can be
-  skipped, as the code has it on Windows; to settle, by a second run on
-  Windows
-  ([systems/running.md](systems/running.md#loading-and-starting)).
+None now.
 
 ## Seen running, not traced in the code
 
-- A flag on the drawbridge takes no click for about a second as it
-  turns; to settle, by the room's click handling in the code
-  ([systems/running.md](systems/running.md#how-far-it-gets)).
-- A drawbridge's flag takes no click while the gang say what the flags
-  are for, as the room begins, unless Escape has skipped their lines,
-  and the original's pointer appears as they end, in a longplay;
-  to settle, by the room's click handling in the code
-  ([systems/running.md](systems/running.md#open-questions)).
+None now.
 
 ## Inferred
-
-- `object.ini`'s 14 sections whose objects the art file doesn't have are
-  never used; to settle, by the running game
-  ([formats/objects.md](formats/objects.md#sources-and-checks)).
-
-- Each animation in the art file belongs to the object whose name begins
-  its own, of the two its key allows; to settle, by the code that finds
-  an animation
-  ([formats/art.md](formats/art.md#the-header)).
-
-- A sound's 13th byte is how many lip shapes it has a second; to
-  settle, by the code that shows the lips
-  ([formats/sounds.md](formats/sounds.md#the-entries)).
-
-- The game acts on the left mouse button, Escape and the letters of a
-  typed name, and no other button or key (Space, which skips a film as
-  Escape does, and the arrow keys its films' loop polls aside), so
-  those are the controls Game Controls lists;
-  to settle, by its input handling in the code
-  ([systems/running.md](systems/running.md#in-the-launcher)).
 
 - The clipping at the loudest moments, in the Guest Book, is the game's
   own levels, a voice at full volume over its music, not Reluva's
@@ -57,12 +26,8 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Guessed
 
-- The art file's hit areas are where an object can be clicked, and its
-  frames' outlines are their shapes; to settle, by the code that uses
-  them ([formats/art.md](formats/art.md#an-objects-block)).
-- The 11th byte of a sound's header is a volume out of 100; to settle,
-  by the code that reads it
-  ([formats/sounds.md](formats/sounds.md#the-entries)).
+- The hit areas' outlines are their shapes; to settle, by the code that
+  uses them ([formats/art.md](formats/art.md#an-objects-block)).
 
 ## Settled
 
@@ -72,3 +37,11 @@ it belongs to says so, an item can go. -->
 |---|---|---|
 | December 2026 | A room's objects drawn by their 136th byte, lower behind | Corrected: the order comes from each object's kind, key and parent, read from the code and traced, and matches a longplay in all 35 rooms it shows comparably ([formats/art.md](formats/art.md#drawing-a-room)) |
 | December 2026 | The second number in each `.dat` file is its sounds' count | Each file's table read, and the code that reads it (0x43d2d0) ([formats/sounds.md](formats/sounds.md#the-header)) |
+| December 2026 | Reluva keeps the registry between runs, so the logos can be skipped from the second | The program writes `FBFTitleMovies` as the title is shown and reads it at the start (0x426534, 0x4408f0), and every run with it kept has skipped them; Windows keeps the registry between runs as it's documented to ([systems/running.md](systems/running.md#loading-and-starting)) |
+| December 2026 | A drawbridge flag takes no click as it turns | Traced: a turn's steps, all but the first, have no hit area, and the pointer found a flag only in steps that have one ([systems/running.md](systems/running.md#how-far-it-gets)) |
+| December 2026 | No click until a room's opening lines end, or Escape skips them | Traced: the room code every room shares begins its opening lines with the pointer's input off, and turns it on as they end or are skipped (0x40b490) ([systems/running.md](systems/running.md#how-far-it-gets)) |
+| December 2026 | `object.ini`'s 14 sections the art file lacks are never used | The program names none of them and can't build their names ([formats/objects.md](formats/objects.md#sources-and-checks)) |
+| December 2026 | An animation's owner by its name | The program plays an animation's number on the object it's asked to, and never reads the key's object bits (0x431758) ([formats/art.md](formats/art.md#the-header)) |
+| December 2026 | A sound's 13th byte is its lip shapes a second, its 11th a volume | Traced: the shape shown is the rate times the sound's place (0x443b96); the volume goes to DirectSound in decibels below 100 (0x445d1d) ([formats/sounds.md](formats/sounds.md#the-entries)) |
+| December 2026 | The game acts on the left button, Escape and typed letters only | Corrected: it also takes the right button as a click, Space, Delete in the Guest Book and F12 for the cheat room, all of which reach it as they are ([systems/running.md](systems/running.md#how-far-it-gets)) |
+| December 2026 | Hit areas are where an object can be clicked | A step with none can't be pointed at, in a hosted run ([formats/art.md](formats/art.md#an-objects-block)) |

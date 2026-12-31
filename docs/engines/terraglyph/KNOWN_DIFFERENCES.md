@@ -21,7 +21,9 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+| Difference | Where |
+|---|---|
+| The cheat room's room names, which the program has Windows draw, are in Reluva's own font, not the one the program asks for. | [systems/running.md](systems/running.md#how-far-it-gets) |
 
 ## Additions outside the game
 

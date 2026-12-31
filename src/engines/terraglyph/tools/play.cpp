@@ -40,7 +40,8 @@ namespace {
 using namespace reluva;
 
 const std::map<std::string, uint32_t> kKeyNames = {
-    {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
+    {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}, {"delete", key::kDelete},
+    {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight}};
 
 // A key named, "f1" to "f12" among them, or else the key of its first letter.
 uint32_t keyCode(const std::string &name) {
@@ -84,9 +85,9 @@ public:
     std::atomic<int> atRegister{-1};
 
     // A click: a move there, the press, and its release a tenth of a second on.
-    void click(uint64_t ms, int x, int y) {
+    void click(uint64_t ms, int x, int y, MouseButton button = MouseButton::kLeft) {
         Event e;
-        e.button = MouseButton::kLeft;
+        e.button = button;
         e.mouseX = x;
         e.mouseY = y;
         e.type = EventType::kMouseMove;
@@ -219,6 +220,8 @@ private:
             int y = 0;
             if (std::sscanf(line.c_str(), "click %d,%d", &x, &y) == 2) {
                 click(getMillis(), x, y);
+            } else if (std::sscanf(line.c_str(), "rclick %d,%d", &x, &y) == 2) {
+                click(getMillis(), x, y, MouseButton::kRight);
             } else if (std::sscanf(line.c_str(), "down %d,%d", &x, &y) == 2 ||
                        std::sscanf(line.c_str(), "up %d,%d", &x, &y) == 2) {
                 // Apart, so that a drag can be made of moves between them.

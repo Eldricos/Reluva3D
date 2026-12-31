@@ -51,7 +51,11 @@ doesn't hold the number's ninth bit. Objects 75 (`OBJ_KST_KNIGHT1`) and
 their animations' keys that way. But every animation's name begins with
 its object's, less `OBJ_`: `ANIM_KST_KNIGHT1WALKS`,
 `ANIM_SUSPECT_CLUE_INFOBRAD_COUPON`. Reluva settles the owner by that,
-which gives every animation an owner *(inferred)*. The directory lists
+which gives every animation an owner. The program never needs to: it
+finds an animation's key by its name (0x4343c0, "Failed to locate
+ID") and plays its number, the key's low bits, from the animations of
+the object it's asked to play it on (0x431758), so the key's object
+bits aren't read *(from the code)*. The directory lists
 the rooms, then the objects, then the animations.
 
 ### An object's block
@@ -82,8 +86,12 @@ nothing is shown at that step.
 
 **A hit area** is 32 bytes: 32, 4, a box (x, y, width and height, 16
 bits each), then four points of its outline. Each step that has one
-points to it, 993 steps in all; perhaps they're where the object can be
-clicked *(guessed)*.
+points to it, 993 steps in all. They're where the object can be
+pointed at and clicked: a step without one can't be. In Reluva, with
+the pointer held on a drawbridge flag whose loop has a hit area in one
+step of four, the program found the flag under it in about a quarter
+of the frames *(confirmed)*. `art-object` marks the steps that have
+one with `*`.
 
 ### The frames
 
@@ -248,7 +256,7 @@ the file gives no times.
 |---|---|
 | `reluva-tool terraglyph art-list <file>` | Lists the rooms and objects, with their blocks and names |
 | `reluva-tool terraglyph art-room <file> <room> <file.png>` | Writes a room's background, and lists the objects it places |
-| `reluva-tool terraglyph art-object <file> <object> <folder>` | Writes an object's frames, and lists its animations |
+| `reluva-tool terraglyph art-object <file> <object> <folder>` | Writes an object's frames, and lists its animations, `*` marking a step with a hit area |
 | `reluva-tool terraglyph art-check <file>` | Draws every background and frame, and says which it can't |
 
 ## Sources and checks
@@ -274,5 +282,4 @@ the file gives no times.
 - The fields of a room's block not worked out (16, 0xa8 and 0xac).
 - How long each step of an animation lasts.
 - The outlines' layout in full, and what the program does with them.
-- Whether the hit areas are where an object can be clicked.
 - What a placed object's 136th byte is for.

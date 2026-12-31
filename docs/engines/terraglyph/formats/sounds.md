@@ -60,9 +60,9 @@ sounds):
 | 8 | 1 | Channels: 2 in the music, 39 effects and a voice, else 1 |
 | 9 | 1 | Bits a sample: 16 |
 | 10 | 1 | 0 |
-| 11 | 1 | 100 in all but 13 effects, as water and ripples, which have 64 to 90; perhaps a volume, not traced *(guessed)* |
+| 11 | 1 | Its volume: 100 in all but 13 effects, as water and ripples, which have 64 to 90 *(from the code)* |
 | 12 | 1 | 1 if the sound loops, else 0 |
-| 13 | 1 | Lip shapes a second: 12, 15 or 30, or 0 with none *(inferred)* |
+| 13 | 1 | Lip shapes a second: 12, 15 or 30, or 0 with none *(from the code)* |
 | 14 | 2 | How many lip shapes |
 | 16 | that | The lip shapes, a byte each |
 
@@ -71,7 +71,14 @@ plain PCM, interleaved when stereo.
 
 The lip shapes last as long as the sound, to within a tenth of a
 second in most voices: 19 at 12 a second for a voice of 1.54 s, 64 at
-30 for one of 2.13 s. So the 13th byte is taken as their rate *(inferred)*.
+30 for one of 2.13 s. The program copies the count, the rate and the
+shapes (0x443ce0), and the shape shown is the one at the rate times
+the sound's place in seconds, while there are that many (0x443b96)
+*(from the code)*. The 11th byte is the sound's volume: one other
+than 100 is logged as "volume set lower", and DirectSound is given
+the byte, scaled by the volume setting, times 100, less 10,000, in
+hundredths of a decibel (0x445d1d). So 100 is full, and each point
+below it a decibel less *(from the code)*.
 Their low four bits are 0 to 6, and some have 0x70, 0x80, 0x90 or
 0xA0 added. Perhaps those are the mouth and something else, an
 expression *(guessed)*.

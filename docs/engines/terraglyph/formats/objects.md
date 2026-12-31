@@ -63,8 +63,12 @@ the art file doesn't have.
   sections, 227 name an object in it. The other 14 are objects the art
   file doesn't have, as `OBJ_P02_TO_P03`. Also missing are one room an
   exit leads to, `ROOM_P02_Souvenir_Shop_Room`, and one animation that
-  two objects need, `ANIM_BRAD_ARMOR_HEADBLINKS_A`. Since the art file
-  has no such objects, those sections are never used *(inferred)*.
+  two objects need, `ANIM_BRAD_ARMOR_HEADBLINKS_A`. The program makes
+  objects from the art file's rooms, and the few it makes in code by
+  names of its own, none of which is one of the 14, nor can be built
+  from its name formats (`OBJ_%s`, `OBJ_%s%s` with a character's name
+  and `_BIG_BODY` or `_BIG_MOUTH`). So those sections are never used
+  *(from the code)*.
   `terraglyph.unit.text` checks the reader.
 
 ## Open questions
