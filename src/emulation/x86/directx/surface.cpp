@@ -395,6 +395,11 @@ void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
     c.write32(p + 8, uint32_t(s.d.height));
     c.write32(p + 12, uint32_t(s.d.width));
     c.write32(p + 16, compressed ? s.d.size() : uint32_t(s.d.pitch));
+    // A flipping chain's front tells how many buffers are behind it.
+    if (s.chain.size() > 1) {
+        flags |= kSdBackBufferCount;
+        c.write32(p + 20, uint32_t(s.chain.size() - 1));
+    }
     if (surfaceAddress) {
         flags |= kSdLpSurface;
         c.write32(p + 36, surfaceAddress);

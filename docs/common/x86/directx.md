@@ -19,7 +19,7 @@ are the SDK headers' (`directx/interfaces.cpp`).
   - surfaces in the program's memory, as programs lock them and write to
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
-    chains;
+    chains, whose front's description says how many buffers are behind it;
   - palettes, and clippers: a window, or a list of rectangles that `Blt`
     keeps within;
   - surfaces listed, duplicated (but for the primary, those drawn to in 3D

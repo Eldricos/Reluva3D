@@ -620,6 +620,29 @@ void testDevices() {
     CHECK(d.call(d.d3d, "EnumDevices", {count, 0}) == 0 && listed == 5);
 }
 
+// The display's surface says how many buffers are behind it, as a program
+// that draws something into each only once asks.
+void testChain() {
+    Display d;
+    for (const uint32_t backs : {1u, 2u}) {
+        const uint32_t wanted = d.memory(124);
+        d.cpu.write32(wanted, 124);
+        d.cpu.write32(wanted + 4, 0x21); // CAPS, BACKBUFFERCOUNT
+        d.cpu.write32(wanted + 20, backs);
+        d.cpu.write32(wanted + 104, 0x2218); // PRIMARYSURFACE, COMPLEX, FLIP, 3DDEVICE
+        const uint32_t front = d.made(wanted);
+        const uint32_t told = d.description(0, 0, 0, 0);
+        CHECK(d.call(front, "GetSurfaceDesc", {told}) == 0);
+        CHECK((d.cpu.read32(told + 4) & 0x20) && d.cpu.read32(told + 20) == backs);
+        const uint32_t caps = d.memory(16);
+        d.cpu.write32(caps, 4); // BACKBUFFER
+        CHECK(d.call(front, "GetAttachedSurface", {caps, d.out}) == 0);
+        CHECK(d.call(d.cpu.read32(d.out), "GetSurfaceDesc", {told}) == 0);
+        CHECK(!(d.cpu.read32(told + 4) & 0x20) && d.cpu.read32(told + 20) == 0);
+        d.call(front, "Release", {});
+    }
+}
+
 } // namespace
 
 static const test::Suite
@@ -635,5 +658,6 @@ static const test::Suite
                {"picking", [](const std::filesystem::path &) { testPicking(); }},
                {"ramp", [](const std::filesystem::path &) { testRamp(); }},
                {"palettized", [](const std::filesystem::path &) { testPalettized(); }},
+               {"chain", [](const std::filesystem::path &) { testChain(); }},
                {"devices", [](const std::filesystem::path &) { testDevices(); }},
            });
