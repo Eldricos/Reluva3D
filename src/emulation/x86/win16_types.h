@@ -88,6 +88,7 @@ enum Message : uint16_t {
     kMouseActivate = 0x21,
     kChildActivate = 0x22,
     kGetMinMaxInfo = 0x24,
+    kDrawItem = 0x2b,
     kSetFont = 0x30,
     kGetFont = 0x31,
     kWindowPosChanging = 0x46,

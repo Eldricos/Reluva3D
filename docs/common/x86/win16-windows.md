@@ -40,8 +40,8 @@ many that a plain program doesn't.
   resources.
 - **Dialogs** (`win16_dialog.cpp`): from templates, with the keys for moving
   among controls; message boxes; lists of files.
-- **Controls** (`win16_controls.cpp`): push buttons, labels, lines of text to
-  edit, lists, and scroll bars.
+- **Controls** (`win16_controls.cpp`): push buttons, buttons the program
+  draws, labels, lines of text to edit, lists, and scroll bars.
 - **Strings** (`win16_strings.cpp`): from resources, `wsprintf`, comparing,
   capitals, and `DrawText`.
 - **Resources and the rest** (`win16_user.cpp`): icons, cursors, shortcut
@@ -58,8 +58,9 @@ many that a plain program doesn't.
 
 These end the run with a message that names them:
 
-- buttons other than push buttons, text to edit on more than one line,
-  combo boxes, and dialogs with a menu or a class of their own;
+- buttons other than push buttons and those the program draws, text to edit
+  on more than one line, combo boxes, and dialogs with a menu or a class of
+  their own;
 - menu items that are bitmaps or drawn by the program;
 - hooks of other kinds: for the keyboard, the mouse and journals;
 - `DrawText` with tabs;

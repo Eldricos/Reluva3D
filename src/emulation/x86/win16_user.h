@@ -408,6 +408,7 @@ private:
 
     // win16_controls.cpp.
     void addControls();
+    void drawOwnButton(uint16_t window, uint16_t context, uint16_t action);
     uint32_t buttonProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t staticProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t editProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data);

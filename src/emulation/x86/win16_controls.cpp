@@ -24,6 +24,7 @@ constexpr int kTextMargin = 3; // inside an edit control
 
 // What a control tells its parent.
 constexpr uint16_t kClicked = 0;
+constexpr uint16_t kDoubleClicked = 5;
 constexpr uint16_t kEditFocused = 0x100;
 constexpr uint16_t kEditUnfocused = 0x200;
 constexpr uint16_t kEditChanged = 0x300;
@@ -89,43 +90,82 @@ void Win16User::drawLabel(Win16Gdi::DeviceContext &dc, int x, int y, const std::
     _gdi.fill(dc, Rect(x + before.x, line, x + before.x + letter.x, line + 1), ink);
 }
 
-// Push buttons.
+// Has the program draw its button: WM_DRAWITEM, with a DRAWITEMSTRUCT.
+void Win16User::drawOwnButton(uint16_t window, uint16_t context, uint16_t action) {
+    constexpr uint16_t kIsButton = 4; // ODT_BUTTON
+    constexpr uint32_t kSize = 26;
+    enum State : uint16_t { kSelected = 1, kIsDisabled = 4, kHasFocus = 0x10 };
+    const Window &w = *find(window);
+    Win16Gdi::DeviceContext *dc = _gdi.context(context);
+    if (!dc)
+        return;
+    if (w.control->font)
+        dc->state.font = w.control->font;
+    Block block(_process, kSize);
+    const auto state = uint16_t((w.control->pressed ? kSelected : 0) | (w.style & kDisabled ? kIsDisabled : 0) |
+                                (_focus == window ? kHasFocus : 0));
+    uint16_t at = 0;
+    for (const uint16_t v : {kIsButton, w.menu, uint16_t(0), action, state, window, context}) {
+        _cpu.write16(block.at(at), v);
+        at = uint16_t(at + 2);
+    }
+    writeRect16(_cpu, block.at(at), Rect(0, 0, w.client.width(), w.client.height()));
+    send(w.parent, kDrawItem, w.menu, block.at());
+}
+
+// Push buttons, and those the program draws.
 uint32_t Win16User::buttonProcedure(uint16_t window, uint16_t message, uint16_t word, uint32_t data) {
     constexpr uint16_t kGetState = kUser + 2;
     constexpr uint16_t kSetState = kUser + 3;
     constexpr uint16_t kSetStyle = kUser + 4;
     constexpr uint32_t kDefault = 1;
+    constexpr uint32_t kOwnerDrawn = 0xb;
     constexpr uint32_t kKind = 0xf;
+    constexpr uint16_t kAll = 1; // what's to be drawn: everything, that it's pressed, or that it has the focus
+    constexpr uint16_t kPress = 2;
+    constexpr uint16_t kFocus = 4;
     Window *w = find(window);
     if (!w)
         return 0;
     if (!w->control)
         w->control = std::make_unique<Control>();
     Control &c = *w->control;
-    const auto press = [&](bool pressed) {
-        if (std::exchange(c.pressed, pressed) != pressed) {
+    const bool isDefault = (w->style & kKind) == kDefault;
+    const bool isOwn = (w->style & kKind) == kOwnerDrawn;
+    const auto redrawNow = [&](uint16_t action) {
+        if (!isOwn) {
             redraw(window);
             updateWindow(window);
+        } else if (isVisible(window)) {
+            const uint16_t dc = contextFor(window, false);
+            drawOwnButton(window, dc, action);
+            releaseContext(dc);
         }
+    };
+    const auto press = [&](bool pressed) {
+        if (std::exchange(c.pressed, pressed) != pressed)
+            redrawNow(kPress);
     };
     switch (message) {
     case kCreate:
-        if ((w->style & kKind) > kDefault)
+        if ((w->style & kKind) > kDefault && !isOwn)
             _cpu.abort("Buttons of style " + std::to_string(w->style & kKind) + " aren't supported");
         return 0;
     case kGetDialogCode:
-        return w->style & kDefault ? kDefaultButton : kPlainButton;
+        return isDefault ? kDefaultButton : kPlainButton;
     case kEraseBackground:
         return 1;
     case kPaint: {
         Block block(_process, 32);
         const uint16_t handle = beginPaint(window, block.at());
-        if (Win16Gdi::DeviceContext *dc = _gdi.context(handle)) {
+        if (isOwn) {
+            drawOwnButton(window, handle, kAll);
+        } else if (Win16Gdi::DeviceContext *dc = _gdi.context(handle)) {
             if (c.font)
                 dc->state.font = c.font;
             Rect r(0, 0, w->client.width(), w->client.height());
             _gdi.frame(*dc, r, color(kColorWindowFrame));
-            const int edge = w->style & kDefault ? 2 : 1; // a thicker line for the one Enter stands for
+            const int edge = isDefault ? 2 : 1; // a thicker line for the one Enter stands for
             if (edge > 1)
                 _gdi.frame(*dc, Rect(1, 1, r.right - 1, r.bottom - 1), color(kColorWindowFrame));
             drawEdge(*dc, Rect(edge, edge, r.right - edge, r.bottom - edge), c.pressed);
@@ -150,17 +190,22 @@ uint32_t Win16User::buttonProcedure(uint16_t window, uint16_t message, uint16_t 
     case kGetFont:
         return c.font;
     case win16::kSetFocus:
-        redraw(window);
+        isOwn ? redrawNow(kFocus) : redraw(window);
         return 0;
     case kKillFocus:
         c.pressed = false;
-        redraw(window);
+        isOwn ? redrawNow(kFocus) : redraw(window);
         return 0;
     case kEnable:
         redraw(window);
         return 0;
-    case kLeftDown:
     case kLeftDouble:
+        if (isOwn) {
+            notify(window, kDoubleClicked);
+            return 0;
+        }
+        [[fallthrough]];
+    case kLeftDown:
         setCapture(window);
         setFocus(window);
         if (find(window))
@@ -174,8 +219,7 @@ uint32_t Win16User::buttonProcedure(uint16_t window, uint16_t message, uint16_t 
         if (_capture == window) {
             setCapture(0);
             if (std::exchange(c.pressed, false)) {
-                redraw(window);
-                updateWindow(window);
+                redrawNow(kPress);
                 notify(window, kClicked);
             }
         }

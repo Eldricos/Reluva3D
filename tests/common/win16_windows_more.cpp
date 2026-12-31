@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The part of Windows 3.1's USER that class libraries such as MFC build on:
-// windows given other procedures and memory of their own, strings, hooks, and
-// menus from resources.
+// windows given other procedures and memory of their own, strings, hooks,
+// menus from resources, and buttons the program draws.
 //
 //   reluva-tests common.unit.win16_windows_more
 
@@ -308,6 +308,53 @@ void testMenus() {
     CHECK(d.last(kCommand).word == 103);
 }
 
+void testOwnButtons() {
+    Desk d;
+    d.addWatched("Watched");
+    const uint16_t w = d.create("Watched", "", kPopup | kVisible, Rect(0, 0, 200, 150));
+    const uint16_t button = d.create("BUTTON", "", kChild | kVisible | 0xb, Rect(20, 30, 60, 50), w, 9);
+    d.settle();
+    // DRAWITEMSTRUCT: what it is, its number, an item's, why, how it is, and where.
+    struct Drawn {
+        uint16_t type = 0;
+        uint16_t id = 0;
+        uint16_t action = 0;
+        uint16_t state = 0;
+        uint16_t window = 0;
+        Rect at;
+        bool operator==(const Drawn &) const = default;
+    };
+    std::vector<Drawn> drawn;
+    const FarPointer draws = d.procedure([&](uint16_t h, uint16_t m, uint16_t p, uint32_t l) -> uint32_t {
+        if (m == kDrawItem) {
+            const auto word = [&](uint32_t i) { return d.cpu.read16(l + i * 2); };
+            drawn.push_back({word(0), word(1), word(3), word(4), word(5), x86::readRect16(d.cpu, l + 14)});
+            const uint16_t color = d.brush(word(4) & 1 ? kRed : kBlue);
+            d.userCall("FillRect", int(word(6)), Long{l + 14}, color);
+            return 1;
+        }
+        if (m == kCommand)
+            d.seen.push_back({h, m, p, l});
+        return d.defaultFor(h, m, p, l);
+    });
+    d.call("USER", "SetWindowLong", w, -4, Long{draws});
+    const Rect all(0, 0, 40, 20);
+    d.userCall("InvalidateRect", button, Long{0}, 1);
+    d.settle();
+    CHECK((drawn == std::vector<Drawn>{{4, 9, 1, 0, button, all}}) && d.pixel(20, 30) == kBlue);
+
+    d.user.mouseMove(Point(30, 40));
+    d.user.mouseButton(0, true);
+    d.settle();
+    CHECK(d.pixel(30, 40) == kRed && drawn.back() == (Drawn{4, 9, 2, 0x11, button, all}));
+    d.user.mouseButton(0, false);
+    d.settle();
+    CHECK(d.pixel(30, 40) == kBlue && d.count(kCommand) == 1 && d.last(kCommand).data == wordPair(button, 0));
+    d.userCall("EnableWindow", button, 0);
+    d.settle();
+    CHECK(drawn.back().state == 4);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
@@ -318,4 +365,5 @@ static const reluva::test::Suite kSuite("common.unit.win16_windows_more",
                                             {"hooks", [](const stdfs::path &) { testHooks(); }},
                                             {"strings", [](const stdfs::path &) { testStrings(); }},
                                             {"menus", [](const stdfs::path &) { testMenus(); }},
+                                            {"own buttons", [](const stdfs::path &) { testOwnButtons(); }},
                                         });
