@@ -4,6 +4,7 @@
 #include "engines/registry.h"
 #include "gui/library_maintenance.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <algorithm>
 #include <fstream>
@@ -160,6 +161,15 @@ void testScan(const fs::path &tmp) {
     config.set("jk", "path", (root / "Games" / "Jedi Knight").string());
     CHECK(maintenance::duplicateTarget(config, found[0].first, found[0].second) == "jk");
     CHECK(maintenance::duplicateTarget(config, found[0].first, (root / "Games").string()).empty());
+
+    // An install whose programs are in a folder of it is found once.
+    if (findEngine("lithtech")) {
+        const fs::path golf = tmp / "scan-golf" / "Mini Golf";
+        for (const char *name : {"client.exe", "cshell.dll", "object.lto", "MINIGOLF.REZ"})
+            test::writeFile(golf / "Game" / name, test::toBytes("made up"));
+        const auto once = maintenance::scanForGames(tmp / "scan-golf", cancel, problem);
+        CHECK(once.size() == 1 && fs::path(once[0].second) == golf);
+    }
 
     // Cancelled before it starts: nothing is walked.
     cancel = true;

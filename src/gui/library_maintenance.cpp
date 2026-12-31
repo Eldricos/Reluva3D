@@ -756,6 +756,13 @@ std::vector<std::pair<DetectedGame, std::string>> scanForGames(const fs::path &r
         for (const auto &game : detectGames(dir)) {
             if (cancel)
                 break;
+            // One install, found by its own folder and by the one its
+            // programs are in (Mini Golf Master 2's Game).
+            if (std::any_of(found.begin(), found.end(), [&](const auto &earlier) {
+                    return earlier.first.engineId == game.engineId && earlier.first.gameId == game.gameId &&
+                           fs::path(earlier.second) == dir.parent_path();
+                }))
+                continue;
             found.emplace_back(game, dir.string());
         }
     };

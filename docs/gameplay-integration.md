@@ -1996,7 +1996,7 @@ library does with a player's games:
 - `gui.unit.library_scan`: Locate Game to the game, another game, an
   empty folder, and a folder another game has; Scan for Games through
   subfolders, not following folder links, leaving out games already
-  added, stopping when cancelled, and on a missing folder.
+  added, listing once an install whose programs are in a folder of it, stopping when cancelled, and on a missing folder.
 - Verify Game Files for every engine on its made-up install, through
   `test::checkVerifyGameFiles` (`tests/support/verify.h`): a whole
   install passes; a missing file and a damaged archive are named, a
