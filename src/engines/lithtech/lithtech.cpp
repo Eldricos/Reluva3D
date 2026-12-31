@@ -9,6 +9,7 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/lithtech/detection.h"
+#include "engines/lithtech/formats/config_file.h"
 #include "engines/lithtech/host/player.h"
 
 #include <chrono>
@@ -21,6 +22,15 @@ namespace reluva::lithtech {
 
 namespace {
 
+// The game's options, as kept in reluva.ini.
+constexpr const char *kUnlockCourses = "unlockcourses";
+constexpr const char *kJoystick = "joystick";
+
+bool isOn(const GameTarget &target, const char *option, bool byDefault) {
+    const auto it = target.settings.find(option);
+    return it == target.settings.end() ? byDefault : it->second != "0";
+}
+
 /**
  * The game running: its program played (Player), its picture shown and
  * the player's input passed on, until it exits or the player leaves.
@@ -30,6 +40,8 @@ public:
     LithtechEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        if (Error err = unlockCourses(_target.path, _target.savePath, isOn(_target, kUnlockCourses, false)))
+            return err;
         // Without an audio device nothing is heard; the game still plays.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -46,6 +58,7 @@ public:
             return err;
         _sys.setWindowTitle("Reluva - " + _target.description);
         Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr);
+        passJoystick(player);
         player.start();
         // The launcher's pause holds the program too. The mouse is the
         // game's while it runs: it draws a pointer of its own, moved by
@@ -74,6 +87,17 @@ private:
     static constexpr int kFirstWidth = 640;
     static constexpr int kFirstHeight = 480;
 
+    // The game looks for a joystick only as it starts, so it's given one
+    // that stands still until there's a controller.
+    void passJoystick(Player &player) {
+        if (!isOn(_target, kJoystick, true))
+            return;
+        GamepadState pad;
+        if (!_sys.readGamepad(pad))
+            pad = GamepadState{};
+        player.gamepad(&pad);
+    }
+
     Error play(Player &player) {
         _sys.updateScreen(_screen); // black while it loads
         std::vector<uint32_t> pixels;
@@ -87,6 +111,7 @@ private:
                 }
                 player.input(ev);
             }
+            passJoystick(player);
             int width = 0;
             int height = 0;
             if (player.frame(pixels, width, height)) {
@@ -177,6 +202,24 @@ public:
                 {"Game/ReadMe.txt", "Readme", ""},
                 {"Help.txt", "Troubleshooting", ""},
                 {"Game/Help.txt", "Troubleshooting", ""}};
+    }
+
+    // Its picture and its sound are its own Settings' to change.
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != kMgm2Id)
+            return {};
+        GameOption unlock;
+        unlock.key = kUnlockCourses;
+        unlock.label = "Unlock All Courses";
+        unlock.tooltip = "Every cup and course open from the start, and shown as finished, by a switch of the game's "
+                         "own. Turned off again, the courses are as they were earned.";
+        unlock.defaultOn = false;
+        GameOption joystick;
+        joystick.key = kJoystick;
+        joystick.label = "Game Controller";
+        joystick.tooltip = "A connected controller offered to the game as its joystick: the left stick turns the aim, "
+                           "and pulled back changes the view.";
+        return {unlock, joystick};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

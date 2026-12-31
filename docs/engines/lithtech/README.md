@@ -47,6 +47,7 @@ moves up to this folder once another game is found to share it.
 | `detection.cpp` | Recognising, importing and verifying the game |
 | `host/game_process.cpp` | The game's program in the x86 emulator, with what it needs of Windows and DirectX |
 | `host/player.cpp` | That program on a thread of its own: its pace, its input, pausing and leaving |
+| `formats/config_file.cpp` | The `.cfg` settings files, and opening every course |
 | `formats/rez_archive.cpp` | The `.REZ` archive |
 | `metadata/` | The games' details for the launcher |
 | `tools/` | `reluva-tool lithtech` commands (`reluva-tool help lithtech` lists them) |

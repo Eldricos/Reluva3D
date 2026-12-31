@@ -66,7 +66,7 @@ And the rest:
 | File | Size | MD5 | What |
 |---|---|---|---|
 | `MINIGOLF.REZ` | 106,481,553 | `0950cb70bd665f8d8af6de9f7eec88c4` | All the game's data ([rez.md](rez.md)) |
-| `default.cfg` | 3,422 | `6a6a818c73488fd1b256a6c367e93d2b` | Settings and key bindings ([running.md](../systems/running.md#settings-and-saves)) |
+| `default.cfg` | 3,422 | `6a6a818c73488fd1b256a6c367e93d2b` | Settings and key bindings ([cfg.md](cfg.md)) |
 | `ReadMe.txt`, `Help.txt` | 16,164 and 8,036 | | How to play, and help with problems |
 | `icon.ico`, `egames.ico`, `egames.url` | | | The publisher's icon and link |
 | `MP3DEC.AS6` | 141,312 | | Another build of the MP3 decoder; nothing loads it *(inferred)* |

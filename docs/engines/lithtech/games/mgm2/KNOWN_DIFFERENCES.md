@@ -6,8 +6,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## By choice
 
 - **The game's own launcher isn't run,** and its display options aren't
-  offered. The game runs with Direct3D at the size its own settings say,
-  640 x 480 at first ([running.md](systems/running.md#starting-it)).
+  offered: they were for faults of the display cards of its day. The game's
+  own Settings has the renderer, the size and the sound
+  ([running.md](systems/running.md#starting-it)).
 - **It draws 60 pictures a second,** as on a 60 Hz display. The original
   goes by the display it's on ([running.md](systems/running.md#in-reluva)).
 
@@ -27,6 +28,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 
+- **Every course can be opened** by *Unlock All Courses* in the launcher, with
+  a switch the game has but doesn't show ([cfg.md](formats/cfg.md)).
 - **It's played from one folder without its installer.** The import takes
   the game's files out of the CD's `setup.EXE`
   ([files.md](formats/files.md#importing-it)).

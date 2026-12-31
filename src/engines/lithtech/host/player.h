@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -75,6 +76,12 @@ public:
      */
     void input(const Event &event);
     /**
+     * The controller as it is now, which the game reads as a joystick, or
+     * none (nullptr). It looks for one only as it starts: call it before
+     * start() for the first time.
+     */
+    void gamepad(const GamepadState *pad);
+    /**
      * Holds the game where it is, for the launcher's pause: the program's
      * threads stop at their next change-over, and its clock with them. The
      * keys and buttons held are let go first, as their releases during the
@@ -124,6 +131,7 @@ private:
     std::deque<Event> _events;
     std::set<uint32_t> _keysHeld;
     std::set<MouseButton> _buttonsHeld;
+    std::optional<GamepadState> _pad;
     std::shared_ptr<x86::PauseGate> _pause;
     std::vector<uint32_t> _frame;
     int _width = 0;

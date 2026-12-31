@@ -87,23 +87,49 @@ pointer hides; the next movement only shows it again.
 
 ### Settings and saves
 
-Every setting is a console variable, a name and a value in quotes. Key
-bindings are lines of the same files:
+What's in the files is in [cfg.md](../formats/cfg.md):
 
 | File | What | When |
 |---|---|---|
 | `default.cfg` | The first settings and the key bindings, by DirectInput's key numbers | Read at each start |
 | `autoexec.cfg` | All settings, the display's among them, and the bindings | Written at a clean exit; read at each start |
 | `game.cfg` | The profile named `game`: settings, and each course's progress (`completed_…`, `belowpar_…`, `unlock_…`) | Written as a hole starts |
-| `save\game\AutoSave\gameinfo.nmc`, `save\game\__LastSave\gameinfo.nmc` | Not known | Written in play |
-
-| `stats\WOODRIDGE-A.stt` | Not known, one for a course | Written as a course is played |
+| `stats\<COURSE>.stt` | How each hole has been played, and the course's three best scores | Written as a course is played; read when the course is listed |
+| `save\game\AutoSave\gameinfo.nmc`, `save\game\__LastSave\gameinfo.nmc` | The engine's own saves, made as a hole starts *(inferred)* | Written in play; nothing in the menus loads one |
 
 All are in the game's folder.
 
 The menu's Settings has the renderer, the display device, the resolution,
-and the music and the sound effects, each on or off with a volume. It has
-no list of keys.
+and the music and the sound effects, each on or off with a volume. *Apply
+Video Settings* changes the display at once. It has no list of keys.
+
+`default.cfg` binds F5 and F6 to `SaveGame` and `LoadGame`. On a hole they
+do nothing and write nothing, so a round can't be left and gone on with.
+
+### The two renderers
+
+Settings offers what each `.ren` file calls itself: *DirectX Software
+Renderer* (`Soft.ren`) and *Direct3D Renderer* (`d3d.ren`), the one it
+starts with. Both draw the menus and the holes at 640 x 480, 800 x 600 and
+1024 x 768. The software one doesn't smooth its
+textures, and the edges of the sky's box show *(seen, not traced)*.
+
+### A joystick
+
+The engine looks for a joystick once, as it starts. `default.cfg` binds its
+two axes, with a dead zone of a tenth. Left and right turn the aim; pulled
+back, it changes the view as V does. Pushed forward it's `BallCam`, which
+does nothing seen, nor does B, its key. No button is bound, so the putt
+needs the keyboard or the mouse.
+
+### Keys bound by letter
+
+`default.cfg` names most keys by number, but these by letter, which has to
+be the name DirectInput gives the key: V (`CourseCam`), B, C
+(`CycleBallStart`, another tee), R (`RestartHole`, the ball back on the tee
+with no strokes), M (`Mulligan`), Q (`Quit`, which ends the program at once),
+and some left from development, such as W (`NoClip`). The game's
+instructions give only V and C.
 
 ### What it needs of the emulator
 
@@ -181,8 +207,13 @@ written on the way out.
 
 ## In Reluva
 
-- **The folder** is drive C:'s root, with the saves folder over it: what the
+- **The folder** is `C:\MiniGolf`, with the saves folder over it: what the
   game writes goes there, and is read from there first.
+- **The display** offers three sizes, 640 x 480, 800 x 600 and 1024 x 768,
+  each in 16 and 32 bits.
+- **A controller** is the game's joystick, by its left stick, unless *Game
+  Controller* is off. Without one connected the joystick is there and
+  still, so one connected later works.
 - **Loaders come first.** A thread the program asks to be idle gets a
   priority above the main thread's instead (`Win32Process::threadPriority`).
   A loader then can't be interrupted by the main thread between its reply
@@ -211,6 +242,10 @@ written on the way out.
   gap longer than 1.6 seconds, which is a load. The course was ticked in
   the menu of a new start after. The panels are the same from frame to
   frame.
+- **Settings and saves:** the volumes, the music switched off, each size and
+  the software renderer set in the menu, and found so by a new start.
+- **The joystick and the keys by letter:** a hole turned and its view changed
+  by the left stick; V, C, R and Q pressed on a hole.
 - **The lost request:** the first three holes of a course loaded with the
   main thread's clock put 3 ms forward whenever a loader was between its
   reply and the end of its request. With the priority the program asks
@@ -224,4 +259,4 @@ written on the way out.
 
 - **Nobody has listened to the sound.** It plays from start to end, by its
   recorded level.
-- **What `gameinfo.nmc` holds,** and where the hall of fame is kept.
+- **What `gameinfo.nmc` holds.**

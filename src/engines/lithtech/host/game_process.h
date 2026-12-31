@@ -48,6 +48,7 @@ public:
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectX &directX() { return _media->directX(); }
+    x86::DirectInput &directInput() { return _media->directInput(); }
     x86::DirectSound &directSound() { return *_media->directSound(); }
 
 private:

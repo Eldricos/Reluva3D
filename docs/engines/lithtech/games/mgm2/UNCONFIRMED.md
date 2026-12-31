@@ -17,6 +17,9 @@ What Reluva does that hasn't been checked against the running original.
 - **The pointer's speed,** which is the emulated mouse's: a count to a pixel
   of the window. The original beside it would settle it
   ([running.md](systems/running.md#the-pointer)).
+- **The software renderer's sky shows its edges:** straight seams where two
+  sides of its box meet. The original with `Soft.ren` would show whether
+  it has them ([running.md](systems/running.md#the-two-renderers)).
 
 ## Inferred
 

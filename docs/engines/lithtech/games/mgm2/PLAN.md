@@ -52,12 +52,12 @@ Each phase ends with something that runs, is tested and is committed.
    reply and the end of its request
    ([running.md](systems/running.md#a-request-lost-between-two-threads)).
    If the gate can't be met, the decision to host is looked at again.
-5. **Settings and saves** (next): the profiles, `autoexec.cfg`, the hall of fame
+5. **Settings and saves** (done): the profiles, `autoexec.cfg`, the hall of fame
    and the unlocked courses kept under the player's saves folder, and what
    the launcher and the game's Settings menu offer as the engine's
    options. The software renderer, other resolutions and joysticks tried,
    and each supported or explained.
-6. **Readers and the data viewer:** REZ (read already, for Verify Game
+6. **Readers and the data viewer** (next): REZ (read already, for Verify Game
    Files), DTX, SPR, PCF, DEF, ABC and DAT,
    each with a page in `formats/`, unit tests and a `reluva-tool lithtech`
    command that checks every file of its kind. The viewer shows textures,

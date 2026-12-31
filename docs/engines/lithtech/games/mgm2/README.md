@@ -18,8 +18,8 @@ and its window and main menu keep that name. Game id `mgm2`, run by
 Partial: its own program runs in the x86 emulator, with its menus,
 pictures, sound, keyboard and mouse ([running.md](systems/running.md)). One
 course has been played for two players from the menu to its last score card.
-The other courses, the settings and the hall of fame haven't been gone
-through yet. What comes next is in [PLAN.md](PLAN.md).
+Its settings, its hall of fame and its averages are kept between games. The
+other courses haven't been gone through yet. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -31,14 +31,21 @@ through yet. What comes next is in [PLAN.md](PLAN.md).
 - **Playing.** Space or the left button starts the putt's meter, sets its
   power, and for a Pro its aim. The arrow keys or the mouse turn the view;
   F1 shows the rest, Tab the score card, Escape the menu.
-- **Progress** is kept in the game's saves folder, not among its files.
+- **A controller's** left stick turns the aim and, pulled back, changes the
+  view. The putt still needs a key or the mouse.
+- **Progress** is kept in the game's saves folder, not among its files: the
+  courses finished, the hall of fame, the averages and the settings. A round
+  can't be left and gone on with.
+- **Options** in the launcher: *Unlock All Courses*, and *Game Controller*. The
+  size of the picture, the renderer and the volumes are in the game's own
+  Settings.
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | The game's releases, where it stands |
-| [formats/](formats/) | The game's files: [what is where](formats/files.md), [the archive](formats/rez.md), [the worlds](formats/dat.md) |
+| [formats/](formats/) | The game's files: [what is where](formats/files.md), [the archive](formats/rez.md), [the worlds](formats/dat.md), [settings and results](formats/cfg.md) |
 | [systems/](systems/) | How the game behaves: [running its own program](systems/running.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

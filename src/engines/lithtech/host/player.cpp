@@ -4,6 +4,7 @@
 #include "engines/lithtech/host/player.h"
 
 #include "engines/lithtech/host/game_process.h"
+#include "emulation/x86/directx/dinput.h"
 
 #include "audio/mixer.h"
 
@@ -171,6 +172,7 @@ void Player::work() {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
         _pause = process.suspensionHandle();
+        game.directInput().setGamepad(0, _pad ? &*_pad : nullptr);
         if (_stopping)
             game.cpu().requestStop();
     }
@@ -197,6 +199,13 @@ void Player::work() {
             _error = e.message;
     }
     _changed.notify_all();
+}
+
+void Player::gamepad(const GamepadState *pad) {
+    const std::lock_guard<std::mutex> lock(_mutex);
+    _pad = pad ? std::optional(*pad) : std::nullopt;
+    if (_game)
+        _game->directInput().setGamepad(0, pad);
 }
 
 void Player::pace() {

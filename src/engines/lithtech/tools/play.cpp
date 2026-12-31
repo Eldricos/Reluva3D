@@ -35,11 +35,12 @@ using Clock = std::chrono::steady_clock;
 constexpr const char *kUsage =
     "<game folder> [-save folder] [-seconds n] [-fixed-clock instructions-per-ms] [-commands file] [-wav file] "
     "[-files] [-messages] [-calls first last] [-shots folder every] [-shot frame file.tga] [-key frame name frames] "
-    "[-move frame dx dy] [-click frame left|right frames] [-quit frame]";
+    "[-move frame dx dy] [-click frame left|right frames] [-joystick] "
+    "[-stick frame x% y% frames] [-quit frame]";
 
 // Something to do at a frame.
 struct Step {
-    enum class Kind { kShot, kKeyDown, kKeyUp, kMove, kButtonDown, kButtonUp, kQuit } kind = Kind::kShot;
+    enum class Kind { kShot, kKeyDown, kKeyUp, kMove, kButtonDown, kButtonUp, kStick, kQuit } kind = Kind::kShot;
     std::string file;
     uint32_t key = 0;
     MouseButton button = MouseButton::kLeft;
@@ -92,6 +93,14 @@ bool parseStep(const std::vector<std::string> &args, size_t &a, uint64_t base, s
         s.dy = std::atoi(args[a + 3].c_str());
         steps.emplace(at, s);
         a += 3;
+    } else if (arg == "-stick" && has(4)) {
+        s.kind = Step::Kind::kStick;
+        s.dx = std::atoi(args[a + 2].c_str());
+        s.dy = std::atoi(args[a + 3].c_str());
+        steps.emplace(at, s);
+        s.dx = s.dy = 0;
+        steps.emplace(at + std::strtoull(args[a + 4].c_str(), nullptr, 10), s);
+        a += 4;
     } else if (arg == "-quit") {
         s.kind = Step::Kind::kQuit;
         steps.emplace(at, s);
@@ -118,6 +127,13 @@ void saveShot(const std::string &file, const std::vector<uint32_t> &pixels, int 
 }
 
 void give(Player &player, const Step &s) {
+    if (s.kind == Step::Kind::kStick) {
+        GamepadState pad;
+        pad.axes[0] = float(s.dx) / 100;
+        pad.axes[1] = float(s.dy) / 100;
+        player.gamepad(&pad);
+        return;
+    }
     Event ev;
     ev.key = s.key;
     ev.button = s.button;
@@ -164,6 +180,7 @@ int cmdPlay(int argc, char **argv) {
     double seconds = 60;
     bool files = false;
     bool messages = false;
+    bool joystick = false;
     uint64_t callsFrom = 0; // the frames whose calls are listed
     uint64_t callsTo = 0;
     std::multimap<uint64_t, Step> steps;
@@ -186,6 +203,8 @@ int cmdPlay(int argc, char **argv) {
             shotsEvery = std::max<uint64_t>(1, std::strtoull(args[++a].c_str(), nullptr, 0));
         } else if (arg == "-files") {
             files = true;
+        } else if (arg == "-joystick") {
+            joystick = true;
         } else if (arg == "-messages") {
             messages = true;
         } else if (arg == "-calls" && a + 2 < args.size()) {
@@ -281,6 +300,9 @@ int cmdPlay(int argc, char **argv) {
                 give(*player, s);
         }
     });
+    const GamepadState centred;
+    if (joystick)
+        player->gamepad(&centred);
     player->start();
 
     std::vector<int16_t> samples;
