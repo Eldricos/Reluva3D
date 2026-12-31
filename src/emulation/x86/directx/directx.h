@@ -69,7 +69,7 @@ public:
         /**
          * One draw's triangles (three vertices each), with the render
          * states they were drawn with; or, with clearColor or clearDepth,
-         * a clear of the viewport instead.
+         * a clear instead, of the rectangle `viewport` then is.
          */
         struct Step {
             uint32_t first = 0; // in vertices

@@ -2037,6 +2037,21 @@ static void testDirectX() {
     CHECK(f.pixels[size_t(3 * f.width + 3)] == 0xffffffffu);  // the fill, over it
     CHECK(f.pixels[size_t(40 * f.width + 40)] >> 24 == 0xff); // around the triangle, as it was
     CHECK(call(primary, 11, {0, 1}) == 0 && !f.scene);        // nothing drawn since
+    // Cleared by rectangles: the scene shows only through those, each a
+    // step of its own.
+    const uint32_t two = mem(32);
+    const uint32_t corners[] = {0, 0, 64, 8, 0, 40, 64, 48};
+    for (uint32_t i = 0; i < 8; ++i)
+        cpu.write32(two + 4 * i, corners[i]);
+    CHECK(call(back, 5, {0, 0, 0, 0x400, fx}) == 0);
+    CHECK(call(device, 10, {2, two, 1, 0xff000000u, 0, 0}) == 0);
+    CHECK(call(primary, 11, {0, 1}) == 0);
+    CHECK(f.scene && f.scene->steps.size() == 2);
+    if (f.scene && f.scene->steps.size() == 2)
+        CHECK(f.scene->steps[1].clearColor && f.scene->steps[1].viewport[1] == 40 &&
+              f.scene->steps[1].viewport[3] == 8);
+    CHECK(f.pixels[size_t(4 * f.width + 10)] >> 24 == 0);
+    CHECK(f.pixels[size_t(30 * f.width + 10)] == 0xffffffffu);
     dx.sceneCapture = x86::DirectX::SceneCapture::kNone;
     // Release the device and the DirectDraw object's.
     CHECK(call(device, 2, {}) == 0);

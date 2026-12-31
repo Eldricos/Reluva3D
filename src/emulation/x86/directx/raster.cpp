@@ -2817,21 +2817,6 @@ void Device::configure8() {
 void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z, uint32_t stencil) {
     Cpu &c = s->cpu;
     const Rect vp{viewport.x, viewport.y, viewport.x + viewport.width, viewport.y + viewport.height};
-    if (DirectX::Scene *scene = capturing(); scene && (flags & 3)) {
-        DirectX::Scene::Step step;
-        step.first = uint32_t(scene->vertices.size());
-        step.clearColor = (flags & 1) != 0;
-        step.clearDepth = (flags & 2) && depth;
-        step.color = color;
-        step.depth = std::clamp(z, 0.0f, 1.0f);
-        step.viewport[0] = viewport.x, step.viewport[1] = viewport.y;
-        step.viewport[2] = viewport.width, step.viewport[3] = viewport.height;
-        scene->steps.push_back(step);
-        if (s->owner.sceneCapture == DirectX::SceneCapture::kInstead && (flags & 1)) {
-            target->fill({vp.left, vp.top, vp.right, vp.bottom}, sceneKey(target->d.format));
-            flags &= ~1u;
-        }
-    }
     std::vector<Rect> areas;
     if (count && rects && c.valid(rects, 16 * count))
         for (uint32_t i = 0; i < count; ++i) {
@@ -2842,6 +2827,26 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
         }
     else
         areas.push_back(vp);
+    if (DirectX::Scene *scene = capturing(); scene && (flags & 3)) {
+        const bool instead = s->owner.sceneCapture == DirectX::SceneCapture::kInstead;
+        for (const Rect &r : areas) {
+            if (r.left >= r.right || r.top >= r.bottom)
+                continue;
+            DirectX::Scene::Step step;
+            step.first = uint32_t(scene->vertices.size());
+            step.clearColor = (flags & 1) != 0;
+            step.clearDepth = (flags & 2) && depth;
+            step.color = color;
+            step.depth = std::clamp(z, 0.0f, 1.0f);
+            step.viewport[0] = r.left, step.viewport[1] = r.top;
+            step.viewport[2] = r.right - r.left, step.viewport[3] = r.bottom - r.top;
+            scene->steps.push_back(step);
+            if (instead && (flags & 1))
+                target->fill(r, sceneKey(target->d.format));
+        }
+        if (instead)
+            flags &= ~1u;
+    }
     // Filled in turn with the draws (DrawQueue), by rows: where the surfaces
     // are now, as the draws queued are drawn where they were.
     struct Fill {

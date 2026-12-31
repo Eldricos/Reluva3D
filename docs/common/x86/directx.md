@@ -475,13 +475,14 @@ use.
 - **The 2D over it:** a kept draw isn't drawn. Instead the pixels its
   triangles span (each triangle's bounds within the viewport) are filled
   with a key colour, the faintest red, green and blue together
-  (`dx::sceneKey`); a colour clear fills its viewport the same way. What
-  the program draws or copies there afterwards (gauges, text) replaces
-  the key; what it drew before is under the scene, as the triangles
-  would have drawn over it. When the buffer is shown, the frame
-  (`Frame::pixels`) has alpha 0 where the key is left, and `Frame::scene`
-  is the scene, for the engine to draw under the frame. A frame with no
-  key left has no scene.
+  (`dx::sceneKey`); a colour clear fills what it clears the same way,
+  its rectangles or its viewport, and each rectangle is kept as a clear
+  of its own. What the program draws or copies there afterwards (gauges,
+  text) replaces the key; what it drew before is under the scene, as the
+  triangles would have drawn over it. When the buffer is shown, the
+  frame (`Frame::pixels`) has alpha 0 where the key is left, and
+  `Frame::scene` is the scene, for the engine to draw under the frame. A
+  frame with no key left has no scene.
 - **Drawing it:** `x86::SceneGpu` (`directx/scene_gpu.cpp`) draws a scene
   with the graphics card, under its frame at
   any size. `common.unit.scene_gpu` checks where its
