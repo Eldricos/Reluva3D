@@ -125,9 +125,29 @@ int cmdImport(int argc, char **argv) {
     return cmdDetect(3, detectArgs);
 }
 
+int cmdVerify(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool verify <folder>\n");
+        return 1;
+    }
+    bool whole = true;
+    const auto found = reluva::detectGames(argv[2]);
+    for (const reluva::DetectedGame &g : found) {
+        const reluva::MetaEngine *meta = reluva::findEngine(g.engineId);
+        const reluva::Error err =
+            meta ? meta->verifyGameFiles(g.gameId, argv[2]) : reluva::Error::fail("no engine " + g.engineId);
+        std::printf("%s: %s\n", g.description.c_str(), err ? err.message.c_str() : "every file checked is whole");
+        whole = whole && !err;
+    }
+    if (found.empty())
+        std::printf("no game found\n");
+    return !found.empty() && whole ? 0 : 1;
+}
+
 const Commands kCommands("",
                          {
                              {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
+                             {"verify", "<folder>", "check a game's files, as Verify Game Files does", cmdVerify},
                              {"import", "<source folder> [destination folder] [--language <code>] [-patch file]...",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",
