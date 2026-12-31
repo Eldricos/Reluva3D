@@ -1,4 +1,4 @@
-# A new farm: a field of barley planted, its schedule, and a year at Fast to its harvest.
+# A new farm: a field of barley planted, its schedule, and and some months at Ultra as it grows.
 # Times in ms; the commands are reluva-tool simfarm play's.
 3000 shot maxis
 14000 shot title
@@ -18,9 +18,7 @@
 19600 click 290 260
 20000 shot schedule
 20100 key Ctrl+F4
-20200 key Ctrl+3
-28000 shot grown
-33000 shot vote
-33100 click 180 208 # Residential
-34500 shot next-year
-35000 quit
+20200 key Ctrl+4
+40000 shot march
+70000 shot may
+70100 quit

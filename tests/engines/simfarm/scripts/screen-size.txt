@@ -1,0 +1,11 @@
+# On a larger desktop: @TITLE@ is the title's middle, and @REGION@ Use This Region's.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14000 shot title
+14500 click @TITLE@
+15400 shot region
+15500 click @REGION@
+17000 key Ctrl+0
+17500 shot farm
+17600 key F1
+18100 shot help
+18200 quit

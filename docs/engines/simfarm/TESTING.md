@@ -10,7 +10,9 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `simfarm.unit.controls` | Game Controls has the game's keys and buttons, each once |
 | `simfarm.unit.detection` | Recognising a made-up install; importing it with a player's own files, and from a CD's folders and image; Verify Game Files naming what's missing or damaged |
+| `simfarm.unit.saves` | Which files *Continue Game* offers |
 
 ### The basic engine test
 
@@ -36,16 +38,22 @@ there was sound; the pictures are left in `build/gamedata/simfarm/`.
 | Step | What it plays |
 |---|---|
 | `release` | Recognising the release |
-| `farm` | A new farm: barley planted, its schedule, and a year at *Fast*, with the town's vote |
+| `farm` | A new farm: barley planted, its schedule, and four months at *Ultra* as it grows |
 | `scenarios` | Each of the eight scenarios, by *New Game* |
 | `windows` | The control bar's windows, and the *Farm Expert* |
 | `map` | Each of the Map's views |
 | `disasters` | Each of the six disasters, with its warning and sound |
+| `airplane` | A year at *Ultra*, the town's vote for an airport, and a crop duster bought, filled, flown and wrecked. It takes about a minute |
 | `save` | A farm saved, in Reluva's folder and not the game's; loaded again; and the game's own *Exit* |
+| `help` | The help by F1, Alt+F1, the menu and the Map's `?`; a link, back, the topics; and leaving from it |
+| `controls` | Pause and the right button on other keys, which are letters again in a box for text; the Bank by its digits |
+| `screen-size` | The title, the regions, a farm and the help at 800x600 and 1024x768 |
+
+*Continue Game* is tried by hand: the scripts start the game without a farm.
 
 ### What the automated checks don't cover
 
-Its help; how it sounds; how fast it is; a farm of many years; how it compares with
+How it sounds; how fast it is; a farm of many years; how it compares with
 the original.
 
 ## A playthrough by hand
@@ -71,6 +79,14 @@ The menus are the program's own.
 - [ ] View: each of the three bars off and on.
 - [ ] Help: *About SimFarm for Windows*, *Farm Expert*, *Help Index*, F1,
       and Alt+F1 on a window.
+- [ ] The airplane: bought once the town has an airport, flown, landed at
+      the airport, and wrecked elsewhere.
+- [ ] *Continue Game*, and each farm in *Saved Games...*.
+- [ ] Game Controls: a key, a button and a controller's button bound to
+      something else.
+- [ ] Manual Pause on, then Pause/Break, and another window in front: the
+      farm and the music stop, and go on.
+- [ ] *Screen Size* at each size; full screen; the window resized.
 - [ ] A year played to its end, with its evaluation and balance sheet.
 
 ## Last checked
@@ -79,3 +95,4 @@ The menus are the program's own.
 |---|---|---|---|
 | December 2026 | 1.0c, English | Linux | With the game's own files, an install and its CD: recognised in the install and in the CD's `SIMFARM` folder; imported from the install, a copy of the CD and its image, by `reluva-tool import`, each copy the same as the install byte for byte; Verify Game Files on each, and naming all six files spoilt or removed on purpose. In the launcher: its name, icon and details, *Verify Game Files*, and *Start* saying it can't be played yet. Not checked: the *Import Game...* window itself, a real CD drive, Windows and macOS |
 | 2026-12-31 | 1.0c, English | Linux | By scripts, looking at the pictures: every step above; every item of its menus; the help opened by its menu, F1 and Alt+F1, but its topics not read; every tool, crop and spray; the five kinds of things to buy; a crop planted, sprayed, harvested and sold; a loan; a crop loaded with *Load Crop...*; *Design Your Own*; three farms at *Ultra* past 2007; 36 games of up to 60 seconds with random clicks and keys. Not checked: in Reluva's window, or by a person; the sound, by ear |
+| 2026-12-31 | 1.0c, English | Linux | In Reluva's window, with no window manager: added; its details, options, documents and play time; *Start* and *Continue Game*; Pause/Break and losing the focus, each holding the farm still for ten seconds and letting it go on; F1; its own *Exit*. By scripts, looking at the pictures: every step above. Not checked: the sound by ear, a controller, Windows and macOS |

@@ -40,11 +40,12 @@ struct Step {
 // "Ctrl+S", "Home", "F4": the key as an event has it.
 bool parseKey(const std::string &text, Event &event) {
     static const std::map<std::string, uint32_t> kNames = {
-        {"Up", key::kUp},         {"Down", key::kDown},   {"Left", key::kLeft},
-        {"Right", key::kRight},   {"Home", key::kHome},   {"Backspace", key::kBackspace},
-        {"Return", key::kReturn}, {"Space", key::kSpace}, {"Escape", key::kEscape},
-        {"Shift", key::kLShift},  {"Ctrl", key::kLCtrl},  {"Alt", key::kLAlt},
-        {"Delete", key::kDelete}, {"Tab", key::kTab},     {"Insert", key::kInsert}};
+        {"Up", key::kUp},         {"Down", key::kDown},         {"Left", key::kLeft},
+        {"Right", key::kRight},   {"Home", key::kHome},         {"End", key::kEnd},
+        {"PageUp", key::kPageUp}, {"PageDown", key::kPageDown}, {"Backspace", key::kBackspace},
+        {"Return", key::kReturn}, {"Space", key::kSpace},       {"Escape", key::kEscape},
+        {"Shift", key::kLShift},  {"Ctrl", key::kLCtrl},        {"Alt", key::kLAlt},
+        {"Delete", key::kDelete}, {"Tab", key::kTab},           {"Insert", key::kInsert}};
     const std::vector<std::string> parts = text::split(text, '+');
     for (size_t i = 0; i + 1 < parts.size(); ++i)
         event.mods |= parts[i] == "Ctrl"    ? keymod::kCtrl

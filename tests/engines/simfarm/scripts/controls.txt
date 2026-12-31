@@ -1,0 +1,22 @@
+# On a scenario's farm, with Pause Simulation on P and Look Inside a Building on X.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15300 click 467 282
+15800 click 170 304 # Use This Region
+17000 key P
+17200 click 425 383 # closes the map
+17600 move 185 180 # a barn
+17800 key X
+18400 shot inside
+18500 key X
+19100 shot outside
+19500 click 243 84 # the bank
+20200 key 5
+20300 key 0
+20800 shot loan
+20900 key Ctrl+F4
+21300 key Ctrl+A
+21900 key P # letters, when it's asking for a name
+22000 key X
+22300 shot typed
+22400 quit

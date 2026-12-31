@@ -35,4 +35,4 @@ reluva_add_gamedata_test(simfarm
     GAME simfarm
     ENV RELUVA_SIMFARM
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release farm scenarios windows map disasters save)
+    STEPS release farm scenarios windows map disasters airplane save help controls screen-size)

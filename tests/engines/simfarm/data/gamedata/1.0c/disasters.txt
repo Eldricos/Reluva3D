@@ -1,6 +1,6 @@
-flood: 3c7b633082857a37 | 23103 ended
-frost: ae41a2a6c39f7a6b | 23104 ended
-drought: dae6d751b3e141d1 | 23103 ended
-tornado: 04c431a53c086837 | 23103 ended
-locusts: f9be1f1ee3079e04 | 23104 ended
-windstorm: 65cbf37073fd72a2 | 23104 ended
+flood: 3643ffb5ee552205 | 23101 ended
+frost: 68ade8542dd3f970 | 23101 ended
+drought: ed9f00a2409f14f2 | 23100 ended
+tornado: ad69dca5461ba3a9 | 23100 ended
+locusts: 1787f017a76027c7 | 23101 ended
+windstorm: 6f2c96d29a5fa519 | 23101 ended

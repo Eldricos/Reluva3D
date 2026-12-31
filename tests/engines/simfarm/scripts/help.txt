@@ -1,0 +1,28 @@
+# The help: by F1, the menu, the map's ? and on a window.
+# Times in ms; the commands are reluva-tool simfarm play's.
+14500 click 320 240 # past the title
+15500 click 170 304 # Use This Region
+17000 key Ctrl+0
+17500 click 216 307 # the map's ?
+18000 shot map-window
+18100 key Escape
+18500 key F1
+19000 shot contents
+19100 key Tab
+19200 key Return
+19700 shot second-link
+19800 key Backspace # back
+19900 click 474 465 # Topics
+20400 shot index
+20500 key Escape
+21000 click 425 383 # closes the map
+21500 key Alt+F1
+22000 shot edit-window
+22100 key Escape
+22500 key Alt+H
+22700 key H
+23200 shot by-the-menu
+23300 key Escape
+23800 shot closed
+24000 key F1
+24500 quit # from the help
