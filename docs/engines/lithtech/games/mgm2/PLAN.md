@@ -40,12 +40,12 @@ Each phase ends with something that runs, is tested and is committed.
    [needs of the emulator](systems/running.md#what-it-needs-of-the-emulator),
    in the Windows and DirectX stand-ins, each with a unit test on data made
    in code and its page in `docs/common/`.
-3. **Detection and import** (next): `kVariants` keyed on `client.exe`,
+3. **Detection and import** (done): `kVariants` keyed on `client.exe`,
    `cshell.dll`, `object.lto` and `MINIGOLF.REZ`, not on the launcher.
    *Add Game...* on an installed folder. *Import Game...* from the CD, its
    image or an installed folder, into one folder that needs no CD. The
    installer is opened by `ZipArchive`.
-4. **The host, with a gate:** `client.exe` run by the engine as the
+4. **The host, with a gate** (next): `client.exe` run by the engine as the
    launcher starts it, with the picture, keys, mouse and sound passed on.
    Gate: from the menu, a nine-hole game for two played to its score card,
    with no flicker or stall, twice in a row with the same saves folder. The
@@ -58,7 +58,8 @@ Each phase ends with something that runs, is tested and is committed.
    the launcher and the game's Settings menu offer as the engine's
    options. The software renderer, other resolutions and joysticks tried,
    and each supported or explained.
-6. **Readers and the data viewer:** REZ, DTX, SPR, PCF, DEF, ABC and DAT,
+6. **Readers and the data viewer:** REZ (read already, for Verify Game
+   Files), DTX, SPR, PCF, DEF, ABC and DAT,
    each with a page in `formats/`, unit tests and a `reluva-tool lithtech`
    command that checks every file of its kind. The viewer shows textures,
    fonts, models and worlds. The DAT geometry is the hard part, and has a

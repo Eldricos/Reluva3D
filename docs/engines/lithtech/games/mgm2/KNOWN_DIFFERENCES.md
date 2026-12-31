@@ -13,8 +13,10 @@ None yet.
 
 ## Not yet as the original
 
-- **The game isn't recognised or played yet.** See [PLAN.md](PLAN.md).
+- **The game can be added and imported, but not played yet.** See [PLAN.md](PLAN.md).
 
 ## Additions outside the game
 
-None yet.
+- **It's played from one folder without its installer.** The import takes
+  the game's files out of the CD's `setup.EXE`
+  ([files.md](formats/files.md#importing-it)).

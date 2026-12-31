@@ -6,7 +6,9 @@
 reluva_add_engine(lithtech
     ACCESSOR lithtechMetaEngine
     SOURCES
-        lithtech.cpp)
+        lithtech.cpp
+        detection.cpp
+        formats/rez_archive.cpp)
 
 # Its reluva-tool commands (reluva-tool help lithtech lists them).
 reluva_add_engine_tools(lithtech
@@ -20,9 +22,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/lithtech)
 reluva_add_engine_tests(lithtech
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
+        ${tests}/unit/rez_archive.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.import unit.rez_archive engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

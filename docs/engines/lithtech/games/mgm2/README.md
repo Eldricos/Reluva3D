@@ -11,18 +11,22 @@ and its window and main menu keep that name. Game id `mgm2`, run by
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, one CD (label `MGM2`, June 2005) | Nothing yet | Looked at, not yet recognised |
+| English, Windows, one CD (label `MGM2`, June 2005) | `client.exe`, `cshell.dll`, `object.lto` and `MINIGOLF.REZ` ([files.md](formats/files.md#recognising-it)) | Added, imported and verified; not played |
 
 ## Where it stands
 
-Not yet recognised or playable. Its files have been looked at, and its own
-program has been run in the x86 emulator by a throwaway host, as far as
+Recognised, imported and verified, but not yet playable: starting it only
+says so. Its own program has been run in the x86 emulator by a throwaway host, as far as
 playing a putt ([running.md](systems/running.md)). What comes next is in
 [PLAN.md](PLAN.md).
 
 ## Using it
 
-It can't be added yet.
+- **From the CD:** *Import Game...*, then the CD's drive, a folder with a
+  copy of it, or its image (`.iso` or `.cue`). The game goes into a folder
+  of its own and doesn't need the CD again.
+- **An install:** *Add Game...*, then its folder, or the `Game` folder in
+  it. *Import Game...* copies it instead.
 
 ## This folder
 

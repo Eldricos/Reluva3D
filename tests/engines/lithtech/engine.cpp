@@ -9,14 +9,15 @@
 //
 //   reluva-tests lithtech.engine [--update]
 //
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// So far it recognises the install, imports it and verifies the copy: add
+// steps as the engine learns to run its games.
 
 #include "engines/registry.h"
 
+#include "tests/engines/lithtech/made_up_game.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 using namespace reluva;
 
@@ -24,12 +25,21 @@ namespace {
 
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
-    std::filesystem::create_directories(dir);
+    test::makeInstall(dir);
     test::Record rec;
     const MetaEngine *engine = findEngine("lithtech");
     if (!engine)
         return test::fail("lithtech isn't registered");
     rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+    const auto plans = engine->planImport(dir);
+    rec.add("import.plans", static_cast<int64_t>(plans.size()));
+    if (!plans.empty()) {
+        const Error err = runImport(plans[0], tmp / "imported", nullptr);
+        CHECK(!err);
+        rec.add("import.files", static_cast<int64_t>(plans[0].files.size()));
+    }
+    test::checkVerifyGameFiles("lithtech", "mgm2", tmp / "imported", "cshell.dll", "MINIGOLF.REZ", "client.exe");
+    test::checkVerifyGameFiles("lithtech", "mgm2", dir, "Game/CRes.dll");
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/lithtech/data/engine-record.txt", "lithtech.engine",
               "tests/engines/lithtech/engine.cpp");
 }

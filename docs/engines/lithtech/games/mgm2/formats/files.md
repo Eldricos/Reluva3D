@@ -1,6 +1,6 @@
 # Mini Golf Master 2: what is where on the CD and in an install
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the English release, its CD's image and an install of it · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/lithtech/detection.cpp` · **Checked on:** the English release, its CD's image and an install of it · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -102,7 +102,39 @@ engine is that game's version *(inferred)*.
 
 ## In Reluva
 
-Nothing reads them yet.
+### Recognising it
+
+By four files: `client.exe`, `cshell.dll` and `object.lto`, each by its
+size and the MD5 of its first 5,000 bytes, and `MINIGOLF.REZ` by its size.
+`MiniGolf.exe`, the game's launcher, isn't asked for, as Reluva doesn't run
+it. The same four names alone give *unknown release*. They're looked for in
+the folder chosen, then in its `Game` folder, so an install is found by
+either; Scan for Games lists it once.
+
+### Importing it
+
+*Import Game...* takes an install, the CD or a copy of it (its `setup.EXE`
+is opened as a zip archive), or the CD's image, `.iso` or `.cue`. The
+installer is read inside the image, with nothing unpacked beside it. Each
+file's CRC is checked as it's copied.
+
+- **Copied, to the top of the game's own folder:** 18 of the 22 files in
+  `Game`, and `instructions.htm`.
+- **Left behind:** `egames.url`, `egames.ico`, `MP3DEC.AS6` and
+  `server.dll`, which nothing loads in play; the uninstaller, the
+  registration program and the publisher's menu.
+- **Settings and progress** of an install (`autoexec.cfg`, `game.cfg`,
+  `save`) aren't copied.
+- **Needed:** the four above, `default.cfg`, `d3d.ren`, `mss32.dll`,
+  `MP3DEC.ASI`, `CRes.dll`, `SRes.dll` and `DE_Msg.dll`. A copy without one
+  can't be imported, and Import Game names what it lacks.
+
+### Verifying it
+
+When `MINIGOLF.REZ` has the English release's size, each file's size and
+whole MD5 are checked, but for `default.cfg` and the texts, which may have
+been edited. Otherwise the files needed have to be there, and every folder
+of the archive has to read.
 
 ## Sources and checks
 
@@ -111,4 +143,6 @@ Nothing reads them yet.
   ran.
 - **How it was checked:** Reluva's zip reader unpacked `setup.EXE`, with
   every size and CRC right, and each file was compared with the install's.
-  The archive's counts are of every file in it.
+  An import from the CD's image was compared so too, and the game's own
+  program loaded two holes from it in the emulator. The archive's counts
+  are of every file in it.

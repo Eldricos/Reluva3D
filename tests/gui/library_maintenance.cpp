@@ -271,6 +271,7 @@ void testMetadata(const fs::path &) {
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
+                                                            {"lithtech", "mgm2"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"lithtech", "mgm2", "Mini Golf Master 2"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Not played yet, so its controls menu hasn't been looked at.
+        {"lithtech", "mgm2", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -469,6 +473,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
                                                             {"legoisland", "legoisland"},
+                                                            {"lithtech", "mgm2"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},

@@ -1,6 +1,6 @@
 # Mini Golf Master 2: the archive (`.REZ`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** the English release's one archive, 1,901 files · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/lithtech/formats/rez_archive.cpp` · **Checked on:** the English release's one archive, 1,901 files · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -68,8 +68,9 @@ overlap.
 
 ## In Reluva
 
-Nothing reads it yet. The original's own code does, once the game is
-hosted.
+`RezArchive` reads the folders and gives any file by its name, for Verify
+Game Files and `reluva-tool lithtech rez <archive>`, which lists and reads
+every file. It refuses an archive whose folders or files run past its end. The original's own code is to read it once the game is hosted.
 
 ## Sources and checks
 

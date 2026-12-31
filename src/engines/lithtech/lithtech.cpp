@@ -1,52 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// LithTech: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. So far it recognises nothing
-// and shows an empty screen (docs/engines/lithtech/games/mgm2/PLAN.md).
+// LithTech: the engine's MetaEngine (its name, recognising and importing
+// its games, making an Engine to run one) and its Engine. It can't play a
+// game yet (docs/engines/lithtech/games/mgm2/PLAN.md).
 
 #include "engines/engine.h"
+#include "engines/lithtech/detection.h"
+
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::lithtech {
 
 namespace {
 
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
-
-/**
- * The game running: for now an empty screen until the player quits.
- */
+/** The game running: for now, only an error that says it can't be yet. */
 class LithtechEngine : public Engine {
 public:
-    LithtechEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
+    explicit LithtechEngine(const GameTarget &target) : _target(target) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
-            return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        return Error::fail("Reluva can't play " + _target.description +
+                           " yet. It can only be added to the library and imported.");
     }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
-    System &_sys;
     GameTarget _target;
 };
 
@@ -59,16 +39,57 @@ public:
     const char *id() const override { return "lithtech"; }
     const char *name() const override { return "LithTech"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return lithtech::planImport(id(), source);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
-    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<LithtechEngine>(system, target);
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kMgm2Id)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        const std::filesystem::path folder = gameFolder(dir);
+        return verifyFiles(folder, gameFileChecks(folder));
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != kMgm2Id)
+            return {};
+        return {"Mini Golf Master 2", "", "", ""};
+    }
+
+    // At the top of an import, in Game in an install. icon.ico is the
+    // publisher's, not the game's.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId != kMgm2Id)
+            return {};
+        return {"MiniGolf.exe", "Game/MiniGolf.exe"};
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kMgm2Id)
+            return {};
+        return {{"instructions.htm", "Instructions", ""},
+                {"assets/instructions.htm", "Instructions", ""},
+                {"ReadMe.txt", "Readme", ""},
+                {"Game/ReadMe.txt", "Readme", ""},
+                {"Help.txt", "Troubleshooting", ""},
+                {"Game/Help.txt", "Troubleshooting", ""}};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kMgm2Id)
+            return caps;
+        const std::string notYet = "Reluva can't play the game yet.";
+        caps.resumeRestriction = notYet;
+        caps.pauseRestriction = notYet;
+        caps.fpsRestriction = notYet;
+        return caps;
+    }
+
+    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
+        return std::make_unique<LithtechEngine>(target);
     }
 };
 

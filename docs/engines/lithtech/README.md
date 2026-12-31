@@ -10,7 +10,7 @@ those programs in its x86 emulator. Engine id `lithtech`, in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Mini Golf Master 2](games/mgm2/README.md) | `mgm2` | eGames, 2002 | Windows | None yet | Not yet recognised |
+| [Mini Golf Master 2](games/mgm2/README.md) | `mgm2` | eGames, 2002 | Windows | English | Added and imported, not played |
 
 Many other games were made with LithTech, over several versions of it.
 None has been looked at. The nearest is KISS: Psycho Circus, as Mini Golf
@@ -20,14 +20,14 @@ launcher's Settings offers no *All LithTech Games*.
 
 ## Where it stands
 
-It recognises nothing yet, and shows an empty screen. Mini Golf Master 2's
-page says how far that game has got:
+It recognises, imports and verifies Mini Golf Master 2, and can't play it
+yet. The game's page says how far that game has got:
 [games/mgm2/](games/mgm2/README.md#where-it-stands).
 
 ## Using it
 
-[Mini Golf Master 2's page](games/mgm2/README.md#using-it) will say how to
-add it.
+[Mini Golf Master 2's page](games/mgm2/README.md#using-it) says how to add
+it.
 
 ## This folder
 
@@ -43,7 +43,10 @@ moves up to this folder once another game is found to share it.
 
 | Path | What |
 |---|---|
-| `lithtech.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `lithtech.cpp` | The `MetaEngine` (name, what the launcher asks of it, making an `Engine`) and the `Engine` |
+| `detection.cpp` | Recognising, importing and verifying the game |
+| `formats/rez_archive.cpp` | The `.REZ` archive |
+| `metadata/` | The games' details for the launcher |
 | `tools/` | `reluva-tool lithtech` commands (`reluva-tool help lithtech` lists them) |
 
 ## Tests
