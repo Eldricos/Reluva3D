@@ -32,16 +32,43 @@ bool isShot(Trigger t) {
 
 bool World::lookForPlayer(int actor, bool allAround) {
     Actor &a = _actors[size_t(actor)];
-    const Actor &p = _actors[0];
-    if (p.health <= 0 || !sight(a, p))
-        return false;
-    if (!allAround) {
-        const float off = std::fabs(wrapAngle(angleOf(p.pos - a.pos) - a.angle));
-        if (off > kPi / 2 && length(p.pos - a.pos) > rules::kMeleeRange)
-            return false;
+    // The nearest player it sees: the first of the nearest, so the same each time.
+    int found = kNone;
+    float nearest = 0;
+    for (int i = 0; i < players(); ++i) {
+        const Actor &p = _actors[size_t(i)];
+        if (p.health <= 0 || !sight(a, p))
+            continue;
+        const float distance = length(p.pos - a.pos);
+        if (!allAround) {
+            const float off = std::fabs(wrapAngle(angleOf(p.pos - a.pos) - a.angle));
+            if (off > kPi / 2 && distance > rules::kMeleeRange)
+                continue;
+        }
+        if (found == kNone || distance < nearest) {
+            found = i;
+            nearest = distance;
+        }
     }
-    a.target = 0;
+    if (found == kNone)
+        return false;
+    a.target = found;
     return true;
+}
+
+int World::nearestPlayer(int actor) const {
+    const Actor &a = _actors[size_t(actor)];
+    int found = kNone;
+    float nearest = 0;
+    for (int i = 0; i < players(); ++i) {
+        const Actor &p = _actors[size_t(i)];
+        const float distance = length(p.pos - a.pos);
+        if (p.health > 0 && (found == kNone || distance < nearest)) {
+            found = i;
+            nearest = distance;
+        }
+    }
+    return found;
 }
 
 void World::faceTarget(int actor) {
@@ -104,8 +131,8 @@ void World::chase(int actor) {
     // Going to a noise: there, or seeing what it's after, it's after that.
     if (a.hearing && (sight(a, _actors[size_t(a.target)]) || length(a.heard - a.pos) < d.radius + 32))
         a.hearing = false;
-    // Gone after a monster that hurt it: back to the player once it's had its revenge, or tired of it.
-    if (a.target != 0 && a.threshold == 0 && lookForPlayer(actor, true))
+    // Gone after a monster that hurt it: back to a player once it's had its revenge, or tired of it.
+    if (!isPlayer(a.target) && a.threshold == 0 && lookForPlayer(actor, true))
         return;
     if (a.flags & actorflag::kJustAttacked) {
         a.flags &= ~actorflag::kJustAttacked;
@@ -237,6 +264,7 @@ void World::noiseAlert(int emitter, float reach) {
         done[size_t(s)] = 1;
         _noise[size_t(s)] = int(_time + 1);
         _noiseFrom[size_t(s)] = e.pos;
+        _noiseBy[size_t(s)] = isPlayer(emitter) ? emitter : 0;
         for (int wi : _level.sectors[size_t(s)].walls) {
             const Wall &w = _level.walls[size_t(wi)];
             if (!w.twoSided() || (w.flags & wallflag::kBlockSound))
@@ -398,7 +426,9 @@ World::Trace World::trace(int shooter, Vec2 from, float z, float angle, float sl
 float World::aimSlope(int shooter, float angle, float range, int &victim) const {
     victim = kNone;
     const Actor &s = _actors[size_t(shooter)];
-    const float eye = shooter == 0 ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    const float eye = isPlayer(shooter) ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    // Players together aim past each other.
+    const bool together = isPlayer(shooter) && _rules.mode == PlayMode::kCoop;
     for (float off : {0.0f, 0.08f, -0.08f}) {
         const Vec2 dir = direction(angle + off);
         float best = range;
@@ -407,7 +437,7 @@ float World::aimSlope(int shooter, float angle, float range, int &victim) const 
             const Actor &a = _actors[i];
             const ThingDef &d = _catalog[a.def];
             // Aim finds what to fight: a character shot is shot on purpose.
-            if (int(i) == shooter || !alive(d, a) || d.kind == ThingKind::kCharacter)
+            if (int(i) == shooter || !alive(d, a) || d.kind == ThingKind::kCharacter || (together && isPlayer(int(i))))
                 continue;
             const Vec2 c = a.pos - s.pos;
             const float along = dot(c, dir);
@@ -427,10 +457,10 @@ float World::aimSlope(int shooter, float angle, float range, int &victim) const 
 
 void World::hitscan(int shooter, float angle, float slope, float range, int amount) {
     const Actor &s = _actors[size_t(shooter)];
-    const float z = shooter == 0 ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
+    const float z = isPlayer(shooter) ? s.z + rules::kViewHeight - 6 : s.z + _catalog[s.def].height * 0.6f;
     const Trace t = trace(shooter, s.pos, z, angle, slope, range);
-    if (shooter == 0 && t.shootWall != kNone)
-        activate(t.shootWall, 0, Trigger::kShoot, t.shootSide);
+    if (isPlayer(shooter) && t.shootWall != kNone)
+        activate(t.shootWall, shooter, Trigger::kShoot, t.shootSide);
     if (t.actor != kNone) {
         const bool bleeds = !(_catalog[_actors[size_t(t.actor)].def].flags & defflag::kNoBlood);
         damage(t.actor, shooter, shooter, amount);
@@ -445,25 +475,26 @@ void World::damage(int target, int inflictor, int source, int amount) {
     const ThingDef &d = _catalog[t.def];
     if (!alive(d, t) || amount <= 0)
         return;
-    if (target == 0) {
-        if (god || _player.shieldTics > 0)
+    if (isPlayer(target)) {
+        PlayerState &ps = _players[size_t(target)];
+        if ((god && target == 0) || ps.shieldTics > 0)
             return;
         if (_skill == kTrainee)
             amount = std::max(1, amount / 2);
-        if (_player.armorClass > 0) {
-            int saved = _player.armorClass == 1 ? amount / 3 : amount / 2;
-            if (_player.armor <= saved) {
-                saved = _player.armor;
-                _player.armorClass = 0;
+        if (ps.armorClass > 0) {
+            int saved = ps.armorClass == 1 ? amount / 3 : amount / 2;
+            if (ps.armor <= saved) {
+                saved = ps.armor;
+                ps.armorClass = 0;
             }
-            _player.armor -= saved;
+            ps.armor -= saved;
             amount -= saved;
         }
-        _player.damageFlash = std::min(_player.damageFlash + amount * 2, 90);
-        if (source != kNone && source != 0) {
-            _player.attacker = source;
-            _player.hurtAt = _time;
-            _player.hurtFrom = _actors[size_t(source)].pos;
+        ps.damageFlash = std::min(ps.damageFlash + amount * 2, 90);
+        if (source != kNone && source != target) {
+            ps.attacker = source;
+            ps.hurtAt = _time;
+            ps.hurtFrom = _actors[size_t(source)].pos;
         }
     }
     if (inflictor != kNone && inflictor != target) {
@@ -476,8 +507,10 @@ void World::damage(int target, int inflictor, int source, int amount) {
         kill(target, source);
         return;
     }
-    if (target == 0) {
-        sound(Sound::kPlayerPain, 0);
+    if (isPlayer(target)) {
+        sound(Sound::kPlayerPain, target);
+        if (d.pain >= 0)
+            setState(target, d.pain);
         return;
     }
     // A character hurt flinches every time, and goes back to standing: it fights no one.
@@ -489,15 +522,17 @@ void World::damage(int target, int inflictor, int source, int amount) {
     t.reaction = 0;
     // A monster hurt by another kind turns on it for a while: infighting.
     if (source != kNone && source != target && t.threshold == 0 &&
-        (source == 0 || _actors[size_t(source)].def != t.def)) {
+        (isPlayer(source) || _actors[size_t(source)].def != t.def)) {
         t.target = source;
-        t.threshold = source == 0 ? 0 : 2 * kTicRate;
+        t.threshold = isPlayer(source) ? 0 : 2 * kTicRate;
     }
     if (d.pain >= 0 && random::below(_rng, 256) < uint32_t(d.painChance)) {
         setState(target, d.pain);
     } else if (_catalog.states()[size_t(t.state)].act == Act::kLook) {
-        if (t.target == kNone)
-            t.target = 0;
+        if (t.target == kNone) {
+            const int nearest = nearestPlayer(target);
+            t.target = isPlayer(source) ? source : nearest != kNone ? nearest : 0;
+        }
         cry(d.sightSound, target);
         setState(target, d.see);
     }
@@ -508,23 +543,39 @@ void World::kill(int target, int source) {
     const ThingDef &d = _catalog[t.def];
     t.flags |= actorflag::kCorpse;
     t.target = source;
+    // A kill is the player's who made it; alone, the player's whoever made it.
     if ((d.flags & defflag::kCountKill) && !(t.flags & actorflag::kCountedKill)) {
         t.flags |= actorflag::kCountedKill;
-        ++_player.kills;
+        ++_players[size_t(isPlayer(source) ? source : 0)].kills;
     }
-    if (target == 0) {
-        sound(Sound::kPlayerDeath, 0);
-        _player.deadTics = 0;
-        _player.terminal = 0;
-        _player.speaker = kNone;
+    if (isPlayer(target)) {
+        PlayerState &ps = _players[size_t(target)];
+        sound(Sound::kPlayerDeath, target);
+        ps.deadTics = 0;
+        ps.terminal = 0;
+        ps.speaker = kNone;
+        if (d.death >= 0)
+            setState(target, d.death);
+        if (_rules.mode == PlayMode::kSingle)
+            return;
+        // A death no other player caused is held against the one who died.
+        const int by = isPlayer(source) ? source : target;
+        ++_players[size_t(by)].frags[size_t(target)];
+        if (by != target) {
+            tell(by, "You fragged " + playerName(target) + ".");
+            tell(target, playerName(by) + " fragged you.");
+        }
+        if (_rules.mode == PlayMode::kDeathmatch && _rules.fragLimit > 0 && frags(by) >= _rules.fragLimit)
+            _exit = Exit::kNormal;
         return;
     }
     noteDeath(target);
     // A character dead says no more.
-    if (_player.speaker == target) {
-        _player.terminal = 0;
-        _player.speaker = kNone;
-    }
+    for (PlayerState &ps : _players)
+        if (ps.speaker == target) {
+            ps.terminal = 0;
+            ps.speaker = kNone;
+        }
     if (!d.drop.empty())
         if (const int drop = _catalog.find(d.drop); drop >= 0) {
             const int k = spawn(drop, t.pos, t.z + 8, 0);
@@ -578,7 +629,7 @@ int World::fireProjectile(int shooter, const std::string &projectile, float angl
         return kNone;
     const Actor &s = _actors[size_t(shooter)];
     const ThingDef &d = _catalog[def];
-    const float z = shooter == 0 ? s.z + 32 : s.z + _catalog[s.def].height * 0.5f - d.height * 0.5f;
+    const float z = isPlayer(shooter) ? s.z + 32 : s.z + _catalog[s.def].height * 0.5f - d.height * 0.5f;
     const int i = spawn(def, s.pos, z, angle);
     Actor &p = _actors[size_t(i)];
     p.owner = shooter;
@@ -635,10 +686,10 @@ void World::tickProjectile(int actor) {
                     return;
                 }
             }
-            if (a.owner == 0 && isShot(w.special.trigger)) {
+            if (isPlayer(a.owner) && isShot(w.special.trigger)) {
                 const Vec2 s = _level.start(w);
                 const int side = cross(_level.end(w) - s, from - s) > 0 ? w.front : w.back;
-                activate(wi, 0, Trigger::kShoot, side);
+                activate(wi, a.owner, Trigger::kShoot, side);
             }
             explodeProjectile(actor);
             return;

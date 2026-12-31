@@ -19,6 +19,7 @@
 #include "engines/strata/world/specials.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -749,7 +750,8 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
 
     // Things.
     int starts = 0;
-    std::map<int, int> teleportTags; // each tag's first destination, the one play goes to
+    std::array<int, kMaxPlayers> otherStarts{}; // by player, from 1: the first's are `starts`
+    std::map<int, int> teleportTags;            // each tag's first destination, the one play goes to
     std::set<int> keysPlaced;
     for (size_t i = 0; i < level.things.size(); ++i) {
         const Thing &t = level.things[i];
@@ -764,6 +766,9 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         const bool start = t.type == "player1";
         if (start)
             ++starts;
+        for (int p = 1; p < kMaxPlayers; ++p)
+            if (t.type == playerStartType(p))
+                ++otherStarts[size_t(p)];
         if (t.type == "teleport_dest") {
             const auto [first, added] = teleportTags.try_emplace(t.tag, int(i));
             // Whatever its skills: play takes the first by the things' order alone.
@@ -772,10 +777,11 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
                     "Teleport destination " + std::to_string(i) + " has tag " + std::to_string(t.tag) +
                         ", as destination " + std::to_string(first->second) +
                         " before it has: teleporters go there, never here.");
-        } else if (!start && (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest))
+        } else if (!isPlaceType(t.type) && (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest))
             add(S::kWarning, W::kThing, int(i), t.pos,
                 "Thing " + std::to_string(i) + " (" + d.label +
-                    ") is made from a place, but play goes by player1 and teleport_dest themselves: it does nothing.");
+                    ") is made from a place, but play goes by the places' own types (player1 to player4, dm_start "
+                    "and teleport_dest): it does nothing.");
         if (d.kind == ThingKind::kPickup && d.pickup == Pickup::kKey)
             keysPlaced.insert(d.sub);
         if (!(t.flags & thingflag::kAllSkills))
@@ -823,6 +829,11 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
     if (starts > 1)
         add(S::kWarning, W::kMap, kNone, {},
             "The map has " + std::to_string(starts) + " player starts: the player starts at the first.");
+    for (int p = 1; p < kMaxPlayers; ++p)
+        if (otherStarts[size_t(p)] > 1)
+            add(S::kWarning, W::kMap, kNone, {},
+                "The map has " + std::to_string(otherStarts[size_t(p)]) + " Player " + std::to_string(p + 1) +
+                    " starts: player " + std::to_string(p + 1) + " starts at the first.");
 
     // Sectors.
     std::map<int, int> sectorTags;

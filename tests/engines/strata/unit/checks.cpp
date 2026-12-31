@@ -384,7 +384,19 @@ void testPlaces(const std::filesystem::path &tmp) {
     const auto nothing = k.check(made);
     CHECK(count(nothing, "The map has no player start", S::kError) == 1);
     CHECK(count(nothing, "teleports to tag 1, but no Teleport Destination has it", S::kError) == 4);
-    CHECK(count(nothing, "is made from a place, but play goes by player1 and teleport_dest", S::kWarning) == 2);
+    CHECK(count(nothing, "is made from a place, but play goes by the places' own types", S::kWarning) == 2);
+
+    // The other players' starts and a deathmatch's are places of their own; a second of one is told of.
+    Level several = ledge;
+    several.things = {{"player1", {128, 128}, 0, thingflag::kAllSkills, 0},
+                      {"player2", {100, 100}, 0, thingflag::kAllSkills, 0},
+                      {"player2", {100, 150}, 0, thingflag::kAllSkills, 0},
+                      {"player4", {150, 100}, 0, thingflag::kAllSkills, 0},
+                      {"dm_start", {150, 150}, 0, thingflag::kAllSkills, 0}};
+    const auto places = k.check(several);
+    CHECK(count(places, "is made from a place", S::kWarning) == 0);
+    CHECK(count(places, "The map has 2 Player 2 starts: player 2 starts at the first.", S::kWarning) == 1);
+    CHECK(count(places, "Player 4 starts", S::kWarning) == 0);
 
     // The walk starts at the player1 after a start_b on the ledge.
     Level start = ledge;

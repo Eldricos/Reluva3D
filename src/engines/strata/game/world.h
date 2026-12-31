@@ -13,6 +13,7 @@
 #include <deque>
 #include <string>
 #include <map>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -43,6 +44,32 @@ const char *skillName(int skill);
 uint32_t skillFlag(int skill);
 /** Whether `skill` gives twice the ammunition that's found. */
 bool doublesAmmo(int skill);
+
+/** The most players one map is played by. */
+constexpr int kMaxPlayers = 4;
+
+/** How a map is played: by one player, by several together, or by several against each other. */
+enum class PlayMode : uint8_t { kSingle, kCoop, kDeathmatch };
+
+/** The rules of a game of several players (docs/engines/strata/systems/gameplay.md#several-players). */
+struct GameRules {
+    PlayMode mode = PlayMode::kSingle;
+    int players = 1;      // 1 to kMaxPlayers; 1 for kSingle
+    bool monsters = true; // a deathmatch's: the map's monsters there too
+    int fragLimit = 0;    // a deathmatch ends when a player has this many frags; 0 for none
+    int timeLimit = 0;    // minutes a deathmatch lasts; 0 for no end but the exit
+
+    bool operator==(const GameRules &) const = default;
+};
+
+/** The type of player `player`'s start (0 to kMaxPlayers - 1) in maps: player1 to player4. */
+std::string playerStartType(int player);
+/** A player's name in messages and on screen: Player 1 to Player 4. */
+std::string playerName(int player);
+/** The type of a deathmatch start in maps. */
+constexpr const char *kDeathmatchStart = "dm_start";
+/** Whether `type` is a thing play reads as a place: a player's start, a deathmatch start or a teleport destination. */
+bool isPlaceType(std::string_view type);
 
 /** Strata's own random numbers: a generator for random:: whose state goes in saves. */
 struct Rng {
@@ -185,6 +212,9 @@ struct PlayerState {
     int messageTics = 0;
     int terminal = 0;    // a terminal's message shown full-screen, 0 for none
     int speaker = kNone; // the character saying it, kNone for a terminal
+    // Each player this one has killed, by number; their own for deaths no other player caused (World::frags()).
+    std::array<int, kMaxPlayers> frags{};
+    bool viewJumped = false; // for drawing only, as World::viewJumped(): never saved
 };
 
 /** The parts of the player's state carried from map to map. */
@@ -220,9 +250,18 @@ public:
      */
     World(Level &level, const ThingCatalog &catalog, const TextureSet &textures, int skill, const Inventory &inventory,
           uint32_t seed);
+    /**
+     * Starts `level` for `rules.players` players, player `i` carrying
+     * `inventories[i]` (or a new game's, past its end), each at their own
+     * start, or near the first player's if the map has none for them.
+     */
+    World(Level &level, const ThingCatalog &catalog, const TextureSet &textures, int skill, const GameRules &rules,
+          const std::vector<Inventory> &inventories, uint32_t seed);
 
-    /** One tick of play. */
+    /** One tick of play, of the first player; any others do nothing. */
     void tick(const TickInput &input);
+    /** One tick of play, player `i` doing `inputs[i]`: those past its end do nothing. */
+    void tick(const std::vector<TickInput> &inputs);
 
     /** The map. */
     ///@{
@@ -230,12 +269,24 @@ public:
     const Level &level() const { return _level; }
     ///@}
     const ThingCatalog &catalog() const { return _catalog; }
-    /** The actors: index 0 is the player. Removed ones are kept as free slots, so indices hold. */
+    /**
+     * The actors: the players first, player `i` at index `i`, then the
+     * rest. Removed ones are kept as free slots, so indices hold.
+     */
     const std::deque<Actor> &actors() const { return _actors; }
-    const Actor &player() const { return _actors[0]; }
-    const PlayerState &playerState() const { return _player; }
-    /** The player's eye height on the map. */
-    float viewZ() const;
+    /** How many play, and by what rules. */
+    ///@{
+    int players() const { return int(_players.size()); }
+    const GameRules &rules() const { return _rules; }
+    ///@}
+    /** Whether actor `actor` is a player, and so their index too. */
+    bool isPlayer(int actor) const { return actor >= 0 && actor < players(); }
+    const Actor &player(int i = 0) const { return _actors[size_t(i)]; }
+    const PlayerState &playerState(int i = 0) const { return _players[size_t(i)]; }
+    /** A player's frags: the players they've killed, less their deaths no other player caused. */
+    int frags(int player) const;
+    /** A player's eye height on the map. */
+    float viewZ(int player = 0) const;
     /** A sector's floor and ceiling as the last tick began: drawn moving on to the sector's own. */
     ///@{
     float prevFloorZ(int sector) const { return _prevFloorZ[size_t(sector)]; }
@@ -246,11 +297,11 @@ public:
      * load, the player put somewhere, a teleport): what drawing moves from
      * is then what is now, with whatever the mouse turned in that tick.
      */
-    bool viewJumped() const { return _viewJumped; }
+    bool viewJumped(int player = 0) const { return _players[size_t(player)].viewJumped; }
     /** The ticks played. */
     uint32_t time() const { return _time; }
     int skill() const { return _skill; }
-    /** The totals the player's kills, items and secrets are out of. */
+    /** The totals the players' kills, items and secrets are out of. */
     ///@{
     int totalKills() const { return _totalKills; }
     int totalItems() const { return _totalItems; }
@@ -263,35 +314,39 @@ public:
     /** Goes on playing the map after all, as if its exit hadn't been set off: a travel to nowhere, or put off. */
     void stay() { _exit = Exit::kNone; }
     /**
-     * The player carries `inventory` from now, as onto a map it was
+     * A player carries `inventory` from now, as onto a map it was
      * started with: a floor come back to, kept with what was carried then.
      */
-    void carry(const Inventory &inventory);
+    void carry(const Inventory &inventory, int player = 0);
     /**
-     * Puts the player at the teleport destination tagged `tag`, facing
-     * its way, as a teleport does but with no fog and killing nothing.
-     * @return false, leaving the player where it is, if there's none
+     * Puts the players at the teleport destination tagged `tag`, facing
+     * its way, as a teleport does but with no fog and killing nothing:
+     * the first there, the others beside them.
+     * @return false, leaving the players where they are, if there's none
      */
     bool arrive(int tag);
-    /** Takes Use as held: the press that brought the player here sets nothing off until it's let go. */
+    /** Takes Use as held: the press that brought the players here sets nothing off until it's let go. */
     void holdUse();
-    /** Whether the player has died and pressed to go on: start the map again. */
+    /**
+     * Whether the player has died and pressed to go on: start the map
+     * again. Only alone: with others, a player who dies comes back.
+     */
     bool restartRequested() const { return _restart; }
-    /** The player's state to carry to the next map. */
-    Inventory inventory() const;
+    /** A player's state to carry to the next map. */
+    Inventory inventory(int player = 0) const;
     /** The sounds made since the last call, which it clears. */
     std::vector<SoundEvent> takeSounds();
-    /** Shows a line of text to the player for a few seconds. */
-    void message(std::string text);
-    /** Puts the player somewhere at once: the editor's test play from its view. */
-    void placePlayer(Vec2 pos, float angle);
-    /** Cheats, from the console: invulnerable, every weapon and key, through walls. */
+    /** Shows a line of text to every player for a few seconds. */
+    void message(const std::string &text);
+    /** Puts a player somewhere at once: the editor's test play from its view. */
+    void placePlayer(Vec2 pos, float angle, int player = 0);
+    /** Cheats, from the console, for the first player: invulnerable, every weapon and key, through walls. */
     ///@{
     bool god = false;
     bool noclip = false;
     void giveAll();
     void killAll();
-    void revealMap() { _player.scanner = true; }
+    void revealMap() { _players[0].scanner = true; }
     ///@}
     /** Monsters wake only on seeing the player, not on hearing shots (for tests). */
     bool deafMonsters = false;
@@ -325,9 +380,28 @@ private:
     bool setState(int actor, int state);
     void runAct(int actor, Act act);
     void tickActor(int actor);
-    void tickPlayer(const TickInput &input);
-    void tickWeapon(const TickInput &input);
-    void fireWeapon();
+    // Fills slot `slot` with a new actor of `def`, as spawn() does.
+    void initActor(size_t slot, int def, Vec2 pos, float z, float angle);
+    void tickPlayer(int player, const TickInput &input);
+    // Whether the player fired.
+    bool tickWeapon(int player, const TickInput &input);
+    void fireWeapon(int player);
+    // The player's figure, as others see it: standing, walking, firing, hurt or dying.
+    void animatePlayer(int player, bool fired);
+    // Whether `state` is in the run of states beginning at `run`.
+    bool inRun(int state, int run) const;
+    // Puts player `player` at their start, a new actor: their own, a deathmatch start, or beside the first player's.
+    void placeAtStart(int player);
+    // Brings a dead player back at a start, their body left where it lay, as several players play.
+    void respawn(int player);
+    // A place for player `player` at or near `at`: at, or the nearest of a few around it with room for them.
+    Vec2 roomNear(int player, Vec2 at) const;
+    // Kills whatever solid stands where actor `actor` arrives at `at`, as a teleport does.
+    void telefrag(int actor, Vec2 at);
+    // A line of text for one player.
+    void tell(int player, std::string text);
+    // What a player's view moves from, made what is now: they were put somewhere.
+    void jumpView(int player);
     void tickProjectile(int actor);
     void tickSectors();
     void tickMovers();
@@ -348,6 +422,8 @@ private:
 
     // Monsters.
     bool lookForPlayer(int actor, bool allAround);
+    // The living player nearest `actor`, kNone if none is living.
+    int nearestPlayer(int actor) const;
     void chase(int actor);
     bool tryWalk(int actor);
     void newChaseDir(int actor);
@@ -384,9 +460,9 @@ private:
     void explodeProjectile(int actor);
 
     // Specials.
-    void useLines();
+    void useLines(int player);
     // The player takes what they lack of station `station`'s kind, up to its charge.
-    void refill(int station);
+    void refill(int player, int station);
     bool activate(int wall, int actor, Trigger how, int sideSector);
     // Whether the sector's openings with a special all have a door's, and one does: a door, as the editor
     // makes them.
@@ -410,16 +486,18 @@ private:
     bool teleport(int actor, int tag);
     bool touchesSector(const Actor &a, int sector) const;
     void switchTexture(int wall, int sideSector, bool repeat);
-    void touchPickups();
-    bool givePickup(const Actor &item);
-    void enterSector(int sector);
+    void touchPickups(int player);
+    bool givePickup(int player, const Actor &item);
+    // Whether a pickup stays for others when a player takes it: weapons and keys, among several players.
+    bool pickupStays(const Actor &item) const;
+    void enterSector(int player, int sector);
 
     void sound(Sound s, int actor);
     /** A monster's voice, as sound() is: its next cuts it short. */
     void cry(Sound s, int actor);
     void soundAt(Sound s, Vec2 pos);
-    void bestWeapon();
-    bool hasAmmoFor(int weapon) const;
+    void bestWeapon(int player);
+    bool hasAmmoFor(int player, int weapon) const;
 
     template<typename Fn>
     void eachTagged(int tag, Fn fn) {
@@ -434,8 +512,9 @@ private:
     int _skill;
     Rng _rng;
     uint32_t _time = 0;
+    GameRules _rules;
     std::deque<Actor> _actors; // a deque, so an Actor & holds while spawning adds more
-    PlayerState _player;
+    std::vector<PlayerState> _players;
     std::vector<Mover> _movers;
     std::vector<int> _floorMover; // by sector: a mover's index, or kNone
     std::vector<int> _ceilMover;
@@ -443,19 +522,28 @@ private:
     std::vector<int> _dimLight;   // the light its effect falls to
     std::vector<int> _noise;      // by sector: when a noise of the player's was last heard there, time + 1; 0 never
     std::vector<Vec2> _noiseFrom; // and where it was made
+    std::vector<int> _noiseBy;    // and which player made it
     // Routes into a sector, by the target's sector and whether flying: each sector's next opening towards it. Made
     // as asked for from the map as it is, and dropped when a mover changes what passes, so never saved.
     std::map<std::pair<int, bool>, std::vector<int>> _routes;
     std::vector<float> _scrollSpeed; // by wall
     std::vector<float> _prevFloorZ;  // by sector, for drawing only: never saved
     std::vector<float> _prevCeilZ;
-    bool _viewJumped = false; // for drawing only: never saved
     struct SwitchBack {
         int wall;
         int sideSector;
         int ticks;
     };
     std::vector<SwitchBack> _switchBacks;
+    // A deathmatch's items taken, each to come back where the map has it at a time.
+    struct Comeback {
+        int def;
+        Vec2 pos;
+        float angle;
+        int tag;
+        uint32_t at; // World::time()
+    };
+    std::vector<Comeback> _comebacks;
     std::vector<SoundEvent> _sounds;
     std::vector<int> _deaths; // tags noteDeath() found the last of, empty but within a tick: not saved
     // Each actor and state whose act is under way: things.ini's states can lead back to one as it begins.

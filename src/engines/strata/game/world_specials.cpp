@@ -68,8 +68,9 @@ int specialWait(const Special &s) {
     return s.action == Action::kLift || s.action == Action::kLiftEndless ? rules::kLiftWait : rules::kDoorWait;
 }
 
-void World::useLines() {
-    const Actor &p = _actors[0];
+void World::useLines(int player) {
+    const Actor &p = _actors[size_t(player)];
+    PlayerState &ps = _players[size_t(player)];
     const Vec2 dir = direction(p.angle);
     const Vec2 to = p.pos + dir * rules::kUseRange;
 
@@ -111,7 +112,7 @@ void World::useLines() {
     // is used first: the nearest.
     int used = kNone;
     float nearest = 0;
-    for (size_t i = 1; i < _actors.size(); ++i) {
+    for (size_t i = _players.size(); i < _actors.size(); ++i) {
         const Actor &a = _actors[i];
         const ThingDef &d = _catalog[a.def];
         const bool character = d.kind == ThingKind::kCharacter && !(a.flags & actorflag::kCorpse) && a.health > 0;
@@ -131,60 +132,61 @@ void World::useLines() {
         Actor &a = _actors[size_t(used)];
         const ThingKind kind = _catalog[a.def].kind;
         if (kind == ThingKind::kStation) {
-            refill(used);
+            refill(player, used);
             return;
         }
-        _player.terminal = std::max(1, a.tag);
-        _player.speaker = kNone;
+        ps.terminal = std::max(1, a.tag);
+        ps.speaker = kNone;
         if (kind == ThingKind::kCharacter) {
-            _player.speaker = used;
+            ps.speaker = used;
             a.angle = angleOf(p.pos - a.pos);
         }
-        sound(Sound::kMessage, 0);
+        sound(Sound::kMessage, player);
         return;
     }
 
     if (stopWall == kNone)
         return;
     if (const Trigger t = _level.walls[size_t(stopWall)].special.trigger; isUse(t)) {
-        activate(stopWall, 0, t, stopSector);
+        activate(stopWall, player, t, stopSector);
         return;
     }
-    sound(Sound::kOof, 0);
+    sound(Sound::kOof, player);
 }
 
-void World::refill(int station) {
+void World::refill(int player, int station) {
     Actor &a = _actors[size_t(station)];
     const ThingDef &d = _catalog[a.def];
-    Actor &p = _actors[0];
+    Actor &p = _actors[size_t(player)];
+    PlayerState &ps = _players[size_t(player)];
     const bool ammo = d.pickup == Pickup::kAmmo && d.sub >= 0 && d.sub < kAmmoTypes;
     int lack = 0;
     if (d.pickup == Pickup::kHealth)
         lack = std::max(0, rules::kHealthMax - p.health);
     else if (ammo)
-        lack = std::max(0, _player.maxAmmo[size_t(d.sub)] - _player.ammo[size_t(d.sub)]);
+        lack = std::max(0, ps.maxAmmo[size_t(d.sub)] - ps.ammo[size_t(d.sub)]);
     std::string name = d.label.substr(0, d.label.find(" ("));
     if (!name.empty())
         name[0] = char(std::tolower(static_cast<unsigned char>(name[0])));
     if (a.health <= 0) {
-        message("The " + name + " is empty.");
-        sound(Sound::kNoWay, 0);
+        tell(player, "The " + name + " is empty.");
+        sound(Sound::kNoWay, player);
         return;
     }
     if (lack == 0) {
-        message("You need nothing from the " + name + ".");
-        sound(Sound::kNoWay, 0);
+        tell(player, "You need nothing from the " + name + ".");
+        sound(Sound::kNoWay, player);
         return;
     }
     const int given = std::min(lack, a.health);
     if (d.pickup == Pickup::kHealth)
         p.health += given;
     else
-        _player.ammo[size_t(d.sub)] += given;
+        ps.ammo[size_t(d.sub)] += given;
     a.health -= given;
-    message("The " + name + " gave " + std::to_string(given) +
-            (a.health > 0 ? ", and has " + std::to_string(a.health) + " left." : ", and is empty now."));
-    sound(Sound::kItem, 0);
+    tell(player, "The " + name + " gave " + std::to_string(given) +
+                     (a.health > 0 ? ", and has " + std::to_string(a.health) + " left." : ", and is empty now."));
+    sound(Sound::kItem, player);
     if (a.health == 0 && d.see >= 0)
         setState(station, d.see);
 }
@@ -224,13 +226,15 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         return false;
     // Dying starts the map again, so nothing goes off for a dead player: not its body sliding over a walk
     // trigger, a shot of its still flying, or a killed wall's monsters dying after it.
-    if (actor == 0 && _actors[0].health <= 0)
+    const bool player = isPlayer(actor);
+    if (player && _actors[size_t(actor)].health <= 0)
         return false;
-    if (actor != 0 && !monstersCan(sp, how))
+    if (!player && !monstersCan(sp, how))
         return false;
-    if (sp.key != KeyColor::kNone && actor == 0 && how != Trigger::kKilled && !_player.keys[size_t(int(sp.key) - 1)]) {
-        message(std::string("You need the ") + keyName(sp.key) + " keycard for this.");
-        sound(Sound::kNoWay, 0);
+    if (sp.key != KeyColor::kNone && player && how != Trigger::kKilled &&
+        !_players[size_t(actor)].keys[size_t(int(sp.key) - 1)]) {
+        tell(actor, std::string("You need the ") + keyName(sp.key) + " keycard for this.");
+        sound(Sound::kNoWay, actor);
         return false;
     }
     int across = w.twoSided() ? w.other(sideSector) : kNone;
@@ -254,7 +258,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     case Action::kDoor:
     case Action::kDoorOpen:
     case Action::kDoorClose:
-        each([&](int s) { did |= startDoor(s, sp, actor == 0 && isUse(sp.trigger) && w.tag == 0); });
+        each([&](int s) { did |= startDoor(s, sp, player && isUse(sp.trigger) && w.tag == 0); });
         break;
     case Action::kLift:
         each([&](int s) { did |= startLift(s, sp); });
@@ -361,12 +365,17 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         did = true;
         break;
     case Action::kMessage:
-        if (isUse(sp.trigger)) {
-            _player.terminal = std::max(1, w.tag);
-            sound(Sound::kMessage, 0);
+        // Used, it's the user's to read; set off otherwise, every player's, unless a player crossed it.
+        if (isUse(sp.trigger) && player) {
+            _players[size_t(actor)].terminal = std::max(1, w.tag);
+            sound(Sound::kMessage, actor);
         } else if (w.tag >= 1 && size_t(w.tag) <= _level.info.messages.size()) {
-            message(_level.info.messages[size_t(w.tag - 1)]);
-            sound(Sound::kMessage, 0);
+            const std::string &text = _level.info.messages[size_t(w.tag - 1)];
+            if (player && how != Trigger::kKilled)
+                tell(actor, text);
+            else
+                message(text);
+            sound(Sound::kMessage, player ? actor : 0);
         }
         did = true;
         break;
@@ -381,13 +390,20 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
 }
 
 void World::fireDeaths() {
+    // Set off for the living: by the first player alive, so a dead one doesn't hold it back.
+    int by = 0;
+    for (int i = 0; i < players(); ++i)
+        if (_actors[size_t(i)].health > 0) {
+            by = i;
+            break;
+        }
     // What these set off can kill more, a teleport's telefrag: their tags join the end.
     for (size_t i = 0; i < _deaths.size(); ++i)
         for (size_t wi = 0; wi < _level.walls.size(); ++wi) {
             Wall &w = _level.walls[wi];
             if (w.special.trigger != Trigger::kKilled || w.tag != _deaths[i])
                 continue;
-            activate(int(wi), 0, Trigger::kKilled, w.front);
+            activate(int(wi), by, Trigger::kKilled, w.front);
             // Used up even if it did nothing, a door already open: its monsters can't die again.
             w.special = {};
         }
@@ -627,15 +643,8 @@ bool World::teleport(int actor, int tag) {
     if (sector == kNone)
         return false;
     Actor &a = _actors[size_t(actor)];
-    const float radius = _catalog[a.def].radius;
     // Whatever stands where it lands dies: a telefrag.
-    for (size_t i = 0; i < _actors.size(); ++i) {
-        const Actor &o = _actors[i];
-        const ThingDef &od = _catalog[o.def];
-        if (int(i) != actor && (od.flags & defflag::kSolid) && (od.flags & defflag::kShootable) &&
-            !(o.flags & (actorflag::kRemoved | actorflag::kCorpse)) && length(o.pos - dest->pos) < radius + od.radius)
-            damage(int(i), kNone, actor, 10000);
-    }
+    telefrag(actor, dest->pos);
     const Vec2 from = a.pos;
     const float fromZ = a.z;
     a.pos = a.prevPos = dest->pos;
@@ -651,9 +660,9 @@ bool World::teleport(int actor, int tag) {
     spawn(_defFog, dest->pos + direction(a.angle) * 20, a.z, 0);
     soundAt(Sound::kTeleport, from);
     soundAt(Sound::kTeleport, dest->pos);
-    if (actor == 0) {
-        _player.viewHeight = rules::kViewHeight;
-        enterSector(sector);
+    if (isPlayer(actor)) {
+        _players[size_t(actor)].viewHeight = rules::kViewHeight;
+        enterSector(actor, sector);
     }
     return true;
 }
@@ -683,16 +692,16 @@ void World::switchTexture(int wall, int sideSector, bool repeat) {
         _switchBacks.push_back({wall, sideSector, rules::kSwitchBackTics});
 }
 
-void World::enterSector(int sector) {
-    // A dead player's body still slides, but finds nothing: dying starts the map again.
-    if (sector == kNone || _actors[0].health <= 0)
+void World::enterSector(int player, int sector) {
+    // A dead player's body still slides, but finds nothing.
+    if (sector == kNone || _actors[size_t(player)].health <= 0)
         return;
     Sector &s = _level.sectors[size_t(sector)];
     if ((s.flags & sectorflag::kSecret) && !(s.flags & sectorflag::kSecretFound)) {
         s.flags |= sectorflag::kSecretFound;
-        ++_player.secrets;
-        message("You found a secret area!");
-        sound(Sound::kSecret, 0);
+        ++_players[size_t(player)].secrets;
+        tell(player, "You found a secret area!");
+        sound(Sound::kSecret, player);
     }
 }
 

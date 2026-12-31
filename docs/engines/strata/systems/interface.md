@@ -25,6 +25,8 @@ left twenty seconds untouched, it plays the project's demos
   of the view as it was saved (none for the map-start save, made before
   the map is seen), map, skill, time played, and the date and time it
   was saved, in the player's time zone.
+- **Split Screen**: a game of two to four players on this screen
+  (below).
 - **Options** (below), **Level Editor** ([editor.md](editor.md)) and
   **Quit**.
 
@@ -136,6 +138,35 @@ goes on, though not in its first half second. After an episode's last
 map, its ending plays to `@victory`; a key goes on to the title after its
 first second.
 
+### Split screen
+
+**Split Screen** on the title sets up a game of several players: how
+many (2 to 4), Co-op or Deathmatch, the map to start on (any of the
+project's), the skill, and, for a deathmatch, whether there are
+monsters, a frag limit (none, or 5 to 100) and a time limit (none, or
+5 to 60 minutes). The game goes on from the map as its next map says,
+as any other ([gameplay.md](gameplay.md#several-players)).
+
+Two players have the screen's top and bottom halves; three or four its
+quarters, a fourth quarter left by three showing the map's title and
+everyone's kills, or frags and the time left in a deathmatch. Each
+part is a whole view of its own, drawn as the screen is but smaller:
+the player's view, weapon and status bar, messages, map and terminals,
+with the others in their colours (green, red, blue and yellow, as
+their starts are in the editor). In co-op the map shows the others as
+arrows in their colours.
+
+Player 1 plays on the keyboard and mouse; players 2 to 4 on the pads,
+the first pad connected being player 2's, laid out as a pad is by
+default (below), but fixed: the launcher's bindings are player 1's. Any
+player's Start pauses the game for all. The first pad still works the
+menus. Each sound is played as the player nearest it hears it, and the
+captions are player 1's.
+
+Saving, the map-start save and recording a demo aren't offered: a split
+screen game can't be saved (F6 says so) or recorded. Loading a saved
+game, by the menu or a quickload, ends it, for that game of one.
+
 ### Controls
 
 Every control is an action the launcher's **Game Controls** can bind to
@@ -151,7 +182,8 @@ change weapons, Back is the automap and Start the menu.
 and the ending; `MenuStack` (`src/engines/strata/app/menu.cpp`) the menus;
 `Canvas` (`src/engines/strata/app/canvas.cpp`) draws text, shapes and
 pictures; the controls and options are in
-`src/engines/strata/app/controls.cpp`, and the saves in
+`src/engines/strata/app/controls.cpp`, the other players' pads in
+`src/engines/strata/app/pads.cpp`, and the saves in
 `src/engines/strata/app/saves.cpp` ([saves.md](../formats/saves.md)).
 
 ## Sources and checks

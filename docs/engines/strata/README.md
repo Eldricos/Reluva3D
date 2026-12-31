@@ -37,7 +37,10 @@ shows or plays is made by the engine itself until a project brings its
 own: textures, sprites, sounds and music ([content.md](systems/content.md)).
 
 Demos are recorded in the game and played back by its title
-([recordings.md](formats/recordings.md)). What isn't there: network play
+([recordings.md](formats/recordings.md)). Two to four can play co-op or
+deathmatch on one screen split between them
+([gameplay.md](systems/gameplay.md#several-players)). What isn't there:
+network play
 ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## Using it

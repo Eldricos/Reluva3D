@@ -16,6 +16,7 @@
 #include "engines/strata/game/world.h"
 #include "engines/strata/render/renderer.h"
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -23,6 +24,14 @@
 #include <vector>
 
 namespace reluva::strata {
+
+/** A part of the screen, in pixels. */
+struct Panel {
+    int x = 0;
+    int y = 0;
+    int w = 0;
+    int h = 0;
+};
 
 /**
  * The game as the player sees it: the title and its menus, a map in
@@ -63,6 +72,11 @@ public:
     Error loadGame(const std::string &id);
     /** Starts a new game: an episode at a skill. */
     Error newGame(int episode, int skill);
+    /**
+     * Starts a game of several players on one screen, split between them:
+     * co-op or deathmatch on map `map`, going on from it as its next says.
+     */
+    Error newSplitGame(const GameRules &rules, const std::string &map, int skill);
     /** Whether a map is in play (not the title, a tally or a menu over it). */
     bool playing() const;
     /** The world in play, if one is (for tests). */
@@ -94,12 +108,22 @@ public:
      * The player's view as it's drawn now, between ticks, turned by the
      * mouse's motion no tick has taken yet; a default one with no world.
      */
-    Camera camera() const;
+    Camera camera() const { return camera(0); }
+    /** Player `player`'s view, in split screen; turned by the mouse for the first. */
+    Camera camera(int player) const;
+    /** Where on the screen each player's part of it is, in split screen (for tests). */
+    std::vector<Panel> panels(int screenW, int screenH) const;
 
 private:
     enum class Mode { kTitle, kPlaying, kTally, kFinale };
 
-    Error startMap(const std::string &name, const Inventory &inventory, bool autosave);
+    Error startMap(const std::string &name, const std::vector<Inventory> &inventories, bool autosave);
+    // A world of the game's rules and options on `level`, each player carrying their own of `carried`.
+    std::unique_ptr<World> makeWorld(Level &level, int skill, const std::vector<Inventory> &carried) const;
+    // What each player in the world carries.
+    std::vector<Inventory> carried() const;
+    // Whether the game is of more than one player: no saves and no recordings.
+    bool several() const { return _rules.players > 1; }
     void beginMap();
     // Starts the map in play again after a death or from the menu: a floor as it was come to, any other map from
     // its start with what was carried onto it.
@@ -129,6 +153,7 @@ private:
     void openTitleMenu();
     void openOptions();
     void openSkillMenu(int episode);
+    void openSplitScreenMenu();
     void openSaveMenu(bool saving);
     // Every control and what it's bound to, to read: they're changed in the launcher.
     void openControls();
@@ -157,11 +182,15 @@ private:
     void setContext();
     bool pressed(const char *action);
 
+    // Each player's view, HUD and map, in their part of the screen.
+    void drawPanels(Surface &screen);
+    void drawScores();
     void drawView(Surface &screen);
     void drawHud();
     void drawAutomap();
     void drawTerminal();
     void drawTally();
+    void drawScoresTally(uint32_t shown);
     void drawFinale();
     void drawTitle(Surface &screen);
 
@@ -192,13 +221,21 @@ private:
     std::vector<SpriteInstance> _sprites;
     std::vector<PlaneHeights> _planes;
     std::vector<int> _seen;
+    GameRules _rules; // of the game in play
+    int _viewer = 0;  // whose view, HUD and map are being drawn
+    Surface _panel;   // a player's part of a split screen, drawn before it's put there
+    // The pads' buttons, players 2 to 4's, as their last tick had them; and the split screen menu's choices.
+    std::array<uint32_t, kMaxPlayers> _padHeld{};
+    GameRules _splitRules{PlayMode::kCoop, 2};
+    size_t _splitMap = 0;
+    int _splitSkill = kStandard;
 
     std::unique_ptr<Level> _level; // the map in play, changed by it
     std::unique_ptr<World> _world;
     std::string _mapName;
     int _episode = 0;
     int _skill = kStandard;
-    Inventory _startInventory;
+    std::vector<Inventory> _startInventories; // what each player carried onto the map in play
     KeptFloors _floors;
     uint32_t _savedAt = 0; // the world's time at the last save, load or start of the map
     bool _testing = false;
@@ -252,7 +289,16 @@ private:
         uint32_t ticks = 0;
         int par = 0;
         uint32_t shownSince = 0;
-        Inventory inventory;
+        std::vector<Inventory> inventories;
+        // Each player's, in a game of several; frags only in a deathmatch.
+        struct Score {
+            int kills = 0;
+            int items = 0;
+            int secrets = 0;
+            int frags = 0;
+        };
+        std::vector<Score> scores;
+        PlayMode mode = PlayMode::kSingle;
     };
     Tally _tally;
 };

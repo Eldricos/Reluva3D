@@ -316,6 +316,47 @@ The tally shows the kills, items and secrets found, out of the map's
 totals, and the time against the map's par. The last map of an episode
 ends in the episode's ending.
 
+### Several players
+
+Two to four can play in one world, on one screen split between them
+([interface.md](interface.md#split-screen)), in co-op or a deathmatch.
+Each player is an actor like the first, with their own inventory, keys,
+messages, counts and powers; a tick takes each one's input in turn, by
+player, then moves everything else.
+
+- **Starts:** player *n* starts at `player`*n*; one whose start the map
+  doesn't have, or whose start someone stands on, starts beside it: at
+  the first place they fit of eight directions 40 units off, then 80,
+  then 120, or on it if none has room. A deathmatch starts each player
+  at a `dm_start`: from one picked at random, the first after it that no
+  one stands on, or beside the one picked if they're all taken. A map
+  with none starts a deathmatch's players at their own starts.
+- **Dying:** alone, Use or Fire starts the map again; with others, it
+  brings the player back a second after dying, as they first started:
+  co-op at their own start, a deathmatch at a deathmatch start, with
+  what a player starts with. Whatever stands there dies (a telefrag).
+  The body stays where it fell, in the player's colour, and their kills,
+  items, secrets and frags carry on.
+- **Monsters** go after the nearest player they see, and a noise wakes
+  them after the player who made it. In a deathmatch they can be left
+  out (the menu's Monsters); co-op always has them.
+- **Pickups:** a weapon or a key the map placed stays for the others; a
+  player who has it already can't take it. A deathmatch's other items
+  come back where they were 30 seconds after they're taken, with a
+  flash and a sound. A weapon a monster dropped is taken as ever.
+- **Frags:** in a deathmatch, killing another player is a frag, and a
+  death no other player caused (a floor, a barrel, a monster, one's own
+  rocket) takes one away. Each is told: "You fragged Player 2.", "Player
+  1 fragged you." A frag limit or a time limit, if set, ends the map
+  when a player reaches it, or when the time is up.
+- **Autoaim** passes over the other players in co-op, so as not to aim
+  at a friend; they can still be hit.
+- **Exits:** any player's exit ends the map, for all; each carries their
+  own inventory to the next, or, dead as it ends, starts it afresh.
+- **Messages** from the map (a crossed message wall, a secret) are the
+  player's who set them off; what's said to all (a map's title) goes to
+  every player.
+
 ## In Reluva
 
 `World` (`src/engines/strata/game/world.cpp`) moves everything a tick,
@@ -333,6 +374,13 @@ key, every monster killed, the whole map) are for trying maps.
 
 - **Where the facts come from:** Strata's own code: the rules are its
   own, in the manner of the games of the time.
+- **Several players:** the rules are Strata's own, in the manner of the
+  co-op and deathmatch play of the games of the time, from what such
+  games were known to do, not from any game's code.
+  `strata.unit.multiplayer` plays the starts, each player's own input,
+  monsters choosing the nearer player, frags and the frag and time
+  limits, coming back, pickups staying and coming back, a save of three
+  players going on as the game saved, and each carrying their own.
 - **Floors:** `strata.unit.frontend` goes between the demo's three maps
   as an episode's floors, and `strata.unit.specials` sets off a travel
   by every trigger and holds Use on arrival.

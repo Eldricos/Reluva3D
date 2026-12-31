@@ -64,7 +64,15 @@ well as what's left of it, and whether it's stopped; the switches due to go back
 its thing's type, with its state, place, speed, health, target and
 timers, and, from version 8, whether it's going to a noise and where; and the player's armour, ammunition, weapons, keys, powerups,
 view and counts, the message shown full-screen and, from version 10, the
-character saying it (its place in the actors, or -1 for a terminal). The map's shape isn't saved: it's read from its
+character saying it (its place in the actors, or -1 for a terminal). From version 11, after the
+totals, the rules: the game (0 alone, 1 co-op, 2 deathmatch, a byte),
+the players (1 to 4), whether there are monsters, the frag limit and
+the time limit in minutes; each sector's noise, after where it was
+made, by which player (a byte); after the switches, the items to come
+back, each by its thing's type with its place, angle, tag and the tick
+it's due; and every player's state in turn, as the one player's was,
+with their frags of each player after it. The players are the first
+actors. A save older is of one player. The map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the
 project's `textures/` holds and on the order maps were read in; a
@@ -108,7 +116,9 @@ launcher's is.
 
 A save is written to a new file first, then over the old one, so a
 failed save leaves the last one as it was. A save of another project is
-left out of the lists; a save whose map has changed shape since, or a
+left out of the lists; one of more players than 4, of a game that isn't
+one of the three, of more than one player alone, of a limit below 0, or
+whose first actors aren't players, is refused; a save whose map has changed shape since, or a
 damaged one, is refused when loaded, saying so, and the game goes on as
 it was: so is one with any number naming a sector, wall, mover, actor,
 state, weapon, trigger, action or key the game doesn't have (a state

@@ -1023,6 +1023,30 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
                   soldier(look, Pose::kStand, 0, seed), seed);
     }
 
+    // The players as the others see them, one colour each: PLAYER for the first, PLAYER2 to PLAYER4 for the rest
+    // (playerFrame()).
+    const std::array<Ramp, kPlayerColours> colours{kGreen, kRed, kBlue, kYellow};
+    for (int c = 0; c < kPlayerColours; ++c) {
+        Soldier look;
+        look.armor = colours[size_t(c)];
+        look.trim = kGray;
+        look.visor = rampIndex(kTeal, 12);
+        const std::string name = c == 0 ? "PLAYER" : "PLAYER" + std::to_string(c + 1);
+        const uint32_t seed = 21u + uint32_t(c);
+        const auto posed = [&](const std::string &frame, Pose pose, int stride) {
+            standing(frame, soldier(look, pose, stride, seed));
+            for (int turn = 1; turn <= 4; ++turn)
+                standing(viewName(frame, turn + 1), soldierTurned(look, pose, stride, seed, turn));
+        };
+        posed(name + "_STAND", Pose::kStand, 0);
+        for (int s = 0; s < 4; ++s)
+            posed(name + "_WALK" + std::to_string(s + 1), Pose::kWalk, s);
+        posed(name + "_FIRE", Pose::kFire, 0);
+        posed(name + "_PAIN", Pose::kPain, 0);
+        addDeaths([&](const std::string &n, const Pic &p, int ox, int oy) { put(n, p, ox, oy); }, name,
+                  soldier(look, Pose::kStand, 0, seed), seed);
+    }
+
     // The people to talk to: unarmed, so with only the poses they have, from all round.
     Soldier tech;
     tech.armor = kTeal;
@@ -1333,6 +1357,11 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
     standing("AMMO_STATION2", station(glow::kYellow, false, true, false), true);
     standing("AMMO_STATION_EMPTY", station(glow::kYellow, false, false, true));
     standing("PLAYER_START", personMarker(rampIndex(kGreen, 9), true));
+    // The other players' starts in their colours, as their figures have them.
+    standing("PLAYER2_START", personMarker(rampIndex(kRed, 9), true));
+    standing("PLAYER3_START", personMarker(rampIndex(kBlue, 9), true));
+    standing("PLAYER4_START", personMarker(rampIndex(kYellow, 9), true));
+    standing("DM_START", personMarker(rampIndex(kPurple, 10), true));
     standing("TELEPORT_DEST", personMarker(glow::kPaleGreen, false), true);
 
     // Weapons, drawn over the view.
@@ -1403,6 +1432,13 @@ void SpriteSet::loadFolder(const std::filesystem::path &dir, std::vector<std::st
             }
         add(upper(file.stem().string()), toFrame(p, img.w / 2, img.h, glows));
     }
+}
+
+std::string playerFrame(std::string_view frame, int colour) {
+    constexpr std::string_view kStem = "PLAYER_";
+    if (colour <= 0 || colour >= kPlayerColours || !frame.starts_with(kStem))
+        return std::string(frame);
+    return "PLAYER" + std::to_string(colour + 1) + "_" + std::string(frame.substr(kStem.size()));
 }
 
 std::string viewName(std::string_view frame, int view) {

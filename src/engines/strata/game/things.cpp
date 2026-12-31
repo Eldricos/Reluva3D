@@ -925,11 +925,30 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
 
     // Places, not things: shown only in the editor.
     {
-        ThingDef d = makeDef("player1", "Player start", "Places", ThingKind::kPlayerStart, 16, 56);
+        // The players' actors are player1's, so its states are how the others see a player; the editor shows
+        // the start marker.
+        ThingDef d = makeDef("player1", "Player 1 start", "Places", ThingKind::kPlayerStart, 16, 56);
         d.health = 100;
         d.flags = defflag::kSolid | defflag::kShootable;
-        d.spawn = still("PLAYER_START");
+        d.spawn = still("PLAYER_STAND");
+        d.see = b.run({{"PLAYER_WALK1", 6}, {"PLAYER_WALK2", 6}, {"PLAYER_WALK3", 6}, {"PLAYER_WALK4", 6}}, kLoop);
+        d.missile = b.run({{"PLAYER_FIRE", 8, Act::kNone, true}}, d.spawn);
+        d.pain = b.run({{"PLAYER_PAIN", 6}}, d.spawn);
+        d.death =
+            b.run({{"PLAYER_DIE1", 8}, {"PLAYER_DIE2", 8}, {"PLAYER_DIE3", 8}, {"PLAYER_DIE4", 8}, {"PLAYER_DEAD", -1}},
+                  kStop);
+        d.editorFrame = "PLAYER_START";
         add(d);
+        // Where the other players start, and where a deathmatch's players start and come back: only places.
+        for (int i = 1; i < 4; ++i) {
+            const std::string n = std::to_string(i + 1);
+            ThingDef o = makeDef("player" + n, "Player " + n + " start", "Places", ThingKind::kPlayerStart, 16, 56);
+            o.spawn = still(("PLAYER" + n + "_START").c_str());
+            add(o);
+        }
+        ThingDef m = makeDef("dm_start", "Deathmatch start", "Places", ThingKind::kPlayerStart, 16, 56);
+        m.spawn = still("DM_START");
+        add(m);
         ThingDef t = makeDef("teleport_dest", "Teleport destination", "Places", ThingKind::kTeleportDest, 16, 32);
         t.spawn = still("TELEPORT_DEST");
         add(t);

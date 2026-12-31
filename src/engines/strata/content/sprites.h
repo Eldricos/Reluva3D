@@ -24,6 +24,15 @@ int viewFrom(Vec2 thing, float facing, Vec2 eye);
 /** The name of a frame's picture from `view`: "GRUNT_WALK1@3". */
 std::string viewName(std::string_view frame, int view);
 
+/** The players' colours: as many as may play. */
+constexpr int kPlayerColours = 4;
+/**
+ * A player's frame in colour `colour` (0 to kPlayerColours - 1): the
+ * player's states name the first's (PLAYER_WALK1), the others' are
+ * PLAYER2_WALK1 to PLAYER4_WALK1. A frame not of the players is itself.
+ */
+std::string playerFrame(std::string_view frame, int colour);
+
 /**
  * Every picture of a thing, by frame name (things.h's states name them):
  * Strata's own, painted as it starts, replaced or added to by pictures in

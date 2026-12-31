@@ -329,6 +329,18 @@ void testVoices(const std::filesystem::path &) {
     CHECK(audio.voices().size() == 3);
 }
 
+// A system with pads, as a test sets them: readGamepad(i) is pads[i].
+struct PadSystem : HeadlessSystem {
+    std::vector<GamepadState> pads;
+    bool readGamepad(GamepadState &out) override { return readGamepad(0, out); }
+    bool readGamepad(int index, GamepadState &out) override {
+        if (index < 0 || size_t(index) >= pads.size())
+            return false;
+        out = pads[size_t(index)];
+        return true;
+    }
+};
+
 // The demo, made in `tmp` with `things` as its things.ini, and played from New Game, a frame at a time at `fps`.
 struct Run {
     Project project;
@@ -336,7 +348,7 @@ struct Run {
     Canvas canvas;
     Surface screen;
     GameTarget target;
-    HeadlessSystem sys;
+    PadSystem sys;
     AudioOut audio;
     std::unique_ptr<Game> game;
     int fps;
@@ -403,6 +415,46 @@ struct Run {
         frames(100);
     }
 };
+
+// Split screen: two players a half each, the second on the first pad, saving refused; the tally a row each.
+void testSplitScreen(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    CHECK(!r.game->newSplitGame({PlayMode::kCoop, 2}, "map01", 0));
+    CHECK(r.game->newSplitGame({PlayMode::kSingle, 2}, "map01", 0));
+    r.frames(200);
+    World &world = *r.game->world();
+    CHECK(world.players() == 2 && world.rules().mode == PlayMode::kCoop);
+    const std::vector<Panel> panels = r.game->panels(1280, 800);
+    CHECK(panels.size() == 2 && panels[0].h == 400 && panels[1].y == 400 && panels[1].w == 1280);
+    // Each half its own player's view: their two cameras are where they stand.
+    CHECK(length(r.game->camera(1).pos - world.player(1).pos) < 0.01f);
+    // The line between them.
+    const uint8_t *edge = r.screen.row(400) + 640 * 4;
+    CHECK(edge[0] == 80 && edge[1] == 190 && edge[2] == 180);
+
+    const Vec2 first = world.player(0).pos;
+    const Vec2 second = world.player(1).pos;
+    GamepadState pad;
+    pad.axes[1] = -1;
+    r.sys.pads = {pad};
+    r.frames(500);
+    CHECK(length(world.player(1).pos - second) > 40);
+    CHECK(length(world.player(0).pos - first) < 0.01f);
+
+    r.key(EventType::kKeyDown, key::kF1 + 5); // quicksave
+    r.frames(50);
+    r.key(EventType::kKeyUp, key::kF1 + 5);
+    CHECK(world.playerState(0).message == "A split screen game can't be saved.");
+    CHECK(!std::filesystem::exists(saveFile(r.target.savePath, kQuickSave)));
+
+    r.sys.pads.clear();
+    r.exitMap();
+    CHECK(!r.game->playing());
+    r.frames(1000);
+    r.tap();
+    // The next map, both players still: a split game goes on as any other.
+    CHECK(r.game->playing() && r.game->world()->players() == 2);
+}
 
 // The tally takes no key to go on for its first half second, at 30 frames a second as at 240.
 void testTallyPace(const std::filesystem::path &tmp) {
@@ -1334,6 +1386,7 @@ static const reluva::test::Suite
                {"acoustics", [](const std::filesystem::path &tmp) { testAcoustics(tmp); }},
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
+               {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},
                {"floors", [](const std::filesystem::path &tmp) { testFloors(tmp); }},

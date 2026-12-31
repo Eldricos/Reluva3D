@@ -17,7 +17,7 @@ The editor's **Things** list shows each by its label, in its category.
 
 | Category | Types |
 |---|---|
-| Places | `player1` (where the player starts), `teleport_dest` (where teleporters go, by its tag) |
+| Places | `player1` (where the player starts; its states are how the other players see one), `player2` to `player4` (where the others start), `dm_start` (where a deathmatch's players start and come back), `teleport_dest` (where teleporters go, by its tag) |
 | Monsters | `grunt` (rifle), `enforcer` (scattergun), `crawler` (claws), `stalker`, `drone` (plasma bolts, floats), `brute` (rockets; the demo's boss) |
 | Items | `health_bonus`, `stimpack`, `medkit`, `armor_bonus`, `armor_light`, `armor_heavy`, `clip`, `bullet_box`, `shells`, `shell_box`, `cell`, `cell_pack`, `rocket_ammo`, `rocket_box`, `backpack`, `scattergun`, `autorifle`, `plasma_gun`, `launcher`, `key_red`, `key_blue`, `key_yellow`, `suit` (the floors can't hurt), `scanner` (the whole automap), `shield` (invulnerable for a time), `adrenaline` (health, and strong fists) |
 | Decorations | `barrel` (explodes when shot), `lamp`, `column`, `plant`, `crate`, `hanging_light`, `pipes` (both hanging from the ceiling), `blood_pool`, `bones`, `torch`, `dead_grunt`, `dead_enforcer`, `dead_crawler`, `dead_drone`, `terminal` (shows its tag's message when used) |

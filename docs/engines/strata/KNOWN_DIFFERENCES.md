@@ -33,7 +33,12 @@ None: there's no original to have them.
 
 What games of the kind had that Strata doesn't:
 
-- **No network or split-screen play.** One player only.
+- **No network play.** Several players play on one screen, split
+  between them ([interface.md](systems/interface.md#split-screen)), not
+  over a network.
+- **A split screen game can't be saved or recorded**, and players 2
+  to 4's pads have a fixed layout: the launcher binds player 1's
+  controls only.
 - **A demo is one map** ([recordings.md](formats/recordings.md)): it
   ends with the map, and loading, or starting a map from the menu, ends
   it too. One of a map changed since isn't played.

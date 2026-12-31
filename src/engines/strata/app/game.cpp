@@ -10,6 +10,7 @@
 #include "common/binding_names.h"
 
 #include "engines/strata/app/saves.h"
+#include "engines/strata/app/pads.h"
 #include "engines/strata/app/view.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
@@ -136,7 +137,9 @@ void Game::update(uint64_t millis) {
     setContext();
     updateMouseMode();
     GamepadState pad;
-    _input.controller(0, _sys.readGamepad(0, pad) ? &pad : nullptr);
+    // In split screen the pads are players 2 to 4's while they play; the first still works the menus.
+    const bool padsPlay = several() && _mode == Mode::kPlaying && _menus.empty();
+    _input.controller(0, !padsPlay && _sys.readGamepad(0, pad) ? &pad : nullptr);
 
     // Text comes in only while a menu is typing, so that keys don't type into a window that isn't waiting for it.
     const bool typing = !_menus.empty() && _menus.top().typing;
@@ -223,6 +226,20 @@ void Game::update(uint64_t millis) {
             _mapZoom = std::min(4.0f, _mapZoom * (1 + float(elapsed) * 0.002f));
         if (_input.value("map_zoom_out") > 0.5f)
             _mapZoom = std::max(0.04f, _mapZoom / (1 + float(elapsed) * 0.002f));
+        // Any player's Start pauses the game for all.
+        bool padPause = false;
+        for (int i = 1; i < _world->players(); ++i) {
+            GamepadState p;
+            if (_sys.readGamepad(i - 1, p) && padStart(p, _padHeld[size_t(i)])) {
+                _padHeld[size_t(i)] = p.buttons;
+                padPause = true;
+            }
+        }
+        if (padPause) {
+            holdMouse();
+            openPauseMenu();
+            break;
+        }
         if (pressed("quicksave"))
             saveGame(kQuickSave);
         if (pressed("quickload")) {
@@ -238,6 +255,13 @@ void Game::update(uint64_t millis) {
             return;
         }
         TickInput in = readInput();
+        // The others' pads are read once a frame, as the keys are; their presses count once too.
+        std::vector<TickInput> inputs{in};
+        for (int i = 1; i < _world->players(); ++i) {
+            GamepadState p;
+            inputs.push_back(_sys.readGamepad(i - 1, p) ? padInput(p, _padHeld[size_t(i)], _options.alwaysRun)
+                                                        : TickInput());
+        }
         float mouseTurned = mouseTurn();
         // What the view showed of the mouse's look, which stops at the most there is. A tick that centres the
         // view takes none of it, but eases level from it.
@@ -257,7 +281,13 @@ void Game::update(uint64_t millis) {
                     break;
                 }
             } else {
-                _world->tick(in);
+                inputs[0] = in;
+                _world->tick(inputs);
+                for (size_t i = 1; i < inputs.size(); ++i) {
+                    inputs[i].weapon = -1;
+                    inputs[i].cycle = 0;
+                    inputs[i].centre = false;
+                }
             }
             _tickedTurn = alive ? mouseTurned : 0;
             _tickedLook = alive ? mouseLooked : 0;
@@ -319,9 +349,12 @@ float Game::mouseLook() const {
     return _heldLook - _input.value("mouse_look") * 0.0016f * sens * (_options.invertMouse ? -1.0f : 1.0f);
 }
 
-Camera Game::camera() const {
-    if (!_world)
+Camera Game::camera(int player) const {
+    if (!_world || player < 0 || player >= _world->players())
         return {};
+    // Only the first player has the mouse.
+    if (player > 0)
+        return playerCamera(*_world, _frac, {}, player);
     MouseView mouse{_tickedTurn, _tickedLook, 0, 0};
     // The next tick turns the player by exactly what the mouse has moved: drawn now, that's no guess. A dead
     // player's tick won't.
@@ -330,6 +363,40 @@ Camera Game::camera() const {
         mouse.pendingLook = mouseLook();
     }
     return playerCamera(*_world, _frac, mouse);
+}
+
+std::vector<Panel> Game::panels(int screenW, int screenH) const {
+    const int n = _world ? _world->players() : 1;
+    if (n <= 1)
+        return {{0, 0, screenW, screenH}};
+    const int halfH = screenH / 2;
+    // Two one above the other, so each keeps the screen's width; three or four in its quarters.
+    if (n == 2)
+        return {{0, 0, screenW, halfH}, {0, halfH, screenW, screenH - halfH}};
+    const int halfW = screenW / 2;
+    std::vector<Panel> out{{0, 0, halfW, halfH},
+                           {halfW, 0, screenW - halfW, halfH},
+                           {0, halfH, halfW, screenH - halfH},
+                           {halfW, halfH, screenW - halfW, screenH - halfH}};
+    out.resize(size_t(n));
+    return out;
+}
+
+std::unique_ptr<World> Game::makeWorld(Level &level, int skill, const std::vector<Inventory> &carried) const {
+    GameRules rules = _rules;
+    auto world = std::make_unique<World>(level, _content.things, _content.textures, skill, rules, carried,
+                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    world->autoaim = _options.autoaim;
+    world->steadyLights = _options.lessFlashing;
+    world->viewBob = float(_options.viewBob) / 100.0f;
+    return world;
+}
+
+std::vector<Inventory> Game::carried() const {
+    std::vector<Inventory> out;
+    for (int i = 0; _world && i < _world->players(); ++i)
+        out.push_back(_world->inventory(i));
+    return out;
 }
 
 void Game::tickPlay() {
@@ -351,14 +418,13 @@ void Game::restartMap() {
         return;
     }
     if (_floors.arrival.empty()) {
-        if (Error e = startMap(_mapName, _startInventory, false))
+        if (Error e = startMap(_mapName, _startInventories, false))
             showMessage("Can't start the map again", e.message);
         return;
     }
     auto level = std::make_unique<Level>();
     Error e = loadMap(_content.project.mapFile(_mapName), _content.textures, *level);
-    auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, _startInventory,
-                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    auto world = makeWorld(*level, _skill, _startInventories);
     if (!e)
         e = worldFromBytes(_floors.arrival, *world);
     if (e) {
@@ -366,9 +432,6 @@ void Game::restartMap() {
         return;
     }
     stopRecording();
-    world->autoaim = _options.autoaim;
-    world->steadyLights = _options.lessFlashing;
-    world->viewBob = float(_options.viewBob) / 100.0f;
     _level = std::move(level);
     _world = std::move(world);
     beginMap();
@@ -445,9 +508,8 @@ Error Game::goToFloor(int floor) {
     auto level = std::make_unique<Level>();
     if (Error e = loadMap(_content.project.mapFile(name), _content.textures, *level))
         return e;
-    const Inventory carried = _world->inventory();
-    auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, carried,
-                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    const std::vector<Inventory> carrying = carried();
+    auto world = makeWorld(*level, _skill, carrying);
     const Episode &episode = _content.project.episodes[size_t(_episode)];
     const auto keptAs = [&](const std::string &map) {
         return std::find_if(_floors.left.begin(), _floors.left.end(),
@@ -456,16 +518,14 @@ Error Game::goToFloor(int floor) {
     if (auto kept = keptAs(name); kept != _floors.left.end()) {
         if (Error e = worldFromBytes(kept->second, *world))
             return e;
-        world->carry(carried);
+        for (int i = 0; i < world->players() && size_t(i) < carrying.size(); ++i)
+            world->carry(carrying[size_t(i)], i);
     }
     // Come up or down to a floor, the player stands where its destination for the floor left is, if it has one; a
     // floor come back to without one, where they left it.
     world->arrive(from);
     world->holdUse();
     stopRecording();
-    world->autoaim = _options.autoaim;
-    world->steadyLights = _options.lessFlashing;
-    world->viewBob = float(_options.viewBob) / 100.0f;
     std::vector<uint8_t> left = worldBytes(*_world);
     if (auto was = keptAs(_mapName); was != _floors.left.end())
         was->second = std::move(left);
@@ -476,7 +536,7 @@ Error Game::goToFloor(int floor) {
     _level = std::move(level);
     _world = std::move(world);
     _mapName = name;
-    _startInventory = carried;
+    _startInventories = carrying;
     _floors.arrival = worldBytes(*_world);
     beginMap();
     saveGame(kAutoSave);
@@ -486,14 +546,36 @@ Error Game::goToFloor(int floor) {
 void Game::playSounds() {
     if (!_world)
         return;
-    const Actor &p = _world->player();
     const std::vector<SoundEvent> events = _world->takeSounds();
     if (events.empty())
         return;
-    const Acoustics acoustics = listen(_world->level(), p.sector, p.pos, _content.textures.sky());
-    if (_options.captions)
-        caption(hear(events, p.pos, p.angle, &acoustics));
-    _audio.play(_content.sounds, events, p.pos, p.angle, &acoustics);
+    // In split screen each sound is heard by the player nearest it, as they'd hear it: one speaker for all,
+    // so not by every player at once. A player's own are theirs.
+    std::vector<std::vector<SoundEvent>> by(size_t(_world->players()));
+    for (const SoundEvent &e : events) {
+        size_t nearest = 0;
+        if (e.local && _world->isPlayer(e.actor)) {
+            nearest = size_t(e.actor);
+        } else {
+            for (int i = 1; i < _world->players(); ++i)
+                if (length(_world->player(i).pos - e.pos) < length(_world->player(int(nearest)).pos - e.pos))
+                    nearest = size_t(i);
+        }
+        SoundEvent heard = e;
+        // Another player's own sound is where they are, to the one hearing it.
+        heard.local = e.local && size_t(e.actor) == nearest;
+        by[nearest].push_back(heard);
+    }
+    for (int i = 0; i < _world->players(); ++i) {
+        if (by[size_t(i)].empty())
+            continue;
+        const Actor &p = _world->player(i);
+        const Acoustics acoustics = listen(_world->level(), p.sector, p.pos, _content.textures.sky());
+        // Captions are the first player's: they're drawn in their part of the screen.
+        if (_options.captions && i == 0)
+            caption(hear(by[0], p.pos, p.angle, &acoustics));
+        _audio.play(_content.sounds, by[size_t(i)], p.pos, p.angle, &acoustics);
+    }
 }
 
 void Game::caption(const std::vector<Heard> &heard) {
@@ -511,20 +593,16 @@ void Game::caption(const std::vector<Heard> &heard) {
     }
 }
 
-Error Game::startMap(const std::string &name, const Inventory &inventory, bool autosave) {
+Error Game::startMap(const std::string &name, const std::vector<Inventory> &inventories, bool autosave) {
     stopRecording();
     auto level = std::make_unique<Level>();
     if (Error e = loadMap(_content.project.mapFile(name), _content.textures, *level))
         return e;
-    auto world = std::make_unique<World>(*level, _content.things, _content.textures, _skill, inventory,
-                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
-    world->autoaim = _options.autoaim;
-    world->steadyLights = _options.lessFlashing;
-    world->viewBob = float(_options.viewBob) / 100.0f;
+    auto world = makeWorld(*level, _skill, inventories);
     _level = std::move(level);
     _world = std::move(world);
     _mapName = name;
-    _startInventory = inventory;
+    _startInventories = inventories;
     _floors.arrival = floorHere() ? worldBytes(*_world) : std::vector<uint8_t>();
     beginMap();
     if (autosave && !_testing)
@@ -548,6 +626,7 @@ void Game::beginMap() {
     _tickedLook = 0;
     _heldTurn = 0;
     _heldLook = 0;
+    _padHeld.fill(~0u);
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message(_level->info.title.empty() ? _mapName : _level->info.title);
@@ -562,7 +641,7 @@ void Game::startRecording() {
     h.map = _mapName;
     h.skill = _skill;
     h.seed = uint32_t(_sys.getMillis()) * 2654435761u + 1;
-    h.inventory = _startInventory;
+    h.inventory = _startInventories.empty() ? Inventory() : _startInventories[0];
     h.autoaim = _options.autoaim;
     _cheatsChosen = 0;
     if (Error e = _run->record(h)) {
@@ -605,6 +684,7 @@ Error Game::playDemo(const std::filesystem::path &file) {
         return e;
     }
     _run = std::move(run);
+    _rules = GameRules();
     _testing = false;
     _floors = {};
     _mapName = _run->recording().header.map;
@@ -637,7 +717,25 @@ Error Game::newGame(int episode, int skill) {
     _skill = std::clamp(skill, 0, kSkills - 1);
     _testing = false;
     _floors = {};
-    return startMap(_content.project.episodes[size_t(_episode)].start, Inventory(), true);
+    _rules = GameRules();
+    return startMap(_content.project.episodes[size_t(_episode)].start, {}, true);
+}
+
+Error Game::newSplitGame(const GameRules &rules, const std::string &map, int skill) {
+    if (rules.players < 2 || rules.players > kMaxPlayers || rules.mode == PlayMode::kSingle)
+        return Error::fail("a split screen game is of 2 to 4 players, in co-op or deathmatch");
+    _rules = rules;
+    _skill = std::clamp(skill, 0, kSkills - 1);
+    _episode = 0;
+    _testing = false;
+    _floors = {};
+    _padHeld.fill(~0u);
+    // A map not of the first episode's floors plays on as any other, by its next.
+    if (Error e = startMap(map, {}, false)) {
+        _rules = GameRules();
+        return e;
+    }
+    return Error::success();
 }
 
 void Game::testPlay(const Level &level, const std::string &mapName, std::optional<Camera> from, int skill) {
@@ -649,14 +747,11 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
     _skill = skill;
     _mapName = mapName;
     _level = std::make_unique<Level>(level);
-    _world = std::make_unique<World>(*_level, _content.things, _content.textures, _skill, Inventory(),
-                                     uint32_t(_sys.getMillis()) * 2654435761u + 1);
-    _world->autoaim = _options.autoaim;
-    _world->steadyLights = _options.lessFlashing;
-    _world->viewBob = float(_options.viewBob) / 100.0f;
+    _rules = GameRules();
+    _world = makeWorld(*_level, _skill, {});
     if (from)
         _world->placePlayer(from->pos, from->angle);
-    _startInventory = Inventory();
+    _startInventories.clear();
     _mode = Mode::kPlaying;
     _menus.clear();
     _automap = false;
@@ -692,7 +787,12 @@ void Game::endMap() {
     t.ticks = _world->time();
     t.par = _level->info.par;
     t.shownSince = _uiTick;
-    t.inventory = _world->inventory();
+    t.inventories = carried();
+    t.mode = _rules.mode;
+    for (int i = 0; several() && i < _world->players(); ++i) {
+        const PlayerState &each = _world->playerState(i);
+        t.scores.push_back({each.kills, each.items, each.secrets, _world->frags(i)});
+    }
     if (!t.next.empty()) {
         Level next;
         if (!loadMap(_content.project.mapFile(t.next), _content.textures, next))
@@ -715,7 +815,7 @@ void Game::leaveTally() {
         _level.reset();
         return;
     }
-    if (Error e = startMap(_tally.next, _tally.inventory, true)) {
+    if (Error e = startMap(_tally.next, _tally.inventories, true)) {
         showTitle();
         showMessage("Can't start the next map", e.message);
     }
@@ -753,6 +853,11 @@ bool Game::typeInto(const Event &e) {
 void Game::saveGame(const std::string &id, const std::string &name) {
     if (!_world || _testing)
         return;
+    if (several()) {
+        if (id != kAutoSave)
+            _world->message("A split screen game can't be saved.");
+        return;
+    }
     if (_world->player().health <= 0) {
         _world->message("You can't save while dead.");
         return;
@@ -768,7 +873,8 @@ void Game::saveGame(const std::string &id, const std::string &name) {
     h.skill = _skill;
     h.episode = _episode;
     h.ticks = _world->time();
-    if (Error e = writeSave(_target.savePath, id, h, _startInventory, *_world, kSaveVersion, _floors)) {
+    const Inventory start = _startInventories.empty() ? Inventory() : _startInventories[0];
+    if (Error e = writeSave(_target.savePath, id, h, start, *_world, kSaveVersion, _floors)) {
         _world->message("Not saved: " + e.message);
         return;
     }
@@ -803,7 +909,10 @@ Error Game::loadGame(const std::string &id) {
     _mapName = h.map;
     _skill = h.skill;
     _episode = std::clamp(h.episode, 0, std::max(0, int(_content.project.episodes.size()) - 1));
-    _startInventory = start;
+    _rules = _world->rules();
+    _startInventories.assign(size_t(_world->players()), Inventory());
+    _startInventories[0] = start;
+    _padHeld.fill(~0u);
     _floors = std::move(floors);
     _testing = false;
     _mode = Mode::kPlaying;
@@ -919,6 +1028,7 @@ void Game::openTitleMenu() {
                        {},
                        !saves.empty()});
     m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !saves.empty()});
+    m.items.push_back({"Split Screen", [this] { openSplitScreenMenu(); }, {}, {}, !_content.project.maps().empty()});
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
     // A packed game is played, not edited: its project folder is what the editor opens.
     if (_content.project.pack.empty())
@@ -927,6 +1037,82 @@ void Game::openTitleMenu() {
     if (!_content.project.author.empty())
         m.footer = "By " + _content.project.author +
                    (_content.project.version.empty() ? "" : " - version " + _content.project.version);
+    _menus.push(std::move(m));
+}
+
+void Game::openSplitScreenMenu() {
+    const std::vector<std::string> maps = _content.project.maps();
+    if (maps.empty())
+        return;
+    // The first episode's start first, the first time.
+    if (_splitMap >= maps.size()) {
+        _splitMap = 0;
+        if (!_content.project.episodes.empty())
+            for (size_t i = 0; i < maps.size(); ++i)
+                if (maps[i] == _content.project.episodes[0].start)
+                    _splitMap = i;
+    }
+    const auto step = [](int &v, int by, int lo, int hi) { v = std::clamp(v + by, lo, hi); };
+    Menu m;
+    m.title = "Split Screen";
+    m.width = 640;
+    m.items.push_back({"Players",
+                       {},
+                       [this] { return std::to_string(_splitRules.players); },
+                       [this, step](int d) { step(_splitRules.players, d, 2, kMaxPlayers); },
+                       true});
+    m.items.push_back({"Game",
+                       {},
+                       [this] { return _splitRules.mode == PlayMode::kCoop ? "Co-op" : "Deathmatch"; },
+                       [this](int) {
+                           _splitRules.mode =
+                               _splitRules.mode == PlayMode::kCoop ? PlayMode::kDeathmatch : PlayMode::kCoop;
+                       },
+                       true});
+    m.items.push_back({"Map",
+                       {},
+                       [this, maps] { return maps[std::min(_splitMap, maps.size() - 1)]; },
+                       [this, maps](int d) { _splitMap = (_splitMap + (d < 0 ? maps.size() - 1 : 1)) % maps.size(); },
+                       true});
+    m.items.push_back({"Skill",
+                       {},
+                       [this] { return std::string(skillName(_splitSkill)); },
+                       [this, step](int d) { step(_splitSkill, d, 0, kSkills - 1); },
+                       true});
+    m.items.push_back({"Monsters",
+                       {},
+                       [this] { return onOff(_splitRules.monsters); },
+                       [this](int) { _splitRules.monsters = !_splitRules.monsters; },
+                       true});
+    m.items.push_back({"Frag Limit",
+                       {},
+                       [this] { return _splitRules.fragLimit ? std::to_string(_splitRules.fragLimit) : "None"; },
+                       [this, step](int d) { step(_splitRules.fragLimit, d * 5, 0, 100); },
+                       true});
+    m.items.push_back(
+        {"Time Limit",
+         {},
+         [this] { return _splitRules.timeLimit ? std::to_string(_splitRules.timeLimit) + " Minutes" : "None"; },
+         [this, step](int d) { step(_splitRules.timeLimit, d * 5, 0, 60); },
+         true});
+    m.items.push_back({"Start",
+                       [this, maps] {
+                           GameRules rules = _splitRules;
+                           // The limits are a deathmatch's; co-op always has its monsters.
+                           if (rules.mode == PlayMode::kCoop) {
+                               rules.fragLimit = 0;
+                               rules.timeLimit = 0;
+                               rules.monsters = true;
+                           }
+                           if (Error e = newSplitGame(rules, maps[std::min(_splitMap, maps.size() - 1)], _splitSkill))
+                               showMessage("Can't start the game", e.message);
+                       },
+                       {},
+                       {},
+                       true});
+    m.selected = int(m.items.size()) - 1;
+    m.footer = "Player 1 plays on the keyboard and mouse, players 2 to 4 on the pads, in the order they were "
+               "connected. Monsters, Frag Limit and Time Limit are for a deathmatch.";
     _menus.push(std::move(m));
 }
 
@@ -954,8 +1140,11 @@ void Game::openPauseMenu() {
     m.items.push_back({"Resume", [this] { _menus.pop(); }, {}, {}, true});
     if (_testing)
         m.items.push_back({"Back to the Editor", [this] { _request = Request::kEditor; }, {}, {}, true});
-    m.items.push_back(
-        {"Save Game", [this] { openSaveMenu(true); }, {}, {}, !_testing && _world && _world->player().health > 0});
+    m.items.push_back({"Save Game",
+                       [this] { openSaveMenu(true); },
+                       {},
+                       {},
+                       !_testing && !several() && _world && _world->player().health > 0});
     m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !_testing});
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
     m.items.push_back({"Restart the Map",
@@ -988,7 +1177,7 @@ void Game::openPauseMenu() {
                        },
                        {},
                        {},
-                       !_testing});
+                       !_testing && !several()});
     _menus.push(std::move(m));
 }
 

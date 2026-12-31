@@ -148,13 +148,13 @@ bool World::tryMove(int actor, Vec2 to, bool monster) {
     float ceilZ = 0;
     if (!positionFits(actor, p, floorZ, ceilZ, monster))
         return false;
-    const bool flying = (d.flags & defflag::kFlying) && actor != 0;
+    const bool flying = (d.flags & defflag::kFlying) && !isPlayer(actor);
     if (floorZ > a.z + (flying ? 0 : rules::kStepHeight) + 0.01f)
         return false;
     if (ceilZ < a.z + d.height - 0.01f && floorZ <= a.z)
         return false;
 
-    if (actor == 0 || monster) {
+    if (isPlayer(actor) || monster) {
         const int teleports = _teleports;
         crossWalls(actor, from, p);
         if (_teleports != teleports)
@@ -166,13 +166,13 @@ bool World::tryMove(int actor, Vec2 to, bool monster) {
     const int sector = _level.sectorAt(p, a.sector);
     if (sector != a.sector) {
         a.sector = sector;
-        if (actor == 0)
-            enterSector(sector);
+        if (isPlayer(actor))
+            enterSector(actor, sector);
     }
     // A step up: the feet go up at once, the player's eye eases after them.
     if ((a.flags & actorflag::kOnFloor) && floorZ > a.z) {
-        if (actor == 0)
-            _player.viewHeight -= floorZ - a.z;
+        if (isPlayer(actor))
+            _players[size_t(actor)].viewHeight -= floorZ - a.z;
         a.z = floorZ;
     }
     return length(p - from) > 1e-3f || length(to - from) < 1e-3f;
@@ -216,9 +216,9 @@ void World::moveActor(int actor) {
         }
     }
     const bool grounded =
-        (a.flags & actorflag::kOnFloor) || ((d.flags & defflag::kFlying) && actor != 0) || (actor == 0 && noclip);
+        (a.flags & actorflag::kOnFloor) || ((d.flags & defflag::kFlying) && !isPlayer(actor)) || (actor == 0 && noclip);
     a.vel = a.vel * (grounded ? rules::kFriction : 0.99f);
-    if (actor != 0 && grounded && (a.flags & actorflag::kCorpse))
+    if (!isPlayer(actor) && grounded && (a.flags & actorflag::kCorpse))
         a.vel = a.vel * 0.85f;
 }
 
@@ -237,7 +237,7 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
             continue;
         // Which side it came from: the front is on the left, looking from start to end.
         const int side = cross(e - s, from - s) > 0 ? w.front : w.back;
-        if (actor != 0 && !monstersCan(sp, sp.trigger))
+        if (!isPlayer(actor) && !monstersCan(sp, sp.trigger))
             continue;
         activate(wi, actor, sp.trigger, side);
     }
@@ -246,7 +246,7 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
 void World::zMovement(int actor) {
     Actor &a = _actors[size_t(actor)];
     const ThingDef &d = _catalog[a.def];
-    const bool flying = (d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && actor != 0;
+    const bool flying = (d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && !isPlayer(actor);
     if (!flying) {
         if (a.z > a.floorZ || a.velZ > 0) {
             a.flags &= ~actorflag::kOnFloor;
@@ -275,9 +275,9 @@ void World::zMovement(int actor) {
     }
     a.z += a.velZ;
     if (a.z <= a.floorZ) {
-        if (actor == 0 && a.velZ < -6) {
-            _player.viewHeight += a.velZ * 1.2f;
-            sound(Sound::kOof, 0);
+        if (isPlayer(actor) && a.velZ < -6) {
+            _players[size_t(actor)].viewHeight += a.velZ * 1.2f;
+            sound(Sound::kOof, actor);
         }
         a.z = a.floorZ;
         if (a.velZ < 0)

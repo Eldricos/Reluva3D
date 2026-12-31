@@ -28,6 +28,9 @@ constexpr Rgba kKeyColours[3] = {{230, 50, 40, 255}, {60, 110, 255, 255}, {250, 
 // Each key's letter beside its colour, for those who can't tell the colours apart.
 constexpr const char *kKeyLetters[3] = {"R", "B", "Y"};
 constexpr const char *kAmmoNames[kAmmoTypes] = {"Bullets", "Shells", "Cells", "Rockets"};
+// The players' colours, as their figures have them (sprites.cpp): green, red, blue and yellow.
+constexpr Rgba kPlayerRgba[kMaxPlayers] = {
+    {90, 220, 90, 255}, {235, 70, 60, 255}, {80, 130, 255, 255}, {245, 215, 50, 255}};
 
 // The HUD's bar along the bottom: the view is above it.
 int barHeight(int screenH) {
@@ -75,12 +78,7 @@ void Game::draw(Surface &screen) {
         drawTitle(screen);
         break;
     case Mode::kPlaying:
-        drawView(screen);
-        if (_world && _world->playerState().terminal > 0)
-            drawTerminal();
-        else if (_automap)
-            drawAutomap();
-        drawHud();
+        drawPanels(screen);
         break;
     case Mode::kTally:
         drawTally();
@@ -104,6 +102,71 @@ void Game::draw(Surface &screen) {
     }
 }
 
+void Game::drawPanels(Surface &screen) {
+    const auto drawOne = [this](Surface &s) {
+        drawView(s);
+        if (_world && _world->playerState(_viewer).terminal > 0)
+            drawTerminal();
+        else if (_automap)
+            drawAutomap();
+        drawHud();
+    };
+    const std::vector<Panel> panels = this->panels(screen.w, screen.h);
+    if (panels.size() == 1) {
+        _viewer = 0;
+        drawOne(screen);
+        return;
+    }
+    // Each player's part is drawn whole, as a screen of its own size, then put in its place.
+    const int bytes = bytesPerPixel(screen.format);
+    for (size_t i = 0; i < panels.size(); ++i) {
+        const Panel &p = panels[i];
+        if (_panel.w != p.w || _panel.h != p.h || _panel.format != screen.format)
+            _panel.create(p.w, p.h, screen.format);
+        _viewer = int(i);
+        _canvas.target(_panel);
+        drawOne(_panel);
+        for (int y = 0; y < p.h; ++y)
+            std::copy_n(_panel.row(y), size_t(p.w * bytes), screen.row(p.y + y) + size_t(p.x * bytes));
+    }
+    _viewer = 0;
+    _canvas.target(screen);
+    // Three players leave a quarter: the scores go there.
+    if (panels.size() == 3)
+        drawScores();
+    const int line = std::max(1, screen.h / 400);
+    _canvas.fill(0, screen.h / 2 - line / 2, screen.w, line, kEdge);
+    if (panels.size() > 2)
+        _canvas.fill(screen.w / 2 - line / 2, 0, line, screen.h, kEdge);
+}
+
+void Game::drawScores() {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const int x0 = c.width() / 2;
+    const int y0 = c.height() / 2;
+    c.fill(x0, y0, c.width() - x0, c.height() - y0, {4, 8, 10, 255});
+    const bool dm = _rules.mode == PlayMode::kDeathmatch;
+    const float size = 22 * u * textScale();
+    int y = y0 + int(30 * u);
+    c.text(x0 + int(30 * u), y, _level->info.title.empty() ? _mapName : _level->info.title, 26 * u * textScale(),
+           kNumber, true);
+    y += int(50 * u * textScale());
+    for (int i = 0; i < _world->players(); ++i) {
+        const PlayerState &ps = _world->playerState(i);
+        const std::string score =
+            dm ? std::to_string(_world->frags(i)) + " frags" : std::to_string(ps.kills) + " kills";
+        c.text(x0 + int(30 * u), y, playerName(i), size, kPlayerRgba[i], true);
+        c.text(c.width() - int(30 * u) - c.textWidth(score, size), y, score, size, kLabel);
+        y += c.lineHeight(size) + int(8 * u);
+    }
+    if (dm && _rules.timeLimit > 0) {
+        const uint32_t limit = uint32_t(_rules.timeLimit) * 60 * kTicRate;
+        const uint32_t left = limit > _world->time() ? limit - _world->time() : 0;
+        c.text(x0 + int(30 * u), y + int(10 * u), clockText(left) + " left", size, kLabel);
+    }
+}
+
 void Game::drawView(Surface &screen) {
     const int scale = _options.detail == 0 ? 4 : _options.detail == 1 ? 2 : 1;
     const int viewH = screen.h - barHeight(screen.h);
@@ -112,17 +175,17 @@ void Game::drawView(Surface &screen) {
     if (_frame.w != w || _frame.h != h)
         _frame.create(w, h, 0);
     _renderer.fov = float(_options.fov);
-    _renderer.extraLight = muzzleLight(*_world, _options.lessFlashing);
-    const Camera cam = camera();
-    worldSprites(*_world, _content.sprites, _frac, cam.pos, _sprites);
+    _renderer.extraLight = muzzleLight(*_world, _options.lessFlashing, _viewer);
+    const Camera cam = camera(_viewer);
+    worldSprites(*_world, _content.sprites, _frac, cam.pos, _sprites, _viewer);
     drawnPlanes(*_world, _frac, _planes);
     _seen.clear();
     _renderer.render(*_level, cam, _sprites, _world->time(), _frame, &_seen, _planes);
     for (int wall : _seen)
         _level->walls[size_t(wall)].flags |= wallflag::kMapped;
-    drawWeapon(_frame, *_world, _content.sprites, _content.palette, _frac);
+    drawWeapon(_frame, *_world, _content.sprites, _content.palette, _frac, _viewer);
 
-    const PlayerState &ps = _world->playerState();
+    const PlayerState &ps = _world->playerState(_viewer);
     Rgba tint{0, 0, 0, 0};
     auto stronger = [&](Rgba t) {
         if (t.a > tint.a)
@@ -140,7 +203,7 @@ void Game::drawView(Surface &screen) {
         stronger({40, 255, 70, 45});
     if (ps.shieldTics > 0 && blinking(ps.shieldTics))
         stronger({200, 230, 255, 55});
-    if (_world->player().health <= 0)
+    if (_world->player(_viewer).health <= 0)
         stronger({120, 0, 0, uint8_t(std::min(60 + ps.deadTics, 140))});
     _canvas.fill(0, 0, screen.w, viewH, {0, 0, 0, 255});
     _canvas.picture(_frame, _content.palette, (screen.w - w * scale) / 2, (viewH - h * scale) / 2, scale, tint,
@@ -148,8 +211,8 @@ void Game::drawView(Surface &screen) {
 }
 
 void Game::drawHurtArc() {
-    const PlayerState &ps = _world->playerState();
-    const Actor &p = _world->player();
+    const PlayerState &ps = _world->playerState(_viewer);
+    const Actor &p = _world->player(_viewer);
     const uint32_t age = _world->time() - ps.hurtAt;
     if (ps.hurtAt == 0 || age >= uint32_t(kTicRate))
         return;
@@ -217,8 +280,8 @@ void Game::drawHud() {
     Canvas &c = _canvas;
     const float u = float(c.height()) / 800.0f;
     const World &world = *_world;
-    const PlayerState &ps = world.playerState();
-    const Actor &p = world.player();
+    const PlayerState &ps = world.playerState(_viewer);
+    const Actor &p = world.player(_viewer);
 
     if (_options.crosshair && p.health > 0 && !_automap && ps.terminal == 0) {
         const int cx = c.width() / 2;
@@ -269,10 +332,13 @@ void Game::drawHud() {
         drawCaptions();
 
     if (p.health <= 0 && ps.deadTics > kTicRate) {
-        const std::string again = boundTo("use") + " or " + boundTo("fire") + " to try the map again";
-        // A test play has no saves to load.
+        // A player of several comes back; their pad's are fixed (pads.h).
+        const bool back = _world->players() > 1;
+        const std::string keys = _viewer > 0 ? "X or the right trigger" : boundTo("use") + " or " + boundTo("fire");
+        const std::string again = keys + (back ? " to come back" : " to try the map again");
+        // A test play has no saves to load, nor a game of several.
         const std::string prompt =
-            _testing ? again : again + ", or " + boundTo("pause_menu") + " for the menu to load a game";
+            _testing || back ? again : again + ", or " + boundTo("pause_menu") + " for the menu to load a game";
         const float size = 20 * u * textScale();
         const auto lines = c.wrap(prompt, size, c.width() - int(40 * u));
         const int linesH = c.lineHeight(size) * int(lines.size());
@@ -356,10 +422,10 @@ void Game::drawAutomap() {
     const float u = float(c.height()) / 800.0f;
     const World &world = *_world;
     const Level &level = *_level;
-    const PlayerState &ps = world.playerState();
+    const PlayerState &ps = world.playerState(_viewer);
     c.fill(0, 0, c.width(), c.height(), {4, 8, 10, 240});
 
-    const Camera cam = camera();
+    const Camera cam = camera(_viewer);
     const float zoom = _mapZoom * u;
     const float cx = float(c.width()) / 2;
     const float cy = float(c.height() - barHeight(c.height())) / 2;
@@ -407,23 +473,29 @@ void Game::drawAutomap() {
         }
     }
 
-    // The player, as an arrow.
-    const Vec2 dir = direction(cam.angle);
-    const Vec2 side{-dir.y, dir.x};
-    const Vec2 at = toScreen(cam.pos);
+    // The player, as an arrow; in co-op the others too, in their colours, as a deathmatch's aren't.
     const float len = std::max(9.0f, 24 * zoom);
-    auto pt = [&](float f, float s) {
-        return Vec2{at.x + (dir.x * f + side.x * s) * len, at.y - (dir.y * f + side.y * s) * len};
+    const auto arrow = [&](Vec2 pos, float angle, Rgba col) {
+        const Vec2 dir = direction(angle);
+        const Vec2 side{-dir.y, dir.x};
+        const Vec2 at = toScreen(pos);
+        auto pt = [&](float f, float s) {
+            return Vec2{at.x + (dir.x * f + side.x * s) * len, at.y - (dir.y * f + side.y * s) * len};
+        };
+        const Vec2 tip = pt(1, 0);
+        const Vec2 l = pt(-0.7f, 0.6f);
+        const Vec2 r = pt(-0.7f, -0.6f);
+        const Vec2 tail = pt(-0.4f, 0);
+        c.line(tip.x, tip.y, l.x, l.y, col);
+        c.line(tip.x, tip.y, r.x, r.y, col);
+        c.line(l.x, l.y, tail.x, tail.y, col);
+        c.line(r.x, r.y, tail.x, tail.y, col);
     };
-    const Vec2 tip = pt(1, 0);
-    const Vec2 l = pt(-0.7f, 0.6f);
-    const Vec2 r = pt(-0.7f, -0.6f);
-    const Vec2 tail = pt(-0.4f, 0);
-    const Rgba white{255, 255, 255, 255};
-    c.line(tip.x, tip.y, l.x, l.y, white);
-    c.line(tip.x, tip.y, r.x, r.y, white);
-    c.line(l.x, l.y, tail.x, tail.y, white);
-    c.line(r.x, r.y, tail.x, tail.y, white);
+    if (_rules.mode == PlayMode::kCoop)
+        for (int i = 0; i < world.players(); ++i)
+            if (i != _viewer && world.player(i).health > 0)
+                arrow(world.player(i).pos, world.player(i).angle, kPlayerRgba[i]);
+    arrow(cam.pos, cam.angle, {255, 255, 255, 255});
 
     const std::string title = level.info.title.empty() ? _mapName : level.info.title;
     c.shadowed(int(20 * u), int(60 * u), title, 26 * u, {255, 220, 120, 255}, true);
@@ -437,7 +509,7 @@ void Game::drawAutomap() {
 void Game::drawTerminal() {
     Canvas &c = _canvas;
     const float u = float(c.height()) / 800.0f;
-    const PlayerState &ps = _world->playerState();
+    const PlayerState &ps = _world->playerState(_viewer);
     const int tag = ps.terminal;
     const auto &messages = _level->info.messages;
     // A character speaks in a box low on the screen, under their name, the world still showing above it; a terminal
@@ -498,6 +570,10 @@ void Game::drawTally() {
     c.centred(cx, int(170 * u), "Completed", 24 * u, kLabel);
 
     const uint32_t shown = _uiTick - t.shownSince;
+    if (!t.scores.empty()) {
+        drawScoresTally(shown);
+        return;
+    }
     const int rows = std::min<int>(5, int(shown / 20));
     const std::string lines[5][2] = {
         {"Kills", fraction(t.kills, t.totalKills)},
@@ -517,6 +593,47 @@ void Game::drawTally() {
         if ((_uiTick / 30) % 2 == 0)
             c.centred(cx, int(640 * u), "Press a key to go on", 20 * u, kLabel);
     }
+}
+
+// A game of several players' tally: a row each, as the rows of one player's come in, then the map's time.
+void Game::drawScoresTally(uint32_t shown) {
+    Canvas &c = _canvas;
+    const float u = float(c.height()) / 800.0f;
+    const Tally &t = _tally;
+    const int cx = c.width() / 2;
+    const bool dm = t.mode == PlayMode::kDeathmatch;
+    const auto percent = [](int got, int of) { return of > 0 ? std::to_string(got * 100 / of) + "%" : "-"; };
+    const std::vector<std::string> heads =
+        dm ? std::vector<std::string>{"Frags", "Kills"} : std::vector<std::string>{"Kills", "Items", "Secrets"};
+    const float size = 28 * u;
+    const int left = cx - int(320 * u);
+    const int columnW = int(200 * u);
+    const int firstColumn = cx - int(80 * u);
+    int y = int(240 * u);
+    for (size_t h = 0; h < heads.size(); ++h)
+        c.text(firstColumn + int(h) * columnW, y, heads[h], 22 * u, kLabel, true);
+    y += int(46 * u);
+    const int rows = std::min(int(t.scores.size()), int(shown / 20));
+    for (int i = 0; i < rows; ++i) {
+        const Tally::Score &s = t.scores[size_t(i)];
+        const std::vector<std::string> cells =
+            dm ? std::vector<std::string>{std::to_string(s.frags), std::to_string(s.kills)}
+               : std::vector<std::string>{percent(s.kills, t.totalKills), percent(s.items, t.totalItems),
+                                          percent(s.secrets, t.totalSecrets)};
+        c.text(left, y, playerName(i), size, kPlayerRgba[i], true);
+        for (size_t k = 0; k < cells.size(); ++k)
+            c.text(firstColumn + int(k) * columnW, y, cells[k], size, kNumber, true);
+        y += int(50 * u);
+    }
+    if (rows < int(t.scores.size()))
+        return;
+    const std::string time =
+        "Time " + clockText(t.ticks) + (t.par > 0 ? "   Par " + clockText(uint32_t(t.par) * kTicRate) : "");
+    c.centred(cx, y + int(20 * u), time, 24 * u, kLabel);
+    const std::string next = t.next.empty() ? "The end of the episode" : "Next: " + t.nextTitle;
+    c.centred(cx, int(600 * u), next, 28 * u, {255, 255, 255, 255}, true);
+    if ((_uiTick / 30) % 2 == 0)
+        c.centred(cx, int(670 * u), "Press a key to go on", 20 * u, kLabel);
 }
 
 void Game::drawFinale() {

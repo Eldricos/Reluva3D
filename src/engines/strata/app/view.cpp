@@ -11,17 +11,17 @@
 
 namespace reluva::strata {
 
-Camera playerCamera(const World &world, float frac, const MouseView &mouse) {
-    const Actor &p = world.player();
-    const PlayerState &ps = world.playerState();
+Camera playerCamera(const World &world, float frac, const MouseView &mouse, int player) {
+    const Actor &p = world.player(player);
+    const PlayerState &ps = world.playerState(player);
     Camera cam;
     cam.pos = p.prevPos + (p.pos - p.prevPos) * frac;
     // The whole eye between ticks, not the feet alone: its bob and its easing after a step move smoothly too.
-    cam.z = ps.prevViewZ + (world.viewZ() - ps.prevViewZ) * frac;
+    cam.z = ps.prevViewZ + (world.viewZ(player) - ps.prevViewZ) * frac;
     // What the view showed of the mouse's motion before the last tick stays shown, so only the rest moves on, the
     // short way round: the mouse's own may be more than half a turn. After a jump, the previous view has it.
-    const float tickedTurn = world.viewJumped() ? 0 : mouse.tickedTurn;
-    const float tickedLook = world.viewJumped() ? 0 : mouse.tickedLook;
+    const float tickedTurn = world.viewJumped(player) ? 0 : mouse.tickedTurn;
+    const float tickedLook = world.viewJumped(player) ? 0 : mouse.tickedLook;
     const float turned = tickedTurn + wrapAngle(p.angle - ps.prevAngle - tickedTurn) * frac;
     cam.angle = ps.prevAngle + turned + mouse.pendingTurn;
     const float looked = tickedLook + (ps.pitch - ps.prevPitch - tickedLook) * frac;
@@ -30,23 +30,29 @@ Camera playerCamera(const World &world, float frac, const MouseView &mouse) {
     return cam;
 }
 
-void worldSprites(const World &world, const SpriteSet &sprites, float frac, Vec2 eye,
-                  std::vector<SpriteInstance> &out) {
+void worldSprites(const World &world, const SpriteSet &sprites, float frac, Vec2 eye, std::vector<SpriteInstance> &out,
+                  int viewer) {
     out.clear();
     const auto &actors = world.actors();
     const ThingCatalog &catalog = world.catalog();
-    for (size_t i = 1; i < actors.size(); ++i) {
+    for (size_t i = 0; i < actors.size(); ++i) {
         const Actor &a = actors[i];
-        if (a.flags & actorflag::kRemoved)
+        if (int(i) == viewer || (a.flags & actorflag::kRemoved))
             continue;
         const ThingDef &d = catalog[a.def];
-        if (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest)
+        // A player, or the body one left, is player1's; any other place is only a place.
+        const bool person =
+            world.isPlayer(int(i)) || (d.kind == ThingKind::kPlayerStart && (a.flags & actorflag::kCorpse));
+        if (!person && (d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest))
             continue;
         const State &st = catalog.states()[size_t(a.state)];
         SpriteInstance s;
         s.pos = a.prevPos + (a.pos - a.prevPos) * frac;
         s.z = a.prevZ + (a.z - a.prevZ) * frac;
-        s.frame = &sprites.view(st.frame, viewFrom(s.pos, a.angle, eye), s.flip);
+        const int colour = person ? (world.isPlayer(int(i)) ? int(i) : a.tag) : 0;
+        const std::string coloured = colour > 0 ? playerFrame(st.frame, colour) : std::string();
+        s.frame = &sprites.view(colour > 0 ? std::string_view(coloured) : std::string_view(st.frame),
+                                viewFrom(s.pos, a.angle, eye), s.flip);
         s.sector = a.sector;
         s.shadow = (d.flags & defflag::kShadow) && !(a.flags & actorflag::kCorpse);
         s.translucent = (d.flags & defflag::kTranslucent) != 0;
@@ -66,9 +72,9 @@ void drawnPlanes(const World &world, float frac, std::vector<PlaneHeights> &out)
     }
 }
 
-int muzzleLight(const World &world, bool lessFlashing) {
-    const PlayerState &ps = world.playerState();
-    if (ps.flashTics <= 0 || world.player().health <= 0)
+int muzzleLight(const World &world, bool lessFlashing, int player) {
+    const PlayerState &ps = world.playerState(player);
+    if (ps.flashTics <= 0 || world.player(player).health <= 0)
         return 0;
     const int full = world.catalog().weapon(ps.weapon).flashLight;
     // The last tick dims it, so it falls away rather than going out at once.
@@ -76,9 +82,10 @@ int muzzleLight(const World &world, bool lessFlashing) {
     return lessFlashing ? light / 3 : light;
 }
 
-void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, const Palette &palette, float frac) {
-    const PlayerState &ps = world.playerState();
-    const Actor &p = world.player();
+void drawWeapon(Frame &frame, const World &world, const SpriteSet &sprites, const Palette &palette, float frac,
+                int player) {
+    const PlayerState &ps = world.playerState(player);
+    const Actor &p = world.player(player);
     if (p.health <= 0)
         return;
     const WeaponDef &w = world.catalog().weapon(ps.weapon);
