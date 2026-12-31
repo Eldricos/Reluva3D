@@ -92,8 +92,8 @@ Laid out as `src/common/` is, a page per component:
 - **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
-- **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their
-  topics, links and pictures.
+- **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`) and
+  Viewer books (`.mvb`): their topics, links and pictures.
 - **[winwrite.md](common/winwrite.md):** Windows Write documents (`.wri`):
   readmes, shown as web pages.
 - **[x-files.md](common/x-files.md):** DirectX's model files (`.x`), as

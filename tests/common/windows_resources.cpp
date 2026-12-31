@@ -4,7 +4,8 @@
 // Windows programs' resources: a string table read from a DLL's
 // resources (readPeStrings, and LoadStringA in the x86 emulator), a
 // dialog from them (DialogBoxParamA), and
-// Windows Help files (.hlp): topics, text and pictures.
+// Windows Help files (.hlp) and Viewer books (.mvb): topics, text and
+// pictures, and the web page made of one.
 //
 //   reluva-tests common.unit.windows_resources
 
@@ -13,6 +14,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
 #include "graphics/help_viewer.h"
+#include "image/help_html.h"
 #include "tests/support/help_writer.h"
 #include "tests/support/test.h"
 
@@ -523,6 +525,45 @@ void testPlainHelp(const std::filesystem::path &) {
     }
 }
 
+// A Viewer book, whose sections become topics and whose pictures have names.
+void testViewerBook(const std::filesystem::path &) {
+    std::vector<uint8_t> file = test::makeViewerBook();
+    std::vector<winhelp::Topic> topics;
+    winhelp::Navigation navigation;
+    CHECK(!winhelp::readHelp(file, topics, &navigation));
+    CHECK(topics.size() == 3);
+    if (topics.size() != 3)
+        return;
+    CHECK(topics[0].title == "Guide" && topics[1].title == "Cows" && topics[2].text == "Said");
+    CHECK(topics[0].text == "\x01"
+                            "65536\x01\n\n\x02"
+                            "1\x02Of cows \x03");
+    CHECK(topics[1].text == "[Picture]\n\x02"
+                            "2\x02Moo\x03");
+    CHECK(navigation.contents.size() == 2 && navigation.contents[1].depth == 2 &&
+          navigation.contents[1].label == "Cows" && navigation.contents[1].topic == 1);
+    CHECK(navigation.keywords.size() == 1 && navigation.keywords[0].label == "Moo");
+    winhelp::Picture picture;
+    CHECK(!winhelp::readPicture(file, 65536, picture) && picture.width == 1 && picture.height == 2);
+    CHECK((picture.rgba == std::vector<uint8_t>{255, 0, 0, 255, 0, 0, 255, 255})); // bottom row first
+    CHECK(winhelp::readPicture(file, 65537, picture) && winhelp::readPicture(file, 70000, picture));
+
+    std::string html;
+    CHECK(!image::writeHelpHtml(file, "A <book>", html));
+    const auto has = [&](const std::string &s) { return html.find(s) != std::string::npos; };
+    CHECK(has("<title>A &lt;book&gt;</title>") && has("<h2>Guide</h2>") && has("<h3>Cows</h3>"));
+    CHECK(has("<li class=\"l2\"><a href=\"#t1\">Cows</a></li>") && has("<a href=\"#t1\">Of cows </a>"));
+    CHECK(has("src=\"data:image/png;base64,") && has("isn't in the document's own file"));
+    CHECK(html.find("<h2>Notes</h2>") < html.find("Said"));
+
+    // Damaged anywhere, it's read or refused, never worse.
+    for (size_t at = 0; at < file.size(); ++at) {
+        file[at] ^= 0xff;
+        (void)image::writeHelpHtml(file, "", html);
+        file[at] ^= 0xff;
+    }
+}
+
 void testOldHelp(const std::filesystem::path &) {
     const std::vector<uint8_t> file = test::makeOldHelp();
     std::vector<winhelp::Topic> topics;
@@ -639,4 +680,5 @@ static const reluva::test::Suite
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
                {"Windows 3.0's help file", testOldHelp},
                {"Windows 3.1 help, not compressed", testPlainHelp},
+               {"Viewer book", testViewerBook},
            });

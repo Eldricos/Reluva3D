@@ -5,6 +5,7 @@
 
 #include "common/text.h"
 #include "image/bmp.h"
+#include "image/html.h"
 #include "image/image.h"
 #include "image/metafile.h"
 
@@ -26,46 +27,17 @@ using winwrite::Run;
 
 constexpr int kTwipsPerInch = 1440;
 
+// A page break is a line across.
 std::string escaped(const std::string &s) {
     std::string out;
-    for (const char c : s) {
-        switch (c) {
-        case '&':
-            out += "&amp;";
-            break;
-        case '<':
-            out += "&lt;";
-            break;
-        case '>':
-            out += "&gt;";
-            break;
-        case '"':
-            out += "&quot;";
-            break;
-        case winwrite::kPageBreak:
-            out += "<span class=\"page\"></span>";
-            break;
-        default:
-            out += c;
-        }
+    for (size_t at = 0;;) {
+        const size_t end = s.find(winwrite::kPageBreak, at);
+        out += escapeHtml(s.substr(at, end - at));
+        if (end == std::string::npos)
+            return out;
+        out += "<span class=\"page\"></span>";
+        at = end + 1;
     }
-    return out;
-}
-
-std::string base64(const std::vector<uint8_t> &data) {
-    static constexpr char kDigits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    out.reserve((data.size() + 2) / 3 * 4);
-    for (size_t i = 0; i < data.size(); i += 3) {
-        const size_t left = data.size() - i;
-        const uint32_t v =
-            uint32_t(data[i]) << 16 | (left > 1 ? uint32_t(data[i + 1]) << 8 : 0) | (left > 2 ? data[i + 2] : 0u);
-        out += kDigits[v >> 18];
-        out += kDigits[v >> 12 & 63];
-        out += left > 1 ? kDigits[v >> 6 & 63] : '=';
-        out += left > 2 ? kDigits[v & 63] : '=';
-    }
-    return out;
 }
 
 std::string points(int twips) {
@@ -131,7 +103,7 @@ std::string pictureHtml(const Picture &picture) {
     std::string size;
     if (picture.width > 0 && picture.height > 0)
         size = " style=\"width:" + points(picture.width) + ";height:" + points(picture.height) + "\"";
-    return "<img alt=\"Picture\"" + size + " src=\"data:image/png;base64," + base64(encodePng(image)) + "\">";
+    return "<img alt=\"Picture\"" + size + " src=\"" + pictureSource(image) + "\">";
 }
 
 std::string runHtml(const Document &document, const Run &run) {

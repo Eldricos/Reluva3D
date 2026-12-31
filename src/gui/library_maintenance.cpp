@@ -7,6 +7,7 @@
 #include "common/winwrite.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
+#include "image/help_html.h"
 #include "image/write_html.h"
 
 #include <SDL3/SDL.h>
@@ -466,14 +467,22 @@ Error openFile(const fs::path &path) {
 
 Error documentToOpen(const fs::path &document, const std::string &title, const fs::path &pages, fs::path &out) {
     out = document;
+    const std::string ending = text::toLower(document.extension().string());
     std::vector<uint8_t> data;
-    if (!text::hasSuffixIgnoreCase(document.extension().string(), ".wri") || !readFile(document, data) ||
-        !winwrite::isWriteFile(data))
+    if ((ending != ".wri" && ending != ".mvb") || !readFile(document, data))
         return Error::success();
-    winwrite::Document read;
-    if (Error err = winwrite::readDocument(data, read))
-        return err;
-    const std::string html = image::writeDocumentHtml(read, title);
+    std::string html;
+    if (ending == ".mvb") {
+        if (Error err = image::writeHelpHtml(data, title, html))
+            return err;
+    } else {
+        if (!winwrite::isWriteFile(data))
+            return Error::success();
+        winwrite::Document read;
+        if (Error err = winwrite::readDocument(data, read))
+            return err;
+        html = image::writeDocumentHtml(read, title);
+    }
     std::error_code ec;
     fs::create_directories(pages, ec);
     fs::path page = pages / document.stem();

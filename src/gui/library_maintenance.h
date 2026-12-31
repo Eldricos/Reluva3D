@@ -98,9 +98,9 @@ Error openFolder(const std::filesystem::path &path);
 /** Open a file with the program the platform gives its type (a PDF viewer, say). */
 Error openFile(const std::filesystem::path &path);
 /**
- * The file to open to read a game's document: itself, or for a Windows
- * Write one, which few computers have a program for, a web page made of it
- * in the folder `pages`.
+ * The file to open to read a game's document: itself, or for a Windows Write
+ * one or a Multimedia Viewer book, which few computers have a program for, a
+ * web page made of it in the folder `pages`.
  */
 Error documentToOpen(const std::filesystem::path &document, const std::string &title,
                      const std::filesystem::path &pages, std::filesystem::path &out);

@@ -1,8 +1,11 @@
-# Windows Help files (`.hlp`)
+# Windows Help files (`.hlp`) and Viewer books (`.mvb`)
 
 ## What it is
 
-The help files of Windows 3.0 to 98, compiled by Microsoft's help compilers. Read by `src/common/winhelp.cpp` (`winhelp::readHelp`, `readPicture`).
+The help files of Windows 3.0 to 98, compiled by Microsoft's help compilers. The books of Microsoft's
+Multimedia Viewer are the same with more in them. Read by
+`src/common/winhelp.cpp` (`winhelp::readHelp`, `readPicture`);
+`src/image/help_html.cpp` (`image::writeHelpHtml`) makes a web page of one.
 
 ## What Reluva supports
 
@@ -10,6 +13,12 @@ Help files of Windows 3.0 and later: topic titles, text, links, numbered
 pictures (`|bm<n>`), local contents from a companion CNT, keyword targets
 from `|KWBTREE` and `|KWDATA`, and the numbers a program asks for topics
 by (`|CTXOMAP`). [Windows 3.0's](#windows-30) differ in several ways.
+[Viewer books](#viewer-books) are read as text too, their windows left
+out but for pictures.
+A help file is shown over the game by `HelpViewer`; a document with the
+ending `.mvb` opens from the launcher as a web page, as a
+[Write one](winwrite.md) does. `reluva-tool help-html` makes the page of
+either by hand.
 The viewer uses its own fonts and searches decoded topic text.
 Windows metafiles that are one whole bitmap give that bitmap; others are
 [played](graphics/metafile.md) at the size they ask for. Picture hot spots, font
@@ -136,8 +145,10 @@ LinkData2:
 | low bits `0111` | byte / 16 + 1 spaces |
 | low bits `1111` | byte / 16 + 1 zeros |
 
-Windows 3.1's own compiler packed its `|Phrases` in another form, which
-isn't read: no file seen has it.
+**Windows 3.1's own compiler** kept `|Phrases`, packed: how many (16-bit),
+`0x0100`, the phrases' size unpacked (32-bit), where each starts and where
+the last ends, as in [Windows 3.0's](#windows-30), and then the phrases,
+LZ77-packed. LinkData2 uses them as Windows 3.0's does.
 
 **Text.** Reluva decodes the Western Windows-1252 character set into UTF-8
 and keeps the accented letters in titles, body text, contents and keywords.
@@ -206,6 +217,28 @@ topic's offset (32-bit each).
 - **`|TTLBTREE`** leaves out the topics that have no title, so Reluva
   counts topics by their records.
 
+### Viewer books
+
+Multimedia Viewer 2's, `|SYSTEM`'s minor version 27. What's added:
+
+- **Headings.** A topic is a whole chapter. `|1KWBTREE` and `|1KWDATA`,
+  `|2KWBTREE`, `|3KWBTREE` and so on list the headings of each level, in the
+  keyword index's form; each target is where in the text the heading is.
+  `|0KWBTREE` is the index the reader is shown. Reluva starts a topic of its
+  own at each heading, and lists them as the contents.
+- **A place inside a topic** is its block's number times 0x8000, plus the
+  letters in the block's records before it: each record of text says how
+  many it counts for, its LinkData1's second number.
+- **Files with names.** The directory holds bitmaps (`.bmp`) and other files
+  as they are. `readPicture` numbers these from 0x10000, in the
+  directory's order.
+- **Windows** in the text (kind 5) are six bytes, 0, and then what to show,
+  in words: the DLL that draws it, the window's kind and what that kind is
+  told, such as `VERMONT1, DBB001, ...` with a bitmap's name. The bitmap
+  is shown if the book holds it. If it doesn't, the text has `[Picture]` in
+  its place, and the page says what that means. Any other window is left
+  out.
+
 ### Pictures
 
 `|bm<n>`: the help compiler's own bitmap files. Each is:
@@ -272,6 +305,12 @@ be the record before it (they all are). Those things are:
 - **Windows 3.1's, not compressed,** was checked on SimFarm's
   `WSIMFARM.HLP`: its 61 topics read as English to their ends, each link
   leads to a topic, and its 47 pictures were looked at.
+- **Viewer books,** and the packed `|Phrases`, aren't in that description.
+  They were worked out on SimFarm's `SIMFARM.MVB` with throwaway scripts:
+  each of its 1,322 records unpacks to exactly the length it gives; all 113
+  headings are found at the places given, in the text's own words; and every
+  piece of the book's text is in the page made of it, none lost. All
+  133 of the page's links lead somewhere. Confirmed on that one file.
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md).
 - **Yahtzee pictures.** Checked the type 8 wrapper and record bounds
   against the English `YAHTZEE.HLP`. The record fields are documented in

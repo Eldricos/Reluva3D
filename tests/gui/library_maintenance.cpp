@@ -15,6 +15,7 @@
 #include "common/developer.h"
 #include "gui/discord_presence.h"
 #include "gui/system_info.h"
+#include "tests/support/help_writer.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -503,7 +504,7 @@ void testDocuments(const fs::path &tmp) {
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));
-    // A Write document is opened as a page made of it, anything else as it is.
+    // A Write document or a Viewer book is opened as a page made of it, anything else as it is.
     std::string write(512, '\0');
     for (const auto &[at, byte] : std::map<size_t, int>{{0, 0x31},
                                                         {1, 0xbe},
@@ -532,6 +533,9 @@ void testDocuments(const fs::path &tmp) {
     };
     CHECK(opened("READ.WRI", write) == pages / "READ.html" && fs::file_size(pages / "READ.html") > 100);
     CHECK(opened("read.txt", write) == tmp / "read.txt" && opened("TEXT.WRI", "text") == tmp / "TEXT.WRI");
+    const std::vector<uint8_t> book = test::makeViewerBook();
+    CHECK(opened("BOOK.MVB", {book.begin(), book.end()}) == pages / "BOOK.html");
+    CHECK(opened("CUT.MVB", {book.begin(), book.begin() + 100}).empty() && !fs::exists(pages / "CUT.html"));
     CHECK(opened("CUT.WRI", write.substr(0, 400)).empty() && !fs::exists(pages / "CUT.html"));
 }
 

@@ -174,6 +174,79 @@ inline std::vector<uint8_t> makeOldHelp() {
     return file.finish();
 }
 
+/**
+ * A Multimedia Viewer book: a chapter "Guide" with a picture in the book and
+ * a link to its section "Cows", which has a picture that isn't there, and
+ * a topic only a link in that leads to.
+ */
+inline std::vector<uint8_t> makeViewerBook() {
+    using helpfile::Bytes;
+    using namespace std::string_literals;
+    constexpr uint32_t kNoteHash = 0x1234;
+    constexpr uint32_t kCowsHash = 0x5678;
+    Bytes topicFile;
+    topicFile.u32(~0u).u32(12).u32(~0u);
+    const auto record = [&](uint8_t type, const Bytes &layout, const std::string &words, uint32_t unpacked,
+                            bool last = false) {
+        const auto at = uint32_t(topicFile.data.size());
+        const uint32_t size1 = 21 + uint32_t(layout.data.size());
+        const uint32_t size = size1 + uint32_t(words.size());
+        topicFile.u32(size).u32(unpacked).u32(~0u).u32(last ? ~0u : at + size).u32(size1).u8(type);
+        topicFile.data.insert(topicFile.data.end(), layout.data.begin(), layout.data.end());
+        topicFile.text(words);
+    };
+    const Bytes regions = Bytes{}.text(std::string(16, '\0')).u32(~0u).u32(~0u).u32(~0u);
+    // A paragraph that counts as so many letters in topic offsets.
+    const auto start = [](uint32_t letters) { return Bytes{}.u16(0).u8(letters * 2).u32(0).u16(0); };
+    const auto window = [](Bytes layout, const std::string &told) {
+        return layout.u8(0x86)
+            .u8(5)
+            .u16((uint32_t(6 + told.size() + 1) + 0x4000) * 2)
+            .text(std::string(6, '\0') + told + '\0');
+    };
+    constexpr uint32_t kCows = 30; // the letters before the section
+    record(2, regions, "Guide"s, 5);
+    record(0x20, window(start(10), "VERMONT1, DBB001, `barn.bmp, 100'").u8(0x82).u8(0xff), "\0\0"s, 2);
+    record(0x20, start(20).u8(0xe3).u32(kCowsHash).u8(0x89).u8(0x82).u8(0xff), "\0Of \x01\x03\0\0"s, 11);
+    record(0x20, start(5).u8(0x82).u8(0xff), "COWS\0\0"s, 6);
+    record(0x20,
+           window(start(9), "VERMONT1, DBB001, `lost.bmp, 100'").u8(0xe3).u32(kNoteHash).u8(0x89).u8(0x82).u8(0xff),
+           "\0\0Moo\0\0"s, 7);
+    const uint32_t note = kCows + 5 + 9;
+    record(2, regions, "Popup"s, 5);
+    record(0x20, start(4).u8(0x82).u8(0xff), "Said\0\0"s, 6, true);
+
+    // "Hay" and "cows": their letters packed, none of them a repeat.
+    const Bytes phrases = Bytes{}.u16(2).u16(0x100).u32(7).u16(6).u16(9).u16(13).u8(0).text("Haycows");
+    helpfile::Archive file;
+    file.add("barn.bmp", Bytes{}
+                             .text("BM")
+                             .u32(62)
+                             .u32(0)
+                             .u32(54)
+                             .u32(40)
+                             .u32(1)
+                             .u32(2)
+                             .u16(1)
+                             .u16(24)
+                             .text(std::string(24, '\0'))
+                             .u32(0x0000ff)
+                             .u32(0xff0000));
+    const auto keywords = [&](const std::string &level, const std::string &name, uint32_t offset) {
+        file.add("|" + level + "KWBTREE", helpfile::oneLeafTree(1, Bytes{}.text(name + '\0').u16(1).u32(0)));
+        file.add("|" + level + "KWDATA", Bytes{}.u32(offset));
+    };
+    keywords("0", "Moo", kCows + 5);
+    keywords("1", "Guide", 0);
+    keywords("2", "Cows", kCows);
+    file.add("|CONTEXT", helpfile::oneLeafTree(2, Bytes{}.u32(kNoteHash).u32(note).u32(kCowsHash).u32(kCows)));
+    file.add("|Phrases", phrases);
+    file.add("|SYSTEM", Bytes{}.u16(0x036c).u16(27).u16(1).u32(0).u16(0));
+    file.add("|TOPIC", topicFile);
+    file.add("|TTLBTREE", helpfile::oneLeafTree(2, Bytes{}.u32(0).text("Guide\0"s).u32(note).text("Popup\0"s)));
+    return file.finish();
+}
+
 /** One of Windows 3.1's whose text isn't compressed: two topics, a block each, the second the contents. */
 inline std::vector<uint8_t> makePlainHelp() {
     using helpfile::Bytes;

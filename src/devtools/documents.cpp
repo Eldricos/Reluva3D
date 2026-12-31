@@ -9,6 +9,7 @@
 #include "common/stream.h"
 #include "common/winwrite.h"
 #include "devtools/tool.h"
+#include "image/help_html.h"
 #include "image/write_html.h"
 
 #include <cstdint>
@@ -73,11 +74,34 @@ int cmdWriteHtml(int argc, char **argv) {
     return 0;
 }
 
+int cmdHelpHtml(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool help-html <file.hlp or .mvb> <out.html>\n");
+        return 2;
+    }
+    Bytes file;
+    if (!readFile(argv[2], file))
+        return 1;
+    std::string html;
+    if (const reluva::Error e =
+            reluva::image::writeHelpHtml(file, std::filesystem::path(argv[2]).filename().string(), html)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
+        return 1;
+    }
+    if (!reluva::writeFile(argv[3], {html.begin(), html.end()})) {
+        std::fprintf(stderr, "can't write %s\n", argv[3]);
+        return 1;
+    }
+    return 0;
+}
+
 const Commands kCommands(
     "",
     {
         {"expand", "<file> [output]",
          "unpack a setup disk's compressed file (SZDD or KWAJ: SETUP.EX_), and what it was called", cmdExpand},
+        {"help-html", "<file.hlp or .mvb> <out.html>", "a Windows Help file or Viewer book as one web page",
+         cmdHelpHtml},
         {"wri-html", "<file.wri> <out.html>", "a Windows Write document as a web page, pictures and all", cmdWriteHtml},
     });
 

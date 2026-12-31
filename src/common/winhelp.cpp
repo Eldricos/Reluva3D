@@ -25,6 +25,7 @@ constexpr size_t kTreeHeader = 38;
 constexpr size_t kLinkHeader = 21;
 constexpr size_t kBlockHeader = 12;
 constexpr uint32_t kBlockPlaces = 0x4000; // the places in a topic block, however long it is
+constexpr int kNamedPictures = 0x10000;   // where the numbers of the pictures with names start
 constexpr uint16_t kLastOldMinor = 16;    // |SYSTEM's minor version, of Windows 3.0's help and before
 enum : uint8_t { kOldDisplay = 0x01, kTopicHeader = 0x02, kDisplay = 0x20, kTable = 0x23 };
 
@@ -128,30 +129,36 @@ bool forEachLeaf(const uint8_t *tree, size_t size, F &&f) {
 }
 
 // The phrases the text is packed with: Hall compression's (|PhrIndex,
-// |PhrImage), or Windows 3.0's (|Phrases).
+// |PhrImage), or those of Windows 3.0 and 3.1 (|Phrases).
 struct Phrases {
     std::vector<std::string> list;
-    bool old = false;
+    bool old = false; // |Phrases'
 
-    // Windows 3.0's: how many, a word not known (0x100), where each starts
-    // (from the first of these) and where the last ends, then their letters.
-    Error loadOld(const HelpFile &help) {
+    // |Phrases: how many, a word not known (0x100), if they're packed their
+    // letters' size unpacked (32-bit), where each starts (from the first of
+    // these) and where the last ends, then their letters.
+    Error loadOld(const HelpFile &help, bool packed) {
         old = true;
         const uint8_t *data = nullptr;
         size_t size = 0;
         if (!help.get("|Phrases", data, size))
             return Error::success(); // none: the text isn't compressed
-        constexpr size_t kHeader = 4;
-        const size_t entries = size < kHeader ? 0 : le16(data);
-        if (size < kHeader + (entries + 1) * 2)
+        const size_t header = packed ? 8 : 4;
+        const size_t entries = size < header ? 0 : le16(data);
+        const size_t table = (entries + 1) * 2;
+        if (size < header + table)
             return Error::fail("|Phrases is too short");
-        const uint8_t *offsets = data + kHeader;
+        const uint8_t *offsets = data + header;
+        const uint8_t *letters = offsets + table;
+        const size_t left = size - header - table;
+        const std::vector<uint8_t> text =
+            packed ? decompressLz77(letters, left) : std::vector<uint8_t>(letters, letters + left);
         for (size_t i = 0; i < entries; ++i) {
             const size_t from = le16(offsets + i * 2);
             const size_t to = le16(offsets + i * 2 + 2);
-            if (from > to || to > size - kHeader)
+            if (from < table || from > to || to - table > text.size())
                 return Error::fail("|Phrases runs out");
-            list.emplace_back(offsets + from, offsets + to);
+            list.emplace_back(text.begin() + ptrdiff_t(from - table), text.begin() + ptrdiff_t(to - table));
         }
         return Error::success();
     }
@@ -162,8 +169,7 @@ struct Phrases {
         size_t indexSize = 0;
         size_t imageSize = 0;
         if (!help.get("|PhrIndex", index, indexSize) || !help.get("|PhrImage", image, imageSize))
-            return help.files.count("|Phrases") ? Error::fail("this help's phrases (|Phrases) aren't read")
-                                                : Error::success(); // none: the text isn't compressed
+            return loadOld(help, true);
         if (indexSize < 28)
             return Error::fail("|PhrIndex is too short");
         const uint32_t entries = le32(index + 4);
@@ -204,7 +210,7 @@ struct Phrases {
         return Error::success();
     }
 
-    // Windows 3.0's: a byte from 1 to 15 starts a phrase's number, doubled,
+    // |Phrases': a byte from 1 to 15 starts a phrase's number, doubled,
     // plus 1 if there's a space after it.
     std::string expandOld(const uint8_t *p, size_t n) const {
         std::string out;
@@ -323,8 +329,22 @@ struct References {
     // The topic a link goes to, or -1.
     std::function<int(uint32_t hash)> byHash;     // of its context's name
     std::function<int(uint32_t number)> byNumber; // Windows 3.0's
+    std::function<int(std::string_view)> byName;  // the number of a picture with a name, or -1
     std::set<int> symbolFonts;                    // whose letters aren't Windows' own
 };
+
+// The bitmap that a window in the text shows, by what it's told: the DLL that
+// draws it, the kind of window, and what that kind takes, a file's name first.
+std::string windowPicture(std::string_view told) {
+    constexpr std::string_view kStops = ",`'! \"";
+    while (!told.empty()) {
+        const std::string_view word = told.substr(0, told.find_first_of(kStops));
+        if (text::hasSuffixIgnoreCase(word, ".bmp") || text::hasSuffixIgnoreCase(word, ".dib"))
+            return std::string(word);
+        told.remove_prefix(std::min(word.size() + 1, told.size()));
+    }
+    return "";
+}
 
 // A text record's words: LinkData2's strings, each followed by the next of
 // LinkData1's commands (a paragraph's end, a tab, a picture...).
@@ -413,6 +433,15 @@ std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::s
                     r.skip(size_t(size) - 4);
                     if (from == 0)
                         out += "\n" + std::string(1, kPictureMark) + std::to_string(number) + kPictureMark + "\n";
+                } else if (kind == 0x05 && size >= 6 && r.has(size_t(size))) {
+                    const std::string_view told(reinterpret_cast<const char *>(r.p) + 6, size_t(size) - 6);
+                    const std::string name = windowPicture(told.substr(0, told.find('\0')));
+                    const int number = name.empty() ? -1 : references.byName(name);
+                    if (number >= 0)
+                        out += "\n" + std::string(1, kPictureMark) + std::to_string(number) + kPictureMark + "\n";
+                    else if (!name.empty())
+                        out += "\n[Picture]\n";
+                    r.skip(size_t(size));
                 } else {
                     r.skip(size_t(size));
                 }
@@ -599,7 +628,8 @@ void readKeywords(const HelpFile &help, const auto &topicAt, Navigation &navigat
     const uint8_t *data = nullptr;
     size_t treeSize = 0;
     size_t dataSize = 0;
-    if (!help.get("|KWBTREE", tree, treeSize) || !help.get("|KWDATA", data, dataSize))
+    if ((!help.get("|KWBTREE", tree, treeSize) || !help.get("|KWDATA", data, dataSize)) &&
+        (!help.get("|0KWBTREE", tree, treeSize) || !help.get("|0KWDATA", data, dataSize)))
         return;
     forEachLeaf(tree, treeSize, [&](const uint8_t *p, int count, const uint8_t *end) {
         for (int i = 0; i < count && p < end; ++i) {
@@ -624,6 +654,46 @@ void readKeywords(const HelpFile &help, const auto &topicAt, Navigation &navigat
                 navigation.keywords.push_back(std::move(keyword));
         }
     });
+}
+
+// A heading of a Viewer book, whose topics are whole chapters.
+struct Heading {
+    uint32_t offset = 0;
+    int depth = 1;
+    std::string label;
+};
+
+// A Viewer book's headings in the text's order: each level is a keyword index
+// of its own, from 1 on (0 is the index the reader is shown).
+std::vector<Heading> readHeadings(const HelpFile &help) {
+    std::vector<Heading> out;
+    for (int depth = 1; depth <= 9; ++depth) {
+        const std::string name = "|" + std::to_string(depth);
+        const uint8_t *tree = nullptr;
+        const uint8_t *data = nullptr;
+        size_t treeSize = 0;
+        size_t dataSize = 0;
+        if (!help.get(name + "KWBTREE", tree, treeSize) || !help.get(name + "KWDATA", data, dataSize))
+            break;
+        forEachLeaf(tree, treeSize, [&](const uint8_t *p, int count, const uint8_t *end) {
+            for (int i = 0; i < count && p < end; ++i) {
+                const auto *zero = static_cast<const uint8_t *>(std::memchr(p, 0, size_t(end - p)));
+                if (!zero || end - zero < 7)
+                    break;
+                const std::string label =
+                    decodeText(std::string_view(reinterpret_cast<const char *>(p), size_t(zero - p)));
+                const size_t places = le16(zero + 1);
+                const size_t at = le32(zero + 3);
+                p = zero + 7;
+                for (size_t k = 0; k < places && at <= dataSize && (dataSize - at) / 4 > k; ++k)
+                    out.push_back({le32(data + at + k * 4), depth, label});
+            }
+        });
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Heading &a, const Heading &b) {
+        return a.offset != b.offset ? a.offset < b.offset : a.depth < b.depth;
+    });
+    return out;
 }
 
 // The numbers of the Symbol fonts in |FONT: how many names and fonts, where
@@ -724,6 +794,14 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
                 }
             });
     }
+    // A Viewer book's are chapters: each heading in one starts a topic here.
+    const std::vector<Heading> headings = readHeadings(help);
+    const std::set<uint32_t> chapters(topicOffsets.begin(), topicOffsets.end());
+    std::map<uint32_t, std::string> cuts; // where, and the heading
+    for (const Heading &h : headings)
+        if (!chapters.contains(h.offset) && cuts.emplace(h.offset, h.label).second)
+            topicOffsets.push_back(h.offset);
+    std::stable_sort(topicOffsets.begin(), topicOffsets.end());
     // The topic a hash names: the last to start at or before its offset.
     const auto topicAt = [&](uint32_t offset) {
         const auto after = std::upper_bound(topicOffsets.begin(), topicOffsets.end(), offset);
@@ -742,7 +820,12 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         const uint32_t offset = le32(map + size_t(number) * 4);
         return offset ? topicAt(offset) : -1;
     };
-    const References references{linkTarget, numberedTopic, readSymbolFonts(help)};
+    const auto namedPicture = [&](std::string_view name) {
+        const auto it =
+            std::ranges::find_if(help.files, [&](const auto &f) { return text::equalsIgnoreCase(f.first, name); });
+        return it == help.files.end() ? -1 : kNamedPictures + int(std::distance(help.files.begin(), it));
+    };
+    const References references{linkTarget, numberedTopic, namedPicture, readSymbolFonts(help)};
 
     // |SYSTEM: the version, and whether the topics are compressed.
     const uint8_t *system = nullptr;
@@ -755,7 +838,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
     const bool compressed = !old && (flags == 4 || flags == 8);
     const size_t blockSize = old || flags == 8 ? 2048 : 4096;
     Phrases phrases;
-    if (Error err = old ? phrases.loadOld(help) : phrases.load(help))
+    if (Error err = old ? phrases.loadOld(help, false) : phrases.load(help))
         return err;
 
     // |TOPIC: blocks, each a header and (compressed) records. A record's
@@ -817,6 +900,11 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         });
     }
 
+    // Where the text has got to, as topic offsets count it: the block a record
+    // starts in times 0x8000, and the letters of the block's records before it.
+    uint32_t block = 0xFFFFFFFF;
+    uint32_t letters = 0;
+    auto cut = cuts.begin();
     int32_t scrollFrom = -1; // the topic's records before this are its non-scrolling top
     forEachRecord([&](uint32_t pos, uint8_t type, std::span<const uint8_t> ld1, std::span<const uint8_t> packed,
                       uint32_t length2) {
@@ -832,14 +920,32 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
             const int32_t nonScroll = ld1.size() >= 24 ? int32_t(le32(&ld1[16])) : -1;
             scrollFrom = nonScroll != -1 ? int32_t(le32(&ld1[20])) : -1;
         } else if ((type == kDisplay || type == kTable || type == kOldDisplay) && !out.empty()) {
+            if (cut != cuts.end()) {
+                if (pos / kBlockPlaces != block) {
+                    block = pos / kBlockPlaces;
+                    letters = 0;
+                }
+                Reader r{ld1.data(), ld1.data() + ld1.size()};
+                r.longWord(); // the size it takes
+                letters += r.word();
+                for (; cut != cuts.end() && cut->first < block * 0x8000 + letters; ++cut)
+                    out.push_back({cut->second, ""});
+            }
             if (scrollFrom == -1 || int64_t(pos) >= scrollFrom)
                 out.back().text += recordText(type, ld1.data(), ld1.size(), ld2, references);
         }
     });
-    for (Topic &t : out)
+    for (Topic &t : out) {
         t.text = tidy(decodeText(t.text));
+        const size_t line = std::min(t.text.find('\n'), t.text.size());
+        if (!cuts.empty() && text::equalsIgnoreCase(text::trim(t.text.substr(0, line)), t.title))
+            t.text = text::trim(t.text.substr(line)); // the heading again
+    }
     if (navigation) {
         readContents(contents, linkTarget, *navigation);
+        if (navigation->contents.empty())
+            for (const Heading &h : headings)
+                navigation->contents.push_back({h.depth, h.label, topicAt(h.offset)});
         readKeywords(help, topicAt, *navigation);
         readContexts(help, topicAt, *navigation);
         navigation->contentsTopic = old ? numberedTopic(0) : topicAt(contentsOffset({system, systemSize}));
@@ -990,6 +1096,28 @@ Error readMetafileBitmap(std::span<const uint8_t> bytes, Picture &out) {
     return Error::fail("no full bitmap in the Windows metafile");
 }
 
+// A bitmap file, not packed.
+Error readBitmapFile(std::span<const uint8_t> file, Picture &out) {
+    constexpr size_t kFileHeader = 14;
+    constexpr size_t kInfoHeader = 40;
+    if (file.size() < kFileHeader + kInfoHeader || file[0] != 'B' || file[1] != 'M')
+        return Error::fail("isn't a bitmap");
+    const uint8_t *info = file.data() + kFileHeader;
+    const uint32_t pixels = le32(&file[10]);
+    const uint32_t infoSize = le32(info);
+    const uint32_t width = le32(info + 4);
+    const uint32_t height = le32(info + 8);
+    const uint32_t bits = le16(info + 14);
+    if (le32(info + 16) != 0 || !supportedBitmap(width, height, bits) || infoSize < kInfoHeader || pixels > file.size())
+        return Error::fail("not a bitmap as read");
+    std::vector<uint32_t> palette;
+    const uint32_t used = le32(info + 32);
+    const size_t colours = bits <= 8 ? (used ? used : 1u << bits) : 0;
+    for (size_t i = 0, at = kFileHeader + size_t(infoSize); i < colours && at + 4 <= pixels; ++i, at += 4)
+        palette.push_back(le32(&file[at]));
+    return decodePicturePixels(file.subspan(pixels), width, height, bits, (width * bits + 31) / 32 * 4, palette, out);
+}
+
 } // namespace
 
 Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out) {
@@ -1019,6 +1147,13 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out, co
         return err;
     const uint8_t *data = nullptr;
     size_t size = 0;
+    if (number >= kNamedPictures) {
+        if (size_t(number - kNamedPictures) >= help.files.size())
+            return Error::fail("no picture " + std::to_string(number));
+        const auto &[name, extent] = *std::next(help.files.begin(), number - kNamedPictures);
+        const Error err = readBitmapFile(std::span(file).subspan(extent.first, extent.second), out);
+        return err ? Error::fail(name + ": " + err.message) : err;
+    }
     const std::string name = "|bm" + std::to_string(number);
     // Windows 3.0's name has no bar.
     if ((!help.get(name, data, size) && !help.get(name.substr(1), data, size)) || size < 8)
