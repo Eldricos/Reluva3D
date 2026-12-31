@@ -46,7 +46,7 @@ uint32_t keyCode(const std::string &name) {
     return found != kKeyNames.end() ? found->second : uint32_t(uint8_t(name.empty() ? 0 : name[0]));
 }
 
-// The headless System, its clock kept with the real one, as the game's own
+// The headless System on the real clock, as the game's own is, since its
 // threads go on by themselves; events at given times, and a screen a
 // second written as a TGA.
 class PlayingSystem : public HeadlessSystem {
@@ -124,14 +124,18 @@ public:
         }
         return false;
     }
-    void delayMillis(uint32_t ms) override {
-        std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-        HeadlessSystem::delayMillis(ms);
+    // Not the sleeps asked for added up, which fall behind the real time
+    // by however long the work between them takes: by about 6% in a film.
+    uint64_t getMillis() const override {
+        return uint64_t(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _start).count());
     }
+    void delayMillis(uint32_t ms) override { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
     // With -wav, the sound is mixed by the real clock, as a device would
-    // take it (the game's own clock is the real one), and written as it's
-    // made, the file's header again at the end.
+    // take it, and written as it's made, the file's header again at the
+    // end. It starts with silence until the sound does, so that a moment
+    // in it is the same as in the screens' names.
     std::filesystem::path wavFile;
     Error startAudio(AudioCallback callback) override {
         if (wavFile.empty())
@@ -144,20 +148,20 @@ public:
         _audioOn = true;
         _audio = std::thread([this, callback = std::move(callback), out] {
             const int rate = audioRate();
-            const auto start = std::chrono::steady_clock::now();
-            uint64_t frames = 0;
-            std::vector<int16_t> mixed;
+            uint64_t frames = getMillis() * uint64_t(rate) / 1000;
+            std::vector<int16_t> mixed(size_t(frames) * 2);
+            bool silence = true;
             while (_audioOn) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(10));
-                const auto ms =
-                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start)
-                        .count();
-                const auto due = int64_t(ms) * rate / 1000 - int64_t(frames);
-                if (due <= 0)
-                    continue;
-                mixed.resize(size_t(due) * 2);
-                callback(mixed.data(), int(due));
-                frames += uint64_t(due);
+                if (!silence) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    const auto due = int64_t(getMillis() * uint64_t(rate) / 1000) - int64_t(frames);
+                    if (due <= 0)
+                        continue;
+                    mixed.resize(size_t(due) * 2);
+                    callback(mixed.data(), int(due));
+                    frames += uint64_t(due);
+                }
+                silence = false;
                 // Little-endian, as WAV files are.
                 std::vector<uint8_t> bytes(mixed.size() * 2);
                 for (size_t i = 0; i < mixed.size(); ++i) {
@@ -257,6 +261,7 @@ private:
     bool _quit = false;
     std::atomic<bool> _audioOn{false};
     std::thread _audio;
+    const std::chrono::steady_clock::time_point _start = std::chrono::steady_clock::now();
 };
 
 int cmdPlay(int argc, char **argv) {

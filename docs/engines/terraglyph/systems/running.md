@@ -63,7 +63,8 @@ In order (the frames with no input):
    0x422fd1) in `My Documents\The Learning Company\Scooby-Doo(TM),
    Phantom of the Knight(TM)\`, the folder from
    `SHGetSpecialFolderLocation`.
-6. Choosing one plays the opening film: the gang in the van, by night.
+6. Choosing one plays the opening film, `BK.001`: the gang in the van,
+   by night.
 7. The first room is the castle's drawbridge (`ROOM_P01_Drawbridge`),
    about two minutes in. Four flags fly on the castle and four on
    poles below; a click on a pole's flag turns it to the next, in the
@@ -325,7 +326,8 @@ through the game is the same for all of them.
   was let go above that tray's top dish (0x427e71), so, with dishes on
   it, above the tray. Let go lower, it falls to the floor. The dishes
   are chosen at random: in two runs, two bowls and four cups, so a bowl
-  and two cups a side.
+  and two cups a side. The longplay had a plate, three bowls and two
+  cups *(confirmed)*.
 
 - **The snack game** (from the code): knights come along three tables
   towards Shaggy, at the barrels. Shaggy walks up or down to whichever
@@ -340,13 +342,18 @@ through the game is the same for all of them.
   game ends with none. So: one mug per knight, poured as it comes on,
   then wait at that table. A knight that's drinking keeps coming on
   until the mug reaches him, and a second mug poured then goes past
-  him.
+  him. In the longplay, two mugs broke in about five minutes and the
+  knights kept coming; the player left by the exit with 10 snacks
+  *(confirmed)*.
 - **Brad's armour** (from the code): each piece hangs on a spring
   from its place, and follows the pointer while the button is held on
   it (0x41dd60). The pieces come off in a set order (0x41f550): only
   the next one, pulled more than 60 px from its place, comes away and
   flies off (0x41de3e); the others spring back. Once the last is off,
-  the puzzle is done (0x41f570) and `BradPuzzle=Yes` is saved. Which
+  the puzzle is done (0x41f570) and `BradPuzzle=Yes` is saved.
+  The order is the stack's, front first ([art.md](../formats/art.md#in-reluva)):
+  pulled in Reluva at *Spookier*, the backmost piece and one out of
+  turn sprang back, and the frontmost came away. Which
   pieces there are depends on how hard the game is (`EASY`, `MED`,
   `HARD` in the pieces' names, 0x41ea60).
 - **The wizard's game** (from the code, and played): it keeps time
@@ -403,7 +410,8 @@ through the game is the same for all of them.
   unmasks the real culprit, with other scenes: with Brad chosen,
   Ewan was unmasked all the same, and taken away in handcuffs. Either
   way the game then goes back to the guest book, and the save is
-  deleted.
+  deleted. The longplay's culprit was the jester, unmasked in films of
+  his own *(confirmed)*.
 - **To the well** (from the code): the well in the maze
   (`ROOM_P22_Well_In_Maze`) is reached by the maze map's
   `OBJ_MAZEMAP_WELL` (0x42a9fb); no exit in the maze's own rooms leads
@@ -429,7 +437,9 @@ through the game is the same for all of them.
   animations, `ANIM_EWAN_ANSWER` with the letter and the question's
   number counted from 1: B, B, A, D, B, A, B, A, C, A, A, B for
   questions 0 to 11 *(inferred)*: questions 2, 9 and 10 were answered
-  so.
+  so. In the longplay, questions 3, 5 and 11 were answered right with
+  D, A and B, after wrong answers that sent the gang away; when they
+  came back, the board was clean again *(confirmed)*.
 - **The save** is written as the gang move between rooms: `[Game]`
   holds `StartRoom`, the clues and suspects, the films seen and the
   puzzles' state (some answers too, as `CrestSequence0`–`3` and
@@ -523,9 +533,7 @@ through the game is the same for all of them.
   lines, the words stand 24.0 dB over the music between them in a
   longplay of the original, and 25.8 dB in Reluva, as near as the
   video's compression allows *(confirmed)*. The video can't show the
-  clipping, its level being the recorder's. The films' sound, from
-  Bink's library, isn't in the `.dat` files and wasn't checked against
-  anything. 25 s of the recording from the Guest Book, its music and
+  clipping, its level being the recorder's. 25 s of the recording from the Guest Book, its music and
   voices, was listened to, and sounded right *(confirmed)*. What's said
   past the Guest Book, from a save at the drawbridge on into the town,
   was put through speech recognition, as were the lines the run read,
@@ -534,6 +542,44 @@ through the game is the same for all of them.
   town, Fred's, Daphne's and Velma's (`Town.110_1_FRED` to `_3_VELMA`)
   *(inferred)*. Any line's words can be had the same way, from
   `VOICE.DAT` by `dat-sound` ([sounds.md](../formats/sounds.md)).
+- **The music** (from the code, and played): most rooms share seven
+  tracks, `Group1_1.Music` to `Group1_7.Music`, in turn. The program
+  keeps a count for each of ten groups, each starting at
+  `rand() % 3` (0x40872e), the random numbers seeded from the clock
+  (0x40884e). A room of the group carries on with the track already
+  playing, so going through several of its rooms changes nothing.
+  Coming into one from a room with music of its own steps the count
+  on and plays the next track from its start, or the first if there's
+  no next (0x40aa74). Matched to the tracks by cross-correlation, the
+  longplay steps through them so: 5, 6 and 7 at the start, then round
+  to 1 and on, the count going on each time the gang come back from
+  the town *(confirmed)*. In Reluva, from a save in the dining room,
+  the dining room played `Group1_3` and the hall of doors went on with
+  it; the town played the bagpipes, and the gardener's house
+  `Group1_4`, from its start. Rooms with music of their own, as the
+  longplay plays them *(confirmed)*:
+
+  | Room | Track |
+  |---|---|
+  | Drawbridge | `Drawbridge` |
+  | Town | `Bagpipes` |
+  | The snack game | `Knights` |
+  | The wizard's skull | `Skull_Puzzle` |
+  | Hedge maze, the ghost's spot | `Hedge_Maze`, `Ghost_Spot` (the same recording) |
+  | Below the balcony, the balcony, the princess's bedroom | `Princess_Bedroom` |
+  | The suspects' board | `Track6` |
+  | The wizard's game | `Wizards_Rule`, in `VOICE.DAT` |
+  | Title, quit | `Title_Screen`, `Quit_Screen` (the same recording) |
+
+- **The films** are played by Bink's own library. In Reluva, the
+  opening film's pictures are the film's own as FFmpeg decodes it, but
+  for the screen's 16 bits a pixel: within one level of the film
+  rounded to 5-6-5, on average. They're shown at the film's 12 a
+  second, each within 50 ms of its sound, timed on one clock. The
+  sound is the film's own, at the film's level, the recording matching
+  it at 0.94 to 0.99 throughout. The longplay shows 38 of the 56
+  films, its frames matching the CD's, the opening film among them
+  *(confirmed)*.
 
 ## In Reluva
 
@@ -630,7 +676,9 @@ real time, as a player would, with no window:
 - `-every <ms>` writes a screen that often instead of each second, to
   follow a game played quickly, such as the snack game;
 - `-wav <file>` writes the sound, as mixed, to a 16-bit stereo WAV
-  file at 22,050 Hz, mixed by the real clock as a device would take it;
+  file at 22,050 Hz, mixed by the real clock as a device would take it,
+  with silence before the sound starts, so that its times are the
+  screens' (the tool's clock, as the game's, is the real one);
 - `-input <file>` follows a file as lines are added to it, for playing
   by hand while it runs: `click x,y`, `down x,y` and `up x,y` (the
   button pressed and let go, for a drag), `move x,y`, `key name`,
