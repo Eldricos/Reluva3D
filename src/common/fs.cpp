@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <string>
 #include <vector>
 
 namespace reluva::fs {
@@ -17,6 +18,14 @@ std::string toLower(std::string_view s) {
         if (c >= 'A' && c <= 'Z')
             c = char(c + ('a' - 'A'));
     return out;
+}
+
+std::FILE *open(const stdfs::path &file, const char *mode) {
+#ifdef _WIN32
+    return _wfopen(file.c_str(), std::wstring(mode, mode + std::char_traits<char>::length(mode)).c_str());
+#else
+    return std::fopen(file.c_str(), mode);
+#endif
 }
 
 std::string normalizeDosPath(std::string_view path) {

@@ -565,23 +565,24 @@ void Crt7::addWideText() {
     };
     const auto bounded = [](Cpu &cpu, const std::string &out) {
         const uint32_t size = cpu.arg(1);
-        if (out.size() < size) {
+        const std::u16string units = wideUnits(cpu, out);
+        if (units.size() < size) {
             writeWide(cpu, cpu.arg(0), out, size);
-            return uint32_t(out.size());
+            return uint32_t(units.size());
         }
         for (uint32_t i = 0; i < size; ++i)
-            cpu.write16(cpu.arg(0) + 2 * i, text::fromWindows1252(uint8_t(out[i])));
-        return out.size() == size ? size : 0xffffffffu;
+            cpu.write16(cpu.arg(0) + 2 * i, units[i]);
+        return units.size() == size ? size : 0xffffffffu;
     };
     const auto swprintf = [format, write](Cpu &cpu) {
         const std::string out = format(cpu.arg(1), argsAfter(cpu, 2));
         write(cpu, cpu.arg(0), out);
-        return uint32_t(out.size());
+        return uint32_t(wideUnits(cpu, out).size());
     };
     const auto vswprintf = [format, write](Cpu &cpu) {
         const std::string out = format(cpu.arg(1), cpu.arg(2));
         write(cpu, cpu.arg(0), out);
-        return uint32_t(out.size());
+        return uint32_t(wideUnits(cpu, out).size());
     };
     provideCdecl("swprintf", swprintf);
     provideCdecl("vswprintf", vswprintf);

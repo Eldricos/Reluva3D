@@ -8,9 +8,15 @@
 // (Win32Process::trackEvent). Host threads (win32_threads.cpp) put
 // stand-ins of their own in place of these.
 
+#include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
+#include "common/code_page.h"
+#include "common/fs.h"
+#include "common/text.h"
+
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -22,6 +28,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::x86 {
@@ -52,14 +59,97 @@ SystemTime readSystemTime(Cpu &c, uint32_t p) {
             c.read16(p + 8), c.read16(p + 10), c.read16(p + 12)};
 }
 
-const char *const kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-const char *const kMonths[] = {"January", "February", "March",     "April",   "May",      "June",
-                               "July",    "August",   "September", "October", "November", "December"};
+// What GetLocaleInfo tells of a locale, in UTF-8, and the pictures that
+// GetDateFormat and GetTimeFormat use when they're given none.
+struct Locale {
+    uint32_t id;
+    std::array<std::string_view, 7> days; // from Sunday
+    std::array<std::string_view, 7> shortDays;
+    std::array<std::string_view, 12> months;
+    std::array<std::string_view, 12> shortMonths;
+    std::string_view morning;
+    std::string_view afternoon;
+    std::string_view shortDate;
+    std::string_view longDate;
+    bool hours24;                                // by default
+    std::map<uint32_t, std::string_view> values; // by LCTYPE
+};
 
-// A date or time picture (English (United States)'s names): d dd ddd dddd,
+const Locale &english() {
+    static const Locale kEnglish{0x409,
+                                 {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"},
+                                 {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"},
+                                 {"January", "February", "March", "April", "May", "June", "July", "August", "September",
+                                  "October", "November", "December"},
+                                 {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
+                                 "AM",
+                                 "PM",
+                                 "M/d/yyyy",
+                                 "dddd, MMMM dd, yyyy",
+                                 false,
+                                 {
+                                     {0x1, "0409"},                // LOCALE_ILANGUAGE
+                                     {0xb, "437"},                 // LOCALE_IDEFAULTCODEPAGE
+                                     {0xe, "."},                   // LOCALE_SDECIMAL
+                                     {0xf, ","},                   // LOCALE_STHOUSAND
+                                     {0x10, "3;0"},                // LOCALE_SGROUPING
+                                     {0x14, "$"},                  // LOCALE_SCURRENCY
+                                     {0x15, "USD"},                // LOCALE_SINTLSYMBOL
+                                     {0x16, "."},                  // LOCALE_SMONDECIMALSEP
+                                     {0x17, ","},                  // LOCALE_SMONTHOUSANDSEP
+                                     {0x18, "3;0"},                // LOCALE_SMONGROUPING
+                                     {0x19, "2"},                  // LOCALE_ICURRDIGITS
+                                     {0x1a, "2"},                  // LOCALE_IINTLCURRDIGITS
+                                     {0x1b, "0"},                  // LOCALE_ICURRENCY
+                                     {0x1c, "0"},                  // LOCALE_INEGCURR
+                                     {0x1f, "M/d/yy"},             // LOCALE_SSHORTDATE
+                                     {0x20, "dddd, MMMM d, yyyy"}, // LOCALE_SLONGDATE
+                                     {0x50, ""},                   // LOCALE_SPOSITIVESIGN
+                                     {0x51, "-"},                  // LOCALE_SNEGATIVESIGN
+                                     {0x1001, "English"},          // LOCALE_SENGLANGUAGE
+                                     {0x1002, "United States"},    // LOCALE_SENGCOUNTRY
+                                     {0x1003, "h:mm:ss tt"},       // LOCALE_STIMEFORMAT
+                                     {0x1004, "1252"},             // LOCALE_IDEFAULTANSICODEPAGE
+                                 }};
+    return kEnglish;
+}
+
+const Locale &japanese() {
+    static const Locale kJapanese{
+        0x411,
+        {"日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"},
+        {"日", "月", "火", "水", "木", "金", "土"},
+        {"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"},
+        {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"},
+        "午前",
+        "午後",
+        "yyyy/MM/dd",
+        "yyyy'年'M'月'd'日'",
+        true,
+        {
+            {0x1, "0411"},   {0xb, "932"}, {0xe, "."},           {0xf, ","},           {0x10, "3;0"},
+            {0x14, "\\"}, // the yen sign's place in code page 932
+            {0x15, "JPY"},   {0x16, "."},  {0x17, ","},          {0x18, "3;0"},        {0x19, "0"},
+            {0x1a, "0"},     {0x1b, "0"},  {0x1c, "1"},          {0x1f, "yyyy/MM/dd"}, {0x20, "yyyy'年'M'月'd'日'"},
+            {0x50, ""},      {0x51, "-"},  {0x1001, "Japanese"}, {0x1002, "Japan"},    {0x1003, "H:mm:ss"},
+            {0x1004, "932"},
+        }};
+    return kJapanese;
+}
+
+// The locale a call names, 0x400 and 0x800 being the PC's own; none if
+// that PC hasn't it. A Japanese PC has English too.
+const Locale *findLocale(text::CodePage page, uint32_t id) {
+    const bool isJapanese = page == text::CodePage::kJapanese;
+    if (id == 0x400 || id == 0x800)
+        return isJapanese ? &japanese() : &english();
+    return id == 0x409 ? &english() : id == 0x411 && isJapanese ? &japanese() : nullptr;
+}
+
+// A date or time picture (in UTF-8) in a locale's names: d dd ddd dddd,
 // M MM MMM MMMM, y yy yyyy, h hh H HH, m mm, s ss, t tt, and text in
 // single quotes.
-std::string formatPicture(const std::string &picture, const SystemTime &t) {
+std::string formatPicture(const std::string &picture, const SystemTime &t, const Locale &locale) {
     std::string out;
     auto number = [&](int v, int width) {
         char buf[16];
@@ -86,13 +176,13 @@ std::string formatPicture(const std::string &picture, const SystemTime &t) {
             if (count <= 2)
                 number(t.day, count);
             else
-                out += count == 3 ? std::string(kDays[t.dayOfWeek % 7], 3) : kDays[t.dayOfWeek % 7];
+                out += (count == 3 ? locale.shortDays : locale.days)[size_t(t.dayOfWeek % 7)];
             break;
         case 'M':
             if (count <= 2)
                 number(t.month, count);
             else
-                out += count == 3 ? std::string(kMonths[(t.month + 11) % 12], 3) : kMonths[(t.month + 11) % 12];
+                out += (count == 3 ? locale.shortMonths : locale.months)[size_t((t.month + 11) % 12)];
             break;
         case 'y':
             if (count <= 2)
@@ -112,9 +202,11 @@ std::string formatPicture(const std::string &picture, const SystemTime &t) {
         case 's':
             number(t.second, std::min(count, 2));
             break;
-        case 't':
-            out += count == 1 ? (t.hour < 12 ? "A" : "P") : (t.hour < 12 ? "AM" : "PM");
+        case 't': {
+            const std::string_view half = t.hour < 12 ? locale.morning : locale.afternoon;
+            out += count == 1 ? half.substr(0, text::utf8PrefixBytes(half, 1)) : half;
             break;
+        }
         default:
             out.append(n, ch);
             break;
@@ -228,99 +320,33 @@ void Win32Process::addSystemStandIns() {
         const std::string_view path = specialFolder(c.read32(c.arg(0) + 4));
         return !path.empty() && c.writeString(c.arg(1), std::string(path), 260) ? 1u : 0u;
     });
-    constexpr uint32_t kEnglishUs = 0x0409;
-    stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
+    stdcall(k, "IsValidLocale", 2, [this](Cpu &c) {
+        const Locale *locale = findLocale(codePage(), c.arg(0));
+        return locale && locale->id == c.arg(0) ? 1u : 0u;
+    });
     const auto localeInfo = [this](Cpu &thread, bool wide) {
         const uint32_t type = thread.arg(1) & 0xffff;
-        std::string_view value;
-        const uint32_t locale = thread.arg(0);
-        if (locale != kEnglishUs && locale != 0x400 && locale != 0x800) {
+        const Locale *locale = findLocale(codePage(), thread.arg(0));
+        if (!locale) {
             setLastError(87); // ERROR_INVALID_PARAMETER
             return 0u;
         }
-        if (type >= 0x2a && type <= 0x37) {
-            const bool abbreviated = type >= 0x31;
-            const auto name = std::string_view(kDays[(type - (abbreviated ? 0x31 : 0x2a) + 1) % 7]);
-            value = abbreviated ? name.substr(0, 3) : name;
-        } else if (type >= 0x38 && type <= 0x4f) {
-            const bool abbreviated = type >= 0x44;
-            const auto name = std::string_view(kMonths[type - (abbreviated ? 0x44 : 0x38)]);
-            value = abbreviated ? name.substr(0, 3) : name;
-        } else
-            switch (type) {
-            case 0x1:
-                value = "0409";
-                break; // LOCALE_ILANGUAGE
-            case 0xb:
-                value = "437";
-                break; // LOCALE_IDEFAULTCODEPAGE
-            case 0xe:
-                value = ".";
-                break; // LOCALE_SDECIMAL
-            case 0xf:
-                value = ",";
-                break; // LOCALE_STHOUSAND
-            case 0x10:
-                value = "3;0";
-                break; // LOCALE_SGROUPING
-            case 0x14:
-                value = "$";
-                break; // LOCALE_SCURRENCY
-            case 0x15:
-                value = "USD";
-                break; // LOCALE_SINTLSYMBOL
-            case 0x16:
-                value = ".";
-                break; // LOCALE_SMONDECIMALSEP
-            case 0x17:
-                value = ",";
-                break; // LOCALE_SMONTHOUSANDSEP
-            case 0x18:
-                value = "3;0";
-                break; // LOCALE_SMONGROUPING
-            case 0x19:
-            case 0x1a:
-                value = "2";
-                break; // Currency decimal places.
-            case 0x1b:
-            case 0x1c:
-                value = "0";
-                break; // Currency formats.
-            case 0x1f:
-                value = "M/d/yy";
-                break; // LOCALE_SSHORTDATE
-            case 0x20:
-                value = "dddd, MMMM d, yyyy";
-                break; // LOCALE_SLONGDATE
-            case 0x28:
-                value = "AM";
-                break; // LOCALE_S1159
-            case 0x29:
-                value = "PM";
-                break; // LOCALE_S2359
-            case 0x50:
-                value = "";
-                break; // LOCALE_SPOSITIVESIGN
-            case 0x51:
-                value = "-";
-                break; // LOCALE_SNEGATIVESIGN
-            case 0x1001:
-                value = "English";
-                break; // LOCALE_SENGLANGUAGE
-            case 0x1002:
-                value = "United States";
-                break; // LOCALE_SENGCOUNTRY
-            case 0x1003:
-                value = "h:mm:ss tt";
-                break; // LOCALE_STIMEFORMAT
-            case 0x1004:
-                value = "1252";
-                break; // LOCALE_IDEFAULTANSICODEPAGE
-            default:
-                setLastError(1004); // ERROR_INVALID_FLAGS
-                return 0u;
-            }
-        const uint32_t length = uint32_t(value.size() + 1);
+        std::string_view found;
+        if (type >= 0x2a && type <= 0x37) // LOCALE_SDAYNAME1 (Monday's) and on, LOCALE_SABBREVDAYNAME1 and on
+            found = type < 0x31 ? locale->days[(type - 0x2a + 1) % 7] : locale->shortDays[(type - 0x31 + 1) % 7];
+        else if (type >= 0x38 && type <= 0x4f) // LOCALE_SMONTHNAME1 and on, LOCALE_SABBREVMONTHNAME1 and on
+            found = type < 0x44 ? locale->months[type - 0x38] : locale->shortMonths[type - 0x44];
+        else if (type == 0x28 || type == 0x29) // LOCALE_S1159, LOCALE_S2359
+            found = type == 0x28 ? locale->morning : locale->afternoon;
+        else if (const auto value = locale->values.find(type); value != locale->values.end())
+            found = value->second;
+        else {
+            setLastError(1004); // ERROR_INVALID_FLAGS
+            return 0u;
+        }
+        const std::string value = text::fromUtf8(codePage(), found);
+        const std::u16string units = wideUnits(thread, value);
+        const uint32_t length = uint32_t((wide ? units.size() : value.size()) + 1);
         const uint32_t out = thread.arg(2);
         if (!thread.arg(3))
             return length;
@@ -329,7 +355,7 @@ void Win32Process::addSystemStandIns() {
         if (!wide)
             return thread.writeString(out, value, length) ? length : 0u;
         for (uint32_t i = 0; i + 1 < length; ++i)
-            thread.write16(out + i * 2, uint8_t(value[i]));
+            thread.write16(out + i * 2, units[i]);
         thread.write16(out + (length - 1) * 2, 0);
         return length;
     };
@@ -573,7 +599,8 @@ void Win32Process::addSystemStandIns() {
     // GetDateFormatA and GetTimeFormatA (locale, flags, time or 0 for now,
     // picture or 0 for the default, buffer, its size): the characters
     // written with the terminator, or with a size of 0 those needed.
-    auto formatted = [this](Cpu &c, const std::string &text) {
+    auto formatted = [this](Cpu &c, const std::string &utf8) {
+        const std::string text = text::fromUtf8(codePage(), utf8);
         const uint32_t buffer = c.arg(4);
         const uint32_t size = c.arg(5);
         const uint32_t n = uint32_t(text.size() + 1);
@@ -588,25 +615,32 @@ void Win32Process::addSystemStandIns() {
     };
     stdcall(k, "GetDateFormatA", 6, [this, formatted](Cpu &c) {
         const SystemTime t = c.arg(2) ? readSystemTime(c, c.arg(2)) : systemTime(localTime(date()));
-        const std::string picture = c.arg(3)         ? c.string(c.arg(3))
-                                    : (c.arg(1) & 2) ? "dddd, MMMM dd, yyyy" // DATE_LONGDATE
-                                                     : "M/d/yyyy";
-        return formatted(c, formatPicture(picture, t));
+        const Locale *locale = findLocale(codePage(), c.arg(0));
+        if (!locale)
+            locale = findLocale(codePage(), 0x400);
+        const std::string picture = c.arg(3) ? text::toUtf8(codePage(), c.string(c.arg(3)))
+                                             : std::string(c.arg(1) & 2 ? locale->longDate // DATE_LONGDATE
+                                                                        : locale->shortDate);
+        return formatted(c, formatPicture(picture, t, *locale));
     });
     stdcall(k, "GetTimeFormatA", 6, [this, formatted](Cpu &c) {
         const SystemTime t = c.arg(2) ? readSystemTime(c, c.arg(2)) : systemTime(localTime(date()));
         const uint32_t flags = c.arg(1);
+        const Locale *locale = findLocale(codePage(), c.arg(0));
+        if (!locale)
+            locale = findLocale(codePage(), 0x400);
         std::string picture;
         if (c.arg(3)) {
-            picture = c.string(c.arg(3));
+            picture = text::toUtf8(codePage(), c.string(c.arg(3)));
         } else {
-            picture = flags & 8 ? "H" : "h";             // TIME_FORCE24HOURFORMAT
+            const bool hours24 = locale->hours24 || (flags & 8); // TIME_FORCE24HOURFORMAT
+            picture = hours24 ? "H" : "h";
             if (!(flags & 1))                            // TIME_NOMINUTESORSECONDS
                 picture += flags & 2 ? ":mm" : ":mm:ss"; // TIME_NOSECONDS
-            if (!(flags & 4) && !(flags & 8))            // TIME_NOTIMEMARKER
+            if (!(flags & 4) && !hours24)                // TIME_NOTIMEMARKER
                 picture += " tt";
         }
-        return formatted(c, formatPicture(picture, t));
+        return formatted(c, formatPicture(picture, t, *locale));
     });
 
     // No other program can be run. WinExec(command, show) and
@@ -627,8 +661,8 @@ void Win32Process::addSystemStandIns() {
         return 0u;
     });
 
-    // Code page 1252 has no double-byte characters.
-    stdcall(k, "IsDBCSLeadByte", 1, [](Cpu &) { return 0u; });
+    stdcall(k, "IsDBCSLeadByte", 1,
+            [this](Cpu &c) { return text::isLeadByte(codePage(), uint8_t(c.arg(0))) ? 1u : 0u; });
 
     // The global atom table: strings by number from 0xc000, matched
     // ignoring case and counted, so an atom goes when each add has been
@@ -774,11 +808,11 @@ void Win32Process::addSystemStandIns() {
         if (!size || !c.valid(buffer, size))
             return 0u;
         std::string name = c.arg(5) ? c.string(c.arg(5)) : "win.ini";
-        if (name.find_first_of("\\/:") == std::string::npos)
+        if (!hasFolder(name))
             name = "C:\\WINDOWS\\" + name;
         std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> sections;
         if (const auto host = mapPath ? mapPath(fullPath(name), false) : std::nullopt)
-            if (std::FILE *f = std::fopen(host->string().c_str(), "rb")) {
+            if (std::FILE *f = fs::open(*host, "rb")) {
                 char line[1024];
                 auto trim = [](std::string s) {
                     while (!s.empty() && std::isspace(uint8_t(s.back())))
@@ -790,19 +824,16 @@ void Win32Process::addSystemStandIns() {
                 };
                 while (std::fgets(line, sizeof line, f)) {
                     const std::string text = trim(line);
-                    if (text.size() > 1 && text.front() == '[' && text.find(']') != std::string::npos)
-                        sections.push_back({trim(text.substr(1, text.find(']') - 1)), {}});
+                    const size_t close = text::firstOf(codePage(), text, ']');
+                    if (text.size() > 1 && text.front() == '[' && close != std::string::npos)
+                        sections.push_back({trim(text.substr(1, close - 1)), {}});
                     else if (!sections.empty() && text.find('=') != std::string::npos && text[0] != ';')
                         sections.back().second.emplace_back(trim(text.substr(0, text.find('='))),
                                                             trim(text.substr(text.find('=') + 1)));
                 }
                 std::fclose(f);
             }
-        auto same = [](const std::string &a, const std::string &b) {
-            return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
-                       return std::tolower(uint8_t(x)) == std::tolower(uint8_t(y));
-                   });
-        };
+        auto same = [this](const std::string &a, const std::string &b) { return lowerText(a) == lowerText(b); };
         // A list of names: each NUL ended, a NUL after; cut to fit, the
         // count then being size - 2.
         auto writeList = [&](const std::vector<std::string> &names) {

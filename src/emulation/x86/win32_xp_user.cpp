@@ -257,7 +257,7 @@ void Win32Process::addXpUserCalls() {
     const char *u = kUser;
 
     // Messages have the same numbers in both forms. Their text goes about
-    // the process as Windows-1252: SendMessageW turns WM_SETTEXT's and
+    // the process as text in the PC's code page: SendMessageW turns WM_SETTEXT's and
     // WM_GETTEXT's from and to UTF-16, and a procedure sees it narrow.
     for (const char *name : {"PeekMessage",
                              "GetMessage",
@@ -290,10 +290,12 @@ void Win32Process::addXpUserCalls() {
             return callStandIn(kUser, "SendMessageA", {c.arg(0), message, c.arg(2), scratch.text(wideString(c, text))});
         if (message == kGetText && text && c.arg(2)) {
             const uint32_t room = std::min(c.arg(2), 0x10000u);
-            const uint32_t narrow = scratch.block(room);
-            const uint32_t length = callStandIn(kUser, "SendMessageA", {c.arg(0), message, room, narrow});
-            writeWide(c, text, c.string(narrow, room), room);
-            return length;
+            const uint32_t bytes = narrowRoom(c, room);
+            const uint32_t narrow = scratch.block(bytes);
+            const uint32_t length = callStandIn(kUser, "SendMessageA", {c.arg(0), message, bytes, narrow});
+            const std::string got = c.string(narrow, bytes);
+            writeWide(c, text, got, room);
+            return bytes == room ? length : std::min(uint32_t(wideUnits(c, got).size()), room - 1);
         }
         return callStandIn(kUser, "SendMessageA", {c.arg(0), message, c.arg(2), text});
     });
@@ -552,7 +554,7 @@ void Win32Process::addXpUserCalls() {
     // wsprintfW and wvsprintfW.
     const auto formatWide = [this](Cpu &c, uint32_t out, uint32_t format, uint32_t args) {
         const std::string text = formatWideArguments(*this, wideString(c, format), args, true);
-        const uint32_t length = uint32_t(std::min<size_t>(kMaxFormatted - 1, text.size()));
+        const uint32_t length = uint32_t(std::min<size_t>(kMaxFormatted - 1, wideUnits(c, text).size()));
         return writeWide(c, out, text, length + 1) ? length : 0xffffffffu;
     };
     if (!provides(u, "wsprintfW"))

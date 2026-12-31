@@ -62,6 +62,21 @@ struct Japanese {
     }
 };
 
+// Letters whose small ones are `distance` code points after their capitals:
+// all the pairs among code page 932's characters, by Unicode's data.
+struct Letters {
+    uint32_t first;
+    uint32_t last;
+    uint32_t distance;
+};
+constexpr Letters kLetters[] = {{'A', 'Z', 0x20},        // Latin
+                                {0x391, 0x3a1, 0x20},    // Greek, to Rho
+                                {0x3a3, 0x3a9, 0x20},    // from Sigma
+                                {0x401, 0x401, 0x50},    // Cyrillic's Io
+                                {0x410, 0x42f, 0x20},    // Cyrillic
+                                {0x2160, 0x2169, 0x10},  // Roman numerals
+                                {0xff21, 0xff3a, 0x20}}; // Latin, full-width
+
 const Japanese &japanese() {
     static const Japanese kTable;
     return kTable;
@@ -101,6 +116,59 @@ std::optional<uint16_t> codeOf(CodePage page, uint32_t codePoint) {
         return std::nullopt;
     const uint16_t code = japanese().codes[codePoint];
     return code || !codePoint ? std::optional(code) : std::nullopt;
+}
+
+size_t lastOf(CodePage page, std::string_view s, char c) {
+    size_t last = std::string_view::npos;
+    for (size_t i = 0; i < s.size(); i += characterBytes(page, s, i))
+        if (s[i] == c)
+            last = i;
+    return last;
+}
+
+size_t firstOf(CodePage page, std::string_view s, char c, size_t from) {
+    for (size_t i = from; i < s.size(); i += characterBytes(page, s, i))
+        if (s[i] == c)
+            return i;
+    return std::string_view::npos;
+}
+
+bool endsWith(CodePage page, std::string_view s, char c) {
+    return !s.empty() && lastOf(page, s, c) == s.size() - 1;
+}
+
+uint32_t lowerCase(uint32_t codePoint) {
+    for (const Letters &l : kLetters)
+        if (codePoint >= l.first && codePoint <= l.last)
+            return codePoint + l.distance;
+    return codePoint;
+}
+
+uint32_t upperCase(uint32_t codePoint) {
+    for (const Letters &l : kLetters)
+        if (codePoint >= l.first + l.distance && codePoint <= l.last + l.distance)
+            return codePoint - l.distance;
+    return codePoint;
+}
+
+std::string toLower(CodePage page, std::string_view s) {
+    if (page == CodePage::kWestern)
+        return toLower(s);
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();) {
+        const size_t start = i;
+        const uint32_t codePoint = nextCharacter(page, s, i);
+        const uint32_t lower = lowerCase(codePoint);
+        if (const auto code = lower == codePoint ? std::nullopt : codeOf(page, lower)) {
+            if (*code > 0xff)
+                out += char(*code >> 8);
+            out += char(*code);
+        } else {
+            out += s.substr(start, i - start);
+        }
+    }
+    return out;
 }
 
 std::string toUtf8(CodePage page, std::string_view s) {

@@ -89,6 +89,25 @@ void testSteps() {
     CHECK(text::characterBytes(kWestern, "\x95\x5c", 0) == 1);
 }
 
+// Looking for a character of one byte, and changing case: neither is fooled
+// by a second byte. ソ is 0x83 0x5c and ア 0x83 0x41.
+void testSearches() {
+    const std::string path = text::fromUtf8(kJapanese, "C:\\ソ\\表");
+    CHECK(text::firstOf(kJapanese, path, '\\') == 2 && text::firstOf(kJapanese, path, '\\', 3) == 5);
+    CHECK(text::lastOf(kJapanese, path, '\\') == 5 && text::lastOf(kWestern, path, '\\') == 7);
+    CHECK(text::firstOf(kJapanese, path, '/') == std::string::npos && text::lastOf(kJapanese, "", 'a') + 1 == 0);
+    CHECK(!text::endsWith(kJapanese, path, '\\') && text::endsWith(kWestern, path, '\\'));
+    CHECK(text::endsWith(kJapanese, path + "\\", '\\') && !text::endsWith(kJapanese, "", '\\'));
+
+    CHECK(text::toLower(kJapanese, text::fromUtf8(kJapanese, "アＡBΩЯЁⅣ")) == text::fromUtf8(kJapanese, "アａbωяёⅳ"));
+    CHECK(text::toLower(kWestern, "A\x83\x41\xc9") == "a\x83\x61\xc9");
+    CHECK(text::toLower(kJapanese, "\x81\xad\x81") == "\x81\xad\x81"); // stands for nothing: left as it is
+    for (uint32_t codePoint = 0; codePoint < 0x10000; ++codePoint) {
+        const uint32_t lower = text::lowerCase(codePoint);
+        CHECK(lower == codePoint || (text::upperCase(lower) == codePoint && text::codeOf(kJapanese, lower)));
+    }
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.code_page",
@@ -96,4 +115,5 @@ static const test::Suite kSuite("common.unit.code_page",
                                     {"both_ways", [](const std::filesystem::path &) { testBothWays(); }},
                                     {"doubles", [](const std::filesystem::path &) { testDoubles(); }},
                                     {"steps", [](const std::filesystem::path &) { testSteps(); }},
+                                    {"searches", [](const std::filesystem::path &) { testSearches(); }},
                                 });

@@ -40,6 +40,26 @@ uint32_t codePointOf(CodePage page, uint16_t code);
 /** The other way: nothing if the code page lacks the character. Where it has two codes, the one Windows gives. */
 std::optional<uint16_t> codeOf(CodePage page, uint32_t codePoint);
 
+/**
+ * Where a character of one byte is in narrow text, the last or the first
+ * from `from` on; npos if it isn't there. A second byte that looks like it
+ * doesn't count: a path's '\\' and '.' are found with these.
+ */
+///@{
+size_t lastOf(CodePage page, std::string_view s, char c);
+size_t firstOf(CodePage page, std::string_view s, char c, size_t from = 0);
+///@}
+/** Whether narrow text's last character is `c`, one byte. */
+bool endsWith(CodePage page, std::string_view s, char c);
+
+/** A letter's other case, for all that Japanese's code page has: Latin, full-width, Greek, Cyrillic, Roman numerals. */
+///@{
+uint32_t lowerCase(uint32_t codePoint);
+uint32_t upperCase(uint32_t codePoint);
+///@}
+/** Narrow text in lower case, for matching names: in Western only ASCII's letters have cases. */
+std::string toLower(CodePage page, std::string_view s);
+
 /** Narrow text as UTF-8. */
 std::string toUtf8(CodePage page, std::string_view s);
 /** UTF-8 as narrow text, '?' for each character the code page lacks. */

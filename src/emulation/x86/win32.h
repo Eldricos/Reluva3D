@@ -6,6 +6,7 @@
 #include "common/pause_clock.h"
 #include "emulation/x86/pause_gate.h"
 
+#include "common/code_page.h"
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
@@ -24,6 +25,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -316,6 +318,27 @@ public:
     const std::string &programFolder() const { return _programFolder; }
     const std::string &programName() const { return _exeName; }
     ///@}
+    /** The languages of Windows the PC can have. */
+    enum class Language {
+        kEnglish, ///< English (United States): code page 1252. How a process starts.
+        kJapanese ///< Code page 932.
+    };
+    /**
+     * Makes the PC's Windows one in that language: its code page, locale and
+     * the order resources are chosen in. To be called before anything is
+     * loaded.
+     *
+     * Text goes about the process, and to and from the functions set here
+     * (mapPath, messageBox, output...), in the PC's code page: turn it into
+     * UTF-8 with text::toUtf8(codePage(), ...) to show it or to name a file.
+     * Only the drives (addDrive) name the host's files themselves.
+     */
+    void setLanguage(Language language);
+    /** The code page of the PC's narrow text. */
+    text::CodePage codePage() const { return _cpu.codePage; }
+    /** The PC's locale, as GetUserDefaultLCID gives it: 0x409 or 0x411. */
+    uint32_t localeId() const { return codePage() == text::CodePage::kJapanese ? 0x411 : 0x409; }
+
     /** Where the command line is, as GetCommandLineA returns it. */
     uint32_t commandLineAddress() const { return _commandLine; }
     /** Replaces the command line setProgram made ("nfs3.exe -d3d"). */
@@ -953,6 +976,19 @@ private:
     void addXpDisplayCalls();
     void addXpRegistryCalls();
     void addXpLibraryCalls();
+    // A Japanese PC's calls for text, in place of a Western one's (win32_japanese.cpp).
+    void addJapaneseCalls();
+    // Text in lower case, for finding a name.
+    std::string lowerText(std::string_view s) const { return text::toLower(codePage(), s); }
+    // Whether a file's name has a folder or a drive with it.
+    bool hasFolder(const std::string &name) const {
+        return name.find_first_of("/:") != std::string::npos ||
+               text::firstOf(codePage(), name, '\\') != std::string::npos;
+    }
+    // Whether two of the program's names for a file are the same file's.
+    bool samePath(const std::string &a, const std::string &b) const {
+        return lowerText(fullPath(a)) == lowerText(fullPath(b));
+    }
     // A stand-in, unless one is there already.
     void addMissing(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn);
     // `name` as another name for the stand-in `as`, where that's there and `name` isn't.

@@ -8,6 +8,7 @@
 // PeekMessageA reads and DispatchMessageA hands to the window's procedure.
 // The sizes of frames and captions are Windows 98's at 96 dpi.
 
+#include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32_gdi_era.h"
 
 #include "common/events.h"
@@ -176,7 +177,7 @@ std::optional<TemplateText> readTemplateText(Cpu &cpu, uint32_t &address) {
         address += 2;
         if (!ch)
             return item;
-        item.text.push_back(char(text::toWindows1252(ch)));
+        item.text += narrowText(cpu, std::u16string(1, char16_t(ch)));
     }
     return std::nullopt;
 }
@@ -1763,6 +1764,8 @@ void Win32Process::addUserStandIns() {
         case 32:
         case 33:
             return uint32_t(kSizeFrame); // SM_CXFRAME, SM_CYFRAME
+        case 42:
+            return codePage() == text::CodePage::kWestern ? 0u : 1u; // SM_DBCSENABLED
         case 43:
             return 3u; // SM_CMOUSEBUTTONS
         default:

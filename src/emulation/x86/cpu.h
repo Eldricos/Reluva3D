@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/code_page.h"
 #include "common/types.h"
 
 #include <array>
@@ -160,6 +161,8 @@ public:
     void write16(uint32_t a, uint16_t v);
     void write32(uint32_t a, uint32_t v);
     ///@}
+    /** What the narrow text the program keeps in memory is in: the PC's code page (Win32Process::setLanguage). */
+    text::CodePage codePage = text::CodePage::kWestern;
     /** The NUL-terminated string at `address`, cut at `max` characters or where memory ends. */
     std::string string(uint32_t address, size_t max = 4096) const;
     /**

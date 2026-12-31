@@ -25,6 +25,8 @@ at a time, breaks such characters.
   game's files does this first, before it looks for anything in the text.
 - `nextCharacter` goes through text a character at a time, and
   `characterBytes` says how long each is.
+- `firstOf`, `lastOf` and `endsWith` look for a character of one byte, and
+  `toLower` changes case, without taking a second byte for one.
 - `codePointOf` and `codeOf` turn one character given as a number, as
   Windows' calls that draw a character have it: the first of two bytes is
   the high one.
@@ -54,6 +56,10 @@ need a table of their own.
   Reading takes any. Writing gives the first by number, but for the rows
   that start 0xed and 0xee, NEC's copies of IBM's characters, which come
   last.
+- **Letters with two cases** are the Latin ones, ASCII and full-width
+  (`Ａ`, `ａ`), the Greek, the Cyrillic and the Roman numerals up to ten.
+  Each pair is at one distance from the other in Unicode, so there's no
+  table (`kLetters`).
 - **The user's own characters**, 0xf040 to 0xf9fc, are U+E000 to U+E757,
   in order.
 - **Windows' choices.** 0x8160 is U+FF5E (`～`) and 0x817c U+FF0D (`－`),
@@ -80,11 +86,16 @@ characters a code page lacks (`c` for `©`): Reluva writes `?`.
   `cp932`: no differences but the best fits (84 characters).
   `common.unit.code_page` has made-up text around the characters that
   break careless code, the doubled ones, and a count of the whole table.
+- **The letters' cases** are Unicode's, by Python 3's `unicodedata`: of all
+  the code page's characters only `Å` (the ångström sign) has a small
+  letter that isn't in it, and keeps its case.
 - **On a disc:** a name on the first CD of Galaxy Angel, a Japanese game,
   reads `お読みください.txt` ("please read").
 
 ## Used by
 
+- [Windows stand-ins](x86/windows.md#a-japanese-pc-setlanguage), for a
+  Japanese PC's calls and files.
 - [CD images](cd-images.md), for the primary volume's names.
 - [InstallShield cabinets](installshield.md) and
   [.Z archives](installshield-z.md), for their files' names.

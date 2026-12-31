@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
 #include "common/text.h"
@@ -64,7 +65,7 @@ uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, u
         const std::string text = _cpu.string(key);
         if (text.size() > 1 && text[0] == '#') // "#258" is the number 258
             return resources.find(directory, uint32_t(std::strtoul(text.c_str() + 1, nullptr, 10)), "");
-        return resources.find(directory, key, text::windows1252ToUtf8(text));
+        return resources.find(directory, key, text::toUtf8(codePage(), text));
     };
     const uint32_t typeDirectory = find(0, type);
     if (!(typeDirectory & kDirectoryFlag))
@@ -73,7 +74,7 @@ uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, u
     if (!(nameDirectory & kDirectoryFlag))
         return 0;
     const uint32_t languageDirectory = nameDirectory & ~kDirectoryFlag;
-    uint32_t leaf = resources.find(languageDirectory, 0x0409, "");
+    uint32_t leaf = resources.find(languageDirectory, localeId(), "");
     if (!leaf)
         leaf = resources.find(languageDirectory, 0, "", true);
     if (!leaf || !resources.contains(leaf, kResourceHeaderSize))
@@ -143,11 +144,15 @@ void Win32Process::addResourceStandIns() {
                 break;
             if (i == (id & 15)) {
                 std::string text;
-                const uint32_t count = std::min<uint32_t>(characters, c.arg(3) - 1);
-                for (uint32_t ch = 0; ch < count; ++ch)
-                    text.push_back(char(reluva::text::toWindows1252(c.read16(address + offset + 2 * ch))));
+                for (uint32_t ch = 0; ch < characters; ++ch) {
+                    const std::string next =
+                        narrowText(c, std::u16string(1, char16_t(c.read16(address + offset + 2 * ch))));
+                    if (text.size() + next.size() >= c.arg(3))
+                        break;
+                    text += next;
+                }
                 c.writeString(c.arg(2), text, c.arg(3));
-                return count;
+                return uint32_t(text.size());
             }
             offset += uint32_t(characters) * 2;
         }
