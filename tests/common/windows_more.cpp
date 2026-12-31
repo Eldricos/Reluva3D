@@ -4,7 +4,7 @@
 // More of the Windows a program sees in the x86 emulator: atoms, INI
 // files and messages; each thread's message queue; window properties and
 // the display's mode; brushes and regions; MCIWnd's movies, and MCI's
-// devices.
+// devices; and WINMM's files, on disk and in memory.
 //
 //   reluva-tests common.unit.windows_more
 
@@ -24,6 +24,7 @@
 #include "video/avi.h"
 
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -923,10 +924,116 @@ void testWinG(int depth) {
     CHECK(h.call(g, "DeleteObject", {bitmap}) == 1 && h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == 0);
 }
 
+// A DLL that does nothing but import one function: the function's address
+// once it's loaded, for those only stood in for when imported.
+uint32_t importedFunction(Harness &h, const std::string &dll, const std::string &function) {
+    std::vector<uint8_t> f(0x400, 0);
+    const auto put32 = [&](size_t at, uint32_t v) {
+        for (size_t i = 0; i < 4; ++i)
+            f[at + i] = uint8_t(v >> (8 * i));
+    };
+    std::memcpy(&f[0], "MZ", 2);
+    put32(0x3c, 0x80);
+    std::memcpy(&f[0x80], "PE", 2);
+    put32(0x84, 0x1014c);          // i386, a section
+    put32(0x94, 0x20000000 | 224); // the optional header's size; a DLL
+    put32(0x98, 0x10b);            // PE32
+    put32(0x98 + 32, 0x1000);      // section alignment
+    put32(0x98 + 36, 0x200);       // file alignment
+    put32(0x98 + 56, 0x2000);      // image size
+    put32(0x98 + 60, 0x200);       // headers' size
+    put32(0x98 + 92, 16);          // data directories
+    put32(0x98 + 96 + 8, 0x1000);  // the import directory
+    put32(0x98 + 96 + 12, 40);
+    const size_t section = 0x98 + 224;
+    std::memcpy(&f[section], ".idata", 6);
+    put32(section + 8, 0x200);   // virtual size
+    put32(section + 12, 0x1000); // RVA
+    put32(section + 16, 0x200);  // raw size
+    put32(section + 20, 0x200);  // raw offset
+    put32(0x200, 0x1040);        // the names' table
+    put32(0x200 + 12, 0x1080);   // the DLL's name
+    put32(0x200 + 16, 0x1050);   // where the addresses go
+    put32(0x240, 0x10a0);
+    put32(0x250, 0x10a0);
+    std::memcpy(&f[0x280], dll.data(), dll.size());
+    std::memcpy(&f[0x2a2], function.data(), function.size());
+    const x86::Win32Process::Module *module = nullptr;
+    CHECK(!h.process.load("importer.dll", f, module) && module);
+    return module ? h.cpu.read32(module->base + 0x1050) : 0;
+}
+
+// WINMM's files: a WAVE file on disk read by its chunks, and the same in a
+// block of memory; and a block written to, which isn't let grow.
+void testMmio(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *w = "WINMM.dll";
+    constexpr uint32_t kNone = 0xffffffffu;
+    constexpr uint32_t kMem = 0x204d454d;
+    // RIFF, a chunk of an odd size to pass over, then the data.
+    const std::string riff("RIFF\x1c\0\0\0WAVEjunk\x03\0\0\0abc\0data\x04\0\0\0wave", 36);
+    CHECK(writeFile(tmp / "a.wav", std::vector<uint8_t>(riff.begin(), riff.end())));
+    h.process.mapPath = [&](const std::string &, bool) { return std::optional(tmp / "a.wav"); };
+    const uint32_t block = h.process.memory().alloc(64);
+    std::memcpy(&cpu.memory()[block], riff.data(), riff.size());
+    const uint32_t info = h.process.memory().alloc(72);
+    const uint32_t chunk = h.process.memory().alloc(20);
+    const uint32_t out = h.process.memory().alloc(64);
+    const auto describe = [&](uint32_t buffer, uint32_t size) {
+        std::memset(&cpu.memory()[info], 0, 72);
+        cpu.write32(info + 4, kMem);
+        cpu.write32(info + 20, size);
+        cpu.write32(info + 24, buffer);
+    };
+    describe(block, uint32_t(riff.size()));
+    for (const uint32_t file :
+         {h.call(w, "mmioOpenA", {h.text("a.wav"), 0, 0x10000}), h.call(w, "mmioOpenA", {0, info, 0x10020})}) {
+        CHECK(file != 0);
+        CHECK(h.call(w, "mmioDescend", {file, chunk, 0, 0}) == 0 && cpu.string(chunk + 8, 4) == "WAVE");
+        cpu.write32(chunk, 0x61746164); // "data"
+        CHECK(h.call(w, "mmioDescend", {file, chunk, 0, 0x10}) == 0 && cpu.read32(chunk + 4) == 4);
+        CHECK(h.call(w, "mmioGetInfo", {file, info, 0}) == 0 && cpu.read32(info + 68) == file);
+        CHECK(cpu.string(cpu.read32(info + 28), 4) == "wave" && cpu.read32(info + 32) == cpu.read32(info + 28) + 4);
+        CHECK(h.call(w, "mmioRead", {file, out, 10}) == 4 && cpu.string(out, 4) == "wave");
+        CHECK(h.call(w, "mmioRead", {file, out, 10}) == 0);
+        CHECK(h.call(w, "mmioDescend", {file, chunk, 0, 0x10}) == 265);
+        CHECK(h.call(w, "mmioSeek", {file, uint32_t(-4), 2}) == 32 && h.call(w, "mmioRead", {file, out, 2}) == 2);
+        CHECK(h.call(w, "mmioSeek", {file, uint32_t(-40), 1}) == kNone && h.call(w, "mmioSeek", {file, 0, 1}) == 34);
+        CHECK(h.call(w, "mmioClose", {file, 0}) == 0 && h.call(w, "mmioClose", {file, 0}) == 5);
+    }
+    CHECK(cpu.string(block, 4) == "RIFF"); // still the program's
+
+    // Made empty (MMIO_CREATE), written to its size and no further.
+    const uint32_t write = importedFunction(h, w, "mmioWrite");
+    const auto put = [&](uint32_t file, const std::string &text) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(write, {file, h.text(text), uint32_t(text.size())}, r));
+        return r;
+    };
+    for (const uint32_t buffer : {block, 0u}) { // the program's, and one made for it
+        describe(buffer, 8);
+        const uint32_t file = h.call(w, "mmioOpenA", {0, info, 0x11011});
+        CHECK(file != 0 && h.call(w, "mmioRead", {file, out, 4}) == 0);
+        CHECK(put(file, "abcde") == 5 && put(file, "wxyz") == kNone && put(file, "fgh") == 3);
+        CHECK(put(file, "") == 0 && h.call(w, "mmioSeek", {file, 0, 2}) == 8);
+        CHECK(h.call(w, "mmioSeek", {file, 9, 0}) == kNone && h.call(w, "mmioSeek", {file, 2, 0}) == 2);
+        CHECK(put(file, "C") == 1 && h.call(w, "mmioSeek", {file, 0, 0}) == 0);
+        CHECK(h.call(w, "mmioRead", {file, out, 64}) == 8 && cpu.string(out, 8) == "abCdefgh");
+        CHECK(h.call(w, "mmioClose", {file, 0}) == 0);
+    }
+    describe(cpu.nativeBase() + 0x10000000, 8);
+    CHECK(h.call(w, "mmioOpenA", {0, info, 0}) == 0 && cpu.read32(info + 12) == 258);
+    const uint32_t disk = h.call(w, "mmioOpenA", {h.text("a.wav"), 0, 0});
+    CHECK(put(disk, "no") == kNone && h.call(w, "mmioClose", {disk, 0}) == 0);
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
                {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
+               {"mmio", [](const std::filesystem::path &tmp) { testMmio(tmp / "mmio"); }},
                {"user", [](const std::filesystem::path &) { testUser(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},

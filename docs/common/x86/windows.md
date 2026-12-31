@@ -306,7 +306,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
   file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
-  and `mmioAdvance`, for reading only. SHELL32's special folders
+  and `mmioAdvance`. A disk's files are for reading only. A memory file
+  (`mmioOpenA` with no name and `MEM ` as its procedure) is a block of the
+  program's, or one made for it, that `mmioWrite` writes to as well. It
+  doesn't grow, whatever `adwInfo` asks: a write that doesn't fit writes
+  nothing and fails *(inferred)*. SHELL32's special folders
   (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
   folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
   engine is to make where C:'s writes go; `GetShortPathNameA` gives the
@@ -613,7 +617,9 @@ always at its end). Calling one names it as missing.
     notification sent at once, the thread's windows listed, properties,
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
-    origin, and `GetObjectA`.
+    origin, and `GetObjectA`;
+  - WINMM's files: a WAVE file's chunks on disk and in memory, and memory
+    files written, to their end and no further;
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;

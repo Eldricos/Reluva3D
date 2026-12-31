@@ -3,10 +3,13 @@
 
 // WINMM's multimedia file I/O (mmio), as Microsoft documents it: files of
 // RIFF chunks read by name, with the buffer a program may read straight
-// from (mmioGetInfo, mmioAdvance, mmioSetInfo). Files are only read.
+// from (mmioGetInfo, mmioAdvance, mmioSetInfo). Files on disk are only
+// read; a memory file, a block of the program's memory used as a file, is
+// written too.
 
 #include "emulation/x86/win32.h"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -21,16 +24,21 @@ constexpr uint32_t kCannotOpen = 257;    // MMIOERR_CANNOTOPEN
 constexpr uint32_t kChunkNotFound = 265; // MMIOERR_CHUNKNOTFOUND
 constexpr uint32_t kCannotRead = 259;    // MMIOERR_CANNOTREAD
 constexpr uint32_t kCannotSeek = 261;    // MMIOERR_CANNOTSEEK
+constexpr uint32_t kOutOfMemory = 258;   // MMIOERR_OUTOFMEMORY
 constexpr uint32_t kInvalidHandle = 5;   // MMSYSERR_INVALHANDLE
+constexpr uint32_t kCreate = 0x1000;
 constexpr uint32_t kAllocBuffer = 0x10000;
 constexpr uint32_t kFindChunk = 0x10;
 constexpr uint32_t kFindRiff = 0x20;
 constexpr uint32_t kFindList = 0x40;
-constexpr uint32_t kRiff = 0x46464952; // "RIFF"
-constexpr uint32_t kList = 0x5453494c; // "LIST"
+constexpr uint32_t kRiff = 0x46464952;   // "RIFF"
+constexpr uint32_t kList = 0x5453494c;   // "LIST"
+constexpr uint32_t kMemory = 0x204d454d; // "MEM "
 constexpr uint32_t kDefaultBuffer = 8192;
 
 // MMIOINFO's fields, by offset.
+constexpr uint32_t kInfoProcedure = 4; // its name, "MEM " for a memory file
+constexpr uint32_t kInfoError = 12;
 constexpr uint32_t kInfoBufferSize = 20;
 constexpr uint32_t kInfoBuffer = 24;
 constexpr uint32_t kInfoNext = 28;
@@ -38,12 +46,15 @@ constexpr uint32_t kInfoEndRead = 32;
 constexpr uint32_t kInfoEndWrite = 36;
 constexpr uint32_t kInfoBufferOffset = 40;
 constexpr uint32_t kInfoDiskOffset = 44;
-constexpr uint32_t kInfoHandle = 64;
+constexpr uint32_t kInfoHandle = 68;
 constexpr uint32_t kInfoSize = 72;
 
 // One open file: the process's handle, the place reads go on from, and the
-// buffer in the program's memory, if it has one.
+// buffer in the program's memory, if it has one. A memory file is all
+// buffer: `filled` is where it ends, which writing moves on.
 struct MmioFile {
+    bool memory = false;
+    bool ownsBuffer = false;
     uint32_t file = 0;
     uint32_t buffer = 0;
     uint32_t bufferSize = 0;
@@ -71,6 +82,12 @@ void Win32Process::addMmioStandIns() {
     };
     // The buffer filled from `at` on; false if the file can't be read there.
     const auto fill = [this](Cpu &c, MmioFile &m, uint32_t at) {
+        if (m.memory) {
+            if (at > m.bufferSize)
+                return false;
+            m.next = at;
+            return true;
+        }
         OpenFile *f = file(m.file);
         if (!f || std::fseek(f->file, long(at), SEEK_SET) != 0)
             return false;
@@ -86,6 +103,13 @@ void Win32Process::addMmioStandIns() {
     };
     // Reads `size` bytes from the place reads go on from; how many there were.
     const auto read = [this, fill](Cpu &c, MmioFile &m, uint32_t to, uint32_t size) -> uint32_t {
+        if (m.memory) {
+            const uint32_t n = std::min(size, m.filled - std::min(m.next, m.filled));
+            if (n && c.valid(m.buffer + m.next, n) && c.valid(to, n))
+                std::memmove(&c.memory()[to], &c.memory()[m.buffer + m.next], n);
+            m.next += n;
+            return n;
+        }
         OpenFile *f = file(m.file);
         if (!f || std::fseek(f->file, long(m.place()), SEEK_SET) != 0)
             return 0;
@@ -107,14 +131,36 @@ void Win32Process::addMmioStandIns() {
         c.write32(info + kInfoHandle, handle);
     };
 
-    // mmioOpenA(name, info, flags): only reading; MMIO_ALLOCBUF gives a buffer.
+    // mmioOpenA(name, info, flags): a disk's only for reading, where
+    // MMIO_ALLOCBUF gives a buffer. With no name and "MEM " in `info`, a
+    // memory file: the program's block, or one made here if it gives none.
+    // It's as long as its block, or empty with MMIO_CREATE.
     stdcall(w, "mmioOpenA", 3, [this, files, nextHandle, fill](Cpu &c) {
         const uint32_t info = c.arg(1);
         const uint32_t flags = c.arg(2);
+        if (!c.arg(0) && info && c.valid(info, kInfoSize) && c.read32(info + kInfoProcedure) == kMemory) {
+            MmioFile m;
+            m.memory = true;
+            m.bufferSize = c.read32(info + kInfoBufferSize);
+            m.buffer = c.read32(info + kInfoBuffer);
+            if (!m.buffer) {
+                m.bufferSize = m.bufferSize ? m.bufferSize : kDefaultBuffer;
+                m.buffer = _arena->alloc(m.bufferSize);
+                m.ownsBuffer = true;
+            }
+            if (!m.buffer || !c.valid(m.buffer, m.bufferSize)) {
+                c.write32(info + kInfoError, kOutOfMemory);
+                return 0u;
+            }
+            m.filled = (flags & kCreate) ? 0 : m.bufferSize;
+            const uint32_t h = (*nextHandle)++;
+            (*files)[h] = m;
+            return h;
+        }
         const uint32_t handle = c.arg(0) ? openFile(c.string(c.arg(0)), "rb") : 0;
         if (!handle) {
             if (info && c.valid(info, kInfoSize))
-                c.write32(info + 12, kCannotOpen); // wErrorRet
+                c.write32(info + kInfoError, kCannotOpen);
             return 0u;
         }
         MmioFile m;
@@ -123,6 +169,7 @@ void Win32Process::addMmioStandIns() {
             const uint32_t asked = info && c.valid(info, kInfoSize) ? c.read32(info + kInfoBufferSize) : 0;
             m.bufferSize = asked ? asked : kDefaultBuffer;
             m.buffer = _arena->alloc(m.bufferSize);
+            m.ownsBuffer = true;
         }
         fill(c, m, 0);
         const uint32_t h = (*nextHandle)++;
@@ -133,8 +180,9 @@ void Win32Process::addMmioStandIns() {
         auto it = files->find(c.arg(0));
         if (it == files->end())
             return kInvalidHandle;
-        closeFile(it->second.file);
-        if (it->second.buffer)
+        if (!it->second.memory)
+            closeFile(it->second.file);
+        if (it->second.ownsBuffer)
             _arena->free(it->second.buffer);
         files->erase(it);
         return 0u;
@@ -145,21 +193,38 @@ void Win32Process::addMmioStandIns() {
             return 0xffffffffu;
         return read(c, *m, c.arg(1), c.arg(2));
     });
+    // mmioWrite(handle, from, size): into a memory file, all of it or, if it
+    // doesn't fit, none (inferred). Files on disk are open for reading.
+    provideWhenImported(w, "mmioWrite", [find](Cpu &c) {
+        MmioFile *m = find(c.arg(0));
+        const uint32_t size = c.arg(2);
+        c.reg[Cpu::EAX] = 0xffffffffu;
+        if (m && m->memory && c.valid(c.arg(1), size) && size <= m->bufferSize - m->next) {
+            if (size)
+                std::memmove(&c.memory()[m->buffer + m->next], &c.memory()[c.arg(1)], size);
+            m->next += size;
+            m->filled = std::max(m->filled, m->next);
+            c.reg[Cpu::EAX] = size;
+        }
+        return 12u; // its three arguments
+    });
     // mmioSeek(handle, offset, origin): SEEK_SET, SEEK_CUR or SEEK_END; the new place.
     stdcall(w, "mmioSeek", 3, [this, find, fill](Cpu &c) -> uint32_t {
         MmioFile *m = find(c.arg(0));
-        OpenFile *f = m ? file(m->file) : nullptr;
-        if (!f)
+        OpenFile *f = m && !m->memory ? file(m->file) : nullptr;
+        if (!m || (!m->memory && !f))
             return 0xffffffffu;
         int64_t base = 0;
         if (c.arg(2) == 1) {
             base = m->place();
+        } else if (c.arg(2) == 2 && m->memory) {
+            base = m->filled;
         } else if (c.arg(2) == 2) {
             std::fseek(f->file, 0, SEEK_END);
             base = std::ftell(f->file);
         }
         const int64_t at = base + int32_t(c.arg(1));
-        if (at < 0 || !fill(c, *m, uint32_t(at)))
+        if (at < 0 || at > 0xffffffff || !fill(c, *m, uint32_t(at)))
             return 0xffffffffu;
         return uint32_t(at);
     });
@@ -205,6 +270,10 @@ void Win32Process::addMmioStandIns() {
             }
             // Past it, its size even.
             const uint32_t after = start + 8 + header[1] + (header[1] & 1);
+            if (m->memory) {
+                m->next = std::min(after, m->filled);
+                continue;
+            }
             m->next = 0;
             m->bufferOffset = after;
             m->filled = 0;
@@ -233,9 +302,12 @@ void Win32Process::addMmioStandIns() {
         MmioFile *m = find(c.arg(0));
         if (!m || !c.valid(c.arg(1), kInfoSize))
             return kInvalidHandle;
+        // A memory file's buffer may have been written to past its end.
         const uint32_t next = c.read32(c.arg(1) + kInfoNext);
-        if (m->buffer && next >= m->buffer && next <= m->buffer + m->filled)
+        if (m->buffer && next >= m->buffer && next <= m->buffer + (m->memory ? m->bufferSize : m->filled))
             m->next = next - m->buffer;
+        if (m->memory)
+            m->filled = std::max(m->filled, m->next);
         return 0u;
     });
     // mmioAdvance(handle, info, flags): the buffer read on from where the
