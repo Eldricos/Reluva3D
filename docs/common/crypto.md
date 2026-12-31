@@ -82,4 +82,6 @@ keys to something both sides know (a password, say).
 - **`age`**: Midtown Madness 2's network play seals every message after
   joining, with keys agreed when a player joins
   ([network-protocol.md](../engines/age/games/mm2/systems/network-protocol.md#encryption)).
-- AES-256 and SHA-256: no engine yet.
+- **`tgb`**: The Haunting of Majesty Manor's pictures are encrypted with
+  AES-256, by a key made with SHA-256
+  ([xpng.md](../engines/tgb/games/majestymanor/formats/xpng.md)).

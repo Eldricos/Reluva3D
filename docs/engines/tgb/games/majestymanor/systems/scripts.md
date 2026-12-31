@@ -87,6 +87,8 @@ Counted in the game's own scripts, without Torque Game Builder's in
 ## In Reluva
 
 Not started: [the plan](../PLAN.md#phases) has it in phase 5.
+`reluva-tool tgb uses <game folder> [folder in it]` lists every class,
+function, method and field that the scripts use and don't have themselves.
 
 ## Sources and checks
 

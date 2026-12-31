@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: encrypted pictures (`.xpng`)
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** the CD release's 1,928 files, every one decrypted and read · **Confidence:** confirmed
+> **Status:** decoded · **Code:** `src/engines/tgb/formats/picture.cpp` · **Checked on:** the CD release's 1,928 files, every one decrypted and read · **Confidence:** confirmed
 
 ## Overview
 
@@ -33,10 +33,13 @@ The game's saves are encrypted the same way, with the same key
 
 ## In Reluva
 
-Not read yet. Reluva's AES-256 and SHA-256 decrypt them;
-[the plan](../PLAN.md#phases) says where those are, and has the pictures
-in phase 4. The key will be read from the player's own copy of the
-program, not written in Reluva.
+`decodePicture` decrypts a picture and decodes it; a plain PNG is told by
+its first bytes. The key is made from the text in the player's own copy of
+the program (`readCipherKey`), and isn't in Reluva: without the program
+the pictures can't be read.
+
+`reluva-tool tgb picture <game folder> <picture> <out.png>` writes one as
+a plain PNG, and the data viewer has a page of them all.
 
 ## Sources and checks
 
@@ -44,5 +47,5 @@ program, not written in Reluva.
   cipher by its name and gives it the text, which 0x581ad4 hashes.
 - **How it was checked:** a script of ours decrypted all 1,928 files. Each
   starts with a PNG's signature and a header whose checksum is right, and
-  has only 0s after its end. Reluva's own AES-256 and SHA-256 give the
-  same bytes.
+  has only 0s after its end. All 1,959 pictures, the plain ones too, come out
+  of Reluva's reader the same, pixel for pixel, as from the Pillow library.

@@ -350,7 +350,9 @@ Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
 the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
 [its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), SimAnt
 (`simant`, `RELUVA_SIMANT`, see
-[its TESTING.md](engines/simant/TESTING.md)), and Jedi Knight and
+[its TESTING.md](engines/simant/TESTING.md)), The Haunting of Majesty
+Manor (`tgb`, `RELUVA_MAJESTYMANOR`, see
+[its TESTING.md](engines/tgb/games/majestymanor/TESTING.md)), and Jedi Knight and
 Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
 [Jedi Knight's TESTING.md](engines/sith/games/jk/TESTING.md) and
 [Mysteries of the Sith's](engines/sith/games/mots/TESTING.md)).

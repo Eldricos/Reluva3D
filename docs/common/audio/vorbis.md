@@ -72,4 +72,5 @@ out in 64 bits; other decoders, in 32, differ from it by that much.
 
 - Every engine that plays `.ogg` files, through `decodeSound`
   (`src/audio/decode.h`).
-- Floors of type 0: no engine yet.
+- Floors of type 0: **`tgb`**, for The Haunting of Majesty Manor's sounds
+  ([sound.md](../../engines/tgb/games/majestymanor/systems/sound.md)).

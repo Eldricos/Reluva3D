@@ -8,12 +8,19 @@ reluva_add_engine(tgb
     SOURCES
         tgb.cpp
         detection.cpp
+        formats/effect.cpp
+        formats/font.cpp
+        formats/picture.cpp
+        formats/room.cpp
+        formats/script.cpp
         majestymanor/files.cpp)
 
 # Its reluva-tool commands (reluva-tool help tgb lists them).
 reluva_add_engine_tools(tgb
     SOURCES
-        tools/files.cpp)
+        tools/check.cpp
+        tools/files.cpp
+        tools/scripts.cpp)
 
 # Its tests (tests/engines/tgb/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -22,15 +29,18 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/tgb)
 reluva_add_engine_tests(tgb
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.formats unit.import unit.scripts engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(tgb
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/tgb/gamedata.cmake):
+# RELUVA_MAJESTYMANOR=<the game's folder> ctest -L gamedata. See
+# docs/DEVELOPMENT.md (Engine tests).
+reluva_add_gamedata_test(tgb
+    GAME majestymanor
+    ENV RELUVA_MAJESTYMANOR
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files uses)

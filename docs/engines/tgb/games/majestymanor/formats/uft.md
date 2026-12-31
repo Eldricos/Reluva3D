@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: fonts (`.uft`)
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** the CD release's 21 files, every one read to its end · **Confidence:** layout confirmed, fields inferred unless marked
+> **Status:** decoded · **Code:** `src/engines/tgb/formats/font.cpp` · **Checked on:** the CD release's 21 files, every one read to its end · **Confidence:** layout confirmed, fields inferred unless marked
 
 ## Overview
 
@@ -62,12 +62,15 @@ byte first**, unlike the rest of the file: the number of its letter, or
 
 ## In Reluva
 
-Not read yet: [the plan](../PLAN.md#phases) has it in phase 4.
+`Font` reads a file, and refuses one with a letter outside its picture.
+The data viewer's fonts page shows every letter of each font, on the line
+of the letters' foot. Drawing text with them is phase 6 of
+[the plan](../PLAN.md#phases).
 
 ## Sources and checks
 
 - **Where the facts come from:** the files, compared.
-- **How it was checked:** a script of ours read all 21 to the last byte.
+- **How it was checked:** Reluva reads all 21 to the last byte.
   Every letter is inside its picture, and every map names each of its
   font's letters once.
 

@@ -1,6 +1,6 @@
 # The Haunting of Majesty Manor: compiled scripts (`.dso`)
 
-> **Status:** decoded · **Code:** none yet · **Checked on:** the CD release's 138 files, every one read to its end · **Confidence:** layout confirmed; operations from the code
+> **Status:** decoded · **Code:** `src/engines/tgb/formats/script.cpp` · **Checked on:** the CD release's 138 files, every one read to its end · **Confidence:** layout confirmed; operations from the code
 
 ## Overview
 
@@ -42,9 +42,13 @@ where to put it:
 
 | Size | Field |
 |---|---|
-| u32 | The name's offset in the first strings. One equal to the strings' size is an empty name |
+| u32 | The name's offset in the first strings |
 | u32 | Places, how many |
 | u32 each | The places, as numbers of codes from the first |
+
+**An offset past the strings' end** is an argument that its function never
+uses: the compiler didn't write its name down. The scripts have 20, all in
+functions' declarations.
 
 ### Codes
 
@@ -139,16 +143,23 @@ as the right side is worked out first.
 
 ## In Reluva
 
-Not read yet: [the plan](../PLAN.md#phases) has it in phase 4, and running
-it in phase 5.
+`CompiledScript` reads a file, and takes its code apart into operations.
+It refuses a file with anything missing or left over, and code with an
+unknown operation, a jump into the middle of one, or a name that isn't
+there anywhere but in a function's arguments.
+
+- `reluva-tool tgb script <file>` prints a script's code, with the names
+  of the operations in `script.h`; the data viewer's scripts page shows
+  the same.
+- Running it is phase 5 of [the plan](../PLAN.md#phases).
 
 ## Sources and checks
 
 - **Where the facts come from:** the files, compared, for the layout. The
   program for the operations, each read from its own part of the
   interpreter, and named here in words of our own.
-- **How it was checked:** a script of ours read every file to its last
-  byte. Every operation starts where the one before ends, and every jump
+- **How it was checked:** Reluva reads every file to its last byte, and
+  finds the same 442,153 operations as a separate script of ours. Every operation starts where the one before ends, and every jump
   and name falls where one can. Operations 12, 18 to 21, 24 to 26, 32, 36,
   43 and 76 were tried in the original by a script of ours, and gave what
   the table says.
