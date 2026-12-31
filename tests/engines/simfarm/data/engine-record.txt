@@ -1,0 +1,3 @@
+# The record of simfarm.engine (tests/engines/simfarm/engine.cpp).
+# Written by `reluva-tests simfarm.engine --update`; review its diff before committing.
+detect.games: 0

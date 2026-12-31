@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# SimFarm (docs/engines/simfarm/). See the main README (Adding an engine)
+# and docs/ADDING_AN_ENGINE.md.
+reluva_add_engine(simfarm
+    ACCESSOR simfarmMetaEngine
+    SOURCES
+        simfarm.cpp)
+
+# Its reluva-tool commands (reluva-tool help simfarm lists them).
+reluva_add_engine_tools(simfarm
+    SOURCES
+        tools/files.cpp)
+
+# Its tests (tests/engines/simfarm/), in reluva-tests: the unit tests by
+# topic, and the engine test, without game files (its record in
+# data/engine-record.txt). See docs/DEVELOPMENT.md (Tests).
+set(tests ${PROJECT_SOURCE_DIR}/tests/engines/simfarm)
+reluva_add_engine_tests(simfarm
+    SOURCES
+        ${tests}/unit/detection.cpp
+        ${tests}/engine.cpp
+    TOPICS
+        unit.detection engine)
+
+# Its engine test with the game's own files, when it has one (see
+# docs/DEVELOPMENT.md, Engine tests):
+# reluva_add_gamedata_test(simfarm
+#     GAME <game id>
+#     ENV RELUVA_<GAME>
+#     SCRIPT ${tests}/gamedata.cmake
+#     STEPS release ...)
