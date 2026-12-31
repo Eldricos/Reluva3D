@@ -39,7 +39,7 @@ level: levels/02-stepping-stones.txt
 music: none
 chapter: The Lower Halls
 needs: 2 silver
-level: levels/14-the-lower-halls.txt
+level: levels/15-the-lower-halls.txt
 ```
 
 | Line | What |

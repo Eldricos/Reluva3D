@@ -88,3 +88,4 @@ None: there are no original files. The starter game is checked by
 | 25 December 2026 | A new game | Linux, without a display | Pieces kept, turned, mirrored and put into another level, in pictures taken by a script |
 | 26 December 2026 | The starter game, new games | Linux, without a display | The tile painter, and the starter game's hub with none and with four levels beaten; a hub made in the editor, in pictures taken by a script |
 | 30 December 2026 | A new game | Linux, without a display | A broken solution played on from where it fails, and won, in pictures taken by a script |
+| 31 December 2026 | The starter game | Linux, without a display | *Trial by Fire*: the fires, the jets off and lit, burning, and the boots in the status bar; and the new tiles in the editor, in pictures taken by a script |

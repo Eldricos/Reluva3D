@@ -19,7 +19,7 @@ ground:
 #...........#.~o~.:.~o~.#...........#
 #...........#.~~~.:.~~~.#&.........&#
 #############....?:.....#############
-###########L##L#!#|#!##L#############
+###########L##L#!#|#!##L##L##########
 #########...................#########
 #########...................#########
 #########.......%...%.......#########
@@ -102,5 +102,6 @@ door 32 3 levels/09-dressed-for-it.txt
 door 34 3 levels/10-mind-your-step.txt
 door 11 14 levels/11-powder.txt
 door 14 14 levels/12-the-burrows.txt
-door 23 14 levels/13-the-temple.txt
-door 22 21 levels/14-the-lower-halls.txt
+door 23 14 levels/13-trial-by-fire.txt
+door 26 14 levels/14-the-temple.txt
+door 22 21 levels/15-the-lower-halls.txt
