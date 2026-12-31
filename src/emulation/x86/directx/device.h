@@ -17,6 +17,7 @@
 #endif
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -141,16 +142,113 @@ struct TriangleSetup {
     // Planes to clip to besides the view volume's, in clip space.
     std::vector<std::array<float, 4>> planes;
 
-    /** A clip-space vertex on the screen: x, y, z and 1/w. */
-    ClipVertex project(const ClipVertex &v) const;
+    /** Takes a clip-space vertex to the screen: x, y, z and 1/w. */
+    void place(ClipVertex &v) const;
+    ClipVertex project(ClipVertex v) const {
+        place(v);
+        return v;
+    }
     /** Adds what's left of the triangle to `out`, as triangles on the screen. */
     void add(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c,
              std::vector<std::array<ClipVertex, 3>> &out) const;
     /** How many triangles a list, strip or fan (D3DPRIMITIVETYPE 4 to 6) of so many indices makes. */
     static size_t count(uint32_t primitive, size_t indices);
+    /** What projectAll keeps of a primitive's vertices. */
+    struct Projected {
+        std::vector<std::array<float, 4>> clip; // where they were in clip space; empty if they came projected
+        // A bit for each plane a vertex is outside of; kAlone if its
+        // triangles have to be set up by add.
+        std::vector<uint16_t> outside;
+    };
+    static constexpr uint16_t kAlone = 0x8000;
+    /** Projects a primitive's vertices where they are, once for all its triangles, for each. */
+    Projected projectAll(std::vector<ClipVertex> &v) const;
+    /**
+     * Calls `f(a, b, c)` with each of a primitive's triangles from `first`
+     * to `last` (not included), as add leaves them; `order` indexes `v`,
+     * which projectAll projected, giving `was`.
+     */
+    template<class F>
+    void each(uint32_t primitive, const std::vector<ClipVertex> &v, const Projected &was,
+              const std::vector<uint32_t> &order, size_t first, size_t last, F &&f) const {
+        std::vector<std::array<ClipVertex, 3>> parts;
+        for (size_t t = first; t < last; ++t) {
+            // Every other one of a strip is turned round to keep the winding.
+            const bool turned = primitive == 5 && (t & 1);
+            const size_t base = primitive == 4 ? 3 * t : t;
+            const uint32_t a = order[primitive == 6 ? 0 : base + size_t(turned)];
+            const uint32_t b = order[base + size_t(!turned)];
+            const uint32_t c = order[base + 2];
+            if (was.outside[a] & was.outside[b] & was.outside[c] & uint16_t(~kAlone))
+                continue;
+            if (!(was.outside[a] | was.outside[b] | was.outside[c])) {
+                if (faces(v[a], v[b], v[c]))
+                    f(v[a], v[b], v[c]);
+                continue;
+            }
+            const auto before = [&](uint32_t i) {
+                ClipVertex p = v[i];
+                if (!was.clip.empty())
+                    p.x = was.clip[i][0], p.y = was.clip[i][1], p.z = was.clip[i][2], p.w = was.clip[i][3];
+                return p;
+            };
+            parts.clear();
+            add(before(a), before(b), before(c), parts);
+            for (const auto &part : parts)
+                f(part[0], part[1], part[2]);
+        }
+    }
     /** Adds such a primitive's triangles `first` to `last` (not included), `order` indexing `v`. */
-    void addRange(uint32_t primitive, const std::vector<ClipVertex> &v, const std::vector<uint32_t> &order,
-                  size_t first, size_t last, std::vector<std::array<ClipVertex, 3>> &out) const;
+    void addRange(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> &order, size_t first,
+                  size_t last, std::vector<std::array<ClipVertex, 3>> &out) const;
+
+private:
+    // Whether a triangle on the screen isn't culled by its winding, or without an area.
+    bool faces(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) const {
+        float area = 0;
+        area += a.x * b.y - b.x * a.y;
+        area += b.x * c.y - c.x * b.y;
+        area += c.x * a.y - a.x * c.y;
+        return !((cull == 2 && area > 0) || (cull == 3 && area < 0) || area == 0);
+    }
+};
+
+struct VertexTransform;
+
+/**
+ * A triangle primitive's vertices, to be lit, and set up into triangles
+ * (clipped, projected, culled), by the threads that draw them.
+ */
+struct Primitives {
+    TriangleSetup setup;
+    uint32_t primitive = 0;
+    std::vector<uint32_t> order;
+    std::vector<ClipVertex> vertices; // lit; or, for the first thread to light:
+    std::shared_ptr<const VertexTransform> transform;
+    std::vector<uint8_t> raw; // as the program gave them
+    uint32_t stride = 0;
+    uint32_t vertexCount = 0;
+    float nearer = 0; // taken from the depth of vertices that came projected
+
+    size_t count() const { return TriangleSetup::count(primitive, order.size()); }
+    /** All its triangles, set up once, by whichever thread comes to them first. */
+    const std::vector<std::array<ClipVertex, 3>> &triangles();
+    /** Calls `f(a, b, c)` with the triangles from `first` to `last` (not included); not after triangles(). */
+    template<class F>
+    void each(size_t first, size_t last, F &&f) {
+        std::call_once(_projecting, [this] {
+            light();
+            _projected = setup.projectAll(vertices);
+        });
+        setup.each(primitive, vertices, _projected, order, first, last, f);
+    }
+
+private:
+    void light();
+    std::once_flag _once;
+    std::vector<std::array<ClipVertex, 3>> _triangles;
+    std::once_flag _projecting;
+    TriangleSetup::Projected _projected;
 };
 
 /**
@@ -326,6 +424,12 @@ struct Draw {
     void pixel(Raster &r, int x, int y, float z, float eyeW, const float *attributes) const;
     /** Sets `r`'s samplers for its mip levels (Raster::lod). */
     void prepareSamplers(Raster &r) const;
+    /**
+     * A stage's mip level for a triangle covering `area` twice over (texels
+     * per pixel), its texture's top level `width` by `height`.
+     */
+    float lodOf(int stage, int width, int height, bool cube, const ClipVertex &a, const ClipVertex &b,
+                const ClipVertex &c, double area) const;
     /** The pairs of ClipVertex::tex the pixels take. */
     int pairs() const { return program ? int(program->shader->packed() / 2) : stages + (cfg.thirds + 1) / 2; }
     /** A vertex's attributes in the order pixels take them: diffuse, specular, then its pairs. */
@@ -351,8 +455,6 @@ private:
     // shade, by the pixel shader.
     void shadeByProgram(const Raster &r, int x, int y, float z, float eyeW, const float *attributes,
                         Depth depthHere) const;
-    // A stage's mip level for a triangle covering `area` twice over: texels per pixel.
-    float lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, double area) const;
     // A texel of a stage's texture at u, v (0xffffffff without one); with
     // `keyed`, whether it's keyed out by the colour key.
     uint32_t sample(const Raster &r, int stage, float u, float v, bool *keyed) const;
@@ -576,10 +678,16 @@ protected:
     void drawClipVertices(uint32_t primitive, std::vector<ClipVertex> vertices, const std::vector<uint32_t> *indices,
                           const std::vector<float> &sizes);
     /**
-     * Writes a vertex's coordinates, a set for each texture stage, as the
-     * stages take them: divided by the fourth where they're projected.
+     * How a vertex's coordinates, a set for each texture stage, are
+     * written as the stages take them.
      */
-    void placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const;
+    struct Placing {
+        int stages = 0;
+        std::array<bool, 8> divided{}; // by the fourth
+        std::array<int, 8> thirds{};   // StageConfig::third
+        void operator()(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const;
+    };
+    Placing placing() const;
     /** Direct3D 8's pixel shader for the draws that follow; none for the texture stages. */
     std::shared_ptr<const PixelProgram> _pixelProgram;
 
@@ -627,16 +735,23 @@ private:
     // The batch's triangles kept in the scene, with the states.
     void keep(DirectX::Scene &scene);
     void setRenderState(uint32_t state, uint32_t value);
+    friend struct VertexTransform;
     void transformAndLight(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride, uint32_t count,
                            std::vector<ClipVertex> &out);
     void triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
     TriangleSetup setup() const;
+    float nearerBy() const; // Direct3D 8's Z bias
+    // The indices to draw by, all of the vertices in turn without any; none if one's past the vertices.
+    static std::vector<uint32_t> orderOf(uint32_t vertices, const std::vector<uint32_t> *indices);
     GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
-    bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    // The GPU, ready for `d`, if it can draw it: else what's waiting there is drawn first.
+    GpuRaster *gpuFor(const Draw &d) const;
     void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
+    // Their setup is added here.
+    void drawTriangles(std::shared_ptr<Primitives> primitives);
     const DecodedTexture *texture(int stage);
     // The draw as the states are now.
     Draw current() const;

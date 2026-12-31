@@ -163,6 +163,11 @@ public:
     void pack(const std::array<ShaderValue, 8> &coordinates, float specularAlpha, float *out) const;
     /** The specular alpha in what pack wrote. */
     float specularAlpha(const float *packed) const { return packed[_sets * _parts]; }
+    /**
+     * Adds the shader and what `program` gives it to `out`, as words for the
+     * GPU's kernel (shaders/rasterize.comp, runProgram).
+     */
+    void encode(const PixelProgram &program, std::vector<uint32_t> &out) const;
     /** A set in what pack wrote; what isn't there is 0, or 1 for the fourth. */
     ShaderValue coordinates(const float *packed, uint32_t set) const;
 

@@ -237,10 +237,14 @@ How it's kept quick, each change giving the same pixels:
   waits for them; those awake take each draw as it comes. Waking them for
   every small draw took a fifth of LEGO Island's thread; held, its island
   frames are 12 to 15% quicker on four processors.
-- A triangle draw is given to the draw threads as its lit vertices: the
-  first thread to come to it clips, projects and culls its triangles,
-  for all of them, so the program's thread doesn't (a fifth of LEGO
-  Island's). On four processors the island is no quicker for it, as its
+- A triangle draw is given to the draw threads as the program's own
+  vertices, copied, with what the device's states make of them
+  (`VertexTransform`): the first thread to come to it lights them, and
+  clips, projects and culls its triangles, for all of them, so the
+  program's thread doesn't. Not for the Ramp device, a scene kept, or
+  points and lines; a Direct3D 8 vertex shader still runs on the
+  program's thread. On four processors LEGO Island's island is no quicker
+  for it, as its
   frames are then drawn as fast as the draw threads can; with more, it
   leaves the program's thread free. (Each thread setting up a share of
   the triangles, the others waiting for it, was far slower: every
@@ -334,10 +338,9 @@ have in their tests' records.
   the texture as white.
 - **Pixel shaders** (`dx::PixelShader`) of versions 1.0 to 1.4 take the
   place of the texture stages and of the specular colour's adding
-  *(inferred)*; the alpha test, fog and blending follow as before. They
-  run on the processor, an instruction at a time for each pixel, with the
-  GPU too, so they're slow: what the GPU drew before is brought back
-  first.
+  *(inferred)*; the alpha test, fog and blending follow as before. An
+  instruction is run at a time for each pixel, on the processor or
+  [the GPU](#drawing-on-the-gpu).
   - Colours and texture coordinates reach them from a vertex shader or
     the fixed pipeline, at all their four parts and divided at each pixel.
   - The matrix instructions meant for cube textures take a flat texture
@@ -351,8 +354,7 @@ have in their tests' records.
   - `texm3x2depth` and `texdepth` set the depth, and the depth and stencil
     tests then come after the shader.
 - **Cube textures** are sampled by a direction: a texture stage's three
-  coordinates, given or generated, or those a shader has. They are drawn
-  on the processor, one pixel at a time, with the GPU too.
+  coordinates, given or generated, or those a shader has.
   - The face is that of the longest coordinate; of equal ones, Z comes
     before Y and Y before X. That is Direct3D 11's rule, as is
     the way from the direction to the texel; Direct3D 8's reference
@@ -368,8 +370,6 @@ have in their tests' records.
   most leave the blend factors out *(inferred)*), the MULTIPLYADD and LERP
   operations with their third argument, the temporary register, `ZBIAS`,
   and points of a size, as sprites or scaled by distance, up to 64 pixels.
-  `BLENDOP` and the temporary register are drawn one pixel at a time on
-  the CPU, with the GPU too.
 - **`ZBIAS`** moves a triangle or a point nearer by 1/65536 of the depth
   range for each step: Reluva's own choice, as the reference gives only
   the order.
@@ -410,13 +410,16 @@ its *3D Drawn By* setting is *The Processor*; `reluva-tool legoisland run -gpu`
 does too.
 
 - **Set-up on the CPU, as the software one does it** (`Draw::rasterize`'s
-  own steps, in doubles): each triangle's pixels on each row, exactly, so
+  own steps, in doubles), on up to seven threads while the program goes
+  on: the vertices lit and projected, once each; then each triangle's pixels on each row, exactly, so
   which pixels are drawn is the same by construction; the planes of z,
   1/w and the attributes divided by w; each stage's mip level and its
   filter.
 - **Batches and tiles.** A draw's state goes into a record (a new one
-  only when it changes), each triangle into the batch with its rows'
-  spans. At a flush the batch is binned into 16x16 tiles in drawing
+  only when it changes), and its triangles, up to 512 at a time, to a
+  thread that sets them up with their rows' spans. At a flush the
+  program's thread helps with what's left, and what the threads made is
+  put together in the order it was drawn. The batch is binned into 16x16 tiles in drawing
   order; the kernel runs a workgroup a tile, a thread a pixel, through
   the tile's triangles in order, so depth and blending see what the
   earlier ones wrote.
@@ -426,8 +429,12 @@ does too.
   weights and integer mixing, the address modes and border colour, the
   colour key (the nearest texel's), specular, the alpha test, vertex and
   table fog, every blend factor, and the write to a 565 or X888 target.
-  Other targets, and depth buffers other than 2 or 4 bytes a pixel, are
-  drawn on the CPU, after what's waiting on the GPU.
+- **Two kernels from one source.** What only Direct3D 8 has (pixel
+  shaders, cube textures, the temporary register, `BLENDOP`) is in the
+  second, run on the tiles that have such a draw; the first runs on the
+  rest. A pixel shader goes into the batch as numbers
+  (`PixelShader::encode`), and the kernel runs its instructions one by
+  one, with all four parts of each coordinate.
 - **Clears, fills and copies on the GPU too.** A device's clear, a blt's
   colour or depth fill, and a blt copy (unstretched, in the same format,
   keyed by a source colour key or not) onto a surface the GPU keeps go into
@@ -441,9 +448,10 @@ does too.
   something touches the surface's pixels: a lock, a blt from or onto it, a
   device context, a present of the primary. Then the rows the GPU drew
   since are brought back into its memory (`GpuRaster::sync`), for that
-  surface alone; a flip, a mode change or restoring surfaces bring back
-  every one. A surface gone, or whose memory has moved (a flip), is
-  forgotten, what the GPU drew brought back first while the memory is
+  surface alone, and for a flip those of its chain; a mode change or
+  restoring surfaces bring back every one. After a flip each copy goes
+  with its memory to the surface that now has it. A surface gone, or whose
+  memory has moved for another reason, is forgotten, what the GPU drew brought back first while the memory is
   still its. On LEGO Island's island this sends next to nothing and
   brings back only the back buffer's drawn rows, once a frame, for the
   present: the depth buffer never comes back.
@@ -459,6 +467,8 @@ Deviations from the software rasterizer:
   130 of a frame is a 565 step off, scattered over textured faces.
 - **Depth** is worked out in floats, not doubles: exact for 16-bit depth
   buffers, a little off for deeper ones.
+- **Pixel shaders** take their coordinates and colours from planes worked
+  out at each pixel, so what they give can be a step or two of 255 apart.
 - **The depth buffer's memory** isn't what the GPU drew until something
   reads it, so the process's memory (and a fixed-clock run's state hash)
   differs from the software rasterizer's, with the same frames.
@@ -585,7 +595,8 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   instruction's result as a colour drawn; cube textures, each quarter of
   each face; the states Direct3D 7 hasn't got; stages with no texture;
   vertices blended by one to three weights, and a normal's light so;
-  points; render targets and copies; state blocks and lights. Mysterious
+  meshes lit, fogged and blended, in buffers that take turns, the same on
+  several threads as on one and nearly so on the GPU; points; render targets and copies; state blocks and lights. Mysterious
   Journey II draws with it.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,

@@ -9,6 +9,11 @@
 // takes the tile's triangles in the order they were drawn, so depth and
 // blending see what the earlier ones wrote, as the software one does.
 //
+// Built twice: with BEYOND7, for tiles with a draw that uses what only
+// Direct3D 8 has (PixelConfig::beyond7: a pixel shader, a cube, the
+// temporary register, a blending operation), whose kernel is much larger;
+// without, for all others.
+//
 // Rebuild dx_kernels.h with build.sh after changing this file.
 
 #version 450
@@ -41,21 +46,30 @@ const int sSpecular = 22, sFlat = 23, sFactor = 24, sStages = 28, sTarget = 29, 
 // shift; the operations, the function, the reference and the masks.
 const int sStencil = 31, sStencilMask = 32, sStencilShift = 33, sStencilFail = 34, sStencilZFail = 35;
 const int sStencilPass = 36, sStencilFunc = 37, sStencilRef = 38, sStencilRead = 39, sStencilWrite = 40;
-const int sKeep = 41; // the target's bits left as they are
-const int sStage = 42, sStageWords = 23;
+const int sKeep = 41;   // the target's bits left as they are
+const int sValues = 42; // how many values a triangle's planes are of
+const int sBlendOp = 43;
+const int sProgram = 44; // where the pixel shader is in the record; 0 for none
+const int sStage = 45, sStageWords = 27;
 // Within a stage's words.
 const int cColorOp = 0, cColorArg1 = 1, cColorArg2 = 2, cAlphaOp = 3, cAlphaArg1 = 4, cAlphaArg2 = 5;
 const int cAddressU = 6, cAddressV = 7, cBorder = 8, cBump = 9, cLuminanceScale = 13, cLuminanceOffset = 14;
 const int cColorArg0 = 15, cAlphaArg0 = 16, cConstant = 17, cColorScale = 21, cAlphaScale = 22;
-// A triangle's words (gpu_raster.cpp, PrimWord).
-const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pSampler = 4, pSamplerWords = 5, pFlat = 44, pPlanes = 52;
-// A clear or a blit instead of a triangle: what it does (1 fills the target,
-// 2 the depth buffer, 4 copies its pixels), the target's value and depth's
-// (and, at pKeyLow, which of the depth's bits it fills);
+// Whether the result goes to the temporary register; the value that is a
+// cube's third coordinate, 0 for none; the words from one of a cube's
+// faces to the next, 0 for a flat texture; the channels that are signed.
+const int cToTemp = 23, cThird = 24, cFaceWords = 25, cSigned = 26;
+// A triangle's words (gpu_raster.cpp, PrimWord): its planes, then each
+// stage's sampler, then, flat shaded, its colours.
+const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pKind = 4, pPlanes = 5, pSamplerWords = 5;
+// A clear or a blit instead of a triangle, by pKind: what it does (1 fills
+// the target, 2 the depth buffer, 4 copies its pixels), the target's value
+// and depth's (and, at pKeyLow, which of the depth's bits it fills);
 // a blit's pixels (in the batch, the rows of its rectangle), whether it's
 // keyed, its key's range and its width.
-const int pClear = 130, pClearColor = 131, pClearDepth = 132, pKeyLow = 133, pKeyHigh = 134, pBlitWidth = 135;
-const int kValues = 26; // z, 1/w, then 8 colours and two coordinates for each of 8 stages
+const int pClearColor = 5, pClearDepth = 6, pKeyLow = 7, pKeyHigh = 8, pBlitWidth = 9;
+// The values: z, 1/w, diffuse, specular, then the coordinates.
+const int vCoordinates = 10;
 // Within a stage's sampler words.
 const int mBase = 0, mKeyBase = 1, mWidth = 2, mHeight = 3, mLinear = 4;
 
@@ -68,7 +82,8 @@ float SF(int i) { return uintBitsToFloat(S(i)); }
 uint P(int i) { return batch[primAt + uint(i)]; }
 float PF(int i) { return uintBitsToFloat(P(i)); }
 uint stage(int st, int i) { return S(sStage + st * sStageWords + i); }
-uint slot(int st, int i) { return P(pSampler + st * pSamplerWords + i); }
+int samplersAt; // among the triangle's words
+uint slot(int st, int i) { return P(samplersAt + st * pSamplerWords + i); }
 
 vec4 unpackArgb(uint argb) {
     return vec4(float(argb >> 16 & 0xffu), float(argb >> 8 & 0xffu), float(argb & 0xffu), float(argb >> 24)) / 255.0;
@@ -138,9 +153,18 @@ int address(int i, int size, uint mode, inout bool border) {
     return clamp(i, 0, size - 1);
 }
 
+#ifdef BEYOND7
+int face = -1; // of the cube being sampled; -1 for a flat texture
+#endif
+
 uint texel(int st, int x, int y, inout bool keyed) {
     int w = int(slot(st, mWidth));
     int h = int(slot(st, mHeight));
+#ifdef BEYOND7
+    if (face >= 0)
+        return texmem[slot(st, mBase) + uint(face) * stage(st, cFaceWords) +
+                      uint(clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1))];
+#endif
     bool border = false;
     x = address(x, w, stage(st, cAddressU), border);
     y = address(y, h, stage(st, cAddressV), border);
@@ -183,8 +207,45 @@ uint sampleStage(int st, float u, float v, out bool keyed) {
     return mixTexels(mixTexels(t00, t10, ax), mixTexels(t01, t11, ax), ay);
 }
 
+#ifdef BEYOND7
+// A cube's texel in a direction (Draw::sampleCube).
+float across(float v, float most) {
+    float t = (v / most + 1.0) / 2.0;
+    return t > 0.0 ? min(t, 1.0) : 0.0;
+}
+
+uint sampleCube(int st, vec3 d) {
+    vec3 a = abs(d);
+    float right, down, most;
+    if (a.z >= a.x && a.z >= a.y) {
+        face = d.z >= 0.0 ? 4 : 5;
+        right = d.z >= 0.0 ? d.x : -d.x;
+        down = -d.y;
+        most = a.z;
+    } else if (a.y >= a.x) {
+        face = d.y >= 0.0 ? 2 : 3;
+        right = d.x;
+        down = d.y >= 0.0 ? d.z : -d.z;
+        most = a.y;
+    } else {
+        face = d.x >= 0.0 ? 0 : 1;
+        right = d.x >= 0.0 ? -d.z : d.z;
+        down = -d.y;
+        most = a.x;
+    }
+    bool keyed;
+    uint t = sampleStage(st, across(right, most), across(down, most), keyed);
+    face = -1;
+    return t;
+}
+#endif
+
 // A texture stage's argument (D3DTA): its source, complemented or its alpha
 // replicated by its modifiers.
+#ifdef BEYOND7
+vec4 temporary;
+#endif
+
 vec4 argument(int st, uint a, vec4 diffuse, vec4 tex, vec4 factor, vec4 specular, vec4 current) {
     vec4 v;
     switch (a & 0xfu) {
@@ -192,6 +253,9 @@ vec4 argument(int st, uint a, vec4 diffuse, vec4 tex, vec4 factor, vec4 specular
     case 2u: v = tex; break;
     case 3u: v = factor; break;
     case 4u: v = specular; break;
+#ifdef BEYOND7
+    case 5u: v = temporary; break;
+#endif
     case 6u: v = uintBitsToFloat(uvec4(stage(st, cConstant), stage(st, cConstant + 1), stage(st, cConstant + 2),
                                        stage(st, cConstant + 3))); break;
     default: v = current; break;
@@ -243,8 +307,251 @@ uint channel(float v, float m) { return uint(clamp(v, 0.0, 1.0) * m + 0.5); }
 
 // The plane of value k at (x, y), from the triangle's words.
 float plane(int k, float x, float y) {
-    return PF(pPlanes + kValues * 2 + k) + PF(pPlanes + kValues + k) * y + PF(pPlanes + k) * x;
+    int at = pPlanes + 3 * k;
+    return PF(at + 2) + PF(at + 1) * y + PF(at) * x;
 }
+
+// What a pixel at z does to the depth buffer's word (Draw::depthTest):
+// whether it's hidden, and what the word becomes.
+bool testDepth(float z, uint depth, bool zTest, bool stencil, out uint depthNew) {
+    depthNew = depth;
+    if (!zTest && !stencil)
+        return false;
+    // Held to the most: half more than 24 bits' isn't a float, and rounds up.
+    uint zNew = min(uint(clamp(z, 0.0, 1.0) * SF(sZMax) + 0.5), uint(SF(sZMax)));
+    bool hidden = zTest && !compareFunc(S(sZFunc), float(zNew), float(depth & S(sZMask)));
+    uint stencilMask = S(sStencilMask);
+    if (stencil) {
+        uint shift = S(sStencilShift);
+        uint most = stencilMask >> shift;
+        uint stored = (depth & stencilMask) >> shift;
+        uint ref = S(sStencilRef);
+        bool passes = compareFunc(S(sStencilFunc), float(ref & S(sStencilRead) & most),
+                                  float(stored & S(sStencilRead)));
+        uint op = S(!passes ? sStencilFail : hidden ? sStencilZFail : sStencilPass);
+        uint made = stencilOp(op, stored, ref, most);
+        uint writes = S(sStencilWrite);
+        hidden = hidden || !passes;
+        depthNew = (depth & ~stencilMask) | ((stored & ~writes) | (made & writes)) << shift;
+    }
+    if (!hidden && zTest && S(sZWrite) != 0u)
+        depthNew = (depthNew & stencilMask) | zNew;
+    return hidden;
+}
+
+#ifdef BEYOND7
+// Pixel shaders (PixelShader::run), from the words PixelShader::encode
+// makes: a header, its constants, each stage's states, its instructions.
+const int hCount = 0, hLatest = 1, hSets = 2, hParts = 3, hWritesDepth = 4, hThirds = 5, hConstants = 6;
+const int hStages = 38, hStageWords = 7, hInstructions = 94, hInstructionWords = 5;
+const int fTemp = 0, fInput = 1, fConst = 2, fTexture = 3;
+
+int programAt; // among the state record's words
+uint H(int i) { return S(programAt + i); }
+float HF(int i) { return uintBitsToFloat(H(i)); }
+
+// The pixel's, for the instructions.
+vec4 temps[6];
+vec4 texels[4];
+vec4 inputs[2];
+float coords[20];
+
+// A set of coordinates (PixelShader::coordinates).
+vec4 coordinates(int set) {
+    int at = set * int(H(hParts));
+    if (H(hLatest) == 0u)
+        return vec4(coords[at], coords[at + 1], coords[at + 2], coords[at + 3]);
+    bool fourth = (H(hThirds) >> set & 1u) != 0u;
+    return fourth ? vec4(coords[at], coords[at + 1], 0.0, coords[at + 2])
+                  : vec4(coords[at], coords[at + 1], coords[at + 2], 1.0);
+}
+
+// A register read, with its swizzle and modifier.
+vec4 source(uint s) {
+    int file = int(s & 3u);
+    int index = int(s >> 6 & 7u);
+    uint modifier = s >> 2 & 15u;
+    vec4 from;
+    if (file == fTexture)
+        from = H(hLatest) != 0u ? coordinates(index) : texels[index];
+    else if (file == fConst)
+        from = vec4(HF(hConstants + 4 * index), HF(hConstants + 4 * index + 1), HF(hConstants + 4 * index + 2),
+                    HF(hConstants + 4 * index + 3));
+    else
+        from = file == fTemp ? temps[index] : inputs[index];
+    vec4 v = vec4(from[s >> 16 & 3u], from[s >> 18 & 3u], from[s >> 20 & 3u], from[s >> 22 & 3u]);
+    switch (modifier) {
+    case 1u: return -v;
+    case 2u: return v - 0.5;
+    case 3u: return 0.5 - v;
+    case 4u: return 2.0 * v - 1.0;
+    case 5u: return 1.0 - 2.0 * v;
+    case 6u: return 1.0 - v;
+    case 7u: return 2.0 * v;
+    case 8u: return -2.0 * v;
+    case 9u:
+    case 10u: {
+        float by = modifier == 9u ? from.z : from.w;
+        if (by != 0.0)
+            v.xy /= by;
+        return v;
+    }
+    default: return v;
+    }
+}
+
+void write(uint to, vec4 v) {
+    int index = int(to >> 7 & 7u);
+    v = clamp(v * exp2(float(int(to >> 16) - 8)), -8.0, 8.0);
+    if ((to >> 6 & 1u) != 0u)
+        v = clamp(v, 0.0, 1.0);
+    bvec4 mask = notEqual(uvec4(to) & uvec4(4u, 8u, 16u, 32u), uvec4(0u));
+    if (int(to & 3u) == fTexture)
+        texels[index] = mix(texels[index], v, mask);
+    else
+        temps[index] = mix(temps[index], v, mask);
+}
+
+// A stage's texture at the coordinates (StageTextures::sample).
+vec4 sampled(int st, vec4 at) {
+    if (slot(st, mWidth) == 0u)
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    uint argb;
+    if (stage(st, cFaceWords) != 0u) {
+        argb = sampleCube(st, at.xyz);
+    } else {
+        bool keyed;
+        vec2 within = clamp(at.xy, -8192.0, 8192.0);
+        argb = sampleStage(st, within.x, within.y, keyed);
+    }
+    vec4 v = unpackArgb(argb);
+    uint isSigned = stage(st, cSigned);
+    if (isSigned != 0u)
+        for (int i = 0; i < 4; ++i)
+            if ((isSigned >> i & 1u) != 0u)
+                v[i] = max((v[i] * 255.0 - 128.0) / 127.0, -1.0);
+    return v;
+}
+
+// A stage's own coordinates, as `tex` samples with them.
+vec4 place(int st) {
+    vec4 t = coordinates(st);
+    if (H(hStages + hStageWords * st + 6) != 0u && t.w != 0.0)
+        t.xyz /= t.w;
+    return t;
+}
+
+vec4 bumped(int st, vec4 t, vec4 by) {
+    int m = hStages + hStageWords * st;
+    t.x += HF(m) * by.x + HF(m + 2) * by.y;
+    t.y += HF(m + 1) * by.x + HF(m + 3) * by.y;
+    return t;
+}
+
+vec4 reflected(vec3 n, vec3 e) {
+    float size = dot(n, n);
+    float k = size > 0.0 ? 2.0 * dot(n, e) / size : 0.0;
+    return vec4(k * n - e, 1.0);
+}
+
+// False for a pixel that isn't drawn (`texkill`). Its colour is temps[0].
+bool runProgram(out float depthMade) {
+    depthMade = 0.0;
+    for (int i = 0; i < 6; ++i)
+        temps[i] = vec4(0.0);
+    for (int i = 0; i < 4; ++i)
+        texels[i] = vec4(0.0);
+    vec2 rows = vec2(0.0); // of a matrix, by the pads before its last row
+    int padded = 0;
+    bool holding = false; // the first of a pair, written with the second
+    uint heldTo = 0u;
+    vec4 held = vec4(0.0);
+    int count = int(H(hCount));
+    for (int n = 0; n < count; ++n) {
+        int at = hInstructions + hInstructionWords * n;
+        uint op = H(at) & 0xffffu;
+        uint target = H(at + 1);
+        int to = int(target >> 7 & 7u);
+        vec4 a = source(H(at + 2));
+        vec4 r = vec4(0.0);
+        // The vector a matrix's rows make, at its last (before version 1.4).
+        vec4 product = vec4(0.0);
+        if (op == 72u || op == 74u || op == 76u || op == 77u || op == 84u || op == 86u) {
+            float last = dot(coordinates(to).xyz, a.xyz);
+            product = padded > 1 ? vec4(rows, last, 1.0) : vec4(rows.x, last, 0.0, 1.0);
+            padded = 0;
+        }
+        switch (op) {
+        case 1u: r = a; break;                                                       // mov
+        case 2u: r = a + source(H(at + 3)); break;                                   // add
+        case 3u: r = a - source(H(at + 3)); break;                                   // sub
+        case 4u: r = a * source(H(at + 3)) + source(H(at + 4)); break;               // mad
+        case 5u: r = a * source(H(at + 3)); break;                                   // mul
+        case 8u: r = vec4(dot(a.xyz, source(H(at + 3)).xyz)); break;                 // dp3
+        case 9u: r = vec4(dot(a, source(H(at + 3)))); break;                         // dp4
+        case 18u: {                                                                  // lrp
+            vec4 c = source(H(at + 4));
+            r = c + a * (source(H(at + 3)) - c);
+            break;
+        }
+        case 80u: r = mix(source(H(at + 4)), source(H(at + 3)), greaterThan(a, vec4(0.5))); break;      // cnd
+        case 88u: r = mix(source(H(at + 4)), source(H(at + 3)), greaterThanEqual(a, vec4(0.0))); break; // cmp
+        case 89u: r = vec4(bumped(to, a, source(H(at + 3))).xy, 0.0, 0.0); break;    // bem
+        case 64u:                                                                    // texcoord, texcrd
+            r = H(hLatest) != 0u ? a : clamp(vec4(coordinates(to).xyz, 1.0), 0.0, 1.0);
+            break;
+        case 65u: { // texkill
+            vec4 t = int(target & 3u) == fTemp ? temps[to] : coordinates(to);
+            if (t.x < 0.0 || t.y < 0.0 || t.z < 0.0)
+                return false;
+            continue;
+        }
+        case 66u: r = sampled(to, H(hLatest) != 0u ? a : place(to)); break;          // tex, texld
+        case 67u: r = sampled(to, bumped(to, place(to), a)); break;                  // texbem
+        case 68u:                                                                    // texbeml
+            r = sampled(to, bumped(to, place(to), a)) *
+                (a.z * HF(hStages + hStageWords * to + 4) + HF(hStages + hStageWords * to + 5));
+            break;
+        case 69u: r = sampled(to, vec4(a.w, a.x, 0.0, 1.0)); break;                  // texreg2ar
+        case 70u: r = sampled(to, vec4(a.y, a.z, 0.0, 1.0)); break;                  // texreg2gb
+        case 82u: r = sampled(to, a); break;                                         // texreg2rgb
+        case 71u:                                                                    // texm3x2pad
+        case 73u:                                                                    // texm3x3pad
+            rows[padded & 1] = dot(coordinates(to).xyz, a.xyz);
+            ++padded;
+            continue;
+        case 72u:                                                                    // texm3x2tex
+        case 74u: r = sampled(to, product); break;                                   // texm3x3tex
+        case 76u: r = sampled(to, reflected(product.xyz, source(H(at + 3)).xyz)); break; // texm3x3spec
+        case 77u:                                                                    // texm3x3vspec
+            r = sampled(to, reflected(product.xyz, vec3(coordinates(to - 2).w, coordinates(to - 1).w,
+                                                        coordinates(to).w)));
+            break;
+        case 86u: r = product; break;                                                // texm3x3
+        case 85u: r = vec4(dot(coordinates(to).xyz, a.xyz)); break;                  // texdp3
+        case 83u: r = sampled(to, vec4(dot(coordinates(to).xyz, a.xyz), 0.0, 0.0, 1.0)); break; // texdp3tex
+        case 84u: // texm3x2depth
+            depthMade = product.y != 0.0 ? product.x / product.y : 1.0;
+            continue;
+        default: // texdepth
+            depthMade = temps[to].y != 0.0 ? temps[to].x / temps[to].y : 1.0;
+            continue;
+        }
+        if (!holding && n + 1 < count && (H(at + hInstructionWords) >> 16 & 1u) != 0u) {
+            holding = true;
+            heldTo = target;
+            held = r;
+            continue;
+        }
+        if (holding)
+            write(heldTo, held);
+        holding = false;
+        write(target, r);
+    }
+    temps[0] = clamp(temps[0], 0.0, 1.0);
+    return true;
+}
+#endif
 
 void main() {
     uint tileIndex = batch[activeTiles + gl_WorkGroupID.x];
@@ -275,7 +582,7 @@ void main() {
         if (x < from || x > to)
             continue;
         // A clear, in its place among the triangles.
-        uint clearing = P(pClear);
+        uint clearing = P(pKind);
         if ((clearing & 4u) != 0u) {
             uint v = batch[P(pClearColor) + uint(row) * P(pBlitWidth) + uint(x - from)];
             if (P(pClearDepth) == 0u || v < P(pKeyLow) || v > P(pKeyHigh))
@@ -295,55 +602,74 @@ void main() {
         float fx = float(x);
         float fy = float(y);
         float z = plane(0, fx, fy);
-        // Depth and stencil (Draw::depthTest).
         uint depthNew = depth;
         bool zTest = S(sZTest) != 0u && hasDepth;
         bool stencil = S(sStencil) != 0u && hasDepth;
         bool hidden = false;
-        if (zTest || stencil) {
-            uint zNew = uint(clamp(z, 0.0, 1.0) * SF(sZMax) + 0.5);
-            hidden = zTest && !compareFunc(S(sZFunc), float(zNew), float(depth & S(sZMask)));
-            uint stencilMask = S(sStencilMask);
-            if (stencil) {
-                uint shift = S(sStencilShift);
-                uint most = stencilMask >> shift;
-                uint stored = (depth & stencilMask) >> shift;
-                uint ref = S(sStencilRef);
-                bool passes = compareFunc(S(sStencilFunc), float(ref & S(sStencilRead) & most),
-                                          float(stored & S(sStencilRead)));
-                uint op = S(!passes ? sStencilFail : hidden ? sStencilZFail : sStencilPass);
-                uint made = stencilOp(op, stored, ref, most);
-                uint writes = S(sStencilWrite);
-                hidden = hidden || !passes;
-                depthNew = (depth & ~stencilMask) | ((stored & ~writes) | (made & writes)) << shift;
-            }
-            if (!hidden && zTest && S(sZWrite) != 0u)
-                depthNew = (depthNew & stencilMask) | zNew;
+#ifdef BEYOND7
+        programAt = int(S(sProgram));
+        // A shader that gives the depth comes before its test.
+        if (programAt == 0 || H(hWritesDepth) == 0u)
+#endif
+        {
+            hidden = testDepth(z, depth, zTest, stencil, depthNew);
             if (hidden && depthNew == depth)
                 continue;
         }
         float rhw = plane(1, fx, fy);
         float inv = rhw != 0.0 ? 1.0 / rhw : 0.0;
         int stages = int(S(sStages));
+        samplersAt = pPlanes + 3 * int(S(sValues));
         vec4 diffuse;
         vec4 specular;
         if (S(sFlat) != 0u) {
-            diffuse = vec4(PF(pFlat), PF(pFlat + 1), PF(pFlat + 2), PF(pFlat + 3));
-            specular = vec4(PF(pFlat + 4), PF(pFlat + 5), PF(pFlat + 6), PF(pFlat + 7));
+            int at = samplersAt + pSamplerWords * stages;
+            diffuse = vec4(PF(at), PF(at + 1), PF(at + 2), PF(at + 3));
+            specular = vec4(PF(at + 4), PF(at + 5), PF(at + 6), PF(at + 7));
         } else {
             diffuse = vec4(plane(2, fx, fy), plane(3, fx, fy), plane(4, fx, fy), plane(5, fx, fy)) * inv;
             specular = vec4(plane(6, fx, fy), plane(7, fx, fy), plane(8, fx, fy), plane(9, fx, fy)) * inv;
         }
         vec4 factor = vec4(SF(sFactor), SF(sFactor + 1), SF(sFactor + 2), SF(sFactor + 3));
-        // Texture stages (Draw::shade).
         vec4 current = diffuse;
         bool keyed = false;
+#ifdef BEYOND7
+        temporary = vec4(0.0);
+        if (programAt != 0) {
+            int packed = int(S(sValues)) - vCoordinates;
+            for (int k = 0; k < packed; ++k)
+                coords[k] = plane(vCoordinates + k, fx, fy) * inv;
+            inputs[0] = clamp(diffuse, 0.0, 1.0);
+            inputs[1] = clamp(vec4(specular.rgb, coords[H(hSets) * H(hParts)]), 0.0, 1.0);
+            float depthMade;
+            if (!runProgram(depthMade))
+                continue;
+            current = temps[0];
+            stages = 0;
+            if (H(hWritesDepth) != 0u) {
+                z = clamp(depthMade, 0.0, 1.0);
+                hidden = testDepth(z, depth, zTest, stencil, depthNew);
+                if (hidden && depthNew == depth)
+                    continue;
+            }
+        }
+#endif
+        // Texture stages (Draw::shade).
         vec2 moved = vec2(0.0); // what a bump mapping stage does to the next
         float dim = 1.0;
         for (int st = 0; st < stages; ++st) {
-            bool k;
-            vec4 tex = unpackArgb(sampleStage(st, plane(10 + 2 * st, fx, fy) * inv + moved.x,
-                                                    plane(11 + 2 * st, fx, fy) * inv + moved.y, k));
+            bool k = false;
+            float u = plane(vCoordinates + 2 * st, fx, fy) * inv;
+            float v = plane(vCoordinates + 1 + 2 * st, fx, fy) * inv;
+            vec4 tex;
+#ifdef BEYOND7
+            int third = int(stage(st, cThird));
+            if (third != 0)
+                tex = slot(st, mWidth) == 0u ? vec4(1.0)
+                                             : unpackArgb(sampleCube(st, vec3(u, v, plane(third, fx, fy) * inv)));
+            else
+#endif
+                tex = unpackArgb(sampleStage(st, u + moved.x, v + moved.y, k));
             tex.rgb *= dim;
             moved = vec2(0.0);
             dim = 1.0;
@@ -373,7 +699,12 @@ void main() {
                 vec4 a2 = argument(st, stage(st, cAlphaArg2), diffuse, tex, factor, specular, current);
                 result.a = operation(stage(st, cAlphaOp), uintBitsToFloat(stage(st, cAlphaScale)), a0, a1, a2, diffuse.a, tex.a, factor.a, current.a).a;
             }
-            current = result;
+#ifdef BEYOND7
+            if (stage(st, cToTemp) != 0u)
+                temporary = result;
+            else
+#endif
+                current = result;
         }
         if (S(sColorKey) != 0u && keyed)
             continue;
@@ -409,6 +740,19 @@ void main() {
             vec4 dst = readTarget(color, kind);
             uint sb = S(sSrcBlend);
             uint db = S(sDestBlend);
+#ifdef BEYOND7
+            uint blendOp = S(sBlendOp);
+            if (blendOp > 1u) {
+                for (int c = 0; c < 4; ++c) {
+                    float from = current[c] * blendFactor(sb, current, dst, c);
+                    float to = dst[c] * blendFactor(db, current, dst, c);
+                    outColor[c] = blendOp == 2u   ? from - to
+                                  : blendOp == 3u ? to - from
+                                  : blendOp == 4u ? min(current[c], dst[c])
+                                                  : max(current[c], dst[c]);
+                }
+            } else
+#endif
             if (sb == 5u && db == 6u) {
                 outColor = current * current.a + dst * (1.0 - current.a);
             } else {

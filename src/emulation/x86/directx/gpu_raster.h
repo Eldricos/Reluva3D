@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <string>
@@ -20,8 +21,9 @@ namespace reluva::x86::dx {
  * Draws Direct3D's triangles on the GPU, by the software rasterizer's rules
  * (docs/common/x86/directx.md, Drawing on the GPU): each triangle set up
  * here as Draw::rasterize sets it up (its pixels on each row, exactly, and
- * its values' planes), its pixels worked out by a compute kernel
- * (shaders/rasterize.comp) as Draw::shade and Draw::finish work them out.
+ * its values' planes), on threads of its own while the program goes on; its
+ * pixels worked out by a compute kernel (shaders/rasterize.comp) as
+ * Draw::shade and Draw::finish work them out.
  *
  * The surfaces drawn into are kept on the GPU between batches: before a
  * batch, the rows the program changed since are sent; after it, nothing
@@ -43,7 +45,7 @@ public:
     /**
      * Whether it can draw `d`'s pixels: a 16-bit 565 or 32-bit X888 target,
      * a depth buffer of 2 or 4 bytes a pixel, if any; no logic operation or
-     * polygon stipple, and nothing only Direct3D 8 has (PixelConfig::beyond7).
+     * polygon stipple.
      */
     static bool canDraw(const Draw &d);
     /** Whether it can clear these: a target as canDraw takes, a depth buffer of 2 or 4 bytes a pixel. */
@@ -53,7 +55,9 @@ public:
      * those drawn at the next flush. A draw into other surfaces than those
      * waiting flushes them first.
      */
-    void add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    void add(const Draw &d, std::vector<std::array<ClipVertex, 3>> triangles);
+    /** The same for a primitive's triangles, set up from its vertices on the threads here. */
+    void add(const Draw &d, std::shared_ptr<Primitives> primitives);
     /**
      * Adds a clear, in its turn with the draws: `areas` of the target to
      * `color` (in its format) and of the depth buffer to `depthValue`, in
@@ -81,7 +85,7 @@ public:
      */
     bool fill(const Surface &s, const Rect &to, uint32_t value);
     /** Whether draws are waiting for flush(). */
-    bool pending() const { return !_bounds.empty(); }
+    bool pending() const { return !_works.empty(); }
     /** Sends what's waiting to the GPU; its pixels stay there. */
     void flush();
     /** Flushes, then brings what the GPU drew back into the surfaces' memory. */
@@ -92,12 +96,45 @@ public:
     const Error &failure() const { return _failure; }
 
 private:
-    explicit GpuRaster(std::unique_ptr<gfx::Compute> compute) : _gpu(std::move(compute)) {}
+    explicit GpuRaster(std::unique_ptr<gfx::Compute> compute);
     // Where a texture's levels are in texture memory, as last uploaded.
+    // Not changed once made: triangles waiting to be set up have it.
     struct TextureSlot {
         std::vector<uint64_t> versions;
-        std::vector<std::array<uint32_t, 4>> levels; // base, key base, width, height
+        std::vector<std::array<uint32_t, 4>> levels; // base, key base, width, height; a cube's first face's
+        uint32_t faceWords = 0;                      // from one of a cube's faces to the next; 0: flat
     };
+    // A draw's triangles before they're set up, and what that takes of the draw.
+    struct Source {
+        Draw draw; // without its surfaces, and `bound` not to be followed: both may change meanwhile
+        std::array<std::shared_ptr<const TextureSlot>, 8> slots; // none: no texture
+        uint32_t state = 0;
+        std::shared_ptr<Primitives> primitives; // or:
+        std::vector<std::array<ClipVertex, 3>> triangles;
+    };
+    // Where one of a batch's triangles, clears or copies is among its
+    // work's words, and the pixels it's within.
+    struct Prim {
+        uint32_t at = 0;
+        std::array<int, 4> bounds{}; // x0, y0, x1, y1
+    };
+    // Some of a draw's triangles, one after another, or a clear or a copy:
+    // set up by one thread, into words of its own.
+    struct Work {
+        std::shared_ptr<const Source> source; // none for a clear or a copy
+        size_t first = 0;
+        size_t last = 0;
+        bool beyond7 = false;
+        std::vector<Prim> prims;
+        std::vector<uint32_t> words;
+        std::vector<uint32_t> spans;
+        // Once it's set up and the whole batch is known: where these go in
+        // it, and from which of its words the spans are.
+        uint32_t *wordsTo = nullptr;
+        uint32_t *spansTo = nullptr;
+        uint32_t spansFrom = 0;
+    };
+    class SetupThreads;
     // A surface kept on the GPU: its memory, its copy there, and its words
     // as the two last agreed on.
     struct Resident {
@@ -113,9 +150,15 @@ private:
         int drawnTop = 0;             // the rows the GPU drew since the last sync
         int drawnBottom = -1;
     };
-    const TextureSlot &textureSlot(const DecodedTexture &t);
-    uint32_t stateRecord(const Draw &d);
-    void addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
+    std::shared_ptr<const TextureSlot> textureSlot(const DecodedTexture &t);
+    uint32_t stateRecord(const Source &source);
+    void add(const Draw &d, Source source, size_t count);
+    Work &newWork();
+    // A clear, a fill or a copy of a rectangle's pixels, `words` (from kPKind on) saying what.
+    Work &addRectangle(int x0, int y0, int x1, int y1, std::initializer_list<uint32_t> words);
+    static void setUp(Work &work);
+    static void copyToBatch(Work &work);
+    static void setUpTriangle(Work &work, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     Error ensureBuffer(gfx::ComputeBuffer &buffer, uint32_t &capacity, uint32_t bytes);
     // The record for `s` (its memory as it is now), made if new; or found.
     Resident *resident(const std::shared_ptr<Surface> &s);
@@ -129,6 +172,7 @@ private:
     std::unique_ptr<gfx::Compute> _gpu;
     Error _failure;
     gfx::ComputeKernel _kernel = 0;
+    gfx::ComputeKernel _beyond7Kernel = 0; // for the tiles with a draw that needs it
     gfx::ComputeBuffer _batchBuffer = 0;
     gfx::ComputeBuffer _texBuffer = 0;
     gfx::ComputeBuffer _noDepth = 0; // bound without a depth buffer
@@ -138,18 +182,19 @@ private:
     std::vector<std::unique_ptr<Resident>> _resident;
     Resident *_target = nullptr; // the waiting batch's
     Resident *_depth = nullptr;
-    // The batch being built: state records, then triangles and clears and
-    // their spans.
+    // The batch being built: its state records, and its triangles, clears
+    // and copies in order.
     std::vector<uint32_t> _states;
     std::vector<uint32_t> _lastState; // the last record's words, to reuse it
     uint32_t _lastStateAt = 0;
-    std::vector<uint32_t> _prims;
-    std::vector<uint32_t> _spans;
-    std::vector<std::array<int, 4>> _bounds; // each one's x0, y0, x1, y1
+    std::vector<std::unique_ptr<Work>> _works;
+    std::vector<std::unique_ptr<Work>> _spare; // done with, their memory kept
+    std::vector<uint32_t> _batch;              // as sent; only ever grows
     // Texture memory: its words as uploaded, and where each texture is.
     std::vector<uint32_t> _texWords;
     uint32_t _texUploaded = 0; // words already on the GPU
-    std::map<const DecodedTexture *, TextureSlot> _textures;
+    std::map<const DecodedTexture *, std::shared_ptr<const TextureSlot>> _textures;
+    std::unique_ptr<SetupThreads> _threads; // the last member: they stop before the rest goes
 };
 
 } // namespace reluva::x86::dx

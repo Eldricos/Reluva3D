@@ -29,6 +29,7 @@
 #include <limits>
 #include <mutex>
 #include <numbers>
+#include <numeric>
 #include <thread>
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
@@ -383,14 +384,12 @@ std::optional<Matrix> inverse(const Matrix &m) {
 
 } // namespace
 
-ClipVertex TriangleSetup::project(const ClipVertex &v) const {
-    ClipVertex p = v;
+void TriangleSetup::place(ClipVertex &v) const {
     const float rhw = 1 / v.w;
-    p.x = float(viewport.x) + (v.x * rhw + 1) * float(viewport.width) / 2;
-    p.y = float(viewport.y) + (1 - v.y * rhw) * float(viewport.height) / 2;
-    p.z = viewport.minZ + v.z * rhw * (viewport.maxZ - viewport.minZ);
-    p.w = rhw;
-    return p;
+    v.x = float(viewport.x) + (v.x * rhw + 1) * float(viewport.width) / 2;
+    v.y = float(viewport.y) + (1 - v.y * rhw) * float(viewport.height) / 2;
+    v.z = viewport.minZ + v.z * rhw * (viewport.maxZ - viewport.minZ);
+    v.w = rhw;
 }
 
 void TriangleSetup::add(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c,
@@ -438,7 +437,7 @@ void TriangleSetup::add(const ClipVertex &a, const ClipVertex &b, const ClipVert
         for (size_t i = 0; i < poly->n; ++i) {
             if (poly->v[i].w <= 0)
                 return;
-            poly->v[i] = project(poly->v[i]);
+            place(poly->v[i]);
         }
     }
     const Polygon &shape = *poly;
@@ -461,96 +460,153 @@ size_t TriangleSetup::count(uint32_t primitive, size_t indices) {
     return (primitive == 5 || primitive == 6) && indices >= 3 ? indices - 2 : 0;
 }
 
-void TriangleSetup::addRange(uint32_t primitive, const std::vector<ClipVertex> &v, const std::vector<uint32_t> &order,
+void TriangleSetup::addRange(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> &order,
                              size_t first, size_t last, std::vector<std::array<ClipVertex, 3>> &out) const {
-    for (size_t t = first; t < last; ++t)
-        switch (primitive) {
-        case 4: // triangle list
-            add(v[order[3 * t]], v[order[3 * t + 1]], v[order[3 * t + 2]], out);
-            break;
-        case 5: // triangle strip: every other one turned round to keep the winding
-            if (t & 1)
-                add(v[order[t + 1]], v[order[t]], v[order[t + 2]], out);
-            else
-                add(v[order[t]], v[order[t + 1]], v[order[t + 2]], out);
-            break;
-        case 6: // triangle fan
-            add(v[order[0]], v[order[t + 1]], v[order[t + 2]], out);
-            break;
-        default:
-            return;
-        }
+    const Projected was = projectAll(v);
+    each(primitive, v, was, order, first, last,
+         [&out](const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) { out.push_back({a, b, c}); });
+}
+
+TriangleSetup::Projected TriangleSetup::projectAll(std::vector<ClipVertex> &v) const {
+    Projected was;
+    was.outside.assign(v.size(), flat ? kAlone : 0);
+    if (projected)
+        return was;
+    was.clip.resize(v.size());
+    for (size_t i = 0; i < v.size(); ++i) {
+        ClipVertex &p = v[i];
+        was.clip[i] = {p.x, p.y, p.z, p.w};
+        uint16_t &outside = was.outside[i];
+        for (int plane = 0; plane < 6; ++plane)
+            outside |= uint16_t(!(planeDistance(p, plane) >= 0) << plane);
+        for (size_t plane = 0; plane < planes.size(); ++plane)
+            outside |= uint16_t(!(planeDistance(p, planes[plane]) >= 0) << (6 + plane));
+        if (p.w > 0)
+            place(p);
+        else
+            outside |= kAlone;
+    }
+    return was;
 }
 
 // Vertices.
 
-void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, uint32_t stride, uint32_t count,
-                               std::vector<ClipVertex> &out) {
-    out.resize(count);
-    const Matrix world = transforms[1];
-    const Matrix view = transforms[2];
-    const Matrix proj = transforms[3];
-    const Matrix worldView = multiply(world, view);
-    const Matrix all = multiply(multiply(worldView, proj), clipVolume);
+// What's done to a draw's vertices, all of it taken from the device's
+// states, so that another thread can do it later. (Not the Ramp device's,
+// whose ramps are the device's own.)
+struct VertexTransform {
+    VertexLayout layout;
     // Direct3D 8's vertex blending: a point by several world matrices, each
     // taken by one of the vertex's weights, the last by what they leave of 1.
-    const uint32_t blend = version8 && !layout.rhw ? renderStates[kVertexBlend] : 0;
-    const int weights = blend <= kMostBlendWeights ? std::min(int(blend), layout.position - 3) : 0;
+    int weights = 0;
     std::array<Matrix, kMostBlendWeights + 1> worlds;
-    for (int k = 0; k <= weights; ++k)
-        worlds[size_t(k)] = transform(k ? kWorldMatrices + uint32_t(k) : 1);
-    const Matrix viewToClip = multiply(multiply(view, proj), clipVolume);
-    const Matrix &toClip = weights ? viewToClip : all;
-    const Matrix &toEye = weights ? view : worldView;
-    const bool lighting = renderStates[kLighting] && !layout.rhw;
-    const bool colorVertex = renderStates[kColorVertex] != 0;
-    const bool specularOn = ramp ? rampSpecular() : renderStates[kSpecularEnable] != 0;
-    const Color ambientLight = unpack(renderStates[kAmbient]);
-    const uint32_t fogMode = renderStates[kFogEnable] ? renderStates[kFogVertexMode] : 0;
-    const float fogStart = asFloat(renderStates[kFogStart]);
-    const float fogEnd = asFloat(renderStates[kFogEnd]);
-    const float fogDensity = asFloat(renderStates[kFogDensity]);
-
-    // The Ramp device's shades: white lit by grey lights, the material's
-    // colours coming after, from its ramp.
-    const bool shiny = ramp && rampSpecular();
-    const bool plainTexture = ramp && copiesTexture();
-    std::map<uint32_t, Light> greyLights;
-    if (ramp && lighting)
-        for (const auto &[i, l] : lights) {
-            Light &grey = greyLights[i] = l;
-            const float level = greyOf(l.diffuse);
-            grey.diffuse = grey.specular = {level, level, level, 1};
-            grey.ambient = {0, 0, 0, 0};
-        }
-    const Color white{1, 1, 1, 1};
-    const Color black{0, 0, 0, 0};
-    // The enabled lights in camera space.
+    Matrix toClip; // from the object or, blended, the world
+    Matrix toEye;
+    bool normalize = false;
+    bool lighting = false;
+    bool colorVertex = false;
+    bool specularOn = false;
+    bool localViewer = false;
+    bool lightsAtMostWhite = false;
+    Material material;
+    Color ambientLight;
+    // Where the material's colours come from (D3DMATERIALCOLORSOURCE).
+    uint32_t diffuseSource = 0;
+    uint32_t ambientSource = 0;
+    uint32_t specularSource = 0;
+    uint32_t emissiveSource = 0;
+    uint32_t fogMode = 0;
+    bool rangeFog = false;
+    float fogStart = 0;
+    float fogEnd = 0;
+    float fogDensity = 0;
+    /** An enabled light, in camera space. */
     struct EyeLight {
-        const Light *l;
+        Light l;
         float pos[3];
         float dir[3];
     };
     std::vector<EyeLight> eyeLights;
-    if (lighting)
-        for (const auto &[i, l] : ramp ? greyLights : lights)
-            if (l.enabled) {
-                EyeLight e{&l, {}, {}};
-                const float p[4] = {l.position[0], l.position[1], l.position[2], 1};
-                float q[4];
-                transformPoint(view, p, q);
-                e.pos[0] = q[0], e.pos[1] = q[1], e.pos[2] = q[2];
-                transformNormal(view, l.direction, e.dir);
-                if (l.type == 4) // parallel, from the light to the object's origin
-                    for (size_t k = 0; k < 3; ++k)
-                        e.dir[k] = worldView[12 + k] - q[k];
-                normalize3(e.dir);
-                eyeLights.push_back(e);
-            }
+    const Device *ramp = nullptr;
+    bool shiny = false;
+    bool plainTexture = false;
+    /** A set of coordinates the draw takes. */
+    struct Set {
+        uint32_t index = 0; // D3DTSS_TEXCOORDINDEX
+        uint32_t flags = 0; // D3DTSS_TEXTURETRANSFORMFLAGS
+        Matrix transform{}; // if the flags ask for it
+    };
+    std::array<Set, 8> coordinates;
+    int sets = 0;
+    bool wide = false; // more than u and v are taken
+    std::shared_ptr<const PixelProgram> program;
+    Device::Placing place;
 
-    const bool wide = _pixelProgram || _cfg.thirds; // more than u and v are taken
-    std::array<ShaderValue, 8> whole{};             // a vertex's coordinates then, all four of each set
-    const int sets = _pixelProgram ? int(_pixelProgram->shader->sets()) : _stages;
+    VertexTransform(Device &d, const VertexLayout &vertices);
+    void run(const uint8_t *mem, uint32_t stride, uint32_t count, std::vector<ClipVertex> &out) const;
+};
+
+VertexTransform::VertexTransform(Device &d, const VertexLayout &vertices)
+    : layout(vertices), normalize(d.renderStates[kNormalizeNormals] != 0),
+      lighting(d.renderStates[kLighting] && !layout.rhw), colorVertex(d.renderStates[kColorVertex] != 0),
+      specularOn(d.ramp ? d.rampSpecular() : d.renderStates[kSpecularEnable] != 0),
+      localViewer(d.renderStates[kLocalViewer] != 0), lightsAtMostWhite(d.lightsAtMostWhite), material(d.material),
+      ambientLight(unpack(d.renderStates[kAmbient])), diffuseSource(d.renderStates[kDiffuseSource]),
+      ambientSource(d.renderStates[kAmbientSource]), specularSource(d.renderStates[kSpecularSource]),
+      emissiveSource(d.renderStates[kEmissiveSource]),
+      fogMode(d.renderStates[kFogEnable] ? d.renderStates[kFogVertexMode] : 0),
+      rangeFog(d.renderStates[kRangeFogEnable] != 0), fogStart(asFloat(d.renderStates[kFogStart])),
+      fogEnd(asFloat(d.renderStates[kFogEnd])), fogDensity(asFloat(d.renderStates[kFogDensity])),
+      ramp(d.ramp ? &d : nullptr),
+      // The Ramp device's shades: white lit by grey lights, the material's
+      // colours coming after, from its ramp.
+      shiny(d.ramp && d.rampSpecular()), plainTexture(d.ramp && d.copiesTexture()),
+      sets(d._pixelProgram ? int(d._pixelProgram->shader->sets()) : d._stages), wide(d._pixelProgram || d._cfg.thirds),
+      program(d._pixelProgram), place(d.placing()) {
+    const Matrix view = d.transforms[2];
+    const Matrix worldView = multiply(d.transforms[1], view);
+    const uint32_t blend = d.version8 && !layout.rhw ? d.renderStates[kVertexBlend] : 0;
+    weights = blend <= kMostBlendWeights ? std::min(int(blend), layout.position - 3) : 0;
+    for (int k = 0; weights && k <= weights; ++k)
+        worlds[size_t(k)] = d.transform(k ? Device::kWorldMatrices + uint32_t(k) : 1);
+    toEye = weights ? view : worldView;
+    toClip = multiply(multiply(toEye, d.transforms[3]), d.clipVolume);
+    if (lighting)
+        for (const auto &[i, light] : d.lights) {
+            if (!light.enabled)
+                continue;
+            EyeLight e{light, {}, {}};
+            if (ramp) {
+                const float level = greyOf(light.diffuse);
+                e.l.diffuse = e.l.specular = {level, level, level, 1};
+                e.l.ambient = {0, 0, 0, 0};
+            }
+            const float p[4] = {light.position[0], light.position[1], light.position[2], 1};
+            float q[4];
+            transformPoint(view, p, q);
+            e.pos[0] = q[0], e.pos[1] = q[1], e.pos[2] = q[2];
+            transformNormal(view, light.direction, e.dir);
+            if (light.type == 4) // parallel, from the light to the object's origin
+                for (size_t k = 0; k < 3; ++k)
+                    e.dir[k] = worldView[12 + k] - q[k];
+            normalize3(e.dir);
+            eyeLights.push_back(e);
+        }
+    for (int st = 0; st < sets; ++st) {
+        const auto &states = d.stageStates[size_t(st)];
+        Set &set = coordinates[size_t(st)];
+        set.index = states[kTexCoordIndex];
+        set.flags = states[kTextureTransformFlags];
+        if ((set.flags & 0xff) && !layout.rhw)
+            set.transform = d.transforms[16 + uint32_t(st)];
+    }
+}
+
+void VertexTransform::run(const uint8_t *mem, uint32_t stride, uint32_t count, std::vector<ClipVertex> &out) const {
+    out.resize(count);
+    const Color white{1, 1, 1, 1};
+    const Color black{0, 0, 0, 0};
+    std::array<ShaderValue, 8> whole{}; // if wide: a vertex's coordinates, all four of each set
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t *v = mem + i * stride;
         ClipVertex &o = out[i];
@@ -597,33 +653,33 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             transformPoint(toEye, p, eye);
             if (layout.normal) {
                 transformNormal(toEye, n, normal);
-                if (renderStates[kNormalizeNormals])
+                if (normalize)
                     normalize3(normal);
             }
             if (lighting) {
-                auto source = [&](uint32_t state, const Color &fromMaterial) {
+                auto source = [&](uint32_t from, const Color &fromMaterial) {
                     if (!colorVertex)
                         return fromMaterial;
-                    if (renderStates[state] == 1 && hasDiffuse)
+                    if (from == 1 && hasDiffuse)
                         return vDiffuse;
-                    if (renderStates[state] == 2 && hasSpecular)
+                    if (from == 2 && hasSpecular)
                         return vSpecular;
                     return fromMaterial;
                 };
-                const Color mDiffuse = ramp ? white : source(kDiffuseSource, material.diffuse);
-                const Color mAmbient = ramp ? black : source(kAmbientSource, material.ambient);
-                const Color mSpecular = ramp ? white : source(kSpecularSource, material.specular);
-                const Color mEmissive = ramp ? black : source(kEmissiveSource, material.emissive);
+                const Color mDiffuse = ramp ? white : source(diffuseSource, material.diffuse);
+                const Color mAmbient = ramp ? black : source(ambientSource, material.ambient);
+                const Color mSpecular = ramp ? white : source(specularSource, material.specular);
+                const Color mEmissive = ramp ? black : source(emissiveSource, material.emissive);
                 Color d = add(mEmissive, mul(ambientLight, mAmbient));
                 Color fallen = ambientLight; // with lightsAtMostWhite: the light alone
                 Color sp{};
                 float toEye[3] = {-eye[0], -eye[1], -eye[2]};
-                if (renderStates[kLocalViewer])
+                if (localViewer)
                     normalize3(toEye);
                 else
                     toEye[0] = 0, toEye[1] = 0, toEye[2] = -1;
                 for (const EyeLight &e : eyeLights) {
-                    const Light &l = *e.l;
+                    const Light &l = e.l;
                     float toLight[3];
                     float atten = 1;
                     float spot = 1;
@@ -680,7 +736,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 o.specular.a = hasSpecular ? vSpecular.a : 1;
             }
             if (fogMode) {
-                const float dist = renderStates[kRangeFogEnable] ? std::sqrt(dot3(eye, eye)) : eye[2];
+                const float dist = rangeFog ? std::sqrt(dot3(eye, eye)) : eye[2];
                 float f = 1;
                 if (fogMode == 3)
                     f = fogEnd != fogStart ? (fogEnd - dist) / (fogEnd - fogStart) : 1;
@@ -699,7 +755,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 shade = 0.75f * shade * (1 - o.specular.r) + o.specular.r;
             const float alpha = lighting ? material.diffuse.a : vDiffuse.a;
             const float fog = o.specular.a;
-            std::tie(o.diffuse, o.specular) = rampAt(shade);
+            std::tie(o.diffuse, o.specular) = ramp->rampAt(shade);
             if (plainTexture)
                 o.specular = black;
             o.diffuse.a = alpha;
@@ -707,7 +763,8 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
         }
         // Each stage's coordinates: a set of the vertex's, or generated.
         for (int st = 0; st < sets; ++st) {
-            const uint32_t index = stageStates[size_t(st)][kTexCoordIndex];
+            const Set &from = coordinates[size_t(st)];
+            const uint32_t index = from.index;
             const uint32_t set = index & 0xffff;
             const uint32_t gen = index >> 16;
             float coord[4] = {0, 0, 1, 0};
@@ -737,20 +794,20 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     coord[3] = given > 3 ? vertexFloat(t + 12) : 1;
                 }
             }
-            const uint32_t transformFlags = stageStates[size_t(st)][kTextureTransformFlags];
+            const uint32_t transformFlags = from.flags;
             if (wide) {
                 float r[4] = {coord[0], coord[1], given > 2 ? coord[2] : 0, given > 3 ? coord[3] : 1};
                 if ((transformFlags & 0xff) && !layout.rhw)
-                    transformPoint(transforms[16 + uint32_t(st)], coord, r);
+                    transformPoint(from.transform, coord, r);
                 std::copy(std::begin(r), std::end(r), whole[size_t(st)].begin());
                 projectLast(whole[size_t(st)], transformFlags);
-                if (!_pixelProgram && (!(transformFlags & 0xff) || layout.rhw)) // only a transform's are divided
+                if (!program && (!(transformFlags & 0xff) || layout.rhw)) // only a transform's are divided
                     whole[size_t(st)][3] = 1;
                 continue;
             }
             if ((transformFlags & 0xff) && !layout.rhw) {
                 float r[4];
-                transformPoint(transforms[16 + uint32_t(st)], coord, r);
+                transformPoint(from.transform, coord, r);
                 if ((transformFlags & 0x100) && r[(transformFlags & 0xff) - 1] != 0) { // PROJECTED
                     const float q = r[(transformFlags & 0xff) - 1];
                     r[0] /= q, r[1] /= q;
@@ -759,22 +816,55 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             }
             o.tex[st][0] = coord[0], o.tex[st][1] = coord[1];
         }
-        if (_pixelProgram)
-            _pixelProgram->shader->pack(whole, specularAlpha, &o.tex[0][0]);
+        if (program)
+            program->shader->pack(whole, specularAlpha, &o.tex[0][0]);
         else if (wide)
-            placeCoordinates(whole, o);
+            place(whole, o);
     }
 }
 
-void Device::placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const {
-    for (int st = 0; st < _stages; ++st) {
-        const ShaderValue &t = coordinates[size_t(st)];
-        const bool divided = (stageStates[size_t(st)][kTextureTransformFlags] & 0x100) && t[3] != 0; // PROJECTED
-        const float by = divided ? t[3] : 1;
+void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, uint32_t stride, uint32_t count,
+                               std::vector<ClipVertex> &out) {
+    VertexTransform(*this, layout).run(mem, stride, count, out);
+}
+
+Device::Placing Device::placing() const {
+    Placing place;
+    place.stages = _stages;
+    for (size_t st = 0; st < size_t(_stages); ++st) {
+        place.divided[st] = (stageStates[st][kTextureTransformFlags] & 0x100) != 0; // PROJECTED
+        place.thirds[st] = _cfg.stage[st].third;
+    }
+    return place;
+}
+
+void Device::Placing::operator()(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const {
+    for (size_t st = 0; st < size_t(stages); ++st) {
+        const ShaderValue &t = coordinates[st];
+        const float by = divided[st] && t[3] != 0 ? t[3] : 1;
         out.tex[st][0] = t[0] / by, out.tex[st][1] = t[1] / by;
-        if (const int third = _cfg.stage[st].third)
+        if (const int third = thirds[st])
             (&out.tex[0][0])[third - 8] = t[2] / by;
     }
+}
+
+void Primitives::light() {
+    if (!transform)
+        return;
+    transform->run(raw.data(), stride, vertexCount, vertices);
+    raw = {};
+    if (nearer != 0)
+        for (ClipVertex &p : vertices)
+            p.z -= nearer;
+}
+
+const std::vector<std::array<ClipVertex, 3>> &Primitives::triangles() {
+    std::call_once(_once, [this] {
+        light();
+        setup.addRange(primitive, std::move(vertices), order, 0, count(), _triangles);
+        order = {};
+    });
+    return _triangles;
 }
 
 Matrix Device::transform(uint32_t which) const {
@@ -799,11 +889,15 @@ ClipVertex Device::project(const ClipVertex &v) const {
     return setup().project(v);
 }
 
+// ZBIAS, 0 to 16: each a 16-bit Z buffer's step nearer.
+float Device::nearerBy() const {
+    return float(std::min(renderStates[kZBias], 16u)) / 65536;
+}
+
 TriangleSetup Device::setup() const {
     Viewport area = viewport;
     if (version8) {
-        // ZBIAS, 0 to 16: each a 16-bit Z buffer's step nearer.
-        const float nearer = float(std::min(renderStates[kZBias], 16u)) / 65536;
+        const float nearer = nearerBy();
         area.minZ -= nearer, area.maxZ -= nearer;
     }
     return {area, _projected, _cfg.flat, renderStates[kCullMode], _clipPlanes};
@@ -884,6 +978,22 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
     if (!layout.position || !target || !vertexCount)
         return;
     beginVertices(layout.rhw);
+    // Triangles' are left to the threads that draw them.
+    if (primitive >= 4 && primitive <= 6 && !ramp && !capturing()) {
+        auto prims = std::make_shared<Primitives>();
+        prims->primitive = primitive;
+        prims->order = orderOf(vertexCount, indices);
+        if (prims->order.empty())
+            return;
+        prims->transform = std::make_shared<const VertexTransform>(*this, layout);
+        prims->raw.assign(vertices, vertices + size_t(vertexCount - 1) * stride + size_t(layout.size));
+        prims->stride = stride;
+        prims->vertexCount = vertexCount;
+        if (version8 && _projected)
+            prims->nearer = nearerBy();
+        drawTriangles(std::move(prims));
+        return;
+    }
     std::vector<ClipVertex> v;
     transformAndLight(layout, vertices, stride, vertexCount, v);
     std::vector<float> sizes;
@@ -910,37 +1020,35 @@ void Device::beginVertices(bool projected) {
     setClipPlanes();
 }
 
+std::vector<uint32_t> Device::orderOf(uint32_t vertices, const std::vector<uint32_t> *indices) {
+    std::vector<uint32_t> order;
+    if (indices) {
+        if (std::all_of(indices->begin(), indices->end(), [vertices](uint32_t i) { return i < vertices; }))
+            order = *indices;
+        return order;
+    }
+    order.resize(vertices);
+    std::iota(order.begin(), order.end(), 0);
+    return order;
+}
+
 void Device::drawClipVertices(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> *indices,
                               const std::vector<float> &sizes) {
     if (v.empty())
         return;
-    std::vector<uint32_t> order;
-    if (indices) {
-        order = *indices;
-        for (const uint32_t i : order)
-            if (i >= v.size())
-                return;
-    } else {
-        order.resize(v.size());
-        for (uint32_t i = 0; i < v.size(); ++i)
-            order[i] = i;
-    }
+    std::vector<uint32_t> order = orderOf(uint32_t(v.size()), indices);
+    if (order.empty())
+        return;
     const size_t n = order.size();
     if (version8 && _projected)
         for (ClipVertex &p : v) // as setup() has it for the others
-            p.z -= float(std::min(renderStates[kZBias], 16u)) / 65536;
+            p.z -= nearerBy();
     if (version8 && primitive == 1) {
         drawPoints(v, order, sizes);
-        target->touched();
-        if (depth)
-            depth->touched();
         return;
     }
     if (primitive >= 4 && primitive <= 6) {
         drawTriangles(primitive, std::move(v), std::move(order));
-        target->touched();
-        if (depth)
-            depth->touched();
         return;
     }
     switch (primitive) {
@@ -1037,27 +1145,6 @@ void Device::drawPoints(const std::vector<ClipVertex> &points, const std::vector
 // a draw is done once every thread is past it. (Drawing draws in batches,
 // every thread waiting for the slowest at the end of each, a profile at
 // 1024x768 found the threads idle a third of the time.)
-// A triangle primitive's lit vertices, set up into triangles (clipped,
-// projected, culled) once, by whichever draw thread comes to them first.
-struct Primitives {
-    TriangleSetup setup;
-    uint32_t primitive = 0;
-    std::vector<ClipVertex> vertices;
-    std::vector<uint32_t> order;
-    const std::vector<std::array<ClipVertex, 3>> &triangles() {
-        std::call_once(_once, [this] {
-            setup.addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), _triangles);
-            vertices = {};
-            order = {};
-        });
-        return _triangles;
-    }
-
-private:
-    std::once_flag _once;
-    std::vector<std::array<ClipVertex, 3>> _triangles;
-};
-
 struct DrawQueue {
     struct Job {
         Draw draw;
@@ -1229,18 +1316,12 @@ DirectX::DrawThreads Device::drawMode() const {
     return s->owner.drawThreads;
 }
 
-// On the GPU, if it can draw `d`: else what's waiting there first, then
-// here and now.
-bool Device::drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
+GpuRaster *Device::gpuFor(const Draw &d) const {
     GpuRaster *g = gpu();
-    if (!g)
-        return false;
-    if (GpuRaster::canDraw(d)) {
-        g->add(d, triangles);
-        return true;
-    }
+    if (!g || GpuRaster::canDraw(d))
+        return g;
     g->sync();
-    return false;
+    return nullptr;
 }
 
 uint64_t Device::drawsQueued() {
@@ -1302,8 +1383,11 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
     // (from before drawThreads changed), as it would be drawn there.
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu)
         finishQueue();
-    if (mode == DirectX::DrawThreads::kGpu && drawOnGpu(job.front().draw, job.front().triangles))
-        return;
+    if (mode == DirectX::DrawThreads::kGpu)
+        if (GpuRaster *g = gpuFor(job.front().draw)) {
+            g->add(job.front().draw, std::move(job.front().triangles));
+            return;
+        }
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
         DrawQueue::draw(job, mode);
         return;
@@ -1318,33 +1402,45 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
 // (setting them up here took a fifth of LEGO Island's thread); with
 // DirectX::DrawThreads::kOne, here and now.
 void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order) {
-    drawBatch();
-    const DirectX::DrawThreads mode = drawMode();
-    // Set up here for the GPU, or for a scene kept, which takes them as set up.
-    if (mode == DirectX::DrawThreads::kGpu || capturing()) {
-        std::vector<std::array<ClipVertex, 3>> triangles;
-        setup().addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), triangles);
-        _batch = std::move(triangles);
-        drawBatch();
-        return;
-    }
-    if (mode != DirectX::DrawThreads::kOne && !_queue)
-        _queue = std::make_shared<DrawQueue>(mode);
     auto prims = std::make_shared<Primitives>();
-    prims->setup = setup();
     prims->primitive = primitive;
     prims->vertices = std::move(vertices);
     prims->order = std::move(order);
+    drawTriangles(std::move(prims));
+}
+
+void Device::drawTriangles(std::shared_ptr<Primitives> prims) {
+    drawBatch();
+    target->touched();
+    if (depth)
+        depth->touched();
+    prims->setup = setup();
+    // Set up here for a scene kept, which takes them as set up.
+    if (capturing()) {
+        _batch = prims->triangles();
+        drawBatch();
+        return;
+    }
+    const DirectX::DrawThreads mode = drawMode();
+    Draw draw = current();
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu)
+        finishQueue();
+    if (mode == DirectX::DrawThreads::kGpu)
+        if (GpuRaster *g = gpuFor(draw)) {
+            g->add(draw, std::move(prims));
+            return;
+        }
     // Their pixels aren't known until they're set up: roughly, for waking
     // the threads, so many a triangle.
     const double area = double(prims->order.size()) * 64;
     std::vector<DrawQueue::Job> job;
-    job.push_back({current(), {}, area, {}, std::move(prims)});
-    if (mode == DirectX::DrawThreads::kOne) {
-        finishQueue();
+    job.push_back({std::move(draw), {}, area, {}, std::move(prims)});
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu) {
         DrawQueue::draw(job, mode);
         return;
     }
+    if (!_queue)
+        _queue = std::make_shared<DrawQueue>(mode);
     _queue->push(std::move(job.front()));
 }
 
@@ -1534,10 +1630,8 @@ void Draw::attributesOf(const ClipVertex &v, float *attributes) const {
         attributes[8 + 2 * i] = v.tex[i][0], attributes[9 + 2 * i] = v.tex[i][1];
 }
 
-float Draw::lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, double area) const {
-    const DecodedTexture *t = bound[stage];
-    if (!t || t->levels.empty())
-        return 0;
+float Draw::lodOf(int stage, int width, int height, bool cube, const ClipVertex &a, const ClipVertex &b,
+                  const ClipVertex &c, double area) const {
     float uv[3][3];
     const ClipVertex *v[3] = {&a, &b, &c};
     const int third = cfg.stage[stage].third;
@@ -1555,7 +1649,7 @@ float Draw::lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const Cli
         uv[i][1] = divided ? all[1] / all[3] : all[1];
         uv[i][2] = all[2];
     }
-    if (t->faces > 1) {
+    if (cube) {
         // By the solid angle the directions span (Van Oosterom and Strackee's
         // formula), of which a face has a sixth of the sphere's; twice over,
         // as `area` is.
@@ -1567,14 +1661,14 @@ float Draw::lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const Cli
         const float n[3] = {q[1] * w[2] - q[2] * w[1], q[2] * w[0] - q[0] * w[2], q[0] * w[1] - q[1] * w[0]};
         const double angle =
             2 * maths::atan2(std::fabs(double(dot3(p, n))), 1.0 + dot3(p, q) + dot3(q, w) + dot3(w, p));
-        const double edge = t->levels[0].width;
+        const double edge = width;
         const double texels = angle * edge * edge * 3 / std::numbers::pi;
         return texels > 0 ? float(0.5 * maths::log2(texels / area)) : 0;
     }
-    const double du1 = (uv[1][0] - uv[0][0]) * t->levels[0].width;
-    const double dv1 = (uv[1][1] - uv[0][1]) * t->levels[0].height;
-    const double du2 = (uv[2][0] - uv[0][0]) * t->levels[0].width;
-    const double dv2 = (uv[2][1] - uv[0][1]) * t->levels[0].height;
+    const double du1 = (uv[1][0] - uv[0][0]) * width;
+    const double dv1 = (uv[1][1] - uv[0][1]) * height;
+    const double du2 = (uv[2][0] - uv[0][0]) * width;
+    const double dv2 = (uv[2][1] - uv[0][1]) * height;
     const double texels = std::fabs(du1 * dv2 - du2 * dv1);
     return texels > 0 ? float(0.5 * maths::log2(texels / area)) : 0;
 }
@@ -1630,7 +1724,10 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
             attr[i][k] *= v[i]->w;
     }
     for (int st = 0; st < stages; ++st)
-        r.lod[st] = lodOf(st, a, b, c, area);
+        if (const DecodedTexture *t = bound[st]; t && !t->levels.empty())
+            r.lod[st] = lodOf(st, t->levels[0].width, t->levels[0].height, t->faces > 1, a, b, c, area);
+        else
+            r.lod[st] = 0;
     prepareSamplers(r);
     // z, 1/w and the attributes (divided by w) are planes on the screen:
     // f = fx x + fy y + f0.

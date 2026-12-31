@@ -1220,6 +1220,7 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
     beginVertices(false);
     std::vector<ClipVertex> vertices(count);
     std::vector<float> sizes(count, std::bit_cast<float>(renderStates[154])); // POINTSIZE
+    const Placing place = placing();
     std::array<ShaderValue, VertexShader::kInputs> inputs;
     inputs.fill({0, 0, 0, 1});
     for (uint32_t i = 0; i < count; ++i) {
@@ -1242,7 +1243,7 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
         if (_pixelProgram)
             _pixelProgram->shader->pack(out.coordinates, specular[3], &v.tex[0][0]);
         else
-            placeCoordinates(out.coordinates, v);
+            place(out.coordinates, v);
         if (layout.shader->writesPointSize)
             sizes[i] = out.pointSize;
     }
@@ -1295,8 +1296,11 @@ uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std
     std::vector<uint32_t> order(*count);
     uint32_t least = std::numeric_limits<uint32_t>::max();
     uint32_t most = 0;
+    const uint8_t *from8 = c.bytes() + indices; // found valid above: read as they are, there being so many
     for (uint32_t i = 0; i < *count; ++i) {
-        order[i] = wide ? c.read32(indices + 4 * i) : c.read16(indices + 2 * i);
+        order[i] = wide ? uint32_t(from8[4 * size_t(i)]) | uint32_t(from8[4 * size_t(i) + 1]) << 8 |
+                              uint32_t(from8[4 * size_t(i) + 2]) << 16 | uint32_t(from8[4 * size_t(i) + 3]) << 24
+                        : uint32_t(from8[2 * size_t(i)]) | uint32_t(from8[2 * size_t(i) + 1]) << 8;
         least = std::min(least, order[i]);
         most = std::max(most, order[i]);
     }

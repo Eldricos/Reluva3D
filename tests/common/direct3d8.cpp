@@ -1459,6 +1459,90 @@ void onBoth(const std::filesystem::path &) {
     gfx::setComputeFactory(nullptr);
 }
 
+// Meshes lit, fogged and blended by weights, near and through the viewer,
+// in buffers that take turns: the same frames on several threads and the
+// GPU as on one. More triangles than one thread is given at a time.
+void testAlike(const std::filesystem::path &) {
+    constexpr uint32_t kAcross = 41;
+    const auto play = [](Threads threads) {
+        Harness h(threads, 2); // SWAPEFFECT_FLIP
+        const float one = 1;
+        const auto matrix = [&](uint32_t which, const std::array<float, 16> &m) {
+            std::vector<uint32_t> w;
+            for (const float f : m)
+                w.push_back(bits(f));
+            CHECK(h.on(kSetTransform, {which, h.words(w)}) == 0);
+        };
+        matrix(2, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+        matrix(3, {1, 0, 0, 0, 0, 4.0f / 3, 0, 0, 0, 0, 1.01f, 1, 0, 0, -0.101f, 0}); // from 0.1 to 10 away
+        std::vector<uint32_t> light{1};                                               // a point's, white, at the viewer
+        for (const float f : {one,  one,  one, one, one, one,  one, one, 0.1f, 0.1f, 0.1f, one, 0.5f,
+                              0.5f, 0.0f, 0.f, 0.f, one, 50.f, 0.f, one, 0.f,  0.f,  0.f,  0.f})
+            light.push_back(bits(f));
+        CHECK(h.on(kSetLight, {0, h.words(light)}) == 0 && h.on(kLightEnable, {0, 1}) == 0);
+        h.state(137, 1);            // LIGHTING
+        h.state(28, 1);             // FOGENABLE
+        h.state(34, 0x406080);      // FOGCOLOR
+        h.state(140, 3);            // FOGVERTEXMODE: LINEAR
+        h.state(36, bits(1));       // FOGSTART
+        h.state(37, bits(8));       // FOGEND
+        h.state(143, 1);            // NORMALIZENORMALS
+        std::vector<uint32_t> mesh; // XYZB1, NORMAL, DIFFUSE
+        for (uint32_t y = 0; y < kAcross; ++y)
+            for (uint32_t x = 0; x < kAcross; ++x) {
+                const float u = float(x) / 20 - 1;
+                const float v = float(y) / 20 - 1;
+                for (const float f : {3 * u, 2 * v, 1 + 2 * u * v, float(x) / 40, u, v, -one})
+                    mesh.push_back(bits(f));
+                mesh.push_back(0xff000000u | x * 6 << 16 | y * 6 << 8 | (x ^ y) * 4);
+            }
+        std::vector<uint32_t> order;
+        for (uint32_t y = 0; y + 1 < kAcross; ++y)
+            for (uint32_t x = 0; x + 1 < kAcross; ++x) {
+                const uint32_t at = y * kAcross + x;
+                order.push_back(at | (at + 1) << 16);
+                order.push_back((at + kAcross) | (at + kAcross) << 16);
+                order.push_back((at + 1) | (at + kAcross + 1) << 16);
+            }
+        const uint32_t vertices = h.words(mesh);
+        const uint32_t indices = h.words(order);
+        CHECK(h.on(kSetVertexShader, {0x56}) == 0);
+        std::vector<std::vector<uint32_t>> frames;
+        for (int frame = 0; frame < 4; ++frame) {
+            // The depth buffer keeps what the frame before left in every other one.
+            CHECK(h.on(kClear, {0, 0, frame % 2 ? 1u : 7u, 0xff203040u, bits(1), 0}) == 0);
+            for (int k = 0; k < 6; ++k) {
+                const float turn = float(k) / 4 - float(frame) / 5;
+                matrix(256, {1, turn, 0, 0, -turn, 1, 0, 0, 0, 0, 1, 0, turn, 0, float(k) / 2, 1});
+                matrix(257, {1, 0, turn, 0, 0, 1, 0, 0, -turn, 0, 1, 0, 0, turn, float(k), 1});
+                h.state(151, k % 2); // VERTEXBLEND
+                CHECK(h.on(kDrawIndexedPrimitiveUP, {4, 0, kAcross * kAcross, (kAcross - 1) * (kAcross - 1) * 2,
+                                                     indices, kIndex16, vertices, 32}) == 0);
+            }
+            CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+            frames.push_back(h.shown);
+        }
+        return frames;
+    };
+    const auto one = play(Threads::kOne);
+    CHECK(play(Threads::kAlways) == one);
+    gfx::setComputeFactory(makeSdlCompute);
+    const auto gpu = play(Threads::kGpu);
+    gfx::setComputeFactory(nullptr);
+    CHECK(gpu.size() == one.size());
+    size_t drawn = 0;
+    size_t off = 0;
+    for (size_t f = 0; f < one.size(); ++f) {
+        CHECK(gpu[f].size() == one[f].size());
+        for (size_t i = 0; i < one[f].size(); ++i) {
+            drawn += (one[f][i] & 0xffffff) != 0x203040;
+            off += !near(gpu[f][i], one[f][i], 2);
+        }
+    }
+    std::printf("direct3d8 gpu: %zu of %zu pixels drawn differ\n", off, drawn);
+    CHECK(drawn > one.size() * kWidth * kHeight / 4 && off * 1000 < drawn);
+}
+
 using Three = std::array<float, 3>;
 // A cube's faces in order: where each looks, and which way its columns and rows go.
 struct Face {
@@ -1677,6 +1761,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"pixelversion14", onBoth<testPixelVersion14>},
                                                       {"pixelshaders", onBoth<testPixelShaders>},
                                                       {"cubes", onBoth<testCubes>},
+                                                      {"alike", testAlike},
                                                   });
 
 } // namespace

@@ -14,15 +14,25 @@ cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-glslangValidator -V --quiet rasterize.comp -o "$tmp/rasterize.spv"
-spirv-cross --msl --msl-version 20000 "$tmp/rasterize.spv" --output "$tmp/rasterize.metal"
-sed -i -e '/kernel void main0/{
+# A kernel: its name, its constants' ending, and what's defined for it.
+kernel() {
+    glslangValidator -V --quiet $3 rasterize.comp -o "$tmp/$1.spv"
+    spirv-cross --msl --msl-version 20000 "$tmp/$1.spv" --output "$tmp/$1.metal"
+    sed -i -e '/kernel void main0/{
 s/\(constant Params& [A-Za-z0-9_]*\) \[\[buffer([0-9]*)\]\]/\1 [[buffer(0)]]/
 s/\(const device Batch& [A-Za-z0-9_]*\) \[\[buffer([0-9]*)\]\]/\1 [[buffer(1)]]/
 s/\(const device TexMem& [A-Za-z0-9_]*\) \[\[buffer([0-9]*)\]\]/\1 [[buffer(2)]]/
 s/\(device Frame& [A-Za-z0-9_]*\) \[\[buffer([0-9]*)\]\]/\1 [[buffer(3)]]/
 s/\(device Depth& [A-Za-z0-9_]*\) \[\[buffer([0-9]*)\]\]/\1 [[buffer(4)]]/
-}' "$tmp/rasterize.metal"
+}' "$tmp/$1.metal"
+    echo "alignas(4) inline const uint8_t kRasterize$2Spirv[] = {"
+    od -An -v -tx1 "$tmp/$1.spv" | sed 's/ \([0-9a-f][0-9a-f]\)/0x\1,/g; s/^/   /'
+    echo "};"
+    # One literal per line: Visual Studio refuses literals over 16 KB.
+    echo "inline const char kRasterize$2Msl[] ="
+    sed 's/^\(.*\)$/    R"msl(\1\n)msl"/' "$tmp/$1.metal"
+    echo "    ;"
+}
 
 out=dx_kernels.h
 {
@@ -33,13 +43,8 @@ out=dx_kernels.h
     echo "#include <cstddef>"
     echo "#include <cstdint>"
     echo "namespace reluva::x86::dx::shaders {"
-    echo "alignas(4) inline const uint8_t kRasterizeSpirv[] = {"
-    od -An -v -tx1 "$tmp/rasterize.spv" | sed 's/ \([0-9a-f][0-9a-f]\)/0x\1,/g; s/^/   /'
-    echo "};"
-    # One literal per line: Visual Studio refuses literals over 16 KB.
-    echo "inline const char kRasterizeMsl[] ="
-    sed 's/^\(.*\)$/    R"msl(\1\n)msl"/' "$tmp/rasterize.metal"
-    echo "    ;"
+    kernel rasterize "" ""
+    kernel rasterize_beyond7 Beyond7 -DBEYOND7
     echo "} // namespace reluva::x86::dx::shaders"
 } > "$tmp/$out"
 mv "$tmp/$out" "$out"

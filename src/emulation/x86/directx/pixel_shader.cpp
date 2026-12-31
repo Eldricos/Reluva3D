@@ -327,6 +327,35 @@ ShaderValue PixelShader::coordinates(const float *packed, uint32_t set) const {
     return _third[set] == 3 ? ShaderValue{t[0], t[1], 0, t[2]} : ShaderValue{t[0], t[1], t[2], 1};
 }
 
+void PixelShader::encode(const PixelProgram &program, std::vector<uint32_t> &out) const {
+    const auto add = [&out](float v) { out.push_back(std::bit_cast<uint32_t>(v)); };
+    uint32_t thirds = 0; // the sets whose third part is the fourth coordinate
+    for (size_t set = 0; set < _third.size(); ++set)
+        thirds |= uint32_t(_third[set] == 3) << set;
+    for (const uint32_t v :
+         {uint32_t(_instructions.size()), uint32_t(latest()), _sets, _parts, uint32_t(writesDepth), thirds})
+        out.push_back(v);
+    for (const ShaderValue &constant : program.constants)
+        for (const float v : constant)
+            add(limited(v, 1));
+    for (const PixelProgram::Stage &stage : program.stages) {
+        for (const float v : stage.bump)
+            add(v);
+        add(stage.luminanceScale);
+        add(stage.luminanceOffset);
+        out.push_back(stage.projected);
+    }
+    for (const Instruction &in : _instructions) {
+        out.push_back(in.op | uint32_t(in.paired) << 16);
+        out.push_back(uint32_t(in.to.file) | uint32_t(in.to.mask) << 2 | uint32_t(in.to.saturate) << 6 |
+                      uint32_t(in.to.index) << 7 | uint32_t(in.to.shift + 8) << 16);
+        for (const ShaderSource &s : in.from)
+            out.push_back(uint32_t(s.file) | uint32_t(s.modifier) << 2 | uint32_t(s.index) << 6 |
+                          uint32_t(s.swizzle[0]) << 16 | uint32_t(s.swizzle[1]) << 18 | uint32_t(s.swizzle[2]) << 20 |
+                          uint32_t(s.swizzle[3]) << 22);
+    }
+}
+
 bool PixelShader::run(const PixelProgram &program, const float *attributes, const PixelTextures &textures,
                       Output &out) const {
     const float *coords = attributes + 8;

@@ -1051,7 +1051,8 @@ uint32_t Surface::flip(Cpu &, const ComInterface &) {
     // queued before its flip are done. This frame's go on meanwhile;
     // they're in the back buffer, as are the draws to come.
     if (!late)
-        s->finishDraws();
+        for (const Surface *b : chain) // the others' stay on the GPU, the depth buffer's above all
+            s->finishDrawsFor(b, nullptr);
     else if (s->latePending)
         s->presentFrameBefore();
     for (size_t i = 0; i + 1 < chain.size(); ++i) {
