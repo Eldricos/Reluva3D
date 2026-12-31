@@ -397,6 +397,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"simant", "simant", Group::kLauncherOnly},
+        {"simfarm", "simfarm", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -408,8 +409,6 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        // Its keys haven't been gone through yet, so not decided.
-        {"simfarm", "simfarm", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -478,6 +477,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"simant", "simant"},
+                                                            {"simfarm", "simfarm"},
                                                             {"ishell", "crystalkey"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},

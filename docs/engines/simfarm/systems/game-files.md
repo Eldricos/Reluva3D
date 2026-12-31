@@ -56,8 +56,8 @@ It does write:
   (segment 33).
 
 Setup ties `.SFM` and `.SSM` to the program in `WIN.INI`, with the file's
-name after the program's, so it takes a saved game's name on its command
-line *(inferred)*.
+name after the program's; it does take a farm's
+([running.md](running.md#starting)).
 
 ### Settings
 

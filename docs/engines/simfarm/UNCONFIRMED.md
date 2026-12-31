@@ -6,16 +6,19 @@ files is in each page's open questions.
 
 ## Read from the code, not seen running
 
-None yet.
+- **Landing the airplane** at the town's airport keeps it whole
+  ([controls.md](systems/controls.md#the-airplane)).
 
 ## Seen running, not traced in the code
 
-- **The game's speed.** Its timers and clock are Windows', in
-  milliseconds, but how fast it ran on a computer of the time hasn't been
-  compared. At *Ultra* the program runs as fast as it can.
+- **The game's speed.** It counts Windows' timer, 18.2 times a second, as
+  [Windows 3.1's was](../../common/x86/win16-windows.md#how-it-works). A
+  week takes about 15 to 20 seconds at *Slow*, 10 at *Normal*, 5 to 7 at
+  *Fast* and 3.5 at *Ultra*. That hasn't been compared with a computer of
+  the time, where drawing took longer.
 - **The area behind the inner windows** is white.
-- **Its help:** F1 and Alt+F1 opened at the contents with the Map in front.
-  Whether the original opens at the window's own topic wasn't checked.
+- **What T and V do** in the *Edit* window
+  ([controls.md](systems/controls.md#open-questions)).
 - **No farm was lost for good**, only auctioned for its taxes
   ([running.md](systems/running.md#money)).
 

@@ -1347,7 +1347,7 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
-| SimFarm (hosted) | Not reviewed | its keys haven't been gone through yet |
+| SimFarm (hosted) | Launcher only | as SimAnt's (its systems/controls.md) |
 
 The testbed diagnostic has no group.
 
@@ -1784,7 +1784,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| SimFarm (hosted) | No | No | Its program's pace |
+| SimFarm (hosted) | Yes, after its title | Everywhere | Its program's pace |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 
@@ -2246,6 +2246,9 @@ be recorded where an install has it, not guessed.
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
   - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
     Reluva shows in the game.
+  - **SimFarm:** `README.WRI`, in the install and on the CD, and
+    `WSIMFARM.HLP`, which Reluva shows in the game. The CD's User's
+    Manual, `SIMFARM.MVB`, is for a viewer Reluva hasn't.
   - **Star Trek: Generations:** `readme.txt`, the European release's
     readme, which the setup copies beside `sgens.exe` from disc 1's
     `README.TXT` (the same file, by its hash) and opens in Notepad; the

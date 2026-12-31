@@ -4,17 +4,23 @@
 // SimFarm's MetaEngine, and the Engine that starts its program.
 
 #include "audio/mixer.h"
+#include "audio/sample_synth.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "emulation/x86/win16_host.h"
 #include "engines/engine.h"
+#include "engines/simfarm/controls.h"
 #include "engines/simfarm/detection.h"
+#include "engines/simfarm/saves.h"
 
+#include <algorithm>
 #include <string_view>
 
 namespace reluva::simfarm {
 
 namespace {
+
+constexpr const char *kScreenSize = "screen_size";
 
 // As the CD's setup writes it in the Windows folder. Without it the program
 // has no music or sound effects, and waits for each effect to end.
@@ -42,14 +48,28 @@ public:
     SimfarmEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        const std::string &farm = _target.resumeSave;
+        if (!farm.empty() && std::ranges::count(savedFarms(_target.savePath), farm, &SavedGameInfo::id) == 0)
+            return Error::fail("There's no saved farm " + farm + ".");
         if (Error e = makeSettings(_target.savePath))
             return e;
         x86::Win16HostOptions options;
         options.name = "SimFarm";
         options.program = kProgram;
+        options.arguments = farm; // it opens one after its title
         options.game = _target.path;
         options.saves = _target.savePath;
+        options.controls = controls();
         options.settings = _target.settings;
+        if (const auto size = _target.settings.find(kScreenSize); size != _target.settings.end()) {
+            if (size->second == "800x600") {
+                options.width = 800;
+                options.height = 600;
+            } else if (size->second == "1024x768") {
+                options.width = 1024;
+                options.height = 768;
+            }
+        }
         options.confirmQuit = [this](bool toLauncher) {
             return _sys.confirmQuit(_target.description +
                                         " is still running. Anything since the farm was last saved will be lost.\n\n" +
@@ -59,8 +79,10 @@ public:
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const bool hasSound = !audio::startMixerOutput(_sys, mixer);
-        if (hasSound)
+        if (hasSound) {
             options.mixer = &mixer;
+            options.makeSynth = instruments();
+        }
         const Error e = x86::runWin16Program(_sys, options);
         if (hasSound)
             _sys.stopAudio();
@@ -68,6 +90,18 @@ public:
     }
 
 private:
+    // What the music plays on: the player's own instruments, or nothing for
+    // the FM synthesizer, which plays too if they can't be used.
+    audio::MidiPlayer::MakeSynth instruments() {
+        audio::MidiPlayer::MakeSynth make;
+        const auto file = _target.settings.find(settings::kMidiInstruments);
+        if (file == _target.settings.end() || file->second.empty())
+            return make;
+        if (const Error e = audio::loadInstruments(file->second, make))
+            _sys.showError("Music Instruments", e.message + "\n\nThe music plays on Reluva's own instruments instead.");
+        return make;
+    }
+
     System &_sys;
     GameTarget _target;
 };
@@ -99,14 +133,48 @@ public:
         return {"SimFarm", "", known ? "1.0c" : "", known ? "English" : ""};
     }
 
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"README.WRI", "Readme", ""}, {"WSIMFARM.HLP", "Help", "the Help menu in the game, or F1"}};
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption instruments{settings::kMidiInstruments,
+                               "Music Instruments",
+                               "A sound font (.sf2) or DLS file of your own for the music to play on. Left empty, "
+                               "Reluva's own instruments, which sound like a sound card of the time.",
+                               true,
+                               {}};
+        instruments.text = true;
+        instruments.fileTypes = "sf2;dls";
+        return {{kScreenSize,
+                 "Screen Size",
+                 "The size of the Windows desktop the game's windows are on.",
+                 false,
+                 {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}}},
+                instruments};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = "The game loads its farms only from its own menus, not as it starts.";
-        caps.pauseRestriction = "Pausing hasn't been tested with this game yet; its own Speed menu has Pause.";
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resume = true;
+        caps.manualPause = true;
         caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == kGameId && !target.savePath.empty() ? savedFarms(target.savePath)
+                                                                    : std::vector<SavedGameInfo>{};
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? x86::win16Actions(controls()) : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

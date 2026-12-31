@@ -15,6 +15,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **The settings file** is made with music and sound effects on, as setup
   writes it, and with the name `Maxine`, which the program uses without one.
 
+- **The airplane doesn't flicker.** The program draws it and at once has
+  Windows paint the ground over it, so on a PC it came and went as the
+  screen was drawn. In Reluva what's drawn stays until it's been seen
+  ([win16-windows.md](../../common/x86/win16-windows.md#how-it-works)).
+
 ## Bugs fixed
 
 None. Two are the game's own, and are left as they are:
@@ -32,4 +37,6 @@ None. Two are the game's own, and are left as they are:
 
 ## Additions outside the game
 
-None yet.
+- **Screen Size:** a larger desktop, as Windows had with another driver.
+- **Music Instruments:** the player's own sound font.
+- **Game Controls, Continue Game and Manual Pause,** as for other games.

@@ -8,7 +8,7 @@ Engine id `simfarm`, in `src/engines/simfarm/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | 1.0c, English | Plays: new farms and the eight scenarios. Its help opens, but hasn't been gone through |
+| SimFarm | `simfarm` | Maxis, copyright 1993 and 1994 | Windows 3.1 | 1.0c, English | Plays: new farms and the eight scenarios. It hasn't been compared with the original |
 
 Another release of the Windows program is taken for an *unknown release*,
 by its files' names. The DOS version is another program, which this doesn't
@@ -18,11 +18,13 @@ run.
 
 - A new farm in any region and each of the eight scenarios play, with the
   music, the sound effects, every window and each disaster.
-- Farms are saved and loaded by the game's own menus.
-- Its help opens at its contents, by its menu, F1 and Alt+F1; its topics
-  haven't been gone through. Its controls can't be changed in Game
-  Controls. [PLAN.md](PLAN.md) has what's to come, and in what order.
-- It hasn't been compared with the original running.
+- Farms are saved and loaded by the game's own menus, and *Continue Game*
+  and *Saved Games...* open one from the launcher.
+- Its help is read whole, by its menu, F1 and Alt+F1.
+- Its keys and buttons can be changed in Game Controls, for a controller's
+  too.
+- It hasn't been compared with the original running, which is the next step
+  of [the plan](PLAN.md).
 
 ## Using it
 
@@ -35,7 +37,13 @@ run.
   [systems/game-files.md](systems/game-files.md).
 
 - **Saved games** (`*.SFM`) go in Reluva's own folder for the game. Ones
-  already in the game's folder are listed with them, and can be loaded.
+  already in the game's folder are listed with them by the game, and can be
+  loaded there; the launcher lists only Reluva's.
+- **Game Settings:** *Screen Size*, the desktop's, 640x480, 800x600 or
+  1024x768; *Music Instruments*, a sound font of the player's own.
+- **Continue Game** starts the program with the farm's name, which it opens
+  after its title: that still waits for a click. A farm with a long name or
+  a space in it, which only a copy from elsewhere can have, isn't offered.
 
 ## This folder
 
@@ -47,6 +55,8 @@ run.
 | [formats/crp.md](formats/crp.md) | `.CRP`, a crop |
 | [systems/running.md](systems/running.md) | How the program is run: files, screen, sound, and an instruction damaged on the CD |
 | [systems/game-files.md](systems/game-files.md) | The install, the CD, the settings, and what the program opens and writes |
+| [systems/controls.md](systems/controls.md) | Its keys and buttons, and the airplane |
+| [systems/help.md](systems/help.md) | Its help, and what opens it |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -58,6 +68,8 @@ run.
 |---|---|
 | `simfarm.cpp` | The `MetaEngine`, and the `Engine`, which makes the settings file and starts the program |
 | `detection.cpp` | The releases recognised, *Import Game...* and *Verify Game Files* |
+| `controls.cpp` | Its controls, for Game Controls |
+| `saves.cpp` | The farms *Continue Game* can open |
 | `metadata/simfarm.ini` | The launcher's details of the game |
 | `tools/` | `reluva-tool simfarm` commands (`reluva-tool help simfarm` lists them) |
 

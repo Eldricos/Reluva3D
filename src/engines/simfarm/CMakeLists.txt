@@ -6,7 +6,9 @@
 reluva_add_engine(simfarm
     ACCESSOR simfarmMetaEngine
     SOURCES
+        controls.cpp
         detection.cpp
+        saves.cpp
         simfarm.cpp)
 
 # Its reluva-tool commands (reluva-tool help simfarm lists them).
@@ -21,10 +23,12 @@ reluva_add_engine_tools(simfarm
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/simfarm)
 reluva_add_engine_tests(simfarm
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.controls unit.detection unit.saves engine)
 
 # Its engine test with the game's own files (docs/engines/simfarm/TESTING.md).
 reluva_add_gamedata_test(simfarm

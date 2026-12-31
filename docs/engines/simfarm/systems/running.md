@@ -21,7 +21,8 @@ in Reluva's folder for the game
   game starts, though they aren't meant to change: so they're copied, about
   490 KB.
 - **`SCHEDUAL.HIS`** is written as the years go by, so it's copied too.
-- **Saved games** are `*.SFM`, by the name typed. The game's windows for
+- **Saved games** are `*.SFM`, by the name typed, each 139,072 bytes, as
+  the scenarios are. The game's windows for
   opening and saving list Reluva's folder and the game's as one.
 - **`WSIMFARM.INI`** is made in `WINDOWS`, in Reluva's folder, as the CD's
   setup writes it ([settings](game-files.md#settings)), if it isn't there
@@ -34,11 +35,24 @@ in Reluva's folder for the game
 - On the map of regions the eight outlined squares are the scenarios, and
   anywhere else is a new farm in that place's climate.
 - A new farm starts with the *Map* open over the *Edit* window.
+- With a saved farm's name on its command line, the program opens that farm
+  after the title, without *Select a Region*. The name has to be of a file
+  in its folder: it doesn't take a path from elsewhere.
+
+### Time
+
+The farm goes on by a timer asked for every millisecond (1:07ae), which
+Windows gives [18.2 times a second](../../../common/x86/win16-windows.md#how-it-works).
+Two more, at 1000 and 400 milliseconds, are for the windows (5:0469).
 
 ### Screen
 
-- The screen is 640x480 with 256 colours. The windows are inside the main
-  one (MDI).
+- The screen is 640x480 with 256 colours, or larger by *Screen Size*. The
+  windows are inside the main one (MDI).
+- **The town's buildings** are drawn once the farm's time has started: a
+  new farm paused at once has only their plots.
+- **The airplane** is drawn on the window (5:0694), and its place then given
+  up to be painted.
 - **The Map keeps its last picture** until something has it drawn again. The
   ground's tiles are set again each week of the game, by the season and
   the soil's water (27:0348 to 27:0443), so a map left open shows other
