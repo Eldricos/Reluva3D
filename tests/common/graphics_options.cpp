@@ -78,6 +78,9 @@ void testEdgeSmoothing() {
     CHECK(settings::graphics({{settings::kEdgeSmoothing, "morphological"}}).edgeSmoothing);
     CHECK(!settings::graphics({{settings::kEdgeSmoothing, ""}}).edgeSmoothing);
     CHECK(!settings::graphics({{settings::kEdgeSmoothing, "smaa"}}).edgeSmoothing);
+    CHECK(!settings::graphics({}).sharp2D);
+    CHECK(settings::graphics({{settings::kSharp2D, "on"}}).sharp2D);
+    CHECK(!settings::graphics({{settings::kSharp2D, "nearest"}}).sharp2D);
 }
 
 static const test::Suite kSuite("common.unit.graphics_options",

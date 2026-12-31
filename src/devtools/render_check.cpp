@@ -915,6 +915,57 @@ bool checkRenderScale(SdlSystem &system) {
     report(one.between == 0 && two.between > 50, "render scale: finer edges, captured at the game's size",
            std::to_string(one.between) + " pixels between at 1x, " + std::to_string(two.between) + " at 2x");
 
+    // Sharp 2D (GraphicsOptions::sharp2D): a checker of single texels on a
+    // quad at a texel a pixel, bilinear. Captured back at the game's size,
+    // at 1x it's pure black and white; at 2x the samples mix neighbouring
+    // texels into grey, unless the draw is the game's 2D (DrawCall::flat2D)
+    // with sharp2D on.
+    const auto greys = [&](int scale, bool sharp, bool flat) {
+        GraphicsOptions g;
+        g.renderScale = scale;
+        g.sharp2D = sharp;
+        system.setGraphicsOptions(g);
+        gfx::Renderer3D *r = nullptr;
+        if (system.init3D(kWidth, kHeight, r))
+            return -1;
+        std::vector<uint8_t> rgba;
+        {
+            Scene s(*r);
+            std::vector<Rgba> checker(64 * 64);
+            for (size_t i = 0; i < checker.size(); ++i)
+                checker[i] = (i % 64 + i / 64) % 2 ? kWhite : kBlack;
+            gfx::TextureParams params;
+            params.clamp = true;
+            params.mipmaps = false;
+            const gfx::TextureId tex = s.texture(64, 64, checker, params);
+            r->captureNextFrame();
+            r->beginFrame(pixelProjection(), {0, 0, -1}, kClear);
+            gfx::DrawCall c = Scene::call(s.quad(100, 100, 164, 164, 0.5f, kWhite));
+            c.texture = tex;
+            c.flat2D = flat;
+            r->draw(c);
+            r->endFrame(nullptr);
+        }
+        Event ev;
+        while (system.pollEvent(ev)) {}
+        if (!r->takeCapture(rgba) || rgba.size() != size_t(kWidth) * kHeight * 4)
+            return -1;
+        int grey = 0;
+        for (int y = 100; y < 164; ++y)
+            for (int x = 100; x < 164; ++x) {
+                const int v = rgba[(size_t(y) * kWidth + size_t(x)) * 4];
+                grey += v > 4 && v < 251;
+            }
+        return grey;
+    };
+    const int atOne = greys(1, false, true);
+    const int blurred = greys(2, false, true);
+    const int sharp = greys(2, true, true);
+    const int not2D = greys(2, true, false);
+    report(atOne == 0 && blurred > 2000 && sharp == 0 && not2D > 2000, "sharp 2D: a texel a pixel under 2x",
+           std::to_string(atOne) + " grey at 1x, " + std::to_string(blurred) + " at 2x, " + std::to_string(sharp) +
+               " sharp, " + std::to_string(not2D) + " sharp but not 2D");
+
     // As the window: twice the picture's size, then three times.
     DisplayOptions options;
     options.windowScale = 2;

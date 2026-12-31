@@ -1091,7 +1091,11 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
     auto tex = _textures.find(call.texture);
     if (tex == _textures.end())
         tex = _textures.find(_white);
-    SDL_GPUTextureSamplerBinding binding{tex->second.texture, _samplers[playerSampler(tex->second.sampler)]};
+    uint32_t sampler = playerSampler(tex->second.sampler);
+    // Bilinear at a texel a pixel is about the nearest texel at 1x; enlarged, it blurs.
+    if (call.flat2D && _player.sharp2D && _frameW > _width)
+        sampler |= 4u;
+    SDL_GPUTextureSamplerBinding binding{tex->second.texture, _samplers[sampler]};
     SDL_BindGPUFragmentSamplers(_pass, 0, &binding, 1);
 
     VertexUniforms vu{};

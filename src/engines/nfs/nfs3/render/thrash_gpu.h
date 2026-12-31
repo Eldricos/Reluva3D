@@ -36,6 +36,14 @@ public:
     void draw(const ThrashFrame &frame, const Surface *overlay) {
         draw(std::vector<const ThrashFrame *>{&frame}, overlay);
     }
+    /**
+     * Whether `count` vertices, three a triangle, are the game's 2D: each
+     * triangle flat on the screen (its three 1/w the same) with its
+     * texture, `textureW` x `textureH`, laid on upright a texel to a pixel
+     * (gfx::DrawCall::flat2D). Triangles under half a pixel are left out;
+     * false if none is left.
+     */
+    static bool flatPicture(const ThrashFrame::Vertex *v, uint32_t count, int textureW, int textureH);
     /** The next frame drawn, kept for capture() (RGBA, the renderer's size). */
     void captureNext() {
         if (_renderer)

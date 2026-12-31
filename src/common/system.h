@@ -123,6 +123,7 @@ struct GraphicsOptions {
     int renderScale = 0;    // the 3D drawn this many times the game's size (1 to 4); 0 the game's own, kAsTheWindow
     int supersampling = 1;  // hosted Direct3D on the GPU: each pixel this many samples each way, their mean (1 to 4)
     bool edgeSmoothing = false; // the 3D's edges smoothed after it's drawn, before the 2D over it (morphological)
+    bool sharp2D = false; // the game's 2D drawn in 3D (gfx::DrawCall::flat2D) by the nearest texel under a render scale
     static constexpr int kAsTheWindow = -1; // the picture's size in the window
 
     bool operator==(const GraphicsOptions &) const = default;

@@ -11,6 +11,7 @@
 #include "common/maths.h"
 #include "common/version_resource.h"
 #include "engines/nfs/host/game_host.h"
+#include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "tests/engines/nfs/fixtures.h"
 #include "tests/support/pe_writer.h"
 
@@ -22,6 +23,42 @@ using reluva::nfs::nfs3::NativeThrash;
 using reluva::nfs::nfs3::ThrashFrame;
 
 namespace {
+
+// The game's 2D in THRASH's lists (ThrashGpu::flatPicture): a 32x16
+// picture laid on a quad at a texel a pixel is, mirrored too; stretched
+// 2%, slanted, turned or with its corners' 1/w apart, it isn't; a
+// triangle under half a pixel says nothing either way.
+void testFlatPicture() {
+    using reluva::nfs::nfs3::ThrashGpu;
+    const auto quad = [](float x0, float y0, float x1, float y1, float u0, float u1, float rhw2 = 1.0f / 65536) {
+        const float rhw = 1.0f / 65536;
+        const ThrashFrame::Vertex a{x0, y0, 0, rhw, 0xffffffff, u0, 0};
+        const ThrashFrame::Vertex b{x1, y0, 0, rhw, 0xffffffff, u1, 0};
+        const ThrashFrame::Vertex c{x1, y1, 0, rhw2, 0xffffffff, u1, 1};
+        const ThrashFrame::Vertex d{x0, y1, 0, rhw, 0xffffffff, u0, 1};
+        return std::vector<ThrashFrame::Vertex>{a, b, c, a, c, d};
+    };
+    const auto flat = [](const std::vector<ThrashFrame::Vertex> &v) {
+        return ThrashGpu::flatPicture(v.data(), uint32_t(v.size()), 32, 16);
+    };
+    CHECK(flat(quad(100, 50, 132, 66, 0, 1)));
+    CHECK(flat(quad(100, 50, 132, 66, 1, 0)));
+    CHECK(!flat(quad(100, 50, 132.64f, 66, 0, 1)));
+    CHECK(!flat(quad(100, 50, 164, 82, 0, 1)));
+    CHECK(!flat(quad(100, 50, 132, 66, 0, 1, 1.0f / 1024)));
+    std::vector<ThrashFrame::Vertex> slanted = quad(100, 50, 132, 66, 0, 1);
+    slanted[1].x += 4, slanted[2].x += 4, slanted[4].x += 4;
+    CHECK(!flat(slanted));
+    // Turned a quarter: u down the screen, v across it.
+    std::vector<ThrashFrame::Vertex> turned = quad(100, 50, 116, 82, 0, 1);
+    for (ThrashFrame::Vertex &v : turned)
+        std::swap(v.u, v.v);
+    CHECK(!flat(turned));
+    std::vector<ThrashFrame::Vertex> withSliver = quad(100, 50, 132, 66, 0, 1);
+    withSliver.insert(withSliver.end(), {withSliver[0], withSliver[0], withSliver[1]});
+    CHECK(flat(withSliver));
+    CHECK(!flat({withSliver.begin() + 6, withSliver.end()}));
+}
 
 // THRASH's fog as voodoo2a.dll has Glide draw it (thrash.md, Fog).
 void testThrashFog() {
@@ -783,6 +820,7 @@ static const reluva::test::Suite
     kSuite("nfs.unit.host", {
                                 {"force effects", [](const stdfs::path &) { testForceEffects(); }},
                                 {"thrash fog", [](const stdfs::path &) { testThrashFog(); }},
+                                {"flat picture", [](const stdfs::path &) { testFlatPicture(); }},
                                 {"thrash direct3d", [](const stdfs::path &) { testThrashDirect3D(); }},
                                 {"thrash blend", [](const stdfs::path &) { testThrashBlend(); }},
                                 {"thrash detection", [](const stdfs::path &) { testThrashDetection(); }},

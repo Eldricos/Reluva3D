@@ -99,6 +99,9 @@ void testGraphicsPage() {
             // Edge smoothing without multisampling where it knows what the GPU drew.
             if (caps.edgeSmoothing != (engineId == "legoisland"))
                 test::fail(game + ": its edge smoothing isn't as expected");
+            // Sharp 2D where the engine marks the game's flat pictures.
+            if (caps.sharp2D != (game == "nfs/nfs3"))
+                test::fail(game + ": its sharp 2D isn't as expected");
             // Drawn finer by default where the game's own row had it so.
             const bool finer = game == "sith/jk" || game == "sith/mots" || game == "nfs/nfs3";
             if (caps.defaultRenderScale != (finer ? 2 : 1))
@@ -115,6 +118,13 @@ void testGraphicsPage() {
     const auto hostedRows = launcher_parts::graphicsSettings(hosted);
     CHECK(hostedRows.size() == 2 && hostedRows[0].key == settings::kEdgeSmoothing &&
           hostedRows[1].key == settings::kSupersampling);
+    // NFS III's: the GPU's rows, then sharp 2D after edge smoothing.
+    GraphicsCapabilities nfs3{true, true, true, 2};
+    nfs3.sharp2D = true;
+    const auto nfs3Rows = launcher_parts::graphicsSettings(nfs3);
+    CHECK(nfs3Rows.size() == 7 && nfs3Rows[3].key == settings::kSharp2D);
+    for (const GameOption &row : nfs3Rows)
+        CHECK(settings::graphics({{row.key, row.choices.front().first}}) == GraphicsOptions{});
     GraphicsCapabilities detailOnly;
     detailOnly.textureDetail = true;
     const auto detailRows = launcher_parts::graphicsSettings(detailOnly);

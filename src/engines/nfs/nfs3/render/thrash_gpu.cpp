@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs3/render/thrash_gpu.h"
 
+#include <cmath>
 #include <numeric>
 
 namespace reluva::nfs::nfs3 {
@@ -25,6 +26,41 @@ gfx::Mat4 screenToClip(int x0, int y0, int w, int h) {
 }
 
 } // namespace
+
+bool ThrashGpu::flatPicture(const ThrashFrame::Vertex *v, uint32_t count, int textureW, int textureH) {
+    // A texel a pixel within this, each way: the menus' and gauges' own
+    // pictures are exact, a picture stretched even 2% isn't.
+    constexpr float kWithin = 1.0f / 64;
+    bool any = false;
+    for (uint32_t i = 0; i + 2 < count; i += 3) {
+        const ThrashFrame::Vertex &a = v[i];
+        const ThrashFrame::Vertex &b = v[i + 1];
+        const ThrashFrame::Vertex &c = v[i + 2];
+        if (a.rhw != b.rhw || b.rhw != c.rhw)
+            return false;
+        const float x1 = b.x - a.x;
+        const float y1 = b.y - a.y;
+        const float x2 = c.x - a.x;
+        const float y2 = c.y - a.y;
+        const float det = x1 * y2 - x2 * y1;
+        if (std::fabs(det) < 1) // under half a pixel: it says nothing either way
+            continue;
+        const float u1 = (b.u - a.u) * float(textureW);
+        const float u2 = (c.u - a.u) * float(textureW);
+        const float v1 = (b.v - a.v) * float(textureH);
+        const float v2 = (c.v - a.v) * float(textureH);
+        const float dudx = (u1 * y2 - u2 * y1) / det;
+        const float dudy = (x1 * u2 - x2 * u1) / det;
+        const float dvdx = (v1 * y2 - v2 * y1) / det;
+        const float dvdy = (x1 * v2 - x2 * v1) / det;
+        // Upright, mirrored or not.
+        if (std::fabs(std::fabs(dudx) - 1) > kWithin || std::fabs(dudy) > kWithin || std::fabs(dvdx) > kWithin ||
+            std::fabs(std::fabs(dvdy) - 1) > kWithin)
+            return false;
+        any = true;
+    }
+    return any;
+}
 
 void ThrashGpu::setRenderer(gfx::Renderer3D *renderer) {
     if (_renderer && _renderer != renderer) {
@@ -166,6 +202,10 @@ void ThrashGpu::draw(const std::vector<const ThrashFrame *> &frames, const Surfa
             call.firstIndex = base[f] + b.first;
             call.indexCount = b.count;
             call.texture = b.texture ? texture(b.texture, b.wrap, b.filter < 0 ? nearest : b.filter == 0) : 0;
+            if (call.texture) {
+                const ThrashFrame::Texture &t = _textures[b.texture];
+                call.flat2D = flatPicture(frame.vertices.data() + b.first, b.count, t.width, t.height);
+            }
             call.rgbSource = gfx::ColorSource::kVertex;
             call.alphaSource = gfx::ColorSource::kVertex;
             if (b.fog > 0) {

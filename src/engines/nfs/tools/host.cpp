@@ -23,6 +23,7 @@
 #include "engines/nfs/host/game_host.h"
 #include "engines/nfs/nfs3/formats/hrz.h"
 #include "engines/nfs/nfs3/formats/mad.h"
+#include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "engines/nfs/formats/mus.h"
 #include "engines/nfs/formats/refpack.h"
 #include "engines/nfs/formats/text_table.h"
@@ -460,7 +461,7 @@ int cmdNfsHost(int argc, char **argv) {
     std::vector<uint32_t> recent(size_t(std::max(traceCount, 1)));
     size_t recentAt = 0;
     int watched = 0;
-    // Every texture as it now is, for -gpudump.
+    // Every texture as it now is, for -gpudump and -gpulog's 2D count.
     std::map<uint32_t, reluva::nfs::nfs3::ThrashFrame::Texture> dumpTextures;
     uint64_t lists = 0;
     if (gpuLog || gpuDumpList)
@@ -517,12 +518,20 @@ int cmdNfsHost(int argc, char **argv) {
             if (!gpuLog)
                 return;
             size_t textured = 0;
-            for (const auto &b : f.batches)
+            size_t flat2D = 0; // drawn by the nearest texel with sharp_2d (ThrashGpu::flatPicture)
+            for (const auto &b : f.batches) {
                 textured += b.texture ? b.count : 0;
-            std::printf(
-                "  list at %llu ms: %zu batches, %zu vertices (%zu textured), %zu textures%s, flip %d,%d-%d,%d\n",
-                (unsigned long long)host.process().now(), f.batches.size(), f.vertices.size(), textured,
-                f.textures.size(), f.resetTextures ? " after a reset" : "", f.flip[0], f.flip[1], f.flip[2], f.flip[3]);
+                if (auto t = dumpTextures.find(b.texture);
+                    b.texture && t != dumpTextures.end() &&
+                    reluva::nfs::nfs3::ThrashGpu::flatPicture(f.vertices.data() + b.first, b.count, t->second.width,
+                                                              t->second.height))
+                    flat2D += b.count;
+            }
+            std::printf("  list at %llu ms: %zu batches, %zu vertices (%zu textured, %zu 2D), %zu textures%s, flip "
+                        "%d,%d-%d,%d\n",
+                        (unsigned long long)host.process().now(), f.batches.size(), f.vertices.size(), textured, flat2D,
+                        f.textures.size(), f.resetTextures ? " after a reset" : "", f.flip[0], f.flip[1], f.flip[2],
+                        f.flip[3]);
         };
     // Where instructions run, by 16-byte block, over a range of the run.
     std::map<uint32_t, uint64_t> hot;

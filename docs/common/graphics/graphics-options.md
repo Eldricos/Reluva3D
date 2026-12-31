@@ -28,6 +28,7 @@ anisotropic filtering, so no row for it.
 | `anisotropy` | ``, `off`, `2`, `4`, `8`, `16` | Mipmapped textures sampled along a slant, up to this many samples, for every texture; `off`, for none, even where the game asks |
 | `lod_bias` | `-2` to `2`; the launcher offers -1, -0.5, 0, 0.5 and 1 | Mipmapped textures' level moved: below 0 a larger one (sharper, and it may shimmer), above 0 a smaller (softer) |
 | `edge_smoothing` | `` (off), `morphological` | The 3D's edges smoothed after the frame is drawn, by the shapes their steps make, before the 2D over it: also edges inside textures and the alpha test's, which multisampling misses. Edges along a row or column and boxes stay sharp; so do steps more than 32 pixels long. For LEGO Island, where its GPU rasterizer drew, the processor's 2D left as it is |
+| `sharp_2d` | `` (off), `on` | Under a render scale above 1, the 2D the game draws in 3D (menus, text, gauges laid on the screen a texel to each of its pixels) sampled by the nearest texel, so it is as sharp as at 1x rather than blurred by enlarging. 3D, and pictures the game stretches, stay bilinear. For Need for Speed III, which marks its flat pictures |
 | `supersampling` | `` or `off` (none), `2`, `3`, `4` | Hosted Direct3D drawn on the GPU (LEGO Island): each pixel drawn as this many samples each way, the pixel their mean. Edges and textures are smoothed, at as many times the GPU's work; a surface over 2²³ samples takes fewer |
 
 Every unset key, and an empty one, leaves the game's drawing as it was; so
@@ -123,6 +124,22 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   reads back is its own size. Its window shows the samples, through
   `System::initGraphicsScaled`
   ([presentation.md](presentation.md#frames-finer-than-the-picture)).
+- **Sharp 2D:** a game's engine marks a draw `gfx::DrawCall::flat2D`
+  where it is a flat picture at a texel a pixel. At 1x a bilinear sample
+  there lands on about the texel's centre, so it reads as the nearest
+  texel would; at a render scale of 2 each pixel of the game's is four of
+  the frame's, a quarter texel from the centre, and neighbouring texels
+  are mixed in. With `sharp_2d`, the GPU renderer swaps the draw's
+  sampler for the same one by the nearest texel, only while the frame is
+  larger than the game's size. Need for Speed III's lists don't say what
+  is 2D: every triangle in them, the race's 3D as well, has the same 1/w
+  at its three corners ([thrash.md](../../engines/nfs/games/nfs3/systems/thrash.md#on-the-gpu)).
+  `ThrashGpu::flatPicture` marks a batch whose triangles all have equal
+  1/w and whose texture advances one texel a pixel along x and along y,
+  within 1/64 (mirrored allowed), and none across. A triangle under a
+  pixel's area is skipped, and a batch of only those isn't marked. This
+  is a heuristic: a 3D surface seen square at exactly that size would be
+  marked too, and drawn by the nearest texel *(inferred)*.
 - `antialiasing` was Jedi Knight's own key (`off`, `2` or `4`, read with
   `atoi`); the page's row keeps those values, so a stored one means what
   it did. Unset or empty, Jedi Knight asks for 4 as before.
@@ -165,14 +182,34 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   both halves of a 2D picture with the right half marked the
   processor's, the mark at half the picture's size: the left's are
   smoothed, the right's pixels all as they were; marked the 3D's
-  everywhere, 38 of the right's change, and it fails. All passed on Mesa's software
+  everywhere, 38 of the right's change, and it fails. Sharp 2D's check
+  draws a 64x64 checker of single texels at a texel a pixel, bilinear,
+  and counts the grey pixels in the capture: none at 1x; all 4096 at 2x;
+  none at 2x with `sharp_2d` and the draw marked 2D; all 4096 again with
+  `sharp_2d` but the draw not marked. All passed on Mesa's software
   Vulkan device (lavapipe); not run on Metal.
 - `common.unit.direct3d`'s *supersampling on the gpu* checks the
   supersampled pixels ([directx.md](../x86/directx.md#sources-and-checks)).
 - `common.unit.graphics_options` checks the keys read, the steps, the
-  bias's range and edge smoothing's one value. `gui.unit.key_register` checks that each game has the page
+  bias's range and edge smoothing's and sharp 2D's one value.
+  `nfs.unit.host`'s *flat picture* checks the marking: a 32x16 picture
+  at a texel a pixel, and mirrored, is marked; stretched 2%, twice the
+  size, slanted, turned a quarter or with one corner's 1/w apart, it
+  isn't; a sliver under a pixel changes nothing, and a batch of only
+  slivers isn't marked. With the tolerance loosened to a tenth of a
+  texel, the stretched case passed and the test failed.
+- **Need for Speed III, in the launcher at a render scale of 2**
+  (1280x960 window, Xvfb, Mesa's lavapipe): the Game Setup menu's text
+  was visibly blurred. A measure of its sharpness (the mean of an edge
+  filter over a 300x250 crop of its buttons, three screenshots each) was
+  88.1, 88.2 and 88.2 at 1x; 71.3, 71.2 and 70.9 at 2x; and 88.0, 88.3
+  and 88.1 at 2x with `sharp_2d`. Of the menu's 131 batches, 127 were
+  marked. In the race demo with `sharp_2d`, the road, cars and scenery
+  were bilinear, not blocky, and the *DEMO* caption sharp *(seen, not traced)*.
+- `gui.unit.key_register` checks that each game has the page
   if and only if it draws through the renderer (and supersampling and
-  edge smoothing on its own for LEGO Island alone, and the two texture
+  edge smoothing on its own for LEGO Island alone, sharp 2D for Need for
+  Speed III alone, after edge smoothing's row, and the two texture
   rows alone for the windows engine's games), that each row's first
   choice reads as the game's own, and that each key a shared row uses has
   the same values wherever it's used (the [key
@@ -183,5 +220,6 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
 
 - `age` (`mm2`), `awe`, `idtech3`, `nfs` (`nfs3`), `sith` and `unreal`,
   through the SDL backend's GPU renderer.
+- `nfs` (`nfs3`), `sharp_2d`, through THRASH's lists on the GPU.
 - `legoisland`, `supersampling` and `edge_smoothing`, through the hosted
   Direct3D.

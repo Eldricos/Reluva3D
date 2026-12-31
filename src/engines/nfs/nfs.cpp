@@ -540,8 +540,11 @@ public:
 
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: NFS III's races through THRASH (ui/play_page.cpp); NFS II SE draws on Glide.
-        if (gameId == "nfs3")
-            return {true, true, true, 2}; // drawn finer by default, as its own row had it
+        if (gameId == "nfs3") {
+            GraphicsCapabilities caps{true, true, true, 2}; // drawn finer by default, as its own row had it
+            caps.sharp2D = true;
+            return caps;
+        }
         return {};
     }
 

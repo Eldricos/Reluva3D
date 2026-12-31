@@ -231,6 +231,10 @@ struct DrawCall {
     // positions (Vector, turbulence) use the mesh's own coordinates.
     Mat4 model = identity();
     TextureId texture = 0; // 0: white
+    // The game's 2D: the texture drawn flat, a texel to each of the game's
+    // pixels. Under a render scale, with GraphicsOptions::sharp2D, it's
+    // sampled at the nearest texel, so it looks as at the game's own size.
+    bool flat2D = false;
     TexGen texGen = TexGen::kUv;
     // TexGen::Vector's two vectors
     Vec3 texVector0{};

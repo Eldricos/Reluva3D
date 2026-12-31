@@ -53,6 +53,14 @@ std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilit
                         "textures too. Straight edges and boxes stay sharp.",
                         true,
                         {{"", "Off"}, {"morphological", "Morphological"}}});
+    if (capabilities.sharp2D)
+        rows.push_back({settings::kSharp2D,
+                        "Sharp 2D",
+                        "Under a render scale above 1x, the menus, text and gauges the game draws as flat pictures "
+                        "are enlarged by the nearest texel, as sharp as at 1x, rather than blurred. Pictures the game "
+                        "stretches stay smooth.",
+                        true,
+                        {{"", "Off"}, {"on", "On"}}});
     if (capabilities.supersampling)
         rows.push_back({settings::kSupersampling,
                         "Supersampling",

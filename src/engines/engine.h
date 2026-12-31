@@ -156,10 +156,13 @@ struct GraphicsCapabilities {
     bool textureDetail = false;  ///< texture_filtering and lod_bias alone, for a rasterizer without anisotropy
     /** edge_smoothing without multisampling: a hosted game's frames, smoothed where the GPU drew them */
     bool edgeSmoothing = false;
+    /** sharp_2d: the game marks its 2D drawn in 3D (gfx::DrawCall::flat2D) */
+    bool sharp2D = false;
 
     /** Whether the page has anything to show. */
     bool any() const {
-        return multisampling || textureQuality || renderScale || supersampling || textureDetail || edgeSmoothing;
+        return multisampling || textureQuality || renderScale || supersampling || textureDetail || edgeSmoothing ||
+               sharp2D;
     }
 };
 

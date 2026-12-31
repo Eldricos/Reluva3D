@@ -803,12 +803,25 @@ needs:
   would lose frames that add to the last.
 
 `reluva-tool nfs host -gpulog` records as for the GPU, without one, and sums up
-each frame's list: batches, vertices, textures, the flip's rectangle. `reluva-tool nfs host -gpudump n dir` writes the nth list out in full: every
+each frame's list: batches, vertices (and how many are textured, and in
+batches marked 2D), textures, the flip's rectangle. `reluva-tool nfs host -gpudump n dir` writes the nth list out in full: every
 vertex with its batch's texture, blending, culling, fog and texture
 filter (`list.csv`; the `filter` column is −1 where the batch leaves it
 to the drawing's default, 0 point-sampled, 1 bilinear: set only under
 d3da's device, from state 7), and the textures it uses as TGA files. That is how the
 game's sky was measured ([hrz.md](../formats/hrz.md)).
+
+**The 2D in the lists.** The lists have no mark for the game's 2D. Every
+triangle in them has the same 1/w (rhw) at its three corners, in the
+menus and in the race's 3D alike, as `-gpudump`'s lists showed
+*(seen, not traced)*. Their u and v run 0 to 1 over the texture. A
+menu's picture is laid on the screen a texel a pixel: across x, u
+advances one texel a pixel and v none, and the same down y. For the
+launcher's *Sharp 2D* ([graphics-options.md](../../../../../common/graphics/graphics-options.md#how-it-works)),
+`ThrashGpu::flatPicture` marks the batches that are so, to 1/64 of a
+texel, and the GPU page passes the mark with each textured draw. The
+Game Setup menu's list had 127 of its 131 batches marked
+*(seen, not traced)*.
 
 **Memory mappings** (November 2026). Under Mesa's software Vulkan
 driver each Vulkan descriptor set is a memory mapping, and the kernel

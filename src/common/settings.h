@@ -335,6 +335,7 @@ constexpr const char *kLodBias = "lod_bias";                   // "0" (default),
 constexpr const char *kRenderScale = "renderscale";            // "" (the game's own), "1" to "4", "window"
 constexpr const char *kSupersampling = "supersampling";        // "" or "off" (none), "2" to "4": samples each way
 constexpr const char *kEdgeSmoothing = "edge_smoothing";       // "" (none) or "morphological"
+constexpr const char *kSharp2D = "sharp_2d";                   // "" (as drawn) or "on"
 
 /** The graphics settings in `settings`, each one unset as the game asks. */
 GraphicsOptions graphics(const std::map<std::string, std::string> &settings);
