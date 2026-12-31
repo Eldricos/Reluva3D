@@ -131,6 +131,12 @@ public:
      * skill by SKILL_ number, and their GENDER_ number.
      */
     void describePlayer(int classRow, std::vector<int> skills, int gender = 0);
+    /**
+     * The object a conversation's line names: OWNER and PLAYER its two
+     * sides, else the first with that tag; kInvalidObject for none, or
+     * with no conversation.
+     */
+    ObjectId participant(const std::string &name);
     /** Where the party members' templates are read from. */
     void setBlueprints(BlueprintReader read) { _blueprints = std::move(read); }
 

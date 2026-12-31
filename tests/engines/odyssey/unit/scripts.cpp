@@ -1130,7 +1130,7 @@ void testCreatureRoutines() {
     CHECK(o->listening && o->minOneHP && o->listenPatterns.at(3) == "GEN_*");
 }
 
-// The program's names for the scripts' numbers, and a creature whose
+// The program's names for the scripts' and cut-scenes' numbers, and a creature whose
 // animations last 2 seconds: a fire-and-forget one at twice its speed
 // keeps it busy a second, a loop for 3 seconds three, and a loop for -1
 // a tick, playing on. Each starts with the world's next tick.
@@ -1142,6 +1142,11 @@ void testAnimationRoutines() {
     CHECK(loopingAnimation(25) && !loopingAnimation(103) && !loopingAnimation(116));
     CHECK(std::string(placeableAnimation(202)) == "open" && std::string(placeableAnimation(207)) == "animloop04");
     CHECK(!placeableAnimation(25) && !placeableAnimation(214));
+    // The cut-scenes' names, cut039 for the 29th of each range.
+    CHECK(cutAnimation(1000) == "cut001" && cutAnimation(1127) == "cut128" && cutAnimation(1214) == "cut015w");
+    CHECK(cutAnimation(1400) == "cut001l" && cutAnimation(1727) == "cut128wl" && cutAnimation(1228) == "cut039w");
+    CHECK(cutAnimation(999).empty() && cutAnimation(1128).empty() && cutAnimation(1728).empty() &&
+          cutAnimation(10040).empty());
     NWScript routines;
     CHECK(!routines.parse("void ActionPlayAnimation(int nAnimation, float fSpeed, float fDurationSeconds);\n"));
     Code c;

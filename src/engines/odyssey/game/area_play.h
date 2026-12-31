@@ -257,6 +257,12 @@ private:
     // Moves the speaker's mouth by the voice's LIP of the same name, if both are found.
     void startLips(const std::string &resref, ObjectId speaker);
     void moveLips(float seconds);
+    // An animated cut-scene's camera and stunts (conversations.md#animated-cut-scenes).
+    void startCut(const Conversation &c);
+    float cutLine(const DialogNode &entry);
+    void playCut(float seconds);
+    void endCut();
+    Area::Placed *cutPlaced(ObjectId id);
     // Looks through the camera the conversation's line asks for, if it's one that's made.
     void lineCamera();
     void showAnimations();
@@ -346,8 +352,28 @@ private:
     Journal _journal;                    // global.jrl, read the first time the menus open
     bool _journalRead = false;
     size_t _lipsPlaced = SIZE_MAX; // the speaker, by index in the area's placed(); SIZE_MAX for none
-    float _lipsTime = 0;           // seconds into the voice
-    std::vector<Voice> _voices;    // begun since takeVoices()
+    // An animated cut-scene's, for the conversation `dialog` while it runs.
+    struct CutPlay {
+        SceneModel *model = nullptr; // the camera's model, or the stunt that lends its animations
+        int animation = -1;          // what it plays: on the camera, or on the participant's model
+        float time = 0;
+    };
+    struct CutStunt {
+        CutPlay play;
+        std::string participant;
+        ObjectId id = kInvalidObject;
+        SceneModel *body = nullptr; // the participant's model, lent the stunt's animations
+        gfx::Mat4 place{};          // where it stood before
+    };
+    struct Cut {
+        const Dialog *dialog = nullptr;
+        CutPlay camera;
+        int hook = -1; // camerahook, in the camera's model
+        std::vector<CutStunt> stunts;
+    };
+    std::optional<Cut> _cut;
+    float _lipsTime = 0;        // seconds into the voice
+    std::vector<Voice> _voices; // begun since takeVoices()
     std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up

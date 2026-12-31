@@ -177,6 +177,7 @@ public:
     struct Animation {
         const Model *owner = nullptr; // the model or supermodel holding it
         const MDLAnimation *animation = nullptr;
+        const SceneModel *lender = nullptr; // another model's, lent by lend(); nullptr for its own
     };
 
     SceneModel() = default;
@@ -203,6 +204,14 @@ public:
     const std::vector<Animation> &animations() const { return _animations; }
     /** The index of an animation by name, case ignored, or -1. */
     int findAnimation(const std::string &name) const;
+    /**
+     * Adds `from`'s animations it hasn't one of the same name for, to play
+     * on its own nodes by their names; `from` must outlive them, until
+     * unlend(from).
+     */
+    void lend(const SceneModel &from);
+    /** Takes away the animations `from` lent; those after them move down. */
+    void unlend(const SceneModel &from);
 
     /**
      * Poses it as animation `index` has it `time` seconds in (looping);

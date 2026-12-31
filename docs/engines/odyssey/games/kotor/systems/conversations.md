@@ -59,7 +59,9 @@ is broken off.
 
 The four entries have no words and no voice, and each has one reply
 with no words. They're silent beats, each running a script, such as
-`k_pend_rumble01` on entry 14 *(confirmed)*. Trask speaks in the next
+`k_pend_rumble01` on entry 14 *(confirmed)*. It's an animated cut-scene,
+in which the player wakes on the bunk
+([Animated cut-scenes](#animated-cut-scenes)). Trask speaks in the next
 conversation, which `k_pend_cut09` queues: entry 55 of it is "We've been
 ambushed by a Sith battle fleet!", with two replies.
 
@@ -132,6 +134,45 @@ bunk room's door, then queues `ActionPauseConversation`, a move and
 conversation holds its line until the resume's turn comes, as
 `nwscript.nss` says *(published)*. The move's target is `GetObjectByTag("")`, which
 finds nothing here, so the pause is short.
+
+### Animated cut-scenes
+
+A conversation whose `AnimatedCut` is 1 plays animations made for it,
+20 of the 1,043. Its `CameraModel` is a model of a dummy and a
+`camerahook` node; its `StuntList` gives some participants a stunt
+model *(confirmed)*. The Endar Spire's opening, `m01aa_c01`, has the
+camera `m01aa_c01_cam` and the stunt `m01aa_c01_char01` for PLAYER.
+
+- **The names.** A line's `CameraAnimation`, and its participants'
+  `Animation`, give a number from 1000 to 1727 that the program turns
+  into a name (0x620ea0): 1000 is `cut001`, 1200 `cut001w`, 1400
+  `cut001l` and 1600 `cut001wl`, 128 of each *(from the code)*. The 29th
+  of each, such as 1228, names `cut039w` and the like, not `cut029w`; no
+  conversation names one. The models' animations are named in capitals,
+  `CUT015W`, and matched without regard to case.
+- **The camera.** The program hangs the camera on the model's
+  `camerahook` and plays the animation the line names (0x639cf4)
+  *(from the code)*. All 224 lines with a `CameraAnimation` have the
+  `CameraAngle` 4, and no other line has 4 *(confirmed)*. The hook looks
+  down its −z with its +y up, and the model stands at the area's origin
+  *(inferred)*: so placed and turned, `m01aa_c01_cam`'s rest looks within
+  4° of the bunk, where the stunt lays the player.
+- **The keys.** The hook's position keys are bezier: nine values a key,
+  its point first, then two tangents, each the other's opposite across a
+  key *(confirmed)*. They're added to the hook's own place, as other
+  models' are. `CUT001W` starts at (0, 0, 0), with the hook's rest turn.
+- **The stunts.** `m01aa_c01_char01` is a skeleton of `S_Male02`, the
+  male body's supermodel, none of it drawn. Its animations have the same
+  names as the camera's and key `cutscenedummy` at the bunk, (17.23,
+  16.29, −1.16) *(confirmed)*. So the participant's own model plays the
+  stunt's animation by its nodes' names, placed at the area's origin
+  *(inferred)*. A line's stunt and camera animations last as long as
+  each other: 1220, `cut021w`, plays on the player while 1210,
+  `cut011w`, plays on the camera, both 3.867 seconds.
+- **The four starts.** The opening's sets of four, `CUT001W` to
+  `CUT004W` and on, differ only in the heights of their keys, by the
+  body sizes the starts choose *(inferred)*. The second stunt model,
+  `m01aa_c01_char02`, is named by no conversation.
 
 ### Computers
 
@@ -238,6 +279,20 @@ skills in the `_VAL` labels, isn't traced.
 - `odyssey.unit.conversations` also pauses and resumes a conversation
   by its owner's queue, and reads camera 17's fields into the place
   and direction it looks from.
+- An animated cut-scene loads its camera model and its stunts through
+  the area's models. Each stunt lends its animations to the
+  participant's model (`SceneModel::lend`), which stands at the area's
+  origin while the cut-scene runs, and is put back where it stood, at
+  rest, when it ends. A line plays its camera's and stunts' animations
+  once, from their start, each holding its last frame. With angle 4 the
+  view is the hook's, at the follow camera's view angle *(guessed)*; the
+  hook's roll isn't kept. A line with no voice and a `Delay` of −1
+  lasts as long as the longest of its animations *(guessed)*.
+- The opening drawn: 5 seconds after its loading screen, the camera
+  stands at (12.87, 24.33, 0.83), looking at the player asleep on the
+  bunk; at 12 seconds, close on them sitting up; at 24 seconds, back on
+  their feet at the module's entry for Trask's first words. Not set
+  beside the original.
 - The render tool's `talk:<conversation>[@<tag>]` starts one with the
   player. In `end_m01ab`, Carth's message passed, `talk:end_securitycomp
   ms:6000 move:300,276` drew the security computer: "System loading...
@@ -256,7 +311,12 @@ skills in the `_VAL` labels, isn't traced.
   `nwscript.nss` on `ActionStartConversation`, `BeginConversation` and
   `GetPCSpeaker`.
 - *(confirmed)*: `k_pend_area01` and the four `k_pend_bed*` scripts,
-  disassembled with `odyssey ncs`, and `m01aa_c01` read with `odyssey gff`.
+  disassembled with `odyssey ncs`, and `m01aa_c01` read with `odyssey gff`;
+  `m01aa_c01_cam` and `m01aa_c01_char01` read with `odyssey model -keys`,
+  every value of the hook's keys printed.
+- *(from the code)*: the cut-scenes' names at 0x620ea0, its table of
+  728 cases read from the file, and the camera hung on its hook at
+  0x639cf4.
 - *(from the code)*: the screen's construction at 0x6a5950, and the
   computer's way at 0x5a29a8, read in the disassembly.
 - *(confirmed)*: `computer.gui` read with `odyssey gff`.
@@ -266,6 +326,10 @@ skills in the `_VAL` labels, isn't traced.
 - *(guessed)*: the rest, not traced in the program.
 
 ## Open questions
+
+- Where the program places a cut-scene's camera model and its stunts,
+  and how wide the hook's camera sees; what `cut001` and the `l` names
+  are for, which no conversation names.
 
 - Where the program decides a missing condition script, and what
   `GetIsInConversation` counts as in it.

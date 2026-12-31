@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <string>
+
 // The animations a script's ANIMATION_ number plays
 // (docs/engines/odyssey/games/kotor/systems/animations.md).
 
@@ -22,6 +24,14 @@ struct ScriptAnimation {
  * script's number reaches.
  */
 const ScriptAnimation *programAnimation(int program);
+
+/**
+ * The name the program gives a cut-scene's animation number, 1000 to
+ * 1727, as a line's CameraAnimation and its stunts' animations name them:
+ * "cut001" up, "cut001w" from 1200, "cut001l" from 1400 and "cut001wl"
+ * from 1600, 128 of each (0x620ea0); "" for any other.
+ */
+std::string cutAnimation(int number);
 
 /** The creature's animation for `number`; nullptr for one that isn't a creature's. */
 const ScriptAnimation *scriptAnimation(int number);

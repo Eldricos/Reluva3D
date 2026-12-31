@@ -274,9 +274,10 @@ public:
         float rotation = 0;     ///< Degrees a second it pans (guessed: not traced).
     };
     const CameraStyle &cameraStyle() const { return _cameraStyle; }
+    /** A model by name, read the first time it's asked for and kept with the area's; nullptr if it doesn't read. */
+    SceneModel *model(const std::string &name);
 
 private:
-    SceneModel *model(const std::string &name);
     bool readGFF(const std::string &resref, uint16_t type, GFF &out);
     const TwoDA &table(const std::string &name);
     void readCameraStyle(int64_t row);

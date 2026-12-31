@@ -45,7 +45,7 @@ The root struct, read by 0x5a25b0 *(from the code)*:
 | `CameraModel` | resref | Set in 22 |
 | `AmbientTrack` | resref | Music played under it *(guessed)*; set in 17 |
 | `VO_ID` | string | The folder its voices are in: `nm45adc01001000_` is in `streamwaves/m45ad/c01001`, the module's folder and then this *(inferred)*; set in 806 |
-| `AnimatedCut` | byte | 1 in 20 |
+| `AnimatedCut` | byte | 1 in 20: an animated cut-scene ([conversations.md](../systems/conversations.md#animated-cut-scenes)) |
 | `OldHitCheck` | byte | 1 in 23 |
 | `UnequipItems` | byte | 1 in 30 |
 | `UnequipHItem` | byte | 1 in 20 |
@@ -83,7 +83,7 @@ An entry or a reply, read by 0x59f0c0, with its camera read by 0x59e570
 | `CameraAngle` | dword | 0 to 6; 6, in 3,034 entries and 407 replies, is a placed camera, one of the GIT's `CameraList` ([conversations.md](../systems/conversations.md#cameras)) |
 | `CameraID` | int | The placed camera's number, kept only when `CameraAngle` is 6 (0x59e6b7) *(from the code)*, which is the only time the files set it |
 | `CamHeightOffset`, `TarHeightOffset` | float | Heights added to the camera and its target *(inferred)* |
-| `CameraAnimation` | word | A number of the kind `Animation` holds |
+| `CameraAnimation` | word | The camera model's animation, 1200 to 1274, named as [conversations.md](../systems/conversations.md#animated-cut-scenes) says; set in the 224 lines whose `CameraAngle` is 4 |
 | `CamVidEffect` | int | −1, or 0 in 39 entries |
 | `CamFieldOfView` | float | Degrees; 0 or less, or no field, is the camera's own, kept as −1 (0x59e69f) *(from the code)* |
 | `FadeType` | byte | 0, 1, 3 or 4 |
@@ -192,8 +192,8 @@ step and by `odyssey.unit.conversations` ([TESTING.md](../TESTING.md)).
 ## Open questions
 
 - What conversation type 2 changes.
-- What `Animation` numbers below 10,000 name: 35 to 70, 1200 to 1274
-  and 2000.
+- What `Animation` numbers below 1000 and 2000 name: 35 to 70, and
+  2000. 1200 to 1274 are the cut-scenes'
+  ([conversations.md](../systems/conversations.md#animated-cut-scenes)).
 - What `WaitFlags`, `FadeType`, `CamVidEffect`, `SoundExists`,
-  `AnimatedCut`, `OldHitCheck`, `ComputerType` and the two unequip
-  fields do in play.
+  `OldHitCheck`, `ComputerType` and the two unequip fields do in play.

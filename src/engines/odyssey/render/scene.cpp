@@ -547,6 +547,18 @@ int SceneModel::findAnimation(const std::string &name) const {
     return -1;
 }
 
+void SceneModel::lend(const SceneModel &from) {
+    for (const Animation &a : from.animations())
+        if (findAnimation(a.animation->name) < 0)
+            _animations.push_back({a.owner, a.animation, &from});
+}
+
+void SceneModel::unlend(const SceneModel &from) {
+    _animations.erase(
+        std::remove_if(_animations.begin(), _animations.end(), [&](const Animation &a) { return a.lender == &from; }),
+        _animations.end());
+}
+
 void SceneModel::poseFace(const MDLAnimation &talk, int from, int to, float blend) {
     const std::vector<MDLNode> &nodes = _model.nodes();
     if (_locals.size() != nodes.size()) {

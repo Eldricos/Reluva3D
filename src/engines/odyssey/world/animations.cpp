@@ -49,6 +49,22 @@ const ScriptAnimation *programAnimation(int program) {
     return nullptr;
 }
 
+// The 29th of each range is cut039's, not cut029's, as the program's
+// switch has it; no conversation names one (from the code).
+std::string cutAnimation(int number) {
+    static constexpr std::array<const char *, 4> kSuffixes{"", "w", "l", "wl"};
+    const int range = (number - 1000) / 200;
+    const int n = (number - 1000) % 200 + 1;
+    if (number < 1000 || range >= int(kSuffixes.size()) || n > 128)
+        return "";
+    const int shown = n == 29 ? 39 : n;
+    std::string name = "cut000";
+    name[3] = char('0' + shown / 100);
+    name[4] = char('0' + shown / 10 % 10);
+    name[5] = char('0' + shown % 10);
+    return name + kSuffixes[size_t(range)];
+}
+
 const ScriptAnimation *scriptAnimation(int number) {
     for (const ScriptAnimation &a : kAnimations)
         if (a.number == number)

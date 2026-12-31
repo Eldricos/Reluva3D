@@ -46,17 +46,22 @@ ObjectId World::byTag(const std::string &tag, ObjectId otherwise) {
 }
 
 // OWNER and PLAYER name the conversation's two sides: no object is tagged
-// either, and 1,295 and 571 lines name them (inferred). A number no
-// script's reaches, or one the object hasn't, is passed over; each plays
-// once at its own speed, as the line begins (guessed).
+// either, and 1,295 and 571 lines name them (inferred).
+ObjectId World::participant(const std::string &name) {
+    if (!_conversation)
+        return kInvalidObject;
+    if (text::equalsIgnoreCase(name, "OWNER"))
+        return _conversation->owner;
+    if (text::equalsIgnoreCase(name, "PLAYER"))
+        return _conversation->with;
+    return byTag(name, kInvalidObject);
+}
+
+// A number no script's reaches, or one the object hasn't, is passed over;
+// each plays once at its own speed, as the line begins (guessed).
 void World::playLineAnimations(const DialogNode &line) {
-    const Conversation &c = *_conversation;
     for (const DialogAnimation &a : line.animations) {
-        ObjectId id = byTag(a.participant, kInvalidObject);
-        if (text::equalsIgnoreCase(a.participant, "OWNER"))
-            id = c.owner;
-        else if (text::equalsIgnoreCase(a.participant, "PLAYER"))
-            id = c.with;
+        const ObjectId id = participant(a.participant);
         const ScriptAnimation *animation = programAnimation(a.animation);
         if (id == kInvalidObject || !animation)
             continue;

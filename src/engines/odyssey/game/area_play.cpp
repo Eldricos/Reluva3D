@@ -22,6 +22,7 @@
 #include "common/log.h"
 
 #include "common/maths.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cctype>
@@ -669,6 +670,7 @@ void AreaPlay::update(float seconds) {
     follow(seconds);
     walkCreatures(seconds);
     playAnimations(seconds);
+    playCut(seconds);
     moveLips(seconds);
     // Pan Camera Left and Right turn it about the player at the style's
     // ROTATION a second (guessed).
@@ -958,11 +960,13 @@ void AreaPlay::drawOverlay(Surface &overlay) {
 
 // A line's voice is its Sound, or its VO_ResRef if it has none
 // (0x59f3e6), opened as a stream (0x5d95e0). A line lasts its Delay, or
-// else as long as its voice, or with none 3 seconds and a twentieth of
-// one for each of its letters (guessed: the program's reckoning isn't
-// traced).
+// else as long as its voice or its cut-scene's animations, whichever is
+// longer, or with neither 3 seconds and a twentieth of one for each of
+// its letters (guessed: the program's reckoning isn't traced).
 void AreaPlay::showConversation(float seconds) {
     const Conversation *c = _world->conversation();
+    if (_cut && (!c || c->dialog.get() != _cut->dialog))
+        endCut();
     if (!c || !_painter) {
         stopVoice();
         _dialog.reset();
@@ -989,10 +993,15 @@ void AreaPlay::showConversation(float seconds) {
         const float voice = startVoice(voiceName);
         if (voice > 0)
             startLips(voiceName, c->speaker);
+        if (!_cut && c->dialog->animatedCut())
+            startCut(*c);
+        const float cut = _cut ? cutLine(entry) : 0;
         if (entry.delay != 0xffffffff)
             _lineLeft = float(entry.delay);
+        else if (voice > 0 || cut > 0)
+            _lineLeft = std::max(voice, cut);
         else
-            _lineLeft = voice > 0 ? voice : 3 + 0.05f * float(text.size());
+            _lineLeft = 3 + 0.05f * float(text.size());
         const bool choice = c->replies.size() > 1 ||
                             (c->replies.size() == 1 && !talkText(c->dialog->replies()[c->replies[0]].text).empty());
         _dialog->setLine(std::move(text), std::move(replies));
@@ -1008,13 +1017,23 @@ void AreaPlay::showConversation(float seconds) {
 }
 
 // CameraAngle 6 looks through the placed camera its CameraID names
-// (dlg.md); the other angles keep the follow camera until they're made.
+// (dlg.md), and 4 through an animated cut-scene's camera hook; the other
+// angles keep the follow camera until they're made.
 void AreaPlay::lineCamera() {
     _lineViewAngle.reset();
     const Conversation *c = _world && _dialog ? _world->conversation() : nullptr;
     if (!c)
         return;
     const DialogNode &entry = c->dialog->entries()[c->entry];
+    // The hook looks down its -z (inferred: so turned, the opening's
+    // looks at the player's bunk); the model stands at the area's origin.
+    if (entry.cameraAngle == 4 && _cut && _cut->camera.animation >= 0 && _cut->hook >= 0) {
+        const gfx::Mat4 m = _cut->camera.model->nodeMatrix(_cut->hook);
+        const float r = std::sqrt(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
+        if (r > 0)
+            _camera = {{m[12], m[13], m[14]}, {-m[8] / r, -m[9] / r, -m[10] / r}};
+        return;
+    }
     if (entry.cameraAngle != 6)
         return;
     for (const PlacedCamera &p : _placedCameras)
@@ -1079,6 +1098,101 @@ void AreaPlay::startLips(const std::string &resref, ObjectId speaker) {
             return;
         }
     }
+}
+
+// The participant's own model, the player's or one of the area's
+// creatures'; nullptr for any other.
+Area::Placed *AreaPlay::cutPlaced(ObjectId id) {
+    if (_world && id == _world->player())
+        return &_player[0];
+    const auto at =
+        std::find_if(_creatureIds.begin(), _creatureIds.end(), [&](const auto &c) { return c.first == id; });
+    return at == _creatureIds.end() ? nullptr : &_area->placedAt(at->second);
+}
+
+// The camera model's hook carries the camera (0x639cf4), and a stunt's
+// participant plays the stunt model's animations on its own model, by
+// its nodes' names: the stunts are skeletons of the bodies' supermodels,
+// not drawn, that key cutscenedummy where the body stands in the area
+// (inferred). So the body is placed at the area's origin while the
+// cut-scene runs.
+void AreaPlay::startCut(const Conversation &c) {
+    _cut = Cut();
+    _cut->dialog = c.dialog.get();
+    if (SceneModel *camera = _area->model(c.dialog->cameraModel())) {
+        _cut->camera.model = camera;
+        _cut->hook = camera->model().find("camerahook");
+    }
+    for (const DialogStunt &s : c.dialog->stunts()) {
+        CutStunt stunt;
+        stunt.participant = s.participant;
+        stunt.id = _world->participant(s.participant);
+        stunt.play.model = _area->model(s.model);
+        Area::Placed *p = cutPlaced(stunt.id);
+        if (!p || !p->model || !stunt.play.model)
+            continue;
+        stunt.body = p->model;
+        stunt.place = p->place;
+        stunt.body->lend(*stunt.play.model);
+        _cut->stunts.push_back(std::move(stunt));
+    }
+}
+
+// The line's CameraAnimation, and its participants' animations on the
+// stunts, each named as the program names them; the longest's length, or
+// 0 if none plays.
+float AreaPlay::cutLine(const DialogNode &entry) {
+    float length = 0;
+    const auto start = [&](CutPlay &play, SceneModel *on, int number) {
+        const int index = on ? on->findAnimation(cutAnimation(number)) : -1;
+        if (index < 0)
+            return;
+        play.animation = index;
+        play.time = 0;
+        length = std::max(length, on->animations()[size_t(index)].animation->length);
+    };
+    _cut->camera.animation = -1;
+    if (entry.cameraAngle == 4)
+        start(_cut->camera, _cut->camera.model, entry.cameraAnimation);
+    for (const DialogAnimation &a : entry.animations)
+        for (CutStunt &s : _cut->stunts)
+            if (text::equalsIgnoreCase(s.participant, a.participant))
+                start(s.play, s.body, a.animation);
+    return length;
+}
+
+// Each plays once and holds its last frame (guessed).
+void AreaPlay::playCut(float seconds) {
+    if (!_cut)
+        return;
+    const auto at = [](CutPlay &play, const SceneModel &on, float seconds) {
+        play.time += seconds;
+        const float length = on.animations()[size_t(play.animation)].animation->length;
+        return std::max(0.0f, std::min(play.time, length - 0.001f));
+    };
+    if (_cut->camera.animation >= 0)
+        _cut->camera.model->pose(_cut->camera.animation, at(_cut->camera, *_cut->camera.model, seconds));
+    for (CutStunt &s : _cut->stunts) {
+        Area::Placed *p = cutPlaced(s.id);
+        if (!p || p->model != s.body || s.play.animation < 0)
+            continue;
+        p->place = gfx::identity();
+        p->animation = s.play.animation;
+        p->animationTime = at(s.play, *s.body, seconds);
+    }
+}
+
+void AreaPlay::endCut() {
+    for (CutStunt &s : _cut->stunts) {
+        s.body->unlend(*s.play.model);
+        if (Area::Placed *p = cutPlaced(s.id); p && p->model == s.body) {
+            p->place = s.place;
+            p->animation = s.body->findAnimation("pause1");
+            p->animationTime = -1;
+        }
+    }
+    _cut.reset();
+    placePlayer();
 }
 
 void AreaPlay::moveLips(float seconds) {

@@ -490,6 +490,9 @@ rest.
 - **Lip-sync:** the 16 shapes as `talk`'s frames, a head without one
   taking its body's, and a straight line from shape to shape
   ([lip.md](formats/lip.md#the-faces-shapes)).
+- **Animated cut-scenes:** the camera model and stunts at the area's
+  origin, the hook looking down its −z, a line lasting its animations
+  ([conversations.md](systems/conversations.md#animated-cut-scenes)).
 - **The journal's screen:** the two lists by a quest's end, the sort
   button's four orders in turn
   ([journal.md](systems/journal.md#in-reluva)).
