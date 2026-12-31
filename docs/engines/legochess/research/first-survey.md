@@ -127,7 +127,7 @@ it wasn't read.
 A small program outside the repository ran the unmodified
 `Lego Chess.exe` on Reluva's x86 emulator and its stand-ins for Windows and
 DirectX, on Linux with four processors. The twelve functions the stand-ins
-lack were filled in with the least that would do.
+lacked were filled in with the least that would do.
 
 **What ran** **seen**:
 
@@ -144,20 +144,20 @@ lack were filled in with the least that would do.
   the same first screen, more slowly in this trial.
 - Sound effects through DirectSound: heard as numbers, not by ear.
 
-**What was missing:**
+**What was missing,** and is there since
+([the plan's](../PLAN.md#phases) phase 3):
 
 - *Films with a 64-byte stream header.* All but two of the 28 films have
   it, with their frame as four 32-bit numbers; `lmi.avi` and one
   `L1lose.AVI` have 56 bytes and four 16-bit ones.
-  `src/emulation/x86/avi_streams.cpp` reads the short form for both and
-  gets a size of nothing. So `krisalis.avi` and `intro.avi` stay black, and `AVIStreamGetFrameOpen` fails for the
-  advisors' films, whose null result the program uses: it stops at
+  Read as the short form, the size was nothing. So `krisalis.avi` and
+  `intro.avi` stayed black, and `AVIStreamGetFrameOpen` failed for the
+  advisors' films, whose null result the program uses: it stopped at
   0x4012e9. With the size put where the short form has it, all of them
-  play.
+  played.
 - *`DrawDibDraw` with no picture data given:* the program means the data
-  after the header, as in a packed bitmap.
-  `src/emulation/x86/video_compression.cpp` draws nothing. Given the
-  address, `lmi.avi` plays.
+  after the header, as in a packed bitmap, and nothing was drawn. Given
+  the address, `lmi.avi` played.
 - *Twelve functions:* USER32 `GetClipCursor`, `GetNextDlgGroupItem`; GDI32
   `CreateFontIndirectA`, `CreateDIBitmap`, `CreateDCA`, `StartDocA`,
   `StartPage`, `EndPage`, `EndDoc`; WINSPOOL `EnumPrintersA`; WINMM

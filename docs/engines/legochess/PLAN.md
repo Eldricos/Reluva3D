@@ -36,21 +36,21 @@ Each phase ends with something that runs, is tested and is committed.
    for an install without the three archives, *Missing Content* for one
    without the films; *Verify Game Files...*, and the game's details, icon
    and readme ([game-files.md](systems/game-files.md)).
-3. **What the emulator lacks** (next), as shared code with unit tests, each a
+3. **What the emulator lacks** (done), as shared code with unit tests, each a
    commit of its own. All of it is small, and found by the trial:
-   - A film's stream header of 64 bytes holds its frame as four 32-bit
-     numbers, not four 16-bit ones. Read as the short ones, the size is
-     nothing by nothing: the logo and the intro stay black, and the
-     advisors' films stop the game as it starts
-     (`src/emulation/x86/avi_streams.cpp`).
-   - `DrawDibDraw` given no picture data: it follows the header
-     (`src/emulation/x86/video_compression.cpp`).
-   - Twelve functions: `GetClipCursor`, `GetNextDlgGroupItem`,
-     `timeGetSystemTime`, `CreateFontIndirectA`, `CreateDIBitmap`, and,
-     for printing and the network, `CreateDCA`, `StartDocA`, `StartPage`,
-     `EndPage`, `EndDoc`, `EnumPrintersA` and `DirectPlayEnumerateA`.
-     The last seven say "none" until phase 7.
-4. **The hosted game:** a player and a process, as LEGO Island's, on a
+   - Films whose stream header has 64 bytes, its frame in four 32-bit
+     numbers ([avi-file.md](../../common/x86/avi-file.md#how-it-works)).
+     Without it the logo and the intro stay black, and the advisors'
+     films stop the game as it starts.
+   - `DrawDibDraw` given no picture data, which follows the header
+     ([video-compression.md](../../common/x86/video-compression.md#how-it-works)).
+   - `GetClipCursor`, `GetNextDlgGroupItem` and `timeGetSystemTime`, and
+     for printing `EnumPrintersA`, `CreateDCA`, `StartDocA`, `StartPage`,
+     `EndPage` and `EndDoc`, as on a PC with no printer
+     ([windows.md](../../common/x86/windows.md)); and
+     `DirectPlayEnumerateA`, which lists TCP/IP once the game is given a
+     network ([dplay.md](../../common/x86/dplay.md)).
+4. **The hosted game** (next): a player and a process, as LEGO Island's, on a
    thread of its own. The drives as the program looks for them (its CD
    check only works on a PC with a drive A:), the registry settings the
    configuration program writes given from Reluva's, saves under the
@@ -102,4 +102,5 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | The CD's movies, bumpers and archives copied into the game's folder on import | It then runs with no CD. The whole is about 370 MB |
 | December 2026 | Missing films are *Missing Content*, missing `.res` archives *Discs Needed* | The program can't start without the archives, but passes over a film that isn't there, so an install without the films can still be played ([game-files.md](systems/game-files.md#without-the-cd)) |
 | December 2026 | The release recognised by the program and its text, not by an archive | An install without the archives has to be recognised to be told it needs the CD, and the text tells the language |
+| December 2026 | `CreateFontIndirectA` and `CreateDIBitmap` come from `Win32Process::useEraGdi()`, which the host is to turn on | Only the certificate's printing calls them, and only with a printer there (0x423530). They're written there already, in GDI's fuller form, which the program runs on as well |
 | December 2026 | The published QuickBMS script for the `.res` archives isn't used | The layout is worked out from the files themselves, every byte accounted for, so nothing of the script's is needed |
