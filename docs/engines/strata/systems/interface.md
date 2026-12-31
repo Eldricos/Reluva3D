@@ -124,7 +124,9 @@ change its scale.
 
 Using a terminal shows its message, by its tag, on a panel over the view:
 `|` breaks a line, `||` a paragraph. Using again, or moving away, puts it
-down.
+down. A character's speech is the same, in a box of its own colours under
+its name, low on the screen so the character still shows above it; one
+with no message says "They have nothing to say."
 
 ### The tally and the ending
 

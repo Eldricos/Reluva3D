@@ -990,6 +990,129 @@ void testTerminal(const std::filesystem::path &) {
     }
 }
 
+// The actor of type `type`, by its place in the world's actors; 0 for none.
+size_t actorOf(const Play &p, const char *type) {
+    for (size_t i = 1; i < p.world->actors().size(); ++i)
+        if (p.things[p.world->actors()[i].def].name == type)
+            return i;
+    return 0;
+}
+
+// A character used turns to the player and says its message, as a terminal shows one, until moved from; one shot dies
+// uncounted, and says nothing more, and a save keeps who's speaking.
+void testCharacter(const std::filesystem::path &) {
+    Play p({256}, 0, {thing("player1", 64, 0), thing("technician", 110, 90, 1)});
+    const size_t tech = actorOf(p, "technician");
+    CHECK(tech != 0);
+    if (tech == 0)
+        return;
+    p.use();
+    CHECK(p.world->playerState().terminal == 1);
+    CHECK(p.world->playerState().speaker == int(tech));
+    CHECK(std::fabs(wrapAngle(p.world->actors()[tech].angle - kPi)) < 0.01f);
+
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    Play q({256}, 0, {thing("player1", 64, 0), thing("technician", 110, 90, 1)});
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    q.world->sync(load);
+    CHECK(!load.err());
+    CHECK(q.world->playerState().speaker == int(tech));
+
+    p.walk(2);
+    CHECK(p.world->playerState().terminal == 0);
+    CHECK(p.world->playerState().speaker == kNone);
+
+    // Aim passes it by, but a shot straight at it hits it all the same.
+    p.at(64, 64, 0);
+    TickInput fire;
+    fire.fire = true;
+    p.run(kTicRate * 3, fire);
+    CHECK(p.world->actors()[tech].flags & actorflag::kCorpse);
+    CHECK(p.world->playerState().kills == 0);
+    CHECK(p.world->totalKills() == 0);
+    p.run(kTicRate);
+    p.use();
+    CHECK(p.world->playerState().terminal == 0);
+
+    // Killed as it speaks, it stops: firing doesn't put the message down.
+    Play r({256}, 0, {thing("player1", 64, 0), thing("worker", 110, 90, 1)});
+    r.use();
+    CHECK(r.world->playerState().speaker != kNone);
+    r.run(kTicRate * 3, fire);
+    CHECK(r.world->actors()[actorOf(r, "worker")].flags & actorflag::kCorpse);
+    CHECK(r.world->playerState().speaker == kNone);
+    CHECK(r.world->playerState().terminal == 0);
+}
+
+// A station gives what the player lacks of its kind, to the full, from its charge; once empty it shows so and gives
+// nothing more, and a save keeps its charge.
+void testStation(const std::filesystem::path &) {
+    Play p({256}, 0, {thing("player1", 64, 0), thing("health_station", 110, 180)});
+    const size_t station = actorOf(p, "health_station");
+    CHECK(station != 0);
+    if (station == 0)
+        return;
+    const auto &health = p.world->actors()[0].health;
+    p.use();
+    CHECK(health == 100);
+    CHECK(p.world->actors()[station].health == 100);
+    CHECK(p.world->playerState().message == "You need nothing from the health station.");
+
+    Inventory hurt;
+    hurt.health = 30;
+    p.world->carry(hurt);
+    p.use();
+    CHECK(health == 100);
+    CHECK(p.world->actors()[station].health == 30);
+    CHECK(p.world->playerState().message == "The health station gave 70, and has 30 left.");
+    p.world->carry(hurt);
+    p.use();
+    CHECK(health == 60);
+    CHECK(p.world->actors()[station].health == 0);
+    CHECK(p.things.states()[size_t(p.world->actors()[station].state)].frame == "HEALTH_STATION_EMPTY");
+
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    Play q({256}, 0, {thing("player1", 64, 0), thing("health_station", 110, 180)});
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    q.world->sync(load);
+    CHECK(!load.err());
+    q.run(1);
+    q.use();
+    CHECK(q.world->actors()[0].health == 60);
+    CHECK(q.world->playerState().message == "The health station is empty.");
+
+    // The ammunition one gives bullets up to what the player can carry.
+    Play a({256}, 0, {thing("player1", 64, 0), thing("ammo_station", 110, 180)});
+    a.use();
+    CHECK(a.world->playerState().ammo[kBullets] == 200);
+    CHECK(a.world->actors()[actorOf(a, "ammo_station")].health == 50);
+    CHECK(a.world->playerState().ammo[kShells] == 0);
+}
+
+// A project's own station gives what gives= says, from the charge health= gives it; gives= on what isn't a station
+// is refused, and the thing gives what it gave.
+void testOwnStation(const std::filesystem::path &tmp) {
+    Play p({256}, 0, {thing("player1", 64, 0), thing("shell_station", 110, 180)});
+    retune(p, tmp, "[shell_station]\nbase=ammo_station\ngives=shells\nhealth=8\n");
+    p.use();
+    CHECK(p.world->playerState().ammo[kShells] == 8);
+    CHECK(p.world->playerState().ammo[kBullets] == 50);
+
+    std::ofstream(tmp / "things.ini", std::ios::binary)
+        << "[stimpack]\ngives=rockets\n[odd]\nbase=terminal\nkind=station\n";
+    ThingCatalog things;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warnings.size() == 1 && warnings[0].rfind("things.ini line 2: [stimpack] gives: only a station", 0) == 0);
+    CHECK(things[things.find("stimpack")].pickup == Pickup::kHealth);
+    CHECK(things[things.find("odd")].kind == ThingKind::kStation);
+}
+
 // The skills: what's on the easy ones only isn't on the hard, and the other way round.
 void testSkills(const std::filesystem::path &) {
     Play easy("map01", kEasy);
@@ -1267,6 +1390,9 @@ static const reluva::test::Suite
                {"states in play", [](const std::filesystem::path &tmp) { testStatesInPlay(tmp); }},
                {"states coming back", [](const std::filesystem::path &tmp) { testStatesComingBack(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
+               {"character", [](const std::filesystem::path &tmp) { testCharacter(tmp); }},
+               {"station", [](const std::filesystem::path &tmp) { testStation(tmp); }},
+               {"own station", [](const std::filesystem::path &tmp) { testOwnStation(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
                {"save of another map", [](const std::filesystem::path &tmp) { testSaveOfAnotherMap(tmp); }},

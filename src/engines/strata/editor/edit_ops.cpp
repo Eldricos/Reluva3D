@@ -720,11 +720,11 @@ TagOf wallTag(const Wall &w) {
     return TagOf::kSectors;
 }
 
-// A thing's tag names its message for a terminal, else its teleporters for a destination; kSectors for the rest:
+// A thing's tag names its message for a terminal or a character, else its teleporters for a destination; kSectors for the rest:
 // a monster's names the walls its death sets off, which act with that tag on what their action does.
 TagOf thingTag(const Thing &t, const ThingCatalog &things) {
     const int def = things.find(t.type);
-    if (def != kNone && things[def].kind == ThingKind::kTerminal)
+    if (def != kNone && showsMessage(things[def].kind))
         return TagOf::kMessage;
     if (def != kNone && things[def].kind == ThingKind::kTeleportDest)
         return TagOf::kDestination;

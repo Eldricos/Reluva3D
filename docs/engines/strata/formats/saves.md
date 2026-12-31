@@ -25,7 +25,7 @@ bytes, a float its 4 bytes as IEEE 754, a flag 1 byte.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | `STRATASV` |
-| 8 | 4 | The format's version: 9; 8, 7 and 6 are read too, as they differ only in having no floors kept (7 and 6 also no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
+| 8 | 4 | The format's version: 10; 9, 8, 7 and 6 are read too, as they differ only in having no character speaking (8, 7 and 6 also no floors kept, 7 and 6 no noises' places, 6 no picture; 1 kept wall textures by their numbers; 2 a wall's special by its number in a table; 3 actors' states by their numbers in the engine's list; 4 had no `to=`, `by=` or `monsters=`; 5 no endless lifts, elevators or stopped movers) |
 | 12 | | The header (below) |
 | | | The inventory the player started the map with: health, armour, ammunition, weapons, keys, the weapon in hand |
 | | | The world |
@@ -63,7 +63,8 @@ that list; the movers, each with its kind, speed, and wait in ticks as
 well as what's left of it, and whether it's stopped; the switches due to go back; every actor, by
 its thing's type, with its state, place, speed, health, target and
 timers, and, from version 8, whether it's going to a noise and where; and the player's armour, ammunition, weapons, keys, powerups,
-view and counts. The map's shape isn't saved: it's read from its
+view and counts, the message shown full-screen and, from version 10, the
+character saying it (its place in the actors, or -1 for a terminal). The map's shape isn't saved: it's read from its
 `.smap`, and each part's count is saved to check it's the same map.
 Textures are kept by name because their numbers depend on what the
 project's `textures/` holds and on the order maps were read in; a

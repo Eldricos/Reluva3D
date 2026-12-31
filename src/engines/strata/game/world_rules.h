@@ -13,6 +13,7 @@ constexpr float kOnFloor = -1e9f; // spawn()'s z for "on the floor (or for a han
 
 constexpr float kPlayerRadius = 16;
 constexpr float kPlayerHeight = 56;
+constexpr int kHealthMax = 100; // what health pickups and stations fill to; bonuses go past it
 constexpr float kViewHeight = 41;
 constexpr float kDeadViewHeight = 8;
 constexpr float kStepHeight = 24; // the highest step walked up

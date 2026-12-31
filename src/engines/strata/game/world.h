@@ -183,7 +183,8 @@ struct PlayerState {
     int secrets = 0;
     std::string message;
     int messageTics = 0;
-    int terminal = 0; // a terminal's message shown full-screen, 0 for none
+    int terminal = 0;    // a terminal's message shown full-screen, 0 for none
+    int speaker = kNone; // the character saying it, kNone for a terminal
 };
 
 /** The parts of the player's state carried from map to map. */
@@ -384,6 +385,8 @@ private:
 
     // Specials.
     void useLines();
+    // The player takes what they lack of station `station`'s kind, up to its charge.
+    void refill(int station);
     bool activate(int wall, int actor, Trigger how, int sideSector);
     // Whether the sector's openings with a special all have a door's, and one does: a door, as the editor
     // makes them.

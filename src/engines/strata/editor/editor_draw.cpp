@@ -154,7 +154,11 @@ void Editor::drawThing(const Thing &t, bool selected, bool hover) {
             colour = d.pickup == Pickup::kKey ? Rgba{255, 230, 80, 255} : Rgba{90, 170, 255, 255};
             break;
         case ThingKind::kTerminal:
+        case ThingKind::kCharacter:
             colour = {90, 255, 200, 255};
+            break;
+        case ThingKind::kStation:
+            colour = {90, 170, 255, 255};
             break;
         default:
             break;

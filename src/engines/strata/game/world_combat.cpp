@@ -406,7 +406,8 @@ float World::aimSlope(int shooter, float angle, float range, int &victim) const 
         for (size_t i = 0; i < _actors.size(); ++i) {
             const Actor &a = _actors[i];
             const ThingDef &d = _catalog[a.def];
-            if (int(i) == shooter || !alive(d, a))
+            // Aim finds what to fight: a character shot is shot on purpose.
+            if (int(i) == shooter || !alive(d, a) || d.kind == ThingKind::kCharacter)
                 continue;
             const Vec2 c = a.pos - s.pos;
             const float along = dot(c, dir);
@@ -479,6 +480,9 @@ void World::damage(int target, int inflictor, int source, int amount) {
         sound(Sound::kPlayerPain, 0);
         return;
     }
+    // A character hurt flinches every time, and goes back to standing: it fights no one.
+    if (d.kind == ThingKind::kCharacter && d.pain >= 0)
+        setState(target, d.pain);
     if (d.kind != ThingKind::kMonster)
         return;
     t.flags |= actorflag::kJustHit;
@@ -512,9 +516,15 @@ void World::kill(int target, int source) {
         sound(Sound::kPlayerDeath, 0);
         _player.deadTics = 0;
         _player.terminal = 0;
+        _player.speaker = kNone;
         return;
     }
     noteDeath(target);
+    // A character dead says no more.
+    if (_player.speaker == target) {
+        _player.terminal = 0;
+        _player.speaker = kNone;
+    }
     if (!d.drop.empty())
         if (const int drop = _catalog.find(d.drop); drop >= 0) {
             const int k = spawn(drop, t.pos, t.z + 8, 0);

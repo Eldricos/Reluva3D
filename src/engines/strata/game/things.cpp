@@ -301,10 +301,8 @@ bool parseThingFlags(const std::string &value, uint32_t &flags) {
 
 // The kinds a new thing may be made, from one of them.
 constexpr std::pair<const char *, ThingKind> kKindNames[] = {
-    {"monster", ThingKind::kMonster},
-    {"item", ThingKind::kPickup},
-    {"decoration", ThingKind::kDecoration},
-    {"terminal", ThingKind::kTerminal},
+    {"monster", ThingKind::kMonster},   {"item", ThingKind::kPickup},         {"decoration", ThingKind::kDecoration},
+    {"terminal", ThingKind::kTerminal}, {"character", ThingKind::kCharacter}, {"station", ThingKind::kStation},
 };
 
 bool changeableKind(ThingKind kind) {
@@ -480,6 +478,7 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
     // Where each range's ends were last set, for a warning about the pair.
     int damageLine = section.line;
     int meleeLine = section.line;
+    int givesLine = 0;
     for (const IniValue &v : section.values) {
         Setting set(v, r.file, section.name, r.warnings);
         const std::string &key = v.key;
@@ -530,7 +529,7 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             else if (!changeableKind(d.kind))
                 set.warn("a projectile's, an effect's or a place's kind stays as it is");
             else if (k == std::end(kKindNames))
-                set.warn(value + " isn't monster, item, decoration or terminal");
+                set.warn(value + " isn't monster, item, decoration, terminal, character or station");
             else
                 d.kind = k->second;
         } else if (key == "drop") {
@@ -584,6 +583,19 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             set.toInt(d.splash, 0, 1024);
         } else if (key == "amount") {
             set.toInt(d.amount, 0, 1000000);
+        } else if (key == "gives") {
+            // Read once all the settings are, a kind= after it may make it a station.
+            const auto ammo = std::find(kAmmoNames.begin(), kAmmoNames.end(), value);
+            if (value == "health") {
+                d.pickup = Pickup::kHealth;
+                d.sub = 0;
+            } else if (ammo != kAmmoNames.end()) {
+                d.pickup = Pickup::kAmmo;
+                d.sub = int(ammo - kAmmoNames.begin());
+            } else {
+                set.warn(value + " isn't health, bullets, shells, cells or rockets");
+            }
+            givesLine = v.line;
         } else {
             set.warn("no such setting");
         }
@@ -603,6 +615,12 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
         Setting({"melee_min", "", meleeLine}, r.file, section.name, r.warnings).warn("more than melee_max");
         d.meleeMin = before.meleeMin;
         d.meleeMax = before.meleeMax;
+    }
+    // A pickup's gift is what it is; only a station's is chosen this way.
+    if (givesLine && d.kind != ThingKind::kStation) {
+        Setting({"gives", "", givesLine}, r.file, section.name, r.warnings).warn("only a station gives on use");
+        d.pickup = before.pickup;
+        d.sub = before.sub;
     }
 }
 
@@ -1118,6 +1136,56 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
             makeDef(std::string("dead_") + m, "Dead " + std::string(m), "Decorations", ThingKind::kDecoration, 16, 8);
         d.spawn = s;
         add(d);
+    }
+
+    // People to talk to: Use, and one turns to the player and says its message, by its tag. Shot, it dies, but it's
+    // no monster: no kill, and nothing goes after it.
+    struct Person {
+        const char *name;
+        const char *label;
+        const char *frames[7]; // standing, standing again, hurt, dying (three), dead
+    };
+    for (const Person &person :
+         {Person{"technician",
+                 "Technician (says message by tag)",
+                 {"TECH_STAND", "TECH_STAND2", "TECH_PAIN", "TECH_DIE1", "TECH_DIE2", "TECH_DIE3", "TECH_DEAD"}},
+          Person{"worker",
+                 "Worker (says message by tag)",
+                 {"WORKER_STAND", "WORKER_STAND2", "WORKER_PAIN", "WORKER_DIE1", "WORKER_DIE2", "WORKER_DIE3",
+                  "WORKER_DEAD"}}}) {
+        const auto &f = person.frames;
+        ThingDef d = makeDef(person.name, person.label, "Characters", ThingKind::kCharacter, 16, 56);
+        d.health = 20;
+        d.flags = defflag::kSolid | defflag::kShootable;
+        d.spawn = b.run({{f[0], 40}, {f[1], 20}}, kLoop);
+        d.pain = b.run({{f[2], 6}, {f[2], 6, Act::kPain}}, d.spawn);
+        d.death = b.run({{f[3], 8}, {f[4], 8, Act::kScream}, {f[5], 8, Act::kFall}, {f[6], -1}}, kStop);
+        d.painSound = Sound::kHumanPain;
+        d.deathSound = Sound::kHumanDeath;
+        add(d);
+    }
+
+    // Stations: Use, and one gives what the player lacks of its kind, up to its charge (its health), until it's
+    // empty, its see run then showing.
+    {
+        ThingDef h =
+            makeDef("health_station", "Health station (refills on use)", "Stations", ThingKind::kStation, 16, 56);
+        h.flags = defflag::kSolid;
+        h.pickup = Pickup::kHealth;
+        h.health = 100;
+        h.spawn = blink("HEALTH_STATION", "HEALTH_STATION2", 30, false);
+        h.see = still("HEALTH_STATION_EMPTY");
+        add(h);
+        ThingDef a = h;
+        a.name = "ammo_station";
+        a.label = "Ammo station (refills bullets on use)";
+        a.pickup = Pickup::kAmmo;
+        a.sub = 0;
+        a.health = 200;
+        a.spawn = blink("AMMO_STATION", "AMMO_STATION2", 30, false);
+        a.see = still("AMMO_STATION_EMPTY");
+        a.editorFrame.clear();
+        add(a);
     }
     for (ThingDef &d : _defs)
         measureStates(d);

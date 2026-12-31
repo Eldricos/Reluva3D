@@ -23,9 +23,31 @@ The player is 32 units wide and 56 tall, the eye 41 above the floor.
 Walking is 4.5 units a tick, running 8, with friction slowing them on
 the floor and little control in the air; steps up to 24 units are walked
 up. Jumping goes about 43 units up. Using reaches 64 units ahead: the
-nearest wall with a use special there, or a terminal at the player's
-height before the first wall that stops the use. A blocked use makes a
-grunt.
+nearest wall with a use special there, or the nearest terminal,
+character or station at the player's height before the first wall that
+stops the use. A blocked use makes a grunt.
+
+### Characters and stations
+
+Blake Stone has people to talk to and stations that refill the player;
+Strata's are its own design, from what playing such games shows, not
+from any game's code or data.
+
+- **Characters:** a character used turns to face the player and says the
+  map's message with its tag, in a box under its name low on the screen
+  (*inferred* from how such games show speech). Using again or moving
+  away puts it down, as a terminal's does. A character has 20 health,
+  flinches at every hit and goes back to standing: it fights no one, and
+  no monster goes after it. Shot dead, it isn't a kill and isn't counted
+  in the map's kills, and its speech, if it was speaking, stops. Aim
+  passes characters by, so a shot that hits one is aimed at it.
+- **Stations:** a station gives what the player lacks, up to 100 health
+  or as much ammunition as they can carry, out of its charge. The status
+  line says how much it gave and has left, or that it's empty or the
+  player needs nothing, and an empty one shows dark. A station's charge
+  is its health, which nothing can shoot (it isn't shootable), so a save
+  keeps it as it keeps any actor's. The charges, 100 health and 200
+  bullets, are *guessed*: what suits the demo's maps.
 
 ### Specials
 

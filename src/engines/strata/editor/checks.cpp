@@ -802,6 +802,14 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
             add(S::kWarning, W::kThing, int(i), t.pos,
                 "Terminal " + std::to_string(i) + " has tag " + std::to_string(t.tag) +
                     ", but the map has no message with that number: it shows a blank screen.");
+        if (d.kind == ThingKind::kCharacter && (t.tag < 1 || size_t(t.tag) > level.info.messages.size()))
+            add(S::kWarning, W::kThing, int(i), t.pos,
+                "Character " + std::to_string(i) + " (" + d.label + ") has tag " + std::to_string(t.tag) +
+                    ", but the map has no message with that number: it has nothing to say.");
+        if (d.kind == ThingKind::kStation && !(d.pickup == Pickup::kHealth || d.pickup == Pickup::kAmmo))
+            add(S::kWarning, W::kThing, int(i), t.pos,
+                "Thing " + std::to_string(i) + " (" + d.label +
+                    ") is a station that gives neither health nor ammunition: using it does nothing.");
     }
     if (starts == 0)
         add(S::kError, W::kMap, kNone, {}, "The map has no player start: place a Player 1 Start.");

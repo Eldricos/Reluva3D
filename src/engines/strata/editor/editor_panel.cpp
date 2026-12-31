@@ -785,9 +785,10 @@ void Editor::panelThings(int &y) {
         y, "Tag", std::to_string(t.tag),
         [each](const std::string &s) { each([&](Thing &x) { x.tag = std::max(0, std::atoi(s.c_str())); }); },
         [each](int d) { each([&](Thing &x) { x.tag = std::max(0, x.tag + d); }); });
-    if (def != kNone && _content.things[def].kind == ThingKind::kTerminal) {
+    if (def != kNone && showsMessage(_content.things[def].kind)) {
         const size_t m = size_t(t.tag);
-        field(y, "Shows", m >= 1 && m <= _level.info.messages.size() ? _level.info.messages[m - 1] : "(no message)",
+        field(y, _content.things[def].kind == ThingKind::kCharacter ? "Says" : "Shows",
+              m >= 1 && m <= _level.info.messages.size() ? _level.info.messages[m - 1] : "(no message)",
               [this] { openMapInfo(); });
     }
     buttonRow(y, {{"Delete", [this] { deleteSelection(); }}});

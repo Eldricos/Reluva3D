@@ -647,6 +647,28 @@ void testEditorFrame(const std::filesystem::path &tmp) {
 // The map panel's totals at a skill: only the things on it, monsters with their health, the health, armour and
 // ammunition of the pickups (a weapon's ammunition too), the ammunition doubled where the skill doubles it, and
 // decorations, starts and things with no kind counting for nothing.
+// A character with no message to say is warned of, as a terminal is; so is a station that gives nothing.
+void testCharacters(const std::filesystem::path &tmp) {
+    Kit k;
+    Level level = k.room();
+    level.info.messages = {"Hello."};
+    level.things.push_back({"technician", {64, 64}, 0, thingflag::kAllSkills, 1});
+    level.things.push_back({"worker", {64, 200}, 0, thingflag::kAllSkills, 2});
+    level.things.push_back({"health_station", {200, 200}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+    const auto problems = k.check(level);
+    CHECK(count(problems, "Character 2 (Worker (says message by tag)) has tag 2", S::kWarning) == 1);
+    CHECK(count(problems, "Character 1", S::kWarning) == 0);
+    CHECK(count(problems, "station", S::kWarning) == 0);
+
+    std::ofstream(tmp / "things.ini") << "[odd]\nbase=terminal\nkind=station\n";
+    ThingCatalog mine;
+    CHECK(mine.applyOverrides(tmp / "things.ini").empty());
+    level.things.push_back({"odd", {200, 64}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+    CHECK(count(checkMap(level, k.textures, mine), "is a station that gives neither", S::kWarning) == 1);
+}
+
 // A special for monsters too that monsters can't set off: with a key, an exit or a message, or shot.
 void testMonsterSpecials(const std::filesystem::path &) {
     Kit k;
@@ -840,4 +862,5 @@ static const reluva::test::Suite
                {"tag links", [](const std::filesystem::path &tmp) { testTagLinks(tmp); }},
                {"skill totals", [](const std::filesystem::path &tmp) { testSkillTotals(tmp); }},
                {"monster specials", [](const std::filesystem::path &tmp) { testMonsterSpecials(tmp); }},
+               {"characters", [](const std::filesystem::path &tmp) { testCharacters(tmp); }},
            });

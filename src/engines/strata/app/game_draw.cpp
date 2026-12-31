@@ -436,25 +436,42 @@ void Game::drawAutomap() {
 void Game::drawTerminal() {
     Canvas &c = _canvas;
     const float u = float(c.height()) / 800.0f;
-    const int tag = _world->playerState().terminal;
+    const PlayerState &ps = _world->playerState();
+    const int tag = ps.terminal;
     const auto &messages = _level->info.messages;
-    const std::string text =
-        tag >= 1 && size_t(tag) <= messages.size() ? messages[size_t(tag) - 1] : "The terminal's screen is blank.";
+    // A character speaks in a box low on the screen, under their name, the world still showing above it; a terminal
+    // fills the screen.
+    const bool speech = ps.speaker != kNone;
+    std::string speaker;
+    if (speech) {
+        const std::string &label = _world->catalog()[_world->actors()[size_t(ps.speaker)].def].label;
+        speaker = label.substr(0, label.find(" ("));
+    }
+    const std::string text = tag >= 1 && size_t(tag) <= messages.size() ? messages[size_t(tag) - 1]
+                             : speech                                   ? "They have nothing to say."
+                                                                        : "The terminal's screen is blank.";
+    const Rgba ink = speech ? Rgba{240, 230, 200, 255} : Rgba{120, 255, 160, 255};
+    const Rgba hint = speech ? Rgba{200, 180, 120, 255} : Rgba{80, 200, 120, 255};
     const int w = std::min(c.width() - int(80 * u), int(900 * u));
     const int x = (c.width() - w) / 2;
-    const int y = int(80 * u);
-    const int h = c.height() - barHeight(c.height()) - y - int(40 * u);
-    c.fill(x, y, w, h, {2, 18, 10, 235});
-    c.frame(x, y, w, h, {60, 230, 120, 255}, std::max(1, int(2 * u)));
+    const int bottom = c.height() - barHeight(c.height()) - int(40 * u);
+    const int y = speech ? std::max(int(80 * u), bottom - int(300 * u)) : int(80 * u);
+    const int h = bottom - y;
+    c.fill(x, y, w, h, speech ? Rgba{24, 18, 10, 225} : Rgba{2, 18, 10, 235});
+    c.frame(x, y, w, h, speech ? Rgba{220, 180, 90, 255} : Rgba{60, 230, 120, 255}, std::max(1, int(2 * u)));
     int at = y + int(24 * u);
     const float size = 22 * u * textScale();
+    if (speech) {
+        c.text(x + int(24 * u), at, speaker, size, {255, 210, 110, 255});
+        at += c.lineHeight(size) * 3 / 2;
+    }
     // Each paragraph wrapped on its own, so the text's own lines stay.
     size_t start = 0;
     while (start <= text.size() && at < y + h - int(60 * u)) {
         const size_t end = std::min(text.find('|', start), text.size());
         const std::string para = text.substr(start, end - start);
         for (const std::string &line : c.wrap(para, size, w - int(48 * u))) {
-            c.text(x + int(24 * u), at, line, size, {120, 255, 160, 255});
+            c.text(x + int(24 * u), at, line, size, ink);
             at += c.lineHeight(size);
         }
         if (para.empty())
@@ -464,8 +481,7 @@ void Game::drawTerminal() {
     const bool blink = (_uiTick / 30) % 2 == 0;
     // Use puts it down, or moving away; firing doesn't.
     const std::string close = boundTo("use") + " or move to close";
-    c.text(x + int(24 * u), y + h - int(40 * u), blink ? close + " _" : close, 18 * u * textScale(),
-           {80, 200, 120, 255});
+    c.text(x + int(24 * u), y + h - int(40 * u), blink ? close + " _" : close, 18 * u * textScale(), hint);
 }
 
 void Game::drawTally() {

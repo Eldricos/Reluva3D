@@ -363,8 +363,10 @@ void World::tickPlayer(const TickInput &input) {
 
     if (ps.terminal) {
         // A terminal's screen is up: Use (or moving away) puts it down.
-        if (input.use && !ps.useHeld)
+        if (input.use && !ps.useHeld) {
             ps.terminal = 0;
+            ps.speaker = kNone;
+        }
         ps.useHeld = input.use;
     }
 
@@ -376,8 +378,10 @@ void World::tickPlayer(const TickInput &input) {
     Vec2 wish = forward * std::clamp(input.forward, -1.0f, 1.0f) + right * std::clamp(input.strafe, -1.0f, 1.0f);
     if (length(wish) > 1)
         wish = normalized(wish);
-    if (length(wish) > 0.1f && ps.terminal)
+    if (length(wish) > 0.1f && ps.terminal) {
         ps.terminal = 0;
+        ps.speaker = kNone;
+    }
     const float speed = input.run ? rules::kRunSpeed : rules::kWalkSpeed;
     const bool onFloor = p.flags & actorflag::kOnFloor;
     const float control = onFloor || noclip ? 1.0f : rules::kAirControl;
@@ -589,9 +593,9 @@ bool World::givePickup(const Actor &item) {
     case Pickup::kNone:
         return false;
     case Pickup::kHealth:
-        if (p.health >= 100)
+        if (p.health >= rules::kHealthMax)
             return false;
-        p.health = std::min(100, p.health + d.amount);
+        p.health = std::min(rules::kHealthMax, p.health + d.amount);
         return true;
     case Pickup::kHealthBonus:
         p.health = std::min(200, p.health + d.amount);
@@ -986,6 +990,8 @@ void World::sync(Serializer &s) {
     s.syncString(p.message);
     s.syncAsInt(p.messageTics, 4);
     s.syncAsInt(p.terminal, 4);
+    if (since(s, 10))
+        s.syncAsInt(p.speaker, 4);
     s.syncAsBool(p.jumpHeld);
     s.syncAsBool(god);
     s.syncAsBool(noclip);
@@ -1063,7 +1069,7 @@ bool World::loadedInRange() const {
         return false;
     const PlayerState &p = _player;
     return in(p.weapon, 0, kWeapons) && in(p.pendingWeapon, -1, kWeapons) && in(p.attacker, kNone, actors) &&
-           in(p.armorClass, 0, 3) && p.terminal >= 0;
+           in(p.armorClass, 0, 3) && p.terminal >= 0 && (p.speaker == kNone || in(p.speaker, 1, actors));
 }
 
 } // namespace reluva::strata

@@ -24,7 +24,8 @@ constexpr char kMagic[8] = {'S', 'T', 'R', 'A', 'T', 'A', 'S', 'V'};
 // 2: wall textures by name; 3: wall specials as trigger, action and key; 4: actors' states as places in their things;
 // 5: where a special's mover goes, and whether monsters set it off; 6: endless lifts, elevators and paused movers;
 // 7: a picture of the view in the header; 8: where a noise was made, and where a monster woken by one is going;
-// 9: the episode's floors kept. 6 to 8 are read too, as they differ from 9 by fields left out.
+// 9: the episode's floors kept; 10: the character speaking. 6 to 9 are read too, as they differ from 10 by fields
+// left out.
 constexpr uint32_t kVersion = kSaveVersion;
 constexpr uint32_t kOldestVersion = kOldestSaveVersion;
 constexpr int kMaxThumbnailHeight = 400;

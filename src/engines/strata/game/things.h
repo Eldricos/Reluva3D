@@ -15,7 +15,23 @@
 namespace reluva::strata {
 
 /** What a kind of thing is, for play and for the editor's lists. */
-enum class ThingKind { kPlayerStart, kTeleportDest, kMonster, kPickup, kDecoration, kTerminal, kProjectile, kEffect };
+enum class ThingKind {
+    kPlayerStart,
+    kTeleportDest,
+    kMonster,
+    kPickup,
+    kDecoration,
+    kTerminal,
+    kProjectile,
+    kEffect,
+    kCharacter, // a person who isn't a monster: Use, and it says its message
+    kStation,   // Use, and it refills the player's health or ammunition from its charge
+};
+
+/** Whether a thing of this kind shows the map's message its tag names, when used: a terminal, or a character. */
+inline bool showsMessage(ThingKind kind) {
+    return kind == ThingKind::kTerminal || kind == ThingKind::kCharacter;
+}
 
 /** What a state does as it begins. */
 enum class Act : uint8_t {

@@ -203,7 +203,7 @@ selecting by texture, has no order of clicks: the sectors go by number
 after any clicked; a click on a sector that's the only one selected, as
 one just drawn is, starts the order. Each is one step of undo. And a
 thing's type (from a list with a preview of its sprite), facing, skills,
-ambush flag and tag, and a terminal's message. A change to several
+ambush flag and tag, and a terminal's message, or what a character says. A change to several
 selected at once changes each. Textures are chosen from a grid of them
 all, which a typed filter narrows. With nothing selected, the panel shows
 the map's counts, the tools for
@@ -398,7 +398,7 @@ one selects what's at fault and goes to it.
 |---|---|
 | No player start | More than one player start; a thing on no skill; a thing `things.ini` makes from a place, which does nothing |
 | A thing of no kind Strata has, or outside the map | A thing stuck in a wall or too big for its sector |
-| A sector with no walls, or whose floor is above its ceiling | A terminal's message missing |
+| A sector with no walls, or whose floor is above its ceiling | A terminal's or character's message missing; a station that gives neither health nor ammunition |
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
 | A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
 | A teleporter with no destination; a special's tag no sector has | No exit |

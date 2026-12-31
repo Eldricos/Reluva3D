@@ -107,19 +107,41 @@ void World::useLines() {
         sector = w.other(sector);
     }
 
-    // A terminal in reach, on this side of that wall and at a height the player can reach, is read first.
-    for (const Actor &a : _actors) {
-        if (a.flags & actorflag::kRemoved || _catalog[a.def].kind != ThingKind::kTerminal)
-            continue;
+    // A terminal, a character or a station in reach, on this side of that wall and at a height the player can reach,
+    // is used first: the nearest.
+    int used = kNone;
+    float nearest = 0;
+    for (size_t i = 1; i < _actors.size(); ++i) {
+        const Actor &a = _actors[i];
         const ThingDef &d = _catalog[a.def];
+        const bool character = d.kind == ThingKind::kCharacter && !(a.flags & actorflag::kCorpse) && a.health > 0;
+        if (a.flags & actorflag::kRemoved ||
+            !(d.kind == ThingKind::kTerminal || d.kind == ThingKind::kStation || character))
+            continue;
         const Vec2 c = a.pos - p.pos;
         const float along = dot(c, dir);
         if (along > 0 && along < rules::kUseRange + d.radius && along - d.radius < stopAt &&
-            std::fabs(cross(dir, c)) < d.radius + 4 && a.z < p.z + rules::kPlayerHeight && a.z + d.height > p.z) {
-            _player.terminal = std::max(1, a.tag);
-            sound(Sound::kMessage, 0);
+            std::fabs(cross(dir, c)) < d.radius + 4 && a.z < p.z + rules::kPlayerHeight && a.z + d.height > p.z &&
+            (used == kNone || along < nearest)) {
+            used = int(i);
+            nearest = along;
+        }
+    }
+    if (used != kNone) {
+        Actor &a = _actors[size_t(used)];
+        const ThingKind kind = _catalog[a.def].kind;
+        if (kind == ThingKind::kStation) {
+            refill(used);
             return;
         }
+        _player.terminal = std::max(1, a.tag);
+        _player.speaker = kNone;
+        if (kind == ThingKind::kCharacter) {
+            _player.speaker = used;
+            a.angle = angleOf(p.pos - a.pos);
+        }
+        sound(Sound::kMessage, 0);
+        return;
     }
 
     if (stopWall == kNone)
@@ -129,6 +151,42 @@ void World::useLines() {
         return;
     }
     sound(Sound::kOof, 0);
+}
+
+void World::refill(int station) {
+    Actor &a = _actors[size_t(station)];
+    const ThingDef &d = _catalog[a.def];
+    Actor &p = _actors[0];
+    const bool ammo = d.pickup == Pickup::kAmmo && d.sub >= 0 && d.sub < kAmmoTypes;
+    int lack = 0;
+    if (d.pickup == Pickup::kHealth)
+        lack = std::max(0, rules::kHealthMax - p.health);
+    else if (ammo)
+        lack = std::max(0, _player.maxAmmo[size_t(d.sub)] - _player.ammo[size_t(d.sub)]);
+    std::string name = d.label.substr(0, d.label.find(" ("));
+    if (!name.empty())
+        name[0] = char(std::tolower(static_cast<unsigned char>(name[0])));
+    if (a.health <= 0) {
+        message("The " + name + " is empty.");
+        sound(Sound::kNoWay, 0);
+        return;
+    }
+    if (lack == 0) {
+        message("You need nothing from the " + name + ".");
+        sound(Sound::kNoWay, 0);
+        return;
+    }
+    const int given = std::min(lack, a.health);
+    if (d.pickup == Pickup::kHealth)
+        p.health += given;
+    else
+        _player.ammo[size_t(d.sub)] += given;
+    a.health -= given;
+    message("The " + name + " gave " + std::to_string(given) +
+            (a.health > 0 ? ", and has " + std::to_string(a.health) + " left." : ", and is empty now."));
+    sound(Sound::kItem, 0);
+    if (a.health == 0 && d.see >= 0)
+        setState(station, d.see);
 }
 
 bool World::isDoorSector(int sector) const {

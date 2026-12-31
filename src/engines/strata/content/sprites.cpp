@@ -180,6 +180,8 @@ struct Soldier {
     uint8_t visor = rampIndex(kYellow, 9);
     float bulk = 1; // wider for the enforcer
     bool shotgun = false;
+    bool unarmed = false; // a character: no gun, hair of `hair` for a helmet, and eyes for a visor
+    Ramp hair = kBrown;
 };
 
 enum class Pose { kStand, kStand2, kWalk, kAim, kFire, kPain };
@@ -229,14 +231,22 @@ Pic soldier(const Soldier &s, Pose pose, int stride, uint32_t seed) {
         ball(p, cx - sw + 2 + lean, 35 + bob + armSwing, 3, 3, kFlesh, 7);
         ball(p, cx + sw - 2 + lean, 35 + bob - armSwing, 3, 3, kFlesh, 6);
         // The gun hanging from the right hand, pointing down.
-        slab(p, cx + sw - 3 + lean, 30 + bob - armSwing, cx + sw + 1 + lean, 46 + bob - armSwing, kGray, 3, 2);
+        if (!s.unarmed)
+            slab(p, cx + sw - 3 + lean, 30 + bob - armSwing, cx + sw + 1 + lean, 46 + bob - armSwing, kGray, 3, 2);
     }
-    // Head: helmet and visor.
+    // Head: helmet and visor, or hair and eyes.
     const float hx = cx + lean * 1.3f;
     ball(p, hx, 9 + bob, 7, 7.5f, kFlesh, 6, 3);
-    ball(p, hx, 7 + bob, 7.5f, 6, s.armor, 8, 3);
-    paint::rect(p, int(hx - 5), int(9 + bob), int(hx + 5), int(11 + bob), s.visor);
-    paint::rect(p, int(hx - 4), int(9 + bob), int(hx - 2), int(9 + bob), rampIndex(kGray, 14));
+    if (s.unarmed) {
+        ball(p, hx, 4 + bob, 7, 4, s.hair, 6, 2);
+        for (int side : {-1, 1})
+            paint::rect(p, int(hx) + side * 3 - (side < 0 ? 1 : 0), int(9 + bob),
+                        int(hx) + side * 3 - (side < 0 ? 1 : 0), int(10 + bob), rampIndex(kGray, 1));
+    } else {
+        ball(p, hx, 7 + bob, 7.5f, 6, s.armor, 8, 3);
+        paint::rect(p, int(hx - 5), int(9 + bob), int(hx + 5), int(11 + bob), s.visor);
+        paint::rect(p, int(hx - 4), int(9 + bob), int(hx - 2), int(9 + bob), rampIndex(kGray, 14));
+    }
     if (pose == Pose::kPain)
         bloodSplash(p, cx + lean, 22, 8, seed);
     edge(p);
@@ -305,7 +315,7 @@ Pic soldierTurned(const Soldier &s, Pose pose, int stride, uint32_t seed, int tu
     if (v.wide < 0.9f) {
         arm(farX - (1 - v.wide) * 4, armSwing, 4);
         // The gun hangs from the far hand, seen past the body.
-        if (!aiming)
+        if (!aiming && !s.unarmed)
             slab(p, farX - 2 - (1 - v.wide) * 4 + ahead * armSwing * v.face, 30 + bob,
                  farX + 2 - (1 - v.wide) * 4 + ahead * armSwing * v.face, 46 + bob, kGray, 3, 2);
     }
@@ -350,7 +360,19 @@ Pic soldierTurned(const Soldier &s, Pose pose, int stride, uint32_t seed, int tu
     // Head: helmet, and the visor where it faces; from behind, the helmet's back.
     const float hx = cx + lean * 1.3f + ahead * 1.5f * v.face;
     ball(p, hx, 9 + bob, 7 * (0.8f + 0.2f * v.wide), 7.5f, kFlesh, 6, 3);
-    if (v.back) {
+    if (s.unarmed) {
+        // Hair over its back, and only the top of its head from in front; eyes toward where it faces.
+        if (v.back)
+            ball(p, hx, 7 + bob, 7 * (0.85f + 0.15f * v.wide), 6.5f, s.hair, 6, 2);
+        else
+            ball(p, hx - ahead * 2 * v.face, 4 + bob, 7 * (0.85f + 0.15f * v.wide), 4, s.hair, 6, 2);
+        if (v.front) {
+            const float ex = hx + ahead * 3 * v.face;
+            const float gap = 3 * v.wide + 1;
+            for (float x : {ex - gap, ex + gap})
+                paint::rect(p, int(x), int(9 + bob), int(x), int(10 + bob), rampIndex(kGray, 1));
+        }
+    } else if (v.back) {
         ball(p, hx, 8 + bob, 7.5f * (0.85f + 0.15f * v.wide), 7.5f, s.armor, 7, 3);
     } else {
         ball(p, hx - ahead * v.face, 7 + bob, 7.5f * (0.85f + 0.15f * v.wide), 6, s.armor, 8, 3);
@@ -935,6 +957,27 @@ Pic terminal(bool alt) {
     return p;
 }
 
+// A station: a cabinet with a lit panel of `lit` showing its sign; dark when empty, and `alt` the panel's second blink.
+Pic station(uint8_t lit, bool cross, bool alt, bool empty) {
+    Pic p(30, 56);
+    slab(p, 2, 4, 28, 56, kGray, 7, 3);
+    poly(p, {2, 4, 28, 4, 25, 0, 5, 0}, kGray, 10, 1);
+    const uint8_t panel = empty ? rampIndex(kGray, 2) : alt ? glow::kWhite : lit;
+    paint::rect(p, 6, 8, 23, 25, rampIndex(kGray, 1));
+    if (cross) {
+        paint::rect(p, 12, 10, 17, 23, panel);
+        paint::rect(p, 8, 14, 21, 19, panel);
+    } else {
+        for (int row = 0; row < 3; ++row)
+            paint::rect(p, 9, 11 + row * 5, 20, 13 + row * 5, panel);
+    }
+    // Its charge's bar, and the slot it gives from.
+    paint::rect(p, 6, 30, 23, 32, empty ? rampIndex(kGray, 2) : glow::kGreen);
+    paint::rect(p, 9, 40, 20, 46, rampIndex(kGray, 2));
+    edge(p);
+    return p;
+}
+
 } // namespace
 
 SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
@@ -976,6 +1019,32 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
         posed(name + "_AIM", Pose::kAim, 0);
         posed(name + "_FIRE", Pose::kFire, 0);
         posed(name + "_PAIN", Pose::kPain, 0);
+        addDeaths([&](const std::string &n, const Pic &p, int ox, int oy) { put(n, p, ox, oy); }, name,
+                  soldier(look, Pose::kStand, 0, seed), seed);
+    }
+
+    // The people to talk to: unarmed, so with only the poses they have, from all round.
+    Soldier tech;
+    tech.armor = kTeal;
+    tech.trim = kGray;
+    tech.unarmed = true;
+    tech.hair = kBrown;
+    Soldier worker;
+    worker.armor = kOrange;
+    worker.trim = kTan;
+    worker.unarmed = true;
+    worker.hair = kGray;
+    worker.bulk = 1.08f;
+    for (auto [name, look, seed] :
+         {std::tuple{std::string("TECH"), tech, 11u}, std::tuple{std::string("WORKER"), worker, 12u}}) {
+        const auto posed = [&](const std::string &frame, Pose pose) {
+            standing(frame, soldier(look, pose, 0, seed));
+            for (int turn = 1; turn <= 4; ++turn)
+                standing(viewName(frame, turn + 1), soldierTurned(look, pose, 0, seed, turn));
+        };
+        posed(name + "_STAND", Pose::kStand);
+        posed(name + "_STAND2", Pose::kStand2);
+        posed(name + "_PAIN", Pose::kPain);
         addDeaths([&](const std::string &n, const Pic &p, int ox, int oy) { put(n, p, ox, oy); }, name,
                   soldier(look, Pose::kStand, 0, seed), seed);
     }
@@ -1257,6 +1326,12 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
     }
     standing("TERMINAL", terminal(false), true);
     standing("TERMINAL2", terminal(true), true);
+    standing("HEALTH_STATION", station(glow::kRed, true, false, false), true);
+    standing("HEALTH_STATION2", station(glow::kRed, true, true, false), true);
+    standing("HEALTH_STATION_EMPTY", station(glow::kRed, true, false, true));
+    standing("AMMO_STATION", station(glow::kYellow, false, false, false), true);
+    standing("AMMO_STATION2", station(glow::kYellow, false, true, false), true);
+    standing("AMMO_STATION_EMPTY", station(glow::kYellow, false, false, true));
     standing("PLAYER_START", personMarker(rampIndex(kGreen, 9), true));
     standing("TELEPORT_DEST", personMarker(glow::kPaleGreen, false), true);
 
