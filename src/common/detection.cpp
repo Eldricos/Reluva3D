@@ -157,9 +157,8 @@ std::filesystem::path relativePath(const ImportPlan::File &f) {
 }
 
 // Writes one file of the plan to `part`; false from `progress` cancels.
-Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::filesystem::path &part,
-                std::vector<char> &buffer, uint64_t &done, uint64_t total,
-                const std::function<bool(uint64_t done, uint64_t total)> &progress) {
+Error writePart(const ImportPlan::File &f, const std::filesystem::path &part, std::vector<char> &buffer, uint64_t &done,
+                uint64_t total, const std::function<bool(uint64_t done, uint64_t total)> &progress) {
     const auto cancelled = [&] { return progress && !progress(done, total); };
     if (f.audioTrack) {
         bool stopped = false;
@@ -179,10 +178,10 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         std::vector<uint8_t> bytes;
         if (f.contents)
             bytes = *f.contents;
-        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
-                             : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
-                             : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                             : Error::fail("No cabinet for " + f.to))
+        else if (Error err = f.packed ? extractWiseStream(f.from, *f.packed, bytes)
+                             : f.archiveFile
+                                 ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                                 : extractInstallShieldFile(*f.cabinetFile->cabinet, f.cabinetFile->index, bytes))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))
@@ -280,7 +279,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
         part += ".part";
         Error err;
         try {
-            err = writePart(plan, f, part, buffer, done, total, progress);
+            err = writePart(f, part, buffer, done, total, progress);
         } catch (const std::exception &e) { // no memory for what a damaged archive says is in it
             err = Error::fail("Couldn't unpack " + f.to + ": " + e.what());
         }

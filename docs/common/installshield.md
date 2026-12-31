@@ -3,11 +3,13 @@
 ## What it is
 
 How InstallShield's setup programs kept a game's files on its CDs: a
-header, `data1.hdr`, naming every file and the groups setup installs them
-in, and the files' data in volumes, `data1.cab`, `data2.cab`..., which can
-be on different CDs, a file's data running on from the end of one into
-the next. As far as Reluva reads them: enough to install a game's files
-from its CDs on any system, without running setup.
+header naming every file and the groups setup installs them in, and the
+files' data in volumes, `data1.cab`, `data2.cab`..., which can be on
+different CDs, a file's data running on from the end of one into the
+next. InstallShield 7's header is a file of its own, `data1.hdr`;
+InstallShield 5's is the start of `data1.cab`. As far as Reluva reads
+them: enough to install a game's files from its CDs on any system, without
+running setup.
 
 For older installers that use `DATA.Z`, see
 [InstallShield .Z archives](installshield-z.md).
@@ -17,15 +19,21 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
-(InstallShield 7's; the only one seen yet). An engine's import says which
-groups are the game's, and takes them as setup would install them:
-Murder on the Orient Express's and And Then There Were None's (`awe`).
+and takes a file out, its size checked, and its MD5 where the cabinet has
+one. A cabinet can be on a disc's image, read there without copying it
+out first. Two versions are read, the only ones seen yet: InstallShield
+7's, and InstallShield 5's when it's all in one volume. An
+InstallShield 5 cabinet in several is refused, as none has been seen.
+
+An engine's import says which files are the game's, and takes them as
+setup would install them (`ImportPlan::File::cabinetFile`).
+A plan can take files from several cabinets.
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
 
 ## The format
 
-All numbers little endian; offsets in bytes.
+All numbers little endian; offsets in bytes. This is InstallShield 7's;
+[InstallShield 5's](#installshield-5) follows.
 
 **The common header** (0x14 bytes), at the start of the header and of
 every volume:
@@ -96,6 +104,39 @@ Not read: the rest of a group's descriptor and the components, which say
 which groups setup offers; the link entries' other fields (+80, the next
 file sharing the data); flag 2 (never set here).
 
+### InstallShield 5
+
+One file, `data1.cab`: the common header, the first volume's own header,
+the cab descriptor at 0x200, then the files' data. The version is
+0x01000004. What differs from the layout above:
+
+- **The volume's header,** at 0x14, has where the data starts (which is
+  where the header ends) and, at 0x20, the last file's index. The rest is
+  0 in the two cabinets seen.
+- **The descriptor's size,** at 0x10 of the common header, leaves out the
+  file table, which follows it.
+- **The file table** starts with an offset for each folder and then for
+  each file, from the table's start: a folder's to its name, a file's to
+  its entry. Entries and names are mixed after them.
+- **A file's entry** is 0x2a bytes, and has no MD5:
+
+  | Offset | Size | What |
+  |---|---|---|
+  | 0x00 | 4 | its name's offset, from the file table |
+  | 0x04 | 4 | its folder |
+  | 0x08 | 2 | flags, as above: 4 on every file seen |
+  | 0x0a | 4 | its size |
+  | 0x0e | 4 | its data's size |
+  | 0x12 | 4 | its attributes: 0x20, or 0x21 for one that's read-only |
+  | 0x16 | 4 | its date, as MS-DOS has it |
+  | 0x1a | 4 | its time, the same |
+  | 0x1e | 8 | 0, but for some programs and DLLs, perhaps their version |
+  | 0x26 | 4 | where its data starts, in the cabinet |
+
+- **A group's descriptor** has its first and last files at 0x4c and 0x50.
+- **A chunk** is 10 KiB of the file. Reluva doesn't count on it: it
+  inflates each to its own end, and checks what they come to.
+
 ## Sources and checks
 
 - **Worked out on** And Then There Were None's two English CDs: the first
@@ -125,8 +166,18 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
-- **Confidence:** confirmed (worked out on these CDs, version 7's
-  header) unless marked.
+- **InstallShield 5's was worked out on** the English CD of Parker
+  Brothers Classic Card Games: `Card/data1.cab` (8,288,968 bytes, 49 files)
+  and `Shared/data1.cab` (31,009,000 bytes, 282 files). The file table was
+  found by its names; an entry's fields by the installed files' sizes, by
+  inflating from its offset, and by the dates the readme (13 March 1999)
+  and the program (linked 9 March) give themselves; the groups' fields by
+  the five files of the group *Shared DLLs*, the last five of the 282.
+- **Checked:** all 331 files come out at their size. 326 of them are byte
+  for byte the installed game's; the other five are Windows' own DLLs,
+  which its setup puts elsewhere. `unshield x` gives the same 331,
+  byte for byte.
+- **Confidence:** confirmed (worked out on these CDs) unless marked.
 
 ## Used by
 

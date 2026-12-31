@@ -759,6 +759,85 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
 }
 
+static void testInstallShield5(const std::filesystem::path &tmp) {
+    using test::CabinetFile;
+    using test::toBytes;
+    // Longer than two chunks of 10 KiB; one stored; an entry for no file.
+    std::vector<uint8_t> big(25000);
+    for (size_t i = 0; i < big.size(); ++i)
+        big[i] = uint8_t(i * 7 + i / 251);
+    std::vector<CabinetFile> files(4);
+    files[0] = {"", "readme.txt", toBytes("Read me."), false};
+    files[1] = {"Data\\Sub", "big.bin", big};
+    files[2] = {"Data", "", {}};
+    files[3] = {"Data", "last.bin", toBytes("the last file's bytes")};
+    const auto bytes = test::makeCabinet5(files, {{"Game", 0, 1}, {"System", 3, 3}});
+    test::writeFile(tmp / "cd" / "data1.cab", bytes);
+
+    const auto whole = [&](const InstallShieldCabinet &cab) {
+        std::vector<uint8_t> out;
+        CHECK(cab.version == 5 && cab.files.size() == 4 && cab.volumes.size() == 2);
+        if (cab.files.size() != 4)
+            return;
+        CHECK(cab.files[0].path == "readme.txt" && cab.files[1].path == "Data/Sub/big.bin" &&
+              cab.files[2].path.empty() && cab.files[3].path == "Data/last.bin");
+        CHECK(cab.groups.size() == 2 && cab.groups[0].name == "Game" && cab.groups[0].last == 1 &&
+              cab.groups[1].first == 3);
+        CHECK(cab.reachable(0) && cab.reachable(1) && cab.reachable(3));
+        CHECK(!extractInstallShieldFile(cab, 0, out) && out == toBytes("Read me."));
+        CHECK(!extractInstallShieldFile(cab, 1, out) && out == big);
+        CHECK(!extractInstallShieldFile(cab, 3, out) && out == toBytes("the last file's bytes"));
+        CHECK(extractInstallShieldFile(cab, 2, out)); // no file
+    };
+    InstallShieldCabinet cab;
+    CHECK(!readInstallShieldCabinet(tmp / "cd" / "data1.cab", cab));
+    whole(cab);
+
+    // The same on a disc's image, of bare and of raw sectors.
+    for (const bool raw : {false, true}) {
+        const auto image = tmp / (raw ? "raw.bin" : "cd.iso");
+        test::writeFile(image,
+                        test::makeIsoImage({{"README.TXT", toBytes("x")}, {"CARD/DATA1.CAB", bytes}}, "CD", raw));
+        IsoTrack track;
+        track.file = image;
+        track.sectorSize = raw ? 2352 : 2048;
+        track.dataOffset = raw ? 16 : 0;
+        IsoImage disc;
+        CHECK(!disc.open(track));
+        InstallShieldCabinet onDisc;
+        CHECK(!readInstallShieldCabinet(disc, "Card/data1.cab", onDisc));
+        whole(onDisc);
+        CHECK(readInstallShieldCabinet(disc, "data1.cab", onDisc));  // not there
+        CHECK(readInstallShieldCabinet(disc, "README.TXT", onDisc)); // too short to be one
+    }
+
+    // Files past the volume's last, or running on into the next: a cabinet
+    // of several volumes, which isn't read.
+    auto several = bytes;
+    several[0x20] = 1;
+    test::writeFile(tmp / "several" / "data1.cab", several);
+    const Error past = readInstallShieldCabinet(tmp / "several" / "data1.cab", cab);
+    CHECK(past && past.message.find("several volumes") != std::string::npos);
+    files[3].split = true;
+    test::writeFile(tmp / "split" / "data1.cab", test::makeCabinet5(files, {}));
+    CHECK(readInstallShieldCabinet(tmp / "split" / "data1.cab", cab));
+    // Another version.
+    auto other = bytes;
+    other[6] = 1;
+    test::writeFile(tmp / "other" / "data1.cab", other);
+    CHECK(readInstallShieldCabinet(tmp / "other" / "data1.cab", cab));
+
+    test::eachDamaged(bytes, 400, [&](const std::vector<uint8_t> &damaged) {
+        test::writeFile(tmp / "damaged" / "data1.cab", damaged);
+        InstallShieldCabinet c;
+        std::vector<uint8_t> out;
+        if (!readInstallShieldCabinet(tmp / "damaged" / "data1.cab", c))
+            for (size_t i = 0; i < std::min<size_t>(c.files.size(), 8); ++i)
+                if (extractInstallShieldFile(c, i, out).message.empty())
+                    CHECK(out.size() == c.files[i].size);
+    });
+}
+
 static void testInstallShieldZ(const std::filesystem::path &tmp) {
     constexpr std::array<uint8_t, 8> kPacked{0x00, 0x04, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f};
     const std::string folder = "Data\\Sub";
@@ -2106,6 +2185,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"zip", [](const std::filesystem::path &tmp) { testZip(tmp / "zip"); }},
         {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
+        {"installshield 5", [](const std::filesystem::path &tmp) { testInstallShield5(tmp / "is5"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},

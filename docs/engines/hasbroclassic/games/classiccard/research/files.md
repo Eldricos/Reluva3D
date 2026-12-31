@@ -104,41 +104,10 @@ InstallShield 5's, its header inside each `data1.cab` and no `data1.hdr`.
 `Card/data1.cab` is 8,288,968 bytes and `Shared/data1.cab` 31,009,000;
 the one at the CD's root holds none of the game.
 
-What a trial reader needed, for a `data1.cab` whose version is
-`0x01000004`. Reluva's own reader
-([installshield.md](../../../../../common/installshield.md)) knows
-version 7's.
-
-| Offset | Size | Field |
-|---|---|---|
-| 0x00 | 4 | `ISc(` |
-| 0x04 | 4 | The version, `0x01000004` |
-| 0x0c | 4 | Where the descriptor starts: 0x200 |
-| 0x10 | 4 | Its size |
-
-From the descriptor's start:
-
-| Offset | Size | Field |
-|---|---|---|
-| 0x0c | 4 | Where the file table starts |
-| 0x1c | 4 | How many folders |
-| 0x28 | 4 | How many files |
-
-The file table starts with an offset of 4 bytes for each folder and then
-each file, from the table's own start: a folder's leads to its name, and
-a file's to its entry, 0x3a bytes:
-
-| Offset | Size | Field |
-|---|---|---|
-| 0x00 | 4 | Where its name is, from the table's start |
-| 0x04 | 4 | Its folder's number |
-| 0x08 | 2 | Flags: 4 for packed, 8 for one that isn't there |
-| 0x0a | 4 | Its size |
-| 0x0e | 4 | Its size packed |
-| 0x26 | 4 | Where its data starts in the cabinet |
-| 0x2a | 16 | Its MD5, unpacked |
-
-A packed file is blocks, each a 2-byte length and that much raw deflate.
+The layout is in
+[installshield.md](../../../../../common/installshield.md#installshield-5).
+Each has a group of files called *Program Executable Files*; `Shared`'s
+last five files are in another, *Shared DLLs*.
 
 All 331 files came out at their right size: 326 are the install's, byte
 for byte. The other five are Windows' own, which the setup puts in its

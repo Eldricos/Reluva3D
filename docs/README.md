@@ -83,7 +83,7 @@ Laid out as `src/common/` is, a page per component:
   files (SZDD and KWAJ: `SETUP.EX_`).
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
-- **[installshield.md](common/installshield.md):** InstallShield
+- **[installshield.md](common/installshield.md):** InstallShield 5 and 7's
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield
   `.Z` archives with PKWARE DCL compression.

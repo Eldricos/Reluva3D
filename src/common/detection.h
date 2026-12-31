@@ -71,6 +71,12 @@ struct DetectedGame {
     std::string platform;
 };
 
+/** A file of an InstallShield cabinet, for an import to unpack. */
+struct CabinetEntry {
+    std::shared_ptr<const InstallShieldCabinet> cabinet;
+    size_t index = 0;
+};
+
 /**
  * A game found somewhere it isn't to be run from (its CD, an install made
  * by its own setup program, a copy of either), and the files Reluva needs
@@ -85,17 +91,17 @@ struct ImportPlan {
         File() = default;
         /** `from` copied to `to`; or, from an installer, the file `packed` says, or a cabinet's file `cabinetFile`. */
         File(std::filesystem::path from, std::string to, uint64_t size, std::optional<WiseStream> packed = {},
-             std::optional<size_t> cabinetFile = {})
+             std::optional<CabinetEntry> cabinetFile = {})
             : from(std::move(from)), to(std::move(to)), size(size), packed(std::move(packed)),
-              cabinetFile(cabinetFile) {}
+              cabinetFile(std::move(cabinetFile)) {}
 
         std::filesystem::path from;
         std::string to;
         uint64_t size = 0;
         // When `from` is an installer (a patch) holding the file: where.
         std::optional<WiseStream> packed;
-        // When `from` is `cabinet`'s header (data1.hdr): which of its files.
-        std::optional<size_t> cabinetFile;
+        // When it's in an InstallShield cabinet.
+        std::optional<CabinetEntry> cabinetFile;
         // When importing a CD audio track as a WAV.
         std::optional<CueTrack> audioTrack;
         // When `from` is an early InstallShield .Z archive: where.
@@ -108,8 +114,8 @@ struct ImportPlan {
         std::shared_ptr<const std::vector<uint8_t>> contents;
     };
     std::vector<File> files;
-    // The cabinet files are taken out of (a game's CDs'), when there is
-    // one: kept while the plan waits for its other volumes, too.
+    // The cabinet the game is on, kept for an engine whose plan waits for
+    // its other volumes (another CD's).
     std::shared_ptr<const InstallShieldCabinet> cabinet;
     std::vector<std::string> notes;
     /**

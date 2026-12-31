@@ -78,7 +78,7 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
             const InstallShieldFile &f = cabinet->files[i];
             if (f.path.empty())
                 continue;
-            plan.files.push_back({cabinet->header, f.path, f.size, std::nullopt, i});
+            plan.files.push_back({cabinet->header, f.path, f.size, std::nullopt, CabinetEntry{cabinet, i}});
             if (cabinet->reachable(i))
                 continue;
             for (size_t v = cabinet->files[f.data].volume; v < cabinet->volumes.size(); ++v)
