@@ -13,6 +13,10 @@
 # Steps:
 #   release   what the game is (detect), and Verify Game Files, with every
 #             film (legochess verify)
+#   play      the game played by script (legochess run) with DirectX: past
+#             the films, a new player, and a game for two saved; then,
+#             started again, that game loaded and won. The pictures kept on
+#             the way and the program's own saves are recorded too
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/legochess/data/gamedata/<release>/<step>.txt. The step
 # passes when its record is the same as the committed one. Records so far:
@@ -35,9 +39,47 @@ set(release "${CMAKE_MATCH_1}")
 string(TOLOWER "${release}" slug)
 string(REPLACE " " "-" slug "${slug}")
 
+# One run of the program, `name`, up to `until` ms of its clock, with
+# `ARGN`; the runs of a step share its save folder.
+function(record_play name until)
+    set(dir "${OUTPUT}/${STEP}")
+    file(MAKE_DIRECTORY "${dir}/save" "${dir}/shots/${name}")
+    record_run(${name} "after [0-9]+ frames" legochess run "${game_dir}" -fixed-clock 20000 -until ${until}
+               -every 10000 -save "${dir}/save" -shots "${dir}/shots/${name}" ${ARGN})
+    file(GLOB_RECURSE saves "${dir}/save/*")
+    file(GLOB shots "${dir}/shots/${name}/*.tga")
+    list(SORT saves)
+    list(SORT shots)
+    foreach(file IN LISTS saves shots)
+        get_filename_component(leaf "${file}" NAME)
+        record_file("${name}.${leaf}" "${file}")
+    endforeach()
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
 if(STEP STREQUAL "release")
     record_run(release "legochess/legochess" detect "${game_dir}")
     record_run(verify "all there and whole" legochess verify "${game_dir}")
+elseif(STEP STREQUAL "play")
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
+    # Times are of a computer of 20 million instructions a second, on which
+    # the program draws about four frames a second and loads for a while:
+    # sooner, a click would come before what it's for. The two films that
+    # can be skipped are, by Space; the quick game's second player is made
+    # a person, and the flat board shown.
+    set(films -key 21000@space -key 25500@space)
+    set(to_board -click 60000@320,240 -click 65000@520,179 -click 68000@592,408 -click 84000@440,60)
+    # The player "ada"; f3, e5 and g4; the options, Save, the first of the
+    # eight places, a name and OK.
+    record_play(save 146000 ${films} -key 33000@a -key 34000@d -key 35000@a -click 37000@575,440
+                -click 41000@575,440 ${to_board} -click 98000@386,284 -click 101000@386,244 -click 106000@342,84
+                -click 109000@342,164 -click 114000@430,284 -click 117000@430,204 -click 122000@40,200
+                -click 126000@280,258 -click 131000@250,170 -key 135000@m -click 138000@392,195)
+    # The player chosen; the options, Load, the same place and OK; the flat
+    # board again, and the queen to h4: checkmate.
+    record_play(load 154000 ${films} -click 33000@320,190 -click 37000@575,440 ${to_board} -click 98000@40,200
+                -click 102000@360,258 -click 107000@250,170 -click 111000@392,195 -click 127000@440,60
+                -click 141000@298,44 -click 144000@474,204)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

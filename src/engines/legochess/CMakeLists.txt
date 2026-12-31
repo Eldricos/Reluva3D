@@ -16,7 +16,8 @@ reluva_add_engine(legochess
 # Its reluva-tool commands (reluva-tool help legochess lists them).
 reluva_add_engine_tools(legochess
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/run.cpp)
 
 # Its tests (tests/engines/legochess/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -38,4 +39,4 @@ reluva_add_gamedata_test(legochess
     GAME legochess
     ENV RELUVA_LEGOCHESS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release)
+    STEPS release play)
