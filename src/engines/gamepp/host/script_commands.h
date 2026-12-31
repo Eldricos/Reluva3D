@@ -4,9 +4,11 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/gamepp/formats/script_listing.h"
 #include "emulation/x86/cpu.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <string>
@@ -23,17 +25,7 @@ class GameProcess;
  */
 class ScriptCommands {
 public:
-    /** What a line of a script calls (a command), or a part of an expression (an operator). */
-    struct Function {
-        std::string name;     // empty if the program gives it none
-        uint32_t address = 0; // 0 if only named
-    };
-    struct Library {
-        std::string name; // empty if the program gives it none
-        std::map<uint32_t, std::string> groups;
-        std::map<uint32_t, Function> commands; // by group << 16 | number, as in a line
-        std::map<uint32_t, Function> operators;
-    };
+    using Library = ScriptLibrary;
     /** A function about to run, and whose script calls it. */
     struct Call {
         bool isOperator = false;
@@ -93,5 +85,11 @@ private:
     uint32_t _code = 0;
     uint32_t _codeEnd = 0;
 };
+
+/**
+ * The libraries of the script language with their names, taken from the
+ * game's own program: it's run until its scripts start, a second or two.
+ */
+Error readScriptLibraries(const std::filesystem::path &gameFolder, std::map<uint32_t, ScriptLibrary> &out);
 
 } // namespace reluva::gamepp

@@ -5,8 +5,15 @@
 
 #include "engines/gamepp/host/game_process.h"
 
+#include "audio/mixer.h"
+
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <string>
+#include <system_error>
+#include <thread>
 
 namespace reluva::gamepp {
 
@@ -39,6 +46,9 @@ constexpr uint32_t kContextSection = 0x20;  // GamePPSysMessage, for one
 constexpr uint32_t kContextLine = 0x2c;
 constexpr uint32_t kTemplateName = 0x290;
 constexpr uint32_t kSectionName = 0x0c;
+
+constexpr int kMixerRate = 22050;
+constexpr std::chrono::seconds kLongestStart(60); // far more than the 2 it takes
 
 constexpr uint32_t kCodeBlock = 4096;
 constexpr uint8_t kPush = 0x68;
@@ -101,7 +111,7 @@ void ScriptCommands::giveList(uint32_t list, uint32_t library) {
     for (const auto &[group, name] : from.groups)
         to.groups[group] = name;
     for (const auto &[number, function] : from.commands) {
-        Function &f = to.commands[number];
+        ScriptFunction &f = to.commands[number];
         if (!function.name.empty())
             f.name = function.name;
         if (function.address)
@@ -198,11 +208,58 @@ std::string ScriptCommands::name(const Call &call) const {
     if (library == _libraries.end())
         return number(call.library) + ": " + number(call.number);
     const Library &l = library->second;
-    const std::map<uint32_t, Function> &functions = call.isOperator ? l.operators : l.commands;
+    const std::map<uint32_t, ScriptFunction> &functions = call.isOperator ? l.operators : l.commands;
     const auto function = functions.find(call.number);
     const bool named = function != functions.end() && !function->second.name.empty();
     return (l.name.empty() ? number(call.library) : l.name) + ": " +
            (named ? function->second.name : number(call.number));
+}
+
+Error readScriptLibraries(const std::filesystem::path &gameFolder, std::map<uint32_t, ScriptLibrary> &out) {
+    out.clear();
+    // The program writes its settings as it starts.
+    const std::filesystem::path written =
+        std::filesystem::temp_directory_path() /
+        ("reluva-gamepp-names-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(written);
+    Error err;
+    {
+        audio::Mixer mixer(kMixerRate);
+        GameProcess game(gameFolder, written, mixer);
+        ScriptCommands commands(game);
+        err = game.load();
+        if (!err)
+            err = commands.attach();
+        if (!err) {
+            std::atomic<bool> started = false;
+            const auto start = std::chrono::steady_clock::now();
+            const auto stop = [&](x86::Cpu &cpu) {
+                cpu.requestStop();
+                game.process().requestExit();
+            };
+            commands.onCall = [&](x86::Cpu &cpu, const ScriptCommands::Call &) {
+                started = true;
+                stop(cpu);
+            };
+            const auto look = [&](x86::Cpu &cpu) {
+                if (started || std::chrono::steady_clock::now() - start > kLongestStart)
+                    stop(cpu);
+            };
+            game.process().onSlice = look;
+            game.process().idleTick = [&] {
+                look(game.cpu());
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            };
+            uint32_t exitCode = 0;
+            // It's stopped long before its end, so how it ended says nothing.
+            static_cast<void>(game.run(exitCode));
+            err = started ? Error::success() : Error::fail("the game's program didn't get as far as its scripts");
+            out = commands.libraries();
+        }
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(written, ec);
+    return err;
 }
 
 } // namespace reluva::gamepp

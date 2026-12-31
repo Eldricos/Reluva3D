@@ -7,7 +7,12 @@ reluva_add_engine(gamepp
     ACCESSOR gameppMetaEngine
     SOURCES
         detection.cpp
+        formats/maps.cpp
+        formats/model.cpp
         formats/rpk.cpp
+        formats/script.cpp
+        formats/script_listing.cpp
+        formats/text.cpp
         gamepp.cpp
         host/game_process.cpp
         host/script_commands.cpp
@@ -28,10 +33,14 @@ reluva_add_engine_tests(gamepp
         ${tests}/unit/detection.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/maps.cpp
+        ${tests}/unit/model.cpp
         ${tests}/unit/rpk.cpp
+        ${tests}/unit/script.cpp
+        ${tests}/unit/text.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.host unit.import unit.rpk engine)
+        unit.detection unit.host unit.import unit.maps unit.model unit.rpk unit.script unit.text engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):
 # RELUVA_FORCECOMMANDER=<the install's folder> ctest -L gamedata. See
