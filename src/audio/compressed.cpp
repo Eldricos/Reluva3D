@@ -3,6 +3,9 @@
 
 #include "audio/compressed.h"
 
+#include "audio/vorbis_floor0.h"
+
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -47,18 +50,36 @@ size_t streamSize(const uint8_t *data, size_t size) {
     return size;
 }
 
+// Whether a stream's sound can go after what `out` has: with the same channels and rate.
+bool goesOn(const Sound &out, int channels, int rate) {
+    return out.samples.empty() || (out.channels == channels && out.rate == rate);
+}
+
+// The same as decodeStream, of one that stb_vorbis doesn't read.
+bool decodeFloor0Stream(const uint8_t *data, size_t size, Sound &out) {
+    Sound stream;
+    if (!decodeVorbisFloor0(data, size, kMostSamples - std::min(kMostSamples, out.samples.size()), stream) ||
+        !goesOn(out, stream.channels, stream.rate))
+        return false;
+    out.channels = stream.channels;
+    out.rate = stream.rate;
+    out.samples.insert(out.samples.end(), stream.samples.begin(), stream.samples.end());
+    return true;
+}
+
 // Adds a stream's sound to `out`, if it goes on with the same channels and rate. (Not by
 // stb_vorbis_decode_memory: it takes a frame without samples, which a cut file has near its start, for the end.)
 bool decodeStream(const uint8_t *data, size_t size, Sound &out) {
     int error = 0;
     const std::unique_ptr<stb_vorbis, decltype(&stb_vorbis_close)> file(
         stb_vorbis_open_memory(data, int(size), &error, nullptr), &stb_vorbis_close);
+    // It stops at the first thing it doesn't read, which may come before the floors.
     if (!file)
-        return false;
+        return decodeFloor0Stream(data, size, out);
     const stb_vorbis_info info = stb_vorbis_get_info(file.get());
     if (info.channels <= 0 || info.sample_rate == 0 || info.sample_rate > unsigned(std::numeric_limits<int>::max()))
         return false;
-    if (!out.samples.empty() && (out.channels != info.channels || out.rate != int(info.sample_rate)))
+    if (!goesOn(out, info.channels, int(info.sample_rate)))
         return false;
     out.channels = info.channels;
     out.rate = int(info.sample_rate);

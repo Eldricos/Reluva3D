@@ -45,7 +45,8 @@ Laid out as `src/common/` is, a page per component:
   [Windows' system palette](common/graphics/system-palette.md),
   [WinG's halftones](common/graphics/halftone.md).
 - **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
-  [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
+  [Creative Voice files](common/audio/voc.md);
+  [Ogg Vorbis](common/audio/vorbis.md); [MIDI](common/audio/midi.md)
   on [an FM chip](common/audio/fm.md) or a
   [SoundFont](common/audio/soundfont.md);
   [DirectMusic](common/audio/directmusic.md)

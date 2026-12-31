@@ -32,6 +32,7 @@ add_library(reluva_audio STATIC
     synth.cpp
     tracker.cpp
     voc.cpp
+    vorbis_floor0.cpp
     wav.cpp)
 target_link_libraries(reluva_audio PUBLIC reluva_common PRIVATE nuked_opl3 reluva_warnings)
 # minimp3, stb_vorbis and dr_flac (third_party/, see their READMEs) as
