@@ -296,6 +296,8 @@ constexpr const char *kCpuMhz = "cpu_mhz"; // "" or "0" (default): the profile's
                                            // one; else whole MHz, 1..4000
 constexpr const char *kWindowsVersion = "windows_version"; // "legacy" (default): no version, so Windows XP's
                                                            // numbers and no loader's; a version's id
+// "legacy" (default): DirectX's generic card; a card's id (x86::graphicsCards)
+constexpr const char *kGraphicsCard = "graphics_card";
 constexpr const char *kMemory = "memory"; // "legacy" (default): no profile, 256 MB reported; a profile's id
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)

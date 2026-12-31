@@ -29,9 +29,12 @@ void testDefaults() {
     Settings defaults;
     for (const GameOption &row : hostedMachineOptions(TimeStampCount::kByClock))
         defaults[row.key] = row.text ? std::string() : row.choices.front().first;
-    CHECK(defaults.size() == 4 && hostedMachine(defaults) == HostedMachine{});
-    CHECK(hostedMachine({{"cpu", "legacy"}, {"cpu_mhz", ""}, {"windows_version", "legacy"}, {"memory", "legacy"}}) ==
-          HostedMachine{});
+    CHECK(defaults.size() == 5 && hostedMachine(defaults) == HostedMachine{});
+    CHECK(hostedMachine({{"cpu", "legacy"},
+                         {"cpu_mhz", ""},
+                         {"windows_version", "legacy"},
+                         {"memory", "legacy"},
+                         {"graphics_card", "legacy"}}) == HostedMachine{});
     // Ids are exact: another case, a space, a processor or Windows not offered.
     for (const char *unknown : {"", "Pentium", "pentium ", "pentium-5", "athlon-64", "xp", "98"})
         CHECK(!hostedMachine({{"cpu", unknown}}).cpu);
@@ -39,6 +42,8 @@ void testDefaults() {
         CHECK(!hostedMachine({{"windows_version", unknown}}).windows);
     for (const char *unknown : {"", "64", "64MB", "64 MB", "4gb", "xp"})
         CHECK(!hostedMachine({{"memory", unknown}}).memory);
+    for (const char *unknown : {"", "Voodoo3", "voodoo3 ", "voodoo2", "voodoo5", "geforce"})
+        CHECK(!hostedMachine({{"graphics_card", unknown}}).card);
 }
 
 void testClock() {
@@ -76,13 +81,24 @@ void testClockOverEngine() {
 // keep to theirs.
 void testRows() {
     const std::vector<GameOption> rows = hostedMachineOptions(TimeStampCount::kByClock);
-    CHECK(rows.size() == 4);
-    if (rows.size() != 4)
+    CHECK(rows.size() == 5);
+    if (rows.size() != 5)
         return;
     const GameOption &cpu = rows[0];
     const GameOption &mhz = rows[1];
     const GameOption &windows = rows[2];
     const GameOption &memory = rows[3];
+    const GameOption &card = rows[4];
+    CHECK(card.key == settings::kGraphicsCard && card.label == "Graphics Card" && !card.text);
+    CHECK(card.choices.size() == x86::graphicsCards().size() + 1);
+    CHECK(card.choices.front() == (std::pair<std::string, std::string>{"legacy", "Reluva's Usual"}));
+    for (size_t i = 1; i < card.choices.size() && i <= x86::graphicsCards().size(); ++i) {
+        const x86::GraphicsCard &profile = x86::graphicsCards()[i - 1];
+        CHECK(card.choices[i] ==
+              (std::pair<std::string, std::string>{std::string(profile.id), std::string(profile.name)}));
+        const HostedMachine read = hostedMachine({{"graphics_card", card.choices[i].first}});
+        CHECK(read.card == &profile && !read.cpu && !read.windows && !read.memory && read.cpuMhz == 0);
+    }
     CHECK(cpu.key == settings::kCpu && cpu.label == "Processor" && !cpu.text);
     CHECK(mhz.key == settings::kCpuMhz && mhz.label == "Processor Clock (MHz)" && mhz.text && mhz.choices.empty());
     CHECK(windows.key == settings::kWindowsVersion && windows.label == "Windows Version" && !windows.text);
@@ -133,7 +149,8 @@ void testCounts() {
             if (row->tooltip.find("hasn't been tried") == std::string::npos)
                 test::fail(row->label + "'s tooltip doesn't say it's untried");
     }
-    if (clock.size() == 4 && instructions.size() == 4) {
+    if (clock.size() == 5 && instructions.size() == 5) {
+        CHECK(clock[4].tooltip == instructions[4].tooltip);
         CHECK(clock[1].tooltip.find("RDTSC") != std::string::npos);
         CHECK(instructions[1].tooltip.find("counts the instructions run") != std::string::npos);
         CHECK(clock[0].tooltip != instructions[0].tooltip && clock[1].tooltip != instructions[1].tooltip);
@@ -155,14 +172,15 @@ void testCounts() {
 void testLauncherFields() {
     for (const TimeStampCount count : {TimeStampCount::kByClock, TimeStampCount::kByInstructions}) {
         const std::vector<GameOption> rows = hostedMachineOptions(count);
-        CHECK(rows.size() == 4);
-        if (rows.size() != 4)
+        CHECK(rows.size() == 5);
+        if (rows.size() != 5)
             return;
         for (const GameOption &row : rows)
             CHECK(row.advanced && !row.slider);
         CHECK(rows[0].choiceTooltips.size() == x86::cpuProfiles().size() && !rows[0].choiceTooltips.count("legacy"));
         CHECK(rows[2].choiceTooltips.empty() && !rows[0].requirement && !rows[2].requirement);
         CHECK(rows[3].choiceTooltips.empty() && !rows[3].requirement);
+        CHECK(rows[4].choiceTooltips.empty() && !rows[4].requirement);
         const bool byClock = count == TimeStampCount::kByClock;
         CHECK(rows[1].requirement.has_value() == !byClock);
         if (rows[1].requirement) {
@@ -180,7 +198,7 @@ void testLauncherFields() {
     CHECK(tips.at("pentium-ii").find("CMOV, MMX") != std::string::npos);
 }
 
-// A tool's -cpu, -mhz, -windows and -ram, from the argument before the value.
+// A tool's -cpu, -mhz, -windows, -ram and -card, from the argument before the value.
 void testArguments() {
     auto take = [](std::vector<std::string> words, HostedMachine &machine, std::string &error, int &at) {
         std::vector<char *> argv;
@@ -204,6 +222,10 @@ void testArguments() {
     CHECK(machine.memory == x86::findMemoryProfile("128mb"));
     CHECK(take({"-ram", "legacy"}, machine, error, at) && error.empty() && !machine.memory);
     CHECK(take({"-ram", "128"}, machine, error, at) && error.find("512mb") != std::string::npos);
+    CHECK(take({"-card", "voodoo3"}, machine, error, at) && error.empty() && at == 1);
+    CHECK(machine.card == x86::findGraphicsCard("voodoo3"));
+    CHECK(take({"-card", "legacy"}, machine, error, at) && error.empty() && !machine.card);
+    CHECK(take({"-card", "voodoo2"}, machine, error, at) && error.find("banshee") != std::string::npos);
     // A value it doesn't take says what it takes.
     CHECK(take({"-cpu", "486"}, machine, error, at) && error.find("pentium-mmx") != std::string::npos &&
           error.find("486") != std::string::npos);

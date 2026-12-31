@@ -175,6 +175,8 @@ void Device::enumLegacyFormats(uint32_t callback, uint32_t context) const {
     std::vector<PixelFormat> formats;
     if (!ramp)
         formats = textureFormats(DirectX::Formats::kPlain);
+    if (hardware)
+        std::erase_if(formats, [&](const PixelFormat &f) { return !cardTakes(s->owner, f); });
     if (ramp || targetPalette())
         formats.insert(formats.begin(), rgbFormat(8));
     for (const PixelFormat &f : formats) {

@@ -6,6 +6,8 @@
 
 #include "emulation/x86/directx/internal.h"
 
+#include "emulation/x86/directx/d3d8.h"
+
 namespace reluva::x86::dx {
 
 namespace {
@@ -72,6 +74,38 @@ std::vector<PixelFormat> textureFormats(DirectX::Formats formats) {
         f.fourCC = code;
         all.push_back(f);
     }
+    return all;
+}
+
+bool cardTakes(const DirectX &owner, const PixelFormat &format) {
+    if (!owner.card)
+        return true;
+    for (const uint32_t code : owner.card->textureFormats)
+        if (formatOf(code) == format)
+            return true;
+    return false;
+}
+
+std::vector<PixelFormat> textureFormats(const DirectX &owner) {
+    std::vector<PixelFormat> all = textureFormats(owner.formats);
+    std::erase_if(all, [&](const PixelFormat &f) { return !cardTakes(owner, f); });
+    return all;
+}
+
+std::vector<PixelFormat> depthFormats(const DirectX &owner) {
+    if (owner.card && owner.card->only16)
+        return {zFormat(16)};
+    return depthFormats(owner.formats);
+}
+
+std::vector<uint32_t> fourCCs(const DirectX &owner) {
+    std::vector<uint32_t> all = fourCCs(owner.formats);
+    std::erase_if(all, [&](uint32_t code) {
+        PixelFormat f;
+        f.flags = kPfFourCC;
+        f.fourCC = code;
+        return !cardTakes(owner, f);
+    });
     return all;
 }
 

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "emulation/x86/graphics_card.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -213,6 +214,21 @@ public:
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;
+    /**
+     * The card DirectDraw and Direct3D describe: its name and PCI ids, its
+     * memory, texture limits and formats, whether it draws only in 16 bits
+     * or transforms vertices itself, and what they then refuse
+     * (docs/common/x86/directx.md#the-card). Their software devices are
+     * Microsoft's either way. Null for the generic card, whose answers the
+     * tests record.
+     */
+    const GraphicsCard *card = nullptr;
+    /** Describes `with` from now on, and its video memory; null keeps the generic card and videoMemory. */
+    void useCard(const GraphicsCard *with) {
+        card = with;
+        if (with)
+            videoMemory = with->videoMemoryMb << 20;
+    }
     /**
      * How a draw's triangles are drawn: on this thread (kOne), or by rows on
      * as many threads as there are processors, each at its own pace (kAuto

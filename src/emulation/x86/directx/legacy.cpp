@@ -41,6 +41,8 @@ void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, DescKind ki
     const DirectX::Formats formats = owner.formats;
     const bool hardware = kind == DescKind::kHardware;
     const uint32_t model = kind == DescKind::kRamp ? 1 : 2;
+    const GraphicsCard *card = hardware ? owner.card : nullptr; // the software devices are Microsoft's
+    const bool only16 = card && card->only16;
     std::memset(c.memory().data() + p, 0, size);
     c.write32(p, size);
     if (!filled)
@@ -52,33 +54,34 @@ void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, DescKind ki
     c.write32(p + 12, 0x1 | 0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | (hardware ? 0x80000 : 0));
     c.write32(p + 16, 8); // D3DTRANSFORMCAPS: size, CLIP
     c.write32(p + 20, 1);
-    c.write32(p + 24, 1);                              // clipping
-    c.write32(p + 28, 16);                             // D3DLIGHTINGCAPS: size
-    c.write32(p + 32, 0x1 | 0x2 | 0x4);                // point, spot, directional
-    c.write32(p + 36, 3 - model);                      // D3DLIGHTINGMODEL_MONO 2 or RGB 1
-    c.write32(p + 40, 8);                              // lights
-    writePrimCaps(c, p + 44);                          // lines
-    writePrimCaps(c, p + 100, owner.antialiasing > 0); // triangles
+    c.write32(p + 24, 1);                                    // clipping
+    c.write32(p + 28, 16);                                   // D3DLIGHTINGCAPS: size
+    c.write32(p + 32, 0x1 | 0x2 | 0x4);                      // point, spot, directional
+    c.write32(p + 36, 3 - model);                            // D3DLIGHTINGMODEL_MONO 2 or RGB 1
+    c.write32(p + 40, 8);                                    // lights
+    writePrimCaps(c, p + 44);                                // lines
+    writePrimCaps(c, p + 100, owner.antialiasing > 0, card); // triangles
     // Render target depths: 16, 32, and 8 in software, where it's offered.
-    c.write32(p + 156, 0x400 | 0x100 | (!hardware && owner.rampDevice ? 0x800 : 0));
-    c.write32(p + 160, 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32
-    c.write32(p + 168, 0xffff);                // vertices in an execute buffer
+    c.write32(p + 156, only16 ? 0x400 : 0x400 | 0x100 | (!hardware && owner.rampDevice ? 0x800 : 0));
+    c.write32(p + 160, only16 ? 0x400 : 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32
+    c.write32(p + 168, 0xffff);                                 // vertices in an execute buffer
     if (size < kDeviceDescSize5)
         return;
     c.write32(p + 172, 1);
     c.write32(p + 176, 1);
-    c.write32(p + 180, 2048);
-    c.write32(p + 184, 2048);
+    const uint32_t largest = card ? card->largestTexture : 2048;
+    c.write32(p + 180, largest);
+    c.write32(p + 184, largest);
     if (size < kDeviceDescSize6)
         return;
-    c.write32(p + 204, 8192); // texture repeat
-    c.write32(p + 208, 2048); // aspect ratio
-    c.write32(p + 212, 1);    // anisotropy
-    c.write32(p + 236, stencilCaps(formats));
+    c.write32(p + 204, 8192);                              // texture repeat
+    c.write32(p + 208, card ? card->largestAspect : 2048); // aspect ratio
+    c.write32(p + 212, 1);                                 // anisotropy
+    c.write32(p + 236, only16 ? 0 : stencilCaps(formats));
     c.write32(p + 240, 8); // FVF: 8 texture coordinate sets
     c.write32(p + 244, textureOpCaps(formats));
-    c.write16(p + 248, 8); // blend stages
-    c.write16(p + 250, 8); // simultaneous textures
+    c.write16(p + 248, card ? card->textures : 8); // blend stages
+    c.write16(p + 250, card ? card->textures : 8); // simultaneous textures
 }
 
 void writeLegacyCaps(Cpu &c, uint32_t size, DescKind kind, const DirectX &owner) {

@@ -71,13 +71,14 @@ void DirectDraw::writeCaps(Cpu &c, uint32_t p, bool hardware) const {
         if (at + 4 <= size)
             c.write32(p + at, v);
     };
-    const uint32_t codes = uint32_t(fourCCs(s->owner.formats).size());
+    const GraphicsCard *card = hardware ? s->owner.card : nullptr;
+    const uint32_t codes = uint32_t((hardware ? fourCCs(s->owner) : fourCCs(s->owner.formats)).size());
     put(4, kDdCaps | (codes ? 0x100 : 0)); // BLTFOURCC
     put(8, kDdCaps2);
     put(12, 0x200); // dwCKeyCaps: DDCKEYCAPS_SRCBLT
     put(24, 0x4);   // dwPalCaps: DDPCAPS_8BIT
     put(76, codes);
-    put(56, 0x400 | 0x200 | 0x100); // dwZBufferBitDepths: 16, 24, 32
+    put(56, card && card->only16 ? 0x400 : 0x400 | 0x200 | 0x100); // dwZBufferBitDepths: 16, 24, 32
     const uint32_t total = hardware ? s->owner.videoMemory : 0;
     put(60, total);
     put(64, total - std::min(total, s->videoUsed));
@@ -281,7 +282,13 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
             return kDDErrInvalidParams;
         std::memset(c.memory().data() + p, 0, size);
         c.writeString(p, "reluva.drv", 512);
-        c.writeString(p + 512, "Reluva DirectDraw", 512);
+        if (const GraphicsCard *card = s->owner.card) {
+            c.writeString(p + 512, card->description, 512);
+            c.write32(p + 1032, card->vendorId);
+            c.write32(p + 1036, card->deviceId);
+        } else {
+            c.writeString(p + 512, "Reluva DirectDraw", 512);
+        }
         return kDDOk;
     }
     if (m == "CreateClipper") {
@@ -304,7 +311,7 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         return kDDOk;
     }
     if (m == "GetFourCCCodes") { // (count, codes): as many as there's room for; the count there is
-        const std::vector<uint32_t> codes = fourCCs(s->owner.formats);
+        const std::vector<uint32_t> codes = fourCCs(s->owner);
         const uint32_t count = c.arg(1);
         if (!c.valid(count, 4))
             return kDDErrInvalidParams;

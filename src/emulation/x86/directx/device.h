@@ -437,6 +437,8 @@ public:
      * Direct3D 8 numbers them, with those Direct3D 7 hasn't got.
      */
     bool version8 = false;
+    /** Made as the HAL or the T&L HAL: DirectX::card's own device, not one of Microsoft's in software. */
+    bool hardware = false;
     /**
      * The Ramp device's (the monochromatic lighting model): lights are grey,
      * a vertex has a shade, 0 to 1, and its material's ramp a colour for
@@ -736,10 +738,10 @@ struct VertexLayout {
 /**
  * Writes the D3DDEVICEDESC7 at `p` for the device `iid` names: the same
  * for each, but the hardware one (kIidHalDevice) says it's hardware.
- * @param vertexBlending DirectX::vertexBlending: four world matrices blended, else none.
+ * @param card The card the device is (DirectX::card), null for the generic
+ *        card or Microsoft's software devices.
  */
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending,
-                     bool antialiasing);
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, const DirectX &owner, const GraphicsCard *card);
 /** What a device says of its stencil and its texture operations (D3DSTENCILCAPS_, D3DTEXOPCAPS_). */
 ///@{
 uint32_t stencilCaps(DirectX::Formats formats);
@@ -750,7 +752,8 @@ void swapTextureHandles(DirectX::State &s, uint32_t first, uint32_t second);
 /**
  * Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`.
  * @param antialiasing Whether full-scene anti-aliasing is offered (DirectX::antialiasing).
+ * @param card The card whose limits the triangles' say (DirectX::card), null for the generic card's.
  */
-void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing = false);
+void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing = false, const GraphicsCard *card = nullptr);
 
 } // namespace reluva::x86::dx

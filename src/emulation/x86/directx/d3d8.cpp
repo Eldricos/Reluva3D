@@ -45,6 +45,18 @@ bool isTarget(uint32_t format) {
     return format == kFmtA8R8G8B8 || format == kFmtX8R8G8B8 || format == kFmtR5G6B5 || format == 24 || format == 25;
 }
 
+// What the card (DirectX::card) draws into: a 16-bit card only 5-6-5, with
+// 16 bits of depth and no stencil.
+bool only16(const DirectX &owner) {
+    return owner.card && owner.card->only16;
+}
+bool cardTarget(const DirectX &owner, uint32_t format) {
+    return isTarget(format) && (!only16(owner) || format == kFmtR5G6B5);
+}
+bool cardDepth(const DirectX &owner, const PixelFormat &f) {
+    return isDepth(f) && (!only16(owner) || (f.bits == 16 && !f.stencilMask()));
+}
+
 // Whether back buffers of the one format can be shown on a display of the
 // other: the same, but for an alpha channel.
 bool showsOn(uint32_t back, uint32_t display) {
@@ -61,7 +73,11 @@ void writeMode(Cpu &c, uint32_t p, int width, int height, int bits) {
 
 // A D3DCAPS8: what's drawn, and nothing of what isn't (docs/common/x86/directx.md).
 void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, const DirectX &owner) {
-    const uint32_t v[53] = {
+    const GraphicsCard *card = owner.card;
+    const bool transforms = !card || !card->noTransform;
+    const bool cubes = !card || card->cubeTextures;
+    const uint32_t largest = card ? card->largestTexture : kMaxTexture;
+    uint32_t v[53] = {
         deviceType,
         0,                 // the adapter
         0x20000,           // the scan line can be read
@@ -71,7 +87,8 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, const DirectX &owner) {
         0,           // no cursor drawn
         // System and video memory for all; T&L vertices; DrawPrimitives2Ex;
         // transform and lighting and rasterization in hardware.
-        0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | 0x1000 | 0x2000 | 0x8000 | 0x10000 | 0x80000,
+        0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | 0x1000 | 0x2000 | 0x8000 |
+            (transforms ? 0x10000u : 0u) | 0x80000,
         0x2 | 0x10 | 0x20 | 0x40 | 0x80 | 0x400 | 0x800, // MASKZ, culling, COLORWRITEENABLE, TSSARGTEMP, BLENDOP
         // DITHER, ZTEST, fog by vertex and by pixel, ZBIAS, by range, by W and by Z
         0x1 | 0x10 | 0x80 | 0x100 | 0x4000 | 0x10000 | 0x100000 | 0x200000,
@@ -80,33 +97,34 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, const DirectX &owner) {
         0x1fff,                         //
         0xff,                           // alpha compare: all
         0x8 | 0x200 | 0x4000 | 0x80000, // Gouraud colour, specular, alpha, fog
-        // PERSPECTIVE, ALPHA, any size repeats, PROJECTED, CUBEMAP, MIPMAP, MIPCUBEMAP
-        0x1 | 0x4 | 0x40 | 0x400 | 0x800 | 0x4000 | 0x10000,
-        0x03030300, // filters: point and linear, mip too
-        0x03030300, // and cube textures'
-        0,          // no volume textures
-        0x1f,       // addressing: wrap, mirror, clamp, border, per axis
+        // PERSPECTIVE, ALPHA, any size repeats, PROJECTED, CUBEMAP, MIPMAP, MIPCUBEMAP; POW2
+        0x1 | 0x4 | 0x40 | 0x400 | (cubes ? 0x800u | 0x10000u : 0u) | 0x4000 | (card && card->powersOfTwo ? 0x2u : 0u),
+        0x03030300,               // filters: point and linear, mip too
+        cubes ? 0x03030300u : 0u, // and cube textures'
+        0,                        // no volume textures
+        0x1f,                     // addressing: wrap, mirror, clamp, border, per axis
         0,
         0x1f, // lines: textures, Z test, blends, alpha test, fog
-        kMaxTexture,
-        kMaxTexture,
+        largest,
+        largest,
         0,
-        8192,        // texture repeat
-        kMaxTexture, // aspect ratio
-        1,           // anisotropy
+        8192,                                     // texture repeat
+        card ? card->largestAspect : kMaxTexture, // aspect ratio
+        1,                                        // anisotropy
         asBits(1e10f),
         0, // no guard band
         0,
         0,
         0,
         0,
-        0xff,                                                 // stencil operations: all
+        only16(owner) ? 0u : 0xffu,                           // stencil operations: all
         8 | 0x100000,                                         // 8 texture coordinate sets, PSIZE
         0xffff | 0x1e0000 | 0x800000 | 0x1000000 | 0x2000000, // texture operations: all but PREMODULATE and bump maps
-        8,                                                    // blend stages
-        8,                                                    // simultaneous textures
-        0x1 | 0x2 | 0x8 | 0x10 | 0x20, // TEXGEN, MATERIALSOURCE7, directional and positional lights, LOCALVIEWER
-        8,                             // active lights
+        card ? card->textures : 8u,                           // blend stages
+        card ? card->textures : 8u,                           // simultaneous textures
+        // TEXGEN, MATERIALSOURCE7, directional and positional lights, LOCALVIEWER
+        transforms ? 0x1u | 0x2u | 0x8u | 0x10u | 0x20u : 0u,
+        transforms ? 8u : 0u,                                      // active lights
         owner.userClipPlanes ? uint32_t(Device::kClipPlanes) : 0u, // user clip planes
         owner.vertexBlending ? 4u : 0u,                            // world matrices blended
         owner.vertexBlending ? 255u : 0u,                          // and the most an index names
@@ -120,6 +138,10 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, const DirectX &owner) {
         0xffff0104u, // pixel shaders: version 1.4
         asBits(PixelShader::kMostValue),
     };
+    if (!transforms) { // no clip planes, blending, vertex or pixel shaders of its own
+        for (const int i : {41, 42, 43, 49, 50, 51, 52})
+            v[i] = 0;
+    }
     for (uint32_t i = 0; i < 53; ++i)
         c.write32(p + 4 * i, v[i]);
 }
@@ -204,13 +226,20 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
             return kD3DErrInvalidCall;
         std::memset(c.memory().data() + p, 0, kSize);
         c.writeString(p, "reluva.drv", 512);
-        c.writeString(p + 512, "Reluva Direct3D", 512);
+        if (const GraphicsCard *card = s->owner.card) {
+            c.writeString(p + 512, card->description, 512);
+            c.write32(p + 1032, card->vendorId);
+            c.write32(p + 1036, card->deviceId);
+        } else {
+            c.writeString(p + 512, "Reluva Direct3D", 512);
+        }
         return kDDOk;
     }
     if (c.arg(2) != 1) // only the HAL, not the reference or a software device
         return kD3DErrNotAvailable;
     if (m == "CheckDeviceType") // (adapter, type, display format, back buffer format, windowed)
-        return (c.arg(3) == kFmtX8R8G8B8 || c.arg(3) == kFmtR5G6B5) && showsOn(c.arg(4), c.arg(3))
+        return (c.arg(3) == kFmtX8R8G8B8 || c.arg(3) == kFmtR5G6B5) && showsOn(c.arg(4), c.arg(3)) &&
+                       cardTarget(s->owner, c.arg(4))
                    ? kDDOk
                    : kD3DErrNotAvailable;
     if (m == "CheckDeviceFormat") { // (adapter, type, adapter format, usage, resource type, format)
@@ -223,17 +252,24 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
             return kDDOk;
         if (!f || (resource != 1 && resource != 3 && resource != 5))
             return kD3DErrNotAvailable;
-        if ((usage & kUsageRenderTarget) && !isTarget(c.arg(6)))
+        if ((usage & kUsageRenderTarget) && !cardTarget(s->owner, c.arg(6)))
+            return kD3DErrNotAvailable;
+        // A 16-bit card draws on no other display; its textures are its own.
+        const GraphicsCard *card = s->owner.card;
+        if (card && ((only16(s->owner) && c.arg(3) != kFmtR5G6B5) || (resource == 5 && !card->cubeTextures) ||
+                     (resource != 1 && !(usage & kUsageRenderTarget) && !cardTakes(s->owner, *f))))
             return kD3DErrNotAvailable;
         // Depth buffers are surfaces only.
         const bool depthAsked = (usage & kUsageDepthStencil) != 0;
-        return depthAsked == isDepth(*f) && (!depthAsked || resource == 1) ? kDDOk : kD3DErrNotAvailable;
+        return depthAsked == isDepth(*f) && (!depthAsked || (resource == 1 && cardDepth(s->owner, *f)))
+                   ? kDDOk
+                   : kD3DErrNotAvailable;
     }
     if (m == "CheckDeviceMultiSampleType") // (adapter, type, format, windowed, type)
         return formatOf(c.arg(3)) && multiSampleOffered(s->owner, c.arg(5)) ? kDDOk : kD3DErrNotAvailable;
     if (m == "CheckDepthStencilMatch") { // (adapter, type, adapter format, target format, depth format)
         const std::optional<PixelFormat> f = formatOf(c.arg(5));
-        return isTarget(c.arg(4)) && f && isDepth(*f) ? kDDOk : kD3DErrNotAvailable;
+        return cardTarget(s->owner, c.arg(4)) && f && cardDepth(s->owner, *f) ? kDDOk : kD3DErrNotAvailable;
     }
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(3), 212))
@@ -300,8 +336,8 @@ uint32_t Device8::makeChain(DirectX::State &s, uint32_t focusWindow, PresentPara
     }
     const std::optional<PixelFormat> format = formatOf(p.format);
     const std::optional<PixelFormat> depthFormat = p.autoDepth ? formatOf(p.depthFormat) : std::nullopt;
-    if (!format || !isTarget(p.format) || (p.autoDepth && (!depthFormat || !isDepth(*depthFormat))) ||
-        std::max(p.width, p.height) > 4096)
+    if (!format || !cardTarget(s.owner, p.format) ||
+        (p.autoDepth && (!depthFormat || !cardDepth(s.owner, *depthFormat))) || std::max(p.width, p.height) > 4096)
         return kD3DErrInvalidCall;
     if (p.windowed) {
         s.restoreMode();
@@ -351,8 +387,11 @@ std::shared_ptr<Device8> Device8::create(const std::shared_ptr<Direct3D8> &paren
                                          uint32_t behavior, PresentParameters &p, uint32_t &result) {
     DirectX::State *s = parent->s;
     const uint32_t processing = behavior & kVertexProcessing;
+    // A card with no transform of its own takes software vertex processing alone.
+    const bool processed = !s->owner.card || !s->owner.card->noTransform || processing == 0x20;
     Chain chain;
-    result = processing && !(processing & (processing - 1)) ? makeChain(*s, focusWindow, p, chain) : kD3DErrInvalidCall;
+    result = processing && !(processing & (processing - 1)) && processed ? makeChain(*s, focusWindow, p, chain)
+                                                                         : kD3DErrInvalidCall;
     if (result != kDDOk)
         return nullptr;
     s->fpuPreserve = (behavior & kFpuPreserve) != 0;
@@ -498,9 +537,13 @@ uint32_t Device8::createTexture(Cpu &c, bool cube) {
     while (std::max(width, height) >> most)
         ++most;
     levels = levels ? levels : most;
-    if (!f || isDepth(*f) || !width || !height || std::max(width, height) > kMaxTexture || levels > most ||
-        (usage & kUsageDepthStencil) || ((usage & kUsageRenderTarget) && (!isTarget(format) || pool != kPoolDefault)) ||
-        (f->compressed() && ((width | height) & 3)))
+    const GraphicsCard *card = s->owner.card;
+    if (!f || isDepth(*f) || !width || !height ||
+        std::max(width, height) > (card ? card->largestTexture : kMaxTexture) || levels > most ||
+        (usage & kUsageDepthStencil) ||
+        ((usage & kUsageRenderTarget) && (!cardTarget(s->owner, format) || pool != kPoolDefault)) ||
+        (f->compressed() && ((width | height) & 3)) ||
+        (card && ((cube && !card->cubeTextures) || (!(usage & kUsageRenderTarget) && !cardTakes(s->owner, *f)))))
         return kD3DErrInvalidCall;
     const std::shared_ptr<Surface> top = makeLevels(width, height, levels, usage, format, pool);
     if (!top)
@@ -601,7 +644,7 @@ uint32_t Device8::createSwapChain(Cpu &c) {
         p.height = p.height ? p.height : uint32_t(std::max((*area)[3], 1));
     }
     const std::optional<PixelFormat> format = formatOf(p.format);
-    if (!format || !isTarget(p.format) || std::max(p.width, p.height) > 4096 ||
+    if (!format || !cardTarget(s->owner, p.format) || std::max(p.width, p.height) > 4096 ||
         !showsOn(p.format, displayFormat(s->process.screenBits)))
         return kD3DErrInvalidCall;
     auto made = std::make_shared<SwapChain8>();
@@ -827,8 +870,8 @@ std::optional<uint32_t> Device8::invokeResources(std::string_view m, Cpu &c) {
             return kD3DErrInvalidCall;
         c.write32(out, 0);
         const std::optional<PixelFormat> f = formatOf(format);
-        if (!f || (!image && !multiSampleOffered(s->owner, c.arg(4))) || (color && !isTarget(format)) ||
-            (!color && !image && !isDepth(*f)))
+        if (!f || (!image && !multiSampleOffered(s->owner, c.arg(4))) || (color && !cardTarget(s->owner, format)) ||
+            (!color && !image && !cardDepth(s->owner, *f)))
             return kD3DErrInvalidCall;
         const uint32_t usage = image ? 0 : color ? kUsageRenderTarget : kUsageDepthStencil;
         const uint32_t caps = image ? kCapsOffscreenPlain : color ? kCaps3DDevice : kCapsZBuffer;

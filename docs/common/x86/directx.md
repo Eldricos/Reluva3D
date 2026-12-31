@@ -863,8 +863,87 @@ or not asked, each channel is rounded to the nearest, as before.
 - **Blending** reads back the pixels as they were dithered.
 - **Not dithered:** OpenGL; nothing reads `GL_DITHER` yet.
 
+### The card
+
+What DirectDraw and Direct3D say of the card is the generic card's
+unless the hosting engine's *Graphics Card* setting (`graphics_card`,
+`x86::graphicsCards`, given to `DirectX::useCard`) chooses another. The
+generic card is "Reluva DirectDraw" (Direct3D 8's "Reluva Direct3D"),
+driver `reluva.drv`, PCI ids 0, 32 MB, textures to 2048 a side, every
+format and depth Reluva draws: `common.unit.direct3d_caps` records each
+of its answers byte for byte, so a card can't change them unasked. A card
+changes only its own devices, Direct3D's HAL and T&L HAL and Direct3D 8's
+adapter; RGB Emulation, the Ramp, MMX and Reference devices are
+Microsoft's software and answer as they did.
+
+The cards are 3dfx's Voodoo Banshee (`banshee`) and Voodoo3 (`voodoo3`),
+from 3dfx's specifications of the two chips:
+
+| What | Where it's said | Banshee, Voodoo3 | Confidence |
+| --- | --- | --- | --- |
+| Name | `GetDeviceIdentifier`'s and `GetAdapterIdentifier`'s description | "3dfx Voodoo Banshee", "3dfx Voodoo3" | *(guessed)*: the drivers' own strings aren't recorded; the driver stays `reluva.drv` |
+| PCI ids | their vendor and device | 0x121a; 3, 5 | *(published)*: the Vendor_ID and Device_ID registers. Voodoo3's register page gives 3, as Banshee's does, but its list of changes says 5 is the high-speed part and 4 the slower; 5 is taken *(inferred)*, and which boards had which isn't said |
+| Video memory | `GetAvailableVidMem`, `DDCAPS`, `GetAvailableTextureMem` | 16 MB | *(published)*: each takes 4 to 16 MB; the largest is taken *(guessed)* |
+| Largest texture | `dwMaxTextureWidth`/`Height`, `MaxTextureWidth`/`Height` | 256 | *(published)*: the tLOD register's levels, 256x256 down to 1x1 |
+| Aspect | `dwMaxTextureAspectRatio`, `MaxTextureAspectRatio` | 8 | *(published)*: `lod_aspect`, square to 8x1 |
+| Powers of two | `D3DPTEXTURECAPS_POW2` | both | *(inferred)* from those levels |
+| Textures at once | blend stages and simultaneous textures | 1, 2 | *(published)*: Banshee's "combined TMU unit", Voodoo3's "2 TMUs ... dual-texturing"; the stages the same number *(guessed)* |
+| 16 bits only | render target and Z depths, Direct3D 8's formats | both | *(published)*: "16-bit RGB (5-6-5) buffer displays only", and a 16-bit Z or W buffer |
+| No stencil | stencil caps 0 | both | *(inferred)*: depth biasing "effectively accomplishes the same function as stenciling", and no stencil is described |
+| Texture formats | `EnumTextureFormats`, `CheckDeviceFormat` | R5G6B5, A1R5G5B5, A4R4G4B4, R3G3B2, A8, A8R3G3B2, P8, L8, A8L8, A4L4 | *(published)* list, matched to Direct3D's formats *(inferred)* |
+| No transform | Direct3D 8's caps and devices | both | *(inferred)*: both set up triangles, with no geometry stage |
+| No cube textures | `D3DPTEXTURECAPS_CUBEMAP`, cube formats | both | *(inferred)*: neither describes them |
+
+- **The texture formats** are the specifications' 8- and 16-bit ones that
+  Direct3D names and Reluva draws: Intensity is L8, Alpha-Intensity A8L8
+  and A4L4. Direct3D 7 lists those of its own list (565, 1555, 4444, P8,
+  L8, A4L4, A8L8); R3G3B2, A8 and A8R3G3B2 are Direct3D 8's. Left out: the
+  YAB and AYAB compressed formats, which Direct3D has no name for, and
+  alpha-palette 8-8, which Reluva doesn't draw. X1R5G5B5 isn't in the
+  specifications' list, and whether 3dfx's drivers offered it isn't known
+  *(guessed)*. No DXT, so DirectDraw lists no FourCCs.
+- **No transform and lighting:** Direct3D 8's caps have no
+  `D3DDEVCAPS_HWTRANSFORMANDLIGHT`, no vertex processing caps, lights,
+  user clip planes or vertex blending, and vertex and pixel shader
+  versions of 0; the zeros a driver gave are *(guessed)*. A device is made
+  with software vertex processing only.
+- **What's refused:** Direct3D 1 to 7's HAL device on a target that isn't
+  of 16 bits (`DDERR_INVALIDPIXELFORMAT`; the software devices still take
+  one), and Direct3D 8's display and back buffers that aren't R5G6B5, depth
+  buffers other than D16 and D16_LOCKABLE, textures it doesn't take or
+  larger than 256, cube textures, and devices with hardware or mixed
+  vertex processing, in its `Check` calls and its making of devices,
+  swap chains, textures and surfaces alike.
+- **What isn't changed:** what's drawn, and how; a 16-bit card's
+  dithering is [Into 16 bits](#into-16-bits)'s setting. The other caps
+  (filters, blends, raster caps) stay the generic card's *(guessed)*, the
+  W buffer among them unoffered. The display modes keep 32 bits, as both
+  chips' 2D draws 8, 15, 16, 24 or 32 bits per pixel *(published)*.
+- **Other cards** wait for a datasheet, or a DirectX Caps Viewer dump of
+  an owned card, recorded here. 3dfx's Voodoo3 Data Book and its Napalm
+  (Voodoo4 and 5) documents are marked confidential, for internal use, so
+  nothing is taken from them, and there's no Voodoo4 or 5.
+
 ## Sources and checks
 
+- **Cards:** 3dfx's *Banshee High Performance Graphics Engine*, revision
+  1.1 (November 1998, updated December 1999), and *Avenger (a.k.a.
+  Voodoo3)*, revision 1.0 (November 1999), whose notices let them be
+  copied whole, from bitsavers' `components/3dfx` *(published)*: their
+  feature lists, the Vendor_ID and Device_ID registers, the tLOD
+  register, the texture formats' table, the colour modes, depth buffering
+  and memory. `common.unit.direct3d_caps` calls every caps answer as a
+  program does, DirectDraw's `GetCaps` at three sizes, its memory, FourCCs
+  and identifiers, Direct3D 1 to 3's and 7's devices, caps, texture and
+  depth formats, and Direct3D 8's adapter, caps, every format by use and
+  resource, depth matches and multisampling, and records them byte for
+  byte for the generic card; with each 3dfx card it checks the table's
+  answers and refusals through each interface. Taking any texture format,
+  or making a device with hardware vertex processing, on a card fails it.
+  LEGO Island, run with `reluva-tool legoisland run -card voodoo3` to the
+  island, plays as without it to frame 6000: 4 more instructions are run
+  of its 2.6 billion, and 80 of the island frame's 307,200 pixels differ;
+  why isn't traced *(seen, not traced)*.
 - **Dithering:** `D3DRENDERSTATE_DITHERENABLE`, its number and that it's
   off unless set, are from the DirectX SDK's `d3dtypes.h` and Microsoft's
   `D3DRENDERSTATETYPE` reference *(published)*; `IDirect3DRMDevice`'s

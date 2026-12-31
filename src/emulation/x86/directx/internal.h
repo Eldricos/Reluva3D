@@ -200,6 +200,21 @@ std::vector<PixelFormat> textureFormats(DirectX::Formats formats);
 std::vector<PixelFormat> depthFormats(DirectX::Formats formats);
 /** The FourCCs offered: DXT1 to DXT5 with Formats::kAll, or none. */
 std::vector<uint32_t> fourCCs(DirectX::Formats formats);
+/**
+ * Those of the lists above that the hardware device of DirectX::card takes;
+ * all of them with the generic card.
+ */
+///@{
+std::vector<PixelFormat> textureFormats(const DirectX &owner);
+std::vector<PixelFormat> depthFormats(const DirectX &owner);
+std::vector<uint32_t> fourCCs(const DirectX &owner);
+///@}
+/** Whether DirectX::card's hardware device draws into `target`; any 16- or 32-bit RGB target with the generic card. */
+inline bool cardDraws(const DirectX &owner, const PixelFormat &target) {
+    return !owner.card || !owner.card->only16 || target.bits == 16;
+}
+/** Whether DirectX::card takes textures of `format`; any with the generic card. */
+bool cardTakes(const DirectX &owner, const PixelFormat &format);
 /** A block of a DXT1 to DXT5 texture (8 bytes for DXT1, else 16) as 16 pixels, 0xAARRGGBB, by rows. */
 void decodeBlock(uint32_t fourCC, const uint8_t *block, uint32_t *pixels);
 

@@ -677,12 +677,12 @@ where the player points on it, within the game's window
 - **Keys** go both to the window's messages, which the menus read, and to
   DirectInput, which play reads.
 - **The machine:** the launcher's *Processor*, *Processor Clock (MHz)*,
-  *Windows Version* and *Memory* (`cpu`, `cpu_mhz`, `windows_version`,
-  `memory`) are what the program is told it runs on: a
+  *Windows Version*, *Memory* and *Graphics Card* (`cpu`, `cpu_mhz`, `windows_version`,
+  `memory` and `graphics_card`) are what the program is told it runs on: a
   [processor profile](../../../../../common/x86/cpu-profiles.md), the
   clock in whole MHz, 1 to 4000, a
-  [release of Windows](../../../../../common/x86/windows.md#windows-versions)
-  and a [memory](../../../../../common/x86/windows.md#memory-under-a-profile),
+  [release of Windows](../../../../../common/x86/windows.md#windows-versions),
+  a [memory](../../../../../common/x86/windows.md#memory-under-a-profile) and a [graphics card](../../../../../common/x86/directx.md#the-card) for its Direct3D,
   with which the process has 2 GB rather than its usual 256 MB,
   given to the process as `GameProcess` makes it, before the program
   and `SMACKW32.DLL` load. Unset, it's told Reluva's usual: a

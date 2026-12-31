@@ -60,7 +60,7 @@ const DeviceKind kDevices[] = {
 
 } // namespace
 
-void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing) {
+void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing, const GraphicsCard *card) {
     const uint32_t v[14] = {
         56,
         0x2 | 0x10 | 0x20 | 0x40, // misc: MASKZ, CULLNONE, CULLCW, CULLCCW
@@ -71,10 +71,11 @@ void writePrimCaps(Cpu &c, uint32_t p, bool antialiasing) {
         0x1fff,                                               // source and destination blends
         0xff,                                                 // alpha compare: all
         0x2 | 0x8 | 0x40 | 0x200 | 0x1000 | 0x4000 | 0x80000, // shading: flat and Gouraud colour, alpha, fog
-        0x1 | 0x4 | 0x8 | 0x40 | 0x80, // textures: PERSPECTIVE, ALPHA, TRANSPARENCY, any size repeats
-        0x0303033f,                    // filters: point, linear, mip
-        0xff,                          // legacy texture blends
-        0x1f,                          // addressing: wrap, mirror, clamp, border, per axis
+        // textures: PERSPECTIVE, ALPHA, TRANSPARENCY, any size repeats; POW2
+        0x1 | 0x4 | 0x8 | 0x40 | 0x80 | (card && card->powersOfTwo ? 0x2u : 0u),
+        0x0303033f, // filters: point, linear, mip
+        0xff,       // legacy texture blends
+        0x1f,       // addressing: wrap, mirror, clamp, border, per axis
         0, 0};
     for (uint32_t i = 0; i < 14; ++i)
         c.write32(p + 4 * i, v[i]);
@@ -89,33 +90,34 @@ uint32_t textureOpCaps(DirectX::Formats formats) {
     return formats == DirectX::Formats::kPlain ? 0xffff : 0xfeffff;
 }
 
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats, bool vertexBlending,
-                     bool antialiasing) {
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, const DirectX &owner, const GraphicsCard *card) {
     std::memset(c.memory().data() + p, 0, 236);
     const bool hardware = iid == kIidHalDevice;
+    const bool only16 = card && card->only16;
+    const DirectX::Formats formats = owner.formats;
     c.write32(p,
               0x1 | 0x10 | 0x40 | 0x100 | 0x200 | 0x400 | 0x800 | 0x1000 | 0x2000 | 0x8000 | (hardware ? 0x80000 : 0));
-    writePrimCaps(c, p + 4);                   // lines
-    writePrimCaps(c, p + 60, antialiasing);    // triangles
-    c.write32(p + 116, 0x400 | 0x100);         // render target depths: 16, 32
-    c.write32(p + 120, 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32
+    writePrimCaps(c, p + 4);                                    // lines
+    writePrimCaps(c, p + 60, owner.antialiasing > 0, card);     // triangles
+    c.write32(p + 116, only16 ? 0x400 : 0x400 | 0x100);         // render target depths: 16, 32
+    c.write32(p + 120, only16 ? 0x400 : 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32
     c.write32(p + 124, 1);
     c.write32(p + 128, 1);
-    c.write32(p + 132, 2048);
-    c.write32(p + 136, 2048);
-    c.write32(p + 140, 8192); // texture repeat
-    c.write32(p + 144, 2048); // aspect ratio
-    c.write32(p + 148, 1);    // anisotropy
-    c.write32(p + 172, stencilCaps(formats));
+    c.write32(p + 132, card ? card->largestTexture : 2048);
+    c.write32(p + 136, card ? card->largestTexture : 2048);
+    c.write32(p + 140, 8192);                              // texture repeat
+    c.write32(p + 144, card ? card->largestAspect : 2048); // aspect ratio
+    c.write32(p + 148, 1);                                 // anisotropy
+    c.write32(p + 172, only16 ? 0 : stencilCaps(formats));
     c.write32(p + 176, 8); // FVF: 8 texture coordinate sets
     c.write32(p + 180, textureOpCaps(formats));
-    c.write16(p + 184, 4); // blend stages
-    c.write16(p + 186, 2); // simultaneous textures
-    c.write32(p + 188, 8); // active lights
+    c.write16(p + 184, card ? card->textures : 4); // blend stages
+    c.write16(p + 186, card ? card->textures : 2); // simultaneous textures
+    c.write32(p + 188, 8);                         // active lights
     c.write32(p + 192, asBits(1e10f));
     ComHost::writeGuid(c, p + 196, iid);
     c.write16(p + 212, uint16_t(Device::kClipPlanes));
-    c.write16(p + 214, vertexBlending ? 4 : 0);        // wMaxVertexBlendMatrices
+    c.write16(p + 214, owner.vertexBlending ? 4 : 0);  // wMaxVertexBlendMatrices
     c.write32(p + 216, 0x1 | 0x2 | 0x8 | 0x10 | 0x20); // vertex processing
 }
 
@@ -184,7 +186,8 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         for (const DeviceKind &k : kDevices) {
             if (k.hardware && emulationOnly)
                 continue;
-            writeDeviceDesc(c, desc, k.iid, s->owner.formats, s->owner.vertexBlending, s->owner.antialiasing > 0);
+            const bool card = k.iid == kIidHalDevice || k.iid == kIidTnLHalDevice;
+            writeDeviceDesc(c, desc, k.iid, s->owner, card ? s->owner.card : nullptr);
             c.writeString(desc + 236, k.description, 128);
             c.writeString(desc + 236 + 128, k.name, 128);
             uint32_t keepGoing = 0;
@@ -201,7 +204,9 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         const uint32_t callback = c.arg(2);
         const uint32_t context = c.arg(3);
         const uint32_t pf = s->process.memory().alloc(32);
-        for (const PixelFormat &f : depthFormats(s->owner.formats)) {
+        const std::string kind = ComHost::guid(c, c.arg(1));
+        const bool card = kind == kIidHalDevice || kind == kIidTnLHalDevice;
+        for (const PixelFormat &f : card ? depthFormats(s->owner) : depthFormats(s->owner.formats)) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(callback, {pf, context}, keepGoing))
@@ -222,7 +227,11 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         if (kind != kIidHalDevice && kind != kIidRgbDevice && kind != kIidMmxDevice && kind != kIidRefDevice &&
             kind != kIidTnLHalDevice)
             return kDDErrInvalidParams;
+        const bool hardware = kind == kIidHalDevice || kind == kIidTnLHalDevice;
+        if (hardware && !cardDraws(s->owner, target->d.format))
+            return kDDErrInvalidPixelFormat;
         auto device = std::make_shared<Device>(s, target);
+        device->hardware = hardware;
         s->singlePrecision(c);
         c.write32(out, s->com.pointer(device, s->interfaces.device7));
         return kDDOk;
@@ -393,13 +402,12 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     if (m == "GetCaps") {
         if (!c.valid(c.arg(1), 236))
             return kDDErrInvalidParams;
-        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.formats, s->owner.vertexBlending,
-                        s->owner.antialiasing > 0);
+        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner, hardware ? s->owner.card : nullptr);
         return kDDOk;
     }
     if (m == "EnumTextureFormats") { // (callback(DDPIXELFORMAT*, context), context)
         const uint32_t pf = s->process.memory().alloc(32);
-        for (const PixelFormat &f : textureFormats(s->owner.formats)) {
+        for (const PixelFormat &f : hardware ? textureFormats(s->owner) : textureFormats(s->owner.formats)) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(c.arg(1), {pf, c.arg(2)}, keepGoing))

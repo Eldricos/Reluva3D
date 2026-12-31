@@ -8,7 +8,7 @@ detect.install.game: legoisland LEGO Island (unknown release)  windows
 import.game: legoisland LEGO Island (unknown release)
 import.files: 5 68 6db3f0bf725e7dbc
 import.note: From the CD's LEGO\SCRIPTS folder, not found: ACT2/ACT2MAIN.SI, ACT3/ACT3.SI, BUILD/COPTER.SI, BUILD/DUNECAR.SI, .... The CD's copy may be incomplete, or another release's.
-options: 13
+options: 14
 options.turning: Turning | time By Time | frame By Frame, as the Original (20 Frames a Second to Match)
 options.framerate: Frame Rate | 60 60 a Second | 20 20 a Second | 30 30 a Second | 15 15 a Second | 0 As Many as It Draws
 options.drawing: 3D Drawn By | gpu The GPU | processor The Processor
@@ -22,6 +22,7 @@ options.cpu: Processor | legacy Reluva's Usual | pentium Pentium (133 MHz) | pen
 options.cpu_mhz: Processor Clock (MHz) [text]
 options.windows_version: Windows Version | legacy Reluva's Usual | 95 Windows 95 | 95osr2 Windows 95 OSR2 | 98 Windows 98 | 98se Windows 98 Second Edition | me Windows Me | nt4sp6 Windows NT 4.0 SP6 | 2000sp4 Windows 2000 SP4 | xp Windows XP | xpsp1 Windows XP SP1 | xpsp2 Windows XP SP2
 options.memory: Memory | legacy Reluva's Usual | 16mb 16 MB | 32mb 32 MB | 64mb 64 MB | 128mb 128 MB | 256mb 256 MB | 512mb 512 MB | 1gb 1 GB | 2gb 2 GB | 3gb 3 GB
+options.graphics_card: Graphics Card | legacy Reluva's Usual | banshee 3dfx Voodoo Banshee (16 MB) | voodoo3 3dfx Voodoo3 (16 MB)
 graphics.renderer: device | hardware Hardware | software Software (RGB Emulation)
 settings.unset: 60 time - gpu
 settings.defaults: 60 time - gpu, 3D Device ID=0 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0, 3D Device Name=Direct3D HAL, Island Quality=2, Island Texture=1, Music=YES, 3DSound=YES, Draw Cursor=NO

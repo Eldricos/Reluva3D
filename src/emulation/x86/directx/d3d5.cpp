@@ -464,6 +464,8 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
     const bool palettized = (d.format.flags & kPfPaletteIndexed8) && iid != kIidHalDevice;
     if (!palettized && (!(d.format.flags & kPfRgb) || (d.format.bits != 16 && d.format.bits != 32)))
         return nullptr;
+    if (iid == kIidHalDevice && !cardDraws(s->owner, d.format))
+        return nullptr;
     if (!legacyDevice) {
         auto l = std::make_shared<LegacyDevice>();
         l->s = s;
@@ -471,6 +473,7 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
         l->device = std::make_shared<Device>(s, std::static_pointer_cast<Surface>(shared_from_this()));
         l->device->renderStates[22] = 1; // CULLMODE: none, Direct3D 1's default
         l->device->ramp = iid == kIidRampDevice;
+        l->device->hardware = iid == kIidHalDevice;
         l->pool = s->process.memory().alloc(kPoolVertices * kVertexSize);
         if (!l->pool)
             return nullptr;
@@ -583,7 +586,10 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
         if (kind != kIidHalDevice && kind != kIidRgbDevice && kind != kIidMmxDevice && kind != kIidRefDevice &&
             (kind != kIidRampDevice || third))
             return kDDErrInvalidParams;
+        if (kind == kIidHalDevice && !cardDraws(s->owner, target->d.format))
+            return kDDErrInvalidPixelFormat;
         auto device = std::make_shared<Device>(s, target);
+        device->hardware = kind == kIidHalDevice;
         device->ramp = kind == kIidRampDevice;
         if (!third)
             device->setLegacyState(1, 0); // no texture handle: the vertices' colours, their alpha too

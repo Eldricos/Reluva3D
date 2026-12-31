@@ -145,6 +145,7 @@ add_library(reluva_emulation STATIC
     x86/win32_wide_windows.cpp
     x86/windows_version.cpp
     x86/memory_profile.cpp
+    x86/graphics_card.cpp
     x86/wide_text.cpp
     x86/winsock.cpp
     x86/winsock_names.cpp

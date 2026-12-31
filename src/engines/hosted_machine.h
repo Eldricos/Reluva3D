@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The machine a game hosted on Reluva's Windows is told it runs on: the
-// launcher's rows for the cpu, cpu_mhz, windows_version and memory settings
+// launcher's rows for the cpu, cpu_mhz, windows_version, memory and
+// graphics_card settings
 // (common/settings.h), the same in every engine that offers them, and what
 // a game's settings ask of them (docs/launcher-integration.md#options).
 
@@ -10,6 +11,7 @@
 
 #include "common/settings.h"
 #include "emulation/x86/cpu_profile.h"
+#include "emulation/x86/graphics_card.h"
 #include "emulation/x86/memory_profile.h"
 #include "emulation/x86/windows_version.h"
 #include "engines/engine.h"
@@ -26,12 +28,13 @@
 namespace reluva {
 
 /**
- * The processor, its clock, the release of Windows and the memory a hosted
- * program is told of, for Win32Process::setCpuProfile, setWindowsVersion
- * and setMemoryProfile, the emulated memory sized by x86::memorySizeFor. A
- * host leaves those calls out for the defaults, so CPUID, the version
- * calls, the loader and the memory's answers stay as they are without them
- * (docs/common/x86/cpu-profiles.md, windows.md).
+ * The processor, its clock, the release of Windows, the memory and the
+ * graphics card a hosted program is told of, for Win32Process::setCpuProfile,
+ * setWindowsVersion and setMemoryProfile, the emulated memory sized by
+ * x86::memorySizeFor, and DirectX::useCard. A host leaves those calls out
+ * for the defaults, so CPUID, the version calls, the loader, the memory's
+ * and DirectX's answers stay as they are without them
+ * (docs/common/x86/cpu-profiles.md, windows.md, directx.md).
  */
 struct HostedMachine {
     /** The clocks the cpu_mhz setting takes, in whole MHz. */
@@ -46,6 +49,7 @@ struct HostedMachine {
     uint32_t cpuMhz = 0;                          // 0: the profile's own clock, or 1000 without one
     const x86::WindowsVersion *windows = nullptr; // null: no version, so Windows XP's numbers and Loader{}
     const x86::MemoryProfile *memory = nullptr;   // null: no profile, so 256 MB and the host's own memory size
+    const x86::GraphicsCard *card = nullptr;      // null: DirectX's generic card
     bool operator==(const HostedMachine &) const = default;
 };
 
@@ -83,13 +87,14 @@ inline HostedMachine hostedMachine(const std::map<std::string, std::string> &set
     machine.cpuMhz = hostedMachineMhz(value(settings::kCpuMhz));
     machine.windows = x86::findWindowsVersion(value(settings::kWindowsVersion));
     machine.memory = x86::findMemoryProfile(value(settings::kMemory));
+    machine.card = x86::findGraphicsCard(value(settings::kGraphicsCard));
     return machine;
 }
 
 /**
  * The launcher's rows for the machine, for MetaEngine::engineOptions: the
- * processor, its clock (a line typed in), the release of Windows and the
- * memory, each first with Reluva's usual. Their tooltips say what `count`
+ * processor, its clock (a line typed in), the release of Windows, the
+ * memory and the graphics card, each first with Reluva's usual. Their tooltips say what `count`
  * lets the clock reach.
  */
 inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
@@ -170,13 +175,25 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     memory.choices = {{std::string(x86::kLegacyMemory), "Reluva's Usual"}};
     for (const x86::MemoryProfile &profile : x86::memoryProfiles())
         memory.choices.emplace_back(profile.id, profile.name);
+    GameOption card;
+    card.key = settings::kGraphicsCard;
+    card.label = "Graphics Card";
+    card.tooltip = "The graphics card the game is told it has, for its Direct3D: the name and PCI ids DirectDraw and "
+                   "Direct3D 8 give, its video memory, its largest textures, the texture formats it takes, how many "
+                   "textures it draws at once, and, for 3dfx's, that it draws only in 16 bits, with no stencil and "
+                   "no transform and lighting of its own; Direct3D then refuses what the card couldn't do. What's "
+                   "drawn is drawn as before. Reluva's Usual is a card of 32 MB that takes everything Reluva draws. "
+                   "How the game plays with any other hasn't been tried.";
+    card.choices = {{std::string(x86::kLegacyCard), "Reluva's Usual"}};
+    for (const x86::GraphicsCard &profile : x86::graphicsCards())
+        card.choices.emplace_back(profile.id, profile.name);
     // Only for finding out how a game takes another machine: what it's played on is Reluva's usual.
-    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = true;
-    return {cpu, mhz, windows, memory};
+    cpu.advanced = mhz.advanced = windows.advanced = memory.advanced = card.advanced = true;
+    return {cpu, mhz, windows, memory, card};
 }
 
 /**
- * Takes a tool's -cpu ID, -mhz N, -windows ID or -ram ID (the memory), at
+ * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory) or -card ID, at
  * `argv[a]`, into `machine`, as the settings would give it, moving `a`
  * onto its value.
  * @return False if `argv[a]` is none of them. True if it is, with `error`
@@ -184,7 +201,7 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
  */
 inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
     const std::string arg = argv[a];
-    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram")
+    if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram" && arg != "-card")
         return false;
     if (a + 1 >= argc) {
         error = arg + ": needs a value";
@@ -206,6 +223,13 @@ inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &
         known = std::string(x86::kLegacyWindows);
         for (const x86::WindowsVersion &version : x86::windowsVersions())
             known += ", " + std::string(version.id);
+    } else if (arg == "-card") {
+        machine.card = x86::findGraphicsCard(value);
+        if (machine.card || value == x86::kLegacyCard)
+            return true;
+        known = std::string(x86::kLegacyCard);
+        for (const x86::GraphicsCard &card : x86::graphicsCards())
+            known += ", " + std::string(card.id);
     } else if (arg == "-ram") {
         machine.memory = x86::findMemoryProfile(value);
         if (machine.memory || value == x86::kLegacyMemory)

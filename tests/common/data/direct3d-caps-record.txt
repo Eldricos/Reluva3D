@@ -1,0 +1,69 @@
+# The record of common.unit.direct3d_caps (tests/common/direct3d_caps.cpp).
+# Written by `reluva-tests common.unit.direct3d_caps --update`; review its diff before committing.
+ddraw.caps380.hardware: 84a200daa4e5aa74
+ddraw.caps380.emulation: b07efd760c354cd4
+ddraw.caps316.hardware: 4383fc508e8be21f
+ddraw.caps316.emulation: f188040075e2467f
+ddraw.caps252.hardware: 40bee8eef1b902ac
+ddraw.caps252.emulation: c0a7fd388b43070c
+ddraw.memory.16384: 33554432 33554432
+ddraw.memory.4096: 33554432 33554432
+ddraw.memory.49152: 33554432 33554432
+ddraw.fourccs: 6d175effb072d5fa
+ddraw7.identifier: db76978c23f1496e
+ddraw4.identifier: 9b788f3fbd8607ae
+d3d1.devices.0.guid: baf6305574708f2b
+d3d1.devices.0.names: Microsoft Direct3D RGB Software Emulation / RGB Emulation
+d3d1.devices.0.hardware: 816605c9b03f5719
+d3d1.devices.0.software: 16c1a0000e8c93eb
+d3d1.devices.1.guid: 61a79f15d822ffcf
+d3d1.devices.1.names: Microsoft Direct3D Hardware acceleration through Direct3D HAL / Direct3D HAL
+d3d1.devices.1.hardware: e3fad4fb5c6251e3
+d3d1.devices.1.software: 16c1a0000e8c93eb
+d3d1.devices.count: 2
+d3d2.devices.0.guid: baf6305574708f2b
+d3d2.devices.0.names: Microsoft Direct3D RGB Software Emulation / RGB Emulation
+d3d2.devices.0.hardware: 816605c9b03f5719
+d3d2.devices.0.software: 16c1a0000e8c93eb
+d3d2.devices.1.guid: 61a79f15d822ffcf
+d3d2.devices.1.names: Microsoft Direct3D Hardware acceleration through Direct3D HAL / Direct3D HAL
+d3d2.devices.1.hardware: e3fad4fb5c6251e3
+d3d2.devices.1.software: 16c1a0000e8c93eb
+d3d2.devices.count: 2
+d3d3.devices.0.guid: baf6305574708f2b
+d3d3.devices.0.names: Microsoft Direct3D RGB Software Emulation / RGB Emulation
+d3d3.devices.0.hardware: ac0faabe11dedac9
+d3d3.devices.0.software: 9f19a93be37a8fe5
+d3d3.devices.1.guid: 61a79f15d822ffcf
+d3d3.devices.1.names: Microsoft Direct3D Hardware acceleration through Direct3D HAL / Direct3D HAL
+d3d3.devices.1.hardware: 7c654ec0f59127fd
+d3d3.devices.1.software: 9f19a93be37a8fe5
+d3d3.devices.count: 2
+d3d2.caps.hardware: e3fad4fb5c6251e3
+d3d2.caps.software: 16c1a0000e8c93eb
+d3d2.textures: 6 cc08121285192501
+d3d3.caps.hardware: 7c654ec0f59127fd
+d3d3.caps.software: 9f19a93be37a8fe5
+d3d3.textures: 18 932fbb6be00bd5fb
+d3d7.devices.0.names: Microsoft Direct3D RGB Software Emulation / RGB Emulation
+d3d7.devices.0.desc: 599a6a5b84e667da
+d3d7.devices.1.names: Microsoft Direct3D Hardware acceleration through Direct3D HAL / Direct3D HAL
+d3d7.devices.1.desc: 574ea45994bb7f8e
+d3d7.devices.count: 2
+d3d7.depths.{84e63de0-46aa-11cf-816f-0000c020156e}: 4 ba5bc3cb114a5e36
+d3d7.depths.{f5049e78-4861-11d2-a407-00a0c90629a8}: 4 ba5bc3cb114a5e36
+d3d7.depths.{a4665c60-2673-11cf-a31a-00aa00b93356}: 4 ba5bc3cb114a5e36
+d3d7.caps: 574ea45994bb7f8e
+d3d7.textures: 18 932fbb6be00bd5fb
+d3d8.identifier: 64b9bc6639b1ad3d
+d3d8.caps.1: 0 0e1bb83247dc4386
+d3d8.caps.2: 2289436778 ccfbae67f590e835
+d3d8.caps.3: 2289436778 ccfbae67f590e835
+d3d8.formats.22: ead738ad7092fdb9
+d3d8.types.22: fea8ae5e80e62de5
+d3d8.formats.23: ead738ad7092fdb9
+d3d8.types.23: 9ec8542c21e01bc5
+d3d8.depths: 18ce55bc74596d05
+d3d8.multisample: 4a1d0712e6d695f5
+d3d8.device.caps: 0e1bb83247dc4386
+d3d8.device.memory: 29855744
