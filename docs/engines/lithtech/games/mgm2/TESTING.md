@@ -12,6 +12,7 @@ files):
 |---|---|
 | `lithtech.unit.config_file` | A variable read from a settings file and changed in it; every course opened and closed again, for a new player, one with progress, and an install with its own |
 | `lithtech.unit.detection` | The game found by an install's folder and by `Game` in it; an empty folder, and one without the archive, taken for no game |
+| `lithtech.unit.formats` | A texture, a sprite, a font, a course, a model and a world, each read, refused when cut short at any byte or a byte too long, and damaged; a model's nodes and moved vertices halfway between two keys |
 | `lithtech.unit.import` | The import from an install, the CD's installer, and images of bare and of raw sectors; a copy that lacks a file; a damaged installer; another game's |
 | `lithtech.unit.player` | The host without the game's programs: what it says of a missing or a broken one, and leaving it before and as it starts |
 | `lithtech.unit.rez_archive` | The archive's folders and files; one cut short at every byte, with every byte changed, or with a folder inside itself |

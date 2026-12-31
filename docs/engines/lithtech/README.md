@@ -49,6 +49,10 @@ moves up to this folder once another game is found to share it.
 | `host/player.cpp` | That program on a thread of its own: its pace, its input, pausing and leaving |
 | `formats/config_file.cpp` | The `.cfg` settings files, and opening every course |
 | `formats/rez_archive.cpp` | The `.REZ` archive |
+| `formats/texture.cpp` | Textures (`.DTX`) and sprites (`.SPR`) |
+| `formats/font.cpp` | Fonts (`.PCF`) and courses (`.DEF`) |
+| `formats/model.cpp` | Models (`.ABC`), and how they stand at a time |
+| `formats/world.cpp` | Worlds (`.DAT`) |
 | `metadata/` | The games' details for the launcher |
 | `tools/` | `reluva-tool lithtech` commands (`reluva-tool help lithtech` lists them) |
 

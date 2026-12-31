@@ -77,14 +77,14 @@ And the rest:
 
 | Kind | Files | Bytes | What |
 |---|---|---|---|
-| `DTX` | 1,214 | 41,372,024 | Textures: 256 colours with a palette, in 4 sizes *(inferred)* |
+| `DTX` | 1,214 | 41,372,024 | Textures ([dtx.md](dtx.md)) |
 | `DAT` | 163 | 43,209,387 | Worlds ([dat.md](dat.md)) |
 | `WAV` | 101 | 16,897,698 | Sounds and music: 98 are 16-bit PCM in mono at 22,050 Hz, 3 are MP3 |
-| `PCX` | 258 | 2,864,067 | Menus, panels and course signs; all but 2 have 256 colours |
-| `ABC` | 59 | 1,861,685 | Models, "MonolithExport Model File v6" |
-| `SPR` | 18 | 1,956 | Sprites: a list of textures to show in turn |
-| `PCF` | 18 | 23,544 | Fonts, each beside a picture of its letters |
-| `DEF` | 18 | 4,931 | Courses, as text: name, sign, music, and the variables its progress is kept in |
+| `PCX` | 258 | 2,864,067 | Menus, panels, course signs and letters ([pcx.md](../../../../../common/video/pcx.md)); all but 2 have 256 colours |
+| `ABC` | 59 | 1,861,685 | Models ([abc.md](abc.md)) |
+| `SPR` | 18 | 1,956 | Sprites: a list of textures to show in turn ([spr.md](spr.md)) |
+| `PCF` | 18 | 23,544 | Fonts, each beside a picture of its letters ([pcf.md](pcf.md)) |
+| `DEF` | 18 | 4,931 | Courses, as text ([def.md](def.md)) |
 | Others | 52 | 86,668 | Leftovers of the editor and of Photoshop, and a few text files |
 
 ### Named but not there

@@ -33,6 +33,12 @@ The original hasn't been seen running on Windows.
   first thing they can't account for, over every file
   ([rez.md](formats/rez.md#sources-and-checks),
   [dat.md](formats/dat.md#sources-and-checks)).
+- **The worlds' geometry** came from the counts at each part's start: what
+  each table had to be for the next to start where it must, over all 163.
+  The lightmaps' places were settled by the points that had to fall inside
+  them, and the rest by drawing it ([dat.md](formats/dat.md#sources-and-checks)).
+- **The models** were read so too, with the loader in `client.exe` for what
+  the files left open ([abc.md](formats/abc.md#sources-and-checks)).
 - **The installer** was compared with the installed folder, file by file.
 - **What the programs need of Windows** was found by running `client.exe`
   and adding what it stopped for
@@ -47,6 +53,7 @@ The original hasn't been seen running on Windows.
 |---|---|
 | `reluva-tool lithtech files <folder>` | lists every file, with its size |
 | `reluva-tool lithtech play <folder>` | plays the game with no window, its input and pictures by frame number or from a file of commands, its calls listed on request |
+| `reluva-tool lithtech textures <archive>`, and `pictures`, `sprites`, `fonts`, `courses`, `models`, `worlds` | reads every file of that kind, and says which it can't |
 | `reluva-tool media-needs <folder>` | lists what a game's programs ask of the graphics and sound libraries |
 
 ## Working files not included

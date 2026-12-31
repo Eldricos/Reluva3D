@@ -70,7 +70,9 @@ overlap.
 
 `RezArchive` reads the folders and gives any file by its name, for Verify
 Game Files and `reluva-tool lithtech rez <archive>`, which lists and reads
-every file. It refuses an archive whose folders or files run past its end. The original's own code is to read it once the game is hosted.
+every file. It
+refuses an archive whose folders or files run past its end. In play the
+original's own code reads it.
 
 ## Sources and checks
 
