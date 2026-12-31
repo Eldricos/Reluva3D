@@ -18,9 +18,12 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <map>
+#include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -36,6 +39,15 @@ struct Step {
     int x = 0;
     int y = 0;
     uint32_t key = 0;
+};
+
+// Places clicked in turn, over and over, for as long as the game goes on.
+struct Sweep {
+    double from = 0;
+    double every = 0;
+    std::vector<std::pair<int, int>> places;
+    size_t next = 0;
+    bool held = false; // the button is down, on `next`
 };
 
 constexpr double kHeld = 0.1; // seconds a button or key is held, as a hand would
@@ -73,6 +85,20 @@ void doStep(Player &player, const Step &step, const std::vector<uint32_t> &pictu
     player.input(ev);
 }
 
+// What a sweep does now, one thing at a time: called when the game takes its
+// input, so that its clicks don't pile up while a turn takes long.
+void doSweep(Player &player, Sweep &sweep, double now) {
+    if (now < sweep.from)
+        return;
+    const auto [x, y] = sweep.places[sweep.next];
+    Step step{now, sweep.held ? Step::Kind::kRelease : Step::Kind::kPress, {}, x, y};
+    doStep(player, step, {});
+    if (sweep.held)
+        sweep.next = (sweep.next + 1) % sweep.places.size();
+    sweep.held = !sweep.held;
+    sweep.from = now + sweep.every / 2;
+}
+
 // A key held from `at`, with Shift for a capital.
 void addKey(std::vector<Step> &steps, double at, uint32_t key, bool shift) {
     if (shift)
@@ -81,6 +107,17 @@ void addKey(std::vector<Step> &steps, double at, uint32_t key, bool shift) {
     steps.push_back({at + kHeld, Step::Kind::kKeyUp, {}, 0, 0, key});
     if (shift)
         steps.push_back({at + kHeld, Step::Kind::kKeyUp, {}, 0, 0, key::kLShift});
+}
+
+// Reads a sweep's places, as "x,y x,y"; false if they aren't.
+bool parsePlaces(const std::string &text, std::vector<std::pair<int, int>> &places) {
+    std::istringstream in(text);
+    int x = 0;
+    int y = 0;
+    char comma = 0;
+    while (in >> x >> comma >> y && comma == ',')
+        places.emplace_back(x, y);
+    return in.eof() && !places.empty();
 }
 
 // Reads one input or shot from args at `a`, moving it past; false if it isn't one.
@@ -121,6 +158,31 @@ bool parseStep(const std::vector<std::string> &args, size_t &a, std::vector<Step
     return true;
 }
 
+// The games finished by the players in a save folder.
+std::vector<Results> resultsIn(const std::string &saveDir) {
+    std::vector<uint8_t> file;
+    std::vector<Results> results;
+    // It may be only partly written as it's read, and is looked at again.
+    if (!readFile(std::filesystem::path(saveDir) / "Player_Card9.dat", file) || readResults(file, results))
+        results.clear();
+    return results;
+}
+
+int countPlayed(const std::vector<Results> &results) {
+    int played = 0;
+    for (const Results &r : results)
+        played += r.played;
+    return played;
+}
+
+void printResults(const std::vector<Results> &results) {
+    static constexpr const char *kLevels[] = {"Beginner", "Average", "Expert", "Master"};
+    for (const Results &r : results)
+        std::printf("%s, %s, variation %d: %d played, %d won, hardest beaten: %s\n", r.player.c_str(),
+                    cardGames()[size_t(r.game)].name, r.variation, r.played, r.won,
+                    r.hardestBeaten >= 0 && r.hardestBeaten < 4 ? kLevels[r.hardestBeaten] : "none");
+}
+
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr,
@@ -132,10 +194,14 @@ int cmdPlay(int argc, char **argv) {
     uint64_t instructionsPerMs = 0;
     bool withCd = true;
     bool skipMovies = false;
+    bool hurried = false;
+    double afterPlayed = -1; // seconds to go on for once a game is over; below 0: to the end of the run
     std::string resume;
+    std::string lastShot;
     bool log = false;
     bool sound = false;
     std::vector<Step> steps;
+    std::vector<Sweep> sweeps;
     const std::vector<std::string> args(argv, argv + argc);
     for (size_t a = 3; a < args.size(); ++a) {
         const std::string &arg = args[a];
@@ -150,6 +216,20 @@ int cmdPlay(int argc, char **argv) {
             withCd = false;
         } else if (arg == "-skip-movies") {
             skipMovies = true;
+        } else if (arg == "-last-shot" && more) {
+            lastShot = args[++a];
+        } else if (arg == "-until-played" && more) {
+            afterPlayed = std::max(0.0, std::atof(args[++a].c_str()));
+        } else if (arg == "-hurry") {
+            hurried = true;
+        } else if (arg == "-sweep" && a + 3 < args.size()) {
+            Sweep sweep{std::atof(args[a + 1].c_str()), std::atof(args[a + 2].c_str()), {}};
+            if (!parsePlaces(args[a + 3], sweep.places) || sweep.every <= 0) {
+                std::fprintf(stderr, "-sweep takes seconds, seconds and \"x,y x,y...\"\n");
+                return 2;
+            }
+            sweeps.push_back(std::move(sweep));
+            a += 3;
         } else if (arg == "-resume" && more) {
             resume = args[++a];
         } else if (arg == "-log") {
@@ -174,6 +254,8 @@ int cmdPlay(int argc, char **argv) {
     Player player(args[2], saveDir, instructionsPerMs ? nullptr : &mixer);
     if (!withCd)
         player.setWithoutCd();
+    if (hurried)
+        player.setHurried();
     if (skipMovies)
         player.setSkipOpeningMovies();
     if (!resume.empty()) {
@@ -202,10 +284,26 @@ int cmdPlay(int argc, char **argv) {
         };
         game.process().output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
     });
+    const int playedBefore = countPlayed(resultsIn(saveDir));
+    double nextLook = 0;
+    auto lookForEnd = [&](double now) {
+        if (afterPlayed < 0 || now < nextLook)
+            return;
+        nextLook = now + 1;
+        if (countPlayed(resultsIn(saveDir)) == playedBefore)
+            return;
+        seconds = std::min(seconds, now + afterPlayed);
+        afterPlayed = -1;
+        sweeps.clear();
+        printResults(resultsIn(saveDir));
+    };
     size_t next = 0;
     auto doSteps = [&](double now, const std::vector<uint32_t> &picture) {
+        lookForEnd(now);
         for (; next < steps.size() && now >= steps[next].at; ++next)
             doStep(player, steps[next], picture);
+        for (Sweep &sweep : sweeps)
+            doSweep(player, sweep, now);
     };
     std::atomic<uint32_t> programMs{0};
     if (instructionsPerMs) {
@@ -214,7 +312,12 @@ int cmdPlay(int argc, char **argv) {
         player.setOnTurn([&](uint32_t ms, const std::vector<uint32_t> &picture) {
             programMs = ms;
             doSteps(ms / 1000.0, picture);
-            return ms / 1000.0 < seconds;
+            if (ms / 1000.0 < seconds)
+                return true;
+            if (!lastShot.empty())
+                writeShot(picture, lastShot);
+            lastShot.clear();
+            return false;
         });
     }
     player.start();
@@ -247,6 +350,8 @@ int cmdPlay(int argc, char **argv) {
         std::string error;
         const bool finished = player.finished(ended, error);
         if (finished || (!instructionsPerMs && now >= seconds)) {
+            if (!instructionsPerMs && !lastShot.empty())
+                writeShot(picture, lastShot);
             const double at = instructionsPerMs ? programMs / 1000.0 : now;
             std::printf("%s after %.1f s, %llu turns%s%s\n",
                         ended ? "the game exited" : (error.empty() ? "stopped" : "the game failed"), at,
@@ -262,9 +367,9 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [-save folder] [-for seconds] [-fixed-clock instructions-per-ms] [-no-cd] [-skip-movies] "
-         "[-resume saved-game] [-log] [-sound] "
-         "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
-         "[-key seconds return|escape|backspace|f1]",
+         "[-hurry] [-until-played seconds-more] [-resume saved-game] [-log] [-sound] "
+         "[-shot seconds file.tga] [-last-shot file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
+         "[-key seconds return|escape|backspace|f1] [-sweep seconds every-seconds \"x,y x,y...\"]",
          "play the game as the engine does, with no window: input at the times given, and the picture saved "
          "when asked; on a fixed clock, by the program's seconds, a run repeats exactly",
          cmdPlay},

@@ -23,9 +23,9 @@ constexpr std::chrono::milliseconds kTurnTime{2};
 // The least time from one picture kept for the engine to the next: far
 // fewer than are drawn, and more than a display shows.
 constexpr std::chrono::milliseconds kPictureTime{5};
-// How far the program's clock is moved on each turn on the way to a saved
-// game: past the 25 ms its animations wait for.
-constexpr uint32_t kResumingStep = 26;
+// How far the program's clock is moved on each turn when it's hurried, as on
+// the way to a saved game: past the 25 ms its animations wait for.
+constexpr uint32_t kHurriedStep = 26;
 // How long the program may draw without looking for a message before a
 // picture is kept in the middle of it, which may be drawn in part.
 constexpr std::chrono::milliseconds kBusyPictureTime{50};
@@ -193,9 +193,9 @@ void Player::work() {
     };
     // Its main loop looks for a message once a turn, and seldom finds one.
     process.idle = [this] {
-        // On the way to a saved game its waits are cut short, a step of its animations to a turn.
-        if (_resuming) {
-            _ahead += kResumingStep;
+        // Hurried, its waits are cut short, a step of its animations to a turn.
+        if (_resuming || _hurried) {
+            _ahead += kHurriedStep;
         } else if (!_instructionsPerMs) {
             std::this_thread::sleep_until(_turnedAt + kTurnTime);
             _turnedAt = std::chrono::steady_clock::now();

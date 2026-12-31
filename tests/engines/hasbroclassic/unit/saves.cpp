@@ -131,6 +131,34 @@ void testPlayers() {
     CHECK(bool(readPlayers(gzipped(d), names)));
 }
 
+void testResults() {
+    std::vector<uint8_t> d;
+    put16(d, 0);
+    put16(d, 2);
+    for (const char *name : {"Tom", "Ann"}) {
+        const size_t from = d.size();
+        putName(d, name);
+        d.resize(from + 0x689);
+    }
+    // Tom's Rook, the sixth game, in its second variation; and one that's no count.
+    const auto put = [&d](size_t kind, size_t variation, uint32_t bits) {
+        const size_t at = 4 + 0x21 + 5 * 0xa4 + 4 + kind * 16 + variation * 4;
+        for (size_t i = 0; i < 4; ++i)
+            d[at + i] = uint8_t(bits >> 8 * i);
+    };
+    put(0, 1, 0x40400000); // 3
+    put(1, 1, 0x40000000); // 2
+    put(2, 1, 0xbf800000); // -1
+    put(0, 2, 0x7fc00000); // not a number
+    std::vector<Results> results;
+    CHECK(!readResults(gzipped(d), results));
+    CHECK(results.size() == 1);
+    CHECK(results[0].player == "Tom" && results[0].game == 5 && results[0].variation == 1);
+    CHECK(results[0].played == 3 && results[0].won == 2 && results[0].hardestBeaten == -1);
+    d.pop_back();
+    CHECK(bool(readResults(gzipped(d), results)));
+}
+
 void testWhichCanBeGoneOnWith(const stdfs::path &dir) {
     const stdfs::path install = dir / "install";
     const stdfs::path saves = dir / "saves";
@@ -181,5 +209,6 @@ static const reluva::test::Suite
                {"a saved game", [](const stdfs::path &) { testSavedGame(); }},
                {"not a saved game", [](const stdfs::path &) { testNotASavedGame(); }},
                {"players", [](const stdfs::path &) { testPlayers(); }},
+               {"results", [](const stdfs::path &) { testResults(); }},
                {"which can be gone on with", [](const stdfs::path &dir) { testWhichCanBeGoneOnWith(dir); }},
            });

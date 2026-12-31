@@ -42,6 +42,19 @@ Error readSavedGame(const std::vector<uint8_t> &file, SavedGame &out);
  */
 Error readPlayers(const std::vector<uint8_t> &file, std::vector<std::string> &names);
 
+/** How a player has done in one variation of a game, as High Scores shows it. */
+struct Results {
+    std::string player;
+    int game = 0; // in cardGames()
+    int variation = 0;
+    int played = 0; // to the end
+    int won = 0;
+    int hardestBeaten = -1; // the level; -1: none
+};
+
+/** Reads from Player_Card9.dat what each player has finished a game of. */
+Error readResults(const std::vector<uint8_t> &file, std::vector<Results> &results);
+
 /** Where `name` is in `names`, whatever its case, as the program compares them (0x560f5a); -1 if it isn't. */
 int findPlayer(const std::vector<std::string> &names, std::string_view name);
 

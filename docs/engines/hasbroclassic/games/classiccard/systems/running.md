@@ -63,7 +63,7 @@ All in its own folder:
 
 - `Player_Card9.dat`: the players, written as each is added.
 - `saved games\<player>.<game>`: one saved game for each player and game.
-  Tom's of Gin Rummy is `Tom.rmy`, 255 bytes.
+  Tom's of Gin Rummy is `Tom.rmy`.
 
 Their layouts are in [dat.md](../formats/dat.md) and
 [sav.md](../formats/sav.md).
@@ -144,7 +144,10 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   program takes one message a turn, and would trail behind a fast mouse.
 - **`reluva-tool hasbroclassic play`** plays it with no window, with
   clicks and keys at the times given. On a fixed clock
-  (`-fixed-clock <instructions a millisecond>`) a run repeats exactly.
+  (`-fixed-clock <instructions a millisecond>`) a run repeats exactly. With
+  `-hurry` each turn takes a step of the animations and none is waited
+  for, and `-sweep` clicks a list of places over and over: a whole game
+  takes from ten seconds to three minutes so.
 
 ### Opening movies
 
@@ -172,8 +175,9 @@ call, a step at a time, when its main loop looks for a message:
 
 Until then the window is black and silent, and no input is taken. The
 program's clock is moved on 26 ms each turn with no waiting: a save of
-Spades was up in about half a second. If a step can't be taken, or the game never comes to the player in a minute and a
-half of its own time, the game stops and says why.
+Spades was up in about half a second. If a step can't be taken, or the
+game never comes to the player in a minute and a half of its own time, the
+game stops and says why.
 
 The hand dealt on the way is never seen or finished. The save isn't
 written to.
@@ -184,8 +188,8 @@ written to.
   given, and runs of it with `reluva-tool hasbroclassic play`.
 - **How it was checked:** `hasbroclassic.unit.leaving`, `.carrying`,
   `.opening_movies` and `.resuming`, and with the game's own files
-  `hasbroclassic.gamedata.games`, `.saving`, `.resume` and
-  `.resume_decided`
+  `hasbroclassic.gamedata.games`, `.saving`, `.resume`,
+  `.resume_decided` and `.whole_mille_bornes`
   ([TESTING.md](../TESTING.md)).
 
 ## Open questions

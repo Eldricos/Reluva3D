@@ -15,7 +15,7 @@
 #   files     Verify Game Files (hasbroclassic verify)
 #   import    the game imported from its CD (import): each file as the
 #             game's own setup installed it, and the movies and music,
-#             which are read and played for a while
+#             which are read and played for a while; and a tutorial
 #   data      every picture and sound unpacked, and every menu, font and
 #             line of the characters' sounds read (pictures, sounds, menus)
 #   viewer    each of the data viewer's pages, a few keys pressed (page)
@@ -28,6 +28,13 @@
 #             each then gone on with from the start (play -resume)
 #   resume_decided  the other four, saved after the player's first
 #             decision: before it they can't be
+#   whole_<game>  a whole game of each, played by clicking every place a
+#             card or a button may be, over and over, until it's over (play
+#             -hurry -sweep -until-played), some at harder levels and in
+#             other variations. Solitaire is given up, then won by a deal's
+#             solution; Cribbage goes on to the high scores, preferences
+#             and credits. whole_spades takes the longest: three minutes
+#   whole_hot_seat  Cribbage again, by two people in Hot Seat
 #
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record, with a checksum of each picture kept, compared with the committed one:
@@ -93,6 +100,50 @@ function(save_and_resume name at ending when)
     set(record "${record}" PARENT_SCOPE)
 endfunction()
 
+# Like play_game, but with no waiting, and on to a game's end: places
+# clicked over and over (`route`) from second `from`, `every` that many
+# seconds. Its record has how each player has done, and what's shown five
+# seconds after the end.
+function(play_whole name seconds from every route)
+    set(dir "${OUTPUT}/${STEP}/${name}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}/save")
+    record_run(${name} " played" hasbroclassic play "${game_dir}" -save "${dir}/save" -no-cd -skip-movies -hurry
+               -fixed-clock 25000 -for ${seconds} -sweep ${from} ${every} "${route}" -until-played 5
+               -last-shot "${dir}/end.tga" ${ARGN})
+    record_file("${name}.end" "${dir}/end.tga")
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
+# The places `from`, then every `step` to `to`, across the screen at `y`.
+function(across var from to step y)
+    set(places "")
+    foreach(x RANGE ${from} ${to} ${step})
+        list(APPEND places "${x},${y}")
+    endforeach()
+    set(${var} "${places}" PARENT_SCOPE)
+endfunction()
+
+# A route that clicks each of `cards`, and after each the next of `places`
+# and the next of `buttons`: a card is picked up by one click and put down
+# by another, and a button is there only at times.
+function(route var cards places buttons)
+    set(points "")
+    set(n 0)
+    foreach(card IN LISTS cards)
+        list(APPEND points "${card}")
+        foreach(others IN ITEMS places buttons)
+            list(LENGTH ${others} count)
+            math(EXPR k "${n} % ${count}")
+            list(GET ${others} ${k} place)
+            list(APPEND points "${place}")
+        endforeach()
+        math(EXPR n "${n} + 1")
+    endforeach()
+    list(JOIN points " " points)
+    set(${var} "${points}" PARENT_SCOPE)
+endfunction()
+
 # The first player's name typed, OK, and on to the choice of game.
 set(sign_in -type 2 Tom -click 3 358 434 -click 5 766 580)
 
@@ -151,7 +202,13 @@ elseif(STEP STREQUAL "import")
     record_run(sounds " sounds, " hasbroclassic sounds "${into}")
     record_run(movie_page "" hasbroclassic page "${into}" movies "${OUTPUT}/movies.png" right wait3000)
     record_file(movies.png "${OUTPUT}/movies.png")
-    file(REMOVE_RECURSE "${into}")
+    # Solitaire's tutorial, from the CD's files.
+    file(MAKE_DIRECTORY "${OUTPUT}/import-save")
+    record_run(tutorial " turns" hasbroclassic play "${into}" -save "${OUTPUT}/import-save" -skip-movies
+               -fixed-clock 25000 -for 22 ${sign_in} -click 7 ${solitaire} -click 9 583 172
+               -shot 21 "${OUTPUT}/tutorial.tga")
+    record_file(tutorial.21 "${OUTPUT}/tutorial.tga")
+    file(REMOVE_RECURSE "${into}" "${OUTPUT}/import-save")
 elseif(STEP STREQUAL "data")
     # Without the CD's files, so an install and an import make the same record.
     record_run(pictures " pictures in" hasbroclassic pictures "${game_dir}")
@@ -194,6 +251,114 @@ elseif(STEP STREQUAL "resume_decided")
     save_and_resume(rook "${rook}" rok 37 -click 30 350 297)
     save_and_resume(hearts "${hearts}" rak 37 -click 29 137 470 -click 30 162 470 -click 31.5 188 470 -click 33 370 408)
     save_and_resume(cribbage "${cribbage}" crb 37 -click 29 175 475 -click 30 255 475 -click 32 627 318)
+elseif(STEP STREQUAL "whole_gin_rummy")
+    # Its hand, the deck to put a card on, and an OK or the knocker.
+    across(cards 175 475 22 465)
+    route(clicks "${cards}" "265,280" "395,388;415,280")
+    play_whole(gin_rummy 900 19 .2 "${clicks}" ${sign_in} -click 7 ${gin_rummy}
+               -click 9 655 362 -click 9.6 655 362 -click 10.2 655 362 -click 11 464 470)
+elseif(STEP STREQUAL "whole_cribbage")
+    across(cards 175 560 77 470)
+    route(clicks "${cards}" "627,318" "403,543")
+    play_whole(cribbage 1200 17 .2 "${clicks}" ${sign_in} -click 7 ${cribbage} -click 9 464 470)
+    # From its high scores to the ? menu's preferences and credits.
+    set(dir "${OUTPUT}/${STEP}/cribbage")
+    foreach(shot scores preferences credits)
+        list(APPEND shots "${dir}/${shot}.tga")
+    endforeach()
+    list(GET shots 0 scores)
+    list(GET shots 1 preferences)
+    list(GET shots 2 credits)
+    record_run(screens " turns" hasbroclassic play "${game_dir}" -save "${dir}/save" -no-cd -skip-movies -hurry
+               -fixed-clock 25000 -for 40 -click 3 766 580 -click 5 ${cribbage} -click 7 403 93 -shot 9 "${scores}"
+               -click 10 403 400 -click 12 464 470 -click 20 40 565 -click 22 610 375 -shot 24 "${preferences}"
+               -click 25 403 526 -click 27 40 565 -click 29 550 500 -shot 39 "${credits}")
+    foreach(shot scores preferences credits)
+        record_file("screens.${shot}" "${dir}/${shot}.tga")
+    endforeach()
+elseif(STEP STREQUAL "whole_free_parking")
+    # The six cards, then the five places for them, the middle one the player's own.
+    set(clicks "")
+    foreach(space 80,385 80,155 720,155 720,375 605,510)
+        across(cards 135 530 79 510)
+        route(some "${cards}" "${space}" "605,547;395,388;400,45")
+        string(APPEND clicks "${some} ")
+    endforeach()
+    play_whole(free_parking 2000 17 .2 "${clicks}" ${sign_in} -click 7 ${free_parking} -click 9 655 362 -click 11 464 470)
+elseif(STEP STREQUAL "whole_hot_seat")
+    # A second player signed in, Multiplayer, Hot Seat, and the first chosen
+    # as the other; a box waits for each to take their seat.
+    across(cards 175 560 77 470)
+    route(clicks "${cards}" "627,318" "403,543 367,519")
+    play_whole(hot_seat 1500 30 .2 "${clicks}" -type 2 Tom -click 3 358 434 -click 5 307 316 -type 7 Ann
+               -click 8.5 358 434 -click 11 766 580 -click 13 ${cribbage} -click 15 333 474 -click 18 147 362
+               -click 21 507 349 -click 22 410 350 -click 24 767 583)
+elseif(STEP STREQUAL "whole_rook")
+    # Variations, the first of its other two; Opponents, Three Players.
+    across(cards 135 500 16 500)
+    route(clicks "${cards}" "265,373" "350,297;400,531;395,388;400,345")
+    play_whole(rook 2000 36 .1 "${clicks}" ${sign_in} -click 7 ${rook} -click 9 217 172 -click 10.5 403 100
+               -click 12 766 580 -click 14 147 362 -click 17.5 403 386 -click 20 766 580 -click 22 464 470)
+elseif(STEP STREQUAL "whole_hearts")
+    across(cards 137 435 15 488)
+    route(clicks "${cards}" "270,360" "370,408;395,388;400,345")
+    play_whole(hearts 2600 19 .1 "${clicks}" ${sign_in} -click 7 ${hearts} -click 9 655 362 -click 9.6 655 362
+               -click 11 464 470)
+elseif(STEP STREQUAL "whole_mille_bornes")
+    # The hand, then each side's row and the bin; the deck.
+    set(clicks "")
+    foreach(place 60,373 600,373 537,536)
+        across(cards 40 430 65 492)
+        route(some "${cards}" "${place}" "490,474")
+        string(APPEND clicks "${some} 390,508 ")
+    endforeach()
+    play_whole(mille_bornes 2000 17 .2 "${clicks}" ${sign_in} -click 7 ${mille_bornes} -click 9 464 470)
+elseif(STEP STREQUAL "whole_solitaire")
+    play_whole(given_up 60 31 1 "729,582" ${sign_in} -click 7 ${solitaire} -click 9 464 470)
+
+    # A deal saved, to be won: this one's solution, as clicks.
+    set(solution "417,194 574,70 417,186 334,186 251,178 334,178 334,178 574,70 334,170 417,186 408,70 417,178 70,68 \
+70,68 70,68 70,68 70,68 70,68 70,68 70,68 228,68 657,70 251,146 583,210 251,170 70,68 70,68 70,68 \
+228,68 168,170 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 \
+228,68 657,70 666,218 657,70 666,210 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 228,68 417,178 \
+70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 228,68 168,194 70,68 70,68 70,68 228,68 500,202 \
+666,210 500,226 666,202 70,68 70,68 70,68 70,68 70,68 70,68 70,68 70,68 228,68 334,170 417,146 \
+334,194 417,170 417,170 491,70 168,218 491,70 208,68 666,202 70,68 70,68 70,68 70,68 70,68 228,68 \
+491,70 500,250 491,70 168,138 500,226 70,68 70,68 228,68 168,170 70,68 70,68 70,68 70,68 70,68 70,68 \
+70,68 228,68 251,170 70,68 70,68 70,68 70,68 70,68 70,68 70,68 228,68 168,170 208,68 334,242 583,178 \
+334,266 583,202 583,202 168,194 583,194 583,194 334,338 583,186 500,170 583,186 500,194 500,194 \
+408,70 500,186 583,282 408,70 500,186 491,70 500,178 334,362 408,70 583,258 657,70 334,338 657,70 \
+70,68 70,68 70,68 70,68 228,68 408,70 334,314 408,70 70,68 70,68 70,68 70,68 70,68 228,68 408,70 \
+583,154 666,226 583,178 251,138 583,178 70,68 70,68 70,68 70,68 70,68 228,68 251,170 70,68 70,68 \
+70,68 70,68 70,68 228,68 168,218 70,68 70,68 70,68 70,68 228,68 168,242 583,146 168,266 583,170 \
+500,178 583,170 500,170 70,68 70,68 70,68 228,68 500,170 208,68 500,194 188,68 491,70 334,290 491,70 \
+334,266 408,70 583,194 408,70 666,170 583,170 666,194 666,194 417,170 666,186 666,186 500,218 \
+666,178 666,178 574,70 666,170 666,170 491,70 334,138 417,170 70,68 228,68 251,170 208,68 574,70 \
+583,290 574,70 583,266 657,70 168,338 574,70 583,242 574,70 168,314 657,70 168,290 574,70 583,218 \
+657,70 168,266 491,70 583,194 574,70 583,170 491,70 417,266 657,70 417,242 408,70 168,242 574,70 \
+168,218 491,70 251,194 491,70 500,242 657,70 500,218 574,70 417,218 657,70 500,194 657,70 417,194 \
+574,70 500,170 574,70 417,170 657,70 188,68 408,70 168,194 408,70 168,170 491,70 251,170 408,70")
+    set(dir "${OUTPUT}/${STEP}/solitaire")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}/save")
+    set(run hasbroclassic play "${game_dir}" -save "${dir}/save" -no-cd -hurry -fixed-clock 25000)
+    record_run(solitaire.dealt " turns" ${run} -skip-movies -for 36 ${sign_in} -click 7 ${solitaire}
+               -click 9 464 470 -click 31 40 565 -click 32 185 375 -click 33.5 344 431)
+    record_run(solitaire " played" ${run} -resume Tom.sol -for 800 -sweep 30 .8 "${solution}" -until-played 5
+               -last-shot "${dir}/end.tga")
+    record_file(solitaire.end "${dir}/end.tga")
+elseif(STEP STREQUAL "whole_rack_o")
+    set(cards "")
+    foreach(y RANGE 262 489 24)
+        list(APPEND cards "86,${y}")
+    endforeach()
+    route(clicks "${cards}" "436,341;436,457" "692,337;447,507")
+    play_whole(rack_o 3000 21 .2 "${clicks}" ${sign_in} -click 7 ${rack_o} -click 9 217 172 -click 10.5 645 287
+               -click 12 766 580 -click 14 464 470)
+elseif(STEP STREQUAL "whole_spades")
+    across(cards 132 440 13 487)
+    route(clicks "${cards}" "312,390" "462,312;400,345;395,388;344,431")
+    play_whole(spades 7000 17 .1 "${clicks}" ${sign_in} -click 7 ${spades} -click 9 464 470)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

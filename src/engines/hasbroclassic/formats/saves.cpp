@@ -8,6 +8,7 @@
 #include "common/zip.h"
 
 #include <algorithm>
+#include <bit>
 
 namespace reluva::hasbroclassic {
 
@@ -28,11 +29,24 @@ constexpr int kMostVariation = 2; // from 0: Rook has three, and stops at a four
 constexpr size_t kNameSize = 16;
 constexpr size_t kPlayerSize = 0x689; // as written (0x55dbff): three bytes fewer than in memory
 
+// In a player, as written: a record for each of ten games, of a level, a
+// variation, and ten counts for each of four variations.
+constexpr size_t kGamesAt = 0x21;
+constexpr size_t kGameSize = 0xa4;
+constexpr size_t kCountsAt = 4;
+constexpr int kVariations = 4;
+
 uint16_t u16At(const std::vector<uint8_t> &d, size_t at) {
     return uint16_t(d[at] | d[at + 1] << 8);
 }
 uint32_t u32At(const std::vector<uint8_t> &d, size_t at) {
     return uint32_t(u16At(d, at)) | uint32_t(u16At(d, at + 2)) << 16;
+}
+
+int countAt(const std::vector<uint8_t> &d, size_t at) {
+    // Each is a float; any that couldn't be a count is taken for none.
+    const float value = std::bit_cast<float>(u32At(d, at));
+    return value >= -1 && value <= 1e6F ? int(value) : 0;
 }
 
 std::string nameAt(const std::vector<uint8_t> &d, size_t at) {
@@ -54,6 +68,18 @@ Error unpack(const std::vector<uint8_t> &file, std::vector<uint8_t> &out) {
     const size_t tail = kHead + used;
     if (u32At(file, tail) != crc32(out.data(), out.size()) || u32At(file, tail + 4) != out.size())
         return Error::fail("damaged: what it unpacks to doesn't match its checksum");
+    return Error::success();
+}
+
+constexpr size_t kPlayersHead = 4; // which of them signed in last, and how many there are
+
+Error unpackPlayers(const std::vector<uint8_t> &file, std::vector<uint8_t> &d) {
+    if (Error e = unpack(file, d))
+        return e;
+    if (d.size() < kPlayersHead)
+        return Error::fail("too short for a list of players");
+    if (d.size() != kPlayersHead + size_t(u16At(d, 2)) * kPlayerSize)
+        return Error::fail("not as long as its players come to");
     return Error::success();
 }
 
@@ -95,15 +121,27 @@ Error readSavedGame(const std::vector<uint8_t> &file, SavedGame &out) {
 Error readPlayers(const std::vector<uint8_t> &file, std::vector<std::string> &names) {
     names.clear();
     std::vector<uint8_t> d;
-    if (Error e = unpack(file, d))
+    if (Error e = unpackPlayers(file, d))
         return e;
-    if (d.size() < 4)
-        return Error::fail("too short for a list of players");
-    const size_t count = u16At(d, 2); // after which of them signed in last
-    if (d.size() != 4 + count * kPlayerSize)
-        return Error::fail("not as long as its players come to");
-    for (size_t i = 0; i < count; ++i)
-        names.push_back(nameAt(d, 4 + i * kPlayerSize));
+    for (size_t at = kPlayersHead; at < d.size(); at += kPlayerSize)
+        names.push_back(nameAt(d, at));
+    return Error::success();
+}
+
+Error readResults(const std::vector<uint8_t> &file, std::vector<Results> &results) {
+    results.clear();
+    std::vector<uint8_t> d;
+    if (Error e = unpackPlayers(file, d))
+        return e;
+    for (size_t player = kPlayersHead; player < d.size(); player += kPlayerSize)
+        for (int game = 0; game < int(cardGames().size()); ++game)
+            for (int variation = 0; variation < kVariations; ++variation) {
+                // The counts of a kind are together: played, won, the hardest beaten, and seven more.
+                const size_t at = player + kGamesAt + size_t(game) * kGameSize + kCountsAt + size_t(variation) * 4;
+                const auto count = [&d, at](int kind) { return countAt(d, at + size_t(kind) * kVariations * 4); };
+                if (count(0) > 0)
+                    results.push_back({nameAt(d, player), game, variation, count(0), count(1), count(2)});
+            }
     return Error::success();
 }
 

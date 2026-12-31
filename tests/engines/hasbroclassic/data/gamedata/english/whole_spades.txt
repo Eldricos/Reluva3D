@@ -1,0 +1,2 @@
+spades: 6af17d459e5a8b87 | Tom, Spades, variation 0: 1 played, 1 won, hardest beaten: Beginner
+spades.end: bff2c7b69ef8f6ff

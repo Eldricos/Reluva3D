@@ -73,4 +73,6 @@ reluva_add_gamedata_test(hasbroclassic
     GAME classiccard
     ENV RELUVA_CLASSICCARD
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import data viewer games saving resume resume_decided)
+    STEPS release files import data viewer games saving resume resume_decided
+        whole_gin_rummy whole_free_parking whole_spades whole_rack_o whole_hearts
+        whole_rook whole_cribbage whole_mille_bornes whole_solitaire whole_hot_seat)

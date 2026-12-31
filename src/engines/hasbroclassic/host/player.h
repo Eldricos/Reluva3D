@@ -58,6 +58,12 @@ public:
      * fixed, as it deals by the clock. Before start().
      */
     void setFixedClock(uint64_t instructionsPerMs) { _instructionsPerMs = instructionsPerMs; }
+    /**
+     * Has each turn of the program's main loop take a step of its
+     * animations, with no waiting: as fast as it can be played, for tests
+     * of whole games. Before start().
+     */
+    void setHurried() { _hurried = true; }
     /** Leaves the CD out, so that a run is the same with its files there or not. Before start(). */
     void setWithoutCd() { _withCd = false; }
     /** Leaves out the movies the program begins with. Before start(). */
@@ -131,6 +137,7 @@ private:
     uint64_t _instructionsPerMs = 0;
     audio::SoundHandle _sound = audio::kNoSound;
     bool _withCd = true;
+    bool _hurried = false;
     bool _skipOpeningMovies = false;
     std::unique_ptr<Resuming> _resuming; // the game thread's, until the saved game is loaded
     std::atomic<uint32_t> _ahead{0};     // milliseconds the program's clock has been moved on by meanwhile

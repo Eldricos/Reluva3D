@@ -1,6 +1,6 @@
 # Parker Brothers Classic Card Games: the players (`Player_Card9.dat`)
 
-> **Status:** partial · **Code:** `src/engines/hasbroclassic/formats/saves.cpp` · **Checked on:** files the program wrote in Reluva, with one player (December 2026) · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/hasbroclassic/formats/saves.cpp` · **Checked on:** files the program wrote in Reluva, with one player and with two (December 2026) · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -30,8 +30,19 @@ A player:
 | 0x20 | 1 | Not known |
 | 0x21 | 10 × 0xa4 | A record for each of ten games, of which the card games are nine |
 
-A game's record is its level and its variation, 2 bytes each, and ten
-rows of four 32-bit values, for its high scores and counts *(inferred)*.
+A game's record is the level and the variation it was last set to, 2 bytes
+each *(inferred)*, and ten rows of four 32-bit floats, a row for each kind
+of count and a float for each variation:
+
+| Row | Count |
+|---|---|
+| 0 | Games played (0x563d05) |
+| 1 | Games won (0x563d3a) |
+| 2 | The hardest level beaten, from 0; -1 for none (0x563d6f) |
+| 3 to 9 | Not known; 0 in every file seen |
+
+What counts as a game is in
+[scores.md](../systems/scores.md#high-scores).
 
 In memory a player takes three bytes more (0x68c), and the fields from
 0x12 to 0x20 are at the end.
@@ -43,7 +54,7 @@ Tom and a tom.
 
 ## In Reluva
 
-`readPlayers` reads the names alone. A saved game is offered only if its
+`readPlayers` reads the names, and `readResults` the first three rows. A saved game is offered only if its
 player is among them, and `findPlayer` gives the number the program is to
 sign in ([running.md](../systems/running.md#continue-game)). The program
 writes the file.
@@ -60,4 +71,4 @@ writes the file.
 ## Open questions
 
 - The byte at 0x20, and the tenth game.
-- What each of a record's values counts.
+- What rows 3 to 9 count.

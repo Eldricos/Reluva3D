@@ -1,0 +1,6 @@
+cribbage: 96e0450bcbff3f1d | Tom, Cribbage, variation 0: 1 played, 1 won, hardest beaten: Beginner
+cribbage.end: e2fcedd03bd07d47
+screens: 582b137ba8d0a544 | stopped after 40.1 s, 523 turns
+screens.scores: 81401e2ebf546fb9
+screens.preferences: 45a81a175b3310a4
+screens.credits: 5a96bb21ed970a4b

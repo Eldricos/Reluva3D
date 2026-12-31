@@ -5,3 +5,5 @@ movies: 19a6e6f8fb09e439 | 12 movies
 sounds: e38c46043633fb7a | 161 sounds, 0 of them not there
 movie_page: 44f10947dffeb2c2
 movies.png: 1b99e88055eac625
+tutorial: bf952d8d22730447 | stopped after 22.0 s, 233915 turns
+tutorial.21: e23ba236ef3265d9

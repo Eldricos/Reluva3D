@@ -1,0 +1,2 @@
+gin_rummy: e5feafdbaba97398 | Tom, Gin Rummy, variation 0: 1 played, 0 won, hardest beaten: none
+gin_rummy.end: 954b123522a7799f

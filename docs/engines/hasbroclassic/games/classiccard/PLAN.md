@@ -43,11 +43,12 @@ Each phase ends with something that runs, is tested and is committed.
 6. **The launcher's checklist** (done; [below](#the-launchers-checklist)), and
    the saves' layout as far as Continue Game needs it
    ([formats/sav.md](formats/sav.md), [formats/dat.md](formats/dat.md)).
-7. **A full playthrough** (next): each game played to its end at each level and
-   in each variation, a saved game loaded back, high scores, tutorials,
-   Hot Seat and the credits, by a checklist in `TESTING.md`, against
-   the original running on Windows 95 or 98, or recordings of it. A
-   game-files test runs scripted routes through all nine.
+7. **A full playthrough** (done but for [what needs a person](#the-playthrough)): each
+   game played to its end at each level and in each variation, a saved
+   game loaded back, high scores, tutorials, Hot Seat and the credits, by
+   a checklist in `TESTING.md`, against the original running on Windows 95
+   or 98, or recordings of it. A game-files test runs scripted routes
+   through all nine.
 8. **Network play:** `IDirectPlay4A` over the DirectPlay stand-in's own
    protocol, TCP/IP only, between two copies of Reluva. Modem, IPX and
    the MSN Gaming Zone stay out, and `KNOWN_DIFFERENCES.md` says so.
@@ -71,6 +72,23 @@ What [each item](../../../../launcher-integration.md#checklist) comes to:
 | Continue Game | Done for all nine games, by [what the program's own buttons call](systems/running.md#continue-game) |
 | Manual pause, frame rate | Done: Pause/Break, as there's no network play to hold up. No frame limit: the animations go by the program's turns, which it would slow down |
 
+### The playthrough
+
+By scripts, in Reluva, unless it says otherwise:
+
+| Item | State |
+|---|---|
+| Each game to its end | All nine, by `hasbroclassic.gamedata.whole_<game>` |
+| Each variation | Rack-O's three, Rook's three, with three players and with four, and both of Solitaire's, each won or lost |
+| Each level | All four, in one game or another; not each game at each |
+| A saved game loaded back | All nine ([TESTING.md](TESTING.md#the-game-files-test)) |
+| High scores | Counted and shown ([systems/scores.md](systems/scores.md#high-scores)) |
+| Tutorials | All nine play, and a click leaves them |
+| Hot Seat | Cribbage to its end, two people taking turns |
+| Credits | Shown, and scrolled as far as the Operation heading |
+| Against the original | Not done: needs it running, or recordings of it |
+| By a person, with the sound | Not done |
+
 ### Open questions
 
 - **Other releases.** Only this English one has been seen. A patch, a
@@ -91,7 +109,7 @@ What [each item](../../../../launcher-integration.md#checklist) comes to:
 | December 2026 | Run the game's own program in the x86 emulator, as Ultimate Yahtzee, SimAnt and LEGO Island do; don't rewrite it natively, as Clue was | The [trial](research/trial.md) already reaches play in all nine games with few stand-ins, all of them shared code. Nine rule sets, each with its computer players, are in about 1.7 MB of unoptimised code: rewriting them would take far longer, and any slip would change how the opponents play. Hosted, they play as the original by construction. The readers of phase 5 keep a native engine possible |
 | December 2026 | An engine for a family of games, `hasbroclassic`, with this game as `classiccard` and `classicboard` kept for the board games | The program holds both games' code. The names are the original's own: `ClassicCard`, `ClassicBoard`, the `Classic` registry key, and *Hasbro Classic Games* in a comment of `Menu/dialogs.inc`. The engine isn't named after Random Games: that its other Hasbro games share this code is only a guess |
 | December 2026 | An import keeps the CD's files in a folder of their own beside the install, given to the program as drive D: | Both have a `Wav` folder, with different files, and the program looks for its CD by searching the drives |
-| December 2026 | Only the movies the card games play are imported | The board games' eight are 136 MB of the 340. The program names both games' movies, but its code picks the card games' alone ([game-files.md](systems/game-files.md#the-movies-it-plays)); a playthrough is to confirm it |
+| December 2026 | Only the movies the card games play are imported | The board games' eight are 136 MB of the 340. The program names both games' movies, but its code picks the card games' alone ([game-files.md](systems/game-files.md#the-movies-it-plays)), and only those were seen asked for |
 | December 2026 | An install plays with no CD, without the movies and the music, and the launcher says they're missing | The program stops without the CD's `Classic.pal`, but only opens it, so any file does ([running.md](systems/running.md#without-the-cds-files)). The nine games are whole in the install, and a player may have no more than that |
 | December 2026 | Full screen DirectDraw at 800 by 600 in 256 colours, whatever the player's window is | It's what the program was made for, and the cheapest to run; Reluva scales the picture |
 | December 2026 | `Autorun.exe`, `PBUninst.exe`, `ToggleDirectDraw.exe`, the CD's DirectX and Windows' DLLs aren't imported or run | The launcher and Reluva's stand-ins replace them |

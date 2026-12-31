@@ -19,10 +19,11 @@ Interactive in 1999. Game id `classiccard`, on the
 Reluva recognises the game and imports it from its CD, the CD's image or an
 install, and plays it by running its own program
 ([systems/running.md](systems/running.md)). The movies, the menus, the
-tutorials, all nine games' deals, saving, loading and quitting, and
-*Continue Game* for each of the nine have been seen to work. No game has been played to its end yet, nobody has
-listened to the sound, and there's no network play. The plan is in
-[PLAN.md](PLAN.md).
+tutorials, saving, loading and quitting, and *Continue Game* have been
+seen to work, and each of the nine games was played to its end, in all its
+variations, by tests that click. No person has played one through or
+listened to the sound, it hasn't been compared with the original, and
+there's no network play. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -65,6 +66,7 @@ page.
 | [PLAN.md](PLAN.md) | The phases of the work, and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | Where its files are, on the CD and in an install; recognising and importing it |
 | [systems/running.md](systems/running.md) | Its program in the emulator: its loop and clock, the movies, what it writes, quitting, *Continue Game* |
+| [systems/scores.md](systems/scores.md) | When each game is over, and what the high scores count |
 | [formats/obj.md](formats/obj.md) | The pictures (`.obj`, `.spr`) |
 | [formats/col.md](formats/col.md) | The palette (`Classic.col`) |
 | [formats/fnt.md](formats/fnt.md) | The fonts (`.fnt`) |
