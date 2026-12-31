@@ -405,8 +405,9 @@ area to begin with.
    journal's quests read and their states kept
    ([journal.md](systems/journal.md)); the lines' animations played
    ([dlg.md](formats/dlg.md#animations)); the computers' screens
-   ([conversations.md](systems/conversations.md#computers)); and
-   lip-sync ([lip.md](formats/lip.md#in-reluva)).
+   ([conversations.md](systems/conversations.md#computers));
+   lip-sync ([lip.md](formats/lip.md#in-reluva)); and the journal's
+   screen ([journal.md](systems/journal.md#the-screen)).
 10. **Rules and combat:** the d20 rules from the tables and the program
     (attacks, defence, saves, skills, feats, Force powers, effects), the
     combat round and its animations, the combat actions queued from the

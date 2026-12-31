@@ -154,7 +154,9 @@ When the program gives each isn't traced.
 - The render tool prints `map: <area>, <n> notes: <text> at <x> <y>,
   ...; shown <index>` while the map is open, and `menu: inventory, <n>
   items: <name>, ...; selected <index>` while the inventory is.
-- Not yet: the character, abilities, journal and options menus, the tabs
+- The journal's tab and the interface's journal button open the journal
+  ([journal.md](journal.md#the-screen)).
+- Not yet: the character, abilities and options menus, the tabs
   going to them, the feedback shown over the area as it's given, the
   feedback's other kinds, items stacked,
   scrolling the lists, Party Selection

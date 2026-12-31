@@ -380,6 +380,8 @@ public:
     void removeJournalState(const std::string &quest);
     /** Each quest given a state, by its tag in lower case. */
     const std::map<std::string, uint32_t> &journal() const { return _journal; }
+    /** The quests in the journal, by tag in lower case, in the order they were first given a state. */
+    const std::vector<std::string> &journalOrder() const { return _journalOrder; }
 
     /** The names of the routines written. */
     static std::vector<std::string> written();
@@ -437,6 +439,7 @@ private:
     ObjectId _player = kInvalidObject;
     std::map<std::string, int32_t> _globals;  // by name in lower case
     std::map<std::string, uint32_t> _journal; // by quest tag in lower case
+    std::vector<std::string> _journalOrder;
     std::vector<Held> _held;
     uint64_t _heldCount = 0;
     std::vector<Sent> _sent;

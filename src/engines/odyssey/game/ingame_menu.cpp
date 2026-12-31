@@ -10,6 +10,7 @@
 #include "engines/odyssey/gui/painter.h"
 #include "engines/odyssey/kotor/resources.h"
 
+#include <algorithm>
 #include <map>
 
 namespace reluva::odyssey {
@@ -61,6 +62,11 @@ Error InGameMenu::open(const kotor::Resources &resources, GUIPainter &painter, M
     // other menus are kept to.
     if (readLayout(resources, "messages", _messagesLayout))
         _messagesLayout = GUILayout();
+    if (readLayout(resources, "journal", _journalLayout))
+        _journalLayout = GUILayout();
+    _showingCompleted = false;
+    _journalSort = 0;
+    _quest = -1;
     // The dialog first, as BTN_SHOW's own words, 42142 Show Feedback, say
     // (inferred).
     _showingFeedback = false;
@@ -92,6 +98,8 @@ std::string InGameMenu::buttonAt(const GUILayout &layout, int x, int y) const {
 const GUILayout &InGameMenu::pageLayout() const {
     if (_page == MenuPage::kMessages)
         return _messagesLayout;
+    if (_page == MenuPage::kJournal)
+        return _journalLayout;
     if (_page == MenuPage::kEquipment)
         return _equipmentLayout;
     return _page == MenuPage::kInventory ? _inventoryLayout : _mapLayout;
@@ -147,6 +155,9 @@ MenuResult InGameMenu::event(const Event &ev) {
         if (_page == MenuPage::kInventory && list)
             if (const int row = itemRowAt(*list, panel(), int(_inventory.items.size()), ev.mouseX, ev.mouseY); row >= 0)
                 _selected = row;
+        if (_page == MenuPage::kJournal)
+            if (const int row = questAt(ev.mouseX, ev.mouseY); row >= 0)
+                _quest = row;
         const GUIControl *fits = _equipmentLayout.find("lb_items");
         if (_page == MenuPage::kEquipment && fits)
             if (const int row = itemRowAt(*fits, panel(), int(fitting().size()), ev.mouseX, ev.mouseY); row >= 0)
@@ -168,6 +179,19 @@ MenuResult InGameMenu::event(const Event &ev) {
             _page = MenuPage::kMessages;
         if (same && _page == MenuPage::kMessages && up == "btn_show")
             _showingFeedback = !_showingFeedback;
+        if (same && up == "top:btn_jou")
+            _page = MenuPage::kJournal;
+        // Completed Quests swaps the list, the sort button goes on to the
+        // next order, round again after by Planet (guessed: Quest Items
+        // isn't made yet).
+        if (same && _page == MenuPage::kJournal && up == "btn_swaptext") {
+            _showingCompleted = !_showingCompleted;
+            _quest = journalShown().empty() ? -1 : 0;
+        }
+        if (same && _page == MenuPage::kJournal && up == "btn_sort") {
+            _journalSort = (_journalSort + 1) % int(_journal.sorts.size());
+            _quest = journalShown().empty() ? -1 : 0;
+        }
         if (same && _page == MenuPage::kEquipment && up.rfind("btn_inv_", 0) == 0)
             if (const EquipmentSlot *s = equipmentSlot(up.substr(4))) {
                 _slot = s->slot;
@@ -326,8 +350,93 @@ void InGameMenu::drawMessages(Surface &overlay) const {
     }
 }
 
+void InGameMenu::setJournal(JournalView journal) {
+    _journal = std::move(journal);
+    _quest = journalShown().empty() ? -1 : 0;
+}
+
+// Priority 0 first, as the Aurora journal's 0 is the highest (published),
+// and a planet's number in order, with none last (guessed); each kept in
+// the order met among its equals.
+std::vector<size_t> InGameMenu::journalShown() const {
+    std::vector<size_t> shown;
+    for (size_t i = 0; i < _journal.quests.size(); ++i)
+        if (_journal.quests[i].finished == _showingCompleted)
+            shown.push_back(i);
+    const auto &q = _journal.quests;
+    if (_journalSort == 1)
+        std::stable_sort(shown.begin(), shown.end(), [&](size_t a, size_t b) { return q[a].name < q[b].name; });
+    else if (_journalSort == 2)
+        std::stable_sort(shown.begin(), shown.end(), [&](size_t a, size_t b) { return q[a].priority < q[b].priority; });
+    else if (_journalSort == 3)
+        std::stable_sort(shown.begin(), shown.end(),
+                         [&](size_t a, size_t b) { return uint32_t(q[a].planet) < uint32_t(q[b].planet); });
+    return shown;
+}
+
+// The list's rows are its prototype button, one under another from its
+// top, as many as fit (guessed: the list's scrolling isn't made).
+int InGameMenu::questAt(int x, int y) const {
+    const GUIControl *list = _journalLayout.find("lb_items");
+    if (!list || list->protoItem.empty())
+        return -1;
+    const GUIControl &proto = list->protoItem[0];
+    const GUIExtent p = panel();
+    const int count = int(journalShown().size());
+    for (int i = 0; i < count; ++i) {
+        const int top = p.top + proto.extent.top + i * proto.extent.height;
+        if (top + proto.extent.height > p.top + list->extent.top + list->extent.height)
+            break;
+        if (x >= p.left + proto.extent.left && x < p.left + proto.extent.left + proto.extent.width && y >= top &&
+            y < top + proto.extent.height)
+            return i;
+    }
+    return -1;
+}
+
+// The selected quest's row is drawn lit, and its entry's words fill the
+// description's list (guessed, as the inventory's description is).
+void InGameMenu::drawJournal(Surface &overlay) const {
+    std::map<std::string, GUIControlState> state;
+    state["scrollbar"].hidden = true;
+    state["lbl_title"].text = _showingCompleted ? _journal.completed : _journal.active;
+    state["btn_swaptext"].text = _showingCompleted ? _journal.active : _journal.completed;
+    state["btn_sort"].text = _journal.sorts[size_t(_journalSort)];
+    if (!_hovered.empty() && _hovered.rfind("top:", 0) != 0)
+        state[_hovered].highlighted = true;
+    _painter->draw(overlay, _journalLayout, GUIPlacement::kCentred640, state);
+    const GUIControl *list = _journalLayout.find("lb_items");
+    if (!list || list->protoItem.empty())
+        return;
+    const GUIControl &proto = list->protoItem[0];
+    const GUIExtent p = panel();
+    const std::vector<size_t> shown = journalShown();
+    for (size_t i = 0; i < shown.size(); ++i) {
+        const int top = proto.extent.top + int(i) * proto.extent.height;
+        if (top + proto.extent.height > list->extent.top + list->extent.height)
+            break;
+        GUIControlState row;
+        row.text = _journal.quests[shown[i]].name;
+        row.highlighted = int(i) == _quest;
+        GUIControl at = proto;
+        at.extent.top = top;
+        _painter->drawControl(overlay, at, p.left, p.top, row);
+    }
+    const GUIControl *description = _journalLayout.find("lbl_item_description");
+    if (_quest < 0 || size_t(_quest) >= shown.size() || !description || description->protoItem.empty() ||
+        !description->protoItem[0].text)
+        return;
+    const GUIText &t = *description->protoItem[0].text;
+    const GUIExtent box = description->extent;
+    _painter->drawText(overlay, t.font, _journal.quests[shown[size_t(_quest)]].text,
+                       {p.left + box.left + 4, p.top + box.top + 4, box.width - 8, box.height - 8}, t.alignment,
+                       t.color ? *t.color : std::array<float, 3>{1, 1, 1}, 1.0f, true);
+}
+
 void InGameMenu::draw(Surface &overlay) const {
-    if (_page == MenuPage::kMessages)
+    if (_page == MenuPage::kJournal)
+        drawJournal(overlay);
+    else if (_page == MenuPage::kMessages)
         drawMessages(overlay);
     else if (_page == MenuPage::kEquipment)
         drawEquipment(overlay);
@@ -338,7 +447,8 @@ void InGameMenu::draw(Surface &overlay) const {
     // The tabs' row, the open one's tab lit, and a tab under the pointer
     // lit too (guessed).
     std::map<std::string, GUIControlState> tabs;
-    tabs[_page == MenuPage::kMessages    ? "lblh_msg"
+    tabs[_page == MenuPage::kJournal     ? "lblh_jou"
+         : _page == MenuPage::kMessages  ? "lblh_msg"
          : _page == MenuPage::kEquipment ? "lblh_equ"
          : _page == MenuPage::kInventory ? "lblh_inv"
                                          : "lblh_map"]

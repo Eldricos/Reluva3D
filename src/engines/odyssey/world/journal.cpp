@@ -8,6 +8,7 @@
 
 #include "common/text.h"
 
+#include <algorithm>
 #include <string>
 
 namespace reluva::odyssey {
@@ -28,14 +29,19 @@ bool World::setJournalState(const std::string &quest, uint32_t state, bool allow
     const uint32_t now = it == _journal.end() ? 0 : it->second;
     if (state == now || (state < now && !allowLower))
         return false;
+    if (it == _journal.end())
+        _journalOrder.push_back(tag);
     _journal[tag] = state;
     _log.push_back("journal: " + tag + " at " + std::to_string(state));
     return true;
 }
 
 void World::removeJournalState(const std::string &quest) {
-    if (_journal.erase(text::toLower(quest)))
-        _log.push_back("journal: " + text::toLower(quest) + " taken out");
+    const std::string tag = text::toLower(quest);
+    if (!_journal.erase(tag))
+        return;
+    _journalOrder.erase(std::remove(_journalOrder.begin(), _journalOrder.end(), tag), _journalOrder.end());
+    _log.push_back("journal: " + tag + " taken out");
 }
 
 } // namespace reluva::odyssey

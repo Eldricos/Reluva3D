@@ -64,11 +64,26 @@ struct MessagesView {
     std::string showDialog;   ///< And while the feedback is
 };
 
+/** What the journal shows: the quests met, and the screen's words (systems/journal.md#the-screen). */
+struct JournalView {
+    struct Quest {
+        std::string name;
+        std::string text; ///< The entry it's at
+        bool finished = false;
+        uint32_t priority = 0; ///< 0, the highest, to 4
+        int32_t planet = -1;
+    };
+    std::vector<Quest> quests;        ///< In the order they were met
+    std::string active;               ///< 32178, Active Quests
+    std::string completed;            ///< 32177, Completed Quests
+    std::array<std::string, 4> sorts; ///< 32173 to 32176: by order received, name, priority and planet
+};
+
 /** What became of the menus after an event: kEquip asks for equipping() to be put on. */
 enum class MenuResult { kOpen, kClosed, kEquip };
 
 /** The menus' screens drawn so far, by their tab. */
-enum class MenuPage { kMap, kInventory, kEquipment, kMessages };
+enum class MenuPage { kMap, kInventory, kEquipment, kMessages, kJournal };
 
 /** The in-game menus, 640 x 480, centred in the window. */
 class InGameMenu {
@@ -106,6 +121,17 @@ public:
     const MessagesView &messages() const { return _messages; }
     /** Whether the messages' screen shows the feedback, else what's been said. */
     bool showingFeedback() const { return _showingFeedback; }
+    /** What the journal shows; none until given. */
+    void setJournal(JournalView journal);
+    const JournalView &journal() const { return _journal; }
+    /** Whether the journal lists the finished quests, else the active ones. */
+    bool showingCompleted() const { return _showingCompleted; }
+    /** The journal's order: an index into JournalView::sorts. */
+    int journalSort() const { return _journalSort; }
+    /** The quests listed, by index in the view's, in the order shown. */
+    std::vector<size_t> journalShown() const;
+    /** The quest selected, by index in journalShown(); -1 with none. */
+    int quest() const { return _quest; }
 
 private:
     std::string buttonAt(const GUILayout &layout, int x, int y) const;
@@ -115,6 +141,8 @@ private:
     void drawInventory(Surface &overlay) const;
     void drawEquipment(Surface &overlay) const;
     void drawMessages(Surface &overlay) const;
+    void drawJournal(Surface &overlay) const;
+    int questAt(int x, int y) const;
     GUIExtent panel() const;
 
     GUIPainter *_painter = nullptr;
@@ -133,6 +161,11 @@ private:
     int _fitSelected = -1; // of fitting()
     MessagesView _messages;
     bool _showingFeedback = false;
+    GUILayout _journalLayout;
+    JournalView _journal;
+    bool _showingCompleted = false;
+    int _journalSort = 0;
+    int _quest = -1;
     int _width = 0;
     int _height = 0;
     std::string _hovered;

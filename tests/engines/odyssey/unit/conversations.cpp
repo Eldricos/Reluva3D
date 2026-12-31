@@ -350,8 +350,11 @@ void testJournal() {
     CHECK(!world.setJournalState("end_attack", 20));
     CHECK(world.setJournalState("end_attack", 10, true) && world.journalState("end_attack") == 10);
     CHECK(world.journal().size() == 1 && world.journal().count("end_attack") == 1);
+    CHECK(world.setJournalState("Second", 5));
+    CHECK(world.journalOrder() == std::vector<std::string>({"end_attack", "second"}));
     world.removeJournalState("END_ATTACK");
-    CHECK(world.journalState("end_attack") == 0 && world.journal().empty());
+    CHECK(world.journalState("end_attack") == 0 && world.journal().size() == 1);
+    CHECK(world.journalOrder() == std::vector<std::string>({"second"}));
 }
 
 // A LIP of four keys, two at one time; the mouth between them, and silent

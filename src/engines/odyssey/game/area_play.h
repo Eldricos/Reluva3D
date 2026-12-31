@@ -7,6 +7,7 @@
 // that follows the player (docs/engines/odyssey/games/kotor/systems/camera.md),
 // and its objects' scripts run (systems/routines.md).
 
+#include "engines/odyssey/formats/jrl.h"
 #include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_sounds.h"
 #include "engines/odyssey/game/container_screen.h"
@@ -251,6 +252,8 @@ private:
     // Plays a line's voice; its length in seconds, 0 if there's none to play.
     float startVoice(const std::string &resref);
     void stopVoice();
+    // What the journal's page shows: the world's quests, read against global.jrl.
+    JournalView journalView();
     // Moves the speaker's mouth by the voice's LIP of the same name, if both are found.
     void startLips(const std::string &resref, ObjectId speaker);
     void moveLips(float seconds);
@@ -340,9 +343,11 @@ private:
     std::optional<float> _lineViewAngle; // a placed camera's, in degrees, while one is looked through
     audio::SoundHandle _voice = 0;       // the line's voice playing, or 0
     LipSync _lips;                       // its mouth's shapes
-    size_t _lipsPlaced = SIZE_MAX;       // the speaker, by index in the area's placed(); SIZE_MAX for none
-    float _lipsTime = 0;                 // seconds into the voice
-    std::vector<Voice> _voices;          // begun since takeVoices()
+    Journal _journal;                    // global.jrl, read the first time the menus open
+    bool _journalRead = false;
+    size_t _lipsPlaced = SIZE_MAX; // the speaker, by index in the area's placed(); SIZE_MAX for none
+    float _lipsTime = 0;           // seconds into the voice
+    std::vector<Voice> _voices;    // begun since takeVoices()
     std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up

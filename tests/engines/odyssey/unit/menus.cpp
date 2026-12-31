@@ -891,10 +891,39 @@ void testMapMenu(const std::filesystem::path &tmp) {
                      {"BTN_INV", 6, {141, 43, 52, 40}},
                      {"BTN_EQU", 6, {13, 43, 52, 40}},
                      {"BTN_MAP", 6, {446, 43, 52, 40}},
-                     {"BTN_MSG", 6, {317, 43, 52, 40}}},
+                     {"BTN_MSG", 6, {317, 43, 52, 40}},
+                     {"BTN_JOU", 6, {381, 43, 52, 40}}},
                     86)
                .write(bytes));
     writeFile(tmp / "Override" / "top.gui", bytes);
+    bytes.clear();
+    // journal.gui's shape: its list's rows 39 high from (75, 120), and the
+    // two buttons under it.
+    GFF journal("GUI ");
+    {
+        GFF &gui = journal;
+        GFFStruct &root = gui.root();
+        root.addInt("CONTROLTYPE", 2);
+        addExtent(root, 0, 0, 640, 480);
+        std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+        for (const auto &[tag, e] : {std::pair{"BTN_SWAPTEXT", GUIExtent{321, 378, 218, 27}},
+                                     std::pair{"BTN_SORT", GUIExtent{113, 410, 279, 28}}}) {
+            GFFStruct &c = controls.emplace_back(0);
+            c.addInt("CONTROLTYPE", 6);
+            c.addString("TAG", tag);
+            addExtent(c, e.left, e.top, e.width, e.height);
+        }
+        GFFStruct &list = controls.emplace_back(0);
+        list.addInt("CONTROLTYPE", 11);
+        list.addString("TAG", "LB_ITEMS");
+        addExtent(list, 54, 115, 269, 261);
+        GFFStruct &proto = list.addStruct("PROTOITEM", 0);
+        proto.addInt("CONTROLTYPE", 6);
+        proto.addString("TAG", "PROTOITEM");
+        addExtent(proto, 75, 120, 243, 39);
+    }
+    CHECK(!journal.write(bytes));
+    writeFile(tmp / "Override" / "journal.gui", bytes);
     bytes.clear();
     CHECK(!makeBare({{"LB_MESSAGES", 11, {48, 114, 544, 289}},
                      {"LB_DIALOG", 11, {48, 114, 544, 289}},
@@ -1022,6 +1051,28 @@ void testMapMenu(const std::filesystem::path &tmp) {
     CHECK(click(80 + 340, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMessages);
     CHECK(!menu.showingFeedback() && menu.messages().feedback.size() == 1);
     CHECK(click(80 + 200, 60 + 420) == MenuResult::kOpen && menu.showingFeedback());
+    menu.draw(overlay);
+    // The journal: the active quests first, in the order met; a click on a
+    // row selects it; the sort goes by name, then priority; the swap shows
+    // the finished.
+    JournalView quests;
+    quests.quests = {{"Zebra", "a", false, 3, 2},
+                     {"Attack", "b", false, 1, -1},
+                     {"Done", "c", true, 0, 0},
+                     {"Middle", "d", false, 1, 0}};
+    quests.sorts = {"by Order Received", "by Name", "by Priority", "by Planet"};
+    menu.setJournal(quests);
+    CHECK(click(80 + 400, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kJournal);
+    CHECK(!menu.showingCompleted() && menu.journalShown() == std::vector<size_t>({0, 1, 3}) && menu.quest() == 0);
+    CHECK(click(80 + 100, 60 + 120 + 39 + 5) == MenuResult::kOpen && menu.quest() == 1);
+    CHECK(click(80 + 200, 60 + 420) == MenuResult::kOpen && menu.journalSort() == 1);
+    CHECK(menu.journalShown() == std::vector<size_t>({1, 3, 0}) && menu.quest() == 0);
+    CHECK(click(80 + 200, 60 + 420) == MenuResult::kOpen && menu.journalShown() == std::vector<size_t>({1, 3, 0}));
+    CHECK(click(80 + 200, 60 + 420) == MenuResult::kOpen && menu.journalShown() == std::vector<size_t>({3, 0, 1}));
+    CHECK(click(80 + 200, 60 + 420) == MenuResult::kOpen && menu.journalSort() == 0);
+    menu.draw(overlay);
+    CHECK(click(80 + 400, 60 + 390) == MenuResult::kOpen && menu.showingCompleted());
+    CHECK(menu.journalShown() == std::vector<size_t>({2}) && menu.quest() == 0);
     menu.draw(overlay);
     CHECK(click(80 + 470, 60 + 60) == MenuResult::kOpen && menu.page() == MenuPage::kMap);
     CHECK(click(80 + 400, 60 + 420) == MenuResult::kClosed);

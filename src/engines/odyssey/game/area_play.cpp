@@ -619,6 +619,8 @@ void AreaPlay::event(const Event &ev) {
             openMenu(MenuPage::kEquipment);
         else if (clicked == "btn_msg")
             openMenu(MenuPage::kMessages);
+        else if (clicked == "btn_jou")
+            openMenu(MenuPage::kJournal);
         return;
     }
     if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
@@ -1178,8 +1180,47 @@ bool AreaPlay::openMenu(MenuPage page) {
         messages.showDialog = std::string(_talk->entry(42143).text);
     }
     menu->setMessages(std::move(messages));
+    menu->setJournal(journalView());
     _menu = std::move(menu);
     return true;
+}
+
+// Each quest met, named as global.jrl names it, at the entry its state
+// names; an entry that's an end finishes it. A quest the journal lacks,
+// or a state it has no entry for, is shown by its tag with no text
+// (guessed).
+JournalView AreaPlay::journalView() {
+    if (!_journalRead) {
+        _journalRead = true;
+        std::vector<uint8_t> bytes;
+        GFF gff;
+        if (_resources->read("global", resourceTypeOf("jrl"), bytes) || gff.read(bytes) || _journal.read(gff))
+            log::warning("the journal's quests can't be read");
+    }
+    JournalView view;
+    if (_talk && 32178 < _talk->size()) {
+        view.active = std::string(_talk->entry(32178).text);
+        view.completed = std::string(_talk->entry(32177).text);
+        for (size_t i = 0; i < view.sorts.size(); ++i)
+            view.sorts[i] = std::string(_talk->entry(uint32_t(32173 + i)).text);
+    }
+    if (!_world)
+        return view;
+    for (const std::string &tag : _world->journalOrder()) {
+        JournalView::Quest q;
+        q.name = tag;
+        if (const JournalQuest *quest = _journal.find(tag)) {
+            q.name = talkText(quest->name);
+            q.priority = quest->priority;
+            q.planet = quest->planetID;
+            if (const JournalEntry *e = quest->entry(_world->journalState(tag))) {
+                q.text = talkText(e->text);
+                q.finished = e->end;
+            }
+        }
+        view.quests.push_back(std::move(q));
+    }
+    return view;
 }
 
 namespace {
