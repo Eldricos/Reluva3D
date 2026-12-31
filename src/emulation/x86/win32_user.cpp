@@ -446,6 +446,7 @@ uint32_t Win32Process::pointerWindow() const {
 }
 
 void Win32Process::mouseMoveTo(int x, int y) {
+    const Giving giving(*this);
     movePointerTo(x, y, true);
 }
 
@@ -473,6 +474,7 @@ void Win32Process::movePointerTo(int x, int y, bool physical) {
 void Win32Process::mouseButton(int button, bool down) {
     if (button < 0 || button > 2)
         return;
+    const Giving giving(*this);
     const uint32_t flag = kButtonFlags[button];
     if (down)
         _buttons |= flag;
@@ -504,6 +506,7 @@ void Win32Process::mouseButton(int button, bool down) {
 }
 
 void Win32Process::mouseWheel(int delta) {
+    const Giving giving(*this);
     notify({RawInput::Kind::kWheel, delta, 0});
     if (const uint32_t w = mainWindow())
         postMessage(w, kWmMouseWheel, _buttons | uint32_t(uint16_t(int16_t(delta))) << 16, point(cursorX, cursorY));
@@ -512,6 +515,7 @@ void Win32Process::mouseWheel(int delta) {
 // WM_KEYDOWN and WM_KEYUP: lParam has the repeat count (1), the scan
 // code, and for a release the previous-state and transition bits.
 void Win32Process::key(uint32_t virtualKey, uint32_t scanCode, bool down) {
+    const Giving giving(*this);
     const bool was = _keysDown[virtualKey & 0xff] != 0;
     _keysDown[virtualKey & 0xff] = down;
     notify({RawInput::Kind::kKey, int(scanCode), down});
@@ -546,7 +550,7 @@ uint32_t Win32Process::mainWindow() const {
 
 void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
     const Window *win = this->window(window);
-    _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
+    _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId(), false, _giving});
 }
 
 void Win32Process::askMessageSources() const {
@@ -1932,7 +1936,9 @@ void Win32Process::addUserStandIns() {
         if (block || (c.arg(4) & 1)) { // PM_REMOVE
             lastMessage->time = fields[4];
             lastMessage->point = point(cursorX, cursorY);
+            const uint64_t input = it->input;
             _messages.erase(it);
+            tookInput(input);
         }
         return block && quit ? 0u : 1u;
     };

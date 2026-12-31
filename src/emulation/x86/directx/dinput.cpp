@@ -17,6 +17,7 @@
 #include <deque>
 #include <mutex>
 #include <string_view>
+#include <vector>
 
 namespace reluva::x86 {
 
@@ -279,8 +280,12 @@ public:
         uint32_t data;
         uint32_t time;
         uint32_t sequence;
+        uint64_t input; // Win32Process::lastInput()'s, of what it came of
     };
     std::deque<Event> buffer;
+    // The inputs the device's state took in since GetDeviceState last read it, in turn, and what hear() is taking in.
+    std::vector<uint64_t> unread;
+    uint64_t hearing = 0;
     uint32_t bufferSize = 0;
     uint32_t sequence = 0;
     bool overflowed = false;
@@ -296,6 +301,7 @@ public:
 
     void hear(const Win32Process::RawInput &r) {
         using Kind = Win32Process::RawInput::Kind;
+        hearing = r.input;
         if (mouse) {
             if (r.kind == Kind::kMotion) {
                 change(Object::Kind::kAxis, 0, r.a);
@@ -304,6 +310,7 @@ public:
                 change(Object::Kind::kAxis, 2, r.a);
             } else if (r.kind == Kind::kButton && r.a >= 0 && r.a < 8) {
                 buttons[r.a] = r.b != 0;
+                stateTook();
                 record(Object::Kind::kButton, r.a, r.b ? 0x80 : 0);
             }
         } else if (r.kind == Kind::kKey && r.a >= 0 && r.a < 0x200) {
@@ -311,8 +318,10 @@ public:
             // 0x80 (DIK_UP 0xc8 for the arrow's 0x48).
             const int code = (r.a & 0x7f) | (r.a & 0x100 ? 0x80 : 0);
             keys[code] = r.b != 0;
+            stateTook();
             record(Object::Kind::kKey, code, r.b ? 0x80 : 0);
         }
+        hearing = 0;
     }
     // Reads the controller, recording what changed if asked to; false if it's
     // unplugged.
@@ -359,11 +368,17 @@ public:
         if (s)
             held();
     }
+    // What the input being heard changed, for GetDeviceState to tell of; read only while acquired.
+    void stateTook() {
+        if (acquired && hearing && (unread.empty() || unread.back() != hearing))
+            unread.push_back(hearing);
+    }
     void change(Object::Kind kind, int axis, int by) {
         if (!by)
             return;
         axes[axis] += by;
         motion[axis] += by;
+        stateTook();
         record(kind, axis, uint32_t(relative ? by : axes[axis]));
     }
     void record(Object::Kind kind, int index, uint32_t data) {
@@ -375,7 +390,8 @@ public:
                     buffer.pop_front();
                     overflowed = true;
                 }
-                buffer.push_back({o.offset, data, s->process.milliseconds ? s->process.milliseconds() : 0, ++sequence});
+                buffer.push_back(
+                    {o.offset, data, s->process.milliseconds ? s->process.milliseconds() : 0, ++sequence, hearing});
             }
     }
 
@@ -831,6 +847,9 @@ public:
             for (const uint32_t offset : absentPovs) // 0 would be a hat held ahead
                 c.write32(p + offset, kPovCentred);
             std::fill(std::begin(motion), std::end(motion), 0);
+            for (const uint64_t input : unread)
+                s->process.tookInput(input);
+            unread.clear();
             return kOk;
         }
         // GetDeviceData(object data size, data, count in/out, flags): the
@@ -866,8 +885,14 @@ public:
                     c.write32(at + 16, 0);
             }
             c.write32(countAt, n);
-            if (!(flags & 1))
+            if (!(flags & 1)) {
+                std::vector<uint64_t> taken;
+                for (uint32_t i = 0; i < n; ++i)
+                    taken.push_back(buffer[i].input);
                 buffer.erase(buffer.begin(), buffer.begin() + long(n));
+                for (const uint64_t input : taken)
+                    s->process.tookInput(input);
+            }
             const bool over = overflowed;
             overflowed = false;
             return over ? kBufferOverflow : kOk;

@@ -170,6 +170,10 @@ are the SDK headers' (`directx/interfaces.cpp`).
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
     window for it.
+  - Reading a device's state or its buffer (not peeking at it) tells the
+    process which inputs it took (`Win32Process::inputTaken`,
+    [windows.md](windows.md)): those whose changes the state or the
+    events read came of, each once.
 - **`DINPUT8.dll`**, DirectInput 8, in the same file, for an engine that
   asks for it (`DirectInput::provideVersion8`): it isn't always there, as
   its interfaces take room in the program's memory, which would move what

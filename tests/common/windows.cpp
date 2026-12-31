@@ -2371,7 +2371,8 @@ static void testDirectX() {
 // Input as the engine passes it on: window messages (with a double click
 // for a class that asks for them), key states, the pointer kept within
 // ClipCursor's rectangle; and DirectInput's mouse and keyboard, read as a
-// state and as a buffer.
+// state and as a buffer. Each input is told when the program takes what
+// it made: its message, or a device's state or data.
 static void testInput() {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
@@ -2405,12 +2406,21 @@ static void testInput() {
             return {0, 0, 0, 0};
         return {cpu.read32(msg), cpu.read32(msg + 4), cpu.read32(msg + 8), cpu.read32(msg + 12)};
     };
+    std::vector<uint64_t> taken;
+    process.inputTaken = [&](uint64_t input) { taken.push_back(input); };
+    CHECK(process.lastInput() == 0);
     process.mouseMoveTo(130, 70);
+    CHECK(process.lastInput() == 1 && taken.empty());
     CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x200, 0, 30 | 20u << 16}));
+    CHECK((taken == std::vector<uint64_t>{1}));
     process.mouseButton(0, true);
     CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x201, 1, 30 | 20u << 16}));
     process.mouseButton(0, false);
+    // Looked at and left queued, a message isn't taken.
+    CHECK(!cpu.call(fn("USER32.dll", "PeekMessageA"), {msg, 0, 0, 0, 0}, r) && r == 1);
+    CHECK((taken == std::vector<uint64_t>{1, 2}));
     CHECK(next()[1] == 0x202);
+    CHECK((taken == std::vector<uint64_t>{1, 2, 3}));
     now += 200;
     process.mouseButton(0, true); // soon after, in the same place: a double click
     CHECK(next()[1] == 0x203);
@@ -2436,8 +2446,10 @@ static void testInput() {
     process.mouseMoveTo(1000, 0);
     CHECK(process.cursorX == 419 && process.cursorY == 50);
     CHECK(next()[1] == 0x200);
+    taken.clear();
     CHECK(!cpu.call(fn("USER32.dll", "SetCursorPos"), {150, 60}, r) && r == 1);
     CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x200, 0, 50 | 10u << 16}));
+    CHECK(taken.empty()); // the program's own move is no input
     CHECK(!cpu.call(fn("USER32.dll", "SetCursorPos"), {150, 60}, r) && next()[1] == 0);
     CHECK(!cpu.call(fn("USER32.dll", "ClipCursor"), {0}, r));
     process.mouseMoveTo(130, 70);
@@ -2518,17 +2530,25 @@ static void testInput() {
     CHECK(directInput.mouseHeld());
     CHECK(call(mouse, 8, {}) == 0 && !directInput.mouseHeld()); // Unacquire
     CHECK(call(mouse, 7, {}) == 0 && directInput.mouseHeld());
+    taken.clear();
     process.mouseMoveTo(140, 65);
+    const uint64_t moved = process.lastInput();
     process.mouseButton(1, true);
+    CHECK(taken.empty());
     CHECK(call(mouse, 9, {16, state}) == 0);
+    CHECK((taken == std::vector<uint64_t>{moved, moved + 1}));
     CHECK(int32_t(cpu.read32(state)) == 10 && int32_t(cpu.read32(state + 4)) == -5 && cpu.read32(state + 8) == 0 &&
           cpu.read8(state + 12) == 0 && cpu.read8(state + 13) == 0x80);
     CHECK(call(mouse, 9, {16, state}) == 0 && cpu.read32(state) == 0); // the movement was read
+    CHECK(taken.size() == 2);
     // The buffer: X moved, Y moved, button 1 pressed.
     const uint32_t data = process.memory().alloc(8 * 16);
     const uint32_t count = process.memory().alloc(4);
     cpu.write32(count, 8);
+    taken.clear();
+    CHECK(call(mouse, 10, {16, data, count, 1}) == 0 && cpu.read32(count) == 3 && taken.empty()); // DIGDD_PEEK
     CHECK(call(mouse, 10, {16, data, count, 0}) == 0 && cpu.read32(count) == 3);
+    CHECK((taken == std::vector<uint64_t>{moved, moved, moved + 1}));
     CHECK(cpu.read32(data) == 0 && cpu.read32(data + 4) == 10 && cpu.read32(data + 16) == 4 &&
           int32_t(cpu.read32(data + 20)) == -5 && cpu.read32(data + 32) == 13 && cpu.read32(data + 36) == 0x80);
     process.mouseButton(1, false);

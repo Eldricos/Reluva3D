@@ -808,8 +808,29 @@ public:
         // Motion: dx, dy; Button: button, down; Wheel: delta; Key: scan code, down
         int a = 0;
         int b = 0;
+        /** The input it came of (lastInput()). */
+        uint64_t input = 0;
     };
     std::vector<std::function<void(const RawInput &)>> rawInput;
+    /**
+     * The number of the last input given: each call of mouseMoveTo(),
+     * mouseButton(), mouseWheel() and key() is one, numbered from 1. What
+     * it posts and the raw input it makes carry it.
+     */
+    uint64_t lastInput() const { return _lastInput; }
+    /**
+     * Told an input's number each time the program takes something it
+     * made: a message removed from its queue, or a DirectInput device's
+     * state or buffered data read since the input came. When an input is
+     * first told is when the program read it, which can be frames after it
+     * was given.
+     */
+    std::function<void(uint64_t input)> inputTaken;
+    /** Tells inputTaken of `input`; nothing for 0, what no input made. */
+    void tookInput(uint64_t input) const {
+        if (input && inputTaken)
+            inputTaken(input);
+    }
 
     // What MessageBoxA shows: by default, passed to `output`.
     std::function<void(const std::string &caption, const std::string &text)> messageBox;
@@ -1134,7 +1155,18 @@ private:
     int _lastClickButton = -1;
     int _lastClickX = 0;
     int _lastClickY = 0;
-    void notify(const RawInput &r) {
+    uint64_t _lastInput = 0;
+    uint64_t _giving = 0; // the input being given, which what is posted now comes of; 0 between
+    // Numbers an input for as long as it's being given.
+    struct Giving {
+        Win32Process &process;
+        explicit Giving(Win32Process &p) : process(p) { process._giving = ++process._lastInput; }
+        ~Giving() { process._giving = 0; }
+        Giving(const Giving &) = delete;
+        Giving &operator=(const Giving &) = delete;
+    };
+    void notify(RawInput r) {
+        r.input = _giving;
         for (const auto &f : rawInput)
             f(r);
     }
@@ -1145,8 +1177,9 @@ private:
         uint32_t message;
         uint32_t wParam;
         uint32_t lParam;
-        uint32_t thread;   // whose queue it's in: its window's thread, or the one it was posted to
-        bool seen = false; // looked at by a GetMessage or PeekMessage since it came
+        uint32_t thread;    // whose queue it's in: its window's thread, or the one it was posted to
+        bool seen = false;  // looked at by a GetMessage or PeekMessage since it came
+        uint64_t input = 0; // the input it came of (lastInput()), or 0
     };
     // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;

@@ -345,6 +345,17 @@ C++ library have pages of their own ([directx.md](directx.md),
     programs hosted before didn't need it.
   - `rawInput` listeners (DirectInput) hear the same movements, buttons
     and keys.
+  - Each call is one input, numbered from 1 (`lastInput`). What it
+    posts and the raw input it makes carry its number, and
+    `inputTaken` is told it each time the program takes something it
+    made: a message removed from the queue (`PeekMessage` with
+    `PM_REMOVE`, `GetMessage`; one only looked at isn't), or a
+    DirectInput device's state or buffered data read (`GetDeviceState`,
+    `GetDeviceData` but with `DIGDD_PEEK`), each input whose change it
+    reads told once, in order. A message the program posts itself, or
+    `SetCursorPos`'s move, is no input. A tracer uses it to record
+    where in its run a program read what it was given, not when it was
+    given ([the Star Trek: Legacy trace](../../engines/stlegacy/systems/native-game.md#the-players-commands)).
 - Threads (`_beginthread`) take turns with the main thread, so no two
   ever run at once (`Win32Process::startThread`, `runThreads`):
   - Each has its own registers, stack and thread information block (a
@@ -662,7 +673,10 @@ missing.
   and `DefWindowProcA`'s answer to it, from a window and from a child.
 - `testInput` checks the messages input becomes, double clicks, key
   states and `ClipCursor`. It also checks DirectInput's mouse (its state,
-  its movement since the last read, its buffer) and keyboard.
+  its movement since the last read, its buffer) and keyboard, and when
+  each input is told taken: by a message removed and not one looked at,
+  by a device's state and its data read and not peeked at, and not for
+  the program's own move.
 - `testGdi` blits an 8-bit DIB section into a 32-bit one, mirrored, with
   raster operations and a changed colour table, stretches a 24-bit DIB
   over it, reads it back with `GetDIBits`, and checks palettes.
