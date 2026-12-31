@@ -243,6 +243,30 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
     }
 }
 
+void World::carry() {
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        Actor &a = _actors[i];
+        if ((a.flags & actorflag::kRemoved) || a.sector == kNone || !(a.flags & actorflag::kOnFloor))
+            continue;
+        const Sector &sec = _level.sectors[size_t(a.sector)];
+        const ThingDef &d = _catalog[a.def];
+        if (!(sec.flags & sectorflag::kCarry) || (d.flags & (defflag::kFixed | defflag::kHanging)) ||
+            a.z > a.floorZ + 0.01f || (int(i) == 0 && noclip))
+            continue;
+        if ((d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && !isPlayer(int(i)))
+            continue;
+        // Texels a second, which are map units; in steps of half a radius at most, so as not to pass through walls.
+        const Vec2 by = sec.floorScroll * (1.0f / float(kTicRate));
+        const float len = length(by);
+        if (len < 1e-4f)
+            continue;
+        const int steps = std::max(1, int(std::ceil(len / std::max(1.0f, d.radius * 0.5f))));
+        for (int s = 0; s < steps; ++s)
+            if (!tryMove(int(i), a.pos + by * (1.0f / float(steps)), false))
+                break;
+    }
+}
+
 void World::zMovement(int actor) {
     Actor &a = _actors[size_t(actor)];
     const ThingDef &d = _catalog[a.def];

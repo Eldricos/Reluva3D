@@ -60,7 +60,8 @@ then any of:
 | `tag=` | The number specials name it by |
 | `floorx=`, `floory=` | How far the floor's texture is moved east and north, in texels (map units), -4096 to 4096 |
 | `ceilx=`, `ceily=` | The same for the ceiling |
-| `scrollx=`, `scrolly=` | How fast the floor's texture moves east and north, in whole texels a second, -1024 to 1024: only drawn, carrying nothing on it |
+| `scrollx=`, `scrolly=` | How fast the floor's texture moves east and north, in whole texels a second, -1024 to 1024: only drawn, unless `carry=1` |
+| `carry=1` | The floor's scroll carries what stands on it, at the scroll's speed and way ([gameplay.md](../systems/gameplay.md#sectors)) |
 | `tint=` | Its light's colour: `red`, `orange`, `yellow`, `green`, `cyan`, `blue` or `purple`; white when none. Any other word refuses the map |
 | `fog=` | Its fog: `gray`, `white`, `green`, `red` or `blue`, hiding more of what's in it the further from the view, wholly at 1,024 units; none when not given. Any other word refuses the map |
 

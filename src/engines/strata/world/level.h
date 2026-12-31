@@ -60,6 +60,7 @@ constexpr uint32_t kSaved = kImpassable | kBlockMonsters | kBlockSound | kUpperU
 namespace sectorflag {
 constexpr uint32_t kSecret = 1 << 0;      // entering it counts as finding a secret
 constexpr uint32_t kSecretFound = 1 << 1; // found already (kept in saves, not in maps)
+constexpr uint32_t kCarry = 1 << 2;       // its floor's scroll carries what stands on it
 } // namespace sectorflag
 
 /** Bits of Thing::flags: which skills it's there at, and how it waits. */
@@ -122,8 +123,8 @@ struct Sector {
     uint32_t flags = 0; // sectorflag bits
     int tag = 0;
     // How far the floor's and ceiling's textures are moved east and north, in texels (map units), and how fast the
-    // floor's moves, in whole texels a second, so that it's back where it began after 4096 seconds. The scroll
-    // is only drawn: nothing on the floor moves with it.
+    // floor's moves, in whole texels a second, so that it's back where it began after 4096 seconds. Only with
+    // sectorflag::kCarry does what stands on the floor move with it.
     Vec2 floorOffset;
     Vec2 ceilOffset;
     Vec2 floorScroll;

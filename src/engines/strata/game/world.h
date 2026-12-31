@@ -453,6 +453,8 @@ private:
     void jumpView(int player);
     void tickProjectile(int actor);
     void tickSectors();
+    /** Moves what stands on a carrying floor by its scroll, as far as walls and solid things let it. */
+    void carry();
     void tickMovers();
     // What drawing between ticks moves from, made what is now: as a tick begins, and after a jump (the start,
     // a load, a teleport, the player put somewhere), so the jump isn't drawn as a sweep. It notes a jump for

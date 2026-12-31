@@ -848,6 +848,17 @@ Level gridMap(const Kit &k, int n, float size) {
     return level;
 }
 
+// A carrying floor that doesn't scroll carries nothing, which is warned of; one that scrolls isn't.
+void testCarry(const std::filesystem::path &) {
+    Kit k;
+    Level level = k.room();
+    level.sectors[0].flags |= sectorflag::kCarry;
+    const char *still = "floor carries things, but doesn't scroll";
+    CHECK(count(k.check(level), still, S::kWarning) == 1);
+    level.sectors[0].floorScroll = {0, 32};
+    CHECK(count(k.check(level), still, S::kWarning) == 0);
+}
+
 // A map of 45,000 walls is checked at once: pair by pair, its walls would take seconds.
 void testBigMap(const std::filesystem::path &) {
     Kit k;
@@ -875,6 +886,7 @@ static const reluva::test::Suite
                {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
                {"made frames", [](const std::filesystem::path &tmp) { testMadeFrames(tmp); }},
                {"editor frame", [](const std::filesystem::path &tmp) { testEditorFrame(tmp); }},
+               {"carry", [](const std::filesystem::path &tmp) { testCarry(tmp); }},
                {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                {"no front", [](const std::filesystem::path &tmp) { testNoFront(tmp); }},
                {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},

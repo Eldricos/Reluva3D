@@ -481,6 +481,7 @@ void World::tick(const std::vector<TickInput> &inputs) {
     tickMovers();
     tickPushes();
     tickSectors();
+    carry();
     fireDeaths();
     // A deathmatch's items come back where they were, and Merciless's monsters, each as it's due.
     for (size_t i = 0; i < _comebacks.size();) {

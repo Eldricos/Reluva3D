@@ -870,6 +870,9 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         if (s.floorTex == kNone || s.ceilTex == kNone)
             add(S::kWarning, W::kSector, int(i), centre(s),
                 "Sector " + std::to_string(i) + " has no floor or ceiling texture.");
+        if ((s.flags & sectorflag::kCarry) && s.floorScroll.x == 0 && s.floorScroll.y == 0)
+            add(S::kWarning, W::kSector, int(i), centre(s),
+                "Sector " + std::to_string(i) + "'s floor carries things, but doesn't scroll: nothing moves.");
         if (const int v = looseEnd(level, int(i)); v != kNone)
             add(S::kError, W::kVertex, v, level.vertices[size_t(v)],
                 "Sector " + std::to_string(i) + " isn't closed: it has a loose end at vertex " + std::to_string(v) +

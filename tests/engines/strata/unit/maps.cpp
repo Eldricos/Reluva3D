@@ -149,6 +149,12 @@ void testFlatOffsets(const std::filesystem::path &) {
     }
     s.tint = 0;
     s.fog = 0;
+    s.flags |= sectorflag::kCarry;
+    Level carried;
+    CHECK(!parseMap(writeMap(level, k.textures), k.textures, carried));
+    CHECK(writeMap(level, k.textures).find(" carry=1") != std::string::npos);
+    CHECK((carried.sectors[0].flags & sectorflag::kCarry) && !(carried.sectors[1].flags & sectorflag::kCarry));
+    s.flags &= ~sectorflag::kCarry;
     Level back;
     CHECK(!parseMap(text, k.textures, back));
     CHECK(back.sectors[0].floorOffset == s.floorOffset && back.sectors[0].ceilOffset == s.ceilOffset &&

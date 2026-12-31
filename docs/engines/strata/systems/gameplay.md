@@ -207,6 +207,18 @@ many points a second, unless they wear the hazard suit; a `secret`
 counts as found the first time the living player enters it, with a
 sound and a message.
 
+A floor with `carry` set carries what stands on it the way its texture
+scrolls, as fast: a texel a second is a map unit a second, so what
+stands on it keeps pace with the floor under it. It carries players,
+monsters, items and corpses, after everything else has moved that tick,
+so a player can walk against it. It doesn't carry things that fly, hang from the ceiling, or are
+bolted down (`fixed`), nor anything off the floor, in a jump or a fall.
+Walls and solid things stop what it carries, as they stop a walk, and
+nothing it carries sets off the walls it's carried over, except a
+player. A thing stops being carried once its middle is off the floor.
+Like the conveyor floors of Doom's successors, in what they do.
+*(inferred)*
+
 ### Weapons
 
 | Weapon | Ammunition | What it does |

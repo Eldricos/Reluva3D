@@ -1187,6 +1187,40 @@ size_t actorOf(const Play &p, const char *type) {
     return 0;
 }
 
+// A carrying floor moves the player, an item and a corpse east with its scroll, a bolted-down turret not at all,
+// and stops at a wall; once off it, the player stays put. A floor that only scrolls moves nothing.
+void testCarry(const std::filesystem::path &) {
+    Play p({256, 256}, 0, {thing("player1", 64, 0), thingAt("clip", 64, 16, 0), thingAt("turret", 160, 112, 0)});
+    p.level.sectors[0].flags |= sectorflag::kCarry;
+    p.level.sectors[0].floorScroll = {60, 0};
+    p.start(kStandard);
+    const Actor &clip = p.world->actors()[actorOf(p, "clip")];
+    const Actor &turret = p.world->actors()[actorOf(p, "turret")];
+    const Vec2 at = turret.pos;
+    p.world->god = true;
+    p.run(kTicRate);
+    CHECK(std::fabs(p.world->player().pos.x - 124) < 1 && std::fabs(p.world->player().pos.y - 64) < 0.01f);
+    CHECK(std::fabs(clip.pos.x - 124) < 1 && turret.pos.x == at.x && turret.pos.y == at.y);
+    p.run(4 * kTicRate);
+    const float off = p.world->player().pos.x;
+    CHECK(off >= 256 && off < 260);
+    p.run(kTicRate);
+    CHECK(p.world->player().pos.x == off);
+
+    Play wall({256}, 0, {thing("player1", 64, 0)});
+    wall.level.sectors[0].flags |= sectorflag::kCarry;
+    wall.level.sectors[0].floorScroll = {0, -600};
+    wall.start(kStandard);
+    wall.run(kTicRate);
+    CHECK(std::fabs(wall.world->player().pos.y - 16) < 0.5f && wall.world->player().pos.x == 64);
+
+    Play still({256}, 0, {thing("player1", 64, 0)});
+    still.level.sectors[0].floorScroll = {60, 0};
+    still.start(kStandard);
+    still.run(kTicRate);
+    CHECK(still.world->player().pos.x == 64);
+}
+
 // A turret turns to the player at its own pace, from facing away, and shoots, never moving, not even by a blast;
 // one beyond a wall sees no one. One on the ceiling shoots too, and falls when killed. Killed, either counts.
 void testTurret(const std::filesystem::path &) {
@@ -1668,6 +1702,7 @@ static const reluva::test::Suite
                {"teleport", [](const std::filesystem::path &tmp) { testTeleport(tmp); }},
                {"secret", [](const std::filesystem::path &tmp) { testSecret(tmp); }},
                {"pickup", [](const std::filesystem::path &tmp) { testPickup(tmp); }},
+               {"carry", [](const std::filesystem::path &tmp) { testCarry(tmp); }},
                {"turret", [](const std::filesystem::path &tmp) { testTurret(tmp); }},
                {"dripper", [](const std::filesystem::path &tmp) { testDripper(tmp); }},
                {"score", [](const std::filesystem::path &tmp) { testScore(tmp); }},

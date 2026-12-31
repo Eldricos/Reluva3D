@@ -195,7 +195,8 @@ the first clicked's settings kept, the openings between them with
 nothing on their middle gone; they need not touch. Under **Textures
 moved**, at the end, the floor's and ceiling's offsets east and north
 and the floor's scroll ([smap.md](../formats/smap.md#sectors)), the
-wheel moving each by 8; and under **Colour**, after them, its **Light
+wheel moving each by 8, then **Floor carries things**, for a floor whose
+scroll carries what's on it; and under **Colour**, after them, its **Light
 colour** and **Fog**, a click going on to the next, the wheel either
 way. Pasting every setting carries the colour and fog, and a room drawn
 inside a sector takes them. A box selection, or
@@ -407,7 +408,7 @@ one selects what's at fault and goes to it.
 | A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |
 | A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
 | The project's: an episode starting at a map that isn't in `maps/`, or with a floor that isn't; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
-| A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
+| A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use; a floor that carries things but doesn't scroll |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
 | | A push wall not on a free-standing block, so there's nothing to push; pushed against a wall, so it can't move; meeting a wall short of its distance (how far it gets, and how far it would go); pushed by walking over or shooting it, which does nothing |
 | | In a project, a travel when no episode has floors, or to a floor beyond the most any has (a map's checks don't know which episode it's in); a travel for monsters too. A travel counts as the map's exit |

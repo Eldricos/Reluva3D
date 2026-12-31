@@ -721,6 +721,10 @@ void Editor::panelSectors(int &y) {
     moved("Ceiling north", s.ceilOffset.y, &Sector::ceilOffset, false, kMaxFlatOffset);
     moved("Floor scrolls east", s.floorScroll.x, &Sector::floorScroll, true, scrollMost);
     moved("Floor scrolls north", s.floorScroll.y, &Sector::floorScroll, false, scrollMost);
+    toggle(y, "Floor carries things", (s.flags & sectorflag::kCarry) != 0,
+           [each, on = (s.flags & sectorflag::kCarry) != 0] {
+               each([&](Sector &x) { x.flags = on ? x.flags & ~sectorflag::kCarry : x.flags | sectorflag::kCarry; });
+           });
     heading(y, "Colour");
     // A click goes on to the next, the wheel either way.
     auto cycle = [&](const char *label, int Sector::*which, int count, const char *(*name)(int)) {

@@ -250,6 +250,8 @@ private:
                 ok = toInt(v, s.damage) && s.damage >= 0 && s.damage <= 1000;
             else if (k == "secret")
                 s.flags = v == "1" ? s.flags | sectorflag::kSecret : s.flags & ~sectorflag::kSecret;
+            else if (k == "carry")
+                s.flags = v == "1" ? s.flags | sectorflag::kCarry : s.flags & ~sectorflag::kCarry;
             else if (k == "tag")
                 ok = toInt(v, s.tag);
             else if (k == "floorx" || k == "floory" || k == "ceilx" || k == "ceily") {
@@ -483,6 +485,8 @@ std::string writeMap(const Level &level, const TextureSet &textures) {
             out += " damage=" + std::to_string(s.damage);
         if (s.flags & sectorflag::kSecret)
             out += " secret=1";
+        if (s.flags & sectorflag::kCarry)
+            out += " carry=1";
         if (s.tag)
             out += " tag=" + std::to_string(s.tag);
         const std::pair<const char *, float> moved[] = {{"floorx", s.floorOffset.x},  {"floory", s.floorOffset.y},
