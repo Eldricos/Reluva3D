@@ -5,9 +5,12 @@
 
 #include "emulation/x86/win32.h"
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace reluva::x86 {
@@ -213,6 +216,34 @@ public:
      * drawn here whatever this says.
      */
     enum class SceneCapture { kNone, kInstead, kAlso } sceneCapture = SceneCapture::kNone;
+
+    /**
+     * What Direct3D 8's devices did while it's measured (measure()): their
+     * draws, and of them those only the processor draws, whatever
+     * drawThreads says (with a pixel shader, from a cube texture, into a
+     * cube's face); how each draw was made; the draw threads' time; and
+     * every method of DirectX's objects that failed. Counted on the
+     * program's threads, but for the draw threads' time.
+     */
+    struct Measures {
+        uint64_t draws = 0;
+        uint64_t pixelShaderDraws = 0;
+        uint64_t cubeDraws = 0;
+        uint64_t cubeTargetDraws = 0;
+        uint64_t vertexShaderDraws = 0; // through a vertex shader
+        // By how it was made: "<its vertices>, <its pixels>", the shaders by
+        // their handles, and "cube" or "into a cube" after.
+        std::map<std::string, uint64_t> techniques;
+        // By "<interface>::<method> <its result>", or "... not stood in
+        // for", which ended the run.
+        std::map<std::string, uint64_t> refused;
+        // The draw threads' time drawing, added up over them.
+        std::atomic<uint64_t> drawThreadNanoseconds{0};
+    };
+    /** Measures from now on: before the program draws, for the draw threads' time to be counted. */
+    void measure();
+    /** What's measured so far; null unless measure() was called. */
+    const Measures *measures() const;
 
     struct State;
     /** What its objects share, for the stand-ins built on it (Retained Mode's). */

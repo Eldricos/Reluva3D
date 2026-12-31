@@ -18,9 +18,12 @@
 #include "emulation/x86/directx/d3d8.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/gpu_raster.h"
+#include "emulation/x86/time_split.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
@@ -481,6 +484,7 @@ void TriangleSetup::addRange(uint32_t primitive, const std::vector<ClipVertex> &
 
 void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, uint32_t stride, uint32_t count,
                                std::vector<ClipVertex> &out) {
+    const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kVertices);
     out.resize(count);
     const Matrix world = transforms[1];
     const Matrix view = transforms[2];
@@ -1028,7 +1032,8 @@ struct DrawQueue {
         // first thread to come to them, for all.
         std::shared_ptr<Primitives> primitives = {};
     };
-    explicit DrawQueue(DirectX::DrawThreads) {
+    // `busy`, if given, has the threads' time drawing added to it.
+    DrawQueue(DirectX::DrawThreads, std::atomic<uint64_t> *busy) : _busy(busy) {
         const int n = std::clamp(int(std::thread::hardware_concurrency()), 1, 8);
         _passed.assign(size_t(n), 0);
         for (int i = 0; i < n; ++i)
@@ -1119,11 +1124,16 @@ private:
             }
             std::shared_ptr<const Job> job = _jobs[size_t(_passed[size_t(band)] - _first)];
             lock.unlock();
+            const auto from = _busy ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
             if (job->fill)
                 job->fill(band, bands);
             for (const auto &t : job->primitives ? job->primitives->triangles() : job->triangles)
                 job->draw.rasterize(r, t[0], t[1], t[2]);
             job.reset();
+            if (_busy)
+                *_busy += uint64_t(
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - from)
+                        .count());
             lock.lock();
             ++_passed[size_t(band)];
             const uint64_t least = *std::min_element(_passed.begin(), _passed.end());
@@ -1155,6 +1165,7 @@ private:
     int _sleeping = 0;
     double _heldArea = 0; // pushed since the threads were last woken
     bool _quit = false;
+    std::atomic<uint64_t> *_busy;
     std::vector<std::thread> _threads;
 };
 
@@ -1166,12 +1177,18 @@ Device::~Device() {
     }
 }
 
+std::atomic<uint64_t> *Device::drawThreadTime() const {
+    return s->measures ? &s->measures->drawThreadNanoseconds : nullptr;
+}
+
 void Device::finishQueue() {
+    const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kDrawWait);
     if (_queue)
         _queue->finish();
 }
 
 void Device::finishDraws() {
+    const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kDrawWait);
     if (_queue)
         _queue->finish();
     if (GpuRaster *g = gpu())
@@ -1206,6 +1223,7 @@ uint64_t Device::drawsQueued() {
 }
 
 void Device::finishDrawsThrough(uint64_t count) {
+    const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kDrawWait);
     if (_queue)
         _queue->finishThrough(count);
     if (GpuRaster *g = gpu())
@@ -1267,7 +1285,7 @@ void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles)
         return;
     }
     if (!_queue)
-        _queue = std::make_shared<DrawQueue>(mode);
+        _queue = std::make_shared<DrawQueue>(mode, drawThreadTime());
     _queue->push(std::move(job.front()));
 }
 
@@ -1287,7 +1305,7 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
         return;
     }
     if (mode != DirectX::DrawThreads::kOne && !_queue)
-        _queue = std::make_shared<DrawQueue>(mode);
+        _queue = std::make_shared<DrawQueue>(mode, drawThreadTime());
     auto prims = std::make_shared<Primitives>();
     prims->setup = setup();
     prims->primitive = primitive;
@@ -2931,7 +2949,7 @@ void Device::queueRows(std::function<void(int band, int bands)> rows, double are
         return;
     }
     if (!_queue)
-        _queue = std::make_shared<DrawQueue>(mode);
+        _queue = std::make_shared<DrawQueue>(mode, drawThreadTime());
     _queue->push({Draw{}, {}, area, std::move(rows)});
 }
 

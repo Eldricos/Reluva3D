@@ -406,6 +406,7 @@ void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress);
  */
 class NearestColors {
 public:
+    /** Of the palette's colours, 0xAARRGGBB, those marked in `usable`. */
     NearestColors(const std::array<uint32_t, 256> &argb, const std::array<bool, 256> &usable);
     /** The entry for 0xRRGGBB, whatever is above it. */
     uint8_t operator()(uint32_t argb) const;
@@ -620,6 +621,7 @@ struct DirectX::State {
     ComHost com;
     dx::Interfaces interfaces;
     DirectX::Frame frame;
+    std::unique_ptr<DirectX::Measures> measures; // DirectX::measure()'s
     // The display: its mode, and whether the program owns it (fullscreen).
     int width = 0;
     int height = 0;
@@ -657,7 +659,9 @@ struct DirectX::State {
     std::map<uint32_t, std::shared_ptr<DirectX::Scene>> scenes;
 
     /** The state of `o`, whose objects live in `p`. */
-    State(DirectX &o, Win32Process &p) : owner(o), process(p), cpu(p.cpu()), com(p) {}
+    State(DirectX &o, Win32Process &p) : owner(o), process(p), cpu(p.cpu()), com(p) {
+        com.timedAs = TimeSplit::kDirect3D;
+    }
     /** Waits for every device's draws to be done. */
     void finishDraws();
     /**

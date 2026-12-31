@@ -137,6 +137,7 @@ public:
      */
     static std::shared_ptr<Device8> create(const std::shared_ptr<Direct3D8> &parent, uint32_t focusWindow,
                                            uint32_t behavior, PresentParameters &p, uint32_t &result);
+    /** A device drawing into `backBuffer`; create() makes one as `p` asks. */
     Device8(DirectX::State *state, const std::shared_ptr<Surface> &backBuffer) : Device(state, backBuffer) {
         version8 = true;
     }
@@ -177,6 +178,7 @@ private:
      * FVF its registers come to.
      */
     struct Layout8 {
+        /** An input register's data: from which stream, where in a vertex, and of what type. */
         struct Element {
             uint32_t reg;
             uint32_t type; // D3DVSDT_
@@ -249,6 +251,8 @@ private:
     std::array<Source, kStreams> sources() const;
     // The current palette given to the palettized textures set.
     void bindPalettes();
+    // The draw about to be made counted (DirectX::Measures).
+    void measureDraw();
 
     Chain _chain;
     uint32_t _vertexShader = 0; // an FVF, or a handle of _layouts (odd, as an FVF isn't)

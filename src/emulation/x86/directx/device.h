@@ -12,6 +12,8 @@
 #include "emulation/x86/directx/shader.h"
 
 #include <array>
+#include <atomic>
+#include <cstdint>
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
 #endif
@@ -644,8 +646,10 @@ private:
     bool _batching = false;
     void drawBatch();
     std::shared_ptr<DrawQueue> _queue; // (shared: its type is raster.cpp's alone)
-    bool _projected = false;           // the vertices being drawn came transformed (XYZRHW)
-    int _stages = 0;                   // texture stages in use
+    // What the draw threads' time is added to while it's measured; null if it isn't.
+    std::atomic<uint64_t> *drawThreadTime() const;
+    bool _projected = false; // the vertices being drawn came transformed (XYZRHW)
+    int _stages = 0;         // texture stages in use
     const DecodedTexture *_bound[8]{};
     using PixelConfig = Draw::PixelConfig;
     using StageConfig = Draw::StageConfig;

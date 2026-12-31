@@ -6,8 +6,11 @@
 
 #include "emulation/x86/directx/d3d8.h"
 
+#include "emulation/x86/time_split.h"
+
 #include <algorithm>
 #include <bit>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -520,6 +523,7 @@ uint32_t Device8::createBuffer(Cpu &c, uint32_t type, uint32_t format, uint32_t 
 
 // Present(source rectangle, destination rectangle, window, dirty region).
 uint32_t Device8::present(Cpu &c) {
+    const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kPresent);
     const PresentParameters &p = _chain.p;
     const bool copies = p.swapEffect == 3 || p.swapEffect == 4;
     if (!copies && (c.arg(1) || c.arg(2)))
@@ -1232,6 +1236,7 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
     std::vector<float> sizes(count, std::bit_cast<float>(renderStates[154])); // POINTSIZE
     std::array<ShaderValue, VertexShader::kInputs> inputs;
     inputs.fill({0, 0, 0, 1});
+    std::optional<TimeSplit::Scope> shading(std::in_place, s->cpu.split, TimeSplit::kVertices);
     for (uint32_t i = 0; i < count; ++i) {
         if (!used[i])
             continue;
@@ -1256,6 +1261,7 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
         if (layout.shader->writesPointSize)
             sizes[i] = out.pointSize;
     }
+    shading.reset();
     drawClipVertices(primitive, std::move(vertices), order, sizes);
     return kDDOk;
 }
@@ -1264,8 +1270,11 @@ uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStre
                               uint32_t count, const std::vector<uint32_t> *order) {
     if (!_vertexShader)
         return kD3DErrInvalidCall;
+    const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kDrawing);
     bindPalettes();
     bindPixelShader();
+    if (s->measures) [[unlikely]]
+        measureDraw();
     if (!(_vertexShader & 1)) {
         const uint32_t size = uint32_t(VertexLayout(_vertexShader).size);
         const uint8_t *vertices = from[0].stride >= size ? vertexPart(from[0], first, count, 0, size) : nullptr;
@@ -1293,6 +1302,48 @@ uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStre
     }
     drawVertices(primitive, layout.fvf, vertices.data(), uint32_t(size), count, order);
     return kDDOk;
+}
+
+void Device8::measureDraw() {
+    constexpr uint32_t kColorOp = 1;   // D3DTSS_COLOROP
+    constexpr uint32_t kOpDisable = 1; // D3DTOP_DISABLE
+    constexpr uint32_t kCube = 5;      // D3DRTYPE_CUBETEXTURE
+    DirectX::Measures &m = *s->measures;
+    ++m.draws;
+    const bool shaded = (_vertexShader & 1) && _layouts.at(_vertexShader).shader;
+    int stages = 0;
+    if (_pixelProgram)
+        stages = int(_pixelProgram->shader->stages);
+    else
+        while (stages < 8 && stageStates[size_t(stages)][kColorOp] != kOpDisable)
+            ++stages;
+    bool cube = false;
+    for (int i = 0; i < stages; ++i)
+        cube = cube ||
+               (textures[size_t(i)] && textures[size_t(i)]->resource && textures[size_t(i)]->resource->type == kCube);
+    // A cube's face is a surface of its own, whose container is the cube.
+    const auto isCube = [](const Surface &surface) {
+        if (!surface.resource)
+            return false;
+        const std::shared_ptr<Surface> container = surface.resource->container.lock();
+        return container && container->resource && container->resource->type == kCube;
+    };
+    const bool intoCube = target && isCube(*target);
+    m.pixelShaderDraws += _pixelProgram ? 1 : 0;
+    m.cubeDraws += cube ? 1 : 0;
+    m.cubeTargetDraws += intoCube ? 1 : 0;
+    m.vertexShaderDraws += shaded ? 1 : 0;
+    char vertices[48];
+    if (!(_vertexShader & 1))
+        std::snprintf(vertices, sizeof vertices, "FVF 0x%x", _vertexShader);
+    else
+        std::snprintf(vertices, sizeof vertices, "%s %u", shaded ? "vertex shader" : "declaration", _vertexShader);
+    char pixels[48];
+    if (_pixelShader)
+        std::snprintf(pixels, sizeof pixels, "pixel shader %u", _pixelShader);
+    else
+        std::snprintf(pixels, sizeof pixels, "%d stage%s", stages, stages == 1 ? "" : "s");
+    ++m.techniques[std::string(vertices) + ", " + pixels + (cube ? ", cube" : "") + (intoCube ? ", into a cube" : "")];
 }
 
 uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std::array<Source, kStreams> &from,

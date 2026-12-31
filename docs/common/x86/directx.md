@@ -298,6 +298,24 @@ have in their tests' records. No engine asks for it yet.
   second stage anyway has it drawn, as Reluva's own choice rather than
   fail what a card might have done. Cube textures not drawn into,
   vertex shaders and the formats are offered in all three.
+- **Measuring** (`DirectX::measure`, `DirectX::Measures`), for finding
+  where a game's frames go and which of its paths it takes:
+  - Direct3D 8's draws, and of them those drawn only by the processor,
+    whatever `drawThreads` says (with a pixel shader, from a cube texture,
+    into a cube's face, which the GPU's drawing doesn't take), and those
+    through a vertex shader;
+  - each draw by how it was made, from the device's states: its FVF, its
+    declaration or its vertex shader by handle, and its pixel shader by
+    handle or its number of texture stages, with "cube" and "into a
+    cube";
+  - every method of DirectX's objects that failed, by its result, or that
+    ended the run;
+  - the draw threads' time drawing, added up over them.
+
+  With the processor's time split ([cpu.md](cpu.md)), the device's work
+  is told apart: vertices transformed, lit or shaded; draws set up,
+  queued or drawn on the program's thread; waits for the draw threads or
+  the GPU; and frames shown. Off (the default), a draw tests a pointer.
 - **Showing frames:** `CreateDevice` and `Reset` set the mode full screen,
   and the device's end puts the desktop's back. `Present` flips the
   buffers, or copies with the two COPY effects. In a window, it stretches
@@ -585,8 +603,10 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   buffers, streams and layouts; vertex and pixel shaders, by each
   instruction's result as a colour drawn; cube textures, each quarter of
   each face; the states Direct3D 7 hasn't got; points; render targets and
-  copies; state blocks and lights. No game has run on
-  it yet.
+  copies; state blocks and lights; and what's measured, on one thread and
+  on the draw threads. James Bond 007: Nightfire's renderer is the first
+  game to run on it
+  ([hosting.md](../../engines/nightfire/systems/hosting.md)).
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For

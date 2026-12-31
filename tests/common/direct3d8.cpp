@@ -11,6 +11,7 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/time_split.h"
 #include "emulation/x86/win32.h"
 #include "graphics/gpu_compute.h"
 #include "tests/support/test.h"
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -63,6 +65,7 @@ enum Direct3D : uint32_t {
 };
 enum Method : uint32_t {
     kRelease = 2,
+    kGetAvailableTextureMem = 4,
     kGetDirect3D = 6,
     kGetDeviceCaps8 = 7,
     kReset = 14,
@@ -1601,6 +1604,59 @@ void testWindowed(Threads threads) {
     CHECK(h.cpu.read32(h.params) == 40 && h.cpu.read32(h.params + 4) == 20);
 }
 
+// What's measured: the draws, how each was made, those only the processor
+// draws, the methods refused, and where the time went, the draw threads'
+// too when there are some.
+void testMeasures(Threads threads) {
+    constexpr uint32_t kGetCubeMapSurface = 15;
+    ShaderHarness h(threads);
+    CHECK(!h.dx.measures());
+    x86::TimeSplit split;
+    h.cpu.split = &split;
+    h.dx.measure();
+    const x86::DirectX::Measures &m = *h.dx.measures();
+    CHECK(h.on(kBeginScene, {}) == 0);
+    h.clear(0);
+    h.quad(0, 0, 640, 480, 0xff102030u);
+    const uint32_t shader = h.pixelShader(1, {1, to(kTemp, 0), of(kInput, 0)}); // mov r0, v0
+    h.quad(10, 10, 20, 20, 0xffffffffu);
+    CHECK(h.on(kSetPixelShader, {0}) == 0);
+    const uint32_t cube = h.made(kCreateCubeTexture, {16, 1, 0, kX8R8G8B8, 1});
+    CHECK(h.on(kSetTexture, {0, cube}) == 0);
+    h.quad(10, 10, 20, 20, 0xffffffffu);
+    CHECK(h.on(kSetTexture, {0, 0}) == 0);
+    const uint32_t through = h.vertexShader({0x20000000u, part(0, 2)}, kPlace);
+    CHECK(h.on(kSetVertexShader, {through}) == 0);
+    h.cover();
+    const uint32_t target = h.made(kCreateCubeTexture, {16, 1, 1, kX8R8G8B8, 0}); // RENDERTARGET
+    CHECK(h.call(target, kGetCubeMapSurface, {2, 0, h.out}) == 0);
+    CHECK(h.on(kSetRenderTarget, {h.cpu.read32(h.out), 0}) == 0);
+    h.quad(0, 0, 16, 16, 0xffffffffu);
+    CHECK(h.on(kEndScene, {}) == 0);
+    CHECK(h.on(kCreateTexture, {0, 16, 1, 0, kX8R8G8B8, 1, h.out}) == kInvalidCall);
+    CHECK(h.on(kCreateTexture, {0, 16, 1, 0, kX8R8G8B8, 1, h.out}) == kInvalidCall);
+    // A count isn't a failure, nor is AddRef's or Release's.
+    CHECK(h.on(kGetAvailableTextureMem, {}) > 0);
+    CHECK(h.on(kPresent, {0, 0, 0, 0}) == 0);
+    CHECK(m.draws == 5 && m.pixelShaderDraws == 1 && m.cubeDraws == 1 && m.cubeTargetDraws == 1 &&
+          m.vertexShaderDraws == 1);
+    char shaded[32];
+    std::snprintf(shaded, sizeof shaded, "FVF 0x144, pixel shader %u", shader);
+    char declared[32];
+    std::snprintf(declared, sizeof declared, "vertex shader %u, 1 stage", through);
+    CHECK((m.techniques == std::map<std::string, uint64_t>{{"FVF 0x144, 1 stage", 1},
+                                                           {shaded, 1},
+                                                           {"FVF 0x144, 1 stage, cube", 1},
+                                                           {declared, 1},
+                                                           {"FVF 0x144, 1 stage, into a cube", 1}}));
+    CHECK((m.refused == std::map<std::string, uint64_t>{{"IDirect3DDevice8::CreateTexture 0x8876086c", 2}}));
+    const auto spent = split.spent();
+    CHECK(spent[x86::TimeSplit::kDrawing] > 0 && spent[x86::TimeSplit::kPresent] > 0 &&
+          spent[x86::TimeSplit::kDirect3D] > 0 && spent[x86::TimeSplit::kGuest] > 0);
+    CHECK((m.drawThreadNanoseconds > 0) == (threads != Threads::kOne));
+    h.cpu.split = nullptr;
+}
+
 const test::Suite kSuite("common.unit.direct3d8",
                          {
                              {"offered", [](const std::filesystem::path &) { testOffered(); }},
@@ -1624,6 +1680,11 @@ const test::Suite kSuite("common.unit.direct3d8",
                              {"pixelversion14", onBoth<testPixelVersion14>},
                              {"pixelshaders", onBoth<testPixelShaders>},
                              {"cubes", onBoth<testCubes>},
+                             {"measures",
+                              [](const std::filesystem::path &) {
+                                  testMeasures(Threads::kOne);
+                                  testMeasures(Threads::kAuto);
+                              }},
                          });
 
 } // namespace

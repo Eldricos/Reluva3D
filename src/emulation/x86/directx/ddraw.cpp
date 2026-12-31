@@ -9,7 +9,10 @@
 #include "emulation/x86/directx/internal.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <memory>
+#include <string>
 #include <string_view>
 
 namespace reluva::x86::dx {
@@ -378,6 +381,22 @@ void DirectX::State::singlePrecision(Cpu &c) const {
 
 const DirectX::Frame &DirectX::frame() const {
     return _s->frame;
+}
+
+void DirectX::measure() {
+    if (_s->measures)
+        return;
+    _s->measures = std::make_unique<Measures>();
+    _s->com.refused = [m = _s->measures.get()](const ComInterface &iface, int index, uint32_t result, bool ended) {
+        char code[16];
+        std::snprintf(code, sizeof code, "0x%08x", result);
+        ++m->refused[iface.name + "::" + iface.methods[size_t(index)].name + " " +
+                     (ended ? std::string("not stood in for") : code)];
+    };
+}
+
+const DirectX::Measures *DirectX::measures() const {
+    return _s->measures.get();
 }
 
 DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, process)) {
