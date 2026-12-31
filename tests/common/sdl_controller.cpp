@@ -1303,6 +1303,17 @@ void testAdventurePointerBasic() {
     keyEvent(SDL_EVENT_KEY_UP, SDLK_B);
     events = step();
     CHECK(events.size() == 1 && events[0].type == EventType::kMouseUp);
+    // The mouse's own double click stays one.
+    SDL_Event twice{};
+    twice.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    twice.button.button = SDL_BUTTON_LEFT;
+    twice.button.clicks = 2;
+    CHECK(SDL_PushEvent(&twice));
+    events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kMouseDown && events[0].clicks == 2);
+    twice.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    CHECK(SDL_PushEvent(&twice));
+    step();
     // M is an ordinary key here, not Harbinger's deck map.
     keyEvent(SDL_EVENT_KEY_DOWN, SDLK_M);
     events = step();

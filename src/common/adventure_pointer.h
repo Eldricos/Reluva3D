@@ -136,7 +136,7 @@ public:
                 if (i >= 0) {
                     const char *tokens[] = {"mouse:left", "mouse:right", "mouse:middle"};
                     _native[i] = ev.type == EventType::kMouseDown && !reservesNativeBinding(_reserved, tokens[i], {});
-                    sendButton(i);
+                    sendButton(i, ev.clicks);
                     continue;
                 }
             }
@@ -227,13 +227,13 @@ private:
         e.mouseY = int(_y);
         return e;
     }
-    void sendButton(int i) {
+    void sendButton(int i, int clicks = 1) {
         const bool down = _native[i] || _mapped[i];
         if (down == _sent[i])
             return;
         Event e = pointer(down ? EventType::kMouseDown : EventType::kMouseUp);
         e.button = i == 0 ? MouseButton::kLeft : i == 1 ? MouseButton::kRight : MouseButton::kMiddle;
-        e.clicks = 1;
+        e.clicks = clicks;
         _pending.push_back(e);
         _sent[i] = down;
     }
