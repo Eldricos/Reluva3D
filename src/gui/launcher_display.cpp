@@ -85,6 +85,14 @@ std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilit
                         "at 2x2, 16 at 4x4. Large pictures take fewer.",
                         true,
                         {{"", "Off"}, {"2", "2x2"}, {"3", "3x3"}, {"4", "4x4"}}});
+    if (capabilities.dither)
+        rows.push_back({settings::kDither,
+                        "16-Bit Dithering",
+                        "Where the game asks for it, its 3D in 16-bit colour dithered in a fine 4x4 pattern, as "
+                        "cards of the time did: smooth shading shows no bands, at the cost of a faint grain. Off, "
+                        "each colour is rounded to the nearest of the 16 bits'.",
+                        true,
+                        {{"", "Off"}, {"game", "As the Game Asks"}}});
     if (!capabilities.textureQuality && !capabilities.textureDetail)
         return rows;
     rows.push_back({settings::kTextureFiltering,

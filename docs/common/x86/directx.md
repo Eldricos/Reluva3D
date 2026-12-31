@@ -838,8 +838,48 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   colour and not by index, which is the same when the palettes are, as
   they have to be.
 
+### Into 16 bits
+
+A game asks for dithering with `D3DRENDERSTATE_DITHERENABLE` (26), off
+unless it's set; Retained Mode's device asks for it with `SetDither`,
+on unless the program turns it off, and its renderer passes that on to
+the Direct3D device it draws with. Where the player lets it
+(`DirectX::dither`, the Graphics page's *16-Bit Dithering*), what's drawn
+into a 16-bit target has a threshold added before each channel's
+truncated: the pixel's in a 4x4 ordered (Bayer) pattern, in 16ths, so a
+colour between two levels is drawn as a mix of both, in proportion. Off,
+or not asked, each channel is rounded to the nearest, as before.
+
+- **Which targets:** any of 16 bits: 565 through the quick paths, others
+  (555, 1555, 4444) each channel at its own width, alpha as it is. 32-bit
+  and 8-bit targets aren't dithered *(guessed)*.
+- **The pattern** is the textbook ordered one, its thresholds' mean a
+  half, so a flat colour's mean is what rounding gives it. Cards each had
+  their own, and which is unknown *(guessed)*; so it's a look of the
+  time, not any one card's.
+- **The same on the processor and the GPU:** the same thresholds, by the
+  target's pixel. Supersampled, a pixel's samples share its threshold, so
+  the pixels read back are as at one sample.
+- **Blending** reads back the pixels as they were dithered.
+- **Not dithered:** OpenGL; nothing reads `GL_DITHER` yet.
+
 ## Sources and checks
 
+- **Dithering:** `D3DRENDERSTATE_DITHERENABLE`, its number and that it's
+  off unless set, are from the DirectX SDK's `d3dtypes.h` and Microsoft's
+  `D3DRENDERSTATETYPE` reference *(published)*; `IDirect3DRMDevice`'s
+  `SetDither` from its reference. The ordered dither is the textbook
+  Bayer matrix. LEGO Island, run with `reluva-tool legoisland run` to the
+  island, draws into a 565 target with dithering asked for through its
+  device: with `-set dither=game` about a quarter of the island frame's
+  pixels move by a level, the bands of its shading broken up, and the
+  game's instructions run are the same; on the processor and the GPU the
+  frames differ in under 1% of pixels, by a level. `common.unit.direct3d`'s
+  *dither* draws a grey between two levels on one thread, several and the
+  GPU: dithered pixel by pixel as the pattern says only with both the
+  player's and the game's say, its mean kept, a 555 target as well, a
+  32-bit one never, and at 2x2 samples the same pixels. Dropping the
+  thresholds from the four-pixel loop, or from the GPU's kernel, failed it.
 - **The stencil buffer and the texture operations** are from Microsoft's
   published Direct3D 9 reference (*Stencil Buffer Techniques*,
   `D3DSTENCILOP`, `D3DTEXTUREOP`) and the Windows SDK's `d3dtypes.h`,

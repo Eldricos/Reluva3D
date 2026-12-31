@@ -344,6 +344,7 @@ constexpr const char *kRenderScale = "renderscale";            // "" (the game's
 constexpr const char *kSupersampling = "supersampling";        // "" or "off" (none), "2" to "4": samples each way
 constexpr const char *kEdgeSmoothing = "edge_smoothing";       // "" (none) or "morphological"
 constexpr const char *kSharp2D = "sharp_2d";                   // "" (as drawn) or "on"
+constexpr const char *kDither = "dither";                      // "" (rounded) or "game": 16 bits dithered as asked
 
 /** The graphics settings in `settings`, each one unset as the game asks. */
 GraphicsOptions graphics(const std::map<std::string, std::string> &settings);

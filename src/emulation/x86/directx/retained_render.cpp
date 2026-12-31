@@ -35,6 +35,7 @@ enum : uint32_t {
     kRsDestBlend = 20,
     kRsCullMode = 22,
     kRsZFunc = 23,
+    kRsDitherEnable = 26,
     kRsAlphaBlendEnable = 27,
     kRsSpecularEnable = 29,
     kRsColorKeyEnable = 41,
@@ -234,6 +235,7 @@ void Viewport::render(Frame &root) {
     auto clamp1 = [](float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
     d.renderStates[kRsAmbient] = 0xff000000u | clamp1(ambient.r) << 16 | clamp1(ambient.g) << 8 | clamp1(ambient.b);
     d.lightsAtMostWhite = true;
+    d.renderStates[kRsDitherEnable] = device->dither ? 1 : 0; // SetDither's, on unless the program turns it off
     d.renderStates[kRsZEnable] = d.depth ? 1 : 0;
     d.renderStates[kRsZWriteEnable] = d.depth ? 1 : 0;
     d.renderStates[kRsZFunc] = 4;    // D3DCMP_LESSEQUAL

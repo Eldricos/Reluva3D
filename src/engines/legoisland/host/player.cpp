@@ -52,6 +52,7 @@ Error Player::work() {
     if (_gpu)
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     game.directX().supersampling = _supersampling;
+    game.directX().dither = _dither;
     // The samples shown, not only their mean; then the ramp is the window's.
     game.directX().presentDetail = _supersampling > 1;
     game.directX().markDrawn = _marking;

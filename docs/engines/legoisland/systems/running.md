@@ -324,7 +324,10 @@ joystick*, the first one connected is the game's joystick 0
 row) is Direct3D's hardware device unless set,
 its textures smoothed (`3D Device ID` `0 0x84e63de0 0x11cf46aa 0x00006f81
 0x6e1520c0`, `Direct3D HAL`, in the setup's form); *Software* is the
-setup's RGB Emulation. The registry's `savepath` is the install folder, as
+setup's RGB Emulation. It draws in 16 bits with its device's dithering
+on, so the Graphics page's *16-Bit Dithering* (`dither=game`) dithers
+its 3D ([directx.md](../../../common/x86/directx.md#into-16-bits)); off
+by default, each colour is rounded. The registry's `savepath` is the install folder, as
 the setup writes it, whose writes go to the game's save folder, so its
 saved games are kept with it.
 

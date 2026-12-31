@@ -40,6 +40,7 @@ struct PlaySettings {
     bool joystick = false;
     bool gpu = true;       // the 3D drawn on the GPU (DirectX::DrawThreads::kGpu), the processor where there's none
     int supersampling = 1; // there, each pixel this many samples each way (DirectX::supersampling)
+    bool dither = false;   // its 16 bits dithered as it asks (DirectX::dither)
     bool edgeSmoothing = false; // there, the frames' edges smoothed where the GPU drew them
     // The program's registry settings, as CONFIG.EXE writes them
     // (GameProcess::setSetting): only those set, the rest left at the

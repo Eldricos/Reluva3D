@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Direct3D 7's stencil buffer and texture operations in the DirectX
-// stand-in: what's offered, each operation's result, and the same drawing
-// on one thread, several and the GPU.
+// Direct3D 7's stencil buffer, texture operations and dithering in the
+// DirectX stand-in: what's offered, each operation's result, and the same
+// drawing on one thread, several and the GPU.
 //
 //   reluva-tests common.unit.direct3d
 
@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -38,6 +39,7 @@ enum : uint32_t {
     kZFunc = 23,
     kAlphaRef = 24,
     kAlphaFunc = 25,
+    kDitherEnable = 26,
     kStencilEnable = 52,
     kStencilFail = 53,
     kStencilZFail = 54,
@@ -57,8 +59,13 @@ uint32_t bits(float f) {
     return v;
 }
 
-// A device drawing into an X888 surface (or a 565 one), with a Z buffer of
-// 24 bits and 8 of stencil.
+// A target's DDPIXELFORMAT: its flags, bits and three masks.
+const std::vector<uint32_t> kX888 = {0x40, 32, 0xff0000, 0xff00, 0xff};
+const std::vector<uint32_t> kRgb565 = {0x40, 16, 0xf800, 0x07e0, 0x001f};
+const std::vector<uint32_t> kRgb555 = {0x40, 16, 0x7c00, 0x03e0, 0x001f};
+
+// A device drawing into a surface of `format`, with a Z buffer of 24 bits
+// and 8 of stencil.
 struct Harness {
     x86::Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
@@ -74,7 +81,9 @@ struct Harness {
 
     uint32_t targetBytes = 4;
 
-    explicit Harness(x86::DirectX::DrawThreads threads, bool offered = true, bool rgb565 = false) {
+    explicit Harness(x86::DirectX::DrawThreads threads, bool offered = true,
+                     const std::vector<uint32_t> &format = kX888, bool dither = false) {
+        dx.dither = dither;
         dx.formats = offered ? x86::DirectX::Formats::kAll : x86::DirectX::Formats::kPlain;
         dx.drawThreads = threads;
         uint32_t r = 0;
@@ -83,9 +92,8 @@ struct Harness {
               r == 0);
         dd = cpu.read32(out);
         CHECK(call(dd, 20, {0, 0x8}) == 0); // SetCooperativeLevel: NORMAL
-        targetBytes = rgb565 ? 2 : 4;
-        target = rgb565 ? surface(dd, 0x2040, {0x40, 16, 0xf800, 0x07e0, 0x001f})
-                        : surface(dd, 0x2040, {0x40, 32, 0xff0000, 0xff00, 0xff}); // OFFSCREENPLAIN, 3DDEVICE; RGB
+        targetBytes = format[1] / 8;
+        target = surface(dd, 0x2040, format); // OFFSCREENPLAIN, 3DDEVICE
         // ZBUFFER; DDPF_ZBUFFER and DDPF_STENCILBUFFER
         depth = surface(dd, 0x20000, {0x4400, 32, 8, 0xffffff, 0xff000000u});
         CHECK(call(target, 3, {depth}) == 0); // AddAttachedSurface
@@ -435,6 +443,55 @@ void onBoth(void (*test)(x86::DirectX::DrawThreads)) {
     gfx::setComputeFactory(makeSdlCompute);
     test(x86::DirectX::DrawThreads::kGpu);
     gfx::setComputeFactory(nullptr);
+}
+
+// D3DRENDERSTATE_DITHERENABLE: a grey between two 565 levels, dithered by
+// the 4x4 ordered pattern only when DirectX::dither lets the game's
+// asking, its mean kept; a 555 target too, and 32 bits never.
+void testDither(x86::DirectX::DrawThreads threads) {
+    constexpr int kOrder[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    const double grey = 132.0 / 255; // red at 16.05 of 31, green at 32.61 of 63
+    const auto level = [&](double max, double rounding) { return uint32_t(grey * max + rounding); };
+    const auto rounded = [&](int r, int g, int b) {
+        return level(r, 0.5) << (g == 63 ? 11 : 10) | level(g, 0.5) << 5 | level(b, 0.5);
+    };
+    const auto dithered = [&](uint32_t x, uint32_t y, int r, int g, int b) {
+        const double t = (kOrder[y & 3][x & 3] + 0.5) / 16;
+        return level(r, t) << (g == 63 ? 11 : 10) | level(g, t) << 5 | level(b, t);
+    };
+    const auto draw = [&](const std::vector<uint32_t> &format, bool allowed, bool asked, int samples = 1) {
+        Harness h(threads, true, format, allowed);
+        h.dx.supersampling = samples;
+        h.clear(3, 0xff000000u, 1.0f, 0);
+        h.state(kDitherEnable, asked);
+        h.cover(0.5f, 0xff848484u);
+        return h.pixels(h.target);
+    };
+    for (const bool allowed : {false, true})
+        for (const bool asked : {false, true}) {
+            const std::vector<uint32_t> p = draw(kRgb565, allowed, asked);
+            for (uint32_t y = 0; y < kSize; ++y)
+                for (uint32_t x = 0; x < kSize; ++x)
+                    CHECK(p[y * kSize + x] == (allowed && asked ? dithered(x, y, 31, 63, 31) : rounded(31, 63, 31)));
+        }
+    // Over a block of the pattern, the levels' mean is the grey's, within a 16th.
+    const std::vector<uint32_t> p = draw(kRgb565, true, true);
+    double green = 0;
+    for (uint32_t y = 0; y < 4; ++y)
+        for (uint32_t x = 0; x < 4; ++x)
+            green += p[y * kSize + x] >> 5 & 63;
+    CHECK(std::abs(green / 16 - grey * 63) <= 1.0 / 16);
+    const std::vector<uint32_t> p555 = draw(kRgb555, true, true);
+    for (uint32_t y = 0; y < kSize; ++y)
+        for (uint32_t x = 0; x < kSize; ++x)
+            CHECK(p555[y * kSize + x] == dithered(x, y, 31, 31, 31));
+    const std::vector<uint32_t> p888 = draw(kX888, true, true);
+    for (const uint32_t v : p888)
+        CHECK((v & 0xffffff) == 0x848484u);
+    // Supersampled on the GPU, a pixel's samples share its threshold: the
+    // pixels read back as at one sample.
+    if (threads == x86::DirectX::DrawThreads::kGpu)
+        CHECK(draw(kRgb565, true, true, 2) == p);
 }
 
 // Triangles counting themselves in the stencil, then drawn where the count
@@ -855,7 +912,7 @@ void testSupersampling() {
     }
     // In 565, each field its samples' mean: 31 and 0 halved to 16, 63 and
     // 0 to 32, at 2x.
-    Harness h(x86::DirectX::DrawThreads::kGpu, true, true);
+    Harness h(x86::DirectX::DrawThreads::kGpu, true, kRgb565);
     h.dx.supersampling = 2;
     h.clear(3, 0xff000000u, 1.0f, 0);
     h.triangle({{-1, -1}, {10.25f, -1}, {-1, 40}}, 0.5f, 0xffffffffu);
@@ -870,6 +927,11 @@ const test::Suite
            {
                {"offered", [](const std::filesystem::path &) { testOffered(); }},
                {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
+               {"dither",
+                [](const std::filesystem::path &) {
+                    onBoth(testDither);
+                    testDither(x86::DirectX::DrawThreads::kAlways);
+                }},
                {"supersampling on the gpu", [](const std::filesystem::path &) { testSupersampling(); }},
                {"drawn mark", [](const std::filesystem::path &) { testDrawnMark(); }},
                {"frames at their detail", [](const std::filesystem::path &) { testDetailFrames(); }},

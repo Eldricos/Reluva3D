@@ -100,6 +100,9 @@ void testGraphicsPage() {
             // Edge smoothing without multisampling where it knows what the GPU drew.
             if (caps.edgeSmoothing != (engineId == "legoisland"))
                 test::fail(game + ": its edge smoothing isn't as expected");
+            // 16-bit dithering where hosted Direct3D draws in 16 bits and the game asks.
+            if (caps.dither != (engineId == "legoisland"))
+                test::fail(game + ": its dithering isn't as expected");
             // Sharp 2D where the engine marks the game's flat pictures.
             if (caps.sharp2D != (game == "nfs/nfs3"))
                 test::fail(game + ": its sharp 2D isn't as expected");
@@ -113,12 +116,14 @@ void testGraphicsPage() {
     CHECK(launcher_parts::graphicsSettings({true, true}).size() == 5);
     CHECK(launcher_parts::graphicsSettings({true, true, true}).size() == 6);
     CHECK(launcher_parts::graphicsSettings({true, true, true, 1, true}).size() == 7);
-    // LEGO Island's: supersampling, and edge smoothing on its own.
+    // LEGO Island's: supersampling, edge smoothing on its own, and dithering.
     GraphicsCapabilities hosted;
-    hosted.supersampling = hosted.edgeSmoothing = true;
+    hosted.supersampling = hosted.edgeSmoothing = hosted.dither = true;
     const auto hostedRows = launcher_parts::graphicsSettings(hosted);
-    CHECK(hostedRows.size() == 2 && hostedRows[0].key == settings::kEdgeSmoothing &&
-          hostedRows[1].key == settings::kSupersampling);
+    CHECK(hostedRows.size() == 3 && hostedRows[0].key == settings::kEdgeSmoothing &&
+          hostedRows[1].key == settings::kSupersampling && hostedRows[2].key == settings::kDither);
+    for (const GameOption &row : hostedRows)
+        CHECK(settings::graphics({{row.key, row.choices.front().first}}) == GraphicsOptions{});
     // NFS III's: the GPU's rows, then sharp 2D after edge smoothing.
     GraphicsCapabilities nfs3{true, true, true, 2};
     nfs3.sharp2D = true;

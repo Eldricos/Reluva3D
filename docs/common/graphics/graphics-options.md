@@ -22,6 +22,7 @@ anisotropic filtering, so no row for it.
 
 | Setting | Values | What it does |
 |---|---|---|
+| `dither` | `` (off) or `game` | *16-Bit Dithering*: where the game asks for it, hosted Direct3D's 16-bit 3D dithered in a 4x4 ordered pattern, on the processor and the GPU alike ([directx.md](../x86/directx.md#into-16-bits)). Off, each colour rounded to the nearest |
 | `renderer` | the game's own: `direct3d`, `glide`, `opengl`, `software`, or an engine's (`voodoo2`) | The *Renderer* row, first on the page, for a game with more than one renderer: what its program is told of, or the 3D card it finds. Need for Speed III: `voodoo2` (*Voodoo 2*, the default: as for a Voodoo 2, through Reluva's THRASH), `direct3d`, `glide` (its own Voodoo renderer on Glide); NFS II SE: `software` (its software program, the default), `glide` (its 3dfx program). LEGO Island keeps it under its own key, `device`: `hardware` (the default) or `software` (Direct3D's RGB Emulation) |
 | `renderscale` | `` (the game's default), `1` to `4`, `window` | The 3D drawn at that many times the game's size, or at the size the picture has in the window: the same picture, finer. The default is 2 for Jedi Knight, Mysteries of the Sith and Need for Speed III, as their own *Picture Size* rows had it, and 1 for the rest |
 | `antialiasing` | `` (as the game), `off`, `2`, `4`, `8` | Multisampling: this many samples a pixel, or as many below it as the card has for both the frame's and the depth's formats; `off`, one, even where the game asks for more |
@@ -226,6 +227,9 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   and 88.1 at 2x with `sharp_2d`. Of the menu's 131 batches, 127 were
   marked. In the race demo with `sharp_2d`, the road, cars and scenery
   were bilinear, not blocky, and the *DEMO* caption sharp *(seen, not traced)*.
+- `common.unit.graphics_options`'s *dither* checks that only `game`
+  turns it on; `gui.unit.key_register` that only LEGO Island offers the
+  row, after supersampling, and that its first choice reads as unset.
 - `gui.unit.key_register`'s *renderer row* checks that the row is
   offered first on the page exactly where a game has two renderers or
   more (LEGO Island under `device`, NFS II SE and NFS III), and never for
@@ -252,5 +256,6 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   through the SDL backend's GPU renderer.
 - `nfs` (`nfs3`), `sharp_2d`, through THRASH's lists on the GPU.
 - The Renderer row: `nfs` (`nfs2se`, `nfs3`) and `legoisland`.
+- `dither`: `legoisland`, which draws in 16 bits and asks for it.
 - `legoisland`, `supersampling` and `edge_smoothing`, through the hosted
   Direct3D.

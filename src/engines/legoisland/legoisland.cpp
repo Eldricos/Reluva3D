@@ -58,6 +58,7 @@ private:
         player.setJoystick(settings.joystick);
         player.setGpu(settings.gpu);
         player.setSupersampling(settings.supersampling);
+        player.setDither(settings.dither);
         player.setMarking(settings.edgeSmoothing && settings.gpu);
         player.setMachine(settings.machine);
         for (const auto &[name, value] : settings.registry)
@@ -183,11 +184,13 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
     // Its 3D, drawn on the GPU by the compute rasterizer, can be
-    // supersampled, and its edges smoothed where the GPU drew them.
+    // supersampled, and its edges smoothed where the GPU drew them. It's
+    // drawn in 16 bits, dithered as Retained Mode's device asks.
     GraphicsCapabilities graphicsCapabilities(const std::string & /*gameId*/) const override {
         GraphicsCapabilities c;
         c.supersampling = true;
         c.edgeSmoothing = true;
+        c.dither = true;
         // The setup's 3D Device, kept under its own key (play_settings.cpp).
         c.rendererKey = "device";
         c.renderers = {{"hardware", "Hardware", "Direct3D's hardware device: the game's textures smoothed."},

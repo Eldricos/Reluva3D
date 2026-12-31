@@ -220,6 +220,7 @@ int cmdRun(int argc, char **argv) {
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     }
     game.directX().supersampling = played.supersampling;    // -set supersampling=2
+    game.directX().dither = played.dither;                  // -set dither=game
     game.directX().markDrawn = played.edgeSmoothing && gpu; // -set edge_smoothing=morphological
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);

@@ -260,6 +260,13 @@ public:
      */
     int antialiasing = 0;
     /**
+     * Whether a game's D3DRENDERSTATE_DITHERENABLE dithers what Direct3D
+     * draws into a 16-bit target, by a 4x4 ordered pattern, on the
+     * processor and the GPU alike, as cards of the time did. Off, every
+     * channel is rounded to the nearest, whatever the game asks.
+     */
+    bool dither = false;
+    /**
      * The player's say over mipmapped textures (the Graphics page's
      * Texture Filtering and Texture Detail), for Direct3D and OpenGL
      * alike; at its defaults, each is drawn as the game asks.

@@ -26,6 +26,7 @@ PlaySettings playSettings(const std::map<std::string, std::string> &settings) {
     if (const std::string *v = set("drawing"))
         out.gpu = *v != "processor";
     out.supersampling = settings::graphics(settings).supersampling;
+    out.dither = settings::graphics(settings).dither;
     out.edgeSmoothing = settings::graphics(settings).edgeSmoothing;
     if (const std::string *v = set("turning"))
         out.turningByTime = *v != "frame";

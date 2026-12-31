@@ -59,6 +59,7 @@ enum : uint32_t {
     kZFunc = 23,
     kAlphaRef = 24,
     kAlphaFunc = 25,
+    kDitherEnable = 26,
     kAlphaBlendEnable = 27,
     kFogEnable = 28,
     kSpecularEnable = 29,
@@ -183,6 +184,17 @@ int truncateInt(float v) {
 int floorInt(float v) {
     const int i = truncateInt(v);
     return int(uint32_t(i) - uint32_t(float(i) > v)); // wrapping past the lowest, as floor4 does
+}
+
+// A 4x4 ordered (Bayer) dither's thresholds, in 16ths: a channel rounds up
+// where its fraction passes the pixel's. Their mean is a half, so a flat
+// colour's mean is as rounding gives it. The pattern is the textbook one;
+// which a card used isn't known (directx.md, Into 16 bits).
+constexpr uint8_t kDitherOrder[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+// What's added before a channel's truncated: 0.5 rounds, a pixel's own
+// threshold dithers.
+float ditherAt(int x, int y) {
+    return (float(kDitherOrder[y & 3][x & 3]) + 0.5f) / 16;
 }
 
 Color unpack(uint32_t argb) {
@@ -1871,13 +1883,15 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
     const PixelConfig &cf = cfg;
     const __m128 zero = _mm_setzero_ps();
     const __m128 one = _mm_set1_ps(1.0f);
-    const __m128 half = _mm_set1_ps(0.5f);
+    // What each pixel's channels have added before they're truncated: a half,
+    // or the pixel's dither threshold (ditherAt).
+    __m128 rounding = _mm_set1_ps(0.5f);
     // std::clamp(v, 0, 1), NaN kept as it does: (v < 0) ? 0 : (1 < v) ? 1 : v.
     auto clamp01 = [&](__m128 v) { return _mm_max_ps(zero, _mm_min_ps(one, v)); };
-    // uint32_t(std::clamp(v, 0, 1) * max + 0.5f); a NaN gives 0, as the
+    // uint32_t(std::clamp(v, 0, 1) * max + rounding); a NaN gives 0, as the
     // scalar conversion (through 64 bits) does.
     auto channel = [&](__m128 v, float max) {
-        const __m128 c = _mm_add_ps(_mm_mul_ps(clamp01(v), _mm_set1_ps(max)), half);
+        const __m128 c = _mm_add_ps(_mm_mul_ps(clamp01(v), _mm_set1_ps(max)), rounding);
         return _mm_and_si128(_mm_cvttps_epi32(c), _mm_castps_si128(_mm_cmpord_ps(c, c)));
     };
     const __m128 of255 = _mm_set1_ps(255.0f);
@@ -2052,6 +2066,8 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
             for (int i = 0; i < 3; ++i)
                 o[i] = _mm_add_ps(_mm_mul_ps(current[i], a), _mm_mul_ps(_mm_load_ps(dst[i]), ia));
         }
+        if (cf.dither)
+            rounding = _mm_setr_ps(ditherAt(x, y), ditherAt(x + 1, y), ditherAt(x + 2, y), ditherAt(x + 3, y));
         if (rgb565) {
             _mm_store_si128(reinterpret_cast<__m128i *>(out[0]), channel(o[0], 31));
             _mm_store_si128(reinterpret_cast<__m128i *>(out[1]), channel(o[1], 63));
@@ -2396,6 +2412,7 @@ void Device::configure() {
     c.colorKey = renderStates[kColorKeyEnable] != 0;
     c.specular = ramp || renderStates[kSpecularEnable] != 0;
     c.flat = renderStates[kShadeMode] == 1;
+    c.dither = s->owner.dither && renderStates[kDitherEnable] && c.targetBytes == 2;
     c.factor = unpack(renderStates[kTextureFactor]);
     for (int i = 0; i < _stages; ++i) {
         const auto &st = stageStates[size_t(i)];
@@ -2873,13 +2890,26 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
             v = logicOp(cf.logicOp, v, old);
         return (old & cf.keep) | (v & ~cf.keep);
     };
-    auto channel = [](float v, float max) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * max + 0.5f); };
+    const float rounding = cf.dither ? ditherAt(x, y) : 0.5f;
+    auto channel = [&](float v, float max) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * max + rounding); };
     if (cf.target == PixelConfig::Target::kRgb565) {
         const uint16_t v = uint16_t(kept(channel(out[0], 31) << 11 | channel(out[1], 63) << 5 | channel(out[2], 31)));
         std::memcpy(at, &v, 2);
     } else if (cf.target == PixelConfig::Target::kRgb888) {
         const uint32_t v = kept(channel(out[0], 255) << 16 | channel(out[1], 255) << 8 | channel(out[2], 255));
         std::memcpy(at, &v, 4);
+    } else if (cf.dither) {
+        // Each colour channel at its own width; alpha as fromArgb has it.
+        const PixelFormat &f = target->d.format;
+        uint32_t v = f.fromArgb(pack(out[0], out[1], out[2], out[3])) & ~(f.r | f.g | f.b);
+        const uint32_t masks[3] = {f.r, f.g, f.b};
+        for (int i = 0; i < 3; ++i)
+            if (masks[i]) {
+                const int shift = std::countr_zero(masks[i]);
+                v |= channel(out[i], float(masks[i] >> shift)) << shift & masks[i];
+            }
+        v = kept(v);
+        std::memcpy(at, &v, bytes);
     } else {
         const uint32_t argb = pack(out[0], out[1], out[2], out[3]);
         const uint32_t v = kept(nearest ? (*nearest)(argb) : target->d.format.fromArgb(argb));

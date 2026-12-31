@@ -209,6 +209,8 @@ struct Draw {
         bool colorKey = false;
         bool specular = false;
         bool flat = false;
+        /** D3DRENDERSTATE_DITHERENABLE into a 16-bit target, where DirectX::dither lets it: ditherAt's thresholds */
+        bool dither = false;
         uint32_t zFunc = 0;
         uint32_t alphaFunc = 0;
         uint32_t srcBlend = 0;

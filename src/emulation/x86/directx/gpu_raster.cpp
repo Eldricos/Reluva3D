@@ -79,6 +79,7 @@ enum PrimWord : uint32_t {
 constexpr int kAttributes = int(kValues) - 2; // diffuse, specular, a u and v per stage
 constexpr uint32_t kTarget565 = 1;
 constexpr uint32_t kTarget888 = 2;
+constexpr uint32_t kTargetDithered = 0x100; // with the target's kind: Draw::PixelConfig::dither
 constexpr int kTile = 16;
 
 uint32_t bitsOf(float f) {
@@ -741,7 +742,8 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
     w[kSSpecular] = c.specular;
     w[kSFlat] = c.flat;
     w[kSStages] = uint32_t(d.stages);
-    w[kSTarget] = c.target == Draw::PixelConfig::Target::kRgb565 ? kTarget565 : kTarget888;
+    w[kSTarget] =
+        (c.target == Draw::PixelConfig::Target::kRgb565 ? kTarget565 : kTarget888) | (c.dither ? kTargetDithered : 0);
     w[kSStencil] = c.stencil;
     w[kSStencilMask] = c.stencilMask;
     w[kSStencilShift] = c.stencilShift;

@@ -64,7 +64,9 @@ const int kValues = 26; // z, 1/w, then 8 colours and two coordinates for each o
 // where it's magnified), the texture's levels' table and the level bias.
 const int mBase = 0, mKeyBase = 1, mWidth = 2, mHeight = 3, mLinear = 4, mTable = 5, mBias = 6;
 
-const uint kTarget565 = 1u, kTarget888 = 2u;
+const uint kTarget565 = 1u, kTarget888 = 2u, kTargetDithered = 0x100u;
+// raster.cpp's kDitherOrder: a 4x4 ordered dither's thresholds, in 16ths.
+const uint kDitherOrder[16] = uint[16](0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
 
 uint stateAt;
 uint primAt;
@@ -287,6 +289,8 @@ vec4 readTarget(uint raw, uint kind) {
 }
 
 uint channel(float v, float m) { return uint(clamp(v, 0.0, 1.0) * m + 0.5); }
+// With a rounding of its own: a half, or a pixel's dither threshold.
+uint channel(float v, float m, float rounding) { return uint(clamp(v, 0.0, 1.0) * m + rounding); }
 
 // The plane of value k at (x, y), from the triangle's words.
 float plane(int k, float x, float y) {
@@ -465,7 +469,12 @@ void main() {
             vec3 fog = vec3(SF(sFogColor), SF(sFogColor + 1), SF(sFogColor + 2));
             current.rgb = current.rgb * f + fog * (1.0 - f);
         }
-        uint kind = S(sTarget);
+        uint kind = S(sTarget) & 0xffu;
+        // The target's pixel, not the sample: supersampled, a pixel's samples
+        // share its threshold, so their mean is dithered as the pixel is.
+        float rounding = (S(sTarget) & kTargetDithered) != 0u
+                             ? (float(kDitherOrder[(uint(y) / scale & 3u) * 4u + (uint(x) / scale & 3u)]) + 0.5) / 16.0
+                             : 0.5;
         vec4 outColor = current;
         if (S(sBlend) != 0u) {
             vec4 dst = readTarget(color, kind);
@@ -480,7 +489,8 @@ void main() {
         }
         uint before = color;
         if (kind == kTarget565)
-            color = channel(outColor.r, 31.0) << 11 | channel(outColor.g, 63.0) << 5 | channel(outColor.b, 31.0);
+            color = channel(outColor.r, 31.0, rounding) << 11 | channel(outColor.g, 63.0, rounding) << 5 |
+                    channel(outColor.b, 31.0, rounding);
         else
             color = channel(outColor.r, 255.0) << 16 | channel(outColor.g, 255.0) << 8 | channel(outColor.b, 255.0);
         color = (before & S(sKeep)) | (color & ~S(sKeep));

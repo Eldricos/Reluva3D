@@ -83,12 +83,21 @@ void testEdgeSmoothing() {
     CHECK(!settings::graphics({{settings::kSharp2D, "nearest"}}).sharp2D);
 }
 
+// Dithering only where the player lets the game's asking.
+void testDither() {
+    CHECK(!settings::graphics({}).dither);
+    CHECK(settings::graphics({{settings::kDither, "game"}}).dither);
+    CHECK(!settings::graphics({{settings::kDither, ""}}).dither);
+    CHECK(!settings::graphics({{settings::kDither, "on"}}).dither);
+}
+
 static const test::Suite kSuite("common.unit.graphics_options",
                                 {{"unset", [](const std::filesystem::path &) { testUnset(); }},
                                  {"samples", [](const std::filesystem::path &) { testSamples(); }},
                                  {"textures", [](const std::filesystem::path &) { testTextures(); }},
                                  {"render scale", [](const std::filesystem::path &) { testRenderScale(); }},
                                  {"supersampling", [](const std::filesystem::path &) { testSupersampling(); }},
-                                 {"edge smoothing", [](const std::filesystem::path &) { testEdgeSmoothing(); }}});
+                                 {"edge smoothing", [](const std::filesystem::path &) { testEdgeSmoothing(); }},
+                                 {"dither", [](const std::filesystem::path &) { testDither(); }}});
 
 } // namespace

@@ -124,6 +124,7 @@ struct GraphicsOptions {
     int supersampling = 1;  // hosted Direct3D on the GPU: each pixel this many samples each way, their mean (1 to 4)
     bool edgeSmoothing = false; // the 3D's edges smoothed after it's drawn, before the 2D over it (morphological)
     bool sharp2D = false; // the game's 2D drawn in 3D (gfx::DrawCall::flat2D) by the nearest texel under a render scale
+    bool dither = false;  // hosted Direct3D's 16-bit targets dithered where the game asks (DirectX::dither)
     static constexpr int kAsTheWindow = -1; // the picture's size in the window
 
     bool operator==(const GraphicsOptions &) const = default;

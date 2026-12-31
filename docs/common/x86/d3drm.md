@@ -44,7 +44,9 @@ it draws to.
   (`RayPick`); and a scene's background, as a colour, a picture and
   depths, and fog.
 - **`IDirect3DRMDevice`, `IDirect3DRMDevice2`:** its size, quality,
-  texture quality, shades, dither, buffer count, render mode, viewports,
+  texture quality, shades, dither (on unless turned off, and passed to
+  the Direct3D device it draws with as `D3DRENDERSTATE_DITHERENABLE`:
+  [Into 16 bits](directx.md#into-16-bits)), buffer count, render mode, viewports,
   how many triangles it has drawn, `Update` and its callbacks, and the
   Direct3D device back. `CreateDevice` and `Init` answer `E_NOTIMPL`, as
   documented: they're for other systems than Windows.

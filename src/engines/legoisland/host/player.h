@@ -65,6 +65,8 @@ public:
     void setGpu(bool on) { _gpu = on; }
     /** On the GPU, each pixel as this many samples each way (DirectX::supersampling); before start. */
     void setSupersampling(int k) { _supersampling = k; }
+    /** Its 16 bits dithered where it asks (DirectX::dither); before start. */
+    void setDither(bool on) { _dither = on; }
     /** Whether frames say which pixels the GPU drew (DirectX::markDrawn); before start. */
     void setMarking(bool on) { _marking = on; }
     /** At most so many frames a second (0: as many as it draws); before start. */
@@ -111,6 +113,7 @@ private:
     bool _joystick = false;
     bool _gpu = false;
     int _supersampling = 1;
+    bool _dither = false;
     bool _marking = false;
     bool _turningByTime = true;
     std::vector<std::pair<std::string, std::string>> _settings;
