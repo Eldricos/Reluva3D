@@ -14,6 +14,7 @@
 #include "engines/strata/app/recording.h"
 #include "engines/strata/app/saves.h"
 #include "engines/strata/game/world.h"
+#include "engines/strata/net/loopback_play.h"
 #include "engines/strata/render/renderer.h"
 
 #include <array>
@@ -75,8 +76,13 @@ public:
     /**
      * Starts a game of several players on one screen, split between them:
      * co-op or deathmatch on map `map`, going on from it as its next says.
+     * @param lockstepLag the lockstep test's lag in milliseconds (each
+     *     player's world played on its own, kept in step as network play
+     *     keeps them); -1 to play one world for all
      */
-    Error newSplitGame(const GameRules &rules, const std::string &map, int skill);
+    Error newSplitGame(const GameRules &rules, const std::string &map, int skill, int lockstepLag = -1);
+    /** The lockstep test's worlds, if it's being played (for tests). */
+    LoopbackPlay *loopback() { return _loopback.get(); }
     /** Whether a map is in play (not the title, a tally or a menu over it). */
     bool playing() const;
     /** The world in play, if one is (for tests). */
@@ -119,7 +125,10 @@ private:
 
     Error startMap(const std::string &name, const std::vector<Inventory> &inventories, bool autosave);
     // A world of the game's rules and options on `level`, each player carrying their own of `carried`.
-    std::unique_ptr<World> makeWorld(Level &level, int skill, const std::vector<Inventory> &carried) const;
+    // Its seed kept in _seed, for the lockstep test's other worlds.
+    std::unique_ptr<World> makeWorld(Level &level, int skill, const std::vector<Inventory> &carried);
+    // In a split screen game with the lockstep test chosen, each player's world on its own, from this map's start.
+    void startLockstep();
     // What each player in the world carries.
     std::vector<Inventory> carried() const;
     // Whether the game is of more than one player: no saves and no recordings.
@@ -229,6 +238,10 @@ private:
     GameRules _splitRules{PlayMode::kCoop, 2};
     size_t _splitMap = 0;
     int _splitSkill = kStandard;
+    int _splitLag = -1; // the lockstep test's lag in milliseconds, -1 for none: each player's world played on its own
+    std::unique_ptr<LoopbackPlay> _loopback;
+    uint32_t _seed = 1;
+    bool _desyncTold = false;
 
     std::unique_ptr<Level> _level; // the map in play, changed by it
     std::unique_ptr<World> _world;

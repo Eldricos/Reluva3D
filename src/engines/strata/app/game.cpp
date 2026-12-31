@@ -280,6 +280,23 @@ void Game::update(uint64_t millis) {
                     beginMap();
                     break;
                 }
+            } else if (_loopback) {
+                inputs[0] = in;
+                for (size_t i = 0; i < inputs.size(); ++i)
+                    _loopback->give(int(i), inputs[i]);
+                // Waiting for a player's input, as a machine would for the network: the time due waits too.
+                if (!_loopback->step(_uiMillis))
+                    break;
+                for (size_t i = 1; i < inputs.size(); ++i) {
+                    inputs[i].weapon = -1;
+                    inputs[i].cycle = 0;
+                    inputs[i].centre = false;
+                }
+                if (const auto d = _loopback->desync(); d && !_desyncTold) {
+                    _desyncTold = true;
+                    _world->message("Out of step with player " + std::to_string(d->player + 1) + "'s world at tick " +
+                                    std::to_string(d->tick) + ".");
+                }
             } else {
                 inputs[0] = in;
                 _world->tick(inputs);
@@ -352,8 +369,8 @@ float Game::mouseLook() const {
 Camera Game::camera(int player) const {
     if (!_world || player < 0 || player >= _world->players())
         return {};
-    // Only the first player has the mouse.
-    if (player > 0)
+    // Only the first player has the mouse; in the lockstep test it's played the delay later, and shown then.
+    if (player > 0 || _loopback)
         return playerCamera(*_world, _frac, {}, player);
     MouseView mouse{_tickedTurn, _tickedLook, 0, 0};
     // The next tick turns the player by exactly what the mouse has moved: drawn now, that's no guess. A dead
@@ -382,10 +399,10 @@ std::vector<Panel> Game::panels(int screenW, int screenH) const {
     return out;
 }
 
-std::unique_ptr<World> Game::makeWorld(Level &level, int skill, const std::vector<Inventory> &carried) const {
+std::unique_ptr<World> Game::makeWorld(Level &level, int skill, const std::vector<Inventory> &carried) {
     GameRules rules = _rules;
-    auto world = std::make_unique<World>(level, _content.things, _content.textures, skill, rules, carried,
-                                         uint32_t(_sys.getMillis()) * 2654435761u + 1);
+    _seed = uint32_t(_sys.getMillis()) * 2654435761u + 1;
+    auto world = std::make_unique<World>(level, _content.things, _content.textures, skill, rules, carried, _seed);
     world->autoaim = _options.autoaim;
     world->steadyLights = _options.lessFlashing;
     world->viewBob = float(_options.viewBob) / 100.0f;
@@ -611,8 +628,29 @@ Error Game::startMap(const std::string &name, const std::vector<Inventory> &inve
 }
 
 // What starting a map sets of the game about the world, whoever made it: the game, or a recording's run.
+void Game::startLockstep() {
+    _loopback.reset();
+    _desyncTold = false;
+    if (!several() || _splitLag < 0 || _run || !_world)
+        return;
+    Level map;
+    if (loadMap(_content.project.mapFile(_mapName), _content.textures, map))
+        return;
+    LoopbackPlay::Setup s;
+    s.catalog = &_content.things;
+    s.textures = &_content.textures;
+    s.skill = _skill;
+    s.rules = _rules;
+    s.inventories = _startInventories;
+    s.seed = _seed;
+    s.lagMillis = uint64_t(_splitLag);
+    s.start = worldBytes(*_world);
+    _loopback = std::make_unique<LoopbackPlay>(*_world, map, s, [this] { return _uiMillis; });
+}
+
 void Game::beginMap() {
     _captions.clear();
+    startLockstep();
     if (_run) {
         _runStarts = _run->starts();
         _world->viewBob = float(_options.viewBob) / 100.0f;
@@ -721,7 +759,7 @@ Error Game::newGame(int episode, int skill) {
     return startMap(_content.project.episodes[size_t(_episode)].start, {}, true);
 }
 
-Error Game::newSplitGame(const GameRules &rules, const std::string &map, int skill) {
+Error Game::newSplitGame(const GameRules &rules, const std::string &map, int skill, int lockstepLag) {
     if (rules.players < 2 || rules.players > kMaxPlayers || rules.mode == PlayMode::kSingle)
         return Error::fail("a split screen game is of 2 to 4 players, in co-op or deathmatch");
     _rules = rules;
@@ -730,6 +768,7 @@ Error Game::newSplitGame(const GameRules &rules, const std::string &map, int ski
     _testing = false;
     _floors = {};
     _padHeld.fill(~0u);
+    _splitLag = std::max(-1, lockstepLag);
     // A map not of the first episode's floors plays on as any other, by its next.
     if (Error e = startMap(map, {}, false)) {
         _rules = GameRules();
@@ -748,6 +787,7 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
     _mapName = mapName;
     _level = std::make_unique<Level>(level);
     _rules = GameRules();
+    _loopback.reset();
     _world = makeWorld(*_level, _skill, {});
     if (from)
         _world->placePlayer(from->pos, from->angle);
@@ -811,6 +851,7 @@ void Game::leaveTally() {
         _mode = Mode::kFinale;
         _uiMillis = 0;
         _uiTick = 0;
+        _loopback.reset();
         _world.reset();
         _level.reset();
         return;
@@ -934,6 +975,7 @@ void Game::showTitle() {
     stopRecording();
     _idleSince = _uiTick;
     _mode = Mode::kTitle;
+    _loopback.reset();
     _world.reset();
     _level.reset();
     _testing = false;
@@ -1095,24 +1137,40 @@ void Game::openSplitScreenMenu() {
          [this] { return _splitRules.timeLimit ? std::to_string(_splitRules.timeLimit) + " Minutes" : "None"; },
          [this, step](int d) { step(_splitRules.timeLimit, d * 5, 0, 60); },
          true});
-    m.items.push_back({"Start",
-                       [this, maps] {
-                           GameRules rules = _splitRules;
-                           // The limits are a deathmatch's; co-op always has its monsters.
-                           if (rules.mode == PlayMode::kCoop) {
-                               rules.fragLimit = 0;
-                               rules.timeLimit = 0;
-                               rules.monsters = true;
-                           }
-                           if (Error e = newSplitGame(rules, maps[std::min(_splitMap, maps.size() - 1)], _splitSkill))
-                               showMessage("Can't start the game", e.message);
+    m.items.push_back({"Lockstep Test",
+                       {},
+                       [this] {
+                           return _splitLag < 0    ? std::string("Off")
+                                  : _splitLag == 0 ? std::string("No Lag")
+                                                   : std::to_string(_splitLag) + " ms Lag";
                        },
-                       {},
-                       {},
+                       [this](int d) {
+                           static constexpr std::array<int, 5> kLags{-1, 0, 50, 100, 200};
+                           const auto at = std::find(kLags.begin(), kLags.end(), _splitLag);
+                           const int i = at == kLags.end() ? 0 : int(at - kLags.begin());
+                           _splitLag = kLags[size_t((i + (d < 0 ? int(kLags.size()) - 1 : 1)) % int(kLags.size()))];
+                       },
                        true});
+    m.items.push_back(
+        {"Start",
+         [this, maps] {
+             GameRules rules = _splitRules;
+             // The limits are a deathmatch's; co-op always has its monsters.
+             if (rules.mode == PlayMode::kCoop) {
+                 rules.fragLimit = 0;
+                 rules.timeLimit = 0;
+                 rules.monsters = true;
+             }
+             if (Error e = newSplitGame(rules, maps[std::min(_splitMap, maps.size() - 1)], _splitSkill, _splitLag))
+                 showMessage("Can't start the game", e.message);
+         },
+         {},
+         {},
+         true});
     m.selected = int(m.items.size()) - 1;
     m.footer = "Player 1 plays on the keyboard and mouse, players 2 to 4 on the pads, in the order they were "
-               "connected. Monsters, Frag Limit and Time Limit are for a deathmatch.";
+               "connected. Monsters, Frag Limit and Time Limit are for a deathmatch. Lockstep Test plays each "
+               "player's world on its own, as network play will, and says if they come apart.";
     _menus.push(std::move(m));
 }
 

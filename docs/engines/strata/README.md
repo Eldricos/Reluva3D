@@ -39,8 +39,9 @@ own: textures, sprites, sounds and music ([content.md](systems/content.md)).
 Demos are recorded in the game and played back by its title
 ([recordings.md](formats/recordings.md)). Two to four can play co-op or
 deathmatch on one screen split between them
-([gameplay.md](systems/gameplay.md#several-players)). What isn't there:
-network play
+([gameplay.md](systems/gameplay.md#several-players)), and the worlds
+can be played apart and kept in lockstep, as network play will
+([lockstep.md](formats/lockstep.md)). What isn't there: network play
 ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## Using it
@@ -88,7 +89,7 @@ tell when two bindings are the same input.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos), [pack.md](formats/pack.md) (a game packed into one file) |
+| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos), [lockstep.md](formats/lockstep.md) (lockstep play's packets), [pack.md](formats/pack.md) (a game packed into one file) |
 | [systems/](systems/) | [gameplay.md](systems/gameplay.md), [rendering.md](systems/rendering.md), [content.md](systems/content.md), [interface.md](systems/interface.md), [editor.md](systems/editor.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it leaves out, and what's added around it |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried by hand yet |

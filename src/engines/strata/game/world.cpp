@@ -9,6 +9,7 @@
 #include "engines/strata/game/world_rules.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
@@ -1052,6 +1053,97 @@ void World::killAll() {
     // A killed wall's teleport, between ticks, jumps the view as one in a tick does.
     if (_actors[0].prevPos != from)
         keepPrevious();
+}
+
+namespace {
+
+// FNV-1a over 32-bit words: floats by their bits, so a last-bit difference counts.
+struct Fnv {
+    uint32_t h = 2166136261u;
+    void add(uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            h ^= (v >> (8 * i)) & 0xffu;
+            h *= 16777619u;
+        }
+    }
+    void add(int v) { add(uint32_t(v)); }
+    void add(bool v) { add(uint32_t(v)); }
+    void add(float v) { add(std::bit_cast<uint32_t>(v)); }
+    void add(Vec2 v) {
+        add(v.x);
+        add(v.y);
+    }
+    template<typename T, size_t N>
+    void add(const std::array<T, N> &a) {
+        for (const T &v : a)
+            add(v);
+    }
+};
+
+} // namespace
+
+uint32_t World::checksum() const {
+    Fnv f;
+    f.add(_time);
+    f.add(_rng.state);
+    f.add(int(_exit));
+    for (const Actor &a : _actors) {
+        f.add(a.flags);
+        if (a.flags & actorflag::kRemoved)
+            continue;
+        f.add(a.def);
+        f.add(a.state);
+        f.add(a.tics);
+        f.add(a.pos);
+        f.add(a.vel);
+        f.add(a.z);
+        f.add(a.velZ);
+        f.add(a.angle);
+        f.add(a.health);
+        f.add(a.target);
+        f.add(a.reaction);
+        f.add(a.moveDir);
+        f.add(a.threshold);
+        f.add(a.tag);
+    }
+    for (const PlayerState &p : _players) {
+        f.add(p.armor);
+        f.add(p.armorClass);
+        f.add(p.ammo);
+        f.add(p.weapons);
+        f.add(p.keys);
+        f.add(p.weapon);
+        f.add(p.pendingWeapon);
+        f.add(p.cooldown);
+        f.add(p.refire);
+        f.add(p.suitTics);
+        f.add(p.shieldTics);
+        f.add(p.viewHeight);
+        f.add(p.pitch);
+        f.add(p.floorDamage);
+        f.add(p.deadTics);
+        f.add(p.kills);
+        f.add(p.frags);
+    }
+    for (const Sector &s : _level.sectors) {
+        // Not its light: steadied lights are a machine's own option, and only drawn.
+        f.add(s.floorZ);
+        f.add(s.ceilZ);
+        f.add(s.flags);
+    }
+    for (const Wall &w : _level.walls) {
+        // Not whether it's been seen: the view marks it, on the machine it's drawn on.
+        f.add(w.flags & ~wallflag::kMapped);
+        f.add(int(w.special.action));
+    }
+    for (const Mover &m : _movers) {
+        f.add(m.sector);
+        f.add(m.target);
+        f.add(m.direction);
+        f.add(m.wait);
+    }
+    f.add(uint32_t(_comebacks.size()));
+    return f.h;
 }
 
 namespace {

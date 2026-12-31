@@ -45,6 +45,8 @@ reluva_add_engine(strata
         game/world_move.cpp
         game/world_combat.cpp
         game/world_specials.cpp
+        net/lockstep.cpp
+        net/loopback_play.cpp
         starter/demo.cpp)
 
 # Its reluva-tool commands (reluva-tool help strata lists them).
@@ -71,6 +73,7 @@ reluva_add_engine_tests(strata
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
         ${tests}/unit/frontend.cpp
+        ${tests}/unit/lockstep.cpp
         ${tests}/unit/maps.cpp
         ${tests}/unit/multiplayer.cpp
         ${tests}/unit/render.cpp
@@ -80,4 +83,4 @@ reluva_add_engine_tests(strata
         ${tests}/unit/world.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.checks unit.detection unit.editor unit.frontend unit.maps unit.multiplayer unit.recordings unit.render unit.robustness unit.specials unit.world engine)
+        unit.checks unit.detection unit.editor unit.frontend unit.lockstep unit.maps unit.multiplayer unit.recordings unit.render unit.robustness unit.specials unit.world engine)

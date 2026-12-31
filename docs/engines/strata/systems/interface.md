@@ -163,6 +163,15 @@ player's Start pauses the game for all. The first pad still works the
 menus. Each sound is played as the player nearest it hears it, and the
 captions are player 1's.
 
+**Lockstep Test** (Off, No Lag, or 50, 100 or 200 ms of lag) plays
+each player's world on its own, as each would be on their own machine,
+kept in step by sending only inputs over a network in memory, with the
+lag if chosen ([lockstep.md](../formats/lockstep.md)). The first world
+is the one shown. Each player's input is played a few ticks after it's
+given (2 with no lag, 8 with 100 ms), so the mouse turns the view that
+much later. If the worlds come apart the game says so: "Out of step with
+player N's world at tick T."
+
 Saving, the map-start save and recording a demo aren't offered: a split
 screen game can't be saved (F6 says so) or recorded. Loading a saved
 game, by the menu or a quickload, ends it, for that game of one.

@@ -22,6 +22,7 @@
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/world_rules.h"
+#include "engines/strata/net/loopback_play.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
 
@@ -454,6 +455,51 @@ void testSplitScreen(const std::filesystem::path &tmp) {
     r.tap();
     // The next map, both players still: a split game goes on as any other.
     CHECK(r.game->playing() && r.game->world()->players() == 2);
+}
+
+// The lockstep test: each player's world on its own, all the same through a map's play and onto the next map.
+void testLockstepSplit(const std::filesystem::path &tmp) {
+    Run r(tmp, 60, false);
+    CHECK(!r.game->newSplitGame({PlayMode::kCoop, 3}, "map01", 0, 50));
+    LoopbackPlay *play = r.game->loopback();
+    CHECK(play && play->players() == 3 && play->delay() == 5);
+    if (!play)
+        return;
+    GamepadState pad;
+    pad.axes[1] = -1;
+    pad.axes[5] = 1; // firing
+    GamepadState other;
+    other.axes[0] = 1;
+    r.sys.pads = {pad, other};
+    r.key(EventType::kKeyDown, key::kUp);
+    r.frames(1500);
+    r.key(EventType::kKeyUp, key::kUp);
+    r.frames(1500);
+    World &first = *r.game->world();
+    CHECK(&first == &play->world(0));
+    CHECK(first.time() > 150);
+    CHECK(!play->desync());
+    // The others' worlds as far as the first's, and no more than its delay ahead.
+    for (int p = 1; p < 3; ++p) {
+        const uint32_t t = play->world(p).time();
+        CHECK(t >= first.time() && t <= first.time() + uint32_t(play->delay()));
+    }
+    CHECK(play->lockstep(0).taken() == first.time());
+    // One world changed on its own is told of.
+    World &third = play->world(2);
+    third.placePlayer(third.player(2).pos + Vec2{1, 0}, third.player(2).angle, 2);
+    r.frames(1000);
+    CHECK(play->desync() && play->desync()->player == 2);
+    CHECK(first.playerState(0).message.starts_with("Out of step with player 3's world at tick "));
+
+    r.sys.pads.clear();
+    r.exitMap();
+    r.frames(1000);
+    r.tap();
+    // The next map is played in lockstep as well, its worlds made afresh.
+    CHECK(r.game->playing() && r.game->loopback());
+    r.frames(1000);
+    CHECK(r.game->loopback() && !r.game->loopback()->desync() && r.game->world()->time() > 50);
 }
 
 // The tally takes no key to go on for its first half second, at 30 frames a second as at 240.
@@ -1387,6 +1433,7 @@ static const reluva::test::Suite
                {"voices", [](const std::filesystem::path &tmp) { testVoices(tmp); }},
                {"tally pace", [](const std::filesystem::path &tmp) { testTallyPace(tmp); }},
                {"split screen", [](const std::filesystem::path &tmp) { testSplitScreen(tmp); }},
+               {"lockstep split", [](const std::filesystem::path &tmp) { testLockstepSplit(tmp); }},
                {"carried", [](const std::filesystem::path &tmp) { testCarried(tmp); }},
                {"secret exit", [](const std::filesystem::path &tmp) { testSecretExit(tmp); }},
                {"floors", [](const std::filesystem::path &tmp) { testFloors(tmp); }},

@@ -300,6 +300,14 @@ public:
     bool viewJumped(int player = 0) const { return _players[size_t(player)].viewJumped; }
     /** The ticks played. */
     uint32_t time() const { return _time; }
+    /**
+     * A number for the state play goes on from, to tell whether two worlds
+     * played on different machines are still the same: every actor, player,
+     * sector's heights, wall and mover, the time and the random state. What
+     * only shows (messages, flashes, light, the view between ticks) is left
+     * out, so that what one machine alone shows doesn't count.
+     */
+    uint32_t checksum() const;
     int skill() const { return _skill; }
     /** The totals the players' kills, items and secrets are out of. */
     ///@{
