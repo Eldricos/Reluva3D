@@ -75,10 +75,11 @@ elseif(STEP STREQUAL "play")
                 -click 41000@575,440 ${to_board} -click 98000@386,284 -click 101000@386,244 -click 106000@342,84
                 -click 109000@342,164 -click 114000@430,284 -click 117000@430,204 -click 122000@40,200
                 -click 126000@280,258 -click 131000@250,170 -key 135000@m -click 138000@392,195)
-    # The player chosen; the options, Load, the same place and OK; the flat
-    # board again, and the queen to h4: checkmate.
+    # The player chosen; the options, Load, the same place and OK; the
+    # square moved by the arrows, each of which the program waits to be let
+    # go; the flat board again, and the queen to h4: checkmate.
     record_play(load 154000 ${films} -click 33000@320,190 -click 37000@575,440 ${to_board} -click 98000@40,200
-                -click 102000@360,258 -click 107000@250,170 -click 111000@392,195 -click 127000@440,60
+                -click 102000@360,258 -click 107000@250,170 -click 111000@392,195 -key 121000@right -key 123000@up -click 127000@440,60
                 -click 141000@298,44 -click 144000@474,204)
 else()
     message(FATAL_ERROR "No step ${STEP}")

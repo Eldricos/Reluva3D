@@ -9,12 +9,14 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 namespace reluva::audio {
+class MidiInstruments;
 class Mixer;
 } // namespace reluva::audio
 
@@ -31,10 +33,11 @@ class Player {
 public:
     /**
      * What it writes goes to `saveDir`; its sound goes to `mixer`, if
-     * there's one, which must outlive the player.
+     * there's one, which must outlive the player, the music on
+     * `instruments`, or Reluva's own if null.
      */
     Player(std::filesystem::path gameDir, std::filesystem::path saveDir, const PlaySettings &settings,
-           audio::Mixer *mixer = nullptr);
+           audio::Mixer *mixer = nullptr, std::shared_ptr<const audio::MidiInstruments> instruments = nullptr);
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -49,6 +52,8 @@ public:
     bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
     /** Whether the program shows Windows' pointer: it draws its own in play. */
     bool pointerShown();
+    /** Whether the program has a text field open (GameProcess::typing). */
+    bool typing();
     /**
      * Whether the program has stopped.
      * @param error Set to why it stopped, if it wasn't by quitting: what its
@@ -75,6 +80,7 @@ private:
     std::filesystem::path _saveDir;
     PlaySettings _settings;
     audio::Mixer *_mixer;
+    std::shared_ptr<const audio::MidiInstruments> _instruments;
     std::thread _thread;
 
     std::mutex _mutex;            // guards what follows
@@ -85,6 +91,7 @@ private:
     int _height = 0;
     bool _fresh = false;
     bool _pointer = false;
+    bool _typing = false;
     bool _stopping = false;
     bool _finished = false;
     std::string _error;

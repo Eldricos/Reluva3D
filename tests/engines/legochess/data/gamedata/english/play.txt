@@ -1,4 +1,4 @@
-save: a4d2447415e6fff7 | stopped as asked after 1771 frames, the last 640x480, picture 9c71efef45d42020
+save: 30c7b815f42e8cf5 | stopped as asked after 1772 frames, the last 640x480, picture 237e149f5e7cf182
 save.1save.lcs: 76aef409c93168fb
 save.prof1.lcp: 14477ebd82cb4dcf
 save.ms_0000040.tga: 16dc43ade655176c
@@ -7,16 +7,16 @@ save.ms_0020077.tga: 143106c8f81502ae
 save.ms_0030720.tga: 16dc43ade655176c
 save.ms_0040721.tga: 578251836db989c6
 save.ms_0050755.tga: 16a877787fe429e7
-save.ms_0060806.tga: b230ee4b8fa06ea6
+save.ms_0060805.tga: b230ee4b8fa06ea6
 save.ms_0073229.tga: 9faad1e2e27b78a3
 save.ms_0083345.tga: ac2574190a38bdf3
 save.ms_0093399.tga: 7bc7d664d618bf49
 save.ms_0103518.tga: 63b0afd2edc6c626
 save.ms_0113723.tga: 74e0c56f16955db4
 save.ms_0123977.tga: 1ec5d47bfbdb6b56
-save.ms_0134072.tga: 7675e94bd293117c
+save.ms_0134071.tga: 7675e94bd293117c
 save.ms_0144226.tga: a78ba8252d6c2499
-load: 2295e2bff09a3890 | stopped as asked after 1520 frames, the last 640x480, picture b182df22f99d9a33
+load: 026eecfa2042e429 | stopped as asked after 1520 frames, the last 640x480, picture c9df9fe6e1c06956
 load.1save.lcs: 76aef409c93168fb
 load.prof1.lcp: 14477ebd82cb4dcf
 load.ms_0000040.tga: 16dc43ade655176c
@@ -30,7 +30,7 @@ load.ms_0073233.tga: d1187fdcbc7f0099
 load.ms_0083349.tga: ac2574190a38bdf3
 load.ms_0093399.tga: 7bc7d664d618bf49
 load.ms_0103569.tga: 22aed2740d57225a
-load.ms_0115828.tga: bc4da592d6cb3f0a
-load.ms_0126019.tga: 839dd3c974311ba0
-load.ms_0136250.tga: 5240d26892f86111
-load.ms_0146308.tga: f54bfc4779282387
+load.ms_0115827.tga: bc4da592d6cb3f0a
+load.ms_0126102.tga: 8d1300513df5f3c4
+load.ms_0136333.tga: 0758ed007b0f3034
+load.ms_0146391.tga: e7eb9da5d135deae

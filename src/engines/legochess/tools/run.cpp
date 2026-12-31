@@ -55,8 +55,9 @@ constexpr uint32_t kHoldMs = 300;
 // A key by its name or its character.
 uint32_t keyNamed(const std::string &name) {
     static const std::map<std::string, uint32_t> kNames = {
-        {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},    {"right", key::kRight},
-        {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
+        {"up", key::kUp},         {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
+        {"space", key::kSpace},   {"return", key::kReturn}, {"escape", key::kEscape}, {"tab", key::kTab},
+        {"delete", key::kDelete}, {"f1", key::kF1},         {"shift", key::kLShift}};
     if (const auto it = kNames.find(name); it != kNames.end())
         return it->second;
     return name.size() == 1 ? uint32_t(uint8_t(name[0])) : 0;
@@ -199,6 +200,7 @@ int cmdRun(int argc, char **argv) {
         for (const Event &event : input.takeWhenIdle(now))
             game.input(event);
     };
+    process.keyAsked = process.idle;
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         const uint32_t now = process.milliseconds() - start;
         ++frames;

@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 
+#include <array>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -21,6 +22,13 @@ constexpr uint32_t kFixedDrive = 3;                                             
 constexpr uint32_t kCdDrive = 5;                                                // DRIVE_CDROM
 constexpr uint32_t kRegBinary = 3;                                              // REG_BINARY
 constexpr uint32_t kMemory = 512u << 20;
+// When a text field's caret last came or went, by timeGetSystemTime: each
+// 200 ms while the program shows a field (0x445af0).
+constexpr uint32_t kCaretTurned = 0x4823d4;
+constexpr uint32_t kCaretMs = 200;
+// Where the program sets it: mov [0x4823d4], esi.
+constexpr uint32_t kCaretCode = 0x445bec;
+constexpr std::array<uint8_t, 6> kCaretBytes = {0x89, 0x35, 0xd4, 0x23, 0x48, 0x00};
 
 // Windows 98 Second Edition, 4.10.2222. On NT the program passes over its
 // DirectX plug-in (0x450e45).
@@ -42,7 +50,7 @@ void provideWindows98(x86::Win32Process &process) {
 } // namespace
 
 GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, const PlaySettings &settings,
-                         audio::Mixer *music)
+                         audio::Mixer *music, std::shared_ptr<const audio::MidiInstruments> instruments)
     : _dir(std::move(gameDir)) {
     _cpu = std::make_unique<x86::Cpu>(kMemory);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
@@ -64,6 +72,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
         _process->setRegistryValue(kRegistryKey, name, kRegBinary, std::move(data));
     x86::MediaLibraries::Machine machine;
     machine.midiMixer = music;
+    machine.midiInstruments = std::move(instruments);
     if (settings.renderer == Renderer::kGlide)
         machine.voodoo.emplace();
     _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
@@ -82,7 +91,18 @@ Error GameProcess::load() {
         return Error::fail("Cannot read " + path->string());
     if (Error e = _process->load(kProgram, file, _exe))
         return Error::fail(std::string(kProgram) + ": " + e.message);
+    _isKnown = _cpu->valid(kCaretCode, kCaretBytes.size());
+    for (size_t i = 0; _isKnown && i < kCaretBytes.size(); ++i)
+        _isKnown = _cpu->read8(uint32_t(kCaretCode + i)) == kCaretBytes[i];
     return Error::success();
+}
+
+bool GameProcess::typing() const {
+    if (!_isKnown)
+        return true;
+    const uint32_t turned = _cpu->read32(kCaretTurned);
+    // Twice its time, as it's only turned when a frame is drawn.
+    return turned != 0 && _process->milliseconds() - turned < 2 * kCaretMs;
 }
 
 Error GameProcess::run(uint32_t &exitCode) {
@@ -93,6 +113,13 @@ Error GameProcess::run(uint32_t &exitCode) {
 
 void GameProcess::input(const Event &event) {
     const auto moveTo = [this, &event] {
+        if (event.mouseX == _mouseX && event.mouseY == _mouseY) {
+            if (event.moveX != 0 || event.moveY != 0)
+                _process->mouseMoveTo(_process->cursorX + int(event.moveX), _process->cursorY + int(event.moveY));
+            return;
+        }
+        _mouseX = event.mouseX;
+        _mouseY = event.mouseY;
         int left = 0;
         int top = 0;
         if (const auto area = _process->clientArea(_process->mainWindow())) {

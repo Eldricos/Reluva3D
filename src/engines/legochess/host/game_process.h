@@ -17,6 +17,7 @@
 #include <memory>
 
 namespace reluva::audio {
+class MidiInstruments;
 class Mixer;
 } // namespace reluva::audio
 
@@ -36,9 +37,10 @@ public:
      *        games) goes, and is read back from first.
      * @param music where its MIDI music plays; without one, it finds no
      *        MIDI device.
+     * @param instruments what the music plays on; null for Reluva's own.
      */
     GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, const PlaySettings &settings,
-                audio::Mixer *music = nullptr);
+                audio::Mixer *music = nullptr, std::shared_ptr<const audio::MidiInstruments> instruments = nullptr);
 
     /** Reads and loads the program from the game folder. */
     Error load();
@@ -47,8 +49,18 @@ public:
      * @param exitCode Set to the code it exited with.
      */
     Error run(uint32_t &exitCode);
-    /** Gives the program the mouse or a key, on its own thread; the pointer is where it is in the picture. */
+    /**
+     * Gives the program the mouse or a key, on its own thread, with the
+     * mouse's place in the picture. A place that's the last one given
+     * leaves the pointer where the program has moved it since, but for the
+     * event's moveX and moveY.
+     */
     void input(const Event &event);
+    /**
+     * Whether the program has a text field open, which takes every key:
+     * always, if it isn't the release whose memory is known. On its thread.
+     */
+    bool typing() const;
 
     /** The interpreter, the Windows process, and its DirectDraw and DirectSound. */
     ///@{
@@ -64,6 +76,9 @@ private:
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;
     const x86::Win32Process::Module *_exe = nullptr;
+    bool _isKnown = false; // the program is the one kCaretTurned is of
+    int _mouseX = -1;      // the last place given
+    int _mouseY = -1;
 };
 
 } // namespace reluva::legochess

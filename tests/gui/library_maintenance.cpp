@@ -397,6 +397,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"simant", "simant", Group::kLauncherOnly},
+        {"legochess", "legochess", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -409,7 +410,6 @@ void testNativeControlsGroups(const fs::path &) {
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
         // Not played yet, or a diagnostic: nothing to say of the game's own.
-        {"legochess", "legochess", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())

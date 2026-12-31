@@ -14,8 +14,9 @@
 namespace reluva::legochess {
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, const PlaySettings &settings,
-               audio::Mixer *mixer)
-    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _settings(settings), _mixer(mixer) {
+               audio::Mixer *mixer, std::shared_ptr<const audio::MidiInstruments> instruments)
+    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _settings(settings), _mixer(mixer),
+      _instruments(std::move(instruments)) {
 }
 
 Player::~Player() {
@@ -61,6 +62,11 @@ bool Player::pointerShown() {
     return _pointer;
 }
 
+bool Player::typing() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _typing;
+}
+
 bool Player::finished(std::string &error) {
     std::lock_guard<std::mutex> lock(_mutex);
     error = _error;
@@ -92,7 +98,7 @@ bool Player::pause(bool suspend) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir, _settings, _mixer);
+    GameProcess game(_dir, _saveDir, _settings, _mixer, _instruments);
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);
@@ -115,6 +121,8 @@ void Player::work() {
         drain(false);
     };
     process.idle = [this] { drain(true); };
+    // An arrow held is waited out in a loop that looks for no messages (0x4535c0).
+    process.keyAsked = process.idle;
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -140,9 +148,11 @@ void Player::work() {
 
 void Player::drain(bool idle) {
     const uint32_t now = _game->process().milliseconds();
+    const bool typing = _game->typing();
     std::vector<Event> events;
     {
         std::lock_guard<std::mutex> lock(_mutex);
+        _typing = typing;
         events = idle ? _input.takeWhenIdle(now) : _input.takeAtFrame(now);
     }
     for (const Event &event : events)

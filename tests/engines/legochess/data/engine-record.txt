@@ -7,3 +7,4 @@ missing.content: The films (the logos, the introduction, the stories' and the en
 run.without.archives: LEGO Chess can't start without pirates.res, tutorial.res and western.res. They're on its CD, but not in this folder.
 option.renderer: directx, glide, software
 option.resolution: 640x480, 800x600, 1024x768
+option.midi_instruments: 

@@ -5,9 +5,13 @@
 // making an Engine to run it) and its Engine, which plays the game's own
 // program in the x86 emulator (docs/engines/legochess/systems/running.md).
 
+#include "audio/general_midi.h"
 #include "audio/mixer.h"
+#include "audio/sample_synth.h"
 #include "common/settings.h"
+#include "common/stream.h"
 #include "engines/engine.h"
+#include "engines/legochess/controls.h"
 #include "engines/legochess/detection.h"
 #include "engines/legochess/host/player.h"
 #include "engines/legochess/play_settings.h"
@@ -52,7 +56,7 @@ private:
         if (Error e = screen(width, height))
             return e;
         _sys.setWindowTitle("Reluva - " + _target.description);
-        Player player(_target.path, _target.savePath, settings, mixer);
+        Player player(_target.path, _target.savePath, settings, mixer, instruments());
         player.start();
         // The program runs on a thread of its own, its clock with it: a
         // pause has to hold it too, not only the frames shown.
@@ -60,7 +64,13 @@ private:
             System &sys;
             ~PauseScope() { sys.setPauseHandshake({}); }
         } pauseScope{_sys};
-        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
+        Controls controls(_target.settings);
+        controls.send = [&player](const Event &event) { player.input(event); };
+        _sys.setPauseHandshake([&](bool suspend) {
+            if (suspend)
+                controls.release();
+            return player.pause(suspend);
+        });
         std::vector<uint32_t> pixels;
         bool pointer = true;
         while (true) {
@@ -71,8 +81,13 @@ private:
                         return Error::success();
                     continue;
                 }
-                player.input(ev);
+                controls.event(ev, player.typing());
             }
+            for (int i = 0; i < 2; ++i) {
+                GamepadState pad;
+                controls.controller(i, _sys.readGamepad(i, pad) ? &pad : nullptr);
+            }
+            controls.update(player.typing(), _sys.getMillis(), width);
             int w = 0;
             int h = 0;
             if (player.frame(pixels, w, h)) {
@@ -96,6 +111,25 @@ private:
                                      : Error::fail("The game stopped, and what it hadn't saved is lost: " + error);
             _sys.delayMillis(2);
         }
+    }
+
+    // What the music plays on: the player's own sound font or DLS file, or
+    // null for Reluva's instruments, which play too if it can't be used.
+    std::shared_ptr<const audio::MidiInstruments> instruments() {
+        const auto file = _target.settings.find(settings::kMidiInstruments);
+        if (file == _target.settings.end() || file->second.empty())
+            return nullptr;
+        std::vector<uint8_t> data;
+        audio::DlsCollection collection;
+        Error e =
+            readFile(file->second, data) ? audio::readInstruments(data, collection) : Error::fail("it can't be read.");
+        if (e) {
+            _sys.showError("Music Instruments", file->second +
+                                                    " isn't a sound font or DLS file Reluva can use: " + e.message +
+                                                    "\n\nThe music plays on Reluva's own instruments instead.");
+            return nullptr;
+        }
+        return audio::dlsInstruments(std::move(collection));
     }
 
     Error screen(int width, int height) {
@@ -190,15 +224,22 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        caps.resumeRestriction = "The game keeps its own saved games, by player, and loads them itself.";
-        caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; losing focus "
-                                "pauses it.";
-        caps.fpsRestriction = "The game sets its own pace.";
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kLauncherOnly; // its Settings have none for keys
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.manualPause = true;
+        // All its command line knows is /video (0x409cc2).
+        caps.resumeRestriction = "The game loads its saves only from its own menus, not as it starts.";
+        caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
         return caps;
     }
 
-    // The original's configuration program's choices that matter here. The
-    // first of each is the default.
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? actions() : std::vector<InputAction>{};
+    }
+
+    // The original's configuration program's choices that matter here, the
+    // first of each the default; and what the music plays on.
     std::vector<GameOption> engineOptions() const override {
         GameOption renderer;
         renderer.key = "renderer";
@@ -211,7 +252,14 @@ public:
         resolution.label = "Resolution";
         resolution.tooltip = "The size the game draws at. 3dfx Glide goes no higher than 800x600.";
         resolution.choices = {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}};
-        return {renderer, resolution};
+        GameOption instruments;
+        instruments.key = settings::kMidiInstruments;
+        instruments.label = "Music Instruments";
+        instruments.tooltip = "A sound font (.sf2) or DLS file of your own for the music to play on. Left empty, "
+                              "Reluva's own instruments.";
+        instruments.text = true;
+        instruments.fileTypes = "sf2;dls";
+        return {renderer, resolution, instruments};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

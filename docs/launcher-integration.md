@@ -242,7 +242,10 @@ the CD, not broken, and how to get it.
   `fileTypes`, that line is a file, and has a *Browse...* button.
   Labels in Title Case; `tools/check-labels.py` checks them.
 - An engine that plays MIDI offers `settings::kMidiInstruments` and gives
-  the file to `audio::loadInstruments`, as SimAnt does.
+  the file to `audio::loadInstruments`, as SimAnt does. One whose program
+  plays through the x86 emulator's MIDI output reads it with
+  `audio::readInstruments` and gives the process
+  `audio::dlsInstruments` of it, as LEGO Chess does.
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 
@@ -353,8 +356,9 @@ A hosted game (its own program, run in the emulator) reads its keys
 itself, so the engine sends it the key it expects when the player uses the
 input they chose. `input::NativeKeyTranslation` does this for keys only:
 mouse and controller inputs need the engine to send the key as well, as
-Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), and Need
-for Speed III (`nfs3::KeyActions`).
+Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), Need
+for Speed III (`nfs3::KeyActions`), and LEGO Chess and SimAnt, whose keys
+are fixed in their programs (each its own `Controls`).
 
 **Known gaps**, still to be brought up to this:
 
