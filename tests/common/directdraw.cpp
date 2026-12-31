@@ -620,11 +620,37 @@ void testDevices() {
     CHECK(d.call(d.d3d, "EnumDevices", {count, 0}) == 0 && listed == 5);
 }
 
+// DirectDraw by its class: as the interface asked for, and nothing for one
+// it hasn't, or for a class nobody stands in for.
+void testClass() {
+    test::ComProgram p;
+    const x86::MediaLibraries media{p.process, x86::MediaLibraries::Machine{}};
+    const uint32_t out = p.memory(4);
+    const auto create = [&](const char *clsid, const char *iid, uint32_t to) {
+        uint32_t r = 0;
+        CHECK(!p.cpu.call(p.process.provided("ole32.dll", "CoCreateInstance"), {p.guid(clsid), 0, 1, p.guid(iid), to},
+                          r));
+        return r;
+    };
+    const char *directDraw = "{d7b70ee0-4340-11cf-b063-0020afc2cd35}";
+    const char *directDraw2 = "{b3a6f3e0-2b43-11cf-a2de-00aa00b93356}";
+    CHECK(create(directDraw, directDraw2, out) == 0);
+    const uint32_t dd = p.cpu.read32(out);
+    CHECK(p.interfaceOf(dd) == "IDirectDraw2" && p.call(dd, "Initialize", {0}) == 0);
+    CHECK(p.call(dd, "SetCooperativeLevel", {0, 8}) == 0 && p.call(dd, "Release", {}) == 0);
+    CHECK(create("{3c305196-50db-11d3-9cfe-00c04fd930c5}", "{15e65ec0-3b9c-11d2-b92f-00609797ea5b}", out) == 0);
+    CHECK(p.interfaceOf(p.cpu.read32(out)) == "IDirectDraw7");
+    CHECK(create(directDraw, "{6c14db81-a733-11ce-a521-0020af0be560}", out) == 0x80004002u);
+    CHECK(p.cpu.read32(out) == 0 && create(directDraw, directDraw2, 0) == 0x80004003u);
+    CHECK(create("{00000001-0000-0000-0000-000000000000}", directDraw2, out) == 0x80040154u);
+}
+
 } // namespace
 
 static const test::Suite
     kSuite("common.unit.directdraw",
            {
+               {"class", [](const std::filesystem::path &) { testClass(); }},
                {"lists", [](const std::filesystem::path &) { testLists(); }},
                {"memory", [](const std::filesystem::path &) { testMemory(); }},
                {"private data", [](const std::filesystem::path &) { testPrivateData(); }},

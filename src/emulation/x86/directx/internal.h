@@ -543,8 +543,10 @@ struct Interfaces {
     Interfaces();
 };
 
-/** The interfaces' and devices' IIDs, as ComHost::guid writes them. */
+/** The classes', interfaces' and devices' GUIDs, as ComHost::guid writes them. */
 ///@{
+extern const char *const kClsidDirectDraw;
+extern const char *const kClsidDirectDraw7;
 extern const char *const kIidDirectDraw;
 extern const char *const kIidDirectDraw2;
 extern const char *const kIidDirectDraw4;

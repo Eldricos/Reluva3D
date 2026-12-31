@@ -9,6 +9,8 @@
 
 namespace reluva::x86::dx {
 
+const char *const kClsidDirectDraw = "{d7b70ee0-4340-11cf-b063-0020afc2cd35}";
+const char *const kClsidDirectDraw7 = "{3c305196-50db-11d3-9cfe-00c04fd930c5}";
 const char *const kIidDirectDraw = "{6c14db80-a733-11ce-a521-0020af0be560}";
 const char *const kIidDirectDraw2 = "{b3a6f3e0-2b43-11cf-a2de-00aa00b93356}";
 const char *const kIidDirectDraw4 = "{9c59509a-39bd-11d1-8c4a-00c04fd930c5}";

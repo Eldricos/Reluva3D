@@ -13,6 +13,9 @@ are the SDK headers' (`directx/interfaces.cpp`).
 ## What Reluva supports
 
 - **DirectDraw:**
+  - made by `DirectDrawCreate` or `DirectDrawCreateEx`, or its class
+    through `CoCreateInstance` as any of its interfaces, whose methods work
+    before `Initialize` is called, as after;
   - one adapter with 3D;
   - the modes `DirectX::modes` lists, those of 8 bits among them once an
     engine asks for them (`DirectX::offerPalettized`);

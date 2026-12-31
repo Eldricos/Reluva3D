@@ -68,6 +68,8 @@ struct KnownId {
 // dinput.h, dmusicc.h, dmusici.h, strmif.h, amstream.h), and the DirectX 5 SDK's
 // dplay.h.
 const KnownId kIds[] = {
+    {"CLSID_DirectDraw", "{d7b70ee0-4340-11cf-b063-0020afc2cd35}"},
+    {"CLSID_DirectDraw7", "{3c305196-50db-11d3-9cfe-00c04fd930c5}"},
     {"IDirectDraw", "{6c14db80-a733-11ce-a521-0020af0be560}"},
     {"IDirectDraw2", "{b3a6f3e0-2b43-11cf-a2de-00aa00b93356}"},
     {"IDirectDraw4", "{9c59509a-39bd-11d1-8c4a-00c04fd930c5}"},
