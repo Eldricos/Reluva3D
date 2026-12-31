@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// More of the Windows a program sees in the x86 emulator: atoms, INI
-// files and messages; each thread's message queue; window properties and
+// More of the Windows a program sees in the x86 emulator: the heap; atoms,
+// INI files and messages; each thread's message queue; window properties and
 // the display's mode; brushes and regions; MCIWnd's movies, and MCI's
 // devices.
 //
@@ -26,6 +26,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -923,9 +925,56 @@ void testWinG(int depth) {
     CHECK(h.call(g, "DeleteObject", {bitmap}) == 1 && h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == 0);
 }
 
+// The heap's blocks where the first fit is, as a walk of every free one in
+// order has it, among many small and large blocks and alignments.
+void testArena() {
+    constexpr uint32_t kStart = 0x10000;
+    constexpr uint32_t kEnd = 0x700000;
+    x86::Cpu cpu{8u << 20};
+    x86::Arena arena(cpu, kStart, kEnd);
+    std::map<uint32_t, uint32_t> used; // start -> size
+    const auto firstFit = [&](uint32_t size, uint32_t align) {
+        uint32_t at = kStart;
+        for (const auto &[start, length] : used) {
+            const uint32_t aligned = (at + align - 1) & ~(align - 1);
+            if (aligned + size <= start)
+                return aligned;
+            at = start + length;
+        }
+        const uint32_t aligned = (at + align - 1) & ~(align - 1);
+        return aligned + size <= kEnd ? aligned : 0u;
+    };
+    uint32_t seed = 1;
+    const auto draw = [&](uint32_t below) {
+        seed = seed * 1103515245u + 12345u;
+        return (seed >> 8) % below;
+    };
+    for (int i = 0; i < 6000; ++i) {
+        if (used.size() > 400 && draw(2) == 0) {
+            const auto it = std::next(used.begin(), draw(uint32_t(used.size())));
+            arena.free(it->first);
+            used.erase(it);
+            continue;
+        }
+        const uint32_t kind = draw(20);
+        const uint32_t size = 16 * (1 + draw(kind < 14 ? 8 : kind < 19 ? 200 : 6000));
+        const uint32_t align = draw(10) ? 16 : 4096;
+        const uint32_t expected = firstFit(size, align);
+        const uint32_t at = arena.alloc(size - draw(16), align);
+        CHECK(at == expected);
+        if (at)
+            used[at] = arena.size(at);
+        CHECK(!at || arena.size(at) == size);
+    }
+    for (const auto &[start, size] : used)
+        arena.free(start);
+    CHECK(arena.freeBytes() == kEnd - kStart && arena.alloc(kEnd - kStart) == kStart);
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
+               {"heap", [](const std::filesystem::path &) { testArena(); }},
                {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
                {"user", [](const std::filesystem::path &) { testUser(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},

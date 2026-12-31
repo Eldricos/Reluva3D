@@ -6,6 +6,7 @@
 #include "common/text.h"
 
 #include <algorithm>
+#include <bit>
 #include <map>
 #include <cctype>
 #include <chrono>
@@ -50,20 +51,28 @@ Arena::Arena(Cpu &cpu, uint32_t start, uint32_t end) : _cpu(cpu) {
         addFree(start, end - start);
 }
 
-int Arena::bucket(uint32_t size) {
-    int b = 0;
-    while (b < 32 && (uint64_t(1) << (b + 1)) <= size)
-        ++b;
-    return b;
+int Arena::sizeClass(uint32_t size) {
+    const uint32_t units = size >> 4;
+    if (units < 64)
+        return int(units);
+    const int power = std::bit_width(units) - 1;
+    return 64 + (power - 6) * 8 + int((units >> (power - 3)) & 7);
+}
+
+uint32_t Arena::smallestOf(int sizeClass) {
+    if (sizeClass < 64)
+        return uint32_t(sizeClass) << 4;
+    const int power = (sizeClass - 64) / 8 + 6;
+    return uint32_t(8 + (sizeClass - 64) % 8) << (power - 3 + 4);
 }
 
 void Arena::addFree(uint32_t start, uint32_t size) {
     _free[start] = size;
-    _bySize[bucket(size)].insert(start);
+    _bySize[size_t(sizeClass(size))].insert(start);
 }
 
 void Arena::removeFree(std::map<uint32_t, uint32_t>::iterator it) {
-    _bySize[bucket(it->second)].erase(it->first);
+    _bySize[size_t(sizeClass(it->second))].erase(it->first);
     _free.erase(it);
 }
 
@@ -100,16 +109,20 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         return !(aligned < start || uint64_t(aligned - start) + size > length);
     };
     // The first fit (the lowest start that holds it), as walking _free in
-    // order finds it: the first of each bucket whose sizes all hold it, and
-    // the blocks of the buckets that may, in order up to that.
+    // order finds it: the first of each class whose sizes all hold it, and
+    // the blocks of the classes that may, in order up to that.
     const uint64_t surely = uint64_t(size) + align - 1;
     uint32_t best = 0;
     bool found = false;
-    for (int b = 32; b >= 0 && (uint64_t(1) << b) >= surely; --b)
-        if (!_bySize[b].empty() && (!found || *_bySize[b].begin() < best))
-            best = *_bySize[b].begin(), found = true;
-    for (int b = bucket(size); b <= 32 && (uint64_t(1) << b) < surely; ++b)
-        for (uint32_t start : _bySize[b]) {
+    int sizes = sizeClass(size);
+    const int smallest = sizes;
+    while (sizes < kSizeClasses && smallestOf(sizes) < surely)
+        ++sizes;
+    for (int i = sizes; i < kSizeClasses; ++i)
+        if (const auto &starts = _bySize[size_t(i)]; !starts.empty() && (!found || *starts.begin() < best))
+            best = *starts.begin(), found = true;
+    for (int i = smallest; i < sizes; ++i)
+        for (uint32_t start : _bySize[size_t(i)]) {
             if (found && start >= best)
                 break;
             if (fits(start, _free.at(start))) {
