@@ -18,6 +18,8 @@ None yet.
   and 565 MB, differ by what the music takes
   ([systems/game-files.md](systems/game-files.md)). A minimum install
   seen would settle it.
+- **An install has all of the music or none.** *Missing Content* looks for
+  the main menu's alone. The same install would settle it.
 
 ## Guessed
 

@@ -61,11 +61,11 @@ Each ends with something that runs, committed with its tests and pages.
 1. **The engine's start** (done): made from the template, the release
    recognised by `focom.exe` and its two archives, an unknown one said to
    be so ([systems/game-files.md](systems/game-files.md)).
-2. **Import and archives** (next): the `.rpk` reader
+2. **Import and archives** (done): the `.rpk` reader
    ([formats/rpk.md](formats/rpk.md)) and a command that lists and
    extracts; *Import Game...* from both CDs, their images or an install;
    the cut scenes taken from disc 2, and asked for when they're missing.
-3. **The hosted trial:** `focom.exe` in the emulator, with its own
+3. **The hosted trial** (next): `focom.exe` in the emulator, with its own
    `mss32.dll` and `Smush.dll` in it too, as far as the first tutorial
    mission. Then its commands' calls logged by name, to compare with.
 4. **What the files hold:** scripts listed as readable text, models and
@@ -114,4 +114,5 @@ Each ends with something that runs, committed with its tests and pages.
 | December 2026 | Engine id `gamepp`, shown as Game++, game id `forcecommander`, laid out for one game | The program's own name for its engine; no other game on it is known |
 | December 2026 | 1.0 first, 1.1 later | 1.0 is the copy there is; the maintainer has the patch, for when it's wanted |
 | December 2026 | A folder is an install only with the speech, `Voice Lines.rpk`, in it | It's on the second CD alone, so the first CD isn't taken for one |
+| December 2026 | The import has the cut scenes in `Resource/Movies/`, and is complete without them only from an install | An install plays without them; someone with the CDs has them to hand |
 | December 2026 | No other program's source is read or copied; the scripts' text stays in the player's files | [CONTRIBUTING.md](../../../CONTRIBUTING.md); the scripts and their comments are the game's |

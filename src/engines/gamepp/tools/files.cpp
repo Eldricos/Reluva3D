@@ -10,6 +10,7 @@
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/gamepp/formats/rpk.h"
+#include "engines/gamepp/import.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +25,7 @@ namespace {
 
 using namespace reluva::tool;
 using reluva::Error;
+using reluva::ImportPlan;
 using reluva::gamepp::RpkArchive;
 
 // Every file in a game's folder, with its size: where to start.
@@ -135,13 +137,70 @@ int cmdExtract(int argc, char **argv) {
     return failed ? 1 : 0;
 }
 
-const Commands
-    kCommands("gamepp",
-              {
-                  {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
-                  {"rpk", "<archive.rpk> [-check]",
-                   "an archive's directory: offsets, sizes and names; -check reads every file instead", cmdRpk},
-                  {"extract", "<archive.rpk> <output folder> [pattern]", "files taken out of an archive", cmdExtract},
-              });
+// What Import Game would copy from the CDs, copies or images given, and
+// with -to, the import itself.
+int cmdImport(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool gamepp import <CD, image or install>... [-to <new folder>]\n");
+        return 2;
+    }
+    std::vector<ImportPlan> plans;
+    std::filesystem::path to;
+    for (int i = 2; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-to") == 0 && i + 1 < argc) {
+            to = argv[++i];
+            continue;
+        }
+        std::string message;
+        if (plans.empty())
+            plans = reluva::gamepp::planImport("gamepp", argv[i]);
+        else if (!reluva::gamepp::addToImport(plans.front(), argv[i], message)) {
+            std::fprintf(stderr, "%s: %s\n", argv[i], message.c_str());
+            return 1;
+        }
+        if (plans.empty()) {
+            std::fprintf(stderr, "%s: nothing of the game there\n", argv[i]);
+            return 1;
+        }
+    }
+    if (plans.empty()) {
+        std::fprintf(stderr, "no CD, image or install given\n");
+        return 2;
+    }
+    const ImportPlan &plan = plans.front();
+    for (const ImportPlan::File &f : plan.files)
+        std::printf("%12llu  %s\n", static_cast<unsigned long long>(f.size), f.to.c_str());
+    std::printf("%s: %zu files, %llu bytes\n", plan.game.description.c_str(), plan.files.size(),
+                static_cast<unsigned long long>(plan.totalBytes()));
+    for (const std::string &note : plan.notes)
+        std::printf("note: %s\n", note.c_str());
+    if (!plan.incomplete.empty())
+        std::printf("incomplete: %s\n", plan.incomplete.c_str());
+    if (to.empty())
+        return 0;
+    std::error_code ec;
+    if (!plan.incomplete.empty() || (std::filesystem::exists(to, ec) && !std::filesystem::is_empty(to, ec))) {
+        std::fprintf(stderr, "not imported: %s\n",
+                     plan.incomplete.empty() ? "the folder isn't empty" : "it isn't complete");
+        return 1;
+    }
+    if (Error err = reluva::runImport(plan, to, nullptr)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("imported\n");
+    return 0;
+}
+
+const Commands kCommands(
+    "gamepp",
+    {
+        {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+        {"rpk", "<archive.rpk> [-check]",
+         "an archive's directory: offsets, sizes and names; -check reads every file instead", cmdRpk},
+        {"extract", "<archive.rpk> <output folder> [pattern]", "files taken out of an archive", cmdExtract},
+        {"import", "<CD, image or install>... [-to <new folder>]",
+         "what Import Game copies from the CDs, their copies or images, or an install; -to copies it", cmdImport},
+    });
 
 } // namespace

@@ -8,6 +8,9 @@
 
 #include "engines/gamepp/formats/rpk.h"
 
+#include <algorithm>
+#include <iterator>
+
 namespace reluva::gamepp {
 
 namespace {
@@ -34,6 +37,14 @@ const std::vector<GameVariant> kFallback = {
      {{kProgram, "", -1}, {kMainArchive, "", -1}, {kSpeechArchive, "", -1}}},
 };
 
+// The cut scenes on the second CD, all of the game's; the first has four of them.
+constexpr const char *kMovies[] = {"cutscene01a", "cutscene01b", "cutscene02", "cutscene03", "cutscene04", "cutscene05",
+                                   "cutscene06",  "cutscene07",  "cutscene08", "cutscene09", "cutscene10", "cutscene11",
+                                   "cutscene12",  "cutscene13",  "cutscene14", "faraway",    "open_tm",    "ronin"};
+
+// The main menu's music, for all of it: setup takes the folder or leaves it.
+constexpr const char *kMenuMusic = "Resource/Music/1202 - MasterScreen.imu";
+
 } // namespace
 
 std::vector<DetectedGame> detectGame(const std::string &engineId, const FileLookup &files) {
@@ -50,6 +61,14 @@ std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
     for (const char *archive : {kMainArchive, kSpeechArchive})
         checks.push_back({archive, opensTest<RpkArchive>()});
     return checks;
+}
+
+std::string missingMedia(const FileLookup &files) {
+    const bool music = files(kMenuMusic).has_value();
+    const bool movies = std::all_of(std::begin(kMovies), std::end(kMovies), [&](const char *name) {
+        return files(std::string("Resource/Movies/") + name + ".znm").has_value();
+    });
+    return music ? (movies ? "" : "cut scenes") : (movies ? "music" : "music and cut scenes");
 }
 
 } // namespace reluva::gamepp

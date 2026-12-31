@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
+| `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
 
 `gui.unit.library_maintenance` checks the game's details, name, icon,
@@ -44,10 +45,16 @@ How the game looks in the launcher.
   Wars: Force Commander, version 1.0, English, with its icon.
 - *Verify Game Files* passes; *Manual and Documents* opens all three.
 - Started, it says the game can't be played yet, and the launcher goes on.
-- *Add Game...* with the first CD, or a copy of it, finds no game.
+- *Import Game...* with a CD, a copy of it or its image's folder asks for
+  the other CD; with both, it imports the game, which *Verify Game Files*
+  then passes, and there's no *Missing Content*. *Add Game...* with a CD
+  offers the same.
+- An install added with *Add Game...* shows its cut scenes under *Missing
+  Content*, until the second CD's are copied into it.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 2026-12-31 | English 1.0, an install made from the CDs | Linux, under Xvfb | Recognised, and neither CD taken for an install; listed in the launcher with its icon and details; started, it says it can't be played yet. Verify Game Files run on its own, not from the launcher: the install passes, and a speech archive missing or cut short is named. Its documents not opened |
+| 2026-12-31 | English 1.0, both CDs' images, their copies, and an install | Linux | Imported from the images with `reluva-tool gamepp import`, not from the launcher's window: 96 files, those of the install the same byte for byte, the 18 cut scenes the second CD's. The import recognised, whole, and with nothing missing; the install shown in the launcher (under Xvfb) as without its cut scenes. The game-files test passes |

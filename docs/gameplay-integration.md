@@ -2276,7 +2276,7 @@ be recorded where an install has it, not guessed.
 ## Import for more games
 
 *Import Game...* copies a game into Reluva's library folder from its CD
-and install, so the entry plays from one folder of its own. Four more
+and install, so the entry plays from one folder of its own. Five more
 games have it, each copying only files recorded in its docs. The folder
 copy they share (`addFolderToImport`, `common/detection.h`) keeps the
 spelling of a folder already in the plan, so a CD in capitals merged
@@ -2307,6 +2307,12 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   The game finds them beside it, so Missing Content goes. The CD alone
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
+- **Star Wars: Force Commander:** what its setup installs, from the two
+  CDs, their copies or images, or an install, and the cut scenes setup
+  leaves on the second CD. The plan is incomplete until it has the program
+  and data of the first CD and the speech of the second; an install alone
+  is complete, and its note asks for the cut scenes. It's imported but not
+  playable yet ([game-files.md](engines/gamepp/systems/game-files.md)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.
@@ -2316,10 +2322,10 @@ into a mixed-case install makes one folder, not two, and drops the CD's
 - **Tested** by common.unit.files' "folder into an import" (the merged
   spelling, `;1`, a folder skipped), age.unit.detection's "import",
   netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
-  import" (the folder then played from: its tracks and 3dfx program found), and
-  botf.unit.detection's "import": each with made-up files, from the
-  install and the CD apart and together, then imported and found again.
-  None has been tried with a real CD.
+  import" (the folder then played from: its tracks and 3dfx program found),
+  botf.unit.detection's "import" and gamepp.unit.import: each with made-up
+  files, from the install and the CD apart and together, then imported and
+  found again. Only Force Commander has been tried with real CDs' images.
 
 ## Patches and versions
 

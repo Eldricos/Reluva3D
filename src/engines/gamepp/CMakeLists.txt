@@ -8,7 +8,8 @@ reluva_add_engine(gamepp
     SOURCES
         detection.cpp
         formats/rpk.cpp
-        gamepp.cpp)
+        gamepp.cpp
+        import.cpp)
 
 # Its reluva-tool commands (reluva-tool help gamepp lists them).
 reluva_add_engine_tools(gamepp
@@ -22,10 +23,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/gamepp)
 reluva_add_engine_tests(gamepp
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
         ${tests}/unit/rpk.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.rpk engine)
+        unit.detection unit.import unit.rpk engine)
 
 # Its engine test with the game's own files (tests/engines/gamepp/gamedata.cmake):
 # RELUVA_FORCECOMMANDER=<the install's folder> ctest -L gamedata. See

@@ -7,6 +7,7 @@
 
 #include "engines/engine.h"
 #include "engines/gamepp/detection.h"
+#include "engines/gamepp/import.h"
 
 #include <memory>
 #include <string>
@@ -40,6 +41,16 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectGame(id(), folderLookup(dir));
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return gamepp::planImport(id(), source);
+    }
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return gamepp::addToImport(plan, source, message);
+    }
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == kGameId ? gamepp::missingContent(dir) : std::string();
     }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

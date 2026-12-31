@@ -38,4 +38,11 @@ bool knownRelease(const std::filesystem::path &dir);
 /** The files the game in `dir` needs: its program and its two archives, which must be whole. */
 std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
+/**
+ * What the game plays without if `files` is all there is of it: "cut
+ * scenes", which its setup leaves on the CD, "music", which a minimum
+ * install does, or both; empty when it has everything.
+ */
+std::string missingMedia(const FileLookup &files);
+
 } // namespace reluva::gamepp

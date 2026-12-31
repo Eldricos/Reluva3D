@@ -1,6 +1,6 @@
 # Game++: the game's files, and telling releases apart
 
-> **Status:** partial · **Code:** `src/engines/gamepp/detection.cpp` · **Checked against:** the US retail release's two CDs, and an install made from them · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/gamepp/detection.cpp`, `src/engines/gamepp/import.cpp` · **Checked against:** the US retail release's two CDs, and an install made from them · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -35,7 +35,9 @@ saves of 1.0 don't load in it. Its files haven't been seen.
 | `Readme.txt`, and the guides in `Install/` | Yes | No | Yes |
 
 A file both CDs and an install have is the same in each, but for
-`AUTORUN.INF`.
+`AUTORUN.INF`. Setup installs 78 files from the CDs, with their paths
+there, and leaves behind the cut scenes, DirectX and its own files. The
+game's scripts name all 18 cut scenes, without the `.znm`.
 
 ### What setup and the game write
 
@@ -73,8 +75,17 @@ only.
   by its size and the hash of its start. With other sizes or hashes it's
   still found, as an unknown release: Reluva says so, and doesn't promise
   it works.
-- **The first CD isn't taken for an install:** it lacks the speech.
-  Importing from the CDs isn't done yet ([PLAN.md](../PLAN.md)).
+- **A CD isn't taken for an install:** the first lacks the speech, the
+  second the rest.
+- ***Import Game...*** takes a CD, a copy of one, the folder with one or
+  both of their images (cue sheets or `.iso` files), or an install. It
+  copies what setup installs, and the 18 cut scenes into
+  `Resource/Movies/`, 905 MB in all. It waits until it has what each CD
+  alone has. An install can be imported by itself, and is told to be
+  without its cut scenes.
+- **Missing Content** in the launcher names the cut scenes when any of the
+  18 isn't in the install, and the music when the main menu's isn't: setup
+  takes all of the music or none *(inferred)*.
 - **Verify Game Files** checks those three files, and that each archive
   has its mark at both ends and a whole directory
   ([rpk.md](../formats/rpk.md)), so a copy cut short is named.
@@ -84,8 +95,12 @@ only.
 - **Where the facts come from:** both CDs and the install, compared file
   by file; setup's own lists (`Install/setup.ini`) and the program's text.
 - **How it was checked:** the real install is recognised and passes Verify
-  Game Files, and a copy of the first CD isn't taken for one;
-  `gamepp.unit.detection` does the same with a made-up install.
+  Game Files, and neither CD is taken for one. Imported from the images of
+  both CDs, the game has every file the install has, the same byte for
+  byte, but for two setup writes (`Resource/Focom.ini` and
+  `Install/DeIsL1.isu`), and the second CD's cut scenes.
+  `gamepp.unit.detection` and `gamepp.unit.import` do the same with
+  made-up files.
 - **Confidence:** confirmed for the CDs' and the install's files; inferred
   and guessed where marked.
 

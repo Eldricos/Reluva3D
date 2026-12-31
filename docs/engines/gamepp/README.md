@@ -10,14 +10,14 @@ its program calls Ronin's engine, which runs the game from its own scripts
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised; not playable yet |
+| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; not playable yet |
 
 ## Where it stands
 
-It recognises an install of the English 1.0 release, checks its files, and
-shows its details, icon and documents in the launcher
-([systems/game-files.md](systems/game-files.md)). It can't play the game,
-and says so when it's started.
+It recognises an install of the English 1.0 release, imports the game from
+its two CDs, checks its files, and shows its details, icon and documents
+in the launcher ([systems/game-files.md](systems/game-files.md)). It can't
+play the game, and says so when it's started.
 
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)). The
 scripts' layout is known in part
@@ -28,15 +28,21 @@ scripts' layout is known in part
 
 *Add Game...* takes the folder the game was installed to, the one with
 `Force.exe` (`C:\Program Files\LucasArts\Force Commander` by default).
-There's no importing from the CDs yet.
+
+*Import Game...* copies the game from its CDs, with nothing installed. It
+takes a CD, a copy of one, or the folder its image is in, and asks for the
+other with *Add Other Disc...*; both images in one folder are taken at
+once. It copies the cut scenes too, which the game's own setup leaves on
+the second CD. An install can be imported the same way.
 
 **In the launcher:** its details, icon (from `focom.exe`), window title,
 its readme, troubleshooting guide and cutscene script under *Manual and
-Documents*, and *Verify Game Files*, which checks the program and the two
-archives. Continue Game, manual pause and the frame cap aren't offered,
+Documents*, *Verify Game Files*, which checks the program and the two
+archives, *Import Game...*, and what an install lacks (its cut scenes, its
+music) under *Missing Content*. Continue Game, manual pause and the frame cap aren't offered,
 as there's no game to use them in; the game's own controls aren't
-reviewed; saves, Game Controls, Discs Needed and Import Game wait for the
-phases that bring them ([PLAN.md](PLAN.md)).
+reviewed; saves and Game Controls wait for the phases
+that bring them ([PLAN.md](PLAN.md)).
 
 ## This folder
 
@@ -58,6 +64,7 @@ phases that bring them ([PLAN.md](PLAN.md)).
 | `gamepp.cpp` | The `MetaEngine` (what the launcher knows of the game) and the `Engine` |
 | `detection.cpp` | Recognising the game, and checking its files |
 | `formats/` | Readers for the game's formats, a file each |
+| `import.cpp` | Importing the game from its CDs, and what an install lacks |
 | `metadata/` | The game's details in the launcher |
 | `tools/` | `reluva-tool gamepp` commands (`reluva-tool help gamepp` lists them) |
 

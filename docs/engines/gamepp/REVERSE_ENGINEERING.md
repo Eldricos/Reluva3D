@@ -45,6 +45,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool gamepp files` | Lists every file in a game's folder, with its size |
 | `reluva-tool gamepp rpk` | An archive's directory; `-check` reads every file in it |
 | `reluva-tool gamepp extract` | Takes files out of an archive, all or those matching a pattern |
+| `reluva-tool gamepp import` | What *Import Game...* copies from the CDs, their images or an install; `-to` copies it |
 | `reluva-tool media-needs` | The libraries the program and its DLLs need, and what of them Reluva lacks |
 | `reluva-tool pe-info`, `pe-disasm` | What the program imports, and its instructions from an address |
 
