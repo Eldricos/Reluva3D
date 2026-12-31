@@ -399,7 +399,7 @@ void Win16User::trackScrollBar(uint16_t window, int bar, Point p) {
     constexpr uint16_t kRepeatTimer = 0xfff8;
     uint32_t next = now() + kRepeatDelay;
     if (!dragging)
-        _timers.push_back({0, kRepeatTimer, uint32_t(kRepeatEvery), next, 0});
+        _timers.push_back({0, kRepeatTimer, 1, next, 0});
     bool over = true;
     // Also until the program, looking for input itself, has had the release.
     while (!_ending && find(window) && _keys[kKeyLeftButton] & 0x80) {

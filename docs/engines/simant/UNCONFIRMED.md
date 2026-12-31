@@ -12,8 +12,8 @@ it hasn't been seen running on Windows 3.1.
 
 ## Seen running, not traced in the code
 
-- **The game's speed.** Its timers and clock are Windows', in
-  milliseconds, but how fast it ran on a computer of the time hasn't been
+- **The game's speed.** Its clock is Windows', in milliseconds, and its
+  timers come by the PC's, 18.2 times a second at most, but how fast it ran on a computer of the time hasn't been
   compared. At Ultra the program runs as fast as it can, so it's faster here
   than it was then.
 

@@ -106,9 +106,21 @@ void testMessages() {
         return 0u;
     });
     CHECK(d.userCall("KillTimer", w, 3) && !d.userCall("KillTimer", w, 3));
+    d.time = 5492; // just before the clock's hundredth tick
     CHECK(d.userCall("SetTimer", 0, 0, 50, Long{timer}));
-    const uint32_t start = d.time;
-    CHECK(d.run() == 9 && called == 1 && d.time == start + 50);
+    CHECK(d.run() == 9 && called == 1 && d.time == 5493);
+
+    // They come with the clock's ticks, 18.2 a second, however short, and a
+    // longer one is rounded down to them.
+    for (const auto &[period, most] : {std::pair{1, 182}, {54, 182}, {60, 182}, {110, 91}, {1000, 10}}) {
+        d.time = 5493;
+        d.userCall("SetTimer", w, 3, period, Long{0});
+        int came = 0;
+        for (; d.time < 5493 + 10000; ++d.time)
+            came += int(d.userCall("PeekMessage", Long{m}, 0, kTimer, kTimer, 1));
+        CHECK(came == most);
+    }
+    d.userCall("KillTimer", w, 3);
 
     const uint16_t own = d.userCall("RegisterWindowMessage", "mine");
     CHECK(own >= 0xc000 && d.userCall("RegisterWindowMessage", "MINE") == own);

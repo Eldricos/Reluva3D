@@ -204,7 +204,7 @@ private:
     struct Timer {
         uint16_t window = 0;
         uint16_t id = 0;
-        uint32_t period = 0;
+        uint32_t period = 0; // in the clock's ticks
         uint32_t due = 0;
         FarPointer procedure = 0;
     };

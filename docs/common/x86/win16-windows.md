@@ -137,6 +137,12 @@ it passes over waits, and `GetKeyState` answers as of the message last
 given out: SimAnt looks for Shift as F1 arrives, by when a quick player has
 let go of both.
 
+**Timers** come by the PC's clock, 18.2 times a second: a period is rounded
+down to whole ticks of 54.925 milliseconds, and is one tick at least, so a
+timer asked for every millisecond comes 18.2 times a second *(published)*.
+SimFarm asks for that, and counts on it. A timer that's late is told of
+once, and the next is due when it would have been.
+
 **A child's caption.** Clicking one brings the child to the front with
 `WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that
 itself, with `WM_NCACTIVATE`. A document's is drawn as active by the client
@@ -179,6 +185,11 @@ one under the given edge *(inferred)*.
   The dialog template's layout is
   [described by Microsoft](https://learn.microsoft.com/en-us/windows/win32/dlgbox/dlgbox-overviews)
   for its 32-bit form; the 16-bit one is *(inferred)* from it and SimAnt's.
+- **The timers' ticks** are by Microsoft's
+  [Q81592](https://www.infania.net/misc/kbarchive/kb/081/Q81592/index.html),
+  on Windows 3.0 and 3.1, for the clock; that a period is rounded down, and
+  is one tick at least, is as Petzold's *Programming Windows* has it for
+  Windows 98 *(inferred)* for 3.1.
 - The frames' measures, such as a caption of 20 pixels and a scroll bar of
   17, are those commonly given for Windows' VGA driver *(inferred)*. How
   buttons, arrows, ticks and message boxes are laid out and drawn is

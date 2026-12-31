@@ -33,7 +33,8 @@ goes in Reluva's folder for the game
   and on a larger desktop leaves the rest to the player.
 - The arrow keys move the pointer by 8 pixels (1:0e8c), so it's drawn in
   the picture until the mouse is next moved.
-- The clock and timers are milliseconds. The program asks for messages
+- The clock is milliseconds, and the timers are
+  [the PC's](../../../common/x86/win16-windows.md#how-it-works). The program asks for messages
   without waiting, over and over.
 
 ### Sound

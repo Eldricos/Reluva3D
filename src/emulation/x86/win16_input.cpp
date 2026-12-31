@@ -38,6 +38,18 @@ bool isButtonDown(uint16_t message) {
     return message == kLeftDown || message == kRightDown || message == kMiddleDown;
 }
 
+// Timers go by the PC's own clock, which ticks every 54.925 ms.
+constexpr uint64_t kClockTick = 54925; // microseconds
+
+uint32_t clockTicks(uint32_t milliseconds) {
+    return uint32_t(milliseconds * uint64_t(1000) / kClockTick);
+}
+
+/** The first millisecond of the clock's tick. */
+uint32_t clockTickAt(uint32_t tick) {
+    return uint32_t((tick * kClockTick + 999) / 1000);
+}
+
 } // namespace
 
 // Calling the program.
@@ -201,8 +213,10 @@ bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_
             for (Timer &t : _timers)
                 if (int32_t(now() - t.due) >= 0 && wanted(t.window, kTimer)) {
                     m = {t.window, kTimer, t.id, t.procedure, now(), _pointer};
+                    // By the clock, however late the program is: what it missed is one message.
                     if (remove)
-                        t.due = now() + t.period;
+                        t.due = clockTickAt(clockTicks(t.due) +
+                                            ((clockTicks(now()) - clockTicks(t.due)) / t.period + 1) * t.period);
                     return true;
                 }
             return false;
@@ -271,8 +285,9 @@ uint16_t Win16User::setTimer(uint16_t window, uint16_t id, uint32_t period, FarP
             ++id;
     }
     killTimer(window, id);
-    period = std::max<uint32_t>(period, 1);
-    _timers.push_back({window, id, period, now() + period, procedure});
+    // Rounded down to the clock's ticks: SimFarm asks for one each millisecond, and counts on 18 a second.
+    const uint32_t ticks = std::max<uint32_t>(clockTicks(period), 1);
+    _timers.push_back({window, id, ticks, clockTickAt(clockTicks(now()) + ticks), procedure});
     return window ? 1 : id;
 }
 
