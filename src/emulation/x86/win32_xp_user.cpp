@@ -486,14 +486,6 @@ void Win32Process::addXpUserCalls() {
         c.write32(out + 16, uint32_t(cursorY));
         return 1u;
     });
-    addMissing(u, "GetClipCursor", 1, [this](Cpu &c) {
-        if (!c.valid(c.arg(0), 16))
-            return 0u;
-        const std::array<int, 4> clip = _clip.value_or(std::array<int, 4>{0, 0, screenWidth, screenHeight});
-        for (uint32_t i = 0; i < 4; ++i)
-            c.write32(c.arg(0) + 4 * i, uint32_t(clip[i]));
-        return 1u;
-    });
     addMissing(u, "GetDoubleClickTime", 0, [](Cpu &) { return 500u; }); // mouseButton()'s
     // An icon or cursor is only a number here (LoadCursorA).
     addMissing(u, "DestroyCursor", 1, yes);

@@ -184,7 +184,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   `Indirect` forms), as windows of class `#32770` with their controls
   (buttons, edits, statics, list and combo boxes) as child windows; the
   program's dialog procedure gets `WM_INITDIALOG` and `WM_COMMAND`, and
-  reads and sets the controls: `GetDlgItem`, `GetDlgCtrlID`,
+  reads and sets the controls: `GetDlgItem`, `GetNextDlgGroupItem` (by
+  `WS_GROUP`, in the order they were made), `GetDlgCtrlID`,
   `SendDlgItemMessageA`, `Set`/`GetDlgItemTextA`, `Set`/`GetDlgItemInt`,
   `CheckDlgButton`, `IsDlgButtonChecked`, `CheckRadioButton`, and the
   controls' messages (text, `BM_GETCHECK` and `BM_SETCHECK`, list and
@@ -300,7 +301,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   where no address is asked for; `OpenProcess` opens only the program's
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
-  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`),
+  they don't; `timeGetTime` and `timeGetSystemTime` (always as `TIME_MS`)
+  are the engine's `milliseconds`; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`),
   unless there's [one](midi-out.md).
   WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
   file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
@@ -334,7 +336,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - They become window messages to the main window (`WM_MOUSEMOVE`,
     button presses, double clicks for classes with `CS_DBLCLKS`,
     `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam).
-  - They also update the pointer (within `ClipCursor`'s rectangle) and
+  - They also update the pointer (within `ClipCursor`'s rectangle, which
+    `GetClipCursor` gives back, or the whole screen) and
     what `GetKeyState` and `GetAsyncKeyState` report.
   - With `setCursorMessages`, a move first posts `WM_SETCURSOR` to the
     window under the pointer, unless it holds the capture, as Windows
@@ -579,7 +582,7 @@ always at its end). Calling one names it as missing.
 - `testCursors` checks `SetCursor`, the `WM_SETCURSOR` a move posts,
   and `DefWindowProcA`'s answer to it, from a window and from a child.
 - `testInput` checks the messages input becomes, double clicks, key
-  states and `ClipCursor`. It also checks DirectInput's mouse (its state,
+  states, `ClipCursor` and `GetClipCursor`. It also checks DirectInput's mouse (its state,
   its movement since the last read, its buffer) and keyboard.
 - `testGdi` blits an 8-bit DIB section into a 32-bit one, mirrored, with
   raster operations and a changed colour table, stretches a 24-bit DIB
@@ -589,8 +592,9 @@ always at its end). Calling one names it as missing.
   fail, `RegDeleteKeyA` and `DebugBreak`. `testDialogs` makes a dialog
   from a `DLGTEMPLATE` and a `DLGTEMPLATEEX` in memory, its procedure
   filling and reading its controls, modal (answered by its default
-  button, then by the engine's Cancel) and modeless (Enter through
-  `IsDialogMessageA`, then destroyed with its controls).
+  button, then by the engine's Cancel) and modeless (its groups of
+  controls gone round, Enter through `IsDialogMessageA`, then destroyed
+  with its controls).
   `tests/common/windows_resources.cpp` (`common.unit.windows_resources`)
   loads a module with a string table and checks `LoadStringA`, and one
   with a dialog found by its name.

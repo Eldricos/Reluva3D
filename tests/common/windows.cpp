@@ -2109,11 +2109,18 @@ static void testInput() {
     CHECK(!cpu.call(fn("USER32.dll", "ClipCursor"), {rc}, r) && r == 1);
     process.mouseMoveTo(1000, 0);
     CHECK(process.cursorX == 419 && process.cursorY == 50);
+    const uint32_t kept = process.memory().alloc(16);
+    CHECK(!cpu.call(fn("USER32.dll", "GetClipCursor"), {kept}, r) && r == 1);
+    for (uint32_t i = 0; i < 4; ++i)
+        CHECK(cpu.read32(kept + 4 * i) == cpu.read32(rc + 4 * i));
     CHECK(next()[1] == 0x200);
     CHECK(!cpu.call(fn("USER32.dll", "SetCursorPos"), {150, 60}, r) && r == 1);
     CHECK((next() == std::array<uint32_t, 4>{hwnd, 0x200, 0, 50 | 10u << 16}));
     CHECK(!cpu.call(fn("USER32.dll", "SetCursorPos"), {150, 60}, r) && next()[1] == 0);
     CHECK(!cpu.call(fn("USER32.dll", "ClipCursor"), {0}, r));
+    CHECK(!cpu.call(fn("USER32.dll", "GetClipCursor"), {kept}, r) && cpu.read32(kept) == 0 &&
+          cpu.read32(kept + 8) == uint32_t(process.screenWidth) &&
+          cpu.read32(kept + 12) == uint32_t(process.screenHeight));
     process.mouseMoveTo(130, 70);
     while (next()[1]) {}
 
@@ -3696,6 +3703,26 @@ static void testDialogs() {
     CHECK(user("IsDlgButtonChecked", {dlg, 102}) == 1);
     CHECK(user("GetDlgItemTextA", {dlg, 101, buffer, 16}) == 2 && cpu.string(buffer) == "42");
     CHECK(user("GetDlgItem", {dlg, 999}) == 0);
+    // The next of a control's group: round the whole dialog with no groups
+    // in it, past a disabled one; then in two, the second from the list on.
+    const auto item = [&](uint32_t id) { return user("GetDlgItem", {dlg, id}); };
+    const auto next = [&](uint32_t id, uint32_t previous) {
+        return user("GetDlgCtrlID", {user("GetNextDlgGroupItem", {dlg, id ? item(id) : 0, previous})});
+    };
+    CHECK(next(103, 0) == 1 && next(103, 1) == 102 && next(2, 0) == 100 && next(100, 1) == 2);
+    CHECK(next(0, 0) == 100 && next(0, 1) == 2);
+    user("EnableWindow", {item(101), 0});
+    CHECK(next(100, 0) == 102 && next(102, 1) == 100);
+    user("EnableWindow", {item(101), 1});
+    const uint32_t gwlStyle = uint32_t(-16);
+    user("SetWindowLongA", {list, gwlStyle, user("GetWindowLongA", {list, gwlStyle}) | 0x20000}); // WS_GROUP
+    CHECK(next(2, 0) == 103 && next(103, 1) == 2 && next(102, 0) == 100 && next(100, 1) == 102);
+    user("EnableWindow", {item(1), 0});
+    user("EnableWindow", {item(2), 0});
+    CHECK(next(103, 0) == 103); // no other to go to
+    user("EnableWindow", {item(1), 1});
+    user("EnableWindow", {item(2), 1});
+    CHECK(user("GetNextDlgGroupItem", {dlg, 0x1234, 0}) == 0);
     const uint32_t msg = process.memory().alloc(28);
     cpu.write32(msg, list);
     cpu.write32(msg + 4, 0x100); // WM_KEYDOWN
@@ -6812,6 +6839,10 @@ static void testOddsAndEnds() {
           cpu.string(buffer) == "n=-5 00ab z");
     CHECK(call(u, "wsprintfA", {buffer, text("%s"), text(std::string(1500, 'x'))}) == 1023 &&
           cpu.string(buffer, 4096).size() == 1023);
+
+    process.milliseconds = [] { return 4321u; };
+    CHECK(call("WINMM.dll", "timeGetSystemTime", {buffer, 12}) == 0);
+    CHECK(cpu.read32(buffer) == 1 && cpu.read32(buffer + 4) == 4321); // TIME_MS
 
     // What can't be had: other programs, and a dialog not in the resources.
     std::string said;

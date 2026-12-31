@@ -1010,6 +1010,15 @@ void Win32Process::addStandIns() {
     });
     stdcall(k, "GetTickCount", 0, [this](Cpu &) { return milliseconds(); });
     stdcall("WINMM.dll", "timeGetTime", 0, [this](Cpu &) { return milliseconds(); });
+    // timeGetSystemTime(MMTIME *, its size): the same, as the structure.
+    stdcall("WINMM.dll", "timeGetSystemTime", 2, [this](Cpu &c) {
+        constexpr uint32_t kTimeMs = 1; // TIME_MS
+        if (!c.valid(c.arg(0), 8))
+            return 11u; // MMSYSERR_INVALPARAM
+        c.write32(c.arg(0), kTimeMs);
+        c.write32(c.arg(0) + 4, milliseconds());
+        return 0u;
+    });
 
     // Files: the standard handles, whose output is passed on, and WriteFile
     // to a file openFile opened; win32_files.cpp has the rest.

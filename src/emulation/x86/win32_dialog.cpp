@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdlib>
+#include <vector>
 
 namespace reluva::x86 {
 
@@ -50,6 +52,8 @@ constexpr uint32_t kVkEscape = 0x1b;
 constexpr uint32_t kListError = 0xffffffffu; // LB_ERR and CB_ERR
 constexpr uint32_t kWsChild = 0x40000000;
 constexpr uint32_t kWsVisible = 0x10000000;
+constexpr uint32_t kWsDisabled = 0x08000000;
+constexpr uint32_t kWsGroup = 0x00020000;
 constexpr uint32_t kDsSetFont = 0x40;
 constexpr uint32_t kDsCenter = 0x800;
 constexpr uint32_t kBsTypeMask = 0xf;
@@ -412,6 +416,34 @@ void Win32Process::addDialogStandIns() {
     stdcall(u, "GetDlgCtrlID", 1, [this](Cpu &c) {
         const Window *w = window(c.arg(0));
         return w ? w->controlId : 0u;
+    });
+    // GetNextDlgGroupItem(dialog, control, previous): the next control of
+    // its group that's shown and enabled, round to the first; itself if no
+    // other is. With no control given, from the dialog's last, or its first.
+    stdcall(u, "GetNextDlgGroupItem", 3, [this](Cpu &c) {
+        std::vector<uint32_t> all; // in the order they were made
+        for (const auto &[h, w] : _windows)
+            if (w.parent == c.arg(0) && (w.style & kWsChild))
+                all.push_back(h);
+        const bool previous = c.arg(2) != 0;
+        const uint32_t from = c.arg(1) || all.empty() ? c.arg(1) : previous ? all.front() : all.back();
+        const auto at = std::ranges::find(all, from);
+        if (at == all.end())
+            return 0u;
+        const auto starts = [this](uint32_t h) { return (_windows[h].style & kWsGroup) != 0; };
+        auto first = at;
+        while (first != all.begin() && !starts(*first))
+            --first;
+        auto last = at + 1;
+        while (last != all.end() && !starts(*last))
+            ++last;
+        const auto size = last - first;
+        for (std::ptrdiff_t step = 1; step < size; ++step) {
+            const uint32_t h = first[(at - first + (previous ? size - step : step)) % size];
+            if (const Window &w = _windows[h]; w.visible && !(w.style & kWsDisabled))
+                return h;
+        }
+        return *at;
     });
     // SendDlgItemMessageA(dialog, id, message, wParam, lParam).
     stdcall(u, "SendDlgItemMessageA", 5, [this, control](Cpu &c) {
