@@ -240,7 +240,10 @@ the CD, not broken, and how to get it.
   engine's tab in Settings, and join the game's in Game Settings.
 - A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
   first the default) or a line typed in (`text`, empty by default); with
-  `fileTypes`, that line is a file, and has a *Browse...* button.
+  `fileTypes`, that line is a file, and has a *Browse...* button. With
+  `secret`, the line is the player's own secret, as a CD key: it's typed
+  in hidden, its value is never shown, not even the level above's, and a
+  diagnostic report leaves it out.
   Labels in Title Case; `tools/check-labels.py` checks them.
 - An engine that plays MIDI offers `settings::kMidiInstruments` and gives
   the file to `audio::loadInstruments`, as SimAnt does.

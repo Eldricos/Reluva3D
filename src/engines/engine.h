@@ -55,6 +55,10 @@ struct GameOption {
     // With `text`: it's a file, which the launcher can browse for, with these
     // endings ("sf2;dls").
     std::string fileTypes;
+    // With `text`: the player's own secret, as a CD key: typed in hidden,
+    // never shown, the level above's value included, and left out of
+    // diagnostic reports.
+    bool secret = false;
 };
 
 /** Installed add-on status, determined from the actual game files.

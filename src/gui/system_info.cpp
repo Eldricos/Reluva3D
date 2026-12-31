@@ -171,6 +171,21 @@ std::string hideHome(std::string text, const std::string &home) {
     return text;
 }
 
+std::string settingsText(const std::map<std::string, std::string> &settings, const std::set<std::string> &secrets) {
+    const auto launcherState = [](const std::string &key) {
+        for (const char *prefix :
+             {"library_", "filter_", "launcher_", "last_selected", "sidebar_", "update_", "column_", "discord_"})
+            if (key.rfind(prefix, 0) == 0)
+                return true;
+        return false;
+    };
+    std::string text;
+    for (const auto &[key, value] : settings)
+        if (!launcherState(key) && !secrets.count(key))
+            text += "  " + key + " = " + value + "\n";
+    return text;
+}
+
 std::string report(const std::vector<Section> &sections, const std::vector<ReportPart> &parts,
                    const std::string &home) {
     std::string out = "Reluva diagnostic report\n\n" + text(sections);

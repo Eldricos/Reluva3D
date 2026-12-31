@@ -18,6 +18,7 @@
 #include <functional>
 #include <fstream>
 #include <imgui.h>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -711,23 +712,21 @@ void Launcher::saveDiagnosticReport(const std::string &target) {
     const auto data = _libraryDir.parent_path();
     std::vector<sysinfo::ReportPart> parts;
     if (!target.empty() && _config.hasSection(target)) {
-        std::string settings;
-        // The launcher's own state (searches, collections, window places)
-        // says nothing about a game's problem, and can be personal.
-        const auto launcherState = [](const std::string &key) {
-            for (const char *prefix :
-                 {"library_", "filter_", "launcher_", "last_selected", "sidebar_", "update_", "column_", "discord_"})
-                if (key.rfind(prefix, 0) == 0)
-                    return true;
-            return false;
-        };
-        for (const auto &[key, value] : _config.settingsFor(target))
-            if (!launcherState(key))
-                settings += "  " + key + " = " + value + "\n";
-        parts.push_back({"Game settings (" + target + ")", settings});
-        std::string detection;
         const auto engine = _config.get(target, "engine");
         const auto *meta = findEngine(engine);
+        // Every key the engine's options keep secret, the game's and the engine's own.
+        std::set<std::string> secrets;
+        if (meta) {
+            auto options = meta->engineOptions();
+            for (const GameOption &o : meta->options(_config.get(target, "gameid"), _config.get(target, "path")))
+                options.push_back(o);
+            for (const GameOption &o : options)
+                if (o.secret)
+                    secrets.insert(o.key);
+        }
+        parts.push_back(
+            {"Game settings (" + target + ")", sysinfo::settingsText(_config.settingsFor(target), secrets)});
+        std::string detection;
         if (!meta)
             detection = "  No engine " + engine + " in this build.\n";
         else

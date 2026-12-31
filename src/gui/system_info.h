@@ -7,6 +7,8 @@
 
 #include <ctime>
 #include <filesystem>
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,6 +45,14 @@ struct ReportPart {
     std::string title;
     std::string text;
 };
+
+/**
+ * A game's settings as a report lists them, one `  key = value` line
+ * each: none of the launcher's own state (searches, collections, window
+ * places), which says nothing of a game's problem and can be personal,
+ * and none of `secrets` (GameOption::secret), the player's own keys.
+ */
+std::string settingsText(const std::map<std::string, std::string> &settings, const std::set<std::string> &secrets);
 
 /**
  * A diagnostic report for a bug report: the system information, then each

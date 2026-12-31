@@ -639,6 +639,11 @@ void testSystemInformation(const fs::path &tmp) {
         {{"Game settings (stvef)", "  path = " + home + "/games/stvef\n"}, {"Its latest run", ""}}, home);
     CHECK(report == "Reluva diagnostic report\n\nReluva\n  Data Folder: ~/data\n\nGame settings (stvef)\n"
                     "  path = ~/games/stvef\n\nIts latest run\n  (none)\n");
+    // A game's settings in a report: neither the launcher's own state nor
+    // the player's secrets.
+    CHECK(sysinfo::settingsText({{"cd_key", "AAAA"}, {"library_sort", "name"}, {"path", "/g"}, {"volume", "50"}},
+                                {"cd_key"}) == "  path = /g\n  volume = 50\n");
+    CHECK(sysinfo::settingsText({{"cd_key", "AAAA"}}, {}) == "  cd_key = AAAA\n");
     fs::path first;
     fs::path second;
     CHECK(!sysinfo::saveReport(tmp / "reports", report, 0, &first));

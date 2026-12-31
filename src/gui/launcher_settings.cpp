@@ -705,13 +705,17 @@ bool Launcher::drawSetting(const std::string &section, const std::string &engine
                               "game's: Settings..., Every game).");
         std::array<char, 512> line{};
         (set ? value : std::string()).copy(line.data(), line.size() - 1);
-        const std::string hint = inherited.empty() ? "Not set" : inherited + " (" + from + ")";
+        // A secret's value, the level above's too, is never shown: only whether there's one.
+        const std::string hint = inherited.empty() ? "Not set"
+                                 : o.secret        ? "Set (" + from + ")"
+                                                   : inherited + " (" + from + ")";
         const char *browse = "Browse...";
         const ImGuiStyle &style = ImGui::GetStyle();
         ImGui::SetNextItemWidth(
             o.fileTypes.empty() ? -1
                                 : -(ImGui::CalcTextSize(browse).x + 2 * style.FramePadding.x + style.ItemSpacing.x));
-        if (ImGui::InputTextWithHint(("##" + section + o.key).c_str(), hint.c_str(), line.data(), line.size()) &&
+        if (ImGui::InputTextWithHint(("##" + section + o.key).c_str(), hint.c_str(), line.data(), line.size(),
+                                     o.secret ? ImGuiInputTextFlags_Password : ImGuiInputTextFlags_None) &&
             ImGui::IsItemEdited())
             saveSetting(section, o.key, line[0] ? std::optional<std::string>(line.data()) : std::nullopt);
         if (!o.fileTypes.empty()) {
