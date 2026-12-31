@@ -175,6 +175,11 @@ for that, and its farm, which it draws all the time, lies under its map.
 Other documents are shown as they're made *(inferred)*: Microsoft's list of
 the styles they may ask for has no `WS_VISIBLE`.
 
+**Copies from past a bitmap's edge.** A plain copy (`SRCCOPY`) that asks for
+more than a bitmap in memory has leaves white where there's nothing to copy.
+SimFarm's Map asks for a row and a column too many, and they're white in
+pictures of it.
+
 **Contexts in memory** draw on a bitmap that a program selects into them. A
 bitmap of two colours has a byte to a pixel here all the same, 0 or 1. As
 it's copied to one of many, 0 gets the target's text colour and 1 its

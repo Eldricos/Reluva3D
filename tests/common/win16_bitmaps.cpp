@@ -124,9 +124,13 @@ void testCopies() {
     g.show(picture, 100, 120, 8, 2, kPaint);
     CHECK(g.count(Rect(102, 120, 105, 122), kRed) == 6 && g.count(Rect(100, 120, 108, 122), kBlue) == 10);
 
-    // Past the source's edges nothing's drawn; and with no source needed, none is asked for.
+    // A plain copy is white past the source's edges, others draw nothing there;
+    // and with no source needed, none is asked for.
     g.gdiCall("BitBlt", g.dc, 200, 200, 8, 2, picture, 6, 1, Long{kCopy});
-    CHECK(g.pixel(202, 200) == kGray && g.pixel(200, 201) == kGray && g.pixel(200, 200) != kGray);
+    CHECK(g.pixel(200, 200) != kWhite && g.count(Rect(200, 200, 208, 202), kWhite) == 14);
+    CHECK(g.pixel(208, 200) == kGray && g.pixel(200, 202) == kGray);
+    g.gdiCall("BitBlt", g.dc, 200, 210, 8, 2, picture, 6, 1, Long{kPaint});
+    CHECK(g.pixel(202, 210) == kGray && g.pixel(200, 211) == kGray);
     CHECK(g.gdiCall("BitBlt", g.dc, 0, 0, 5, 5, 0, 0, 0, Long{0x00000042})); // BLACKNESS
     CHECK(g.count(Rect(0, 0, 5, 5), 0) == 25 && !g.gdiCall("BitBlt", g.dc, 0, 0, 5, 5, 0, 0, 0, Long{kCopy}));
     CHECK(colors);

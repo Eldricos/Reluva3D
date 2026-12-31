@@ -387,7 +387,18 @@ void Win16Gdi::provideBitmaps() {
         if (!from)
             return 0;
         const Rect part(number(6), number(7), number(6) + number(3), number(7) + number(4));
-        blit(*to, toTarget(*to, where), *from, toTarget(*from, part), op);
+        const Rect source = toTarget(*from, part);
+        blit(*to, toTarget(*to, where), *from, source, op);
+        // A plain copy leaves what's past a bitmap's edge white, as the picture of
+        // the map in SimFarm's help shows: its `?` is copied a row too tall.
+        if (const Surface &pixels = targetOf(*from); op == kCopySource && &pixels != &_screen) {
+            Area past(source);
+            past.subtract(Rect(0, 0, pixels.w, pixels.h));
+            for (Rect r : past.rects()) {
+                r.translate(where.left - source.left, where.top - source.top);
+                fill(*to, r, 0xffffff);
+            }
+        }
         return 1;
     });
 }
