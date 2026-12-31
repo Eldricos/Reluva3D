@@ -5,6 +5,7 @@
 
 #include "common/detection.h"
 #include "common/input_actions.h"
+#include "common/settings.h"
 #include "common/system.h"
 #include "common/types.h"
 
@@ -158,11 +159,22 @@ struct GraphicsCapabilities {
     bool edgeSmoothing = false;
     /** sharp_2d: the game marks its 2D drawn in 3D (gfx::DrawCall::flat2D) */
     bool sharp2D = false;
+    /** One renderer or 3D card the game can be told of, for the page's Renderer row. */
+    struct Renderer {
+        std::string value;   ///< as stored: one of settings::kRenderer's shared values, or the engine's own
+        std::string label;   ///< for an engine's own value; a shared one has settings::rendererLabel's
+        std::string tooltip; ///< what it is for this game
+    };
+    /** The Renderer row's choices, the first what an unset key does; the row is offered with two or more. */
+    std::vector<Renderer> renderers;
+    /** The key they're kept under: settings::kRenderer, or an engine's own that was stored first ("device"). */
+    std::string rendererKey = settings::kRenderer;
+    std::string rendererTooltip; ///< what the row says of the game, after what every game's says
 
     /** Whether the page has anything to show. */
     bool any() const {
         return multisampling || textureQuality || renderScale || supersampling || textureDetail || edgeSmoothing ||
-               sharp2D;
+               sharp2D || renderers.size() >= 2;
     }
 };
 

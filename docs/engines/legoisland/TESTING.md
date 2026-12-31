@@ -117,7 +117,8 @@ review the records' diff.
   - the sound, by ear: the music, the voices, the bricks' 3D chirps
     (falling off with distance) and the race's sounds;
   - a joystick moving the player, when the settings use one;
-  - the *3D Device* setting's list of devices, now that the hardware
+  - the *3D Device* (the Graphics page's *Renderer*) setting's list of
+    devices, now that the hardware
     device describes a software side too.
 
 #### The launcher, by hand

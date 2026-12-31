@@ -29,6 +29,22 @@ bool launcher_parts::profileNameFree(const std::string &name, const std::vector<
 
 std::vector<GameOption> launcher_parts::graphicsSettings(const GraphicsCapabilities &capabilities) {
     std::vector<GameOption> rows;
+    if (capabilities.renderers.size() >= 2) {
+        GameOption row{capabilities.rendererKey,
+                       "Renderer",
+                       "What the game draws with: the renderer its program is told of, or the 3D card it finds. " +
+                           capabilities.rendererTooltip,
+                       true,
+                       {}};
+        for (const GraphicsCapabilities::Renderer &r : capabilities.renderers) {
+            const char *shared =
+                capabilities.rendererKey == settings::kRenderer ? settings::rendererLabel(r.value) : nullptr;
+            row.choices.emplace_back(r.value, shared ? shared : r.label);
+            if (!r.tooltip.empty())
+                row.choiceTooltips[r.value] = r.tooltip;
+        }
+        rows.push_back(std::move(row));
+    }
     if (capabilities.renderScale)
         rows.push_back(
             {settings::kRenderScale,

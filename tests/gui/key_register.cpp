@@ -7,8 +7,9 @@
 // stored value means one thing to every game that reads it. Two engines'
 // own rows may share a name for different things: each is stored for its
 // own games, and renaming a stored key would lose players' values. And the Graphics
-// page (launcher_parts::graphicsSettings) is offered to exactly the games
-// drawn through gfx::Renderer3D.
+// page (launcher_parts::graphicsSettings) offers its drawing rows to exactly
+// the games drawn through gfx::Renderer3D, and its Renderer row to the games
+// with more than one renderer.
 //
 //   reluva-tests gui.unit.key_register
 
@@ -146,8 +147,61 @@ void testGraphicsPage() {
     }
 }
 
+// The Renderer row (GraphicsCapabilities::renderers), whose games offer
+// different ones: first on the page, with two choices or more. Under
+// settings::kRenderer a shared value is named as the register names it,
+// and an engine's own value is that engine's alone, so a stored value
+// means one renderer to every game that reads it.
+void testRendererRow() {
+    std::map<std::string, std::string> ownBy;
+    std::set<std::string> offered;
+    for (const auto &[engineId, gameId] : metadata::games())
+        if (const MetaEngine *engine = findEngine(engineId)) {
+            const std::string game = engineId + "/" + gameId;
+            const GraphicsCapabilities caps = engine->graphicsCapabilities(gameId);
+            const auto rows = launcher_parts::graphicsSettings(caps);
+            const bool row = !rows.empty() && rows[0].label == "Renderer";
+            if (row != (caps.renderers.size() >= 2))
+                test::fail(game + ": its Renderer row isn't offered as its renderers say");
+            if (row)
+                offered.insert(game + " " + rows[0].key);
+            std::set<std::string> seen;
+            for (const GraphicsCapabilities::Renderer &r : caps.renderers) {
+                if (!seen.insert(r.value).second)
+                    test::fail(game + ": renderer " + r.value + " offered twice");
+                const bool shared = settings::rendererLabel(r.value) != nullptr;
+                if (caps.rendererKey == settings::kRenderer && shared && !r.label.empty())
+                    test::fail(game + ": renderer " + r.value + " named its own way");
+                if ((caps.rendererKey != settings::kRenderer || !shared) && r.label.empty())
+                    test::fail(game + ": renderer " + r.value + " has no name");
+                if (caps.rendererKey == settings::kRenderer && !shared &&
+                    ownBy.emplace(r.value, engineId).first->second != engineId)
+                    test::fail(game + ": renderer " + r.value + " is another engine's");
+            }
+        }
+    CHECK(offered ==
+          std::set<std::string>({"legoisland/legoisland device", "nfs/nfs2se renderer", "nfs/nfs3 renderer"}));
+    CHECK(ownBy == (std::map<std::string, std::string>{{"voodoo2", "nfs"}}));
+    // NFS's values as stored before, named as the register names the shared ones.
+    const MetaEngine *nfs = findEngine("nfs");
+    CHECK(nfs);
+    if (nfs) {
+        const auto rows = launcher_parts::graphicsSettings(nfs->graphicsCapabilities("nfs3"));
+        CHECK(rows[0].choices == (std::vector<std::pair<std::string, std::string>>{
+                                     {"voodoo2", "Voodoo 2"}, {"direct3d", "Direct3D"}, {"glide", "Glide"}}));
+        CHECK(rows[0].choiceTooltips.size() == 3);
+        CHECK(launcher_parts::graphicsSettings(nfs->graphicsCapabilities("nfs2se"))[0].choices ==
+              (std::vector<std::pair<std::string, std::string>>{{"software", "Software"}, {"glide", "Glide"}}));
+    }
+    // One renderer: no row, and no page for it alone.
+    GraphicsCapabilities one;
+    one.renderers = {{"direct3d", "", ""}};
+    CHECK(launcher_parts::graphicsSettings(one).empty() && !one.any());
+}
+
 static const test::Suite kSuite("gui.unit.key_register",
                                 {{"one meaning", testOneMeaning},
-                                 {"graphics page", [](const std::filesystem::path &) { testGraphicsPage(); }}});
+                                 {"graphics page", [](const std::filesystem::path &) { testGraphicsPage(); }},
+                                 {"renderer row", [](const std::filesystem::path &) { testRendererRow(); }}});
 
 } // namespace

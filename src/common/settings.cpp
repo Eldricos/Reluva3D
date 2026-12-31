@@ -374,6 +374,15 @@ int captureGearButton(bool connected, uint32_t buttons, bool &armed) {
     return -1;
 }
 
+const char *rendererLabel(const std::string &value) {
+    static const std::pair<const char *, const char *> kLabels[] = {
+        {"direct3d", "Direct3D"}, {"glide", "Glide"}, {"opengl", "OpenGL"}, {"software", "Software"}};
+    for (const auto &[shared, label] : kLabels)
+        if (value == shared)
+            return label;
+    return nullptr;
+}
+
 std::string gearButtonKey(int player, int selector) {
     return "gear_button_" + std::to_string(selector) + (player == 1 ? "_p2" : "");
 }

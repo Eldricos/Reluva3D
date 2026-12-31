@@ -166,6 +166,14 @@ void options(const MetaEngine &engine, Record &rec) {
         }
         rec.add("options." + o.key, line);
     }
+    // The setup's 3D Device, on the Graphics page's Renderer row.
+    const GraphicsCapabilities graphics = engine.graphicsCapabilities("legoisland");
+    std::string renderer = graphics.rendererKey;
+    for (const GraphicsCapabilities::Renderer &r : graphics.renderers)
+        renderer += " | " + r.value + " " + r.label;
+    rec.add("graphics.renderer", renderer);
+    if (!graphics.renderers.empty())
+        defaults[graphics.rendererKey] = graphics.renderers.front().value;
     const std::string unset = describe(playSettings({}));
     rec.add("settings.unset", unset);
     rec.add("settings.defaults", describe(playSettings(defaults)));

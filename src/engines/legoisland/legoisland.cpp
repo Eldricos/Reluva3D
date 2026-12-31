@@ -188,6 +188,12 @@ public:
         GraphicsCapabilities c;
         c.supersampling = true;
         c.edgeSmoothing = true;
+        // The setup's 3D Device, kept under its own key (play_settings.cpp).
+        c.rendererKey = "device";
+        c.renderers = {{"hardware", "Hardware", "Direct3D's hardware device: the game's textures smoothed."},
+                       {"software", "Software (RGB Emulation)",
+                        "Direct3D's RGB Emulation, its software device: the game's textures drawn unsmoothed."}};
+        c.rendererTooltip = "LEGO Island draws with Direct3D, on the 3D device its setup chose.";
         return c;
     }
 
@@ -288,10 +294,6 @@ public:
                    "Who draws the game's 3D: the GPU, or the processor, by the same rules (the same "
                    "pictures but for a little rounding). Without a GPU, the processor draws it.",
                    {{"gpu", "The GPU"}, {"processor", "The Processor"}}),
-            choice("device", "3D Device",
-                   "The setup's 3D device. Hardware smooths the game's textures; software, the setup's "
-                   "RGB Emulation, draws them unsmoothed.",
-                   {{"hardware", "Hardware"}, {"software", "Software (RGB Emulation)"}}),
             choice("islandquality", "Island Model Quality",
                    "The setup's Island Model Quality: High draws the island's detailed model, its roads "
                    "marked; Fast, the plain one. Lowest is what the setup chose on machines with under 12 MB.",

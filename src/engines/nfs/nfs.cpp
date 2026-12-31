@@ -210,7 +210,7 @@ void noteNfsImport(ImportPlan &plan) {
     if (std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
             return fs::toLower(f.to) == "voodoo2a.dll" && isVoodoo3Dll(f.from);
         }))
-        plan.notes.push_back("With the Voodoo3 patch's renderer, which Voodoo on Glide runs.");
+        plan.notes.push_back("With the Voodoo3 patch's renderer, which the Glide renderer runs.");
     if (cd) {
         plan.notes.insert(plan.notes.begin(), "The game and its CD's files, in one folder: everything the game needs.");
         return;
@@ -358,7 +358,8 @@ public:
                     return false;
                 }
                 if (alone)
-                    plan.notes = {"The Voodoo3 patch's renderer, over the game's own: Voodoo on Glide then runs it."};
+                    plan.notes = {
+                        "The Voodoo3 patch's renderer, over the game's own: the Glide renderer then runs it."};
                 else
                     noteNfsImport(plan);
                 return true;
@@ -468,17 +469,12 @@ public:
             return o;
         };
         return {
-            choice("renderer", "Renderer the Game Is Told Of",
-                   "The game draws as for a Voodoo 2 (with fog) through Reluva's own THRASH; or as for its "
-                   "Direct3D renderer; or its own Voodoo renderer runs on the Glide stand-in. Need for Speed "
-                   "II SE: its 3dfx program on Glide, else its software program.",
-                   {{"voodoo2", "Voodoo 2"}, {"direct3d", "Direct3D"}, {"glide", "Voodoo on Glide"}}),
             choice("texturefilter", "Textures",
                    "Filtered as the game's renderers ask, or point-sampled: NFS III's in play, and the data viewer's "
                    "pages. On Glide, Glide Textures says.",
                    {{"bilinear", "Filtered"}, {"point", "Point-Sampled"}}),
             choice(settings::kGlideBoard, "Glide Board",
-                   "With Voodoo on Glide, and for NFS II SE's 3dfx program: the 3dfx board the game finds. As the "
+                   "With the Glide renderer: the 3dfx board the game finds. As the "
                    "renderer expects: NFS III's Voodoo2 (a Voodoo3 for the CD's patch), NFS II SE's Voodoo Graphics. "
                    "Two Voodoo2s in SLI have twice the frame buffer memory.",
                    {{"", "As the Renderer Expects"},
@@ -540,9 +536,28 @@ public:
 
     GraphicsCapabilities graphicsCapabilities(const std::string &gameId) const override {
         // Drawn through gfx::Renderer3D: NFS III's races through THRASH (ui/play_page.cpp); NFS II SE draws on Glide.
+        // The renderer, kept under the engine's own key and values (settings::kRenderer).
         if (gameId == "nfs3") {
             GraphicsCapabilities caps{true, true, true, 2}; // drawn finer by default, as its own row had it
             caps.sharp2D = true;
+            caps.renderers = {
+                {"voodoo2", "Voodoo 2",
+                 "The game draws as for a Voodoo 2, with fog, through Reluva's own THRASH on the GPU."},
+                {"direct3d", "",
+                 "As for its Direct3D renderer (d3da.dll): its Direct3D look, drawn as its device draws."},
+                {"glide", "",
+                 "Its own Voodoo renderer (voodoo2a.dll) runs on Reluva's Glide stand-in, as the Glide "
+                 "rows set it up."}};
+            caps.rendererTooltip = "Need for Speed III has a renderer for each card.";
+            return caps;
+        }
+        if (gameId == "nfs2se") {
+            GraphicsCapabilities caps;
+            caps.renderers = {{"software", "", "Its software program, nfs2sen.exe."},
+                              {"glide", "",
+                               "Its 3dfx program, nfs2sea.exe, on Reluva's Glide stand-in, as the Glide "
+                               "rows set it up."}};
+            caps.rendererTooltip = "Need for Speed II SE has a program for each.";
             return caps;
         }
         return {};

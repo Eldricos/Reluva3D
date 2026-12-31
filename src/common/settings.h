@@ -312,6 +312,14 @@ constexpr const char *kDosKeepMachine = "dos_keep_machine"; // "1": the machine 
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
 // have it as an option; "" (default): the FM synthesizer.
 constexpr const char *kMidiInstruments = "midi_instruments";
+// The renderer a game's own program draws with, or the 3D card it finds,
+// for the games that have more than one (GraphicsCapabilities::renderers):
+// these values are shared; an engine adds its own ("voodoo2": NFS III told
+// of a Voodoo2, drawn by Reluva's THRASH). LEGO Island keeps its choice
+// under its own key, "device", as stored before.
+constexpr const char *kRenderer = "renderer"; // "direct3d", "glide", "opengl", "software"
+/** How the launcher names one of kRenderer's shared values; nullptr for an engine's own. */
+const char *rendererLabel(const std::string &value);
 // A hosted Voodoo, for the engines that host Glide: the board, read by the
 // host, then the player's overrides (glide::playerOptions). Unset, the
 // engine's own board, its video filter as glideboard's name says (off), the

@@ -22,6 +22,7 @@ anisotropic filtering, so no row for it.
 
 | Setting | Values | What it does |
 |---|---|---|
+| `renderer` | the game's own: `direct3d`, `glide`, `opengl`, `software`, or an engine's (`voodoo2`) | The *Renderer* row, first on the page, for a game with more than one renderer: what its program is told of, or the 3D card it finds. Need for Speed III: `voodoo2` (*Voodoo 2*, the default: as for a Voodoo 2, through Reluva's THRASH), `direct3d`, `glide` (its own Voodoo renderer on Glide); NFS II SE: `software` (its software program, the default), `glide` (its 3dfx program). LEGO Island keeps it under its own key, `device`: `hardware` (the default) or `software` (Direct3D's RGB Emulation) |
 | `renderscale` | `` (the game's default), `1` to `4`, `window` | The 3D drawn at that many times the game's size, or at the size the picture has in the window: the same picture, finer. The default is 2 for Jedi Knight, Mysteries of the Sith and Need for Speed III, as their own *Picture Size* rows had it, and 1 for the rest |
 | `antialiasing` | `` (as the game), `off`, `2`, `4`, `8` | Multisampling: this many samples a pixel, or as many below it as the card has for both the frame's and the depth's formats; `off`, one, even where the game asks for more |
 | `texture_filtering` | ``, `trilinear` | Mipmapped textures blended between their levels as well as between texels. A texture the game draws by the nearest texel keeps that, and its nearest level |
@@ -140,6 +141,25 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   pixel's area is skipped, and a batch of only those isn't marked. This
   is a heuristic: a 3D surface seen square at exactly that size would be
   marked too, and drawn by the nearest texel *(inferred)*.
+- **Renderer:** an engine lists a game's renderers in
+  `GraphicsCapabilities::renderers`, the first what an unset key does,
+  with the key they're kept under (`rendererKey`, `renderer` unless the
+  engine stored its choice under another first) and what the row says of
+  the game. With two or more, the page offers the row first; with one,
+  nothing. Under `renderer`, a shared value is named as
+  `settings::rendererLabel` names it (*Direct3D*, *Glide*, *OpenGL*,
+  *Software*), and an engine's own value by the engine. NFS's row was
+  one for both its games, among the engine's options; it's each game's
+  now, with the values it was stored with, so a value set for all NFS
+  games still reaches both (`Config::settingsFor`), shown on each game's
+  row as the one it inherits even where the row doesn't list it, and set
+  over there; NFS II SE reads any value but `glide` as its software
+  program, as before. LEGO
+  Island's *3D Device* was among its options, under `device`, which it
+  keeps. The windows engine's games have one renderer each in the
+  launcher: of those [the scan](../x86/windows-needs.md#the-renderers)
+  finds two for, UT2003's OpenGL would need `UT2003.ini`'s render
+  device written, which no record does yet *(from the code)*.
 - `antialiasing` was Jedi Knight's own key (`off`, `2` or `4`, read with
   `atoi`); the page's row keeps those values, so a stored one means what
   it did. Unset or empty, Jedi Knight asks for 4 as before.
@@ -206,6 +226,16 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
   and 88.1 at 2x with `sharp_2d`. Of the menu's 131 batches, 127 were
   marked. In the race demo with `sharp_2d`, the road, cars and scenery
   were bilinear, not blocky, and the *DEMO* caption sharp *(seen, not traced)*.
+- `gui.unit.key_register`'s *renderer row* checks that the row is
+  offered first on the page exactly where a game has two renderers or
+  more (LEGO Island under `device`, NFS II SE and NFS III), and never for
+  one; that no value is offered twice; that a shared value under
+  `renderer` keeps the register's name and an engine's own has one, and
+  is that engine's alone (`voodoo2`, NFS's); and that NFS's games offer
+  the values stored before. Named its own way (*Voodoo on Glide*),
+  NFS III's `glide` failed it. `legoisland.engine`'s record takes its
+  defaults from the Renderer row too, and what the game is told is the
+  same as with the row among its options.
 - `gui.unit.key_register` checks that each game has the page
   if and only if it draws through the renderer (and supersampling and
   edge smoothing on its own for LEGO Island alone, sharp 2D for Need for
@@ -221,5 +251,6 @@ with *3D Drawing* on the graphics card; and Deep Space Nine: The Fallen.
 - `age` (`mm2`), `awe`, `idtech3`, `nfs` (`nfs3`), `sith` and `unreal`,
   through the SDL backend's GPU renderer.
 - `nfs` (`nfs3`), `sharp_2d`, through THRASH's lists on the GPU.
+- The Renderer row: `nfs` (`nfs2se`, `nfs3`) and `legoisland`.
 - `legoisland`, `supersampling` and `edge_smoothing`, through the hosted
   Direct3D.

@@ -2345,7 +2345,7 @@ files not yet recorded.
     folder, and copies the two files as the readme says. In Import Game
     it's *Add Voodoo3 Patch...*, given the patch's folder: the CD itself
     is copied whole there, the patch's folder with it, unapplied.
-  - Applied, `renderer=glide` (*Voodoo on Glide*) runs the patch's DLL on
+  - Applied, `renderer=glide` (*Glide*) runs the patch's DLL on
     Reluva's Glide 3, on a Voodoo3, without `glidedll=`; the other
     renderers don't load it.
 - **Added: Clue 2.2,** from a zip of the patch's files

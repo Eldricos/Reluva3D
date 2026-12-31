@@ -56,8 +56,9 @@ the game is drawn with it, at twice its 640x480 unless *Render Scale* on its
 [Graphics page](../../../../common/graphics/graphics-options.md) says otherwise
 (`renderscale=` 1 to 4, or `window`). Its textures are filtered, as
 the game's renderers ask for; `texturefilter=point` point-samples them instead (on Glide, `glide_texture_filter` does). The game is told it has a Voodoo 2 and draws as for one (with fog);
-`renderer=direct3d` tells it it has its Direct3D renderer instead, and it draws its
-Direct3D look (no fog, flatter clouds, filtered textures), and `renderer=glide` runs
+its Graphics page's *Renderer* row chooses otherwise:
+`renderer=direct3d` (*Direct3D*) tells it it has its Direct3D renderer instead, and it draws its
+Direct3D look (no fog, flatter clouds, filtered textures), and `renderer=glide` (*Glide*) runs
 its own Voodoo 2 renderer on Reluva's Glide stand-in (or, with the Classic CD's
 Voodoo3 patch applied, by *Apply Patch...* or *Add Voodoo3 Patch...* in an import, the
 patch's renderer on a Voodoo3). A game controller connected when the game starts is offered to it as a
@@ -149,7 +150,7 @@ says for the intensity, which
 linear order. For movies, **Up/Down** pick one, **Space** pauses, **Left/Right** jump 5
 seconds and **PageUp/PageDown** step a frame.
 
-The settings with a few choices (`renderer`, `texturefilter`,
+The settings with a few choices (`texturefilter`,
 `surround`, `joystick`, `forcefeedback`, `network`, `movielines`, and on
 Glide `glideboard`, `glide_video_filter`, `glide_texture_filter`,
 `glide_dither`, `glide_gamma`, `glide_resolution`,
@@ -157,7 +158,8 @@ Glide `glideboard`, `glide_video_filter`, `glide_texture_filter`,
 [the player's overrides](../../../../common/graphics/glide.md#the-players-overrides))
 are in the launcher, under **Settings...** for all Need for Speed games
 and with the game; `positionalupdates`, which NFS II SE
-has no use for, with the game alone; the ones naming something of the
+has no use for, and `renderer`, whose choices each game has its own of
+(its Graphics page's *Renderer*), with the game alone; the ones naming something of the
 machine's (`cdpath`, `serial`, `modem`, `wheelpedals`, `glidedll`) go in
 the game's section of `reluva.ini`, as does `glide_lod_bias`, which
 changes nothing for the game's textures of one level. A `glideboard` with
