@@ -114,6 +114,9 @@ public:
     const Span *span(uint32_t number) const;
     const std::map<uint32_t, Span> &spans() const { return _spans; }
 
+    /** Puts one member in another's place wherever a channel has it, counted from 1. */
+    void replace(int channel, MemberRef what, MemberRef with);
+
 private:
     Error readFrames(std::span<const uint8_t> data);
     Error readSpans(const std::vector<std::span<const uint8_t>> &items);

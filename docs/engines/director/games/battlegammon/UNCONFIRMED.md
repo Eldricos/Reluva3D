@@ -48,6 +48,13 @@ None yet.
   ([lingo.md](../../systems/lingo.md#sprites-changed-by-scripts)). A
   piece dying would show it.
 
+- **Which films the spaceship's crystals show**
+  ([movies.md](systems/movies.md#the-boards-pieces)): that the original
+  shows the wrong ones, and stops at one hit in five. A few hits on that
+  board.
+- **What follows a victory** ([movies.md](systems/movies.md#from-one-movie-to-the-next)):
+  the film, the box, and the next game's board. A recording of any.
+
 ## Guessed
 
 - **How fast the scripts' loops turn, and how long `updateStage` takes**

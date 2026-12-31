@@ -17,7 +17,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Bugs fixed
 
-All are in the library ([rules.md](systems/rules.md)):
+In the spaceship's board ([movies.md](systems/movies.md#the-boards-pieces)):
+
+- **The white crystals have their own films.** In the original each is the one
+  after the one meant, and one hit in five asks for a film that isn't
+  there, which stops the script.
+
+In the library ([rules.md](systems/rules.md)):
 
 - **A die is never a 7.** The original throws one in 32,768 so; it is a 6
   here.

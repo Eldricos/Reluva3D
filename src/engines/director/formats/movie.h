@@ -31,6 +31,7 @@ public:
 
     const Stage &stage() const { return _stage; }
     const Score &score() const { return _score; }
+    Score &score() { return _score; }
     const std::vector<Label> &labels() const { return _labels; }
 
     /** The casts, by their numbers less 1: the first is the movie's own. */

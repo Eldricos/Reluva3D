@@ -70,6 +70,12 @@ void testTempos() {
     unmarked[22] = 0;
     CHECK(!score.read(makeScore({{{spriteAt(1), marked}, {spriteAt(2), unmarked}}})));
     CHECK(score.frames().at(0).sprites.at(0).blends() && !score.frames().at(0).sprites.at(1).blends());
+    // One member for another, in one channel.
+    score.replace(2, {1, 1}, {3, 4});
+    score.replace(1, {1, 2}, {3, 4});
+    score.replace(0, {1, 1}, {3, 4});
+    CHECK(score.frames()[0].sprites[0].what.member == 1 && score.frames()[0].sprites[1].what.cast == 3 &&
+          score.frames()[0].sprites[1].what.member == 4);
 }
 
 void testBehaviors() {

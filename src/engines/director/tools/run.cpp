@@ -8,6 +8,7 @@
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/director/battlegammon/corrections.h"
 #include "engines/director/battlegammon/rules.h"
 #include "engines/director/player/player.h"
 #include "image/image.h"
@@ -187,6 +188,7 @@ int cmdRun(int argc, char **argv) {
     setup.saves = argv[3];
     setup.title = "Battlegammon";
     setup.libraries = {&rules};
+    setup.corrections = battlegammon::corrections();
     Player player(system, std::move(setup));
     system.follow(player);
     if (Error err = player.open("Battlegammon")) {

@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "common/settings.h"
+#include "engines/director/battlegammon/corrections.h"
 #include "engines/director/battlegammon/rules.h"
 #include "engines/director/detection.h"
 #include "engines/director/player/player.h"
@@ -40,6 +41,7 @@ public:
         mixer.setMasterVolume(setup.masterVolume);
         battlegammon::Rules rules(_target.path, _target.savePath, [] { return std::random_device{}(); });
         setup.libraries = {&rules};
+        setup.corrections = battlegammon::corrections();
         const bool heard = !audio::startMixerOutput(_sys, mixer);
         setup.mixer = heard ? &mixer : nullptr;
         const Error err = play(std::move(setup));

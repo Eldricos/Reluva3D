@@ -43,6 +43,8 @@ Error Player::openMovie(const std::string &name, std::shared_ptr<ScorePlayer> &o
     auto read = std::make_shared<MovieScripts>();
     if (Error err = score->open(*file, _setup.folder / "AVI"))
         return Error::fail(stem + ".dxr " + err.message);
+    for (const Correction &correction : _setup.corrections)
+        score->correct(correction.channel, correction.wrong, correction.right);
     if (Error err = read->read(score->movie()))
         return Error::fail(stem + ".dxr " + err.message);
     out = std::move(score);

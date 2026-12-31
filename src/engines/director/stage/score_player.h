@@ -55,6 +55,9 @@ public:
     /** Its scripts, which have to outlive the player; null for none. Before start(). */
     void setListener(ScoreListener *listener) { _listener = listener; }
 
+    /** Puts one member in another's place in a channel of the score. Before start(). */
+    void correct(int channel, MemberRef what, MemberRef with) { _movie.score().replace(channel, what, with); }
+
     /** Enters frame 1. */
     void start(uint64_t now);
     /** Goes on to a time. */

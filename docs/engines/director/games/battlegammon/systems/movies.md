@@ -82,6 +82,24 @@ place the library gives, or lets the player drag it, then tells the
 library where it was put and asks what comes of it: the label to show,
 the double, the dice, the pieces hit, the names, scores and message.
 
+A side's film loops stand together in the board's cast. The scripts count
+them from the first, which is in channel 82 for one side and 83 for the
+other:
+
+| Number | Film |
+|---|---|
+| +0 | the piece's picture on the tray |
+| +1 | the victory, at each of its pieces |
+| +2 | a hit piece back on the bar |
+| +3 to +7 | five deaths, one of them at random for a hit |
+
+On the spaceship's board channel 83 has members 2 and 12 of `dCRY.cxt`,
+in 2-D and in 3-D, where the films begin at 1 and 11. So for the white
+crystals each is one too far: a return shows for the victory, a death
+for the return, and one death in five names a member that isn't there,
+which ends the script *(inferred)*. Reluva sets it right
+([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#bugs-fixed)).
+
 ### The menus
 
 A button is a sprite with the behaviour `My Button`: it changes its
@@ -99,6 +117,8 @@ The movies' own scripts are run ([lingo.md](../../../systems/lingo.md)),
 from `Battlegammon.dxr` on; `Start.dxr` only leads there. Nothing of the
 screens is written in C++ but the rules' library
 ([rules.md](rules.md#in-reluva)).
+`src/engines/director/battlegammon/corrections.h` lists what is set right
+in the scores.
 
 ## Sources and checks
 

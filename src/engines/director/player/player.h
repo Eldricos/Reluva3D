@@ -25,6 +25,13 @@
 
 namespace reluva::director {
 
+/** A member a movie's score has by mistake in a channel, and the one meant. */
+struct Correction {
+    int channel = 0;
+    MemberRef wrong;
+    MemberRef right;
+};
+
 /** What a Player plays with. */
 struct PlayerSetup {
     std::filesystem::path folder; ///< its movies; the films are in `AVI`, there
@@ -33,6 +40,7 @@ struct PlayerSetup {
     audio::Mixer *mixer = nullptr;
     int masterVolume = audio::kMaxVolume;   ///< what the player chose, for the script's own volume to go under
     std::vector<ScriptLibrary *> libraries; ///< asked in this order, after Lingo's own names and the Xtras
+    std::vector<Correction> corrections;    ///< to every movie's score
     uint32_t seed = 0;                      ///< for `random`
 };
 

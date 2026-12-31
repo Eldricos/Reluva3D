@@ -198,6 +198,16 @@ Error Score::readSpans(const std::vector<std::span<const uint8_t>> &items) {
     return Error::success();
 }
 
+void Score::replace(int channel, MemberRef what, MemberRef with) {
+    for (Frame &frame : _frames) {
+        if (channel < 1 || size_t(channel) > frame.sprites.size())
+            continue;
+        MemberRef &has = frame.sprites[size_t(channel) - 1].what;
+        if (has.cast == what.cast && has.member == what.member)
+            has = with;
+    }
+}
+
 const Span *Score::span(uint32_t number) const {
     const auto found = _spans.find(number);
     return found == _spans.end() ? nullptr : &found->second;
