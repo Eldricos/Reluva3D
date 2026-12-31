@@ -23,6 +23,8 @@ const char *deathText(Death death) {
         return "the venom gets the player";
     case Death::kBlast:
         return "the blast gets the player";
+    case Death::kMine:
+        return "the player steps on a mine";
     case Death::kTime:
         return "time is up";
     default:

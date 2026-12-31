@@ -15,7 +15,7 @@ reluva-tool tilepuzzle tiles tiles.png
 
 ## Layout
 
-A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 6
+A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 7
 rows. They are in the order of `Tile` in `src/engines/tilepuzzle/render/art.h`,
 which is that of the picture the command writes.
 
@@ -23,8 +23,8 @@ which is that of the picture the command writes.
   key, say. Under the ground itself there's only black.
 - A place left empty, or in a row the picture doesn't have, keeps the engine's
   own tile: a game need only draw those it changes.
-- In gates, burrows, jets, switches, plates, teleporters and golems, magenta
-  (`#AA00AA`) becomes the dark shade of their
+- In gates, burrows, jets, traps, switches, plates, teleporters and golems,
+  magenta (`#AA00AA`) becomes the dark shade of their
   [link colour](../systems/rules.md#link-colours), and pink (`#FF55FF`) the
   bright one.
 - The [symbols](../systems/rules.md#symbols) of the colours aren't in it: they are
@@ -32,6 +32,7 @@ which is that of the picture the command writes.
 - A level door has three pictures: open, shut and beaten. The medal won there is
   drawn over the bottom of it.
 - Creatures have a picture for each way they face, or for each foot.
+- The last places aren't used.
 
 ### The palette
 

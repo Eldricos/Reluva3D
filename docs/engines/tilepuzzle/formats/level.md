@@ -77,15 +77,16 @@ solution: R50
 | `-` | Crumbling floor | `t` | Teleporter |
 | `_` | Pit | `w` `m` | Burrow, shut or open at the start |
 | `f` | Fire | `j` `J` | Fire jets, off or lit at the start |
+| `T` `l` | Trap, set or open at the start | `x` | Mine |
 | `L` | Level door, in a hub | | |
 
 ### The link colours
 
-Gates, burrows, jets, switches, plates and teleporters have a
-[link colour](../systems/rules.md#link-colours). The `colors:` grid has its first
-letter in their cells: `r` red, `b` blue, `g` green, `y` yellow, `p` purple or
-`c` cyan. Every other cell has a `.`; so may a linked one, which is then red. A
-level with nothing linked has no such grid.
+Gates, burrows, jets, traps, switches, plates and teleporters have a
+[link colour](../systems/rules.md#link-colours). The `colors:` grid has its
+first letter in their cells: `r` red, `b` blue, `g` green, `y` yellow, `p`
+purple or `c` cyan. Every other cell has a `.`; so may a linked one, which is
+then red. A level with nothing linked has no such grid.
 
 ### The things' codes
 

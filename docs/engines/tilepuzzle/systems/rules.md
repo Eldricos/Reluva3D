@@ -29,9 +29,9 @@ the next, and is in the new cell from the moment it sets off.
 | A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the level's
-top left to its bottom right, then venom, then the gates and jets, then what
-fire burns, then what comes out of burrows. A creature out of a burrow moves in
-the place of one that's gone, or after all the others.
+top left to its bottom right, then venom, then the gates, jets and traps, then
+what fire burns, then what comes out of burrows. A creature out of a burrow
+moves in the place of one that's gone, or after all the others.
 
 ### Ground
 
@@ -42,6 +42,8 @@ the place of one that's gone, or after all the others.
 | Water | Drowns, without flippers | A boulder makes a stepping stone of it; a keg sinks | No | Yes |
 | Fire, lit jets | Burns, without fireproof boots | A boulder puts a fire out, leaving floor, but not jets; a keg is lit | No | Yes |
 | Jets, off | Yes | Yes | Yes | Yes |
+| Mine | Dies | Blows up, and is gone; a keg goes off at once | Blow up, and are gone | Yes |
+| Trap | Held while it's set | Held while it's set | Held while it's set | Yes |
 | Pit | Falls in | A boulder fills it, leaving floor; a keg falls in | No | Yes |
 | Crumbling floor | Yes, once | Yes | No | Yes |
 | Sand | Yes | Yes | No | Yes |
@@ -71,18 +73,23 @@ the place of one that's gone, or after all the others.
 - **A level door** does something only in a game's [hub](play.md#the-hub).
 - **Jets** that light burn what stands on them: the player, creatures for good,
   and a keg's fuse. Nothing puts them out but a switch or plate.
+- **A mine** goes off as something steps on it, and is floor from then on. It
+  harms only what's on it. A keg's blast sets off those around it.
+- **A trap** lets anything in. While it's set, nothing gets out: the player
+  can't walk off or push from it, creatures wait, and boulders and kegs can't be
+  pushed on. A creature that's held still harms whoever touches it.
 - **A gate** that shuts on something in it does it no harm: it can leave.
 
 ### Link colours
 
-Gates, burrows, jets, golems, switches, plates and teleporters each have one of
-six colours: red, blue, green, yellow, purple or cyan. They work only with what
-has the same colour.
+Gates, burrows, jets, traps, golems, switches, plates and teleporters each have
+one of six colours: red, blue, green, yellow, purple or cyan. They work only
+with what has the same colour.
 
 - **A switch** swaps the gates and burrows of its colour, open ones shut and
-  shut ones open, lights its jets that are off and turns off the lit, and wakes
-  its golems or puts them to sleep, each time the player, a boulder or a
-  creature steps on it.
+  shut ones open, lights its jets that are off and turns off the lit, opens its
+  traps that are set and sets the open, and wakes its golems or puts them to
+  sleep, each time the player, a boulder or a creature steps on it.
 - **A plate** does the same for as long as something rests on it. Two held plates
   of a colour are the same as one.
 - **A burrow** is a hole in the wall. While it's open, the creature the level
@@ -123,9 +130,9 @@ top right corner of whatever goes by its colour, in the game and the editor.
   burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops
   it, a keg is lit; so it is by venom and by fire. Its blast takes in the eight
-  cells around it: cracked walls and fires become floor, creatures are gone,
-  other kegs go off, and the player dies. A lit keg can still be pushed, and
-  water or a pit puts it out.
+  cells around it: cracked walls, fires and mines become floor, creatures are
+  gone, other kegs go off, and the player dies. A lit keg can still be pushed,
+  and water or a pit puts it out.
 - Whatever can be picked up stops creatures and boulders, not venom.
 
 ### Creatures
@@ -147,8 +154,8 @@ shut a creature in or to hide from a snake.
 ### The end
 
 The player wins on reaching the open exit, and loses by drowning, burning,
-falling into a pit, being caught, being hit by venom or a blast, or running out
-of time. A lost level starts afresh.
+falling into a pit, being caught, being hit by venom or a blast, stepping on a
+mine, or running out of time. A lost level starts afresh.
 
 ## In Reluva
 

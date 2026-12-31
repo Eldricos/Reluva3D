@@ -256,8 +256,8 @@ After each change the level is looked over, and its solution is played again:
 - a solution that [doesn't work any more](#watching-the-solution);
 - the exit, or gems it needs, walled off from the player;
 - doors without a key, keys without a door;
-- gates, jets, shut burrows and golems without a switch or plate of their
-  colour, and the other way round;
+- gates, jets, traps, shut burrows and golems without a switch or plate of
+  their colour, and the other way round;
 - the player, or a creature, that starts in a fire;
 - a teleporter that's the only one of its colour;
 - a cracked wall in a level without a powder keg;
@@ -271,7 +271,7 @@ A hub needs no exit. It has these instead:
 - a door without a level, or whose level isn't in the game;
 - a door walled off from the player.
 
-Gates and jets of a chapter's colour need no switch there.
+Gates, jets and traps of a chapter's colour need no switch there.
 
 The line at the bottom has the first of them. F4, or a click on that line,
 lists them all over the level, and shows where the first one is; F4 again, or

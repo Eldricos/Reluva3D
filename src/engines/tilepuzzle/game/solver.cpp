@@ -46,7 +46,8 @@ int stillToDo(const World &world) {
             return kFar;
         if (const Direction way = oneWayDirection(g); way != Direction::kNone && way != d)
             return kFar;
-        if (g == Ground::kPit || (g == Ground::kWater && !world.wears(ThingKind::kFlippers)) ||
+        if (g == Ground::kPit || g == Ground::kMine || world.holds(x, y) ||
+            (g == Ground::kWater && !world.wears(ThingKind::kFlippers)) ||
             (world.burning(x, y) && !world.wears(ThingKind::kFireproofBoots)))
             return 12;
         if (const int color = doorColor(g); color >= 0)

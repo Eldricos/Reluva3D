@@ -144,6 +144,10 @@ enum class Tile : uint8_t {
     kJetsOn1,
     kJetsOn2,
     kFireproofBoots,
+    kMine1,
+    kMine2,
+    kTrapSet,
+    kTrapOpen,
     kCount
 };
 

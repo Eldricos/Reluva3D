@@ -382,6 +382,67 @@ void testJets() {
     CHECK(shut.movers()[0].x < 3 && shut.movers()[1].x == 5);
 }
 
+void testMines() {
+    World stepped(levelOf({"#####", "#@x.#", "#####"}));
+    walk(stepped, kRight);
+    CHECK(stepped.death() == Death::kMine && stepped.blasts().size() == 1 && stepped.blasts()[0].reach == 0);
+
+    // What sets one off is gone with it, and leaves floor; the cells around it come to no harm.
+    World boulder(levelOf({"######", "#@Ox.#", "#..E,#", "######"}));
+    walk(boulder, kRight);
+    CHECK(boulder.movers()[0].gone && !boulder.movers()[1].gone && boulder.ground(3, 1) == Ground::kFloor);
+    CHECK((boulder.happened() & happening::kBlast) != 0);
+    walk(boulder, kRight, 2);
+    CHECK(playerAt(boulder, 4, 1) && boulder.status() == Status::kPlaying);
+    World beetle(levelOf({"#######", "#.Ex.@#", "#######"}));
+    hold(beetle, Direction::kNone, 2 * kBeetleTicks);
+    CHECK(beetle.movers()[0].gone && beetle.ground(3, 1) == Ground::kFloor && beetle.status() == Status::kPlaying);
+
+    // A keg goes off there and then; its blast sets off the mines around it.
+    World keg(levelOf({"#######", "#@.Kx+#", "#...x.#", "#######"}));
+    walk(keg, kRight, 2);
+    CHECK(keg.movers()[0].gone && keg.ground(4, 1) == Ground::kFloor && keg.ground(4, 2) == Ground::kFloor &&
+          keg.ground(5, 1) == Ground::kFloor && keg.death() == Death::kBlast);
+
+    World over(levelOf({"######", "#N.x@#", "######"}));
+    hold(over, Direction::kNone, 4 * kVenomTicks);
+    CHECK(over.death() == Death::kVenom && over.ground(3, 1) == Ground::kMine);
+}
+
+void testTraps() {
+    // It holds the player until its colour is worked.
+    World player(levelOf({"######", "#@Tl.#", "######"}));
+    walk(player, kRight);
+    CHECK(player.holds(2, 1) && !player.holds(3, 1) && (player.happened() & happening::kSnap) != 0);
+    walk(player, kRight, 2);
+    CHECK(playerAt(player, 2, 1) && player.status() == Status::kPlaying && player.ready() && player.moves() == 1);
+    player.setOpened(1);
+    CHECK(!player.holds(2, 1) && player.holds(3, 1));
+    walk(player, kRight);
+    CHECK(playerAt(player, 3, 1) && (player.happened() & happening::kSnap) != 0);
+    walk(player, kRight);
+    CHECK(playerAt(player, 3, 1));
+
+    // A creature, too; let go, it goes on the way it was going.
+    World beetle(levelOf({"########", "#sET..,#", "#@.....#", "########"}));
+    hold(beetle, Direction::kNone, 5 * kBeetleTicks);
+    CHECK(beetle.movers()[0].x == 3);
+    walk(beetle, kUp);
+    hold(beetle, Direction::kNone, 2 * kBeetleTicks);
+    CHECK(beetle.movers()[0].x == 5);
+
+    // And a boulder: held, it can't be pushed on, nor can a player who's held push one.
+    World boulder(levelOf({"#######", "#@OT..#", "#######"}));
+    walk(boulder, kRight, 2);
+    CHECK(playerAt(boulder, 2, 1) && boulder.movers()[0].x == 3);
+    boulder.setOpened(1);
+    walk(boulder, kRight);
+    CHECK(playerAt(boulder, 3, 1) && boulder.movers()[0].x == 4);
+    World held(levelOf({"#######", "#@TK..#", "#######"}));
+    walk(held, kRight, 3);
+    CHECK(playerAt(held, 2, 1) && held.movers()[0].x == 3 && held.movers()[0].rest == 0);
+}
+
 void testBurrows() {
     // Beetles come out of one and go into the other.
     Level level = levelOf({"########", "#m....m#", "########", "#@.....#", "########"});
@@ -640,6 +701,8 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"kegs", [](const auto &) { testKegs(); }},
                                             {"fire", [](const auto &) { testFire(); }},
                                             {"jets", [](const auto &) { testJets(); }},
+                                            {"mines", [](const auto &) { testMines(); }},
+                                            {"traps", [](const auto &) { testTraps(); }},
                                             {"burrows", [](const auto &) { testBurrows(); }},
                                             {"golem", [](const auto &) { testGolem(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},

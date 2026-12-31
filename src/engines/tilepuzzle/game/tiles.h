@@ -44,6 +44,7 @@ enum class Ground : uint8_t {
     kCrackedWall,
     kWater,
     kFire,
+    kMine,
     kSteppingStone,
     kSand,
     kIce,
@@ -70,6 +71,8 @@ enum class Ground : uint8_t {
     kBurrowOpen,
     kJetsOff,
     kJetsOn,
+    kTrapSet,
+    kTrapOpen,
     kSign,
     kExit,
     kLevelDoor,
@@ -180,6 +183,10 @@ constexpr bool isBurrow(Ground ground) {
 constexpr bool isJets(Ground ground) {
     return ground == Ground::kJetsOff || ground == Ground::kJetsOn;
 }
+/** Whether it's a floor that holds what steps on it, whether or not it does now. */
+constexpr bool isTrap(Ground ground) {
+    return ground == Ground::kTrapSet || ground == Ground::kTrapOpen;
+}
 /** Whether each cell of it can have a text of its own: what a sign says, or the file of the level behind a door. */
 constexpr bool hasText(Ground ground) {
     return ground == Ground::kSign || ground == Ground::kLevelDoor;
@@ -187,7 +194,7 @@ constexpr bool hasText(Ground ground) {
 /** Whether it works with what has the same link colour. */
 ///@{
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kJetsOn;
+    return ground >= Ground::kGateShut && ground <= Ground::kTrapOpen;
 }
 constexpr bool isLinked(ThingKind kind) {
     return kind == ThingKind::kGolem;

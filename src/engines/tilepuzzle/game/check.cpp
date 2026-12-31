@@ -108,7 +108,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
             const size_t color = size_t(level.linkColor(x, y));
             ++grounds[size_t(g)];
             controls[color] |= g == Ground::kSwitch || g == Ground::kPlate;
-            worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g);
+            worked[color] |= g == Ground::kGateShut || g == Ground::kGateOpen || isBurrow(g) || isJets(g) || isTrap(g);
             teleporters[color] += g == Ground::kTeleporter ? 1 : 0;
             if (const Thing t = level.thing(x, y); t.kind == ThingKind::kGolem)
                 worked[t.linkColor] = true;
@@ -181,6 +181,7 @@ std::vector<Problem> check(const Level &level, const Hub *hub) {
                 {linked([](Ground g) { return g == Ground::kGateShut || g == Ground::kGateOpen; }), " gate"},
                 {linked([](Ground g) { return g == Ground::kBurrowShut; }), " burrow"},
                 {linked(isJets), " fire jet"},
+                {linked(isTrap), " trap"},
                 {cellsWhere([&](int x, int y) {
                      const Thing t = level.thing(x, y);
                      return t.kind == ThingKind::kGolem && t.linkColor == c;

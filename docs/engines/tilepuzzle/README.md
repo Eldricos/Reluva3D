@@ -20,9 +20,9 @@ game id, and each is listed under the title its own file gives.
 ## Where it stands
 
 The game plays from its title to its last level: walking, boulders, keys and
-doors, water, fire, ice, rollers, gates, fire jets, teleporters, things to
-wear, crumbling floors, powder kegs, burrows, signs, time limits and six
-creatures, with music and sound effects, chapters that open as one plays,
+doors, water, fire, ice, rollers, gates, fire jets, traps, mines, teleporters,
+things to wear, crumbling floors, powder kegs, burrows, signs, time limits and
+six creatures, with music and sound effects, chapters that open as one plays,
 stories, going back a move at a time, medals for few moves, and replays and a
 ghost of the best run, a map of the whole level, going on with a level that was
 left, and a hub to walk to the levels through. The editor draws, tests and

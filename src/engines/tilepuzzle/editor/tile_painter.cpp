@@ -24,9 +24,10 @@ constexpr Rect kCanvas{44, 72, 44 + kTileSize *kZoom + 1, 72 + kTileSize *kZoom 
 constexpr int kRight = 324; // where all beside the canvas starts
 constexpr int kTiles = int(Tile::kCount);
 constexpr int kTileColumns = 16;
+constexpr int kTileRows = (kTiles + kTileColumns - 1) / kTileColumns;
 constexpr int kTileCell = kTileSize + 1;
 constexpr int kTilesTop = kCanvas.top;
-constexpr int kNameTop = kTilesTop + 6 * kTileCell + 8;
+constexpr int kNameTop = kTilesTop + kTileRows * kTileCell + 8;
 
 constexpr int kColorsTop = kNameTop + 40;
 constexpr int kColorSize = 18;
@@ -353,7 +354,8 @@ private:
     }
 
     void drawTiles(Surface &out) const {
-        draw::fillRect(out, kRight - 1, kTilesTop - 1, kTileColumns * kTileCell + 1, 6 * kTileCell + 1, ega::kBlack);
+        draw::fillRect(out, kRight - 1, kTilesTop - 1, kTileColumns * kTileCell + 1, kTileRows * kTileCell + 1,
+                       ega::kBlack);
         for (int i = 0; i < kTiles; ++i) {
             const Rect r = tileArea(i);
             _shown.draw(out, Tile(i), r.left, r.top);

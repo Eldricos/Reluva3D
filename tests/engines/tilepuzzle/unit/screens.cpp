@@ -418,7 +418,7 @@ void testHub(const fs::path &tmp) {
 }
 
 // A solution played on from a place in it: left, lost, started again and won.
-void testFireShown() {
+void testGroundsShown() {
     const Art art;
     const auto shown = [&art](const World &world, int clock) {
         Surface out;
@@ -431,8 +431,15 @@ void testFireShown() {
     const World fire(test::levelOf({"###", "#@#", "#f#", "###"}));
     CHECK(shown(off, 0) == shown(off, 8) && shown(off, 0) != shown(lit, 0));
     CHECK(shown(lit, 0) != shown(lit, 6) && shown(fire, 0) != shown(fire, 8));
+    const World mine(test::levelOf({"###", "#@#", "#x#", "###"}));
+    CHECK(shown(mine, 0) != shown(mine, 30));
     off.setOpened(1);
     CHECK(shown(off, 0) == shown(lit, 0));
+    World open(test::levelOf({"###", "#@#", "#l#", "###"}));
+    const World set(test::levelOf({"###", "#@#", "#T#", "###"}));
+    CHECK(shown(open, 0) != shown(set, 0));
+    open.setOpened(1);
+    CHECK(shown(open, 0) == shown(set, 0));
 }
 
 void testPlayingOn(const fs::path &tmp) {
@@ -617,7 +624,7 @@ void testTilePainter(const fs::path &tmp) {
     Stage stage(tmp);
     stage.open(makeTilePainter(Tile::kSand));
     // In light red; then a corner made see-through.
-    stage.click(324 + 4 * 18 + 9, 72 + 6 * 17 + 8 + 40 + 27);
+    stage.click(324 + 4 * 18 + 9, 72 + 7 * 17 + 8 + 40 + 27);
     stage.drag(MouseButton::kLeft, canvas(2, 3), canvas(6, 3));
     stage.drag(MouseButton::kRight, canvas(0, 0), canvas(-3, 0));
     CHECK(stage.unsaved() && stage.ctx.art.looksAs(Art()));
@@ -683,7 +690,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
                                             {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
                                             {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
                                             {"the hub", [](const auto &tmp) { testHub(tmp); }},
-                                            {"fire", [](const auto &) { testFireShown(); }},
+                                            {"grounds that change", [](const auto &) { testGroundsShown(); }},
                                             {"playing on from a place", [](const auto &tmp) { testPlayingOn(tmp); }},
                                             {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},
                                         });

@@ -41,6 +41,10 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kWater2;
     else if (g == Ground::kFire && second(clock + (x * 5 + y * 3), 8))
         tile = Tile::kFire2;
+    else if (g == Ground::kMine && second(clock + (x + y) * 7, 30))
+        tile = Tile::kMine2;
+    else if (isTrap(g))
+        tile = world.holds(x, y) ? Tile::kTrapSet : Tile::kTrapOpen;
     else if (isJets(g))
         tile = !world.burning(x, y) ? Tile::kJetsOff : second(clock + x * 3, 6) ? Tile::kJetsOn2 : Tile::kJetsOn1;
     else if (g == Ground::kTorch && second(clock + x * 5, 12))
@@ -143,8 +147,8 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
     for (const Mover &v : world.venom())
         drawMover(v, Tile::kVenom);
     for (const Blast &b : world.blasts())
-        for (int y = b.y - 1; y <= b.y + 1; ++y)
-            for (int x = b.x - 1; x <= b.x + 1; ++x)
+        for (int y = b.y - b.reach; y <= b.y + b.reach; ++y)
+            for (int x = b.x - b.reach; x <= b.x + b.reach; ++x)
                 if (world.inside(x, y))
                     art.draw(out, b.left * 2 > kBlastTicks ? Tile::kBlast1 : Tile::kBlast2,
                              view.origin.x + x * kTileSize, view.origin.y + y * kTileSize);
@@ -232,6 +236,7 @@ uint8_t mapColor(Ground ground, ThingKind thing) {
     case Ground::kWater:
         return ega::kBlue;
     case Ground::kFire:
+    case Ground::kMine:
         return ega::kRed;
     case Ground::kIce:
         return ega::kCyan;

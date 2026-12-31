@@ -201,6 +201,10 @@ Art::Art() {
     set(Tile::kJetsOff, jets);
     set(Tile::kJetsOn1, over(jets, read(pic::kFlames1)));
     set(Tile::kJetsOn2, over(jets, read(pic::kFlames2)));
+    set(Tile::kMine1, readHalf(pic::kMineHalf));
+    set(Tile::kMine2, over(readHalf(pic::kMineHalf), readHalf(pic::kMineLitHalf)));
+    set(Tile::kTrapSet, readHalf(pic::kTrapSetHalf));
+    set(Tile::kTrapOpen, readHalf(pic::kTrapOpenHalf));
     set(Tile::kSwitch, readHalf(pic::kSwitchHalf));
     set(Tile::kPlate, readHalf(pic::kPlateHalf));
     set(Tile::kPlateDown, readHalf(pic::kPlateDownHalf));
@@ -434,14 +438,15 @@ Tile Art::thingTile(Thing thing) {
 Tile Art::groundTile(Ground ground) {
     // In Ground's order.
     constexpr Tile kTiles[] = {
-        Tile::kFloor,       Tile::kFlagstones,  Tile::kWall,       Tile::kBrick,    Tile::kIdol,
-        Tile::kTorch1,      Tile::kCrackedWall, Tile::kWater1,     Tile::kFire1,    Tile::kSteppingStone,
-        Tile::kSand,        Tile::kIce,         Tile::kCrumbling,  Tile::kPit,      Tile::kRollerUp,
-        Tile::kRollerRight, Tile::kRollerDown,  Tile::kRollerLeft, Tile::kOneWayUp, Tile::kOneWayRight,
-        Tile::kOneWayDown,  Tile::kOneWayLeft,  Tile::kDoorRed,    Tile::kDoorBlue, Tile::kDoorGreen,
-        Tile::kDoorYellow,  Tile::kGateShut,    Tile::kGateOpen,   Tile::kSwitch,   Tile::kPlate,
-        Tile::kTeleporter1, Tile::kBurrowShut,  Tile::kBurrowOpen, Tile::kJetsOff,  Tile::kJetsOn1,
-        Tile::kSign,        Tile::kExitShut,    Tile::kLevelDoor,
+        Tile::kFloor,         Tile::kFlagstones,  Tile::kWall,       Tile::kBrick,      Tile::kIdol,
+        Tile::kTorch1,        Tile::kCrackedWall, Tile::kWater1,     Tile::kFire1,      Tile::kMine1,
+        Tile::kSteppingStone, Tile::kSand,        Tile::kIce,        Tile::kCrumbling,  Tile::kPit,
+        Tile::kRollerUp,      Tile::kRollerRight, Tile::kRollerDown, Tile::kRollerLeft, Tile::kOneWayUp,
+        Tile::kOneWayRight,   Tile::kOneWayDown,  Tile::kOneWayLeft, Tile::kDoorRed,    Tile::kDoorBlue,
+        Tile::kDoorGreen,     Tile::kDoorYellow,  Tile::kGateShut,   Tile::kGateOpen,   Tile::kSwitch,
+        Tile::kPlate,         Tile::kTeleporter1, Tile::kBurrowShut, Tile::kBurrowOpen, Tile::kJetsOff,
+        Tile::kJetsOn1,       Tile::kTrapSet,     Tile::kTrapOpen,   Tile::kSign,       Tile::kExitShut,
+        Tile::kLevelDoor,
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];

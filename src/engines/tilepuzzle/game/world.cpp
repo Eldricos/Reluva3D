@@ -115,7 +115,8 @@ Direction World::carried(const Mover &mover) const {
 bool World::boulderCanGo(const Mover &boulder, Direction d) const {
     const int x = boulder.x + stepX(d);
     const int y = boulder.y + stepY(d);
-    if (!inside(x, y) || playerAt(x, y) || occupant(x, y) || item(x, y) != ThingKind::kNone)
+    if (!inside(x, y) || holds(boulder.x, boulder.y) || playerAt(x, y) || occupant(x, y) ||
+        item(x, y) != ThingKind::kNone)
         return false;
     const Ground g = ground(x, y);
     if (g == Ground::kGateShut || g == Ground::kGateOpen)
@@ -128,7 +129,7 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
 bool World::playerCanGo(Direction d) const {
     const int x = _player.x + stepX(d);
     const int y = _player.y + stepY(d);
-    if (!inside(x, y))
+    if (!inside(x, y) || holds(_player.x, _player.y))
         return false;
     const Ground g = ground(x, y);
     if (isWall(g) || isBurrow(g) || (g == Ground::kExit && !exitOpen()))
@@ -150,14 +151,17 @@ bool World::playerCanGo(Direction d) const {
 bool World::creatureCanGo(const Mover &creature, Direction d) const {
     const int x = creature.x + stepX(d);
     const int y = creature.y + stepY(d);
-    if (!inside(x, y) || occupant(x, y) || item(x, y) != ThingKind::kNone)
+    if (!inside(x, y) || holds(creature.x, creature.y) || occupant(x, y) || item(x, y) != ThingKind::kNone)
         return false;
     switch (ground(x, y)) {
     case Ground::kFloor:
     case Ground::kFlagstones:
     case Ground::kSteppingStone:
+    case Ground::kMine:
     case Ground::kSwitch:
     case Ground::kPlate:
+    case Ground::kTrapSet:
+    case Ground::kTrapOpen:
         return true;
     case Ground::kGateShut:
     case Ground::kGateOpen:
@@ -256,7 +260,7 @@ void World::movePlayer(Direction held) {
             if (playerCanGo(held)) {
                 ++_moves;
                 playerGoes(held, kWalkTicks);
-            } else if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr;
+            } else if (Mover *m = inside(x, y) && !holds(_player.x, _player.y) ? occupant(x, y) : nullptr;
                        m && m->kind == ThingKind::kKeg && m->left == 0) {
                 light(*m);
             }
@@ -309,6 +313,8 @@ void World::pickUp() {
 
 void World::playerArrives() {
     pickUp();
+    if (holds(_player.x, _player.y))
+        _happened |= happening::kSnap;
     const size_t i = index(_player.x, _player.y);
     switch (_ground[i]) {
     case Ground::kWater:
@@ -319,6 +325,10 @@ void World::playerArrives() {
         break;
     case Ground::kPit:
         die(Death::kFell);
+        break;
+    case Ground::kMine:
+        setOffMine(_player.x, _player.y);
+        die(Death::kMine);
         break;
     case Ground::kSwitch:
         toggle(i);
@@ -371,7 +381,14 @@ void World::boulderArrives(Mover &boulder) {
     const size_t i = index(boulder.x, boulder.y);
     int x = 0;
     int y = 0;
+    if (holds(boulder.x, boulder.y))
+        _happened |= happening::kSnap;
     switch (_ground[i]) {
+    case Ground::kMine:
+        if (boulder.kind == ThingKind::kKeg)
+            return blowUp(boulder);
+        setOffMine(boulder.x, boulder.y);
+        return remove(boulder);
     case Ground::kWater:
     case Ground::kPit:
         _happened |= _ground[i] == Ground::kWater ? happening::kSplash : happening::kCrumble;
@@ -413,13 +430,13 @@ void World::light(Mover &keg) {
 
 void World::blowUp(Mover &keg) {
     remove(keg);
-    _blasts.push_back({keg.x, keg.y, kBlastTicks});
+    _blasts.push_back({keg.x, keg.y, 1, kBlastTicks});
     _happened |= happening::kBlast;
     for (int y = keg.y - 1; y <= keg.y + 1; ++y)
         for (int x = keg.x - 1; x <= keg.x + 1; ++x) {
             if (!inside(x, y))
                 continue;
-            if (Ground &g = _ground[index(x, y)]; g == Ground::kCrackedWall || g == Ground::kFire)
+            if (Ground &g = _ground[index(x, y)]; g == Ground::kCrackedWall || g == Ground::kFire || g == Ground::kMine)
                 g = Ground::kFloor;
             Mover *m = occupant(x, y);
             if (m && isCreature(m->kind))
@@ -429,6 +446,12 @@ void World::blowUp(Mover &keg) {
             if (playerAt(x, y))
                 die(Death::kBlast);
         }
+}
+
+void World::setOffMine(int x, int y) {
+    _ground[index(x, y)] = Ground::kFloor;
+    _blasts.push_back({x, y, 0, kBlastTicks});
+    _happened |= happening::kBlast;
 }
 
 void World::remove(Mover &mover) {
@@ -467,9 +490,13 @@ void World::moveCreature(Mover &creature) {
     if (--creature.left > 0)
         return;
     const Ground g = ground(creature.x, creature.y);
+    if (holds(creature.x, creature.y))
+        _happened |= happening::kSnap;
     if (g == Ground::kSwitch)
         toggle(index(creature.x, creature.y));
-    else if (isBurrow(g))
+    else if (g == Ground::kMine)
+        setOffMine(creature.x, creature.y);
+    if (isBurrow(g) || g == Ground::kMine)
         remove(creature);
 }
 

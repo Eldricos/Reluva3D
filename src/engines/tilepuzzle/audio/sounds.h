@@ -60,6 +60,7 @@ private:
         kBurn,
         kFuse,
         kDoor,
+        kSnap,
         kGates,
         kGem,
         kKey,
