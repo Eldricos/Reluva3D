@@ -26,11 +26,10 @@ Each phase ends with something that runs, is tested and is committed.
    [`src/common/installshield.cpp`](../../../../common/installshield.md#installshield-5).
    *Missing Content* tells of the movies and music when only the install
    is there.
-3. **The shared stand-ins** (next): all but DirectPlay's from
-   [the table](research/trial.md#what-the-emulator-lacks), a commit each,
-   on `common/` branches or this one, each with unit tests and its page
-   in `docs/common/x86/` brought up to date.
-4. **The hosted game, with a gate:** the engine runs `ClassicCard.exe` on
+3. **The shared stand-ins** (done): all but DirectPlay's from
+   [the table](research/trial.md#what-the-emulator-lacked), each with unit
+   tests and its page in `docs/common/x86/` brought up to date.
+4. **The hosted game, with a gate** (next): the engine runs `ClassicCard.exe` on
    a thread of its own: frames, mouse and keys, sound, the CD as drive
    D:, the registry's settings, and everything it writes under the save
    path. The program redraws over 800 times a second in the trial and

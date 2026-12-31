@@ -5,7 +5,7 @@
 
 December 2026. A throwaway host, outside the repository, ran the unchanged
 `ClassicCard.exe` in [the x86 emulator](../../../../../common/x86/README.md),
-with the stand-ins there are and rough ones for those missing. It decided
+with the stand-ins there were and rough ones for those missing. It decided
 the way the engine works ([PLAN.md](../PLAN.md#decisions)).
 
 ## How far it got
@@ -25,14 +25,29 @@ the way the engine works ([PLAN.md](../PLAN.md#decisions)).
 The program draws all the time, over 800 times a second, and never calls
 `Sleep`, so the host has to pace it.
 
-## What the emulator lacks
+## What the emulator lacked
+
+All but DirectPlay's are there now
+([Again, with the stand-ins](#again-with-the-stand-ins)).
 
 | Missing | What the game does with it |
 |---|---|
-| DirectDraw's class through `CoCreateInstance`, giving the interface asked for | Makes `IDirectDraw2`. Only `DirectDrawCreate` and `DirectDrawCreateEx` are there |
+| DirectDraw's class through `CoCreateInstance`, giving the interface asked for | Makes `IDirectDraw2`. Only `DirectDrawCreate` and `DirectDrawCreateEx` were there |
 | WINMM's memory files: `mmioOpenA` with no file name, and `mmioWrite` | Every sound effect. Without them each game stops as it starts |
 | `IsChild`, `PtInRect` (32-bit), `RegQueryInfoKeyA`, `GetProfileIntA`, `WriteProfileStringA`, the clipboard's functions, comdlg32's two file dialogs | The menus call `PtInRect` all the time; the dialogs and the clipboard were never reached |
 | `IDirectPlay4A`, and `DirectPlayCreate` (`DPLAYX.dll` by number, 1) | Lists the kinds of connection. Without it only Hot Seat can be chosen |
+
+### Again, with the stand-ins
+
+The same host, with its own versions of these taken out and
+`provideXpCalls` asked for (31 December 2026): no import is missing but
+`DirectPlayCreate`, which still fails, and each of the nine games deals.
+Not reached: the file dialogs, saving again, and the clipboard. The
+program's text boxes cut, copy and paste on Ctrl+X, C and V (0x4d5845),
+but Ctrl+V in the box for the first player's name does nothing, though
+the character reaches the program (0x41b043). Names can be typed in
+capitals, which they couldn't before
+([windows.md](../../../../../common/x86/windows.md)).
 
 ## How the host was set up
 
