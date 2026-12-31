@@ -39,6 +39,8 @@ public:
     virtual void setField(Machine &machine, Name name, std::string_view index, const std::string &value);
     /** The scripts' own fields, in the order they were made. */
     const std::vector<std::pair<Name, std::string>> &ownFields() const { return _fields; }
+    /** Takes the values of another's fields. */
+    virtual void copyFields(Machine &machine, const Object &from);
 
     /** Once it's in the machine, and before it is out of it. */
     ///@{
@@ -48,6 +50,11 @@ public:
 
 protected:
     void setSpace(Namespace *space) { _space = space; }
+    /** Gives it the functions of its name, and of the classes that its fields say; and takes them back. */
+    ///@{
+    void linkNames(Machine &machine, Name theClass, Name superClass);
+    void unlinkNames(Machine &machine, Name theClass, Name superClass) const;
+    ///@}
 
 private:
     friend class Objects;
@@ -74,6 +81,15 @@ public:
     void pushToBack(Object &object);
     /** Puts one before another; both have to be in it. */
     void moveBefore(Object &object, Object &before);
+
+protected:
+    /** Whether it's told that it goes before its members are, and not after. */
+    virtual bool leavesFirst() const { return false; }
+    /** Once an object is in, and once it's out. */
+    ///@{
+    virtual void onMemberAdded(Object &object) { (void)object; }
+    virtual void onMemberRemoved(Object &object) { (void)object; }
+    ///@}
 
 private:
     friend class Objects;

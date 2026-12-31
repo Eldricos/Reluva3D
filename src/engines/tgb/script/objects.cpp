@@ -50,21 +50,28 @@ void Objects::remove(Object &object) {
     if (object._isLeaving || &object == _root.get())
         return;
     object._isLeaving = true;
-    if (auto *const set = dynamic_cast<SetObject *>(&object); set && set->_isGroup) {
+    auto *const set = dynamic_cast<SetObject *>(&object);
+    if (set && set->leavesFirst())
+        object.onRemove(_machine);
+    if (set && set->_isGroup) {
         while (!set->_members.empty()) {
             Object &last = *set->_members.back();
-            takeOut(last, *set);
+            if (!set->leavesFirst() || last._isLeaving)
+                takeOut(last, *set);
             remove(last);
         }
     }
-    object.onRemove(_machine);
-    if (auto *const set = dynamic_cast<SetObject *>(&object))
+    if (!set || !set->leavesFirst())
+        object.onRemove(_machine);
+    if (set)
         while (!set->_members.empty())
             takeOut(*set->_members.back(), *set);
     while (!object._sets.empty())
         takeOut(object, *object._sets.back());
     forgetName(object);
-    _objects.erase(object._id);
+    const auto held = _objects.find(object._id);
+    _gone.push_back(std::move(held->second));
+    _objects.erase(held);
 }
 
 Object *Objects::find(std::string_view text) const {
@@ -108,13 +115,17 @@ void Objects::put(Object &object, SetObject &set) {
     }
     set._members.push_back(&object);
     object._sets.push_back(&set);
+    set.onMemberAdded(object);
 }
 
 void Objects::takeOut(Object &object, SetObject &set) {
+    if (!set.has(object))
+        return;
     eraseOne(set._members, object);
     eraseOne(object._sets, set);
     if (object._group == &set)
         object._group = nullptr;
+    set.onMemberRemoved(object);
 }
 
 bool SetObject::has(const Object &object) const {
@@ -159,6 +170,31 @@ void Object::setField(Machine &machine, Name name, std::string_view index, const
         _fields.emplace_back(whole, value);
 }
 
+void Object::copyFields(Machine &machine, const Object &from) {
+    for (const auto &[name, value] : from.ownFields())
+        setField(machine, name, "", value);
+}
+
+void Object::linkNames(Machine &machine, Name theClass, Name superClass) {
+    // Its name's functions come first, then its class's, then its super class's.
+    for (const Name part : {superClass, theClass, name()})
+        if (part && machine.link(*part, *space()))
+            setSpace(&machine.space(*part));
+}
+
+void Object::unlinkNames(Machine &machine, Name theClass, Name superClass) const {
+    // The fields say what was linked, though a link may have failed or they
+    // may have changed since. One that isn't under what it should be is
+    // complained of, and tried with the next, as the program does it.
+    Name child = nullptr;
+    for (const Name part : {name(), theClass, superClass, className()}) {
+        if (!part)
+            continue;
+        if (!child || machine.unlink(*child, machine.space(*part)))
+            child = part;
+    }
+}
+
 std::string ScriptObject::field(Machine &machine, Name name, std::string_view index) const {
     if (name == machine.words().className)
         return _class ? *_class : "";
@@ -177,25 +213,13 @@ void ScriptObject::setField(Machine &machine, Name name, std::string_view index,
 }
 
 void ScriptObject::onAdd(Machine &machine) {
-    // Its name's functions come first, then its class's, then its super class's.
-    for (const Name part : {_superClass, _class, name()})
-        if (part && machine.link(*part, *space()))
-            setSpace(&machine.space(*part));
+    linkNames(machine, _class, _superClass);
     machine.callMethod(*this, "onAdd", {});
 }
 
 void ScriptObject::onRemove(Machine &machine) {
     machine.callMethod(*this, "onRemove", {});
-    // The fields say what was linked, though a link may have failed or they
-    // may have changed since. One that isn't under what it should be is
-    // complained of, and tried with the next, as the program does it.
-    Name child = nullptr;
-    for (const Name part : {name(), _class, _superClass, className()}) {
-        if (!part)
-            continue;
-        if (!child || machine.unlink(*child, machine.space(*part)))
-            child = part;
-    }
+    unlinkNames(machine, _class, _superClass);
 }
 
 bool FileObject::openForRead(Machine &machine, const std::string &name) {
@@ -237,6 +261,8 @@ std::string FileObject::readLine() {
     const size_t end = std::min(_contents.find('\n', _at), _contents.size());
     std::string line = _contents.substr(_at, end - _at);
     _at = end + 1;
+    // A decrypted file ends in zeros, and a text at its first.
+    line.resize(std::min(line.find('\0'), line.size()));
     if (!line.empty() && line.back() == '\r')
         line.pop_back();
     return line;

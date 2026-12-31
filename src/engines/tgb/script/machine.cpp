@@ -257,6 +257,11 @@ const Function *Machine::findMethod(const Object &object, std::string_view name)
     return known ? findFunction(object.space(), known, _active.size()).function : nullptr;
 }
 
+const Function *Machine::findFunction(std::string_view name) const {
+    const Name known = _names.find(name);
+    return known ? findFunction(&_plain, known, _active.size()).function : nullptr;
+}
+
 bool Machine::link(const std::string &name, Namespace &parent) {
     Namespace &child = space(name);
     if (child.parent && child.parent != &parent) {
@@ -386,6 +391,7 @@ bool Machine::isPending(int32_t event) const {
 }
 
 void Machine::advance(uint32_t milliseconds) {
+    _objects->freeRemoved();
     const uint32_t until = _time + std::min(milliseconds, UINT32_MAX - _time);
     while (!_hasQuit) {
         // Those due at the same time are called in the order they were asked for.
@@ -1045,8 +1051,7 @@ void Machine::createObject(const Step &step, size_t &at) {
     }
     for (const Name linked : {_words.className, _words.superClassName})
         _making.object->setField(*this, linked, "", parent->field(*this, linked, ""));
-    for (const auto &[name, value] : parent->ownFields())
-        _making.object->setField(*this, name, "", value);
+    _making.object->copyFields(*this, *parent);
 }
 
 void Machine::registerObject(bool isOutermost) {

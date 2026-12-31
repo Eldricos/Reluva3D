@@ -108,6 +108,8 @@ public:
 
     Namespace &space(std::string_view name);
     const Function *findMethod(const Object &object, std::string_view name) const;
+    /** One that is of no name; null for none. */
+    const Function *findFunction(std::string_view name) const;
     /** Puts a name's functions over another's, for an object that has both. False, and logged, if they're over others. */
     bool link(const std::string &name, Namespace &parent);
     bool unlink(const std::string &name, const Namespace &parent);

@@ -43,6 +43,8 @@ struct Font {
     Error read(const std::vector<uint8_t> &file);
     /** A character's letter, or nullptr if the font hasn't got it. */
     const Letter *letter(uint32_t character) const;
+    /** Takes from another the letters that this one hasn't got. */
+    void addMissing(const Font &other);
 
 private:
     Error readParts(const std::vector<uint8_t> &file);

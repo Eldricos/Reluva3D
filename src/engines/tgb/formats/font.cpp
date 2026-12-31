@@ -115,6 +115,34 @@ Error Font::readParts(const std::vector<uint8_t> &file) {
     return Error::success();
 }
 
+void Font::addMissing(const Font &other) {
+    constexpr uint32_t kCharacters = 256;
+    if (!firstCharacter && map.size() >= kCharacters && std::find(map.begin(), map.end(), -1) == map.end())
+        return;
+    std::vector<int32_t> all(kCharacters, -1);
+    const auto firstPicture = int(pictures.size());
+    bool isPictureKept = false;
+    for (uint32_t character = 0; character < kCharacters; character++) {
+        if (const Letter *const own = letter(character)) {
+            all[character] = int32_t(own - letters.data());
+        } else if (const Letter *const found = other.letter(character)) {
+            all[character] = -2 - int32_t(found - other.letters.data());
+            isPictureKept = true;
+        }
+    }
+    if (!isPictureKept)
+        return;
+    for (int32_t &place : all)
+        if (place < -1) {
+            letters.push_back(other.letters[size_t(-2 - place)]);
+            letters.back().picture += firstPicture;
+            place = int32_t(letters.size()) - 1;
+        }
+    pictures.insert(pictures.end(), other.pictures.begin(), other.pictures.end());
+    firstCharacter = 0;
+    map = std::move(all);
+}
+
 const Font::Letter *Font::letter(uint32_t character) const {
     if (character < firstCharacter || character - firstCharacter >= map.size())
         return nullptr;

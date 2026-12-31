@@ -25,6 +25,8 @@ public:
     uint32_t add(std::unique_ptr<Object> object, Name name, Namespace *space);
     /** Tells it, then takes it out of everything it's in; a group's objects first. */
     void remove(Object &object);
+    /** Frees what was removed, which waits for this as a script may remove the object that runs it. */
+    void freeRemoved() { _gone.clear(); }
 
     /** By a text that starts with its number, or is its name: the newest, if several have it. Null for none. */
     Object *find(std::string_view text) const;
@@ -43,6 +45,7 @@ private:
 
     Machine &_machine;
     std::unordered_map<uint32_t, std::unique_ptr<Object>> _objects;
+    std::vector<std::unique_ptr<Object>> _gone; // until freeRemoved
     std::unordered_map<Name, std::vector<Object *>> _byName;
     std::unique_ptr<SetObject> _root;
     uint32_t _nextId;
