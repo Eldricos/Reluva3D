@@ -39,8 +39,8 @@ void printFrame(const Score &score, size_t index, const std::vector<Label> &labe
     std::printf("%4zu  %3zu sprites", index + 1, sprites);
     if (frame.tempo > 0)
         std::printf(", tempo %d", frame.tempo);
-    else if (frame.tempo < 0)
-        std::printf(", wait %d %d", frame.tempo, frame.wait);
+    if (frame.wait.what != Wait::For::kNothing)
+        std::printf(", waits for %s", describe(frame.wait).c_str());
     if (frame.script.member)
         std::printf(", script %s", named(frame.script).c_str());
     if (frame.transition.member)
@@ -62,8 +62,9 @@ void printSprites(const Score &score, const Frame &frame) {
         const Sprite &sprite = frame.sprites[i];
         if (sprite.empty())
             continue;
-        std::printf("%4zu  member %-8s ink %-2d blend %-3d colours %d,%d  at %d,%d  %dx%d\n", i + 1,
-                    named(sprite.what).c_str(), int(sprite.ink), int(sprite.blend), int(sprite.foreground),
+        std::printf("%4zu  member %-8s ink %-2d %-9s colours %d,%d  at %d,%d  %dx%d\n", i + 1,
+                    named(sprite.what).c_str(), int(sprite.ink),
+                    sprite.blends() ? ("blend " + std::to_string(sprite.blend)).c_str() : "", int(sprite.foreground),
                     int(sprite.background), sprite.x, sprite.y, sprite.width, sprite.height);
         printBehaviors(score, sprite.attached);
     }

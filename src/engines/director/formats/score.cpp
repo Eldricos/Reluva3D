@@ -13,6 +13,7 @@ namespace {
 
 constexpr int kSpecialChannels = 6;
 constexpr uint16_t kRecordSize = 24;
+constexpr uint8_t kMixed = 0x10; // in the byte after a sprite's blend
 
 MemberRef readMember(ChunkReader &reader) {
     MemberRef found;
@@ -36,7 +37,23 @@ Sprite readSprite(std::span<const uint8_t> record) {
     sprite.width = reader.s16();
     reader.skip(1);
     sprite.blend = reader.byte();
+    sprite.mixed = reader.byte() & kMixed; // as the player tests it (0x401fb8)
     return sprite;
+}
+
+/** The tempo's record: what it is, or whose cue point to wait for, is in `kind` (0x4bec29). */
+void readTempo(int number, int kind, Frame &frame) {
+    constexpr int kFramesASecond = -10;
+    constexpr int kSeconds = -9;
+    constexpr int kClick = -8;
+    if (kind == kFramesASecond)
+        frame.tempo = number;
+    else if (kind == kSeconds)
+        frame.wait = {Wait::For::kSeconds, number, 0, 0};
+    else if (kind == kClick)
+        frame.wait = {Wait::For::kClick, 0, 0, 0};
+    else if (kind != 0)
+        frame.wait = {Wait::For::kCuePoint, 0, kind, number};
 }
 
 /** The frame whose channels' records are in `table`. */
@@ -48,13 +65,13 @@ Frame readFrame(std::span<const uint8_t> table) {
     frame.scriptAttached = script.u32();
     ChunkReader tempo = special(1);
     tempo.skip(4); // its span
-    frame.tempo = tempo.s16();
-    frame.wait = tempo.byte();
+    const int number = tempo.s16();
+    readTempo(number, int8_t(tempo.byte()), frame);
     ChunkReader transition = special(2);
     frame.transition = readMember(transition);
     for (size_t i = 0; i < 2; ++i) {
         ChunkReader sound = special(3 + i);
-        frame.sounds[i] = readMember(sound);
+        frame.sounds[1 - i] = readMember(sound);
     }
     ChunkReader palette = special(5);
     frame.palette = readMember(palette);
@@ -64,6 +81,25 @@ Frame readFrame(std::span<const uint8_t> table) {
 }
 
 } // namespace
+
+std::string describe(const Wait &wait) {
+    switch (wait.what) {
+    case Wait::For::kNothing:
+        break;
+    case Wait::For::kSeconds:
+        return std::to_string(wait.seconds) + " seconds";
+    case Wait::For::kClick:
+        return "a click or a key";
+    case Wait::For::kCuePoint: {
+        const std::string cue = wait.cue == kNextCue  ? "the next cue point"
+                                : wait.cue == kEndCue ? "the end"
+                                                      : "cue point " + std::to_string(wait.cue);
+        return cue + (wait.channel < 0 ? " of sound " + std::to_string(-wait.channel)
+                                       : " in channel " + std::to_string(wait.channel));
+    }
+    }
+    return {};
+}
 
 Error Score::read(std::span<const uint8_t> data) {
     _frames.clear();

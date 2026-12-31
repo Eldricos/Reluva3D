@@ -119,7 +119,7 @@ inline Bytes makeMainMovie() {
         {4, 10, "gothic", {}, {}, 0, "gothic.avi"},
         {6, 11, "button", words({1}), {}, 2}};
     const Bytes score = makeScore(
-        {{{spriteAt(1), makeSprite(1, 1, 32, 24, 64, 48)}, {24, joined({longs({0}), words({15, 0})})}},
+        {{{spriteAt(1), makeSprite(1, 1, 32, 24, 64, 48)}, {24, makeTempo(15)}},
          {{spriteAt(2), makeSprite(10, 1, 20, 20, 8, 8, kInkMatte, 0, 2)},
           {spriteAt(3), makeSprite(1, 2, 2, 40, 30, 6)}},
          {{spriteAt(2), makeSprite(1, 99, 30, 30, 5, 5)}}},

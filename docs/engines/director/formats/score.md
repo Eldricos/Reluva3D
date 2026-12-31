@@ -69,7 +69,8 @@ channels follow.
 | 18 | 2 | width |
 | 20 | 1 | flags, the score window's colour among them *(published)* |
 | 21 | 1 | the blend, the other way round: 0 is solid, 255 clear |
-| 22 | 2 | not known |
+| 22 | 1 | bit 4: the sprite is mixed with what is behind it, by its blend |
+| 23 | 1 | not known |
 
 The picture is stretched to the height and width given.
 
@@ -83,7 +84,8 @@ The inks the files use:
 | 36 | Background Transparent *(published)* | 344 | 2,563 |
 
 The counts are of a sprite in a frame. The blend goes from 0 to 229
-wherever the ink is Blend.
+wherever the ink is Blend. Without the mark at 22 the blend counts for
+nothing (0x401f44): the menu's sprites have 255 there and are solid.
 
 ### The special channels
 
@@ -92,18 +94,28 @@ wherever the ink is Blend.
 | 1 | the frame's script | a cast and a member |
 | 2 | the tempo | below |
 | 3 | the transition | a member that is a transition |
-| 4 | a sound channel | nothing |
-| 5 | a sound channel | a member that is a sound |
+| 4 | sound channel 2 | nothing |
+| 5 | sound channel 1 | a member that is a sound |
 | 6 | the palette | a cast and a member, as a bitmap's but one lower ([palettes.md](palettes.md#where-they-are)) |
 
 A cast and a member are the record's first 4 bytes. Each record also has
 the number of an item, as a sprite's has: at offset 4, but at 0 for the
 tempo and 16 for the palette.
 
-The tempo's record has a number at offset 4: 5, 9, 15 or 30, frames a
-second. It is -1, with a byte of 1 after it, in the frames that hold a
-film, to wait for the film's end. It is -1 or -2, with 255 or 254 after
-it, in two frames of the opening, which wait for something else.
+The tempo's record has a number at offset 4 and, in the signed byte at 6,
+what it is of (0x4bec29, 0x43bcb3):
+
+| Byte 6 | The number |
+|---|---|
+| -10 | frames a second: 9, 15 and 30 are used |
+| -9 | seconds to wait: 5, in `End.dxr` |
+| -8 | none: a click or a key is waited for; not used |
+| -1, -2 | the cue point to wait for in sound channel 1 or 2 |
+| 1 and up | the cue point to wait for in that sprite channel's film |
+
+A cue point is counted from 1; -1 is the next one and -2 the sound's or
+the film's end. The frames that hold a film wait for its next, and two
+frames of the opening for a sound's.
 
 ### What is attached
 
@@ -145,7 +157,10 @@ to find one's way by: it doesn't have the original's rules for inks.
 ## Sources and checks
 
 - **Where the facts come from:** the scores of Battlegammon's four movies
-  and 101 film loops. Team Earthquake's description
+  and 101 film loops. What the tempo and the mark at 22 mean is from
+  Director 6's player, `Battlegammon.exe`, at the addresses given (loaded
+  at 0x400000). The mark is set just where the blend is neither 0 nor the
+  menu's 255. Team Earthquake's description
   ([movies.md](movies.md#sources-and-checks)), of Director 8.5, has the
   same header, frames and record. Its sprites' records are longer, with a
   rotation and a skew.
@@ -159,8 +174,6 @@ to find one's way by: it doesn't have the original's rules for inks.
 
 ## Open questions
 
-- Which of the two sound records is Lingo's sound channel 1.
-- What the two waits of the opening wait for.
 - How Matte and Background Transparent treat a picture's edges and its
   own white, and how a blend is rounded.
 - The rest of a span, 24 bytes or more.

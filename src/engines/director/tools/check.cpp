@@ -72,14 +72,15 @@ void addScore(const Score &score, Contents &out) {
         for (const MemberRef what : {frame.script, frame.transition, frame.sounds[0], frame.sounds[1], frame.palette})
             out.add(what);
         out.add(frame.tempo);
-        out.add(frame.wait);
+        for (const int part : {int(frame.wait.what), frame.wait.seconds, frame.wait.channel, frame.wait.cue})
+            out.add(part);
         for (const Sprite &sprite : frame.sprites) {
             if (sprite.empty())
                 continue;
             ++out.sprites;
             out.add(sprite.what);
             for (const int number : {int(sprite.ink), int(sprite.foreground), int(sprite.background), sprite.x,
-                                     sprite.y, sprite.width, sprite.height, int(sprite.blend)})
+                                     sprite.y, sprite.width, sprite.height, int(sprite.blend), int(sprite.blends())})
                 out.add(number);
         }
     }

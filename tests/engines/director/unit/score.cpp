@@ -16,6 +16,7 @@ using director::test::joined;
 using director::test::longs;
 using director::test::makeScore;
 using director::test::makeSprite;
+using director::test::makeTempo;
 using director::test::spriteAt;
 using director::test::words;
 
@@ -23,27 +24,52 @@ namespace {
 
 void testFrames() {
     const Bytes frame = joined({words({2, 5}), longs({2}), Bytes(16), // the script
-                                longs({0}), words({-1, 0x0100}), Bytes(16), words({1, 71}), Bytes(20), words({1, 8}),
-                                Bytes(20), words({1, 9}), Bytes(20), words({-1, -102})});
+                                makeTempo(-1, 1), Bytes(16), words({1, 71}), Bytes(20), words({1, 8}), Bytes(20),
+                                words({1, 9}), Bytes(20), words({-1, -102})});
     director::Score score;
     CHECK(!score.read(makeScore({{{0, frame}, {spriteAt(126), makeSprite(-1, 12, -5, 300, 40, 30, 0x40 | 32, 200)}},
                                  {},
-                                 {{spriteAt(126) + 6, words({0})}, {24 + 4, words({15, 0})}}})));
+                                 {{spriteAt(126) + 6, words({0})}, {24, makeTempo(15)}}})));
     CHECK(score.frames().size() == 3);
     if (score.frames().size() != 3)
         return;
     const director::Frame &first = score.frames()[0];
     CHECK(first.script.cast == 2 && first.script.member == 5 && first.scriptAttached == 2);
-    CHECK(first.tempo == -1 && first.wait == 1 && first.transition.member == 71);
-    CHECK(first.sounds[0].member == 8 && first.sounds[1].member == 9 && first.palette.member == -102);
+    CHECK(first.tempo == 0 && describe(first.wait) == "the next cue point in channel 1" &&
+          first.transition.member == 71);
+    // The second sound channel comes first.
+    CHECK(first.sounds[0].member == 9 && first.sounds[1].member == 8 && first.palette.member == -102);
     CHECK(first.sprites.size() == 126 && first.sprites[0].empty());
     const director::Sprite &sprite = first.sprites[125];
     CHECK(sprite.what.cast == -1 && sprite.what.member == 12 && sprite.ink == director::kInkBlend &&
-          sprite.blend == 200);
+          sprite.blend == 200 && sprite.blends());
     CHECK(sprite.x == -5 && sprite.y == 300 && sprite.width == 40 && sprite.height == 30 && sprite.foreground == 255);
     // A frame is what changes from the one before.
-    CHECK(!score.frames()[1].sprites[125].empty() && score.frames()[1].tempo == -1);
-    CHECK(score.frames()[2].sprites[125].empty() && score.frames()[2].tempo == 15);
+    CHECK(!score.frames()[1].sprites[125].empty() && score.frames()[1].wait.channel == 1);
+    CHECK(score.frames()[2].sprites[125].empty() && score.frames()[2].tempo == 15 &&
+          score.frames()[2].wait.what == director::Wait::For::kNothing);
+}
+
+void testTempos() {
+    director::Score score;
+    CHECK(!score.read(makeScore({{{24, makeTempo(5, -9)}},
+                                 {{24, makeTempo(0, -8)}},
+                                 {{24, makeTempo(-2, -1)}},
+                                 {{24, makeTempo(3, -2)}},
+                                 {{24, makeTempo(0, 0)}}})));
+    if (score.frames().size() != 5)
+        return test::fail("the frames aren't read");
+    CHECK(score.frames()[0].tempo == 0 && describe(score.frames()[0].wait) == "5 seconds");
+    CHECK(describe(score.frames()[1].wait) == "a click or a key");
+    CHECK(describe(score.frames()[2].wait) == "the end of sound 1");
+    CHECK(describe(score.frames()[3].wait) == "cue point 3 of sound 2");
+    CHECK(describe(score.frames()[4].wait).empty());
+    // A blend counts for an ink other than Blend only where the sprite is marked as mixed.
+    Bytes marked = makeSprite(1, 1, 0, 0, 1, 1, director::kInkMatte, 100);
+    Bytes unmarked = marked;
+    unmarked[22] = 0;
+    CHECK(!score.read(makeScore({{{spriteAt(1), marked}, {spriteAt(2), unmarked}}})));
+    CHECK(score.frames().at(0).sprites.at(0).blends() && !score.frames().at(0).sprites.at(1).blends());
 }
 
 void testBehaviors() {
@@ -126,6 +152,7 @@ void testMovie(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("director.unit.score",
                                         {
                                             {"frames", [](const std::filesystem::path &) { testFrames(); }},
+                                            {"tempos", [](const std::filesystem::path &) { testTempos(); }},
                                             {"behaviours", [](const std::filesystem::path &) { testBehaviors(); }},
                                             {"damaged", [](const std::filesystem::path &) { testDamagedScores(); }},
                                             {"labels", [](const std::filesystem::path &) { testLabels(); }},

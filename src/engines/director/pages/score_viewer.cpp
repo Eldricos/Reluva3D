@@ -22,13 +22,14 @@ std::vector<std::string> describe(const Movie &movie, const Frame &frame) {
                 lines.push_back("     script " + named(behavior.script) + " " + behavior.settings);
     };
     if (frame.tempo != 0)
-        lines.push_back(frame.tempo > 0 ? "tempo " + std::to_string(frame.tempo)
-                                        : "waits " + std::to_string(frame.tempo) + " " + std::to_string(frame.wait));
+        lines.push_back("tempo " + std::to_string(frame.tempo));
+    if (frame.wait.what != Wait::For::kNothing)
+        lines.push_back("waits for " + describe(frame.wait));
     if (frame.transition.member)
         lines.push_back("transition " + named(frame.transition));
-    for (const MemberRef sound : frame.sounds)
-        if (sound.member)
-            lines.push_back("sound " + named(sound));
+    for (size_t i = 0; i < 2; ++i)
+        if (frame.sounds[i].member)
+            lines.push_back("sound " + std::to_string(i + 1) + " " + named(frame.sounds[i]));
     if (frame.palette.member)
         lines.push_back("palette " + named(frame.palette));
     if (frame.script.member)

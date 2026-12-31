@@ -45,23 +45,38 @@ struct Sprite {
     int width = 0;
     int height = 0;
     ///@}
-    uint8_t blend = 0;     ///< from 0, solid, to 255, clear
+    uint8_t blend = 0;     ///< from 0, solid, to 255, clear, for a sprite that blends()
+    bool mixed = false;    ///< its ink is mixed with what is behind it, by `blend`
     uint32_t attached = 0; ///< its Span, by number; 0 for none
 
     bool empty() const { return what.member == 0; }
+    /** Whether what is behind it shows through. */
+    bool blends() const { return mixed || ink == kInkBlend; }
 };
+
+/** What a frame waits for before the next one. */
+struct Wait {
+    enum class For { kNothing, kSeconds, kClick, kCuePoint };
+    For what = For::kNothing;
+    int seconds = 0;
+    /** Whose cue point: a sprite channel, or -1 or -2 for sound channel 1 or 2. */
+    int channel = 0;
+    /** Its number, or kNextCue or kEndCue. */
+    int cue = 0;
+};
+constexpr int kNextCue = -1;
+constexpr int kEndCue = -2;
+/** What it waits for, in words; empty for nothing. */
+std::string describe(const Wait &wait);
 
 /** One frame. */
 struct Frame {
     MemberRef script;
     uint32_t scriptAttached = 0; ///< as a Sprite's
-    /** Frames a second; 0 to go on as before; below 0 for a wait, and then what it waits for. */
-    ///@{
-    int tempo = 0;
-    int wait = 0;
-    ///@}
+    int tempo = 0;               ///< frames a second; 0 to go on as before
+    Wait wait;
     MemberRef transition;
-    MemberRef sounds[2];
+    MemberRef sounds[2];         ///< sound channel 1's first, which the file has second
     MemberRef palette;           ///< cast -1 and, one lower than a bitmap has it, one of Director's own
     std::vector<Sprite> sprites; ///< the first channel's first
 };
