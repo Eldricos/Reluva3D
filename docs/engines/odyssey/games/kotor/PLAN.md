@@ -392,10 +392,13 @@ area to begin with.
    computers' screen for conversations marked as a computer's, the
    cut-scene areas, subtitles, the journal. Gate: the Endar Spire's
    conversations play as a recording of the original shows.
-   Done so far: the DLG files read ([dlg.md](formats/dlg.md)); and
+   Done so far: the DLG files read ([dlg.md](formats/dlg.md));
    conversations played in the world, the Endar Spire's opening started
    on Trask's line for the player's class and gender
-   ([conversations.md](systems/conversations.md)).
+   ([conversations.md](systems/conversations.md)); and the conversation
+   screen, its bars, line and replies placed as the original's, the
+   replies given by clicks and keys
+   ([conversations.md](systems/conversations.md#the-screen)).
 10. **Rules and combat:** the d20 rules from the tables and the program
     (attacks, defence, saves, skills, feats, Force powers, effects), the
     combat round and its animations, the combat actions queued from the

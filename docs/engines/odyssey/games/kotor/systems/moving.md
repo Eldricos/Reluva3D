@@ -126,10 +126,13 @@ on over where the floor would be.
 
 - **Sources:** `swkotor.exe` read as a file (0x5a5100); the game's files
   above.
-- **How it was checked:** the game-files test's `enter` step runs the
-  player right into the bunk room's closed door, which stops them at x
-  20.55 where without the door they reach 31.62, then opens the door and
-  runs through it ([doors.md](doors.md)); runs in the Endar Spire's first
+- **How it was checked:** before the conversation screen, the
+  game-files test's `enter` step ran the player right into the bunk
+  room's closed door, which stopped them at x 20.55 where without the
+  door they reach 31.62, then opened the door and ran through it
+  ([doors.md](doors.md)). It now goes through Trask's conversation
+  first, which locks that door
+  ([conversations.md](conversations.md#in-reluva)); runs in the Endar Spire's first
   room drawn with `reluva-tool odyssey mainmenu ... key hold:w:<ms>` and
   looked at, the player stopped by the wall and kept off the beds and
   benches. The game-files test's `reach` step walks both of the Endar

@@ -10,6 +10,7 @@
 #include "engines/odyssey/game/area_map.h"
 #include "engines/odyssey/game/area_sounds.h"
 #include "engines/odyssey/game/container_screen.h"
+#include "engines/odyssey/game/dialog_screen.h"
 #include "engines/odyssey/game/ingame_menu.h"
 #include "engines/odyssey/game/tutorial_windows.h"
 #include "engines/odyssey/game/main_interface.h"
@@ -154,6 +155,10 @@ public:
     const TutorialWindows *tutorials() const { return _tutorials.get(); }
     /** The container's screen while one is open; nullptr otherwise. */
     const ContainerScreen *containerScreen() const { return _container.get(); }
+    /** The conversation's screen while the world has one going on; nullptr otherwise, or with no painter. */
+    const DialogScreen *dialogScreen() const { return _dialog.get(); }
+    /** Ends the line shown, as a click does: its replies show, or the one blank one is given. */
+    void skipLine();
     /** The in-game menus, while they're open; nullptr when not. */
     const InGameMenu *menu() const { return _menu.get(); }
     /**
@@ -211,6 +216,8 @@ private:
     void equip();
     void showDoorChanges();
     void showFeedback();
+    // Shows the world's conversation's line, opening or closing the screen with it.
+    void showConversation(float seconds);
     void showAnimations();
     void startWalks();
     void walkCreatures(float seconds);
@@ -288,6 +295,9 @@ private:
     std::map<std::string, World::ModuleState> _modules; // those left and kept, by name
     bool _keepsModule = true;                           // by modulesave.2da's IncludeInSave
     std::unique_ptr<ContainerScreen> _container;
+    std::unique_ptr<DialogScreen> _dialog;
+    uint64_t _dialogLines = 0; // the conversation's lines when the screen's was set
+    float _lineLeft = 0;       // seconds before the line ends of itself
     std::unique_ptr<InGameMenu> _menu;
     std::unique_ptr<TutorialWindows> _tutorials;
     std::vector<int> _tutorialsWaiting; // rows asked for while another was up

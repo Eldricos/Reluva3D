@@ -1,6 +1,6 @@
 # Knights of the Old Republic: conversations
 
-> **Status:** partial · **Code:** `src/engines/odyssey/world/conversation.cpp` · **Checked against:** the Endar Spire's opening, `m01aa_c01`, and every module started for 3 seconds · **Confidence:** published where marked, guessed elsewhere
+> **Status:** partial · **Code:** `src/engines/odyssey/world/conversation.cpp`, `src/engines/odyssey/game/dialog_screen.cpp` · **Checked against:** the Endar Spire's opening, `m01aa_c01`, beside two screenshots of the original at 800 by 600, and every module started for 3 seconds · **Confidence:** published where marked, guessed elsewhere
 
 ## Overview
 
@@ -57,9 +57,44 @@ sizes of the player's body, by class and gender, which Trask's first
 line fits *(inferred)*. `k_pend_cut09` runs when the conversation ends or
 is broken off.
 
+The four entries have no words and no voice, and each has one reply
+with no words. They're silent beats, each running a script, such as
+`k_pend_rumble01` on entry 14 *(confirmed)*. Trask speaks in the next
+conversation, which `k_pend_cut09` queues: entry 55 of it is "We've been
+ambushed by a Sith battle fleet!", with two replies.
+
 The player's gender is their portrait's `sex` in `portraits.2da`, 0 or
 1, the same as the scripts' `GENDER_MALE` and `GENDER_FEMALE`
 *(inferred)*. A creature's is its template's `Gender`.
+
+### The screen
+
+`dialog.gui` lays out one panel, 544 by 100, at (48, 378) of 640 by 480.
+`LBL_MESSAGE`, the line, and `LB_REPLIES`, the list of replies, both
+sit at its top left, so the program places them itself *(confirmed)*.
+
+- **The bars.** The area shows in a band 3/7 of the window's width
+  high, with black bars above and below it. The program multiplies the
+  width by −0.428571 (0x74d69c) and truncates the product (0x6f56cc,
+  0x6a5a68) *(from the code)*. At 800 by 600 that's 342 rows, between
+  bars of 129. The original's screenshots have the same *(confirmed)*.
+- **The panel.** Its top is the bottom bar's top, (height + 342) / 2;
+  its left is a margin from each side, and it's 100 high (0x6a5a7b to
+  0x6a5a9c) *(from the code)*. The margin is the layout's own 48: the
+  replies begin 16 to the right of it, at 64, as the list's rows do
+  *(seen, not traced)*.
+- **While the line is said,** it shows centred in the bottom bar, and
+  there are no replies *(seen, not traced)*.
+- **Then** the line moves to the top bar, centred, its last row near the
+  bar's foot. The replies are listed in the bottom bar, numbered from 1,
+  one under another, with the first highlighted *(seen, not traced)*.
+- **The colours.** The line and the replies are blue, about (0, 166,
+  247); the highlighted reply is yellow, about (247, 252, 0) *(seen,
+  not traced)*. The program copies its colours from two it keeps at
+  0x799164 and 0x7991b8. It sets them as it runs, so the file doesn't
+  hold their values *(from the code)*.
+- **The font.** The original draws `fnt_d16x16`, mixed case and bold
+  *(seen, not traced)*.
 
 ## In Reluva
 
@@ -74,9 +109,33 @@ The player's gender is their portrait's `sex` in `portraits.2da`, 0 or
 - A start's or link's script that can't be had is taken as true
   *(guessed)*. A conditional script says true when it finishes with a
   non-zero int at the bottom of its stack.
-- Its lines aren't shown yet, nor its voices, cameras or animations.
-  With nothing to answer it, the Endar Spire's opening stays on its
-  first entry.
+- `DialogScreen` draws [the screen](#the-screen) over the area while a
+  conversation goes on. The main interface goes, and the player stands
+  still *(guessed)*. A click or a key ends a line before its replies
+  show *(guessed)*. Then a click on a reply, its number's key, or Return
+  on the highlighted one gives it; Up and Down move the highlight
+  *(guessed)*.
+- A line ends of itself after its `Delay`. With none, it lasts 3 seconds
+  and a twentieth of a second for each letter *(guessed)*. A line whose
+  only reply has no words goes on to that reply by itself, and a line
+  with no replies ends the conversation *(guessed)*. That carries the
+  opening's four silent beats on to Trask.
+- Voices, cameras and animations aren't played yet. The camera stays
+  behind the player, where the original shows the speaker close up.
+- The text is drawn in `dialogfont16x16`, in small capitals, for the
+  reason [the GUI page](../formats/gui.md#in-reluva) gives. The lines are wider than
+  the original's, so they break in other places.
+- `reluva-tool odyssey mainmenu ... key ms:20000`, at 800 by 600 with
+  a male soldier, draws Trask's line in the bottom bar. At `ms:40000`
+  it draws the line in the top bar and the two replies below, the
+  first in yellow. Both were set beside the original's screenshots:
+  the bars, the line's places and the replies' match. The font and the
+  camera don't.
+- Gone through with the first reply each time, Trask's conversation
+  ends after 17 lines and replies. On the way, `k_pend_traskdl40` opens
+  the bunk room's door and `k_pend_traskdl41` closes and locks it
+  *(confirmed)*. The game-files test's `enter` step now goes through it
+  that way, so the door it clicks stays shut.
 - The startup command (`reluva-tool odyssey startup`) plays a male
   soldier and gives the world its templates. The log shows the starts'
   scripts tried and the conversation started on entry 14, with its
@@ -88,6 +147,10 @@ The player's gender is their portrait's `sex` in `portraits.2da`, 0 or
   scripts let through, `GetPCSpeaker` and `GetIsInConversation` from a
   link's script, a reply given and the entry it leads on to, its end
   script, and one broken off ([TESTING.md](../TESTING.md)).
+- `odyssey.unit.menus`'s `dialog` case opens the screen on a layout of
+  `dialog.gui`'s shape at 800 by 600. It checks the bars, the panel's
+  place, the keys before and after the replies show, and the bars
+  drawn.
 
 ## Sources and checks
 
@@ -97,6 +160,11 @@ The player's gender is their portrait's `sex` in `portraits.2da`, 0 or
   `GetPCSpeaker`.
 - *(confirmed)*: `k_pend_area01` and the four `k_pend_bed*` scripts,
   disassembled with `odyssey ncs`, and `m01aa_c01` read with `odyssey gff`.
+- *(from the code)*: the screen's construction at 0x6a5950, read in
+  the disassembly.
+- *(seen, not traced)*: two screenshots of the original at 800 by 600,
+  one while Trask's first line is said and one with its replies. They
+  were measured, not kept.
 - *(guessed)*: the rest, not traced in the program.
 
 ## Open questions
@@ -105,3 +173,7 @@ The player's gender is their portrait's `sex` in `portraits.2da`, 0 or
   `GetIsInConversation` counts as in it.
 - What happens to a second conversation asked for while one goes on.
 - How the start range is walked when `bIgnoreStartRange` is false.
+- How long a line without a voice lasts, and what moves it on.
+- How the program reads `fnt_d16x16`, whose TXI doesn't fit its picture.
+- The values of the colours at 0x799164 and 0x7991b8, and where they're
+  set.

@@ -10,6 +10,7 @@
 #include "engines/odyssey/formats/gff.h"
 #include "engines/odyssey/formats/gui.h"
 #include "engines/odyssey/game/container_screen.h"
+#include "engines/odyssey/game/dialog_screen.h"
 #include "engines/odyssey/game/equipment.h"
 #include "engines/odyssey/game/ingame_menu.h"
 #include "engines/odyssey/game/game.h"
@@ -682,6 +683,91 @@ void testContainer(const std::filesystem::path &tmp) {
     screen.draw(overlay);
 }
 
+// dialog.gui's shape: its panel at (48, 378), the line and the replies'
+// list both at its corner, the list's rows 16 in.
+GFF makeDialog() {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    addExtent(root, 48, 378, 544, 100);
+    std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+    GFFStruct &message = controls.emplace_back(0);
+    message.addInt("CONTROLTYPE", 4);
+    message.addString("TAG", "LBL_MESSAGE");
+    addExtent(message, 0, 0, 544, 100);
+    GFFStruct &mt = message.addStruct("TEXT", 0);
+    mt.addResRef("FONT", "font");
+    mt.addInt("ALIGNMENT", 10);
+    GFFStruct &list = controls.emplace_back(0);
+    list.addInt("CONTROLTYPE", 11);
+    list.addString("TAG", "LB_REPLIES");
+    addExtent(list, 0, 0, 544, 98);
+    GFFStruct &proto = list.addStruct("PROTOITEM", 0);
+    proto.addInt("CONTROLTYPE", 4);
+    proto.addString("TAG", "PROTOITEM");
+    addExtent(proto, 16, 0, 528, 19);
+    GFFStruct &pt = proto.addStruct("TEXT", 0);
+    pt.addResRef("FONT", "font");
+    pt.addInt("ALIGNMENT", 9);
+    return gui;
+}
+
+void testDialog(const std::filesystem::path &tmp) {
+    const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
+    writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
+    writeFile(tmp / "data" / "one.bif", makeBIF(bif, 0));
+    std::vector<uint8_t> bytes;
+    CHECK(!makeDialog().write(bytes));
+    writeFile(tmp / "Override" / "dialog.gui", bytes);
+    kotor::Resources resources;
+    if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
+        CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
+        return;
+    }
+    GUIPictures pictures(resources);
+    GUIPainter painter(pictures, nullptr);
+    DialogScreen screen;
+    if (!(!screen.open(resources, painter, 800, 600))) {
+        CHECK(!screen.open(resources, painter, 800, 600));
+        return;
+    }
+    // As the original at 800 x 600: 342 rows of the area between bars of
+    // 129, the panel at the bottom bar's top and the layout's left from
+    // each side.
+    CHECK(screen.viewHeight() == 342 && screen.barHeight() == 129);
+    const GUIExtent p = screen.panel();
+    CHECK(p.left == 48 && p.top == 471 && p.width == 704 && p.height == 100);
+
+    Event key;
+    key.type = EventType::kKeyDown;
+    auto press = [&](uint32_t k) {
+        key.key = k;
+        return screen.event(key);
+    };
+    screen.setLine("Hurry up", {"1. Who are you?", "2. The Endar Spire?"});
+    Event move;
+    move.type = EventType::kMouseMove;
+    CHECK(screen.event(move) == DialogResult::kNone && !screen.showingReplies());
+    // Before its replies show, a key ends the line, and gives none.
+    CHECK(press('1') == DialogResult::kSkip && screen.chosen() == -1);
+    screen.showReplies();
+    CHECK(screen.highlighted() == 0);
+    CHECK(press('3') == DialogResult::kNone);
+    CHECK(press('2') == DialogResult::kChosen && screen.chosen() == 1);
+    CHECK(press(key::kDown) == DialogResult::kNone && screen.highlighted() == 1);
+    CHECK(press(key::kDown) == DialogResult::kNone && screen.highlighted() == 1);
+    CHECK(press(key::kUp) == DialogResult::kNone && press(key::kReturn) == DialogResult::kChosen &&
+          screen.chosen() == 0);
+
+    // The bars are black and opaque; the area between them is left.
+    Surface overlay;
+    overlay.create(800, 600, PixelFormat::kRGBA32);
+    screen.draw(overlay);
+    auto alpha = [&](int y) { return overlay.pixels[size_t(y) * size_t(overlay.pitch) + 3]; };
+    CHECK(alpha(0) == 255 && alpha(128) == 255 && alpha(129) == 0 && alpha(470) == 0 && alpha(471) == 255 &&
+          alpha(599) == 255);
+}
+
 // Three rows: one of two messages with an icon, one of none, one of one.
 void testTutorialWindows(const std::filesystem::path &tmp) {
     const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
@@ -933,6 +1019,7 @@ static const reluva::test::Suite kSuite("odyssey.unit.menus",
                                             {"party selection", testParty},
                                             {"main interface", testInterface},
                                             {"container", testContainer},
+                                            {"dialog", testDialog},
                                             {"tutorial windows", testTutorialWindows},
                                             {"map menu", testMapMenu},
                                             {"equipment slots", [](const std::filesystem::path &) { testSlots(); }},

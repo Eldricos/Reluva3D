@@ -542,6 +542,13 @@ void AreaPlay::event(const Event &ev) {
             equip();
         return;
     }
+    if (_dialog) {
+        if (const DialogResult r = _dialog->event(ev); r == DialogResult::kSkip)
+            skipLine();
+        else if (r == DialogResult::kChosen)
+            _world->chooseReply(size_t(_dialog->chosen()));
+        return;
+    }
     if (_container) {
         if (const ContainerResult r = _container->event(ev); r != ContainerResult::kOpen)
             closeContainer(r == ContainerResult::kTake);
@@ -589,7 +596,9 @@ void AreaPlay::update(float seconds) {
     if (_partyScreen || _container || _menu || (_tutorials && _tutorials->isOpen()))
         return;
     _time += seconds;
-    walk(seconds);
+    // The player doesn't walk while spoken to (guessed).
+    if (!_dialog)
+        walk(seconds);
     if (_world) {
         _world->moveTo(_world->player(), _feet);
         _world->advance(seconds);
@@ -601,6 +610,7 @@ void AreaPlay::update(float seconds) {
         removeDestroyed();
         showDoorChanges();
         showFeedback();
+        showConversation(seconds);
         showAnimations();
         startWalks();
         if (_world->takeWornChanged())
@@ -859,7 +869,7 @@ void AreaPlay::placePlayer() {
 
 void AreaPlay::drawOverlay(Surface &overlay) {
     // The interface goes while the party is chosen (guessed).
-    if (_interface && !_partyScreen && !_container && !_menu) {
+    if (_interface && !_partyScreen && !_container && !_menu && !_dialog) {
         std::vector<InterfaceMember> party{{_leaderPortrait}};
         for (const Follower &f : _followers)
             party.push_back({f.portrait});
@@ -875,6 +885,8 @@ void AreaPlay::drawOverlay(Surface &overlay) {
         _container->draw(overlay);
     if (_menu)
         _menu->draw(overlay);
+    if (_dialog)
+        _dialog->draw(overlay);
     // A script's fade over all of it but the tutorials' windows (guessed),
     // laid over what's drawn as one more layer of the overlay's.
     if (const World::Fade f = _world ? _world->fade() : World::Fade{}; f.amount > 0) {
@@ -890,6 +902,53 @@ void AreaPlay::drawOverlay(Surface &overlay) {
     }
     if (_tutorials && _tutorials->isOpen())
         _tutorials->draw(overlay);
+}
+
+// A line without a voice lasts its Delay, or else 3 seconds and a
+// twentieth of one for each of its letters (guessed: voices aren't played
+// yet, and the program's reckoning isn't traced).
+void AreaPlay::showConversation(float seconds) {
+    const Conversation *c = _world->conversation();
+    if (!c || !_painter) {
+        _dialog.reset();
+        return;
+    }
+    if (!_dialog) {
+        auto screen = std::make_unique<DialogScreen>();
+        if (Error err = screen->open(*_resources, *_painter, _width, _height)) {
+            log::warning("No conversation screen: %s", err.message.c_str());
+            return;
+        }
+        _dialog = std::move(screen);
+        _dialogLines = 0;
+    }
+    if (c->lines != _dialogLines) {
+        _dialogLines = c->lines;
+        const DialogNode &entry = c->dialog->entries()[c->entry];
+        std::vector<std::string> replies;
+        for (const size_t r : c->replies)
+            replies.push_back(std::to_string(replies.size() + 1) + ". " + talkText(c->dialog->replies()[r].text));
+        std::string text = talkText(entry.text);
+        _lineLeft = entry.delay != 0xffffffff ? float(entry.delay) : 3 + 0.05f * float(text.size());
+        _dialog->setLine(std::move(text), std::move(replies));
+        return;
+    }
+    if (!_dialog->showingReplies() && (_lineLeft -= seconds) <= 0)
+        skipLine();
+}
+
+// One reply with no words goes on by itself, as the opening's silent
+// lines need; none ends the conversation (guessed).
+void AreaPlay::skipLine() {
+    const Conversation *c = _world ? _world->conversation() : nullptr;
+    if (!c || !_dialog || _dialog->showingReplies())
+        return;
+    if (c->replies.empty())
+        _world->endConversation();
+    else if (c->replies.size() == 1 && talkText(c->dialog->replies()[c->replies[0]].text).empty())
+        _world->chooseReply(0);
+    else
+        _dialog->showReplies();
 }
 
 // Each feedback's string, its <CUSTOM0> the item's or the member's name:

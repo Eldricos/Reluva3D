@@ -177,7 +177,9 @@ What shows around a 640 x 480 menu in a bigger window isn't traced.
   picture holds them 16 to a row at twice that size, so read by the TXI
   it draws fragments; its text is drawn in `dialogfont16x16`, the
   controls' default font (0x416d9e), until how the program draws it is
-  traced *(guessed)*. Text is drawn at the
+  traced *(guessed)*. The original draws the conversation screen's
+  `fnt_d16x16` mixed case and bold, so this is known to differ there
+  *(seen, not traced)*. Text is drawn at the
   font's own size, wrapped at spaces to the box *(guessed)*, placed by
   `ALIGNMENT`, tinted by `COLOR`. Pictures are read as textures are, a
   TPC and else a TGA, and sampled bilinearly *(guessed)*.

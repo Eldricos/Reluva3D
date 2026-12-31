@@ -466,6 +466,11 @@ rest.
   its owner, the one it's with and its line's speaker and listener, and
   `GetGender` `GENDER_NONE` for what isn't a creature
   ([conversations.md](systems/conversations.md#in-reluva)).
+- **The conversation screen:** the line's and the replies' places and
+  colours, from two screenshots; a click or key ending a line, the
+  keys that give a reply, a line's time without a voice, and a single
+  reply with no words given by itself
+  ([conversations.md](systems/conversations.md#the-screen)).
 
 ## Settled
 

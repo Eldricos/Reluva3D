@@ -121,8 +121,10 @@ waypoints too, so what the two ways are isn't known *(seen, not traced)*.
 - **How it was checked:** `odyssey.unit.scripts`' "world doors" case
   unlocks a door locked and open by `SetLocked` and closes it by its
   queued `ActionCloseDoor`, each change given once. The game-files
-  test's `enter` step runs to the
-  bunk room's door, clicks it and runs through; drawn with
+  test's `enter` step ran to the
+  bunk room's door, clicked it and ran through, before it had to go
+  through Trask's conversation, which locks that door
+  ([conversations.md](conversations.md#in-reluva)); drawn with
   `reluva-tool odyssey mainmenu ... key hold:d:400 click:520,260 ms:2500`
   and looked at, the door opened and Trask beyond it, then the player run
   on into the corridor, the tool listing the sound named and
