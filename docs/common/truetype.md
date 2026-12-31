@@ -29,6 +29,8 @@ and the instruction set. Then:
 - **The coverage** is raised to 1/2.2 before it's blended: Windows'
   smoothed text is heavier than the share of each pixel the outline
   covers *(seen, not traced)*: below.
+- **A character's picture** (`Font::shape`) is that share itself, not
+  raised, for a program that draws its own text.
 - **Unsmoothed** (`Font::drawUnsmoothed`), for GDI's text: a pixel is drawn
   whole if the outline covers half of it. Windows' own rule, whether the
   pixel's centre is inside, with strokes that fall between centres mended,

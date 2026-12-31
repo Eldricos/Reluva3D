@@ -1117,6 +1117,83 @@ void Win32Process::EraGdi::addText() {
             c.write8(out + 44 + i, bytes[i]);
         return 1u;
     });
+    // GetGlyphOutlineA(dc, character, format, GLYPHMETRICS*, room, out,
+    // MAT2*): its pixels in black and white or in 5, 17 or 65 levels of grey,
+    // each row whole DWORDs, top first; with no room, how much they take. Not
+    // its outline's curves, nor turned or stretched.
+    p.stdcall(kGdi, "GetGlyphOutlineA", 7, [this](Cpu &c) {
+        constexpr uint32_t kFailed = 0xffffffffu; // GDI_ERROR
+        const uint32_t format = c.arg(2);
+        const uint32_t metrics = c.arg(3);
+        const uint32_t room = c.arg(4);
+        const uint32_t out = c.arg(5);
+        const uint32_t matrix = c.arg(6);
+        const uint32_t levels = format == 4 ? 4 : format == 5 ? 16 : format == 6 ? 64 : 1; // GGO_GRAY2, 4 and 8_BITMAP
+        const bool known = format == 0 || format == 1 || levels > 1;                       // GGO_METRICS, GGO_BITMAP
+        // FIXEDs of 1, 0, 0 and 1, as near as makes no odds: Galaxy Angel's
+        // ones are 1 and 1/65536.
+        const auto isNear = [&](uint32_t at, uint32_t whole) {
+            return c.read32(matrix + at) - whole + 0x100u < 0x200u;
+        };
+        const bool isPlain =
+            c.valid(matrix, 16) && isNear(0, 0x10000) && isNear(4, 0) && isNear(8, 0) && isNear(12, 0x10000);
+        if (!known || !isPlain || !c.valid(metrics, 20)) {
+            if (process.output)
+                process.output("GetGlyphOutlineA: format " + std::to_string(format) +
+                               (isPlain ? "" : ", turned or stretched") + " isn't there\n");
+            return kFailed;
+        }
+        const GlyphPicture g = process.glyphPicture(process.deviceContext(c.arg(0)), c.arg(1) & 0xffff);
+        // A character with nothing to draw has a box of one pixel.
+        c.write32(metrics, uint32_t(std::max(g.width, 1)));
+        c.write32(metrics + 4, uint32_t(std::max(g.height, 1)));
+        c.write32(metrics + 8, uint32_t(g.left));
+        c.write32(metrics + 12, uint32_t(g.top));
+        c.write16(metrics + 16, uint16_t(g.advance));
+        c.write16(metrics + 18, 0);
+        if (format == 0)
+            return 0u;
+        const uint32_t width = uint32_t(g.width);
+        const uint32_t height = uint32_t(g.height);
+        const uint32_t pitch = levels > 1 ? (width + 3) / 4 * 4 : (width + 31) / 32 * 4;
+        const uint32_t size = pitch * height;
+        if (!room || !out)
+            return size;
+        if (room < size || !c.valid(out, size))
+            return kFailed;
+        for (uint32_t i = 0; i < size; ++i)
+            c.write8(out + i, 0);
+        for (uint32_t y = 0; y < height; ++y)
+            for (uint32_t x = 0; x < width; ++x) {
+                const uint32_t coverage = g.coverage[size_t(y) * width + x];
+                const uint32_t at = out + y * pitch;
+                if (levels > 1)
+                    c.write8(at + x, uint8_t((coverage * levels + 127) / 255));
+                else if (coverage >= 128)
+                    c.write8(at + x / 8, uint8_t(c.read8(at + x / 8) | 0x80u >> (x & 7)));
+            }
+        return size;
+    });
+    // GetObjectType(object)
+    p.stdcall(kGdi, "GetObjectType", 1, [this](Cpu &c) {
+        const uint32_t object = c.arg(0);
+        if (process._fonts.count(object))
+            return 6u; // OBJ_FONT
+        if (process._bitmaps.count(object))
+            return 7u; // OBJ_BITMAP
+        if (process._regions.count(object))
+            return 8u; // OBJ_REGION
+        if (process._palettes.count(object))
+            return 5u; // OBJ_PAL
+        if (process.isBrush(object))
+            return 2u; // OBJ_BRUSH
+        if (process.object<Pen>(object))
+            return 1u; // OBJ_PEN
+        if (const auto dc = process._deviceContexts.find(object); dc != process._deviceContexts.end())
+            return dc->second.memory ? 10u : 3u; // OBJ_MEMDC, OBJ_DC
+        process.setLastError(6);                 // ERROR_INVALID_HANDLE
+        return 0u;
+    });
     p.stdcall(kGdi, "GetTextFaceA", 3, [this](Cpu &c) {
         const std::string face = process.fontOf(process.deviceContext(c.arg(0))).face;
         if (c.arg(2) && (!c.arg(1) || !c.writeString(c.arg(2), face, c.arg(1))))

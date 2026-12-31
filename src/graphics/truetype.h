@@ -73,6 +73,18 @@ public:
      */
     int drawUnsmoothed(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color);
 
+    /** A character's picture: how much of each pixel its outline covers. */
+    struct Glyph {
+        int width = 0;
+        int height = 0;
+        int xoff = 0; ///< from the pen to its left edge
+        int yoff = 0; ///< from the baseline to its top, down: negative above it
+        float advance = 0;
+        std::vector<uint8_t> coverage; ///< 0 to 255, a row after another, top first
+    };
+    /** A character's picture, without the weight draw() gives its edges; an empty one for a space. */
+    Glyph shape(uint32_t codepoint, float pixels);
+
     /**
      * The text broken into lines no wider than `maxWidth`, at spaces where
      * it can be (a word too long for a line is left whole), and at line
@@ -81,14 +93,6 @@ public:
     std::vector<std::string> wrap(std::string_view utf8, float pixels, int maxWidth);
 
 private:
-    struct Glyph {
-        int width = 0;
-        int height = 0;
-        int xoff = 0;
-        int yoff = 0;
-        float advance = 0;
-        std::vector<uint8_t> coverage;
-    };
     const Glyph &glyph(uint32_t codepoint, float pixels);
     // draw() and drawUnsmoothed(): with `least`, a pixel covered less isn't
     // drawn and any other is whole; 0 smooths.

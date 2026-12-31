@@ -13,9 +13,11 @@
 #include "graphics/truetype.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace reluva::x86 {
 
@@ -88,6 +90,28 @@ std::string Win32Process::characterText(uint32_t code) {
     if (code > 0xff)
         return {char(code >> 8), char(code)};
     return {char(code)};
+}
+
+Win32Process::GlyphPicture Win32Process::glyphPicture(const DeviceContext &dc, uint32_t character) {
+    if (japanese()) {
+        const std::string text = characterText(character);
+        size_t at = 0;
+        const uint32_t codePoint = text::nextCharacter(codePage(), text, at);
+        ttf::Font::Glyph g = japaneseFont().shape(codePoint, float(fontOf(dc).height));
+        return {g.width, g.height, g.xoff, -g.yoff, int(std::lround(g.advance)), std::move(g.coverage)};
+    }
+    // The bitmap font's, its whole cell.
+    const Surface cell = textPixels(dc, characterText(character & 0xff));
+    const FontMetrics m = fontMetrics(dc);
+    GlyphPicture g;
+    g.width = cell.w;
+    g.height = cell.h;
+    g.top = m.ascent;
+    g.advance = cell.w;
+    for (int y = 0; y < cell.h; ++y)
+        for (int x = 0; x < cell.w; ++x)
+            g.coverage.push_back(cell.row(y)[x * 4 + 3]);
+    return g;
 }
 
 Win32Process::Glyph Win32Process::glyph(uint32_t dc, uint32_t character) {

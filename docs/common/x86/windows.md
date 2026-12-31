@@ -289,6 +289,14 @@ C++ library have pages of their own ([directx.md](directx.md),
     Clipping is a rectangle, and `MM_TEXT` the only mapping mode;
   - `DrawTextA`, `GetTextMetricsA`, `CreateFontIndirectA`,
     `GetCharWidthA` and `GetTextFaceA`, of the built-in font;
+  - `GetGlyphOutlineA`: a character's picture, in black and white (a pixel
+    set where the letter covers half of it) or in 5, 17 or 65 levels of
+    grey, by how much of the pixel it covers. A character with nothing to
+    draw takes no bytes, and has a box of one pixel *(inferred)*. Its
+    outline's curves (`GGO_NATIVE`, `GGO_BEZIER`) aren't there, nor its
+    being turned or stretched: each fails, saying so to `output`. A matrix
+    within 1/256 of the plain one is taken for it;
+  - `GetObjectType`;
   - with `screenBits` 8, windows and bitmaps made for them hold slots of
     one [system palette](../graphics/system-palette.md): `RealizePalette`
     fits a palette in and sends WM_PALETTECHANGED, a window is sent

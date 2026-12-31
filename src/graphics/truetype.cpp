@@ -99,7 +99,14 @@ const Font::Glyph &Font::glyph(uint32_t cp, float pixels) {
     auto it = _glyphs.find(key);
     if (it != _glyphs.end())
         return it->second;
-    Glyph &g = _glyphs[key];
+    Glyph &g = _glyphs[key] = shape(cp, pixels);
+    for (uint8_t &c : g.coverage)
+        c = smoothed(c);
+    return g;
+}
+
+Font::Glyph Font::shape(uint32_t cp, float pixels) {
+    Glyph g;
     if (!_info)
         return g;
     if (_hinter && hintedGlyph(cp, pixels, g))
@@ -121,8 +128,6 @@ const Font::Glyph &Font::glyph(uint32_t cp, float pixels) {
     if (g.width && g.height) {
         g.coverage.resize(size_t(g.width) * size_t(g.height));
         stbtt_MakeCodepointBitmap(&_info->font, g.coverage.data(), g.width, g.height, g.width, s, s, int(cp));
-        for (uint8_t &c : g.coverage)
-            c = smoothed(c);
     }
     return g;
 }
@@ -217,8 +222,6 @@ bool Font::hintedGlyph(uint32_t cp, float pixels, Glyph &g) {
         g.coverage.assign(size_t(g.width) * size_t(g.height), 0);
         stbtt__bitmap bitmap{g.width, g.height, g.width, g.coverage.data()};
         stbtt_Rasterize(&bitmap, 0.35f, v.data(), int(v.size()), 1.0f / 64, 1.0f / 64, 0, 0, x0, y0, 1, nullptr);
-        for (uint8_t &c : g.coverage)
-            c = smoothed(c);
     }
     return true;
 }

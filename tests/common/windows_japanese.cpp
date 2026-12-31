@@ -386,6 +386,58 @@ void testGdiText() {
     CHECK(lines("ab cd", 45) == std::pair(2u, 20u));
 }
 
+// Characters' pictures, as a program that draws its own text asks for them.
+void testGlyphOutlines() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.useEraGdi();
+    const uint32_t dc = h.call(kGdi, "CreateCompatibleDC", {0});
+    const uint32_t font =
+        h.call(kGdi, "CreateFontA", {20, 0, 0, 0, 400, 0, 0, 0, 128, 0, 0, 0, 0, h.text("ＭＳ ゴシック")});
+    h.call(kGdi, "SelectObject", {dc, font});
+    CHECK(h.call(kGdi, "GetObjectType", {font}) == 6 && h.call(kGdi, "GetObjectType", {dc}) == 10);
+    CHECK(h.call(kGdi, "GetObjectType", {0x1234567}) == 0 && h.process.lastError() == 6);
+    const uint32_t metrics = h.block(20);
+    const uint32_t matrix = h.block(16);
+    cpu.write32(matrix, 0x10000);
+    cpu.write32(matrix + 12, 0x10001);
+    constexpr uint32_t kBitmap = 1;
+    constexpr uint32_t kGrey65 = 6;
+    const auto ask = [&](uint32_t character, uint32_t format, uint32_t room, uint32_t out) {
+        return h.call(kGdi, "GetGlyphOutlineA", {dc, character, format, metrics, room, out, matrix});
+    };
+    // Two bytes: the first is the code's high one.
+    constexpr uint32_t kSo = 0x835c; // ソ
+    const uint32_t size = ask(kSo, kGrey65, 0, 0);
+    const uint32_t width = cpu.read32(metrics);
+    const uint32_t height = cpu.read32(metrics + 4);
+    CHECK(width > 8 && width <= 20 && height > 8 && height <= 20);
+    CHECK(size == (width + 3) / 4 * 4 * height && cpu.read16(metrics + 16) == 20 && cpu.read16(metrics + 18) == 0);
+    CHECK(int32_t(cpu.read32(metrics + 12)) > 8 && int32_t(cpu.read32(metrics + 12)) <= 20); // its top above the line
+    const uint32_t grey = h.block(size);
+    CHECK(ask(kSo, kGrey65, size - 1, grey) == kNone && ask(kSo, kGrey65, size, grey) == size);
+    const uint32_t bitsSize = ask(kSo, kBitmap, 0, 0);
+    CHECK(bitsSize == (width + 31) / 32 * 4 * height);
+    const uint32_t bits = h.block(bitsSize);
+    CHECK(ask(kSo, kBitmap, bitsSize, bits) == bitsSize);
+    bool full = false;
+    bool between = false;
+    for (uint32_t y = 0; y < height; ++y)
+        for (uint32_t x = 0; x < width; ++x) {
+            const uint32_t level = cpu.read8(grey + y * ((width + 3) / 4 * 4) + x);
+            const bool set = cpu.read8(bits + y * ((width + 31) / 32 * 4) + x / 8) & 0x80 >> x % 8;
+            CHECK(level <= 64 && (level <= 32 || set) && (level >= 32 || !set));
+            full = full || level == 64;
+            between = between || (level > 0 && level < 64);
+        }
+    CHECK(full && between);
+    CHECK(ask('a', 0, 0, 0) == 0 && cpu.read16(metrics + 16) == 10);          // GGO_METRICS; half the width
+    CHECK(ask(0x8140, kGrey65, 0, 0) == 0 && cpu.read16(metrics + 16) == 20); // a space: nothing to draw
+    CHECK(ask('a', 2, 0, 0) == kNone);                                        // GGO_NATIVE, its curves
+    cpu.write32(matrix, 0x20000);
+    CHECK(ask('a', kGrey65, 0, 0) == kNone); // stretched
+}
+
 } // namespace
 
 static const test::Suite kSuite("common.unit.windows_japanese",
@@ -397,5 +449,6 @@ static const test::Suite kSuite("common.unit.windows_japanese",
                                     {"wide_forms", [](const std::filesystem::path &) { testWideForms(); }},
                                     {"paths", [](const std::filesystem::path &) { testPaths(); }},
                                     {"drives", [](const std::filesystem::path &tmp) { testDrives(tmp); }},
+                                    {"glyph_outlines", [](const std::filesystem::path &) { testGlyphOutlines(); }},
                                     {"gdi_text", [](const std::filesystem::path &) { testGdiText(); }},
                                 });

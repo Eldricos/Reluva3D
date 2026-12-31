@@ -1139,6 +1139,18 @@ private:
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
+    // A character's picture in the context's font, for GetGlyphOutlineA:
+    // how much of each pixel it covers (0 to 255), its left edge from the
+    // pen and its top above the baseline.
+    struct GlyphPicture {
+        int width = 0;
+        int height = 0;
+        int left = 0;
+        int top = 0;
+        int advance = 0;
+        std::vector<uint8_t> coverage;
+    };
+    GlyphPicture glyphPicture(const DeviceContext &dc, uint32_t character);
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
     std::vector<uint32_t> _systemPalette; // systemPalette()'s
