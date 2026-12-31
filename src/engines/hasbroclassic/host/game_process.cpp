@@ -74,6 +74,9 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _process->provideXpCalls();
     // DirectSound by its class.
     directSound().provideVersion8();
+    // Multiplayer asks for this machine's address, for TCP/IP play, before
+    // it offers Hot Seat. It's told there's no network.
+    _winsock = std::make_unique<x86::Winsock>(*_process, nullptr);
     // DirectPlayCreate, by its number: no network play yet
     // (KNOWN_DIFFERENCES.md), and the program goes on without.
     constexpr uint32_t kGenericFailure = 0x80004005; // DPERR_GENERIC

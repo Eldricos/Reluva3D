@@ -138,8 +138,8 @@ dialogs (0x49b820, 0x49b8c3) *(from the code)*.
   the **?** menu then ends the program, and goes back to the launcher.
 - **`mendCarrying`** has the loop at 0x4e2344 begin by saying that no board
   is under the pointer, if the program's code there is as expected.
-- **`DirectPlayCreate`** fails, so only Hot Seat can be chosen under
-  *Multiplayer*.
+- **`DirectPlayCreate`** fails, and Windows Sockets say there's no network,
+  so only Hot Seat can be chosen under *Multiplayer*.
 - **`reluva-tool hasbroclassic play`** plays it with no window, with
   clicks and keys at the times given. On a fixed clock
   (`-fixed-clock <instructions a millisecond>`) a run repeats exactly.

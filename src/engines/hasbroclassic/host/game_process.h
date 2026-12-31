@@ -9,6 +9,7 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
+#include "emulation/x86/winsock.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -65,6 +66,7 @@ private:
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::MediaLibraries> _media;
+    std::unique_ptr<x86::Winsock> _winsock;
     const x86::Win32Process::Module *_smacker = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
     bool _skipOpeningMovies = false;
