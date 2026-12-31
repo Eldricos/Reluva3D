@@ -22,7 +22,7 @@ ground:
 ##########L#L#L#!#|#!#L#L#L##########
 #########...................#########
 #########...................#########
-#########.......%...%.......#########
+#########.......%...%.......L########
 #########.,,,...........,,,.#########
 #########.,,,...%...%...,,,.#########
 #########........?..........#########
@@ -105,5 +105,6 @@ door 12 14 levels/12-the-burrows.txt
 door 14 14 levels/13-trial-by-fire.txt
 door 22 14 levels/14-hold-still.txt
 door 24 14 levels/15-what-walls-hide.txt
-door 26 14 levels/16-the-temple.txt
-door 22 21 levels/17-the-lower-halls.txt
+door 26 14 levels/16-by-lantern-light.txt
+door 28 17 levels/17-the-temple.txt
+door 22 21 levels/18-the-lower-halls.txt

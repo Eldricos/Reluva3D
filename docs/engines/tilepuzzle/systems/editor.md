@@ -238,7 +238,7 @@ A solution found with F8 has to be kept before it can be played on from.
 ### Looking for a solution
 
 F8 searches for a way to beat the level. It suits small levels: of the starter
-game's seventeen, it solves eleven, each in a few seconds, and gives up the
+game's eighteen, it solves twelve, each in a few seconds, and gives up the
 largest. It ends in one of these ways:
 
 - It finds a solution, and says in how many moves, and how many the level's
