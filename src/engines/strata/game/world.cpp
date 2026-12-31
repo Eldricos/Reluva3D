@@ -451,6 +451,12 @@ void World::runAct(int actor, Act act) {
     case Act::kPain:
         cry(d.painSound, actor);
         break;
+    case Act::kGuard:
+        guard(actor);
+        break;
+    case Act::kDrip:
+        drip(actor);
+        break;
     }
 }
 

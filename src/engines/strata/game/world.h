@@ -471,6 +471,8 @@ private:
 
     // Monsters.
     bool lookForPlayer(int actor, bool allAround);
+    void guard(int actor);
+    void drip(int actor);
     // The living player nearest `actor`, kNone if none is living.
     int nearestPlayer(int actor) const;
     void chase(int actor);

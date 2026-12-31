@@ -272,6 +272,7 @@ constexpr FlagName kFlagNames[] = {
     {"countkill", defflag::kCountKill}, {"countitem", defflag::kCountItem},
     {"noblood", defflag::kNoBlood},     {"shadow", defflag::kShadow},
     {"boss", defflag::kBoss},           {"translucent", defflag::kTranslucent},
+    {"fixed", defflag::kFixed},
 };
 
 // A flags= value: names that set the flags, or names each after + or - that add to or take from `flags`.
@@ -376,7 +377,7 @@ constexpr int kRunCount = int(std::size(kRuns));
 constexpr std::pair<const char *, Act> kActNames[] = {
     {"look", Act::kLook},       {"chase", Act::kChase},     {"face", Act::kFace},     {"melee", Act::kMelee},
     {"shoot", Act::kShoot},     {"missile", Act::kMissile}, {"scream", Act::kScream}, {"fall", Act::kFall},
-    {"explode", Act::kExplode}, {"pain", Act::kPain},
+    {"explode", Act::kExplode}, {"pain", Act::kPain},       {"guard", Act::kGuard},   {"drip", Act::kDrip},
 };
 
 // A run of states things.ini gives a thing: its steps, and where the last goes on to.
@@ -1014,6 +1015,17 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         p.attackSound = Sound::kPlasma;
         add(p);
 
+        // A dripper's acid: it falls straight, as fast as a dropped thing comes to fall.
+        ThingDef drop = makeDef("acid_drop", "Acid drop", "Projectiles", ThingKind::kProjectile, 4, 6);
+        drop.speed = 5;
+        drop.flags = defflag::kFlying;
+        drop.spawn = b.run({{"DRIP", 4, Act::kNone, true}}, kLoop);
+        drop.death = b.run({{"DRIP_HIT1", 5, Act::kNone, true}, {"DRIP_HIT2", 5, Act::kNone, true}}, kStop);
+        drop.damageMin = 5;
+        drop.damageMax = 15;
+        drop.deathSound = Sound::kSplash;
+        add(drop);
+
         ThingDef r = makeDef("rocket", "Rocket", "Projectiles", ThingKind::kProjectile, 8, 8);
         r.speed = 10;
         r.flags = defflag::kFlying;
@@ -1125,6 +1137,40 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
         s.flags |= defflag::kShadow;
         s.editorFrame.clear();
         add(s);
+
+        // Turrets: a gun that never moves, turning to whatever it sees all round, on a stand or hanging from the
+        // ceiling. Bolted down, a blast doesn't move one; dead, one on the ceiling falls.
+        ThingDef tu = makeDef("turret", "Turret (rifle)", "Monsters", ThingKind::kMonster, 16, 40);
+        tu.health = 60;
+        tu.points = 300;
+        tu.flags = defflag::kSolid | defflag::kShootable | defflag::kCountKill | defflag::kNoBlood | defflag::kFixed;
+        tu.spawn = b.run({{"TURRET", 8, Act::kGuard}, {"TURRET2", 8, Act::kGuard}}, kLoop);
+        tu.see = tu.spawn;
+        tu.missile = b.run({{"TURRET_FIRE", 6, Act::kShoot, true}, {"TURRET", 10}}, tu.spawn);
+        tu.death =
+            b.run({{"TURRET_DIE1", 6, Act::kScream, true}, {"TURRET_DIE2", 6, Act::kFall}, {"TURRET_DEAD", -1}}, kStop);
+        tu.sightSound = Sound::kActive;
+        tu.deathSound = Sound::kExplode;
+        tu.attackSound = Sound::kRifle;
+        tu.damageMin = 3;
+        tu.damageMax = 12;
+        tu.spread = 0.06f;
+        add(tu);
+
+        ThingDef ct = tu;
+        ct.name = "ceiling_turret";
+        ct.label = "Ceiling turret (rifle)";
+        ct.height = 32;
+        ct.health = 40;
+        ct.points = 300;
+        ct.flags |= defflag::kHanging | defflag::kFlying;
+        ct.spawn = b.run({{"CTURRET", 8, Act::kGuard}, {"CTURRET2", 8, Act::kGuard}}, kLoop);
+        ct.see = ct.spawn;
+        ct.missile = b.run({{"CTURRET_FIRE", 6, Act::kShoot, true}, {"CTURRET", 10}}, ct.spawn);
+        ct.death = b.run(
+            {{"CTURRET_DIE1", 6, Act::kScream, true}, {"CTURRET_DIE2", 6, Act::kFall}, {"CTURRET_DEAD", -1}}, kStop);
+        ct.editorFrame.clear();
+        add(ct);
 
         ThingDef dr = makeDef("drone", "Drone (plasma)", "Monsters", ThingKind::kMonster, 20, 40);
         dr.speed = 1.8f;
@@ -1291,6 +1337,14 @@ ThingCatalog::ThingCatalog() : _weapons(builtInWeapons()) {
     deco("crate", "Small crate", still("CRATE_SMALL"), 16, 32, defflag::kSolid);
     deco("hanging_light", "Hanging light", still("HANGING_LIGHT", true), 8, 32, defflag::kHanging);
     deco("pipes", "Hanging pipes", still("HANGING_PIPES"), 8, 48, defflag::kHanging);
+    // A ceiling hazard: acid drops on whoever stands under it, then it takes a second and a half to fill again.
+    {
+        ThingDef &dripper =
+            deco("dripper", "Acid dripper (drops on who's under it)", 0, 8, 16, defflag::kHanging | defflag::kFixed);
+        dripper.spawn = b.run({{"DRIPPER", 4, Act::kDrip}}, kLoop);
+        dripper.missile = b.run({{"DRIPPER_EMPTY", 90}}, dripper.spawn);
+        dripper.projectile = "acid_drop";
+    }
     deco("blood_pool", "Blood pool", still("BLOOD_POOL"), 16, 1, 0);
     deco("bones", "Remains", still("BONES"), 16, 8, 0);
     deco("torch", "Fire stand",

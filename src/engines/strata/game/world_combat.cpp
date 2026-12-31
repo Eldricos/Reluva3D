@@ -129,6 +129,46 @@ bool World::checkMissileRange(int actor) {
     return float(random::below(_rng, 256)) >= distance;
 }
 
+void World::guard(int actor) {
+    Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    const bool lost = a.target == kNone || !alive(_catalog[_actors[size_t(a.target)].def], _actors[size_t(a.target)]) ||
+                      !sight(a, _actors[size_t(a.target)]);
+    if (lost) {
+        a.target = kNone;
+        if (!lookForPlayer(actor, true))
+            return;
+        cry(d.sightSound, actor);
+    }
+    // It turns at a steady rate, so a player can get by one that's turned away.
+    const float want = wrapAngle(angleOf(_actors[size_t(a.target)].pos - a.pos) - a.angle);
+    a.angle = wrapAngle(a.angle + std::clamp(want, -rules::kTurretTurn, rules::kTurretTurn));
+    if (std::fabs(want) <= rules::kTurretTurn && d.missile >= 0 && checkMissileRange(actor))
+        setState(actor, d.missile);
+}
+
+void World::drip(int actor) {
+    const Actor &a = _actors[size_t(actor)];
+    const ThingDef &d = _catalog[a.def];
+    const int def = _catalog.find(d.projectile);
+    if (def < 0)
+        return;
+    for (int i = 0; i < players(); ++i) {
+        const Actor &p = _actors[size_t(i)];
+        if (p.health <= 0 || length(p.pos - a.pos) > rules::kDripReach || p.z >= a.z || !sight(a, p))
+            continue;
+        const ThingDef &dd = _catalog[def];
+        const int k = spawn(def, a.pos, a.z - dd.height, 0);
+        Actor &drop = _actors[size_t(k)];
+        // Owned by nothing: what it hurts turns on no one, as a damaging floor's hurt does.
+        drop.velZ = -dd.speed;
+        drop.flags &= ~actorflag::kOnFloor;
+        soundAt(Sound::kSplash, a.pos);
+        setState(actor, d.missile);
+        return;
+    }
+}
+
 void World::chase(int actor) {
     Actor &a = _actors[size_t(actor)];
     const ThingDef &d = _catalog[a.def];
@@ -512,7 +552,7 @@ void World::damage(int target, int inflictor, int source, int amount) {
             ps.hurtFrom = _actors[size_t(source)].pos;
         }
     }
-    if (inflictor != kNone && inflictor != target) {
+    if (inflictor != kNone && inflictor != target && !(d.flags & defflag::kFixed)) {
         const Vec2 push = t.pos - _actors[size_t(inflictor)].pos;
         if (length(push) > 0.01f)
             t.vel += normalized(push) * std::min(float(amount) * 1.1f / d.radius, 10.0f);

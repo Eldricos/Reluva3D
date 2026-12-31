@@ -46,6 +46,8 @@ enum class Act : uint8_t {
     kFall,    // no longer solid: a corpse
     kExplode, // splash damage round it
     kPain,    // the pain sound
+    kGuard,   // never moving: turn to whatever's seen all around, and attack it when facing it
+    kDrip,    // drop the def's projectile on a player under it, then its missile run while it refills
 };
 
 /** A step of a thing's animation: its picture, how long it shows, what it does, and what comes after. */
@@ -141,6 +143,7 @@ constexpr uint32_t kNoBlood = 1 << 6;     // sparks rather than blood when hit
 constexpr uint32_t kShadow = 1 << 7;      // nearly invisible
 constexpr uint32_t kBoss = 1 << 8;        // no splash damage from its own kind
 constexpr uint32_t kTranslucent = 1 << 9; // drawn half see-through
+constexpr uint32_t kFixed = 1 << 10;      // bolted down: no hit or blast moves it
 } // namespace defflag
 
 /** Strata's ammunition, by index into the player's counts. */

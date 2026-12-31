@@ -1187,6 +1187,77 @@ size_t actorOf(const Play &p, const char *type) {
     return 0;
 }
 
+// A turret turns to the player at its own pace, from facing away, and shoots, never moving, not even by a blast;
+// one beyond a wall sees no one. One on the ceiling shoots too, and falls when killed. Killed, either counts.
+void testTurret(const std::filesystem::path &) {
+    Play p({768}, 0, {thing("player1", 64, 0), thing("turret", 400, 0)});
+    const size_t tu = actorOf(p, "turret");
+    CHECK(tu != 0);
+    if (tu == 0)
+        return;
+    const Actor &t = p.world->actors()[tu];
+    const Vec2 at = t.pos;
+    p.run(9);
+    CHECK(std::fabs(wrapAngle(t.angle)) > 0.05f && std::fabs(wrapAngle(t.angle)) < 0.45f);
+    p.run(3 * kTicRate);
+    CHECK(std::fabs(wrapAngle(t.angle - kPi)) < 0.3f && p.world->player().health < 100);
+    CHECK(p.world->player().health > 0);
+    CHECK(t.pos.x == at.x && t.pos.y == at.y);
+    arm(p);
+    TickInput fire;
+    fire.fire = true;
+    p.run(3 * kTicRate, fire);
+    CHECK(t.pos.x == at.x && t.pos.y == at.y && (t.flags & actorflag::kCorpse));
+    CHECK(p.world->playerState().kills == 1);
+
+    Play walled({256, 256}, 16, {thing("player1", 64, 0), thing("turret", 400, 180)});
+    walled.run(5 * kTicRate);
+    CHECK(walled.world->player().health == 100);
+
+    Play high({768}, 0, {thing("player1", 64, 0), thing("ceiling_turret", 300, 180)});
+    const size_t ct = actorOf(high, "ceiling_turret");
+    CHECK(ct != 0);
+    if (ct == 0)
+        return;
+    const Actor &c = high.world->actors()[ct];
+    CHECK(c.z == 128 - 32);
+    high.run(2 * kTicRate);
+    CHECK(high.world->player().health < 100 && high.world->player().health > 0 && c.z == 128 - 32);
+    arm(high);
+    high.run(3 * kTicRate, fire);
+    high.run(2 * kTicRate);
+    CHECK((c.flags & actorflag::kCorpse) && c.z == 0);
+}
+
+// A dripper drops acid on a player under it, and not on one beside it; it waits to fill again between drops. It
+// stays at its ceiling, as every hanging thing does: a hanging light too.
+void testDripper(const std::filesystem::path &) {
+    Play p({256}, 0, {thing("player1", 64, 0), thing("dripper", 160, 0), thing("hanging_light", 200, 0)});
+    p.run(kTicRate);
+    CHECK(p.world->actors()[actorOf(p, "dripper")].z == 128 - 16);
+    CHECK(p.world->actors()[actorOf(p, "hanging_light")].z == 128 - 32);
+    p.run(5 * kTicRate);
+    CHECK(p.world->player().health == 100);
+    const auto drops = [&p] {
+        int n = 0;
+        for (const Actor &a : p.world->actors())
+            if (!(a.flags & actorflag::kRemoved) && p.things[a.def].name == "acid_drop")
+                ++n;
+        return n;
+    };
+    p.at(160, 64, 0);
+    p.run(1);
+    CHECK(drops() <= 1);
+    p.run(kTicRate);
+    CHECK(p.world->player().health < 100);
+    const int once = p.world->player().health;
+    // A second and a half to fill: no second drop yet.
+    p.run(kTicRate / 2);
+    CHECK(p.world->player().health == once && drops() == 0);
+    p.run(2 * kTicRate);
+    CHECK(p.world->player().health < once);
+}
+
 // A character used turns to the player and says its message, as a terminal shows one, until moved from, and counts
 // as helped the first time only; one shot dies uncounted as a kill but counted against the player, and says nothing
 // more, and a save keeps who's speaking.
@@ -1597,6 +1668,8 @@ static const reluva::test::Suite
                {"teleport", [](const std::filesystem::path &tmp) { testTeleport(tmp); }},
                {"secret", [](const std::filesystem::path &tmp) { testSecret(tmp); }},
                {"pickup", [](const std::filesystem::path &tmp) { testPickup(tmp); }},
+               {"turret", [](const std::filesystem::path &tmp) { testTurret(tmp); }},
+               {"dripper", [](const std::filesystem::path &tmp) { testDripper(tmp); }},
                {"score", [](const std::filesystem::path &tmp) { testScore(tmp); }},
                {"recharge", [](const std::filesystem::path &tmp) { testRecharge(tmp); }},
                {"merciless", [](const std::filesystem::path &tmp) { testMerciless(tmp); }},

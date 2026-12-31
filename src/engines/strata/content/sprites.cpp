@@ -1143,6 +1143,86 @@ SpriteSet::SpriteSet(const Palette &palette) : _palette(palette) {
     standing("DRONE_DIE3", droneWreck(2), true);
     standing("DRONE_DEAD", droneWreck(3));
 
+    // The turret: a gun head on a post, its eye red, flashing as it fires; a wreck of the same when killed. The
+    // ceiling's is the head on a short arm, upside down.
+    const auto turretHead = [](Pic &p, int top, bool firing, bool eyeOn) {
+        slab(p, 4, float(top), 28, float(top) + 14, kGray, 8, 3);
+        slab(p, 12, float(top) + 4, 30, float(top) + 9, kGray, 5, 2);
+        glowBall(p, 10, float(top) + 7, 2.5f, eyeOn ? glow::kWhite : glow::kRed, glow::kRed, glow::kDeepRed);
+        if (firing)
+            glowBall(p, 30, float(top) + 6, 4, glow::kWhite, glow::kPaleYellow, glow::kOrange);
+    };
+    const auto flipped = [](const Pic &in) {
+        Pic out(in.w, in.h);
+        for (int y = 0; y < in.h; ++y)
+            for (int x = 0; x < in.w; ++x)
+                out.px[size_t(y * in.w + x)] = in.px[size_t((in.h - 1 - y) * in.w + x)];
+        return out;
+    };
+    const auto turret = [&](bool firing, bool eyeOn) {
+        Pic p(34, 40);
+        slab(p, 13, 16, 21, 36, kGray, 6, 2);
+        slab(p, 6, 34, 28, 40, kGray, 5, 2);
+        turretHead(p, 2, firing, eyeOn);
+        edge(p);
+        return p;
+    };
+    const auto ceilingTurret = [&](bool firing, bool eyeOn) {
+        Pic p(34, 32);
+        slab(p, 13, 14, 21, 32, kGray, 6, 2);
+        turretHead(p, 0, firing, eyeOn);
+        edge(p);
+        return flipped(p);
+    };
+    const auto turretWreck = [&](int stage) {
+        Pic p(36, 20);
+        slab(p, 2, 12, 34, 20, kGray, 4, 2);
+        slab(p, 8, 6, 24, 14, kGray, 5, 2);
+        for (int s = 0; s < 4; ++s)
+            paint::line(p, 6 + float(s) * 7, 12, 9 + float(s) * 7, 4, 1, rampIndex(kGray, 2));
+        if (stage < 2)
+            glowBall(p, 18, 8, 6 - float(stage) * 2, glow::kWhite, glow::kYellow, glow::kOrange);
+        edge(p);
+        return p;
+    };
+    standing("TURRET", turret(false, false));
+    standing("TURRET2", turret(false, true));
+    standing("TURRET_FIRE", turret(true, true), true);
+    standing("TURRET_DIE1", turretWreck(0), true);
+    standing("TURRET_DIE2", turretWreck(1));
+    standing("TURRET_DEAD", turretWreck(2));
+    standing("CTURRET", ceilingTurret(false, false));
+    standing("CTURRET2", ceilingTurret(false, true));
+    standing("CTURRET_FIRE", ceilingTurret(true, true), true);
+    standing("CTURRET_DIE1", turretWreck(0), true);
+    standing("CTURRET_DIE2", turretWreck(1));
+    standing("CTURRET_DEAD", turretWreck(2));
+
+    // The acid dripper: a nozzle in the ceiling, a green drop at its tip until it falls; and the drop, and its
+    // splash.
+    for (int full = 0; full < 2; ++full) {
+        Pic p(14, 16);
+        slab(p, 1, 0, 13, 4, kRust, 6, 2);
+        poly(p, {3, 4, 11, 4, 8, 10, 6, 10}, kRust, 7, 2);
+        if (full)
+            glowBall(p, 7, 12, 2.5f, glow::kPaleGreen, glow::kGreen, glow::kGreen);
+        edge(p);
+        standing(full ? "DRIPPER" : "DRIPPER_EMPTY", p, full != 0);
+    }
+    {
+        Pic p(8, 10);
+        glowBall(p, 4, 6, 3, glow::kPaleGreen, glow::kGreen, glow::kGreen);
+        poly(p, {3, 4, 5, 4, 4, 0}, kGreen, 12, 1);
+        floating("DRIP", p);
+    }
+    for (int i = 0; i < 2; ++i) {
+        Pic p(20, 10);
+        for (int s = 0; s < 5; ++s)
+            glowBall(p, 3 + float(s) * 3.5f, 6 - float((s + i) % 3) - float(i) * 2, 1.5f, glow::kPaleGreen,
+                     glow::kGreen, glow::kGreen);
+        floating(i ? "DRIP_HIT2" : "DRIP_HIT1", p);
+    }
+
     // Projectiles and explosions.
     for (int i = 0; i < 2; ++i) {
         floating("BOLT" + std::to_string(i + 1), smallFlash(i, glow::kPaleGreen, glow::kGreen, glow::kCyan));

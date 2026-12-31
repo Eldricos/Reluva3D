@@ -246,6 +246,26 @@ pistol's five shots, one a second, are Strata's own. *(guessed)*
 | Stalker | 120 | A crawler cloaked: harder to see, and shots at it go wide |
 | Drone | 80 | Plasma bolts; floats; drops a cell |
 | Brute | 1000 | Rockets; no blast damage from another brute |
+| Turret | 60 | A rifle shot; never moves |
+| Ceiling turret | 40 | The same, hanging from the ceiling; falls when killed |
+
+A turret stays where the map puts it, bolted down so that neither a
+hit nor a blast moves it. It sees all round, not only ahead, and turns
+to what it sees at 1.5 radians a second, firing once it faces it. So a
+player can get past one that's turned away, and a wall hides them from
+it. It's like Blake Stone's guns on walls and ceilings, in how it
+works, not in how it looks. *(inferred)*
+
+An acid dripper hangs from the ceiling. When a player stands under it,
+within 24 units to the side, it drops a drop of acid that falls at 5
+units a tick and does 5 to 15 damage to what it hits. Then it takes a
+second and a half to fill again. It can't be shot, and the drop is no
+one's, so what it hurts turns on no one. Like Blake Stone's ceiling
+hazards, in what they do. *(inferred)* The numbers are Strata's own.
+*(guessed)*
+
+A hanging thing stays at its ceiling, moving with it, until it's dead:
+then it falls, as a killed ceiling turret does.
 
 A monster waits where it stands until it sees the player in front of it,
 or hears them fire; an `ambush` monster waits to see them. A shot is

@@ -18,9 +18,9 @@ The editor's **Things** list shows each by its label, in its category.
 | Category | Types |
 |---|---|
 | Places | `player1` (where the player starts; its states are how the other players see one), `player2` to `player4` (where the others start), `dm_start` (where a deathmatch's players start and come back), `teleport_dest` (where teleporters go, by its tag) |
-| Monsters | `grunt` (rifle), `enforcer` (scattergun), `crawler` (claws), `stalker`, `drone` (plasma bolts, floats), `brute` (rockets; the demo's boss) |
+| Monsters | `grunt` (rifle), `enforcer` (scattergun), `crawler` (claws), `stalker`, `drone` (plasma bolts, floats), `brute` (rockets; the demo's boss), `turret`, `ceiling_turret` (rifles that never move) |
 | Items | `health_bonus`, `stimpack`, `medkit`, `armor_bonus`, `armor_light`, `armor_heavy`, `clip`, `bullet_box`, `shells`, `shell_box`, `cell`, `cell_pack`, `rocket_ammo`, `rocket_box`, `backpack`, `scattergun`, `autorifle`, `plasma_gun`, `launcher`, `key_red`, `key_blue`, `key_yellow`, `suit` (the floors can't hurt), `scanner` (the whole automap), `shield` (invulnerable for a time), `adrenaline` (health, and strong fists), `goggles` (all seen in full light), `cloak` (monsters' aim goes wide), `credit_chip`, `gold_bar`, `jewel`, `strongbox` (treasure: points), `extra_life` (a life more) |
-| Decorations | `barrel` (explodes when shot), `lamp`, `column`, `plant`, `crate`, `hanging_light`, `pipes` (both hanging from the ceiling), `blood_pool`, `bones`, `torch`, `dead_grunt`, `dead_enforcer`, `dead_crawler`, `dead_drone`, `terminal` (shows its tag's message when used) |
+| Decorations | `barrel` (explodes when shot), `lamp`, `column`, `plant`, `crate`, `hanging_light`, `pipes` (both hanging from the ceiling), `dripper` (hanging: drops acid on a player under it), `blood_pool`, `bones`, `torch`, `dead_grunt`, `dead_enforcer`, `dead_crawler`, `dead_drone`, `terminal` (shows its tag's message when used) |
 | Characters | `technician`, `worker`: each says its tag's message when used |
 | Stations | `health_station` (100 health to give), `ammo_station` (200 bullets) |
 
@@ -38,7 +38,7 @@ stays as it is:
 | `label` | The name in the editor | |
 | `message` | What picking it up says | |
 | `drop` | The thing a monster leaves when it dies, or `-` for none | A thing's type |
-| `projectile` | What a monster fires, by type (`bolt`, `rocket`) | A projectile's type |
+| `projectile` | What a monster fires, or a dripper drops, by type (`bolt`, `rocket`, `acid_drop`) | A projectile's type |
 | `health` | A monster's or barrel's health | 1 to 1000000 |
 | `speed` | Map units a tick | 0 to 64 |
 | `radius`, `height` | Its size, in map units | 1 to 256, 1 to 512 |
@@ -51,7 +51,7 @@ stays as it is:
 | `splash` | A projectile's or barrel's splash radius | 0 to 1024 |
 | `amount` | What an item gives: health, armour, ammunition, or a powerup's ticks | 0 to 1000000 |
 | `sight_sound`, `pain_sound`, `death_sound` | A monster's sound as it wakes, as it flinches, and as it dies (a projectile's as it bursts, a barrel's as it explodes); `-` for none | A sound's name ([content.md](../systems/content.md#sounds)), in any case |
-| `flags` | What it is: `solid` (blocks movement), `shootable` (takes damage), `flying` (no gravity), `hanging` (placed at the ceiling), `countkill`, `countitem` (counted on the tally), `noblood` (sparks when hit), `shadow` (nearly invisible, and shots at it go wide), `boss` (no blast damage from its own kind), `translucent` (drawn half see-through; none of the built-in things is). Names between commas set its flags to those; names each after `+` or `-` add to or take from its own; `none` for none | Not for `player1` or `teleport_dest` |
+| `flags` | What it is: `solid` (blocks movement), `shootable` (takes damage), `flying` (no gravity), `hanging` (placed at the ceiling), `countkill`, `countitem` (counted on the tally), `noblood` (sparks when hit), `shadow` (nearly invisible, and shots at it go wide), `boss` (no blast damage from its own kind), `translucent` (drawn half see-through; none of the built-in things is), `fixed` (bolted down: no hit or blast moves it). Names between commas set its flags to those; names each after `+` or `-` add to or take from its own; `none` for none | Not for `player1` or `teleport_dest` |
 | `category` | Its heading in the editor's **Things** list; empty, it isn't in the list | |
 | `editor_frame` | The frame the editor shows it by | A frame's name, of letters, digits and `_` |
 | `active_sound`, `attack_sound` | A monster's sound now and then as it hunts, and as it strikes or shoots (one firing projectiles is heard by its projectile's, which is heard as it's fired); `-` for none | A sound's name |
@@ -159,6 +159,8 @@ flinch; without `death` a thing vanishes as it dies.
 | `fall` | No longer solid or shootable: a corpse |
 | `explode` | Damage round it, `splash` its reach and the most it does |
 | `pain` | Its `pain_sound` |
+| `guard` | Stays put: with no target, or one it no longer sees, looks all round for a player; turns towards its target 0.2 radians a step at most, and once facing it, begins `missile` as a `chase` would |
+| `drip` | Drops its `projectile` straight down on a living player within 24 units to its side and below it, in sight, then begins `missile`: the run it waits out while it fills again |
 
 ```ini
 [guard]

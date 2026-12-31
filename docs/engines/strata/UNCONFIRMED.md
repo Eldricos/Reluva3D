@@ -39,6 +39,10 @@ None.
   face's stages every 20 health are first tries, set by feel
   ([gameplay.md](systems/gameplay.md#items),
   [interface.md](systems/interface.md#the-status-bar)).
+- **Turrets' and drippers' numbers.** A turret's 1.5 radians a second
+  and its health, a dripper's reach of 24 units, its acid's damage and
+  its second and a half to fill again
+  ([gameplay.md](systems/gameplay.md#monsters)).
 - **Classic Rules' numbers.** Each monster's and treasure's points, a
   life each 40,000, 3 lives to start, the bonuses of 10,000 and of 500 a
   second under par, and the staff's 500 and −1000

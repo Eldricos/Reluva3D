@@ -246,6 +246,12 @@ void World::crossWalls(int actor, Vec2 from, Vec2 to) {
 void World::zMovement(int actor) {
     Actor &a = _actors[size_t(actor)];
     const ThingDef &d = _catalog[a.def];
+    // A hanging thing keeps to its ceiling, however it moves, until it's dead and falls.
+    if ((d.flags & defflag::kHanging) && !(a.flags & actorflag::kCorpse) && !isPlayer(actor)) {
+        a.z = std::max(a.floorZ, a.ceilZ - d.height);
+        a.velZ = 0;
+        return;
+    }
     const bool flying = (d.flags & defflag::kFlying) && !(a.flags & actorflag::kCorpse) && !isPlayer(actor);
     if (!flying) {
         if (a.z > a.floorZ || a.velZ > 0) {
