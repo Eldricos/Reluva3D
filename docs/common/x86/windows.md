@@ -381,6 +381,9 @@ a host folder:
   changed is copied there at its first write, and a search lists both. A
   file opened for writing that's never written isn't copied: Jedi Knight
   opens its 150 MB of archives so, and only reads them;
+- the game's files can be in a folder of the drive (`Drive::folder`), the
+  only thing on it, for a program that looks for its folder by name: a
+  search for a drive's root finds nothing, as on Windows;
 - a CD drive is read-only, with its label and serial;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,

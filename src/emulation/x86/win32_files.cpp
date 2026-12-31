@@ -230,6 +230,18 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
     return p;
 }
 
+// What `full` is called under the drive's root folder: its parts, less
+// Drive::folder. False if it's not in there, but elsewhere on the drive.
+bool underRoot(const Win32Process::Drive &drive, const std::string &full, std::vector<std::string> &names) {
+    names = parts(full);
+    if (drive.folder.empty())
+        return true;
+    if (names.empty() || lower(names[0]) != lower(drive.folder))
+        return false;
+    names.erase(names.begin());
+    return true;
+}
+
 // A FILETIME (100 ns units since 1601) for a host file's time.
 uint64_t fileTime(stdfs::file_time_type t) {
 #if defined(_MSVC_STL_VERSION)
@@ -317,9 +329,9 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     for (const Drive &d : _drives)
         if (d.letter == full[0])
             drive = &d;
-    if (!drive)
+    std::vector<std::string> names;
+    if (!drive || !underRoot(*drive, full, names))
         return {};
-    std::vector<std::string> names = parts(full);
     if (!drive->writable.empty()) {
         // The names as the drive's own files spell them, where it has them,
         // so that a copy written is the file's twin.
@@ -752,7 +764,11 @@ void Win32Process::addDriveStandIns() {
         const stdfs::path copy = hostPath(folder + "\\", true);
         // Not hostPath(.., false), which is the writable folder again once there is one.
         const Drive *drive = driveOf(full);
-        const stdfs::path own = drive ? resolve(drive->root, parts(folder + "\\")) : stdfs::path();
+        std::vector<std::string> names;
+        const bool inside = drive && underRoot(*drive, folder + "\\", names);
+        const stdfs::path own = inside ? resolve(drive->root, names) : stdfs::path();
+        if (drive && !inside && parts(folder + "\\").empty() && matches(pattern.c_str(), drive->folder.c_str()))
+            find->entries.push_back({drive->folder, drive->root});
         for (const stdfs::path &d : {copy, own})
             if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);

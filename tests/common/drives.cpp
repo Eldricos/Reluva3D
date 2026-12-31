@@ -151,6 +151,42 @@ void testWin32Search(const std::filesystem::path &root) {
     CHECK(search("C:\\Data\\*.txt").empty());
 }
 
+// A drive that has one folder, the game's (Drive::folder): the folder is
+// found from the drive's root, which isn't itself, and nothing else is there.
+void testDriveFolder(const std::filesystem::path &root) {
+    namespace stdfs = std::filesystem;
+    stdfs::create_directories(root / "game");
+    std::ofstream(root / "game" / "Levels.rez") << "12345";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root / "game";
+    c.writable = root / "save";
+    c.folder = "Golf";
+    process.addDrive(c);
+    CHECK(process.hostPath("C:\\GOLF\\levels.rez", false) == root / "game" / "Levels.rez");
+    CHECK(process.hostPath("C:\\Golf\\stats\\a.stt", true) == root / "save" / "stats" / "a.stt");
+    CHECK(process.hostPath("C:\\golf", false) == root / "game");
+    CHECK(process.hostPath("C:\\Levels.rez", false).empty());
+    CHECK(process.hostPath("C:\\Other\\Levels.rez", true).empty());
+    const uint32_t text = process.memory().alloc(64);
+    const uint32_t data = process.memory().alloc(320);
+    // The attributes and the name of the first found; none if nothing is.
+    const auto first = [&](const std::string &pattern) -> std::pair<uint32_t, std::string> {
+        cpu.writeString(text, pattern, 64);
+        uint32_t search = 0;
+        CHECK(!cpu.call(process.standIn("KERNEL32.dll", "FindFirstFileA"), {text, data}, search));
+        return search == 0xffffffffu ? std::pair(0u, std::string())
+                                     : std::pair(cpu.read32(data), cpu.string(data + 44));
+    };
+    CHECK(first("C:\\golf") == std::pair(0x10u, std::string("Golf")));
+    CHECK(first("C:\\*.*") == std::pair(0x10u, std::string("Golf")));
+    CHECK(first("C:\\Golf\\*.rez") == std::pair(0x20u, std::string("Levels.rez")));
+    CHECK(first("C:\\").second.empty());
+    CHECK(first("C:\\*.rez").second.empty());
+    CHECK(first("C:\\Other\\*.*").second.empty());
+}
+
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -226,5 +262,6 @@ static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
                                      {"search", testWin32Search},
+                                     {"a folder of a drive", testDriveFolder},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });

@@ -421,6 +421,8 @@ public:
         uint32_t type = 3;
         std::string label;
         uint32_t serial = 0x12345678;
+        /** The folder of the drive that `root` is ("MINIGOLF"), the only thing on it; empty, `root` is the drive. */
+        std::string folder;
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath
