@@ -93,11 +93,12 @@ and red and blue are swapped in the menus.
    files, and *Discs Needed* for an install without them
    ([README.md](README.md#using-it)). An install made from the image is
    recognised, and every file the game has in the retail one is the same.
-2. **The emulator's gaps** (next): the calls above, each with a unit test, and
-   the other hosted games' tests still passing.
-   *Done when* a `host` command in `reluva-tool` repeats the trial from
-   the repository's code alone.
-3. **The first playable game:** Reluva's window and sound; a CD drive
+2. **The emulator's gaps** (done): the calls above, each with a unit test.
+   A `host` command in `reluva-tool` repeats the trial from the
+   repository's code alone ([systems/hosting.md](systems/hosting.md)).
+   The other hosted games' unit tests pass; their game-files tests are
+   still to be run with these changes.
+3. **The first playable game** (next): Reluva's window and sound; a CD drive
    that answers the game's check from the imported files; the registry's
    settings, which the retail launcher writes, from Reluva's; the players'
    folder kept with Reluva's saves. Then the controls: the mouse's bank

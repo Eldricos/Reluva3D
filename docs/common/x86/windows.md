@@ -662,3 +662,6 @@ always at its end). Calling one names it as missing.
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).
+- **`factor5`**: Rogue Squadron 3D's whole program, on drives, with host
+  threads and Windows XP's calls, in a trial of how far it gets
+  ([hosting.md](../../engines/factor5/games/rogue/systems/hosting.md)).

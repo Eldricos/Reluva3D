@@ -36,15 +36,18 @@ extended. The facts themselves are on their pages, each with its source.
   install's by MD5.
 - The two containers read by throwaway scripts, every entry checked for
   its bounds and against its neighbours.
-- The program run in the emulator by a small host of its own: input sent
-  at set seconds, a picture kept every second or so, the files it opened
-  and the calls it made logged, and its own log read. Where it stopped or
-  misbehaved, the code there was disassembled and read.
+- The program run in the emulator, first by a throwaway host, now by
+  `reluva-tool factor5 host`: input sent at set seconds, a picture kept
+  every second or so, the files it opened and the calls it made logged,
+  and its own log read. Where it stopped or misbehaved, the code there
+  was disassembled and read.
 
 ## The tools
 
-`reluva-tool factor5 files` lists a folder's files.
-`reluva-tool sith disasm` disassembles any program from an address on.
+`reluva-tool factor5 host` runs the retail program
+([systems/hosting.md](systems/hosting.md#in-reluva)); `files` lists a
+folder's files. `reluva-tool sith disasm` disassembles any program from an
+address on.
 
 ## Working files not included
 

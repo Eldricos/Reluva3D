@@ -16,10 +16,10 @@ underneath is a guess until a copy has been looked at.
 ## Where it stands
 
 Rogue Squadron 3D's install is recognised, or made from its CD, and its
-files are verified. It can't be played yet: starting it says so. A trial
-outside the repository ran the retail program in Reluva's x86 emulator
-as far as flying the first mission
-([games/rogue/PLAN.md](games/rogue/PLAN.md#the-gate)).
+files are verified. It can't be played yet: starting it says so. A
+command runs its retail program in Reluva's x86 emulator, without a
+window, as far as flying the first mission
+([games/rogue/systems/hosting.md](games/rogue/systems/hosting.md)).
 
 ## Using it
 
@@ -46,6 +46,7 @@ In `src/engines/factor5/`:
 | `detection.cpp` | The releases, and finding the CD's files for an install |
 | `import.cpp` | Making an install from the CD, a copy of it or its image |
 | `verify.cpp` | Checking the data files are whole |
+| `host/` | The retail program in the x86 emulator |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool factor5` commands (`reluva-tool help factor5` lists them) |
 

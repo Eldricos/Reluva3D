@@ -188,3 +188,5 @@ threads, as one of them waits (`Win32Process::addEventSource`).
 - **`nfs`**: Need for Speed III's and II SE's sound, through eacsnd.dll,
   on a card with 64 hardware buffers and with stale blocks silent
   ([PLAN.md](../../engines/nfs/games/nfs3/PLAN.md)).
+- **`factor5`**: Rogue Squadron 3D's sound
+  ([hosting.md](../../engines/factor5/games/rogue/systems/hosting.md)).

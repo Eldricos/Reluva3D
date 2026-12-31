@@ -53,10 +53,10 @@ X-Wing Alliance has too, not the `ANIM` kind
 ## Where it stands
 
 It's recognised, imported from its CD and its files verified; starting it
-says it can't be played yet. A trial outside the repository ran the
-retail program in Reluva's x86 emulator through its opening, its front
+says it can't be played yet. Its retail program runs in Reluva's x86
+emulator, by a command without a window, through its opening, its front
 end and minutes of flight in the first mission
-([PLAN.md](PLAN.md#the-gate)).
+([systems/hosting.md](systems/hosting.md)).
 
 ## Using it
 
@@ -80,4 +80,5 @@ end and minutes of flight in the first mission
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 | [formats/](formats/) | The two containers: [data-dat.md](formats/data-dat.md), [bundle.md](formats/bundle.md) |
+| [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [research/](research/README.md) | Working notes: the first survey |

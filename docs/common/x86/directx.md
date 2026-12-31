@@ -658,3 +658,5 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
 - **`sith`**: Jedi Knight's DirectDraw, Direct3D 1's devices (when its
   Setup chooses 3D acceleration) and DirectInput, and the scenes kept for
   the GPU ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`factor5`**: Rogue Squadron 3D's DirectDraw, Direct3D and DirectInput
+  ([hosting.md](../../engines/factor5/games/rogue/systems/hosting.md)).
