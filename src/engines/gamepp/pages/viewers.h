@@ -7,7 +7,9 @@
 // archives hold, opened in reluva-viewer (viewer.cpp). Its use is described
 // in docs/engines/gamepp/systems/data-viewer.md.
 
+#include "audio/imuse.h"
 #include "audio/mixer.h"
+#include "audio/stream.h"
 #include "common/events.h"
 #include "common/system.h"
 #include "engines/gamepp/formats/maps.h"
@@ -17,9 +19,11 @@
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/pages/picture.h"
 #include "image/image.h"
+#include "video/sanm.h"
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -237,6 +241,53 @@ private:
     std::string help() const override { return "Space: play, stop"; }
 
     std::shared_ptr<audio::Sound> _sound;
+    audio::SoundHandle _playing = audio::kNoSound;
+};
+
+/** The cut scenes: Space plays and stops, and . steps a frame. */
+class MoviePage : public Page {
+public:
+    explicit MoviePage(ViewerContext &ctx) : Page(ctx, "Movies", ctx.files.movies()) {}
+    void deactivate() override;
+
+private:
+    Error open(const std::string &name) override;
+    void draw(uint64_t nowMs) override;
+    void handle(const Event &ev) override;
+    std::string help() const override { return "Space: play, stop   .: next frame"; }
+    void nextFrame();
+    void play();
+
+    sanm::Decoder _movie;
+    std::string _damaged;        // what was wrong with the frame shown
+    std::vector<int16_t> _sound; // from the movie's start to as far as it's decoded
+    size_t _queued = 0;          // of it, to _stream
+    std::shared_ptr<audio::QueuingStream> _stream;
+    audio::SoundHandle _playing = audio::kNoSound;
+    bool _started = false;
+    uint64_t _startMs = 0; // when frame _startFrame was shown, while it plays
+    int _startFrame = 0;
+    uint64_t _nowMs = 0;
+};
+
+/**
+ * The music: Space plays and stops, E ends its loop, going on to what's
+ * after it, and K skips ten seconds. Its map is shown: its parts, and the
+ * jumps between them.
+ */
+class MusicPage : public Page {
+public:
+    explicit MusicPage(ViewerContext &ctx) : Page(ctx, "Music", ctx.files.music()) {}
+    void deactivate() override;
+
+private:
+    Error open(const std::string &name) override;
+    void draw(uint64_t nowMs) override;
+    void handle(const Event &ev) override;
+    std::string help() const override { return "Space: play, stop   E: end the loop   K: skip 10 seconds"; }
+
+    std::shared_ptr<audio::ImuseMusic> _music;
+    std::shared_ptr<audio::ImuseStream> _stream;
     audio::SoundHandle _playing = audio::kNoSound;
 };
 

@@ -31,10 +31,23 @@ public:
     std::vector<std::string> withExtension(std::string_view extension) const;
     /** A picture of the main archive's, a .bmp or a .tga. */
     Error picture(const std::string &name, image::Image &out) const;
+    /** The cut scenes and the music there are, as file names; setup leaves the cut scenes on the CD. */
+    ///@{
+    const std::vector<std::string> &movies() const { return _movies; }
+    const std::vector<std::string> &music() const { return _music; }
+    ///@}
+    /** Reads one of them. */
+    ///@{
+    Error readMovie(const std::string &name, std::vector<uint8_t> &data) const;
+    Error readMusic(const std::string &name, std::vector<uint8_t> &data) const;
+    ///@}
     /** The project's enumerations, which its scripts' lines give by number. */
     std::map<uint32_t, ScriptWords::Enumeration> enumerations() const;
 
 private:
+    std::filesystem::path _folder;
+    std::vector<std::string> _movies;
+    std::vector<std::string> _music;
     RpkArchive _main;
     RpkArchive _speech;
 };

@@ -18,6 +18,9 @@
 #   contents  every file whose contents are known read, and what they hold
 #             counted (gamepp data); every script listed as text, without
 #             the commands' names and with them (gamepp script -all)
+#   media     every cut scene and all the music decoded, with checksums and
+#             lengths (gamepp movies and music); it takes the cut scenes to
+#             be there, as in an import (setup leaves them on the CD)
 #   viewer    the data viewer's pages, a checksum of each (gamepp view)
 #   host      the retail program run in the emulator for its first seconds:
 #             the script commands it registers, and the first its scripts
@@ -54,11 +57,18 @@ elseif(STEP STREQUAL "contents")
     record_run(files "read" gamepp data "${game_dir}")
     record_run(scripts "lines" gamepp script "${game_dir}" -all -numbers)
     record_run(names "lines" gamepp script "${game_dir}" -all)
+elseif(STEP STREQUAL "media")
+    record_run(music "unpacked" gamepp music "${game_dir}")
+    file(GLOB movies "${game_dir}/Resource/Movies/*.[zZ][nN][mM]")
+    if(NOT movies)
+        message(FATAL_ERROR "The cut scenes aren't in ${game_dir}: import both CDs")
+    endif()
+    record_run(movies "decoded" gamepp movies "${game_dir}")
 elseif(STEP STREQUAL "viewer")
     # A character's animation, a landscape's maps, and each page's first.
     record_run(models "Reluva" gamepp view "${game_dir}" "tab,/,b,r,e,n,_,r,e,b,enter,v,v,b")
     record_run(landscapes "Reluva" gamepp view "${game_dir}" "tab,tab,/,r,u,u,l,1,enter,m,m,m")
-    record_run(others "Reluva" gamepp view "${game_dir}" "right,tab,tab,tab,tab,tab,tab,right,tab,right")
+    record_run(others "Reluva" gamepp view "${game_dir}" "right,tab,tab,tab,tab,tab,tab,right,tab,right,tab,k,k,tab,right")
 elseif(STEP STREQUAL "host")
     set(out "${OUTPUT}/host")
     file(REMOVE_RECURSE "${out}")

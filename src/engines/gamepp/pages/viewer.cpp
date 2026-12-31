@@ -51,6 +51,8 @@ private:
         pages.push_back(std::make_unique<FontPage>(ctx));
         pages.push_back(std::make_unique<TextPage>(ctx));
         pages.push_back(std::make_unique<SoundPage>(ctx));
+        pages.push_back(std::make_unique<MoviePage>(ctx));
+        pages.push_back(std::make_unique<MusicPage>(ctx));
         pages.push_back(std::make_unique<ScriptPage>(ctx));
         std::erase_if(pages, [](const auto &page) { return page->empty(); });
 

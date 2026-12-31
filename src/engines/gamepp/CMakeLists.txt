@@ -24,6 +24,7 @@ reluva_add_engine_viewers(gamepp
     ACCESSOR gameppMetaViewer
     SOURCES
         pages/file_pages.cpp
+        pages/media_pages.cpp
         pages/picture.cpp
         pages/view_pages.cpp
         pages/viewer.cpp)
@@ -33,7 +34,8 @@ reluva_add_engine_tools(gamepp
     SOURCES
         tools/data.cpp
         tools/files.cpp
-        tools/host.cpp)
+        tools/host.cpp
+        tools/media.cpp)
 
 # Its tests (tests/engines/gamepp/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -60,4 +62,4 @@ reluva_add_gamedata_test(gamepp
     GAME forcecommander
     ENV RELUVA_FORCECOMMANDER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives contents viewer host)
+    STEPS release archives contents media viewer host)

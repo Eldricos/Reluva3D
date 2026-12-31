@@ -4,15 +4,41 @@
 #include "engines/gamepp/game_files.h"
 
 #include "common/fs.h"
+#include "common/stream.h"
 #include "common/text.h"
 #include "engines/gamepp/detection.h"
 #include "engines/gamepp/formats/text.h"
 #include "image/bmp.h"
 
 #include <algorithm>
+#include <system_error>
 #include <utility>
 
 namespace reluva::gamepp {
+
+namespace {
+
+constexpr const char *kMovies = "Resource/Movies";
+constexpr const char *kMusic = "Resource/Music";
+
+std::vector<std::string> filesIn(const std::filesystem::path &gameFolder, const char *folder, const char *extension) {
+    std::vector<std::string> out;
+    std::error_code ec;
+    if (const auto found = fs::findDirectory(gameFolder, folder))
+        for (const auto &file : std::filesystem::directory_iterator(*found, ec))
+            if (text::toLower(file.path().extension().string()) == extension)
+                out.push_back(file.path().filename().string());
+    std::stable_sort(out.begin(), out.end());
+    return out;
+}
+
+Error readFrom(const std::filesystem::path &gameFolder, const char *folder, const std::string &name,
+               std::vector<uint8_t> &data) {
+    const auto file = fs::findFile(gameFolder, std::string(folder) + "/" + name);
+    return file && readFile(*file, data) ? Error::success() : Error::fail("can't be read");
+}
+
+} // namespace
 
 Error GameFiles::open(const std::filesystem::path &gameFolder) {
     const auto main = fs::findFile(gameFolder, kMainArchive);
@@ -24,7 +50,18 @@ Error GameFiles::open(const std::filesystem::path &gameFolder) {
     if (speech)
         if (Error err = _speech.open(*speech))
             return Error::fail(std::string(kSpeechArchive) + " " + err.message);
+    _folder = gameFolder;
+    _movies = filesIn(gameFolder, kMovies, ".znm");
+    _music = filesIn(gameFolder, kMusic, ".imu");
     return Error::success();
+}
+
+Error GameFiles::readMovie(const std::string &name, std::vector<uint8_t> &data) const {
+    return readFrom(_folder, kMovies, name, data);
+}
+
+Error GameFiles::readMusic(const std::string &name, std::vector<uint8_t> &data) const {
+    return readFrom(_folder, kMusic, name, data);
 }
 
 std::vector<std::string> GameFiles::withExtension(std::string_view extension) const {

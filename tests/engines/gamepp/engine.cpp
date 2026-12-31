@@ -21,6 +21,7 @@
 
 #include "tests/engines/gamepp/install.h"
 #include "tests/engines/gamepp/made_up_data.h"
+#include "tests/support/lucasarts_writer.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -82,7 +83,41 @@ std::string text(const test::Bytes &data) {
     return {data.begin(), data.end()};
 }
 
-// A file of every kind the viewer shows, in place of the install's archives.
+// A second of bars that move, a colour more each frame, and its hum.
+test::Bytes makeMovie() {
+    std::vector<test::Bytes> frames;
+    for (int i = 0; i < 15; ++i) {
+        test::MadeUpPicture p;
+        p.width = p.height = 64;
+        p.sequence = i;
+        p.codec = 2;
+        p.swap = 1;
+        for (int block = 0; block < 64; ++block)
+            if (block % 8 == 0 || i == 0)
+                p.data.insert(p.data.end(), {0xfe, uint8_t(i * 16), uint8_t(block * 4)});
+            else
+                p.data.insert(p.data.end(), {0xf5, 0xf8, 0xff}); // from 8 to its left
+        test::BigEndianWriter sound;
+        std::vector<int16_t> samples(2 * 1470);
+        for (size_t s = 0; s < samples.size(); ++s)
+            samples[s] = s / 2 % 100 < 50 ? 4000 : -4000;
+        sound.u32(1470).add(test::makeVima(samples, 2));
+        test::BigEndianWriter frame;
+        frame.add(test::chunk("Wave", sound.data)).add(test::chunk("Bl16", p.bytes()));
+        frames.push_back(frame.data);
+    }
+    return test::makeGzip(test::makeSanm(64, 64, frames));
+}
+
+// A tenth of a second of music that goes round.
+test::Bytes makeMusic() {
+    std::vector<int16_t> samples(2 * 2205);
+    for (size_t s = 0; s < samples.size(); ++s)
+        samples[s] = s / 2 % 40 < 20 ? 9000 : -9000;
+    return test::makeImuse(samples, 2, {{2000, 500, 0, 5}});
+}
+
+// A file of every kind the viewer shows, in place of the install's archives and beside them.
 void makeContents(const std::filesystem::path &dir) {
     const std::string models = "Subsystems/RE3D/Models/";
     const std::vector<uint8_t> main = test::makeRpk({
@@ -104,7 +139,11 @@ void makeContents(const std::filesystem::path &dir) {
         {"Units/code.bin", text(test::makeScript(test::madeUpLines()))},
     });
     const std::vector<uint8_t> speech = test::makeRpk({{"Voice Lines/a.wav", text(test::makeSound())}});
-    test::writeMadeUp(dir, {{gamepp::kMainArchive, text(main)}, {gamepp::kSpeechArchive, text(speech)}});
+    test::writeMadeUp(dir, {{gamepp::kMainArchive, text(main)},
+                            {gamepp::kSpeechArchive, text(speech)},
+                            {"Resource/Movies/bars.znm", text(makeMovie())},
+                            {"Resource/Movies/broken.znm", "not a movie"},
+                            {"Resource/Music/round.imu", text(makeMusic())}});
 }
 
 void viewerTest(const GameTarget &target, test::Record &rec) {
@@ -112,11 +151,14 @@ void viewerTest(const GameTarget &target, test::Record &rec) {
     if (!viewer)
         return test::fail("gamepp's viewer isn't registered");
     KeysSystem system({key::kRight, key::kTab, // the archives
-                       'v',         'b',         ' ',       key::kRight, 'v',          key::kRight,
-                       '/',         't',         'r',       'o',         key::kReturn, key::kTab, // models
-                       'm',         'm',         'm',       'a',         key::kTab,               // the landscape
-                       key::kTab,   key::kTab,   key::kTab,                 // textures, fonts, texts
-                       ' ',         key::kRight, key::kTab,                 // sounds
+                       'v',         'b',         ' ',       key::kRight,  'v',       key::kRight, '/',
+                       't',         'r',         'o',       key::kReturn, key::kTab, // models
+                       'm',         'm',         'm',       'a',          key::kTab, // the landscape
+                       key::kTab,   key::kTab,   key::kTab,                          // textures, fonts, texts
+                       ' ',         key::kRight, key::kTab,                          // sounds
+                       '.',         ' ',         'a',       'a',          ' ',       key::kRight, key::kTab, // movies
+                       key::kRight, ' ',         'a',       'a',          'a',       'k',         'e',
+                       key::kTab,                                           // music
                        'n',         key::kDown,  key::kTab, key::kEscape}); // the script
     CHECK(!viewer->create(system, target)->run());
     for (size_t i = 0; i < system.seen.size(); ++i)
