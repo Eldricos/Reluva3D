@@ -146,6 +146,16 @@ public:
     size_t rulesTrue() const { return _true.size(); }
     size_t scriptsRunning() const { return _scripts.size(); }
     ///@}
+    /**
+     * A script, by its address, made to wait (+0x80 counted up, 0x41ae00)
+     * or let go on (counted down, 0x41ae10): the runner passes over one
+     * that waits. An address that isn't a script's is passed over.
+     * @return Whether it is a script's.
+     */
+    ///@{
+    bool suspend(uint32_t script);
+    bool resume(uint32_t script);
+    ///@}
     /** The ScriptInterface, for code a test runs against it. */
     uint32_t scriptInterface() const { return _interface; }
     /** Calls a function of the mission's (cdecl) as the game does, counted and logged. */

@@ -156,25 +156,70 @@ void Game::cycle(float dt) {
         }
         for (const auto &[id, t] : objects)
             _trace(traceObjectLine(t));
+        for (const auto &[id, t] : objects)
+            if (const GameObject *o = _world.find(id); o && o->craft() && o->combat.hull.present)
+                _trace(traceHullLine(id, o->combat.hull.current, o->combat.shields.system.present,
+                                     o->combat.shields.hitPoints));
     }
     // The interface takes what was given (the window's messages, the
     // mouse's state and buffer) and acts on it before the mission's pass,
     // which comes before the world's (0x474af5, 0x474b47); the game time
     // after both (0x474b7f).
     interfaceStep(dt);
+    // The teams' strengths, before the missions' pass, at its first and every 200th (0x403fb0 from 0x41059f).
+    if (_mission && _cycles % 200 == 0)
+        countStrengths();
     if (_mission)
         _mission->pass(dt);
     applyKeys();
     _world.step(dt, _map.paths);
+    // The hosted program's hits for this pass, after the crafts' own part, as the world's step deals its own.
+    for (; _nextHit < _givenHits.size() && _givenHits[_nextHit].first <= _cycles + 1; ++_nextHit) {
+        const TracedHit &t = _givenHits[_nextHit].second;
+        if (_givenHits[_nextHit].first < _cycles + 1)
+            continue;
+        Hit h;
+        h.target = t.target;
+        h.amount = t.amount;
+        h.system = t.system;
+        h.kind = t.kind;
+        h.attacker = t.attacker;
+        h.weapon = t.weapon;
+        ProgramRandom random(t.state);
+        _world.hit(h, _world.hitRules, random);
+    }
+    if (_trace)
+        for (const World::HitTaken &t : _world.hitsTaken()) {
+            TracedHit h;
+            h.target = t.hit.target;
+            h.amount = t.hit.amount;
+            h.system = t.hit.system;
+            h.kind = t.hit.kind;
+            h.attacker = t.hit.attacker;
+            h.weapon = t.hit.weapon;
+            h.state = t.state;
+            _trace(traceHitLine(h));
+            if (t.result.killed)
+                _trace(traceDiedLine(h.target));
+        }
     // The cineractive director runs after the pass (0x474b69): its shot
-    // moves on by its speed a game second, and is done once all its path
-    // is behind it, in that cycle, as the hosted program's trace has it
-    // (isCineractiveDone set the cycle the sum of the shot's cycles' times
-    // its speed reaches 1, in each release). Nothing skips a shot.
+    // moves on by its speed a game second, a whole for each of its path's
+    // legs, and is done once all of them are behind it, in that cycle, as
+    // the hosted program's trace has it (isCineractiveDone set the cycle
+    // the sum of the shot's cycles' times its speed reaches the path's
+    // points less one: 1 for STL12's shots of two points, 4, 6 and 7 for
+    // those of 5, 7 and 8). Nothing skips a shot.
     if (_shot.active) {
-        _shot.progress = std::min(1.0f, _shot.progress + _shot.speed * dt);
-        if (_shot.ends && _shot.progress >= 1)
+        const float legs = shotLegs();
+        _shot.progress = std::min(legs, _shot.progress + _shot.speed * dt);
+        if (_shot.progress >= legs)
             _shot.done = true;
+    }
+    // Done (or cancelled, which nothing asks yet), the camera's script is let go on (0x6207df, 0x61f1b0).
+    if (_shot.done && _cameraScript.taken) {
+        if (_mission && _cameraScript.script)
+            _mission->resume(_cameraScript.script);
+        _cameraScript.taken = false;
     }
     if (_mission) {
         _mission->set(_mission->variable("isCineractiveCancel"), 0);
@@ -211,11 +256,16 @@ std::array<float, 3> pointAlong(const SolPath &path, float progress) {
     return path.points.back();
 }
 
+float Game::shotLegs() const {
+    const size_t points = _shot.path < _map.paths.size() ? _map.paths[_shot.path].points.size() : 0;
+    return points > 2 ? float(points - 1) : 1.0f;
+}
+
 bool Game::shotView(std::array<float, 3> &eye, std::array<float, 3> &target) const {
     const GameObject *o = _world.find(_shot.target);
     if (!_shot.active || _shot.path >= _map.paths.size() || !o)
         return false;
-    eye = pointAlong(_map.paths[_shot.path], _shot.progress);
+    eye = pointAlong(_map.paths[_shot.path], _shot.progress / shotLegs());
     target = o->position();
     return true;
 }
@@ -451,6 +501,12 @@ void Game::carryOut(const Command &c) {
             ship->order.target = target->id;
             ship->direct = false;
         }
+        // On an enemy's craft it is to attack it: the target the player's
+        // weapons fire at (+0x5e4 gives it after, traced); how the AI then
+        // flies the ship at it is slice 6's.
+        if (ship && !ship->dead && target && target->craft() && !target->dead && target->team != 0 &&
+            target->team != ship->team)
+            ship->combat.target = target->id;
         break;
     case Command::Kind::kUse:
         use(c.type, c.target);
@@ -468,6 +524,12 @@ void Game::carryOut(const Command &c) {
         }
         break;
     }
+}
+
+void Game::giveHits(std::vector<std::pair<uint64_t, TracedHit>> hits) {
+    _givenHits = std::move(hits);
+    _nextHit = 0;
+    _world.weaponsHit = false;
 }
 
 void Game::setSpins(const std::map<int32_t, float> &spins) {
@@ -510,6 +572,12 @@ void Game::interfaceStep(float dt) {
             _pointerKnown = true;
             break;
         case Input::Kind::kButton:
+            // In flight the left button holds the phasers on, at the
+            // ship's target (input.map's fire_primary_mouse: FirePrimary
+            // as it goes down, CeasePrimary as it comes up).
+            if (_flight && p && !_objectives && !_targetKey.menu())
+                if (GameObject *ship = _world.find(p->id))
+                    ship->combat.firingPhasers = in.down && !ship->dead;
             if (in.down || !_pointerKnown)
                 break;
             // A click is taken as the button is let go.
@@ -649,6 +717,22 @@ uint32_t floatBits(float f) {
 constexpr float kNoDistance = 1e30f;
 
 } // namespace
+
+void Game::countStrengths() {
+    // Each team's crafts' hulls' most (0x4036c0, 0x4a6790), in the crafts'
+    // list's order, the dead with them until they're removed; not
+    // starbases (+0x279), nor those with +0x43c set, which no craft of
+    // STL12's run has (combat.md). The moons' are counted the pass after
+    // (0x403fb0), and aren't yet.
+    std::map<int32_t, float> strengths;
+    for (const GameObject &o : _world.objects()) {
+        if (!o.craft() || !o.id || o.gone || o.removed || o.combatDefinition.starbase)
+            continue;
+        strengths[o.team] += o.combat.hull.present ? o.combat.hull.max : 0;
+    }
+    for (int32_t team = 1; team <= 8; ++team)
+        _mission->set(_mission->variable("strength_team_" + std::to_string(team)), int32_t(floatBits(strengths[team])));
+}
 
 uint32_t Game::positionOf(MissionHost &host, const GameObject *o) {
     // The program gives the object's own vector (+0xe8), or one of zeros
@@ -980,6 +1064,19 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
             call.result = 0;
             return true;
         }
+        // The camera is the script's (0x61f230): it waits until the shot
+        // is done (0x61f130 suspends it, 0x41ae00), unless the camera was
+        // its already; another script's taking it lets the last one's go
+        // without letting it on.
+        if (_cameraScript.script != call.args[0]) {
+            _cameraScript.taken = false;
+            _cameraScript.script = call.args[0];
+        }
+        if (!_cameraScript.taken) {
+            if (_cameraScript.script)
+                host.suspend(_cameraScript.script);
+            _cameraScript.taken = true;
+        }
         _shot = {};
         _shot.active = true;
         _shot.path = size_t(path);
@@ -1050,6 +1147,82 @@ bool Game::answer(MissionHost &host, MissionCall &call) {
         // off (0x4ed7c0, 0x4ed060): 1 when ui/scriptinterface.xml's
         // ScriptInterfaceMode has an ObjectTracker of the name (0x4ecf00), else 0.
         call.result = _trackers.count(host.text(call.args[0])) ? 1 : 0;
+        return true;
+    case 0x174:
+    case 0x180: {
+        // A craft's shields (0x4092e0, 0x409350): -2 for no live craft or
+        // none, -1 when their system's health is gone, 0 when it is
+        // disabled; then +0x174 their system's health's fraction, +0x180
+        // their hit points' (0 while they're down).
+        const GameObject *o = _world.liveCraft(id(0));
+        const Shields *sh = o && o->combat.shields.system.present ? &o->combat.shields : nullptr;
+        if (!sh)
+            call.real = -2;
+        else if (sh->system.current == 0)
+            call.real = -1;
+        else if (sh->system.disabled)
+            call.real = 0;
+        else if (call.offset == 0x174)
+            call.real = double(sh->system.current / sh->system.max);
+        else
+            call.real = sh->down ? 0 : double(sh->hitPoints / sh->maxHitPoints);
+        return true;
+    }
+    case 0x178: {
+        // A craft's hull's health's fraction (0x4093e0); 0 for no live craft, 1 for one without a hull.
+        const GameObject *o = _world.liveCraft(id(0));
+        if (!o)
+            call.real = 0;
+        else if (!o->combat.hull.present)
+            call.real = 1;
+        else
+            call.real = double(o->combat.hull.current / o->combat.hull.max);
+        return true;
+    }
+    case 0x1b0:
+        // (id, fraction): a live craft's hull set to the fraction of its
+        // most (0x40cb80, 0x40ca70), by damage or repair; its systems'
+        // segments, which would round it, are none for STL12's crafts.
+        if (const GameObject *live = _world.liveCraft(id(0)))
+            if (GameObject *o = _world.find(live->id); o->combat.hull.present) {
+                ShipSystem &hull = o->combat.hull;
+                const float delta = asFloat(call.args[1]) * hull.max - hull.current;
+                if (delta < 0)
+                    hull.damage(-delta, _world.combatSettings());
+                else
+                    hull.repair(delta, _world.combatSettings());
+                if (hull.current == 0)
+                    _world.kill(*o);
+            }
+        return true;
+    case 0x5e4: {
+        // The target a live craft attacks (0x40d040, its AI's), the
+        // player's from F; 0 for none.
+        const GameObject *o = _world.liveCraft(id(0));
+        call.result = o && _world.liveCraft(o->combat.target) ? uint32_t(o->combat.target) : 0;
+        return true;
+    }
+    case 0x5e8: {
+        // An object's sphere's radius (0x40d0f0); 0 for one not there or dead.
+        const GameObject *o = _world.live(id(0));
+        call.real = o ? double(o->radius) : 0;
+        return true;
+    }
+    case 0x3dc:
+        // (flag): [0x72fea8] set, its last value given (0x409ab0); 1 as
+        // the program starts (its data's). The crafts' code reads it
+        // (0x4a3930, 0x4a7820), for what isn't traced yet.
+        call.result = _craftsFlag ? 1 : 0;
+        _craftsFlag = uint8_t(call.args[0]) != 0;
+        return true;
+    case 0x5fc:
+        // (team, flag): whether a team's crafts take damage, all nine's under 0 (0x40aee0).
+        _world.setTeamDamaged(id(0), uint8_t(call.args[1]) != 0);
+        return true;
+    case 0x618:
+        // (id, n): a live craft's byte +0x396 (0x40b0f0), which nothing in
+        // STL12's run sets: 0 throughout the hosted program's trace.
+        call.result = 0;
         return true;
     case 0x660:
         // The options' Tutorial (0x40b440 reads [0x7a3c00]+0x4c, which

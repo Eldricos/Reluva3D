@@ -1362,7 +1362,8 @@ void testOrders(const std::filesystem::path &tmp) {
     CHECK(h.counts().unanswered.count(0x44c) == 1);
 
     // +0x4f4: a shot along a path at an object: done the cycle its speed's
-    // seconds reach 1, kept until the next; +0x524(0) makes one that never is.
+    // seconds reach its legs, the path's one, kept until the next; one
+    // after +0x524(0) too.
     CHECK(ask(h, 0x4f4, {0, textIn(h, "nowhere"), bits(0.5f), kA}) == 0 && !g.shot().active);
     CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), 0x80000009u}) == 0 && !g.shot().active);
     CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1 && g.shot().active);
@@ -1376,9 +1377,10 @@ void testOrders(const std::filesystem::path &tmp) {
     g.cycle(1.0f);
     CHECK(h.value(h.variable("isCineractiveDone")) == 1);
     CHECK(ask(h, 0x4f4, {0, textIn(h, "way"), bits(0.5f), kA}) == 1 && ask(h, 0x524, {0}) != 0);
-    for (int i = 0; i < 3; ++i)
-        g.cycle(1.0f);
-    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && near(g.shot().progress, 1));
+    g.cycle(1.0f);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 0 && !g.shot().ends);
+    g.cycle(1.0f);
+    CHECK(h.value(h.variable("isCineractiveDone")) == 1 && near(g.shot().progress, 1));
     // +0x4ac and +0x4d4: there's no sound, so music starts and no speech plays.
     CHECK(ask(h, 0x4ac, {textIn(h, "music.ogg")}) == 1 && ask(h, 0x4d4, {3}) == 1);
     CHECK(h.counts().faults == 0);
@@ -1518,6 +1520,75 @@ void testThrottle(const std::filesystem::path &) {
     CHECK(f.engines.throttle == 10);
 }
 
+// The slots of the crafts' shields and hulls, and the teams' strengths,
+// with the made-up world's two ships given a hull of 100 and shields.
+void testFight(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = makeMotionGame(tmp);
+    writeText(game / "odf" / "ships" / "ship.odf",
+              "classLabel = \"Craft\"\r\nbaseName = \"none\"\r\nhasHull = 1\r\nhasShields = 1\r\n"
+              "hullLevel = 400\r\nreceivesRandomSystemDamage = 0\r\n");
+    GameFiles files;
+    CHECK(!files.open(game));
+    Game g;
+    CHECK(!g.open(files, "made.sol"));
+    MissionHost *host = g.mission();
+    CHECK(host != nullptr);
+    if (!host)
+        return;
+    MissionHost &h = *host;
+    World &w = g.world();
+    const auto value = [&h](const std::string &name) {
+        const int32_t bits = h.value(h.variable(name));
+        float f;
+        std::memcpy(&f, &bits, 4);
+        return f;
+    };
+    const auto bitsOf = [](float f) {
+        uint32_t v;
+        std::memcpy(&v, &f, 4);
+        return v;
+    };
+    // Counted before the first pass's: team 1's two ships, its others
+    // without hulls; team 2's a starbase, left out.
+    g.cycle(0.02f);
+    CHECK(value("strength_team_1") == 200 && value("strength_team_2") == 0);
+    CHECK(askReal(h, 0x174, {kA}) == 1 && askReal(h, 0x180, {kA}) == 1 && askReal(h, 0x178, {kA}) == 1);
+    // None for what isn't a live craft or has no shields; a craft without a hull is whole.
+    CHECK(askReal(h, 0x174, {kRock}) == -2 && askReal(h, 0x180, {kFlyer}) == -2 && askReal(h, 0x178, {kRock}) == 0);
+    CHECK(askReal(h, 0x178, {kFlyer}) == 1 && ask(h, 0x618, {kA, 7}) == 0);
+    // A hit the shields take all of, by an enemy: 10.75 of their 250.
+    Hit hit;
+    hit.target = int32_t(kA);
+    hit.attacker = int32_t(kBase);
+    hit.amount = 12;
+    hit.weapon = 1;
+    ProgramRandom r(3);
+    w.hit(hit, w.hitRules, r);
+    CHECK(std::fabs(askReal(h, 0x180, {kA}) - (250 - 10.75f) / 250) < 1e-6f && askReal(h, 0x174, {kA}) == 1);
+    CHECK(w.find(int32_t(kA))->combat.lastAttacked == w.clock());
+    // +0x1b0 sets the hull's fraction, by damage or repair; to 0 it kills.
+    ask(h, 0x1b0, {kA, bitsOf(0.25f)});
+    CHECK(askReal(h, 0x178, {kA}) == 0.25f);
+    ask(h, 0x1b0, {kA, bitsOf(0.5f)});
+    CHECK(askReal(h, 0x178, {kA}) == 0.5f);
+    ask(h, 0x1b0, {kB, 0});
+    CHECK(w.find(int32_t(kB))->dead && askReal(h, 0x178, {kB}) == 0 && askReal(h, 0x5e8, {kB}) == 0);
+    CHECK(askReal(h, 0x5e8, {kA}) == w.find(int32_t(kA))->radius);
+    // The dead count until they're removed: 200 short cycles on, still
+    // dying; 200 more, the explosion's three seconds gone, not.
+    for (int i = 0; i < 200; ++i)
+        g.cycle(0.001f);
+    CHECK(value("strength_team_1") == 200 && !w.find(int32_t(kB))->removed);
+    for (int i = 0; i < 200; ++i)
+        g.cycle(0.02f);
+    CHECK(value("strength_team_1") == 100 && !w.find(int32_t(kB)));
+    // The attack's target, while it's a live craft.
+    w.find(int32_t(kA))->combat.target = int32_t(kFlyer);
+    CHECK(ask(h, 0x5e4, {kA}) == kFlyer && ask(h, 0x5e4, {kRock}) == 0);
+    w.find(int32_t(kA))->combat.target = int32_t(kB);
+    CHECK(ask(h, 0x5e4, {kA}) == 0);
+}
+
 // What isn't answered is counted and given what can't fault the mission:
 // 0, and a zero vector for +0x350.
 void testUnanswered(const std::filesystem::path &) {
@@ -1559,4 +1630,5 @@ static const reluva::test::Suite kSuite("stlegacy.unit.game", {
                                                                   {"the ids", testIds},
                                                                   {"spawns, teams and the gone", testSpawn},
                                                                   {"the throttle", testThrottle},
+                                                                  {"the fight's slots and strengths", testFight},
                                                               });

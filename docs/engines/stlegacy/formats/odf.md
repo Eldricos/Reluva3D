@@ -68,6 +68,28 @@ not starting `/`): 8,602 quoted strings and 1,998 of several, 8,156
 integers, 7,160 reals, 681 `x,y,z`, 878 of three numbers and 1,169 of
 four or more, 7 of two, 69 empty, 13 other.
 
+### Weapons and damage
+
+The keys the damage and weapons go by, read by the classes at the
+addresses given ([combat.md](../systems/combat.md) has what they do):
+
+| Object | Key | Read | Unless given |
+|---|---|---|---|
+| a craft | `hasHull`, `hasShields`, `hasEngines`, `hasSensors`, `hasWeapons` | true or false (0x4c8f74 to 0x4c90ef) | false |
+| a craft | `hullLevel`, `shieldsLevel` | integers (0x490b03, 0x48f616) | 1000 |
+| a craft | `shieldRechargeRateModifier`, `shieldDisableTime` | reals (`ShieldClass` +0x44, +0x50) | 1; `g_timeShieldsDown` |
+| a craft | `hasHullPlating`, `receivesRandomSystemDamage`, `is_starbase` | true or false (+0x25c, +0x250, +0x279) | false, true, false |
+| a craft | `photonHullDamageReduction`, `repairRate` | reals (+0x254, +0x320) | 1, 0 |
+| a craft | `weapon1` and on | names, until one isn't there | |
+| a weapon | `classLabel`: `cannon` or `launcher` | its class | |
+| a weapon | `weaponType` (`phaser`, `photon`), `ordName` (its shot's definition, whose `classLabel` `pphaser` makes a pulse) | a word, a name (0x63afdd, +0x14) | |
+| a weapon | `fireArc`, `range`, `shotDelay`, `weaponDamage`, `hitChance` | reals (+0x338, +0x344, +0x3d4, +0x340, +0x348) | 40, 0, 0, 3, 1 |
+| a weapon or its shot | `shotSpeed`, `lifeSpan` | reals | 0 |
+
+A key spelled otherwise is another key: STL12's ambusher has
+`hasshield` in its own file, which nothing reads, and its shields from
+`hasShields` in its includes.
+
 ## In Reluva
 
 - `stlegacy::parseOdf` (`src/engines/stlegacy/formats/odf.h`) reads a
@@ -90,6 +112,8 @@ four or more, 7 of two, 69 empty, 13 other.
 - The data viewer's ODFs page shows each object's files and keys, from
   the pak or the loose files alone
   ([viewer.md](../systems/viewer.md#in-reluva)).
+- `stlegacy::readCombatDefinition` (`src/engines/stlegacy/game/combat.h`)
+  reads the weapons' and damage's keys above.
 - Where the program walks back over the blanks before an `=` with no
   stop, past the line's start on a line of blanks and `=`, Reluva stops
   at the line's start. No game file has such a line.

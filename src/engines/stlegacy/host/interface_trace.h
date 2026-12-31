@@ -31,12 +31,13 @@ class GameProcess;
 struct TracedObject;
 
 /**
- * Watches the hosted program's interface, the JIT off, block by block; and
- * at the first pass, the objects in its id table.
+ * Watches the hosted program's interface, the JIT off, block by block; at
+ * the first pass and some others, the objects in its id table and the
+ * crafts' hulls and shields; and the hits the crafts take.
  */
 class HostedInterfaceTrace {
 public:
-    /** Told of each line: a call, once answered, a pass beginning, a variable or an object. */
+    /** Told of each line: a call, once answered, a pass beginning, a variable, an object, a hull or a hit. */
     std::function<void(const std::string &line)> line;
     /** Passes to trace; once the next begins, done() is true and nothing more is told. 0, no end. */
     uint64_t passes = 0;
@@ -75,12 +76,22 @@ private:
         int offset = 0;
         std::vector<uint32_t> args;
     };
+    // A hit on a craft not yet dead, until it returns.
+    struct PendingHit {
+        uint32_t returnTo = 0;
+        uint32_t esp = 0;
+        uint32_t craft = 0;
+        int32_t id = 0;
+    };
     std::function<std::string(uint32_t)> _place; // a mission DLL's offset, for the trace
     uint32_t _table = 0;
     uint32_t _pass0 = 0;   // the missions' pass
     uint32_t _ids = 0;     // the id table
     uint32_t _planets = 0; // the list of planets
-    uint32_t _low = 0;     // the methods' addresses, to tell one quickly
+    uint32_t _hit = 0;     // Craft's hit
+    uint32_t _random = 0;  // the random numbers' generator
+    std::vector<PendingHit> _hits;
+    uint32_t _low = 0; // the methods' addresses, to tell one quickly
     uint32_t _high = 0;
     std::unordered_map<uint32_t, int> _methods; // a method's address, and its slot when only one has it (else -1)
     uint32_t _programLow = 0;

@@ -10,6 +10,7 @@
 // removed (0x48c600). See docs/engines/stlegacy/systems/native-game.md.
 
 #include "engines/stlegacy/formats/sol.h"
+#include "engines/stlegacy/game/combat.h"
 #include "engines/stlegacy/game/flight.h"
 #include "engines/stlegacy/game_files.h"
 
@@ -277,6 +278,9 @@ struct GameObject {
      */
     bool direct = false;
     DirectControl control;
+    /** A craft's systems, how it takes damage and its weapons, from its definition (combat.h). */
+    CombatDefinition combatDefinition;
+    CraftCombat combat;
 
     /**
      * Whether it is a Craft, as the program's +0x18 bit 8 says (set by
@@ -458,6 +462,51 @@ public:
     void nearPlanets(GameObject &o) const;
     /** The engines' settings config.cfg gave, read by spawn(). */
     const EngineSettings &engineSettings() const { return _engineSettings; }
+    /** The damage's settings config.cfg gave, read by spawn(). */
+    const CombatSettings &combatSettings() const { return _combatSettings; }
+    /** The game's clock as step() moves it on (the program's 0x62fcc0), for the fights' timings. */
+    float clock() const { return _clock; }
+
+    /** A hit a craft took this cycle, for the interface's trace. */
+    struct HitTaken {
+        Hit hit;
+        uint32_t state = 0; // the program's random numbers' as it began
+        HitResult result;
+    };
+    /**
+     * A hit on a craft, as the program takes one (Craft's +0xd4, 0x4aaf40;
+     * takeHit), its random numbers from `random`: nothing for one not
+     * there, not a craft or dead. An enemy's marks it attacked (0x48a320,
+     * just before, in the shots' hits: 0x5d9537); its hull at its end kills
+     * it (death(), 0x4ae260). Each is kept in hitsTaken().
+     */
+    HitResult hit(const Hit &h, const HitRules &rules, ProgramRandom &random);
+    /**
+     * A craft's death (0x4ae260): dead (+0x14f) at once, and its systems
+     * stopped (vfunc +0x134, 0x4a5cb0); the next cycle it begins dying
+     * (0x4a9400), and is removed once its explosion's three seconds
+     * (0x739590) have gone by (0x4a9480, 0x4a97b0).
+     */
+    void kill(GameObject &o);
+    /** The hits given since the last step() began, those on a craft not there or dead too. */
+    const std::vector<HitTaken> &hitsTaken() const { return _hitsTaken; }
+    /**
+     * Whether the crafts' own weapons deal their hits (Reluva's rules,
+     * World::fire): not while a comparison gives the hosted program's
+     * hits instead, its AI choosing what they fire at (slice 6).
+     */
+    bool weaponsHit = true;
+    /** The rules for the hits the crafts' weapons deal. */
+    HitRules hitRules;
+    /**
+     * Whether a team's crafts take damage ([0x766b50 + team], each of the
+     * nine on as the teams are made, 0x48225a): a hit on one of a team's
+     * that doesn't is passed over (0x4aaf6a). The missions set it with
+     * `+0x5fc`, for one team or, under 0, all nine (0x40aee0).
+     */
+    void setTeamDamaged(int32_t team, bool on);
+    bool teamDamaged(int32_t team) const;
+
     /** The rules RTS_CFG.h gave, read by spawn(). */
     const RuleSettings &ruleSettings() const { return _rules; }
     /** The map's extent, its least corner and its greatest, as spawn() read it. */
@@ -473,6 +522,12 @@ private:
     Skipped _skipped;
     EngineSettings _engineSettings;
     RuleSettings _rules;
+    CombatSettings _combatSettings;
+    std::map<int32_t, bool> _teamDamaged; // a team not here takes damage
+    float _clock = 0;
+    std::vector<HitTaken> _hitsTaken;
+    // The program's numbers for the hits the native weapons deal; from 1, its seed not traced.
+    ProgramRandom _combatRandom;
     IdTable _ids;
     bool _planetsInTeams = true;
     // The map's extent (0x766f08, from SolMap::extent: each axis's least, then its greatest).
@@ -484,6 +539,9 @@ private:
     // nothing before the mission is traced to set it.
     uint32_t _labels = 0;
 
+    // A craft's part of the fight each cycle: dying, its shields and repair, then its weapons.
+    void stepFight(GameObject &o, float dt, std::vector<Hit> &hits);
+    void fire(GameObject &o, float dt, std::vector<Hit> &hits);
     // A craft put last in its team's list (0x4866c0, 0x481030), as the release has it.
     // A planet's turning drawn from its definition's (GameObject::spin).
     void drawSpin(GameObject &g);

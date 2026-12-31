@@ -116,6 +116,35 @@ std::string traceInputLine(const std::string &input);
  */
 std::string traceSpinLine(int32_t id, float spin);
 
+/**
+ * A craft's hull and shields as a pass finds it, which a trace has of each
+ * craft with a hull at the passes traceObjectsAt gives: its hull's health
+ * (+0x1c0's +0x10) and its shields' hit points (+0x1c4's +0x40), when it
+ * has them: `hull 0x80018038 2800.00024` or `hull 0x80010279 880.000061
+ * shields 660`.
+ */
+std::string traceHullLine(int32_t id, float hull, bool hasShields, float shields);
+
+/**
+ * A hit a craft is given (Craft's +0xd4, 0x4aaf40), as it comes: the
+ * craft, the damage's words (combat.h's Hit) and the program's random
+ * numbers' state then ([0x7d2704]+4), which the hit draws from:
+ * `hit 0x80010279 1.94600046 system 0 kind 0 by 0x80018038 weapon 1 state
+ * 0x22c676c`.
+ */
+struct TracedHit {
+    int32_t target = 0;
+    float amount = 0;
+    int32_t system = 0;
+    int32_t kind = 0;
+    int32_t attacker = 0;
+    int32_t weapon = 0;
+    uint32_t state = 0;
+};
+std::string traceHitLine(const TracedHit &h);
+/** A craft a hit has killed, after the hit's line: `died 0x80010279`. */
+std::string traceDiedLine(int32_t id);
+
 /** A trace read back. */
 struct InterfaceTrace {
     /** A call, its pass (0 for the start-up's) and its index in that pass. */
@@ -150,6 +179,17 @@ struct InterfaceTrace {
     std::vector<Input> inputs;
     /** The planets' turning (traceSpinLine), by id. */
     std::map<int32_t, float> spins;
+    /** The crafts' hulls and shields (traceHullLine) at the passes traceObjectsAt gives, by pass and id. */
+    struct Hull {
+        float hull = 0;
+        bool hasShields = false;
+        float shields = 0;
+    };
+    std::map<std::pair<uint64_t, int32_t>, Hull> hulls;
+    /** The hits, each at the pass it came in, in turn. */
+    std::vector<std::pair<uint64_t, TracedHit>> hits;
+    /** The crafts hits killed: the pass, and the craft. */
+    std::vector<std::pair<uint64_t, int32_t>> deaths;
 };
 
 /** Reads a trace's lines; those that are no pass, call, object, variable, spawn, input or spin are left out. */
@@ -218,6 +258,26 @@ struct TraceComparison {
     double spawnFurthest = 0;
     uint64_t hostedSpawnHash = 0;
     uint64_t nativeSpawnHash = 0;
+    /**
+     * The fight, over the passes compared: the hits in each, and in both
+     * at the same pass on the same craft by the same attacker, in turn;
+     * the crafts killed in each, and in both at the same pass; and the
+     * crafts' hulls and shields at the passes traceObjectsAt gives, in
+     * each and both, how many within kTraceTolerance of each other on
+     * both, and the furthest apart of either, and where.
+     */
+    size_t hostedHits = 0;
+    size_t nativeHits = 0;
+    size_t sameHits = 0;
+    size_t hostedDeaths = 0;
+    size_t nativeDeaths = 0;
+    size_t sameDeaths = 0;
+    size_t hostedHulls = 0;
+    size_t nativeHulls = 0;
+    size_t bothHulls = 0;
+    size_t nearHulls = 0;
+    double hullFurthest = 0;
+    uint64_t hullFurthestPass = 0;
 };
 
 /** Compares the native game's trace with the hosted program's, over the passes both have. */

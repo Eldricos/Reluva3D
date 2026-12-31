@@ -82,6 +82,17 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   scene starts again; a craft moved to another team (`+0x388`) is left
   with no order, where the program gives it one of its own
   ([systems/native-game.md](systems/native-game.md#not-as-the-game-does-it)).
+- **The native weapons are Reluva's.** The native game takes a hit,
+  recharges shields, repairs and kills a craft as the program does, but
+  its weapons fire by Reluva's own rules: the player's at the target F
+  gives while the left button is held, a beam hitting every cycle it's
+  held (the program's beams hit far less often: STL12's Enterprise
+  dealt 704 in the 3,100 passes it held them), torpedoes flying straight,
+  the hit chance drawn from Reluva's own random numbers, and none from
+  the computer's crafts, which have no AI yet. An enemy is any craft
+  not of team 0 or the firer's. `stlegacy play -hosted-hits` gives a
+  comparison the program's hits instead
+  ([systems/combat.md](systems/combat.md#in-reluva)).
 - **The native game's cycle is a fixed 20 ms**, the menus' fixed step
   (`cfg_MainMenuFakeDtPC`, 0x74df6c), where the single player's is the
   frame's own time, 1 to 200 ms (0x5be5a1 to 0x5be5cb): a run goes the

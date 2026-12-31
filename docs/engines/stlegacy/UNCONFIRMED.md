@@ -137,6 +137,20 @@ What Reluva does that hasn't been checked against the running original.
   since the mission started: 0x62fc90 resets it, from where isn't
   traced, and STL12 doesn't ask for it in two minutes.
 
+- **What a craft's +0x43c spares.** A craft with it set takes no hull
+  damage (0x4a4ee0) and isn't counted in its team's strength (0x4036c0);
+  the native game counts every craft and spares none, as nothing set it
+  in STL12's ambush. Settled by tracing what sets it
+  ([systems/combat.md](systems/combat.md#open-questions)).
+- **What the crafts read of `+0x3dc`'s flag.** [0x72fea8], set by
+  `+0x3dc` and 1 in the program's data, is read by the crafts' code at
+  0x4a3930 and 0x4a7820; the native game keeps it and nothing reads it.
+  Settled by tracing those two
+  ([systems/native-game.md](systems/native-game.md#answered-so-far)).
+- **What `+0x618`'s byte is.** A live craft's +0x396, 0 throughout
+  STL12's ambush, answered 0. Settled by tracing what writes it
+  ([systems/combat.md](systems/combat.md#the-slots)).
+
 ## Seen running, not traced in the code
 
 - **A logo movie's Esc is missed in its first frames.** An Esc sent
@@ -168,6 +182,20 @@ What Reluva does that hasn't been checked against the running original.
   XML, let the passes go on. The hosted runs turn the tutorial off.
   Settled by the dialog's buttons found in the program's draws, or the
   pause's own release traced.
+
+- **The camera shot's flag, and `yayapath`.** STL12's shots are done
+  when their seconds times their speed reach their paths' legs, whether
+  `+0x524` was given 0 or not (traced on 1.0 for five shots); the one
+  given `+0x524(1)`, `yayapath`'s four points, was done at a sum of
+  2.62, not 3, so the flag changes something not worked out. Settled by
+  tracing the director's sum (0x620720) for that shot
+  ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
+- **How often a beam hits.** STL12's Enterprise's beam dealt 704 hits
+  on its ambusher on 1.0 in the 3,100 passes the button held it,
+  with its damage growing with the seconds held; what times them (the
+  weapon's delay, its life, the AI's aim) isn't traced, so the native
+  beam hits every cycle. Settled by tracing the beam's update
+  (`Phaser`, near 0x5e0b50) ([systems/combat.md](systems/combat.md#the-weapons-definitions)).
 
 ## Inferred
 

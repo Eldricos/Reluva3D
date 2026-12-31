@@ -124,6 +124,7 @@ own setup on Windows (patched there or not):
 | [systems/effects.md](systems/effects.md) | The effects and the post-process chain: the techniques chosen, their passes and states, the shadow maps |
 | [systems/scene.md](systems/scene.md) | A map's scene: its objects placed, its lights and which each draw is given, the shadows' casters |
 | [systems/native-game.md](systems/native-game.md) | The native game: the world made from a map, the game cycle, the missions' DLLs hosted and the game's side of their interface, what STL12 calls |
+| [systems/combat.md](systems/combat.md) | Weapons and damage: a craft's systems, hull and shields, a hit taken, the random numbers, recharge, repair, death, the teams' strengths, the slots |
 | [systems/running.md](systems/running.md) | The game's own code run in Reluva's x86 interpreter: what it calls that nothing stands in for, how far the program's start gets, the missions' interface |
 | [research/](research/README.md) | Working notes: the first look at the game's files (the program, the missions, the data, graphics, sound and movies, the disc and install, published sources), and what to record on the original |
 | [research/to-record.md](research/to-record.md) | What to record on the original, for a person with Windows and a Direct3D 9 card |

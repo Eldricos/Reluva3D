@@ -46,12 +46,13 @@ struct CameraShot {
     /** How much of the path a game second, as the mission gives it. */
     float speed = 0;
     int32_t target = 0;
-    /** How much of the path is behind it, 0 to 1. */
+    /** How much of the path is behind it: from 0 to its legs, its points less one (at least 1). */
     float progress = 0;
     /**
-     * Whether it is done at its path's end: +0x524 sets it (0x621d00 keeps
-     * its flag at the director's +8); a shot after +0x524(0) never is, as
-     * in the hosted program's trace.
+     * +0x524's flag (0x621d00 keeps it at the director's +8). What it does
+     * isn't known: STL12's shots after +0x524(0) are done as the others
+     * are, and its one after +0x524(1), along four points, sooner than
+     * its three legs (UNCONFIRMED.md).
      */
     bool ends = true;
     /** Done: isCineractiveDone, until the next shot begins. */
@@ -198,6 +199,14 @@ public:
      * which aren't the program's: for a comparison, after open().
      */
     void setSpins(const std::map<int32_t, float> &spins);
+    /**
+     * Gives the crafts the hits the hosted program's trace has
+     * (InterfaceTrace::hits), each in the cycle of its pass after the
+     * world's step, drawing from the program's random numbers as they
+     * were then, in place of their own weapons' (World::weaponsHit): for a
+     * comparison, there being no AI to aim the weapons yet.
+     */
+    void giveHits(std::vector<std::pair<uint64_t, TracedHit>> hits);
 
     /** The options' Tutorial, which the missions ask of (+0x660); on, as in a fresh copy of the game. */
     bool tutorial = true;
@@ -220,6 +229,8 @@ private:
     uint32_t _director = 0;
     const GameFiles *_files = nullptr;
     TraceAnswers _replay;
+    std::vector<std::pair<uint64_t, TracedHit>> _givenHits;
+    size_t _nextHit = 0;
     // How many of each slot's calls have been answered in each pass, for the replay.
     std::map<std::pair<uint64_t, int>, size_t> _replayed;
     // The key map's bindings, the keys held, and the flight channels as
@@ -262,6 +273,17 @@ private:
     int32_t _menuTarget = 0;
     float _fovY = 0.9f;
     float _reticule = 16;
+    // The cineractive camera's script ([0x7cf754]'s +4) and whether it
+    // has it waiting (its +0).
+    struct CameraScript {
+        uint32_t script = 0;
+        bool taken = false;
+    };
+    CameraScript _cameraScript;
+    // The shot's path's legs, its points less one, at least 1.
+    float shotLegs() const;
+    // +0x3dc's flag ([0x72fea8]).
+    bool _craftsFlag = true;
     // +0x328's count of the titles shown ([0x7988f8]).
     uint32_t _titles = 0;
     // The ObjectTracker elements of ui/scriptinterface.xml's ScriptInterfaceMode, by name.
@@ -279,6 +301,8 @@ private:
     bool channelHeld(std::string_view channel) const;
     // The player's keys, before the world's step.
     void applyKeys();
+    // The teams' strengths into the game's variables.
+    void countStrengths();
 
     uint32_t positionOf(MissionHost &host, const GameObject *o);
     // A path by its name, compared exactly (0x4060c0, strcmp); -1 for none.

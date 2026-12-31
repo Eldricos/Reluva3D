@@ -28,6 +28,7 @@ constexpr Kind kKinds[] = {
     {0x0b8, TraceResult::kNone},   // 0x40bdf0
     {0x144, TraceResult::kByte},   // 0x40bbc0
     {0x14c, TraceResult::kByte},   // 0x408a70
+    {0x1b0, TraceResult::kNone},   // 0x40cb80: its st(0) taken off
     {0x218, TraceResult::kNone},   // 0x407bc0 into 0x402800, which leaves its table's count in EAX
     {0x2b4, TraceResult::kNone},   // 0x408670
     {0x2b8, TraceResult::kNone},   // 0x408610
@@ -63,6 +64,7 @@ constexpr Kind kKinds[] = {
     {0x60c, TraceResult::kNone},   // 0x40d1b0
     {0x620, TraceResult::kNone},   // 0x40b0e0
     {0x658, TraceResult::kNone},   // 0x40d320
+    {0x618, TraceResult::kByte},   // 0x40b0f0
     {0x660, TraceResult::kByte},   // 0x40b440
 };
 
@@ -207,6 +209,23 @@ std::string traceSpinLine(int32_t id, float spin) {
     return buf + number(double(spin));
 }
 
+std::string traceHullLine(int32_t id, float hull, bool hasShields, float shields) {
+    std::string s = "hull " + hex(uint32_t(id)) + " " + number(double(hull));
+    if (hasShields)
+        s += " shields " + number(double(shields));
+    return s;
+}
+
+std::string traceHitLine(const TracedHit &h) {
+    return "hit " + hex(uint32_t(h.target)) + " " + number(double(h.amount)) + " system " + std::to_string(h.system) +
+           " kind " + std::to_string(h.kind) + " by " + hex(uint32_t(h.attacker)) + " weapon " +
+           std::to_string(h.weapon) + " state " + hex(h.state);
+}
+
+std::string traceDiedLine(int32_t id) {
+    return "died " + hex(uint32_t(id));
+}
+
 InterfaceTrace readTrace(std::string_view text) {
     InterfaceTrace trace;
     size_t at = 0;
@@ -257,6 +276,37 @@ InterfaceTrace readTrace(std::string_view text) {
             trace.spins[id] = std::strtof(std::string(line.substr(16)).c_str(), nullptr);
         } else if (line.rfind("input ", 0) == 0) {
             trace.inputs.push_back({trace.passes.size(), std::string(line.substr(6))});
+        } else if (line.rfind("hull ", 0) == 0) {
+            // Told as the pass begins, as the objects are.
+            const std::string rest(line.substr(5));
+            char *end = nullptr;
+            const auto id = int32_t(std::strtoul(rest.c_str(), &end, 16));
+            InterfaceTrace::Hull h;
+            h.hull = std::strtof(end, &end);
+            if (const char *shields = std::strstr(end, " shields ")) {
+                h.hasShields = true;
+                h.shields = std::strtof(shields + 9, nullptr);
+            }
+            trace.hulls[{trace.passes.size() + 1, id}] = h;
+        } else if (line.rfind("hit ", 0) == 0) {
+            const std::string rest(line.substr(4));
+            TracedHit h;
+            char *end = nullptr;
+            h.target = int32_t(std::strtoul(rest.c_str(), &end, 16));
+            h.amount = std::strtof(end, &end);
+            const auto field = [&](const char *name) -> std::string {
+                const size_t at = rest.find(name);
+                return at == std::string::npos ? std::string() : rest.substr(at + std::strlen(name));
+            };
+            h.system = int32_t(std::strtol(field(" system ").c_str(), nullptr, 10));
+            h.kind = int32_t(std::strtol(field(" kind ").c_str(), nullptr, 10));
+            h.attacker = int32_t(std::strtoul(field(" by ").c_str(), nullptr, 16));
+            h.weapon = int32_t(std::strtol(field(" weapon ").c_str(), nullptr, 10));
+            h.state = uint32_t(std::strtoul(field(" state ").c_str(), nullptr, 16));
+            trace.hits.emplace_back(trace.passes.size(), h);
+        } else if (line.rfind("died ", 0) == 0) {
+            const auto id = int32_t(std::strtoul(std::string(line.substr(5)).c_str(), nullptr, 16));
+            trace.deaths.emplace_back(trace.passes.size(), id);
         } else if (line.rfind("+0x", 0) == 0) {
             InterfaceTrace::Call call;
             call.pass = trace.passes.size();
@@ -462,6 +512,52 @@ TraceComparison compareTraces(const InterfaceTrace &hosted, const InterfaceTrace
             ++out.passes;
             if (same)
                 ++out.passesMatching;
+        }
+    }
+    // The fight: the hits, each side's nth with the other's.
+    std::vector<const std::pair<uint64_t, TracedHit> *> nativeHits;
+    for (const auto &hit : native.hits)
+        if (hit.first <= passes)
+            nativeHits.push_back(&hit);
+    out.nativeHits = nativeHits.size();
+    for (const auto &hit : hosted.hits) {
+        if (hit.first > passes)
+            continue;
+        const size_t i = out.hostedHits++;
+        if (i >= nativeHits.size())
+            continue;
+        const auto &[pass, b] = *nativeHits[i];
+        const TracedHit &a = hit.second;
+        out.sameHits += pass == hit.first && a.target == b.target && a.attacker == b.attacker ? 1 : 0;
+    }
+    for (const auto &death : native.deaths)
+        out.nativeDeaths += death.first <= passes ? 1 : 0;
+    for (const auto &death : hosted.deaths) {
+        if (death.first > passes)
+            continue;
+        ++out.hostedDeaths;
+        out.sameDeaths += std::count(native.deaths.begin(), native.deaths.end(), death) > 0 ? 1 : 0;
+    }
+    for (const auto &[key, hull] : native.hulls)
+        out.nativeHulls += key.first <= passes ? 1 : 0;
+    for (const auto &[key, a] : hosted.hulls) {
+        if (key.first > passes)
+            continue;
+        ++out.hostedHulls;
+        const auto it = native.hulls.find(key);
+        if (it == native.hulls.end())
+            continue;
+        ++out.bothHulls;
+        const InterfaceTrace::Hull &b = it->second;
+        double d = std::fabs(double(a.hull) - double(b.hull));
+        if (a.hasShields != b.hasShields)
+            d = std::max(d, double(std::max(a.shields, b.shields)) + 1);
+        else if (a.hasShields)
+            d = std::max(d, std::fabs(double(a.shields) - double(b.shields)));
+        out.nearHulls += d <= kTraceTolerance ? 1 : 0;
+        if (d > out.hullFurthest) {
+            out.hullFurthest = d;
+            out.hullFurthestPass = key.first;
         }
     }
     return out;

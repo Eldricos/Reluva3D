@@ -713,4 +713,20 @@ void MissionHost::pass(float dt) {
     }
 }
 
+bool MissionHost::suspend(uint32_t script) {
+    const auto it = _scriptsByAddress.find(script);
+    if (it == _scriptsByAddress.end())
+        return false;
+    ++it->second.suspended;
+    return true;
+}
+
+bool MissionHost::resume(uint32_t script) {
+    const auto it = _scriptsByAddress.find(script);
+    if (it == _scriptsByAddress.end())
+        return false;
+    --it->second.suspended;
+    return true;
+}
+
 } // namespace reluva::stlegacy

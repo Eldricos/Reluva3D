@@ -841,14 +841,29 @@ end, and measures the path (0x621ba0); it answers a pointer, so the
 trace reads it as one.
 
 After the world's part, the director (0x620720) moves the shot on by
-its speed times the cycle's seconds, the start's cycle included, and
-sets `isCineractiveDone` the cycle the sum reaches 1, and from then on;
-`isCineractiveCancel` stays 0 (no skip is asked). That is when the
+its speed times the cycle's seconds, the start's cycle included, a
+whole for each of the path's legs (its points less one), and sets
+`isCineractiveDone` the cycle the sum reaches them all, and from then
+on; `isCineractiveCancel` stays 0 (no skip is asked). That is when the
 program's is set on each release: STL12's shot along `cin_camera1`
-(speed 0.08) is started at pass 454 on 1.0 and done at pass 645, 413
-and 579 on 1.1, 434 and 610 on 1.2, its cycles' seconds summing to 1
-there. A shot whose `+0x524` was given 0 never ends: STL12's first,
-`newshot1` at the start, isn't done in the hosted run. The eye is the point at that share of the
+(two points, speed 0.08) is started at pass 454 on 1.0 and done at
+pass 645, 413 and 579 on 1.1, 434 and 610 on 1.2, its cycles' seconds
+summing to 1 there; `shot4_path`'s seven points, `shot6_path`'s eight
+and `iceteroid_shot1`'s five are done at sums of 6, 7 and 4 (traced on
+1.0), whether `+0x524` was given 0 or not. `newshot1`, at the start,
+isn't done before the next shot. The one shot given `+0x524(1)`,
+`yayapath`'s four points, is done at 2.62 on 1.0: what the flag does
+isn't known ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+
+The shot's first argument is the script that starts it: the camera
+takes it (0x61f230) and makes it wait (0x61f130, the script's +0x80
+counted up by 0x41ae00) unless it had it already; the director lets it
+go on (0x6207df, 0x61f1b0, through 0x41ae10) the cycle the shot is
+done or cancelled, so its next step comes the pass after. A shot of
+another script's takes the camera without letting the first script go
+on. STL12's ambush waits so: its cinematic's script turns damage back
+on (`+0x5fc`) and gives the flight back (`+0x52c`) the pass after
+`iceteroid_shot1` is done. The eye is the point at that share of the
 path's length (`pointAlong`), the target the object's position: how the
 program moves the eye along it, or turns it, isn't traced, so the
 native view is a stand-in.
@@ -1001,6 +1016,8 @@ also seen to give the same as the program in the comparison.
 | `+0x464` | 0x40a2c0 | the objectives' file read for the screen (0x527a70); no answer | traced (no answer); its text isn't shown natively |
 | `+0x484` | 0x409ce0 | a fade of the screen (0x50cf30, the fader at 0x798b80); no answer, EAX left with the fader, as `+0x488` | traced (no answer); nothing is drawn by it natively |
 | `+0x5f4`, `+0x5f8` | 0x40aea0, 0x40aec0 | (tracker, id): an objective's tracker put on an object, or taken off (0x4ed7c0, 0x4ed060): AL 1 when `ScriptInterfaceMode` (0x6abab8, found by 0x4db3f0) has an element of the name (+0x78) that is an `ObjectTracker` (0x67e636), else 0 | traced: ui/scriptinterface.xml's, read at run time; the tracker isn't drawn |
+| `+0x174`, `+0x178`, `+0x180`, `+0x1b0`, `+0x5e4`, `+0x5e8`, `+0x5fc`, `+0x618` | 0x4092e0 and others | the crafts' shields and hulls, their target and radius, whether a team takes damage ([combat.md](combat.md#the-slots)) | traced: `+0x180` and `+0x5fc` through STL12's ambush; the rest read |
+| `+0x3dc` | 0x409ab0 | (flag): [0x72fea8] set, its last value given; 1 as the program starts (its data's); the crafts' code reads it (0x4a3930, 0x4a7820), for what isn't traced | traced: 1 at STL12's ambush |
 | `+0x660` | 0x40b440 | the options' Tutorial: [0x7a3c00]+0x4c, on in a fresh copy (0x5a4ea7, the options' defaults at 0x5a4e30), set by the game settings' Tutorial row (`SYSTEM_MESSAGE_BUTTON` "Tutorial", 0x60aa8d to 0x60aac2); there are no options yet: `Game::tutorial`, on unless `stlegacy play -tutorial off` | traced: 1 in a hosted run as installed, 0 once the row is turned off |
 
 As well:
@@ -1013,7 +1030,8 @@ As well:
   `+0x56c`, which they read and write, answer 1: saves aren't made yet.
 - The getters, `+0x020` to `+0x090`, give the game's own objects: the
   world and its variables. The teams' moons and strengths are set to 0
-  by 0x4031c0 (0x40349d to 0x403576) before the first pass; the tried
+  by 0x4031c0 (0x40349d to 0x403576) before the first pass, the
+  strengths then counted every 200th pass ([combat.md](combat.md#the-teams-strengths)); the tried
   warps and the band selected are 0 by then in the hosted trace. The
   native game sets all 25 to 0 as the mission starts.
 - `isCineractiveDone` and `isCineractiveCancel` are set after each pass
@@ -1059,9 +1077,9 @@ in the table above. The last column is the slice of the plan
 | `+0x138` | 0x40b860 | 1 | yes | the distance between two objects: answered | 2 |
 | `+0x144` | 0x40bbc0 | 39 | yes | whether an object is live: answered | 2 |
 | `+0x150` | 0x408a90 | 3 |  | whether a craft is not a counted one of a team: answered | 2 |
-| `+0x174` | 0x4092e0 | 3 |  | a craft's ratio of its +0x1c4: hull or shields, from its definition | 5 |
-| `+0x178` | 0x4093e0 | 4 |  | a craft's, through 0x487cf0 | 5 |
-| `+0x1b0` | 0x40cb80 | 3 |  | a craft's, with a fraction | 5 |
+| `+0x174` | 0x4092e0 | 3 |  | a craft's shields' system's share: answered ([combat.md](combat.md#the-slots)) | 5 |
+| `+0x178` | 0x4093e0 | 4 |  | a craft's hull's share: answered | 5 |
+| `+0x1b0` | 0x40cb80 | 3 |  | a craft's hull set to a share: answered | 5 |
 | `+0x1bc` | 0x4095a0 | 6 |  | a craft's flag | 6 |
 | `+0x1d8` | 0x40ccb0 | 6 | yes | a team's nth craft: answered | 2 |
 | `+0x218` | 0x407bc0 | 1 | yes | the interface's, through 0x402800 | 9 |
@@ -1091,7 +1109,7 @@ in the table above. The last column is the slice of the plan
 | `+0x3c4` | 0x408af0 | 2 | yes | a flag | 9 |
 | `+0x3cc` | 0x40cd00 | 1 |  | a craft's throttle: answered | 4 |
 | `+0x3d4` | 0x409150 | 2 |  | a craft's top speed: answered | 3 |
-| `+0x3dc` | 0x409ab0 | 5 |  | a global flag swapped, the old one given | 9 |
+| `+0x3dc` | 0x409ab0 | 5 |  | [0x72fea8] swapped, the old one given: answered | 9 |
 | `+0x3e0` | 0x409110 | 17 | yes | a craft's top speed, through `+0x3d4`: answered | 3 |
 | `+0x3f4` | 0x409c80 | 6 |  | a craft's +0x1b6: answered | 2 |
 | `+0x43c` | 0x40a3c0 | 1 | yes | a time | 9 |
@@ -1117,10 +1135,10 @@ in the table above. The last column is the slice of the plan
 | `+0x524` | 0x40a270 | 2 | yes | whether the shot ends: answered | 3 |
 | `+0x52c` | 0x40e8b0 | 6 | yes | no arguments | 10 |
 | `+0x5b0` | 0x40a960 | 1 |  | an object's shown name | 9 |
-| `+0x5e8` | 0x40d0f0 | 2 |  | a craft's | 5 |
+| `+0x5e8` | 0x40d0f0 | 2 |  | an object's sphere's radius: answered | 5 |
 | `+0x5f4` | 0x40aea0 | 4 | yes | a tracker | 9 |
 | `+0x5f8` | 0x40aec0 | 3 |  | a tracker | 9 |
-| `+0x5fc` | 0x40aee0 | 11 | yes | a tracker | 9 |
+| `+0x5fc` | 0x40aee0 | 11 | yes | whether a team takes damage: answered | 5 |
 | `+0x600` | 0x40af20 | 94 |  | an interface element by name | 9 |
 | `+0x604` | 0x40d130 | 1 | yes | an object's record's flag: answered | 2 |
 | `+0x60c` | 0x40d1b0 | 2 |  | the interface | 9 |
@@ -1155,6 +1173,14 @@ compared call by call (`missions/interface_trace.h`):
   and its 1600×1200 points, after the pass it came after (the native
   game gives it before the next cycle; [The player's
   commands](#the-players-commands));
+- `hull 0x80010279 880.000061 shields 660`: each craft's hull's health
+  and its shields' hit points when it has them, with the objects
+  ([combat.md](combat.md));
+- `hit 0x80010279 1.94600046 system 0 kind 0 by 0x80018038 weapon 1
+  state 0x22c676c`: a hit a craft is given (Craft's +0xd4: 0x4aaf40 in
+  1.0, 0x4aaff0 in 1.1, 0x4ab5c0 in 1.2), its words and the random
+  numbers' state then; `died 0x80010279` after it, when the hit killed
+  it;
 - `pass 12 0.0299999993`: a pass of the missions' inference engine
   (0x419380), with its game seconds;
 - `+0x144(0x80018038) = 0x1`: a call into the interface by its slot,
@@ -1188,7 +1214,9 @@ and by place; the objects spawned, in turn: at the same pass with the
 same id, of the same definition (by the spawn's first argument, in any
 case) and state, and within the tolerance of the same place, with a
 hash of each side's definitions; and the variables' values at the same
-pass. `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
+pass; and the fight: the hits in turn, at the same pass on the same craft
+by the same attacker, the deaths at the same pass, and the crafts'
+hulls and shields within the tolerance. `-hosted-speech` gives the speech's slots, `+0x4a8` (a speech's
 handle) and `+0x4d4` (whether it has ended), the answers the hosted
 trace has for them, by the pass and the call's place among that slot's
 calls in it, before the native game's own: a trace option, so that the
@@ -1213,8 +1241,8 @@ and each release's frames take another number of instructions, so the
 passes are as many as the run reaches: the game-files test's run
 (`data/runs/stl12-trace.txt`) goes through STL12's opening, its
 objectives' screen, the scan and the flight to the ambush
-([below](#stl12-in-the-trace)): 4,141 passes on 1.0, 3,595 on 1.1 and
-3,818 on 1.2. The native game takes each pass's seconds from the
+([below](#stl12-in-the-trace)): 9,726 passes on 1.0, 9,317 on 1.1 and
+9,189 on 1.2. The native game takes each pass's seconds from the
 trace, so timers run out at the same pass; with no trace, its cycle is
 the fixed 20 ms.
 
@@ -1228,8 +1256,9 @@ program at the second pass and pass 202) and the speech's.
 #### STL12 in the trace
 
 The trace's run (`data/runs/stl12-trace.txt`) turns the options'
-tutorial off and plays STL12 from the main menu to its ambush: 4,141
-passes on **1.0**, 3,595 on **1.1** and 3,818 on **1.2**. As the
+tutorial off and plays STL12 from the main menu through its ambush's
+fight ([combat.md](combat.md#stl12s-ambush)): 9,726 passes on **1.0**,
+9,317 on **1.1** and 9,189 on **1.2**. As the
 opening's last cinematic ends, the mission shows its objectives
 (`+0x464` and `+0x458(1)`, at pass 2,465, 2,073 and 2,263), and the
 passes stop until the screen's Close is clicked (below). Then the
@@ -1257,17 +1286,14 @@ Without the speech it still first diverges at the first speech,
 `-hosted-speech` it follows the program past the HUD's calls
 ([above](#answered-so-far)), through its objectives' screen, the F
 order to orbit the planet, the scan, and Q's warp to the iceteroid,
-where the three ambushers are spawned natively too, with the program's
-ids and definitions, in its places within 0.03, but later: at pass
-3,797 for the program's 3,781 on **1.0**, 3,286 for 3,279 on **1.1**
-and 3,499 for 3,483 on **1.2**. The comparison first differs at the
-program's spawning pass, `+0x108`, the ship within 6,500 of the
-iceteroid, there for the program's ship and not yet for the native
-one. The native ship follows the program's within 4 to 5 from the
-objectives' screen to the orbit (on 1.0, 0.005 at pass 2,499 and 3.7
-by 3,199), then drifts off as it goes round ([Flight](#flight): 56 at
-3,399, 200 at 3,649), so its warp starts later; dropped out by the
-iceteroid it is 28 off at 3,799.
+where the three ambushers are spawned natively too at the program's
+passes, with its ids, definitions and states, in its places within
+0.021, and on to the ambush's cinematic: the comparison first differs
+there, at 3,781, 3,279 and 3,483, its 34th call, `+0x288`, a scripted
+craft's order whose answer is a pointer of the program's (slice 6's).
+Given the program's hits too (`-hosted-hits`), it takes the fight's
+damage and the ambusher's death at the program's passes
+([combat.md](combat.md#stl12s-ambush)).
 
 **The screens that hold the passes.** The cycle skips the missions'
 pass and the world's while [0x765c9c] is set (0x474af5, to 0x474b6e),
@@ -1321,6 +1347,9 @@ draws one frame on SDL's offscreen driver.
   9 units over STL12's first 350 passes, and some craft with no orders
   by up to 1.2, and stay here; the rest of the world's part (0x4749a0,
   0x5a4e00) is the later slices'.
+- **The weapons fire by Reluva's own rules**, though a hit is taken as
+  the program takes it, and only the player's ship fires, the computer's
+  crafts having no AI yet ([combat.md](combat.md#in-reluva)).
 - **The player's keys are Reluva's own**: the program's go through its
   interface's events, which Reluva doesn't have
   ([The player's keys](#the-players-keys)). The pointer, F and Q are

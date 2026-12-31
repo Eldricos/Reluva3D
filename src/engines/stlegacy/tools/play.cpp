@@ -39,10 +39,10 @@ using namespace reluva::stlegacy;
 constexpr uint64_t kCycles = 1500; // 30 seconds of the game
 
 void usage() {
-    std::fprintf(
-        stderr,
-        "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
-        "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-keys file] [-tutorial on|off]\n");
+    std::fprintf(stderr,
+                 "usage: reluva-tool stlegacy play <game folder> [mission] [-cycles n] [-log] [-png out.png] "
+                 "[-quiet] [-objects] [-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-keys file] "
+                 "[-tutorial on|off]\n");
 }
 
 // FNV-1a over the world's objects: what's made of the map, and where.
@@ -119,6 +119,12 @@ void printComparison(const TraceComparison &c, bool quiet) {
                 "definition and state, %zu within %g, the furthest %.3f apart; %s\n",
                 c.hostedSpawns, c.nativeSpawns, c.sameSpawns, c.sameSpawnDefinitions, c.nearSpawns, kTraceTolerance,
                 c.spawnFurthest, spawns);
+    std::printf("compare damage: %zu hits hosted, %zu native, %zu at the same pass on the same craft by the same "
+                "attacker; %zu deaths hosted, %zu native, %zu at the same pass; %zu hulls hosted, %zu native, %zu in "
+                "both, %zu within %g, the furthest %.3f apart (pass %llu)\n",
+                c.hostedHits, c.nativeHits, c.sameHits, c.hostedDeaths, c.nativeDeaths, c.sameDeaths, c.hostedHulls,
+                c.nativeHulls, c.bothHulls, c.nearHulls, kTraceTolerance, c.hullFurthest,
+                static_cast<unsigned long long>(c.hullFurthestPass));
     std::printf("compare: %zu passes, %zu the same; %zu calls hosted, %zu native, %zu compared, %zu matching, %zu "
                 "within %g (%zu another slot, %zu other arguments, %zu another answer); first divergence: %s\n",
                 c.passes, c.passesMatching, c.hosted, c.native, c.compared, c.matching, c.near, kTraceTolerance,
@@ -218,6 +224,7 @@ int cmdPlay(int argc, char **argv) {
     std::string comparePath;
     std::string keysPath;
     bool hostedSpeech = false;
+    bool hostedHits = false;
     bool tutorial = true;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
@@ -238,6 +245,8 @@ int cmdPlay(int argc, char **argv) {
             comparePath = argv[++a];
         } else if (arg == "-hosted-speech") {
             hostedSpeech = true;
+        } else if (arg == "-hosted-hits") {
+            hostedHits = true;
         } else if (arg == "-keys" && value) {
             keysPath = argv[++a];
         } else if (arg == "-tutorial" && value &&
@@ -292,6 +301,9 @@ int cmdPlay(int argc, char **argv) {
     // The planets turn as the hosted program drew them, the native game's draws being its own.
     if (!comparePath.empty())
         game.setSpins(hosted.spins);
+    // The hits the hosted program's crafts dealt, its AI choosing what they fire at and where they fly.
+    if (hostedHits)
+        game.giveHits(hosted.hits);
     const World &world = game.world();
     const World::Skipped &skipped = world.skipped();
     std::string classes;
@@ -400,12 +412,95 @@ int cmdPlay(int argc, char **argv) {
     return host && host->counts().faults ? 1 : 0;
 }
 
+// Two crafts of the game's, Reluva's made-up duel: the second 300 ahead
+// of the first, each facing the other, each firing all its weapons at the
+// other until one is dead and removed, or the cycles run out.
+int cmdDuel(int argc, char **argv) {
+    if (argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool stlegacy duel <game folder> <craft> <craft> [-cycles n]\n");
+        return 2;
+    }
+    uint64_t cycles = 6000;
+    for (int a = 5; a < argc; ++a) {
+        if (std::string(argv[a]) == "-cycles" && a + 1 < argc && wholeNumber(argv[a + 1], cycles)) {
+            ++a;
+        } else {
+            std::fprintf(stderr, "usage: reluva-tool stlegacy duel <game folder> <craft> <craft> [-cycles n]\n");
+            return 2;
+        }
+    }
+    GameFiles files;
+    if (Error e = files.open(argv[2])) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    World world;
+    world.spawn(files, SolMap{});
+    // Each spawn may move the other in the world's list: their ids are kept.
+    const GameObject *made = world.spawnObject(files, argv[3], 1, {0, 0, 0});
+    const int32_t first = made ? made->id : 0;
+    made = world.spawnObject(files, argv[4], 2, {0, 0, 300});
+    const int32_t second = made ? made->id : 0;
+    if (!first || !second) {
+        std::fprintf(stderr, "No craft %s\n", first ? argv[4] : argv[3]);
+        return 1;
+    }
+    for (const int32_t id : {first, second}) {
+        GameObject *o = world.find(id);
+        faceAlong(o->transform, {0, 0, id == first ? 1.0f : -1.0f});
+        o->combat.target = id == first ? second : first;
+        o->combat.firingPhasers = true;
+        o->combat.firingPhotons = true;
+    }
+    const float dt = float(Game::kCycleMs) * Game::kGameSpeed * 0.001f;
+    uint64_t h = 14695981039346656037ull;
+    size_t hits = 0;
+    uint64_t died = 0;
+    int32_t loser = 0;
+    uint64_t cycle = 0;
+    for (; cycle < cycles && world.find(first) && world.find(second); ++cycle) {
+        world.step(dt, {});
+        for (const World::HitTaken &t : world.hitsTaken()) {
+            TracedHit traced;
+            traced.target = t.hit.target;
+            traced.amount = t.hit.amount;
+            traced.attacker = t.hit.attacker;
+            traced.weapon = t.hit.weapon;
+            traced.state = t.state;
+            const std::string line = traceHitLine(traced) + " " + std::to_string(t.result.hullTook) + " " +
+                                     std::to_string(t.result.shieldsTook);
+            for (const char c : line)
+                h = (h ^ uint8_t(c)) * 1099511628211ull;
+            ++hits;
+            if (t.result.killed) {
+                died = cycle + 1;
+                loser = t.hit.target;
+            }
+        }
+    }
+    const auto state = [&](int32_t id) {
+        const GameObject *o = world.find(id);
+        char buf[96];
+        if (!o)
+            std::snprintf(buf, sizeof buf, "gone");
+        else
+            std::snprintf(buf, sizeof buf, "hull %.3f of %.3f, shields %.3f", double(o->combat.hull.current),
+                          double(o->combat.hull.max), double(o->combat.shields.hitPoints));
+        return std::string(buf);
+    };
+    std::printf("duel: %s %s, %s %s; %llu cycles, %zu hits; %s%s; hits hash %016llx\n", argv[3], state(first).c_str(),
+                argv[4], state(second).c_str(), static_cast<unsigned long long>(cycle), hits,
+                loser ? (loser == first ? "the first died at cycle " : "the second died at cycle ") : "neither died",
+                loser ? std::to_string(died).c_str() : "", static_cast<unsigned long long>(h));
+    return 0;
+}
+
 const reluva::tool::Commands kCommands(
     "stlegacy",
     {
         {"play",
          "<game folder> [mission] [-cycles n] [-log] [-png out.png] [-quiet] [-objects] "
-         "[-interface file] [-compare file] [-hosted-speech] [-keys file] [-tutorial on|off]",
+         "[-interface file] [-compare file] [-hosted-speech] [-hosted-hits] [-keys file] [-tutorial on|off]",
          "the native game without a window: a mission's map (the campaign's first unless one is named, "
          "as sol/<mission>) made into the world, its DLLs loaded and started in the x86 interpreter "
          "against the native interface, then -cycles game cycles of 20 ms (1500 unless given) run; what "
@@ -416,10 +511,18 @@ const reluva::tool::Commands kCommands(
          "a trace of the hosted program's, runs a cycle for each of its passes, as long as it was, and "
          "compares the native game's with it: the objects, the variables, and the calls pass by pass and "
          "call by call, and the objects spawned, the hosted run's input given at the passes the program took it and its planets turning as it drew them; -hosted-speech gives the speech's slots (+0x4a8, +0x4d4) the "
-         "answers the hosted program's trace has, there being no sound yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
+         "answers the hosted program's trace has, there being no sound yet; -hosted-hits gives the crafts the hits "
+         "it has, each at its pass and drawing from the program's random numbers as they were, in place of "
+         "their own weapons', there being no AI to aim them yet. -keys presses and lets go keys by a script's lines, `cycle key down|up`, each "
          "key by its name in input.map, and says where the player's ship is at the end; -tutorial sets the options' "
          "Tutorial, on unless told, as in a fresh copy (a trace's run may have turned it off)",
          cmdPlay},
+        {"duel", "<game folder> <craft> <craft> [-cycles n]",
+         "two of the game's crafts, by their definitions, in a duel of Reluva's: the second 300 ahead of the "
+         "first, facing each other, each firing all its weapons at the other by Reluva's rules (the hits by "
+         "the program's), until one is dead and gone or -cycles cycles (6000 unless given) have run; how "
+         "each is left, and a hash of the hits",
+         cmdDuel},
     });
 
 } // namespace

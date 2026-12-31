@@ -95,4 +95,203 @@ wait 3
 key q
 wait 90
 mark ambush
+# The fight: the pointer turned onto the nearest ambusher, which F then
+# makes the target, and the left button held to fire the phasers at it,
+# eight seconds at a time, 92 times: enough for it to die on each
+# release, and the other two to leave.
+wait 1
+move 376,527
+wait 0.2
+move 226,469
+wait 0.3
+mark target
+key f
+wait 1
+mark fire
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+click 226,469 8
+wait 2
+wait 15
+mark fought
 stop

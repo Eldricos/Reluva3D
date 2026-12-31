@@ -21,6 +21,7 @@ reluva_add_engine(stlegacy
         game/game.cpp
         game/game_view.cpp
         game/mission_host.cpp
+        game/combat.cpp
         game/flight.cpp
         game/world.cpp
         game_files.cpp
@@ -84,6 +85,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/stlegacy)
 reluva_add_engine_tests(stlegacy
     SOURCES
         ${tests}/unit/assets.cpp
+        ${tests}/unit/combat.cpp
         ${tests}/unit/data.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/commands.cpp
@@ -95,7 +97,7 @@ reluva_add_engine_tests(stlegacy
         ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.assets unit.commands unit.data unit.detection unit.effects unit.game unit.import unit.missions unit.render unit.start engine)
+        unit.assets unit.combat unit.commands unit.data unit.detection unit.effects unit.game unit.import unit.missions unit.render unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests): what the game is, what its import copies, how far its

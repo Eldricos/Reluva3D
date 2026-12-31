@@ -24,19 +24,23 @@ using x86::Cpu;
 
 // Where each release has ScriptInterfaceImp's table, the missions'
 // pass (0x419380 in 1.0, found in the others by its code), the id
-// table (0x76705c, read by 0x485eb0), and the list of planets (0x789a90,
-// which the warp's check walks, 0x4abfd8; in the others found by its code).
+// table (0x76705c, read by 0x485eb0), the list of planets (0x789a90,
+// which the warp's check walks, 0x4abfd8; in the others found by its
+// code), Craft's hit (its vtable's +0xd4, 0x4aaf40) and the random
+// numbers' generator its damage draws from (0x7d2704, as 0x62eaf0 reads it).
 struct Addresses {
     const char *version;
     uint32_t table;
     uint32_t pass;
     uint32_t ids;
     uint32_t planets;
+    uint32_t hit;
+    uint32_t random;
 };
 constexpr Addresses kReleases[] = {
-    {"1.0", 0x6ab314, 0x419380, 0x76705c, 0x789a90},
-    {"1.1", 0x6a9304, 0x4194c0, 0x76505c, 0x787a90},
-    {"1.2", 0x6a930c, 0x419780, 0x76505c, 0x787a90},
+    {"1.0", 0x6ab314, 0x419380, 0x76705c, 0x789a90, 0x4aaf40, 0x7d2704},
+    {"1.1", 0x6a9304, 0x4194c0, 0x76505c, 0x787a90, 0x4aaff0, 0x7cfa74},
+    {"1.2", 0x6a930c, 0x419780, 0x76505c, 0x787a90, 0x4ab5c0, 0x7cfa7c},
 };
 // The id table's slots: an id's low 15 bits (0x485ebf).
 constexpr uint32_t kIdSlots = 0x8000;
@@ -61,6 +65,9 @@ Error HostedInterfaceTrace::attach(GameProcess &game, const std::string &version
     _pass0 = at->pass;
     _ids = at->ids;
     _planets = at->planets;
+    _hit = at->hit;
+    _random = at->random;
+    _hits.clear();
     _programLow = program->base;
     _programHigh = program->base + program->size;
     Cpu &cpu = game.cpu();
@@ -143,6 +150,20 @@ void HostedInterfaceTrace::objects(const Cpu &cpu) const {
     }
     for (const auto &[id, t] : found)
         line(traceObjectLine(t));
+    // The crafts' hulls (+0x1c0) and shields (+0x1c4), each a ShipSystem
+    // its health at +0x10; the shields' hit points at +0x40.
+    for (const auto &[id, t] : found) {
+        const uint32_t o = cpu.read32(_ids + 8 * (uint32_t(id) & (kIdSlots - 1)) + 4);
+        if (!t.craft || !cpu.valid(o, 0x1c8))
+            continue;
+        const uint32_t hull = cpu.read32(o + 0x1c0);
+        const uint32_t shields = cpu.read32(o + 0x1c4);
+        if (!hull || !cpu.valid(hull, 0x14))
+            continue;
+        const bool hasShields = shields && cpu.valid(shields, 0x44);
+        line(traceHullLine(id, asFloat(cpu.read32(hull + 0x10)), hasShields,
+                           hasShields ? asFloat(cpu.read32(shields + 0x40)) : 0));
+    }
 }
 
 // The planets' turning, from the list of them (a pointer to its begin
@@ -209,6 +230,35 @@ void HostedInterfaceTrace::transfer(Cpu &cpu, uint32_t from) {
         return;
     const uint32_t eip = cpu.eip;
     const uint32_t esp = cpu.reg[Cpu::ESP];
+    if (!_hits.empty() && eip == _hits.back().returnTo && esp == _hits.back().esp) {
+        // Dead (+0x14f) at its end, and not as it began: the hit killed it.
+        const PendingHit hit = _hits.back();
+        _hits.pop_back();
+        if (line && cpu.read8(hit.craft + 0x14f) != 0)
+            line(traceDiedLine(hit.id));
+        return;
+    }
+    if (eip == _hit && _pass > 0) {
+        // Its one argument, the damage's seven words (0x4aaf5c); a stdcall's 0xc taken off (0x4ab21c).
+        const uint32_t craft = cpu.reg[Cpu::ECX];
+        const uint32_t damage = cpu.read32(esp + 4);
+        const uint32_t generator = cpu.read32(_random);
+        if (!cpu.valid(craft, 0x150) || !cpu.valid(damage, 0x1c))
+            return;
+        TracedHit h;
+        h.target = int32_t(cpu.read32(craft + 0x2c));
+        h.amount = asFloat(cpu.read32(damage));
+        h.system = int32_t(cpu.read32(damage + 4));
+        h.kind = int32_t(cpu.read32(damage + 8));
+        h.attacker = int32_t(cpu.read32(damage + 0x10));
+        h.weapon = int32_t(cpu.read32(damage + 0x18));
+        h.state = generator && cpu.valid(generator, 8) ? cpu.read32(generator + 4) : 0;
+        if (line)
+            line(traceHitLine(h));
+        if (cpu.read8(craft + 0x14f) == 0)
+            _hits.push_back({cpu.read32(esp), esp + 0x10, craft, h.target});
+        return;
+    }
     if (!_pending.empty() && eip == _pending.back().returnTo && esp == _pending.back().esp) {
         const Pending call = std::move(_pending.back());
         _pending.pop_back();

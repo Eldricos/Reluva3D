@@ -77,7 +77,8 @@
 #            with the interface's trace (play -interface), its hash only;
 #            and 800 with the player's ship flown by scripted keys (play
 #            -keys, data/runs/stl12-keys.txt), where it ends and the
-#            world's hash
+#            world's hash; and a duel of STL12's Enterprise and an
+#            ambusher (stlegacy duel), how each is left and its hits' hash
 #   trace    the hosted program's interface traced (stlegacy run
 #            -interface, the JIT off): STL12 begun as in run, its options'
 #            tutorial turned off, and played through its opening, its
@@ -92,7 +93,11 @@
 #            compared, with the craft the program moved, and the objects
 #            spawned; and the same with the speech's slots given the
 #            hosted program's answers (-hosted-speech), there being no
-#            sound yet
+#            sound yet; past the spawn, the ambush fought, the left
+#            button held on the nearest ambusher until it is dead and
+#            the others have left: the program's hits given the native
+#            crafts (-hosted-hits), the damage, deaths and hulls and
+#            shields compared, and the same fought by the native weapons
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -211,13 +216,15 @@ elseif(STEP STREQUAL "native")
     record_file(stl12-trace-file "${OUTPUT}/${STEP}/stl12-trace.interface.txt")
     record_run(stl12-keys "keys: " stlegacy play "${game_dir}" -cycles 800 -quiet -keys
                "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-keys.txt")
+    # Reluva's duel of two of the game's crafts, STL12's own: the Enterprise and an ambusher.
+    record_run(duel "duel: " stlegacy duel "${game_dir}" f_enterprise_nx_01 R_tutSwarm)
 elseif(STEP STREQUAL "trace")
     set(save "${OUTPUT}/${STEP}/save")
     file(REMOVE_RECURSE "${save}")
     file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
     set(hosted "${OUTPUT}/${STEP}/hosted.interface.txt")
     record_run(hosted "interface trace: " stlegacy run "${game_dir}" -save "${save}" -fixed-clock
-               -limit 40000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-trace.txt" -interface "${hosted}")
+               -limit 90000000000 -script "${CMAKE_CURRENT_LIST_DIR}/data/runs/stl12-trace.txt" -interface "${hosted}")
     record_run(compare "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off)
     # The same run's objects, for the summary: the craft the program moved, as near as ours are.
     record_run(compare-objects "compare objects: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
@@ -232,6 +239,16 @@ elseif(STEP STREQUAL "trace")
     record_run(speech "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off
                -hosted-speech)
     record_run(speech-objects "compare objects: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
+               -tutorial off -hosted-speech)
+    # The ambush's fight: the hosted program's hits given the crafts, its
+    # damage, deaths and the crafts' hulls and shields against the
+    # program's; and the calls past it.
+    record_run(damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off
+               -hosted-speech -hosted-hits)
+    record_run(damage-calls "compare: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet -tutorial off
+               -hosted-speech -hosted-hits)
+    # The same fought by the native weapons, Reluva's rules, without the AI that aims the program's.
+    record_run(own-damage "compare damage: " stlegacy play "${game_dir}" -compare "${hosted}" -quiet
                -tutorial off -hosted-speech)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")

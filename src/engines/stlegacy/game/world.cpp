@@ -290,6 +290,8 @@ bool makeObject(const GameFiles &files, const std::string &odf, GameObject &g, W
     placeModel(files, def, g, boxes);
     if (g.type == ObjectClass::kCraft)
         g.flightDefinition = readFlightDefinition(files, def);
+    if (g.craft())
+        g.combatDefinition = readCombatDefinition(files, def);
     // A planet's sphere is half as big again as its definition's
     // radius: 1500 for 1000 and 600 for 400, as the program's nodes
     // have them (+4's +0x50) in STL12 (inferred).
@@ -373,6 +375,11 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
     }
     _engineSettings = readEngineSettings(files);
     _rules = readRuleSettings(files);
+    _combatSettings = readCombatSettings(files);
+    _teamDamaged.clear();
+    _clock = 0;
+    _hitsTaken.clear();
+    _combatRandom = ProgramRandom();
     std::map<std::string, ModelBox> boxes;
     for (size_t i = 0; i < map.objects.size(); ++i) {
         const SolObject &o = map.objects[i];
@@ -384,6 +391,7 @@ void World::spawn(const GameFiles &files, const SolMap &map, bool planetsInTeams
         g.secondTeam = o.team;
         std::copy(std::begin(o.transform), std::end(o.transform), g.transform.begin());
         g.mapIndex = i;
+        g.combat = makeCombat(g.combatDefinition, _combatSettings);
         drawSpin(g);
         // Every object takes the table's next id as it's made (0x4861b8);
         // one of the map's gives it back for the map's own, which another
@@ -412,6 +420,7 @@ const GameObject *World::spawnObject(const GameFiles &files, const std::string &
     Skipped skipped;
     if (!makeObject(files, odf, g, skipped, boxes))
         return nullptr;
+    g.combat = makeCombat(g.combatDefinition, _combatSettings);
     drawSpin(g);
     g.id = _ids.take();
     if (!g.id)
@@ -545,8 +554,14 @@ const GameObject *World::findLabel(std::string_view label) const {
 
 void World::step(float dt, const std::vector<SolPath> &paths) {
     sweep();
+    _clock += dt;
+    _hitsTaken.clear();
+    std::vector<Hit> hits;
     for (GameObject &o : _objects) {
-        if (o.dead || o.removed || !o.craft() || !o.flightDefinition.found)
+        if (o.gone || o.removed || !o.craft())
+            continue;
+        stepFight(o, dt, hits);
+        if (o.dead || !o.flightDefinition.found)
             continue;
         if (o.direct)
             flyDirect(o.transform, o.flight, o.control, o.flightDefinition, _engineSettings, dt);
@@ -566,6 +581,11 @@ void World::step(float dt, const std::vector<SolPath> &paths) {
             w.asked = false;
         }
     }
+    // The shots' hits come after the crafts' part: a craft hit to its
+    // end begins dying the next cycle (traced in STL12's ambush).
+    if (weaponsHit)
+        for (const Hit &h : hits)
+            hit(h, hitRules, _combatRandom);
 }
 
 void World::checkWarp(GameObject &o, float dt) const {
@@ -882,6 +902,155 @@ void World::stepIdle(GameObject &o, float dt) const {
     f.keepSpeed = 0;
     f.desiredSpeed = 1e9f;
     fly(o.transform, f, o.flightDefinition, _engineSettings, dt);
+}
+
+HitResult World::hit(const Hit &h, const HitRules &rules, ProgramRandom &random) {
+    GameObject *o = find(h.target);
+    HitTaken taken;
+    taken.hit = h;
+    taken.state = random.state();
+    if (!o || !o->craft() || o->dead || o->removed) {
+        _hitsTaken.push_back(taken);
+        return taken.result;
+    }
+    const GameObject *by = find(h.attacker);
+    const int32_t byTeam = by ? by->team : -1;
+    // Its attacker known as the hit comes (0x488a30, from the shots' hits
+    // before the craft's is asked, 0x5d9537, so even on a team that takes
+    // no damage): an enemy's marks the time, which the shields' recharge
+    // looks at. Enemies are the teams that aren't the same, neither 0: the
+    // relations table's (0x488870) stand-in.
+    if (by && by->team != o->team && by->team != 0 && o->team != 0)
+        o->combat.lastAttacked = _clock;
+    if (!teamDamaged(o->team)) {
+        _hitsTaken.push_back(taken);
+        return taken.result;
+    }
+    // Not spared for being flown by the keys: whether the program's +0x43c,
+    // which spares one, is what they set isn't traced (combat.md).
+    taken.result = takeHit(o->combat, o->combatDefinition, h, o->team, byTeam, false, _combatSettings, rules, random);
+    if (taken.result.killed)
+        kill(*o);
+    _hitsTaken.push_back(taken);
+    return taken.result;
+}
+
+void World::setTeamDamaged(int32_t team, bool on) {
+    if (team >= 0) {
+        _teamDamaged[team] = on;
+        return;
+    }
+    for (int32_t t = 0; t < 9; ++t)
+        _teamDamaged[t] = on;
+}
+
+bool World::teamDamaged(int32_t team) const {
+    const auto it = _teamDamaged.find(team);
+    return it == _teamDamaged.end() || it->second;
+}
+
+void World::kill(GameObject &o) {
+    if (o.dead)
+        return;
+    o.dead = true;
+    for (ShipSystem *sys : {&o.combat.shields.system, &o.combat.engines, &o.combat.sensors, &o.combat.weapons})
+        if (sys->present)
+            sys->damage(sys->max, _combatSettings); // vfunc +8 (0x4905e0)
+    o.combat.firingPhasers = false;
+    o.combat.firingPhotons = false;
+}
+
+void World::stepFight(GameObject &o, float dt, std::vector<Hit> &hits) {
+    CraftCombat &c = o.combat;
+    if (o.dead) {
+        // Craft's step (0x4ac34a): begun the cycle after its death, then
+        // its explosion's time runs down by each cycle's (0x4a9480), and
+        // the cycle it has none left it is removed (0x4a97b0, 0x4a6420).
+        if (!c.dying) {
+            c.dying = true;
+            c.dyingTimer = 3; // 0x739590
+        } else if (c.dyingTimer > 0) {
+            c.dyingTimer -= dt;
+        } else {
+            remove(o.id);
+        }
+        return;
+    }
+    rechargeShields(c, dt, _clock, _combatSettings);
+    repairSystems(c, o.combatDefinition, dt, _combatSettings);
+    fire(o, dt, hits);
+}
+
+void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
+    CraftCombat &c = o.combat;
+    const std::vector<WeaponDefinition> &weapons = o.combatDefinition.weapons;
+    const std::array<float, 3> at = o.position();
+    const auto squared = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
+        const float dx = b[0] - a[0];
+        const float dy = b[1] - a[1];
+        const float dz = b[2] - a[2];
+        return dx * dx + dy * dy + dz * dz;
+    };
+    // The shots under way: a beam held while its target is in range, a
+    // pulse or torpedo flying straight until it reaches its target's
+    // sphere or its life runs out.
+    for (auto it = c.shots.begin(); it != c.shots.end();) {
+        Shot &shot = *it;
+        const WeaponDefinition &w = weapons[shot.weapon];
+        const GameObject *t = liveCraft(shot.target);
+        shot.age += dt;
+        bool done = !t || shot.age > w.lifeSpan;
+        if (!done && shot.kind == WeaponKind::kPhaser) {
+            const float d2 = squared(at, t->position());
+            if (d2 > w.range * w.range)
+                done = true;
+            else
+                hits.push_back({t->id, beamDamage(w, shot.age, d2, _combatSettings), 0, 0, o.id, 1});
+        } else if (!done) {
+            for (size_t i = 0; i < 3; ++i)
+                shot.at[i] += shot.velocity[i] * dt;
+            const std::array<float, 3> to = t->position();
+            if (squared(shot.at, to) <= t->radius * t->radius) {
+                const float amount =
+                    shot.kind == WeaponKind::kPulse ? pulseDamage(w, squared(at, to), t->radius) : w.weaponDamage;
+                hits.push_back({t->id, amount, 0, 0, o.id, shot.kind == WeaponKind::kPhoton ? 2 : 1});
+                done = true;
+            }
+        }
+        it = done ? c.shots.erase(it) : it + 1;
+    }
+    for (float &left : c.cooldown)
+        left = std::max(0.0f, left - dt);
+    const GameObject *t = liveCraft(c.target);
+    if (!t || t == &o || (!c.firingPhasers && !c.firingPhotons))
+        return;
+    const std::array<float, 3> to = t->position();
+    const float d2 = squared(at, to);
+    const float d = std::sqrt(d2);
+    const std::array<float, 3> forward = {o.transform[6], o.transform[7], o.transform[8]};
+    for (size_t i = 0; i < weapons.size(); ++i) {
+        const WeaponDefinition &w = weapons[i];
+        const bool photon = w.kind == WeaponKind::kPhoton;
+        if ((photon ? !c.firingPhotons : !c.firingPhasers) || c.cooldown[i] > 0 || d2 > w.range * w.range || d == 0)
+            continue;
+        // Within half its arc either side of the craft's forward.
+        const float along =
+            (forward[0] * (to[0] - at[0]) + forward[1] * (to[1] - at[1]) + forward[2] * (to[2] - at[2])) / d;
+        if (along < float(maths::cos(double(w.fireArc) * (0.5 * 3.14159265358979 / 180))))
+            continue;
+        // A beam is held its life, then waits its delay.
+        c.cooldown[i] = w.shotDelay + (w.kind == WeaponKind::kPhaser ? w.lifeSpan : 0.0f);
+        if (random::unit(_random) >= w.hitChance)
+            continue;
+        Shot shot;
+        shot.kind = w.kind;
+        shot.target = t->id;
+        shot.weapon = i;
+        shot.at = at;
+        for (size_t k = 0; k < 3; ++k)
+            shot.velocity[k] = (to[k] - at[k]) / d * w.shotSpeed;
+        c.shots.push_back(shot);
+    }
 }
 
 } // namespace reluva::stlegacy

@@ -417,6 +417,18 @@ extended. The facts themselves are on their pages, each with its source.
   doubles at 398 passes of 400
   ([systems/native-game.md](systems/native-game.md#flight),
   [formats/config-cfg.md](formats/config-cfg.md)).
+- **Weapons and damage:** read from Craft's hit (0x4aaf40, the
+  struct copied at 0x4aaf5c) through the craft's damage (0x4a4ee0), the
+  shields' (0x48fa20), the hull's (0x4a5740) and the systems'
+  (0x490380), the config's names beside each read; then the hosted run
+  of STL12's ambush on 1.0 probed at the hit's entry for its seven
+  words and the generator's state ([0x7d2704]+4), and at its return
+  for the death, every hit worked again by hand from that state to the
+  hull the program left, until all 1,704 matched within 0.001. The
+  team's damage flag (`+0x5fc`, [0x766b50]) was found as the
+  ambushers' first hits were passed over where Reluva's took them; the camera's legs and
+  script suspension (0x61f130, 0x61f1b0) as the ambush's script went
+  on a shot too early ([systems/combat.md](systems/combat.md#sources-and-checks)).
 - **The sync log, replays and screenshots:** read in the linear
   disassembly from their strings (the log's file names, the screenshot's
   name and message, the replay's save type) to the code that uses them,
