@@ -143,8 +143,9 @@ instruction clock. **No frame drew.**
   (engine.dll 0x430317c3, 0x43084390–0x43084474;
   [systems/hosting.md](systems/hosting.md#what-the-launcher-does)), so
   the game is never joined. The Decisions say Reluva passes only the
-  key the player enters, and were made for network play: what single
-  player is to do without one is the maintainer's to decide.
+  key the player enters, and were made for network play. The
+  maintainer has since decided that single player needs it too, as in
+  the original ([PLAN.md](PLAN.md#decisions)).
 - **Past it, still no frame:** in one diagnostic run, not committed, an
   obviously made-up key was passed: the local player was let in and
   signed on, and the server ran, but in 600 frames the renderer still

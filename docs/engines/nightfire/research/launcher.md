@@ -137,6 +137,22 @@ the demo's launcher does *(seen running)*:
   its AI; still, in 600 frames the renderer made no draw call. Why is
   open.
 
+## Where the original's key comes from
+
+- **The install.** The retail setup's script (on disc 1, a Wise
+  installer) has no key prompt of its own: it runs EA's program
+  `EA Support/James Bond 007 Nightfire_Code.exe`, whose strings name a
+  "CD Serial Number Request" and a registry key under
+  `SOFTWARE\Electronic Arts\` ending `\ergc`. So the key is asked for
+  once, when installing, and kept in the registry *(inferred, from the
+  strings of both)*.
+- **Every run.** The retail launcher passes it at +0x48, by the engine's
+  call there; how it reads it is in its encrypted code, so not known.
+  The demo's launcher gives a fixed key instead (0x401010).
+- **An earlier note** ([modules.md](modules.md)) calls the key +0x48
+  gives multiplayer's. Running the game showed the engine checking it in
+  single player too (above).
+
 ## Still open
 
 - Why the client's view draws nothing once signed on: perhaps the menus,

@@ -109,6 +109,6 @@ it belongs to says so, an item can go. -->
   anyone (0x43084390–0x43084474), so a
   single-player game isn't joined either
   ([systems/hosting.md](systems/hosting.md#what-the-launcher-does)).
-  The Decisions' key rule was made for network play
-  ([PLAN.md](PLAN.md#decisions)); what single player is to do without a
-  key is the maintainer's to decide.
+  The maintainer has since decided that the player's own key is needed
+  for single player too, as in the original
+  ([PLAN.md](PLAN.md#decisions)).
