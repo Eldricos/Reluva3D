@@ -298,6 +298,19 @@ bool AreaPlay::runScript(const std::string &resref, const std::string &self) {
     return as != kInvalidObject && _world->runScript(resref, as);
 }
 
+bool AreaPlay::startConversation(const std::string &resref, const std::string &owner) {
+    if (!_world)
+        return false;
+    ObjectId as = _world->player();
+    if (!owner.empty()) {
+        as = kInvalidObject;
+        for (const auto &o : _world->objects())
+            if (!o->destroyed && fs::toLower(o->info.tag) == fs::toLower(owner))
+                as = o->info.id;
+    }
+    return as != kInvalidObject && _world->startConversation(as, _world->player(), resref);
+}
+
 // With a painter the screen is shown, and the world waits for it; without,
 // the members it forces join, and its exit script runs as the player
 // (guessed).
@@ -963,6 +976,7 @@ void AreaPlay::showConversation(float seconds) {
     }
     if (c->lines != _dialogLines) {
         _dialogLines = c->lines;
+        _dialog->setComputer(c->dialog->conversationType() == 1, c->dialog->computerType() == 1);
         const DialogNode &entry = c->dialog->entries()[c->entry];
         std::vector<std::string> replies;
         for (const size_t r : c->replies)
@@ -973,7 +987,13 @@ void AreaPlay::showConversation(float seconds) {
             _lineLeft = float(entry.delay);
         else
             _lineLeft = voice > 0 ? voice : 3 + 0.05f * float(text.size());
+        const bool choice = c->replies.size() > 1 ||
+                            (c->replies.size() == 1 && !talkText(c->dialog->replies()[c->replies[0]].text).empty());
         _dialog->setLine(std::move(text), std::move(replies));
+        // A computer's screen lists its replies with its line (guessed);
+        // one with none to choose waits out its line as the bars do.
+        if (_dialog->computer() && choice)
+            _dialog->showReplies();
         return;
     }
     // A paused line waits, its time not counted (guessed).

@@ -133,6 +133,25 @@ conversation holds its line until the resume's turn comes, as
 `nwscript.nss` says *(published)*. The move's target is `GetObjectByTag("")`, which
 finds nothing here, so the pause is short.
 
+### Computers
+
+A conversation of `ConversationType` 1 takes the computer screen's way
+as it's read (0x5a29a8) *(from the code)*: the computers, consoles and
+droids worked through a menu ([dlg.md](../formats/dlg.md)). 102 of the
+1,043 are. Their screen is `computer.gui`, a panel of 640 by 480:
+
+| Control | Place | What it holds |
+|---|---|---|
+| `LB_MESSAGE` | (112, 50), 414 by 120 | The line, in its row at (131, 53), 392 wide, `fnt_d16x16` |
+| `LB_REPLIES` | (112, 174), 414 by 112 | The replies, its rows at (131, 177), 19 high, `fnt_d16x16` |
+| `LBL_COMP_SKILL`, `LBL_COMP_SPIKES`, `LBL_REP_SKILL`, `LBL_REP_UNITS` | (129, 357) and on | Computer Use, spikes, Repair and parts, each with an icon and a `_VAL` beside it |
+| `LBL_OBSCURE` | (49, 346), 395 by 95 | `lbl_compover`, over those four |
+| `LBL_STATIC1` to `4` | the screen's frame | `lbl_static` |
+
+Both lists' text is (0.67, 0.56, 0.87), a lavender, in the file
+*(confirmed)*. When `LBL_OBSCURE` is drawn, and what puts the player's
+skills in the `_VAL` labels, isn't traced.
+
 ## In Reluva
 
 - `World` holds the conversation going on (`World::conversation()`): its
@@ -171,6 +190,12 @@ finds nothing here, so the pause is short.
   itself, and a click or key doesn't end it *(guessed)*.
 - Each animation of a line's `AnimList` plays as the entry is said or
   the reply given ([dlg.md](../formats/dlg.md#animations)).
+- A conversation of type 1 shows on the computer's screen in the middle
+  of the window, with no bars. Its line shows with its replies at once,
+  and they're chosen as on the bars, the highlighted one yellow
+  *(guessed)*. A line with no reply to choose lasts its time, as on the
+  bars. The cover over the skills is drawn unless the file's
+  `ComputerType` is 1 *(guessed)*. The `_VAL` labels keep the file's 0.
 - The text is drawn in `dialogfont16x16`, in small capitals, for the
   reason [the GUI page](../formats/gui.md#in-reluva) gives. The lines are wider than
   the original's, so they break in other places.
@@ -211,6 +236,16 @@ finds nothing here, so the pause is short.
 - `odyssey.unit.conversations` also pauses and resumes a conversation
   by its owner's queue, and reads camera 17's fields into the place
   and direction it looks from.
+- The render tool's `talk:<conversation>[@<tag>]` starts one with the
+  player. In `end_m01ab`, Carth's message passed, `talk:end_securitycomp
+  ms:6000 move:300,276` drew the security computer: "System loading...
+  complete, enter command" in the message list, and its three replies,
+  the third yellow under the pointer. In `end_m01aa`, `end_comp01`'s
+  starts lead to "Maintenance droid alerted... logging off", with
+  nothing to choose. Not set beside the original.
+- `odyssey.unit.menus`'s `dialog` case also opens a layout of
+  `computer.gui`'s shape. It checks that no bars are drawn, and that
+  the replies are chosen by key.
 
 ## Sources and checks
 
@@ -220,8 +255,9 @@ finds nothing here, so the pause is short.
   `GetPCSpeaker`.
 - *(confirmed)*: `k_pend_area01` and the four `k_pend_bed*` scripts,
   disassembled with `odyssey ncs`, and `m01aa_c01` read with `odyssey gff`.
-- *(from the code)*: the screen's construction at 0x6a5950, read in
-  the disassembly.
+- *(from the code)*: the screen's construction at 0x6a5950, and the
+  computer's way at 0x5a29a8, read in the disassembly.
+- *(confirmed)*: `computer.gui` read with `odyssey gff`.
 - *(seen, not traced)*: two screenshots of the original at 800 by 600,
   one while Trask's first line is said and one with its replies. They
   were measured, not kept.
@@ -240,5 +276,7 @@ finds nothing here, so the pause is short.
 - The values of the colours at 0x799164 and 0x7991b8, and where they're
   set.
 - What angles 0 to 5 show, and how the program places their cameras.
+- What the computer's screen shows of the player's skills, when its
+  cover is drawn, and whether its line and replies show at once.
 - Whether `Orientation`'s turn is read as above for every placed camera,
   and what `MicRange` does.

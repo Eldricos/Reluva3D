@@ -403,8 +403,9 @@ area to begin with.
    placed cameras and pauses
    ([conversations.md](systems/conversations.md#cameras)); the
    journal's quests read and their states kept
-   ([journal.md](systems/journal.md)); and the lines' animations played
-   ([dlg.md](formats/dlg.md#animations)).
+   ([journal.md](systems/journal.md)); the lines' animations played
+   ([dlg.md](formats/dlg.md#animations)); and the computers' screens
+   ([conversations.md](systems/conversations.md#computers)).
 10. **Rules and combat:** the d20 rules from the tables and the program
     (attacks, defence, saves, skills, feats, Force powers, effects), the
     combat round and its animations, the combat actions queued from the

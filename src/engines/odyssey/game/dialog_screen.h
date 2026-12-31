@@ -33,10 +33,18 @@ enum class DialogResult {
 /** The conversation's screen over the area. */
 class DialogScreen {
 public:
-    /** Reads its layout. */
+    /** Reads its layouts: dialog.gui's, and computer.gui's for a computer's screen. */
     Error open(const kotor::Resources &resources, GUIPainter &painter, int width, int height);
 
-    /** A new line: `text` shown in the bottom bar, its `replies` held back until showReplies(). */
+    /**
+     * Shows the conversation on a computer's screen, as one of
+     * ConversationType 1 is (systems/conversations.md#computers), or on
+     * the bars. `skills` uncovers the screen's Computer Use and spikes.
+     */
+    void setComputer(bool computer, bool skills = false);
+    bool computer() const { return _computer; }
+
+    /** A new line: `text` shown in the bottom bar, or the computer's message list, its `replies` held back until showReplies(). */
     void setLine(std::string text, std::vector<std::string> replies);
     /** Moves the line to the top bar and lists the replies under it, the first highlighted. */
     void showReplies();
@@ -66,11 +74,18 @@ public:
     int replyAt(int x, int y) const;
 
 private:
-    // Each reply's first row from the panel's top, and one past the last's.
+    // Each reply's first row from the panel's top, and one past the last's;
+    // on a computer's screen, from the replies' list's first row.
     std::vector<int> replyRows() const;
+    // Where a computer's screen goes, and its replies' first row and width.
+    GUIExtent computerBox() const;
+    void drawComputer(Surface &overlay) const;
 
     GUIPainter *_painter = nullptr;
     GUILayout _layout;
+    GUILayout _computerLayout;
+    bool _computer = false;
+    bool _skills = false;
     int _width = 0;
     int _height = 0;
     std::string _text;

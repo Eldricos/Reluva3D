@@ -712,6 +712,31 @@ GFF makeDialog() {
     return gui;
 }
 
+// computer.gui's shape: a panel of 640 x 480, the line's list over the
+// replies', each row 19 in.
+GFF makeComputer() {
+    GFF gui("GUI ");
+    GFFStruct &root = gui.root();
+    root.addInt("CONTROLTYPE", 2);
+    addExtent(root, 0, 0, 640, 480);
+    std::vector<GFFStruct> &controls = root.addList("CONTROLS");
+    for (const auto &[tag, top, height, row] :
+         {std::tuple{"LB_MESSAGE", 50, 120, 28}, std::tuple{"LB_REPLIES", 174, 112, 19}}) {
+        GFFStruct &list = controls.emplace_back(0);
+        list.addInt("CONTROLTYPE", 11);
+        list.addString("TAG", tag);
+        addExtent(list, 112, top, 414, height);
+        GFFStruct &proto = list.addStruct("PROTOITEM", 0);
+        proto.addInt("CONTROLTYPE", 4);
+        proto.addString("TAG", "PROTOITEM");
+        addExtent(proto, 131, top + 3, 392, row);
+        GFFStruct &pt = proto.addStruct("TEXT", 0);
+        pt.addResRef("FONT", "font");
+        pt.addInt("ALIGNMENT", 9);
+    }
+    return gui;
+}
+
 void testDialog(const std::filesystem::path &tmp) {
     const std::vector<Res> bif{{"unused", 2017, text("2DA V2.b")}};
     writeFile(tmp / "chitin.key", makeKey({{"data\\one.bif", bif}}));
@@ -719,6 +744,8 @@ void testDialog(const std::filesystem::path &tmp) {
     std::vector<uint8_t> bytes;
     CHECK(!makeDialog().write(bytes));
     writeFile(tmp / "Override" / "dialog.gui", bytes);
+    CHECK(!makeComputer().write(bytes));
+    writeFile(tmp / "Override" / "computer.gui", bytes);
     kotor::Resources resources;
     if (!(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"))) {
         CHECK(!resources.open(tmp, "[Alias]\r\nHD0=.\\\r\nOVERRIDE=.\\Override\r\n"));
@@ -766,6 +793,22 @@ void testDialog(const std::filesystem::path &tmp) {
     auto alpha = [&](int y) { return overlay.pixels[size_t(y) * size_t(overlay.pitch) + 3]; };
     CHECK(alpha(0) == 255 && alpha(128) == 255 && alpha(129) == 0 && alpha(470) == 0 && alpha(471) == 255 &&
           alpha(599) == 255);
+
+    // A computer's screen draws no bars, and takes its replies as the bars
+    // do once they show.
+    screen.setComputer(true);
+    CHECK(screen.computer());
+    screen.setLine("Access granted", {"1. Open the doors", "2. Log off"});
+    CHECK(!screen.showingReplies());
+    screen.showReplies();
+    CHECK(press(key::kDown) == DialogResult::kNone && press(key::kReturn) == DialogResult::kChosen &&
+          screen.chosen() == 1);
+    Surface computer;
+    computer.create(800, 600, PixelFormat::kRGBA32);
+    screen.draw(computer);
+    CHECK(computer.pixels[3] == 0 && computer.pixels[size_t(599) * size_t(computer.pitch) + 3] == 0);
+    screen.setComputer(false);
+    CHECK(!screen.computer());
 }
 
 // Three rows: one of two messages with an icon, one of none, one of one.

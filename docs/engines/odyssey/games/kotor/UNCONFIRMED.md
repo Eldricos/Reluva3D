@@ -484,6 +484,9 @@ rest.
 - **Lines' animations:** `OWNER` and `PLAYER` as the two sides, and each
   played once as the line begins
   ([dlg.md](formats/dlg.md#animations)).
+- **Computers' screens:** the line and its replies shown at once, the
+  highlight yellow, the skills' cover drawn unless `ComputerType` is 1
+  ([conversations.md](systems/conversations.md#computers)).
 
 ## Settled
 

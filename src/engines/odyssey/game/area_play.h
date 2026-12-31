@@ -143,6 +143,12 @@ public:
      * tools, to run what a conversation would before conversations are.
      */
     bool runScript(const std::string &resref, const std::string &self = {});
+    /**
+     * Starts the conversation `resref` with the player, owned by the
+     * object tagged `owner`, or the player itself for "": for the tools, to
+     * show one its area doesn't place. False if none starts.
+     */
+    bool startConversation(const std::string &resref, const std::string &owner = {});
     /** The party members following the player, as drawn, in the order they joined. */
     size_t followers() const { return _followers.size(); }
     /** Where the `i`th follower stands. */

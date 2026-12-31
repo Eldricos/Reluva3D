@@ -383,7 +383,7 @@ int cmdMainMenu(int argc, char **argv) {
             stderr,
             "usage: reluva-tool odyssey mainmenu <game folder> <width>x<height> <out.png> "
             "[move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | options | "
-            "run:<script>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...\n");
+            "run:<script>[@<tag>] | talk:<conversation>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...\n");
         return 2;
     }
     const std::filesystem::path root = argv[2];
@@ -556,6 +556,13 @@ int cmdMainMenu(int argc, char **argv) {
             const std::string script = what.substr(0, at);
             const std::string self = at == std::string::npos ? std::string() : what.substr(at + 1);
             std::printf("run: %s, %s\n", what.c_str(), play.runScript(script, self) ? "ran" : "not run");
+        } else if (step.rfind("talk:", 0) == 0) {
+            // talk:<conversation>, or talk:<conversation>@<tag> for that object's.
+            const std::string what = step.substr(5);
+            const size_t at = what.find('@');
+            const std::string owner = at == std::string::npos ? std::string() : what.substr(at + 1);
+            std::printf("talk: %s, %s\n", what.c_str(),
+                        play.startConversation(what.substr(0, at), owner) ? "started" : "not started");
         } else if (step.rfind("use:", 0) == 0) {
             std::printf("use: %s, %s\n", step.c_str() + 4, play.useTagged(step.substr(4)) ? "found" : "none");
         } else if (step.rfind("walk:", 0) == 0) {
@@ -740,7 +747,7 @@ const Commands kCommands(
     {
         {"mainmenu",
          "<game folder> <width>x<height> <out.png> [move:<x>,<y> | click:<x>,<y> | wheel:<n> | type:<text> | key | hold:<key>:<ms> | "
-         "options | run:<script>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...",
+         "options | run:<script>[@<tag>] | talk:<conversation>[@<tag>] | open:<tag> | use:<tag> | walk:<x>,<y> | go:<module>[@<tag>] | ms:<n> | bare]...",
          "draw the main menu in a window's renderer (under a display, or xvfb-run), "
          "the pointer moved, clicks given, text typed and time let pass as the steps say, and write the frame; "
          "New Game clicked opens character creation, and its character is printed once made; "

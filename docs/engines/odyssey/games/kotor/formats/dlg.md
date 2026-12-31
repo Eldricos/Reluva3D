@@ -57,7 +57,8 @@ Type 2 sets a flag of its own at +0x110 as it's read (0x5a2837), and type 1
 takes the computer screen's way (0x5a29a8) *(from the code)*. Type 1's
 files are the computers, consoles and droids you work through a menu
 (`end_comp01`, `end_securitycomp`, `k38b_plc_console`), so type 1 is the
-computer's screen *(inferred)*. Type 2's are ordinary people (`dan13_vrook`,
+computer's screen *(inferred)*
+([conversations.md](../systems/conversations.md#computers)). Type 2's are ordinary people (`dan13_vrook`,
 `dan13_juhani`, `dan15_bastila`); what sets them apart is open.
 
 ### A line
