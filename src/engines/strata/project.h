@@ -44,7 +44,13 @@ struct Episode {
  * (docs/engines/strata/formats/project.md).
  */
 struct Project {
+    // Where its files are: its own folder, or the folder its pack was unpacked in.
     std::filesystem::path dir;
+    // The pack it came from (docs/engines/strata/formats/pack.md), empty for a project in a folder of its own.
+    std::filesystem::path pack;
+    // A pack's maps, while it's read where it is rather than unpacked: there are no files to list then.
+    std::vector<std::string> packedMaps;
+    bool readFromPack = false;
     std::string title;
     std::string author;
     std::string version;
@@ -54,7 +60,10 @@ struct Project {
     std::vector<std::pair<std::string, std::map<std::string, std::string>>> unknown;
 
     /**
-     * Reads the project in `dir`.
+     * Reads the project in `dir`: its strata.ini, or, if it has none, its
+     * pack's, read where it is. A project read from a pack lists its maps,
+     * but its files can't be read until it's unpacked (UnpackedPack) and
+     * loaded from there.
      * @return An error saying what's missing or wrong with its strata.ini.
      */
     static Error load(const std::filesystem::path &dir, Project &out);

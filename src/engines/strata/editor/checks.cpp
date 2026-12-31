@@ -14,6 +14,7 @@
 #include "engines/strata/game/things.h"
 #include "engines/strata/game/world.h"
 #include "engines/strata/game/world_rules.h"
+#include "engines/strata/pack.h"
 #include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
 
@@ -980,6 +981,8 @@ std::vector<Problem> checkMapInProject(const Level &level, const Content &conten
 
 Error checkAll(const std::string &where, CheckReport &out) {
     out = {};
+    // A packed project's files, unpacked for as long as the checks read them.
+    UnpackedPack unpacked;
     Content content;
     std::vector<std::pair<std::string, Level>> demo;
     ProjectFacts facts;
@@ -990,7 +993,7 @@ Error checkAll(const std::string &where, CheckReport &out) {
             facts.maps.push_back(name);
     } else {
         Project project;
-        if (Error e = Project::load(where, project))
+        if (Error e = loadProject(where, project, unpacked))
             return e;
         content.load(project);
         facts = projectFacts(project);

@@ -920,7 +920,9 @@ void Game::openTitleMenu() {
                        !saves.empty()});
     m.items.push_back({"Load Game", [this] { openSaveMenu(false); }, {}, {}, !saves.empty()});
     m.items.push_back({"Options", [this] { openOptions(); }, {}, {}, true});
-    m.items.push_back({"Level Editor", [this] { _request = Request::kEditor; }, {}, {}, true});
+    // A packed game is played, not edited: its project folder is what the editor opens.
+    if (_content.project.pack.empty())
+        m.items.push_back({"Level Editor", [this] { _request = Request::kEditor; }, {}, {}, true});
     m.items.push_back({"Quit", [this] { _request = Request::kQuit; }, {}, {}, true});
     if (!_content.project.author.empty())
         m.footer = "By " + _content.project.author +

@@ -3,10 +3,13 @@
 
 #include "engines/strata/project.h"
 
+#include "common/archive.h"
 #include "common/config.h"
 #include "common/fs.h"
 #include "common/save_replace.h"
+#include "common/zip.h"
 #include "engines/strata/formats/map_file.h"
+#include "engines/strata/pack.h"
 
 #include <algorithm>
 #include <system_error>
@@ -47,6 +50,39 @@ std::vector<std::string> floorList(const std::string &text) {
     return out;
 }
 
+// A pack's strata.ini, and the names of its maps, read where it is.
+Error readPack(Project &out, Config &ini) {
+    const std::string where = out.pack.filename().string();
+    ZipArchive zip;
+    if (Error e = zip.open(out.pack))
+        return Error::fail(where + ": " + e.message);
+    const ZipArchive::Entry *project = zip.entry(kProjectFile);
+    if (!project)
+        return Error::fail(where + " holds no " + kProjectFile + ": it isn't a Strata game's pack");
+    std::vector<uint8_t> bytes;
+    if (Error e = zip.read(*project, bytes))
+        return Error::fail(e.message);
+    if (Error e = ini.loadText(std::string(bytes.begin(), bytes.end())))
+        return Error::fail(where + ": " + kProjectFile + ": " + e.message);
+    const std::string prefix = std::string(kMapsFolder) + "/";
+    const size_t ext = std::string_view(kMapExtension).size();
+    for (const ZipArchive::Entry &e : zip.entries()) {
+        const std::string name = normalizeArchiveName(e.name);
+        if (name != e.name && fs::toLower(e.name) != name)
+            continue; // a name with doubled or backslashed folders: no folder's map
+        if (name.rfind(prefix, 0) != 0 || name.find('/', prefix.size()) != std::string::npos ||
+            name.size() < prefix.size() + ext || name.compare(name.size() - ext, ext, kMapExtension) != 0)
+            continue;
+        // The name as stored, not lowered: it names the map as its file does.
+        const std::string map = e.name.substr(prefix.size(), e.name.size() - prefix.size() - ext);
+        if (validMapName(map))
+            out.packedMaps.push_back(map);
+    }
+    std::stable_sort(out.packedMaps.begin(), out.packedMaps.end());
+    out.readFromPack = true;
+    return Error::success();
+}
+
 } // namespace
 
 int Episode::floorOf(std::string_view map) const {
@@ -61,11 +97,19 @@ Error Project::load(const std::filesystem::path &dir, Project &out) {
     out.dir = dir;
     std::error_code ec;
     const auto file = dir / kProjectFile;
-    if (!std::filesystem::is_regular_file(file, ec))
-        return Error::fail(std::string("no ") + kProjectFile + " in " + dir.string());
     Config ini;
-    if (Error e = ini.load(file))
-        return Error::fail(std::string(kProjectFile) + ": " + e.message);
+    if (std::filesystem::is_regular_file(file, ec)) {
+        if (Error e = ini.load(file))
+            return Error::fail(std::string(kProjectFile) + ": " + e.message);
+    } else {
+        if (Error e = findPack(dir, out.pack))
+            return e;
+        if (out.pack.empty())
+            return Error::fail(std::string("no ") + kProjectFile + " or " + kPackExtension + " pack in " +
+                               dir.string());
+        if (Error e = readPack(out, ini))
+            return e;
+    }
     if (!ini.hasSection("game"))
         return Error::fail(std::string(kProjectFile) + " has no [game] section");
     out.title = ini.get("game", "title", "Untitled");
@@ -191,7 +235,7 @@ std::filesystem::path mapFileIn(const std::filesystem::path &folder, const std::
 } // namespace
 
 std::vector<std::string> Project::maps() const {
-    return mapNamesIn(dir / kMapsFolder);
+    return readFromPack ? packedMaps : mapNamesIn(dir / kMapsFolder);
 }
 
 std::filesystem::path Project::mapFile(const std::string &name) const {

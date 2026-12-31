@@ -9,12 +9,14 @@ so the engine is for a family of games, all of one kind. Its id is
 
 ## Games
 
-Every folder with a `strata.ini` is a game; the launcher shows it by the
-title that file gives.
+Every folder with a `strata.ini` is a game, as is a folder holding one
+packed into a `.spak` file ([pack.md](formats/pack.md)); the launcher
+shows it by the title that file gives.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | Any Strata project | `project` | Its own author | Reluva | Every folder with a valid `strata.ini` ([project.md](formats/project.md)) | Playable, with the editor |
+| Any packed Strata game | `project` | Its own author | Reluva | A folder holding one `.spak` file with a valid `strata.ini` ([pack.md](formats/pack.md)) | Playable, not editable |
 | Outpost Strata (the demo) | `project` | The Reluva contributors, 2026 | Reluva | Made by `reluva-tool strata new` | Three maps, played start to end |
 
 ## Where it stands
@@ -48,6 +50,8 @@ reluva-tool strata new ~/Games/outpost-strata
 
 `reluva-tool strata new <folder> empty` makes a project of one room to
 start a game of your own from. **Add Game** in the launcher finds either.
+To hand a game out, `reluva-tool strata pack <project folder> <file.spak>`
+puts it in one file, once the checks find no errors in it.
 
 The keys, all of which **Game Controls** can change: W, A, S, D to move
 and step aside, the arrows to move and turn, the mouse to turn and look,
@@ -81,7 +85,7 @@ tell when two bindings are the same input.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos) |
+| [formats/](formats/) | [project.md](formats/project.md) (a project's folder and `strata.ini`), [smap.md](formats/smap.md) (maps), [things.md](formats/things.md) (`things.ini`), [saves.md](formats/saves.md) (saved games and options), [recordings.md](formats/recordings.md) (demos), [pack.md](formats/pack.md) (a game packed into one file) |
 | [systems/](systems/) | [gameplay.md](systems/gameplay.md), [rendering.md](systems/rendering.md), [content.md](systems/content.md), [interface.md](systems/interface.md), [editor.md](systems/editor.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it leaves out, and what's added around it |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried by hand yet |

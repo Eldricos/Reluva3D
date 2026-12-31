@@ -7,7 +7,9 @@
 A game made with Strata is a folder, its *project*: a `strata.ini`
 naming the game and its episodes, its maps, and whatever it brings of
 its own to use in place of, or beside, what the engine makes. The
-launcher's **Add Game** finds a project by its `strata.ini`.
+launcher's **Add Game** finds a project by its `strata.ini`. Packed into
+one file to hand out, a project is played as it is in its folder
+([pack.md](pack.md)).
 
 | In the folder | What |
 |---|---|

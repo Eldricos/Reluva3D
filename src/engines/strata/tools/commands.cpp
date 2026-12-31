@@ -15,6 +15,7 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/pack.h"
 #include "engines/strata/game/world_rules.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/project.h"
@@ -72,7 +73,8 @@ bool loadNamedMap(const std::string &where, const std::string &name, TextureSet 
         return false;
     }
     Project project;
-    if (Error e = Project::load(where, project)) {
+    UnpackedPack unpacked;
+    if (Error e = loadProject(where, project, unpacked)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return false;
     }
@@ -194,6 +196,56 @@ int cmdCheck(int argc, char **argv) {
     for (const std::string &line : report.lines)
         std::printf("%s\n", line.c_str());
     return report.errors > 0 ? 1 : 0;
+}
+
+// pack <project folder> <out.spak>: the game in one file, once the checks find no errors in it.
+int cmdPack(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool strata pack <project folder> <out%s>\n", kPackExtension);
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(dir / kProjectFile, ec)) {
+        std::fprintf(stderr, "no %s in %s: pack a project's own folder\n", kProjectFile, argv[2]);
+        return 1;
+    }
+    CheckReport report;
+    if (Error e = checkAll(argv[2], report)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    if (report.errors > 0) {
+        for (const std::string &line : report.lines)
+            if (line.find("error: ") != std::string::npos)
+                std::fprintf(stderr, "%s\n", line.c_str());
+        std::fprintf(stderr, "not packed: the checks found %d error%s, which would spoil the game\n", report.errors,
+                     report.errors == 1 ? "" : "s");
+        return 1;
+    }
+    size_t count = 0;
+    if (Error e = writePack(dir, argv[3], &count)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    const auto size = std::filesystem::file_size(argv[3], ec);
+    std::printf("packed %zu files in %s (%llu KiB)\n", count, argv[3], (unsigned long long)(size / 1024));
+    std::printf("to play it, put it in a folder of its own and add that folder to Reluva\n");
+    return 0;
+}
+
+// unpack <pack.spak> <folder>: a pack's files back in a project folder, to edit them.
+int cmdUnpack(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool strata unpack <pack%s> <new folder>\n", kPackExtension);
+        return 2;
+    }
+    if (Error e = unpack(argv[2], argv[3])) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    std::printf("unpacked %s into %s\n", argv[2], argv[3]);
+    return 0;
 }
 
 // plan <project folder|demo> <map> <out.png> [scale]: the map from above, as the editor draws it, in 8 bits.
@@ -406,19 +458,22 @@ int cmdTour(int argc, char **argv) {
     return 0;
 }
 
-const tool::Commands
-    kCommands("strata",
-              {
-                  {"new", "<folder> [empty]", "make a project to start from: the demo game, or one room", cmdNew},
-                  {"render", "<project folder|demo> <map> <out.png> [x y z angle pitch [w h]]",
-                   "draw a map from the player's start, or from a place given", cmdRender},
-                  {"sprites", "<out.png> [scale]", "draw every built-in sprite on one sheet", cmdSprites},
-                  {"check", "<project folder|demo>",
-                   "list the project's problems and every map's, as the editor's Checks does", cmdCheck},
-                  {"plan", "<project folder|demo> <map> <out.png> [pixels a unit]",
-                   "draw a map from above: walls, openings, specials and things", cmdPlan},
-                  {"tour", "<project folder> <out folder>",
-                   "run a project through its title, a map and the editor, with pictures", cmdTour},
-              });
+const tool::Commands kCommands(
+    "strata",
+    {
+        {"new", "<folder> [empty]", "make a project to start from: the demo game, or one room", cmdNew},
+        {"render", "<project folder|demo> <map> <out.png> [x y z angle pitch [w h]]",
+         "draw a map from the player's start, or from a place given", cmdRender},
+        {"sprites", "<out.png> [scale]", "draw every built-in sprite on one sheet", cmdSprites},
+        {"check", "<project folder|demo>", "list the project's problems and every map's, as the editor's Checks does",
+         cmdCheck},
+        {"pack", "<project folder> <out.spak>",
+         "put the game in one file to play and hand out, once the checks find no errors", cmdPack},
+        {"unpack", "<pack.spak> <new folder>", "put a pack's files back in a project folder to edit", cmdUnpack},
+        {"plan", "<project folder|demo> <map> <out.png> [pixels a unit]",
+         "draw a map from above: walls, openings, specials and things", cmdPlan},
+        {"tour", "<project folder> <out folder>",
+         "run a project through its title, a map and the editor, with pictures", cmdTour},
+    });
 
 } // namespace

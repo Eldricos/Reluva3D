@@ -4,7 +4,8 @@
 // Strata: an engine of Reluva's own for games in the style of the
 // early-90s first-person shooters, with its level editor. A game made
 // with it is a folder with a strata.ini (docs/engines/strata/formats/
-// project.md); reluva-tool strata new makes one to start from.
+// project.md), or a folder holding it packed in one .spak file
+// (formats/pack.md); reluva-tool strata new makes one to start from.
 
 #include "common/settings.h"
 #include "engines/engine.h"
@@ -15,7 +16,9 @@
 #include "engines/strata/app/game.h"
 #include "engines/strata/app/saves.h"
 #include "engines/strata/editor/editor.h"
+#include "common/zip.h"
 #include "engines/strata/formats/map_file.h"
+#include "engines/strata/pack.h"
 #include "engines/strata/starter/demo.h"
 
 #include <algorithm>
@@ -43,7 +46,9 @@ public:
     Error run() override {
         auto content = std::make_unique<Content>();
         Project project;
-        if (Error e = Project::load(_target.path, project))
+        // A packed game is played from a copy unpacked for the while, every file read as a folder's would be.
+        UnpackedPack unpacked;
+        if (Error e = loadProject(_target.path, project, unpacked))
             return Error::fail("Strata: " + e.message);
         content->load(project);
 
@@ -68,7 +73,7 @@ public:
                 audio.stop(_sys);
                 return Error::fail("Strata couldn't continue the saved game: " + e.message);
             }
-        } else if (setting(kStartSetting) == "editor") {
+        } else if (setting(kStartSetting) == "editor" && project.pack.empty()) {
             openEditor(editor, project, "");
             editor.resume();
             inEditor = true;
@@ -124,6 +129,9 @@ public:
                     break;
                 case Game::Request::kEditor:
                     game.clearRequest();
+                    // What a packed game's editor saved would go with the copy it plays from.
+                    if (!project.pack.empty())
+                        break;
                     if (game.testing())
                         game.showTitle();
                     else
@@ -203,15 +211,34 @@ public:
         Palette palette;
         TextureSet textures(palette);
         std::vector<std::string> problems;
+        const std::vector<std::string> maps = p.maps();
         for (const Episode &e : p.episodes) {
             std::error_code ec;
-            if (!std::filesystem::is_regular_file(p.mapFile(e.start), ec))
+            const bool there = p.readFromPack ? std::find(maps.begin(), maps.end(), e.start) != maps.end()
+                                              : std::filesystem::is_regular_file(p.mapFile(e.start), ec);
+            if (!there)
                 problems.push_back("the episode " + e.title + " starts at " + e.start + ", which isn't in maps/");
         }
-        for (const std::string &name : p.maps()) {
+        // A pack's maps are read where they are, each file's CRC-32 checked as it's read.
+        ZipArchive zip;
+        if (p.readFromPack)
+            if (Error e = zip.open(p.pack))
+                return e;
+        for (const std::string &name : maps) {
             Level level;
-            if (Error e = loadMap(p.mapFile(name), textures, level))
-                problems.push_back(e.message);
+            if (!p.readFromPack) {
+                if (Error e = loadMap(p.mapFile(name), textures, level))
+                    problems.push_back(e.message);
+                continue;
+            }
+            std::vector<uint8_t> bytes;
+            const std::string file = std::string(kMapsFolder) + "/" + name + kMapExtension;
+            Error e = zip.read(file, bytes);
+            if (!e)
+                e = parseMap(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), textures,
+                             level);
+            if (e)
+                problems.push_back(file + ": " + e.message);
         }
         if (problems.empty())
             return Error::success();

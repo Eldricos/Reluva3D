@@ -9,6 +9,7 @@ reluva_add_engine(strata
     SOURCES
         strata.cpp
         project.cpp
+        pack.cpp
         app/audio_out.cpp
         app/canvas.cpp
         app/content.cpp

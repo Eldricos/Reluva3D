@@ -1203,6 +1203,27 @@ void testAttractMode(const std::filesystem::path &tmp) {
     CHECK(!r.game->playingDemo() && r.game->menuTitle().empty());
 }
 
+// The title offers the Level Editor two up from New Game, past Quit; a packed game's has no Level Editor, so two up
+// is Options.
+void testPackedTitle(const std::filesystem::path &tmp) {
+    for (const bool packed : {false, true}) {
+        Run r(tmp / (packed ? "packed" : "folder"), 60, false);
+        if (packed)
+            r.content.project.pack = tmp / "game.spak";
+        r.game->showTitle();
+        r.frames(100);
+        for (int i = 0; i < 2; ++i) {
+            r.key(EventType::kKeyDown, key::kUp);
+            r.frames(50);
+            r.key(EventType::kKeyUp, key::kUp);
+            r.frames(50);
+        }
+        r.tap();
+        CHECK((r.game->request() == Game::Request::kEditor) == !packed);
+        CHECK((r.game->menuTitle() == "Options") == packed);
+    }
+}
+
 // Hurt by a monster behind them, the view shows a red arc around the crosshair toward where the monster was,
 // gone a second later.
 void testHurtArc(const std::filesystem::path &tmp) {
@@ -1326,5 +1347,6 @@ static const reluva::test::Suite
                {"resume from pause", [](const std::filesystem::path &tmp) { testResumeFromPause(tmp); }},
                {"mouse held in play", [](const std::filesystem::path &tmp) { testMouseHeld(tmp); }},
                {"hurt arc", [](const std::filesystem::path &tmp) { testHurtArc(tmp); }},
+               {"packed title", [](const std::filesystem::path &tmp) { testPackedTitle(tmp); }},
                {"captions", [](const std::filesystem::path &tmp) { testCaptions(tmp); }},
            });
