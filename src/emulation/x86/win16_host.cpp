@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/simant/host.h"
+#include "emulation/x86/win16_host.h"
 
 #include "audio/mixer.h"
 #include "common/fs.h"
@@ -10,10 +10,9 @@
 #include "emulation/x86/win16.h"
 #include "emulation/x86/win16_folders.h"
 #include "emulation/x86/win16_gdi.h"
+#include "emulation/x86/win16_help.h"
 #include "emulation/x86/win16_multimedia.h"
 #include "emulation/x86/win16_user.h"
-#include "engines/simant/controls.h"
-#include "engines/simant/help.h"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +21,7 @@
 #include <optional>
 #include <vector>
 
-namespace reluva::simant {
+namespace reluva::x86 {
 
 namespace {
 
@@ -35,22 +34,23 @@ constexpr uint64_t kShowAgainMs = 100;
 // Asking for the time this often in one millisecond is waiting for it to pass.
 constexpr int kAsksWhileWaiting = 64;
 
-/** The computer the game runs on. */
+/** The computer the program runs on. */
 class Host {
 public:
-    Host(System &system, const HostOptions &options)
+    Host(System &system, const Win16HostOptions &options)
         : _sys(system), _options(options), _folders(options.game, options.saves),
-          _gdi(_process, options.width, options.height), _bindings(controls(), options.settings) {}
+          _gdi(_process, options.width, options.height), _bindings(options.controls, options.settings),
+          _help(options.name + " Help", options.editHelpTopic) {}
 
     Error run() {
-        const auto file = fs::findFile(_options.game, kProgram);
+        const auto file = fs::findFile(_options.game, _options.program);
         std::vector<uint8_t> program;
         if (!file || !readFile(*file, program))
-            return Error::fail(std::string(kProgram) + " is missing from the game's folder.");
+            return Error::fail(_options.program + " is missing from the game's folder.");
         if (Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8))
             return e;
         connect();
-        if (Error e = _process.load(std::move(program), std::string(x86::Win16Folders::kGame) + "\\" + kProgram))
+        if (Error e = _process.load(std::move(program), std::string(Win16Folders::kGame) + "\\" + _options.program))
             return e;
         const Error e = _process.run();
         _sys.setMouseCursor(nullptr);
@@ -82,7 +82,7 @@ private:
         };
         _bindings.button = [this](int button, bool down) { _user.mouseButton(button, down); };
         if (_options.mixer)
-            _multimedia = std::make_unique<x86::Win16Multimedia>(_process, _user, *_options.mixer, _options.makeSynth);
+            _multimedia = std::make_unique<Win16Multimedia>(_process, _user, *_options.mixer, _options.makeSynth);
     }
 
     // Called whenever the program asks for a message or the time, which may
@@ -165,21 +165,21 @@ private:
 
     // The program waits meanwhile. False if there's no such help.
     bool showHelp(const std::string &path, uint16_t command, uint32_t number) {
-        if (command == Help::kQuit)
+        if (command == Win16Help::kQuit)
             return true; // it closes with the player
         const auto file = _folders.find(_process.fullPath(path), false);
         const Error error = file ? _help.open(*file, command, number) : Error::fail(path + " is missing.");
         if (error) {
-            _sys.showError("SimAnt's help can't be shown", error.message);
+            _sys.showError(_options.name + "'s help can't be shown", error.message);
             return false;
         }
         _bindings.release();
-        Surface game;
-        game.create(_options.width, _options.height, PixelFormat::kRGBA32);
-        for (int y = 0; y < game.h; ++y)
-            for (int x = 0; x < game.w; ++x) {
+        Surface picture;
+        picture.create(_options.width, _options.height, PixelFormat::kRGBA32);
+        for (int y = 0; y < picture.h; ++y)
+            for (int x = 0; x < picture.w; ++x) {
                 const uint32_t color = _gdi.palette().colors()[_gdi.screen().row(y)[x]];
-                uint8_t *p = game.row(y) + size_t(x) * 4;
+                uint8_t *p = picture.row(y) + size_t(x) * 4;
                 p[0] = uint8_t(color);
                 p[1] = uint8_t(color >> 8);
                 p[2] = uint8_t(color >> 16);
@@ -191,7 +191,7 @@ private:
         }
         _sys.setMouseCursor(nullptr);
         _sys.setMouseCursorVisible(true);
-        _pointer = _help.read(_sys, game, _pointer, [this](const Event &event) { return leave(event); });
+        _pointer = _help.read(_sys, picture, _pointer, [this](const Event &event) { return leave(event); });
         if (const Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8)) {
             _cpu.abort(e.message);
             return false;
@@ -278,15 +278,15 @@ private:
     }
 
     System &_sys;
-    const HostOptions &_options;
-    x86::Win16Folders _folders;
-    x86::Cpu16 _cpu{kMemory};
-    x86::Win16Process _process{_cpu};
-    x86::Win16Gdi _gdi;
-    x86::Win16User _user{_process, _gdi};
-    std::unique_ptr<x86::Win16Multimedia> _multimedia;
-    x86::Win16Bindings _bindings;
-    Help _help;
+    const Win16HostOptions &_options;
+    Win16Folders _folders;
+    Cpu16 _cpu{kMemory};
+    Win16Process _process{_cpu};
+    Win16Gdi _gdi;
+    Win16User _user{_process, _gdi};
+    std::unique_ptr<Win16Multimedia> _multimedia;
+    Win16Bindings _bindings;
+    Win16Help _help;
 
     uint64_t _started = 0;
     uint64_t _askedAt = 0;
@@ -306,8 +306,8 @@ private:
 
 } // namespace
 
-Error runGame(System &system, const HostOptions &options) {
+Error runWin16Program(System &system, const Win16HostOptions &options) {
     return std::make_unique<Host>(system, options)->run();
 }
 
-} // namespace reluva::simant
+} // namespace reluva::x86

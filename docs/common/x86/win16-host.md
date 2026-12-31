@@ -3,8 +3,23 @@
 ## What it is
 
 What stands between a player and a game's own 16-bit program on
-[Windows for 16-bit programs](win16.md), as far as it's shared: the game's
-folder and Reluva's, and their input.
+[Windows for 16-bit programs](win16.md): their input, the picture and the
+pointer, the game's folder and Reluva's, the help, and leaving.
+`x86::runWin16Program` (`src/emulation/x86/win16_host.h`) does all of it,
+from a `Win16HostOptions` the engine fills in:
+
+| What the engine gives | |
+|---|---|
+| `name`, `program` | The game's name, for messages and the help's title, and its program's file name |
+| `game`, `saves` | The player's copy, and Reluva's folder for the game |
+| `width`, `height` | The screen's size: at least 640x480 |
+| `controls`, `settings` | The game's controls, and the player's bindings of them |
+| `mixer`, `makeSynth` | Its sound, if there's a sound output, and what its music plays on |
+| `editHelpTopic` | A help topic's title as it's to be shown, for a file whose own have more in them |
+| `confirmQuit` | Whether the player does leave |
+
+The engine keeps what's the game's own: finding and checking it, its
+options, and its table of controls.
 
 ## What Reluva supports
 
@@ -19,8 +34,31 @@ folder and Reluva's, and their input.
   mouse button it is, and that's what the program is given for whatever the
   player has bound to it: a key, a button, the wheel or a controller. The
   same table makes the list in Game Controls (`x86::win16Actions`).
+- **The picture:** 256 colours, shown when something in it changes, at most
+  every 15 milliseconds.
+- **The pointer:** the program's own cursor, as the system's pointer. Reluva
+  can't move that one, so where the program puts the pointer itself
+  (`SetCursorPos`), the system's is hidden and the program's drawn in the
+  picture until the mouse is next moved; buttons are pressed there.
+- **Help** (`x86::Win16Help`, `src/emulation/x86/win16_help.h`): what a
+  program asks of `WinHelp`, by contents or a topic's number, is shown over
+  the picture in the viewer the other engines use
+  (`src/graphics/help_viewer.h`). The program waits meanwhile; its sound
+  goes on. A number that isn't in the file opens the contents *(guessed)*.
+- **Leaving,** by closing the window or for the launcher, in the game or in
+  its help, asks the engine and then stops the program where it is. The
+  program isn't sent `WM_CLOSE`, so doesn't ask anything of its own.
+
+Not supported: a command line for the program; more than one program at a
+time.
 
 ## How it works
+
+**Time.** The program's clock is milliseconds since it started. When it
+waits for a message, Reluva waits too, a millisecond at a time, looking for
+input. A program that asks for messages or the time over and over is given a
+millisecond's wait once it has asked 64 times within one, so as not to keep
+a processor busy; while it runs, input is looked for every 5.
 
 **Controls.**
 
@@ -40,11 +78,18 @@ folder and Reluva's, and their input.
 
 ## Sources and checks
 
-- `common.unit.win16_folders`: writing beside the game's folder, never in
-  it, and listing both.
-- `common.unit.win16_bindings`: the keys and buttons a program is given, by
-  default, changed, repeating, and in a dialog.
-- **Confidence:** the design is Reluva's own.
+- `common.unit.win16_host` runs a program of our own, in machine code
+  (`tests/support/win16_program.h`), on a system with no window: what it's
+  given for keys, clicks, changed bindings and a controller; the file it
+  writes; the pointer it moves; its help, from two made-up files and a
+  missing one; whether it finds a sound library; and leaving.
+- `common.unit.win16_bindings` and `common.unit.win16_folders` take those
+  two by themselves.
+- **Checked by hand** with SimAnt for Windows (1.34, 1992), in a window and
+  full screen
+  ([what was tried](../../engines/simant/TESTING.md)).
+- **Confidence:** the design is Reluva's own; confirmed by running it,
+  unless marked.
 
 ## Used by
 

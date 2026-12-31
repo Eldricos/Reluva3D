@@ -8,10 +8,11 @@ of 256 colours, with their frames, menus, dialogs and messages, all drawn
 by Reluva. `x86::Win16User` (`src/emulation/x86/win16_user.h`) is the one,
 `x86::Win16Gdi` (`src/emulation/x86/win16_gdi.h`) the other.
 
-An engine makes both, gives the player's input to `Win16User`, and shows
-`Win16Gdi`'s screen when `pump` is called. An engine that lets the player
-change a program's keys ([win16-host.md](win16-host.md)) gives them as they
-are while `takesKeys` says a menu, a dialog or a box for text has them.
+What runs a program makes both, gives the player's input to `Win16User`, and
+shows `Win16Gdi`'s screen when `pump` is called:
+[win16-host.md](win16-host.md) does, for an engine. While `takesKeys` says a
+menu, a dialog or a box for text has the keys, they're to be given as they
+are, whatever the player has bound them to.
 
 ## What Reluva supports
 

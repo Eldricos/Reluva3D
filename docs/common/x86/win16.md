@@ -6,7 +6,8 @@
 one 16-bit program, on [the 16-bit processor](cpu16.md) and with
 [the loader](ne-loader.md), with stand-ins for the functions it calls: here,
 `KERNEL` and DOS. [`USER` and `GDI`](win16-windows.md) and
-[`MMSYSTEM`](win16-multimedia.md) have pages of their own;
+[`MMSYSTEM`](win16-multimedia.md) have pages of their own, and
+[win16-host.md](win16-host.md) is what runs a game on them for a player;
 [the plan](../../win31-media.md#hosting-16-bit-programs) says what's to
 come.
 
@@ -22,8 +23,8 @@ come.
   to 64 KB.
 - **Files** (`win16_files.cpp`): `_lopen` and its kind, and interrupt 21h's
   functions for files, folders, drives, interrupt vectors and ending the
-  program. Paths become this machine's through `mapPath`, which the engine
-  gives ([the shared one](win16-host.md)); one of the program's folders may be several here, listed as one
+  program. Paths become this machine's through `mapPath`, which
+  [the host](win16-host.md) gives; one of the program's folders may be several here, listed as one
   (`listedFolders`). Settings are read from and written to `WIN.INI`.
 - **Anything else** ends the run, named, when it's called:
   `KERNEL.103 isn't supported`, or `DOS function 73h`.

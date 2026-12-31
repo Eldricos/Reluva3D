@@ -1,11 +1,13 @@
 # SimAnt: how its program is run
 
-> **Status:** done · **Code:** `src/engines/simant/host.cpp` · **Checked against:** the program running in Reluva · **Confidence:** confirmed by running it, unless marked
+> **Status:** done · **Code:** `src/engines/simant/simant.cpp` · **Checked against:** the program running in Reluva · **Confidence:** confirmed by running it, unless marked
 
 ## Overview
 
 The game's `SIMANTW.EXE` runs in Reluva's 16-bit x86 interpreter, on a
-Windows 3.1 of Reluva's own ([win16.md](../../../common/x86/win16.md)).
+Windows 3.1 of Reluva's own ([win16.md](../../../common/x86/win16.md)), with
+its input, picture and files from the
+[shared host](../../../common/x86/win16-host.md).
 
 ## How it works
 
@@ -29,12 +31,10 @@ goes in Reluva's folder for the game
 
 - The screen has 256 colours. The program places its windows for 640x480,
   and on a larger desktop leaves the rest to the player.
-- The arrow keys move the pointer by 8 pixels (1:0e8c). Reluva can't move
-  the system's pointer, so it hides it and draws the game's own there until
-  the mouse is next moved.
+- The arrow keys move the pointer by 8 pixels (1:0e8c), so it's drawn in
+  the picture until the mouse is next moved.
 - The clock and timers are milliseconds. The program asks for messages
-  without waiting; Reluva waits a millisecond when it does nothing else, so
-  as not to keep a processor busy.
+  without waiting, over and over.
 
 ### Sound
 
@@ -52,8 +52,9 @@ because the next header has taken its place:
 
 ## In Reluva
 
-`src/engines/simant/host.cpp` makes the computer and gives it input, the
-screen and the time; `reluva-tool simant play` runs it from a script.
+`src/engines/simant/simant.cpp` gives `x86::runWin16Program`
+(`src/emulation/x86/win16_host.h`) the program, its controls, the screen's
+size and the sound; `reluva-tool simant play` runs it from a script.
 
 ## Sources and checks
 

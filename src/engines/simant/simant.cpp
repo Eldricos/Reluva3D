@@ -11,9 +11,10 @@
 #include "common/stream.h"
 #include "common/text.h"
 #include "common/verify.h"
+#include "emulation/x86/win16_host.h"
 #include "engines/engine.h"
 #include "engines/simant/controls.h"
-#include "engines/simant/host.h"
+#include "engines/simant/help.h"
 
 #include <algorithm>
 #include <array>
@@ -25,6 +26,7 @@ namespace reluva::simant {
 namespace {
 
 constexpr const char *kGameId = "simant";
+constexpr const char *kProgram = "SIMANTW.EXE";
 constexpr const char *kScreenSize = "screen_size";
 
 const std::vector<GameVariant> kVariants = {
@@ -93,10 +95,14 @@ public:
     SimantEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        HostOptions options;
+        x86::Win16HostOptions options;
+        options.name = "SimAnt";
+        options.program = kProgram;
         options.game = _target.path;
         options.saves = _target.savePath;
+        options.controls = controls();
         options.settings = _target.settings;
+        options.editHelpTopic = titleWithoutNumber;
         if (const auto size = _target.settings.find(kScreenSize); size != _target.settings.end()) {
             if (size->second == "800x600") {
                 options.width = 800;
@@ -119,7 +125,7 @@ public:
             options.mixer = &mixer;
             options.makeSynth = instruments();
         }
-        const Error e = runGame(_sys, options);
+        const Error e = x86::runWin16Program(_sys, options);
         if (hasSound)
             _sys.stopAudio();
         return e;

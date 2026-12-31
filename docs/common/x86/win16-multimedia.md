@@ -5,8 +5,9 @@
 Windows 3.1's multimedia functions, `MMSYSTEM`, for a program on
 [Windows for 16-bit programs](win16.md): `x86::Win16Multimedia`
 (`src/emulation/x86/win16_multimedia.h`), which plays through Reluva's
-mixer. An engine makes one, before the program is loaded, for a game that
-should find a sound card; without it `LoadLibrary` finds no such library.
+mixer. [The host](win16-host.md) makes one, before the program is loaded, for
+an engine that gives it a mixer; without it `LoadLibrary` finds no such
+library.
 
 ## What Reluva supports
 

@@ -189,7 +189,9 @@ Its steps, each ending in something tested:
    decide which are written first: 51 of `KERNEL`'s, 105 of `USER`'s, 32 of
    `GDI`'s, 5 of `SOUND`'s, and `MMSYSTEM`'s if it finds it. `reluva-tool
    ne-info` lists them. Done: it's in the launcher, as
-   [`simant`](engines/simant/README.md).
+   [`simant`](engines/simant/README.md). What isn't SimAnt's own, the input,
+   picture, files and help, is shared for the next game
+   ([page](common/x86/win16-host.md)).
 
 Not included: Windows' 386 device drivers (VxDs), and programs that write
 to the hardware themselves. DOS games are another matter altogether.

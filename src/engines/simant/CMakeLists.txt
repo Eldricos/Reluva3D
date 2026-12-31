@@ -8,8 +8,7 @@ reluva_add_engine(simant
     SOURCES
         simant.cpp
         controls.cpp
-        help.cpp
-        host.cpp)
+        help.cpp)
 
 # Its reluva-tool commands (reluva-tool help simant lists them).
 reluva_add_engine_tools(simant
