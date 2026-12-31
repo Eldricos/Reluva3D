@@ -39,6 +39,10 @@ extended. The facts themselves are on their pages, each with its source.
   and the maps, and its bytes compared with Reluva's.
 - The layout of the tables was read from the lists the program loads them
   by, and the columns' meaning from their values, the texts and the maps.
+- The lengths of the scripts' commands were found by running each one in
+  the program's own code, in the Unicorn emulator, and watching which bytes
+  it read; what they do, by reading that code. Every script was then
+  followed to its end.
 - The program was run with a script of keys and clicks, its screen saved
   as it went. Where it stopped, the code that
   refused was found from its last calls to Windows.
@@ -60,6 +64,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool starcraft terrain` | Writes a tileset's tiles as a PNG |
 | `reluva-tool starcraft map` | Prints what a map is, and writes its ground and units as a PNG |
 | `reluva-tool starcraft strings` | Prints a list of texts |
+| `reluva-tool starcraft describe` | Prints what a dialog, a script, triggers, a `.lo?` or a `.got` says |
 | `reluva-tool starcraft table` | Prints a table: units, weapons and the rest |
 
 `-disc` and the CD's `INSTALL.EXE` after a command adds the CD's archive.

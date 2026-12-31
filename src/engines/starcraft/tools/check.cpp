@@ -11,10 +11,14 @@
 #include "devtools/tool.h"
 #include "engines/starcraft/folders.h"
 #include "engines/starcraft/formats/data_table.h"
+#include "engines/starcraft/formats/dialog.h"
 #include "engines/starcraft/formats/game_files.h"
+#include "engines/starcraft/formats/overlay.h"
 #include "engines/starcraft/formats/pictures.h"
 #include "engines/starcraft/formats/scenario.h"
+#include "engines/starcraft/formats/scripts.h"
 #include "engines/starcraft/formats/tileset.h"
+#include "engines/starcraft/formats/trigger.h"
 #include "engines/starcraft/tools/stepped_game.h"
 #include "image/image.h"
 
@@ -23,6 +27,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -59,6 +64,54 @@ int fail(const std::string &why) {
     return 1;
 }
 
+void add(Sum &sum, const std::string &text) {
+    sum.add({reinterpret_cast<const uint8_t *>(text.data()), text.size()});
+}
+
+void add(Sum &sum, const std::vector<Trigger> &triggers) {
+    for (const Trigger &trigger : triggers) {
+        for (const Trigger::Condition &c : trigger.conditions)
+            for (const uint32_t number : {c.location, c.group, c.number, uint32_t(c.unit), uint32_t(c.comparison),
+                                          uint32_t(c.kind), uint32_t(c.resource), uint32_t(c.flags)})
+                sum.add(number);
+        for (const Trigger::Action &a : trigger.actions)
+            for (const uint32_t number : {a.location, a.text, a.sound, a.time, a.group, a.target, uint32_t(a.unit),
+                                          uint32_t(a.kind), uint32_t(a.count), uint32_t(a.flags)})
+                sum.add(number);
+        sum.add(trigger.players);
+    }
+}
+
+void add(Sum &sum, const Dialog &dialog) {
+    for (const Dialog::Part &part : dialog.parts) {
+        for (const int number : {int(part.kind), int(part.id), part.place.left, part.place.top, part.place.right,
+                                 part.place.bottom, int(part.flags)})
+            sum.add(uint32_t(number));
+        add(sum, part.text);
+        for (const Dialog::Movie &movie : part.movies) {
+            for (const int number : {int(movie.flags), movie.x, movie.y})
+                sum.add(uint32_t(number));
+            add(sum, movie.file);
+        }
+    }
+}
+
+void add(Sum &sum, const ScriptFile &file) {
+    for (const ScriptFile::Script &script : file.scripts) {
+        add(sum, script.name);
+        for (const uint16_t start : script.starts)
+            sum.add(start);
+        sum.add(script.title);
+        sum.add(script.flags);
+    }
+    for (const auto &[at, command] : file.commands) {
+        sum.add(at);
+        sum.add(command.code);
+        for (const uint32_t operand : command.operands)
+            sum.add(operand);
+    }
+}
+
 /** Reads a file with the reader for its kind, adding what it gives to `sum`; false if there's none for it. */
 bool readAs(const std::string &name, const Bytes &data, Sum &sum, Error &err) {
     const std::filesystem::path path(fs::toLower(normalizeArchiveName(name)));
@@ -92,6 +145,34 @@ bool readAs(const std::string &name, const Bytes &data, Sum &sum, Error &err) {
             for (const uint32_t number :
                  {uint32_t(unit.x), uint32_t(unit.y), uint32_t(unit.type), uint32_t(unit.player)})
                 sum.add(number);
+        add(sum, map.triggers);
+        add(sum, map.briefings);
+    } else if (extension == ".trg") {
+        std::vector<Trigger> triggers;
+        err = readTriggers(data, false, triggers);
+        add(sum, triggers);
+    } else if (extension == ".got") {
+        GameKind game;
+        err = game.open(data);
+        add(sum, game.name + game.choice);
+        for (const uint32_t number : {uint32_t(game.kind), uint32_t(game.variant), game.value})
+            sum.add(number);
+    } else if (extension.size() == 4 && extension.starts_with(".lo") && path.begin()->string() == "unit") {
+        Overlay overlay;
+        err = overlay.open(data);
+        for (const std::vector<Overlay::Point> &frame : overlay.frames)
+            for (const Overlay::Point &point : frame) {
+                sum.add(uint32_t(point.x));
+                sum.add(uint32_t(point.y));
+            }
+    } else if (const std::optional<ScriptFile::Kind> kind = scriptKind(name)) {
+        ScriptFile file;
+        err = file.open(data, *kind);
+        add(sum, file);
+    } else if (extension == ".bin" && path.begin()->string() == "rez") {
+        Dialog dialog;
+        err = dialog.open(data);
+        add(sum, dialog);
     } else if (extension == ".dat" && std::ranges::count(DataTable::kinds(), path.stem().string())) {
         DataTable table;
         err = table.open(path.stem().string(), data);

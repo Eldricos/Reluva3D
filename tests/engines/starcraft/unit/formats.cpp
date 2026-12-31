@@ -7,10 +7,14 @@
 #include "common/stream.h"
 #include "engines/registry.h"
 #include "engines/starcraft/formats/data_table.h"
+#include "engines/starcraft/formats/dialog.h"
 #include "engines/starcraft/formats/game_files.h"
+#include "engines/starcraft/formats/overlay.h"
 #include "engines/starcraft/formats/pictures.h"
 #include "engines/starcraft/formats/scenario.h"
+#include "engines/starcraft/formats/scripts.h"
 #include "engines/starcraft/formats/tileset.h"
+#include "engines/starcraft/formats/trigger.h"
 
 #include "tests/support/mpq_writer.h"
 #include "tests/support/test.h"
@@ -71,6 +75,22 @@ Bytes section(const char *name, const Bytes &data) {
     return out;
 }
 
+/** A trigger for player 1: if they have no more than 3 of unit 7, wait and show text 2. */
+Bytes makeTrigger() {
+    Bytes out(2400);
+    writeLE32(&out[4], 13);
+    writeLE32(&out[8], 3);
+    writeLE16(&out[12], 7);
+    out[14] = 1;
+    out[15] = 2;
+    writeLE32(&out[320 + 12], 500);
+    out[320 + 26] = 4;
+    writeLE32(&out[352 + 4], 2);
+    out[352 + 26] = 9;
+    out[2372] = 1;
+    return out;
+}
+
 /** A map of 2 by 2 tiles with one unit, without the section `without`. */
 Bytes makeScenario(const std::string &without = {}) {
     Bytes size;
@@ -85,10 +105,11 @@ Bytes makeScenario(const std::string &without = {}) {
     writeLE16(&unit[8], 7);
     unit[16] = 3;
     const std::vector<std::pair<std::string, Bytes>> sections = {
-        {"VER ", {59, 0}}, {"ERA ", {4, 0}},
-        {"DIM ", size},    {"OWNR", {6, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 7}},
-        {"SPRP", names},   {"STR ", makeStrings({"About it", "\x04The Name"})},
-        {"MTXM", tiles},   {"UNIT", unit},
+        {"VER ", {59, 0}},       {"ERA ", {4, 0}},
+        {"DIM ", size},          {"OWNR", {6, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 7}},
+        {"SPRP", names},         {"STR ", makeStrings({"About it", "\x04The Name"})},
+        {"MTXM", tiles},         {"UNIT", unit},
+        {"TRIG", makeTrigger()},
     };
     Bytes out;
     for (const auto &[name, data] : sections)
@@ -218,6 +239,7 @@ void testScenario() {
     CHECK(map.width == 2 && map.height == 2 && map.version == 59 && map.tileset == 4);
     CHECK(map.tiles == (std::vector<uint16_t>{16, 17, 18, 19}));
     CHECK(map.count(Scenario::kHuman) == 1 && map.count(Scenario::kComputer) == 2);
+    CHECK(map.triggers.size() == 1 && map.briefings.empty() && map.texts.size() == 3);
     CHECK(map.units.size() == 1 && map.units[0].type == 7 && map.units[0].player == 3 && map.units[0].x == 40);
 
     for (const char *needed : {"ERA ", "DIM ", "OWNR", "SPRP", "STR ", "MTXM"})
@@ -309,6 +331,189 @@ void testVerify(const std::filesystem::path &tmp) {
     CHECK(archiveFault(tmp / "three.mpq").empty());
 }
 
+void testOverlay() {
+    // Two frames of two places; the second frame has nothing at its second.
+    Bytes file;
+    for (const uint32_t value : {2, 2, 16, 20})
+        add32(file, value);
+    add(file, {3, 0xfe, 0, 5, 1, 2, 127, 127});
+    Overlay overlay;
+    CHECK(!overlay.open(file));
+    CHECK(overlay.frames.size() == 2 && overlay.frames[0].size() == 2);
+    CHECK(overlay.frames[0][0].x == 3 && overlay.frames[0][0].y == -2);
+    CHECK(!overlay.frames[1][0].none() && overlay.frames[1][1].none());
+    file.pop_back();
+    CHECK(overlay.open(file));
+    CHECK(overlay.open(Bytes(7)));
+    file[3] = 0xff;
+    CHECK(overlay.open(file));
+}
+
+void testDialog() {
+    // A dialog, a button in it with a movie, and their texts.
+    constexpr size_t kButton = 86;
+    constexpr size_t kMovie = 172;
+    constexpr size_t kTexts = 202;
+    Bytes file(kTexts);
+    writeLE32(&file[20], kTexts);
+    writeLE32(&file[66], kButton);
+    writeLE16(&file[kButton + 4], 10);
+    writeLE16(&file[kButton + 6], 20);
+    writeLE16(&file[kButton + 8], 109);
+    writeLE16(&file[kButton + 10], 39);
+    writeLE32(&file[kButton + 20], kTexts + 5);
+    writeLE32(&file[kButton + 24], 0x218);
+    writeLE16(&file[kButton + 32], 0xfffd);
+    file[kButton + 34] = 14;
+    writeLE32(&file[kButton + 66], kMovie);
+    file[kMovie + 4] = 12;
+    writeLE32(&file[kMovie + 10], kTexts + 11);
+    file[kMovie + 18] = 6;
+    file[kMovie + 20] = 7;
+    add(file, text(std::string("Made\0cBack\0a.smk\0", 17)));
+    file.push_back(0);
+    Dialog dialog;
+    CHECK(!dialog.open(file));
+    CHECK(dialog.parts.size() == 2 && dialog.parts[0].text == "Made");
+    const Dialog::Part &button = dialog.parts[1];
+    CHECK(button.id == -3 && button.text == "cBack" && button.flags == 0x218);
+    CHECK(button.place.left == 10 && button.place.top == 20 && button.place.right == 109 && button.place.bottom == 39);
+    CHECK(button.movies.size() == 1 && button.movies[0].file == "a.smk");
+    CHECK(button.movies[0].flags == 12 && button.movies[0].x == 6 && button.movies[0].y == 7);
+
+    Bytes endless = file;
+    writeLE32(&endless[kButton], kButton);
+    CHECK(dialog.open(endless));
+    endless = file;
+    writeLE32(&endless[kMovie], kMovie);
+    CHECK(dialog.open(endless));
+    file[kButton + 34] = 15;
+    CHECK(dialog.open(file));
+    CHECK(dialog.open(Bytes(85)));
+}
+
+void testTriggers() {
+    std::vector<Trigger> triggers;
+    CHECK(!readTriggers(makeTrigger(), false, triggers) && triggers.size() == 1);
+    CHECK(triggers[0].conditions.size() == 1 && triggers[0].actions.size() == 2);
+    const Trigger::Condition &condition = triggers[0].conditions[0];
+    CHECK(conditionName(condition.kind) == "commands" && condition.comparison == 1);
+    CHECK(condition.group == 13 && condition.number == 3 && condition.unit == 7);
+    CHECK(actionName(triggers[0].actions[0].kind, false) == "wait" && triggers[0].actions[0].time == 500);
+    CHECK(actionName(triggers[0].actions[1].kind, false) == "show text" && triggers[0].actions[1].text == 2);
+    CHECK(triggers[0].players[0] == 1 && triggers[0].players[1] == 0);
+    CHECK(actionName(9, true) == "allow skipping" && actionName(10, true) == "?");
+
+    Bytes unknown = makeTrigger();
+    unknown[320 + 26] = 10;
+    CHECK(!readTriggers(unknown, false, triggers) && readTriggers(unknown, true, triggers));
+    unknown = makeTrigger();
+    unknown[15] = 24;
+    CHECK(readTriggers(unknown, false, triggers));
+    CHECK(readTriggers(Bytes(2399), false, triggers));
+}
+
+void testGameKind() {
+    Bytes file(97);
+    file[0] = 3;
+    file[1] = 'G';
+    file[33] = 'M';
+    file[65] = 7;
+    file[67] = 2;
+    file[69] = 30;
+    GameKind game;
+    CHECK(!game.open(file));
+    CHECK(game.name == "G" && game.choice == "M" && game.kind == 7 && game.variant == 2 && game.value == 30);
+    file[67] = 8;
+    CHECK(game.open(file));
+    file[67] = 2;
+    file[0] = 2;
+    CHECK(game.open(file));
+    CHECK(game.open(Bytes(96)));
+}
+
+void testAnimations() {
+    // Number 5: starts with a frame, waits and goes round; dies with one of two sounds.
+    const Bytes script = {0, 17, 0, 5, 1, 7, 0, 0, 0x19, 2, 1, 0, 2, 0, 0x16};
+    const auto make = [&](bool older) {
+        const unsigned base = older ? 8 : 4;
+        Bytes file;
+        if (older)
+            add16(file, {5, 8, 0xffff, 0});
+        else
+            add32(file, 4 + 12 + 15);
+        add(file, text("SCPE"));
+        add32(file, 1);
+        add16(file, {base + 12, base + 12 + 8});
+        add(file, script);
+        writeLE16(&file[base + 12 + 6], uint16_t(base + 12));
+        if (!older)
+            add16(file, {5, 4, 0xffff, 0});
+        return file;
+    };
+    for (const bool older : {false, true}) {
+        const uint16_t at = older ? 20 : 16;
+        ScriptFile file;
+        CHECK(!file.open(make(older), ScriptFile::Kind::kAnimations));
+        CHECK(file.scripts.size() == 1 && file.scripts[0].name == "5");
+        CHECK(file.scripts[0].starts == (std::vector<uint16_t>{at, uint16_t(at + 8)}));
+        CHECK(file.commands.size() == 5);
+        CHECK(file.describe(file.commands[at]) == "frame 17");
+        CHECK(file.describe(file.commands[uint16_t(at + 8)]) == "sound of 2 1 2");
+    }
+    CHECK(animationName(1) == "die" && animationName(28) == "?");
+
+    ScriptFile file;
+    Bytes damaged = make(false);
+    damaged[16] = 69;
+    CHECK(file.open(damaged, ScriptFile::Kind::kAnimations));
+    damaged = make(false);
+    damaged[22] = 17; // into the first command
+    CHECK(file.open(damaged, ScriptFile::Kind::kAnimations));
+    damaged = make(false);
+    damaged[25] = 200; // more sounds than there's room for
+    CHECK(file.open(damaged, ScriptFile::Kind::kAnimations));
+    damaged = make(false);
+    damaged.resize(damaged.size() - 4);
+    CHECK(file.open(damaged, ScriptFile::Kind::kAnimations));
+    CHECK(file.open(Bytes(3), ScriptFile::Kind::kAnimations));
+}
+
+void testComputerScripts() {
+    // "Made" goes on at minute 6, or stops; "Else" is in the other file.
+    Bytes file;
+    add32(file, 10);
+    add(file, {0x31, 6, 9, 0, 0x24, 0x24});
+    add(file, text("Made"));
+    for (const uint32_t value : {4, 1053, 3})
+        add32(file, value);
+    add(file, text("Else"));
+    for (const uint32_t value : {0, 1054, 1, 0})
+        add32(file, value);
+    writeLE16(&file[6], 9);
+    ScriptFile scripts;
+    CHECK(!scripts.open(file, ScriptFile::Kind::kComputer));
+    CHECK(scripts.scripts.size() == 2 && scripts.commands.size() == 3);
+    CHECK(scripts.scripts[0].name == "Made" && scripts.scripts[0].title == 1053 && scripts.scripts[0].flags == 3);
+    CHECK(scripts.scripts[1].starts[0] == 0);
+    CHECK(scripts.describe(scripts.commands[4]) == "go to after minutes 6 9");
+
+    Bytes shorter;
+    add32(shorter, 5);
+    shorter.push_back(0x24);
+    add(shorter, text("Made"));
+    add32(shorter, 4);
+    add32(shorter, 0);
+    CHECK(!scripts.open(shorter, ScriptFile::Kind::kBroodWar));
+    CHECK(scripts.scripts.size() == 1 && scripts.describe(scripts.commands[4]) == "stop");
+    shorter[4] = 113;
+    CHECK(scripts.open(shorter, ScriptFile::Kind::kBroodWar));
+
+    CHECK(scriptKind("scripts\\AIScript.bin") == ScriptFile::Kind::kComputer);
+    CHECK(scriptKind("scripts/iscript.bin") == ScriptFile::Kind::kAnimations);
+    CHECK(!scriptKind("rez/gluMain.bin"));
+}
+
 const test::Suite kSuite("starcraft.unit.formats",
                          {
                              {"pcx", [](const std::filesystem::path &) { testPcx(); }},
@@ -317,6 +522,12 @@ const test::Suite kSuite("starcraft.unit.formats",
                              {"strings", [](const std::filesystem::path &) { testStrings(); }},
                              {"map", [](const std::filesystem::path &) { testScenario(); }},
                              {"tables", [](const std::filesystem::path &) { testTables(); }},
+                             {"overlays", [](const std::filesystem::path &) { testOverlay(); }},
+                             {"dialogs", [](const std::filesystem::path &) { testDialog(); }},
+                             {"triggers", [](const std::filesystem::path &) { testTriggers(); }},
+                             {"game-kinds", [](const std::filesystem::path &) { testGameKind(); }},
+                             {"animations", [](const std::filesystem::path &) { testAnimations(); }},
+                             {"computer", [](const std::filesystem::path &) { testComputerScripts(); }},
                              {"names", [](const std::filesystem::path &) { testNames(); }},
                              {"archives", testGameFiles},
                              {"verify", testVerify},

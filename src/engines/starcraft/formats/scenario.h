@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/starcraft/formats/trigger.h"
 
 #include <array>
 #include <cstdint>
@@ -44,6 +45,9 @@ struct Scenario {
     std::array<uint8_t, 12> players = {};
     std::vector<uint16_t> tiles; ///< For Tileset::draw, in rows.
     std::vector<Unit> units;
+    std::vector<std::string> texts; ///< From 1, as readStrings gives them.
+    std::vector<Trigger> triggers;
+    std::vector<Trigger> briefings; ///< What happens before the map starts.
 
     /** Reads it; fails without a part the game can't do without. */
     Error open(std::span<const uint8_t> data);

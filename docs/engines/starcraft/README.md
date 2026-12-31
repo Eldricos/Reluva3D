@@ -72,7 +72,7 @@ and the map editor's help, which are Windows Help, as web pages.
 | Page | What's in it |
 |---|---|
 | This page | The game, where the engine stands, how to use it |
-| [formats/](formats/) | The game's files: [what is where](formats/files.md), [pictures of units](formats/grp.md), [other pictures](formats/pcx.md), [terrain](formats/terrain.md), [maps](formats/chk.md), [tables](formats/dat.md), [texts](formats/tbl.md) |
+| [formats/](formats/) | The game's files: [what is where](formats/files.md), [pictures of units](formats/grp.md), [other pictures](formats/pcx.md), [terrain](formats/terrain.md), [maps](formats/chk.md), [tables](formats/dat.md), [texts](formats/tbl.md), [dialogs](formats/dialog.md), [animations](formats/iscript.md), [places on pictures](formats/overlay.md), [computer players](formats/aiscript.md), [triggers](formats/trigger.md), [kinds of custom game](formats/got.md), [fonts](formats/font.md) |
 | [systems/](systems/) | How it behaves: [its program, and what it needs](systems/program.md), [its controls](systems/controls.md), [network games](systems/network.md) |
 | [PLAN.md](PLAN.md) | The plan and its decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

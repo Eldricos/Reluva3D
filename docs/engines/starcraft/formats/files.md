@@ -94,14 +94,14 @@ The main kinds, of the files read, and the page for each:
 | `.grp` | 642 | [Pictures of units, buildings and icons](grp.md) |
 | `.smk` | 433 | Portraits, and the menus' moving pictures |
 | `.pcx` | 138 | [Pictures and palettes](pcx.md) |
-| `.bin` | 60 | Dialogs (`rez\`), and the scripts of animations and computer players (`scripts\`) |
-| `.lo?` | 94 | Where one picture sits on another *(inferred)* |
+| `.bin` | 60 | [Dialogs](dialog.md) (`rez\`), and the scripts of [animations](iscript.md) and [computer players](aiscript.md) (`scripts\`) |
+| `.lo?` | 94 | [Where one picture sits on another](overlay.md) |
 | `.dat` | 11 | [Tables](dat.md): units, weapons, sprites, orders, upgrades and others |
 | `.tbl` | 10 | [Texts](tbl.md) |
-| `.trg` | 11 | Triggers |
+| `.trg` | 11 | [Triggers](trigger.md) of the kinds of custom game |
 | `.cv5`, `.vf4`, `.vr4`, `.vx4`, `.wpe` | 8 each | [Terrain](terrain.md), 8 sets |
-| `.got` | 24 | Kinds of custom game (`Templates\`) *(inferred)* |
-| `.fnt` | 8 | Fonts |
+| `.got` | 24 | [Kinds of custom game](got.md) (`Templates\`) |
+| `.fnt` | 8 | [Fonts](font.md) |
 
 ### The version on the CD
 
@@ -151,7 +151,9 @@ alone, and doesn't make the data itself:
 - **`reluva-tool starcraft`** lists and extracts. It refuses to extract or
   show the player's own data.
 
-Not read yet: dialogs, scripts, triggers, fonts and the `.lo?` files.
+Of the kinds above, Reluva has no reader for the fonts, which are
+enciphered with the player's own data ([font.md](font.md)), nor for the
+`.smk` movies, which the game's own `Smackw32.dll` plays.
 
 ## Sources and checks
 

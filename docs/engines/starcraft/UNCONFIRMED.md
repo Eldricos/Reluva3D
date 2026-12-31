@@ -4,6 +4,8 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
+- What the scripts' commands do: [iscript.md](formats/iscript.md#the-commands)
+  and [aiscript.md](formats/aiscript.md#the-commands).
 - The sizes of the tables' columns: [dat.md](formats/dat.md#layout).
 
 ## Seen running, not traced in the code
@@ -19,6 +21,8 @@ What Reluva does that hasn't been checked against the running original.
   installing from the CDs would settle it: [files.md](formats/files.md#the-version-on-the-cd).
 - What most of the tables' columns are:
   [dat.md](formats/dat.md#what-the-columns-are).
+- What most of the settings in a kind of custom game are:
+  [got.md](formats/got.md#layout).
 - A file that isn't there in the language asked for is taken from the
   neutral ones: [mpq.md](../../common/mpq.md#the-table-of-names).
 

@@ -9,14 +9,20 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/starcraft/formats/data_table.h"
+#include "engines/starcraft/formats/dialog.h"
 #include "engines/starcraft/formats/game_files.h"
+#include "engines/starcraft/formats/overlay.h"
 #include "engines/starcraft/formats/pictures.h"
 #include "engines/starcraft/formats/scenario.h"
+#include "engines/starcraft/formats/scripts.h"
 #include "engines/starcraft/formats/tileset.h"
+#include "engines/starcraft/formats/trigger.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -336,6 +342,117 @@ int cmdTable(int argc, char **argv) {
     return 0;
 }
 
+void print(const Dialog &dialog) {
+    for (const Dialog::Part &part : dialog.parts) {
+        std::printf("kind %2u, id %3d, at %d %d to %d %d, flags %x: %s\n", part.kind, part.id, part.place.left,
+                    part.place.top, part.place.right, part.place.bottom, part.flags, plainText(part.text).c_str());
+        for (const Dialog::Movie &movie : part.movies)
+            std::printf("    %s at %d %d, flags %x\n", movie.file.c_str(), movie.x, movie.y, movie.flags);
+    }
+}
+
+void print(const Overlay &overlay) {
+    for (size_t i = 0; i < overlay.frames.size(); ++i) {
+        std::printf("%3zu:", i);
+        for (const Overlay::Point &point : overlay.frames[i])
+            point.none() ? (void)std::printf(" -") : (void)std::printf(" %d,%d", point.x, point.y);
+        std::printf("\n");
+    }
+}
+
+/** With the map's texts, if it's a map's. */
+void print(const std::vector<Trigger> &triggers, bool briefing, const std::vector<std::string> &texts) {
+    const auto text = [&](uint32_t number) {
+        return number != 0 && number < texts.size() ? " \"" + plainText(texts[number]) + "\"" : std::string();
+    };
+    for (size_t i = 0; i < triggers.size(); ++i) {
+        const Trigger &trigger = triggers[i];
+        std::printf("%s %zu, for", briefing ? "briefing" : "trigger", i + 1);
+        for (size_t p = 0; p < trigger.players.size(); ++p)
+            if (trigger.players[p])
+                std::printf(" %zu", p + 1);
+        std::printf("\n");
+        for (const Trigger::Condition &c : trigger.conditions)
+            std::printf("    if %s: location %u, group %u, number %u, unit %u, comparison %u, resource %u\n",
+                        conditionName(c.kind).c_str(), c.location, c.group, c.number, c.unit, c.comparison, c.resource);
+        for (const Trigger::Action &a : trigger.actions)
+            std::printf("    %s: location %u, group %u, target %u, unit %u, count %u, time %u%s%s\n",
+                        actionName(a.kind, briefing).c_str(), a.location, a.group, a.target, a.unit, a.count, a.time,
+                        text(a.text).c_str(), text(a.sound).c_str());
+    }
+}
+
+void print(const ScriptFile &file) {
+    std::multimap<uint16_t, std::string> labels;
+    for (const ScriptFile::Script &script : file.scripts)
+        for (size_t i = 0; i < script.starts.size(); ++i)
+            if (script.starts[i] != 0)
+                labels.emplace(script.starts[i], file.kind == ScriptFile::Kind::kAnimations
+                                                     ? script.name + ", " + animationName(i)
+                                                     : script.name);
+    for (const auto &[at, command] : file.commands) {
+        const auto [first, last] = labels.equal_range(at);
+        for (auto label = first; label != last; ++label)
+            std::printf("%s:\n", label->second.c_str());
+        std::printf("    %5u  %s\n", at, file.describe(command).c_str());
+    }
+}
+
+/** Prints what a file says; fails for one of a kind that isn't text of a sort. */
+Error describe(const std::string &name, const Bytes &data) {
+    const std::filesystem::path path(fs::toLower(normalizeArchiveName(name)));
+    const std::string extension = path.extension().string();
+    if (const std::optional<ScriptFile::Kind> kind = scriptKind(name)) {
+        ScriptFile file;
+        if (Error err = file.open(data, *kind))
+            return err;
+        print(file);
+    } else if (extension == ".bin") {
+        Dialog dialog;
+        if (Error err = dialog.open(data))
+            return err;
+        print(dialog);
+    } else if (extension.starts_with(".lo")) {
+        Overlay overlay;
+        if (Error err = overlay.open(data))
+            return err;
+        print(overlay);
+    } else if (extension == ".trg") {
+        std::vector<Trigger> triggers;
+        if (Error err = readTriggers(data, false, triggers))
+            return err;
+        print(triggers, false, {});
+    } else if (extension == ".chk") {
+        Scenario map;
+        if (Error err = map.open(data))
+            return err;
+        print(map.briefings, true, map.texts);
+        print(map.triggers, false, map.texts);
+    } else if (extension == ".got") {
+        GameKind game;
+        if (Error err = game.open(data))
+            return err;
+        std::printf("%s, kind %u; choice %u: %u %s\n", game.name.c_str(), game.kind, game.variant, game.value,
+                    game.choice.c_str());
+    } else {
+        return Error::fail("it isn't a dialog, a script, triggers, a kind of game or a .lo? file");
+    }
+    return Error::success();
+}
+
+int cmdDescribe(int argc, char **argv) {
+    const Arguments arguments(argc, argv);
+    if (arguments.plain.size() != 2)
+        return usage("describe <game folder> <name> [-disc <INSTALL.EXE>]");
+    GameFiles game;
+    Bytes data;
+    if (Error err = openAndRead(arguments, arguments.plain[1], game, data))
+        return fail(err.message);
+    if (Error err = describe(arguments.plain[1], data))
+        return fail(arguments.plain[1] + ": " + err.message);
+    return 0;
+}
+
 const tool::Commands kCommands(
     "starcraft",
     {
@@ -349,6 +466,8 @@ const tool::Commands kCommands(
         {"map", "<game folder> <.scm or campaign map> [<.png to write>] [-walk] [-disc <INSTALL.EXE>]",
          "what a map is, and its ground and units as a PNG; -walk darkens where nobody can walk", cmdMap},
         {"strings", "<game folder> <.tbl's name>", "a list of the game's texts", cmdStrings},
+        {"describe", "<game folder> <name> [-disc <INSTALL.EXE>]",
+         "what a dialog (.bin), a script (scripts/), a map's or a .trg's triggers, a .lo? or a .got says", cmdDescribe},
         {"table", "<game folder> <table>", "one of the game's tables: units, weapons and so on", cmdTable},
     });
 

@@ -8,10 +8,14 @@ reluva_add_engine(starcraft
     SOURCES
         folders.cpp
         formats/data_table.cpp
+        formats/dialog.cpp
         formats/game_files.cpp
+        formats/overlay.cpp
         formats/pictures.cpp
         formats/scenario.cpp
+        formats/scripts.cpp
         formats/tileset.cpp
+        formats/trigger.cpp
         host/controls.cpp
         host/game_process.cpp
         host/player.cpp

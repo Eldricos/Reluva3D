@@ -90,9 +90,10 @@ constexpr Column kSprites[] = {
 };
 // 0x4f23d0
 constexpr Column kImages[] = {
-    {"picture", 4, 999}, {nullptr, 1, 999}, {nullptr, 1, 999}, {nullptr, 1, 999}, {nullptr, 1, 999},
-    {nullptr, 1, 999},   {nullptr, 1, 999}, {nullptr, 4, 999}, {nullptr, 4, 999}, {nullptr, 4, 999},
-    {nullptr, 4, 999},   {nullptr, 4, 999}, {nullptr, 4, 999}, {nullptr, 4, 999},
+    {"picture", 4, 999},        {nullptr, 1, 999},          {nullptr, 1, 999},         {nullptr, 1, 999},
+    {nullptr, 1, 999},          {nullptr, 1, 999},          {nullptr, 1, 999},         {"script", 4, 999},
+    {"shields", 4, 999},        {"attack places", 4, 999},  {"damage places", 4, 999}, {"special places", 4, 999},
+    {"landing places", 4, 999}, {"lifting places", 4, 999},
 };
 // 0x4f9408
 constexpr Column kUpgrades[] = {

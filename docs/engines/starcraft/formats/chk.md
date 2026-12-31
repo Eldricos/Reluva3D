@@ -11,7 +11,8 @@ folder on the CD instead, with the same file.
 ## Layout
 
 Sections, one after another: a name of 4 bytes, a size of 4, and that many
-bytes. All the maps here have the same 30 *(confirmed)*. A later section of
+bytes. StarCraft's maps have the same 30, and
+Brood War's own those with an `x` too *(confirmed)*. A later section of
 a name goes over an earlier one, but units, pictures and triggers add up. A
 size can be negative, to go back; maps made hard to edit do that.
 
@@ -27,6 +28,31 @@ Those Reluva reads:
 | `STR ` | | The map's texts, a list as a [`.tbl`](tbl.md)'s *(confirmed)* |
 | `MTXM` | 2 a tile | The ground, in rows *(confirmed)* |
 | `UNIT` | 36 a unit | The units there at the start |
+| `TRIG`, `MBRF` | 2,400 each | [What happens, and the briefing](trigger.md) *(confirmed)* |
+
+### The other sections
+
+Their sizes are those seen in the maps *(confirmed)*.
+
+| Section | Bytes | What |
+|---|---|---|
+| `TYPE`, `IVER`, `IVE2` | 4, 2 and 2 | Which version of the game and the editor it's for |
+| `VCOD` | 1,040 | A code the game checks the map with |
+| `IOWN` | 12 | `OWNR`, as the editor keeps it |
+| `SIDE` | 12 | Each player's race: 0 Zerg, 1 Terran, 2 Protoss, 5 chosen by the player |
+| `COLR` | 8 | Each player's colour |
+| `FORC` | 20 | The force of each of 8 players; 4 names, 2 each; 4 bytes of flags |
+| `TILE`, `ISOM`, `DD2 ` | 2 a tile, 8 for each two tiles, 8 each | The ground and its doodads, as the editor keeps them |
+| `THG2` | 10 each | Sprites on the ground: which, x, y, 2 each; player; a byte not used; 2 of flags |
+| `MASK` | 1 a tile | Which players can't see it yet |
+| `MRGN` | 20 each | 64 locations, or 255: left, top, right and bottom, 4 each; its name, 2; heights it leaves out, 2 |
+| `UPRP`, `UPUS` | 1,280 and 64 | 64 settings for units that triggers make, and which are used |
+| `PUNI`, `PUPx` | 5,700 and 2,318 | Which units, and which upgrades' levels, each player may have |
+| `UPGR`, `PTEC`, `PTEx` | 1,748, 912 and 1,672 | Upgrades and technologies each player has or may have |
+| `UNIS`, `UNIx` | 4,048 and 4,168 | Units' settings, below |
+| `UPGS`, `UPGx`, `TECS`, `TECx` | 598, 794, 216 and 396 | What upgrades and technologies cost |
+| `WAV ` | 2,048 | The names of 512 sounds in the map, 4 each |
+| `SWNM` | 1,024 | The names of 256 switches, 4 each |
 
 ### A unit
 
@@ -72,5 +98,4 @@ square for each unit. Verify Game Files reads every installed map.
 
 ## Open questions
 
-- The other sections: triggers, briefings, places, forces, and what may be
-  built.
+- What most flags are for: the forces', the sprites', and a unit's.

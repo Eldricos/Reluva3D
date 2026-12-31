@@ -38,7 +38,6 @@ std::string plainText(const std::string &text) {
 
 Error Scenario::open(std::span<const uint8_t> data) {
     *this = {};
-    std::vector<std::string> strings;
     std::span<const uint8_t> names;
     std::set<std::string> found;
     std::set<int64_t> visited;
@@ -67,13 +66,20 @@ Error Scenario::open(std::span<const uint8_t> data) {
         } else if (is("SPRP", 4)) {
             names = part;
         } else if (name == "STR ") {
-            if (readStrings(part, strings))
+            if (readStrings(part, texts))
                 continue;
         } else if (name == "MTXM") {
             tileParts.push_back(part);
         } else if (name == "UNIT" && part.size() % 36 == 0) {
             for (size_t i = 0; i < part.size(); i += 36)
                 units.push_back({readLE16(&part[i + 4]), readLE16(&part[i + 6]), readLE16(&part[i + 8]), part[i + 16]});
+        } else if (name == "TRIG" || name == "MBRF") {
+            const bool briefing = name == "MBRF";
+            std::vector<Trigger> read;
+            if (Error err = readTriggers(part, briefing, read))
+                return err;
+            std::vector<Trigger> &to = briefing ? briefings : triggers;
+            to.insert(to.end(), read.begin(), read.end());
         } else {
             continue;
         }
@@ -89,7 +95,7 @@ Error Scenario::open(std::span<const uint8_t> data) {
     for (const std::span<const uint8_t> part : tileParts)
         for (size_t i = 0; i < std::min(tiles.size(), part.size() / 2); ++i)
             tiles[i] = readLE16(&part[i * 2]);
-    const auto text = [&](size_t number) { return number < strings.size() ? strings[number] : std::string(); };
+    const auto text = [&](size_t number) { return number < texts.size() ? texts[number] : std::string(); };
     this->name = text(readLE16(names.data()));
     description = text(readLE16(&names[2]));
     return Error::success();

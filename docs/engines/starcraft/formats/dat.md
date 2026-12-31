@@ -48,6 +48,7 @@ name. Columns are counted from 0.
 | `techdata` | Minerals 0, gas 1, time 2, energy 3, icon 6, name 7, race 8 | The same |
 | `orders` | Name 0 | From `stat_txt.tbl` |
 | `flingy`, `sprites`, `images` | Sprite 0; image 0; picture 0, in `images.tbl` | From the marine's row in each to `terran\marine.grp` |
+| `images` | Script 7, in [`iscript.bin`](iscript.md); shields 8, and the places for attacks 9, damage 10, special 11, landing 12 and lifting off 13 ([overlay.md](overlay.md)) | Where the program loads each *(from the code)* |
 | `sfxdata`, `portdata`, `mapdata` | File 0; idle 0 and talking 1; folder 0 | In the [list](tbl.md) of the same name |
 
 Weapon 130 and unit 228 stand for none.
