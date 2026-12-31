@@ -110,6 +110,7 @@ enum class ThingKind : uint8_t {
     kScorpion,
     kBeetle,
     kSnake,
+    kStatue,
     kMummy,
     kGolem,
     kCount
@@ -158,6 +159,10 @@ bool creatureFromWord(std::string_view word, ThingKind &out);
 /** Whether it moves or acts by itself. */
 constexpr bool isCreature(ThingKind kind) {
     return kind >= ThingKind::kSpider && kind < ThingKind::kCount;
+}
+/** Whether it stays where it is, and shoots along the way it looks. */
+constexpr bool isShooter(ThingKind kind) {
+    return kind == ThingKind::kSnake || kind == ThingKind::kStatue;
 }
 /** Whether it's picked up by walking over it. */
 constexpr bool isItem(ThingKind kind) {
@@ -259,7 +264,7 @@ constexpr int keyColor(ThingKind kind) {
     return kind >= ThingKind::kKeyRed && kind <= ThingKind::kKeyYellow ? int(kind) - int(ThingKind::kKeyRed) : -1;
 }
 ///@}
-/** The thing facing the next way it can: a snake only looks left and right. */
+/** The thing facing the next way clockwise, if it faces one. */
 Thing turnedThing(Thing thing);
 /** The thing as it's first placed: creatures facing right. */
 Thing defaultThing(ThingKind kind);

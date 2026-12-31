@@ -55,7 +55,7 @@ void testPainting() {
     CHECK(edit.level().thing(5, 5).facing == Direction::kDown);
     edit.paint(5, 5, {true, {}, defaultThing(ThingKind::kSnake)});
     edit.turn(5, 5);
-    CHECK(edit.level().thing(5, 5).facing == Direction::kLeft);
+    CHECK(edit.level().thing(5, 5).facing == Direction::kDown);
 }
 
 void testShapes() {
@@ -216,7 +216,7 @@ void testArranging() {
     CHECK(turned.ground(1, 0) == Ground::kRollerRight && turned.ground(1, 1) == Ground::kOneWayDown);
     CHECK(turned.ground(1, 2) == Ground::kGateShut && turned.linkColor(1, 2) == 4);
     CHECK(turned.message(0, 0) == "Hello" && turned.thing(0, 1) == Thing({ThingKind::kSpider, Direction::kUp}));
-    CHECK(turned.thing(0, 2) == Thing({ThingKind::kSnake, Direction::kRight}));
+    CHECK(turned.thing(0, 2) == Thing({ThingKind::kSnake, Direction::kDown}));
 
     placing = {};
     placing.mirror();
@@ -454,7 +454,7 @@ void testWays() {
             }));
             ++sets;
         }
-    CHECK(sets == 5 * 4 * 3 + 8 * 2);
+    CHECK(sets == 6 * 4 * 3 + 9 * 2);
     CHECK(otherWays(Tile::kGolemUp, art.pixels(Tile::kGolemUp)).empty());
     for (int t = 0; t < int(Tile::kCount); ++t)
         CHECK(otherFrame(otherFrame(Tile(t))) == Tile(t));
@@ -492,16 +492,17 @@ void testSavingPictures(const std::filesystem::path &tmp) {
     std::copy_n(std::begin({uint8_t(1), uint8_t(2), uint8_t(3), uint8_t(255)}), 4, other);
     const std::vector<uint8_t> png = image::encodePng(sheet);
     CHECK(!writeTextFile(file, std::string(png.begin(), png.end())));
-    fill(edit, Tile::kStatueLeft, ega::kGreen);
+    fill(edit, Tile::kGolemRestLeft, ega::kGreen);
     // Its own again, and one with nothing in it.
     edit.begin(Tile::kSand);
     edit.set(Tile::kSand, edit.own(Tile::kSand));
     edit.commit();
     fill(edit, Tile::kIce, kClear);
-    CHECK(!edit.isGames(Tile::kSand) && !edit.isGames(Tile::kIce) && edit.isGames(Tile::kStatueLeft));
+    CHECK(!edit.isGames(Tile::kSand) && !edit.isGames(Tile::kIce) && edit.isGames(Tile::kGolemRestLeft));
     CHECK(!edit.save(file) && !readSheet(file, sheet) && sheet.h == 96);
     CHECK(sheet.pixel(3, 3)[0] == 1 && sheet.pixel(3, 3)[2] == 3);
-    CHECK(isLeftEmpty(sheet, Tile::kSand) && isLeftEmpty(sheet, Tile::kIce) && !isLeftEmpty(sheet, Tile::kStatueLeft));
+    CHECK(isLeftEmpty(sheet, Tile::kSand) && isLeftEmpty(sheet, Tile::kIce) &&
+          !isLeftEmpty(sheet, Tile::kGolemRestLeft));
 
     Art shown;
     edit.showIn(shown);

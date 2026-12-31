@@ -68,7 +68,7 @@ World::World(const Level &level)
                 _player = m;
             } else if (isItem(t.kind)) {
                 _items[i] = t.kind;
-            } else if (isBurrow(_ground[i]) && isCreature(t.kind) && t.kind != ThingKind::kSnake) {
+            } else if (isBurrow(_ground[i]) && isCreature(t.kind) && !isShooter(t.kind)) {
                 _burrows.push_back({i, t});
             } else if (t.kind != ThingKind::kNone) {
                 _movers.push_back(m);
@@ -203,7 +203,7 @@ bool World::playerCanGo(Direction d) const {
     const Mover *m = occupant(x, y);
     if (m && isPushed(m->kind))
         return m->left == 0 && boulderCanGo(*m, d);
-    if (m && isStatue(*m))
+    if (m && isAtRest(*m))
         return false;
     return true; // any other creature doesn't stop the player: walking into it is their mistake
 }
@@ -244,7 +244,7 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     }
 }
 
-bool World::venomPasses(int x, int y, Direction d) const {
+bool World::shotPasses(int x, int y, Direction d) const {
     if (!inside(x, y) || occupant(x, y) || walledOff(x, y, d))
         return false;
     const Ground g = ground(x, y);
@@ -269,7 +269,7 @@ void World::setOff(Mover &mover, Direction d, int ticks) {
     mover.x = int16_t(mover.x + stepX(d));
     mover.y = int16_t(mover.y + stepY(d));
     mover.left = mover.total = uint8_t(ticks);
-    if (mover.kind == ThingKind::kNone || mover.kind == ThingKind::kPlayer)
+    if (mover.isShot || mover.kind == ThingKind::kPlayer)
         return;
     std::swap(_occupants[index(mover.fromX, mover.fromY)], _occupants[index(mover.x, mover.y)]);
 }
@@ -295,13 +295,13 @@ void World::tick(Direction held) {
             continue;
         if (isPushed(m.kind))
             moveBoulder(m);
-        else if (m.kind == ThingKind::kSnake)
+        else if (isShooter(m.kind))
             watch(m);
         else
             moveCreature(m);
     }
     if (_status == Status::kPlaying)
-        moveVenom();
+        moveShots();
     updateGates();
     if (_status == Status::kPlaying)
         burn();
@@ -360,9 +360,9 @@ void World::playerGoes(Direction d, int ticks) {
     // Caught now, not once both have moved: they'd pass through each other.
     if (occupant(x, y))
         die(Death::kCaught);
-    for (const Mover &v : _venom)
+    for (const Mover &v : _shots)
         if (v.x == x && v.y == y)
-            die(Death::kVenom);
+            die(deathBy(v));
 }
 
 void World::touch(int x, int y) {
@@ -453,9 +453,9 @@ void World::teleportPlayer() {
     _player.y = _player.fromY = int16_t(y);
     _happened |= happening::kTeleport;
     look();
-    for (const Mover &v : _venom)
+    for (const Mover &v : _shots)
         if (v.x == x && v.y == y)
-            die(Death::kVenom);
+            die(deathBy(v));
     pickUp();
 }
 
@@ -566,7 +566,7 @@ void World::remove(Mover &mover) {
 
 void World::moveCreature(Mover &creature) {
     if (creature.left == 0) {
-        if (isStatue(creature))
+        if (isAtRest(creature))
             return;
         std::array<Direction, 4> tries{Direction::kNone, Direction::kNone, Direction::kNone, Direction::kNone};
         const Direction f = creature.facing;
@@ -605,47 +605,51 @@ void World::moveCreature(Mover &creature) {
         remove(creature);
 }
 
-void World::watch(Mover &snake) {
-    if (snake.rest > 0) {
-        --snake.rest;
+void World::watch(Mover &shooter) {
+    if (shooter.rest > 0) {
+        --shooter.rest;
         return;
     }
-    const int dx = stepX(snake.facing);
-    const int dy = stepY(snake.facing);
-    for (int x = snake.x + dx, y = snake.y + dy; venomPasses(x, y, snake.facing); x += dx, y += dy) {
-        if (!playerAt(x, y))
-            continue;
-        Mover drop;
-        drop.x = snake.x;
-        drop.y = snake.y;
-        setOff(drop, snake.facing, kVenomTicks);
-        _venom.push_back(drop);
-        snake.rest = kSnakeRestTicks;
-        _happened |= happening::kSpit;
-        if (playerAt(drop.x, drop.y))
-            die(Death::kVenom);
+    const Direction d = shooter.facing;
+    int x = shooter.x + stepX(d);
+    int y = shooter.y + stepY(d);
+    for (; !playerAt(x, y); x += stepX(d), y += stepY(d))
+        if (!shotPasses(x, y, d))
+            return;
+    if (!shotPasses(x, y, d))
         return;
-    }
+    const bool isDart = shooter.kind == ThingKind::kStatue;
+    Mover shot;
+    shot.kind = shooter.kind;
+    shot.isShot = true;
+    shot.x = shooter.x;
+    shot.y = shooter.y;
+    setOff(shot, d, isDart ? kDartTicks : kVenomTicks);
+    _shots.push_back(shot);
+    shooter.rest = isDart ? kStatueRestTicks : kSnakeRestTicks;
+    _happened |= isDart ? happening::kDart : happening::kSpit;
+    if (playerAt(shot.x, shot.y))
+        die(deathBy(shot));
 }
 
-void World::moveVenom() {
-    for (Mover &v : _venom) {
+void World::moveShots() {
+    for (Mover &v : _shots) {
         if (v.left == 0) {
             const int x = v.x + stepX(v.facing);
             const int y = v.y + stepY(v.facing);
-            if (!venomPasses(x, y, v.facing)) {
+            if (!shotPasses(x, y, v.facing)) {
                 v.gone = true;
                 if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr; m && m->kind == ThingKind::kKeg)
                     light(*m);
                 continue;
             }
-            setOff(v, v.facing, kVenomTicks);
+            setOff(v, v.facing, v.total);
             if (playerAt(v.x, v.y))
-                die(Death::kVenom);
+                die(deathBy(v));
         }
         --v.left;
     }
-    std::erase_if(_venom, [](const Mover &v) { return v.gone; });
+    std::erase_if(_shots, [](const Mover &v) { return v.gone; });
 }
 
 void World::updateGates() {
@@ -728,7 +732,7 @@ size_t World::size() const {
     const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
     return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
            bytes(_teleports) + bytes(_gemGates) + bytes(_levelDoors) + bytes(_disguises) + bytes(_burrows) +
-           bytes(_movers) + bytes(_venom) + bytes(_blasts) + _seen.size() / 8;
+           bytes(_movers) + bytes(_shots) + bytes(_blasts) + _seen.size() / 8;
 }
 
 uint64_t World::hash() const {
@@ -746,7 +750,7 @@ uint64_t World::hash() const {
     for (const Mover &m : _movers)
         if (!m.gone)
             sum += one(m, true);
-    for (const Mover &v : _venom)
+    for (const Mover &v : _shots)
         sum += one(v, true);
     h = mixed(h, sum);
     h = mixed(h, one(_player, isIce(ground(_player.x, _player.y))));

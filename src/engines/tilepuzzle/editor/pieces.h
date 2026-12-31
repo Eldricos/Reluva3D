@@ -28,8 +28,7 @@ struct Placing {
 
 /**
  * The piece as it's put down. What has a direction goes with it: rollers,
- * one-way doors and creatures; but a snake, which looks left or right, only
- * turns round with half a turn. A mirrored spider is a scorpion and the
+ * one-way doors and creatures. A mirrored spider is a scorpion and the
  * other way round, for their walls are on the other side then.
  */
 Level arranged(const Level &piece, const Placing &placing);

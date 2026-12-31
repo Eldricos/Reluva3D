@@ -99,8 +99,6 @@ Error readCreature(const LineReader &in, const std::vector<std::string_view> &wo
         return in.fail("the creature is outside the level");
     if (level.thing(x, y).kind != ThingKind::kNone)
         return in.fail("the creature is on another thing");
-    if (kind == ThingKind::kSnake && stepX(facing) == 0)
-        return in.fail("a snake looks left or right");
     level.setThing(x, y, {kind, facing, uint8_t(color)});
     return Error::success();
 }

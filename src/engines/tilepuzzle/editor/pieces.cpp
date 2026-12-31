@@ -35,9 +35,7 @@ Ground placed(Ground ground, const Placing &placing) {
     return ground;
 }
 
-Thing placed(Thing thing, Placing placing) {
-    if (thing.kind == ThingKind::kSnake)
-        placing.quarters &= 2;
+Thing placed(Thing thing, const Placing &placing) {
     if (placing.mirrored && thing.kind == ThingKind::kSpider)
         thing.kind = ThingKind::kScorpion;
     else if (placing.mirrored && thing.kind == ThingKind::kScorpion)

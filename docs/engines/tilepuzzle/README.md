@@ -23,7 +23,7 @@ The game plays from its title to its last level: walking, boulders, keys and
 doors, water, fire, ice and its corners, rollers, gates, gem gates, dark
 levels, treasures, fire jets, traps, mines, teleporters, things to wear,
 crumbling floors, dirt, hidden walls, powder kegs, burrows, signs, time limits
-and six creatures, with music and sound effects, chapters that open as one
+and seven creatures, with music and sound effects, chapters that open as one
 plays, stories, going back a move at a time, medals for few moves, and replays
 and a ghost of the best run, a map of the whole level, going on with a level
 that was left, and a hub to walk to the levels through. The editor draws, tests

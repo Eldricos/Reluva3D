@@ -51,8 +51,7 @@ as wanted, in this level or another of the game. Until then:
   down twice doesn't work the first one's gates. A piece with several colours
   keeps them apart: the first one becomes the colour picked, and the others move
   on by as many.
-- Rollers, one-way doors and creatures turn with it. A snake only looks left or
-  right, so it turns round with half a turn. Mirrored, a spider becomes a
+- Rollers, one-way doors and creatures turn with it. Mirrored, a spider becomes a
   scorpion and the other way round, since each keeps to the wall on one side.
 - Teleporters lead to the next of their colour, line by line, so turning three
   or more of one colour can change which leads where.
@@ -89,7 +88,7 @@ floor, in each link colour.
 | C, V | Copy it; paste it into another tile |
 | Del, or Backspace | Clear it: an empty picture leaves the engine's own |
 | E | The engine's own again |
-| M | Make the same thing's other ways from this one: rollers, one-way doors, beetles and scorpions all four, the player, the snake, the mummy and golems the one that mirrors it |
+| M | Make the same thing's other ways from this one: rollers, one-way doors, beetles, scorpions and darts all four, the player, the snake, the mummy, golems and statues the one that mirrors it |
 | Arrows, or a click | Another tile |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+S | Save the pictures |

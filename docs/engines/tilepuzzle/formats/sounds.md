@@ -54,6 +54,7 @@ inside `sounds/` aren't heard.
 | `blast` | It goes off, or a mine does |
 | `dig` | The player digs through dirt |
 | `spit` | A snake spits |
+| `dart` | A statue shoots |
 | `tick` | Another line of a menu is picked |
 | `rewind` | A move is taken back |
 | `died` | The player dies |

@@ -26,9 +26,13 @@ constexpr int kBeetleTicks = 10;
 constexpr int kMummyTicks = 20;
 constexpr int kGolemTicks = 20;
 constexpr int kVenomTicks = 4;
+constexpr int kDartTicks = 1;
 ///@}
-/** The ticks from one of a snake's spits to its next. */
+/** The ticks from one of a snake's spits, or a statue's darts, to its next. */
+///@{
 constexpr int kSnakeRestTicks = 90;
+constexpr int kStatueRestTicks = 30;
+///@}
 /** The ticks from one creature out of a burrow to the next. */
 constexpr int kBurrowTicks = 180;
 /** The ticks from lighting a keg to its blast; for one caught in another's; and that a blast is seen. */
@@ -47,7 +51,7 @@ constexpr int kLanternSight = 9;
 /** How a game stands. */
 enum class Status { kPlaying, kWon, kDied };
 /** What the player died of. */
-enum class Death { kNone, kDrowned, kBurned, kFell, kCaught, kVenom, kBlast, kMine, kTime };
+enum class Death { kNone, kDrowned, kBurned, kFell, kCaught, kVenom, kDart, kBlast, kMine, kTime };
 
 /** Bits of World::happened(): what the last tick did, for its sounds. */
 namespace happening {
@@ -70,6 +74,7 @@ constexpr uint32_t kSnap = 1 << 15; // a trap that has caught something
 constexpr uint32_t kDig = 1 << 16;
 constexpr uint32_t kTreasure = 1 << 17;
 constexpr uint32_t kLight = 1 << 18; // a dark level lit by a brazier
+constexpr uint32_t kDart = 1 << 19;
 } // namespace happening
 
 /** A blast: a keg's takes in the cells around it, too, a mine's only its own. */
@@ -88,17 +93,18 @@ struct LevelDoor {
 };
 
 /**
- * The player, a boulder or a keg, a creature or a drop of venom. It's in the cell
+ * The player, a boulder or a keg, a creature or a shot. It's in the cell
  * it's going to from the moment it sets off: `left` of `total` ticks to go
  * says where to draw it on the way from (fromX, fromY).
  */
 struct Mover {
-    ThingKind kind = ThingKind::kNone; // kNone for venom
+    ThingKind kind = ThingKind::kNone; // of a shot, what shot it
+    bool isShot = false;               // venom or a dart
     Direction facing = Direction::kNone;
     bool gone = false;
     uint8_t left = 0;
     uint8_t total = 1;
-    uint8_t rest = 0; // ticks until a snake can spit again, or a lit keg blows up
+    uint8_t rest = 0; // ticks until a snake or a statue can shoot again, or a lit keg blows up
     int16_t x = 0;
     int16_t y = 0;
     int16_t fromX = 0;
@@ -222,7 +228,8 @@ public:
     ///@{
     const Mover &player() const { return _player; }
     const std::vector<Mover> &movers() const { return _movers; }
-    const std::vector<Mover> &venom() const { return _venom; }
+    /** Venom and darts, by the kind of what shot them. */
+    const std::vector<Mover> &shots() const { return _shots; }
     ///@}
     /** The blasts still to be seen; they've done their harm. */
     const std::vector<Blast> &blasts() const { return _blasts; }
@@ -241,8 +248,11 @@ private:
         uint8_t wait = 0; // ticks until the next one
     };
 
-    // A golem at rest, which harms nobody.
-    bool isStatue(const Mover &m) const { return m.kind == ThingKind::kGolem && m.left == 0 && !worked(m.linkColor); }
+    // A statue, or a golem at rest: it harms nobody who walks into it, and stops them.
+    bool isAtRest(const Mover &m) const {
+        return m.kind == ThingKind::kStatue || (m.kind == ThingKind::kGolem && m.left == 0 && !worked(m.linkColor));
+    }
+    static Death deathBy(const Mover &shot) { return shot.kind == ThingKind::kStatue ? Death::kDart : Death::kVenom; }
     // The boulder or creature in a cell, or null.
     Mover *occupant(int x, int y);
     const Mover *occupant(int x, int y) const;
@@ -254,7 +264,7 @@ private:
     bool walledOff(int x, int y, Direction d) const;
     bool boulderCanGo(const Mover &boulder, Direction d) const;
     bool creatureCanGo(const Mover &creature, Direction d) const;
-    bool venomPasses(int x, int y, Direction d) const;
+    bool shotPasses(int x, int y, Direction d) const;
 
     void setOff(Mover &mover, Direction d, int ticks);
     void movePlayer(Direction held);
@@ -276,8 +286,8 @@ private:
     void setOffMine(int x, int y);
     void remove(Mover &mover);
     void moveCreature(Mover &creature);
-    void watch(Mover &snake);
-    void moveVenom();
+    void watch(Mover &shooter);
+    void moveShots();
     // Something has stepped on a switch.
     void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void updateGates();
@@ -300,7 +310,7 @@ private:
     std::vector<bool> _seen;                               // of each cell, in a dark level
     std::vector<Burrow> _burrows;
     std::vector<Mover> _movers;
-    std::vector<Mover> _venom;
+    std::vector<Mover> _shots;
     std::vector<Blast> _blasts;
     Mover _player;
     std::array<int, kKeyColors> _keys{};

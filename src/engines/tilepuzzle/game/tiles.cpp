@@ -83,9 +83,10 @@ constexpr TileInfo kThings[] = {
     {0, "spider", "Spider", "Keeps the wall on its left."},
     {0, "scorpion", "Scorpion", "Keeps the wall on its right."},
     {0, "beetle", "Beetle", "Walks straight, and turns back when stopped."},
-    {0, "snake", "Snake", "Spits along its row when it sees you."},
+    {0, "snake", "Snake", "Spits straight ahead when it sees you. Its venom is slow."},
+    {0, "statue", "Statue", "Shoots a dart when you cross its sight. Only ice is faster."},
     {0, "mummy", "Mummy", "Comes after you, at half your speed."},
-    {0, "golem", "Golem", "Marches while its colour is worked. Else it's a statue."},
+    {0, "golem", "Golem", "Marches while its colour is worked. Else it stands still."},
 };
 static_assert(std::size(kThings) == size_t(ThingKind::kCount));
 
@@ -131,7 +132,7 @@ bool creatureFromWord(std::string_view word, ThingKind &out) {
 
 Thing turnedThing(Thing thing) {
     if (isCreature(thing.kind))
-        thing.facing = turned(thing.facing, thing.kind == ThingKind::kSnake ? 2 : 1);
+        thing.facing = turned(thing.facing, 1);
     return thing;
 }
 

@@ -21,6 +21,8 @@ const char *deathText(Death death) {
         return "the player falls";
     case Death::kVenom:
         return "the venom gets the player";
+    case Death::kDart:
+        return "a dart gets the player";
     case Death::kBlast:
         return "the blast gets the player";
     case Death::kMine:

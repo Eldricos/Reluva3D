@@ -122,7 +122,6 @@ void testLevelErrors() {
     CHECK(levelError(whole + "ghost 1 1 up\n").ends_with("unknown creature \"ghost\""));
     CHECK(levelError(whole + "spider 3 1 up\n").ends_with("outside the level"));
     CHECK(levelError(whole + "spider 1 1 up\nbeetle 1 1 up\n").ends_with("on another thing"));
-    CHECK(levelError(whole + "snake 1 1 up\n").ends_with("a snake looks left or right"));
     CHECK(levelError(whole + "spider 1 1\n").starts_with("line 11: a creature is written"));
 
     CHECK(levelError(start + "dark: yes\n" + whole.substr(start.size())).empty());

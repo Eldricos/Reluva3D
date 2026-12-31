@@ -152,7 +152,7 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
         if (m.gone || (map && isLost(world, m)))
             continue;
         if (m.kind == ThingKind::kGolem) {
-            const Tile first = m.left > 0 || world.worked(m.linkColor) ? Tile::kGolemUp : Tile::kStatueUp;
+            const Tile first = m.left > 0 || world.worked(m.linkColor) ? Tile::kGolemUp : Tile::kGolemRestUp;
             const Point at = placeOf(m);
             art.drawLinked(out, Tile(int(first) + int(m.facing)), m.linkColor, view.origin.x + at.x,
                            view.origin.y + at.y);
@@ -167,8 +167,8 @@ void drawAll(Surface &out, const Art &art, const World &world, const View &view,
             tile = second(clock, 4) ? Tile::kKegLit2 : Tile::kKegLit1;
         drawMover(m, tile);
     }
-    for (const Mover &v : world.venom())
-        drawMover(v, Tile::kVenom);
+    for (const Mover &v : world.shots())
+        drawMover(v, v.kind == ThingKind::kStatue ? Tile(int(Tile::kDartUp) + int(v.facing)) : Tile::kVenom);
     for (const Blast &b : world.blasts())
         for (int y = b.y - b.reach; y <= b.y + b.reach; ++y)
             for (int x = b.x - b.reach; x <= b.x + b.reach; ++x)
@@ -243,11 +243,12 @@ void drawDark(Surface &out, const World &world, const View &view, int clock) {
         if (m.gone || blinks || !isCreature(m.kind) || (m.kind == ThingKind::kGolem && !world.worked(m.linkColor)))
             continue;
         const Point at = placeOf(m);
+        const bool isStone = m.kind == ThingKind::kGolem || m.kind == ThingKind::kStatue;
         const int eyesY = view.origin.y + at.y + 6;
         for (const int side : {5, 9})
             for (int x = view.origin.x + at.x + side; x < view.origin.x + at.x + side + 2; ++x)
                 if (area.contains(x, eyesY) && lightAt(x, eyesY) == kUnlit)
-                    out.row(eyesY)[x] = m.kind == ThingKind::kGolem ? ega::kLightRed : ega::kYellow;
+                    out.row(eyesY)[x] = isStone ? ega::kLightRed : ega::kYellow;
     }
 }
 

@@ -23,13 +23,15 @@ the next, and is in the new cell from the moment it sets off.
 | Spider, scorpion | 14 |
 | Mummy, golem | 20 |
 | Venom | 4 |
+| A statue's dart | 1 |
 | A snake, between one spit and the next | 90 |
+| A statue, between one dart and the next | 30 |
 | A burrow, between one creature and the next | 180 |
 | A keg, from lighting to its blast | 90 |
 | A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the level's
-top left to its bottom right, then venom, then the gates, jets and traps, then
+top left to its bottom right, then venom and darts, then the gates, jets and traps, then
 what fire burns, then what comes out of burrows. A creature out of a burrow
 moves in the place of one that's gone, or after all the others.
 
@@ -38,7 +40,7 @@ nothing else.
 
 ### Ground
 
-| Ground | The player | A boulder, a keg | Creatures | Venom |
+| Ground | The player | A boulder, a keg | Creatures | Venom, darts |
 |---|---|---|---|---|
 | Floor, flagstones, stepping stone | Yes | Yes | Yes | Yes |
 | Walls: stone, brick, idol, torch, cracked | No | No | No | No |
@@ -165,11 +167,11 @@ top right corner of whatever goes by its colour, in the game and the editor.
   boots rollers don't carry them. Fireproof boots keep fire and jets from
   burning them. None helps against a pit.
 - **Powder kegs** are pushed like boulders. Pushed against something that stops
-  it, a keg is lit; so it is by venom and by fire. Its blast takes in the eight
+  it, a keg is lit; so it is by venom, by a dart and by fire. Its blast takes in the eight
   cells around it: cracked walls, dirt, fires and mines become floor, creatures
   are gone, other kegs go off, and the player dies. A lit keg can still be
   pushed, and water or a pit puts it out.
-- Whatever can be picked up stops creatures and boulders, not venom.
+- Whatever can be picked up stops creatures and boulders, not venom or darts.
 
 ### Creatures
 
@@ -179,19 +181,27 @@ top right corner of whatever goes by its colour, in the game and the editor.
 | Scorpion | Keeps the wall on its right: tries right, ahead, left, then back |
 | Beetle | Goes ahead, and turns back when stopped |
 | Mummy | Comes towards the player, first along the longer way across or down, else along the other; it doesn't look for a way round |
-| Golem | While its colour is worked, goes ahead and turns back when stopped; else it stands as a statue, once it has finished its step |
-| Snake | Stays, and spits when the player is on its row, the way it faces, with nothing solid between |
+| Golem | While its colour is worked, goes ahead and turns back when stopped; else it stands still, once it has finished its step |
+| Snake | Stays, and spits when the player is straight ahead of it, with nothing solid between |
+| Statue | Stays, and shoots a dart, as a snake spits |
 
-Touching a creature or venom ends the level, from the moment either sets off
-into the other's cell. A golem at rest harms nobody: it's a wall, and holds
-down a plate it stands on. Boulders and kegs stop creatures, so one can be used to
-shut a creature in or to hide from a snake.
+Venom is slow: from four cells off, the player can walk across a snake's line
+ahead of it, and from further off get out of its way. A dart gets whoever walks
+across a statue's line up to ten cells off, but who slides across is only in a
+cell for half as long, and gets by from six. Both fly on until something solid
+stops them.
+
+Touching a creature, venom or a dart ends the level, from the moment either
+sets off into the other's cell. A statue, and a golem at rest, harm nobody who
+touches them: they're walls, and hold down a plate they stand on. Boulders and
+kegs stop creatures, so one can be used to shut a creature in or to hide from a
+snake or a statue.
 
 ### The end
 
 The player wins on reaching the open exit, and loses by drowning, burning,
-falling into a pit, being caught, being hit by venom or a blast, stepping on a
-mine, or running out of time. A lost level starts afresh.
+falling into a pit, being caught, being hit by venom, a dart or a blast,
+stepping on a mine, or running out of time. A lost level starts afresh.
 
 ## In Reluva
 

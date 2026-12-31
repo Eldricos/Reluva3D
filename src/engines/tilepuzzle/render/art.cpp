@@ -258,6 +258,18 @@ Art::Art() {
     const TilePixels snake = read(pic::kSnakeRight);
     set(Tile::kSnakeRight, snake);
     set(Tile::kSnakeLeft, mirrored(snake));
+    set(Tile::kSnakeUp, readHalf(pic::kSnakeUpHalf));
+    set(Tile::kSnakeDown, readHalf(pic::kSnakeDownHalf));
+    const TilePixels statue = read(pic::kStatueRight);
+    set(Tile::kStatueUp, readHalf(pic::kStatueUpHalf));
+    set(Tile::kStatueRight, statue);
+    set(Tile::kStatueDown, readHalf(pic::kStatueDownHalf));
+    set(Tile::kStatueLeft, mirrored(statue));
+    const TilePixels dart = read(pic::kDartRight);
+    set(Tile::kDartUp, rotated(mirrored(dart)));
+    set(Tile::kDartRight, dart);
+    set(Tile::kDartDown, rotated(dart));
+    set(Tile::kDartLeft, mirrored(dart));
     const TilePixels mummy = read(pic::kMummy1);
     set(Tile::kMummy1, mummy);
     set(Tile::kMummy2, mirrored(mummy));
@@ -299,10 +311,10 @@ Art::Art() {
     set(Tile::kGolemLeft, mirrored(golem));
     // Its lights out: the eyes, and the stone in its chest.
     for (int d = 0; d < 4; ++d) {
-        TilePixels statue = _tiles[size_t(Tile::kGolemUp) + size_t(d)];
-        std::replace(statue.begin(), statue.end(), ega::kYellow, ega::kBlack);
-        std::replace(statue.begin(), statue.end(), ega::kPink, ega::kMagenta);
-        set(Tile(int(Tile::kStatueUp) + d), statue);
+        TilePixels rest = _tiles[size_t(Tile::kGolemUp) + size_t(d)];
+        std::replace(rest.begin(), rest.end(), ega::kYellow, ega::kBlack);
+        std::replace(rest.begin(), rest.end(), ega::kPink, ega::kMagenta);
+        set(Tile(int(Tile::kGolemRestUp) + d), rest);
     }
 
     const auto outline = [this](Tile first, Tile last) {
@@ -313,7 +325,8 @@ Art::Art() {
     outline(Tile::kSpikedBoots, Tile::kKegLit2);
     outline(Tile::kFireproofBoots, Tile::kFireproofBoots);
     outline(Tile::kTreasure1, Tile::kLantern);
-    outline(Tile::kGolemUp, Tile::kStatueLeft);
+    outline(Tile::kGolemUp, Tile::kGolemRestLeft);
+    outline(Tile::kSnakeUp, Tile::kDartLeft);
 }
 
 Error Art::loadSheet(const std::filesystem::path &file) {
@@ -448,11 +461,15 @@ Tile Art::thingTile(Thing thing) {
     case ThingKind::kBeetle:
         return Tile(int(Tile::kBeetleUp) + facing);
     case ThingKind::kSnake:
-        return thing.facing == Direction::kLeft ? Tile::kSnakeLeft : Tile::kSnakeRight;
+        return stepY(thing.facing) != 0           ? (thing.facing == Direction::kUp ? Tile::kSnakeUp : Tile::kSnakeDown)
+               : thing.facing == Direction::kLeft ? Tile::kSnakeLeft
+                                                  : Tile::kSnakeRight;
+    case ThingKind::kStatue:
+        return Tile(int(Tile::kStatueUp) + facing);
     case ThingKind::kMummy:
         return Tile::kMummy1;
     case ThingKind::kGolem:
-        return Tile(int(Tile::kStatueUp) + facing);
+        return Tile(int(Tile::kGolemRestUp) + facing);
     default:
         return Tile::kPlayerDown1;
     }

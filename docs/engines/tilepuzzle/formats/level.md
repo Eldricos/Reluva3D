@@ -108,12 +108,11 @@ then red. A level with nothing linked has no such grid.
 | `O` | A boulder |
 | `K` | A powder keg |
 
-Creatures face a way, so each has a line of its own after the grids:
-`spider`, `scorpion`, `beetle`, `snake`, `mummy` or `golem`, then its column
-and row, then `up`, `right`, `down` or `left`. A snake faces only left or
-right. A golem's line ends with its link colour, as a word: `golem 4 5 up
-purple`; without one, it's red. A creature in a burrow's cell is what comes
-out of it.
+Creatures face a way, so each has a line of its own after the grids: `spider`,
+`scorpion`, `beetle`, `snake`, `statue`, `mummy` or `golem`, then its column
+and row, then `up`, `right`, `down` or `left`. A golem's line ends with its
+link colour, as a word: `golem 4 5 up purple`; without one, it's red. A
+creature in a burrow's cell is what comes out of it.
 
 ### The solution
 

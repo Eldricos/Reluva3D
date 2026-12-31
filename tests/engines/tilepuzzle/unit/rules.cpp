@@ -262,7 +262,7 @@ void testOneWay() {
     // Venom goes only its way, so a snake sees only that way through it.
     World safe(levelOf({"#######", "#N.(.@#", "#######"}));
     hold(safe, Direction::kNone, 60);
-    CHECK(safe.venom().empty() && safe.status() == Status::kPlaying);
+    CHECK(safe.shots().empty() && safe.status() == Status::kPlaying);
 }
 
 void testKegs() {
@@ -582,7 +582,7 @@ void testDirt() {
     CHECK(beetle.movers()[0].x <= 2 && beetle.status() == Status::kPlaying);
     World snake(levelOf({"######", "#Nd.@#", "######"}));
     hold(snake, Direction::kNone, kSnakeRestTicks);
-    CHECK(snake.venom().empty() && snake.status() == Status::kPlaying);
+    CHECK(snake.shots().empty() && snake.status() == Status::kPlaying);
     World keg(levelOf({"#######", "#..@K##", "#...dd#", "#######"}));
     walk(keg, kRight);
     walk(keg, kLeft, 2);
@@ -600,7 +600,7 @@ void testHiddenWalls() {
     CHECK(playerAt(boulder, 1, 1));
     World snake(levelOf({"######", "#NW.@#", "######"}));
     hold(snake, Direction::kNone, kSnakeRestTicks);
-    CHECK(snake.venom().empty() && snake.status() == Status::kPlaying);
+    CHECK(snake.shots().empty() && snake.status() == Status::kPlaying);
 
     // A secret door is a wall until the player walks into it; that isn't a move.
     World door(levelOf({"######", "#@D.*#", "######"}));
@@ -701,7 +701,7 @@ void testGolem() {
     hold(world, Direction::kNone, 3 * kGolemTicks);
     CHECK(golem.x == stopped && golem.left == 0);
 
-    // A statue is a wall; one of another colour stays one.
+    // One at rest is a wall; one of another colour stays one.
     level = levelOf({"######", "#s@M.#", "######"});
     level.setThing(3, 1, {ThingKind::kGolem, kRight, 2});
     World wall(level);
@@ -840,7 +840,7 @@ void testSnake() {
     const std::vector<std::string> open = {"########", "#N....@#", "########"};
     World world(levelOf(open));
     world.tick(kStill);
-    CHECK((world.happened() & happening::kSpit) != 0 && world.venom().size() == 1);
+    CHECK((world.happened() & happening::kSpit) != 0 && world.shots().size() == 1);
     hold(world, kStill, 4 * kVenomTicks);
     CHECK(world.death() == Death::kVenom);
 
@@ -848,7 +848,7 @@ void testSnake() {
     rows[1] = "#N.O..@#";
     World hidden(levelOf(rows));
     hold(hidden, kStill, 200);
-    CHECK(hidden.status() == Status::kPlaying && hidden.venom().empty());
+    CHECK(hidden.status() == Status::kPlaying && hidden.shots().empty());
 
     // It flies over water and gems, and is gone where something stops it.
     rows[1] = "#N~*.@.#";
@@ -861,10 +861,56 @@ void testSnake() {
     walk(far, kDown, 2);
     CHECK(far.status() == Status::kPlaying && playerAt(far, 5, 3));
     hold(far, kStill, 60);
-    CHECK(far.venom().empty());
+    CHECK(far.shots().empty());
     World near(levelOf({"#####", "##@##", "#N..#", "##.##", "#####"}));
     walk(near, kDown, 2);
     CHECK(near.death() == Death::kVenom);
+}
+
+void testStatue() {
+    // It looks its way only, and a snake as well, whichever that is.
+    for (const ThingKind kind : {ThingKind::kSnake, ThingKind::kStatue})
+        for (const Direction d : kDirections) {
+            Level level(9, 9);
+            level.setThing(4, 4, {kind, d});
+            level.setThing(4 + 3 * stepX(d), 4 + 3 * stepY(d), {ThingKind::kPlayer});
+            World seen(level);
+            hold(seen, kStill, 4 * kVenomTicks);
+            CHECK(seen.death() == (kind == ThingKind::kSnake ? Death::kVenom : Death::kDart));
+            level.setThing(4, 4, {kind, turned(d, 1)});
+            World unseen(level);
+            hold(unseen, kStill, kSnakeRestTicks);
+            CHECK(unseen.status() == Status::kPlaying && unseen.shots().empty());
+        }
+
+    // Its line can't be walked across within ten cells, or slid across within five; a snake's can, from four.
+    const auto crosses = [](char shooter, char over, int cells) {
+        std::vector<std::string> rows(6, std::string(size_t(cells + 3), '#'));
+        for (size_t y = 1; y < 5; ++y)
+            rows[y][size_t(cells + 1)] = y == 1 ? '@' : over;
+        rows[3].replace(1, size_t(cells), shooter + std::string(size_t(cells - 1), '.'));
+        World world(levelOf(rows));
+        hold(world, kDown, 3 * kWalkTicks);
+        return world.status() == Status::kPlaying;
+    };
+    CHECK(!crosses('Z', '.', 1) && !crosses('Z', '.', 10) && crosses('Z', '.', 11));
+    CHECK(!crosses('Z', '=', 5) && crosses('Z', '=', 6));
+    CHECK(!crosses('N', '.', 3) && crosses('N', '.', 4));
+
+    // Stone: it stops the player, who can touch it, and hides behind what it can't see through.
+    World touched(levelOf({"#####", "#.@.#", "#.Z.#", "#...#", "#####"}));
+    CHECK((touched.happened() & happening::kDart) == 0);
+    hold(touched, kDown, 3 * kWalkTicks);
+    CHECK(touched.status() == Status::kPlaying && playerAt(touched, 2, 1));
+    World hidden(levelOf({"#######", "#Z.O.@#", "#######"}));
+    hold(hidden, kStill, 2 * kStatueRestTicks);
+    CHECK(hidden.status() == Status::kPlaying && hidden.shots().empty());
+
+    // Its darts light kegs, as venom does.
+    World keg(
+        levelOf({"################", "#############@##", "#Z............K#", "#############.##", "################"}));
+    hold(keg, kDown, 2 * kWalkTicks);
+    CHECK((keg.happened() & happening::kDied) == 0 && keg.movers()[1].rest > 0);
 }
 
 void testNoPlayer() {
@@ -908,6 +954,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"creatures", [](const auto &) { testCreatures(); }},
                                             {"caught", [](const auto &) { testCaught(); }},
                                             {"snake", [](const auto &) { testSnake(); }},
+                                            {"statue", [](const auto &) { testStatue(); }},
                                             {"no player", [](const auto &) { testNoPlayer(); }},
                                             {"level door", [](const auto &) { testLevelDoor(); }},
                                         });
