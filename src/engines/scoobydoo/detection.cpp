@@ -8,15 +8,12 @@
 #include "engines/scoobydoo/detection.h"
 
 #include "common/fs.h"
-#include "common/iso9660.h"
-#include "common/md5.h"
+#include "common/import_source.h"
 #include "common/text.h"
 #include "engines/scoobydoo/formats/mmfw.h"
 
 #include <algorithm>
-#include <memory>
 #include <optional>
-#include <system_error>
 
 namespace reluva::scoobydoo {
 
@@ -83,94 +80,23 @@ const std::vector<GameVariant> kWholeRelease = {
       {"cd/WBlogo.AVI", "", 2180096}}},
 };
 
-uint64_t sizeOf(const stdfs::path &file) {
-    std::error_code ec;
-    const auto n = stdfs::file_size(file, ec);
-    return ec ? 0 : uint64_t(n);
-}
-
-stdfs::path folderOf(const stdfs::path &source) {
-    std::error_code ec;
-    return stdfs::is_directory(source, ec) ? source : source.parent_path();
-}
-
 bool planned(const ImportPlan &plan, const std::string &to) {
     return std::any_of(plan.files.begin(), plan.files.end(),
                        [&](const ImportPlan::File &f) { return text::equalsIgnoreCase(f.to, to); });
 }
 
-// A tree of files to take the game from: a folder, or a disc's image.
-class Medium {
-public:
-    explicit Medium(stdfs::path folder) : _folder(std::move(folder)) {}
-    explicit Medium(std::shared_ptr<const IsoImage> image) : _image(std::move(image)) {}
-
-    bool has(const std::string &path) const { return find(path).has_value(); }
-
-    // `path` copied to `to`; none if it isn't there.
-    std::optional<ImportPlan::File> file(const std::string &path, const std::string &to) const {
-        if (_image) {
-            const IsoFile *f = _image->find(path);
-            if (!f)
-                return std::nullopt;
-            ImportPlan::File out{_image->track().file, to, f->size, std::nullopt, std::nullopt};
-            out.disc = _image->track();
-            out.discSector = f->sector;
-            return out;
-        }
-        const auto found = fs::findFile(_folder, path);
-        if (!found)
-            return std::nullopt;
-        return ImportPlan::File{*found, to, sizeOf(*found), std::nullopt, std::nullopt};
-    }
-
-    // Detection's view of the files under `prefix` ("" or "Jinx/").
-    FileLookup lookup(const std::string &prefix) const {
-        if (!_image)
-            return folderLookup(prefix.empty() ? _folder : _folder / prefix);
-        return [image = _image, prefix](const std::string &name) -> std::optional<FoundFile> {
-            const IsoFile *f = image->find(prefix + name);
-            if (!f)
-                return std::nullopt;
-            return FoundFile{f->size, [image, file = *f]() -> std::optional<std::string> {
-                                 IsoTrackReader reader;
-                                 std::vector<uint8_t> bytes(size_t(std::min<uint64_t>(file.size, kDetectionHashBytes)));
-                                 if (reader.open(image->track()) ||
-                                     reader.read(file.sector, 0, bytes.data(), bytes.size()))
-                                     return std::nullopt;
-                                 Md5 md5;
-                                 md5.update(bytes.data(), bytes.size());
-                                 return md5.hexDigest();
-                             }};
-        };
-    }
-
-private:
-    std::optional<uint64_t> find(const std::string &path) const {
-        if (_image) {
-            const IsoFile *f = _image->find(path);
-            return f ? std::optional<uint64_t>(f->size) : std::nullopt;
-        }
-        const auto found = fs::findFile(_folder, path);
-        return found ? std::optional<uint64_t>(sizeOf(*found)) : std::nullopt;
-    }
-
-    stdfs::path _folder;
-    std::shared_ptr<const IsoImage> _image;
-};
-
 // The two parts of the game a source can hold: the program and its files
 // (an install, or the CD's Jinx folder), and the CD's root.
 struct Parts {
-    std::optional<std::pair<Medium, std::string>> game; // and the folder in it, "" or "Jinx/"
-    std::optional<Medium> cd;
+    std::optional<std::pair<ImportSource, std::string>> game; // and the folder in it, "" or "Jinx/"
+    std::optional<ImportSource> cd;
 };
 
-bool hasGame(const Medium &m, const std::string &prefix) {
+bool hasGame(const ImportSource &m, const std::string &prefix) {
     return m.has(prefix + "Scooby.exe") && m.has(prefix + "Mummy.mms");
 }
 
-void look(Parts &parts, const Medium &m) {
+void look(Parts &parts, const ImportSource &m) {
     if (!parts.game) {
         if (hasGame(m, ""))
             parts.game.emplace(m, "");
@@ -181,32 +107,13 @@ void look(Parts &parts, const Medium &m) {
         parts.cd.emplace(m);
 }
 
-// What `source` holds: itself, the folders directly in it (an install and
-// a copy of the CD side by side), and the images of a CD in it, the
-// first of each part found.
+// What `source` holds (forEachImportSource), the first of each part found.
 Parts findParts(const stdfs::path &source) {
     Parts parts;
-    const stdfs::path folder = folderOf(source);
-    std::error_code ec;
-    if (!stdfs::is_directory(folder, ec))
-        return parts;
-    look(parts, Medium(folder));
-    std::vector<stdfs::path> children;
-    for (const auto &entry : stdfs::directory_iterator(folder, ec))
-        if (entry.is_directory(ec))
-            children.push_back(entry.path());
-    std::stable_sort(children.begin(), children.end(), [](const stdfs::path &a, const stdfs::path &b) {
-        return fs::windowsNameLess(a.filename().string(), b.filename().string());
+    forEachImportSource(source, [&parts](const ImportSource &place) {
+        look(parts, place);
+        return !(parts.game && parts.cd);
     });
-    for (const stdfs::path &child : children)
-        look(parts, Medium(child));
-    for (const stdfs::path &file : discImagesIn(folder)) {
-        if (parts.game && parts.cd)
-            break;
-        auto image = std::make_shared<IsoImage>();
-        if (!image->openFile(file))
-            look(parts, Medium(std::move(image)));
-    }
     return parts;
 }
 

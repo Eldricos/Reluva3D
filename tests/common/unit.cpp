@@ -22,6 +22,7 @@
 #include "common/bytes.h"
 #include "common/config.h"
 #include "common/cue.h"
+#include "common/import_source.h"
 #include "common/iso9660.h"
 #include "common/setup_factory.h"
 #include "common/log.h"
@@ -836,6 +837,65 @@ static void testInstallShield5(const std::filesystem::path &tmp) {
                 if (extractInstallShieldFile(c, i, out).message.empty())
                     CHECK(out.size() == c.files[i].size);
     });
+}
+
+// The places a game is imported from: folders and discs' images, the same
+// files found and copied whichever they're in.
+static void testImportSource(const std::filesystem::path &tmp) {
+    using test::toBytes;
+    const auto cabinet = test::makeCabinet5({{"Data", "in.bin", toBytes("from the cabinet")}}, {{"Game", 0, 0}});
+    const std::vector<test::IsoEntry> disc = {{"GAME/PLAY.EXE", toBytes("the disc's program")},
+                                              {"GAME/DATA1.CAB", cabinet}};
+    test::writeFile(tmp / "b.iso", test::makeIsoImage(disc, "DISC"));
+    test::writeFile(tmp / "a" / "Game" / "Play.exe", toBytes("the folder's program"));
+    test::writeFile(tmp / "readme.txt", toBytes("not a disc"));
+
+    // The folder, those in it, then the images; and no further than asked.
+    std::vector<ImportSource> places;
+    forEachImportSource(tmp, [&](const ImportSource &place) {
+        places.push_back(place);
+        return true;
+    });
+    CHECK(places.size() == 3 && places[0].folder() == tmp && places[1].folder() == tmp / "a" &&
+          places[2].folder().empty());
+    int looked = 0;
+    forEachImportSource(tmp / "readme.txt", [&](const ImportSource &) { return ++looked < 2; });
+    CHECK(looked == 2);
+    if (places.size() != 3)
+        return;
+
+    ImportPlan plan;
+    Md5 md5;
+    md5.update("the disc's program", 18);
+    const std::vector<GameVariant> table = {
+        {"game", "The disc's", "en", "windows", {{"Play.exe", md5.hexDigest(), 18}}}};
+    CHECK(!places[0].has("Game/Play.exe") && places[1].has("game/PLAY.EXE") && places[2].has("game/play.exe"));
+    CHECK(detectFromTable("engine", table, places[1].lookup("Game/")).empty());
+    CHECK(detectFromTable("engine", table, places[2].lookup("Game/")).size() == 1);
+    CHECK(!places[2].file("Game/other.exe", "other.exe") && !places[1].file("Game/other.exe", "other.exe"));
+    for (const auto &[place, to] : {std::pair(1, "folder.exe"), std::pair(2, "disc.exe")})
+        if (const auto file = places[size_t(place)].file("Game/Play.exe", to))
+            plan.files.push_back(*file);
+    // Files of two cabinets in one plan.
+    test::writeFile(tmp / "a" / "data1.cab",
+                    test::makeCabinet5({{"", "x.bin", {}}, {"", "other.bin", toBytes("another's")}}, {{"Game", 0, 1}}));
+    CHECK(places[0].cabinet("Game/data1.cab") == nullptr && places[1].cabinet("readme.txt") == nullptr);
+    const auto onDisc = places[2].cabinet("Game/data1.cab");
+    const auto inFolder = places[1].cabinet("data1.cab");
+    CHECK(onDisc && inFolder);
+    if (!onDisc || !inFolder)
+        return;
+    plan.files.push_back(cabinetFile(onDisc, 0, "disc.bin"));
+    plan.files.push_back(cabinetFile(inFolder, 1, "folder.bin"));
+    CHECK(plan.files.size() == 4 && !runImport(plan, tmp / "out", {}));
+    const auto content = [&](const char *name) {
+        std::ifstream in(tmp / "out" / name, std::ios::binary);
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {});
+    };
+    CHECK(content("folder.exe") == toBytes("the folder's program"));
+    CHECK(content("disc.exe") == toBytes("the disc's program"));
+    CHECK(content("disc.bin") == toBytes("from the cabinet"));
+    CHECK(content("folder.bin") == toBytes("another's"));
 }
 
 static void testInstallShieldZ(const std::filesystem::path &tmp) {
@@ -2186,6 +2246,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"installshield 5", [](const std::filesystem::path &tmp) { testInstallShield5(tmp / "is5"); }},
+        {"import source", [](const std::filesystem::path &tmp) { testImportSource(tmp / "source"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},

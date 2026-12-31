@@ -17,6 +17,7 @@ add_library(reluva_common STATIC
     detection.cpp
     verify.cpp
     fs.cpp
+    import_source.cpp
     inflate.cpp
     installshield.cpp
     installshield_z.cpp

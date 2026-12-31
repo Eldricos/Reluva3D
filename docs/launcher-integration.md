@@ -221,6 +221,11 @@ the CD, not broken, and how to get it.
   already, for an install and its CD merged into one folder. The games
   using it are in
   [Import for more games](gameplay-integration.md#import-for-more-games).
+- `forEachImportSource(source, look)` (`common/import_source.h`) goes
+  through where a game may be under the folder chosen: the folder, those
+  in it, and the disc images there. Each is an `ImportSource`, which finds
+  a file, and opens an InstallShield cabinet, the same way in a folder or
+  on an image. Used by Jinx at the Sphinx.
 - `addons(gameId, dir)` only reports; `addToImport` does the applying. It
   says whether the latest official patch and the expansion are
   `kUnsupported` (Reluva can't add it), `kAvailable` (it can, and it isn't

@@ -26,7 +26,8 @@ out first. Two versions are read, the only ones seen yet: InstallShield
 InstallShield 5 cabinet in several is refused, as none has been seen.
 
 An engine's import says which files are the game's, and takes them as
-setup would install them (`ImportPlan::File::cabinetFile`).
+setup would install them (`ImportPlan::File::cabinetFile`; `ImportSource`,
+in `common/import_source.h`, opens a cabinet in a folder or on an image).
 A plan can take files from several cabinets.
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
 
