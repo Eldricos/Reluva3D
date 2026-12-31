@@ -319,6 +319,19 @@ have in their tests' records. No engine asks for it yet.
   - Each stage takes the coordinates of its own number, whatever its
     `TEXCOORDINDEX`; with `D3DTTFF_PROJECTED`, they're divided by the
     fourth at each vertex, not at each pixel.
+- **Vertex blending** (`D3DRS_VERTEXBLEND`, `D3DVBF_1WEIGHTS` to
+  `D3DVBF_3WEIGHTS`): a vertex in an FVF with weights is moved, and its
+  normal turned, by each of up to four world matrices (`D3DTS_WORLDMATRIX`
+  0 to 3), each result taken by its weight, the last's being what the
+  others leave of 1. The normal is by each matrix's own rule for normals,
+  then blended. Not there: matrices chosen by index
+  (`D3DRS_INDEXEDVERTEXBLENDENABLE`), `D3DVBF_TWEENING`, and weights in a
+  layout made with `CreateVertexShader`. The size of a point is worked out
+  as if it weren't blended.
+- **A texture stage with no texture,** whose first colour argument is
+  `D3DTA_TEXTURE`, is left out, with those after it. If it's the first,
+  the vertex's colour is drawn. Before Direct3D 8 such a stage takes
+  the texture as white.
 - **Pixel shaders** (`dx::PixelShader`) of versions 1.0 to 1.4 take the
   place of the texture stages and of the specular colour's adding
   *(inferred)*; the alpha test, fog and blending follow as before. They
@@ -570,16 +583,19 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   screen and in a window; references; each kind of format; mip levels;
   buffers, streams and layouts; vertex and pixel shaders, by each
   instruction's result as a colour drawn; cube textures, each quarter of
-  each face; the states Direct3D 7 hasn't got; points; render targets and
-  copies; state blocks and lights. No game has run on
-  it yet.
+  each face; the states Direct3D 7 hasn't got; stages with no texture;
+  vertices blended by one to three weights, and a normal's light so;
+  points; render targets and copies; state blocks and lights. Mysterious
+  Journey II draws with it.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For
   Direct3D 3, stencil, the texture operations and bump mapping, the SDK's
   `d3d.h`, `d3dtypes.h` and `d3dcaps.h`. For compressed blocks, Microsoft's
   Direct3D 9 pages "Opaque and 1-Bit Alpha Textures" and "Compressed
-  Texture Formats". For DirectInput 8, Microsoft's published reference
+  Texture Formats". That a stage without its texture is left out is from
+  its "Texture Blending" page, and vertex blending from "Geometry
+  Blending" and the DirectX 8 SDK's `d3d8types.h`. For DirectInput 8, Microsoft's published reference
   (`DirectInput8Create`, `IDirectInput8`, `DIDEVICEOBJECTDATA`; for
   controllers `SetProperty`, `EnumObjects`, `Poll`, `DIJOYSTATE`) and the
   Windows SDK's `dinput.h` for its method orders, GUIDs, types and

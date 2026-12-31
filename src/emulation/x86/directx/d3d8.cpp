@@ -102,8 +102,8 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
         0x1 | 0x2 | 0x8 | 0x10 | 0x20, // TEXGEN, MATERIALSOURCE7, directional and positional lights, LOCALVIEWER
         8,                             // active lights
         0,                             // no user clip planes
-        0,                             // no vertex blending
-        0,
+        4,                             // world matrices blended for a vertex
+        0,                             // none chosen by index
         asBits(kMaxPointSize),
         0xfffff, // primitives
         0xfffff, // vertex index

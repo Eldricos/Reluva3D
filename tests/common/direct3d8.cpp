@@ -85,6 +85,7 @@ enum Method : uint32_t {
     kSetTransform = 37,
     kSetViewport = 40,
     kGetViewport = 41,
+    kSetMaterial = 42,
     kSetLight = 44,
     kGetLight = 45,
     kLightEnable = 46,
@@ -259,6 +260,8 @@ void testOffered() {
     CHECK(h.call(h.d3d, kGetDeviceCaps, {0, 1, caps}) == 0);
     CHECK(h.cpu.read32(caps + 4 * 22) == 2048);        // MaxTextureWidth
     CHECK(h.cpu.read32(caps + 4 * 34) == 0xff);        // StencilCaps
+    CHECK(h.cpu.read32(caps + 4 * 42) == 4);           // MaxVertexBlendMatrices
+    CHECK(h.cpu.read32(caps + 4 * 43) == 0);           // MaxVertexBlendMatrixIndex
     CHECK(h.cpu.read32(caps + 4 * 49) == 0xfffe0101u); // VertexShaderVersion
     CHECK(h.cpu.read32(caps + 4 * 50) == 96);          // MaxVertexShaderConst
     CHECK(h.cpu.read32(caps + 4 * 51) == 0xffff0104u); // PixelShaderVersion
@@ -552,6 +555,94 @@ void testStages(Threads threads) {
     h.stage(2, 1, 1);
     h.stage(3, 5, 1);
     CHECK(near(gives(), 0xc0c060));
+    // A stage whose first argument is a texture that isn't set is left out,
+    // and those after it.
+    h.stage(28, 1);
+    h.stage(2, 3); // the factor
+    h.stage(1, 2);
+    h.stage(1, 13, 1); // BLENDTEXTUREALPHA: a texture and the colour so far
+    h.stage(2, 2, 1);
+    h.stage(3, 1, 1);
+    h.stage(1, 2, 2); // SELECTARG1: the diffuse colour
+    h.stage(2, 0, 2);
+    CHECK(near(gives(), 0x804020));
+    const uint32_t white = h.texture(1, 1, 1, kA8R8G8B8, [&](uint32_t at, uint32_t) { h.cpu.write32(at, ~0u); });
+    CHECK(h.on(kSetTexture, {1, white}) == 0);
+    CHECK(near(gives(), 0x408040));
+}
+
+// Vertices blended between world matrices by their weights: places, and
+// normals for the lights.
+void testBlending(Threads threads) {
+    Harness h(threads);
+    const auto matrix = [&](uint32_t which, const std::vector<float> &rows) {
+        std::vector<uint32_t> v;
+        for (const float f : rows)
+            v.push_back(bits(f));
+        CHECK(h.on(kSetTransform, {which, h.words(v)}) == 0);
+    };
+    constexpr uint32_t kWorld = 256;
+    matrix(kWorld, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+    matrix(kWorld + 1, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5f, 0, 0, 1}); // a quarter of the screen to the right
+    matrix(kWorld + 2, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.5f, 0, 1}); // a quarter of it up
+    matrix(kWorld + 3, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
+    h.state(7, 0);
+    // A square not quite a sixteenth of the screen each way from its
+    // middle, its vertices with these weights. Where its middle is drawn, in sixteenths
+    // from the left and the top, -1 for nowhere.
+    const auto where = [&](uint32_t blend, uint32_t fvf, const std::vector<float> &weights) {
+        std::vector<uint32_t> v;
+        for (const auto &[x, y] : {std::pair{-0.1f, 0.1f}, {0.1f, 0.1f}, {-0.1f, -0.1f}, {0.1f, -0.1f}}) {
+            for (const float f : {x, y, 0.5f})
+                v.push_back(bits(f));
+            for (const float f : weights)
+                v.push_back(bits(f));
+            v.push_back(0xffffffffu);
+        }
+        h.state(151, blend); // VERTEXBLEND
+        h.clear(0);
+        CHECK(h.on(kSetVertexShader, {fvf | 0x40}) == 0);
+        CHECK(h.on(kDrawPrimitiveUP, {5, 2, h.words(v), uint32_t(v.size())}) == 0);
+        for (int row = 1; row < 16; ++row)
+            for (int column = 1; column < 16; ++column)
+                if (h.drawn(uint32_t(column) * kWidth / 16, uint32_t(row) * kHeight / 16))
+                    return std::pair{column, row};
+        return std::pair{-1, -1};
+    };
+    const std::pair middle{8, 8};
+    CHECK(where(0, 0x6, {0.5f}) == middle); // XYZB1: weights without blending say nothing
+    CHECK(where(1, 0x6, {1.0f}) == middle);
+    CHECK((where(1, 0x6, {0.0f}) == std::pair{12, 8})); // what the weight leaves is the next matrix's
+    CHECK((where(1, 0x6, {0.5f}) == std::pair{10, 8}));
+    CHECK((where(2, 0x8, {0.0f, 0.5f}) == std::pair{10, 6}));       // XYZB2
+    CHECK((where(3, 0xa, {0.0f, 0.5f, 0.5f}) == std::pair{10, 6})); // XYZB3
+    CHECK((where(3, 0xa, {0.0f, 0.0f, 0.0f}) == middle));
+    // A light straight ahead on a normal turned halfway from facing it.
+    matrix(kWorld + 1, {1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1});
+    std::vector<uint32_t> light(26, 0);
+    light[0] = 3; // directional
+    light[1] = light[2] = light[3] = bits(1);
+    light[18] = bits(1);
+    CHECK(h.on(kSetLight, {0, h.words(light)}) == 0 && h.on(kLightEnable, {0, 1}) == 0);
+    std::vector<uint32_t> material(17, 0);
+    material[0] = material[1] = material[2] = material[3] = bits(1);
+    CHECK(h.on(kSetMaterial, {h.words(material)}) == 0);
+    h.state(137, 1);
+    h.state(145, 0); // DIFFUSEMATERIALSOURCE: the material's
+    h.state(143, 1); // NORMALIZENORMALS
+    h.state(151, 1);
+    const auto lit = [&](float weight) {
+        std::vector<uint32_t> v;
+        for (const auto &[x, y] : {std::pair{-1.0f, 1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}})
+            for (const float f : {x, y, 0.5f, weight, 0.0f, 0.0f, -1.0f})
+                v.push_back(bits(f));
+        h.clear(0x0000ff);
+        CHECK(h.on(kSetVertexShader, {0x6 | 0x10}) == 0); // XYZB1, NORMAL
+        CHECK(h.on(kDrawPrimitiveUP, {5, 2, h.words(v), 28}) == 0);
+        return h.drawn(kWidth / 2, kHeight / 2 + 20);
+    };
+    CHECK(near(lit(1), 0xffffff));
+    CHECK(near(lit(0.5f), 0xb4b4b4)); // 45 degrees
 }
 
 // Points of a size, sprites, and sizes by distance.
@@ -1574,6 +1665,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"buffers", onBoth<testBuffers>},
                                                       {"output", onBoth<testOutput>},
                                                       {"stages", onBoth<testStages>},
+                                                      {"blending", onBoth<testBlending>},
                                                       {"points", onBoth<testPoints>},
                                                       {"targets", onBoth<testTargets>},
                                                       {"states", onBoth<testStates>},

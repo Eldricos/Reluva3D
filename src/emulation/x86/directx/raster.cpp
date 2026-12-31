@@ -92,6 +92,7 @@ enum : uint32_t {
     kEmissiveSource = 148,
     // Direct3D 8's own.
     kZBias = 47,
+    kVertexBlend = 151,
     kPointSize = 154,
     kPointSizeMin = 155,
     kPointSpriteEnable = 156,
@@ -134,8 +135,12 @@ constexpr uint32_t kOpBumpLuminance = 23;
 // Direct3D 8's numbers for them, which 7 leaves free.
 constexpr uint32_t kOpMultiplyAdd = 25;
 constexpr uint32_t kOpBlend = 26;
+constexpr uint32_t kArgTexture = 2;
 constexpr uint32_t kArgConstant = 6;
-constexpr uint32_t kArgTemp = 5;        // Direct3D 8's temporary register
+constexpr uint32_t kArgTemp = 5; // Direct3D 8's temporary register
+// The most weights a vertex is blended by (D3DVBF_3WEIGHTS), each value up
+// to it being how many.
+constexpr uint32_t kMostBlendWeights = 3;
 constexpr int kAttributes = 8 + 2 * 10; // diffuse, specular, ClipVertex::tex
 
 float asFloat(uint32_t v) {
@@ -487,6 +492,16 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
     const Matrix proj = transforms[3];
     const Matrix worldView = multiply(world, view);
     const Matrix all = multiply(multiply(worldView, proj), clipVolume);
+    // Direct3D 8's vertex blending: a point by several world matrices, each
+    // taken by one of the vertex's weights, the last by what they leave of 1.
+    const uint32_t blend = version8 && !layout.rhw ? renderStates[kVertexBlend] : 0;
+    const int weights = blend <= kMostBlendWeights ? std::min(int(blend), layout.position - 3) : 0;
+    std::array<Matrix, kMostBlendWeights + 1> worlds;
+    for (int k = 0; k <= weights; ++k)
+        worlds[size_t(k)] = transform(k ? kWorldMatrices + uint32_t(k) : 1);
+    const Matrix viewToClip = multiply(multiply(view, proj), clipVolume);
+    const Matrix &toClip = weights ? viewToClip : all;
+    const Matrix &toEye = weights ? view : worldView;
     const bool lighting = renderStates[kLighting] && !layout.rhw;
     const bool colorVertex = renderStates[kColorVertex] != 0;
     const bool specularOn = ramp ? rampSpecular() : renderStates[kSpecularEnable] != 0;
@@ -553,15 +568,35 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             if (!hasSpecular)
                 o.specular.a = 1; // no fog factor given: none
         } else {
-            const float p[4] = {vertexFloat(v), vertexFloat(v + 4), vertexFloat(v + 8), 1};
+            float p[4] = {vertexFloat(v), vertexFloat(v + 4), vertexFloat(v + 8), 1};
+            float n[3] = {0, 0, 0};
+            if (layout.normal)
+                n[0] = vertexFloat(v + layout.normalAt), n[1] = vertexFloat(v + layout.normalAt + 4),
+                n[2] = vertexFloat(v + layout.normalAt + 8);
+            if (weights) { // both to the world's space
+                float point[4] = {0, 0, 0, 0};
+                float direction[3] = {0, 0, 0};
+                float left = 1;
+                for (int k = 0; k <= weights; ++k) {
+                    const float weight = k < weights ? vertexFloat(v + 12 + 4 * k) : left;
+                    left -= weight;
+                    float moved[4];
+                    transformPoint(worlds[size_t(k)], p, moved);
+                    for (int j = 0; j < 4; ++j)
+                        point[j] += weight * moved[j];
+                    transformNormal(worlds[size_t(k)], n, moved);
+                    for (int j = 0; j < 3; ++j)
+                        direction[j] += weight * moved[j];
+                }
+                std::copy(std::begin(point), std::end(point), p);
+                std::copy(std::begin(direction), std::end(direction), n);
+            }
             float clip[4];
-            transformPoint(all, p, clip);
+            transformPoint(toClip, p, clip);
             o.x = clip[0], o.y = clip[1], o.z = clip[2], o.w = clip[3];
-            transformPoint(worldView, p, eye);
+            transformPoint(toEye, p, eye);
             if (layout.normal) {
-                const float n[3] = {vertexFloat(v + layout.normalAt), vertexFloat(v + layout.normalAt + 4),
-                                    vertexFloat(v + layout.normalAt + 8)};
-                transformNormal(worldView, n, normal);
+                transformNormal(toEye, n, normal);
                 if (renderStates[kNormalizeNormals])
                     normalize3(normal);
             }
@@ -742,12 +777,13 @@ void Device::placeCoordinates(const std::array<ShaderValue, 8> &coordinates, Cli
     }
 }
 
+Matrix Device::transform(uint32_t which) const {
+    const auto it = transforms.find(which);
+    return it == transforms.end() ? identity() : it->second;
+}
+
 Matrix Device::worldToClip() const {
-    auto of = [&](uint32_t which) {
-        auto it = transforms.find(which);
-        return it == transforms.end() ? identity() : it->second;
-    };
-    return multiply(multiply(multiply(of(1), of(2)), of(3)), clipVolume);
+    return multiply(multiply(multiply(transform(1), transform(2)), transform(3)), clipVolume);
 }
 
 ClipVertex Device::transformed(float x, float y, float z) const {
@@ -859,7 +895,13 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
 void Device::beginVertices(bool projected) {
     _projected = projected;
     _stages = _pixelProgram ? int(_pixelProgram->shader->stages) : 0;
-    while (!_pixelProgram && _stages < 8 && stageStates[size_t(_stages)][kColorOp] != 1)
+    // Direct3D 8 leaves out a stage whose first argument is a texture that
+    // isn't set, and those after it (Microsoft's "Texture Blending").
+    const auto processed = [&](size_t st) {
+        return stageStates[st][kColorOp] != 1 &&
+               !(version8 && (stageStates[st][kColorArg1] & 0xf) == kArgTexture && !textures[st]);
+    };
+    while (!_pixelProgram && _stages < 8 && processed(size_t(_stages)))
         ++_stages;
     for (int st = 0; st < _stages; ++st)
         _bound[st] = texture(st);

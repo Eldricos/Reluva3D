@@ -585,8 +585,9 @@ protected:
 
 private:
     // A D3DTRANSFORMSTATETYPE as `transforms` has it: Direct3D 8's world
-    // matrices are from 256 on.
-    uint32_t transformIndex(uint32_t type) const { return version8 && type == 256 ? 1 : type; }
+    // matrices are from kWorldMatrices on, the first the only one before it.
+    static constexpr uint32_t kWorldMatrices = 256;
+    uint32_t transformIndex(uint32_t type) const { return version8 && type == kWorldMatrices ? 1 : type; }
     // Points as Direct3D 8 draws them: squares of their size on the screen.
     void drawPoints(const std::vector<ClipVertex> &points, const std::vector<uint32_t> &order,
                     const std::vector<float> &sizes);
@@ -612,6 +613,8 @@ private:
     std::optional<uint32_t> invokeImmediate(std::string_view method, bool third, Cpu &c);
     uint32_t drawStrided(Cpu &c, bool indexed);
     uint32_t sphereVisibility(Cpu &c, bool legacy) const;
+    // `transforms`'s, or the identity.
+    Matrix transform(uint32_t which) const;
     Matrix worldToClip() const;
     std::vector<std::array<float, 4>> _clipPlanes; // in clip space, for this draw
     void setClipPlanes();
