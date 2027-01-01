@@ -4,12 +4,14 @@
 #include "backends/platform/sdl3/sdl_post.h"
 
 #include "common/crt.h"
+#include "common/picture_adjust.h"
 
 #include "backends/graphics/sdl3/sdl_shader.h"
 #include "backends/graphics/sdl3/shaders/smooth.h"
 #include "backends/platform/sdl3/shaders/post.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 
@@ -307,8 +309,9 @@ bool SdlPost::drawGlow(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_F
 
 bool SdlPost::wanted(const DisplayOptions &options) {
     return options.shaderScaling || options.scanlines > 0 || options.brightness != 100 || options.contrast != 100 ||
-           options.mask > 0 || options.vignette > 0 || options.convergence > 0 || options.curvature > 0 ||
-           options.corners > 0 || glows(options) || sources(options);
+           options.colourVision != DisplayOptions::ColourVision::kOff || options.mask > 0 || options.vignette > 0 ||
+           options.convergence > 0 || options.curvature > 0 || options.corners > 0 || glows(options) ||
+           sources(options);
 }
 
 SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRect &source, const SDL_FRect &dest,
@@ -322,6 +325,8 @@ SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRe
     // sampler's.
     const bool sharp = options.pixels == Pixels::kSharp || options.pixels == Pixels::kPrescaled;
     const float scaling = sharp ? 1.0f : options.pixels == Pixels::kSmooth && options.shaderScaling ? 2.0f : 0.0f;
+    const bool vision = options.colourVision != DisplayOptions::ColourVision::kOff;
+    const std::array<float, 9> m = colourVisionMatrix(options.colourVision);
     return {{scaleX, scaleY, float(picture.linesPerRow) / texels, float(options.convergence) / 100.0f * texels},
             {scaling, float(options.scanlines) / 100.0f, float(options.brightness) / 100.0f,
              float(options.contrast) / 100.0f},
@@ -331,6 +336,7 @@ SdlPost::Uniforms SdlPost::uniforms(const DisplayOptions &options, const SDL_FRe
             // At 100, corners a fifth of the picture's height across (guessed).
             {crt::bulge(options.curvature), float(options.corners) / 100.0f * 0.2f * dest.h, 0, 0},
             {float(options.bloom) / 100.0f, float(options.halation) / 100.0f, 0, 0},
+            {m[0], m[1], m[2], vision ? 1.0f : 0.0f, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0},
             {0, 0, 0, 0},
             {}};
 }

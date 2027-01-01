@@ -45,6 +45,7 @@ add_library(reluva_common STATIC
     shortcuts.cpp
     black_frames.cpp
     crt.cpp
+    picture_adjust.cpp
     test_pattern.cpp
     setup_factory.cpp
     stb_image.cpp

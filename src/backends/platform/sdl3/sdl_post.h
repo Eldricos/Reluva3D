@@ -50,8 +50,9 @@ public:
         float from[4];
         float shape[4];
         float shine[4];
-        float gamma[4];  ///< x: 1 where ramp is applied
-        float ramp[768]; ///< red's 256 values out, green's, blue's
+        float vision[12]; ///< the colour-vision matrix's rows; w of the first: 1 where it's on
+        float gamma[4];   ///< x: 1 where ramp is applied
+        float ramp[768];  ///< red's 256 values out, green's, blue's
     };
     // SDL's GPU renderer gave the shader no more than the first 4 KiB of
     // them on lavapipe: past that, they read as 0 (seen, not traced).

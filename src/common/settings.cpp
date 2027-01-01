@@ -4,6 +4,7 @@
 #include "common/settings.h"
 
 #include "common/crt.h"
+#include "common/picture_adjust.h"
 
 #include "audio/mixer.h"
 #include "common/config.h"
@@ -816,6 +817,8 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.brightness = std::clamp(std::atoi(v->c_str()), 50, 200);
     if (const std::string *v = find(s, kContrast))
         d.contrast = std::clamp(std::atoi(v->c_str()), 50, 200);
+    if (const std::string *v = find(s, kColourVision))
+        d.colourVision = colourVisionFromSetting(*v);
     if (const std::string *v = find(s, kPixels))
         d.pixels = *v == "nearest"     ? DisplayOptions::Pixels::kNearest
                    : *v == "smooth"    ? DisplayOptions::Pixels::kSmooth

@@ -307,6 +307,7 @@ changes. The settings every engine has:
 | Scanlines | none, light, medium, strong, full; with a Vulkan or Metal GPU, each line's beam wider where it's brighter | none |
 | Brightness | 75% to 200%, worked out on the light | 100% |
 | Contrast | 75% to 150%, about middle grey, black kept black | 100% |
+| Colour vision | off; corrected for protanopia, deuteranopia or tritanopia; shown as one sees ([presentation.md](docs/common/graphics/presentation.md#colour-vision-and-the-processors-adjustments)) | off |
 | CRT preset | none, PC monitor, television, arcade, LCD: the settings below to start from | none |
 | Mask | none, light, medium, strong | none |
 | Mask type | aperture grille, slot mask, shadow mask | aperture grille |

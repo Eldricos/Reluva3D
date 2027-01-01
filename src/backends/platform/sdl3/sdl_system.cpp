@@ -422,8 +422,11 @@ Error SdlSystem::initPicture(int width, int height, int logicalWidth, int logica
     _gameH = height;
     _gameFormat = format;
     _convertBuffer.assign(_indexed ? 0 : static_cast<size_t>(width) * height, 0);
-    for (int i = 0; i < 256; ++i)
+    for (int i = 0; i < 256; ++i) {
+        _colors[i] = {};
         _palette[i] = packRgba(0, 0, 0, 255);
+    }
+    adjustOnProcessor();
 
     applyPresentation(logicalWidth, logicalHeight);
     return Error::success();
@@ -472,6 +475,7 @@ void SdlSystem::setDisplayAspect(float aspect) {
 void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
     _presenter.setOptions(options);
+    adjustOnProcessor();
     _framePacer.reset();
     refreshMouseConfinement();
     applyVsync();
@@ -481,9 +485,20 @@ void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     }
 }
 
+void SdlSystem::adjustOnProcessor() {
+    _adjustment = _post ? PictureAdjustment() : PictureAdjustment(_display);
+    for (int i = 0; i < 256; ++i) {
+        const Color c = _adjustment.apply(_colors[i]);
+        _palette[i] = packRgba(c.r, c.g, c.b, 255);
+    }
+}
+
 void SdlSystem::setPalette(const Color *colors, int start, int count) {
-    for (int i = 0; i < count && start + i < 256; ++i)
-        _palette[start + i] = packRgba(colors[i].r, colors[i].g, colors[i].b, 255);
+    for (int i = 0; i < count && start + i < 256; ++i) {
+        _colors[start + i] = colors[i];
+        const Color c = _adjustment.apply(colors[i]);
+        _palette[start + i] = packRgba(c.r, c.g, c.b, 255);
+    }
     if (_indexed)
         _indexed->setColors(colors, start, count);
 }
@@ -516,6 +531,14 @@ void SdlSystem::updateScreen(const Surface &surface) {
             uint32_t *dst = _convertBuffer.data() + static_cast<size_t>(y) * _gameW;
             for (int x = 0; x < surface.w; ++x)
                 dst[x] = _palette[src[x]];
+        }
+        SDL_UpdateTexture(_gameTexture, nullptr, _convertBuffer.data(), _gameW * 4);
+    } else if (!_adjustment.none()) {
+        _convertBuffer.resize(static_cast<size_t>(_gameW) * _gameH);
+        for (int y = 0; y < surface.h; ++y) {
+            uint32_t *dst = _convertBuffer.data() + static_cast<size_t>(y) * _gameW;
+            std::memcpy(dst, surface.row(y), static_cast<size_t>(surface.w) * 4);
+            _adjustment.applyRgba(reinterpret_cast<uint8_t *>(dst), size_t(surface.w));
         }
         SDL_UpdateTexture(_gameTexture, nullptr, _convertBuffer.data(), _gameW * 4);
     } else {

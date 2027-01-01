@@ -129,16 +129,29 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
                      {{"0", "None"}, {"25", "Light"}, {"50", "Medium"}, {"75", "Strong"}, {"100", "Full"}}});
         v.push_back({settings::kBrightness,
                      "Brightness",
-                     "More or less light, worked out as light so colours keep their shade. Needs a Vulkan or "
-                     "Metal GPU.",
+                     "More or less light, worked out as light so colours keep their shade. Without a Vulkan or "
+                     "Metal GPU, on 2D frames alone.",
                      true,
                      {{"100", "100%"}, {"75", "75%"}, {"125", "125%"}, {"150", "150%"}, {"200", "200%"}}});
         v.push_back({settings::kContrast,
                      "Contrast",
-                     "Lights lighter and darks darker about middle grey, black kept black. Needs a Vulkan or "
-                     "Metal GPU.",
+                     "Lights lighter and darks darker about middle grey, black kept black. Without a Vulkan or "
+                     "Metal GPU, on 2D frames alone.",
                      true,
                      {{"100", "100%"}, {"75", "75%"}, {"125", "125%"}, {"150", "150%"}}});
+        v.push_back({settings::kColourVision,
+                     "Colour Vision",
+                     "Colours the game tells apart by red and green, or blue and yellow, made easier to tell apart "
+                     "for a colour-blind player; or the picture shown as one sees it. Without a Vulkan or Metal "
+                     "GPU, on 2D frames alone.",
+                     true,
+                     {{"off", "Off"},
+                      {"protanopia", "Corrected for Protanopia"},
+                      {"deuteranopia", "Corrected for Deuteranopia"},
+                      {"tritanopia", "Corrected for Tritanopia"},
+                      {"show-protanopia", "Shown as Protanopia"},
+                      {"show-deuteranopia", "Shown as Deuteranopia"},
+                      {"show-tritanopia", "Shown as Tritanopia"}}});
         v.push_back({settings::kCrtPreset,
                      "CRT Preset",
                      "A tube's look to start from: its mask, scanlines, vignette and convergence. Any of them set "

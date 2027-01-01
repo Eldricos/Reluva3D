@@ -246,9 +246,12 @@ constexpr const char *kBlackFrames = "black_frames";       // "1": black refresh
 constexpr const char *kScanlines = "scanlines";   // "0" (default) to "100": percent (the post stage's, else blended)
 constexpr const char *kBrightness = "brightness"; // "100" (default), "50" to "200": percent
 constexpr const char *kContrast = "contrast";     // "100" (default), "50" to "200": percent
-constexpr const char *kPixels = "pixels";         // "sharp" (default), "nearest", "smooth", "prescaled"
-constexpr const char *kMask = "mask";             // "0" (default) to "100": percent
-constexpr const char *kVignette = "vignette";     // "0" (default) to "100": percent
+// "off" (default); "protanopia", "deuteranopia", "tritanopia": corrected for
+// one; "show-" and one: as it sees (colourVisionFromSetting)
+constexpr const char *kColourVision = "colour_vision";
+constexpr const char *kPixels = "pixels";     // "sharp" (default), "nearest", "smooth", "prescaled"
+constexpr const char *kMask = "mask";         // "0" (default) to "100": percent
+constexpr const char *kVignette = "vignette"; // "0" (default) to "100": percent
 // A CRT preset (crt.h): "pc", "tv", "arcade" or "lcd"; the keys below and
 // the ones above it name win over it.
 constexpr const char *kCrtPreset = "crt_preset";

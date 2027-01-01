@@ -91,6 +91,21 @@ struct DisplayOptions {
         kShadow  ///< a shadow mask's dots in triads
     };
     Mask maskType = Mask::kGrille;
+    /**
+     * A filter for colour vision (common/picture_adjust.h), on light: to
+     * show the picture as a colour-blind player sees it, or to correct it
+     * for one. The post stage's, else the processor's on 2D frames.
+     */
+    enum class ColourVision {
+        kOff,
+        kProtanopia,       ///< corrected for red-blindness
+        kDeuteranopia,     ///< corrected for green-blindness
+        kTritanopia,       ///< corrected for blue-blindness
+        kShowProtanopia,   ///< as red-blindness sees it
+        kShowDeuteranopia, ///< as green-blindness sees it
+        kShowTritanopia,   ///< as blue-blindness sees it
+    };
+    ColourVision colourVision = ColourVision::kOff;
     int convergence = 0; // red and blue a percent of a picture pixel either side of green, 0 to 100
     /** Whether a picture line shows as two of the tube's (VGA's 200-line modes). */
     enum class DoubleScan { kOff, kOn, kAuto };

@@ -26,6 +26,7 @@ layout(set = 3, binding = 0) uniform Post {
     vec4 from;  // the texture's part drawn there, as texture coordinates: x, y, width, height
     vec4 shape; // x: crt::warp's bulge; y: the corners' radius, window pixels
     vec4 shine; // x: bloom (0-1), y: halation (0-1)
+    vec4 vision[3]; // the colour-vision matrix's rows on light; vision[0].w: 1 where it's on
     vec4 gamma; // x: 1 where the ramp is applied
     vec4 ramp[192]; // the game's gamma ramp, red's 256 values out, green's, blue's, four a vec4
 };
@@ -145,6 +146,9 @@ void main() {
     // black; brightness is more light, as turning a set's knob up was.
     const float kMid = 0.214;
     light = look.z * kMid * pow(light / kMid, vec3(look.w));
+    // The colour-vision filter, as common/picture_adjust.cpp's on the processor.
+    if (vision[0].w > 0.0)
+        light = max(vec3(dot(vision[0].xyz, light), dot(vision[1].xyz, light), dot(vision[2].xyz, light)), 0.0);
 
     if (lines > 0.0) {
         // A beam's height across the line, wider where it's brighter, as a

@@ -34,6 +34,7 @@
 #include "common/crt.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/maths.h"
+#include "common/picture_adjust.h"
 #include "graphics/gfx3d.h"
 #include "graphics/glide/video_filter.h"
 #include "image/image.h"
@@ -1176,7 +1177,29 @@ bool checkPost() {
     near("contrast grey", px[size_t(4 * w + 20)], 128, 3);
     near("contrast dark", px[size_t(4 * w + 12)],
          toValue(0.214 * double(maths::pow(toLinear(64 / 255.0) / 0.214, 1.5))), 2);
+    // Brightness, contrast and colour vision as the processor does them
+    // where there's no stage (PictureAdjustment): the same colours.
+    o.brightness = 125;
+    o.contrast = 125;
+    for (const DisplayOptions::ColourVision vision :
+         {DisplayOptions::ColourVision::kOff, DisplayOptions::ColourVision::kDeuteranopia,
+          DisplayOptions::ColourVision::kShowProtanopia, DisplayOptions::ColourVision::kTritanopia}) {
+        o.colourVision = vision;
+        const std::vector<uint8_t> colours = {200, 40, 40, 255, 40, 180, 60, 255, 50, 60, 220, 255, 230, 200, 30, 255};
+        t.drawRgba(colours, 4, 1, 8, 8, o, w);
+        const PictureAdjustment cpu(o);
+        for (int i = 0; i < 4; ++i) {
+            const size_t at = size_t(i) * 4;
+            const Color want = cpu.apply({colours[at], colours[at + 1], colours[at + 2]});
+            const std::array<int, 3> &got = t.colours[size_t(4 * w + 4 + 8 * i)];
+            near("adjusted red", got[0], want.r, 2);
+            near("adjusted green", got[1], want.g, 2);
+            near("adjusted blue", got[2], want.b, 2);
+        }
+    }
+    o.colourVision = DisplayOptions::ColourVision::kOff;
     // Scanlines: two lines, bright over dark, 8 window pixels each.
+    o.brightness = 100;
     o.contrast = 100;
     o.scanlines = 100;
     px = t.draw({255, 64}, 1, 2, 8, 8, o, w);

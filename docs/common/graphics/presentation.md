@@ -57,6 +57,7 @@ followed until the engine calls `initGraphics` or `init3D` again.
 | `scanlines` | 0 to 100: how dark the gaps between the picture's lines are, in percent |
 | `brightness` | 50 to 200: percent of the picture's light |
 | `contrast` | 50 to 200: percent, about middle grey |
+| `colour_vision` | `off`; `protanopia`, `deuteranopia`, `tritanopia`: corrected for that colour blindness; `show-` and one: shown as it sees |
 
 With any of them set from its default, and on SDL's GPU renderer, the
 picture is drawn into the window through a fragment shader of Reluva's
@@ -87,11 +88,14 @@ on the light, and encodes it again:
   the light, 0.5 as a value), so black stays black and middle grey stays
   as it is. **Brightness** multiplies the light, as turning a set's knob
   up gave more of it. The numbers are Reluva's choice *(guessed)*.
+- **Colour Vision** puts the light through a 3x3 matrix after them
+  ([below](#colour-vision-and-the-processors-adjustments)).
 
 The stage runs only on SDL's GPU renderer (Vulkan, or Metal on macOS).
 With the software or another renderer, and where the shader can't be made,
-these settings do nothing and the picture is drawn as without them. The
-game's own gamma ramp, which a 3D game sets, is part of its frame
+brightness, contrast and colour vision are done by the processor on 2D
+frames ([below](#colour-vision-and-the-processors-adjustments)), and the
+others do nothing. The game's own gamma ramp, which a 3D game sets, is part of its frame
 (`SdlGpuRenderer`'s brightness pass), not of this stage, except for 2D
 frames given with `System::setGammaRamp` (below). Screenshots of
 the window hold the stage's picture; those of the game's picture don't.
@@ -232,6 +236,33 @@ there is one.
   two thirds of a white picture's.
 - The vignette's numbers, and the mask's stripes being one window pixel
   each, are Reluva's choice *(guessed)*.
+
+### Colour vision and the processor's adjustments
+
+*Colour Vision* (`colour_vision`, `DisplayOptions::colourVision`,
+`common/picture_adjust.h`) is a matrix on the picture's light:
+
+- **Shown as** (`show-protanopia`, `show-deuteranopia`,
+  `show-tritanopia`) is Machado, Oliveira and Fernandes' simulation of
+  each dichromacy, their matrices at severity 1.0, to see what a player
+  with it sees *(published)*. Their rows each sum to one, so greys stay
+  grey.
+- **Corrected for** (`protanopia`, `deuteranopia`, `tritanopia`) adds
+  back what that simulation loses, moved into colours the vision still
+  tells apart (daltonization): red's and green's loss into green and
+  blue, blue's into red and green, at 0.7 of it *(guessed)*. Greys stay
+  grey; colours it confuses are further apart, as it sees them.
+- It's applied on light, after brightness and contrast, as the
+  simulation's matrices are for linear RGB *(inferred)*; what goes below
+  black is black.
+
+Where there's no post stage (SDL's software or another renderer without a
+GPU device, or the shader couldn't be made), the processor does
+brightness, contrast and colour vision (`PictureAdjustment`, the same
+arithmetic): on an 8-bit frame's palette, 256 colours once each time it
+changes, and on a 32-bit frame's pixels as each is uploaded. 3D frames,
+which need the GPU renderer, always have the stage. Where the stage
+runs, the processor does nothing, so nothing is applied twice.
 
 ### The CRT model
 
@@ -590,9 +621,23 @@ logical one.
   SDK documents it. The render check draws four greys through the stage
   with a ramp that turns red over and halves green: each comes out as the
   ramp says, within a step. With the ramp as 256 vec4s, 4,224 bytes of
-  uniforms, its last entry read as 0 on lavapipe; at 192, 3,200 bytes, it
-  passes, and the stage's uniforms are kept within 4 KiB
+  uniforms, its last entry read as 0 on lavapipe; at 192 it passes (3,248 bytes
+  with the colour-vision matrix), and the stage's uniforms are kept
+  within 4 KiB
   *(seen, not traced)*.
+- **Colour vision:** the simulation matrices are from G. M. Machado,
+  M. M. Oliveira and L. A. F. Fernandes, "A Physiologically-based Model
+  for Simulation of Color Vision Deficiency" (IEEE TVCG, 2009), read from
+  the authors' published table at
+  <https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html>.
+  The correction's shape is the usual daltonization; its amount is
+  Reluva's. `common.unit.picture_adjust` checks greys kept by every
+  filter, the confused colours closer when shown and further apart as
+  seen once corrected, brightness and contrast on the processor, a
+  frame's alpha kept, and the setting read; the render check's post
+  stage compares the stage's colours with `PictureAdjustment`'s.
+  Not checked: the processor's path through `SdlSystem` on a renderer
+  without the stage, or the filters by colour-blind players.
 - **Confidence:** published unless marked.
 
 ## Used by
