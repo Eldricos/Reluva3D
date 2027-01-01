@@ -152,7 +152,13 @@ Each phase ends with something that runs, is tested and is committed.
      measured again in the container: `m1_austria01` from 13.5 frames a
      second to 16.7, `m4_infiltrate05` from 27.2 to 31.0
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
-     Next, the set again on the reference machine.
+     Again on the reference machine: `m1_austria01` 20.0 frames a
+     second, as the game's thread now waits for the draw threads, which
+     do its shading; on the GPU 16.4, `m4_infiltrate05` 63.3; so still
+     between a go and a no-go. Next: the stand-ins' cost in the worst
+     frames, the game's code overlapping the drawing, and vertex and
+     pixel shaders on the GPU; then the loads
+     ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-after-the-remedies)).
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
