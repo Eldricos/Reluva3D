@@ -220,14 +220,21 @@ struct CraftCombat {
     float dyingTimer = 0;
     /**
      * What fires, and at what: the player's fire keys and the target its
-     * commands give, or an attack's (World::stepCraft).
+     * commands give, or an attack's (World::stepCraft). For the AI's
+     * crafts, the phasers' is its choice of weapons (World::fire).
      */
     bool firingPhasers = false;
     bool firingPhotons = false;
     int32_t target = 0;
+    /** The AI attacked its target last pass, so may choose its weapons (0x445b40 into 0x443850). */
+    bool attacking = false;
+    /** Seconds before the AI chooses its weapons again (+0x410). */
+    float weaponTimer = 0;
+    /** Its pulses fired last pass, which keeps them firing (the weapons system's +0xac). */
+    bool pulsesFiring = false;
     /** Its cloaking device engaged (the device's +0x68, by +0x2a4 and +0x2ac). */
     bool cloaked = false;
-    std::vector<float> cooldown; // a weapon's seconds before it may fire again
+    std::vector<float> cooldown; // a weapon's seconds before it may fire again (a pulse's +0x34)
     std::vector<Shot> shots;
 };
 
@@ -310,11 +317,30 @@ void repairSystems(CraftCombat &c, const CombatDefinition &d, float dt, const Co
  * @param distanceSquared from the beam's craft to its target, squared
  */
 float beamDamage(const WeaponDefinition &w, float held, float distanceSquared, const CombatSettings &s);
+
 /**
- * How much a pulse's hit takes (0x5e2c70): the weapon's damage times one
- * less its distance squared, less the target's radius, over its range
- * squared (the radius not squared, as the program has it).
+ * Whether a weapon reaches its target (0x635270, by vfunc +0x30): the
+ * distance between them, squared, under its reach (vfunc +0x34) and the
+ * two crafts' radii together, squared.
  */
-float pulseDamage(const WeaponDefinition &w, float distanceSquared, float targetRadius);
+bool withinReach(float reach, float ownRadius, float targetRadius, float distanceSquared);
+/**
+ * Whether a shot's way in a pass, from one point to another, comes
+ * within a radius of a centre: the way's nearest point to it.
+ */
+bool passesWithin(const std::array<float, 3> &from, const std::array<float, 3> &to, const std::array<float, 3> &centre,
+                  float radius);
+/**
+ * A pulse cannon's wait, run down each pass (0x635042): what is left, if
+ * more than nothing, less the pass's seconds; it may shoot once that is
+ * nothing or less.
+ */
+float pulseWait(float left, float dt);
+/**
+ * The wait a pulse cannon's shot adds (0x636600, 0x63a640): its
+ * shotDelay times one and a draw of 0.05's share from the program's
+ * random numbers.
+ */
+float pulseDelay(const WeaponDefinition &w, ProgramRandom &random);
 
 } // namespace reluva::stlegacy

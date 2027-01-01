@@ -43,13 +43,18 @@ struct AttackSettings {
     float weaponRangeWeight = 1;   // cfg_weaponRangeWeight (0x752758)
     float sensorRange = 1;         // cfg_baseSensorRange (0x737ec8)
     float sensorRangeWeight = 1;   // cfg_baseSensorRangeWeight (0x737ecc)
+    /** CFG_AI_CRAFT_WEAPON_DECISION_TIMER (0x7395e4): the seconds between the AI's choices of weapons, as a mean. */
+    float weaponDecisionTimer = 1;
 };
 
 /** config.cfg's and myconfig.cfg's AttackSettings, by name (GameFiles::findByName). */
 AttackSettings readAttackSettings(const GameFiles &files);
 
-/** What an AI's draw from the program's random numbers is for: the order of the hosted trace's (TracedDraw). */
-enum class AiDraw { kManoeuvre, kSide, kHeight };
+/**
+ * What a draw from the program's random numbers is for, the AI's and
+ * its weapons': the order of the hosted trace's (TracedDraw).
+ */
+enum class AiDraw { kManoeuvre, kSide, kHeight, kWeapons, kChoice, kShot };
 /**
  * The program's random numbers a draw is made from, given what it is
  * for: the world's, which a comparison may first set to the hosted
@@ -104,6 +109,13 @@ struct WeaponReaches {
 };
 WeaponReaches weaponReaches(const std::vector<WeaponDefinition> &weapons, int32_t weaponsLevel, float performance,
                             const AttackSettings &s);
+
+/**
+ * The seconds before the AI chooses its weapons again, once it has
+ * (0x4a6a96): a draw of 1.5's share from the program's random numbers,
+ * and a half, times weaponDecisionTimer.
+ */
+float nextWeaponTimer(ProgramRandom &random, const AttackSettings &s);
 
 /**
  * How far the sensors reach (vfunc +4, 0x48f400): cfg_baseSensorRange

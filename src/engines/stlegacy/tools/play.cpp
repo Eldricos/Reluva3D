@@ -419,8 +419,8 @@ int cmdPlay(int argc, char **argv) {
 }
 
 // Two crafts of the game's, Reluva's made-up duel: the second 300 ahead
-// of the first, each facing the other, each firing all its weapons at the
-// other until one is dead and removed, or the cycles run out.
+// of the first, each facing the other, each firing at the other as the AI
+// chooses its weapons until one is dead and removed, or the cycles run out.
 int cmdDuel(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool stlegacy duel <game folder> <craft> <craft> [-cycles n]\n");
@@ -455,7 +455,6 @@ int cmdDuel(int argc, char **argv) {
         GameObject *o = world.find(id);
         faceAlong(o->transform, {0, 0, id == first ? 1.0f : -1.0f});
         o->combat.target = id == first ? second : first;
-        o->combat.firingPhasers = true;
         o->combat.firingPhotons = true;
     }
     const float dt = float(Game::kCycleMs) * Game::kGameSpeed * 0.001f;
@@ -465,6 +464,9 @@ int cmdDuel(int argc, char **argv) {
     int32_t loser = 0;
     uint64_t cycle = 0;
     for (; cycle < cycles && world.find(first) && world.find(second); ++cycle) {
+        // Each attacks the other, so chooses its weapons as the AI does (World::fire).
+        for (const int32_t id : {first, second})
+            world.find(id)->combat.attacking = true;
         world.step(dt, {});
         for (const World::HitTaken &t : world.hitsTaken()) {
             TracedHit traced;
@@ -525,7 +527,7 @@ const reluva::tool::Commands kCommands(
          cmdPlay},
         {"duel", "<game folder> <craft> <craft> [-cycles n]",
          "two of the game's crafts, by their definitions, in a duel of Reluva's: the second 300 ahead of the "
-         "first, facing each other, each firing all its weapons at the other by Reluva's rules (the hits by "
+         "first, facing each other, each firing at the other as the AI chooses its weapons (the hits by "
          "the program's), until one is dead and gone or -cycles cycles (6000 unless given) have run; how "
          "each is left, and a hash of the hits",
          cmdDuel},

@@ -234,7 +234,7 @@ std::string traceDiedLine(int32_t id) {
 
 namespace {
 
-constexpr const char *kDrawNames[] = {"manoeuvre", "side", "height"};
+constexpr const char *kDrawNames[] = {"manoeuvre", "side", "height", "weapons", "choice", "shot"};
 
 } // namespace
 

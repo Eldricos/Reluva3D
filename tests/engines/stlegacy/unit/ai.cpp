@@ -210,13 +210,21 @@ void testRead(const std::filesystem::path &tmp) {
     draw.state = 0x4ac5f65;
     CHECK(traceDrawLine(draw) == "draw side 0x4ac5f65");
     const InterfaceTrace t = readTrace("pass 1 0.05\ndraw manoeuvre 0x170fcc0a\npass 2 0.05\n" + traceDrawLine(draw) +
-                                       "\ndraw height 0x2\n");
-    CHECK(t.draws.size() == 3);
-    if (t.draws.size() == 3) {
+                                       "\ndraw height 0x2\ndraw shot 0x3\ndraw weapons 0x4\n");
+    CHECK(t.draws.size() == 5);
+    if (t.draws.size() == 5) {
         CHECK(t.draws[0].first == 1 && t.draws[0].second.kind == TracedDraw::Kind::kManoeuvre);
         CHECK(t.draws[0].second.state == 0x170fcc0a && t.draws[1].first == 2 && t.draws[1].second.state == 0x4ac5f65);
         CHECK(t.draws[2].second.kind == TracedDraw::Kind::kHeight && t.draws[2].second.state == 2);
+        CHECK(t.draws[3].second.kind == TracedDraw::Kind::kShot &&
+              t.draws[4].second.kind == TracedDraw::Kind::kWeapons);
     }
+    // The next choice of weapons: a draw of 1.5's share, and a half, by the timer's 2.
+    AttackSettings timed;
+    timed.weaponDecisionTimer = 2;
+    ProgramRandom r(1);
+    const float share = ProgramRandom(1).real(1.5f);
+    CHECK(near(nextWeaponTimer(r, timed), share * 2 + 1) && r.state() != 1);
 }
 
 // An attack in the world: its manoeuvre drawn at its first pass, from the
@@ -259,13 +267,13 @@ void testWorld(const std::filesystem::path &tmp) {
     w.stepCraft(o, 0.05f, paths);
     CHECK(o.order.begun && o.order.manoeuvre == Manoeuvre::kCircle);
     // It fires at what it attacks, and a flyby stands in for the circle.
-    CHECK(o.combat.target == target && o.combat.firingPhasers && o.order.flyBy.active && o.flight.steering);
+    CHECK(o.combat.target == target && o.combat.attacking && o.order.flyBy.active && o.flight.steering);
     // The player's flies by, its weapons by its keys.
     w.playerCraft = 0x1234;
     GameObject p = attacker();
     p.id = 0x1234;
     w.stepCraft(p, 0.05f, paths);
-    CHECK(p.order.manoeuvre == Manoeuvre::kFlyBy && !p.combat.firingPhasers && p.combat.target == 0);
+    CHECK(p.order.manoeuvre == Manoeuvre::kFlyBy && !p.combat.attacking && p.combat.target == 0);
     // With none given, the world's own numbers: from 1, 0.02304, a cloverleaf.
     World own;
     own.spawn(files, SolMap{});
@@ -311,13 +319,68 @@ void testFiring(const std::filesystem::path &tmp) {
     CHECK(g->combatDefinition.weapons.size() == 3 && g->combatDefinition.weapons[2].special);
     faceAlong(g->transform, {0, 0, 1});
     g->combat.target = mark;
-    g->combat.firingPhasers = true;
+    g->combat.attacking = true;
     g->combat.firingPhotons = true;
     const std::vector<SolPath> paths;
     w.step(0.5f, paths);
     CHECK(g->combat.shots.size() == 1 && g->combat.shots[0].kind == WeaponKind::kPhaser);
+    // Its weapons chosen, the next choice between half a second and two.
+    CHECK(g->combat.weaponTimer >= 0.5f && g->combat.weaponTimer <= 2);
     w.step(0.5f, paths);
     CHECK(w.hitsTaken().size() == 1 && near(w.hitsTaken()[0].hit.amount, 9));
+}
+
+// A pulse cannon's: reach 40 (range 40 by cfg_weaponRange 1, at the full
+// level), with radii of 5 and 10 to a target 50 away; fired as the AI
+// chooses its weapons, and then each pass it can, a shot each time its
+// wait of 0.3 or a little more is done.
+void testPulses(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    writeText(game / "config.cfg", "cfg_weaponRange = 1\r\ncfg_weaponDamageWeight = 0.5\r\n");
+    writeText(game / "odf" / "ships" / "pulser.odf",
+              "classLabel = \"Craft\"\r\nhasHull = 1\r\nweaponsLevel = 2000\r\nweapon1 = \"blaster\"\r\n");
+    writeText(game / "odf" / "ships" / "mark.odf", "classLabel = \"Craft\"\r\nhasHull = 1\r\n");
+    writeText(game / "odf" / "other" / "blaster.odf",
+              "classLabel = \"cannon\"\r\nweaponType = phaser\r\nrange = 40\r\nweaponDamage = 2\r\n"
+              "fireArc = 90\r\nshotDelay = 0.3\r\nordName = \"pellet\"\r\n");
+    writeText(game / "odf" / "other" / "pellet.odf",
+              "classLabel = \"pphaser\"\r\nshotSpeed = 1000\r\nlifeSpan = 2\r\n");
+    GameFiles files;
+    CHECK(!files.open(game));
+    World w;
+    w.spawn(files, SolMap{});
+    const GameObject *a = w.spawnObject(files, "pulser", 1, {0, 0, 0});
+    const int32_t pulser = a ? a->id : 0;
+    const GameObject *b = w.spawnObject(files, "mark", 2, {0, 0, 50});
+    const int32_t mark = b ? b->id : 0;
+    CHECK(pulser && mark);
+    if (!pulser || !mark)
+        return;
+    GameObject *g = w.find(pulser);
+    GameObject *m = w.find(mark);
+    CHECK(g->combatDefinition.weapons.size() == 1 && g->combatDefinition.weapons[0].kind == WeaponKind::kPulse);
+    g->radius = 5;
+    m->radius = 10;
+    faceAlong(g->transform, {0, 0, 1});
+    g->combat.target = mark;
+    g->combat.attacking = true;
+    const std::vector<SolPath> paths;
+    w.step(0.1f, paths);
+    CHECK(g->combat.shots.size() == 1 && g->combat.pulsesFiring);
+    CHECK(g->combat.cooldown[0] > 0.19f && g->combat.cooldown[0] < 0.22f);
+    // Not chosen again, it fires on: the shot meets its target, which
+    // it passes in the pass, for all its damage; its wait runs down.
+    w.step(0.1f, paths);
+    CHECK(g->combat.shots.empty() && g->combat.pulsesFiring);
+    CHECK(w.hitsTaken().size() == 1 && near(w.hitsTaken()[0].hit.amount, 2));
+    CHECK(g->combat.cooldown[0] > 0.09f && g->combat.cooldown[0] < 0.12f);
+    // Out of its reach, it stops; back in it, it waits for its next choice.
+    m->transform[11] = 56;
+    w.step(0.1f, paths);
+    CHECK(!g->combat.pulsesFiring);
+    m->transform[11] = 50;
+    w.step(0.1f, paths);
+    CHECK(!g->combat.pulsesFiring && g->combat.shots.empty() && g->combat.weaponTimer > 0);
 }
 
 } // namespace
@@ -330,4 +393,5 @@ static const reluva::test::Suite kSuite("stlegacy.unit.ai", {
                                                                 {"settings and the trace", testRead},
                                                                 {"an attack in the world", testWorld},
                                                                 {"firing", testFiring},
+                                                                {"pulses", testPulses},
                                                             });

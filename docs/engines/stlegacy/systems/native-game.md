@@ -1192,9 +1192,13 @@ compared call by call (`missions/interface_trace.h`):
   numbers' state then; `died 0x80010279` after it, when the hit killed
   it;
 - `draw side 0x4ac5f65`: one of the AI's draws (`manoeuvre`, `side` or
-  `height`), as the generator or its share (0x62eaf0, 0x62ec20) is
-  entered from the AI's sites ([ai.md](ai.md#the-draws)), with the
-  numbers' state before it;
+  `height`) or its weapons' (`weapons`, the time to the next choice of
+  them; `choice`, its torpedoes' draw; `shot`, a pulse cannon's wait:
+  1.0's 0x4a6aa6, 0x4a6c0e and 0x63a661, 1.1's 0x4a6b16, 0x4a6c7e and
+  0x6386e1, 1.2's 0x4a7126, 0x4a728e and 0x638861), as the generator or
+  its share (0x62eaf0, 0x62ec20) is entered from their sites
+  ([ai.md](ai.md#the-draws), [combat.md](combat.md#firing)) on the
+  synchronised generator, with the numbers' state before it;
 - `pass 12 0.0299999993`: a pass of the missions' inference engine
   (0x419380), with its game seconds;
 - `+0x144(0x80018038) = 0x1`: a call into the interface by its slot,

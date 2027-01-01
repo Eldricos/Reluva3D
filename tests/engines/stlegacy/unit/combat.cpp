@@ -201,7 +201,8 @@ void testRecharge(const std::filesystem::path &) {
     CHECK(near(r.hull.current, 241));
 }
 
-// The beams' damage by how long they are held and how far, and a pulse's.
+// The beams' damage by how long they are held and how far; a pulse
+// cannon's reach and its waits.
 void testWeapons(const std::filesystem::path &tmp) {
     const CombatSettings s;
     WeaponDefinition w;
@@ -210,7 +211,22 @@ void testWeapons(const std::filesystem::path &tmp) {
     CHECK(near(beamDamage(w, 0, 100, s), 10) && near(beamDamage(w, 1, 100, s), 20));
     CHECK(near(beamDamage(w, 0, 2500, s), 7.5f) && near(beamDamage(w, 0, 5000, s), 5));
     CHECK(near(beamDamage(w, 0, 9000, s), 2.5f));
-    CHECK(near(pulseDamage(w, 5010, 10), 2.5f));
+    // A way from (0, 0, 0) to (0, 0, 100) passes (3, 4, 50) 5 away, and
+    // (3, 4, 120) 20 from its end.
+    CHECK(passesWithin({0, 0, 0}, {0, 0, 100}, {3, 4, 50}, 5) &&
+          !passesWithin({0, 0, 0}, {0, 0, 100}, {3, 4, 50}, 4.9f));
+    CHECK(passesWithin({0, 0, 0}, {0, 0, 100}, {3, 4, 120}, 20.7f) &&
+          !passesWithin({0, 0, 0}, {0, 0, 100}, {3, 4, 120}, 20.5f));
+    // A reach of 300 with radii of 40 and 60: 400 across, squared 160000.
+    CHECK(withinReach(300, 40, 60, 159999) && !withinReach(300, 40, 60, 160000));
+    // A wait of 0.2 less a pass of 0.1 leaves 0.1; one overrun, -0.05,
+    // counts as nothing, so the pass leaves -0.1.
+    CHECK(near(pulseWait(0.2f, 0.1f), 0.1f) && near(pulseWait(-0.05f, 0.1f), -0.1f));
+    // The delay 0.3 times one and a draw of 0.05's share, the generator's next.
+    w.shotDelay = 0.3f;
+    ProgramRandom draws(1);
+    const float share = ProgramRandom(1).real(0.05f);
+    CHECK(near(pulseDelay(w, draws), float(0.3 * (1 + double(share)))) && draws.state() != 1);
 
     // Made-up definitions: a craft's systems and weapons, a beam's,
     // a pulse's by its shot's class, and a torpedo's; a cannon of another
@@ -283,6 +299,8 @@ void testDuel(const std::filesystem::path &tmp) {
     faceAlong(h->transform, {0, 0, 1});
     faceAlong(p->transform, {0, 0, -1});
     CHECK(near(p->combat.hull.max, 25));
+    // The player's, its beam fired by its keys.
+    world.playerCraft = hunter;
     h->combat.target = prey;
     h->combat.firingPhasers = true;
     const std::vector<SolPath> paths;

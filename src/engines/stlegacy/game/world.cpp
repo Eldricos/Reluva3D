@@ -565,9 +565,16 @@ void World::step(float dt, const std::vector<SolPath> &paths) {
     for (GameObject &o : _objects) {
         if (o.gone || o.removed || !o.craft())
             continue;
-        stepFight(o, dt, hits);
-        if (o.dead || !o.flightDefinition.found)
+        stepFight(o, dt);
+        if (o.dead)
             continue;
+        // Its weapons after its AI, which may choose them (0x4a6c30), as
+        // the draws come in the hosted trace: each ambusher's choice just
+        // after its manoeuvre's at STL12's 3,781 on 1.0.
+        if (!o.flightDefinition.found) {
+            fire(o, dt, hits);
+            continue;
+        }
         if (o.direct)
             flyDirect(o.transform, o.flight, o.control, o.flightDefinition, _engineSettings, dt);
         else
@@ -585,6 +592,7 @@ void World::step(float dt, const std::vector<SolPath> &paths) {
         } else if (!w.engaged) {
             w.asked = false;
         }
+        fire(o, dt, hits);
     }
     // The shots' hits come after the crafts' part: a craft hit to its
     // end begins dying the next cycle (traced in STL12's ambush).
@@ -934,12 +942,12 @@ void World::attack(GameObject &o, const GameObject &target, float dt) {
         order.manoeuvre = chooseManoeuvre(player, true, o.attackDefinition, _attackSettings, random);
         order.flyBy = {};
     }
-    // A craft of the AI's fires at what it attacks; the player's fires
-    // by its keys. How the AI picks and fires its weapons (0x445240)
-    // isn't read: here every one that can, as World::fire allows.
+    // A craft of the AI's fires at what it attacks, choosing its weapons
+    // as World::fire has it; the player's fires by its keys. When 0x445240
+    // lets it (its result's byte) isn't followed: here every pass.
     if (!player) {
         o.combat.target = target.id;
-        o.combat.firingPhasers = true;
+        o.combat.attacking = true;
         o.combat.firingPhotons = true;
     }
     f.warp.asked = false;
@@ -1043,7 +1051,7 @@ void World::kill(GameObject &o) {
     o.combat.firingPhotons = false;
 }
 
-void World::stepFight(GameObject &o, float dt, std::vector<Hit> &hits) {
+void World::stepFight(GameObject &o, float dt) {
     CraftCombat &c = o.combat;
     if (o.dead) {
         // Craft's step (0x4ac34a): begun the cycle after its death, then
@@ -1061,16 +1069,15 @@ void World::stepFight(GameObject &o, float dt, std::vector<Hit> &hits) {
     }
     rechargeShields(c, dt, _clock, _combatSettings);
     repairSystems(c, o.combatDefinition, dt, _combatSettings);
-    fire(o, dt, hits);
 }
 
 void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
     CraftCombat &c = o.combat;
     const std::vector<WeaponDefinition> &weapons = o.combatDefinition.weapons;
     const std::array<float, 3> at = o.position();
-    // The weapons system's level weighs every hit (inferred: STL12's
-    // ambushers, of level 200 with the weight 0.5, hit for 0.55 of their
-    // pulses' and torpedoes' weaponDamage, 1.1 and 16.5).
+    // The weapons system's level weighs every shot as it is made
+    // (0x5d78f0, of its craft's +0x1d0): out of 2000, by
+    // cfg_weaponDamageWeight, and one less the weight.
     const double weight = _combatSettings.weaponDamageWeight;
     const auto byLevel = float(double(o.attackDefinition.weaponsLevel) / 2000 * weight + (1 - weight));
     const auto squared = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
@@ -1080,7 +1087,7 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
         return dx * dx + dy * dy + dz * dz;
     };
     // The shots under way: a beam held while its target is in range, a
-    // pulse or torpedo flying straight until it reaches its target's
+    // pulse or torpedo flying straight until it meets its target's
     // sphere or its life runs out.
     for (auto it = c.shots.begin(); it != c.shots.end();) {
         Shot &shot = *it;
@@ -1095,22 +1102,52 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
             else
                 hits.push_back({t->id, beamDamage(w, shot.age, d2, _combatSettings) * byLevel, 0, 0, o.id, 1});
         } else if (!done) {
+            // Its way in the pass, not only where it ends: a pulse of 2100
+            // a second goes 210 in a pass of STL12's ambush, 0.1 seconds,
+            // more than a craft's sphere. How the program meets its target
+            // (0x5d76f0) isn't read.
+            const std::array<float, 3> from = shot.at;
             for (size_t i = 0; i < 3; ++i)
                 shot.at[i] += shot.velocity[i] * dt;
-            const std::array<float, 3> to = t->position();
-            if (squared(shot.at, to) <= t->radius * t->radius) {
-                const float amount =
-                    shot.kind == WeaponKind::kPulse ? pulseDamage(w, squared(at, to), t->radius) : w.weaponDamage;
-                hits.push_back({t->id, amount * byLevel, 0, 0, o.id, shot.kind == WeaponKind::kPhoton ? 2 : 1});
+            if (passesWithin(from, shot.at, t->position(), t->radius)) {
+                // Its whole weaponDamage: so all 997 of STL12's
+                // ambushers' pulses on 1.0 hit, whatever the distance,
+                // where 0x5e2c70 would weigh it (traced).
+                hits.push_back({t->id, w.weaponDamage * byLevel, 0, 0, o.id, shot.kind == WeaponKind::kPhoton ? 2 : 1});
                 done = true;
             }
         }
         it = done ? c.shots.erase(it) : it + 1;
     }
-    for (float &left : c.cooldown)
-        left = std::max(0.0f, left - dt);
+    for (size_t i = 0; i < weapons.size(); ++i)
+        c.cooldown[i] =
+            weapons[i].kind == WeaponKind::kPulse ? pulseWait(c.cooldown[i], dt) : std::max(0.0f, c.cooldown[i] - dt);
+    const bool player = o.id == playerCraft;
     const GameObject *t = liveCraft(c.target);
-    if (!t || t == &o || (!c.firingPhasers && !c.firingPhotons))
+    const bool aimed = t && t != &o;
+    // The player's beams and pulses fire by its keys. The AI's pulses,
+    // once fired, fire each pass while any can (the weapons system's
+    // step, 0x493ce9); its beams and pulses are fired anew each time it
+    // chooses its weapons (0x4a6a40, 0x493e60). Its torpedoes, which that
+    // choice would weigh by their stock, their chance and the target's
+    // shields (0x4a6ad4 on), aren't chosen: they fire whenever they can.
+    bool beams = c.firingPhasers;
+    bool pulses = player ? c.firingPhasers : c.pulsesFiring;
+    if (!player) {
+        // The choice's time runs down in the craft's step (0x4ac494), to nothing at least.
+        c.weaponTimer = float(double(c.weaponTimer) - double(dt));
+        if (!(c.weaponTimer > 0))
+            c.weaponTimer = 0;
+        beams = false;
+        if (c.attacking && aimed && c.weaponTimer <= 0) {
+            c.weaponTimer = nextWeaponTimer(aiRandom(AiDraw::kWeapons), _attackSettings);
+            beams = true;
+            pulses = true;
+        }
+        c.attacking = false;
+    }
+    c.pulsesFiring = false;
+    if (!aimed || (!beams && !pulses && !c.firingPhotons))
         return;
     const std::array<float, 3> to = t->position();
     const float d2 = squared(at, to);
@@ -1118,26 +1155,45 @@ void World::fire(GameObject &o, float dt, std::vector<Hit> &hits) {
     const std::array<float, 3> forward = {o.transform[6], o.transform[7], o.transform[8]};
     // No more beams at once than the craft's definition gives; which of
     // its banks the program picks for them isn't read: here the first free.
-    auto beams = int32_t(
+    auto held = int32_t(
         std::count_if(c.shots.begin(), c.shots.end(), [](const Shot &s) { return s.kind == WeaponKind::kPhaser; }));
     for (size_t i = 0; i < weapons.size(); ++i) {
         const WeaponDefinition &w = weapons[i];
-        if (w.special || (w.kind == WeaponKind::kPhaser && beams >= o.combatDefinition.phaserBeams))
+        if (w.special || d == 0)
             continue;
+        const bool pulse = w.kind == WeaponKind::kPulse;
         const bool photon = w.kind == WeaponKind::kPhoton;
-        if ((photon ? !c.firingPhotons : !c.firingPhasers) || c.cooldown[i] > 0 || d2 > w.range * w.range || d == 0)
+        if (pulse ? !pulses : photon ? !c.firingPhotons : !beams || held >= o.combatDefinition.phaserBeams)
+            continue;
+        // A pulse cannon's reach is the AI's (0x635270); the beams' and
+        // torpedoes' here their range, which isn't read.
+        const bool within = pulse ? withinReach(weaponReach(w, o.attackDefinition.weaponsLevel, 1, _attackSettings),
+                                                o.radius, t->radius, d2)
+                                  : d2 <= w.range * w.range;
+        if (!within)
             continue;
         // Within half its arc either side of the craft's forward.
         const float along =
             (forward[0] * (to[0] - at[0]) + forward[1] * (to[1] - at[1]) + forward[2] * (to[2] - at[2])) / d;
         if (along < float(maths::cos(double(w.fireArc) * (0.5 * 3.14159265358979 / 180))))
             continue;
-        // A beam is held its life, then waits its delay.
-        c.cooldown[i] = w.shotDelay + (w.kind == WeaponKind::kPhaser ? w.lifeSpan : 0.0f);
-        if (w.kind == WeaponKind::kPhaser)
-            ++beams;
-        if (random::unit(_random) >= w.hitChance)
-            continue;
+        if (pulse) {
+            // Fired, it shoots once its wait is done (0x637b50), always
+            // at its target (0x6311e0), and waits again.
+            c.pulsesFiring = true;
+            if (c.cooldown[i] > 0)
+                continue;
+            c.cooldown[i] += pulseDelay(w, aiRandom(AiDraw::kShot));
+        } else {
+            if (c.cooldown[i] > 0)
+                continue;
+            // A beam is held its life, then waits its delay.
+            c.cooldown[i] = w.shotDelay + (photon ? 0.0f : w.lifeSpan);
+            if (!photon)
+                ++held;
+            if (random::unit(_random) >= w.hitChance)
+                continue;
+        }
         Shot shot;
         shot.kind = w.kind;
         shot.target = t->id;

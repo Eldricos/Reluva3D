@@ -93,7 +93,7 @@ private:
     uint32_t _hit = 0;                   // Craft's hit
     uint32_t _draw = 0;                  // the generator's draw
     uint32_t _share = 0;                 // and its draw of a share
-    std::array<uint32_t, 3> _drawn = {}; // where the AI's draws return to, by TracedDraw::Kind
+    std::array<uint32_t, 6> _drawn = {}; // where the AI's and weapons' draws return to, by TracedDraw::Kind
     uint32_t _random = 0;                // the random numbers' generator
     std::vector<PendingHit> _hits;
     uint32_t _low = 0; // the methods' addresses, to tell one quickly

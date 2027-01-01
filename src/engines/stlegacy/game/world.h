@@ -577,8 +577,9 @@ private:
     void attack(GameObject &o, const GameObject &target, float dt);
     // Its flight steered round an orbit, at its engines' top (0x4431d0, 0x4bf450).
     void steerOnOrbit(GameObject &o, const Orbit &orbit, float dt) const;
-    // A craft's part of the fight each cycle: dying, its shields and repair, then its weapons.
-    void stepFight(GameObject &o, float dt, std::vector<Hit> &hits);
+    // A craft's part of the fight each cycle before its flight: dying, its shields and repair.
+    void stepFight(GameObject &o, float dt);
+    // Its weapons each cycle, after its flight: its shots on their way, then its choice and firing.
     void fire(GameObject &o, float dt, std::vector<Hit> &hits);
     // A craft put last in its team's list (0x4866c0, 0x481030), as the release has it.
     // A planet's turning drawn from its definition's (GameObject::spin).

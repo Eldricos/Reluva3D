@@ -191,26 +191,41 @@ What Reluva does that hasn't been checked against the running original.
   tracing the director's sum (0x620720) for that shot
   ([systems/native-game.md](systems/native-game.md#the-cameras-shot)).
 - **How often a beam hits.** STL12's Enterprise's beam dealt 704 hits
-  on its ambusher on 1.0 in the 3,100 passes the button held it,
-  with its damage growing with the seconds held; what times them (the
-  weapon's delay, its life, the AI's aim) isn't traced, so the native
-  beam hits every cycle. Settled by tracing the beam's update
-  (`Phaser`, near 0x5e0b50) ([systems/combat.md](systems/combat.md#the-weapons-definitions)).
+  on its ambusher on 1.0 in the 3,100 passes the button held it, in
+  bursts of about 1.9 seconds every 6.5, its damage growing with the
+  seconds held; what times them (the `Phaser` ordnance, 0x5e0670,
+  `BEAM_MISS_LIFETIME`, the weapons system's energy) isn't traced, so the
+  native beam hits every cycle and another bank fires as one lets go:
+  its ambusher dies at 5,157 natively, not 7,253. Settled by tracing the
+  beam's update (0x5e0670, 0x5d32c0) ([systems/combat.md](systems/combat.md#firing)).
+- **The AI's torpedoes** (January 2027): the program's choice between
+  its phasers and its torpedoes (0x4a6a40 past 0x4a6ad4) weighs their
+  stock, a chance of a hit (0x492a10) and the target's shields; the
+  native AI fires its torpedoes whenever they can. Settled by reading
+  0x492a10 and 0x48f940 ([systems/combat.md](systems/combat.md#firing)).
+- **When the AI may fire** (January 2027): 0x445240's byte, which lets
+  the attack fire, is cleared by the target's +0x13c mask for the
+  attacker's team and three paths not followed; the native AI fires
+  every pass it attacks. STL12's flyby ambusher hits twice as often
+  natively as the program's, its firing runs 100 passes where the
+  program's are 30, which its flight may explain as well. Settled by
+  following 0x445240's paths and the flyby's flight
+  ([systems/ai.md](systems/ai.md#the-order-to-attack)).
 
 ## Inferred
 
-- **The hits weighed by the weapons' level** (December 2026): every hit
-  the native weapons deal is the weapon's times its system's level
-  (`weaponsLevel`) over 2000 as `cfg_weaponDamageWeight` weighs it, from
-  the ambushers' traced pulses (1.1 of 2) and torpedoes (16.5 of 30) at
-  their level of 200. Where the program does it isn't found: tracing a
-  hit's amount back from Craft's +0xd4 to the weapon's shot would settle
-  it, and whether the Enterprise's beams are weighed so.
-- **The AI's firing** (December 2026): a computer's craft attacking
-  fires every weapon in arc and range at once, Reluva's rule. The
-  program's AI chooses its weapons (0x445240, 0x444290), and its
-  cloverleaf ambushers hit the Enterprise from their loops 260 to 540
-  out, past their pulses' 400: reading 0x445240 would settle how.
+- **A pulse's whole damage** (January 2027): a pulse hits natively for
+  its weapon's `weaponDamage`, weighed by the level, as all 997 of the
+  ambushers' on 1.0 do in the hosted trace; 0x5e2c70, which weighs it by
+  the distance over its reach, isn't found on their way. Tracing who
+  calls the `PulsePhaser`'s vfunc +0xa4 would settle it.
+- **A pulse meeting its target** (January 2027): natively a pulse hits
+  if its way in a pass comes within its target's sphere, flying straight
+  at where the target was. The program leads its target (0x635a00) and
+  meets it by 0x5d76f0, neither read.
+- **The pulses' arc** (January 2027): natively within half the weapon's
+  `fireArc` of the craft's forward; the program's is its hardpoint's
+  (0x635120), not read.
 - **The circle's manoeuvre number** (December 2026): the attack's draw
   under the circle's chance gives a manoeuvre by a path in 0x4429c0 not
   followed; the native game flies it, and the chase (8), as a flyby.
@@ -578,6 +593,20 @@ What Reluva does that hasn't been checked against the running original.
   (0x4859c0) isn't traced.
 
 ## Settled
+
+- **Where the weapons' level weighs the hits** (January 2027): as each
+  shot is made (0x5d78f0, Ordnance), its damage by its craft's weapons
+  system's level over 2000 as `cfg_weaponDamageWeight` weighs it, beams
+  and pulses and torpedoes alike; read on 1.0, which the ambushers'
+  traced 1.1 and 16.5 agree with.
+- **How the AI fires** (January 2027): its attack asks its craft
+  (0x443850, vfunc +0x13c) to choose its weapons on a drawn time
+  (0x4a6a40), the phasers' beams and pulses fired by 0x493e60 and the
+  pulses fired on by the weapons system's step, a pulse cannon reaching
+  its target within its reach and both radii, not its range, and shooting
+  when its drawn wait is done; read on 1.0, traced through passes 4,300
+  to 4,700 of STL12's ambush, the draws on all three releases
+  ([systems/combat.md](systems/combat.md#firing)).
 
 - **Where in a frame a hosted run's input lands** (December 2026): the
   trace now records where the program takes each input (a message

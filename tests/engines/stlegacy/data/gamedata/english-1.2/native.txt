@@ -3,4 +3,4 @@ stl12-calls: 2ef376a56f7ac7df | play: STL12.sol, 390 objects made of 390, 300 cy
 stl12-trace: 641955449d0d39a8 | play: STL12.sol, 390 objects made of 390, 300 cycles (6.00 s): 20706 calls, 5201 to the interface's 58 slots, 5 not answered in 5, 144 variables, 134 rules, 1 scripts, 10809 conditions, 1 actions, 1 steps run, 0 scripts done, 0 timers run out, 1 changed, 1 timers running, 0 rules true, 1 scripts left, 0 faults, hash d3d3045bc74bc880
 stl12-trace-file: 8d4bd30adedb5862
 stl12-keys: 887b314f2689d283 | keys: 16 of 16 pressed or let go, 6 presses of the flight's keys, the player's ship 0x80018038 flown by them, at 9658.029 1898.026 8897.760, 0.000 a second, world hash c038f31850729a9e
-duel: eaeb479b71cda570 | duel: f_enterprise_nx_01 hull 2798.959 of 2800.000, shields 0.000, R_tutSwarm gone, 362 cycles, 220 hits, the second died at cycle 209, hits hash f09f8297413271b9
+duel: 2193bfb4f63cbe23 | duel: f_enterprise_nx_01 hull 2791.375 of 2800.000, shields 0.000, R_tutSwarm gone, 642 cycles, 266 hits, the second died at cycle 489, hits hash dc01d3b6f8c97390

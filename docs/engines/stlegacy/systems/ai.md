@@ -7,10 +7,11 @@
 Phase 8's sixth slice ([PLAN.md](../PLAN.md#phase-8-in-slices)): the
 order to attack a craft, as the mission's `+0x26c` and the player's
 default command on an enemy give it; the manoeuvre the attack draws; the
-flyby's and the cloverleaf's geometry; and the AI's craft firing at what
-it attacks. The program's AI is its `CraftProcess` (RTTI `AiProcess`,
-`CraftProcess`; vtable 0x6aff4c), the craft's +0x68. How it chooses
-weapons and fires them (0x445240), the circle and the chase, the AI's
+flyby's and the cloverleaf's geometry; and the AI's craft choosing its
+weapons and firing at what it attacks. The program's AI is its
+`CraftProcess` (RTTI `AiProcess`, `CraftProcess`; vtable 0x6aff4c), the
+craft's +0x68. When it may fire (0x445240), its torpedoes' choice, the
+circle and the chase, the AI's
 other modes (the guard and the hunt for targets, 0x447a60, 0x444bd0;
 the retreat) and the commands' other orders aren't followed yet
 ([UNCONFIRMED.md](../UNCONFIRMED.md)).
@@ -52,10 +53,15 @@ Its step (0x445b40), as far as it's followed:
    then the manoeuvre's steering. Without a target the order gives way
    to the order to wait (0x445aa0, 0x48d7d0's 4).
 
-Its other steps aren't followed: the weapons' choice and firing
-(0x445240), the leash (0x43bb40 and 0x43f750, which end it), the
-decloak (0x487710) and the call telling the target it is attacked
-(0x443850, vfunc +0x13c).
+Then, if 0x445240's result lets it, it fires (0x443850, for the AI's
+crafts only): its fire mode (+0x30, 2 as it is made) asks the craft's
+vfunc +0x13c (0x4a6c30) for every weapon, with its flag, or mode 1 for
+its phasers only; the craft chooses its weapons and fires them
+([combat.md](combat.md#firing)). 0x444290 fires a weapon the AI has
+chosen itself (+0xa8), for its mode 0xb, not an attack's (-1). Its other
+steps aren't followed: what 0x445240 asks before it lets the AI fire,
+the leash (0x43bb40 and 0x43f750, which end it) and the decloak
+(0x487710).
 
 ### The manoeuvre
 
@@ -157,11 +163,15 @@ at the engines' top speed.
 ### The draws
 
 The AI's draws are the program's one generator's (0x62eaf0 on
-[0x7d2704]), which the hits draw from too. In a pass the program draws
-for other things as well (24 times before the ambushers' manoeuvres at
-3,781 on 1.0; a timer of the craft's, 0x4a6aa6, between each attack's
-manoeuvre and its flight), which Reluva doesn't, so its own numbers
-drift from the program's at once.
+[0x7d2704]), which the hits and the weapons draw from too: the time to
+the next choice of weapons (0x4a6aa6, just after each attack's
+manoeuvre at 3,781 on 1.0), that choice's own and a pulse cannon's wait
+([combat.md](combat.md#firing)). In a pass the program draws for other
+things as well (24 times before the ambushers' manoeuvres at 3,781 on
+1.0), which Reluva doesn't, so its own numbers drift from the
+program's at once. The hosted run on 1.0 draws 860 times for the
+choices' times, 1,042 for the pulses' waits and 5 for the torpedoes'
+choice (1.1: 1,079, 1,258, 22; 1.2: 1,299, 1,573, 23).
 
 ## In Reluva
 
@@ -174,45 +184,57 @@ drift from the program's at once.
   manoeuvre at its first pass, then the cloverleaf as an orbit, or the
   flyby's goal as a point, its way planned anew whenever the goal moves.
   The circle and the chase fly by instead.
-- **The firing is Reluva's**: a craft of the AI's that attacks fires
-  every weapon it can at its target (`World::fire`: in its arc and its
-  definition's range, by its hit chance, Reluva's numbers); the
-  player's fires by its keys. No more beams are held at once than its
+- A craft of the AI's that attacks fires at its target every pass it
+  may (`CraftCombat::attacking`), choosing its weapons as the program
+  does when its time is out (`nextWeaponTimer`, the time drawn, and
+  `World::fire`): its beams and pulses then, its pulses on while any
+  reaches its target; the torpedoes, whose choice isn't followed,
+  whenever they can ([combat.md](combat.md#in-reluva)). The player's
+  fire by its keys. No more beams are held at once than its
   `numberOfPhaserBeams` (1 unless given, 0x494871), and its special
   weapons (a tractor beam's) aren't fired.
 - The AI's draws come from the world's `ProgramRandom`, which the hits
   share. `reluva-tool stlegacy play -hosted-draws` gives each the state
   the hosted program's had for its own draw of that kind in that pass:
   the hosted trace has them (`draw manoeuvre`, `draw side`,
-  `draw height`, the state before each:
+  `draw height`, and the weapons' `draw weapons`, `draw choice` and
+  `draw shot`, the state before each:
   [native-game.md](native-game.md#the-interfaces-trace)).
 
 ### STL12's ambush
 
 Fought by the native AI and weapons against the scripted player (the
-hosted run's input), the program's AI's draws given (`-hosted-speech
--hosted-draws`, the game-files test's `ai-damage`) and not
-(`own-damage`), against the hosted run:
+hosted run's input), the program's AI's and weapons' draws given
+(`-hosted-speech -hosted-draws`, the game-files test's `ai-damage`) and
+not (`own-damage`), against the hosted run:
 
 | | 1.0 | 1.1 | 1.2 |
 |---|---|---|---|
 | Hits hosted | 1,704 | 1,984 | 2,395 |
-| of them the Enterprise's, and the flyby ambusher's | 704, 311 | 777, 494 | 886, 461 |
-| Hits native, the draws given | 500 | 407 | 420 |
-| of them the Enterprise's, and the flyby ambusher's | 408, 92 | 337, 65 | 343, 77 |
+| of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 704, 311, 688 | 777, 494, 712 | 886, 461, 1,047 |
+| Hits native, the draws given | 805 | 1,577 | 1,740 |
+| of them the Enterprise's, the flyby ambusher's, the cloverleaves' | 231, 294, 280 | 371, 655, 551 | 393, 665, 682 |
+| at the program's pass, on its craft, by its attacker | 2 | 3 | 0 |
 | The ambusher's death, hosted | 7,253 | 7,233 | 8,132 |
-| natively, the draws given | 7,113 | 5,721 | 6,196 |
-| Hits native, its own draws | 0 | 0 | 0 |
+| natively, the draws given | 5,157 | 6,084 | 6,974 |
+| Hulls' furthest apart, the draws given | 602 (pass 5,000) | 351 (6,100) | 489 (4,600) |
+| Hits native, its own draws | 697 | 424 | 539 |
 
-With the draws given the ambushers' manoeuvres are the program's: the
-two cloverleaves keep their loops level beside the Enterprise as the
-program's do, to within a few units until the cinematic ends; the
-flyby's dives at it. The F key's pick then finds the ambusher, the
-player's craft attacks it and its held beam lands. The cloverleaves
-hardly hit (5 times, on 1.1 only): Reluva's pulses reach 400, the weapons' range, where the
-program's loops keep them 260 to 540 out, and how the program's AI fires
-(0x445240) isn't read. With Reluva's own draws the third ambusher draws
-a cloverleaf too, the F key finds no ambusher and nothing is hit.
+With the draws given the ambushers' manoeuvres are the program's and
+they choose and fire their pulses on its draws. Up to the native
+ambusher's death the cloverleaves hit about as often as the program's
+(140 and 120 against 96 and 119 on 1.0; 270 and 245 against 183 and
+283 on 1.1; 328 and 266 against 376 and 352 on 1.2), now that a pulse
+reaches 1,100 and the two radii; the flyby twice as often (294 against
+111 on 1.0), its bursts 100 passes long where the program's are 30,
+which its flight or 0x445240 may explain. The Enterprise's beam, the
+player's by Reluva's rules, hits about as often as the program's but
+for more (14 a hit against 8): its ambusher dies 1,100 to 2,100 passes
+early, and the hits end there. Hardly any hit lands at the program's
+pass: the draws are given in order, but the shots' passes drift with
+the crafts' flight. With Reluva's own draws the third ambusher draws a
+cloverleaf too, the F key finds no ambusher and the Enterprise fires
+nothing; the ambushers' pulses still hit it.
 
 ## Sources and checks
 
@@ -223,18 +245,24 @@ a cloverleaf too, the F key finds no ambusher and nothing is hit.
   program run in the interpreter with its blocks probed on 1.0 through
   the ambush: the orders given (0x48d570), the process's fields each
   pass, the generator's state at each draw and the arguments of
-  0x4433c0, 0x444790 and 0x445150.
+  0x4433c0, 0x444790 and 0x445150; and through passes 4,300 to 4,800
+  the weapons' choice (0x4a6a40), the phasers' and pulses' firing
+  (0x493e60, 0x4937a0), each weapon's step, shots and wait (0x637b50,
+  0x631450, 0x634990) and the hits. 1.1's and 1.2's weapons' draws'
+  sites found by their code (0x4a6b16, 0x4a6c7e, 0x6386e1; 0x4a7126,
+  0x4a728e, 0x638861).
 - **How it was checked:** the comparisons above, on 1.0, 1.1 and 1.2;
   `stlegacy.unit.ai` works each part by hand from made-up figures: the
   reaches, the manoeuvre's draw, the flyby's goal and its letting go,
   the cloverleaf's loops and steering, the settings and the trace's
-  draws, an attack in the world with a draw given, and the beams'
-  limit and the level's weighing of the hits.
+  draws, an attack in the world with a draw given, the beams' limit
+  and the level's weighing of the hits, the choice's time, and a pulse
+  cannon fired, shooting, waiting and stopped out of its reach.
 
 ## Open questions
 
-- How the AI chooses and fires its weapons (0x445240, 0x444290), and
-  so how often a beam hits and how far the program's pulses reach.
+- When 0x445240 lets the attack fire, past the target's +0x13c mask,
+  and the AI's choice of its torpedoes (0x492a10, 0x48f940).
 - The circle's and the chase's flight (0x443020, 0x4428a0, 0x448330),
   and what 0x4423b0 asks.
 - The AI's other modes: waiting and finding targets (0x447a60,

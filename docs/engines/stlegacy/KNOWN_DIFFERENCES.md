@@ -82,16 +82,17 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   scene starts again; a craft moved to another team (`+0x388`) is left
   with no order, where the program gives it one of its own
   ([systems/native-game.md](systems/native-game.md#not-as-the-game-does-it)).
-- **The native weapons are Reluva's.** The native game takes a hit,
-  recharges shields, repairs and kills a craft as the program does, but
-  its weapons fire by Reluva's own rules: the player's at the target F
-  gives while the left button is held, a beam hitting every cycle it's
-  held (the program's beams hit far less often: STL12's Enterprise
-  dealt 704 in the 3,100 passes it held them), torpedoes flying straight,
-  the hit chance drawn from Reluva's own random numbers; a computer's
-  craft attacking fires every weapon in its arc and range, where the
-  program's AI chooses (STL12's cloverleaf ambushers hardly hit
-  natively). An enemy is any craft not of team 0 or the firer's.
+- **The native beams and torpedoes are Reluva's.** The native game
+  takes a hit, recharges shields, repairs and kills a craft as the
+  program does, and the AI chooses its beams and pulses and its pulse
+  cannons fire, wait and reach as the program's do; but a beam hits
+  every cycle it's held and another bank fires as one lets go (the
+  program's hit far less often: STL12's Enterprise dealt 704 in the
+  3,100 passes it held them, and its ambusher dies 2,100 passes early
+  natively), torpedoes fly straight, the beams' and torpedoes' hit
+  chances are drawn from Reluva's own random numbers, the AI fires its
+  torpedoes whenever they can, and the weapons system's energy isn't
+  kept. An enemy is any craft not of team 0 or the firer's.
   `stlegacy play -hosted-hits` gives a comparison the program's hits
   instead ([systems/combat.md](systems/combat.md#in-reluva)).
 - **The AI only attacks**, as the program's does by the flyby and the

@@ -454,8 +454,35 @@ float beamDamage(const WeaponDefinition &w, float held, float distanceSquared, c
     return s.damageDistanceQuarter * damage;
 }
 
-float pulseDamage(const WeaponDefinition &w, float distanceSquared, float targetRadius) {
-    return (1 - (distanceSquared - targetRadius) / (w.range * w.range)) * w.weaponDamage;
+bool withinReach(float reach, float ownRadius, float targetRadius, float distanceSquared) {
+    const float r = reach + ownRadius + targetRadius;
+    return distanceSquared < r * r;
+}
+
+bool passesWithin(const std::array<float, 3> &from, const std::array<float, 3> &to, const std::array<float, 3> &centre,
+                  float radius) {
+    double way2 = 0;
+    double along = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        const double w = double(to[i]) - from[i];
+        way2 += w * w;
+        along += w * (double(centre[i]) - from[i]);
+    }
+    const double share = way2 > 0 ? std::clamp(along / way2, 0.0, 1.0) : 0.0;
+    double d2 = 0;
+    for (size_t i = 0; i < 3; ++i) {
+        const double d = double(from[i]) + (double(to[i]) - from[i]) * share - centre[i];
+        d2 += d * d;
+    }
+    return d2 <= double(radius) * radius;
+}
+
+float pulseWait(float left, float dt) {
+    return (left > 0 ? left : 0) - dt;
+}
+
+float pulseDelay(const WeaponDefinition &w, ProgramRandom &random) {
+    return float((double(random.real(0.05f)) + 1) * double(w.shotDelay));
 }
 
 } // namespace reluva::stlegacy

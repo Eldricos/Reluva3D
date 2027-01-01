@@ -40,6 +40,7 @@ AttackSettings readAttackSettings(const GameFiles &files) {
         take("cfg_weaponRangeWeight", s.weaponRangeWeight);
         take("cfg_baseSensorRange", s.sensorRange);
         take("cfg_baseSensorRangeWeight", s.sensorRangeWeight);
+        take("CFG_AI_CRAFT_WEAPON_DECISION_TIMER", s.weaponDecisionTimer);
     }
     return s;
 }
@@ -93,6 +94,11 @@ WeaponReaches weaponReaches(const std::vector<WeaponDefinition> &weapons, int32_
         any = true;
     }
     return r;
+}
+
+float nextWeaponTimer(ProgramRandom &random, const AttackSettings &s) {
+    const double t = s.weaponDecisionTimer;
+    return float(double(random.real(1.5f)) * t + t * 0.5);
 }
 
 float sensorReach(int32_t sensorsLevel, bool disabled, const AttackSettings &s) {

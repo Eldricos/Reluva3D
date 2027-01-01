@@ -146,13 +146,15 @@ std::string traceHitLine(const TracedHit &h);
 std::string traceDiedLine(int32_t id);
 
 /**
- * One of the AI's draws from the program's random numbers, as it is
- * made, and their state before it: an attack's manoeuvre (0x442d87), a
- * flyby's side (0x443410) or a cloverleaf's height (0x444861):
+ * One of the AI's draws from the program's random numbers, or its
+ * weapons', as it is made, and their state before it: an attack's
+ * manoeuvre (0x442d87), a flyby's side (0x443410), a cloverleaf's height
+ * (0x444861), the time to its next choice of weapons (0x4a6aa1), that
+ * choice's own (0x4a6c09) or a pulse cannon's wait (0x63a65c):
  * `draw side 0x4ac5f65`.
  */
 struct TracedDraw {
-    enum class Kind { kManoeuvre, kSide, kHeight };
+    enum class Kind { kManoeuvre, kSide, kHeight, kWeapons, kChoice, kShot };
     Kind kind = Kind::kManoeuvre;
     uint32_t state = 0;
 };
