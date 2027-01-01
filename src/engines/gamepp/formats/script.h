@@ -122,6 +122,7 @@ struct Script {
 struct ScriptLine {
     uint32_t library = 0;
     bool off = false;                ///< Switched off by whoever wrote it *(inferred)*.
+    bool inStep = false;             ///< Its random numbers are to be the same on every PC of a game (0x50eb20).
     uint8_t indent = 0;              ///< How deep in other lines' blocks it is.
     std::span<const uint32_t> words; ///< What follows the library.
 };

@@ -91,6 +91,7 @@ Lengths and places are in 4-byte units, places from the first of the N.
 | 12 to 15 | How deep it's nested |
 | 16 to 21 | Its length in 4-byte units |
 | 22 | 1 |
+| 28 | Its random numbers are to be the same on every PC of a game between players (0x50eb20, [multiplayer.md](../systems/multiplayer.md#chance)): on 288 lines, 51 of them with a random number |
 | 30 | It's switched off, and does nothing *(inferred)* |
 
 The other bits are leftovers, or not worked out.
@@ -199,5 +200,5 @@ words as it runs: a Const's third becomes an address.
 - One line's header is spoilt in the game's own file (MP07's
   `Vehicle Booters/Booter`), without its length; the next line's start
   gives it. How the program takes it hasn't been seen.
-- Bit 28 of a header, on 289 Set lines, and the numbers not named above.
+- The numbers not named above.
 - One EndLoop fewer (1,599) than there are loops (1,600).

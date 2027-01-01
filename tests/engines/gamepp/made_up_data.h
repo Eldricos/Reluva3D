@@ -225,6 +225,7 @@ struct MadeUpLine {
     std::vector<uint32_t> words;
     uint32_t indent = 0;
     bool off = false;
+    bool inStep = false;
 };
 
 /** A message, an event's answer or a thread's state. */
@@ -300,7 +301,8 @@ inline Bytes makeScript(const MadeUpScript &s) {
         std::vector<uint32_t> starts;
         for (const MadeUpLine &line : part.lines) {
             starts.push_back(uint32_t(part.lines.size() + words.size()));
-            words.push_back(line.off << 30 | 1u << 22 | uint32_t(line.words.size() + 2) << 16 | line.indent << 12);
+            words.push_back(line.off << 30 | line.inStep << 28 | 1u << 22 | uint32_t(line.words.size() + 2) << 16 |
+                            line.indent << 12);
             words.push_back(line.library);
             words.insert(words.end(), line.words.begin(), line.words.end());
         }

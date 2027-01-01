@@ -152,7 +152,7 @@ void SoundCommands::addEnvironment() {
             const bool effect = command == kPlayEffect;
             _environment.play(effect ? Kind::kEffects : Kind::kSpeech, c.integer(0), c.integer(kPart),
                               effect ? vectorOf(c.at(3 * kPart)) : Model::Vec3{},
-                              command == kPlaySpeechDelayed ? c.bits(3 * kPart) : 0, _machine.generator());
+                              command == kPlaySpeechDelayed ? c.bits(3 * kPart) : 0, _machine.ownGenerator());
         });
 }
 

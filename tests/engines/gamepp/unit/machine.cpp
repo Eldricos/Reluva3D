@@ -273,6 +273,95 @@ void testObjects(const std::filesystem::path &dir) {
     CHECK(w.machine->objects().size() == 1 && w.machine->unsupported().empty());
 }
 
+// What every PC in a game between players has, on two machines.
+void testShared(const std::filesystem::path &dir) {
+    constexpr int32_t kMost = 1 << 20;
+    // The mark's own draw, one without it, and each frame counted.
+    MadeUpLine marked = setInt(variable(0), 0x82, number(kMost));
+    marked.inStep = true;
+    MadeUpScript other = withGo({setInt(variable(3), kPut, argument(0))});
+    other.names.push_back({"Main", kRun, 0, 5});
+    other.names.push_back({"Begin", kState, 0, 4});
+    other.threads = {
+        {"Main",
+         {{"Begin",
+           {command(kLoopForever, {}), marked, setInt(variable(1), 0x82, number(kMost)),
+            setInt(variable(2), kPlus, number(1)), command(kWait, {number(1)}), command(kEndLoop, {{0}})}}}}};
+    MadeUpScript s = withGo({});
+    s.references = {5, 2};
+    s.names.push_back({"Made", kVariable, kObjectID}); // 4
+    s.names.push_back({"Go", kMessageArgument, 0});    // 5
+    s.variables.push_back({"Made", kObjectID, 1});
+    s.messages = {{{}, {"Make", {command(kRun, {{0x28}, variable(4)})}}},
+                  {{}, {"Tell", {command(kMessageArgument, {{0x14}, variable(4), {5}, number(8), number(0)})}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s},
+                        {"Two", property("id", "0 0 2") + property("bootThread", "4"), other}});
+    ScriptMachine &a = *w.machine;
+    ScriptMachine b(w.templates, 99);
+    std::vector<ScriptOrder> orders;
+    const auto frame = [&](ScriptMachine &m) {
+        for (int i = 0; i < ScriptMachine::kStepsAFrame; ++i)
+            m.step();
+    };
+    const auto made = [&](ScriptMachine &m, const ScriptObject &from) {
+        ScriptObject *o = m.object(w.value(from, "Made", kObjectID));
+        CHECK(o != nullptr);
+        return o;
+    };
+    ScriptObject &inA = a.boot(*w.templates.find("One"));
+    // Something only this PC has, so that their own objects' numbers aren't the same.
+    b.boot(*w.templates.find("One"));
+    ScriptObject &inB = b.boot(*w.templates.find("One"));
+    // With no game between players it's one like the others, and told at once.
+    CHECK(a.call(inA, "Make") && !made(a, inA)->isShared() && a.call(inA, "Tell"));
+    frame(a);
+    CHECK(w.value(*made(a, inA), "D") == 8);
+    for (ScriptMachine *m : {&a, &b}) {
+        m->startSharing(7);
+        m->sendOrder = [&](const ScriptOrder &order) { orders.push_back(order); };
+    }
+    CHECK(a.call(inA, "Make") && b.call(inB, "Make"));
+    ScriptObject &one = *made(a, inA);
+    ScriptObject &two = *made(b, inB);
+    CHECK(one.isShared() && one.id == two.id && a.objects().back() == &one);
+    for (int i = 0; i < 3; ++i) {
+        frame(a);
+        frame(b);
+        CHECK(w.value(one, "A") == w.value(two, "A") && w.value(one, "B") != w.value(two, "B"));
+    }
+    CHECK(a.sharedSum() == b.sharedSum());
+    // A message to it waits to be given to all.
+    CHECK(a.call(inA, "Tell") && orders.size() == 1);
+    frame(a);
+    CHECK(w.value(one, "D") == 0);
+    a.giveOrder(orders[0]);
+    b.giveOrder(orders[0]);
+    b.giveOrder({two.id, "None such", {}});
+    frame(a);
+    frame(b);
+    CHECK(w.value(one, "D") == 8 && w.value(two, "D") == 8);
+    // While another PC is waited for it stands still, and so does the clock.
+    ScriptObject &own = a.boot(*w.templates.find("Two"));
+    bool goes = false;
+    a.beforeFrame = [&] { return goes; };
+    const uint32_t count = w.value(one, "C");
+    const uint64_t steps = a.steps();
+    a.giveOrder(orders[0]);
+    one.data[one.is->slot(kVariable, kInt, "D")->offset] = 0;
+    frame(a);
+    frame(a);
+    CHECK(w.value(one, "C") == count && w.value(own, "C") == 2 && a.steps() == steps && w.value(one, "D") == 0);
+    goes = true;
+    frame(a);
+    CHECK(w.value(one, "C") == count + 1 && w.value(own, "C") == 3 && w.value(one, "D") == 8);
+    // The next game's are numbered from the first again.
+    const uint32_t id = one.id;
+    a.startSharing(7);
+    CHECK(!a.object(id) && a.call(inA, "Make") && made(a, inA)->id == id);
+    a.stopSharing();
+    CHECK(a.object(id) && a.call(inA, "Make") && !made(a, inA)->isShared());
+}
+
 void testEvents(const std::filesystem::path &dir) {
     MadeUpScript s = withGo({});
     s.names.push_back({"Word", kStructure, kString}); // 4
@@ -629,6 +718,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"kept", testKept},
                                                                 {"inherited", testInherited},
                                                                 {"objects", testObjects},
+                                                                {"shared", testShared},
                                                                 {"events", testEvents},
                                                                 {"commands", testCommands},
                                                                 {"numbers", testNumbers},

@@ -150,7 +150,7 @@ void ParticleCommands::addWeather() {
     command(0x19, [](ScriptCall &c, Weather &w) { w.show(c.bits(kPart) != 0); });
     // Its other value, and Activate's, are kept and not used.
     command(0x1e, [](ScriptCall &c, Weather &w) { w.start(c.number(kPart)); });
-    command(0x28, [this](ScriptCall &c, Weather &w) { w.setCount(_machine.generator(), c.integer(kPart)); });
+    command(0x28, [this](ScriptCall &c, Weather &w) { w.setCount(_machine.ownGenerator(), c.integer(kPart)); });
     command(0x32, [](ScriptCall &c, Weather &w) { w.setVelocity(vectorOf(c.at(kPart)), c.integer(2 * kPart)); });
     command(0x3c, [](ScriptCall &c, Weather &w) { w.setSize(c.number(kPart)); });
     command(0x46, [](ScriptCall &c, Weather &w) { w.setColour(colourOf(c.bits(kPart))); });

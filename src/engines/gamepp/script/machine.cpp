@@ -147,29 +147,33 @@ void ScriptMachine::setString(uint32_t *value, std::string text) {
     _strings[*value - 1] = std::move(text);
 }
 
-ScriptObject &ScriptMachine::boot(const ScriptTemplate &is, uint32_t context) {
+ScriptObject &ScriptMachine::boot(const ScriptTemplate &is, uint32_t context, bool shared) {
+    auto &objects = shared && _sharing ? _sharedObjects : _objects;
     auto o = std::make_unique<ScriptObject>();
     o->is = &is;
-    o->id = uint32_t(_objects.size()) + 1;
+    o->id = (uint32_t(objects.size()) + 1) | (shared && _sharing ? ScriptObject::kShared : 0);
     o->context = context;
     o->data = is.data();
     o->threads.resize(is.threads().size());
-    ScriptObject &out = *_objects.emplace_back(std::move(o));
+    ScriptObject &out = *objects.emplace_back(std::move(o));
     if (is.firstState())
         start(out, *is.firstState());
     return out;
 }
 
 ScriptObject *ScriptMachine::object(uint32_t id) {
-    ScriptObject *o = id && id <= _objects.size() ? _objects[id - 1].get() : nullptr;
+    const auto &objects = (id & ScriptObject::kShared) ? _sharedObjects : _objects;
+    const uint32_t number = id & ~ScriptObject::kShared;
+    ScriptObject *o = number && number <= objects.size() ? objects[number - 1].get() : nullptr;
     return o && !o->stopped ? o : nullptr;
 }
 
 std::vector<ScriptObject *> ScriptMachine::objects() {
     std::vector<ScriptObject *> out;
-    for (const auto &o : _objects)
-        if (o && !o->stopped)
-            out.push_back(o.get());
+    for (const auto *all : {&_objects, &_sharedObjects})
+        for (const auto &o : *all)
+            if (o && !o->stopped)
+                out.push_back(o.get());
     return out;
 }
 
@@ -179,9 +183,7 @@ void ScriptMachine::stop(ScriptObject &object) {
 }
 
 void ScriptMachine::stopContext(uint32_t context) {
-    for (const auto &o : _objects) {
-        if (!o)
-            continue;
+    for (ScriptObject *o : objects()) {
         uint32_t c = o->context;
         // One can be put within another of its own; then it ends nowhere.
         for (size_t i = 0; c && c != context && i < _contexts.size(); ++i)
@@ -194,9 +196,50 @@ void ScriptMachine::stopContext(uint32_t context) {
 void ScriptMachine::clearStopped() {
     if (_depth)
         return;
-    for (auto &o : _objects)
+    clearStopped(_objects);
+    clearStopped(_sharedObjects);
+}
+
+void ScriptMachine::clearStopped(std::vector<std::unique_ptr<ScriptObject>> &objects) {
+    for (auto &o : objects)
         if (o && o->stopped)
             o.reset();
+}
+
+void ScriptMachine::startSharing(uint32_t seed) {
+    // They're numbered from the first again, as on a PC that has had no game.
+    for (const auto &o : _sharedObjects)
+        if (o)
+            stop(*o);
+    clearStopped();
+    if (!_depth)
+        _sharedObjects.clear();
+    _shared.seed(seed);
+    _sharing = true;
+}
+
+uint32_t ScriptMachine::sharedSum() const {
+    std::mt19937 next = _shared;
+    constexpr uint32_t kMix = 31;
+    auto sum = uint32_t(next());
+    for (const auto &o : _sharedObjects)
+        sum = sum * kMix + (o && !o->stopped ? o->is->id() : 0);
+    return sum;
+}
+
+void ScriptMachine::giveOrder(const ScriptOrder &order) {
+    Waiting sent;
+    sent.object = order.object;
+    sent.message = order.message;
+    for (const ScriptOrder::Value &value : order.values) {
+        ScriptValue v{};
+        if (value.isText)
+            setString(v.data(), value.text);
+        else
+            std::copy_n(value.words.begin(), std::min<size_t>(value.words.size(), kMostWords), v.begin());
+        sent.values.push_back(v);
+    }
+    _sent.push_back(std::move(sent));
 }
 
 ScriptThread *ScriptMachine::threadOf(ScriptObject &object, const std::string &name) {
@@ -215,7 +258,11 @@ void ScriptMachine::start(ScriptObject &object, const ScriptRoutine &state) {
 
 void ScriptMachine::step() {
     _paused = _pausing;
-    const int inFrame = int(steps() % kStepsAFrame);
+    _inFrame = true;
+    const auto stepInFrame = [this] { return int((_held ? _heldSteps : steps()) % kStepsAFrame); };
+    if (!stepInFrame() && beforeFrame)
+        _held = !beforeFrame();
+    const int inFrame = stepInFrame();
     if (!inFrame)
         for (const int32_t e : {kEventUpdate, kEventMove, kEventFire})
             event(e);
@@ -223,7 +270,9 @@ void ScriptMachine::step() {
     std::vector<Waiting> sent;
     sent.swap(_sent);
     for (Waiting &m : sent)
-        if (ScriptObject *to = object(m.object)) {
+        if (_held && (m.object & ScriptObject::kShared)) {
+            _sent.push_back(std::move(m));
+        } else if (ScriptObject *to = object(m.object)) {
             std::vector<uint32_t *> arguments;
             for (ScriptValue &v : m.values)
                 arguments.push_back(v.data());
@@ -231,7 +280,7 @@ void ScriptMachine::step() {
         }
     for (ScriptObject *o : objects()) {
         // Threads run once a frame, an object's all on the one step.
-        if (int(o->id % kStepsAFrame) != inFrame || o->asleep || !isRunning(*o))
+        if (int((o->id & ~ScriptObject::kShared) % kStepsAFrame) != inFrame || o->asleep || !isRunning(*o))
             continue;
         for (ScriptThread &thread : o->threads) {
             if (!thread.running || o->stopped)
@@ -246,7 +295,8 @@ void ScriptMachine::step() {
         }
     }
     clearStopped();
-    ++_steps[size_t(_paused)];
+    ++(_held ? _heldSteps : _steps[size_t(_paused)]);
+    _inFrame = false;
 }
 
 void ScriptMachine::draw(float part) {
@@ -307,6 +357,7 @@ void ScriptMachine::run(ScriptFrame &frame, ScriptCursor &cursor) {
         return;
     }
     ++_depth;
+    const ScriptObject *const ran = std::exchange(_runs, frame.object);
     cursor.waiting = false;
     for (uint32_t i = 0; i < kMostLines && !cursor.waiting && !cursor.finished && !frame.object->stopped; ++i) {
         if (cursor.line >= frame.routine->lines.size()) {
@@ -320,8 +371,10 @@ void ScriptMachine::run(ScriptFrame &frame, ScriptCursor &cursor) {
         }
         if (watch)
             watch(frame, cursor.line);
+        _isLineInStep = line.inStep;
         runLine(frame, cursor, line);
     }
+    _runs = ran;
     --_depth;
 }
 
@@ -581,20 +634,23 @@ void ScriptMachine::runMessage(ScriptFrame &frame, std::span<const uint32_t> w) 
         addUnsupported(text::format("command 39/%x", command));
         return;
     }
-    Waiting sent;
-    sent.object = to->id;
-    sent.message = message;
+    ScriptOrder order{to->id, message, {}};
     for (size_t i = 0; i < arguments.size(); ++i) {
         const std::span<const uint32_t> p = w.subspan(name + 1 + i * kPartWords);
         const uint32_t type = typeOf(frame, p);
-        ScriptValue v{};
-        if (type == kString)
-            setString(v.data(), string(arguments[i]));
+        ScriptOrder::Value &v = order.values.emplace_back();
+        v.isText = type == kString;
+        if (v.isText)
+            v.text = string(arguments[i]);
         else
-            std::copy_n(arguments[i], std::min(wordsOf(type), kMostWords), v.begin());
-        sent.values.push_back(v);
+            v.words.assign(arguments[i], arguments[i] + std::min(wordsOf(type), kMostWords));
     }
-    _sent.push_back(std::move(sent));
+    // One for an object that only this PC has isn't the others' (0x485ba0).
+    const bool isForAll = command == kSendNet || command == kSendNetSelf;
+    if (isForAll && _sharing && to->isShared() && sendOrder)
+        sendOrder(order);
+    else
+        giveOrder(order);
 }
 
 const ScriptTemplate *ScriptMachine::templateOf(const ScriptFrame &frame, std::span<const uint32_t> w) {
@@ -641,7 +697,9 @@ void ScriptMachine::bootFrom(ScriptFrame &frame, std::span<const uint32_t> w) {
         *out = 0;
         return;
     }
-    ScriptObject &made = boot(*is, frame.object->context);
+    const bool shared = command == kBootNetObject || command == kBootNetTemplate || command == kBootNetObjectMessage ||
+                        command == kBootNetTemplateMessage;
+    ScriptObject &made = boot(*is, frame.object->context, shared);
     *out = made.id;
     const size_t name = id + kPartWords;
     if (message && w.size() > name) {
@@ -952,14 +1010,20 @@ void ScriptMachine::addContextCommands() {
 }
 
 void ScriptMachine::keep(Snapshot &s) {
-    auto count = uint32_t(_objects.size());
-    s(count, _sent, _strings, _generator, _steps, _contexts);
+    s(_sent, _strings, _generator, _shared, _steps, _heldSteps, _sharing, _held, _contexts);
+    keepObjects(s, _objects);
+    keepObjects(s, _sharedObjects);
+}
+
+void ScriptMachine::keepObjects(Snapshot &s, std::vector<std::unique_ptr<ScriptObject>> &objects) {
+    auto count = uint32_t(objects.size());
+    s(count);
     if (s.isLoading())
-        _objects.clear();
+        objects.clear();
     for (uint32_t i = 0; i < count && !s.failed(); ++i) {
         if (s.isLoading())
-            _objects.emplace_back();
-        keepObject(s, _objects[i]);
+            objects.emplace_back();
+        keepObject(s, objects[i]);
     }
 }
 

@@ -69,8 +69,12 @@ struct ScriptThread {
 };
 
 struct ScriptObject {
+    /** Set in the numbers of those that every PC in a game between players has, which are counted apart. */
+    static constexpr uint32_t kShared = 0x40000000;
+
     const ScriptTemplate *is = nullptr;
     uint32_t id = 0; ///< From 1; its place among all there have been.
+    bool isShared() const { return (id & kShared) != 0; }
     std::vector<uint32_t> data;
     std::vector<ScriptThread> threads; ///< As its template lists them.
     uint32_t context = 0;              ///< The group it's in, which can be stopped as one.
@@ -79,6 +83,20 @@ struct ScriptObject {
     bool asleep = false;               ///< Its threads wait; messages still reach it.
     bool unsaved = false;              ///< A saved game is made without it.
     bool stopped = false;
+};
+
+/** A message for an object that every PC has, which each gives it at the same step. */
+struct ScriptOrder {
+    struct Value {
+        bool isText = false;
+        std::string text;
+        std::vector<uint32_t> words;
+        void keep(Snapshot &s) { s(isText, text, words); }
+    };
+    uint32_t object = 0;
+    std::string message;
+    std::vector<Value> values;
+    void keep(Snapshot &s) { s(object, message, values); }
 };
 
 /** What a routine runs with. */
@@ -157,8 +175,8 @@ public:
     /** The program's own numbers that scripts read, by library and member. */
     void setSystemVariable(uint32_t library, uint32_t member, std::function<uint32_t()> value);
 
-    /** Makes an object of a template, in a context, its first thread to run at the next step. */
-    ScriptObject &boot(const ScriptTemplate &is, uint32_t context = 0);
+    /** Makes an object of a template, in a context, its first thread to run at the next step. @param shared Booted for the net. */
+    ScriptObject &boot(const ScriptTemplate &is, uint32_t context = 0, bool shared = false);
     /** By its id; nullptr if it's gone, or never was. */
     ScriptObject *object(uint32_t id);
     /** Those there are, in the order they were made. */
@@ -171,6 +189,28 @@ public:
 
     /** One step of the game's: messages and threads, and at a frame's first, its updates. */
     void step();
+
+    /**
+     * A game between players: what's booted for the net is then shared, and
+     * messages sent over it to what's shared go to sendOrder. Those there
+     * were end with the last game (0x49b390). @param seed Of the random
+     * numbers of what's shared, which are drawn apart.
+     */
+    ///@{
+    void startSharing(uint32_t seed);
+    void stopSharing() { _sharing = false; }
+    bool isSharing() const { return _sharing; }
+    /** A number that hangs on what's shared, the same on every PC as long as they're in step. */
+    uint32_t sharedSum() const;
+    ///@}
+    std::function<void(const ScriptOrder &)> sendOrder;
+    /** An order for the next step. Anything can be in one. */
+    void giveOrder(const ScriptOrder &order);
+    /**
+     * Asked before each frame: false holds up all that's shared for the
+     * frame, and the game's clock, while the PC's own objects go on.
+     */
+    std::function<bool()> beforeFrame;
     /** The events of a picture, shown `part` (0 to 1) of the way from the last frame to the next. */
     void draw(float part);
     /** Gives an event to every object that answers it. */
@@ -190,10 +230,17 @@ public:
     /** Of the clock that's running: the game's, or the one for pauses. */
     uint64_t steps() const { return _steps[size_t(_paused)]; }
     /** Of both clocks together, which always goes on. */
-    uint64_t allSteps() const { return _steps[0] + _steps[1]; }
+    uint64_t allSteps() const { return _steps[0] + _steps[1] + _heldSteps; }
     /** How far a picture being drawn is from the last frame to the next. */
     float part() const { return _part; }
-    std::mt19937 &generator() { return _generator; }
+    /**
+     * The one the line that's running is to draw from: that which is the
+     * same on every PC needs its mark and a shared object's turn in a
+     * frame (0x50eb20). Otherwise ownGenerator().
+     */
+    std::mt19937 &generator() { return _isLineInStep && _inFrame && _runs && _runs->isShared() ? _shared : _generator; }
+    /** For what may differ between the PCs of a game: what's shown and heard. */
+    std::mt19937 &ownGenerator() { return _generator; }
 
     /** Strings are kept apart from the data, which has a number for each in its first word. */
     ///@{
@@ -257,16 +304,21 @@ private:
     const Links &linksOf(const ScriptTemplate &code, const ScriptTemplate &object) const;
     const uint32_t *operate(const ScriptFrame &frame, std::span<const uint32_t> words);
     void clearStopped();
+    static void clearStopped(std::vector<std::unique_ptr<ScriptObject>> &objects);
+    void keepObjects(Snapshot &s, std::vector<std::unique_ptr<ScriptObject>> &objects);
     void keepObject(Snapshot &s, std::unique_ptr<ScriptObject> &object);
     void addContextCommands();
     /** Whether the clock it goes by is running. */
-    bool isRunning(const ScriptObject &object) const { return object.whilePaused == _paused; }
+    bool isRunning(const ScriptObject &object) const {
+        return object.whilePaused == _paused && !(_held && _inFrame && object.isShared());
+    }
 
     ScriptTemplates &_templates;
     std::map<std::pair<uint32_t, uint32_t>, ScriptCommand> _commands;
     std::map<std::pair<uint32_t, uint32_t>, ScriptOperator> _operators;
     std::map<std::pair<uint32_t, uint32_t>, std::function<uint32_t()>> _systemVariables;
     std::vector<std::unique_ptr<ScriptObject>> _objects; ///< By id - 1; null for one that's gone.
+    std::vector<std::unique_ptr<ScriptObject>> _sharedObjects;
     std::vector<Waiting> _sent;
     mutable std::map<std::pair<const ScriptTemplate *, const ScriptTemplate *>, Links> _links;
     std::vector<std::string> _strings; ///< From 1.
@@ -274,8 +326,15 @@ private:
     size_t _nextScratch = 0;
     std::map<std::string, uint64_t> _unsupported;
     std::mt19937 _generator;
+    std::mt19937 _shared; ///< Drawn from the same on every PC.
     std::array<uint64_t, 2> _steps{};
-    std::vector<uint32_t> _contexts{0}; ///< The one each was made within; the first is within itself.
+    uint64_t _heldSteps = 0;
+    bool _sharing = false;
+    bool _held = false;
+    bool _inFrame = false; ///< A step, not a picture or what comes from the player.
+    bool _isLineInStep = false;
+    const ScriptObject *_runs = nullptr; ///< Whose lines are running.
+    std::vector<uint32_t> _contexts{0};  ///< The one each was made within; the first is within itself.
     bool _paused = false;
     bool _pausing = false;
     float _part = 0;

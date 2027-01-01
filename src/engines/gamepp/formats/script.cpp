@@ -248,6 +248,7 @@ ScriptLine lineOf(const Script::Code &code, uint32_t line) {
     // Only a header with its length in it is whole.
     if ((words[0] >> 16 & 0x3f) == words.size()) {
         out.off = (words[0] & 0x40000000) != 0;
+        out.inStep = (words[0] & 0x10000000) != 0;
         out.indent = uint8_t(words[0] >> 12 & 0xf);
     }
     out.words = words.subspan(2);
