@@ -2,24 +2,28 @@
 
 ## What it is
 
-`src/emulation/x86/dplay.cpp`: DirectPlay 3, Microsoft's multiplayer
-API of 1997, for programs run in the [x86 emulator](README.md), made
+`src/emulation/x86/dplay.cpp`: DirectPlay 4, Microsoft's multiplayer
+API of 1997 and 1998, and the versions before it, for programs run in the [x86 emulator](README.md), made
 through `CoCreateInstance` as the DirectPlay COM class; and its lobby,
-made by `DPLAYX.dll`'s `DirectPlayLobbyCreateA` and `W`. Its sessions are
+made by its own COM class or by `DPLAYX.dll`'s `DirectPlayLobbyCreateA`
+and `W`. Its sessions are
 played between copies of Reluva, over a protocol of Reluva's own on UDP;
 it doesn't talk to Microsoft's DirectPlay.
 
 ## What Reluva supports
 
-- `IDirectPlay2` and `IDirectPlay3`, each in its Unicode and ANSI form,
-  every method. Text is kept as 8-bit characters: a Unicode character
+- `IDirectPlay2`, `IDirectPlay3` and `IDirectPlay4`, each in its Unicode
+  and ANSI form, every method but some that version 4 added (*Not yet*,
+  below). Text is kept as 8-bit characters: a Unicode character
   past 255 reads as `?`.
 - **Connections:** one, TCP/IP, when the engine gives it a network
   (`DirectPlay::network`): a way to open UDP sockets, and where to look
   for sessions. Without a network `EnumConnections` lists none, as on a
   machine without one. `InitializeConnection` takes the address
   `EnumConnections` gave, or any DirectPlay address whose service
-  provider is TCP/IP's. `Initialize` answers
+  provider is TCP/IP's. One that names a host (`DPAID_INet`), as a name
+  or an IP, has sessions looked for there only, on port 47624
+  (`network.resolve` finds its IP). `Initialize` answers
   `DPERR_ALREADYINITIALIZED`, the object having been made through COM.
 - **Sessions:** `EnumSessions`, waiting or not (`DPENUMSESSIONS_ASYNC`:
   each call lists what has answered so far, and asks again each second);
@@ -65,7 +69,8 @@ it doesn't talk to Microsoft's DirectPlay.
   of, it answers `DPERR_UNAVAILABLE`: the network gives no socket's own
   address.
 - **Messages:** `Send` to a player, a group or everyone, guaranteed or
-  not; `SendChatMessage`, always guaranteed; `Receive` (from or to a
+  not; `SendEx`, which is `Send`: messages go in the order they're sent,
+  whatever their priority, and have no time limit; `SendChatMessage`, always guaranteed; `Receive` (from or to a
   player, or peeking); `GetMessageCount`. A message, or a player's or
   group's data, is at most 1,300 bytes (`GetCaps`); a larger one is
   refused with `DPERR_SENDTOOBIG`. A guaranteed `Send`, and any other
@@ -95,8 +100,8 @@ it doesn't talk to Microsoft's DirectPlay.
   answer `DPERR_UNSUPPORTED` for a group (`DPERR_INVALIDGROUP` for none),
   so no `DPSYS_STARTSESSION` is ever sent.
 - **The lobby:** `DirectPlayLobbyCreateA` (ordinal 4, as Jedi Knight
-  imports it) and `DirectPlayLobbyCreateW` (by name) make an
-  `IDirectPlayLobby`, which answers for `IDirectPlayLobby2` too, ANSI or
+  imports it), `DirectPlayLobbyCreateW` (by name) and `CoCreateInstance`
+  with the lobby's class make an `IDirectPlayLobby`, which answers for `IDirectPlayLobby2` too, ANSI or
   Unicode. No lobby started the program, and none is installed:
   `GetConnectionSettings`, `Connect` and the program's own
   `SetConnectionSettings`, lobby messages and message event answer
@@ -106,10 +111,12 @@ it doesn't talk to Microsoft's DirectPlay.
   `CreateAddress`, `CreateCompoundAddress`, `EnumAddress`, and
   `EnumAddressTypes` (TCP/IP's is `DPAID_INet`; the other service
   providers answer `DPERR_UNAVAILABLE`, as not installed).
-- **Not yet:** a secure session (`DPSESSION_SECURESERVER`, `SecureOpen`'s
+- **Not yet:** of version 4, `SendEx` without waiting (`DPSEND_ASYNC`),
+  `GetMessageQueue`, `CancelMessage`, `CancelPriority` and a group's owner
+  (`DPERR_UNSUPPORTED`). A secure session (`DPSESSION_SECURESERVER`, `SecureOpen`'s
   security and credentials), which needs Windows' security packages, and
   a lobby's staging areas and the starting of applications through it,
-  which need a lobby server: no program run here has asked for either.
+  which need a lobby server. No program run here has asked for any of these.
   `DirectPlayLobbyCreateW` is offered by name only, its ordinal not
   having been seen in a program's imports.
 
@@ -122,7 +129,7 @@ TCP/IP port; the others use any port.
 - **Finding sessions:** an enumeration request (the application's GUID,
   or none for any) goes to each address of `network.search`: the local
   networks' broadcast addresses, this machine and a host the player
-  named. A host of that application answers with its session: its
+  named; or only to the host the program's connection names. A host of that application answers with its session: its
   description and its players' names (the data that goes with them is
   left empty), as many as go into 1,300 bytes, so the datagram isn't
   broken up.
@@ -314,7 +321,7 @@ or by a test's one thread.
 
 ## Sources and checks
 
-- **Where the facts come from:** the DirectX 5 documentation and SDK
+- **Where the facts come from:** the DirectX 5 and 6 documentation and SDK
   headers (`dplay.h`, `dplobby.h`): the class and interface identifiers,
   the methods' order and arguments, the structures (`DPSESSIONDESC2`,
   `DPNAME`, `DPCAPS`, `DPCHAT`, `DPCOMPOUNDADDRESSELEMENT`, the system
@@ -369,6 +376,9 @@ or by a test's one thread.
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
+  - `directplay 4`: `IDirectPlay4A`, and the lobby by its class; a host's
+    address is the only place searched, and without one the network's are;
+    `SendEx`; and whether the program is in a session.
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on
   to its menus ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

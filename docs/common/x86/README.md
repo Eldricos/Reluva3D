@@ -34,7 +34,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [avi-file.md](avi-file.md) | Video for Windows' files: AVI files read by their streams |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
-| [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |
+| [dplay.md](dplay.md) | DirectPlay 4: sessions over TCP/IP between copies of Reluva |
 | [winsock.md](winsock.md) | Windows Sockets, 1.1 and 2.2: TCP and UDP for programs that use the network themselves |
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
 | [mci.md](mci.md) | WINMM's MCI: CD audio, waves, MIDI files and movies, by message or in words |

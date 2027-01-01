@@ -383,6 +383,7 @@ private:
             std::unique_ptr<net::UdpSocket> socket;
             return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
         };
+        n.resolve = [this](const std::string &host, uint32_t &ip) { return _sys.resolveHost(host, ip); };
         n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
         for (uint32_t ip : _sys.broadcastAddresses())
             n.search.push_back({ip, x86::kDirectPlayPort});

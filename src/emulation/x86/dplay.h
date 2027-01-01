@@ -18,13 +18,13 @@ namespace reluva::x86 {
 constexpr uint16_t kDirectPlayPort = 47624;
 
 /**
- * DirectPlay 3 (the DirectPlay COM class, through CoCreateInstance), written
- * from the DirectX 5 documentation and SDK headers. It offers one
+ * DirectPlay 4 and before (the DirectPlay COM class, through
+ * CoCreateInstance), written from the DirectX SDKs' documentation and headers. It offers one
  * connection, TCP/IP, when it has a network: sessions are found on the
  * local network or at a given host, and played over Reluva's own protocol
  * on UDP (docs/common/x86/dplay.md), between copies of Reluva. Without a
  * network it offers none, as on a machine without one. It provides
- * DPLAYX.dll's DirectPlayLobbyCreateA and W too: a lobby that tells the
+ * the lobby too, by its COM class and by DPLAYX.dll's DirectPlayLobbyCreateA and W too: a lobby that tells the
  * program no lobby started it, and makes and reads DirectPlay addresses.
  */
 class DirectPlay {
@@ -43,8 +43,11 @@ public:
         /**
          * Where EnumSessions asks for sessions: a host's address, and the
          * local networks' broadcast addresses (their port kDirectPlayPort).
+         * Not asked when the program's connection names a host itself.
          */
         std::vector<net::Address> search;
+        /** The IPv4 address of a host the program names, or a.b.c.d; false if not found. */
+        std::function<bool(const std::string &host, uint32_t &ip)> resolve;
     };
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.
@@ -66,6 +69,11 @@ public:
     };
     /** The datagrams every object made has sent and received so far. */
     Traffic traffic() const;
+    /**
+     * Whether the program hosted a session, or had joined one, at the last
+     * update(). Any thread may ask, and never waits.
+     */
+    bool inSession() const;
 
     /**
      * Answers what has arrived and resends what hasn't been acknowledged,

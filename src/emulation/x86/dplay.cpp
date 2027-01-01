@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// IDirectPlay2 and IDirectPlay3, in their Unicode and ANSI forms, as the
-// DirectX 5 SDK's dplay.h declares them, and the protocol Reluva plays
+// IDirectPlay2, IDirectPlay3 and IDirectPlay4, in their Unicode and ANSI
+// forms, as the DirectX SDKs' dplay.h declares them, and the protocol Reluva plays
 // their sessions over (docs/common/x86/dplay.md); and the lobby,
 // IDirectPlayLobby and IDirectPlayLobby2 as dplobby.h declares them, for a
 // program no lobby started.
@@ -12,6 +12,7 @@
 #include "emulation/x86/com.h"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <chrono>
 #include <deque>
@@ -29,10 +30,13 @@ namespace reluva::x86 {
 namespace {
 
 const char *const kClsidDirectPlay = "{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}";
+const char *const kClsidLobby = "{2fe8f810-b2a5-11d0-a787-0000f803abfc}";
 const char *const kIidDirectPlay2 = "{2b74f7c0-9154-11cf-a9cd-00aa006886e3}";
 const char *const kIidDirectPlay2A = "{9d460580-a822-11cf-960c-0080c7534e82}";
 const char *const kIidDirectPlay3 = "{133efe40-32dc-11d0-9cfb-00a0c90a43cb}";
 const char *const kIidDirectPlay3A = "{133efe41-32dc-11d0-9cfb-00a0c90a43cb}";
+const char *const kIidDirectPlay4 = "{0ab1c530-4745-11d1-a7a1-0000f803abfc}";
+const char *const kIidDirectPlay4A = "{0ab1c531-4745-11d1-a7a1-0000f803abfc}";
 // The TCP/IP service provider, and the address chunks naming it.
 const char *const kTcpIp = "{36e95ee0-8577-11cf-960c-0080c7534e82}";
 const char *const kAddressTotalSize = "{1318f560-912c-11d0-9daa-00a0c90a43cb}";
@@ -44,8 +48,8 @@ const char *const kIidLobbyA = "{26c66a70-b367-11cf-a024-00aa006157ac}";
 const char *const kIidLobby2 = "{0194c220-a303-11d0-9c4f-00a0c905425e}";
 const char *const kIidLobby2A = "{1bb4af80-a303-11d0-9c4f-00a0c905425e}";
 
-// IDirectPlay3's methods after IUnknown's; IDirectPlay2's are the first 29.
-const std::vector<ComInterface::Method> kDirectPlay3 = {
+// IDirectPlay4's methods, which begin with IDirectPlay3's, and those with IDirectPlay2's.
+const std::vector<ComInterface::Method> kDirectPlay4 = {
     {"QueryInterface", 2},
     {"AddRef", 0},
     {"Release", 0},
@@ -93,8 +97,15 @@ const std::vector<ComInterface::Method> kDirectPlay3 = {
     {"GetGroupParent", 2},
     {"GetPlayerAccount", 4},
     {"GetPlayerFlags", 2},
+    {"GetGroupOwner", 2}, // IDirectPlay4
+    {"SetGroupOwner", 2},
+    {"SendEx", 9},
+    {"GetMessageQueue", 5},
+    {"CancelMessage", 2},
+    {"CancelPriority", 3},
 };
 constexpr size_t kDirectPlay2Methods = 32;
+constexpr size_t kDirectPlay3Methods = 47;
 
 // IDirectPlayLobby2's methods; IDirectPlayLobby's are all but the last.
 const std::vector<ComInterface::Method> kLobby2 = {
@@ -116,7 +127,7 @@ const std::vector<ComInterface::Method> kLobby2 = {
 };
 
 ComInterface makeInterface(const char *name, const char *iid, size_t methods) {
-    return {name, iid, std::vector<ComInterface::Method>(kDirectPlay3.begin(), kDirectPlay3.begin() + long(methods))};
+    return {name, iid, std::vector<ComInterface::Method>(kDirectPlay4.begin(), kDirectPlay4.begin() + long(methods))};
 }
 
 // DirectPlay's HRESULTs: 0x88770000 and the code dplay.h gives.
@@ -164,6 +175,7 @@ constexpr uint32_t kSessionSecureServer = 0x100;
 constexpr uint32_t kSessionJoinDisabled = 0x20;
 constexpr uint32_t kSessionPasswordRequired = 0x400;
 constexpr uint32_t kSendGuaranteed = 1;
+constexpr uint32_t kSendAsync = 0x200;
 constexpr uint32_t kReceiveToPlayer = 2;
 constexpr uint32_t kReceiveFromPlayer = 4;
 constexpr uint32_t kReceivePeek = 8;
@@ -625,8 +637,10 @@ struct DirectPlay::State {
     ComHost com;
     ComInterface directPlay2 = makeInterface("IDirectPlay2", kIidDirectPlay2, kDirectPlay2Methods);
     ComInterface directPlay2A = makeInterface("IDirectPlay2A", kIidDirectPlay2A, kDirectPlay2Methods);
-    ComInterface directPlay3 = makeInterface("IDirectPlay3", kIidDirectPlay3, kDirectPlay3.size());
-    ComInterface directPlay3A = makeInterface("IDirectPlay3A", kIidDirectPlay3A, kDirectPlay3.size());
+    ComInterface directPlay3 = makeInterface("IDirectPlay3", kIidDirectPlay3, kDirectPlay3Methods);
+    ComInterface directPlay3A = makeInterface("IDirectPlay3A", kIidDirectPlay3A, kDirectPlay3Methods);
+    ComInterface directPlay4 = makeInterface("IDirectPlay4", kIidDirectPlay4, kDirectPlay4.size());
+    ComInterface directPlay4A = makeInterface("IDirectPlay4A", kIidDirectPlay4A, kDirectPlay4.size());
     ComInterface lobby = {"IDirectPlayLobby", kIidLobby, {kLobby2.begin(), kLobby2.end() - 1}};
     ComInterface lobbyA = {"IDirectPlayLobbyA", kIidLobbyA, {kLobby2.begin(), kLobby2.end() - 1}};
     ComInterface lobby2 = {"IDirectPlayLobby2", kIidLobby2, kLobby2};
@@ -635,6 +649,7 @@ struct DirectPlay::State {
     std::recursive_mutex lock;
     std::vector<std::weak_ptr<ComObject>> objects;
     DirectPlay::Traffic traffic;
+    std::atomic<bool> inSession{false};
     State(Win32Process &p, DirectPlay &o) : com(p), owner(o) {}
 };
 
@@ -645,7 +660,8 @@ public:
     DirectPlay::State *s = nullptr;
 
     const ComInterface *query(const std::string &iid) override {
-        for (const ComInterface *f : {&s->directPlay3A, &s->directPlay3, &s->directPlay2A, &s->directPlay2})
+        for (const ComInterface *f :
+             {&s->directPlay4A, &s->directPlay4, &s->directPlay3A, &s->directPlay3, &s->directPlay2A, &s->directPlay2})
             if (iid == f->iid)
                 return f;
         return nullptr;
@@ -653,11 +669,14 @@ public:
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     void update();
+    bool open() const { return _role == Role::kHost || _role == Role::kJoined; }
 
 private:
     enum class Role { kNone, kHost, kJoining, kJoined };
     enum class MemberKind { kPlayer, kGroup };
     bool _connection = false; // InitializeConnection called
+    // The host its address named, the only one to look for sessions at; empty: wherever the network says.
+    std::string _searchHost;
     std::unique_ptr<net::UdpSocket> _socket;
     // A host by migration's second socket, on DirectPlay's port, where
     // those still to join look for it; null if the port can't be had.
@@ -703,7 +722,9 @@ private:
     bool _heldUp = false; // something waits for room among what isn't acknowledged
     uint64_t _until = 0;  // when this update, or this call's sending, should end
 
-    bool wide(const ComInterface &iface) const { return &iface == &s->directPlay3 || &iface == &s->directPlay2; }
+    bool wide(const ComInterface &iface) const {
+        return &iface == &s->directPlay4 || &iface == &s->directPlay3 || &iface == &s->directPlay2;
+    }
     Win32Process &process() const { return s->com.process(); }
     uint32_t alloc(uint32_t size) { return process().memory().alloc(std::max(size, 4u)); }
     void free(uint32_t a) { process().memory().free(a); }
@@ -737,6 +758,7 @@ private:
     uint32_t getGroupParent(Cpu &c);
     uint32_t getPlayerAccount(Cpu &c);
     uint32_t send(Cpu &c);
+    uint32_t sendEx(Cpu &c);
     uint32_t sendChat(Cpu &c, bool wide);
     uint32_t receive(Cpu &c, bool wide);
     uint32_t getMessageCount(Cpu &c);
@@ -821,7 +843,6 @@ private:
     }
     uint64_t nowMs() const { return s->owner.clock ? s->owner.clock() : steadyMs(); }
     bool inTime() const { return nowMs() < _until; }
-    bool open() const { return _role == Role::kHost || _role == Role::kJoined; }
     // Whether it's open for a change of this end's, or a guaranteed message:
     // waits, as DirectPlay's own calls did on TCP, while too many aren't
     // acknowledged. A link that takes too few is lost, which ends it.
@@ -890,18 +911,31 @@ uint32_t Play::initializeConnection(Cpu &c) {
         return kAlreadyInitialized;
     if (!s->owner.network.open || !c.valid(address, 20))
         return kUnavailable;
-    // Its chunks: a GUID naming each, its size, its data.
+    // Its chunks, after one saying how large it is: a GUID naming each, its size, its data.
+    bool tcpIp = false;
+    std::string host;
     for (uint32_t at = address, n = 0; n < 8 && c.valid(at, 20); ++n) {
+        if (ComHost::guid(c, address) == kAddressTotalSize && at - address >= c.read32(address + 20))
+            break;
+        const std::string type = ComHost::guid(c, at);
         const uint32_t size = c.read32(at + 16);
-        if (ComHost::guid(c, at) == kAddressServiceProvider && size == 16) {
+        if (!c.valid(at + 20, size))
+            return kUnavailable;
+        if (type == kAddressServiceProvider && size == 16) {
             if (ComHost::guid(c, at + 20) != kTcpIp)
                 return kUnavailable;
-            _connection = true;
-            return kSOk;
+            tcpIp = true;
+        } else if ((type == kAddressInet || type == kAddressInetW) && size) {
+            host = readText(c, at + 20, type == kAddressInetW);
         }
         at += 20 + size;
     }
-    return kUnavailable;
+    if (!tcpIp)
+        return kUnavailable;
+    _connection = true;
+    _searchHost = host;
+    log("looks for sessions " + (host.empty() ? "nearby" : "at " + host));
+    return kSOk;
 }
 
 bool Play::openSocket(uint16_t port) {
@@ -931,8 +965,14 @@ void Play::sendTo(const net::Address &to, const Writer &w) {
 void Play::sendEnumRequests() {
     Writer w(kEnumRequest);
     w.guid(_enumApplication);
-    for (const net::Address &a : s->owner.network.search)
-        sendTo(a, w);
+    if (_searchHost.empty()) {
+        for (const net::Address &a : s->owner.network.search)
+            sendTo(a, w);
+    } else {
+        uint32_t ip = 0;
+        if (s->owner.network.resolve && s->owner.network.resolve(_searchHost, ip))
+            sendTo({ip, kDirectPlayPort}, w);
+    }
     _enumSentMs = nowMs();
 }
 
@@ -1915,8 +1955,10 @@ uint32_t Play::send(Cpu &c) {
         return kInvalidPlayer;
     if (to && !_members.count(to))
         return kInvalidPlayer;
-    if (size > kMaxMessage)
+    if (size > kMaxMessage) {
+        log("a message of " + std::to_string(size) + " bytes is too long to send");
         return kSendTooBig;
+    }
     if (size && !c.valid(data, size))
         return kEInvalidArg;
     std::vector<uint8_t> bytes(size);
@@ -1924,6 +1966,15 @@ uint32_t Play::send(Cpu &c) {
         bytes[i] = c.read8(data + i);
     route(_myLink, from, to, bytes, guaranteed, false);
     return kSOk;
+}
+
+uint32_t Play::sendEx(Cpu &c) {
+    // SendEx(from, to, flags, data, size, priority, timeout, context, id*):
+    // all goes in the order it's sent, so a priority is nothing here. One
+    // not waited for would be told of when it's sent, which isn't done.
+    if (c.arg(3) & kSendAsync)
+        return kUnsupported;
+    return send(c);
 }
 
 uint32_t Play::sendChat(Cpu &c, bool wide) {
@@ -3038,6 +3089,11 @@ std::optional<uint32_t> Play::invoke(const ComInterface &iface, int index, Cpu &
         return getCaps(c);
     if (m == "Send")
         return send(c);
+    if (m == "SendEx")
+        return sendEx(c);
+    if (m == "GetGroupOwner" || m == "SetGroupOwner" || m == "GetMessageQueue" || m == "CancelMessage" ||
+        m == "CancelPriority")
+        return kUnsupported;
     if (m == "Receive")
         return receive(c, w);
     if (m == "GetMessageCount")
@@ -3216,8 +3272,8 @@ DirectPlay::~DirectPlay() = default;
 
 DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(process, *this)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directPlay2, &s->directPlay2A, &s->directPlay3, &s->directPlay3A, &s->lobby, &s->lobbyA,
-                            &s->lobby2, &s->lobby2A})
+    for (ComInterface *f : {&s->directPlay2, &s->directPlay2A, &s->directPlay3, &s->directPlay3A, &s->directPlay4,
+                            &s->directPlay4A, &s->lobby, &s->lobbyA, &s->lobby2, &s->lobby2A})
         s->com.define(*f);
     // DirectPlayLobbyCreate(service provider, lobby*, outer, data, size):
     // JK.EXE imports the ANSI one by ordinal 4.
@@ -3239,6 +3295,16 @@ DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(proce
     process.provideStdcall("DPLAYX.dll", "DirectPlayLobbyCreateW", 5, createLobby(true));
     auto earlier = process.createComObject;
     process.createComObject = [s, &process, earlier](const std::string &clsid, const std::string &iid, uint32_t out) {
+        if (clsid == kClsidLobby) {
+            auto lobby = std::make_shared<Lobby>();
+            lobby->s = s;
+            const ComInterface *f = lobby->query(iid);
+            if (!f)
+                return kENoInterface;
+            if (process.cpu().valid(out, 4))
+                process.cpu().write32(out, s->com.pointer(lobby, *f));
+            return kSOk;
+        }
         if (clsid != kClsidDirectPlay)
             return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
         auto play = std::make_shared<Play>();
@@ -3262,11 +3328,19 @@ DirectPlay::Traffic DirectPlay::traffic() const {
     return _s->traffic;
 }
 
+bool DirectPlay::inSession() const {
+    return _s->inSession;
+}
+
 void DirectPlay::update() {
     std::lock_guard<std::recursive_mutex> guard(_s->lock);
+    bool open = false;
     for (const std::weak_ptr<ComObject> &o : _s->objects)
-        if (const auto play = std::dynamic_pointer_cast<Play>(o.lock()))
+        if (const auto play = std::dynamic_pointer_cast<Play>(o.lock())) {
             play->update();
+            open = open || play->open();
+        }
+    _s->inSession = open;
 }
 
 } // namespace reluva::x86

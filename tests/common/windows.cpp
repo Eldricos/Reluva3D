@@ -6481,6 +6481,109 @@ static void testDirectPlayLobby() {
     CHECK(call(lobby, 2, {}) == 0);
 }
 
+// IDirectPlay4A, and the lobby by its COM class, as ClassicCard.exe has them:
+// a host's address made, which is then the only place searched, and SendEx.
+static void testDirectPlay4() {
+    auto network = net::LoopbackNetwork::create();
+    PlaySide host(network);
+    PlaySide joiner(network);
+    joiner.directPlay.waiting = [&] { host.directPlay.update(); };
+    for (PlaySide *side : {&host, &joiner}) {
+        const uint32_t out = side->mem(4);
+        CHECK(side->call(0, {side->guid("{0ab1c530-4745-11d1-a7a1-0000f803abfc}"), out}) == 0); // IDirectPlay4
+        CHECK(side->call(0, {side->guid("{0ab1c531-4745-11d1-a7a1-0000f803abfc}"), out}) == 0); // IDirectPlay4A
+        side->dp = side->cpu.read32(out);
+    }
+    CHECK(host.connect() == 1);
+    CHECK(!host.directPlay.inSession());
+    CHECK(host.call(24, {host.sessionDesc("Tom"), 2}) == 0); // Open: create
+    const uint32_t hostPlayer = host.createPlayer("Tom");
+    host.directPlay.update();
+    CHECK(host.directPlay.inSession());
+
+    x86::Cpu &cpu = joiner.cpu;
+    const uint32_t create = joiner.process.provided("ole32.dll", "CoCreateInstance");
+    const uint32_t playClass = joiner.guid("{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}");
+    const uint32_t play4A = joiner.guid("{0ab1c531-4745-11d1-a7a1-0000f803abfc}");
+    const uint32_t lobbyClass = joiner.guid("{2fe8f810-b2a5-11d0-a787-0000f803abfc}");
+    const uint32_t out = joiner.mem(4);
+    uint32_t r = 0;
+    CHECK(!cpu.call(create, {lobbyClass, 0, 1, play4A, out}, r));
+    CHECK(r == 0x80004002u); // E_NOINTERFACE: not one of a lobby's
+    CHECK(!cpu.call(create, {lobbyClass, 0, 1, joiner.guid("{1bb4af80-a303-11d0-9c4f-00a0c905425e}"), out}, r));
+    CHECK(r == 0);
+    const uint32_t lobby = cpu.read32(out);
+    // A new object, its connection the address of a host: a connection is made only once.
+    const auto connectTo = [&](const std::string &name) {
+        joiner.call(2, {}); // Release
+        CHECK(!cpu.call(create, {playClass, 0, 1, play4A, out}, r));
+        CHECK(r == 0);
+        joiner.dp = cpu.read32(out);
+        const uint32_t size = joiner.mem(4);
+        const uint32_t address = joiner.mem(256);
+        cpu.write32(size, 256);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(lobby) + 4 * 4), // CreateAddress
+                        {lobby, joiner.guid("{36e95ee0-8577-11cf-960c-0080c7534e82}"),
+                         joiner.guid("{c4a54da0-e0af-11cf-9c4e-00a0c905425e}"), joiner.text(name),
+                         uint32_t(name.size()) + 1, address, size},
+                        r));
+        CHECK(r == 0);
+        CHECK(joiner.call(38, {address, 0}) == 0); // InitializeConnection
+    };
+    std::vector<std::string> found;
+    const uint32_t sessions = cpu.addNative("test!EnumSessions", [&](x86::Cpu &c) {
+        if (c.arg(0) && !(c.arg(2) & 1))
+            found.push_back(c.string(c.read32(c.arg(0) + 0x30)));
+        c.reg[x86::Cpu::EAX] = uint32_t(c.arg(0) != 0);
+        return 16u;
+    });
+    const auto search = [&] {
+        CHECK(joiner.call(13, {joiner.sessionDesc(""), 0, sessions, 0, 0x52}) == 0);
+        host.directPlay.update();
+        found.clear();
+        CHECK(joiner.call(13, {joiner.sessionDesc(""), 0, sessions, 0, 0x52}) == 0);
+        return found.size();
+    };
+    std::vector<std::string> asked;
+    joiner.directPlay.network.resolve = [&](const std::string &name, uint32_t &ip) {
+        asked.push_back(name);
+        ip = net::Address::broadcast(0).ip;
+        return name == "table.example";
+    };
+    connectTo("nobody.example");
+    CHECK(search() == 0);
+    CHECK(!asked.empty() && asked[0] == "nobody.example");
+    connectTo("table.example");
+    CHECK(search() == 1);
+    CHECK(found == std::vector<std::string>{"Tom"});
+    asked.clear();
+    connectTo(""); // as when none is typed: wherever the network says
+    CHECK(search() == 1);
+    CHECK(asked.empty());
+    joiner.join([&] { host.directPlay.update(); });
+    const uint32_t joinerPlayer = joiner.createPlayer("Ann");
+    host.directPlay.update();
+    host.drain();
+
+    CHECK(joiner.call(49, {joinerPlayer, hostPlayer, 1, joiner.text("knock"), 5, 0, 0, 0, 0}) == 0); // SendEx
+    const uint32_t id = joiner.mem(4);
+    CHECK(joiner.call(49, {joinerPlayer, hostPlayer, 0x201, joiner.text("knock"), 5, 0, 0, 0, id}) ==
+          0x80004001u); // DPSEND_ASYNC
+    host.directPlay.update();
+    std::vector<uint8_t> data;
+    uint32_t from = 0;
+    uint32_t to = 0;
+    CHECK(host.receive(data, from, to));
+    CHECK(from == joinerPlayer && to == hostPlayer);
+    CHECK(std::string(data.begin(), data.end()) == "knock");
+    CHECK(!host.receive(data, from, to));
+    CHECK(joiner.call(50, {joinerPlayer, hostPlayer, 1, 0, 0}) == 0x80004001u); // GetMessageQueue
+
+    CHECK(joiner.call(4, {}) == 0); // Close
+    joiner.directPlay.update();
+    CHECK(!joiner.directPlay.inSession());
+}
+
 // WINMM's joysticks: none plugged in, then a game controller as the first,
 // its caps, axes, buttons and hat as JK.EXE reads them, and a second; the
 // Unicode caps, the registry's settings, thresholds and capture.
@@ -7209,6 +7312,7 @@ static const test::Suite kSuite(
         {"directplay strange host", [](const std::filesystem::path &) { testDirectPlayStrangeHost(); }},
         {"directplay poor lines", [](const std::filesystem::path &) { testDirectPlayPoorLines(); }},
         {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
+        {"directplay 4", [](const std::filesystem::path &) { testDirectPlay4(); }},
         {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
         {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
         {"gdi", [](const std::filesystem::path &) { testGdi(); }},
