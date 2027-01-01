@@ -205,8 +205,8 @@ public:
     uint32_t *part(const ScriptFrame &frame, std::span<const uint32_t> words);
     /** Its type; 0 if that can't be told. */
     uint32_t typeOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
-    /** The template an object's part says the object has; nullptr if it doesn't. */
-    const ScriptTemplate *templateOf(const ScriptFrame &frame, std::span<const uint32_t> words) const;
+    /** The template a part names, or says its object has; nullptr if it doesn't. */
+    const ScriptTemplate *templateOf(const ScriptFrame &frame, std::span<const uint32_t> words);
     /** A whole expression's value. */
     const uint32_t *evaluate(const ScriptFrame &frame, std::span<const uint32_t> words);
     /** Somewhere for a value, good until many more are asked for. */

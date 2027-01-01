@@ -85,6 +85,8 @@ void UnitCommands::addFlags() {
                 std::fill_n(flags, wordsOf(kTemplateFlags), 0u);
             if (is)
                 addFlag(flags, c.flag(2 * kPart, *is));
+            else
+                _machine.addUnsupported("a mark of " + c.frame.object->is->name() + "'s, of no template");
         });
     _machine.setCommand(kTemplateFlags, 0x50,
                         [this](ScriptCall &c) { *c.at(2 * kPart) = isMarked(c.bits(kPart), c.at(0)); });

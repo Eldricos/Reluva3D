@@ -290,6 +290,31 @@ void testCommands(const std::filesystem::path &dir) {
     CHECK(w.machine->unsupported().empty());
 }
 
+void testMarks(const std::filesystem::path &dir) {
+    enum : uint32_t { kMarks, kKind, kIs };
+    MadeUpScript s;
+    s.flags = {{"Kind", {"None", "Tank", "Plane"}}};
+    s.names = {{"Marks", kStructure, kTemplateFlags}, {"Kind", kTemplateFlag, 0}, {"Is", kVariable, kTemplateID}};
+    s.variables = {{"Is", kTemplateID, 0}};
+    s.structures = {{"Marks", kTemplateFlags}};
+    s.references = {1};
+    // Of the template a variable names, as bolts ask whether their shooter is one.
+    s.messages = {
+        {{},
+         {"Mark",
+          {{kTemplateFlags, join({{0x28}, structure(kMarks), variable(kIs), part(kTemplateFlag, kKind, 2)})}}}}};
+    const GameFiles files;
+    Landscapes landscapes(files);
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    UnitCommands commands(*w.machine, landscapes);
+    const ScriptTemplate *is = w.templates.find("One");
+    ScriptObject &o = w.machine->boot(*is);
+    CHECK(w.machine->call(o, "Mark") && w.machine->unsupported().empty());
+    const ScriptFlag kind = *is->flag("Kind");
+    CHECK(w.value(o, "Marks", kTemplateFlags, kStructure, kind.word) == kind.mask);
+    CHECK(w.value(o, "Marks", kTemplateFlags, kStructure, kind.word + 2) == 1u << kind.shift);
+}
+
 void testFormation(const std::filesystem::path &) {
     const PassabilityMap map = wall();
     UnitRegister units;
@@ -313,4 +338,5 @@ static const reluva::test::Suite kSuite("gamepp.unit.units", {{"easing", testEas
                                                               {"blocked", testBlocked},
                                                               {"avoiding", testAvoiding},
                                                               {"commands", testCommands},
+                                                              {"marks", testMarks},
                                                               {"formation", testFormation}});

@@ -75,7 +75,9 @@ the answer changes it fades in or out, a tenth a frame.
 A TemplateFlag (`0x1ab`) is what to look for in an object's flags:
 `0x5` and `0x28` set it to one option, `0xa` and `0x2d` add another, of an
 object's flags or of a template's; `0x50` and `0x55` ask whether an object
-has one, or either of two.
+has one, or either of two. The template is the one a TemplateID names, or
+the one an ObjectID is for. A bolt asks so whether what fired it is made
+to fight armour: three in four of its shots at a trooper then miss.
 
 ### Lists
 

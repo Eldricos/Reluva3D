@@ -597,10 +597,14 @@ void ScriptMachine::runMessage(ScriptFrame &frame, std::span<const uint32_t> w) 
     _sent.push_back(std::move(sent));
 }
 
-const ScriptTemplate *ScriptMachine::templateOf(const ScriptFrame &frame, std::span<const uint32_t> w) const {
-    // The first value of an ObjectID variable, or an array of them, says which
-    // template it's for: the number of one of its script's references.
-    const uint32_t kind = w.empty() ? 0 : w[0] & 0xfff;
+const ScriptTemplate *ScriptMachine::templateOf(const ScriptFrame &frame, std::span<const uint32_t> w) {
+    if (w.empty())
+        return nullptr;
+    // A TemplateID's value is the template. An ObjectID variable's first, or an
+    // array's, says which it's for: the number of one of its script's references.
+    if (typeOf(frame, w) == kTemplateID)
+        return _templates.find(*part(frame, w));
+    const uint32_t kind = w[0] & 0xfff;
     const std::string name = nameAt(frame, w[0] >> 16);
     const auto valueIn = [&name](const auto &all) -> std::optional<uint32_t> {
         for (const auto &v : all)
