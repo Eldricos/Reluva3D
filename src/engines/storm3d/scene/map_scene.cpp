@@ -592,6 +592,13 @@ float MapScene::Unit::radius() const {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+gfx::Vec3 MapScene::Unit::sphereAt() const {
+    const float s = std::sin(heading);
+    const float c = std::cos(heading);
+    const gfx::Vec3 &m = sphereMiddle;
+    return {at[0] + c * m[0] + s * m[2], at[1] + m[1], at[2] - s * m[0] + c * m[2]};
+}
+
 std::optional<std::pair<gfx::Vec3, gfx::Vec3>> MapScene::boxOf(const std::string &odf) {
     const Look &look = lookFor(odf);
     const SodMeshes::Built *built = look.model.empty() ? nullptr : _meshes.model(look.model);
@@ -608,7 +615,7 @@ std::optional<std::pair<gfx::Vec3, gfx::Vec3>> MapScene::boxOf(const std::string
 float MapScene::sphereOf(const std::string &odf) {
     const Look &look = lookFor(odf);
     const SodMeshes::Built *built = look.model.empty() ? nullptr : _meshes.model(look.model);
-    return built ? built->glowRadius * look.scale : 0;
+    return built ? built->radius * look.scale : 0;
 }
 
 void MapScene::drawModelAt(const std::string &odf, const gfx::Vec3 &at) {
@@ -637,6 +644,8 @@ bool MapScene::addUnit(const StartUnit &unit, float heading) {
     u.colour = unit.colour;
     u.object = unit.object;
     u.sphere = built->radius * look.scale;
+    for (size_t k = 0; k < 3; ++k)
+        u.sphereMiddle[k] = built->sphereMiddle[k] * look.scale;
     for (size_t k = 0; k < 3; ++k) {
         u.shield[k] = built->shield[k] * look.scale;
         u.shieldMiddle[k] = (built->lo[k] + built->hi[k]) / 2 * look.scale;

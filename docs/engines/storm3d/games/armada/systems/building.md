@@ -102,9 +102,19 @@ first dilithium moon:
   its middle (0x44cfcd); an asteroid belt 75 about points along its
   path, as [movement](movement.md#the-path-planner) gives (0x433073).
   Planets and backgrounds mark nothing. A model's radius is the sphere the program copies from the model
-  (0x582ba0): about its box's middle, through the vertex farthest from
-  it, times the model's scale (0x5487af-0x54886d) *(from the code)*;
-  Call to Power's Cardassian yards' is 64.07, matching memory
+  (0x582ba0), times the model's scale. The model works it out once
+  (0x58c270), each node adding its points: a mesh its vertices, at every
+  detail level and with the Borg parts it shows once assimilated
+  (0x5861f0); a sprite node the corners it's drawn with (0x58ea50), a
+  billboard's its middle and its size either way in x and y, any
+  other's half its size either way in its node's plane through the
+  node's matrix, and nothing if it has no sprite. The sphere's middle is
+  the middle of the box round those points and its radius reaches the
+  farthest (0x548680) *(from the code)*. Call to Power's Cardassian
+  yards' radius is 64.07, matching memory, and 34 of A Line in the
+  Sand's 40 models have the middle and radius memory has, `bbattle`'s
+  middle 0.504 up by its sensor light's billboard, 2 high, at 24.786.
+  The other six are off by up to 20, for a reason not traced
   *(confirmed)*.
 - **A station's own,** drawn as it's placed: an odd square of cells
   about its site's cell, as many across as its box widened by its

@@ -89,17 +89,24 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     if (!fast.load("fastphys.odf", loader)) {
         if (fast.number("frontBackInertia") > 0)
             p.response = float(fast.number("impulseSpeed", 20) / fast.number("frontBackInertia"));
+        p.spring = float(fast.number("braccelControlStiffness", p.spring));
+        p.drive = float(fast.number("impulseSpeed", p.drive));
+        p.reverse = float(fast.number("maxReverseSpeed", p.reverse));
         p.bank = bankOf(fast, p.bank);
     }
     p.ownBank = bankOf(physics, p.bank);
     return p;
 }
 
-gfx::Vec3 Movement::wanted(const Ship &ship) {
+gfx::Vec3 Movement::wanted(const Ship &ship, const gfx::Vec3 &lift) {
     if (!ship.goal)
         return {};
+    // From the middle, as the program steers (0x42d1b0, its +0x12c): a Borg
+    // battleship, its middle 0.504 over its place, sinks towards the plane
+    // its way's points are on, and its place under it, as the program's
+    // did in A Line in the Sand.
     const gfx::Vec3 &next = ship.route.empty() ? *ship.goal : ship.route.front();
-    gfx::Vec3 d{next[0] - ship.at[0], next[1] - ship.at[1], next[2] - ship.at[2]};
+    gfx::Vec3 d{next[0] - ship.at[0] - lift[0], next[1] - ship.at[1] - lift[1], next[2] - ship.at[2] - lift[2]};
     const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     if (length < 1e-3f)
         return {};
@@ -269,7 +276,7 @@ std::vector<gfx::Vec3> Movement::routeAround(const gfx::Vec3 &from, const gfx::V
     return route;
 }
 
-void Movement::step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer) {
+void Movement::step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer, const gfx::Vec3 &lift) {
     // Its owner slides it out of its dock.
     if (ship.undocking) {
         ship.speed = 0;
@@ -305,27 +312,66 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
     }
     if (ship.goal) {
         const gfx::Vec3 &next = ship.route.empty() ? *ship.goal : ship.route.front();
-        const float dx = next[0] - ship.at[0];
-        const float dz = next[2] - ship.at[2];
+        // From its sphere's middle, through the air, as the program
+        // measures what's left (0x42cb94): so a Cardassian destroyer out of
+        // its yard in Call to Power, its middle 5 ahead, ran on round its
+        // point into the next cell.
+        const float dx = next[0] - ship.at[0] - lift[0];
+        const float dy = next[1] - ship.at[1] - lift[1];
+        const float dz = next[2] - ship.at[2] - lift[2];
         // It brakes for the end of its way, not for the points on it.
-        float left = std::hypot(dx, dz);
+        float left = std::sqrt(dx * dx + dy * dy + dz * dz);
         if (!ship.route.empty())
             left = std::max(left, physics.topSpeed * physics.topSpeed / float(2 * kBraking));
         const float off = wrapAngle(std::atan2(dx, dz) - ship.heading);
         if (left < kArrived) {
             ship.goal.reset();
         } else if (ship.route.empty() && left < physics.turnFrom) {
-            // Within tooCloseToTurn of its end it no longer turns, but
-            // brakes for it along its heading; it never backs:
-            // maxReverseSpeed is only how hard it brakes (0x42cbdb, 0x456b6b).
+            // Within tooCloseToTurn of its end it no longer turns, but is
+            // pushed by a spring on its middle, critically damped, its push
+            // turned to the throttle that gives it and held to the most it
+            // may be (0x42ccb4). A ship by borgPhysics is pushed whichever way
+            // it faces (0x42cea6); here in the plane only, its height its
+            // climb's. Any other along its heading alone (0x42d157, 0x462090),
+            // and it never backs (0x456b6b).
             ship.turning = ship.bank = ship.banking = 0;
-            const float along = dx * std::sin(ship.heading) + dz * std::cos(ship.heading);
-            if (along < kArrived)
+            const float damping = 2 * std::sqrt(physics.spring);
+            const float push = physics.response * physics.drive;
+            // The push a throttle gives, the drag its speed takes off
+            // (0x456e3e), and the throttle for a push wanted.
+            auto throttle = [&](float a, float v) { return (a + physics.response * v) / push; };
+            const float s = std::sin(ship.heading);
+            const float c = std::cos(ship.heading);
+            if (physics.borg) {
+                if (!ship.sliding)
+                    ship.slide = {s * ship.speed, 0, c * ship.speed};
+                ship.sliding = true;
+                gfx::Vec3 &v = ship.slide;
+                float tx = throttle(physics.spring * dx - damping * v[0], v[0]);
+                float tz = throttle(physics.spring * dz - damping * v[2], v[2]);
+                const float most = tx * v[0] + tz * v[2] <= 0 ? physics.reverse : 1;
+                if (const float t = std::hypot(tx, tz); t > most)
+                    tx *= most / t, tz *= most / t;
+                v[0] += float((push * tx - physics.response * v[0]) * seconds);
+                v[2] += float((push * tz - physics.response * v[2]) * seconds);
+                ship.at[0] += float(v[0] * seconds);
+                ship.at[2] += float(v[2] * seconds);
+                ship.speed = s * v[0] + c * v[2];
+                return;
+            }
+            const float along = dx * s + dz * c;
+            if (along < kArrived) {
                 ship.goal.reset();
-            else
-                want = std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * along));
-            if (left < physics.warpFrom)
-                want = std::min(want, double(physics.cornerSpeed));
+            } else {
+                const float t = std::clamp(throttle(physics.spring * along - damping * ship.speed, ship.speed),
+                                           -physics.reverse, 1.0f);
+                ship.speed = std::max(0.0f, float(ship.speed + (push * t - physics.response * ship.speed) * seconds));
+                if (ship.most > 0)
+                    ship.speed = std::min(ship.speed, ship.most);
+                ship.at[0] += float(s * ship.speed * seconds);
+                ship.at[2] += float(c * ship.speed * seconds);
+                return;
+            }
         } else {
             // Steered round others, the way avoid() chose, at its share of
             // the speed.
@@ -354,6 +400,7 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
                 want = std::min(want, double(physics.cornerSpeed));
         }
     }
+    ship.sliding = false;
     // A cap lasts the way it was set for.
     if (!ship.goal) {
         ship.most = 0;

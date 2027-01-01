@@ -3738,6 +3738,14 @@ gfx::Vec3 MissionView::ringMiddleOf(const MapScene::Unit &unit) {
     return {unit.at[0], kRingHeight, unit.at[2]};
 }
 
+gfx::Vec3 MissionView::liftOf(size_t unit) const {
+    if (unit >= _scene.units().size())
+        return {};
+    const MapScene::Unit &u = _scene.units()[unit];
+    const gfx::Vec3 middle = u.sphereAt();
+    return {middle[0] - u.at[0], middle[1] - u.at[1], middle[2] - u.at[2]};
+}
+
 float MissionView::ringHalfOf(const MapScene::Unit &unit) {
     // Its box's half diagonal across: 52.6 for the starbase, 27.3 for a
     // construction ship (their draws placed back in the world).
@@ -4635,7 +4643,10 @@ void MissionView::pursue() {
         }
         if (i < _cloaked.size() && _cloaked[i] && ordered)
             decloakToAttack(i, units[size_t(t)].middle(), reach);
-        auto point = chasePointOf(units[i].middle(), units[size_t(t)].middle(), reach, ship.at[1]);
+        // At the height of its target's sphere's middle, where the program
+        // steers a ship it sent at one: A Line in the Sand's force-1
+        // battleships at Sensor3's 40.4 *(confirmed)*.
+        auto point = chasePointOf(units[i].middle(), units[size_t(t)].middle(), reach, units[size_t(t)].sphereAt()[1]);
         // An attack left without its target, its point reached or none,
         // has its own place for its point (0x42e29a): what its alert takes
         // it fights from there. Federation 2's last Son'a, its scout dead,
@@ -5469,7 +5480,7 @@ void MissionView::draw(uint64_t millis) {
         n.station = !moving;
         if (moving) {
             const gfx::Vec3 v{std::sin(o.heading) * o.speed, 0, std::cos(o.heading) * o.speed};
-            const gfx::Vec3 way = Movement::wanted(o);
+            const gfx::Vec3 way = Movement::wanted(o, liftOf(j));
             for (size_t k = 0; k < 3; ++k)
                 n.velocity[k] = way[0] == 0 && way[2] == 0 ? v[k] : 0.2f * v[k] + 0.8f * n.speed * way[k];
         }
@@ -5534,7 +5545,7 @@ void MissionView::draw(uint64_t millis) {
         // that went to the same, nor one that went to it, when it went to
         // one (goingTo, 0x42d8ea).
         auto fightWay = _fightWays.find(i);
-        const gfx::Vec3 want = fightWay != _fightWays.end() ? fightWay->second : Movement::wanted(_ships[i]);
+        const gfx::Vec3 want = fightWay != _fightWays.end() ? fightWay->second : Movement::wanted(_ships[i], liftOf(i));
         std::vector<Movement::Neighbour> others;
         // It fights, rather than flies to it, within its weapon's range
         // less 50 (0x4279af), or on a fight's way.
@@ -5625,7 +5636,7 @@ void MissionView::draw(uint64_t millis) {
             self.most = left(self) <= left(lead) ? std::max(0.001f, std::abs(lead.speed)) : 0;
         }
         for (int s = 0; s < steps; ++s)
-            Movement::step(_ships[i], physics, seconds / steps, &steer);
+            Movement::step(_ships[i], physics, seconds / steps, &steer, liftOf(i));
         // Up or down only as the way chosen climbs or dives: towards the
         // plane its points are on, or 15 degrees past another.
         _ships[i].at[1] = Movement::climb(_ships[i].at[1], float(steer[1] * std::abs(_ships[i].speed) * seconds));

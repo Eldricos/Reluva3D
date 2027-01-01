@@ -1346,10 +1346,15 @@ fields, and there was no saved game of the program's to check one on.
   their points on the map's, and its middle drifted by its
   route's heights, from 39.004 to 38.59 by 92.5 and then up towards a
   route point at 39.4 *(confirmed)*.
-  Reluva's two fly on the map's height exactly, so the push meets them
-  level, and the first of the pair, `attack_force1_3`, goes up: the
-  0.05 that sends the program's down comes of how the program's ships
-  rise and fall on their way, which Reluva doesn't follow *(inferred)*.
+  Reluva's steer their models' middles as the program's
+  ([movement](movement.md#in-reluva)), so `attack_force1_3` sinks to
+  38.565 by 92.4, meets its partner the lower and goes down. But its
+  push stops at 28.5 where the program's reaches the floor, 10; it
+  stops at (732, 3358), not (923, 3371), and at about 222 s leaves for
+  (1920, 3997), where it kills Federation turrets the program's keep,
+  so over the program's saves from 389 to 965 its units alive by kind
+  and side are 170 off the program's in all, against 138 with ships on
+  the map's height *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early

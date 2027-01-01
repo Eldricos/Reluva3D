@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 28;
+constexpr uint32_t kVersion = 29;
 // The oldest still read: 28, the first with ships' bank.
-constexpr uint32_t kOldest = 28;
+constexpr uint32_t kOldest = 29;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -162,7 +162,7 @@ struct Saver {
     static void io(Archive &a, Movement::Ship &s) {
         io(a, s.at), io(a, s.heading), io(a, s.speed), io(a, s.goal), io(a, s.route), io(a, s.waiting);
         io(a, s.avoiding), io(a, s.most), io(a, s.facing), io(a, s.turning), io(a, s.bank), io(a, s.banking);
-        io(a, s.undocking);
+        io(a, s.undocking), io(a, s.sliding), io(a, s.slide);
         io(a, s.leader), io(a, s.ledTo);
     }
     static void io(Archive &a, Combat::Weapon &w) {

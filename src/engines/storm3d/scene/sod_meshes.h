@@ -88,13 +88,11 @@ public:
         // Its shield: an ellipsoid about the box's middle, these its
         // semi-axes, in the model's own coordinates.
         gfx::Vec3 shield{};
-        // Its sphere about the box's middle, in the model's own coordinates:
-        // through the vertex farthest from it (0x548865).
+        // Its sphere, in the model's own coordinates, as the program works it
+        // out once a model (0x58c270): about the middle of the box round
+        // every node's points, through the farthest (0x548680).
+        gfx::Vec3 sphereMiddle{};
         float radius = 0;
-        // The same with its sprite nodes, each by the corners of its size
-        // either way in its node's plane, but those that show a system's
-        // damage: the program's for a moon, its glow's 40 either way.
-        float glowRadius = 0;
         bool empty() const { return lo[0] > hi[0]; }
     };
 
@@ -241,6 +239,7 @@ private:
     void addSprites(const SodModel &model, const std::vector<gfx::Mat4> &world, Built &built);
     void addSprite(const SpriteTable::SpriteNode *node, const gfx::Mat4 &world, Built &built);
     void addEmitters(const SodModel &model, const std::vector<gfx::Mat4> &world, Built &built);
+    void sphere(const SodModel &model, const std::vector<gfx::Mat4> &world, Built &built);
 
     const GameFiles &_files;
     gfx::Renderer3D *_renderer = nullptr;

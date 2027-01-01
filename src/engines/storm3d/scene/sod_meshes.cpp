@@ -148,6 +148,7 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
     }
     addSprites(model, world, built);
     addEmitters(model, world, built);
+    sphere(model, world, built);
     // The shield (0x467c90, 0x467ec0): through the box's corners, the half
     // box times the square root of 3, then grown or shrunk until the
     // farthest vertex is on it, then each axis longer by shieldPad over the
@@ -168,46 +169,61 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
                 sum += (p[d] - middle[d]) * (p[d] - middle[d]) / (half[d] * half[d]);
             farthest = std::max(farthest, sum);
         }
-        float most = 0;
-        for (const gfx::Vec3 &p : points)
-            most = std::max(most, (p[0] - middle[0]) * (p[0] - middle[0]) + (p[1] - middle[1]) * (p[1] - middle[1]) +
-                                      (p[2] - middle[2]) * (p[2] - middle[2]));
-        built.radius = std::sqrt(most);
-        // About the middle of the box round the vertices and the sprites'
-        // corners, through the farthest: Assimilation's moons' in the
-        // program's memory, 56.6 and 57.9, its box (-40, -40, -27.8) to
-        // (40, 40, 31.74) for mdmoon (inferred: the program's ships come
-        // out within 1 percent of `radius` without them).
-        std::vector<gfx::Vec3> round = points;
-        for (size_t i = 0; i < model.nodes.size(); ++i)
-            if (model.nodes[i].type == SodModel::kSprite && !ModelTree::assimilationPart(model, i) &&
-                !underSystem(model, i))
-                if (const SpriteTable::SpriteNode *node = sprites()->spriteNodeFor(model.nodes[i].name))
-                    for (const float x : {-1.0f, 1.0f})
-                        for (const float y : {-1.0f, 1.0f})
-                            round.push_back(
-                                gfx::transformPoint(world[i], {x * float(node->width), y * float(node->height), 0}));
-        gfx::Vec3 lo = round.empty() ? gfx::Vec3{} : round.front();
-        gfx::Vec3 hi = lo;
-        for (const gfx::Vec3 &p : round)
-            for (size_t d = 0; d < 3; ++d) {
-                lo[d] = std::min(lo[d], p[d]);
-                hi[d] = std::max(hi[d], p[d]);
-            }
-        float glow = 0;
-        for (const gfx::Vec3 &p : round) {
-            float sum = 0;
-            for (size_t d = 0; d < 3; ++d)
-                sum += (p[d] - (lo[d] + hi[d]) / 2) * (p[d] - (lo[d] + hi[d]) / 2);
-            glow = std::max(glow, sum);
-        }
-        built.glowRadius = std::sqrt(glow);
         const float grow = farthest > 0 ? std::sqrt(farthest) : 1;
         const float longest = std::max({half[0], half[1], half[2]}) * grow;
         for (size_t d = 0; d < 3; ++d)
             built.shield[d] = half[d] * grow * (1 + kPad / longest);
     }
     return built;
+}
+
+void SodMeshes::sphere(const SodModel &model, const std::vector<gfx::Mat4> &world, Built &built) {
+    // Each node adds its points: a mesh its vertices (0x5861f0), at every
+    // detail level and with the parts it shows once assimilated; a sprite
+    // node the corners it's drawn with (0x58ea50), a billboard's turned to
+    // face along z, none if it has no sprite. Bbattle's sensor light, a
+    // billboard 2 high, takes its sphere's middle from its vertices' -0.119
+    // up to the program's 0.504. So it comes out as the program's memory
+    // has it for 34 of A Line in the Sand's 40 models, the rest off by up
+    // to 20 for a reason not traced.
+    std::vector<gfx::Vec3> points;
+    for (size_t i = 0; i < model.nodes.size(); ++i) {
+        const SodModel::Node &node = model.nodes[i];
+        if (node.mesh >= 0) {
+            for (const auto &p : model.meshes[size_t(node.mesh)].vertices)
+                points.push_back(gfx::transformPoint(world[i], {p[0], p[1], p[2]}));
+        } else if (node.type == SodModel::kSprite) {
+            const SpriteTable::SpriteNode *sprite = sprites()->spriteNodeFor(node.name);
+            if (!sprite)
+                continue;
+            const float w = float(sprite->width);
+            const float h = float(sprite->height);
+            const gfx::Vec3 at = gfx::transformPoint(world[i], {0, 0, 0});
+            for (const float x : {-1.0f, 1.0f})
+                for (const float y : {-1.0f, 1.0f})
+                    points.push_back(sprite->billboard ? gfx::Vec3{at[0] + x * w, at[1] + y * h, at[2]}
+                                                       : gfx::transformPoint(world[i], {x * w / 2, y * h / 2, 0}));
+        }
+    }
+    if (points.empty())
+        return;
+    gfx::Vec3 lo = points.front();
+    gfx::Vec3 hi = lo;
+    for (const gfx::Vec3 &p : points)
+        for (size_t d = 0; d < 3; ++d) {
+            lo[d] = std::min(lo[d], p[d]);
+            hi[d] = std::max(hi[d], p[d]);
+        }
+    for (size_t d = 0; d < 3; ++d)
+        built.sphereMiddle[d] = (lo[d] + hi[d]) / 2;
+    float most = 0;
+    for (const gfx::Vec3 &p : points) {
+        float sum = 0;
+        for (size_t d = 0; d < 3; ++d)
+            sum += (p[d] - built.sphereMiddle[d]) * (p[d] - built.sphereMiddle[d]);
+        most = std::max(most, sum);
+    }
+    built.radius = std::sqrt(most);
 }
 
 const SpriteTable *SodMeshes::sprites() {

@@ -34,6 +34,13 @@ public:
         // impulseSpeed over its frontBackInertia, which every ship flies by
         // once it's moved (0x455ac0).
         float response = 20 / 7.5f;
+        // Within tooCloseToTurn of its end, fastphys.odf's too (0x455ac0): the
+        // spring that brings its middle to the point, braccelControlStiffness,
+        // critically damped; its push at most impulseSpeed's, and braking at
+        // most maxReverseSpeed times that.
+        float spring = 1.5f;
+        float drive = 20;
+        float reverse = 4;
         /** How a physics file turns a ship under way: by banking, its turn rate in step with its bank (0x456a50, 0x45706f). */
         struct Bank {
             float most = 0.6981f;  // maxRoll, radians
@@ -74,6 +81,8 @@ public:
         std::optional<gfx::Vec3> facing; // stopped, what it turns to face: its target
         bool undocking = false;          // sliding out of a dock, held from flying
         bool kept = false;               // once inside the map's edge, held to it from then on
+        bool sliding = false;            // by borgPhysics, near its end: moving by `slide`, whichever way it faces
+        gfx::Vec3 slide{};               // and how, units a second, in the plane
     };
     /** How long a ship sent somewhere waits before it sets off, in seconds. */
     static constexpr float kSetOff = 0.35f;
@@ -162,10 +171,11 @@ public:
         bool station = false;   // no climbing or diving past it
     };
     /**
-     * The way a ship wants to go: towards the next point on its way, in
-     * three dimensions; nothing without a goal.
+     * The way a ship wants to go: its sphere's middle, `lift` from its
+     * place, towards the next point on its way, in three dimensions;
+     * nothing without a goal.
      */
-    static gfx::Vec3 wanted(const Ship &ship);
+    static gfx::Vec3 wanted(const Ship &ship, const gfx::Vec3 &lift = {});
     /**
      * The way a ship steers to keep clear of the others, as the program
      * chooses it (0x42d570): of those within four seconds at its speed,
@@ -182,9 +192,10 @@ public:
     /**
      * Moves a ship on by `seconds` (a frame's, a tenth of a second or less),
      * steering the way `steer` says if given (avoid()'s), else straight for
-     * its next point.
+     * its next point; `lift` is where its sphere's middle is from its place.
      */
-    static void step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer = nullptr);
+    static void step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer = nullptr,
+                     const gfx::Vec3 &lift = {});
 
     /** RTS_CFG.h's SHIP_COMBAT_FLOOR and SHIP_COMBAT_CEILING: the heights ships keep between. */
     static constexpr float kFloor = 10;

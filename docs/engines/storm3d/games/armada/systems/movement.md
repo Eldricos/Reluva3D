@@ -118,12 +118,32 @@ program's group move below has it.
   a destroyer out of its yard, going round two at its point, came to
   79 within 47 of it, and ran on into the next cell, which it so
   explored *(confirmed)*.
-- **The end:** within `tooCloseToTurn` (50 the construction ship's) of
-  its end a ship no longer turns, but brakes for the point along its
-  heading (`braccelControlStiffness`, critically damped), its order done
-  there below half its speed (0x42cbdb, 0x462090, 0x426dbe). It never
-  backs: `maxReverseSpeed` is only how hard it brakes, and the brake
-  stops at nothing (0x456b6b, 0x456bff).
+- **From its middle** (0x42d1b0): the way a ship wants is from its
+  model's sphere's middle (+0x12c), which the program sets from its
+  point (+0x88) each frame through its matrix (0x46d797), towards its
+  steering point (+0xb4), in three dimensions. So a ship whose middle
+  isn't level with its point drifts: A Line in the Sand's Borg
+  battleships, their middles 0.504 over their points, sank from 39.004
+  towards the plane its way's points are on, to 38.586 by 92.5. Sent at
+  a unit, its steering point is that unit's middle, Sensor3's at 40.4,
+  and it rose towards it after *(confirmed)*.
+- **The end:** when its middle is within its own `tooCloseToTurn` (50
+  the construction ship's) of its end, through the air (0x42cb94,
+  0x424590, 0x42cbdb), a ship no longer turns but is pushed by a spring
+  on its middle: `fastphys.odf`'s `braccelControlStiffness` (1.5, +0x4b4)
+  times how far the point is, less twice its root (2.449, +0x4b8) times
+  its speed, critically damped. The push is made the throttle that
+  gives it, adding back the drag its speed takes, and that is held to 1
+  speeding up and to `maxReverseSpeed` (4, +0x4ac) braking; a throttle
+  of 1 drives it at `impulseSpeed` over `frontBackInertia` (53.3, +0x6fc)
+  less its speed over `frontBackInertia` (2.667 its speed, +0x6f0), so
+  at most to `impulseSpeed` (0x42ccb4, 0x456e3e). A ship by
+  `borgPhysics` (+0x1ec) is pushed so whichever way it faces (0x42cea6);
+  any other along its heading alone (0x42d157, 0x462090), and its order
+  is done there below half its speed (0x426dbe). It never backs:
+  `maxReverseSpeed` is only how hard it brakes, and the brake stops at
+  nothing (0x456b6b, 0x456bff). The values were read from the program's
+  memory in A Line in the Sand *(confirmed)*.
 - **Turning** is by banking: at its most bank a ship turns at
   `impulseSpeed` over `turnRadius` radians a second whatever its speed
   (the construction ship's 0.5, the destroyer's 2), less while it's
@@ -672,6 +692,22 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
 - **Flying:** `Movement` holds a ship's place, heading, speed, goal and
   way, and steps it by the rules above each twentieth of a second;
   `MapScene::moveUnit` turns and moves its model, ring and box.
+- **From its middle:** `Movement::wanted` steers a ship's sphere's
+  middle (`SodMeshes::Built::sphereMiddle`, by the program's rule,
+  [building.md](building.md)), turned with it, and a ship chasing a
+  unit aims at that unit's middle's height. A Line in the Sand's
+  battleship sinks to 38.565 by 92.4 as the program's does, and meets
+  its partner the lower of the two, 38.021 to 38.077, so the push takes
+  it down as the program's.
+- **The end:** `Movement::step` measures what's left from the middle
+  through the air, and within `tooCloseToTurn` pushes a ship by the
+  program's spring, throttle and limits, `fastphys.odf`'s: a Borg ship
+  in the plane whichever way it faces, its height left to its climb,
+  any other along its heading. Its order is done where its point is
+  less than 8 ahead, not by the program's half-speed test. So Call to
+  Power's Cardassian battleship, held at its yard's point before,
+  joins the raid on the Romulan mining station, there by about 525 as
+  the program's first raid is by 500, and dies there at 558.
 - **Steering** by the code: warp within 45 degrees, no turning near
   the end and no backing, the group's grid and leader, Ctrl for a
   formation (the leader at 0.9 of its top speed, the others at its
@@ -680,7 +716,8 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   its first docking is left out, [mining.md](mining.md#in-reluva)); the
   turn by bank as the program's, by `fastphys.odf` or a freighter's
   own file until it first docks, but by its turn, not its slide; the
-  braking as fitted to the flights, and no turning circle;
+  braking further than `tooCloseToTurn` as fitted to the flights, and
+  no turning circle;
   `yawRotationRate` for turning in place. In a fight a ship closes at
   impulse and, in reach, stops and turns to face its target.
 - **The Director's Cut** (`DirectorsCut`), on from the game settings in

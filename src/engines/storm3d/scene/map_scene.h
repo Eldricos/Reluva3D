@@ -196,15 +196,20 @@ public:
         gfx::Vec3 hi{};
         std::optional<size_t> object; // the map's object it is, if it was one
         float sphere = 0;             // its model's sphere's radius, scaled
+        gfx::Vec3 sphereMiddle{};     // and its middle, scaled, in the model's axes
         gfx::Vec3 shield{};           // its shield ellipsoid's semi-axes, scaled, in the model's axes
         gfx::Vec3 shieldMiddle{};     // and its middle, the model's box's, scaled, in the model's axes
         /**
          * Its model's sphere's radius, as the program copies it from the
-         * model (0x582ba0): through the vertex farthest from its box's
-         * middle, whichever way it's turned; half its box's diagonal for a
-         * model of sprites alone.
+         * model (0x582ba0), whichever way it's turned; half its box's
+         * diagonal for a unit with none.
          */
         float radius() const;
+        /**
+         * Its model's sphere's middle in the world, turned with it, as the
+         * program places it from the unit's point each frame (0x46d797).
+         */
+        gfx::Vec3 sphereAt() const;
         gfx::Vec3 middle() const { return {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}; }
     };
     /** The starting units drawn, in build's order. */
@@ -217,7 +222,7 @@ public:
     bool addUnit(const StartUnit &unit, float heading);
     /** A definition's model's box, scaled, about its own origin; none if it has no model. */
     std::optional<std::pair<gfx::Vec3, gfx::Vec3>> boxOf(const std::string &odf);
-    /** A definition's model's sphere, scaled, with its sprite nodes (SodMeshes::Built::glowRadius); 0 if it has no model. */
+    /** A definition's model's sphere's radius, scaled; 0 if it has no model. */
     float sphereOf(const std::string &odf);
     /**
      * Draws a unit's model at a place, facing +z, after draw, without

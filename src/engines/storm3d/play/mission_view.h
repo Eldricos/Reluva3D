@@ -320,6 +320,8 @@ public:
     /** Where the selection's ring lies: its middle, and half its side, from a unit's box. */
     static gfx::Vec3 ringMiddleOf(const MapScene::Unit &unit);
     static float ringHalfOf(const MapScene::Unit &unit);
+    /** Where a unit's sphere's middle is from its place, in the world's axes. */
+    gfx::Vec3 liftOf(size_t unit) const;
     /** A unit's health bar's place on the screen, from its box there: left, top and width. */
     static std::array<int, 3> healthBarOf(const MapScene::Unit &unit, const gfx::Mat4 &viewProj);
     /** Moves on to `millis` and draws. */
