@@ -130,8 +130,15 @@ Each phase ends with something that runs, is tested and is committed.
      Reluva's Direct3D 8 more than to the emulator: `m1_austria01`'s to
      its vertex shading, `m4_infiltrate05`'s to the draw threads
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container)).
-     Left: the set run on the reference machine, with the Clang
-     preset, and the remedy it picks.
+     On the reference machine, the whole set: `m4_infiltrate05`
+     passes at 640×480; `m1_austria01`, at 19 to 22 frames a second,
+     is between a go and a no-go, half its frame Reluva's vertex
+     shading on the main thread; the loads are about 30 seconds and,
+     for `m7_island03`, 43
+     ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-the-whole-set)).
+     Next, by the gate, the remedies it names: vertex shading off the
+     main thread, the GPU's drawing set up in the tool, the worst
+     frames, then the loads; then measured again.
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
