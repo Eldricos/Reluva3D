@@ -40,9 +40,12 @@ converts waves from one format to another, for programs run in the
 - `common.unit.acm` lists the drivers and formats, compresses a wave and
   decompresses it again with each codec, converts PCM's rate, bits and
   channels, and hears of a stream's progress.
-- No game that uses it has been tried.
+- Galaxy Angel decodes all its sound by it, both codecs; what was heard was
+  the same as the files' own sound, as FFmpeg's program decodes it
+  ([sound.md](../../engines/ikusa/games/galaxyangel/systems/sound.md)).
 - **Confidence:** published unless marked.
 
 ## Used by
 
+- **`ikusa`**: Galaxy Angel's music, voices and effects.
 - Every program given [the media libraries](media-libraries.md).

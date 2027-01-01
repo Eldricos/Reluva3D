@@ -193,9 +193,9 @@ threads, as one of them waits (`Win32Process::addEventSource`).
 
 ## Used by
 
-- **`ikusa`**: Galaxy Angel's sound, through DirectSound 8. How it sounds
-  hasn't been checked
-  ([running.md](../../engines/ikusa/games/galaxyangel/systems/running.md)).
+- **`ikusa`**: Galaxy Angel's sound, through DirectSound 8, compared with
+  its files'
+  ([sound.md](../../engines/ikusa/games/galaxyangel/systems/sound.md)).
 - **`sith`**: Jedi Knight's sound, its cut scenes' through SMACKW32.DLL
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's and II SE's sound, through eacsnd.dll,

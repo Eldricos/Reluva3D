@@ -21,9 +21,9 @@ either: import the game from its CDs.
 ## Where it stands
 
 It starts, and plays from its title screen through the prologue to the
-first conversation, its text right, with the mouse. What comes after
-hasn't been tried: the battles above all. No movie is played yet, and
-the sound hasn't been checked. Reluva runs the game's own program in its
+first conversation, its text right, with its music, voices and effects,
+by the mouse. What comes after hasn't been tried: the battles above all. No
+movie is played yet. Reluva runs the game's own program in its
 x86 emulator ([running.md](systems/running.md)). What comes next is in
 [PLAN.md](PLAN.md).
 
@@ -54,7 +54,7 @@ reluva-tool import <CDs> <destination> --choose 2
 |---|---|
 | This page | The game's releases, where it stands |
 | [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md), [archives](formats/archives.md), [tables](formats/tables.md), [scripts](formats/scripts.md), [pictures and animations](formats/pictures.md), [movies](formats/movies.md) |
-| [systems/](systems/) | How it works: [its program, and what it needs](systems/running.md), [text](systems/text.md) |
+| [systems/](systems/) | How it works: [its program, and what it needs](systems/running.md), [text](systems/text.md), [sound](systems/sound.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

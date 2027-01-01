@@ -1,4 +1,4 @@
-story: b9ae0d7da52c3300 | stopped at frame 2400
+story: df0013f298be83d1 | stopped at frame 2400
 story/shots/frame_00200.tga: b34f18e0d1b78647
 story/shots/frame_00400.tga: cbab3a01c0335892
 story/shots/frame_00600.tga: 516cb861d9d984d8
@@ -12,3 +12,4 @@ story/shots/frame_02000.tga: e0d30413a47d8808
 story/shots/frame_02200.tga: 2312c050faf81fe7
 story/shots/frame_02400.tga: 8b01185a44546d08
 story/written/save/ga00.sav: 3ba6924c1ce61110
+story/sound.wav: e644d5c53e37fceb

@@ -26,11 +26,13 @@
 #            -fixed-clock): a new game from the title screen, its prologue
 #            and its first conversation clicked through, a frame kept
 #            every 200, and the saved game it writes
+#   sound    the settings' volumes: voices, effects and music each at their
+#            quietest and loudest, the samples they play heard
 #   screens  the title screen's others: the settings, the saved games, and
 #            the way out, said yes to, which ends the program
 # A command that fails fails the step. What each prints (paths taken out)
 # is checksummed, with a summary line, into a record, with a checksum of
-# each frame kept and file saved:
+# each frame kept, file saved and run's sound (a wave, run -wav):
 # tests/engines/ikusa/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far:
 # japanese-1.00 (made on Linux).
@@ -49,12 +51,13 @@ function(record_game name until)
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}")
     record_run(${name} "(after|stopped at frame) [0-9]+" ikusa run "${game_dir}" -fixed-clock 200000 -until ${until}
-               -save "${dir}/written" -shots "${dir}/shots" ${ARGN})
+               -save "${dir}/written" -shots "${dir}/shots" -wav "${dir}/sound.wav" ${ARGN})
     file(GLOB_RECURSE files RELATIVE "${dir}" "${dir}/written/*" "${dir}/shots/*")
     list(SORT files)
     foreach(file IN LISTS files)
         record_file("${name}/${file}" "${dir}/${file}")
     endforeach()
+    record_file("${name}/sound.wav" "${dir}/sound.wav")
     set(record "${record}" PARENT_SCOPE)
 endfunction()
 
@@ -113,6 +116,11 @@ else()
             list(APPEND clicks -click ${frame}@320,400)
         endforeach()
         record_game(story 2400 -every 200 ${clicks})
+    elseif(STEP STREQUAL "sound")
+        # On the settings screen: the music muted; voices, then effects, at
+        # their quietest and loudest; then the music at each.
+        record_game(volumes 1300 -every 1300 -click 100@320,365 -click 400@280,337 -click 480@387,373
+                    -click 640@519,373 -click 800@387,409 -click 880@519,409 -click 960@387,337 -click 1120@519,337)
     elseif(STEP STREQUAL "screens")
         record_game(settings 300 -every 300 -click 100@320,365)
         record_game(saved 300 -every 300 -click 100@320,327)

@@ -18,7 +18,6 @@ None yet.
 
 - **Movies** aren't played: each is passed over
   ([movies.md](formats/movies.md#in-reluva)).
-- **Sound** hasn't been checked.
 - **What comes after the first conversation** hasn't been played, the
   battles among it.
 

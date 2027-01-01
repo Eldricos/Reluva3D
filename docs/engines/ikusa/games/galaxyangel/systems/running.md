@@ -35,7 +35,7 @@ From the import tables, and the names looked up as it runs:
 | Part | By way of |
 |---|---|
 | Picture | Direct3D 8 (`d3d8.dll`); models from `d3dxof.dll` |
-| Sound | DirectSound 8, and the Audio Compression Manager (`MSACM32.dll`) for ADPCM |
+| Sound | DirectSound 8, and the Audio Compression Manager (`MSACM32.dll`) for ADPCM ([sound.md](sound.md)) |
 | Movies | DirectShow, through `ole32.dll` |
 | Text | GDI's fonts ([text.md](text.md)) |
 | Files | WinMM's `mmio` calls, with a procedure of the game's own ([archives.md](../formats/archives.md#behaviour)) |
@@ -81,13 +81,13 @@ Frames are held to 60 a second, a screen's usual rate. When Reluva's window
 loses focus the program stops, its clock with it. Closing the window asks
 first, as what the game hasn't saved is lost.
 
-The game's sound card is there, and its output goes to Reluva's mixer, but
-how it sounds hasn't been checked.
+What the game's sound card plays goes to Reluva's mixer
+([sound.md](sound.md#in-reluva)).
 
 `reluva-tool ikusa run <game folder>` runs the game with no window, clicking
 and pressing keys at the frames given. With `-fixed-clock` the time goes by
 the instructions run, and 1/60 of a second for each frame, so a run repeats
-exactly.
+exactly; `-wav` then keeps what it plays.
 
 ## Sources and checks
 

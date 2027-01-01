@@ -65,9 +65,10 @@ Each phase ends with something that runs, is tested and is committed.
    and [a data viewer](TESTING.md#the-data-viewer). They list all 786
    scenes, 30 movies and 22 battles, for the later phases to be checked
    against.
-6. **Sound** (next): music, effects and voices, through DirectSound 8 and the
-   Audio Compression Manager.
-7. **Movies**: a shared MPEG-1 decoder in `src/video/`, from the published
+6. **Sound** (done): [music, effects and voices](systems/sound.md), through
+   DirectSound 8 and the Audio Compression Manager, compared with the
+   files' own sound.
+7. **Movies** (next): a shared MPEG-1 decoder in `src/video/`, from the published
    standard (ISO/IEC 11172), and DirectShow playing its files by content,
    not by name. Gate: all 59 decode to the pictures FFmpeg's program gives,
    and the opening plays in the game.

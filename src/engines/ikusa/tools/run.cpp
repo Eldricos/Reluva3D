@@ -4,6 +4,9 @@
 // reluva-tool ikusa run: Galaxy Angel's own code run in the x86 emulator
 // with no window (docs/engines/ikusa/games/galaxyangel/systems/running.md).
 
+#include "audio/mixer.h"
+#include "audio/sound.h"
+#include "audio/wav.h"
 #include "common/code_page.h"
 #include "common/events.h"
 #include "common/stream.h"
@@ -20,6 +23,7 @@
 #include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -44,6 +48,7 @@ struct Options {
     std::filesystem::path game;
     std::filesystem::path save;
     std::filesystem::path shots;
+    std::filesystem::path wav;
     std::vector<uint64_t> shotFrames; // these; if none, every `every`th
     uint64_t every = 100;
     uint64_t until = 0;
@@ -101,6 +106,8 @@ bool readOptions(int argc, char **argv, Options &o) {
             o.save = value;
         else if (arg == "-shots")
             o.shots = value;
+        else if (arg == "-wav")
+            o.wav = value;
         else if (arg == "-shot")
             o.shotFrames.push_back(number);
         else if (arg == "-every")
@@ -146,10 +153,43 @@ void savePicture(const x86::DirectX::Frame &f, const std::filesystem::path &path
     writeFile(path, image::encodeTga(picture));
 }
 
+// What the game's sound card plays, by the game's clock: a hundredth of a
+// second asked for each time one starts, as a card does. It's looked at as
+// each stand-in is called and as the clock is moved on, so before the game
+// writes anything new.
+class SoundRecorder {
+public:
+    explicit SoundRecorder(GameProcess &game) : _output(game.directSound().output()) {
+        _sound.rate = 44100;
+        _sound.channels = 2;
+    }
+
+    void recordTo(uint64_t ms) {
+        constexpr int kBlock = 441;
+        const std::lock_guard<std::mutex> lock(_mutex);
+        while (_sound.frames() * 1000 <= ms * uint64_t(_sound.rate)) {
+            const size_t had = _sound.samples.size();
+            _sound.samples.resize(had + size_t(kBlock) * 2);
+            _output->read(_sound.samples.data() + had, kBlock, _sound.rate);
+        }
+    }
+
+    const audio::Sound &sound() const { return _sound; }
+
+private:
+    std::shared_ptr<audio::OutputStream> _output;
+    std::mutex _mutex;
+    audio::Sound _sound;
+};
+
 int cmdRun(int argc, char **argv) {
     Options o;
     if (!readOptions(argc, argv, o)) {
         std::fprintf(stderr, "Those aren't its options: reluva-tool help ikusa lists them\n");
+        return 2;
+    }
+    if (!o.wav.empty() && !o.instructionsPerMs) {
+        std::fprintf(stderr, "-wav needs -fixed-clock: its sound goes by the game's clock\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -173,9 +213,16 @@ int cmdRun(int argc, char **argv) {
             std::printf("[file] %s%s\n", shown(path).c_str(), found ? "" : "  (not found)");
         };
     std::atomic<uint64_t> idleMs{0};
+    std::unique_ptr<SoundRecorder> recorder;
+    if (!o.wav.empty())
+        recorder = std::make_unique<SoundRecorder>(game);
     if (o.instructionsPerMs) {
         process.milliseconds = [&] { return uint32_t(cpu.executed() / o.instructionsPerMs + idleMs); };
-        process.idleTick = [&] { ++idleMs; };
+        process.idleTick = [&] {
+            ++idleMs;
+            if (recorder)
+                recorder->recordTo(process.milliseconds());
+        };
         process.fixedDate = x86::Win32Process::kTestDate;
     }
     std::atomic<uint64_t> frames{0};
@@ -220,6 +267,8 @@ int cmdRun(int argc, char **argv) {
     std::mutex callsMutex;
     std::deque<std::string> calls;
     cpu.nativeTrace = [&](x86::Cpu &c, const std::string &name) {
+        if (recorder)
+            recorder->recordTo(process.milliseconds());
         const std::lock_guard<std::mutex> lock(callsMutex);
         if (calls.empty() || calls.back() != name) {
             if (o.log)
@@ -241,6 +290,11 @@ int cmdRun(int argc, char **argv) {
     uint32_t exitCode = 0;
     const Error e = game.run(exitCode);
     const unsigned long long count = frames.load();
+    if (recorder) {
+        if (!writeFile(o.wav, audio::encodePcmWav(recorder->sound())))
+            std::fprintf(stderr, "can't write %s\n", o.wav.string().c_str());
+        std::printf("sound: %.3f seconds\n", double(recorder->sound().frames()) / recorder->sound().rate);
+    }
     if (o.until && count >= o.until) {
         std::printf("stopped at frame %llu\n", count);
         return 0;
@@ -264,6 +318,7 @@ const tool::Commands kCommands(
         {"run",
          "<game folder> [-save folder] [-until frame] [-click frame@x,y[,frames]]... [-rightclick frame@x,y[,frames]]... "
          "[-key frame@key[,frames]]... [-shots folder] [-every frames] [-shot frame]... [-fixed-clock instructions-per-ms] "
+         "[-wav file] (what it plays, with -fixed-clock) "
          "[-limit instructions] [-speed frames] [-files] [-log]",
          "run Galaxy Angel's program in the x86 emulator, input given by the frame, and "
          "say how far it gets",

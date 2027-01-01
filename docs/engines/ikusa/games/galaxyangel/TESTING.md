@@ -42,19 +42,22 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 | `import` | The game imported from its four CDs, folders or images, with each set of movies, and every file of both checked the same way. It needs 2 GB free in the build's folder |
 | `data` | Every entry of the archives read and decoded, and the lists of scenes, movies and battles |
 | `viewer` | Each page of the data viewer, a few keys pressed |
-| `story` | The game run on a fixed clock from a new save folder: a new game, its prologue and first conversation clicked through to frame 2,400, a picture every 200, and the saved game (about half a minute) |
+| `story` | The game run on a fixed clock from a new save folder: a new game, its prologue and first conversation clicked through to frame 2,400, a picture every 200, the saved game, and what it plays (about half a minute) |
+| `sound` | The settings' volumes: voices, effects and music, each at its quietest and loudest, as played |
 | `screens` | The settings, the list of saved games, and the way out, which ends the program |
 
 ### What the automated checks don't cover
 
-- **The game past its first conversation**, its sound and its movies.
+- **The game past its first conversation**, and its movies.
 - **Reluva's window:** the tests run the game without one.
+- **Whether the sound is right.** As with a screen, a checksum says only that
+  it changed. What it was compared with is in
+  [sound.md](systems/sound.md#sources-and-checks).
 - **Copies of the CDs that aren't images.** The import from folders is
   checked with made-up CDs only.
 - **Whether text is right.** Wrong Japanese is easy to miss for someone
   who can't read it. A checksum of a screen says that it changed, not that
   it's right.
-
 - **Whether the data viewer's pictures are the game's.** They were looked
   at, not compared with it, and the viewer's sound hasn't been heard.
 
@@ -62,12 +65,15 @@ RELUVA_GALAXYANGEL=<the game's folder> RELUVA_GALAXYANGEL_CDS=<a folder of its C
 
 1. Start the game from the launcher. Its title screen comes up in a few
    seconds, with its own pointer.
-2. Open 設定 (settings) and つづきから (the saved games), and close each.
+2. Open 設定 (settings) and つづきから (the saved games), and close each. In the
+   settings, each step of BGM, 音声 (voices) and SE (effects) is louder than the
+   one before, and a voice or an effect is heard at it; 消音 mutes it.
 3. はじめから (a new game): the prologue's pages, then the bridge of a ship and
    a conversation. Click to go on. The text stays inside its boxes, with no
-   missing characters or rows of odd symbols.
-4. Click another window: the picture dims and the game waits. Click back: it
-   goes on.
+   missing characters or rows of odd symbols. Each page has its voice, over
+   music from the second scene on.
+4. Click another window while a voice speaks: the picture dims, and the game
+   and its sound wait. Click back: the voice goes on from where it was.
 5. Close the window: Reluva asks first.
 6. Start again and leave by 終了, answering はい.
 
@@ -93,3 +99,4 @@ through a long text.
 |---|---|---|---|
 | December 2026 | Japanese 1.00 | Linux | Imported from images of the four CDs, with each set of movies. The launcher's list, details, icon and Import Game window, by pictures of them, the smaller movies picked with the mouse |
 | December 2026 | Japanese 1.00 | Linux | The playthrough above, in Reluva's window with no sound device, but for closing the settings and the saved games |
+| January 2027 | Japanese 1.00 | Linux | The title screen and the prologue in Reluva's window, its sound kept in a file and compared with the game's: music, voices, and a pause while one spoke. Nobody has listened to it |
