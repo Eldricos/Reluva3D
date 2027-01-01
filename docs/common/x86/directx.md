@@ -989,13 +989,20 @@ and draws one:
   Glide's at halves, so each corner moves by half a pixel; Z goes to 0 to
   65535, W as it is. A stage without a texture reads it as opaque white,
   as Direct3D's own pixel code does *(from the code)*. A draw it can't
-  draw (stencil, other operations, a texture it doesn't take) goes to
+  draw (stencil, specular highlights, other operations, a texture it
+  doesn't take) goes to
   Direct3D's code, after the pipeline's pixels are put back, as anything
   else that reads or writes the surfaces does: a lock, a blit, a clear.
+  Its scenes aren't kept for the engine's GPU
+  ([Scenes for the GPU](#scenes-for-the-gpu)): they're the board's pixels.
 - **Textures** go to the board's memory in its own formats, from the
   surface's: 565, 1555, 4444, 332, 8332, A8, L8 as intensity, A8L8 and
   A4L4 as alpha-intensity, and P8 through its palette where the palette is
   opaque (4444 otherwise).
+- **Played:** LEGO Island, its *3D Device* on the Voodoo
+  ([running.md](../../engines/legoisland/systems/running.md)), to the
+  island: about five of its six draws the pipeline's, the rest its
+  specular highlights.
 - **Where it isn't:** the software devices on it draw as on the primary;
   how 3dfx's driver mapped Direct3D's states isn't traced, so the mapping
   is the plain one.
@@ -1007,8 +1014,9 @@ and draws one:
   GUID listed, asks its identity, memory and modes and sets them, and
   draws shaded, dithered, depth-tested triangles through Direct3D 7 as a
   program does: the pixels it reads back by `Lock` are the pipeline's
-  drawing the same triangles, exactly, and a draw the board can't do is
-  Direct3D's over them.
+  drawing the same triangles, exactly, into a back buffer whose scenes
+  are kept for the GPU too, and a draw the board can't do is Direct3D's
+  over them.
 
 - **The card's video filter:** `common.unit.direct3d_caps`'s *video
   filter* writes a 16-bit primary through `Lock` as a program does, a

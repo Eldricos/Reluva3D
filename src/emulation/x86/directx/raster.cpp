@@ -1487,8 +1487,9 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
 
 // Scenes kept for the engine.
 
+// Not the Voodoo's: its pixels are the board's, drawn by its pipeline.
 DirectX::Scene *Device::capturing() {
-    if (s->owner.sceneCapture == DirectX::SceneCapture::kNone || !target ||
+    if (s->owner.sceneCapture == DirectX::SceneCapture::kNone || onVoodoo || !target ||
         (target->d.format.flags & kPfPaletteIndexed8) || // its colours are the palette's
         !(target->d.caps[0] & (kCapsPrimarySurface | kCapsBackBuffer | kCapsFrontBuffer)))
         return nullptr;

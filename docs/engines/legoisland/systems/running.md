@@ -324,7 +324,16 @@ joystick*, the first one connected is the game's joystick 0
 row) is Direct3D's hardware device unless set,
 its textures smoothed (`3D Device ID` `0 0x84e63de0 0x11cf46aa 0x00006f81
 0x6e1520c0`, `Direct3D HAL`, in the setup's form); *Software* is the
-setup's RGB Emulation. It draws in 16 bits with its device's dithering
+setup's RGB Emulation. *Voodoo (Second Device)* is the HAL of the second
+display driver, `1` in place of `0`, for the Voodoo the machine's *Voodoo
+as Second Device* offers
+([directx.md](../../../common/x86/directx.md#a-voodoo-as-the-second-device)):
+the game reads the ID's driver and GUID (0x1009c940) and counts through
+each driver's devices, as it listed them, for that driver's with that
+GUID (0x1009ca00); none found, it takes the first driver's with the GUID
+(0x1009c9e7), so without the Voodoo it's *Hardware* again
+*(from the code)*. The name the setup wrote for it isn't known; it's
+the HAL's *(guessed)*, as the game finds the device by its ID. It draws in 16 bits with its device's dithering
 on, so the Graphics page's *16-Bit Dithering* (`dither=game`) dithers
 its 3D ([directx.md](../../../common/x86/directx.md#into-16-bits)); off
 by default, each colour is rounded. The registry's `savepath` is the install folder, as

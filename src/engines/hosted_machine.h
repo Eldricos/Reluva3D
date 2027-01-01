@@ -242,8 +242,8 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
 }
 
 /**
- * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory), -card ID
- * or -video-filter on|off, at
+ * Takes a tool's -cpu ID, -mhz N, -windows ID, -ram ID (the memory), -card ID,
+ * -video-filter on|off or -voodoo none|voodoo1|voodoo2, at
  * `argv[a]`, into `machine`, as the settings would give it, moving `a`
  * onto its value.
  * @return False if `argv[a]` is none of them. True if it is, with `error`
@@ -252,7 +252,7 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
 inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &machine, std::string &error) {
     const std::string arg = argv[a];
     if (arg != "-cpu" && arg != "-mhz" && arg != "-windows" && arg != "-ram" && arg != "-card" &&
-        arg != "-video-filter")
+        arg != "-video-filter" && arg != "-voodoo")
         return false;
     if (a + 1 >= argc) {
         error = arg + ": needs a value";
@@ -286,6 +286,11 @@ inline bool hostedMachineArgument(int argc, char **argv, int &a, HostedMachine &
         if (value == "on" || value == "off")
             return true;
         known = "on, off";
+    } else if (arg == "-voodoo") {
+        machine.voodooDevice = value == "voodoo1" ? 1 : value == "voodoo2" ? 2 : 0;
+        if (machine.voodooDevice || value == "none")
+            return true;
+        known = "none, voodoo1, voodoo2";
     } else if (arg == "-ram") {
         machine.memory = x86::findMemoryProfile(value);
         if (machine.memory || value == x86::kLegacyMemory)

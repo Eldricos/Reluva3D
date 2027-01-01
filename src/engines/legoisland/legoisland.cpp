@@ -196,7 +196,10 @@ public:
         c.rendererKey = "device";
         c.renderers = {{"hardware", "Hardware", "Direct3D's hardware device: the game's textures smoothed."},
                        {"software", "Software (RGB Emulation)",
-                        "Direct3D's RGB Emulation, its software device: the game's textures drawn unsmoothed."}};
+                        "Direct3D's RGB Emulation, its software device: the game's textures drawn unsmoothed."},
+                       {"voodoo", "Voodoo (Second Device)",
+                        "The hardware device of the Voodoo beside the card, drawn by the board's own pixel pipeline, "
+                        "with Voodoo as Second Device chosen under Advanced; without it, Hardware."}};
         c.rendererTooltip = "LEGO Island draws with Direct3D, on the 3D device its setup chose.";
         return c;
     }

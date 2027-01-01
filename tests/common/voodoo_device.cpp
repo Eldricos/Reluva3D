@@ -201,7 +201,9 @@ std::vector<uint16_t> pixels(Program &p, uint32_t from) {
 }
 
 struct Corner {
-    float x, y, z;
+    float x;
+    float y;
+    float z;
     uint32_t color; // 0xAARRGGBB
 };
 
@@ -236,16 +238,20 @@ void triangle(glide::Pipeline &pipe, const std::array<Corner, 3> &corners) {
 
 // Its Direct3D's triangles drawn as the board's pipeline draws them:
 // shaded, dithered and depth-tested, the same pixels, into surfaces the
-// program then reads.
-void testDrawn() {
+// program then reads. `kept`: into a back buffer whose scenes the engine
+// keeps for the GPU in place of drawing them, as LEGO Island's does; the
+// Voodoo's are drawn all the same.
+void testDrawn(bool kept) {
     Program p;
     x86::DirectX &dx = p.media.directX();
     dx.dither = true;
+    if (kept)
+        dx.sceneCapture = x86::DirectX::SceneCapture::kInstead;
     dx.offerVoodoo(voodoo2());
     p.create(p.listed()[1][0]);
-    CHECK(p.call(p.dd, "SetCooperativeLevel", {0, 0x8}) == 0); // NORMAL
-    const uint32_t target = surface(p, 0x2040);                // OFFSCREENPLAIN, 3DDEVICE
-    const uint32_t depth = surface(p, 0x20000);                // ZBUFFER
+    CHECK(p.call(p.dd, "SetCooperativeLevel", {0, 0x8}) == 0);  // NORMAL
+    const uint32_t target = surface(p, kept ? 0x2044 : 0x2040); // OFFSCREENPLAIN, 3DDEVICE, and BACKBUFFER
+    const uint32_t depth = surface(p, 0x20000);                 // ZBUFFER
     CHECK(p.call(target, "AddAttachedSurface", {depth}) == 0);
     const uint32_t d3d = [&] {
         CHECK(p.call(p.dd, "QueryInterface", {p.guid(kIidDirect3D7), p.out}) == 0);
@@ -313,7 +319,8 @@ const test::Suite kSuite("common.unit.voodoo_device",
                          {
                              {"listed", [](const std::filesystem::path &) { testListed(); }},
                              {"created", [](const std::filesystem::path &) { testCreated(); }},
-                             {"drawn", [](const std::filesystem::path &) { testDrawn(); }},
+                             {"drawn", [](const std::filesystem::path &) { testDrawn(false); }},
+                             {"drawn where scenes are kept", [](const std::filesystem::path &) { testDrawn(true); }},
                          });
 
 } // namespace

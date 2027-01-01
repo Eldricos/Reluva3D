@@ -31,7 +31,9 @@ PlaySettings playSettings(const std::map<std::string, std::string> &settings) {
     if (const std::string *v = set("turning"))
         out.turningByTime = *v != "frame";
     if (const std::string *v = set("device")) {
-        const SetupDevice &device = *v == "software" ? kSoftwareDevice : kHardwareDevice;
+        const SetupDevice &device = *v == "software" ? kSoftwareDevice
+                                    : *v == "voodoo" ? kVoodooDevice
+                                                     : kHardwareDevice;
         out.registry.emplace_back("3D Device ID", device.id);
         out.registry.emplace_back("3D Device Name", device.name);
     }

@@ -1405,7 +1405,7 @@ the processor's fallback is checked in its place).
 - **DirectX**: the Voodoo offered as DirectDraw's second device, whose
   Direct3D triangles the pipeline draws
   ([a Voodoo as the second device](../x86/directx.md#a-voodoo-as-the-second-device)),
-  in the engines with the machine rows. No game has been played on it.
+  in the engines with the machine rows: LEGO Island, its *3D Device* on it.
 
 - **The DOS machine**: `GLIDE2X`'s imports, for a DOS game given a
   Voodoo ([DOS Glide](../dos/glide.md)). No game's record gives it one

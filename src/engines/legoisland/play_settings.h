@@ -29,6 +29,12 @@ struct SetupDevice {
 inline constexpr SetupDevice kHardwareDevice{"0 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0", "Direct3D HAL"};
 /** Its software one, as the setup wrote it on a player's machine: textures unsmoothed. */
 inline constexpr SetupDevice kSoftwareDevice{"0 0xa4665c60 0x11cf2673 0xaa001aa3 0x5633b900", "RGB Emulation"};
+/**
+ * The HAL of the second display driver, the Voodoo the machine offers
+ * (DirectX::offerVoodoo). Without one the game takes the first driver's
+ * HAL instead (0x1009c9e7).
+ */
+inline constexpr SetupDevice kVoodooDevice{"1 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0", "Direct3D HAL"};
 
 /**
  * How a game is played, from the launcher's settings for it (the engine's

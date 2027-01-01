@@ -195,6 +195,8 @@ void options(const MetaEngine &engine, Record &rec) {
                                                        {"drawcursor", "1"},
                                                        {"usejoystick", "1"}})));
     rec.add("settings.supersampled", describe(playSettings({{"supersampling", "3"}})));
+    // The second display driver's HAL, for the Voodoo offered as a second device.
+    rec.add("settings.voodoo", describe(playSettings({{"device", "voodoo"}, {"voodoo_device", "voodoo2"}})));
     rec.add("settings.unreadable", describe(playSettings({{"framerate", "fast"}, {"turning", "sideways"}})));
     rec.add("settings.negative", describe(playSettings({{"framerate", "-30"}})));
     rec.add("settings.machine",

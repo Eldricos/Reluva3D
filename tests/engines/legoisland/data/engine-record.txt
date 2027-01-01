@@ -25,12 +25,13 @@ options.memory: Memory | legacy Reluva's Usual | 16mb 16 MB | 32mb 32 MB | 64mb 
 options.graphics_card: Graphics Card | legacy Reluva's Usual | banshee 3dfx Voodoo Banshee (16 MB) | voodoo3 3dfx Voodoo3 (16 MB)
 options.card_video_filter: Card's Video Filter | off Off | on On
 options.voodoo_device: Voodoo as Second Device | none None | voodoo1 Voodoo Graphics | voodoo2 Voodoo2
-graphics.renderer: device | hardware Hardware | software Software (RGB Emulation)
+graphics.renderer: device | hardware Hardware | software Software (RGB Emulation) | voodoo Voodoo (Second Device)
 settings.unset: 60 time - gpu
 settings.defaults: 60 time - gpu, 3D Device ID=0 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0, 3D Device Name=Direct3D HAL, Island Quality=2, Island Texture=1, Music=YES, 3DSound=YES, Draw Cursor=NO
 settings.original: 20 frame -
 settings.changed: 0 time joystick gpu, 3D Device ID=0 0xa4665c60 0x11cf2673 0xaa001aa3 0x5633b900, 3D Device Name=RGB Emulation, Island Quality=1, Island Texture=0, Music=NO, 3DSound=YES, Draw Cursor=YES, UseJoystick=YES
 settings.supersampled: 60 time - gpu supersampled 3
+settings.voodoo: 60 time - gpu, 3D Device ID=1 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0, 3D Device Name=Direct3D HAL, machine legacy 0 MHz, Windows legacy
 settings.unreadable: 60 time - gpu
 settings.negative: 0 time - gpu
 settings.machine: 60 time - gpu, machine pentium-ii 300 MHz, Windows 98se
