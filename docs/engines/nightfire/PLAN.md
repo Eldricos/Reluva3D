@@ -145,7 +145,10 @@ Each phase ends with something that runs, is tested and is committed.
      draw threads' rasterizing. The second: the tool sets up the GPU,
      untested, as the container has none. The third: the worst frames,
      listed by `-slowest`, are the game's own, decoding its music in
-     `vorbis.dll` as the level starts and every few frames after
+     `vorbis.dll` as the level starts and every few frames after. The
+     fourth, the loads: most of their instructions are the renderer
+     compressing its textures, in two pages of `RenderD3D.dll`; native
+     stand-ins for them are left for a session of their own
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.

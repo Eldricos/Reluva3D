@@ -559,3 +559,25 @@ the `level` step its record.
   Direct3D 8's `Present` to a window copies and waits. For
   the music, native code for `vorbis.dll`'s decoding, as the gate's
   sound remedy (a native `Audio.dll` first) has it.
+- **The loads, where the instructions go:** `m1_austria01`'s load is
+  12.9 billion guest instructions, 24 seconds in the container, 9.1
+  billion of them in `RenderD3D.dll`. Counted by its code's pages (a
+  build of one's own, the emulator's counting areas set a page each:
+  [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#methods)), 7.9
+  billion are in two pages, at 0x44045000 to 0x44046fff of the module
+  as built (0x44bf5000 where the host puts it), 5.6 and 2.2 billion.
+  Their routines fit 16 values into a block's colours and alphas, with
+  3- and 4-colour and 6- and 8-step alpha modes, the way DXT's
+  compressed blocks take them, from 0x440453e9 and 0x440456ee on *(from
+  the code)*: the renderer compresses its textures as it loads them
+  *(inferred)*. **Not done in this session:** native stand-ins for them.
+  They're about 4 KB of branching x87 code with their callees, and a
+  stand-in has to give the same bytes as they do in the emulator, whose
+  x87 works in doubles, so the frames stay the same; and the tests
+  can't hold the routines' bytes, which are the game's. What a stand-in
+  needs: the routines' arguments and results read from their callers,
+  each operation's rounding where the x87 code stores a float, the
+  match by the routine's bytes' hash (as Need for Speed III's host
+  does), and the frames' checksums and the `level` step to check it.
+  Faster emulation of their loops (x87 compares read through `fnstsw`)
+  is the other way, in the emulator for every game.

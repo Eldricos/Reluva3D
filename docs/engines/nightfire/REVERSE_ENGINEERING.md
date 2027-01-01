@@ -113,6 +113,12 @@ extended. The facts themselves are on their pages, each with its source.
 - **Running the modules:** `reluva-tool nightfire host` runs the game's
   plain modules in the emulator, never `Bond.exe` or SafeDisc's files,
   to see how far the engine's start goes and what it asks for first.
+- **Where the emulated time goes, by page:** the emulator counts
+  instructions by area, pages of memory given an area each
+  (`Cpu::setArea`), which `-count` uses for its modules. With one's own
+  build giving each of a module's code pages an area of its own, the
+  pages the time goes to are found, then read; so the loads' hot code in
+  `RenderD3D.dll` ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
 - **Confidence:** facts are *from the code*, *inferred* or, when a
   survey checked every retail file of a kind, *confirmed*. What the
   modules do in the emulator is seen running, but in the launcher's
