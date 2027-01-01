@@ -5270,7 +5270,12 @@ only where the run says what the game does, with the cause recorded.
 69. **T69, Reluva's own lines and Clue's centred labels**: each of
     Reluva's own lines held against where it's drawn, with its fill-ins
     at the longest the game gives them; a centred Clue label with no
-    box held to the room on both sides across its row.
+    box held to the room on both sides across its row. And, as the
+    owner chose after T67, the other rooms T67 found the code or data
+    gives: Orient Express's and And Then There Were None's interface,
+    Harbinger's reply labels, Midtown Madness 2's columns, SimAnt's
+    dialog captions, the Mummy's notebook, New Worlds' mission titles
+    and Birth of the Federation's save description.
 70. **T70, shots of the places**: each place T67 lists reached in the
     real game with a made-up pack and a `font.ttf`, in each game that
     has one; where a shot shows a line past its room and the check
@@ -5415,7 +5420,8 @@ and shots in the Mummy's, the Crystal Key's and Orient Express's
 playthroughs. The other known rooms above (Orient Express's and And
 Then There Were None's interfaces, Harbinger's labels, Midtown Madness
 2's columns, SimAnt's captions, the Mummy's notebook, New Worlds'
-titles) are in no item of this phase's plan.
+titles) are in no item of this phase's plan; the owner chose to add
+them to T69.
 
 ### Decisions
 
@@ -5517,6 +5523,7 @@ titles) are in no item of this phase's plan.
 | 2026-12-31 | The tenth phase: closing the gaps again (T59 to T66) | The owner's choice, of four: lines held against their room where the checks don't yet, and the content system's two items carried since Phase 6, before words in pictures and films, new scripts or new recordings |
 | 2027-01-01 | The tenth phase (T59 to T66) accepted | Lines held against the room they're drawn in, in Birth of the Federation, New Worlds and the places T59 found unmeasured, with the made-up padding wrapping as a translation would; identical files shared on disks that clone; a real mod's installer (EA's NFS III car) brought in end to end; T66 reran every game's steps and recorded what each mismatch came from |
 | 2027-01-01 | The eleventh phase: the places still unmeasured and unseen (T67 to T71) | The owner's choice, from what needs nothing of the owner's: the rooms the games' data gives but the checks don't hold, Reluva's own lines, and every measured place seen on screen, as T66's shot of Clue found a label the check missed |
+| 2027-01-01 | T69 takes the other rooms T67 found | The owner's choice: the rooms the code or data gives in eight games, in no item of the plan, held in T69 with Reluva's own lines, as they're measured the same way |
 
 ## Sources and checks
 
