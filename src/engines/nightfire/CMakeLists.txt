@@ -16,7 +16,8 @@ reluva_add_engine(nightfire
         nightfire.cpp)
 
 # Its reluva-tool commands (reluva-tool help nightfire lists them).
-reluva_add_engine_tools(nightfire
+# WITH_SDL: host -draw gpu draws on the GPU, through the SDL backend's compute.
+reluva_add_engine_tools(nightfire WITH_SDL
     SOURCES
         tools/archive.cpp
         tools/files.cpp

@@ -240,6 +240,28 @@ The reasons:
   display's size goes to the engine through the registry, as Reluva's
   settings would. `reluva-tool nightfire host` gives them its options
   ([TESTING.md](../TESTING.md#how-to-run-the-gate)).
+- **The GPU** (`DirectX::DrawThreads::kGpu`,
+  [directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)):
+  `reluva-tool nightfire host -draw gpu` sets up the SDL backend's GPU
+  compute, as LEGO Island's and Need for Speed's tools do, and Reluva's
+  own program sets it up for every engine, so a Run of the game would
+  have it too once it asks for the GPU by a setting of its own (Run
+  doesn't host the game yet). Before, the tool didn't, so its GPU runs,
+  the reference machine's too, fell back to the draw threads. What the
+  GPU draws of Direct3D 8's, from Reluva's code, not from a run on one:
+  - triangles through a vertex shader, shaded on the processor first,
+    on the game's thread, as the draw threads can't shade what the GPU
+    draws;
+  - not a draw with a pixel shader, from a cube texture or with a blend
+    operation Direct3D 7 hasn't got (`PixelConfig::beyond7`): those are
+    drawn on the processor, on the game's thread alone, after the GPU's
+    work is brought back, where without the GPU they'd be on the draw
+    threads;
+  - not points or lines, nor a target other than 16-bit 565 or 32-bit
+    888, nor a depth buffer other than 2 or 4 bytes a pixel.
+
+  The container has no GPU, so none of it has run there
+  ([TESTING.md](../TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
 - **What it doesn't give yet** stops the run, saying what was asked for:
   the rest of the host block's functions, and the renderer's calls back
   when its window ends or becomes active.

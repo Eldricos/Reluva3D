@@ -516,3 +516,13 @@ the `level` step its record.
   finishing, most of their time rasterizing: 4 draw threads in the
   container, where the reference machine has 8. The fixed pipeline's
   vertices stay on the game's thread, about 1% of the vertex time.
+- **The GPU set up in the tool** ([hosting.md](systems/hosting.md)):
+  `reluva-tool nightfire host` now sets up GPU compute, so `-draw gpu`
+  draws on the GPU where there is one. In the container there's none,
+  and the run says so (no SDL GPU backend found, where before it was no
+  GPU compute in the build) and draws on the draw threads. **Untested:**
+  drawing on a GPU, and what it gains. There, vertex shaders run on the
+  game's thread again, and the draws with a pixel shader or from a cube
+  texture (8.4 of `m1_austria01`'s 250 a frame, 2 of
+  `m4_infiltrate05`'s 32) on the game's thread alone, after the GPU's
+  work is brought back.

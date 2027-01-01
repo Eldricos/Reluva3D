@@ -142,7 +142,8 @@ Each phase ends with something that runs, is tested and is committed.
      made:** vertices shaded on the draw threads, 16 at a time, the
      frames the same; in the container `m1_austria01` went from 15.1
      frames a second to 18.0, its frame then the game's code and the
-     draw threads' rasterizing
+     draw threads' rasterizing. The second: the tool sets up the GPU,
+     untested, as the container has none
      ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.

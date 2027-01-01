@@ -6,12 +6,14 @@
 // engine started in the x86 emulator, as far as the host goes so far; and
 // the gate's measurements (docs/engines/nightfire/PLAN.md, The gate).
 
+#include "backends/graphics/sdl3/sdl_compute.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/win32.h"
 #include "engines/nightfire/host/game_host.h"
 #include "engines/nightfire/host/gate.h"
+#include "graphics/gpu_compute.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -312,6 +314,8 @@ int runGate(const Settings &base) {
 }
 
 int cmdHost(int argc, char **argv) {
+    // -draw gpu's device, of its own, without a window.
+    reluva::gfx::setComputeFactory(reluva::makeSdlCompute);
     if (argc < 3) {
         std::fprintf(
             stderr,
