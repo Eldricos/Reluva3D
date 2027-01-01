@@ -33,7 +33,27 @@ extended. The facts themselves are on their pages, each with its source.
   [movies.md](../../formats/movies.md#sources-and-checks). Their text was
   read, not the programs published beside them.
 
-The original hasn't been seen running, and no recording of it was found.
+- **A recording of the original,** found on YouTube and looked at here
+  from a copy.
+
+### The recording
+
+"Battlegammon (PC gameplay) [1999 Windows game]", `6dJbtNUFZ64`: 14
+minutes 56 seconds, 1280 x 720, 30 frames a second, with sound. It has the
+opening, the options, a game begun on each board, and the credits. The
+canyon is in 2-D, the spaceship and the castle in 3-D. Pieces are hit on
+all three; no double is offered and no game is won.
+
+- **Where the stage is:** at 164 to 1116 across and 3 to 717 down from
+  2:30 on. Before, it is shown at less than half that size.
+- **Its computer** is a German Windows' of about 2010, far faster than
+  those of 1999. What only the computer's speed held back, a sliding piece
+  and a dying one, went faster than on those.
+- **The opening film has hardly any red** in it, on that computer: it is
+  in the film's file, in the menu that follows, and in the six other
+  films.
+- **It was cut and laid over in places:** a fade at 6:21, a picture of
+  another game at 14:41.
 
 ## Methods
 

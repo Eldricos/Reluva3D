@@ -90,12 +90,10 @@ Phase 6 needs only phase 1, so it can go on beside phases 3 to 5.
 
 ### Risks
 
-- **The original has to be seen running.** A first search found no
-  recording of it. Without one, timings, the exact edges of Matte and Background
-  Transparent, blending and transitions stay in `UNCONFIRMED.md`. Wanted: a
-  recording at the game's own size, with sound, of the opening, the menus,
-  each board in 2-D and 3-D with some pieces hit, a double offered and
-  refused, a victory and the credits, and a few saved games.
+- **The original has to be seen running.** One
+  [recording](REVERSE_ENGINEERING.md#the-recording) settled most of what
+  was open. Still wanted: a double offered and refused, a victory and the
+  game after it, and a few saved games.
 - **Director's unwritten rules.** The order of events, when a puppet goes
   back to the score, and how `go` acts in the middle of a handler are only
   partly written down. The player's own code in `Battlegammon.exe` settles

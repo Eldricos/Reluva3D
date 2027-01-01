@@ -79,7 +79,8 @@ below and on the pages of what they checked. The opening's sound isn't
 checked at all: only when it starts and ends.
 
 The menus' and the boards' checksums are of what Reluva draws, looked at
-once; there is nothing of the original's to compare them with.
+and compared with a recording of the original by hand
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-recording)).
 
 ## A playthrough by hand
 
@@ -110,8 +111,8 @@ person has done it yet; the game counts as *complete* only once one has.
    launcher again with the time played.
 
 Write down what was seen, with the system it was on, in the table below.
-What a recording of the original should show is among the plan's
-[risks](PLAN.md#risks).
+What the [recording](REVERSE_ENGINEERING.md#the-recording) of the original
+lacks is among the plan's [risks](PLAN.md#risks).
 
 ## Last checked
 
@@ -124,3 +125,4 @@ What a recording of the original should show is among the plan's
 | 31 December 2026 | English | Linux | 910 runs of two games compared with the library's, by `reluva-tool director rules`; a turn each played on the castle's board, undone, saved and opened again, looked at in pictures drawn without a window |
 | 31 December 2026 | English | Linux | Whole games played by `reluva-tool` to their victory on each board in each view, by two people and against the computer at its three levels, up to a stake of 64; the deaths, returns and victories of both sides, the credits and the way out looked at in pictures drawn without a window |
 | 31 December 2026 | English | Linux | The launcher's checklist, in a window, without sound: *Continue Game* and *Game Settings*; a piece dragged by keys put on the pointer's actions; the film held still while the window had no focus and while paused, and going on after; full screen, a screenshot, back to the launcher. A game's length by `reluva-tool` at 30, 60 and 144 frames a second within 2% of the one without a limit. A controller only as the unit test makes one up |
+| 1 January 2027 | English | Linux | Compared with a recording of the original, from films of `reluva-tool`'s runs: the opening's times, all seven films frame by frame, the menu and options, the three boards, the bar under them, the throws, slides, deaths and returns, leaving a game, the credits. The throws' sounds found in the recording by the game's own, and timed; the other sounds not |

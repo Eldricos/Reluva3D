@@ -12,6 +12,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   one lists those there and the one on the CD, and has no folders to
   choose from. The original showed Windows' own box.
 - **The boxes and the help are drawn by Reluva,** in the game's window.
+- **A dying piece takes its time.** Its film goes on with the turns of a
+  script's loop, 30 a second here. On a computer of 2010 the original ran
+  it so fast that it only flickers.
 - **Text is in Reluva's own Arial,** whose letters are as wide as
   Windows' ([truetype.md](../../../../common/truetype.md)).
 

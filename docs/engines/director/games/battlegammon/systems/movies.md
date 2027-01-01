@@ -1,6 +1,6 @@
 # Battlegammon: the movies, from the logos to the credits
 
-> **Status:** partial · **Code:** `src/engines/director/player/player.cpp` · **Checked against:** the game's files, played in Reluva · **Confidence:** inferred unless marked
+> **Status:** partial · **Code:** `src/engines/director/player/player.cpp` · **Checked against:** the game's files, played in Reluva, and a recording of the original · **Confidence:** inferred unless marked
 
 ## Overview
 
@@ -104,8 +104,9 @@ other:
 On the spaceship's board channel 83 has members 2 and 12 of `dCRY.cxt`,
 in 2-D and in 3-D, where the films begin at 1 and 11. So for the white
 crystals each is one too far: a return shows for the victory, a death
-for the return, and one death in five names a member that isn't there,
-which ends the script *(inferred)*. Reluva sets it right
+for the return, as a recording shows *(confirmed)*, and one death in five
+names a member that isn't there, which ends the script *(inferred)*.
+Reluva sets it right
 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#bugs-fixed)).
 
 ### The menus
@@ -140,7 +141,8 @@ in the scores.
   alone, on each board in each view, with every piece's place compared
   with the rules' after each move
   ([TESTING.md](../TESTING.md#the-game-files-test)), and pictures of the
-  films looked at. The original hasn't been seen running.
+  films looked at. All but a victory was then compared with a
+  [recording](../REVERSE_ENGINEERING.md#the-recording) of the original.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 # Director: the stage
 
-> **Status:** partial · **Code:** `src/engines/director/stage/score_player.cpp`, `src/engines/director/stage/painter.cpp` · **Checked against:** Battlegammon's opening, menus and boards, without a recording of the original · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/director/stage/score_player.cpp`, `src/engines/director/stage/painter.cpp` · **Checked against:** Battlegammon's opening, menus and boards, and a recording of the original · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -20,7 +20,9 @@ film fit their places so; a field by its top left corner *(inferred)*. A
 bitmap is stretched to its sprite's size only where the sprite is marked
 so, and else keeps its own ([score.md](../formats/score.md#a-sprites-record)).
 A film loop and a film always are *(inferred)*. A field is filled with its background
-colour under the ink Copy *(inferred)*, as high as its lines are together.
+colour under the ink Copy *(confirmed)*, as high as its box, which cuts off
+its text too ([cast-members.md](../formats/cast-members.md#fields)). The
+spaces it begins with count *(confirmed)*.
 Its first style's line height and ascent place the lines, and its size is
 the letters' own in pixels *(inferred)*, as 12 has an ascent of 12 and
 lines of 16.
@@ -72,7 +74,8 @@ outside the two channels.
 A film loop shows one of its frames for each frame the movie enters, and
 goes round *(inferred)*. A frame gone to again counts, so a loop moves
 while the movie stays where it is. A film runs by the clock at its own
-rate.
+rate *(confirmed)*: in a recording all seven keep time to their end within
+a tenth of a second.
 
 ### Transitions
 
@@ -120,8 +123,9 @@ outline for what it can't draw.
   step of the dissolve, and a wait of each kind to the millisecond. The
   dissolve's patterns were compared with the player's 65 and are the same.
   Battlegammon's opening was watched to its menu: the film's last picture
-  is the menu's own, in the same place. The boards were drawn in the
-  viewer.
+  is the menu's own, in the same place. The opening, the films, the three
+  boards and the credits were compared with a recording of the original
+  ([REVERSE_ENGINEERING.md](../games/battlegammon/REVERSE_ENGINEERING.md#the-recording)).
 
 ## Open questions
 
