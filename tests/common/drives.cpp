@@ -3,7 +3,8 @@
 
 // The Windows emulator's drives (Win32Process::addDrive): folders of this
 // machine as drive letters, with writes kept apart, and a serial port the
-// host provides, read plainly and overlapped.
+// host provides, read plainly and overlapped; and the folders read for
+// names spelled another way, kept while they don't change.
 //
 //   reluva-tests common.unit.drives
 
@@ -12,6 +13,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -120,6 +122,55 @@ void testWin32Files() {
     CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
+
+// A folder read for a name spelled another way is read once while it
+// doesn't change (Nightfire looks for sounds that aren't there, in the
+// same folders, over and over), and again once it has.
+void testFolderNames() {
+    namespace stdfs = std::filesystem;
+    const stdfs::path root = stdfs::temp_directory_path() / "reluva_folder_names";
+    stdfs::remove_all(root);
+    stdfs::create_directories(root / "game" / "Sound");
+    std::ofstream(root / "game" / "Sound" / "Shot.WAV") << "x";
+    const auto longAgo = stdfs::file_time_type::clock::now() - std::chrono::hours(1);
+    const auto settle = [&] {
+        stdfs::last_write_time(root / "game", longAgo);
+        stdfs::last_write_time(root / "game" / "Sound", longAgo);
+    };
+    settle();
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root / "game";
+    process.addDrive(c);
+    const uint64_t before = x86::Win32Process::foldersRead();
+    CHECK(process.hostPath("C:\\SOUND\\SHOT.wav", false) == root / "game" / "Sound" / "Shot.WAV");
+    CHECK(process.hostPath("C:\\SOUND\\gone.wav", false) == root / "game" / "Sound" / "gone.wav");
+    const uint64_t once = x86::Win32Process::foldersRead();
+    CHECK(once > before);
+    for (int i = 0; i < 3; ++i)
+        CHECK(process.hostPath("C:\\SOUND\\gone.wav", false) == root / "game" / "Sound" / "gone.wav");
+    CHECK(process.hostPath("C:\\SOUND\\SHOT.wav", false) == root / "game" / "Sound" / "Shot.WAV");
+    CHECK(x86::Win32Process::foldersRead() == once);
+    // A file made there: the folder has changed, so it's read again.
+    std::ofstream(root / "game" / "Sound" / "Gone.Wav") << "y";
+    CHECK(process.hostPath("C:\\SOUND\\gone.wav", false) == root / "game" / "Sound" / "Gone.Wav");
+    // Changed again at a time a coarse file system gives as the same: as
+    // it changed a moment ago, it wasn't kept.
+    const auto changed = stdfs::last_write_time(root / "game" / "Sound");
+    CHECK(process.hostPath("C:\\SOUND\\late.wav", false) == root / "game" / "Sound" / "late.wav");
+    std::ofstream(root / "game" / "Sound" / "Late.WAV") << "z";
+    stdfs::last_write_time(root / "game" / "Sound", changed);
+    CHECK(process.hostPath("C:\\SOUND\\late.wav", false) == root / "game" / "Sound" / "Late.WAV");
+    // And kept once it's settled.
+    settle();
+    CHECK(process.hostPath("C:\\SOUND\\GONE.wav", false) == root / "game" / "Sound" / "Gone.Wav");
+    const uint64_t again = x86::Win32Process::foldersRead();
+    CHECK(process.hostPath("C:\\SOUND\\GONE.wav", false) == root / "game" / "Sound" / "Gone.Wav");
+    CHECK(x86::Win32Process::foldersRead() == again);
+    stdfs::remove_all(root);
+}
+
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -194,5 +245,6 @@ void testWin32SerialPort() {
 static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
+                                     {"folder names", [](const std::filesystem::path &) { testFolderNames(); }},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });

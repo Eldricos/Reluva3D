@@ -19,8 +19,12 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <functional>
 #include <ctime>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <unordered_map>
 
 namespace reluva::x86 {
 
@@ -191,6 +195,60 @@ std::vector<std::string> parts(const std::string &full) {
     return out;
 }
 
+// Folders read for the names in them, ignoring case (resolve). On
+// Windows and macOS each folder of a path is read, and a program looking
+// for files that aren't there reads the same ones over and over:
+// Nightfire looks for each sound it loads in several folders before its
+// archive, and its autosave opens its files a few times each, which took
+// 50 to 100 ms a frame on Windows. A folder's names are kept while its
+// time of change stays what it was, but not those of a folder changed in
+// the last few seconds, as a file system's times can be too coarse to
+// show it changing again.
+class FolderNames {
+public:
+    // What in `folder` is named `want`, ignoring case; empty if nothing.
+    stdfs::path find(const stdfs::path &folder, const std::string &want) {
+        std::error_code ec;
+        const stdfs::file_time_type changed = stdfs::last_write_time(folder, ec);
+        const bool settled = !ec && stdfs::file_time_type::clock::now() - changed >= kSettled;
+        const std::lock_guard<std::mutex> lock(_mutex);
+        auto it = _folders.find(folder);
+        if (it == _folders.end() || it->second.changed != changed || !settled) {
+            Names names{changed, {}};
+            ++_reads;
+            for (const auto &e : stdfs::directory_iterator(folder, ec))
+                names.names.emplace(lower(e.path().filename().string()), e.path().filename());
+            if (!settled) {
+                _folders.erase(folder);
+                const auto found = names.names.find(want);
+                return found == names.names.end() ? stdfs::path() : folder / found->second;
+            }
+            it = _folders.insert_or_assign(folder, std::move(names)).first;
+        }
+        const auto found = it->second.names.find(want);
+        return found == it->second.names.end() ? stdfs::path() : folder / found->second;
+    }
+    uint64_t reads() {
+        const std::lock_guard<std::mutex> lock(_mutex);
+        return _reads;
+    }
+
+private:
+    static constexpr auto kSettled = std::chrono::seconds(3);
+    struct Names {
+        stdfs::file_time_type changed;
+        std::unordered_map<std::string, stdfs::path> names; // by the name in lower case; the first of any alike
+    };
+    std::mutex _mutex;
+    std::map<stdfs::path, Names> _folders;
+    uint64_t _reads = 0;
+};
+
+FolderNames &folderNames() {
+    static FolderNames names;
+    return names;
+}
+
 // The host path for `names` under `base`, each found ignoring case where
 // there is one; the rest as given.
 stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &names) {
@@ -205,20 +263,13 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
             stdfs::path found;
 #if !defined(_WIN32) && !defined(__APPLE__)
             // A case-sensitive file system has the name as given, if at all.
-            if (stdfs::exists(p / n, ec)) {
+            if (stdfs::exists(p / n, ec))
                 found = p / n;
-            } else
+            else
 #endif
-            {
-                // On Windows and macOS exists() ignores case too, so the folder
-                // is read for the name as it is spelled there.
-                const std::string want = lower(n);
-                for (const auto &e : stdfs::directory_iterator(p, ec))
-                    if (lower(e.path().filename().string()) == want) {
-                        found = e.path();
-                        break;
-                    }
-            }
+                // On Windows and macOS exists() ignores case too, so the
+                // folder is read for the name as it is spelled there.
+                found = folderNames().find(p, lower(n));
             if (!found.empty()) {
                 p = found;
                 continue;
@@ -229,6 +280,14 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
     }
     return p;
 }
+
+} // namespace
+
+uint64_t Win32Process::foldersRead() {
+    return folderNames().reads();
+}
+
+namespace {
 
 // A FILETIME (100 ns units since 1601) for a host file's time.
 uint64_t fileTime(stdfs::file_time_type t) {

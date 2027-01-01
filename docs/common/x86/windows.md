@@ -386,7 +386,16 @@ place of those above; `mapPath` then finds files on the drives too
 (`LoadLibraryA`, the C runtime's). Each drive letter the program sees is
 a host folder:
 
-- names are matched ignoring case;
+- names are matched ignoring case. A folder read for a name spelled
+  another way (on Windows and macOS every folder of a path; elsewhere
+  one that hasn't the name as given) has its names kept while its time
+  of change stays the same, so the next lookup there costs a look at
+  that time (`Win32Process::foldersRead` counts the reads). One changed
+  in the last 3 seconds is read each time, as a file system's times can
+  be too coarse to show a second change. Nightfire looks for each sound
+  it loads in several folders before its archive: 200 frames of
+  `m1_austria01` in a Linux container, its load too, read folders
+  20664 times before and 1322 after;
 - a path stays on its drive: `..` at the top is the top, as on Windows,
   and a name with a colon in it is no file's;
 - what the program writes can be kept in a folder of its own

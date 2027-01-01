@@ -452,6 +452,13 @@ public:
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
     /** The host file a Windows path names in its drive's own folder, whether or not there's a writable copy. */
     std::filesystem::path drivesOwnPath(const std::string &windowsPath) const;
+    /**
+     * How many times a folder has been read for a name spelled another way
+     * (every folder of a path on Windows and macOS, one without the name
+     * elsewhere), by every process: a folder's names are kept while it
+     * doesn't change.
+     */
+    static uint64_t foldersRead();
     // Exceptions (win32_exceptions.cpp).
 
     /** An exception as Windows describes one (EXCEPTION_RECORD). */
