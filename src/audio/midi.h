@@ -36,6 +36,8 @@ public:
      * take effect at the start of the next read().
      */
     explicit GeneralMidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock = nullptr);
+    /** On a port (MidiInstruments::port), its notes are stopped. */
+    ~GeneralMidiSynth() override;
 
     /**
      * A message to be played at `ms` on the clock: its status byte in bits
@@ -47,14 +49,17 @@ public:
      * synthesizer, "Master Volume" sets its volume, others do nothing.
      */
     void sendExclusive(std::vector<uint8_t> message, double ms = 0);
-    /** Forgets the messages still to come, and cuts every note and controller back to the start. */
+    /**
+     * Forgets the messages still to come, and cuts every note and
+     * controller back to the start; on a port, by telling it to.
+     */
     void reset();
     /**
      * As reset(), but of the notes and the messages still to come alone:
      * programs and controllers stay as they were last sent. At `ms`.
      */
     void clear(double ms = 0);
-    /** The left and right volume, 0 to 1, besides the messages' own. */
+    /** The left and right volume, 0 to 1, besides the messages' own; not a port's. */
     void setVolume(double left, double right);
     /** How many voices are sounding. */
     size_t voices() const;
@@ -88,7 +93,10 @@ private:
     void setPitch(int channel);
     void resetControllers(int channel);
 
+    void silencePort();
+
     std::shared_ptr<const MidiInstruments> _instruments;
+    std::shared_ptr<MidiPort> _port; // the instruments', where they're a port's
     Clock _clock;
     mutable std::mutex _mutex;
     std::unique_ptr<DlsSynth> _synth;

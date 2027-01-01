@@ -24,11 +24,12 @@ constexpr const char *kGeneral = "general"; ///< Reluva's General MIDI set (gene
 constexpr const char *kFm = "opl3";         ///< an OPL3's FM voices
 constexpr const char *kFile = "file";       ///< settings::kMidiInstruments, a SoundFont or DLS file
 constexpr const char *kWindows = "windows"; ///< the player's Windows' own gm.dls
+constexpr const char *kPort = "port";       ///< settings::kMidiPort, an output of the player's computer (midi_port.h)
 
 /**
  * The instruments `settings` choose, or `fallback`'s (one of the above)
- * where they choose none. A file that can't be read gives `fallback`'s,
- * and an error saying why.
+ * where they choose none. A file that can't be read, or a port that won't
+ * open, gives `fallback`'s, and an error saying why.
  */
 Error instruments(const std::map<std::string, std::string> &settings, const std::string &fallback,
                   std::shared_ptr<const MidiInstruments> &out);

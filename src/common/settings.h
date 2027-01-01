@@ -346,9 +346,12 @@ constexpr const char *kDosKeepMachine = "dos_keep_machine"; // "1": the machine 
                                                             // Continue Game; "0" (default)
 // What a game's MIDI plays on (audio/midi_choice.h), for the engines whose
 // games have MIDI (GameplayCapabilities::midiSynth): "general", "opl3",
-// "file" or "windows"; unset, the engine's own choice, or "file" where
-// kMidiInstruments is set.
+// "file", "windows" or "port"; unset, the engine's own choice, or "file"
+// where kMidiInstruments is set.
 constexpr const char *kMidiSynth = "midi_synth";
+// The output of the player's computer kMidiSynth's "port" sends to, by the
+// name its system gives it; unset, the first there is.
+constexpr const char *kMidiPort = "midi_port";
 // The sound font (.sf2) or DLS file kMidiSynth's "file" plays on.
 constexpr const char *kMidiInstruments = "midi_instruments";
 // The renderer a game's own program draws with, or the 3D card it finds,

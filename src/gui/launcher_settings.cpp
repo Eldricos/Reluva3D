@@ -5,6 +5,7 @@
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "audio/midi_choice.h"
+#include "audio/midi_port.h"
 #include "common/developer.h"
 #include "common/frame_pacer.h"
 #include "common/settings.h"
@@ -17,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -326,6 +328,21 @@ const std::vector<GameOption> &launcher_parts::sharedSettings() {
 
 namespace {
 
+// The host's MIDI outputs, asked again at most every two seconds: asking
+// opens the system's MIDI API, too slow for every frame the page draws.
+const std::vector<std::string> &hostMidiOutputs() {
+    static std::vector<std::string> outputs;
+    static std::chrono::steady_clock::time_point asked;
+    static bool ever = false;
+    const auto now = std::chrono::steady_clock::now();
+    if (!ever || now - asked > std::chrono::seconds(2)) {
+        outputs = audio::host_midi::outputs();
+        asked = now;
+        ever = true;
+    }
+    return outputs;
+}
+
 // A checkbox option as a list, for showing it beside its inherited value.
 GameOption asChoices(const GameOption &o) {
     if (!o.choices.empty() || o.text || o.slider)
@@ -441,7 +458,8 @@ std::string launcher_parts::sliderText(const GameOption::Slider &slider, int val
     return std::to_string(value) + slider.unit;
 }
 
-std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback, bool windowsDls) {
+std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback, bool windowsDls,
+                                                     const std::vector<std::string> &ports) {
     namespace choice = audio::midi_choice;
     std::vector<std::pair<std::string, std::string>> kinds{
         {choice::kGeneral, "Reluva's General MIDI Set"},
@@ -450,12 +468,15 @@ std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback
     };
     if (windowsDls)
         kinds.emplace_back(choice::kWindows, "Windows' gm.dls");
+    if (!ports.empty())
+        kinds.emplace_back(choice::kPort, "A MIDI Output of This Computer");
     std::stable_partition(kinds.begin(), kinds.end(), [&](const auto &k) { return k.first == fallback; });
     GameOption synth{settings::kMidiSynth, "MIDI Synthesizer",
                      "What the game's MIDI music plays on, whichever way the game sends it: Reluva's own "
                      "instruments, worked out from partials and noise; a sound card's OPL3 FM voices; a sound "
-                     "font (.sf2) or DLS file of your own, Windows' gm.dls among them; or Windows' own gm.dls "
-                     "where this is Windows.",
+                     "font (.sf2) or DLS file of your own, Windows' gm.dls among them; Windows' own gm.dls "
+                     "where this is Windows; or a MIDI output of this computer: a synthesizer program, or a "
+                     "device such as an MT-32 or SC-55 wired to it.",
                      true, std::move(kinds)};
     GameOption file{settings::kMidiInstruments,
                     "Music Instruments",
@@ -469,9 +490,25 @@ std::vector<GameOption> launcher_parts::midiSettings(const std::string &fallback
     for (const auto &[value, label] : synth.choices)
         if (value != choice::kFile)
             notFile.push_back(value);
+    std::vector<std::string> notPort;
+    for (const auto &[value, label] : synth.choices)
+        if (value != choice::kPort)
+            notPort.push_back(value);
     file.requirement = GameOption::Requirement{settings::kMidiSynth, fallback, std::move(notFile),
                                                "Needs MIDI Synthesizer: Instruments File."};
-    return {std::move(synth), std::move(file)};
+    if (ports.empty())
+        return {std::move(synth), std::move(file)};
+    GameOption output{settings::kMidiPort,
+                      "MIDI Output",
+                      "The output the music goes to. The game's own MIDI volume isn't applied: the device's "
+                      "is. One that's gone plays the synthesizer above's first choice instead, and says so.",
+                      true,
+                      {{"", "The First There Is"}}};
+    for (const std::string &port : ports)
+        output.choices.emplace_back(port, port);
+    output.requirement = GameOption::Requirement{settings::kMidiSynth, fallback, std::move(notPort),
+                                                 "Needs MIDI Synthesizer: A MIDI Output of This Computer."};
+    return {std::move(synth), std::move(file), std::move(output)};
 }
 
 bool launcher_parts::requirementOff(const GameOption::Requirement &requirement, const std::string *value) {
@@ -988,7 +1025,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         return;
     }
     if (!capabilities->midiSynth.empty())
-        for (const GameOption &row : midiSettings(capabilities->midiSynth, !audio::midi_choice::windowsGmDls().empty()))
+        for (const GameOption &row :
+             midiSettings(capabilities->midiSynth, !audio::midi_choice::windowsGmDls().empty(), hostMidiOutputs()))
             drawSetting(section, engineId, row);
     if (capabilities->manualPause)
         drawSetting(section, engineId,

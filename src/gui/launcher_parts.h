@@ -28,9 +28,12 @@ const std::vector<GameOption> &sharedSettings();
 /**
  * The MIDI rows of a game that has MIDI music: what it plays on, the
  * engine's own choice (`fallback`, a midi_choice value) first, and the
- * instruments file. Windows' gm.dls is offered where `windowsDls`.
+ * instruments file. Windows' gm.dls is offered where `windowsDls`; a
+ * port, with a row choosing which, where there are `ports` (the host's
+ * MIDI outputs).
  */
-std::vector<GameOption> midiSettings(const std::string &fallback, bool windowsDls);
+std::vector<GameOption> midiSettings(const std::string &fallback, bool windowsDls,
+                                     const std::vector<std::string> &ports = {});
 /** One line of a setting's dropdown (settingEntries). */
 struct SettingEntry {
     std::string value; ///< the value it sets; for `inherit`, the level above's

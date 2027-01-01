@@ -3,6 +3,7 @@
 
 #include "audio/midi_choice.h"
 
+#include "audio/midi_port.h"
 #include "audio/sample_synth.h"
 #include "common/settings.h"
 #include "common/stream.h"
@@ -51,6 +52,12 @@ Error instruments(const std::map<std::string, std::string> &settings, const std:
         if (e)
             return e;
         out = std::move(read);
+    } else if (chosen == kPort) {
+        const std::string *name = valueOf(settings, settings::kMidiPort);
+        std::shared_ptr<MidiPort> port;
+        if (const Error e = host_midi::open(name ? *name : "", port))
+            return e;
+        out = portInstruments(std::move(port));
     } else if (chosen == kGeneral) {
         out = generalMidi();
     }

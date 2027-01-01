@@ -78,7 +78,7 @@ Laid out as `src/common/` is, a page per component:
   [SoundFont](common/audio/soundfont.md);
   [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
-  synthesizer of Reluva's own; [MIDI music](common/audio/general-midi.md)
+  synthesizer of Reluva's own; [MIDI music](common/audio/general-midi.md) (and [out to the computer's MIDI outputs](common/audio/midi-port.md))
   on instruments of its own too; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
   [IMA 4:1](common/audio/ima4.md); [ADPCM](common/audio/adpcm.md) and

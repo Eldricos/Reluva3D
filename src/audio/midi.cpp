@@ -3,6 +3,8 @@
 
 #include "audio/midi.h"
 
+#include "audio/midi_port.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -108,7 +110,23 @@ void GeneralMidiSynth::selectBank(Channel &c, bool coarse, uint32_t value) {
 }
 
 GeneralMidiSynth::GeneralMidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock)
-    : _instruments(std::move(instruments)), _clock(std::move(clock)) {
+    : _instruments(std::move(instruments)), _port(_instruments->port()), _clock(std::move(clock)) {
+}
+
+GeneralMidiSynth::~GeneralMidiSynth() {
+    silencePort();
+}
+
+// A device keeps playing what it was told until it's told otherwise:
+// every channel's sound off, its controllers reset and its notes off.
+void GeneralMidiSynth::silencePort() {
+    if (!_port)
+        return;
+    for (uint32_t channel = 0; channel < 16; ++channel) {
+        _port->send(0x78b0 | channel);
+        _port->send(0x79b0 | channel);
+        _port->send(0x7bb0 | channel);
+    }
 }
 
 void GeneralMidiSynth::add(Event event) {
@@ -146,11 +164,14 @@ void GeneralMidiSynth::sendExclusive(std::vector<uint8_t> message, double ms) {
 }
 
 void GeneralMidiSynth::reset() {
-    std::lock_guard<std::mutex> lock(_mutex);
-    _events.clear();
-    _sent = {};
-    _master = 1;
-    start();
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _events.clear();
+        _sent = {};
+        _master = 1;
+        start();
+    }
+    silencePort();
 }
 
 void GeneralMidiSynth::clear(double ms) {
@@ -269,6 +290,17 @@ void GeneralMidiSynth::control(int channel, int controller, int value) {
 }
 
 void GeneralMidiSynth::play(const Event &event) {
+    if (_port) {
+        if (!event.exclusive.empty()) {
+            // A program's buffer may go on past its message's end; what
+            // follows would reach the device as stray bytes.
+            const auto end = std::find(event.exclusive.begin(), event.exclusive.end(), uint8_t(0xf7));
+            _port->sendExclusive(end == event.exclusive.end() ? event.exclusive
+                                                              : std::vector<uint8_t>(event.exclusive.begin(), end + 1));
+        } else
+            _port->send(event.message);
+        return;
+    }
     if (!event.exclusive.empty()) {
         // Universal messages, to every device (0x7f) or one: GM System On
         // and Master Volume.
@@ -326,7 +358,9 @@ void GeneralMidiSynth::read(int16_t *out, int frames, int rate) {
     std::fill_n(out, size_t(frames) * 2, int16_t(0));
     if (frames <= 0 || rate <= 0)
         return;
-    if (_instruments->frequencyModulation()) {
+    if (_port) {
+        // Nothing made here: the messages go out as they're due.
+    } else if (_instruments->frequencyModulation()) {
         if (!_fm || _fm->rate() != rate) {
             _fm = std::make_unique<FMSynth>(rate);
             start();
@@ -344,6 +378,14 @@ void GeneralMidiSynth::read(int16_t *out, int frames, int rate) {
         const double due = _clock() - span;
         if (!std::exchange(_following, true) || std::abs(due - _at) > kDrift)
             _at = due;
+    }
+    if (_port) {
+        while (!_events.empty() && (!_clock || _events.front().ms <= _at + span + 0.001)) {
+            play(_events.front());
+            _events.pop_front();
+        }
+        _at += span;
+        return;
     }
     _mix.assign(size_t(frames) * 2, 0);
     int done = 0;

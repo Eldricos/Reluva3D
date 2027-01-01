@@ -10,6 +10,8 @@
 
 namespace reluva::audio {
 
+class MidiPort;
+
 /**
  * The instruments a MIDI synthesizer (midi.h) plays: what General MIDI's
  * 128 programs and its drum channel's keys sound like. Thread-safe.
@@ -34,6 +36,12 @@ public:
      * them (fm_synth.h), rather than on recorded waves: patch() has none.
      */
     virtual bool frequencyModulation() const { return false; }
+    /**
+     * The MIDI output of the player's computer these are, where they are
+     * one (midi_port.h): a synthesizer sends its messages there, and
+     * patch() has none.
+     */
+    virtual std::shared_ptr<MidiPort> port() const { return nullptr; }
 };
 
 /**

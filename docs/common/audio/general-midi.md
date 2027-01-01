@@ -37,13 +37,15 @@ SoundFonts: [midi.md](midi.md).
   Settings for every game with MIDI music (`GameplayCapabilities::midiSynth`,
   the engine's own choice first): *MIDI Synthesizer* (`midi_synth`) is
   Reluva's General MIDI Set (`general`), OPL3 FM (`opl3`), an Instruments
-  File (`file`, *Music Instruments*: `midi_instruments`) or, on Windows
-  where it's there, Windows' gm.dls (`windows`). Every hosted API plays on
+  File (`file`, *Music Instruments*: `midi_instruments`), on Windows
+  where it's there, Windows' gm.dls (`windows`), or, where the computer
+  has one, a MIDI output of it ([`port`](midi-port.md), *MIDI Output*:
+  `midi_port`). Every hosted API plays on
   the one choice: midiOut, MCI's sequencer in Windows 3.1 and in Win32,
   the DOS machine's MPU-401, and DirectMusic, which keeps Reluva's set
-  for FM, as its synthesizer plays only DLS collections. A file that can't
-  be read plays the engine's own choice, and the game says why as it
-  starts. An instruments file set before there was a choice gets `file`.
+  for FM and for a port, as its synthesizer plays only DLS collections.
+  A file that can't be read, or a port that won't open, plays the
+  engine's own choice, and the game says why as it starts. An instruments file set before there was a choice gets `file`.
 
 `reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls]` writes
 what a file sounds like; `fm` for the instruments plays it on the

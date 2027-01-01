@@ -3,6 +3,8 @@
 
 #include "emulation/x86/directx/dmusic.h"
 
+#include "audio/general_midi.h"
+
 #include "emulation/x86/directx/dmusic_state.h"
 #include "emulation/x86/sound_lines.h"
 
@@ -283,6 +285,10 @@ using namespace dmusic;
 DirectMusic::State::State(Win32Process &p, audio::Mixer &m, std::shared_ptr<const audio::MidiInstruments> i,
                           std::shared_ptr<SoundLines> l)
     : process(p), cpu(p.cpu()), mixer(m), instruments(std::move(i)), lines(std::move(l)), com(p) {
+    // DirectMusic plays the game's own DLS instruments with General MIDI's
+    // under them, which a port can't: its music stays on Reluva's set.
+    if (instruments && instruments->port())
+        instruments = audio::generalMidi();
     for (ComInterface *each :
          {&in.music,       &in.buffer, &in.port,    &in.clock,    &in.collection, &in.instrument, &in.downloaded,
           &in.band,        &in.object, &in.persist, &in.loader,   &in.getLoader,  &in.segment,    &in.segmentState,

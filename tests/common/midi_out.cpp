@@ -6,6 +6,7 @@
 //
 //   reluva-tests common.unit.midi_out
 
+#include "audio/midi_port.h"
 #include "audio/mixer.h"
 #include "emulation/x86/media_libraries.h"
 #include "tests/common/com_program.h"
@@ -15,6 +16,8 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -33,9 +36,11 @@ constexpr uint32_t kMomPosition = 0x3ca;
 // time all its threads wait.
 struct Program : test::ComProgram {
     audio::Mixer mixer{kRate};
+    std::shared_ptr<const audio::MidiInstruments> instruments; // the default's, when null
     x86::MediaLibraries media{(process.useHostThreads(), process), [this] {
                                   x86::MediaLibraries::Machine machine;
                                   machine.midiMixer = &mixer;
+                                  machine.midiInstruments = instruments;
                                   return machine;
                               }()};
     uint32_t clock = 1000;
@@ -49,7 +54,7 @@ struct Program : test::ComProgram {
     std::vector<Message> messages;
     uint32_t callback = 0;
 
-    Program() {
+    explicit Program(std::shared_ptr<const audio::MidiInstruments> chosen = nullptr) : instruments(std::move(chosen)) {
         process.milliseconds = [this] { return clock; };
         process.idleTick = [this] {
             ++clock;
@@ -249,7 +254,45 @@ test::Case plain(const char *name, void (*function)()) {
     return {name, [function](const std::filesystem::path &) { function(); }};
 }
 
+// A port of the player's computer chosen: the program's messages reach
+// it in order, as they're due, the running status filled in, and the
+// exclusive whole; nothing's heard from Reluva's own synthesizer.
+struct FakePort : audio::MidiPort {
+    std::vector<uint32_t> sent;
+    std::vector<std::vector<uint8_t>> exclusives;
+    void send(uint32_t message) override { sent.push_back(message); }
+    void sendExclusive(const std::vector<uint8_t> &message) override { exclusives.push_back(message); }
+    std::string name() const override { return "Fake"; }
+};
+
+void testPort() {
+    auto port = std::make_shared<FakePort>();
+    Program p(audio::portInstruments(port));
+    p.run([&p, &port] {
+        const uint32_t out = p.memory(64);
+        CHECK(p.winmm("midiOutOpen", {out, 0, 0, 0, 0}) == 0);
+        const uint32_t device = p.cpu.read32(out);
+        CHECK(p.winmm("midiOutShortMsg", {device, 0x10c0}) == 0);
+        CHECK(p.winmm("midiOutShortMsg", {device, 0x643c90}) == 0);
+        CHECK(p.winmm("midiOutShortMsg", {device, 0x003c}) == 0); // running status
+        p.sleep(50);
+        CHECK(port->sent.size() >= 3);
+        if (port->sent.size() >= 3) {
+            CHECK(port->sent[0] == 0x10c0 && port->sent[1] == 0x643c90);
+            CHECK((port->sent[2] & 0xffff) == 0x3c90 && (port->sent[2] >> 16) == 0); // its note off
+        }
+        CHECK(p.loudest(1000, p.clock) == 0);
+        const uint32_t h = p.header(device, {0x097f7ef0, 0xf701});
+        CHECK(p.winmm("midiOutLongMsg", {device, h, 64}) == 0);
+        p.sleep(20);
+        CHECK(port->exclusives.size() == 1 &&
+              port->exclusives[0] == std::vector<uint8_t>({0xf0, 0x7e, 0x7f, 0x09, 0x01, 0xf7}));
+        CHECK(p.winmm("midiOutUnprepareHeader", {device, h, 64}) == 0);
+        CHECK(p.winmm("midiOutClose", {device}) == 0);
+    });
+}
+
 const test::Suite kSuite("common.unit.midi_out", {plain("no device", testNoDevice), plain("messages", testMessages),
-                                                  plain("stream", testStream)});
+                                                  plain("port", testPort), plain("stream", testStream)});
 
 } // namespace
