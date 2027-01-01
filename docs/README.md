@@ -93,6 +93,9 @@ Laid out as `src/common/` is, a page per component:
   script without running them.
 - **[inno.md](common/inno.md):** Inno Setup installers, read from
   their entries without running them.
+- **[ea-car-installer.md](common/ea-car-installer.md):** EA's
+  installers of Need for Speed III's downloadable cars, read without
+  running them.
 - **[vcdiff.md](common/vcdiff.md):** VCDIFF binary differences, as a
   patch that ships them changes a release's files.
 - **[installshield.md](common/installshield.md):** InstallShield

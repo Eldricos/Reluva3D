@@ -89,6 +89,7 @@ add_library(reluva_common STATIC
     ne.cpp
     net.cpp
     net_bound.cpp
+    ea_car_installer.cpp
     inno.cpp
     nsis.cpp
     pe.cpp

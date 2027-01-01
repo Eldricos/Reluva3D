@@ -2223,6 +2223,23 @@ and `content_package.*` ([inno.md](inno.md) has the format):
   the code it guards broken, but the few listed in
   [inno.md](inno.md#sources-and-checks).
 
+T65, `ea_car_installer.*`, `content_archive.*` and `content_package.*`
+([ea-car-installer.md](ea-car-installer.md) has the format):
+
+- EA's self-extracting installers of Need for Speed III's downloadable
+  cars are found by their table, where their program reads it, right
+  after its sections at 0xf600, its sizes coming to the file's end.
+  Their files are the car's folder's, named as the installer names them,
+  so Need for Speed III's layout asks for the car's name, as for a car's
+  .zip. A showcase's installer is refused: it adds to a car already
+  installed, which only its serial number names.
+- Each file's bytes are read once when the installer is inspected, and
+  checked against their SHA-256 when they're unpacked.
+- Seen with a real one: the Ferrari 456M GT's, `456g_e.exe`, played
+  under a profile. Tests: `common.unit.ea_car_installer` (found and
+  not, read, refused, changed, imported as a package); each check was
+  shown to fail with the code it guards broken.
+
 P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
 `src/engines/engine.h`, Elite Force's `games.*` and the launcher:
 

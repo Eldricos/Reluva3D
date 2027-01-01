@@ -18,11 +18,12 @@ namespace reluva {
 enum class ContentArchiveFormat {
     kOther, ///< a .zip, or not a package; ZipArchive says which
     k7Zip,
-    kRar,  ///< RAR 1.5 to 4, or RAR 5
-    kNsis, ///< an NSIS installer; the offset is its firstheader's
-    kInno, ///< an Inno Setup installer; the offset is its offset table's
+    kRar,   ///< RAR 1.5 to 4, or RAR 5
+    kNsis,  ///< an NSIS installer; the offset is its firstheader's
+    kInno,  ///< an Inno Setup installer; the offset is its offset table's
+    kEaCar, ///< an EA car installer for Need for Speed III; the offset is its table's
     /**
-     * A Windows program with no 7-Zip, RAR, NSIS or Inno Setup package: one
+     * A Windows program with no 7-Zip, RAR, NSIS, Inno Setup or EA car package: one
      * with a .zip at its end is a self-extracting .zip, which ZipArchive
      * finds from there; any other isn't a package.
      */
@@ -45,7 +46,8 @@ struct ContentArchiveKind {
  * settings, say), is the package. So is an NSIS installer's
  * firstheader there, which NSIS keeps at a multiple of 512 bytes from the
  * file's start. An Inno Setup installer is told first, by the offset table
- * its loader keeps among its own resources, inside its sections.
+ * its loader keeps among its own resources, inside its sections; then an
+ * EA car installer, by the table right after its sections.
  */
 ContentArchiveKind findContentArchive(const std::filesystem::path &path);
 

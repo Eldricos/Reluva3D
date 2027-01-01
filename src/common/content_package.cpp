@@ -8,6 +8,7 @@
 #include "common/content_names.h"
 #include "common/content_read.h"
 #include "common/mod_catalog.h"
+#include "common/ea_car_installer.h"
 #include "common/inno.h"
 #include "common/nsis.h"
 #include "common/zip.h"
@@ -35,7 +36,7 @@ struct PackageEntry {
     uint64_t size = 0;
 };
 
-// A .zip, an NSIS or an Inno Setup installer through Reluva's own readers, a 7-Zip or RAR
+// A .zip, an NSIS, Inno Setup or EA car installer through Reluva's own readers, a 7-Zip or RAR
 // package through libarchive: decided by its first bytes, as names often
 // don't say.
 class PackageSource {
@@ -63,6 +64,13 @@ public:
             if (Error e = _inno.open(package, kind.offset, limits.files, limits.fileBytes, limits.totalBytes))
                 return e;
             for (const auto &file : _inno.files())
+                _entries.push_back({file.name, file.size});
+            return Error::success();
+        case ContentArchiveFormat::kEaCar:
+            _reader = Reader::kEaCar;
+            if (Error e = _eaCar.open(package, limits.files, limits.fileBytes, limits.totalBytes))
+                return e;
+            for (const auto &file : _eaCar.files())
                 _entries.push_back({file.name, file.size});
             return Error::success();
         case ContentArchiveFormat::kOther:
@@ -97,6 +105,8 @@ public:
             return _nsis.read(some);
         if (_reader == Reader::kInno)
             return _inno.read(some);
+        if (_reader == Reader::kEaCar)
+            return _eaCar.read(some);
         for (size_t i = 0; i < _entries.size(); ++i) {
             if (!wanted[i])
                 continue;
@@ -110,13 +120,14 @@ public:
     }
 
 private:
-    enum class Reader { kZip, kLibarchive, kNsis, kInno };
+    enum class Reader { kZip, kLibarchive, kNsis, kInno, kEaCar };
 
     Reader _reader = Reader::kZip;
     ZipArchive _zip;
     ContentArchive _archive;
     NsisInstaller _nsis;
     InnoInstaller _inno;
+    EaCarInstaller _eaCar;
     std::vector<PackageEntry> _entries;
     std::vector<std::string> _none;
 };

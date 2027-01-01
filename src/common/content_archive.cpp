@@ -3,6 +3,7 @@
 
 #include "common/content_archive.h"
 
+#include "common/ea_car_installer.h"
 #include "common/inno.h"
 #include "common/nsis.h"
 
@@ -205,6 +206,17 @@ ContentArchiveKind findContentArchive(const std::filesystem::path &path) {
         return {};
     if (const auto table = innoTable(in, end))
         return {ContentArchiveFormat::kInno, *table};
+    if (end == kEaCarTable) {
+        std::error_code ec;
+        const uint64_t size = std::filesystem::file_size(path, ec);
+        std::vector<char> table(64 * 1024);
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(end));
+        in.read(table.data(), static_cast<std::streamsize>(table.size()));
+        if (!ec &&
+            isEaCarTable(reinterpret_cast<const uint8_t *>(table.data()), static_cast<size_t>(in.gcount()), size))
+            return {ContentArchiveFormat::kEaCar, end};
+    }
     // Read in steps that overlap by a signature, so one across two is seen.
     constexpr size_t kLook = 1024 * 1024;
     constexpr size_t kStep = 64 * 1024;

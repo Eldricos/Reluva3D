@@ -230,6 +230,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/content_archive.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/nsis.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/inno.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/ea_car_installer.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_layout.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_provenance.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_signature.cpp
@@ -318,7 +319,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/maths.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/random.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
-    TOPICS unit.content_manager unit.content_search unit.content_fingerprint unit.content_package unit.content_archive unit.nsis unit.inno unit.content_layout unit.content_provenance unit.content_signature unit.content_dedup unit.content_generated unit.content_patch unit.content_script unit.content_folders unit.content_code unit.content_official unit.content_addon unit.content_capture unit.translation unit.subtitles unit.vcdiff unit.content_native unit.content_acceptance unit.content_transfer unit.content_identity unit.content_mount unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
+    TOPICS unit.content_manager unit.content_search unit.content_fingerprint unit.content_package unit.content_archive unit.nsis unit.inno unit.ea_car_installer unit.content_layout unit.content_provenance unit.content_signature unit.content_dedup unit.content_generated unit.content_patch unit.content_script unit.content_folders unit.content_code unit.content_official unit.content_addon unit.content_capture unit.translation unit.subtitles unit.vcdiff unit.content_native unit.content_acceptance unit.content_transfer unit.content_identity unit.content_mount unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.damaged unit.windows unit.windows_more unit.windows_xp unit.msvcr7 unit.exceptions unit.winsock unit.direct3d unit.direct3d8 unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.sockets unit.net_bound unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
