@@ -1,0 +1,50 @@
+woodridge_a: 8b9c485e415d4a59 | stopped after 1053 frames
+woodridge_a.hole1.tga: 459a07ccba8ddd38
+woodridge_a.hole2.tga: 56d04f22151adf10
+woodridge_a.hole3.tga: 732458901fae3852
+woodridge_a.hole4.tga: 170eee6de75f4bd0
+woodridge_a.hole5.tga: 7293fb479af7c79e
+woodridge_a.hole6.tga: ff4c9bf86fc18161
+woodridge_a.hole7.tga: 19bc85b2344fd5f2
+woodridge_a.hole8.tga: d19d6aab332a1b12
+woodridge_a.hole9.tga: 403df3c1db9f5076
+hollyhill_a: 162ca6cfb5bd00f2 | stopped after 1089 frames
+hollyhill_a.hole1.tga: 7124a95fc6657117
+hollyhill_a.hole2.tga: 40633d7343b48eda
+hollyhill_a.hole3.tga: b30c1895207c8d56
+hollyhill_a.hole4.tga: b3fc2c07b28c93ba
+hollyhill_a.hole5.tga: b397e8dfbb706b2b
+hollyhill_a.hole6.tga: f90859f0f1575fcd
+hollyhill_a.hole7.tga: 93514954e0367385
+hollyhill_a.hole8.tga: 85c7487013edbb72
+hollyhill_a.hole9.tga: 41bdec2795d415aa
+alphaville_a: 61038c96c6b52553 | stopped after 1125 frames
+alphaville_a.hole1.tga: 93531c0e457bfd18
+alphaville_a.hole2.tga: 5d992d48efe9d814
+alphaville_a.hole3.tga: 8baef6dee4d94c81
+alphaville_a.hole4.tga: b9a2cda3c59ad5c4
+alphaville_a.hole5.tga: 75b0ff839dcf57bb
+alphaville_a.hole6.tga: c32f5c02f2fab521
+alphaville_a.hole7.tga: ed22b633e5675f64
+alphaville_a.hole8.tga: b69fed89a2c16f90
+alphaville_a.hole9.tga: 818bd5e7aa8ed028
+jurassic_gardens: 39329eac44867990 | stopped after 1161 frames
+jurassic_gardens.hole1.tga: 1484250219920819
+jurassic_gardens.hole2.tga: 9f7172186df1cf57
+jurassic_gardens.hole3.tga: 55054a18d6722398
+jurassic_gardens.hole4.tga: 49b2cad72d44de49
+jurassic_gardens.hole5.tga: 366904d988c0aef5
+jurassic_gardens.hole6.tga: b9214be98567f73d
+jurassic_gardens.hole7.tga: d0894ac7593ef4d1
+jurassic_gardens.hole8.tga: 83933fb6d61e05aa
+jurassic_gardens.hole9.tga: c0863829565e1d66
+mushy_fields: b1f512ed8e681d3d | stopped after 1197 frames
+mushy_fields.hole1.tga: 4997bfd048fe3cee
+mushy_fields.hole2.tga: d73f13b71ad0d60c
+mushy_fields.hole3.tga: d7729bc62344c538
+mushy_fields.hole4.tga: 0af6b63aeb48492a
+mushy_fields.hole5.tga: b90bc968e249d6f1
+mushy_fields.hole6.tga: 33fbc5617bab6b7e
+mushy_fields.hole7.tga: 095ad26c500074cc
+mushy_fields.hole8.tga: 8c3bc93b8555f851
+mushy_fields.hole9.tga: babccbb8461259e5

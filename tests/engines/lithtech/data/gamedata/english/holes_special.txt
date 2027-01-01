@@ -1,0 +1,20 @@
+random: b1f512ed8e681d3d | stopped after 1197 frames
+random.hole1.tga: 693a7f5e342d8f30
+random.hole2.tga: 9f909a0d8feb3bd8
+random.hole3.tga: 717e97a9c5df3e4a
+random.hole4.tga: 6beb2219985c254c
+random.hole5.tga: 9a58b0015110addf
+random.hole6.tga: 70aa94582edcb611
+random.hole7.tga: e756d0c3756952d7
+random.hole8.tga: 51c345247dbd849c
+random.hole9.tga: 93edf80b9ace2acb
+hardest: b5a7761f30190d1a | stopped after 1233 frames
+hardest.hole1.tga: e26f11895dabd4f4
+hardest.hole2.tga: adb5434e46595076
+hardest.hole3.tga: 920bd768fced0359
+hardest.hole4.tga: 9aefe7318530de95
+hardest.hole5.tga: 2419a165b0338c41
+hardest.hole6.tga: e5a8f4b258c4e4c0
+hardest.hole7.tga: 86e2538dee4a305a
+hardest.hole8.tga: 4a8353566b8d8d2d
+hardest.hole9.tga: 8d3bcb679f05bdc7

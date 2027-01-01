@@ -10,7 +10,7 @@ those programs in its x86 emulator. Engine id `lithtech`, in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Mini Golf Master 2](games/mgm2/README.md) | `mgm2` | eGames, 2002 | Windows | English | Partial: one course of its 18 played to its last score card |
+| [Mini Golf Master 2](games/mgm2/README.md) | `mgm2` | eGames, 2002 | Windows | English | Partial: each of its 18 courses played to the last score card by a script |
 
 Many other games were made with LithTech, over several versions of it.
 None has been looked at. The nearest is KISS: Psycho Circus, as Mini Golf
@@ -61,7 +61,8 @@ moves up to this folder once another game is found to share it.
 ## Tests
 
 `reluva-tests lithtech` runs its unit tests and its engine test
-(`tests/engines/lithtech/`). What they cover, and what to check by hand:
+(`tests/engines/lithtech/`). `lithtech.gamedata`, in ctest, runs the game
+itself from your own copy. What they cover, and what to check by hand:
 [Mini Golf Master 2's TESTING.md](games/mgm2/TESTING.md).
 
 ## Terms

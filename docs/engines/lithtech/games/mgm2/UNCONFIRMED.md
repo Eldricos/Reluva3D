@@ -30,6 +30,9 @@ What Reluva does that hasn't been checked against the running original.
   a hole loads. The code allows it on any machine. A report of it, or many
   starts on Windows, would settle it
   ([running.md](systems/running.md#a-request-lost-between-two-threads)).
+- **A ball can bounce for ever in the original too,** on a machine that draws
+  some 9 frames a second. The same putts on one that slow would settle it
+  ([running.md](systems/running.md#a-ball-that-bounces-for-ever)).
 - **`Music.rez` and the movies aren't missed.** They're named but not on
   the CD. The original running would show whether anything is lost
   ([files.md](formats/files.md#named-but-not-there)).

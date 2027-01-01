@@ -28,12 +28,45 @@ and with files missing and damaged, against its record
 
 ### The game-files test
 
-Not yet: it comes with phase 8 ([PLAN.md](PLAN.md#phases)).
+With your own copy, an import or an install
+(`tests/engines/lithtech/gamedata.cmake`, ctest
+`lithtech.gamedata.<step>`, label `gamedata`): the game's folder from
+`RELUVA_MGM2`, or the launcher's entry for it. What the game saves goes to
+the build's output folder, not the game's.
+
+```sh
+RELUVA_MGM2=/path/to/MiniGolfMaster2 ctest --test-dir build -L gamedata
+```
+
+| Step | What it runs | Time |
+|---|---|---|
+| `release` | What the game is (`detect`) | |
+| `files` | The archive's checksum and list, and every texture, picture, sprite, font, course, model and world in it read | 1 s |
+| `holes_bronze`, `holes_silver`, `holes_gold`, `holes_bonus`, `holes_special` | `client.exe`, every course open: each hole of each course of the cup loaded in Practice, and its picture. Together they're all 162 holes, and the nine each of Random and Hardest | 1 to 2 minutes each |
+| `players` | A game for two set up from the menu, a name typed; on the hole Help, the score card, two putts, the view, the tee and the menu; then Quit | 40 s |
+| `course` | Wood Ridge A played for one to its last score card, then Quit; the game started again on the same saves, the course ticked and its score in the Hall of Fame | 4 minutes |
+
+The game runs by `play -fixed-clock 20000`: its clock follows the
+instructions run, its threads take turns by them, and the date is fixed,
+so a run repeats to the pixel. The sound isn't part of it. The records, in
+`tests/engines/lithtech/data/gamedata/english/`, hold only checksums,
+counts and summary lines. If a change is meant, run again with
+`RELUVA_GAMEDATA_UPDATE=1`, look at the pictures kept in
+`gamedata/lithtech/<step>/shots/` in the build, and review the records'
+diff.
+
+A script gets through any course by hard putts alone: the game ends a
+hole at eight strokes. Some courses need a faster clock for it, such as
+`-fixed-clock 80000`, as on a slow one a
+[ball can bounce for ever](systems/running.md#a-ball-that-bounces-for-ever).
 
 ### What the automated checks don't cover
 
-Anything of the game's own. The checks made on its files by hand are
-recorded on the pages of what they checked.
+- **The sound,** which is mixed by the host's clock.
+- **How it feels to play:** the ball's roll and the pointer's speed beside the
+  original's ([UNCONFIRMED.md](UNCONFIRMED.md)).
+- **Opening a cup by playing,** rather than by *Unlock All Courses*.
+- **The data viewer** on the game's own files.
 
 ## A playthrough by hand
 
@@ -48,6 +81,10 @@ it follows as it plays (alone, it lists them).
    steady, the ball followed, each player's strokes counted, a score card
    after each hole, and the course ticked in the menu after the ninth, with
    sound throughout.
+   Then every course of every cup, for one player, with *Unlock All
+   Courses* off. *Expect* a cup to open when the one before it is finished;
+   and the ball's speed, bounces and sounds as in the original on Windows,
+   played beside it.
 3. **Leaving.** Quit from the menu, then play again and close the window on a
    hole. *Expect* the launcher back within a few seconds each time.
 4. **Again,** with the same saves. *Expect* the settings and the courses
@@ -81,3 +118,4 @@ it follows as it plays (alone, it lists them).
 | 31 December 2026 | English | Linux | Steps 4 to 7, in scripted runs of `reluva-tool lithtech play`: a game for two players added to an earlier one's scores; each size, the software renderer, the volumes and the music off, set in the menu and kept; every course opened and closed; the joystick and the keys V, C, R and Q |
 | 31 December 2026 | English | Linux, Vulkan in software | The data viewer's holes, all 163 looked at, one beside the game's own picture; some of each other page. `reluva-tool lithtech` read every texture, picture, sprite, font, course, model and world |
 | 1 January 2027 | English | Linux | Steps 8 and 9 in part: the controls in scripted runs of `reluva-tool lithtech play`, the controller a made-up one; the pause, the focus and the wheel in `reluva` on a virtual display. No real controller was used. In the launcher: the icon, the details, *Verify Game Files*, each page of Game Settings, a key and the wheel added in Game Controls and used in the game, and the time played counted |
+| 1 January 2027 | English | Linux | The game-files test, made and passed again. By scripts of `reluva-tool lithtech play -fixed-clock`: each of the 18 courses, Random and Hardest played from the menu to the last score card, and Silver opened by finishing the last of Bronze's |

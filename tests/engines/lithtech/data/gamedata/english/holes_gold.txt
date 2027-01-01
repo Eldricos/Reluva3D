@@ -1,0 +1,50 @@
+woodridge_c: 61038c96c6b52553 | stopped after 1125 frames
+woodridge_c.hole1.tga: ff15879748250791
+woodridge_c.hole2.tga: 3b4edf0f06b5a468
+woodridge_c.hole3.tga: 38f2fdc8ffd919d8
+woodridge_c.hole4.tga: d1978391d9b9adba
+woodridge_c.hole5.tga: e1da6402708d8798
+woodridge_c.hole6.tga: c3e7efaccf4cf7ea
+woodridge_c.hole7.tga: 416bb69f5eedcce0
+woodridge_c.hole8.tga: d1bb99ce03c6d400
+woodridge_c.hole9.tga: 4ebd32a6b087f843
+hollyhill_c: 39329eac44867990 | stopped after 1161 frames
+hollyhill_c.hole1.tga: 109f51ddee2c0d07
+hollyhill_c.hole2.tga: 6ab867c65155030e
+hollyhill_c.hole3.tga: 9245fd880c6f6ffb
+hollyhill_c.hole4.tga: 10a1e5ee2c40a746
+hollyhill_c.hole5.tga: aa7a94e730e4e33e
+hollyhill_c.hole6.tga: 54b2fb33dcd78a59
+hollyhill_c.hole7.tga: 7104dd214e6022d0
+hollyhill_c.hole8.tga: 0a7ca781e139acd0
+hollyhill_c.hole9.tga: 33dbeb3e6342b2b4
+alphaville_c: b1f512ed8e681d3d | stopped after 1197 frames
+alphaville_c.hole1.tga: d28a9d0dffd9842f
+alphaville_c.hole2.tga: 325ef5046bc0ca3c
+alphaville_c.hole3.tga: 46dd5813265365a5
+alphaville_c.hole4.tga: 71641921052ad103
+alphaville_c.hole5.tga: c9aede1ba1b1d597
+alphaville_c.hole6.tga: b266b2ba1730aa2c
+alphaville_c.hole7.tga: 2bae705c5ac91687
+alphaville_c.hole8.tga: ffbe0095e91ca1b4
+alphaville_c.hole9.tga: 727a4f4f93b1ca24
+medieville: b5a7761f30190d1a | stopped after 1233 frames
+medieville.hole1.tga: ad2053a173197cb9
+medieville.hole2.tga: 44b3268fb63204cf
+medieville.hole3.tga: 81914eca573d93d4
+medieville.hole4.tga: 300cadda14eb75b7
+medieville.hole5.tga: 7517f111bfa5f687
+medieville.hole6.tga: 04a45c211c8a0745
+medieville.hole7.tga: 21875b62e94c4573
+medieville.hole8.tga: 627e519a6a1da675
+medieville.hole9.tga: d7ad6c8d59a710b8
+neptune_station: 33c51fa91be46f02 | stopped after 1269 frames
+neptune_station.hole1.tga: 0878b1936dba1251
+neptune_station.hole2.tga: be9b20af820ebf62
+neptune_station.hole3.tga: 4bbaa5793bb2937a
+neptune_station.hole4.tga: 13758b3cf9f71719
+neptune_station.hole5.tga: 4425bbf232e05acb
+neptune_station.hole6.tga: ce4280100441ebe4
+neptune_station.hole7.tga: 1bac1696e2cb9ba4
+neptune_station.hole8.tga: 95bca1e4a87831a4
+neptune_station.hole9.tga: 0a81932d68559150

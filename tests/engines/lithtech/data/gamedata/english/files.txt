@@ -1,0 +1,9 @@
+MINIGOLF.REZ: 26460380c9ce081f
+rez: b09503c3e9c9a8d1 | 1901 files
+textures: 8a8bac354087ee6d | 1214 files, 0 not read
+pictures: eb058c9c905d0af3 | 258 files, 0 not read
+sprites: 09cffa783569fc0c | 18 files, 0 not read
+fonts: 25a193784ff2272e | 18 files, 0 not read
+courses: 449e2b713500f67a | 18 files, 0 not read
+models: dc5a38a084d5513d | 59 files, 0 not read
+worlds: 63cd738c67698846 | 163 files, 0 not read

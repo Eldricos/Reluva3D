@@ -53,10 +53,10 @@ reluva_add_engine_tests(lithtech
         unit.viewer
         engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(lithtech
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/lithtech/
+# gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
+reluva_add_gamedata_test(lithtech
+    GAME mgm2
+    ENV RELUVA_MGM2
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files holes_bronze holes_silver holes_gold holes_bonus holes_special players course)

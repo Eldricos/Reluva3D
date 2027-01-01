@@ -198,6 +198,20 @@ the engine's own *(inferred)*, not yet seen on Windows:
 It takes a putt nearly straight at the point. On that hole, a putt from the
 tee that the player hasn't turned is one.
 
+### A ball that bounces for ever
+
+On level ground a ball can bounce in one place without end, if frames are
+long enough. The engine moves it a whole frame at a time, so it meets the
+ground faster than a real fall would bring it there, and the bounce gives
+back what the last one lost *(inferred)*. Hard putts from the tee did so on
+Jurassic Gardens' seventh hole and Pirate Island's fourth, at 9 frames a
+second. At 12 to 47 frames a second, and at 60, the same putts came to rest.
+
+### The stroke limit
+
+A hole ends for a player after eight strokes, with *STROKE LIMIT REACHED*
+*(confirmed)*. A ball out of bounds costs a stroke too.
+
 ### Quitting
 
 `WM_SYSCOMMAND` with `SC_CLOSE` ends the program as its menu's Quit does:
@@ -246,6 +260,16 @@ written on the way out.
   gap longer than 1.6 seconds, which is a load. The course was ticked in
   the menu of a new start after. The panels are the same from frame to
   frame.
+- **Every hole:** all 162 in Practice, and nine each of Random and Hardest,
+  by their pictures; each of the 18 courses and the two special ones played
+  from the menu to its last score card by a script of putts
+  ([TESTING.md](../TESTING.md#the-game-files-test)).
+- **A cup opening:** with four of Bronze's courses marked as finished in
+  `game.cfg`, Silver stayed locked until Wood Ridge A's last score card, and
+  was open after it.
+- **The ball that bounces for ever:** the two putts on clocks that gave frames
+  of 21 to 110 ms, and at 60 frames a second; a trace of 24 frames of each,
+  with the ball rising and falling on one spot.
 - **Settings and saves:** the volumes, the music switched off, each size and
   the software renderer set in the menu, and found so by a new start.
 - **The joystick and the keys by letter:** a hole turned and its view changed

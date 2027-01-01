@@ -1,0 +1,30 @@
+lakeside_a: 39329eac44867990 | stopped after 1161 frames
+lakeside_a.hole1.tga: 4f6e1827c54d5614
+lakeside_a.hole2.tga: df8a88e85ad81943
+lakeside_a.hole3.tga: 81d158b7fffb8e8c
+lakeside_a.hole4.tga: 720efe476adf7419
+lakeside_a.hole5.tga: ddf5338cc95e1986
+lakeside_a.hole6.tga: ddb79cf2e5307817
+lakeside_a.hole7.tga: 220521660a8caa8b
+lakeside_a.hole8.tga: ff1633d7aa94559a
+lakeside_a.hole9.tga: b7ad35d0e31aba44
+lakeside_b: b1f512ed8e681d3d | stopped after 1197 frames
+lakeside_b.hole1.tga: e414322fe02ad6fe
+lakeside_b.hole2.tga: 78f1184e444bb4b0
+lakeside_b.hole3.tga: 6cc9b7dabe46bbd4
+lakeside_b.hole4.tga: bee7ddcbdf926e1a
+lakeside_b.hole5.tga: a245c55ea1fab4c4
+lakeside_b.hole6.tga: 3965a6c0c1516b72
+lakeside_b.hole7.tga: 90c24e6e5581bdc4
+lakeside_b.hole8.tga: a2159f5f8622964b
+lakeside_b.hole9.tga: 02f16b7211b6eebc
+lakeside_c: b5a7761f30190d1a | stopped after 1233 frames
+lakeside_c.hole1.tga: a1832d3b00cd2fb2
+lakeside_c.hole2.tga: fe865ac51aa548e4
+lakeside_c.hole3.tga: 1c9a9cddc98af770
+lakeside_c.hole4.tga: d98ef67205dadd74
+lakeside_c.hole5.tga: d61fd90e4fdb0803
+lakeside_c.hole6.tga: 88705a9c2bd0dc1e
+lakeside_c.hole7.tga: 4ee134321752c2ed
+lakeside_c.hole8.tga: 3aaa7fee1b9d0419
+lakeside_c.hole9.tga: 78082c9ca235c9b5
