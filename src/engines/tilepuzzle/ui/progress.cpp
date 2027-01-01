@@ -18,6 +18,7 @@ namespace {
 constexpr std::string_view kFirstLine = "tilepuzzle progress 3";
 constexpr std::string_view kSecondFirstLine = "tilepuzzle progress 2"; // from before treasures
 constexpr std::string_view kHubFirstLine = "tilepuzzle hub 1";
+constexpr std::string_view kLivesFirstLine = "tilepuzzle lives 1";
 constexpr std::string_view kUnknown = "-";
 
 // Takes the first word off a line.
@@ -30,12 +31,20 @@ std::string_view takeWord(std::string_view &line) {
 
 } // namespace
 
-Progress::Progress(const std::filesystem::path &folder) : _file(folder / "progress.txt"), _hubFile(folder / "hub.txt") {
+Progress::Progress(const std::filesystem::path &folder)
+    : _file(folder / "progress.txt"), _hubFile(folder / "hub.txt"), _livesFile(folder / "lives.txt") {
     std::string text;
     if (!readTextFile(_hubFile, text)) {
         LineReader in(text);
         if (in.next() && in.line() == kHubFirstLine && in.next())
             _lastDoor = in.line();
+    }
+    if (!readTextFile(_livesFile, text)) {
+        LineReader in(text);
+        int lives = 0;
+        if (in.next() && in.line() == kLivesFirstLine && in.next() && parseNumber(in.line(), lives) && lives > 0 &&
+            lives <= kMostLives)
+            _lives = lives;
     }
     if (readTextFile(_file, text))
         return;
@@ -97,12 +106,28 @@ Error Progress::won(const std::string &file, const Level &level, const std::stri
     if (!better)
         return Error::success();
     _best[file] = best;
+    return save();
+}
+
+Error Progress::save() const {
     std::string text(kFirstLine);
     text += '\n';
     for (const auto &[name, b] : _best)
         text += std::to_string(b.ticks) + " " + (b.moves < 0 ? std::string(kUnknown) : std::to_string(b.moves)) + " " +
                 std::to_string(b.treasures) + " " + (b.run.empty() ? std::string(kUnknown) : b.run) + " " + name + "\n";
     return writeTextFile(_file, text);
+}
+
+Error Progress::forget(const std::vector<std::string> &files) {
+    size_t gone = 0;
+    for (const std::string &file : files)
+        gone += _best.erase(file);
+    return gone == 0 ? Error::success() : save();
+}
+
+Error Progress::setLives(int lives) {
+    _lives = lives;
+    return writeTextFile(_livesFile, std::string(kLivesFirstLine) + "\n" + std::to_string(lives) + "\n");
 }
 
 Error Progress::setLastDoor(const std::string &file) {
@@ -121,6 +146,10 @@ std::string timeText(int ticks) {
 
 std::string movesText(int moves) {
     return std::to_string(moves) + (moves == 1 ? " move" : " moves");
+}
+
+std::string livesText(int lives) {
+    return std::to_string(lives) + (lives == 1 ? " life" : " lives");
 }
 
 std::string treasuresText(int found, const Level &level) {

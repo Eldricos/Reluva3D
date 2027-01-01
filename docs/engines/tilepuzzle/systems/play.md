@@ -4,10 +4,10 @@
 
 ## Overview
 
-What the game does around the [rules](rules.md): picking a level, from lists or by
-walking to it, stories,
-going back a move, a map, leaving and coming back, medals, and the player's best
-run, to be watched or raced against.
+What the game does around the [rules](rules.md): picking a level, from lists or
+by walking to it, stories, going back a move or having lives, a map, leaving
+and coming back, medals, and the player's best run, to be watched or raced
+against.
 
 ## How it works
 
@@ -79,6 +79,8 @@ the list of chapters, or of levels in a game without any.
 
 ### Going back
 
+A game has either this or [lives](#lives).
+
 *Rewind* takes back the last move: the level is as it was when the player set
 off for it, with everything that has happened since undone, the time too. Held
 down, it takes back one move after another, to the start of the level. It works
@@ -93,6 +95,29 @@ doesn't give.
 
 A win counts as if the moves taken back had never been made: they aren't in the
 recording, nor in the count of moves.
+
+### Lives
+
+A game can give its players [lives](../formats/pack.md#layout) in place of going
+back a move. The status bar has how many are left.
+
+- Losing a level costs one, and so does starting it again once a move has been
+  made. *Restart* then only pauses the game, with *Start again* picked: one key
+  pressed by mistake isn't to cost a life.
+- A level that's been beaten is played for nothing from then on, so nobody has
+  to fear for what they have by trying for a better medal.
+- Each treasure that wasn't found in any win of its level before gives a life,
+  once the level is won, up to 99.
+- With the last life, all that was won in the level's chapter is lost: its wins,
+  medals, treasures, best runs and games left. In a game without chapters that's
+  the whole of it. The player then has as many lives as at first, and the other
+  chapters as they were. One that shuts by it is left: for the list of chapters,
+  or for the start of the hub.
+- A game can still be [left and come back to](#leaving-and-coming-back), but one
+  that's lost isn't kept.
+
+Accidents in the hub cost nothing, and nor do levels tried out from the editor,
+where going back a move always works.
 
 ### The map
 
@@ -116,8 +141,8 @@ moves.
 
 - It's kept as the game is paused, as the level is left, and as the program is
   closed.
-- A game that's lost is kept as it was before its last move. Without a move made,
-  nothing is kept, and what was stays.
+- A game that's lost is kept as it was before its last move, but for one with
+  [lives](#lives). Without a move made, nothing is kept, and what was stays.
 - Each level has one game kept. It goes once the level is won, and isn't offered
   any more once the level itself has changed, but for its title, hint, medals
   and solution.
@@ -192,6 +217,9 @@ level; once they're written again, a `-` stands for what isn't known.
 `hub.txt`, beside it, has the player's place in the hub: a first line
 `tilepuzzle hub 1`, then the file of the level gone in to last.
 
+`lives.txt` has the lives left, in a game that has them: a first line `tilepuzzle
+lives 1`, then the number. It's there once a life has been lost or won.
+
 `unfinished.txt` has the games left: a first line `tilepuzzle
 unfinished 1`, then a line for each, the last one left first.
 
@@ -241,6 +269,6 @@ level door stands.
   files and changed levels among it. `tilepuzzle.unit.formats` and
   `tilepuzzle.unit.screens` leave games, lost ones too, and go on with them, from
   the launcher as well, and look at the map at each of its sizes.
-  `tilepuzzle.unit.screens` walks a hub into its levels and back as well. `tilepuzzle.unit.chapters` checks when a
+  `tilepuzzle.unit.screens` loses lives, gives them up and wins them, and walks a hub into its levels and back as well. `tilepuzzle.unit.chapters` checks when a
   chapter opens and where a player goes next. `tilepuzzle.engine` goes back,
   watches and races with the keys, opens a chapter, and is told stories.

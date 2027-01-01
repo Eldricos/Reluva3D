@@ -113,7 +113,7 @@ F3 lists the game as its [file](../formats/pack.md) has it: its title, its
 
 | Key | What it does |
 |---|---|
-| Enter, or a double click | Go to the level or the hub, or to the ending's story; for the game or a chapter, its title, music and what else it has |
+| Enter, or a double click | Go to the level or the hub, or to the ending's story; for the game or a chapter, its title, music and what else it has, such as the game's [lives](play.md#lives) |
 | B, A | [Write the story](#writing-a-story) before the level, or after it |
 | N | A new level after the one picked; on the game's line, at the end |
 | D | A copy of the level, without its stories |

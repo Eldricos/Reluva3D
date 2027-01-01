@@ -68,6 +68,10 @@ public:
 
     void shown(Context &ctx) override {
         _chapters = standing(ctx.pack, ctx.progress);
+        // The last life may have shut the chapter the player was in, with them behind its gates.
+        const std::optional<size_t> level = ctx.pack.levelIn(_door);
+        if (!_test && level && !_chapters[chapterOf(_chapters, *level)].open)
+            return begin(ctx, _door = {});
         look(ctx);
     }
 
@@ -256,6 +260,12 @@ private:
         const std::string beaten = beatenText();
         text::draw(out, 6, top + 8, beaten, ega::kLightGreen);
         int left = 6 + text::width(beaten) + 10;
+        if (!_test && ctx.pack.lives > 0) {
+            const std::string lives = std::to_string(ctx.progress.lives(ctx.pack.lives));
+            ctx.art.draw(out, Tile::kPlayerDown1, left, top + 5);
+            text::draw(out, left + 18, top + 8, lives, ega::kWhite);
+            left += 18 + text::width(lives) + 10;
+        }
         for (int c = 0; c < kKeyColors; ++c)
             if (_world.keys(c) > 0) {
                 ctx.art.drawKeyed(out, Tile(int(Tile::kKeyRed) + c), c, left, top + 5);

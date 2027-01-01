@@ -22,6 +22,8 @@ namespace reluva::tilepuzzle {
 constexpr const char *kPackFile = "game.pack";
 constexpr const char *kTilesFile = "tiles.png";
 ///@}
+/** The most lives a game can start with, or a player have. */
+constexpr int kMostLives = 99;
 /** What a player has won in a game. */
 struct Winnings {
     int levels = 0; // beaten
@@ -86,6 +88,7 @@ struct Pack {
     std::string title;
     std::string author;
     std::string music; // of the title and the menus, as a level's
+    int lives = 0;     // that players start with; 0: there are none, and they can go back a move instead
     std::vector<Entry> levels;
     Entry hub;                     // the level players walk to the others from; without a file, there's none
     std::vector<Chapter> chapters; // the levels before the first are in none

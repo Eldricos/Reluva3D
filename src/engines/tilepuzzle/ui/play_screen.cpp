@@ -45,7 +45,8 @@ enum class Choice {
     kNext,
     kWatchThis
 };
-const char *choiceText(Choice choice) {
+// `costs`: starting again is for a life.
+const char *choiceText(Choice choice, bool costs) {
     switch (choice) {
     case Choice::kPlay:
         return "Play";
@@ -62,7 +63,7 @@ const char *choiceText(Choice choice) {
     case Choice::kGoOn:
         return "Go on";
     case Choice::kRestart:
-        return "Start again";
+        return costs ? "Start again, for a life" : "Start again";
     case Choice::kRewind:
         return "Take back a move";
     case Choice::kNext:
@@ -107,12 +108,15 @@ const char *deathText(Death death) {
 
 class PlayScreen : public Screen {
 public:
-    // With no index, a test of `level` for the editor.
+    // With no index, a test of `level` for the editor. `startLives` is the game's, 0 in one where
+    // players go back a move instead.
     PlayScreen(const Level &level, std::string tune, std::optional<size_t> index, Progress::Best best, bool story,
-               std::optional<Playthrough> left, std::function<void(const std::string &)> won)
+               std::optional<Playthrough> left, std::function<void(const std::string &)> won, int startLives = 0,
+               int lives = 0)
         : _level(level), _tune(std::move(tune)), _index(index), _story(story), _onWon(std::move(won)),
-          _medals(index ? medalMoves(level) : MedalMoves{}), _best(std::move(best)), _game(level),
-          _left(std::move(left)), _state(index ? State::kIntro : State::kPlaying) {
+          _startLives(startLives), _lives(lives), _medals(index ? medalMoves(level) : MedalMoves{}),
+          _best(std::move(best)), _game(level), _left(std::move(left)),
+          _state(index ? State::kIntro : State::kPlaying) {
         checkBestRun();
     }
 
@@ -183,8 +187,9 @@ public:
         if (_justTold && _inState < kTicksBeforeNext)
             return;
         if (controls.restart() && _state != State::kIntro)
-            return restart();
-        if (controls.rewind() && (_state == State::kPlaying || _state == State::kWaiting || _state == State::kDied))
+            return restartPressed(ctx);
+        if (controls.rewind() && _startLives == 0 &&
+            (_state == State::kPlaying || _state == State::kWaiting || _state == State::kDied))
             return rewind(ctx);
         if (controls.map() && _state != State::kWon && _state != State::kWatching)
             return look(ctx);
@@ -275,6 +280,52 @@ private:
         enter(_from ? State::kWaiting : State::kPlaying);
     }
 
+    // A level that's been beaten is played for nothing.
+    bool isRisky() const { return _startLives > 0 && _best.ticks < 0; }
+
+    // Whether it would be giving up a game under way: one that's lost has been paid for.
+    bool restartCosts() const { return isRisky() && _state != State::kDied && shown().moves() > 0; }
+
+    void restartPressed(Context &ctx) {
+        if (_over)
+            return;
+        if (!restartCosts())
+            return restart();
+        // A life is too much for one key pressed by mistake.
+        if (_state != State::kPaused)
+            menu(ctx);
+        const std::vector<Choice> choices = card().choices;
+        _picked = int(std::find(choices.begin(), choices.end(), Choice::kRestart) - choices.begin());
+    }
+
+    void startAgain(Context &ctx) {
+        if (restartCosts()) {
+            loseLife(ctx);
+            if (_over)
+                return enter(State::kDied);
+        }
+        restart();
+    }
+
+    // With the last one goes all that was won in the chapter, and the player has as many as at first.
+    void loseLife(Context &ctx) {
+        _over = --_lives == 0;
+        _saved = ctx.progress.setLives(_over ? _startLives : _lives);
+        const auto note = [this](const Error &err) {
+            if (err && _saved.ok)
+                _saved = err;
+        };
+        std::vector<std::string> files = {ctx.pack.levels[*_index].file};
+        if (_over) {
+            const ChapterStanding &chapter = _chapters[chapterOf(_chapters, *_index)];
+            for (size_t i = chapter.first; i < chapter.end; ++i)
+                files.push_back(ctx.pack.levels[i].file);
+            note(ctx.progress.forget(files));
+        }
+        for (const std::string &file : files)
+            note(ctx.unfinished.drop(file));
+    }
+
     void rewind(Context &ctx) {
         if (!_game.rewind())
             return;
@@ -304,10 +355,12 @@ private:
 
     // Keeps the game to go on with another time, but for one that's won; one that's lost as it was a move before.
     void keep(Context &ctx) {
-        if (!_index)
+        if (!_index || _over)
             return;
         std::optional<Playthrough> before;
         if (_game.world().status() == Status::kDied) {
+            if (_startLives > 0)
+                return;
             before = _game;
             before->rewind();
         }
@@ -367,7 +420,7 @@ private:
         case Choice::kGoOn:
             return enter(_pausedIn);
         case Choice::kRestart:
-            return restart();
+            return startAgain(ctx);
         case Choice::kRewind:
             return rewind(ctx);
         case Choice::kNext:
@@ -413,9 +466,13 @@ private:
             _game.tick(_holding);
             ctx.sounds.play(_game.world().happened());
         }
-        if (_game.world().status() == Status::kDied)
+        if (_game.world().status() == Status::kDied) {
+            if (isRisky())
+                loseLife(ctx);
+            else if (_startLives > 0 && _index)
+                _saved = ctx.unfinished.drop(ctx.pack.levels[*_index].file);
             enter(State::kDied);
-        else if (_game.world().status() == Status::kWon)
+        } else if (_game.world().status() == Status::kWon)
             win(ctx);
     }
 
@@ -434,6 +491,12 @@ private:
             _saved = err;
         _best = ctx.progress.best(file);
         ctx.last.beaten |= _before.ticks < 0;
+        _gained = _startLives > 0 ? std::clamp(_best.treasures - _before.treasures, 0, kMostLives - _lives) : 0;
+        if (_gained > 0) {
+            _lives += _gained;
+            if (Error err = ctx.progress.setLives(_lives); err && _saved.ok)
+                _saved = err;
+        }
         const std::vector<ChapterStanding> before = std::exchange(_chapters, standing(ctx.pack, ctx.progress));
         _next = levelAfter(_chapters, *_index);
         if (ctx.pack.hasHub())
@@ -473,6 +536,12 @@ private:
         const std::string gems = world.exitOpen() ? "Exit open" : std::to_string(std::max(0, world.gemsLeft()));
         text::draw(out, 24, top + 8, gems, world.exitOpen() ? ega::kLightGreen : ega::kWhite);
         int left = 88;
+        if (_startLives > 0) {
+            ctx.art.draw(out, Tile::kPlayerDown1, left, top + 5);
+            const std::string lives = std::to_string(_lives);
+            text::draw(out, left + 18, top + 8, lives, _lives > 1 ? ega::kWhite : ega::kLightRed);
+            left += 18 + text::width(lives) + 6;
+        }
         if (const int all = _level.count(ThingKind::kTreasure); all > 0) {
             ctx.art.draw(out, Tile::kTreasure1, left, top + 5);
             const std::string found = std::to_string(world.treasures()) + "/" + std::to_string(all);
@@ -594,6 +663,19 @@ private:
         case State::kDied:
             c.heading = deathText(_game.world().death());
             c.choices = {Choice::kRewind, Choice::kRestart, Choice::kLeave};
+            if (_startLives > 0)
+                c.choices.erase(c.choices.begin());
+            if (isRisky() && !_over)
+                c.lines = {livesText(_lives) + " left"};
+            if (_over) {
+                if (_game.world().status() == Status::kDied)
+                    c.lines = {c.heading};
+                c.heading = "Game over";
+                c.lines.emplace_back(_chapters.size() > 1 ? "Win this chapter's levels again" : "Win the levels again");
+                c.choices = {Choice::kLeave};
+            }
+            if (_saved && _startLives > 0)
+                c.lines.push_back("Your progress can't be saved");
             c.fill = ega::kRed;
             break;
         default:
@@ -602,7 +684,9 @@ private:
             if (const int all = _level.count(ThingKind::kTreasure); all > 0)
                 c.lines[0] += ", " + std::to_string(_game.world().treasures()) + "/" + std::to_string(all) +
                               (all == 1 ? " treasure" : " treasures");
-            if (_index && _before.ticks >= 0)
+            if (_gained > 0) // in the place of the other: the card has no room for both
+                c.lines.push_back(livesText(_gained) + " more, for treasure");
+            else if (_index && _before.ticks >= 0)
                 c.lines.push_back(bestText(_before) + " before");
             c.medal = medalFor(_medals, _game.world().moves());
             if (c.medal != Medal::kNone)
@@ -641,7 +725,8 @@ private:
             const bool picked = int(i) == _picked;
             if (picked)
                 draw::fillRect(out, r.left + 6, y - 2, r.width() - 12, kCardLineHeight - 1, ega::kBlack);
-            text::drawCentred(out, out.w / 2, y, choiceText(c.choices[i]), picked ? ega::kYellow : ega::kLightCyan);
+            text::drawCentred(out, out.w / 2, y, choiceText(c.choices[i], restartCosts()),
+                              picked ? ega::kYellow : ega::kLightCyan);
             y += kCardLineHeight;
         }
     }
@@ -658,6 +743,10 @@ private:
     const std::optional<size_t> _index;
     const bool _story; // it has one that can be read again
     const std::function<void(const std::string &)> _onWon;
+    const int _startLives;
+    int _lives;         // left
+    int _gained = 0;    // with the last win
+    bool _over = false; // the last life is gone
     const MedalMoves _medals;
     Progress::Best _best;
     Progress::Best _before; // the last win
@@ -693,7 +782,8 @@ std::unique_ptr<Screen> makePlayScreen(const Context &ctx, size_t index) {
     const bool story = e.before.ready() || (best.ticks >= 0 && e.after.ready());
     const Unfinished::Game *left = ctx.unfinished.find(e.file, e.level);
     return std::make_unique<PlayScreen>(e.level, ctx.pack.levelTune(index), index, best, story,
-                                        left ? resumed(e.level, *left) : std::nullopt, nullptr);
+                                        left ? resumed(e.level, *left) : std::nullopt, nullptr, ctx.pack.lives,
+                                        ctx.progress.lives(ctx.pack.lives));
 }
 
 std::unique_ptr<Screen> makeResumedScreen(const Context &ctx, const std::string &file) {
@@ -707,8 +797,9 @@ std::unique_ptr<Screen> makeResumedScreen(const Context &ctx, const std::string 
     if (!left)
         return nullptr;
     const auto index = size_t(at - levels.begin());
-    auto screen = std::make_unique<PlayScreen>(at->level, ctx.pack.levelTune(index), index, ctx.progress.best(file),
-                                               false, std::move(left), nullptr);
+    auto screen =
+        std::make_unique<PlayScreen>(at->level, ctx.pack.levelTune(index), index, ctx.progress.best(file), false,
+                                     std::move(left), nullptr, ctx.pack.lives, ctx.progress.lives(ctx.pack.lives));
     screen->resume();
     return screen;
 }

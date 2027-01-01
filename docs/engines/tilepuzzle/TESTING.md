@@ -14,7 +14,7 @@
 | `tilepuzzle.unit.audio` | A game's tunes and its own sounds: which play, which are refused, and that one worked on is read again |
 | `tilepuzzle.unit.chapters` | A game's chapters: their file, when each opens, where a player goes next, the editor's list of the game, and a hub made from it |
 | `tilepuzzle.unit.stories` | Stories: their files and pictures, what a game does without one, how the text is broken into rows, and writing one |
-| `tilepuzzle.unit.screens` | Single screens: leaving a level and coming back, the map, which row the lists start on, pages passed over, walking a hub into its levels and back, and what the editor's list, forms, questions and tile painter do to a game |
+| `tilepuzzle.unit.screens` | Single screens: leaving a level and coming back, lives, the map, which row the lists start on, pages passed over, walking a hub into its levels and back, and what the editor's list, forms, questions and tile painter do to a game |
 | `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, pieces turned, mirrored, kept and read back, the game's pictures drawn and saved, and what it finds wrong with a level |
 | `tilepuzzle.unit.solutions` | Recorded solutions, going back a move at a time, replays, playing on from a place in one, where a change breaks a solution, medals, the solver, and that every level of the starter game can be beaten, every chapter opened, and its tunes, stories and pictures read |
 
@@ -98,3 +98,4 @@ None: there are no original files. The starter game is checked by
 | 31 December 2026 | The starter game | Linux, without a display | *The Watchers*: statues, their darts and a snake looking up, in play and in the editor; and the hub's new door, in pictures taken by a script |
 | 31 December 2026 | The starter game | Linux, without a display | *The Toll*: the thief, boulders on goal squares and off them, and the count of them in the status bar and on the map; and the hub's new door, in pictures taken by a script |
 | 1 January 2027 | The starter game | Linux, without a display | *In Good Order*, *Waterworks* and *Hall of Mirrors*: levers, running water, beams and mirrors, in play and in the editor; the larger palette and tile painter; and the hub's new doors, in pictures taken by a script |
+| 1 January 2027 | A game of the tests | Linux, without a display | [Lives](systems/play.md#lives): the cards on losing one and the last, and in the status bar of a level and the hub, in pictures taken by a script |

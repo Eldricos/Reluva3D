@@ -131,7 +131,7 @@ public:
                    a.after == b.after;
         };
         return !same(ctx.pack.hub, _saved.hub) || ctx.pack.title != _saved.title || ctx.pack.author != _saved.author ||
-               ctx.pack.music != _saved.music || ctx.pack.ending != _saved.ending ||
+               ctx.pack.lives != _saved.lives || ctx.pack.music != _saved.music || ctx.pack.ending != _saved.ending ||
                ctx.pack.chapters != _saved.chapters ||
                !std::equal(ctx.pack.levels.begin(), ctx.pack.levels.end(), _saved.levels.begin(), _saved.levels.end(),
                            same);

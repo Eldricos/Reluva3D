@@ -72,6 +72,9 @@ Error parseList(std::string_view text, Pack &out) {
             out.title = value;
         } else if (key == "author") {
             out.author = value;
+        } else if (key == "lives") {
+            if (!parseNumber(value, out.lives) || out.lives < 1 || out.lives > kMostLives)
+                return in.fail("a game's lives are 1 to " + std::to_string(kMostLives));
         } else if (key == "level") {
             if (!staysInFolder(value))
                 return in.fail("a level's file has to be in the game's folder");
@@ -316,6 +319,8 @@ Error Pack::saveList() const {
     };
     add("title", title);
     add("author", author);
+    if (lives > 0)
+        add("lives", std::to_string(lives));
     addMusic(music);
     const auto addTale = [&add](const char *name, const Tale &tale) {
         if (!tale.file.empty())

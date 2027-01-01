@@ -59,6 +59,8 @@ public:
         size_t level = levelToShow(_chapters, ctx);
         if (fromLevel) {
             _chapter = chapterOf(_chapters, level); // "Next level" may have led into another
+            if (!chapter().open)                    // as it can be after the last life
+                return ctx.pop();
         } else if (chapterOf(_chapters, level) != _chapter) {
             level = chapter().first;
             for (size_t i = chapter().end; i-- > chapter().first;)

@@ -9,6 +9,7 @@
 #include "engines/tilepuzzle/audio/music.h"
 #include "engines/tilepuzzle/audio/sounds.h"
 #include "engines/tilepuzzle/editor/dialogs.h"
+#include "engines/tilepuzzle/editor/game_list.h"
 #include "engines/tilepuzzle/editor/game_screen.h"
 #include "engines/tilepuzzle/editor/solution_screen.h"
 #include "engines/tilepuzzle/editor/story_editor.h"
@@ -257,6 +258,142 @@ void testLosing(const fs::path &tmp) {
         pictures.push_back(stage.picture());
     }
     CHECK(pictures[0] != pictures[2] && pictures[1] == pictures[3]);
+}
+
+// In a game with lives there's no going back: losing a level costs one, and the last one what was won in the chapter.
+void testLives(const fs::path &tmp) {
+    const Level water = test::levelOf({"######", "#.@~X#", "######"});
+    const auto open = [&](Stage &stage, size_t level) {
+        Pack &pack = stage.ctx.pack;
+        pack.lives = 3;
+        if (pack.levels.empty())
+            pack.levels = {{"a.txt", smallLevel("One"), {}}, {"b.txt", smallLevel("Two"), {}}, {"c.txt", water, {}}};
+        pack.chapters = {{"First", {}, {}, 0}, {"Second", {}, {}, 1}};
+        stage.open(makePlayScreen(stage.ctx, level));
+        stage.play(key::kReturn, 40);
+    };
+    const auto lives = [](const Stage &stage) { return stage.ctx.progress.lives(3); };
+    const auto leave = [](Stage &stage) {
+        stage.play(key::kLShift, 40);
+        stage.play(key::kEscape, 1);
+        CHECK(stage.open() == 0);
+    };
+    Stage stage(tmp);
+    for (const size_t level : {0, 1}) {
+        open(stage, level);
+        stage.play(key::kRight, 60);
+        CHECK(stage.ctx.progress.best(level == 0 ? "a.txt" : "b.txt").ticks > 0);
+        stage.play(key::kEscape, 1);
+    }
+    open(stage, 2);
+    stage.play(key::kRight, 15);
+    CHECK(lives(stage) == 2);
+    const std::vector<uint8_t> lost = stage.picture();
+    stage.play(key::kBackspace, 1);
+    CHECK(stage.picture() == lost);
+    // It's been paid for. One that's lost isn't kept, and a move made is what costs.
+    stage.play('r', 1);
+    stage.play('r', 1);
+    CHECK(lives(stage) == 2);
+    stage.play(key::kLeft, 15);
+    stage.play('r', 1);
+    CHECK(lives(stage) == 2); // it asks first
+    stage.play(key::kEscape, 1);
+    stage.play(key::kEscape, 1);
+    stage.play(key::kUp, 1);
+    stage.play(key::kReturn, 1);
+    CHECK(stage.open() == 0 && stage.ctx.unfinished.last() == "c.txt");
+
+    // Kept for the next session, as the place is; starting that again costs as well.
+    Stage later(tmp);
+    later.ctx.pack = stage.ctx.pack;
+    CHECK(lives(later) == 2);
+    later.open(makePlayScreen(later.ctx, 2));
+    later.play(key::kDown, 1);
+    later.play(key::kReturn, 1);
+    CHECK(lives(later) == 1 && later.ctx.unfinished.last().empty());
+    later.play(key::kRight, 15);
+    CHECK(lives(later) == 3 && later.ctx.progress.best("b.txt").ticks < 0 &&
+          later.ctx.progress.best("a.txt").ticks > 0);
+    const std::vector<uint8_t> over = later.picture();
+    later.play('r', 1);
+    CHECK(later.picture() == over);
+    leave(later);
+    CHECK(later.ctx.unfinished.last().empty());
+
+    // The last life can be given up, too.
+    later.ctx.pack.lives = 1;
+    CHECK(!later.ctx.progress.setLives(1));
+    later.open(makePlayScreen(later.ctx, 2));
+    later.play(key::kReturn, 40);
+    later.play(key::kLeft, 15);
+    later.play('r', 1);
+    later.play(key::kReturn, 1);
+    leave(later);
+    CHECK(later.ctx.unfinished.last().empty());
+
+    // A beaten level costs nothing; treasure not found in it before is worth a life.
+    Stage rich(tmp / "rich");
+    rich.ctx.pack.levels = {{"a.txt", test::levelOf({"#####", "#.~.#", "#V@X#", "#####"}), {}}};
+    rich.ctx.pack.lives = 3;
+    const auto again = [&] {
+        rich.open(makePlayScreen(rich.ctx, 0));
+        rich.play(key::kReturn, 40);
+    };
+    again();
+    rich.play(key::kRight, 60);
+    CHECK(lives(rich) == 3);
+    rich.play(key::kEscape, 1);
+    again();
+    rich.play(key::kLeft, 15);
+    rich.play(key::kEscape, 1); // which keeps it
+    CHECK(rich.ctx.unfinished.last() == "a.txt");
+    rich.play(key::kEscape, 1);
+    rich.play(key::kRight, 1);
+    rich.play(key::kLShift, 15);
+    rich.play(key::kUp, 15);
+    CHECK(lives(rich) == 3 && rich.ctx.unfinished.last().empty());
+    leave(rich);
+    for (int i = 0; i < 2; ++i) {
+        again();
+        rich.play(key::kLeft, 15);
+        rich.play(key::kRight, 60);
+        CHECK(lives(rich) == 4);
+        rich.play(key::kEscape, 1);
+    }
+}
+
+// The last life may shut the chapter the player was in: they're at the start of the hub then, or back at
+// the list of chapters.
+void testShutBehind(const fs::path &tmp) {
+    Stage stage(tmp);
+    Pack &pack = stage.ctx.pack;
+    pack.lives = 3;
+    pack.levels = {{"a.txt", smallLevel("One"), {}}, {"b.txt", smallLevel("Two"), {}}};
+    pack.chapters = {{"First", {}, {}, 0}, {"Second", {1, &Winnings::levels}, {}, 1}};
+    pack.hub.file = "hub.txt";
+    pack.hub.level = startingHub(pack);
+    stage.open(makeHubScreen(stage.ctx));
+    const std::vector<uint8_t> start = stage.picture();
+    CHECK(!stage.ctx.progress.setLastDoor("b.txt"));
+    Stage later(tmp);
+    later.ctx.pack = pack;
+    later.open(makeHubScreen(later.ctx));
+    CHECK(later.picture() == start);
+
+    Stage listed(tmp);
+    listed.ctx.pack = pack;
+    listed.ctx.pack.hub = {};
+    CHECK(!listed.ctx.progress.won("b.txt", pack.levels[1].level, "R20"));
+    CHECK(listed.ctx.progress.best("b.txt").ticks > 0);
+    listed.open(makePickScreen(listed.ctx));
+    listed.click(chapterRow(1).x, chapterRow(1).y);
+    CHECK(listed.open() == 2 && !listed.ctx.progress.forget({"b.txt"}));
+    listed.ctx.push(makeStoryScreen({})); // comes and goes, as a level does
+    listed.click(0, 0);
+    listed.ctx.pop();
+    listed.click(0, 0);
+    CHECK(listed.open() == 1);
 }
 
 // A game that's left is gone on with as it was, can still go back, and is forgotten once it's won.
@@ -615,6 +752,22 @@ void testGameScreen(const fs::path &tmp) {
     stage.send(focus);
     CHECK(pack.ending.ready());
 
+    // Lives are a number from 1, or nothing.
+    for (int i = 0; i < 3; ++i)
+        stage.press(key::kUp);
+    stage.press(key::kReturn);
+    for (int i = 0; i < 3; ++i)
+        stage.press(key::kTab);
+    stage.type("0");
+    stage.press(key::kReturn);
+    CHECK(stage.open() == 2);
+    stage.press(key::kBackspace);
+    stage.type("7");
+    stage.press(key::kReturn);
+    CHECK(stage.open() == 1 && pack.lives == 7);
+    for (int i = 0; i < 3; ++i)
+        stage.press(key::kDown);
+
     // A chapter is made once its form is accepted, not before.
     stage.press('c');
     CHECK(stage.open() == 2);
@@ -719,21 +872,24 @@ void testTilePainter(const fs::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("tilepuzzle.unit.screens",
-                                        {
-                                            {"the lists", [](const auto &tmp) { testLists(tmp); }},
-                                            {"the card", [](const auto &tmp) { testCard(tmp); }},
-                                            {"losing", [](const auto &tmp) { testLosing(tmp); }},
-                                            {"leaving a level", [](const auto &tmp) { testLeaving(tmp); }},
-                                            {"the map", [](const auto &tmp) { testMap(tmp); }},
-                                            {"telling a story", [](const auto &tmp) { testTelling(tmp); }},
-                                            {"the story editor", [](const auto &tmp) { testStoryEditor(tmp); }},
-                                            {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},
-                                            {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
-                                            {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
-                                            {"the hub", [](const auto &tmp) { testHub(tmp); }},
-                                            {"the dark", [](const auto &) { testDarkShown(); }},
-                                            {"grounds that change", [](const auto &) { testGroundsShown(); }},
-                                            {"playing on from a place", [](const auto &tmp) { testPlayingOn(tmp); }},
-                                            {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("tilepuzzle.unit.screens",
+           {
+               {"the lists", [](const auto &tmp) { testLists(tmp); }},
+               {"the card", [](const auto &tmp) { testCard(tmp); }},
+               {"losing", [](const auto &tmp) { testLosing(tmp); }},
+               {"lives", [](const auto &tmp) { testLives(tmp); }},
+               {"a chapter shut behind the player", [](const auto &tmp) { testShutBehind(tmp); }},
+               {"leaving a level", [](const auto &tmp) { testLeaving(tmp); }},
+               {"the map", [](const auto &tmp) { testMap(tmp); }},
+               {"telling a story", [](const auto &tmp) { testTelling(tmp); }},
+               {"the story editor", [](const auto &tmp) { testStoryEditor(tmp); }},
+               {"the whole game's", [](const auto &tmp) { testGameScreen(tmp); }},
+               {"picking a file", [](const auto &tmp) { testPicking(tmp); }},
+               {"the tile painter", [](const auto &tmp) { testTilePainter(tmp); }},
+               {"the hub", [](const auto &tmp) { testHub(tmp); }},
+               {"the dark", [](const auto &) { testDarkShown(); }},
+               {"grounds that change", [](const auto &) { testGroundsShown(); }},
+               {"playing on from a place", [](const auto &tmp) { testPlayingOn(tmp); }},
+               {"the hub tried out", [](const auto &tmp) { testHubTest(tmp); }},
+           });

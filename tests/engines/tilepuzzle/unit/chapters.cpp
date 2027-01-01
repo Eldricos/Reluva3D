@@ -76,10 +76,11 @@ void testFile(const fs::path &tmp) {
         CHECK(!writeTextFile(tmp / kPackFile, "tilepuzzle pack 1\ntitle: Game\nauthor: \n" + lines));
         return Pack::load(tmp, pack).message;
     };
-    const std::string lines = "music: title.mid\nlevel: a.txt\nchapter: The Halls\nneeds: 1 levels\nmusic: halls.mid\n"
-                              "level: b.txt\nmusic: b.mid\nlevel: c.txt\nchapter: Later\nneeds: 6 silver\n";
+    const std::string lines =
+        "lives: 5\nmusic: title.mid\nlevel: a.txt\nchapter: The Halls\nneeds: 1 levels\nmusic: halls.mid\n"
+        "level: b.txt\nmusic: b.mid\nlevel: c.txt\nchapter: Later\nneeds: 6 silver\n";
     Pack pack;
-    CHECK(read(lines, pack).empty() && pack.chapters.size() == 2);
+    CHECK(read(lines, pack).empty() && pack.chapters.size() == 2 && pack.lives == 5);
     CHECK(pack.chapters[0] == (Pack::Chapter{"The Halls", {1, &Winnings::levels}, "halls.mid", 1}));
     CHECK(pack.chapters[1] == (Pack::Chapter{"Later", {6, &Winnings::silver}, "", 3}));
     CHECK(!pack.chapterOf(0) && pack.chapterOf(1) == 0u && pack.chapterOf(2) == 0u);
@@ -94,7 +95,7 @@ void testFile(const fs::path &tmp) {
     pack.chapters[0].music = "halls.mid";
     CHECK(!pack.saveList());
     std::string text;
-    CHECK(!readTextFile(tmp / kPackFile, text) && text.substr(text.find("music")) == lines);
+    CHECK(!readTextFile(tmp / kPackFile, text) && text.substr(text.find("lives")) == lines);
 
     const std::string start = "game.pack: line ";
     CHECK(read("needs: 1 level\nlevel: a.txt\n", pack) ==
@@ -103,6 +104,10 @@ void testFile(const fs::path &tmp) {
           start + "6: what a chapter needs goes under its title, before its levels");
     CHECK(read("chapter: One\nneeds: many\nlevel: a.txt\n", pack) ==
           start + "5: a chapter needs a number of levels, medals, silver, gold or treasures");
+    for (const char *lives : {"0", "100", "many", ""})
+        CHECK(read("lives: " + std::string(lives) + "\nlevel: a.txt\n", pack) ==
+              start + "4: a game's lives are 1 to 99");
+    CHECK(read("level: a.txt\n", pack).empty() && pack.lives == 0);
     CHECK(read("chapter: One\n", pack) == start + "4: the game has no levels");
     CHECK(read("chapter:\nlevel: a.txt\n", pack).empty() && pack.chapters[0].title == "Untitled");
 }

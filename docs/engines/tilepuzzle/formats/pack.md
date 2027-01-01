@@ -47,6 +47,7 @@ level: levels/24-the-lower-halls.txt
 | `tilepuzzle pack 1` | Has to be the first line |
 | `title:` | The game's title, on its title screen and in the launcher |
 | `author:` | Who made it, on its title screen; may be empty |
+| `lives:` | How many [lives](../systems/play.md#lives) players start with, 1 to 99. Without the line there are none, and they can go back a move instead |
 | `level:` | A level's file, from the folder, with `/` between its parts. At least one |
 | `music:` | A [tune](#music): of the level, chapter or hub above it, else the game's |
 | `before:` | A [story](story.md) told before the level above it |

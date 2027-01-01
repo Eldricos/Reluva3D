@@ -25,11 +25,12 @@ levels, treasures, fire jets, traps, goal squares for boulders, a thief,
 levers, water pipes, beams of light and mirrors, mines, teleporters, things to
 wear, crumbling floors, dirt, hidden walls, powder kegs, burrows, signs, time
 limits and seven creatures, with music and sound effects, chapters that open as
-one plays, stories, going back a move at a time, medals for few moves, and
-replays and a ghost of the best run, a map of the whole level, going on with a
-level that was left, and a hub to walk to the levels through. The editor draws,
-tests and saves levels of up to 128 by 128 cells, says what's wrong with them,
-writes the stories and draws the game's pictures. What it doesn't do yet is in
+one plays, stories, going back a move at a time or a number of lives, medals
+for few moves, and replays and a ghost of the best run, a map of the whole
+level, going on with a level that was left, and a hub to walk to the levels
+through. The editor draws, tests and saves levels of up to 128 by 128 cells,
+says what's wrong with them, writes the stories and draws the game's pictures.
+What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
 
 ## Using it
@@ -77,7 +78,7 @@ too, slows levels down ([play.md](systems/play.md#the-speed)).
 | [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
 | [formats/sounds.md](formats/sounds.md) | A game's music, and sounds of its own |
 | [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
-| [systems/play.md](systems/play.md) | Playing: chapters, the hub, stories, going back a move, the map, leaving and coming back, medals, the best run and what's kept |
+| [systems/play.md](systems/play.md) | Playing: chapters, the hub, stories, going back a move, lives, the map, leaving and coming back, medals, the best run and what's kept |
 | [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |

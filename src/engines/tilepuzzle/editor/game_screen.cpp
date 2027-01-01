@@ -5,6 +5,7 @@
 
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/game_list.h"
+#include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/editor/story_editor.h"
 #include "engines/tilepuzzle/render/text.h"
 
@@ -382,8 +383,16 @@ private:
             {"Title", ctx.pack.title, "Shown on the title screen and in the launcher."},
             {"Author", ctx.pack.author, "Shown on the title screen."},
             {"Music", ctx.pack.music, kTuneHelp, Field::Kind::kTune, "none"},
+            {"Lives", ctx.pack.lives > 0 ? std::to_string(ctx.pack.lives) : std::string(),
+             "How many players start with, 1 to 99: they can't go back a move then. Empty: they can, and there are no "
+             "lives.",
+             Field::Kind::kNumber},
         };
         return makeForm("The game", std::move(fields), [](Context &c, const std::vector<Field> &f) -> std::string {
+            int lives = 0;
+            if (!f[3].text.empty() && (!parseNumber(f[3].text, lives) || lives < 1 || lives > kMostLives))
+                return "A game's lives are 1 to " + std::to_string(kMostLives) + ", or empty for none.";
+            c.pack.lives = lives;
             c.pack.title = f[0].text;
             c.pack.author = f[1].text;
             c.pack.music = f[2].text;

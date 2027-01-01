@@ -9,10 +9,14 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace reluva::tilepuzzle {
 
-/** The levels a player has beaten and how well, kept in `progress.txt` in the game's save folder; and their place in its hub, in `hub.txt`. */
+/**
+ * The levels a player has beaten and how well, kept in `progress.txt` in the game's save folder; their place in its hub, in `hub.txt`; and
+ * the lives they have left, in `lives.txt`.
+ */
 class Progress {
 public:
     /** How well a level has been beaten. */
@@ -33,6 +37,13 @@ public:
      * changed, and what was kept of it goes.
      */
     Error won(const std::string &file, const Level &level, const std::string &run);
+    /** Forgets that these levels were beaten, by their files, and how well. */
+    Error forget(const std::vector<std::string> &files);
+    /** The lives left in a game that starts with so many. */
+    ///@{
+    int lives(int start) const { return _lives > 0 ? _lives : start; }
+    Error setLives(int lives);
+    ///@}
     /** The level whose door in the game's hub was gone in by last, by its file; empty if none was. */
     ///@{
     const std::string &lastDoor() const { return _lastDoor; }
@@ -40,16 +51,21 @@ public:
     ///@}
 
 private:
+    Error save() const;
+
     std::filesystem::path _file;
     std::filesystem::path _hubFile;
+    std::filesystem::path _livesFile;
     std::map<std::string, Best> _best;
     std::string _lastDoor;
+    int _lives = 0; // 0: none have been lost or won yet
 };
 
-/** Ticks as minutes and seconds, "1:05", and a count of moves, "12 moves". */
+/** Ticks as minutes and seconds, "1:05", and counts, "12 moves" and "1 life". */
 ///@{
 std::string timeText(int ticks);
 std::string movesText(int moves);
+std::string livesText(int lives);
 ///@}
 /** Of a level's treasures, how many were found, "2 of 3 treasures"; no more than it has now. */
 std::string treasuresText(int found, const Level &level);
