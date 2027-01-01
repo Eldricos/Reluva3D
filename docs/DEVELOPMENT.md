@@ -89,6 +89,12 @@ the player.
   - `reluva-tool help <engine>` lists an engine's commands, with what each
     does;
   - `reluva-tool help [engine] <command>` shows one.
+- **When it crashes on Windows**, it writes why and where to stderr
+  (`src/devtools/crash_report.h`): a line starting `Reluva stopped:`, then
+  the calls that led there, and the last C++ exception with where it was
+  thrown. The functions' names come from `reluva-tool.pdb`, beside the
+  program. In PowerShell, `*> crash.txt` after a command keeps it all in a
+  file.
 - **Where the commands are.** The ones for any game (bytes, Windows DLLs,
   detecting and importing games, AVI movies and CD images' audio tracks)
   are in `src/devtools/`. Each engine's are in

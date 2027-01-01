@@ -34,6 +34,11 @@ target_link_libraries(reluva_crash_report PRIVATE reluva_warnings)
 if(WIN32)
     target_link_libraries(reluva_crash_report PRIVATE dbghelp)
 endif()
+# The functions' names, in a .pdb beside each program that uses it. /DEBUG
+# alone would also keep the code nothing uses.
+if(MSVC)
+    target_link_options(reluva_crash_report INTERFACE /DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF)
+endif()
 
 # reluva-tool: the shared commands (here) and each enabled engine's
 # (reluva_add_engine_tools in its CMakeLists.txt).
@@ -47,8 +52,3 @@ reluva_finish_tool(
     ${CMAKE_CURRENT_SOURCE_DIR}/x86.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/meeting.cpp)
 target_link_libraries(reluva-tool PRIVATE reluva_crash_report)
-# Names for a crash's report: a .pdb beside the program. /DEBUG alone would
-# also keep the code nothing uses.
-if(MSVC)
-    target_link_options(reluva-tool PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF)
-endif()
