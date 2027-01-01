@@ -20,8 +20,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -1000,6 +1002,54 @@ void testVertexShaders(Threads threads) {
     CHECK(drawnBy(position, coordinates) == 0xff0000);
 }
 
+// Vertices shaded as they were at the draw, though the program changes
+// them, the constants and the shader before they're drawn; many at once,
+// each its own, those the indices skip left out.
+void testShadedLater(Threads threads) {
+    ShaderHarness h(threads);
+    constexpr uint32_t kAcross = 6;
+    constexpr uint32_t kQuads = 24;
+    constexpr uint32_t kEach = 5; // four corners, then one no index takes
+    const auto colour = [](uint32_t quad) { return (quad * 10) << 16 | (255 - quad * 10) << 8 | (quad % 2) * 255; };
+    const auto middle = [&](uint32_t quad) {
+        return std::pair{(quad % kAcross * 2 + 1) * 320 / kAcross, (quad / kAcross * 2 + 1) * 240 / (kQuads / kAcross)};
+    };
+    std::vector<uint32_t> vertices;
+    std::vector<uint16_t> indices;
+    for (uint32_t quad = 0; quad < kQuads; ++quad) {
+        const auto [x, y] = middle(quad);
+        for (const auto &[dx, dy] : {std::pair{-8, -8}, {8, -8}, {-8, 8}, {8, 8}, {0, 0}}) {
+            for (const float p : {float(x + dx) / 320 - 1, 1 - float(y + dy) / 240, 0.5f})
+                vertices.push_back(bits(p));
+            vertices.push_back(0xff000000u | colour(quad));
+        }
+        for (const uint32_t corner : {0u, 1u, 2u, 2u, 1u, 3u})
+            indices.push_back(uint16_t(quad * kEach + corner));
+    }
+    std::vector<uint32_t> pairs((indices.size() + 1) / 2);
+    std::memcpy(pairs.data(), indices.data(), indices.size() * 2);
+    h.constant(0, {1, 1, 1, 1});
+    const uint32_t shader =
+        h.vertexShader({0x20000000u, part(0, 2), part(5, 4)},
+                       joined(kPlace, {5, to(kColor, 0), of(kInput, 5), of(kConst, 0)})); // mul oD0, v5, c0
+    CHECK(h.on(kSetVertexShader, {shader}) == 0);
+    h.clear(0);
+    const uint32_t at = h.words(vertices);
+    CHECK(h.on(kDrawIndexedPrimitiveUP, {4, 0, kQuads * kEach, kQuads * 2, h.words(pairs), kIndex16, at, 16}) == 0);
+    for (uint32_t i = 0; i < vertices.size(); ++i)
+        h.cpu.write32(at + 4 * i, 0);
+    h.constant(0, {0, 0, 0, 0});
+    CHECK(h.on(kDeleteVertexShader, {shader}) == 0);
+    // Another in its place (where its memory's likely to be), drawing black.
+    const uint32_t other =
+        h.vertexShader({0x20000000u, part(0, 2), part(5, 4)}, joined(kPlace, {1, to(kColor, 0), of(kConst, 0)}));
+    CHECK(h.on(kSetVertexShader, {other}) == 0);
+    for (uint32_t quad = 0; quad < kQuads; ++quad) {
+        const auto [x, y] = middle(quad);
+        CHECK(near(h.drawn(uint32_t(x), uint32_t(y)), colour(quad)));
+    }
+}
+
 // What a shader's calls answer, and what's refused.
 void testShaderObjects(Threads threads) {
     ShaderHarness h(threads);
@@ -1674,6 +1724,7 @@ const test::Suite kSuite("common.unit.direct3d8",
                              {"states", onBoth<testStates>},
                              {"instructions", onBoth<testInstructions>},
                              {"vertexshaders", onBoth<testVertexShaders>},
+                             {"shaded later", onBoth<testShadedLater>},
                              {"shaderobjects", onBoth<testShaderObjects>},
                              {"pixelarithmetic", onBoth<testPixelArithmetic>},
                              {"pixeltextures", onBoth<testPixelTextures>},

@@ -13,6 +13,9 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <memory>
+#include <numeric>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -995,9 +998,10 @@ uint32_t Device8::createVertexShader(Cpu &c) {
     if (!layout)
         return kD3DErrInvalidCall;
     if (c.arg(2)) {
-        layout->shader = VertexShader::read(c, c.arg(2));
-        if (!layout->shader)
+        std::optional<VertexShader> shader = VertexShader::read(c, c.arg(2));
+        if (!shader)
             return kD3DErrInvalidCall;
+        layout->shader = std::make_shared<const VertexShader>(std::move(*shader));
         const std::vector<ShaderConstant> &defined = layout->shader->defined;
         layout->constants.insert(layout->constants.end(), defined.begin(), defined.end());
     } else {
@@ -1215,6 +1219,75 @@ const uint8_t *Device8::vertexPart(const Source &from, uint32_t first, uint32_t 
     return s->cpu.bytes() + start;
 }
 
+// A draw's vertices through its vertex shader: what the shading reads of
+// them, of the constants and of the states, copied as the draw is given.
+class Device8::ShadedVertices final : public LateVertices {
+public:
+    std::shared_ptr<const VertexShader> shader;
+    VertexShader::Constants constants{};
+    std::vector<std::pair<uint32_t, uint32_t>> elements; // each part's register and D3DVSDT_ type, in turn
+    uint32_t size = 0;                                   // bytes of a vertex's parts
+    std::vector<uint8_t> data;                           // each vertex's parts; those not drawn left out
+    std::vector<bool> used;
+    std::shared_ptr<const PixelProgram> pixels;
+    std::array<uint32_t, 8> transformFlags{}; // D3DTSS_TEXTURETRANSFORMFLAGS, by stage
+    Placement placement;
+
+    uint32_t count() const override { return uint32_t(used.size()); }
+    void make(uint32_t first, uint32_t end, ClipVertex *out) const override { shade(first, end, out, nullptr); }
+    // Those vertices, and their sizes as points where the shader writes them.
+    void shade(uint32_t first, uint32_t end, ClipVertex *out, float *pointSizes) const {
+        VertexShader::Batch batch;
+        // A register the declaration hasn't got is 0, 0, 0, 1.
+        for (VertexShader::Lanes &input : batch.inputs)
+            for (size_t c = 0; c < 4; ++c)
+                input[c].fill(c == 3 ? 1.0f : 0.0f);
+        std::array<uint32_t, VertexShader::kLanes> which{};
+        for (uint32_t i = first; i < end;) {
+            batch.count = 0;
+            for (; i < end && batch.count < VertexShader::kLanes; ++i) {
+                if (!used[i])
+                    continue;
+                const uint32_t l = batch.count++;
+                which[l] = i;
+                const uint8_t *at = data.data() + size_t(i) * size;
+                for (const auto &[reg, type] : elements) {
+                    const ShaderValue v = registerFrom(at, type);
+                    for (size_t c = 0; c < 4; ++c)
+                        batch.inputs[reg][c][l] = v[c];
+                    at += kTypeBytes[type];
+                }
+            }
+            shader->run(batch, constants);
+            for (uint32_t l = 0; l < batch.count; ++l)
+                place(batch, l, out[which[l]]);
+            if (pointSizes && shader->writesPointSize)
+                for (uint32_t l = 0; l < batch.count; ++l)
+                    pointSizes[which[l]] = batch.pointSize[l];
+        }
+    }
+
+private:
+    // A vertex from what the shader made of it.
+    void place(const VertexShader::Batch &batch, uint32_t l, ClipVertex &v) const {
+        const auto lane = [l](const VertexShader::Lanes &r) { return ShaderValue{r[0][l], r[1][l], r[2][l], r[3][l]}; };
+        v.x = batch.position[0][l], v.y = batch.position[1][l], v.z = batch.position[2][l], v.w = batch.position[3][l];
+        const ShaderValue diffuse = lane(batch.colors[0]);
+        const ShaderValue specular = lane(batch.colors[1]);
+        v.diffuse = {diffuse[0], diffuse[1], diffuse[2], diffuse[3]};
+        v.specular = {specular[0], specular[1], specular[2], batch.fog[l]};
+        std::array<ShaderValue, 8> coordinates;
+        for (size_t st = 0; st < 8; ++st)
+            coordinates[st] = lane(batch.coordinates[st]);
+        for (size_t st = 0; pixels && st < 8; ++st)
+            projectLast(coordinates[st], transformFlags[st]);
+        if (pixels)
+            pixels->shader->pack(coordinates, specular[3], &v.tex[0][0]);
+        else
+            placeCoordinates(placement, coordinates, v);
+    }
+};
+
 uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
                              uint32_t first, uint32_t count, const std::vector<uint32_t> *order) {
     std::vector<const uint8_t *> parts;
@@ -1223,44 +1296,51 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
         if (!parts.back())
             return kD3DErrInvalidCall;
     }
-    std::vector<bool> used(count, !order);
+    auto shaded = std::make_shared<ShadedVertices>();
+    ShadedVertices &v = *shaded;
+    v.used.assign(count, !order);
     if (order)
         for (const uint32_t i : *order)
-            used[i] = true;
+            v.used[i] = true;
+    v.shader = layout.shader;
     // The function's own constants go before the device's.
-    VertexShader::Constants constants = _vertexConstants;
+    v.constants = _vertexConstants;
     for (const ShaderConstant &constant : layout.shader->defined)
-        constants[constant.index] = constant.value;
+        v.constants[constant.index] = constant.value;
     beginVertices(false);
+    v.pixels = _pixelProgram;
+    for (size_t st = 0; st < 8; ++st)
+        v.transformFlags[st] = stageStates[st][24];
+    v.placement = placement();
+    std::optional<TimeSplit::Scope> shading(std::in_place, s->cpu.split, TimeSplit::kVertices);
+    for (const Layout8::Element &e : layout.elements) {
+        v.elements.emplace_back(e.reg, e.type);
+        v.size += kTypeBytes[e.type];
+    }
+    v.data.resize(size_t(v.size) * count);
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!v.used[i])
+            continue;
+        uint8_t *to = v.data.data() + size_t(i) * v.size;
+        for (size_t k = 0; k < parts.size(); ++k) {
+            const uint32_t bytes = kTypeBytes[layout.elements[k].type];
+            std::memcpy(to, parts[k] + size_t(i) * from[layout.elements[k].stream].stride, bytes);
+            to += bytes;
+        }
+    }
+    if (primitive >= 4 && primitive <= 6) { // triangles, shaded on the draw threads where they're drawn there
+        shading.reset();
+        std::vector<uint32_t> all;
+        if (!order) {
+            all.resize(count);
+            std::iota(all.begin(), all.end(), 0u);
+        }
+        drawLateTriangles(primitive, std::move(shaded), order ? *order : std::move(all));
+        return kDDOk;
+    }
     std::vector<ClipVertex> vertices(count);
     std::vector<float> sizes(count, std::bit_cast<float>(renderStates[154])); // POINTSIZE
-    std::array<ShaderValue, VertexShader::kInputs> inputs;
-    inputs.fill({0, 0, 0, 1});
-    std::optional<TimeSplit::Scope> shading(std::in_place, s->cpu.split, TimeSplit::kVertices);
-    for (uint32_t i = 0; i < count; ++i) {
-        if (!used[i])
-            continue;
-        for (size_t k = 0; k < parts.size(); ++k) {
-            const Layout8::Element &e = layout.elements[k];
-            inputs[e.reg] = registerFrom(parts[k] + size_t(i) * from[e.stream].stride, e.type);
-        }
-        VertexShader::Output out;
-        layout.shader->run(inputs, constants, out);
-        ClipVertex &v = vertices[i];
-        v.x = out.position[0], v.y = out.position[1], v.z = out.position[2], v.w = out.position[3];
-        const ShaderValue &diffuse = out.colors[0];
-        const ShaderValue &specular = out.colors[1];
-        v.diffuse = {diffuse[0], diffuse[1], diffuse[2], diffuse[3]};
-        v.specular = {specular[0], specular[1], specular[2], out.fog};
-        for (size_t st = 0; _pixelProgram && st < 8; ++st)
-            projectLast(out.coordinates[st], stageStates[st][24]);
-        if (_pixelProgram)
-            _pixelProgram->shader->pack(out.coordinates, specular[3], &v.tex[0][0]);
-        else
-            placeCoordinates(out.coordinates, v);
-        if (layout.shader->writesPointSize)
-            sizes[i] = out.pointSize;
-    }
+    v.shade(0, count, vertices.data(), sizes.data());
     shading.reset();
     drawClipVertices(primitive, std::move(vertices), order, sizes);
     return kDDOk;

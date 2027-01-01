@@ -28,6 +28,7 @@ struct ShaderConstant {
 /** Shaders' tokens taken from the process one by one, and kept. */
 class ShaderTokens {
 public:
+    /** Those at `at` in the process. */
     ShaderTokens(const Cpu &c, uint32_t at) : _cpu(&c), _at(at) {}
     /** The next one; nothing past the process's memory, or after as many as no shader has. */
     std::optional<uint32_t> next();
@@ -52,6 +53,7 @@ struct ShaderSource {
     uint16_t index = 0;
     std::array<uint8_t, 4> swizzle{};
 
+    /** The one a token names. */
     explicit ShaderSource(uint32_t token = 0);
 };
 
@@ -63,6 +65,7 @@ struct ShaderTarget {
     int8_t shift = 0; // the result times two to this
     uint16_t index = 0;
 
+    /** The one a token names. */
     explicit ShaderTarget(uint32_t token = 0);
 };
 
@@ -71,22 +74,34 @@ class VertexShader {
 public:
     static constexpr uint32_t kInputs = 16;
     static constexpr uint32_t kConstants = 96;
+    /** The constant registers, c0 on. */
     using Constants = std::array<ShaderValue, kConstants>;
+    /** Vertices run at once, at most. */
+    static constexpr uint32_t kLanes = 16;
+    /** A register of each vertex run at once: its components, each a vertex's. */
+    using Lanes = std::array<std::array<float, kLanes>, 4>;
 
-    /** What it makes of a vertex; what it doesn't write is as here (undefined in Direct3D). */
-    struct Output {
-        ShaderValue position{};
-        std::array<ShaderValue, 2> colors{ShaderValue{1, 1, 1, 1}, ShaderValue{0, 0, 0, 0}};
-        std::array<ShaderValue, 8> coordinates;
-        float fog = 1; // 1 for none
-        float pointSize = 0;
-        Output() { coordinates.fill({0, 0, 0, 1}); }
+    /**
+     * Vertices to run, and what it makes of them; what it doesn't write is
+     * as run() starts it (undefined in Direct3D).
+     */
+    struct Batch {
+        uint32_t count = 0; // vertices, at most kLanes
+        std::array<Lanes, kInputs> inputs;
+        Lanes position;
+        std::array<Lanes, 2> colors;
+        std::array<Lanes, 8> coordinates;
+        std::array<float, kLanes> fog; // 1 for none
+        std::array<float, kLanes> pointSize;
     };
 
     /** The shader whose tokens are at `at`; nothing if it isn't one, or does what its version can't. */
     static std::optional<VertexShader> read(const Cpu &c, uint32_t at);
-    /** Runs it on a vertex. */
-    void run(const std::array<ShaderValue, kInputs> &inputs, const Constants &constants, Output &out) const;
+    /**
+     * Runs it on a batch's vertices: each the same as alone, the
+     * instructions taken once for all.
+     */
+    void run(Batch &batch, const Constants &constants) const;
 
     std::vector<uint32_t> tokens;
     std::vector<ShaderConstant> defined;
@@ -95,6 +110,8 @@ public:
 private:
     struct Instruction {
         uint32_t op = 0;
+        uint8_t sources = 0; // registers it reads
+        uint8_t rows = 0;    // a matrix's, each its own register; 0 for the others
         ShaderTarget to;
         std::array<ShaderSource, 3> from;
     };
@@ -128,6 +145,7 @@ public:
     static constexpr uint32_t kConstants = 8;
     /** The largest value a register holds, either side of 0 (D3DCAPS8's MaxPixelShaderValue). */
     static constexpr float kMostValue = 8;
+    /** The constant registers, c0 on. */
     using Constants = std::array<ShaderValue, kConstants>;
 
     /** What it makes of a pixel. */

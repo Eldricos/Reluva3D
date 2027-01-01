@@ -187,7 +187,7 @@ private:
         };
         std::vector<Element> elements; // by register, the order an FVF has them in
         std::vector<ShaderConstant> constants;
-        std::optional<VertexShader> shader;
+        std::shared_ptr<const VertexShader> shader; // shared with the draws shading with it
         uint32_t fvf = 0;
         std::vector<uint32_t> tokens;
     };
@@ -240,6 +240,8 @@ private:
     // there is one.
     uint32_t drawStreams(uint32_t primitive, const std::array<Source, kStreams> &from, uint32_t first, uint32_t count,
                          const std::vector<uint32_t> *order);
+    // A draw's vertices put through its vertex shader (d3d8.cpp).
+    class ShadedVertices;
     // Those vertices put through a vertex shader, and drawn.
     uint32_t drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
                         uint32_t first, uint32_t count, const std::vector<uint32_t> *order);

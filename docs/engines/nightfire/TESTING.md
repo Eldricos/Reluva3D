@@ -482,3 +482,37 @@ The split of a frame, in ms, at 640×480 under the first profile:
   0x202 with two stages, and vertex shaders 7, 1 and 17 with one stage; one pixel shader, with
   vertex shader 7. `m4_infiltrate05`'s, vertex shaders 23 and 13 the
   most, its pixel shader 2 with vertex shader 11 from a cube texture.
+
+#### The gate's measurements in a container, after the remedies
+
+2027-01-01, indicative only: the same 4-thread Linux container as
+[before](#the-gates-measurements-in-a-container), a build with GCC and
+debugging information; an obviously made-up CD key; 300 frames with no
+input from the same frames as the gate, at 640×480, sound off, the draw
+threads Reluva's default. Each remedy is measured beside a run of the
+build before it on the same day, as the container's speed isn't the
+same from one day to the next. What was drawn is the same: on the
+instruction clock (`-clock 100000`), 200 frames of `m1_austria01` (on
+the draw threads and on the game's) and 260 of `m4_infiltrate05` gave
+the same checksums of their pixels before and after each remedy, and
+the `level` step its record.
+
+| Run | Frames a second | Median, 95th, 99th, worst (ms) |
+|---|---|---|
+| `m1_austria01`, before the remedies | 15.1 | 65.2, 81.2, 89.1, 143.9 |
+| `m1_austria01`, vertices shaded on the draw threads | 18.0 | 57.0, 66.7, 73.0, 128.9 |
+| `m4_infiltrate05`, before the remedies | 33.6 | 29.1, 37.1, 42.0, 48.1 |
+| `m4_infiltrate05`, vertices shaded on the draw threads | 36.5 | 26.7, 35.1, 38.9, 45.2 |
+
+- **Vertex shading off the game's thread**
+  ([directx.md](../../common/x86/directx.md)): a triangle draw through a
+  vertex shader is shaded on the draw threads, shared among them, from
+  copies taken at the draw; and the shaders run 16 vertices at a time.
+  `m1_austria01`'s vertices on the game's thread went from 36.7 ms a
+  frame to 1.5, its waits for the draw threads from 4.5 to 30.4, and
+  the draw threads' time, added up, from 129 to 140 ms: shading on them
+  costs less than it did on the game's thread, as it's batched. Its
+  frame is now the game's code (18.7 ms) and then the draw threads
+  finishing, most of their time rasterizing: 4 draw threads in the
+  container, where the reference machine has 8. The fixed pipeline's
+  vertices stay on the game's thread, about 1% of the vertex time.

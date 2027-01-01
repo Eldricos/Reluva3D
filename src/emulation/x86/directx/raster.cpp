@@ -735,13 +735,28 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
     }
 }
 
-void Device::placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const {
+Device::Placement Device::placement() const {
+    Placement p;
+    p.stages = _stages;
     for (int st = 0; st < _stages; ++st) {
-        const ShaderValue &t = coordinates[size_t(st)];
-        const bool divided = (stageStates[size_t(st)][kTextureTransformFlags] & 0x100) && t[3] != 0; // PROJECTED
+        p.projected[size_t(st)] = (stageStates[size_t(st)][kTextureTransformFlags] & 0x100) != 0;
+        p.third[size_t(st)] = _cfg.stage[st].third;
+    }
+    return p;
+}
+
+void Device::placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const {
+    placeCoordinates(placement(), coordinates, out);
+}
+
+void Device::placeCoordinates(const Placement &placement, const std::array<ShaderValue, 8> &coordinates,
+                              ClipVertex &out) {
+    for (size_t st = 0; st < size_t(placement.stages); ++st) {
+        const ShaderValue &t = coordinates[st];
+        const bool divided = placement.projected[st] && t[3] != 0;
         const float by = divided ? t[3] : 1;
         out.tex[st][0] = t[0] / by, out.tex[st][1] = t[1] / by;
-        if (const int third = _cfg.stage[st].third)
+        if (const int third = placement.third[st])
             (&out.tex[0][0])[third - 8] = t[2] / by;
     }
 }
@@ -1001,22 +1016,54 @@ void Device::drawPoints(const std::vector<ClipVertex> &points, const std::vector
 // 1024x768 found the threads idle a third of the time.)
 // A triangle primitive's lit vertices, set up into triangles (clipped,
 // projected, culled) once, by whichever draw thread comes to them first.
+// Vertices made late are made first, in shares, by every thread that
+// comes to them while any are left, and set up by the one making the
+// last. The others wait for them, spinning a little first: most are set
+// up sooner than a thread asleep is woken.
 struct Primitives {
     TriangleSetup setup;
     uint32_t primitive = 0;
     std::vector<ClipVertex> vertices;
     std::vector<uint32_t> order;
+    std::shared_ptr<const LateVertices> late;
     const std::vector<std::array<ClipVertex, 3>> &triangles() {
-        std::call_once(_once, [this] {
+        if (_ready.load(std::memory_order_acquire))
+            return _triangles;
+        if (late ? makeShares() : !_claimed.exchange(true)) {
             setup.addRange(primitive, vertices, order, 0, TriangleSetup::count(primitive, order.size()), _triangles);
             vertices = {};
             order = {};
-        });
+            _ready.store(true, std::memory_order_release);
+            _ready.notify_all();
+            return _triangles;
+        }
+        for (int spin = 0; spin < kSpins && !_ready.load(std::memory_order_acquire); ++spin)
+            _mm_pause();
+        _ready.wait(false, std::memory_order_acquire);
         return _triangles;
     }
 
 private:
-    std::once_flag _once;
+    // Vertices in a share: enough that taking one costs little beside it.
+    static constexpr uint32_t kShare = 64;
+    static constexpr int kSpins = 2000; // some tens of microseconds
+    // Whether this thread made the last share.
+    bool makeShares() {
+        const uint32_t count = late->count();
+        const uint32_t shares = (count + kShare - 1) / kShare;
+        std::call_once(_sized, [this, count] { vertices.resize(count); });
+        bool last = false;
+        for (uint32_t share = _next++; share < shares; share = _next++) {
+            late->make(share * kShare, std::min(count, (share + 1) * kShare), vertices.data());
+            last = ++_made == shares;
+        }
+        return last;
+    }
+    std::once_flag _sized;
+    std::atomic<uint32_t> _next = 0; // the next share to make
+    std::atomic<uint32_t> _made = 0; // shares made
+    std::atomic<bool> _claimed = false;
+    std::atomic<bool> _ready = false;
     std::vector<std::array<ClipVertex, 3>> _triangles;
 };
 
@@ -1322,6 +1369,38 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
         return;
     }
     _queue->push(std::move(job.front()));
+}
+
+void Device::drawLateTriangles(uint32_t primitive, std::shared_ptr<const LateVertices> late,
+                               std::vector<uint32_t> order) {
+    const uint32_t count = late->count();
+    if (!count || std::any_of(order.begin(), order.end(), [count](uint32_t i) { return i >= count; }))
+        return;
+    const DirectX::DrawThreads mode = drawMode();
+    // Made here where the triangles are set up here, or the vertices are
+    // changed before they are (those that came projected).
+    if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu || capturing() || _projected) {
+        std::vector<ClipVertex> vertices(count);
+        {
+            const TimeSplit::Scope timed(s->cpu.split, TimeSplit::kVertices);
+            late->make(0, count, vertices.data());
+        }
+        drawClipVertices(primitive, std::move(vertices), &order, {});
+        return;
+    }
+    drawBatch();
+    if (!_queue)
+        _queue = std::make_shared<DrawQueue>(mode, drawThreadTime());
+    auto prims = std::make_shared<Primitives>();
+    prims->setup = setup();
+    prims->primitive = primitive;
+    prims->order = std::move(order);
+    prims->late = std::move(late);
+    const double area = double(prims->order.size()) * 64; // as drawTriangles guesses it
+    _queue->push({current(), {}, area, {}, std::move(prims)});
+    target->touched();
+    if (depth)
+        depth->touched();
 }
 
 // Scenes kept for the engine.

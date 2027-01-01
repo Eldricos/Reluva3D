@@ -400,6 +400,23 @@ public:
 };
 
 /**
+ * A draw's vertices made on the draw threads rather than as the draw is
+ * given: what they're made of is taken at the draw, as the program may
+ * change it right after.
+ */
+class LateVertices {
+public:
+    virtual ~LateVertices() = default;
+    /** How many there are. */
+    virtual uint32_t count() const = 0;
+    /**
+     * Makes vertices `first` to `end` - 1 into `out`, at their numbers;
+     * called on several threads at once, each for vertices of its own.
+     */
+    virtual void make(uint32_t first, uint32_t end, ClipVertex *out) const = 0;
+};
+
+/**
  * An IDirect3DDevice7, drawing into its target surface (and the Z buffer
  * attached to it). Its draws are queued and drawn on threads of their own,
  * unless DirectX::drawThreads is kOne.
@@ -578,10 +595,29 @@ protected:
     void drawClipVertices(uint32_t primitive, std::vector<ClipVertex> vertices, const std::vector<uint32_t> *indices,
                           const std::vector<float> &sizes);
     /**
+     * A triangle primitive (4 to 6) drawn as drawClipVertices draws it, its
+     * vertices made by `late`: on the draw threads, shared out among them,
+     * where the draw is drawn there; else here, first.
+     * @param order Into them; nothing is drawn if one is past them.
+     */
+    void drawLateTriangles(uint32_t primitive, std::shared_ptr<const LateVertices> late, std::vector<uint32_t> order);
+    /** What placeCoordinates takes of the states, to place coordinates later with them. */
+    struct Placement {
+        int stages = 0;
+        std::array<bool, 8> projected{}; // D3DTTFF_PROJECTED
+        std::array<int, 8> third{};      // Draw::StageConfig's
+    };
+    /** The states' now. */
+    Placement placement() const;
+    /**
      * Writes a vertex's coordinates, a set for each texture stage, as the
      * stages take them: divided by the fourth where they're projected.
      */
+    ///@{
     void placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const;
+    static void placeCoordinates(const Placement &placement, const std::array<ShaderValue, 8> &coordinates,
+                                 ClipVertex &out);
+    ///@}
     /** Direct3D 8's pixel shader for the draws that follow; none for the texture stages. */
     std::shared_ptr<const PixelProgram> _pixelProgram;
 

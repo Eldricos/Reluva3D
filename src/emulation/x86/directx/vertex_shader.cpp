@@ -234,6 +234,8 @@ std::optional<VertexShader> VertexShader::read(const Cpu &c, uint32_t at) {
         if (!to)
             return std::nullopt;
         in.to = ShaderTarget(*to);
+        in.sources = uint8_t(*sources);
+        in.rows = uint8_t(rowsOf(in.op));
         for (uint32_t i = 0; i < *sources; ++i) {
             const std::optional<uint32_t> source = from.next();
             if (!source)
@@ -249,104 +251,148 @@ std::optional<VertexShader> VertexShader::read(const Cpu &c, uint32_t at) {
     return shader;
 }
 
-void VertexShader::run(const std::array<ShaderValue, kInputs> &inputs, const Constants &constants, Output &out) const {
-    std::array<ShaderValue, kTemps> temps{};
-    int64_t address = 0;
-    ShaderValue fog{1, 1, 1, 1};
-    ShaderValue size{};
-    // `row` registers on from the one named (a matrix's).
-    const auto read = [&](const ShaderSource &s, uint32_t row) {
-        const ShaderValue *from = nullptr;
-        if (s.file == kConst) {
-            const int64_t i = int64_t(s.index) + row + (s.relative ? address : 0);
-            if (i < 0 || i >= int64_t(kConstants))
-                return ShaderValue{};
-            from = &constants[size_t(i)];
-        } else {
-            from = s.file == kInput ? &inputs[s.index + row] : &temps[s.index + row];
-        }
-        ShaderValue v;
+void VertexShader::run(Batch &batch, const Constants &constants) const {
+    using Lane = std::array<float, kLanes>;
+    const size_t n = std::min<size_t>(batch.count, kLanes);
+    std::array<Lanes, kTemps> temps{};
+    std::array<int64_t, kLanes> address{};
+    Lanes fog;
+    for (Lane &c : fog)
+        c.fill(1);
+    Lanes size{};
+    batch.position = {};
+    for (Lanes &color : batch.colors)
         for (size_t i = 0; i < 4; ++i)
-            v[i] = s.modifier ? -(*from)[s.swizzle[i]] : (*from)[s.swizzle[i]];
-        return v;
+            color[i].fill(&color == &batch.colors[0] ? 1.0f : 0.0f);
+    for (Lanes &coordinates : batch.coordinates) {
+        coordinates = {};
+        coordinates[3].fill(1);
+    }
+    // `row` registers on from the one named (a matrix's).
+    const auto read = [&](const ShaderSource &s, uint32_t row, Lanes &v) {
+        if (s.file == kConst) {
+            for (size_t l = 0; l < n; ++l) {
+                const int64_t i = int64_t(s.index) + row + (s.relative ? address[l] : 0);
+                if (i < 0 || i >= int64_t(kConstants)) {
+                    for (Lane &c : v)
+                        c[l] = 0;
+                    continue;
+                }
+                const ShaderValue &from = constants[size_t(i)];
+                for (size_t c = 0; c < 4; ++c)
+                    v[c][l] = s.modifier ? -from[s.swizzle[c]] : from[s.swizzle[c]];
+            }
+            return;
+        }
+        const Lanes &from = s.file == kInput ? batch.inputs[s.index + row] : temps[s.index + row];
+        for (size_t c = 0; c < 4; ++c) {
+            const Lane &part = from[s.swizzle[c]];
+            for (size_t l = 0; l < n; ++l)
+                v[c][l] = s.modifier ? -part[l] : part[l];
+        }
     };
+    Lanes a;
+    Lanes b;
+    Lanes third;
+    Lanes r;
+    Lanes matrixRow;
     for (const Instruction &in : _instructions) {
-        const ShaderValue a = read(in.from[0], 0);
-        ShaderValue b{};
-        ShaderValue r{};
-        const auto each = [&r](const auto &f) {
-            for (size_t i = 0; i < 4; ++i)
-                r[i] = f(i);
+        read(in.from[0], 0, a);
+        if (!in.rows && in.sources > 1)
+            read(in.from[1], 0, b);
+        const auto each = [&](const auto &f) {
+            for (size_t c = 0; c < 4; ++c)
+                for (size_t l = 0; l < n; ++l)
+                    r[c][l] = f(c, l);
         };
-        const uint32_t rows = rowsOf(in.op);
-        if (!rows && sourcesOf(in.op) != 1)
-            b = read(in.from[1], 0);
+        // One value for all four components, from the lane's.
+        const auto all = [&](const auto &f) {
+            for (size_t l = 0; l < n; ++l) {
+                const float v = f(l);
+                for (Lane &c : r)
+                    c[l] = v;
+            }
+        };
+        // A lane's four, from the lane's.
+        const auto whole = [&](const auto &f) {
+            for (size_t l = 0; l < n; ++l) {
+                const ShaderValue v = f(l);
+                for (size_t c = 0; c < 4; ++c)
+                    r[c][l] = v[c];
+            }
+        };
+        const auto lane = [](const Lanes &v, size_t l) { return ShaderValue{v[0][l], v[1][l], v[2][l], v[3][l]}; };
         switch (in.op) {
         case kMov:
             r = a;
             break;
         case kAdd:
-            each([&](size_t i) { return a[i] + b[i]; });
+            each([&](size_t c, size_t l) { return a[c][l] + b[c][l]; });
             break;
         case kSub:
-            each([&](size_t i) { return a[i] - b[i]; });
+            each([&](size_t c, size_t l) { return a[c][l] - b[c][l]; });
             break;
-        case kMad: {
-            const ShaderValue c = read(in.from[2], 0);
-            each([&](size_t i) { return a[i] * b[i] + c[i]; });
+        case kMad:
+            read(in.from[2], 0, third);
+            each([&](size_t c, size_t l) { return a[c][l] * b[c][l] + third[c][l]; });
             break;
-        }
         case kMul:
-            each([&](size_t i) { return a[i] * b[i]; });
+            each([&](size_t c, size_t l) { return a[c][l] * b[c][l]; });
             break;
         case kRcp:
-            r.fill(a[0] != 0 ? 1 / a[0] : kMost);
+            all([&](size_t l) { return a[0][l] != 0 ? 1 / a[0][l] : kMost; });
             break;
         case kRsq:
-            r.fill(a[0] != 0 ? 1 / std::sqrt(std::fabs(a[0])) : kMost);
+            all([&](size_t l) { return a[0][l] != 0 ? 1 / std::sqrt(std::fabs(a[0][l])) : kMost; });
             break;
         case kDp3:
-            r.fill(dot(a, b, 3));
+            all([&](size_t l) { return dot(lane(a, l), lane(b, l), 3); });
             break;
         case kDp4:
-            r.fill(dot(a, b, 4));
+            all([&](size_t l) { return dot(lane(a, l), lane(b, l), 4); });
             break;
         case kMin:
-            each([&](size_t i) { return a[i] < b[i] ? a[i] : b[i]; });
+            each([&](size_t c, size_t l) { return a[c][l] < b[c][l] ? a[c][l] : b[c][l]; });
             break;
         case kMax:
-            each([&](size_t i) { return a[i] >= b[i] ? a[i] : b[i]; });
+            each([&](size_t c, size_t l) { return a[c][l] >= b[c][l] ? a[c][l] : b[c][l]; });
             break;
         case kSlt:
-            each([&](size_t i) { return a[i] < b[i] ? 1.0f : 0.0f; });
+            each([&](size_t c, size_t l) { return a[c][l] < b[c][l] ? 1.0f : 0.0f; });
             break;
         case kSge:
-            each([&](size_t i) { return a[i] >= b[i] ? 1.0f : 0.0f; });
+            each([&](size_t c, size_t l) { return a[c][l] >= b[c][l] ? 1.0f : 0.0f; });
             break;
         case kExp:
-            r.fill(maths::exp2(a[0]));
+            all([&](size_t l) { return maths::exp2(a[0][l]); });
             break;
-        case kExpP: { // the whole and the fraction apart, for a program's own approximation
-            const float whole = std::floor(a[0]);
-            r = {maths::exp2(whole), a[0] - whole, maths::exp2(a[0]), 1};
+        case kExpP: // the whole and the fraction apart, for a program's own approximation
+            whole([&](size_t l) {
+                const float integer = std::floor(a[0][l]);
+                return ShaderValue{maths::exp2(integer), a[0][l] - integer, maths::exp2(a[0][l]), 1};
+            });
             break;
-        }
         case kLog:
         case kLogP:
-            r.fill(log2Of(a[0]));
+            all([&](size_t l) { return log2Of(a[0][l]); });
             break;
         case kLit:
-            r = lit(a);
+            whole([&](size_t l) { return lit(lane(a, l)); });
             break;
         case kDst:
-            r = {1, a[1] * b[1], a[2], b[3]};
+            whole([&](size_t l) { return ShaderValue{1, a[1][l] * b[1][l], a[2][l], b[3][l]}; });
             break;
         case kFrc:
-            each([&](size_t i) { return a[i] - std::floor(a[i]); });
+            each([&](size_t c, size_t l) { return a[c][l] - std::floor(a[c][l]); });
             break;
         default: // a matrix, a row for each component
-            for (uint32_t row = 0; row < rows; ++row)
-                r[row] = dot(a, read(in.from[1], row), in.op == kM4x4 || in.op == kM4x3 ? 4 : 3);
+            r = {};
+            for (uint32_t m = 0; m < in.rows; ++m) {
+                read(in.from[1], m, matrixRow);
+                const int parts = in.op == kM4x4 || in.op == kM4x3 ? 4 : 3;
+                for (size_t l = 0; l < n; ++l)
+                    r[m][l] = dot(lane(a, l), lane(matrixRow, l), parts);
+            }
             break;
         }
         if (in.to.file == kAddress) {
@@ -354,33 +400,37 @@ void VertexShader::run(const std::array<ShaderValue, kInputs> &inputs, const Con
             // it (NV_vertex_program's ARL). Microsoft's reference says to
             // nearest, which is later versions' way.
             constexpr float kFar = 1 << 20; // past every constant, and an int64_t holds it
-            address = r[0] >= -kFar && r[0] <= kFar ? int64_t(std::floor(r[0])) : int64_t(kFar);
+            for (size_t l = 0; l < n; ++l)
+                address[l] = r[0][l] >= -kFar && r[0][l] <= kFar ? int64_t(std::floor(r[0][l])) : int64_t(kFar);
             continue;
         }
-        ShaderValue *to = nullptr;
+        Lanes *to = nullptr;
         switch (in.to.file) {
         case kTemp:
             to = &temps[in.to.index];
             break;
         case kRasterizer:
-            to = in.to.index == 0 ? &out.position : in.to.index == 1 ? &fog : &size;
+            to = in.to.index == 0 ? &batch.position : in.to.index == 1 ? &fog : &size;
             break;
         case kColor:
-            to = &out.colors[in.to.index];
+            to = &batch.colors[in.to.index];
             break;
         default:
-            to = &out.coordinates[in.to.index];
+            to = &batch.coordinates[in.to.index];
             break;
         }
-        for (size_t i = 0; i < 4; ++i)
-            if (in.to.mask >> i & 1)
-                (*to)[i] = r[i];
+        for (size_t c = 0; c < 4; ++c)
+            if (in.to.mask >> c & 1)
+                std::copy_n(r[c].begin(), n, (*to)[c].begin());
     }
-    out.fog = std::clamp(fog[0], 0.0f, 1.0f);
-    out.pointSize = size[0];
-    for (ShaderValue &color : out.colors)
-        for (float &v : color)
-            v = std::clamp(v, 0.0f, 1.0f);
+    for (size_t l = 0; l < n; ++l) {
+        batch.fog[l] = std::clamp(fog[0][l], 0.0f, 1.0f);
+        batch.pointSize[l] = size[0][l];
+    }
+    for (Lanes &color : batch.colors)
+        for (Lane &c : color)
+            for (size_t l = 0; l < n; ++l)
+                c[l] = std::clamp(c[l], 0.0f, 1.0f);
 }
 
 } // namespace reluva::x86::dx

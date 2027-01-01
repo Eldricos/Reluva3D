@@ -245,6 +245,22 @@ How it's kept quick, each change giving the same pixels:
   leaves the program's thread free. (Each thread setting up a share of
   the triangles, the others waiting for it, was far slower: every
   thread held to the slowest at each draw.)
+- A Direct3D 8 triangle draw through a vertex shader is given to the
+  draw threads before it's shaded (`dx::LateVertices`): what the shading
+  reads is copied at the draw (the vertices' data, the constants, the
+  shader, the pixel shader and the stages' states it takes), as the
+  program may change any of it right after. The threads coming to the
+  draw shade it in shares of 64 vertices, and the one shading the last
+  sets the triangles up; the others wait, spinning a little first, as
+  most draws are set up sooner than a thread asleep is woken. Shading
+  is much more than setting up, so the shares here pay, where the
+  triangles' didn't. Drawn on the program's thread, on the GPU or into a
+  scene kept, a draw is shaded first, as before. In James Bond 007:
+  Nightfire's `m1_austria01`, in a 4-thread container, the program's
+  thread spent 36.7 ms a frame shading, and then 1.3
+  ([TESTING.md](../../engines/nightfire/TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
+  The fixed pipeline's vertices are still transformed and lit on the
+  program's thread: they were about 1% of the vertex time there.
 - Each row is filled from its first inside pixel to its last; the edge
   tests are only made at the ends.
 - The depth test comes before a pixel's attributes are worked out.
@@ -334,7 +350,11 @@ have in their tests' records. No engine asks for it yet.
   (`DrawPrimitiveUP`), which leaves stream 0 empty. Only the vertices a
   draw's indices use are transformed, whatever range the program gives.
 - **Vertex shaders** (`dx::VertexShader`) run on the processor, the GPU
-  drawing too, an instruction at a time for each vertex. Real Direct3D 8
+  drawing too: each instruction is taken once for up to 16 vertices
+  (`VertexShader::Batch`), each vertex getting the same as alone, in the
+  same order of operations. Taken a vertex at a time, looking each
+  instruction's sources up was a fifth of the shading in a profile of
+  Nightfire, and the shading took 2.7 times the processor's time. Real Direct3D 8
   ran them in software on any card, so a program may count on them being
   there.
   - A shader that does what version 1.1 can't isn't made. One that breaks
@@ -601,7 +621,8 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   `direct3D8Caps`' profiles; frames shown full
   screen and in a window; references; each kind of format; mip levels;
   buffers, streams and layouts; vertex and pixel shaders, by each
-  instruction's result as a colour drawn; cube textures, each quarter of
+  instruction's result as a colour drawn; vertices shaded as they were
+  at the draw, whatever the program changes before they're drawn; cube textures, each quarter of
   each face; the states Direct3D 7 hasn't got; points; render targets and
   copies; state blocks and lights; and what's measured, on one thread and
   on the draw threads. James Bond 007: Nightfire's renderer is the first

@@ -138,7 +138,12 @@ Each phase ends with something that runs, is tested and is committed.
      ([TESTING.md](TESTING.md#the-gate-on-the-reference-machine-the-whole-set)).
      Next, by the gate, the remedies it names: vertex shading off the
      main thread, the GPU's drawing set up in the tool, the worst
-     frames, then the loads; then measured again.
+     frames, then the loads; then measured again. **The first is
+     made:** vertices shaded on the draw threads, 16 at a time, the
+     frames the same; in the container `m1_austria01` went from 15.1
+     frames a second to 18.0, its frame then the game's code and the
+     draw threads' rasterizing
+     ([TESTING.md](TESTING.md#the-gates-measurements-in-a-container-after-the-remedies)).
    - **Optionally, a dedicated server** on a deathmatch map with bots: the
      server's cost without Direct3D.
 4. **The launcher's part and the menus** (after a go): the GUI's and the
