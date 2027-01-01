@@ -208,7 +208,7 @@ public:
     // Asks what to do after this frame: presses are added to `presses`, and
     // said as the options that would repeat them. False to stop the game.
     bool ask(uint64_t frame, const x86::Cpu &cpu, const x86::DirectX::Frame &picture, std::vector<Press> &presses) {
-        if (frame < _until || (_screen && ikusa::galaxyangel::screenShown(cpu) != _screen))
+        if (frame < _until || (_screen && ikusa::galaxyangel::shownScreen(cpu).kind != _screen))
             return true;
         _screen = 0;
         std::printf("[console] frame %llu\n", static_cast<unsigned long long>(frame));

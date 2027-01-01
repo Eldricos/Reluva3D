@@ -18,7 +18,8 @@ reluva_add_engine(ikusa
         galaxyangel/formats/table.cpp
         galaxyangel/import.cpp
         galaxyangel/host/game_process.cpp
-        galaxyangel/host/player.cpp)
+        galaxyangel/host/player.cpp
+        galaxyangel/host/screens.cpp)
 
 # Its reluva-tool commands (reluva-tool help ikusa lists them).
 reluva_add_engine_tools(ikusa

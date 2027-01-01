@@ -4,6 +4,7 @@
 #include "engines/ikusa/tools/autoplay.h"
 
 #include "common/random.h"
+#include "engines/ikusa/galaxyangel/host/screens.h"
 
 #include <algorithm>
 #include <array>
@@ -18,43 +19,9 @@ namespace reluva::ikusa::galaxyangel {
 
 namespace {
 
-// Where the program (GA.exe) keeps its state
-// (docs/engines/ikusa/games/galaxyangel/systems/running.md).
-constexpr uint32_t kProgram = 0x4eac40; // a pointer to the whole program's object
-constexpr uint32_t kProgress = 0x308;   // in it: a pointer to what's saved, past 0x90 of settings
-constexpr uint32_t kTopScreen = 0x318;  // and to the last of its list of screens
-constexpr uint32_t kScreenKind = 0x08;  // in a place of that list
-constexpr uint32_t kScreenObject = 0x18;
-
-// The screens by the numbers they're made by (0x405bd0).
-enum ScreenKind : uint32_t {
-    kStory = 1,
-    kBattle = 2,
-    kResults = 3,
-    kQuestion = 4,
-    kMap = 5,
-    kBetweenParts = 6,
-    kChapterTitle = 7,
-    kTitle = 8,
-    kMovie = 9,
-    kReport = 10,
-    kStoryBegun = 11,
-    kSavedGames = 12,
-    kSaving = 13,
-    kSettings = 14,
-    kAlbum = 15,
-    kMenu = 16,
-    kGameOver = 17,
-};
-
-// A row of buttons (its methods from 0x401cd0).
-constexpr uint32_t kRowState = 0x34;
-constexpr uint32_t kRowWaits = 3; // for the mouse
-constexpr uint32_t kRowCount = 0x3c;
-constexpr uint32_t kRowFlags = 0x40;
+constexpr uint32_t kRowCount = 0x3c; // in a row of buttons
 constexpr uint32_t kRowPictures = 0x44;
-constexpr uint32_t kHidden = 4;       // of a button's flags
-constexpr uint32_t kPictureAt = 0x20; // left, top, right and bottom, in Iks2DGrp.dll's object
+constexpr uint32_t kPictureAt = 0x20; // left, top, right and bottom, in a picture
 
 // The story's screen: the script's player in it, and then the text window.
 constexpr uint32_t kScriptName = 0x5f0;
@@ -148,37 +115,13 @@ const char *screenName(uint32_t kind) {
     }
 }
 
-uint32_t read32(const x86::Cpu &cpu, uint32_t address) {
-    return cpu.valid(address, 4) ? cpu.read32(address) : 0;
-}
-
 } // namespace
 
-uint32_t screenShown(const x86::Cpu &cpu) {
-    return read32(cpu, read32(cpu, read32(cpu, kProgram) + kTopScreen) + kScreenKind);
-}
-
 uint32_t AutoPlayer::read(uint32_t address) const {
-    return read32(_cpu, address);
+    return readOr0(_cpu, address);
 }
 
-std::vector<AutoPlayer::Button> AutoPlayer::buttons(uint32_t row) const {
-    std::vector<Button> out;
-    if (!row || read(row + kRowState) != kRowWaits)
-        return out;
-    const uint32_t count = read(row + kRowCount);
-    for (uint32_t i = 0; i < count && i < 64; ++i) {
-        const uint32_t picture = read(read(row + kRowPictures) + 4 * i);
-        if (!picture || read(read(row + kRowFlags) + 4 * i) & kHidden)
-            continue;
-        const auto side = [&](uint32_t n) { return int(read(picture + kPictureAt + 4 * n)); };
-        if (side(2) > side(0) && side(3) > side(1))
-            out.push_back({i, {(side(0) + side(2)) / 2, (side(1) + side(3)) / 2}});
-    }
-    return out;
-}
-
-const AutoPlayer::Button &AutoPlayer::pick(const std::vector<Button> &from) {
+const ShownButton &AutoPlayer::pick(const std::vector<ShownButton> &from) {
     return random::pick(_generator, from);
 }
 
@@ -213,13 +156,13 @@ std::optional<AutoPlayer::Press> AutoPlayer::story(uint64_t frame, uint32_t scre
 }
 
 std::optional<AutoPlayer::Press> AutoPlayer::map(uint64_t frame, uint32_t screen) {
-    const std::vector<Button> rooms = buttons(read(screen + kMapRooms));
+    const std::vector<ShownButton> rooms = shownButtons(_cpu, read(screen + kMapRooms));
     if (rooms.empty())
         return std::nullopt;
-    const Button &room = pick(rooms);
+    const ShownButton &room = pick(rooms);
     std::printf("[map] %llu: %u of %zu\n", static_cast<unsigned long long>(frame), room.number, rooms.size());
     _due = frame + 30;
-    return room.number < std::size(kDecks) ? kDecks[room.number] : room.middle;
+    return room.number < std::size(kDecks) ? kDecks[room.number] : Press{room.x, room.y};
 }
 
 // What the handle at `at` in the battle's state is of, 0 if it's gone.
@@ -329,11 +272,7 @@ std::optional<AutoPlayer::Press> AutoPlayer::battle(uint64_t frame, uint32_t scr
 }
 
 std::optional<AutoPlayer::Press> AutoPlayer::next(uint64_t frame) {
-    const uint32_t program = read(kProgram);
-    const uint32_t top = read(program + kTopScreen);
-    const uint32_t kind = read(top + kScreenKind);
-    const uint32_t screen = read(top + kScreenObject);
-    const uint32_t scene = read(read(program + kProgress) + 0x90 + 8);
+    const auto [kind, screen, scene] = shownScreen(_cpu);
     if (kind != _kind || scene != _scene) {
         std::printf("[screen] %llu: %u, %s; scene %u\n", static_cast<unsigned long long>(frame), kind, screenName(kind),
                     scene);

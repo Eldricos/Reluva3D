@@ -4,6 +4,7 @@
 #pragma once
 
 #include "emulation/x86/cpu.h"
+#include "engines/ikusa/galaxyangel/host/screens.h"
 
 #include <cstdint>
 #include <optional>
@@ -12,9 +13,6 @@
 #include <vector>
 
 namespace reluva::ikusa::galaxyangel {
-
-/** The number of the screen the program shows (0x405bd0), 0 before its first. */
-uint32_t screenShown(const x86::Cpu &cpu);
 
 /**
  * Plays Galaxy Angel by itself: from what the program keeps in its memory
@@ -45,21 +43,14 @@ public:
     std::optional<Press> next(uint64_t frame);
 
 private:
-    struct Button {
-        uint32_t number = 0;
-        Press middle;
-    };
-
     uint32_t read(uint32_t address) const;
-    // A row of buttons' that can be clicked.
-    std::vector<Button> buttons(uint32_t row) const;
     std::optional<Press> story(uint64_t frame, uint32_t screen);
     std::optional<Press> map(uint64_t frame, uint32_t screen);
     uint32_t objectOf(uint32_t battle, uint32_t at) const;
     // Of those in sight, the one of that rank by how near an object they are, or in their own order with none.
     std::optional<Press> enemy(uint32_t battle, uint32_t near, size_t rank) const;
     std::optional<Press> battle(uint64_t frame, uint32_t screen);
-    const Button &pick(const std::vector<Button> &from);
+    const ShownButton &pick(const std::vector<ShownButton> &from);
 
     x86::Cpu &_cpu;
     std::mt19937 _generator;
