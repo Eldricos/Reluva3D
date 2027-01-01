@@ -122,15 +122,23 @@ private:
     Surface _screen;
 };
 
-// Where the editor's palettes, eight to a row, have a ground and a thing.
-Point swatch(int top, int i) {
-    return {501 + i % 8 * 17 + 8, top + i / 8 * 17 + 8};
+// Picks a tile in the editor's palettes, which are eight to a row; of the grounds, a tab is shown at a time.
+void clickSwatch(Player &player, int top, int i) {
+    player.click(501 + i % 8 * 17 + 8, top + i / 8 * 17 + 8);
 }
-Point swatch(Ground ground) {
-    return swatch(32, int(ground));
+void pick(Player &player, Ground ground) {
+    const auto tabOf = [](Ground g) {
+        return g < Ground::kDoorRed ? 0 : g <= Ground::kGemGate || g >= Ground::kSign ? 1 : 2;
+    };
+    constexpr int kTabs[] = {510, 560, 605};
+    player.click(kTabs[tabOf(ground)], 40);
+    int before = 0;
+    for (int i = 0; i < int(ground); ++i)
+        before += tabOf(Ground(i)) == tabOf(ground) ? 1 : 0;
+    clickSwatch(player, 49, before);
 }
-Point swatch(ThingKind kind) {
-    return swatch(32 + (int(Ground::kCount) + 7) / 8 * 17 + 4, int(kind));
+void pick(Player &player, ThingKind kind) {
+    clickSwatch(player, 49 + 5 * 17 + 4, int(kind));
 }
 
 // The middle of a level's cell in the editor, with the view at the level's top left.
@@ -386,7 +394,7 @@ void tilesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test:
     Player player(rec);
     player.press(key::kDown);
     player.press(key::kReturn);
-    player.click(swatch(Ground::kWall).x, swatch(Ground::kWall).y);
+    pick(player, Ground::kWall);
     player.press(key::kF1 + 8);
     player.look("the engine's wall");
     player.press(key::kDelete);
@@ -488,7 +496,7 @@ void hubTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::R
         player.look("the game with a hub");
         player.press(key::kReturn);
         // Another door, by a click, which asks where it leads.
-        player.click(swatch(Ground::kLevelDoor).x, swatch(Ground::kLevelDoor).y);
+        pick(player, Ground::kLevelDoor);
         player.click(cell(5, 1).x, cell(5, 1).y);
         player.look("a level door's form");
         player.press(key::kRight);
@@ -594,19 +602,19 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("setup");
         player.press(key::kReturn);
         // The gem is the third of the things, the exit the last of the grounds.
-        player.click(swatch(ThingKind::kGem).x, swatch(ThingKind::kGem).y);
+        pick(player, ThingKind::kGem);
         player.click(cell(5, 2).x, cell(5, 2).y);
-        player.click(swatch(Ground::kExit).x, swatch(Ground::kExit).y);
+        pick(player, Ground::kExit);
         player.click(cell(9, 2).x, cell(9, 2).y);
         // A line of wall, dragged.
-        player.click(swatch(Ground::kWall).x, swatch(Ground::kWall).y);
+        pick(player, Ground::kWall);
         player.press('l');
         player.mouse(EventType::kMouseDown, cell(2, 4).x, cell(2, 4).y);
         player.mouse(EventType::kMouseMove, cell(6, 4).x, cell(6, 4).y);
         player.mouse(EventType::kMouseMove, cell(9, 4).x, cell(9, 4).y);
         player.mouse(EventType::kMouseUp, cell(9, 4).x, cell(9, 4).y);
         // A sign, which asks what it says.
-        player.click(swatch(Ground::kSign).x, swatch(Ground::kSign).y);
+        pick(player, Ground::kSign);
         player.press('b');
         player.click(cell(3, 6).x, cell(3, 6).y);
         player.type("To the right!");
@@ -628,14 +636,14 @@ void engineTest(const std::filesystem::path &tmp) {
         player.press(key::kReturn);
         player.look("proven");
         // A door in the way, with no key, and what's said of it.
-        player.click(swatch(Ground::kDoorBlue).x, swatch(Ground::kDoorBlue).y);
+        pick(player, Ground::kDoorBlue);
         player.click(cell(5, 5).x, cell(5, 5).y);
         player.press(key::kF1 + 3);
         player.look("problems");
         player.press(key::kEscape);
         player.press('z', 40, keymod::kCtrl);
         // A gem gate, which asks for its gems: more than it can take, then fewer.
-        player.click(swatch(Ground::kGemGate).x, swatch(Ground::kGemGate).y);
+        pick(player, Ground::kGemGate);
         player.click(cell(5, 5).x, cell(5, 5).y);
         player.type("1000");
         player.press(key::kReturn);
@@ -659,7 +667,7 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("watched to the end");
         player.press(key::kEscape);
         // With a wall in its way, it stops where that is.
-        player.click(swatch(Ground::kWall).x, swatch(Ground::kWall).y);
+        pick(player, Ground::kWall);
         player.click(cell(7, 2).x, cell(7, 2).y);
         player.look("solution broken");
         player.press(key::kF1 + 6);

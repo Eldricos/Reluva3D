@@ -306,7 +306,7 @@ public:
             {"F  I", "fill an area; pick up the tile under the mouse"},
             {"C  V", "copy: drag over a piece of the level; paste: click where it goes"},
             {"T  X", "turn the piece you paste, or the creature you paint with; mirror the piece"},
-            {"P  G", "pieces kept for the game's other levels; show the grid"},
+            {"P  G  Tab", "pieces kept for the game's other levels; show the grid; the next tab of tiles"},
             {"1 to 6", "the link colour: of gates, switches, burrows, golems..."},
             {"Click a sign",
              "with the sign tile picked: write what it says; a level door: its level; a gem gate: its gems"},

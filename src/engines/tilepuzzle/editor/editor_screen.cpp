@@ -44,8 +44,9 @@ constexpr int kPanelLeft = kMap.right + 1;
 constexpr int kCell = 17; // a palette's: a tile, and a pixel to the next
 constexpr int kPaletteLeft = kPanelLeft + 4;
 constexpr int kPaletteColumns = 8;
-constexpr int kGroundsTop = kBarHeight + 14;
-constexpr int kGroundRows = (int(Ground::kCount) + kPaletteColumns - 1) / kPaletteColumns;
+constexpr int kTabsTop = kBarHeight + 16;
+constexpr int kGroundsTop = kTabsTop + 15;
+constexpr int kGroundRows = 5; // that there's room for under each tab
 constexpr int kThingsTop = kGroundsTop + kGroundRows * kCell + 4;
 constexpr int kThingRows = (int(ThingKind::kCount) + kPaletteColumns - 1) / kPaletteColumns;
 constexpr int kColorsTop = kThingsTop + kThingRows * kCell + 3;
@@ -97,12 +98,12 @@ Rect pieceButtonArea(int i) {
     return {x, kPiecesTop, x + 45, kPiecesTop + kButtonHeight - 1};
 }
 
-// Beside the grounds' heading.
+// Beside the tiles' heading.
 constexpr const char *kPaintLabel = "F9 Draw them";
 Rect paintArea() {
     const int width = text::width(kPaintLabel) + 6;
     const int right = kPaletteLeft + kPaletteColumns * kCell;
-    return {right - width, kGroundsTop - 13, right, kGroundsTop - 1};
+    return {right - width, kTabsTop - 14, right, kTabsTop - 2};
 }
 
 Rect buttonArea(int i) {
@@ -112,7 +113,29 @@ Rect buttonArea(int i) {
     return {x, 1, x + text::width(kButtons[i]) + 8, kBarHeight - 2};
 }
 
-// What a cell looks like on the small map.
+// The grounds are in the palette by what they're for, one tab of them at a time.
+constexpr const char *kTabs[] = {"Ground", "Doors", "Machines"};
+
+constexpr int tabOf(Ground ground) {
+    return ground < Ground::kDoorRed ? 0 : ground <= Ground::kGemGate || ground >= Ground::kSign ? 1 : 2;
+}
+
+// A tab's grounds, in the order the palette has them.
+std::vector<Ground> groundsOf(int tab) {
+    std::vector<Ground> grounds;
+    for (int i = 0; i < int(Ground::kCount); ++i)
+        if (tabOf(Ground(i)) == tab)
+            grounds.push_back(Ground(i));
+    return grounds;
+}
+
+Rect tabArea(int i) {
+    int x = kPaletteLeft;
+    for (int t = 0; t < i; ++t)
+        x += text::width(kTabs[t]) + 7;
+    return {x, kTabsTop, x + text::width(kTabs[i]) + 6, kTabsTop + 14};
+}
+
 class EditorScreen : public Screen {
 public:
     explicit EditorScreen(const Context &ctx)
@@ -389,9 +412,15 @@ private:
     void pressPanel(Context &ctx) {
         if (paintArea().contains(_mouse))
             return paintTiles(ctx);
-        for (int i = 0; i < int(Ground::kCount); ++i)
+        for (int i = 0; i < int(std::size(kTabs)); ++i)
+            if (tabArea(i).contains(_mouse)) {
+                _tab = i;
+                return;
+            }
+        const std::vector<Ground> grounds = groundsOf(_tab);
+        for (int i = 0; i < int(grounds.size()); ++i)
             if (paletteCell(kGroundsTop, i).contains(_mouse))
-                return setBrush({false, Ground(i), {}, _brush.linkColor});
+                return setBrush({false, grounds[size_t(i)], {}, _brush.linkColor});
         for (int i = 0; i < int(ThingKind::kCount); ++i)
             if (paletteCell(kThingsTop, i).contains(_mouse))
                 return setBrush({true, {}, defaultThing(ThingKind(i)), _brush.linkColor});
@@ -493,6 +522,8 @@ private:
         const bool linked = brush.isThing ? isLinked(brush.thing.kind) : isLinked(brush.ground);
         const int color = linked ? brush.linkColor : _brush.linkColor;
         _brush = brush;
+        if (!brush.isThing)
+            _tab = tabOf(brush.ground);
         setColor(color);
         if (_tool == Tool::kPick || _tool == Tool::kCopy || _tool == Tool::kPaste)
             _tool = Tool::kDraw;
@@ -615,6 +646,9 @@ private:
             return open(ctx, isHub() || (_index == 0 && ctx.pack.hasHub()) ? Pack::kHub : _index > 0 ? _index - 1 : 0);
         case key::kPageDown:
             return open(ctx, isHub() ? 0 : _index + 1);
+        case key::kTab:
+            _tab = (_tab + 1) % int(std::size(kTabs));
+            return;
         case 'g':
             _grid = !_grid;
             return;
@@ -1018,7 +1052,7 @@ private:
     void drawPanel(const Context &ctx, Surface &out) const {
         draw::fillRect(out, kMap.right, kMap.top, kPanelWidth, kMap.height(), ega::kBlue);
         draw::fillRect(out, kMap.right, kMap.top, 1, kMap.height(), ega::kLightBlue);
-        text::draw(out, kPanelLeft + 8, kGroundsTop - 12, "Ground", ega::kLightCyan);
+        text::draw(out, kPanelLeft + 8, kTabsTop - 12, "Tiles", ega::kLightCyan);
         const Rect paint = paintArea();
         draw::fillRect(out, paint.left, paint.top, paint.width(), paint.height(), ega::kCyan);
         text::draw(out, paint.left + 3, paint.top + 2, kPaintLabel, ega::kWhite);
@@ -1029,12 +1063,19 @@ private:
                 picked = r;
         };
         const TileInfo *about = nullptr;
-        for (int i = 0; i < int(Ground::kCount); ++i) {
+        for (int i = 0; i < int(std::size(kTabs)); ++i) {
+            const Rect r = tabArea(i);
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), i == _tab ? ega::kYellow : ega::kCyan);
+            text::draw(out, r.left + 3, r.top + 4, kTabs[i], i == _tab ? ega::kBlack : ega::kWhite);
+        }
+        const std::vector<Ground> grounds = groundsOf(_tab);
+        for (int i = 0; i < int(grounds.size()); ++i) {
+            const Ground ground = grounds[size_t(i)];
             const Rect r = paletteCell(kGroundsTop, i);
-            cell(r, !_brush.isThing && _brush.ground == Ground(i));
-            ctx.art.drawGround(out, Ground(i), _brush.linkColor, r.left + 1, r.top + 1);
+            cell(r, !_brush.isThing && _brush.ground == ground);
+            ctx.art.drawGround(out, ground, _brush.linkColor, r.left + 1, r.top + 1);
             if (r.contains(_mouse))
-                about = &info(Ground(i));
+                about = &info(ground);
         }
         for (int i = 0; i < int(ThingKind::kCount); ++i) {
             const Rect r = paletteCell(kThingsTop, i);
@@ -1050,7 +1091,8 @@ private:
                 about = &info(ThingKind(i));
         }
         // Last, for its right and lower edges are on the tiles beside it.
-        draw::frameRect(out, picked.left, picked.top, kTileSize + 2, kTileSize + 2, ega::kYellow);
+        if (picked.width() > 0)
+            draw::frameRect(out, picked.left, picked.top, kTileSize + 2, kTileSize + 2, ega::kYellow);
         for (int i = 0; i < kLinkColors; ++i) {
             const Rect r = colorArea(i);
             const bool chosen = _brush.linkColor == i;
@@ -1178,6 +1220,7 @@ private:
     std::string _solutionNews; // what's said of it then
     Brush _brush;
     Brush _eraser;
+    int _tab = 0; // of the palette's grounds
     Tool _tool = Tool::kDraw;
     std::optional<Level> _piece; // to be pasted
     Placing _placing;

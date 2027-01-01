@@ -12,8 +12,9 @@ the bottom says what's wrong with the level, or that it can be beaten.
 
 ### Drawing
 
-Pick a tile on the right, and paint with the left button. Pointing at a tile
-says what it does. The right button clears a cell: first what's in it, then
+Pick a tile on the right, and paint with the left button. What cells are made
+of is under three tabs, *Ground*, *Doors* and *Machines*; what stands in them is
+below. Pointing at a tile says what it does. The right button clears a cell: first what's in it, then
 its ground.
 
 | Key | Tool |
@@ -27,6 +28,7 @@ its ground.
 | T, X | Turn the piece being pasted; mirror it. T also turns the creature being painted |
 | P | The [pieces](#pieces) kept in the game |
 | 1 to 6 | The [link colour](rules.md#link-colours) to paint with, beside its [symbol](rules.md#symbols) |
+| Tab | The next of the tiles' tabs |
 | G | Show the grid |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+arrows | Move the whole level by a cell; what leaves one side comes in at the other |
