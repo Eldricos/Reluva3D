@@ -1,4 +1,4 @@
-route: f24cdf8757a9ccca | Drawn: the workshop in the dark 3dabdfbc
+route: 69d6f308ca232b1b | Drawn: the workshop by the flashlight 009252a5
 Drawn: Bedroom a1083b99
 Drawn: DiningRoom 0525bd0d
 Drawn: attic afc5d44f
@@ -18,4 +18,5 @@ Drawn: parlor 39a50995
 Drawn: pond 1aadca8a
 Drawn: poolhouse d294365d
 Drawn: workshop 48d93c36
-Drawn: the workshop in the dark 3dabdfbc
+Drawn: the workshop with its lights out 3dabdfbc
+Drawn: the workshop by the flashlight 009252a5

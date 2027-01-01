@@ -54,7 +54,7 @@ RELUVA_MAJESTYMANOR=/path/to/the/game ctest --test-dir build -L gamedata
 | `uses` | What the scripts use of the program |
 | `play` | The game, from its logos through a new player to the choice of rooms, the options and back, with a checksum of each screen (`data/routes/choice-of-rooms.txt`) |
 | `room` | From the logos into the bathroom: the instructions, a thing found with its orbs, a hint (`data/routes/bathroom.txt`) |
-| `rooms` | Each of the 19 rooms as its scripts make it, and one in the flashlight's darkness (`data/routes/rooms.txt`) |
+| `rooms` | Each of the 19 rooms as its scripts make it, and one with its lights out and by the flashlight (`data/routes/rooms.txt`) |
 | `resume` | A player made, then gone on with as Continue Game does (`data/routes/resume.txt`) |
 | `whole` | The whole game, by a script that looks at the screen and clicks: every day with its bonus round, the attic, the culprit, the ending and the credits. It runs out of time, clicks wrongly, asks for hints, leaves and comes back (`data/routes/whole-game.txt`) |
 
@@ -98,3 +98,4 @@ The records are in `tests/engines/tgb/data/gamedata/english/`.
 | December 2026 | English, one CD | Linux | All 19 rooms, the darkness, the orbs and 1,948 clicks against the original ([rooms.md](systems/rooms.md#sources-and-checks)). The bathroom played by `reluva-tool tgb play`: a thing found, a hint |
 | December 2026 | English, one CD | Linux | The whole game by a script, in Reluva and the original: what the screens say, what's played and 119 screens ([days.md](systems/days.md#sources-and-checks)). Saves passed from each to the other ([xav.md](formats/xav.md#sources-and-checks)). Sounds weren't listened to |
 | January 2027 | English, one CD | Linux | In the launcher: *Saved Games* lists the investigator and starts on their day; Ctrl+F5 comes back; *Game Controls*. In a room: Pause/Break and losing focus stop the clock, and the sound, recorded to a file, is silent meanwhile; the theme plays at the menu. The space bar bound to the click. Without a real controller, and sounds weren't listened to |
+| January 2027 | English, one CD | Linux, against a recording of the original | The client's letter, the assignment and the choice of rooms: the same picture and colours. The flashlight in two rooms: the same size, edge and darkness. How loud sounds are, the theme's fade, and when the songs begin ([sound.md](systems/sound.md#sources-and-checks)) |

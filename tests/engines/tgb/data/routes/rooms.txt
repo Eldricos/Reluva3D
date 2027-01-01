@@ -1,4 +1,4 @@
-# Every room as its scripts make it, without its orbs, and one in the flashlight's darkness (reluva-tool tgb play).
+# Every room as its scripts make it, without its orbs, and one with its lights out and by the flashlight (reluva-tool tgb play).
 wait 500
 run new GuiControl(RoomPage); new t2dSceneWindow(RoomWindow) { position = "179 0"; extent = "845 768"; }; RoomPage.add(RoomWindow); Canvas.setContent(RoomPage);
 run RoomWindow.setCurrentCameraPosition("0 0", "844 768");
@@ -62,4 +62,7 @@ wait 20
 draw workshop
 run darkness.setVisible(1); darkness.setPosition("100 -50");
 wait 20
-draw the workshop in the dark
+draw the workshop with its lights out
+run darkness.setVisible(0); RoomFlashLight.setVisible(1); RoomFlashLight.setPosition("100 -50");
+wait 20
+draw the workshop by the flashlight
