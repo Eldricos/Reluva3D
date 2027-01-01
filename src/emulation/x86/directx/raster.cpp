@@ -413,7 +413,9 @@ void TriangleSetup::add(const ClipVertex &a, const ClipVertex &b, const ClipVert
     if (!projected) {
         for (int plane = 0; plane < 6 + int(planes.size()) && poly->n; ++plane) {
             auto inside = [&](const ClipVertex &v) {
-                return plane < 6 ? planeDistance(v, plane) : planeDistance(v, planes[size_t(plane - 6)]);
+                if (plane >= 6)
+                    return planeDistance(v, planes[size_t(plane - 6)]);
+                return planeDistance(v, plane) + (plane >= 2 ? v.w * margin : 0);
             };
             Polygon &next = poly == &polys[0] ? polys[1] : polys[0];
             next.n = 0;
@@ -771,7 +773,8 @@ TriangleSetup Device::setup() const {
         const float nearer = float(std::min(renderStates[kZBias], 16u)) / 65536;
         area.minZ -= nearer, area.maxZ -= nearer;
     }
-    return {area, _projected, _cfg.flat, renderStates[kCullMode], _clipPlanes};
+    // The earlier versions' edges are as the recorded tests of their games have them.
+    return {area, _projected, _cfg.flat, renderStates[kCullMode], _clipPlanes, version8 ? 1.0f / 64 : 0};
 }
 
 // The clip planes in use, taken from the world to clip space: a plane goes

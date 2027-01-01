@@ -140,6 +140,10 @@ struct TriangleSetup {
     uint32_t cull = 1;      // D3DCULL: 1 none, 2 clockwise, 3 counter-clockwise
     // Planes to clip to besides the view volume's, in clip space.
     std::vector<std::array<float, 4>> planes;
+    // How far past the view volume's sides triangles are kept, as a part of
+    // w: cut exactly there, rounding leaves the first row or column of
+    // pixels out.
+    float margin = 0;
 
     /** A clip-space vertex on the screen: x, y, z and 1/w. */
     ClipVertex project(const ClipVertex &v) const;

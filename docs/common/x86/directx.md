@@ -128,6 +128,11 @@ are the SDK headers' (`directx/interfaces.cpp`).
     (`SetClipPlane`), and culling by winding; a flat-shaded
     triangle keeps its first vertex's colour however clipping cuts it;
   - pixel centres at whole coordinates, with a top-left fill rule;
+  - triangles that go past the view's sides cut there, or for Direct3D 8 a
+    64th further out, as graphics cards have room to: cut exactly there,
+    rounding can leave the first row or column of pixels undrawn. The
+    earlier versions are still cut exactly, as their games' recorded tests
+    have them;
   - perspective-correct interpolation;
   - up to 8 texture stages with all the D3D7 operations but PREMODULATE,
     bump mapping among them, mip levels and bilinear filtering (not

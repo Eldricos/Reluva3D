@@ -762,6 +762,35 @@ void testBlends(Threads threads) {
     CHECK(picture(0x102, 0, kAcross) == picture(0, 0, kAcross));
 }
 
+// Triangles that go past the view's sides fill it to its first row and column.
+void testEdges(Threads threads) {
+    Harness h(threads);
+    h.state(7, 0);
+    std::vector<uint32_t> identity(16, 0);
+    for (const size_t i : {0, 5, 10, 15})
+        identity[i] = bits(1);
+    const uint32_t matrix = h.words(identity);
+    for (const uint32_t which : {2u, 3u, 256u})
+        CHECK(h.on(kSetTransform, {which, matrix}) == 0);
+    for (int i = 0; i < 24; ++i) {
+        const float out = 1.1f + float(i) * 0.37f;
+        const float lean = float(i) * 0.029f;
+        std::vector<uint32_t> v;
+        for (const auto &[x, y] :
+             {std::pair{-out - 2, out + 1}, {out + 3, out + lean}, {-out, -out - 1 - lean}, {out + 1, -out}})
+            for (const uint32_t w : {bits(x), bits(y), bits(0.5f), 0xffffffffu})
+                v.push_back(w);
+        h.clear(0);
+        CHECK(h.on(kSetVertexShader, {0x42}) == 0 && h.on(kDrawPrimitiveUP, {5, 2, h.words(v), 16}) == 0);
+        bool full = true;
+        for (uint32_t x = 0; x < kWidth; x += 31)
+            full = full && h.drawn(x, 0) == 0xffffff && h.drawn(x, kHeight - 1) == 0xffffff;
+        for (uint32_t y = 0; y < kHeight; y += 31)
+            full = full && h.drawn(0, y) == 0xffffff && h.drawn(kWidth - 1, y) == 0xffffff;
+        CHECK(full);
+    }
+}
+
 // Lines drawn in turn with the triangles before and after them.
 void testLines(Threads threads) {
     Harness h(threads);
@@ -1658,6 +1687,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"states", onBoth<testStates>},
                                                       {"blends", onBoth<testBlends>},
                                                       {"lines", onBoth<testLines>},
+                                                      {"edges", onBoth<testEdges>},
                                                       {"instructions", onBoth<testInstructions>},
                                                       {"vertexshaders", onBoth<testVertexShaders>},
                                                       {"shaderobjects", onBoth<testShaderObjects>},
