@@ -517,8 +517,9 @@ private:
         int lines = 0;
         measure(english, englishWidth, englishLines);
         measure(written, width, lines);
-        const int roomWidth = std::max(box.w, englishWidth);
-        if (box.w > 0 && width > roomWidth)
+        const int room = box.w > 0 ? box.w : roomRightOf(view, *dialog, control, box, font->lineHeight() * lines);
+        const int roomWidth = std::max(room, englishWidth);
+        if (room > 0 && width > roomWidth)
             return std::to_string(width) + " pixels wide, the box holds " + std::to_string(roomWidth);
         const bool scrolls = std::any_of(dialog->controls.begin(), dialog->controls.end(),
                                          [](const ResiControl &k) { return k.type == ResiControl::kScrollKnob; });
@@ -526,6 +527,26 @@ private:
         if (control.type == ResiControl::kText && box.h > 0 && !scrolls && lines > roomLines)
             return std::to_string(lines) + " lines, the box holds " + std::to_string(roomLines);
         return std::nullopt;
+    }
+
+    // A label with no box of its own is drawn from its point on, under
+    // what lies across its row: "You now have enough players to begin"
+    // runs under Start Game. Its room ends at the first button or field
+    // there, else at the screen's edge; a centred one isn't known.
+    static int roomRightOf(const DialogView &view, const ResiDialog &dialog, const ResiControl &label, const UiRect &at,
+                           int height) {
+        if (label.type != ResiControl::kText || label.centreX != 0)
+            return 0;
+        int right = kScreenW;
+        for (const ResiControl &other : dialog.controls) {
+            if (other.type != ResiControl::kImageButton && other.type != ResiControl::kTextButton &&
+                other.type != ResiControl::kEdit && other.type != ResiControl::kSlider)
+                continue;
+            const UiRect r = view.rectOf(other);
+            if (r.w > 0 && r.h > 0 && r.x > at.x && r.y < at.y + height && r.y + r.h > at.y)
+                right = std::min(right, r.x);
+        }
+        return right - at.x;
     }
 
     // How to Play's topics (the front end's and the game menu's) and the
