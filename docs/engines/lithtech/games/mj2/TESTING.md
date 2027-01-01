@@ -68,8 +68,9 @@ build/reluva-tool lithtech speeds /path/to/the/game
 ```
 
 It starts each of the 27 worlds at 1024 by 768 and gives the frames a second
-from the 60th frame, over at least four seconds; the first line names
-the GPU. A few minutes. `-idle-gpu` times all but the GPU's work, which tells whether the GPU or
+from the 60th frame, over at least four seconds; the line before
+them names the GPU. They are printed as they come, and not kept: add
+`> speeds.txt` for a file. A few minutes. `-idle-gpu` times all but the GPU's work, which tells whether the GPU or
 the processor holds a world back; `-no-gpu` draws on the processor.
 
 ## A playthrough by hand

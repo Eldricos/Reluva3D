@@ -524,7 +524,8 @@ int cmdSpeeds(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool lithtech speeds <game folder> [-idle-gpu or -no-gpu]\n");
         return 2;
     }
-    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
+    std::printf("%zu worlds, up to a minute or so each; the frames a second they run at:\n", std::size(kWorlds));
+    std::fflush(stdout); // here and below, as Windows has no buffering by the line
     using Clock = std::chrono::steady_clock;
     const auto since = [](Clock::time_point from) {
         return std::chrono::duration<double>(Clock::now() - from).count();
@@ -539,6 +540,7 @@ int cmdSpeeds(int argc, char **argv) {
         game.process().output = [&said](const std::string &text) {
             if (text.starts_with("Reluva: ") && said.insert(text).second)
                 std::printf("%s\n", text.c_str());
+            std::fflush(stdout);
         };
         const auto start = Clock::now();
         auto from = start;
@@ -559,9 +561,11 @@ int cmdSpeeds(int argc, char **argv) {
             e = game.run(exitCode);
         if (speed == 0) {
             std::printf("%-25s not measured: %s\n", world, e ? e.message.c_str() : "it was too slow, or stopped");
+            std::fflush(stdout);
             continue;
         }
         std::printf("%-25s %5.1f\n", world, speed);
+        std::fflush(stdout);
         atLeast30 += speed >= 30;
         atLeast60 += speed >= 60;
     }
