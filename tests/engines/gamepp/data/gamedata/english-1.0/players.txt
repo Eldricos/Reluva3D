@@ -1,0 +1,6 @@
+lobby: 2e22d71e32b61bc3 | PC 2: player 2 of 2, frame 0, 0 frames apart
+battle: cd71c024047b37f5 | PC 2: player 2 of 2, frame 230, 0 frames apart
+lobby.host: 377a2a007afcd760
+lobby.joined: 2691bf414ca27b59
+battle.host: 75857bf1ec0b0c5c
+battle.joined: 9a9b68542f13f583

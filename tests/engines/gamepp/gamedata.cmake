@@ -25,6 +25,9 @@
 #   menus     the scripts run by Reluva: the main menu, a player made and
 #             chosen, and the skirmish's settings; what each shows, what it
 #             came to that isn't done, and the saved player (gamepp run)
+#   players   a game between two copies of Reluva through the game's own
+#             screens: one hosts, the other finds it and joins, both give
+#             orders; what each shows, and that they're in step (-pcs)
 #   host      the retail program run in the emulator for its first seconds:
 #             the script commands it registers, and the first its scripts
 #             call (gamepp host -commands)
@@ -78,7 +81,7 @@ elseif(STEP STREQUAL "menus")
     file(MAKE_DIRECTORY "${out}")
     # The opening titles are over by the 60th frame.
     set(player -do "60:click 192,152" -do "90:click 450,305" -do "115:type test" -do "120:click 575,425")
-    set(skirmish -do "150:click 150,127" -do "180:click 575,425" -do "215:click 200,235")
+    set(skirmish -do "150:click 150,127" -do "180:click 575,425" -do "215:click 200,190")
     record_run(main "objects" gamepp run "${game_dir}" 60 -saves "${out}/none" -png "${out}/main.png")
     record_file(main.shown "${out}/main.png")
     record_run(player "objects" gamepp run "${game_dir}" 145 -saves "${out}/saves" -png "${out}/player.png" ${player})
@@ -88,6 +91,30 @@ elseif(STEP STREQUAL "menus")
     record_run(skirmish "objects" gamepp run "${game_dir}" 260 -saves "${out}/saves" -png "${out}/skirmish.png"
                ${player} ${skirmish})
     record_file(skirmish.shown "${out}/skirmish.png")
+elseif(STEP STREQUAL "players")
+    set(out "${OUTPUT}/players")
+    file(REMOVE_RECURSE "${out}")
+    file(MAKE_DIRECTORY "${out}")
+    set(do "")
+    foreach(pc 1 2)
+        # Multiplayer, a player's name, TCP/IP.
+        list(APPEND do -do "${pc}@60:click 192,190" -do "${pc}@90:type test${pc}" -do "${pc}@100:click 606,425"
+             -do "${pc}@140:click 240,139")
+    endforeach()
+    set(host -do "1@160:click 447,305" -do "1@190:click 606,425" -do "1@320:click 606,425")
+    set(join -do "2@160:click 175,305" -do "2@200:click 447,305" -do "2@235:click 190,128" -do "2@245:click 606,425"
+        -do "2@285:type hello" -do "2@288:key 13" -do "2@300:click 489,161")
+    # The nearest unit chosen, and sent somewhere.
+    set(orders -do "1@440:move 320,229" -do "1@445:click 320,229" -do "1@460:move 420,260" -do "1@464:rclick 420,260"
+        -do "2@440:move 320,229" -do "2@445:click 320,229" -do "2@460:move 220,260" -do "2@464:rclick 220,260")
+    record_run(lobby "PC [12]" gamepp run "${game_dir}" 318 -pcs 2 -saves "${out}/lobby" -png "${out}/lobby.png" ${do}
+               ${host} ${join})
+    record_run(battle "PC [12]" gamepp run "${game_dir}" 560 -pcs 2 -saves "${out}/saves" -png "${out}/battle.png" ${do}
+               ${host} ${join} ${orders})
+    foreach(picture lobby battle)
+        record_file(${picture}.host "${out}/${picture}.png")
+        record_file(${picture}.joined "${out}/${picture}-2.png")
+    endforeach()
 elseif(STEP STREQUAL "host")
     set(out "${OUTPUT}/host")
     file(REMOVE_RECURSE "${out}")

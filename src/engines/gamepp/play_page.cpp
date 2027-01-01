@@ -152,6 +152,13 @@ Error PlayPage::run() {
     if (Error err = _game.start(_saves))
         return err;
     _controls.setKeyboard(_files.keyboard());
+    _game.setNetwork({[this](uint16_t port) {
+                          std::unique_ptr<net::UdpSocket> socket;
+                          if (Error err = _system.openUdp(port, socket))
+                              log::warning("No network: %s", err.message.c_str());
+                          return socket;
+                      },
+                      [this](const std::string &host, uint32_t &ip) { return _system.resolveHost(host, ip); }});
     if (!_resume.empty()) {
         const std::vector<SavedGameInfo> saves = savedGames(_saves);
         if (std::none_of(saves.begin(), saves.end(), [&](const SavedGameInfo &s) { return s.id == _resume; }))
@@ -200,6 +207,7 @@ Error PlayPage::run() {
         pushPointer(uint32_t(now - before));
         _game.run(uint32_t(now - before));
         before = now;
+        _system.setFocusPauseAllowed(!_game.isBetweenPeople());
         const std::vector<SceneView> views = _game.scene().views();
         if (scene) {
             if (failed = scene->draw(views); failed)
@@ -211,6 +219,8 @@ Error PlayPage::run() {
         }
         _system.delayMillis(kFrameMillis);
     }
+    _game.leaveOthers();
+    _system.setFocusPauseAllowed(true);
     _game.setMixer(nullptr);
     if (!silent)
         _system.stopAudio();

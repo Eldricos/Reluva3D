@@ -92,11 +92,90 @@ void testSession(const std::filesystem::path &dir) {
     call("Slots");
     CHECK(w.value(o, "Is", kBool) == 1 && w.value(o, "Slot") == 0 && w.value(o, "Player") == 1);
     call("Start");
+    CHECK(w.value(o, "Order") == 234);
+    m.step(); // it starts with a frame
     CHECK(w.value(o, "Order") == 2341);
     call("End");
     CHECK(w.value(o, "Order") == 23415 && w.value(o, "Is", kBool) == 0 && m.unsupported().empty());
 }
 
+// Two PCs, by the commands alone: one hosts, the other finds it, and they talk and play.
+void testBetweenPeople(const std::filesystem::path &dir) {
+    MadeUpScript s;
+    s.names = {{"Found", kVariable, kInt},  {"Chats", kVariable, kInt},    {"Who", kVariable, kInt},
+               {"Is", kVariable, kBool},    {"Text", kStructure, kString}, {"Name", kStructure, kString},
+               {"Players", kVariable, kInt}};
+    s.variables = {{"Found", kInt, 0}, {"Chats", kInt, 0}, {"Who", kInt, 0}, {"Is", kBool, 0}, {"Players", kInt, 0}};
+    s.structures = {{"Text", kString}, {"Name", kString}};
+    s.events = {{24, {"Found", {setInt(variable(0), 0x5, part(kEventFunction, 10))}}}};
+    s.messages = {
+        {{}, {"Host", {command(0xa001e, {structure(4), structure(4), number(4)})}}},
+        {{}, {"Look", {command(0xa001f, {structure(4), structure(5)})}}},
+        {{}, {"Join", {command(0xa0034, {variable(0)})}}},
+        {{}, {"Say", {command(0x2800b0, {number(1), structure(4)})}}},
+        {{},
+         {"Read",
+          {command(0x2800b1, {variable(1)}), command(0x2800b2, {number(0), variable(2), structure(5), structure(4)}),
+           command(0x280096, {variable(6)}), command(0xa000f, {variable(3)})}}},
+        {{}, {"Start", {command(0x23000a, {})}}},
+        {{}, {"Quit", {command(0x280019, {})}}},
+        {{}, {"Started", {command(0x230014, {variable(3)})}}},
+        {{}, {"Fill", {command(0x5a0005, {structure(5), structure(4), structure(5), number(0), number(0)})}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    ScriptMachine &a = *w.machine;
+    ScriptMachine b(w.templates);
+    SessionCommands hosts(a);
+    SessionCommands joins(b);
+    ScriptObject &one = a.boot(*w.templates.find("One"));
+    ScriptObject &two = b.boot(*w.templates.find("One"));
+    const auto string = [&](ScriptObject &o, const char *name) -> uint32_t * {
+        return &o.data[o.is->slot(kStructure, kString, name)->offset];
+    };
+    const auto run = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            hosts.update();
+            a.step();
+            joins.update();
+            b.step();
+        }
+    };
+    // There's no TCP/IP without a network.
+    CHECK(a.call(one, "Read") && w.value(one, "Is", kBool) == 0);
+    a.setString(string(one, "Text"), "Ann");
+    CHECK(a.call(one, "Host"));
+    run(4);
+    CHECK(!hosts.game().isIn());
+    const auto network = net::LoopbackNetwork::create();
+    const NetAccess access{[&](uint16_t port) { return network->open(port); }, nullptr};
+    hosts.setAccess(access, 1);
+    joins.setAccess(access, 1);
+    CHECK(a.call(one, "Read") && w.value(one, "Is", kBool) == 1);
+    CHECK(a.call(one, "Host"));
+    b.setString(string(two, "Text"), "Bob");
+    b.setString(string(two, "Name"), "127.0.0.1");
+    CHECK(b.call(two, "Look"));
+    run(40);
+    CHECK(w.value(two, "Found") != 0 && b.call(two, "Join"));
+    run(40);
+    CHECK(joins.isBetweenPeople() && b.call(two, "Say"));
+    run(20);
+    CHECK(a.call(one, "Read") && w.value(one, "Chats") == 1 && w.value(one, "Who") == 2 &&
+          w.value(one, "Players") == 2);
+    CHECK(a.string(string(one, "Name")) == "Bob" && a.string(string(one, "Text")) == "Bob");
+    CHECK(a.call(one, "Start"));
+    run(40);
+    CHECK(b.call(two, "Started") && w.value(two, "Is", kBool) == 1 && b.isSharing() && joins.game().frame() > 4);
+    CHECK(hosts.game().framesApart() == 0 && b.call(two, "Quit"));
+    run(40);
+    CHECK(b.call(two, "Started") && w.value(two, "Is", kBool) == 0 && hosts.game().agreed().players.size() == 1);
+    // What's put in a text goes where its "$" and number are.
+    a.setString(string(one, "Text"), "$0's $x$5game$");
+    a.setString(string(one, "Name"), "Ann");
+    CHECK(a.call(one, "Fill") && a.string(string(one, "Name")) == "Ann's x5game");
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("gamepp.unit.commands", {{"saved", testSaved}, {"session", testSession}});
+static const reluva::test::Suite kSuite("gamepp.unit.commands", {{"saved", testSaved},
+                                                                 {"session", testSession},
+                                                                 {"between people", testBetweenPeople}});

@@ -10,7 +10,7 @@ its program calls Ronin's engine, which runs the game from its own scripts
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its tutorials play to their end, its campaigns' missions start but none has been played through |
+| Star Wars: Force Commander | `forcecommander` | LucasArts, 2000 | Windows | English 1.0; any other by its files' names, as an unknown release | Recognised and imported; its tutorials and skirmishes play to their end, and up to 4 people can play each other; its campaigns' missions start but none has been played through |
 
 ## Where it stands
 
@@ -26,7 +26,10 @@ settings, the credits. The three tutorials can be
 played from their briefings to their scores. Every mission of both
 campaigns starts, its units fight, and it saves and loads; each leads to
 the next when its win is called for, as far as the credits. None of them
-has been won by playing it. The opening movies aren't shown.
+has been won by playing it. Skirmishes against the computer play to
+their end, and up to four people can play each other over a network
+([systems/multiplayer.md](systems/multiplayer.md)). The opening movies
+aren't shown.
 
 It reads the game's archives ([formats/rpk.md](formats/rpk.md)) and what
 they hold: models, animations, landscapes, fonts, texts, pictures, sounds

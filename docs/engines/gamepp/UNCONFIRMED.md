@@ -18,6 +18,10 @@ What Reluva does that hasn't been checked against the running original.
   ([systems/movement.md](systems/movement.md)). One walker did, round a
   tower in the third tutorial. The code followed says so; whether the
   original's does would show in its own third tutorial.
+- **Games between players** ([systems/multiplayer.md](systems/multiplayer.md)):
+  two copies of the original haven't been seen playing. Two hosted ones,
+  on a network of their own, would show when an order is done, and what
+  the others see when one goes.
 - **What the scripts' operators do past the front end's.** They follow the
   program's code ([systems/scripts.md](systems/scripts.md)), but only
   those the menus use were seen to give what the hosted game shows. A

@@ -10,15 +10,16 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `gamepp.unit.commands` | A saved player's values written and read, and damaged ones; a game between players set up, asked of, started and ended |
+| `gamepp.unit.commands` | A saved player's values written and read, and damaged ones; a game between players set up, asked of, started and ended; two PCs that find each other, talk and play, by the commands alone |
 | `gamepp.unit.detection` | An install recognised as an unknown release, neither CD taken for one, Verify Game Files, an archive cut short |
 | `gamepp.unit.host` | What the hosted program is given to start with; its script commands named, and their calls told of, on a made-up program |
 | `gamepp.unit.import` | The game imported from copies of its CDs in either order, from their images, and from an install; what each lacks |
 | `gamepp.unit.input` | The mouse's event, which key does what, and both turned off by a script |
 | `gamepp.unit.landscape` | The ground's height and kind anywhere, past its edges too; lines against it; the sky's dome |
-| `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; damaged scripts run |
+| `gamepp.unit.machine` | The script machine on made-up objects: branches, loops, arguments, threads, inheritance, objects made and stopped, events, operators, chance; what every PC of a game has, on two machines; damaged scripts run |
 | `gamepp.unit.maps` | A landscape's four maps read, and damaged ones |
 | `gamepp.unit.model` | Models of every version and animations read; poses, weights, levels of detail; damaged ones |
+| `gamepp.unit.net_game` | Games between up to four PCs on a network that loses datagrams: found, joined, played in step, the host quitting and vanishing; damaged messages |
 | `gamepp.unit.particles` | Particles: how many come and where, how they move and go from stage to stage, what's drawn of them, and the scripts' commands |
 | `gamepp.unit.radar` | The radar: where places are on it, its layers, its units, and points between two stages |
 | `gamepp.unit.rpk` | Archives read, and damaged ones refused |
@@ -54,11 +55,13 @@ for it; skipped without either. The records are in
 | `media` | Every cut scene and all the music decoded: their lengths and a checksum of each. It needs the cut scenes, which an import has |
 | `viewer` | A checksum of the data viewer's pages |
 | `menus` | The game's own menus run from its scripts: what the main menu, a player made and a skirmish's settings show, what they came to that isn't done, and the player's file |
+| `players` | Two PCs through the game's own screens into a battle, each giving an order: what both show, and that they're in step |
 | `host` | The retail program run for 10 seconds: the script commands it registers, and the first its scripts call |
 
 ### What the automated checks don't cover
 
-Missions: the tests run none. How the game looks in the launcher, the viewer in a window and what it
+Missions: the tests run only a skirmish's start, between two PCs. Two PCs
+on a real network. How the game looks in the launcher, the viewer in a window and what it
 plays, and the hosted program past its first
 seconds.
 
@@ -95,6 +98,12 @@ seconds.
   alone fires at it. Dellis's death ends it with *Mission failure*.
 - In a mission: Esc's menu, its four screens of options, help,
   objectives, and a game saved and loaded.
+- A skirmish against the computer, to a win or a defeat and the score.
+- On two PCs in one network: *Multiplayer*, TCP/IP; *Host Game* on one,
+  *Join Game* and *Search For IP* on the other. Both are in the list, what
+  one says the other reads, and the host can start once the other is
+  ready. Units go where either sends them, on both. One PC's Reluva
+  closed: the other goes on. Then by *Enter IP*. Nobody has tried this.
 - With a controller, with the window out of focus, and with the launcher's
   own pause: nobody has tried these.
 
@@ -110,3 +119,4 @@ seconds.
 | 2026-12-31 | English 1.0, an import | Linux, under Xvfb, without a graphics card (Vulkan in software) | The menus in Reluva's own window, with a mouse and keyboard given by a program: a player made and chosen, single player and its lists, a skirmish's settings, the credits, the exit question; Campaign ends with the message. Eight screens compared with the hosted game's by measure, the others by eye ([systems/scene.md](systems/scene.md#sources-and-checks)). The saved player the same byte for byte. Not tried on a real graphics card, nor by a person |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The first tutorial in Reluva, from the menus through its orders and all its lessons to *Mission success* and the score, with the mouse and keys given by a program; seen in pictures. The menus' music plays, by its loudness; nothing listened to |
 | 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The second and third tutorials in Reluva to *Mission success*, and the third to *Mission failure*, with the mouse and keys given by a program. All 24 missions started and ran; the campaigns led from one to the next as far as the credits with each win called for, not earned. The options' screens, help, objectives, saving and loading from a mission's menu. Dust, the land and the Empire's briefing room beside the hosted game's, by eye. Not by a person, nothing listened to, no controller, no real graphics card |
+| 2027-01-01 | English 1.0, an import | Linux, without a graphics card or a window | The seven skirmish maps against the computer with an idle player for 7,000 frames or more: lost on three of them, with the computer still at it on the others. One won with the makers' own message that destroys a team, and followed to the score and the menus. One saved and loaded, which went on the same. Two to four copies of Reluva through the game's own screens, on all 23 maps between people, on a network in memory and over UDP on one PC, found by searching and by address ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)). The mouse and keys given by a program. Not between two PCs, and not by a person |

@@ -133,11 +133,8 @@ Lines ask for its values by number:
 
 A skirmish against the computer is a game between players too, with one
 player, over a connection of the program's own that goes nowhere (library
-`0x3a8`, command `0xa000d`). Its scripts change nothing by themselves:
-they ask (`0x6400c3`), the host's answer event 21 and approve what they
-allow (`0x6400c9`), and everyone gets event 32 and reads what's now so
-(`0x6400c5`). Requests are answered one at a time, the first before the
-next is taken. Event 18 is a new player, 16 the game's start, 27 its end.
+`0x3a8`, command `0xa000d`). What such games share, and their events, are
+in [multiplayer.md](multiplayer.md).
 Event 33, for the makers' test keys, never comes: the program sends it only
 with a switch on that nothing in it turns on (0x665b0e).
 
@@ -192,8 +189,8 @@ cut scenes; DirectInput.
   lines; `script/operators.cpp`, `script/members.cpp` and
   `script/angles.cpp`: what expressions work out.
 - `commands/`: what the front end's commands do: text, options, players
-  and settings (`settings.cpp`), games between players on a PC without a
-  network (`session.cpp`), and pictures ([scene.md](scene.md)).
+  and settings (`settings.cpp`), games between players (`session.cpp`,
+  [multiplayer.md](multiplayer.md)), and pictures ([scene.md](scene.md)).
 - `native_game.cpp` puts them together, and `play_page.cpp` gives it the
   mouse, the keys, the time and the screen.
 

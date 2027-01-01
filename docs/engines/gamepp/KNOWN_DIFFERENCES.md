@@ -10,6 +10,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Saved games are Reluva's own** ([systems/saved-games.md](systems/saved-games.md)):
   neither game loads the other's. Players and options are in the game's
   own files, which both read.
+- **Games between players are Reluva's own**
+  ([systems/multiplayer.md](systems/multiplayer.md)): over UDP, between
+  copies of Reluva, and not with the original program. There's no IPX,
+  modem, serial cable or Gaming Zone. When the host goes, another player
+  leads and the battle goes on.
+- **PCs that play together are compared every second.** The original's
+  check is there, but off. Its *Out of Sync* sign can therefore be seen.
 
 ## Bugs fixed
 
@@ -19,13 +26,11 @@ None yet.
 
 - **Only the tutorials have been played to their ends.** What a campaign
   mission needs late in it may still be missing: the log names any command
-  that isn't done. A skirmish starts, but hasn't been tried. What's to
-  come, and in what order, is in [PLAN.md](PLAN.md).
+  that isn't done. What's to come, and in what order, is in
+  [PLAN.md](PLAN.md).
 - **Hills far off are rougher.** The original draws them with fewer
   triangles, which also makes them fade more evenly into the fog.
 - **The opening movies aren't shown.**
-- **There's no game with other players.** *Multiplayer* finds no
-  connection, as on a PC without a network.
 - **Chance falls otherwise.** The computer player's name in a skirmish is
   drawn with Reluva's own random numbers, not the program's.
 - **The 1.1 patch and other releases** are found by their files' names,

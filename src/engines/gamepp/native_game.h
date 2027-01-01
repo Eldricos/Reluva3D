@@ -48,6 +48,12 @@ public:
 
     /** Starts the first object. @param saveFolder Where players and options are kept. */
     Error start(const std::filesystem::path &saveFolder);
+    /** Lets it be played with other PCs; once started. Without it there's no TCP/IP to choose. */
+    void setNetwork(const NetAccess &access);
+    /** Whether others are playing, whom a pause of this PC's would hold up. */
+    bool isBetweenPeople() const { return _session->isBetweenPeople(); }
+    /** Leaves a game between players, if one's on, so that the others needn't wait to find out. */
+    void leaveOthers();
     /** Plays its sound on a mixer, which has to outlast this, or on nothing; once started. */
     void setMixer(audio::Mixer *mixer);
     /** All there is of a game being played, and back. A load that fails changes nothing. */
@@ -77,6 +83,7 @@ public:
     void type(uint8_t character);
 
     ScriptMachine &machine() { return *_machine; }
+    const NetGame &netGame() const { return _session->game(); }
     const SoundEnvironment &sounds() const { return _sounds->environment(); }
     const Scene &scene() const { return *_scene; }
     bool ended() const { return _machine->ended(); }

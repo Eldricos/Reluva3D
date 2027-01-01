@@ -51,21 +51,26 @@ std::string calledOn(const ScriptFrame &frame, uint32_t number, const std::map<u
 constexpr int kPictureW = 640;
 constexpr int kPictureH = 480;
 
-// What's done to the game at a frame: "40:click 240,145", "50:key 27" or "60:type NAME".
+// What's done to the game at a frame: "40:click 240,145", "50:key 27" or
+// "60:type NAME"; with "2@" before it, to the second of several.
 struct Action {
+    size_t pc = 1;
     int frame = 0;
     std::string what;
     std::string with;
 };
 
-bool readAction(const char *text, Action &out) {
-    const std::string s = text;
+bool readAction(const std::string &text, Action &out) {
+    const size_t at = text.find('@');
+    const bool isNumbered = at != std::string::npos && at < text.find(':');
+    const std::string s = isNumbered ? text.substr(at + 1) : text;
+    const auto pc = size_t(isNumbered ? std::max(1, std::atoi(text.c_str())) : 1);
     const size_t colon = s.find(':');
     const size_t space = s.find(' ');
     if (colon == std::string::npos || space == std::string::npos || space < colon)
         return false;
-    out = {std::atoi(s.c_str()), s.substr(colon + 1, space - colon - 1), s.substr(space + 1)};
-    return out.what == "click" || out.what == "move" || out.what == "key" || out.what == "type";
+    out = {pc, std::atoi(s.c_str()), s.substr(colon + 1, space - colon - 1), s.substr(space + 1)};
+    return out.what == "click" || out.what == "rclick" || out.what == "move" || out.what == "key" || out.what == "type";
 }
 
 void act(NativeGame &game, const Action &action) {
@@ -80,16 +85,47 @@ void act(NativeGame &game, const Action &action) {
         const size_t comma = action.with.find(',');
         const auto y = comma == std::string::npos ? 0.0f : float(std::atof(action.with.c_str() + comma + 1));
         game.moveMouse(float(std::atof(action.with.c_str())) / (kPictureW - 1), y / (kPictureH - 1));
-        if (action.what == "click") {
-            game.pressMouse(NativeGame::Button::kLeft, true);
-            game.pressMouse(NativeGame::Button::kLeft, false);
+        if (action.what != "move") {
+            const auto button = action.what == "click" ? NativeGame::Button::kLeft : NativeGame::Button::kRight;
+            game.pressMouse(button, true);
+            game.pressMouse(button, false);
         }
     }
+}
+
+bool writePicture(NativeGame &game, const GameFiles &files, const std::string &path) {
+    game.draw();
+    TextureStore textures(files);
+    reluva::Surface screen;
+    screen.create(kPictureW, kPictureH, reluva::PixelFormat::kRGBA32);
+    paint(screen, game.scene().views(), textures);
+    for (const std::string &name : textures.missing())
+        std::fprintf(stderr, "no texture %s\n", name.c_str());
+    const reluva::image::Image out{screen.w, screen.h, screen.pixels};
+    return reluva::writeFile(path, reluva::image::encodePng(out));
+}
+
+// The second PC's "x.png" is "x-2.png".
+std::string numbered(const std::string &path, size_t pc) {
+    const size_t dot = path.rfind('.');
+    return pc == 1 || path.empty()    ? path
+           : dot == std::string::npos ? path + format("-%zu", pc)
+                                      : path.substr(0, dot) + format("-%zu", pc) + path.substr(dot);
+}
+
+void printMissing(const ScriptMachine &machine) {
+    std::vector<std::pair<uint64_t, std::string>> missing;
+    for (const auto &[what, count] : machine.unsupported())
+        missing.emplace_back(count, what);
+    std::stable_sort(missing.begin(), missing.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    for (const auto &[count, what] : missing)
+        std::printf("%8llu %s\n", static_cast<unsigned long long>(count), what.c_str());
 }
 
 int cmdRun(int argc, char **argv) {
     const char *saves = "";
     const char *picture = nullptr;
+    size_t pcs = 1;
     std::vector<Action> actions;
     bool log = false;
     bool good = argc >= 4;
@@ -101,6 +137,8 @@ int cmdRun(int argc, char **argv) {
             picture = argv[++i];
         else if (std::strcmp(argv[i], "-saves") == 0 && more)
             saves = argv[++i];
+        else if (std::strcmp(argv[i], "-pcs") == 0 && more)
+            pcs = size_t(std::clamp(std::atoi(argv[++i]), 1, 4));
         else if (std::strcmp(argv[i], "-do") == 0 && more)
             good = readAction(argv[++i], actions.emplace_back());
         else
@@ -108,20 +146,25 @@ int cmdRun(int argc, char **argv) {
     }
     if (!good) {
         std::fprintf(stderr, "usage: reluva-tool gamepp run <game folder> <frames> [-log] [-png file] [-saves folder] "
-                             "[-do \"frame:click x,y\"]...\n");
+                             "[-pcs n] [-do \"frame:click x,y\"]...\n");
         return 2;
     }
     GameFiles files;
-    NativeGame game(files);
     Error err = files.open(argv[2]);
-    if (!err)
-        err = game.start(saves);
+    const auto network = reluva::net::LoopbackNetwork::create();
+    std::vector<std::unique_ptr<NativeGame>> games;
+    for (size_t pc = 1; pc <= pcs && !err; ++pc) {
+        NativeGame &game = *games.emplace_back(std::make_unique<NativeGame>(files));
+        err = game.start(*saves ? numbered(saves, pc) : saves);
+        if (!err && pcs > 1)
+            game.setNetwork({[&](uint16_t port) { return network->open(port); }, nullptr});
+    }
     if (err) {
         std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
         return 1;
     }
     std::map<uint32_t, ScriptLibrary> libraries;
-    ScriptMachine &machine = game.machine();
+    ScriptMachine &machine = games.front()->machine();
     if (log) {
         if (Error named = readScriptLibraries(argv[2], libraries))
             std::fprintf(stderr, "no names for the commands: %s\n", named.message.c_str());
@@ -131,30 +174,26 @@ int cmdRun(int argc, char **argv) {
         };
     }
     const int frames = std::atoi(argv[3]);
-    for (int i = 0; i < frames * ScriptMachine::kStepsAFrame && !machine.ended(); ++i) {
-        for (const Action &a : actions)
-            if (a.frame * ScriptMachine::kStepsAFrame == i)
-                act(game, a);
-        game.draw();
-        game.step();
-    }
-    std::vector<std::pair<uint64_t, std::string>> missing;
-    for (const auto &[what, count] : machine.unsupported())
-        missing.emplace_back(count, what);
-    std::stable_sort(missing.begin(), missing.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
-    std::printf("%zu objects after %d frames; %zu things not done\n", machine.objects().size(), frames, missing.size());
-    for (const auto &[count, what] : missing)
-        std::printf("%8llu %s\n", static_cast<unsigned long long>(count), what.c_str());
-    if (picture) {
-        game.draw();
-        TextureStore textures(files);
-        reluva::Surface screen;
-        screen.create(kPictureW, kPictureH, reluva::PixelFormat::kRGBA32);
-        paint(screen, game.scene().views(), textures);
-        for (const std::string &name : textures.missing())
-            std::fprintf(stderr, "no texture %s\n", name.c_str());
-        const reluva::image::Image out{screen.w, screen.h, screen.pixels};
-        if (!reluva::writeFile(picture, reluva::image::encodePng(out)))
+    for (int i = 0; i < frames * ScriptMachine::kStepsAFrame && !machine.ended(); ++i)
+        for (size_t pc = 1; pc <= pcs; ++pc) {
+            NativeGame &game = *games[pc - 1];
+            for (const Action &a : actions)
+                if (a.pc == pc && a.frame * ScriptMachine::kStepsAFrame == i)
+                    act(game, a);
+            game.draw();
+            game.step();
+        }
+    std::printf("%zu objects after %d frames; %zu things not done\n", machine.objects().size(), frames,
+                machine.unsupported().size());
+    printMissing(machine);
+    for (size_t pc = 1; pc <= pcs; ++pc) {
+        NativeGame &game = *games[pc - 1];
+        if (pcs > 1) {
+            const NetGame &net = game.netGame();
+            std::printf("PC %zu: player %u of %zu, frame %u, %u frames apart\n", pc, net.me(),
+                        net.agreed().players.size(), net.frame(), net.framesApart());
+        }
+        if (picture && !writePicture(game, files, numbered(picture, pc)))
             return 1;
     }
     return 0;
@@ -238,17 +277,18 @@ int cmdCommands(int argc, char **argv) {
     return 0;
 }
 
-const Commands
-    kCommands("gamepp",
-              {{"commands", "<game folder> <object>...",
-                "the commands and operators in some objects' scripts, given by their folders, by a folder "
-                "they're all in, or by its last part: each one's library, number, address in the game's "
-                "program and how many lines have it, and whether Reluva does it",
-                cmdCommands},
-               {"run", "<game folder> <frames> [-log] [-png file] [-saves folder] [-do \"frame:click x,y\"]...",
-                "the game's scripts by themselves from their start: what they ask for that isn't done yet; "
-                "-log gives every command they come to, -png what they show at the end, -saves is where the "
-                "players and options are kept, and -do clicks, or with key 27 or type NAME uses the keyboard",
-                cmdRun}});
+const Commands kCommands(
+    "gamepp",
+    {{"commands", "<game folder> <object>...",
+      "the commands and operators in some objects' scripts, given by their folders, by a folder "
+      "they're all in, or by its last part: each one's library, number, address in the game's "
+      "program and how many lines have it, and whether Reluva does it",
+      cmdCommands},
+     {"run", "<game folder> <frames> [-log] [-png file] [-saves folder] [-pcs n] [-do \"frame:click x,y\"]...",
+      "the game's scripts by themselves from their start: what they ask for that isn't done yet; "
+      "-log gives every command they come to, -png what they show at the end, -saves is where the "
+      "players and options are kept, and -do clicks, or rclicks with the right button, or with key 27 or type NAME uses the keyboard; "
+      "-pcs is so many of them in one network, of which 2@frame:... is done to the second",
+      cmdRun}});
 
 } // namespace

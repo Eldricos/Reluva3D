@@ -9,6 +9,7 @@
 
 #include "common/log.h"
 #include "common/stream.h"
+#include "common/zip.h"
 #include <algorithm>
 
 namespace reluva::gamepp {
@@ -104,6 +105,7 @@ Error NativeGame::load(const std::vector<uint8_t> &game) {
         return Error::fail("The saved game is damaged, or from another version of the game");
     // What the player has chosen isn't the saved game's.
     loaded._settings->takeChoices(*_settings);
+    loaded._session->setAccess(_session->access(), _session->data());
     loaded._owed = _owed;
     loaded._point = _point;
     loaded._pushed = _pushed;
@@ -131,9 +133,14 @@ Error NativeGame::resume(int32_t slot) {
 
 void NativeGame::saveOrLoad() {
     Error err = Error::success();
-    if (const auto request = _saved->takeSave())
+    const auto request = _saved->takeSave();
+    const auto slot = _saved->takeLoad();
+    if (request || slot)
+        if (isBetweenPeople())
+            return log::warning("A game between players can't be saved or loaded");
+    if (request)
         err = _saved->write(*request, save());
-    if (const auto slot = _saved->takeLoad()) {
+    if (slot) {
         std::vector<uint8_t> game;
         err = _saved->read(*slot, game);
         if (!err)
@@ -141,6 +148,20 @@ void NativeGame::saveOrLoad() {
     }
     if (err)
         log::warning("%s", err.message.c_str());
+}
+
+void NativeGame::setNetwork(const NetAccess &access) {
+    // The names and sizes of its files: with others, its scripts run otherwise.
+    uint32_t data = 0;
+    for (const RpkArchive::Entry &e : _files->main().entries()) {
+        data = crc32(reinterpret_cast<const uint8_t *>(e.name.data()), e.name.size(), data);
+        data = (data << 1 | data >> 31) ^ e.size;
+    }
+    _session->setAccess(access, data);
+}
+
+void NativeGame::leaveOthers() {
+    _session->leave();
 }
 
 void NativeGame::setMixer(audio::Mixer *mixer) {
@@ -153,6 +174,11 @@ void NativeGame::run(uint32_t milliseconds) {
     constexpr uint32_t kStep = 1000; // of what's owed
     _owed += std::min(milliseconds, kMostTime) * kStepsASecond;
     for (; _owed >= kStep && !ended(); _owed -= kStep)
+        step();
+    // A PC that's late, as after loading, hurries until it's where the others are.
+    constexpr size_t kInTime = 2;
+    constexpr int kMostHurried = 8 * ScriptMachine::kStepsAFrame;
+    for (int i = 0; i < kMostHurried && _session->behind() > kInTime && !ended(); ++i)
         step();
     draw();
 }

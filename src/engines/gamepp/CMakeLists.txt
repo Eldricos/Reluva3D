@@ -121,4 +121,4 @@ reluva_add_gamedata_test(gamepp
     GAME forcecommander
     ENV RELUVA_FORCECOMMANDER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives contents media viewer menus host)
+    STEPS release archives contents media viewer menus players host)
