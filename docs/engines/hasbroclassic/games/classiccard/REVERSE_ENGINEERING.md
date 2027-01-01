@@ -20,8 +20,10 @@ extended. The facts themselves are on their pages, each with its source.
   its strings and its disassembly
   ([research/program.md](research/program.md)).
 - **The program running** in Reluva's x86 emulator, in a throwaway host
-  ([research/trial.md](research/trial.md)). The original on Windows hasn't
-  been seen running, nor a recording of it.
+  ([research/trial.md](research/trial.md)). The original on Windows was
+  only seen in recordings.
+- **Recordings** of the original, a player's videos of each of the nine
+  games ([research/recordings.md](research/recordings.md)).
 - **Published:** the
   [ESRB's rating](https://www.esrb.org/ratings/3962/parker-brothers-classic-card-games/)
   (title, platform, Everyone) and Wikipedia's

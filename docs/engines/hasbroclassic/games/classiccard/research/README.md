@@ -15,3 +15,4 @@ no marks of their own.
 | [files.md](files.md) | What's on the CD and in the install: sizes, hashes, the installer's cabinets and what it writes to the registry |
 | [program.md](program.md) | `ClassicCard.exe`: what it's built from, the libraries it calls, its settings, how it looks for its files and its CD, and the board games' code in it |
 | [trial.md](trial.md) | The program run in the x86 emulator by a throwaway host: how far it got, what the emulator lacked, and the clicks that start each game |
+| [recordings.md](recordings.md) | Nine recordings of the original compared with Reluva: speed, pictures and sound |

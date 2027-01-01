@@ -1,6 +1,6 @@
 # Parker Brothers Classic Card Games: running the game's own program
 
-> **Status:** partial · **Code:** `src/engines/hasbroclassic/host/`, `src/engines/hasbroclassic/hasbroclassic.cpp`, `src/engines/hasbroclassic/tools/play.cpp` · **Checked against:** runs of the English CD's `ClassicCard.exe` in the x86 emulator, and its code; not the original on Windows · **Confidence:** confirmed by those runs unless marked
+> **Status:** partial · **Code:** `src/engines/hasbroclassic/host/`, `src/engines/hasbroclassic/hasbroclassic.cpp`, `src/engines/hasbroclassic/tools/play.cpp` · **Checked against:** runs of the English CD's `ClassicCard.exe` in the x86 emulator, and its code; [recordings](../research/recordings.md) of the original · **Confidence:** confirmed by those runs unless marked
 
 ## Overview
 
@@ -31,10 +31,10 @@ can only move on at the end of one.
 | 16.7 ms, a turn a display's frame | 33 ms: a fifth slower |
 | 40 ms | 40 ms |
 
-A run at 1 ms a turn and one at 2 ms deal the cards at the same moment. A
-PC of 1999 took longer over a turn than that, by how much isn't known, so
-the original may well have played a little slower than Reluva does
-([UNCONFIRMED.md](../UNCONFIRMED.md)).
+A run at 1 ms a turn and one at 2 ms deal the cards at the same moment. In
+recordings of the original the counter moves on every 26 to 27 ms, and
+the cards are dealt as fast as in Reluva *(confirmed)*
+([recordings.md](../research/recordings.md#speed)).
 
 ### Its window
 
@@ -119,7 +119,8 @@ none, the variable that says which (`[ebp-0x30]`) was never set, and holds
 what was left on the stack. In the emulator that was often the number of a
 board that isn't there, and the program stopped, in three of four games
 within two minutes. On Windows its own calls probably leave something
-harmless there *(inferred)*.
+harmless there *(inferred)*: in a recording it's played for over 15
+minutes and doesn't stop.
 
 ### What's never used
 
@@ -196,7 +197,8 @@ written to.
 ## Sources and checks
 
 - **Where the facts come from:** `ClassicCard.exe`'s code at the addresses
-  given, and runs of it with `reluva-tool hasbroclassic play`.
+  given, runs of it with `reluva-tool hasbroclassic play`, and
+  [recordings](../research/recordings.md) of the original.
 - **How it was checked:** `hasbroclassic.unit.leaving`, `.carrying`,
   `.opening_movies` and `.resuming`, and with the game's own files
   `hasbroclassic.gamedata.games`, `.saving`, `.resume`,
@@ -205,5 +207,4 @@ written to.
 
 ## Open questions
 
-- How long a turn took on the PCs of the time, and so how fast the
-  original's animations went: to be measured from a recording.
+None known.

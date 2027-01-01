@@ -33,8 +33,9 @@ Each phase ends with something that runs, is tested and is committed.
    the engine runs `ClassicCard.exe` on a thread of its own
    ([systems/running.md](systems/running.md)). Gate: every one of the nine
    games started from the launcher, at the right speed, with sound a
-   person has listened to. The nine games start, by a game-files test; the
-   speed and the sound wait for a person, and a recording of the original.
+   person has listened to. The nine games start, by a game-files test, at the
+   speed and with the sound of [recordings](research/recordings.md) of the
+   original; a person has still to listen.
 5. **Readers and the data viewer** (done): the pictures, the palette, the
    fonts, the menus, the texts and the sounds, each with a page in
    [`formats/`](formats/) and a reader checked on every one of its files;
@@ -86,7 +87,7 @@ By scripts, in Reluva, unless it says otherwise:
 | Tutorials | All nine play, and a click leaves them |
 | Hot Seat | Cribbage to its end, two people taking turns |
 | Credits | Shown, and scrolled as far as the Operation heading |
-| Against the original | Not done: needs it running, or recordings of it |
+| Against the original | Speed, pictures and sound, by [recordings of each game](research/recordings.md) |
 | By a person, with the sound | Not done |
 
 ### Open questions
@@ -95,9 +96,6 @@ By scripts, in Reluva, unless it says otherwise:
   re-release or another language needs its own entry.
 - **The board games.** Adding them needs a copy of *Milton Bradley Classic
   Board Games*; most of this work should carry over *(inferred)*.
-- **The original's timing.** The animation speeds, the computer players'
-  delays and the sound levels need a recording of the original, or it
-  running on Windows 98, to compare with.
 - **The debug runtime** checks its memory all the time (`HeapValidate`,
   `IsBadReadPtr`). It costs little so far, and stays an easy place to
   save time if a slower machine needs it.

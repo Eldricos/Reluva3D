@@ -21,9 +21,9 @@ install, and plays it by running its own program
 ([systems/running.md](systems/running.md)). The movies, the menus, the
 tutorials, saving, loading and quitting, and *Continue Game* have been
 seen to work, and each of the nine games was played to its end, in all its
-variations, by tests that click. No person has played one through or
-listened to the sound, it hasn't been compared with the original, and
-there's no network play. The plan is in [PLAN.md](PLAN.md).
+variations, by tests that click. Its speed, pictures and sound agree with
+[recordings of the original](research/recordings.md). No person has played
+one through or listened to the sound, and there's no network play. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

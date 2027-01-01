@@ -71,9 +71,9 @@ CD's image and an install made from it.
 
 ### What the automated checks don't cover
 
-The sound, most of the movies and the speed; the original's own play to
-compare with; each game at every level; the window, its pause and the way back to the launcher; *Continue Game* and the
-options from the launcher's own window. The launcher's own checks of
+The sound, most of the movies and the speed; each game at every level; the
+window, its pause and the way back to the launcher; *Continue Game* and
+the options from the launcher's own window. The launcher's own checks of
 the game, in `gui.unit.library_maintenance`, take its details, its icon,
 its name, its controls' group and its reasons for what it doesn't offer.
 
@@ -90,7 +90,7 @@ From the launcher, with an import from the CD:
    *High Scores* after it. Do so at each of the four levels, and in each
    variation of Rook, Rack-O and Solitaire.
 4. **Speed:** the cards are dealt, and the characters move, as in a
-   recording of the original.
+   recording of the original ([research/recordings.md](research/recordings.md#speed)).
 5. **The nine tutorials,** and the **?** menu's credits to their end.
    Escape or a click leaves a tutorial.
 6. **Leave the window** during a deal, and come back: the deal waits, and
@@ -106,6 +106,13 @@ From the launcher, with an import from the CD:
     movie, and quit while paused.
 
 ## Last checked
+
+1 January 2027, on Linux:
+
+- The game-files test's nineteen steps, twice over, with the same records.
+- Reluva's play, from an import, against recordings of the original: the
+  speed, the pictures and the sound, by measuring them
+  ([research/recordings.md](research/recordings.md)).
 
 31 December 2026, on Linux, with the English CD's image and an install
 made from it:

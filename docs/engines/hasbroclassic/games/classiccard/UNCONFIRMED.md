@@ -4,9 +4,7 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **The animations' speed:** they move on every 26 ms, the fastest the
-  program's code allows. A PC of 1999 may have been slower
-  ([systems/running.md](systems/running.md#the-main-loop-and-its-clock)).
+None now.
 
 ## Seen running, not traced in the code
 
@@ -22,16 +20,17 @@ What Reluva does that hasn't been checked against the running original.
 - **That the original quits cleanly on Windows,** in spite of the slip
   Reluva puts right ([systems/running.md](systems/running.md#quitting)).
 
-- **That the original doesn't stop in Mille Bornes** either, as a card is
-  carried
-  ([systems/running.md](systems/running.md#carrying-a-card-in-mille-bornes)).
-
 ## Guessed
 
 None yet.
 
 ## Settled
 
+- **The animations' speed** (1 January 2027): a step every 26 to 27 ms in
+  recordings of the original, as in Reluva
+  ([research/recordings.md](research/recordings.md#speed)).
+- **The original doesn't stop in Mille Bornes** as a card is carried
+  (1 January 2027): it's played for over 15 minutes in a recording.
 - **The movies the card games play** (31 December 2026) are the twelve the
   code says: the two at the start, Ace's and the nine tutorials were each
   seen to play, and no other was asked for
