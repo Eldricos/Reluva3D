@@ -19,6 +19,7 @@ files):
 | `hasbroclassic.unit.pictures` | The palette; a picture's runs, an empty one, and ones that run off; a font's map, measuring and drawing with it |
 | `hasbroclassic.unit.resuming` | A made-up program taken to a saved game: each step in turn, only from its main loop; one still dealing, and one waiting for a first decision; a player who isn't there, a load refused, and a game that never comes to the player |
 | `hasbroclassic.unit.saves` | A saved game's fields; ones changed in one place, damaged or cut short at every length, refused; the players' names, and the games they've played and won; which saves are offered, in what order, and opened |
+| `hasbroclassic.unit.saying_go` | *Go* in Cribbage, not said for a player at another computer: what the code does as it is, put right, and another release's code left alone |
 | `hasbroclassic.unit.sounds` | The sounds' entries, a sound unpacked, one that's a file of its own, and a file cut short |
 
 Reading the cabinets themselves is `common.unit.archives`' *installshield
@@ -55,6 +56,7 @@ RELUVA_CLASSICCARD=<an install> RELUVA_CLASSICCARD_CD=<a copy of the CD, or its 
 | `whole_<game>` | A whole game of each, to its end: Gin Rummy at Master, Free Parking at Average, Hearts at Expert and the rest at Beginner; Rack-O's Bonus and Rook's Regular, with three players. Cribbage goes on to the high scores, the preferences and the credits; Solitaire is given up, then won |
 | `whole_hot_seat` | Cribbage to its end by two people |
 | `network` | Two copies at one table of Gin Rummy: hosted, found and joined, chat both ways, dealt, and the host's copy stopped; the other goes on as the host |
+| `whole_network` | Cribbage to its end between two copies, both clicking *Go* whoever's turn it is |
 
 From `games` on they run on a fixed clock and date. These and the two
 before them go without the CD's files, so that a run repeats exactly, from
@@ -114,7 +116,7 @@ From the launcher, with an import from the CD:
 
 1 January 2027, on Linux:
 
-- The game-files test's twenty steps, with the same records.
+- The game-files test's twenty-one steps, with the same records.
 - All eight games between two copies on one computer, and longer games of
   each ([systems/network.md](systems/network.md#sources-and-checks)).
 - Reluva's play, from an import, against recordings of the original: the

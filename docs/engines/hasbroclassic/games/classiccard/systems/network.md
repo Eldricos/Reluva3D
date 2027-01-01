@@ -44,6 +44,19 @@ over. What's typed is chat, there and in the game, and Enter sends it.
 - **When the host goes,** another player is told they're "now the Host",
   and the same happens.
 
+### *Go* in Cribbage
+
+Before a card is picked up, the program checks that it's the turn of a
+player at this computer (0x52b29c). The *Go* button has no such check
+(0x52b301): in the other player's turn, if they have no card that fits, it
+says *Go* for them. If they say it too, one of the two comes out of turn.
+The other copy keeps a move that isn't the one its turn is for
+(0x52c1bf), and takes this one in that player's next turn. The two tables
+are then no longer the same, and the game can stop for good, each waiting
+for the other. In two games with *Go* clicked at both ends all along, that
+was in the eighth and the ninth hand. On Windows it should be the same
+*(inferred)*.
+
 ### *Second Chance* in Free Parking
 
 A turn's message holds all the choices its sender's copy keeps, and the
@@ -87,6 +100,10 @@ keep-alives asked for (flags 0x2044) *(from the code)*.
   which looks for games.
 - **The network is answered** every 10 ms of the program's clock
   (`GameProcess`), whatever the program is doing.
+- **`mendSayingGo`** has the *Go* button first ask whether it's the turn of
+  a player at another computer (0x55a2f2), and do nothing if it is, if the
+  program's code there is as expected. Hot Seat, and play against the
+  computer, whose *Go* can be said for it, stay as they were.
 - **Free Parking's slip** isn't put right.
 - **Neither leaving the window nor Pause/Break** holds the game while it's
   in a session, as the other players wouldn't wait (`Player::inSession`).
@@ -116,6 +133,10 @@ keep-alives asked for (flags 0x2044) *(from the code)*.
 - `hasbroclassic.gamedata.network`: a game hosted, found and joined, chat
   both ways, the cards dealt, and the host's copy stopped
   ([TESTING.md](../TESTING.md#the-game-files-test)).
+- `hasbroclassic.gamedata.whole_network`: a whole game of Cribbage, *Go*
+  clicked at both ends whoever's turn it is.
+- `hasbroclassic.unit.saying_go`: the *Go* button as it is, put right, and
+  another release's code left alone.
 - `common.unit.windows`' *directplay 4*: the calls this program makes that
   no other here had.
 - **Not tried:** two computers, more than two people, and the original on

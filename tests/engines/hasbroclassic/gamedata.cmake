@@ -38,6 +38,8 @@
 #   network   two copies at one table of Gin Rummy, over a network in
 #             memory (together -hurry): one hosts and the other joins, both
 #             chat, the cards are dealt, and the host's copy is stopped
+#   whole_network  a whole game of Cribbage between two such copies, both
+#             clicking Go whoever's turn it is
 #
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record, with a checksum of each picture kept, compared with the committed one:
@@ -317,6 +319,23 @@ elseif(STEP STREQUAL "network")
                -shot 23.5 "${dir}/guest.listed.tga" -shot 45 "${dir}/guest.dealt.tga"
                -shot 79 "${dir}/guest.alone.tga")
     foreach(shot host.staging host.dealt guest.listed guest.dealt guest.alone)
+        record_file("table.${shot}" "${dir}/${shot}.tga")
+    endforeach()
+elseif(STEP STREQUAL "whole_network")
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}/host" "${dir}/guest")
+    across(cards 175 560 77 470)
+    route(clicks "${cards}" "627,318" "403,543")
+    set(menus -no-cd -skip-movies -hurry -for 1500 -click 3 358 434 -click 5 766 580 -click 7 ${cribbage} -click 9 334 470
+              -click 11 660 360)
+    # The guest's copy is left once the host's has counted the game.
+    record_run(table "played" hasbroclassic together "${game_dir}"
+               -save "${dir}/host" ${menus} -type 2 Tom -click 18 766 580 -click 34 766 580 -sweep 40 .2 "${clicks}"
+               -until-played 5 -last-shot "${dir}/host.tga"
+               -- -save "${dir}/guest" ${menus} -type 2 Ann -click 24 380 468 -click 26 766 580 -sweep 40.1 .2 "${clicks}"
+               -until-played 5 -last-shot "${dir}/guest.tga")
+    foreach(shot host guest)
         record_file("table.${shot}" "${dir}/${shot}.tga")
     endforeach()
 elseif(STEP STREQUAL "whole_rook")

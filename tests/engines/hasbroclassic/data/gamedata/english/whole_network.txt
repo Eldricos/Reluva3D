@@ -1,0 +1,3 @@
+table: a1a4ad690fd47823 | Ann, Cribbage, variation 0: 1 played, 1 won, hardest beaten: none
+table.host: 676b7f874d847e8a
+table.guest: 9f5006e61819600c

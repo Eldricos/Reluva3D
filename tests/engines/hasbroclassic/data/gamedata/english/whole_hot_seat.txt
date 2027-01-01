@@ -1,2 +1,2 @@
-hot_seat: 07de3cfc5f83a41b | Tom, Cribbage, variation 0: 1 played, 1 won, hardest beaten: none
-hot_seat.end: 8571f82b2f96517e
+hot_seat: 5f46c4bcf3c215df | Tom, Cribbage, variation 0: 1 played, 1 won, hardest beaten: none
+hot_seat.end: 7c07bf618c4c3bb5

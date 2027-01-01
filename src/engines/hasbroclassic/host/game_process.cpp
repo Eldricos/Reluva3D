@@ -7,6 +7,7 @@
 #include "engines/hasbroclassic/host/carrying.h"
 #include "engines/hasbroclassic/host/leaving.h"
 #include "engines/hasbroclassic/host/opening_movies.h"
+#include "engines/hasbroclassic/host/saying_go.h"
 
 #include "common/fs.h"
 #include "common/stream.h"
@@ -111,6 +112,7 @@ Error GameProcess::load() {
     // Another release's code may differ, and is left as it is.
     mendLeaving(*_cpu);
     mendCarrying(*_cpu);
+    mendSayingGo(*_cpu);
     if (_skipOpeningMovies)
         skipOpeningMovies(*_cpu);
     return _process->attach(*_smacker);

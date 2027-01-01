@@ -26,6 +26,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Carrying a card in Mille Bornes:** away from every place for one, the
   program could look at a board that isn't there, and stop
   ([systems/running.md](systems/running.md#carrying-a-card-in-mille-bornes)).
+- **Saying *Go* in Cribbage over a network:** the button worked in the
+  other player's turn too, and said it for them, and the two tables could come apart and stop
+  ([systems/network.md](systems/network.md#go-in-cribbage)).
 
 ## Not yet as the original
 

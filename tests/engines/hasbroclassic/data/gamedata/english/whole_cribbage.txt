@@ -1,5 +1,5 @@
-cribbage: fb731349e5430c9a | Tom, Cribbage, variation 0: 2 played, 2 won, hardest beaten: Beginner
-cribbage.end: b2e9265e6b5ccb7e
+cribbage: 93777f048e2da4be | Tom, Cribbage, variation 0: 2 played, 2 won, hardest beaten: Beginner
+cribbage.end: 1cd4a586f8664ac4
 screens: 041c3c02bfd264b9 | stopped after 40.1 s, 562 turns
 screens.scores: 36c19c25098a26b2
 screens.preferences: 3fd6875ad2839809
