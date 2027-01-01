@@ -15,8 +15,9 @@ T26, Cyrillic and Greek) and the fifth (T27 to T32, the remaining
 games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
-2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66 done.
+2026-12-30, the ninth (T52 to T58, the owner's files) on
+2026-12-31, and the tenth (T59 to T66, closing the gaps again) on
+2027-01-01.
 
 ## What it is
 
@@ -4749,8 +4750,8 @@ edge in both games, as no line is measured against where it's drawn.
 ### The tenth phase: closing the gaps again
 
 Planned 2026-12-31, after the ninth phase was accepted, as the owner
-chose: what the earlier phases left that needs no new hardware and no
-new scope. In translations, lines held against where they're drawn in
+chose; T59 to T66 done and accepted 2027-01-01. What the earlier
+phases left that needs no new hardware and no new scope. In translations, lines held against where they're drawn in
 the games whose checks don't yet, and the made-up packs' padding given
 places to wrap; in the content system, the two items carried since
 Phase 6. Two machines and macOS still wait for the owner's hardware.
@@ -5341,6 +5342,7 @@ which need each game steered there; their counts are in the table.
 | 2026-12-30 | The ninth phase: the owner's files (T52 to T58) | The owner's choice, with every supported game's files in one folder: the steps that waited for files, what T51 left for the owner, and Birth of the Federation and New Worlds |
 | 2026-12-31 | The ninth phase (T52 to T58) accepted | The steps that waited for the owner's files run against them, And Then There Were None's route found again, and Birth of the Federation and New Worlds take mods and show a pack's text, each seen on screen with a made-up pack in each script; T58 reran every game's steps and recorded what each mismatch came from |
 | 2026-12-31 | The tenth phase: closing the gaps again (T59 to T66) | The owner's choice, of four: lines held against their room where the checks don't yet, and the content system's two items carried since Phase 6, before words in pictures and films, new scripts or new recordings |
+| 2027-01-01 | The tenth phase (T59 to T66) accepted | Lines held against the room they're drawn in, in Birth of the Federation, New Worlds and the places T59 found unmeasured, with the made-up padding wrapping as a translation would; identical files shared on disks that clone; a real mod's installer (EA's NFS III car) brought in end to end; T66 reran every game's steps and recorded what each mismatch came from |
 
 ## Sources and checks
 
