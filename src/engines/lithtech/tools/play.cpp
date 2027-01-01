@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/lithtech/formats/config_file.h"
 #include "engines/lithtech/host/game_process.h"
 #include "engines/lithtech/host/player.h"
 #include "image/image.h"
@@ -36,7 +37,7 @@ constexpr const char *kUsage =
     "<game folder> [-save folder] [-seconds n] [-fixed-clock instructions-per-ms] [-commands file] [-wav file] "
     "[-files] [-messages] [-calls first last] [-shots folder every] [-shot frame file.tga] [-key frame name frames] "
     "[-move frame dx dy] [-click frame left|right frames] [-joystick] [-stick frame x% y% frames] "
-    "[-pad frame button frames] [-bind context.action inputs] [-quit frame]";
+    "[-pad frame button frames] [-bind context.action inputs] [-unlock] [-quit frame]";
 
 // Something to do at a frame.
 struct Step {
@@ -189,6 +190,7 @@ int cmdPlay(int argc, char **argv) {
     bool files = false;
     bool messages = false;
     bool joystick = false;
+    bool unlock = false;
     uint64_t callsFrom = 0; // the frames whose calls are listed
     uint64_t callsTo = 0;
     std::multimap<uint64_t, Step> steps;
@@ -214,6 +216,8 @@ int cmdPlay(int argc, char **argv) {
             files = true;
         } else if (arg == "-joystick") {
             joystick = true;
+        } else if (arg == "-unlock") {
+            unlock = true;
         } else if (arg == "-bind" && a + 2 < args.size()) {
             // As Game Controls keeps them: play.putt "key:P;pad:GamepadFaceDown".
             controls["binding." + args[a + 1]] = args[a + 2];
@@ -232,6 +236,12 @@ int cmdPlay(int argc, char **argv) {
         std::error_code ec;
         std::filesystem::create_directories(shotsDir, ec);
     }
+
+    if (unlock)
+        if (const Error err = unlockCourses(argv[2], saveDir, true)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
 
     constexpr int kRate = 44100;
     audio::Mixer mixer(kRate);
@@ -289,7 +299,7 @@ int cmdPlay(int argc, char **argv) {
     double speedFrom = 0;
     player->setOnFrame([&](uint64_t n, const std::vector<uint32_t> &pixels, int width, int height) {
         frames = n;
-        if (n % 300 == 0) {
+        if (!instructionsPerMs && n % 300 == 0) {
             const double now = elapsed();
             std::printf("frame %llu, %.1f s: %.0f a second, %d x %d\n", (unsigned long long)n, now,
                         300 / (now - speedFrom), width, height);
@@ -319,6 +329,13 @@ int cmdPlay(int argc, char **argv) {
         player->gamepad(&centred);
     player->start();
 
+    // A run that repeats prints the same each time, so not how long it took.
+    const auto took = [instructionsPerMs](double now) {
+        char text[32] = "";
+        if (!instructionsPerMs)
+            std::snprintf(text, sizeof text, "%.1f s, ", now);
+        return std::string(text);
+    };
     std::vector<int16_t> samples;
     size_t mixed = 0;
     uint64_t lastFrames = 0;
@@ -340,20 +357,21 @@ int cmdPlay(int argc, char **argv) {
         longest = std::max(longest, now - lastFrameAt);
         std::string error;
         if (player->finished(error)) {
-            std::printf("the game ended after %.1f s, %llu frames%s%s\n", now, (unsigned long long)frames.load(),
-                        error.empty() ? "" : ": ", error.c_str());
+            std::printf("the game ended after %s%llu frames%s%s\n", took(now).c_str(),
+                        (unsigned long long)frames.load(), error.empty() ? "" : ": ", error.c_str());
             result = error.empty() ? 0 : 1;
             break;
         }
         if (now >= seconds || quit) {
-            std::printf("stopped after %.1f s, %llu frames\n", now, (unsigned long long)frames.load());
+            std::printf("stopped after %s%llu frames\n", took(now).c_str(), (unsigned long long)frames.load());
             break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     // The program has frames still to show as it quits, which take commands.
     player.reset();
-    std::printf("longest without a frame: %.1f s\n", longest);
+    if (!instructionsPerMs)
+        std::printf("longest without a frame: %.1f s\n", longest);
     if (!wavFile.empty())
         saveWav(wavFile, samples, kRate);
     if (commands)
