@@ -26,4 +26,4 @@ add_library(reluva_backend_sdl3 STATIC
     graphics/sdl3/sdl_compute.cpp
     graphics/sdl3/sdl_shader.cpp)
 target_link_libraries(reluva_backend_sdl3 PUBLIC reluva_common reluva_graphics reluva_backend_sockets SDL3::SDL3
-                                          PRIVATE reluva_warnings reluva_image)
+                                          PRIVATE reluva_warnings reluva_image reluva_video)

@@ -466,7 +466,9 @@ Alt+Enter (full screen), F12 (a screenshot; `screenshot_key`) and Pause
 step through Pixels and Aspect for the rest of the game, unset by
 default; `shortcut_slower` and `shortcut_faster`, Game Speed a step down
 or up (25, 50, 75, 100, 150, 200, 300, 400%) in a game whose engine
-offers it (`System::offerGameSpeed`; the windows engine's), also unset. A setting naming a chord another action has is left out, so none
+offers it (`System::offerGameSpeed`; the windows engine's), also unset;
+`shortcut_record` starts and stops a [recording](../video/recording.md)
+of the game's picture and sound, unset too. A setting naming a chord another action has is left out, so none
 can take Ctrl+F5.
 
 A key pressed with other modifiers is the game's: Ctrl+F12 reaches it

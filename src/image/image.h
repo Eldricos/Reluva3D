@@ -49,6 +49,14 @@ std::vector<uint8_t> encodeTga(const Image &img, bool alpha = false);
 std::vector<uint8_t> encodePng(const Image &img);
 
 /**
+ * Encodes the image as a baseline JPEG (JFIF, 4:2:0 chroma), alpha
+ * dropped; empty for an empty image or one over 65535 pixels a side.
+ * @param quality 1-100: 50 gives T.81 Annex K's example tables, 100 the
+ *                finest steps.
+ */
+std::vector<uint8_t> encodeJpeg(const Image &img, int quality = 85);
+
+/**
  * Copies the image into an RGBA32 surface with its top-left corner at
  * (x, y), clipped to it, blending by alpha over what's there; the pixels
  * written are left opaque. A surface of another format is left as it is.

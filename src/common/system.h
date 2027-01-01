@@ -121,6 +121,8 @@ struct DisplayOptions {
     bool voodooLook = false;     // a 3dfx Voodoo's 16 bits, dither and video filter on the picture (the post stage's)
     int vignette = 0;            // the corners darkened, percent, 0 to 100
     bool screenshotGame = false; // screenshots as the game drew its picture, not as the window shows it
+    bool recordUncompressed = false; ///< recordings' frames as DIBs, not Motion JPEG
+    int recordingFps = 30;           ///< 25, 30, 50 or 60
     Pixels pixels = Pixels::kSharp;
     bool pauseOnFocusLoss = true; // suspend gameplay when the window loses focus
     bool titleLanguage = false;

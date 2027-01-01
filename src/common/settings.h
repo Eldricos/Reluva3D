@@ -269,6 +269,12 @@ constexpr const char *kInterlace = "interlace";     // "0" (default), "1"
 constexpr const char *kRendererLook = "renderer_look";
 constexpr const char *kScreenshotSource =
     "screenshot_source"; // "shown" (default): the window; "game": the game's picture
+// Recordings of the game's picture and sound (video/recorder.h): "mjpeg"
+// (default) or "uncompressed"; frames a second, "30" (default), "25",
+// "50" or "60"; and the shortcut that starts and stops one, none by default.
+constexpr const char *kRecordingFormat = "recording_format";
+constexpr const char *kRecordingFps = "recording_fps";
+constexpr const char *kShortcutRecord = "shortcut_record";
 // The key pixels replaced ("1": smooth), which moveOldKeys moves.
 constexpr const char *kOldSmooth = "smooth";
 constexpr const char *kVsync =

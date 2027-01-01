@@ -255,6 +255,8 @@ int main(int argc, char **argv) {
         system.setScreenshotDirectory(!keys.chord(shortcuts::Action::kScreenshot).empty()
                                           ? target->savePath / "screenshots"
                                           : std::filesystem::path{});
+        system.setRecordingDirectory(!keys.chord(shortcuts::Action::kRecord).empty() ? target->savePath / "recordings"
+                                                                                     : std::filesystem::path{});
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())

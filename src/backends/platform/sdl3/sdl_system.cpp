@@ -8,6 +8,7 @@
 #include "common/black_frames.h"
 
 #include "image/image.h"
+#include "video/recorder.h"
 
 #include <fstream>
 #include <ctime>
@@ -118,7 +119,8 @@ MouseButton translateButton(uint8_t b) {
 
 } // namespace
 
-SdlSystem::SdlSystem() = default;
+SdlSystem::SdlSystem() : _recorder(std::make_unique<avi::Recorder>()) {
+}
 
 SDL_Texture *SdlSystem::drawLookPreview(const DisplayOptions &options, uint64_t ms, int w, int h) {
     if (!_renderer)
@@ -248,6 +250,7 @@ Error SdlSystem::init3DScaled(int width, int height, int logicalWidth, int logic
         else {
             drawSoftwareCursor();
             captureRequestedFrame();
+            recordFrame();
             drawToast();
             recordPresentedFrame();
         }
@@ -283,6 +286,7 @@ void SdlSystem::resetForLauncher() {
     setWheelPedals(1, -1, -1);
     _screenshotDirectory.clear();
     _screenshotRequested = false;
+    setRecordingDirectory({});
     _titleName.clear();
     _lastWindowTitle.clear();
     _fallbackGameTitle.clear();
@@ -555,6 +559,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
     _presenter.draw(_renderer, _gameTexture);
     drawSoftwareCursor();
     captureRequestedFrame();
+    recordFrame();
     drawToast();
     recordPresentedFrame();
     SDL_RenderPresent(_renderer);
@@ -662,6 +667,15 @@ bool SdlSystem::runShortcut(shortcuts::Action action) {
         presentAgain();
         return true;
     }
+    case Action::kRecord:
+        if (_recordingDirectory.empty())
+            return false;
+        if (_recorder->recording())
+            stopRecording();
+        else
+            startRecording();
+        presentAgain();
+        return true;
     case Action::kSlower:
     case Action::kFaster:
         if (!_speedOffered) {
@@ -704,6 +718,30 @@ void SdlSystem::presentAgain() {
     _lastPresent = SDL_GetTicks();
 }
 
+namespace {
+
+// An SDL readback as an opaque RGBA picture; false if it can't be.
+bool surfaceImage(SDL_Surface *raw, image::Image &frame) {
+    if (raw->w <= 0 || raw->h <= 0 || uint64_t(raw->w) * raw->h > 64ULL * 1024 * 1024)
+        return false;
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32),
+                                                                     SDL_DestroySurface);
+    if (!rgba)
+        return false;
+    frame.w = rgba->w;
+    frame.h = rgba->h;
+    const size_t rowBytes = static_cast<size_t>(frame.w) * 4;
+    frame.rgba.resize(rowBytes * frame.h);
+    for (int y = 0; y < frame.h; ++y)
+        std::memcpy(frame.rgba.data() + rowBytes * y,
+                    static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * y, rowBytes);
+    for (size_t i = 3; i < frame.rgba.size(); i += 4)
+        frame.rgba[i] = 255;
+    return true;
+}
+
+} // namespace
+
 void SdlSystem::captureRequestedFrame() {
     if (!_screenshotRequested)
         return;
@@ -721,22 +759,9 @@ void SdlSystem::captureRequestedFrame() {
             return;
         }
         std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> source(raw, SDL_DestroySurface);
-        if (raw->w <= 0 || raw->h <= 0 || uint64_t(raw->w) * raw->h > 64ULL * 1024 * 1024)
-            return;
-        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(
-            SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
-        if (!rgba)
-            return;
         image::Image frame;
-        frame.w = rgba->w;
-        frame.h = rgba->h;
-        const size_t rowBytes = static_cast<size_t>(frame.w) * 4;
-        frame.rgba.resize(rowBytes * frame.h);
-        for (int y = 0; y < frame.h; ++y)
-            std::memcpy(frame.rgba.data() + rowBytes * y,
-                        static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * y, rowBytes);
-        for (size_t i = 3; i < frame.rgba.size(); i += 4)
-            frame.rgba[i] = 255;
+        if (!surfaceImage(raw, frame))
+            return;
         namespace fs = std::filesystem;
         std::error_code ec;
         fs::create_directories(_screenshotDirectory, ec);
@@ -770,6 +795,72 @@ void SdlSystem::captureRequestedFrame() {
         SDL_Log("Screenshot failed: %s", err.what());
         _toast.show("Screenshot Failed", SDL_GetTicks());
     }
+}
+
+void SdlSystem::setRecordingDirectory(std::filesystem::path path) {
+    if (_recorder->recording())
+        stopRecording();
+    _recordingDirectory = std::move(path);
+}
+
+bool SdlSystem::isRecording() const {
+    return _recorder->recording();
+}
+
+void SdlSystem::startRecording() {
+    avi::Recorder::Options options;
+    options.directory = _recordingDirectory;
+    options.stem = "recording-" + std::to_string(std::time(nullptr)) + "-" + std::to_string(SDL_GetTicksNS());
+    options.codec = _display.recordUncompressed ? avi::Writer::Codec::kUncompressed : avi::Writer::Codec::kMjpeg;
+    options.fps = uint32_t(_display.recordingFps);
+    options.audioRate = kAudioRate;
+    _recordUs = 0;
+    _recordLastNs = 0;
+    if (Error err = _recorder->start(options)) {
+        SDL_Log("Recording failed: %s", err.message.c_str());
+        _toast.show("Recording Failed", SDL_GetTicks());
+        return;
+    }
+    SDL_Log("Recording to %s", _recordingDirectory.string().c_str());
+    _toast.show("Recording", SDL_GetTicks());
+}
+
+void SdlSystem::stopRecording() {
+    const avi::Recorder::Result result = _recorder->stop();
+    for (const auto &file : result.files)
+        SDL_Log("Recording saved: %s", file.string().c_str());
+    if (result.dropped)
+        SDL_Log("Recording: %u of %u frames shown again, as coding them fell behind", result.dropped, result.frames);
+    if (!result.error.empty())
+        SDL_Log("Recording failed: %s", result.error.c_str());
+    _toast.show(!result.error.empty()  ? "Recording Failed"
+                : result.files.empty() ? "Recording: Nothing Shown"
+                                       : "Recording Saved",
+                SDL_GetTicks());
+}
+
+void SdlSystem::recordFrame() {
+    if (!_recorder->recording())
+        return;
+    if (_focusPaused || _focusLostPending) {
+        _recordLastNs = 0; // the pause isn't in the recording
+        return;
+    }
+    const uint64_t now = SDL_GetTicksNS();
+    // A long wait between frames (loading, a dialog) is kept, up to a second.
+    if (_recordLastNs)
+        _recordUs += double(std::min<uint64_t>(now - _recordLastNs, 1000000000)) / 1000.0 * gameSpeed();
+    _recordLastNs = now;
+    const auto at = uint64_t(_recordUs);
+    if (!_recorder->wants(at))
+        return;
+    SDL_Surface *raw = _presenter.readPicture(_renderer);
+    if (!raw)
+        return;
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> source(raw, SDL_DestroySurface);
+    image::Image frame;
+    if (surfaceImage(raw, frame))
+        _recorder->frame(std::move(frame), at);
 }
 
 int SdlSystem::blackFrameCount() const {
@@ -1713,6 +1804,7 @@ void SDLCALL SdlSystem::audioThunk(void *userdata, SDL_AudioStream *stream, int 
         return;
     self->_audioBuffer.resize(static_cast<size_t>(frames) * size_t(self->_audioChannels));
     self->_audioCallback(self->_audioBuffer.data(), frames);
+    self->_recorder->sound(self->_audioBuffer.data(), size_t(frames), self->_audioChannels);
     SDL_PutAudioStreamData(stream, self->_audioBuffer.data(), frames * frameBytes);
 }
 

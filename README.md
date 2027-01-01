@@ -367,6 +367,9 @@ In a game:
 - **Slower** and **Faster** shortcuts, none unless chosen likewise, move
   *Game Speed* a step, from 25% to 400%, in a game that offers it (the
   windows engine's): slow motion or fast-forward, its sound with it.
+- **Record**, none unless chosen likewise, starts and stops recording the
+  game's picture and sound to an AVI file in its saves folder's
+  `recordings`, as Motion JPEG or uncompressed.
 
 Each is Reluva's only with exactly its modifiers held: with Ctrl, F12 is
 the game's. A word at the window's top left says what a shortcut did.

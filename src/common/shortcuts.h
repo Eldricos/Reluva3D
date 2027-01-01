@@ -22,6 +22,7 @@ enum class Action {
     kNextAspect,
     kSlower, ///< where the engine offers Game Speed
     kFaster,
+    kRecord, ///< with a recordings folder set
     kCount
 };
 
@@ -59,7 +60,8 @@ public:
     std::optional<Action> match(uint32_t key, uint16_t mods) const;
     /**
      * The defaults with the player's settings (screenshot_key,
-     * shortcut_pixels, shortcut_aspect, shortcut_slower, shortcut_faster); one naming another's chord is
+     * shortcut_pixels, shortcut_aspect, shortcut_slower, shortcut_faster,
+     * shortcut_record); one naming another's chord is
      * left out, and "off" or one not understood unbinds it.
      */
     static Table fromSettings(const std::map<std::string, std::string> &settings);

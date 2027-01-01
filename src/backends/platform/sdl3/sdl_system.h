@@ -23,6 +23,10 @@
 #include <set>
 #include <vector>
 
+namespace reluva::avi {
+class Recorder;
+}
+
 namespace reluva {
 
 class SdlGpuRenderer;
@@ -157,6 +161,10 @@ public:
                           const settings::PedalProfile &auxiliary);
     /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
     void setScreenshotDirectory(std::filesystem::path path);
+    /** Where the Record shortcut's recordings go; empty: the shortcut's the game's. */
+    void setRecordingDirectory(std::filesystem::path path);
+    /** Whether a recording is going. */
+    bool isRecording() const;
     /** The game's in-game shortcuts (until the launcher's again: the defaults). */
     void setShortcuts(const shortcuts::Table &table) { _shortcuts = table; }
     /**
@@ -266,8 +274,16 @@ private:
     int _blackFramesSaid = -1;  // the count last logged, so a change is said once
     bool _adaptiveSaid = false; // that the renderer refused adaptive vertical sync, logged once
     void captureRequestedFrame();
+    void recordFrame(); // the game's picture, when a recording's frame is due
+    void startRecording();
+    void stopRecording();
     std::filesystem::path _screenshotDirectory;
     bool _screenshotRequested = false;
+    std::filesystem::path _recordingDirectory;
+    // Made with the system, so the audio thread can always hand it sound.
+    std::unique_ptr<avi::Recorder> _recorder;
+    uint64_t _recordLastNs = 0; // the last recorded present, 0 after a pause
+    double _recordUs = 0;       // the recording's clock: real time at the Game Speed
     shortcuts::Table _shortcuts;
     shortcuts::Toast _toast;
     bool _toastOnScreen = false; // the last picture presented had it

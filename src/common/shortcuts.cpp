@@ -142,6 +142,7 @@ Table Table::fromSettings(const std::map<std::string, std::string> &settings) {
     apply(settings::kShortcutAspect, Action::kNextAspect);
     apply(settings::kShortcutSlower, Action::kSlower);
     apply(settings::kShortcutFaster, Action::kFaster);
+    apply(settings::kShortcutRecord, Action::kRecord);
     return t;
 }
 

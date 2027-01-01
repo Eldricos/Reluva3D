@@ -857,6 +857,13 @@ DisplayOptions display(const std::map<std::string, std::string> &s) {
         d.voodooLook = *v == "voodoo";
     if (const std::string *v = find(s, kScreenshotSource))
         d.screenshotGame = *v == "game";
+    if (const std::string *v = find(s, kRecordingFormat))
+        d.recordUncompressed = *v == "uncompressed";
+    if (const std::string *v = find(s, kRecordingFps)) {
+        const int fps = std::atoi(v->c_str());
+        if (fps == 25 || fps == 30 || fps == 50 || fps == 60)
+            d.recordingFps = fps;
+    }
     d.pauseOnFocusLoss = flag(s, kPauseOnFocusLoss, d.pauseOnFocusLoss);
     d.titleLanguage = flag(s, kTitleLanguage, d.titleLanguage);
     d.titleVersion = flag(s, kTitleVersion, d.titleVersion);

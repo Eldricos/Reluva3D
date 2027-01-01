@@ -928,7 +928,8 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                  {{"shown", "The Window"}, {"game", "The Game's Picture"}}});
     // Unbound by default, so no game loses a key it had.
     const std::vector<std::pair<std::string, std::string>> chords{
-        {"", "None"}, {"Ctrl+F9", "Ctrl+F9"}, {"Ctrl+F10", "Ctrl+F10"}, {"Ctrl+F11", "Ctrl+F11"}};
+        {"", "None"},           {"Ctrl+F7", "Ctrl+F7"},   {"Ctrl+F8", "Ctrl+F8"},
+        {"Ctrl+F9", "Ctrl+F9"}, {"Ctrl+F10", "Ctrl+F10"}, {"Ctrl+F11", "Ctrl+F11"}};
     drawSetting(section, engineId,
                 {settings::kShortcutPixels, "Next Pixels Shortcut",
                  "Switch between sharp, nearest and smoothed pixels in the game, until it ends.", true, chords});
@@ -941,6 +942,25 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     drawSetting(section, engineId,
                 {settings::kShortcutFaster, "Faster Shortcut",
                  "Game Speed a step faster, in a game that offers it, until it ends.", true, chords});
+    drawSetting(section, engineId,
+                {settings::kShortcutRecord, "Record Shortcut",
+                 "Start and stop recording the game's picture and sound to an AVI file in its saves folder's "
+                 "recordings, as the game drew it, without the window's filters.",
+                 true, chords});
+    drawSetting(section, engineId,
+                {settings::kRecordingFormat,
+                 "Recording Format",
+                 "Motion JPEG is small and read by most players. Uncompressed keeps every pixel, at about 28 MB "
+                 "a second for a 640x480 game at 30 frames.",
+                 true,
+                 {{"mjpeg", "Motion JPEG"}, {"uncompressed", "Uncompressed"}}});
+    drawSetting(section, engineId,
+                {settings::kRecordingFps,
+                 "Recording Frame Rate",
+                 "Frames a second in the recording. A game drawing more has some left out; one drawing fewer has "
+                 "its frames shown again.",
+                 true,
+                 {{"30", "30"}, {"25", "25"}, {"50", "50"}, {"60", "60"}}});
     GameOption output{settings::kAudioDevice,
                       "Playback Device",
                       "Applied at game startup. Missing or unavailable devices fall back to the system default.",

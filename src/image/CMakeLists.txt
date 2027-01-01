@@ -2,12 +2,13 @@
 # Copyright (C) 2026 The Reluva contributors
 
 # reluva_image: decoding pictures (TGA, JPEG, PNG through stb_image) and
-# Windows bitmaps, icons and metafiles, and Windows Write's documents as
-# web pages.
+# Windows bitmaps, icons and metafiles, encoding JPEG for recordings, and
+# Windows Write's documents as web pages.
 add_library(reluva_image STATIC
     bmp.cpp
     icon.cpp
     image.cpp
+    jpeg_write.cpp
     metafile.cpp
     tiff.cpp
     write_html.cpp)
