@@ -1114,9 +1114,9 @@ std::string subtitle(const std::string &words, bool subtitles, bool voiced) {
 
 // The camerahook of a creature, the player, a door or a placeable where
 // the area places it (0x6b7a53); without one, 0.1 m above where it stands
-// and a height: a creature's head_g's, if above its feet (0x693e60), and
-// a door's or placeable's 1.5 m (0x613460). A creature with neither is
-// shot from the follow camera.
+// and a height: a creature's head_g's, if above its feet, or else its
+// appearance.2da height (0x693e60, 0x695965), and a door's or
+// placeable's 1.5 m (0x613460).
 std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
     Area::Placed *p = cutPlaced(id);
     const bool creature = p != nullptr;
@@ -1136,11 +1136,12 @@ std::optional<gfx::Vec3> AreaPlay::cameraHook(ObjectId id) {
     if (!creature)
         return gfx::Vec3{p->place[12], p->place[13], p->place[14] + 1.6f};
     const int head = p->model->model().find("head_g");
-    if (head < 0)
-        return std::nullopt;
-    const float height = p->model->nodeMatrix(head)[14];
-    if (height <= 0)
-        return std::nullopt;
+    float height = head >= 0 ? p->model->nodeMatrix(head)[14] : 0;
+    if (height <= 0) {
+        const GameObject *o = _world->find(id);
+        const std::string cell = o ? _area->cell("appearance", o->info.appearance, "height") : std::string();
+        height = cell.empty() ? 0 : std::strtof(cell.c_str(), nullptr);
+    }
     return gfx::Vec3{p->place[12], p->place[13], p->place[14] + 0.1f + height};
 }
 
