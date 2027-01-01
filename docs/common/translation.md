@@ -16,7 +16,7 @@ games) on 2026-12-27; the sixth (T33 to T37, more languages) on
 2026-12-28. The seventh (T38 to T44, closing the gaps) done on
 2026-12-29, the eighth (T45 to T51, the new engines) accepted on
 2026-12-30, and the ninth (T52 to T58, the owner's files) on
-2026-12-31. The tenth (closing the gaps again) planned: T59 to T66; T59 to T65 done.
+2026-12-31. The tenth (closing the gaps again) planned: T59 to T66 done.
 
 ## What it is
 
@@ -332,6 +332,10 @@ strip (558 pixels, `kTickerRight - kTickerLeft`) or than its English
 (two of the game's own are 579 and 588); a label wider than its box,
 or a Text with more lines than its box holds where the dialog doesn't
 scroll, either measured against the English's own if it is over; a
+label with no box of its own, drawn from its point on (*You now have
+enough players to begin*, under Start Game), wider than the room
+across its row to the first button or field, or to the screen's edge
+(found in T66's shots; a centred one isn't measured); a
 notepad line wider than the widest English one. How to Play and the
 credits scroll; Reluva's lines are in boxes of many sizes, not
 measured.
@@ -4803,7 +4807,8 @@ says what the game does, with the cause recorded.
 66. **T66, acceptance with the real games**: every game's steps rerun,
     the check's counts for each made-up pack per game, and shots of the
     places T60 to T63 measure, with a line too long for its room
-    reported by the check.
+    reported by the check. Done:
+    [T66](#t66-acceptance-with-the-real-games-2027-01-01).
 
 Not in this phase: two machines and macOS, which wait for the owner's
 hardware; words in pictures and films, new recordings of spoken
@@ -4836,7 +4841,7 @@ pack.
 | --- | --- | --- |
 | Orient Express | dialogue and films as rows wrapped in the dialogue font, against the most rows of any English line; exits in pixels, against the widest English exit | journal, items, interface (the placard among them) |
 | And Then There Were None | dialogue, as Orient Express's | items, journal, interface |
-| Clue | ticker in pixels against the larger of 558 and its English; notepad against the widest English line; dialog labels to 255 bytes, then wrapped width and, where the dialog doesn't scroll, rows | How to Play, credits, Reluva's own lines |
+| Clue | ticker in pixels against the larger of 558 and its English; notepad against the widest English line; dialog labels to 255 bytes, then wrapped width and, where the dialog doesn't scroll, rows; a label with no box to the first button across its row (T66) | How to Play, credits, Reluva's own lines |
 | Generations | mission subtitles 630 pixels, bridge's `kWidth-8`, combat 110 letters, ending texts and credits 640 pixels | scans |
 | Harbinger | labels to 24 bytes; menu and Reluva's lines in `SHORT.FNT` against 358 and 325 pixels; credits in `HAN.FNT` against 380 | the subtitles: `overlong` is given `text()` only |
 | Jedi Knight, Mysteries of the Sith | bytes past the line the reader takes, `%` arguments, `"` | every width |
@@ -5162,6 +5167,81 @@ step's record is unchanged, as it runs without packages.
 Tests: `common.unit.ea_car_installer`, with installers made as EA's
 are; each check was shown to fail with the code it guards broken.
 Not done: the showcases, and EA's other cars' installers, not to hand.
+
+#### T66: acceptance with the real games (2027-01-01)
+
+**The reruns.** All 229 game-files steps were run with the build at
+the end of T65, two at a time. 226 matched their records; Elite Force's
+`expansion` waits for its own folders, as in T58. The two others:
+
+- *Orient Express's `patch`*: it checks a made-up pack with Patch 1
+  as an official layer, and its record still had 59 lines too long.
+  T60's padding made it 74 and T63's item bar 75, as the
+  `translation-play` record already says; this one wasn't written
+  again then. Written again.
+- *Clue's `translation-play`*: its records, of 2.0, the CD (each set)
+  and 2.2, hadn't been written again since T63 added the subtitles'
+  word line to the check, and this round's shots found a place not
+  measured (below). Written again for each release, each run again
+  and matching.
+
+**The checks**, with each made-up pack (problems, without and with
+DejaVu Sans as the pack's `font.ttf`; a count with a `font.ttf` is
+higher where the letters it brings are now drawn, and measured):
+
+| Game | Latin | Central European | Cyrillic | Greek |
+|---|---|---|---|---|
+| Orient Express | 75 / 75 | 75 / 75 | 80 / 80 | 77 / 77 |
+| And Then There Were None | 19 / 19 | 20 / 20 | 35 / 35 | 31 / 31 |
+| Clue 2.0 | 4,574 / 8,284 | 4,477 / 4,020 | 4,510 / 4,068 | 4,510 / 4,068 |
+| Elite Force 1.2 | 2,702 / 2,702 | 2,167 / 17 | 2,838 / 22 | 2,838 / 22 |
+| Jedi Knight | 1,460 / 1,386 | 1,375 / 13 | 1,465 / 13 | 1,465 / 13 |
+| Mysteries of the Sith | 2,245 / 2,140 | 2,185 / 2 | 2,245 / 2 | 2,245 / 2 |
+| Generations | 2,831 / 3,172 | 2,809 / 414 | 2,744 / 656 | 2,744 / 784 |
+| Harbinger | 2,192 / 2,195 | 1,672 / 293 | 2,185 / 294 | 2,185 / 295 |
+| The Fallen | 4,805 / 4,737 | 4,602 / 0 | 4,602 / 0 | 4,602 / 0 |
+| Midtown Madness 2 | 3,108 / 11 | 3,233 / 11 | 4,272 / 11 | 4,272 / 11 |
+| Alpha Team | 498 / 498 | 413 / 0 | 516 / 0 | 516 / 0 |
+| Yahtzee | 1,257 / 1,257 | 954 / 11 | 1,285 / 4 | 1,285 / 5 |
+| Need for Speed III | 2,238 / 2,238 | 1,278 / 10 | 2,322 / 14 | 2,322 / 14 |
+| Need for Speed II SE | 1,418 / 1,417 | 836 / 5 | 1,436 / 5 | 1,436 / 5 |
+| The Crystal Key | 11 / 11 | 2 / 2 | 2 / 2 | 2 / 2 |
+| Scooby-Doo | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| The Mummy | 367 / 367 | 290 / 11 | 374 / 11 | 374 / 11 |
+| SimAnt | 2,437 / 2,437 | 724 / 56 | 868 / 56 | 867 / 55 |
+| New Worlds | 1,462 / 107 | 1,507 / 107 | 1,557 / 75 | 1,557 / 91 |
+| Birth of the Federation | 1,450 / 1,444 | 1,201 / 17 | 1,458 / 26 | 1,458 / 25 |
+
+LEGO Island can't show a translation yet, so has no pack. Without a
+`font.ttf` most of a count is letters the game's font can't draw; the
+Latin pack's stay with one where the game's text is Windows-1252, as
+the letters past it can't be held. Clue's with one is mostly its
+ticker: 3,865 of 3,978 sentences past its 558 pixels, where without a
+`font.ttf` their letters can't be drawn and so weren't measured. Its
+English, held up as its own translation, fits everywhere in DejaVu
+Sans as in the game's fonts, so it's the padding, a third longer.
+
+**On screen**, with the Central European pack and a `font.ttf`:
+
+- *Birth of the Federation*, Options: both timers' labels run into
+  their *None*, the check's boxes 8116 and 8120 (184 and 181 pixels,
+  which have 131).
+- *New Worlds*, F2's briefing: the third primary objective takes 13
+  rows, as the check says, the 13th on the page's frame below its 12.
+- *Clue*, choosing the players: *You now have enough players to
+  begin* runs under Start Game, and the check didn't say so. The label
+  has no box of its own (the game's data gives none), so it wasn't
+  measured. It is now held to the room across its row to the first
+  button or field, or the screen's edge, and the English to its own
+  ([Clue](#clue)); the check reports it, 408 pixels where 299 fit,
+  with five others in each release. Breaking
+  the new measure fails 2.0's step. A centred label with no box isn't
+  measured: none is past its English, so the records don't show that
+  guard.
+
+*Not done*: shots of the rest of T63's places (Generations' scans,
+the Sith cut scenes, SimAnt's and Yahtzee's dialogs and the others),
+which need each game steered there; their counts are in the table.
 
 ### Decisions
 
