@@ -393,7 +393,8 @@ public:
     };
     /**
      * Opens a file, through mapPath, for a handle; 0 if it can't be
-     * (lastError set). `mode` as fopen's ("rb", "wb", "r+b", "ab").
+     * (lastError set). `mode` as fopen's ("rb", "wb", "r+b", "ab"); the
+     * letters it doesn't know are passed over.
      */
     uint32_t openFile(const std::string &windowsPath, const char *mode);
     /** The file open with that handle, or null. */

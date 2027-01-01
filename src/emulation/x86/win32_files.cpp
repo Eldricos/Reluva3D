@@ -33,6 +33,7 @@ constexpr uint32_t kErrorAccessDenied = 5;
 constexpr uint32_t kErrorNotEnoughMemory = 8;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorNoMoreFiles = 18;
+constexpr uint32_t kErrorInvalidParameter = 87;
 // FILETIME of 1970-01-01, in 100 ns units since 1601.
 constexpr uint64_t kUnixEpoch = 116444736000000000ULL;
 
@@ -244,6 +245,22 @@ uint64_t fileTime(stdfs::file_time_type t) {
         std::chrono::duration_cast<std::chrono::nanoseconds>(sys.time_since_epoch()).count() / 100;
     return uint64_t(unix100ns + 116444736000000000ll);
 #endif
+}
+
+// fopen's mode from a program's: its first letter, and whichever of + and b
+// follow. Some programs give more, which their own C library passed over
+// (Mysterious Journey II's SndDrv.dll opens its log with "wa"), but the
+// host's may take to mean something else, or end the process for, as
+// Visual C++'s does now. Empty if it's no mode.
+std::string hostMode(std::string_view mode) {
+    mode = mode.substr(0, mode.find(',')); // ", ccs=...": an encoding
+    if (mode.empty() || std::string_view("rwa").find(mode[0]) == std::string_view::npos)
+        return {};
+    std::string out(1, mode[0]);
+    for (const char flag : {'+', 'b'})
+        if (mode.find(flag) != std::string_view::npos)
+            out += flag;
+    return out;
 }
 
 } // namespace
@@ -1178,10 +1195,15 @@ Win32Process::~Win32Process() {
 }
 
 uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode) {
+    const std::string opened = hostMode(mode);
+    if (opened.empty()) {
+        _lastError = kErrorInvalidParameter;
+        return 0;
+    }
     const std::string full = fullPath(windowsPath);
-    const bool writing = std::strpbrk(mode, "wa+") != nullptr;
+    const bool writing = opened.find_first_of("wa+") != std::string::npos;
     const auto host = mapPath ? mapPath(full, writing) : std::nullopt;
-    std::FILE *f = host ? std::fopen(host->string().c_str(), mode) : nullptr;
+    std::FILE *f = host ? std::fopen(host->string().c_str(), opened.c_str()) : nullptr;
     if (fileOpened)
         fileOpened(full, f != nullptr);
     if (!host) {
