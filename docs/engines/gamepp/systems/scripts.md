@@ -197,8 +197,8 @@ cut scenes; DirectInput.
   mouse, the keys, the time and the screen.
 
 What isn't done is counted and passed over: `reluva-tool gamepp run` lists
-it, and [mission-commands.md](mission-commands.md) has what the first
-mission needs. Where an operator gives chance, Reluva's own numbers are
+it, and [mission-commands.md](mission-commands.md) has what's left, none
+of it the game's. Where an operator gives chance, Reluva's own numbers are
 used, the same on every system ([random.md](../../../common/random.md)),
 not the program's.
 

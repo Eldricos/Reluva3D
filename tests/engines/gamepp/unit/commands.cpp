@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Commands of the game's libraries: what's saved, and games between players.
+// Commands of the game's libraries: what's saved, games between players, an angle.
 //
 //   reluva-tests gamepp.unit.commands
 
 #include "engines/gamepp/commands/session.h"
 #include "engines/gamepp/commands/settings.h"
+#include "engines/gamepp/game_files.h"
 
 #include "tests/engines/gamepp/scripts.h"
 #include "tests/support/test.h"
+
+#include <bit>
+#include <cmath>
 
 using namespace reluva;
 using namespace reluva::gamepp;
@@ -99,6 +103,24 @@ void testSession(const std::filesystem::path &dir) {
     CHECK(w.value(o, "Order") == 23415 && w.value(o, "Is", kBool) == 0 && m.unsupported().empty());
 }
 
+void testSine(const std::filesystem::path &dir) {
+    MadeUpScript s;
+    s.names = {{"Angle", kVariable, kFloat}};
+    s.variables = {{"Angle", kFloat, 0}};
+    s.messages = {{{}, {"Half", {command(0x6e0028, {number(0.5f), variable(0)})}}},
+                  {{}, {"Beyond", {command(0x6e0028, {number(-2.0f), variable(0)})}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    const GameFiles files;
+    const SettingsCommands settings(*w.machine, files, dir / "save");
+    ScriptObject &o = w.machine->boot(*w.templates.find("One"));
+    const auto angle = [&](const char *message) {
+        CHECK(w.machine->call(o, message));
+        return std::bit_cast<float>(w.value(o, "Angle", kFloat));
+    };
+    CHECK(std::abs(angle("Half") - 0.5235988f) < 1e-6f);
+    CHECK(std::abs(angle("Beyond") + 1.5707964f) < 1e-6f && w.machine->unsupported().empty());
+}
+
 // Two PCs, by the commands alone: one hosts, the other finds it, and they talk and play.
 void testBetweenPeople(const std::filesystem::path &dir) {
     MadeUpScript s;
@@ -177,5 +199,6 @@ void testBetweenPeople(const std::filesystem::path &dir) {
 } // namespace
 
 static const reluva::test::Suite kSuite("gamepp.unit.commands", {{"saved", testSaved},
+                                                                 {"arcsine", testSine},
                                                                  {"session", testSession},
                                                                  {"between people", testBetweenPeople}});

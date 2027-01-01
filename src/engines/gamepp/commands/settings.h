@@ -78,6 +78,7 @@ private:
     void addSaved(uint32_t library, SavedValues &values);
     void addPlayers();
     void addSystem();
+    void addEmpty();
     const GameText *text(uint32_t resource);
     void findPlayers();
 

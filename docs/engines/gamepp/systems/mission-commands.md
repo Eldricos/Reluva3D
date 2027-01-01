@@ -1,56 +1,32 @@
-# Game++: what the first tutorial's scripts call
+# Game++: what the scripts call
 
-> **Status:** partial · **Code:** `src/engines/gamepp/tools/scripts.cpp` · **Checked on:** US retail 1.0, `T01M01` · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/gamepp/tools/scripts.cpp` · **Checked on:** US retail 1.0, all its scripts · **Confidence:** confirmed unless marked
 
 ## Overview
 
-The commands and operators ([scripts.md](scripts.md#libraries)) that the
-first tutorial mission needs and Reluva doesn't do yet, each with where
-its function is in `focom.exe`: what the plan's
-[seventh phase](../PLAN.md#phases) has to trace.
+The commands and operators ([scripts.md](scripts.md#libraries)) in all of
+the game's scripts, and those that Reluva doesn't do.
 
 ## How it works
 
-The mission's objects are all those of its own folder, `T01M01`, and the
-others that ran in the hosted game from its start to the tutorial's second
-task: 138 with those they inherit from. Their scripts have:
+The 1,671 objects with scripts call 783 commands and operators. Reluva
+does 767. The other 16 are the makers' own tools *(inferred)*: none has
+come up in a mission, a skirmish or a menu.
 
-| | In the scripts | Done | Not done | Of those, ran by the second task |
-|---|---|---|---|---|
-| Commands | 408 | 369 | 39 | 13 |
-| Operators | 271 | 262 | 9 | 6 |
-
-"Done" is that Reluva has something for it, for the front end's use of it:
-some of what a mission asks of the same command may be missing
-*(inferred)*.
-
-### Commands not done
-
-Each is its number and then its function's address; those that ran are in
-bold. "None" is one the program has no function for, which does nothing.
-
-| Library | How many | Commands |
+| Library | Not done | What they're for |
 |---|---|---|
-| `0x220` RE3DObject | 8 | **0x5000a** 0x62a950, **0xa0000** 0x62ae20, **0xc0000** 0x62bc90, **0xc000a** 0x62bd40, **0xd0000** 0x62cc90, **0xd000a** 0x62cd40, **0xe0000** 0x62de00, **0xe000a** 0x62deb0 |
-| `0x221` RE3DObject2D | 1 | 0xf001e 0x622970 |
-| `0x225` RE3DLight | 2 | **0xa0005** 0x6132f0, **0xa000a** 0x6134f0 |
-| `0x307` Sound effect | 1 | 0x0 0x5e4910 |
-| `0x348` Focom Landscape Resource | 8 | 0xf 0x588210, 0x10 0x588380, 0x19 0x588560, 0x1c 0x588650, 0x28 0x588890, 0x32 0x588980, 0x3c 0x589500, 0x46 0x589620 |
-| `0x380` System | 4 | 0x5 0x5cd260, 0x6 0x5cd270, 0x7 0x5cd280, 0x3c 0x5cda30 |
-| `0x384` Screen | 2 | 0x0 none, 0xa 0x5c3e20 |
-| `0x389` 3D Render | 2 | 0x11000a 0x5ba670, **0x1e0014** 0x5ba750 |
-| `0x38a` 2D Render | 2 | 0x0 0x5c0100, 0x1f 0x5c01a0 |
-| `0x3a8` Network | 1 | 0x5a0064 0x473c00 |
-| `0x3ac` RE3D | 2 | 0x50020 0x5af1b0, 0x50032 0x5af890 |
-| `0x3b1` Spatial List | 6 | 0x41 0x5a2f70, 0x42 0x5a30a0, **0x55** 0x5a3880, **0x64** 0x5a3bb0, 0x6e 0x5a3d90, 0x87 0x5a4330 |
+| `0x221` RE3DObject2D | 0xf001e 0x622970 | A wide line, in the makers' map viewer |
+| `0x348` Focom Landscape Resource | 0xf 0x588210, 0x10 0x588380, 0x19 0x588560, 0x1c 0x588650, 0x28 0x588890, 0x32 0x588980, 0x3c 0x589500, 0x46 0x589620 | Saving, loading and painting a landscape, in the makers' map editor |
+| `0x380` System | 0x5 0x5cd260, 0x6 0x5cd270, 0x7 0x5cd280, 0x3c 0x5cda30 | Notes on the memory used, and an optimiser's setting |
+| `0x3ac` RE3D | 0x50020 0x5af1b0, 0x50032 0x5af890 | A camera to look for faults with, and copying a stage, which no script gets to |
+| `0x1bc` Sky, an operator | 0x11b | The program has no function for it, so its six lines do nothing |
 
-### Operators not done
+Ten more commands are called that the program does nothing for: their
+function is an empty one it shares (0x58c5e0), or there's none. Reluva
+counts them as done.
 
-| Library | How many | Operators |
-|---|---|---|
-| `0x183` Transformation | 1 | **0x10d** 0x5fad50 |
-| `0x1ab` TemplateFlag | 1 | **0x115** 0x5e77d0 |
-| `0x1bc` Sky | 7 | **0x10a** 0x5f1bf0, 0x10e 0x5f20e0, **0x10f** 0x5f2470, **0x114** 0x5f25a0, 0x119 0x5f2360, **0x11a** 0x5f23e0, 0x11b none |
+"Done" is that Reluva has something for it, for the uses seen; some of
+what another script asks of the same command may be missing *(inferred)*.
 
 ## In Reluva
 
@@ -61,16 +37,9 @@ What the machine comes to and can't do is counted by
 
 ## Sources and checks
 
-- **Where the facts come from:** the scripts; the addresses the program
-  registers ([hosting.md](hosting.md#the-script-commands-told-of)); and
-  the hosted game's log of 175 seconds, from its start to the tutorial's
-  second task.
-- **How it was checked:** every command and operator in the log is in the
-  scripts of those objects, but for sending a message and the end of an
-  assignment, which aren't counted here as they're the language's own.
+- **Where the facts come from:** the scripts; and the addresses the
+  program registers ([hosting.md](hosting.md#the-script-commands-told-of)).
+- **How it was checked:** `reluva-tool gamepp commands` over every folder
+  of the archive. What ran in the hosted game's first 175 seconds of the
+  first tutorial is all among those done.
 - **Confidence:** confirmed.
-
-## Open questions
-
-- Which other objects the rest of the mission boots: its later units,
-  buildings and effects may need commands not listed here.
