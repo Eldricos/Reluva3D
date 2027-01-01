@@ -1029,7 +1029,10 @@ In the game as a whole:
   in `sounds/` that isn't a kind the engine plays, isn't named as one of
   the engine's sounds, is passed over for another of its name, or can't
   be played ([sound.md](sound.md)), and a file in `music/` that isn't a
-  kind the engine plays or can't be read as its kind. A name one or two
+  kind the engine plays or can't be read as its kind; a line of
+  `speaker.txt` that isn't `<sound>=<steps>`, names no sound, gives one
+  given already, or has steps that can't be played
+  ([sound.md](sound.md#a-games-own-speaker-sounds)). A name one or two
   letters from one the engine knows, and nearer it than any other, is
   given: "(jump.wav?)";
 - a tile group's rule that uses a letter the group doesn't say what it

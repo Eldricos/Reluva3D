@@ -166,14 +166,17 @@ A `[preferences]` section:
 | `effects` | Weather and Dark: `on`, `reduced` or `off` |
 | `screen_shake` | `1` Screen Shake on, `0` off; written only when it's off, so a game without shakes writes the file as it did |
 | `language` | The engine's words' language, by its code ([lang.md](lang.md)); written only for one other than English |
+| `sound_effects` | Sound Effects: `card` Sound Card, `speaker` PC Speaker; written only when it isn't the game's own choice (game.ini's `sound_effects`), so that a player who never changed it has none ([front-end.md](../systems/front-end.md#options)). Passed over in a game that allows only one |
 
-All of them but `screen_shake` are written each time one changes. A volume between the
+All of them but `screen_shake`, `language` and `sound_effects` are written each time one changes. A volume between the
 levels is taken as the nearest (from 13 to 37, 25); one out of 0 to 100,
 or a speed or a flag that isn't one of these, leaves the default: the
 volumes 100, the score box, Key Symbols, Screen Fades, Weather and
 Dark and Screen Shake on, the speed 100, and Lives Never Run Out and the Level Timer off. `sound` and `music`, each `0` or `1`, are read as Off
 and 100% where there's no `sound_volume` or `music_volume`. A `language`
-the game doesn't offer is played in English, and kept as it is.
+the game doesn't offer is played in English, and kept as it is. A
+`sound_effects` that is neither `card` nor `speaker` leaves the game's
+choice.
 
 ## Behaviour
 

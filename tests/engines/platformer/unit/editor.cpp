@@ -1823,6 +1823,15 @@ void testNewSettings(const std::filesystem::path &tmp) {
     click(settingsY); // Title
     setRow(firstY, "45");
     click(firstY + 11); // Cheats Allowed, No
+    CHECK(!ed.sounds().speaker());
+    click(firstY + 22);                      // Sound Effects, PC Speaker
+    click(firstY + 22);                      // Sound Card Only
+    click(firstY + 22, MouseButton::kRight); // and back
+    // The level tried plays the game's choice.
+    e.sys.key(key::kF1 + 4); // F5
+    CHECK(ed.step() && ed.testing() && ed.sounds().speaker());
+    e.sys.key(key::kEscape);
+    CHECK(ed.step() && !ed.testing());
     for (int i = 0; i < 11; ++i)
         click(
             settingsY); // Camera, Enemies, Abilities, Episodes, Health, Weapons, Boosts, Items, Objects, Player, Tiles
@@ -1832,6 +1841,7 @@ void testNewSettings(const std::filesystem::path &tmp) {
     CHECK(!loadProject(e.target.path, project));
     CHECK(project.skills[kEasy].extraLives == 4 && project.skills[kNormal] == SkillTuning{});
     CHECK(project.timeBonus == 20 && project.tuning.conveyor == 30 && project.demoWait == 45 && !project.cheats);
+    CHECK(project.speaker && project.soundChoice);
     Level saved;
     CHECK(!loadLevel(e.target.path / kLevelsFolder / "level1.lvl", saved));
     CHECK(saved.par == 75);

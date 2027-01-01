@@ -217,6 +217,8 @@ std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, con
         problems.push_back(std::move(problem));
     for (std::string &problem : soundFileProblems(gameDir))
         problems.push_back(std::move(problem));
+    for (std::string &problem : speakerFileProblems(gameDir))
+        problems.push_back(std::move(problem));
     for (const char *name : {"story.txt", "ending.txt"}) {
         std::string text;
         if (texts) {

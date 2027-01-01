@@ -3310,6 +3310,8 @@ int Editor::testAbilities() const {
 void Editor::startTest() {
     // As the title screen's demo starts its level, so that one recorded here plays the same there: as its episode.
     _testProject = episodeProject(_project, _episode);
+    // The game's own choice, the player's unknown here; speaker.txt read again, as it may have been changed.
+    _sounds.setSpeaker(_project.speaker, true);
     Carried carried;
     carried.lives = std::max(1, _testProject.lives);
     carried.ammo = std::max(0, _testProject.ammo);

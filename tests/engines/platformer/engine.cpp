@@ -873,7 +873,7 @@ void testVolumeOptions(const std::filesystem::path &tmp) {
     Preferences saved;
     loadPreferences(target.savePath, saved);
     CHECK(saved.soundVolume == 25 && saved.musicVolume == 0);
-    s.press(key::kDown).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kDown).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
     c.runScript();
     CHECK(has(c.game.menuText(), "Key Symbols: Off"));
     loadPreferences(target.savePath, saved);
@@ -899,7 +899,7 @@ void testEffectsOptions(const std::filesystem::path &tmp) {
         s.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
         c.runScript();
         CHECK(has(c.game.menuText(), "Weather and Dark: On"));
-        for (int i = 0; i < 8; ++i)
+        for (int i = 0; i < 9; ++i)
             s.press(key::kDown);
         s.press(key::kReturn);
         c.runScript();
@@ -1942,6 +1942,76 @@ void testScreenShake(const std::filesystem::path &tmp) {
     CHECK(x[0] == x[1] && screens[0] != screens[1]);
 }
 
+// Options' Sound Effects, third, is the sound card's at first, and the PC speaker's with Right; kept in settings.ini
+// only when it isn't the game's own choice, so that a game's settings are as they were. A game.ini's sound_effects
+// chooses it at first, and with -only takes the item out of Options, the player's choice in settings.ini passed over.
+void testSoundEffectsOption(const std::filesystem::path &tmp) {
+    GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    const auto settings = [&] {
+        std::string text;
+        return readText(target.savePath / "settings.ini", text) ? text : std::string();
+    };
+    const auto setGame = [&](const char *value) {
+        Project project;
+        CHECK(!loadProject(target.path, project));
+        CHECK(parseSoundEffects(value, project.speaker, project.soundChoice));
+        CHECK(!writeText(target.path / kProjectFile, writeProject(project)));
+    };
+    {
+        Clocked c(target, 60);
+        Script &s = c.script;
+        s.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn); // Options
+        s.press(key::kDown).press(key::kDown).press(key::kLeft);                       // as it is
+        c.runScript();
+        std::vector<std::string> menu = c.game.menuText();
+        CHECK(menu.size() > 3 && menu[3] == "Sound Effects: Sound Card" && !c.game.sounds().speaker());
+        CHECK(settings().empty());
+        s.press(key::kRight);
+        c.runScript();
+        CHECK(has(c.game.menuText(), "Sound Effects: PC Speaker") && c.game.sounds().speaker());
+        CHECK(settings().find("sound_effects=speaker\n") != std::string::npos);
+        s.press(key::kDown).press(key::kReturn).press(key::kUp).press(key::kLeft); // Score Box off, and Sound Card
+        c.runScript();
+        CHECK(has(c.game.menuText(), "Sound Effects: Sound Card") && !c.game.sounds().speaker());
+        CHECK(settings().find("sound_effects") == std::string::npos &&
+              settings().find("score_box=0") != std::string::npos);
+        s.press(key::kReturn); // round to PC Speaker
+        c.runScript();
+        CHECK(c.game.sounds().speaker());
+    }
+    {
+        Clocked again(target, 60);
+        CHECK(again.game.sounds().speaker() && again.game.preferences().speaker == true);
+    }
+    // The game's own choice the speaker: the player's the same is left out, the card written.
+    setGame("speaker");
+    Preferences prefs;
+    savePreferences(target.savePath, prefs);
+    {
+        Clocked c(target, 60);
+        c.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn);
+        c.runScript();
+        CHECK(has(c.game.menuText(), "Sound Effects: PC Speaker") && c.game.sounds().speaker());
+        c.script.press(key::kDown).press(key::kDown).press(key::kLeft);
+        c.runScript();
+        CHECK(!c.game.sounds().speaker() && settings().find("sound_effects=card\n") != std::string::npos);
+        c.script.press(key::kRight);
+        c.runScript();
+        CHECK(c.game.sounds().speaker() && settings().find("sound_effects") == std::string::npos);
+    }
+    // Only the one: no item, whatever settings.ini says.
+    for (const bool speaker : {true, false}) {
+        setGame(speaker ? "speaker-only" : "card-only");
+        prefs.speaker = !speaker;
+        savePreferences(target.savePath, prefs);
+        Clocked c(target, 60);
+        c.script.press(key::kReturn).press(key::kDown).press(key::kDown).press(key::kReturn);
+        c.runScript();
+        CHECK(joined(c.game.menuText()).find("Sound Effects") == std::string::npos);
+        CHECK(c.game.sounds().speaker() == speaker);
+    }
+}
+
 // A game with items: the Controls page has Use Item and Next Item, which a game without hasn't; a bomb picked up is
 // in the status window, Use Item puts one down, and a game saved in the level keeps what's carried, by name.
 void testItems(const std::filesystem::path &tmp) {
@@ -2158,7 +2228,7 @@ void testLanguage(const std::filesystem::path &tmp) {
         c.script.press(key::kUp).press(key::kReturn); // round to its last, Weather and Dark, and on
         c.runScript();
         const std::vector<std::string> menu = c.game.menuText();
-        CHECK(menu.size() == 10 && menu.back() == "Weather and Dark: Off");
+        CHECK(menu.size() == 11 && menu.back() == "Weather and Dark: Off");
         std::string settings;
         CHECK(readText(target.savePath / "settings.ini", settings) && settings.find("language") == std::string::npos);
     }
@@ -2182,12 +2252,12 @@ void testLanguage(const std::filesystem::path &tmp) {
     c.script.press(key::kUp);
     c.runScript();
     std::vector<std::string> menu = c.game.menuText();
-    CHECK(menu.size() == 11 && menu.back() == "Language: English" && c.game.words().code() == "en");
+    CHECK(menu.size() == 12 && menu.back() == "Language: English" && c.game.words().code() == "en");
     c.script.press(key::kRight);
     c.runScript();
     menu = c.game.menuText();
     CHECK(c.game.words().code() == "xx" && c.game.preferences().language == "xx");
-    CHECK(menu.size() == 11 && menu[0] == "Xx Options" && menu[1] == "100% <- Sound" &&
+    CHECK(menu.size() == 12 && menu[0] == "Xx Options" && menu[1] == "100% <- Sound" &&
           menu.back() == "Xx <- Xx Language");
     Preferences saved;
     loadPreferences(target.savePath, saved);
@@ -2686,6 +2756,7 @@ static const reluva::test::Suite
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
                {"bonus word", [](const std::filesystem::path &tmp) { testBonusWord(tmp); }},
                {"screen shake", [](const std::filesystem::path &tmp) { testScreenShake(tmp); }},
+               {"sound effects option", [](const std::filesystem::path &tmp) { testSoundEffectsOption(tmp); }},
                {"map wanderers", [](const std::filesystem::path &tmp) { testMapWanderers(tmp); }},
                {"language", [](const std::filesystem::path &tmp) { testLanguage(tmp); }},
                {"secret way", [](const std::filesystem::path &tmp) { testSecretWay(tmp); }},

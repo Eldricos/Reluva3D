@@ -1084,6 +1084,109 @@ void testMediaCheck(const std::filesystem::path &tmp) {
     CHECK(sample.load(tmp / "sample").empty() && mediaProblems(tmp / "sample", sample).empty());
 }
 
+// The PC speaker's sounds: the engine's each short, read back from its text, of a priority from 0 to 3. On the one
+// voice a lesser sound doesn't cut a greater, and the rest play as they come; the sound card's play as they did,
+// the speaker's turned on and off again or not. A game's speaker.txt gives the sounds of its lines, and Check names
+// the lines it passes over.
+void testSpeakerSounds(const std::filesystem::path &tmp) {
+    for (int i = 0; i < int(Sfx::kCount); ++i) {
+        const std::vector<audio::SpeakerStep> steps = builtinSpeakerSteps(Sfx(i));
+        std::vector<audio::SpeakerStep> back;
+        CHECK(!steps.empty() && !audio::parseSpeakerSteps(audio::formatSpeakerSteps(steps), back) && back == steps);
+        CHECK(speakerPriority(Sfx(i)) >= 0 && speakerPriority(Sfx(i)) <= 3);
+        int ticks = 0;
+        for (const audio::SpeakerStep &step : steps)
+            ticks += step.ticks;
+        CHECK(ticks <= kSpeakerTicks / 2);
+    }
+    CHECK(speakerPriority(Sfx::kDie) > speakerPriority(Sfx::kHurt) &&
+          speakerPriority(Sfx::kHurt) > speakerPriority(Sfx::kJump) &&
+          speakerPriority(Sfx::kJump) > speakerPriority(Sfx::kLand));
+
+    CHECK(!writeNewGame(tmp / "game", "Beeps", false));
+    const std::filesystem::path game = tmp / "game";
+    constexpr int kRate = 22050;
+    std::vector<int16_t> out(2 * 4096);
+    std::vector<int16_t> wanted(2 * 4096);
+    // What a mixer of its own makes of `sound` alone.
+    const auto alone = [&](const audio::Sound &sound) {
+        audio::Mixer only(kRate);
+        only.play(std::make_shared<audio::Sound>(sound), audio::SoundType::kEffects);
+        only.mix(wanted.data(), 4096);
+        return wanted;
+    };
+    {
+        audio::Mixer mixer(kRate);
+        SoundPlayer sounds(&mixer, game);
+        CHECK(!sounds.speaker() && !sounds.speaking());
+        sounds.play(Sfx::kJump);
+        mixer.mix(out.data(), 4096);
+        CHECK(out == alone(makeBuiltinSound(Sfx::kJump, kRate)));
+        sounds.setSpeaker(true);
+        sounds.setSpeaker(false);
+        sounds.play(Sfx::kJump);
+        mixer.mix(out.data(), 4096);
+        CHECK(out == alone(makeBuiltinSound(Sfx::kJump, kRate)));
+    }
+    audio::Mixer mixer(kRate);
+    SoundPlayer sounds(&mixer, game);
+    sounds.setSpeaker(true);
+    CHECK(sounds.speaker() && !sounds.ownSpeakerSound(Sfx::kJump));
+    sounds.play(Sfx::kJump);
+    mixer.mix(out.data(), 4096);
+    CHECK(out == alone(makeSpeakerSound(builtinSpeakerSteps(Sfx::kJump), kRate)));
+    sounds.play(Sfx::kDie);
+    sounds.play(Sfx::kJump);
+    CHECK(sounds.speaking() == Sfx::kDie && sounds.played(Sfx::kJump) == 2);
+    sounds.play(Sfx::kLife);
+    CHECK(sounds.speaking() == Sfx::kLife);
+    for (int i = 0; i < 3; ++i)
+        mixer.mix(out.data(), 4096);
+    CHECK(!sounds.speaking());
+    sounds.play(Sfx::kLand);
+    CHECK(sounds.speaking() == Sfx::kLand);
+    // Off, nothing sounds, and it's counted all the same.
+    sounds.setSoundVolume(0);
+    sounds.play(Sfx::kDie);
+    CHECK(sounds.speaking() == Sfx::kLand && sounds.played(Sfx::kDie) == 2);
+
+    CHECK(!writeText(game / "Speaker.TXT", "# The game's own beeps\n"
+                                           "jump = 500-1500x6\n"
+                                           "Jump = 400x2\n"
+                                           "jmup = 400x2\n"
+                                           "land = 400\n"
+                                           "just words\n"
+                                           "\n"
+                                           "POGO=0x3 800x3\r\n"));
+    std::vector<std::string> problems;
+    const auto own = readSpeakerFile(game, &problems);
+    CHECK((own[size_t(Sfx::kJump)] == std::vector<audio::SpeakerStep>{{500, 1500, 6}}));
+    CHECK((own[size_t(Sfx::kPogo)] == std::vector<audio::SpeakerStep>{{0, 0, 3}, {800, 800, 3}}));
+    CHECK(own[size_t(Sfx::kLand)].empty() && own[size_t(Sfx::kShoot)].empty());
+    CHECK((problems == std::vector<std::string>{
+                           "speaker.txt: line 3: jump is given already, on line 2, so this is passed over",
+                           "speaker.txt: line 4: jmup isn't one of the engine's sounds, so it's never played (jump?)",
+                           "speaker.txt: line 5: land can't be played (\"400\" isn't a step: <hz>x<ticks>, "
+                           "<from>-<to>x<ticks> or 0x<ticks>), so the engine's own is",
+                           "speaker.txt: line 6: it isn't <sound>=<steps>, so it's passed over"}));
+    CHECK(speakerFileProblems(game) == problems);
+    Art art;
+    CHECK(art.load(game).empty());
+    const std::vector<std::string> media = mediaProblems(game, art);
+    CHECK(std::find(media.begin(), media.end(), problems[1]) != media.end());
+    // Read again as it's asked to be.
+    CHECK(!sounds.ownSpeakerSound(Sfx::kJump));
+    sounds.setSpeaker(true, true);
+    CHECK(sounds.ownSpeakerSound(Sfx::kJump) && sounds.ownSpeakerSound(Sfx::kPogo) &&
+          !sounds.ownSpeakerSound(Sfx::kLand));
+    sounds.setSoundVolume(100);
+    for (int i = 0; i < 3; ++i)
+        mixer.mix(out.data(), 4096);
+    sounds.play(Sfx::kJump);
+    mixer.mix(out.data(), 4096);
+    CHECK(out == alone(makeSpeakerSound({{500, 1500, 6}}, kRate)));
+}
+
 // Music is played as its extension says: MIDI, a tracker module played as it's heard, or a recording looped
 // whole; each through the mixer's music, held by pauseMusic. One that can't be read as its kind isn't played. A sound
 // is the game's own in any kind the decoder reads.
@@ -1478,5 +1581,6 @@ static const reluva::test::Suite
                {"missing picture", [](const std::filesystem::path &tmp) { testMissingPicture(tmp); }},
                {"typed letters", [](const std::filesystem::path &tmp) { testTypedLetters(tmp); }},
                {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
+               {"speaker sounds", [](const std::filesystem::path &tmp) { testSpeakerSounds(tmp); }},
                {"tracker stream", [](const std::filesystem::path &tmp) { testTrackerStream(tmp); }},
            });

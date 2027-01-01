@@ -10,7 +10,8 @@ its name, and lists it by its title. The rest of the game is beside it:
 `levels/`, and where it has them, `music/`, `sounds/`, `stamps/` (the
 editor's, [stamp.md](stamp.md)), `tiles.png`,
 `sprites.png`, `story.txt`, `ending.txt`, `readme.txt`, `title.png` and
-`icon.png`.
+`icon.png`, and `speaker.txt`, the game's own PC-speaker sounds
+([sound.md](../systems/sound.md#a-games-own-speaker-sounds)).
 
 ## Layout
 
@@ -43,6 +44,7 @@ a game.ini it writes new has no comment but its own first line.
 | `time_bonus` | Points at a level's exit for each second left of its `par` ([lvl.md](lvl.md#level)), up to 10000 | 10 |
 | `secret_bonus` | Points at a level's exit for each secret area found in it, up to 1000000 | 1000 |
 | `items_bonus` | Points at a level's exit for every item in it collected, up to 1000000; 0 for none | 0 |
+| `sound_effects` | The sound effects a player hears at first, and whether Options' Sound Effects offers the other ([sound.md](../systems/sound.md#the-pc-speaker)): `card` the sound card's (the game's own files and the engine's), `speaker` the PC speaker's, `card-only` and `speaker-only` that one and no Sound Effects in Options. The editor's Game panel has it on its Title page. Written only when it isn't `card` | `card` |
 | `demo_wait` | Seconds on the title screen before a demo plays ([front-end.md](../systems/front-end.md#demos)), up to 3600; 0 for never. Written only when it isn't 20 | 20 |
 | `enemy_springs` | `0`: springs throw the player alone, and enemies walk over them; else they throw the enemies that fall too ([physics.md](../systems/physics.md#springs)). Written only as `0` | `1` |
 | `enemy_water` | `0`: enemies move in water as in air; else water slows and buoys those that fall ([physics.md](../systems/physics.md#water)). Written only as `0` | `1` |

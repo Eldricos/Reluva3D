@@ -29,7 +29,8 @@ the title in it. The engine runs any number of them.
   game's own recorded or the engine's player's; the main menu (new game for
   one player or two together, at three difficulties, six saved games with where and when each was saved, a
   level saved part way gone on with from there,
-  options for sound and music levels, the game's speed, a help that
+  options for sound and music levels, the sound card's or the PC
+  speaker's sound effects, the game's speed, a help that
   keeps the last life and a level timer, the controls as bound, the story,
   high scores), each level's best time kept, cheats for players and
   debug keys for makers,
@@ -107,7 +108,9 @@ the title in it. The engine runs any number of them.
   switched between, set and deleted, and checked all together
   ([editor.md](systems/editor.md)).
 - **Sound:** sound effects of the engine's own or the game's (WAV, Ogg
-  Vorbis, FLAC, MP3 or VOC), and music: MIDI through Reluva's FM
+  Vorbis, FLAC, MP3 or VOC), or, chosen in Options or by the game, the PC
+  speaker's, one at a time by priority, the engine's or the game's own
+  from its `speaker.txt`; and music: MIDI through Reluva's FM
   synthesiser, or a SoundFont or DLS file chosen as the engine's Music
   Instruments; tracker modules (MOD, S3M, XM, IT); and recorded tunes
   ([sound.md](systems/sound.md)).
@@ -157,7 +160,7 @@ step by step, from an empty folder to one to share.
   ([front-end.md](systems/front-end.md#two-players)).
 - **A game's own art and sound:** a game's folder can hold its own
   `tiles.png` and `tiles.ini`, `sprites.png` and `sprites.ini`, sounds
-  in `sounds/` and music in `music/`; the engine's own are used for
+  in `sounds/`, PC-speaker sounds in `speaker.txt` and music in `music/`; the engine's own are used for
   what it hasn't ([art.md](systems/art.md)). `reluva-tool platformer
   export-art <folder>` writes the engine's own art out to start from.
 - **Another language:** a game's `lang/<code>.txt` translates the

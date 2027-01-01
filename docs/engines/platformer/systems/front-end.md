@@ -168,6 +168,7 @@ best times are each episode's.
 |---|---|---|
 | Sound | Off, 25%, 50%, 75%, 100% | How loud the sound effects are |
 | Music | Off, 25%, 50%, 75%, 100% | How loud the music is; Off stops it |
+| Sound Effects | Sound Card, PC Speaker | The sound effects: the game's own files and the engine's, played together, or the PC speaker's, one at a time ([sound.md](sound.md#the-pc-speaker)); the music as it is either way. At first as game.ini's `sound_effects` says, Sound Card unless it says otherwise; not there in a game that allows only one |
 | Score Box | On, Off | The score box in play |
 | Game Speed | 100%, 85%, 70% | Ticks a second: 60, 51 or 42 |
 | Lives Never Run Out | Off, On | The last life is kept |
@@ -182,6 +183,11 @@ Left and Right step an item down or up, stopping at its ends; Enter steps
 it up, and from the last value round to the first. Each change is kept
 at once, in the game's `settings.ini` ([sav.md](../formats/sav.md#settingsini)),
 for the next time it's played.
+
+Sound Effects is kept in `settings.ini` only once it isn't what the
+game's game.ini chooses: chosen back, it's taken out again, so a player
+who never changes it has no word of it there, and follows the game's
+choice if that changes.
 
 Game Speed slows the clock, and nothing else: each tick is the same, the
 jumps as high and the timers as many ticks long, so a level plays the

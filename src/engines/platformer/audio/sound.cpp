@@ -141,6 +141,124 @@ std::vector<Tone> tones(Sfx sfx) {
     }
 }
 
+// The speaker's sounds, as steps of 140 ticks a second, and each one's priority: 3 for what ends or turns the game (a
+// life lost or won, a level left, a secret or a word found), 2 for what the player should hear happen, 1 for the
+// ordinary, 0 for what comes again and again.
+struct Beep {
+    int priority;
+    std::vector<audio::SpeakerStep> steps;
+};
+
+Beep beep(Sfx sfx) {
+    switch (sfx) {
+    case Sfx::kJump: // up
+        return {1, {{200, 800, 9}}};
+    case Sfx::kLand: // a low blip
+        return {0, {{90, 90, 2}, {70, 70, 2}}};
+    case Sfx::kPogo: // up, and a spring's wobble
+        return {1, {{250, 1000, 7}, {0, 0, 1}, {700, 1000, 3}}};
+    case Sfx::kShoot: // a zap, high to low
+        return {1, {{1800, 400, 10}}};
+    case Sfx::kShotHit:
+        return {1, {{300, 300, 1}, {150, 150, 1}, {250, 250, 1}, {100, 100, 2}}};
+    case Sfx::kPoints: // a quick arpeggio up
+        return {1, {{1047, 1047, 2}, {1319, 1319, 2}, {1568, 1568, 2}, {2093, 2093, 3}}};
+    case Sfx::kDrop:
+        return {1, {{1760, 1760, 2}, {2637, 2637, 3}}};
+    case Sfx::kLife: // the arpeggio twice, and held
+        return {3,
+                {{523, 523, 4},
+                 {659, 659, 4},
+                 {784, 784, 4},
+                 {1047, 1047, 4},
+                 {523, 523, 4},
+                 {659, 659, 4},
+                 {784, 784, 4},
+                 {1047, 1047, 4},
+                 {1568, 1568, 14}}};
+    case Sfx::kKey:
+        return {2, {{1175, 1175, 4}, {1568, 1568, 4}, {2349, 2349, 8}}};
+    case Sfx::kAmmo:
+        return {1, {{600, 900, 4}, {900, 900, 3}}};
+    case Sfx::kGoal: // a fanfare
+        return {3,
+                {{392, 392, 8}, {523, 523, 8}, {659, 659, 8}, {784, 784, 8}, {0, 0, 3}, {659, 659, 6}, {784, 784, 20}}};
+    case Sfx::kDoor: // a creak down
+        return {2, {{160, 120, 8}, {0, 0, 2}, {140, 90, 12}}};
+    case Sfx::kSwitch: // a click
+        return {2, {{1500, 1500, 2}, {0, 0, 1}, {750, 750, 3}}};
+    case Sfx::kDie: // falling, in pieces
+        return {3, {{900, 700, 10}, {0, 0, 2}, {700, 500, 10}, {0, 0, 2}, {500, 300, 12}, {0, 0, 2}, {300, 60, 30}}};
+    case Sfx::kStun:
+        return {2, {{1400, 300, 8}, {250, 250, 4}}};
+    case Sfx::kLedge:
+        return {0, {{350, 350, 2}}};
+    case Sfx::kExit:
+        return {3, {{523, 523, 6}, {784, 784, 6}, {1047, 1047, 6}, {1568, 1568, 14}}};
+    case Sfx::kMenuMove:
+        return {0, {{880, 880, 2}}};
+    case Sfx::kMenuPick:
+        return {1, {{1047, 1047, 3}, {1568, 1568, 4}}};
+    case Sfx::kEnter:
+        return {3, {{300, 1200, 18}}};
+    case Sfx::kCheckpoint:
+        return {2, {{880, 880, 5}, {0, 0, 1}, {1175, 1175, 10}}};
+    case Sfx::kNoAmmo:
+        return {1, {{120, 120, 6}}};
+    case Sfx::kTeleport: // three sweeps up, each higher
+        return {3, {{400, 1600, 8}, {600, 2000, 8}, {800, 2400, 10}}};
+    case Sfx::kBump:
+        return {1, {{140, 140, 3}}};
+    case Sfx::kTick:
+        return {0, {{3000, 3000, 1}}};
+    case Sfx::kSecret:
+        return {3, {{659, 659, 5}, {831, 831, 5}, {988, 988, 5}, {1319, 1319, 5}, {0, 0, 2}, {1319, 1760, 16}}};
+    case Sfx::kBreak: // the speaker has no noise: tones jumping about for it
+        return {2,
+                {{330, 330, 1}, {120, 120, 1}, {420, 420, 1}, {90, 90, 1}, {260, 260, 1}, {70, 70, 2}, {200, 50, 6}}};
+    case Sfx::kSpring:
+        return {2, {{120, 1100, 12}, {1100, 800, 4}}};
+    case Sfx::kSplash:
+        return {2, {{700, 200, 5}, {0, 0, 1}, {500, 150, 7}}};
+    case Sfx::kSwim:
+        return {0, {{300, 500, 5}}};
+    case Sfx::kHurt:
+        return {2, {{400, 150, 8}, {0, 0, 1}, {250, 100, 6}}};
+    case Sfx::kHealth:
+        return {2, {{784, 784, 4}, {1175, 1175, 8}}};
+    case Sfx::kWeapon:
+        return {2, {{500, 500, 3}, {1000, 1000, 3}, {750, 750, 5}}};
+    case Sfx::kBoost:
+        return {3, {{440, 1760, 8}, {660, 2200, 8}, {880, 2640, 10}}};
+    case Sfx::kBoostEnd:
+        return {2, {{1320, 440, 14}}};
+    case Sfx::kItem:
+        return {2, {{698, 698, 4}, {1047, 1047, 6}}};
+    case Sfx::kBombDown: // a thud, and the fuse lit
+        return {1, {{220, 160, 4}, {0, 0, 2}, {1200, 1200, 2}}};
+    case Sfx::kBlast: // down low, chopped
+        return {2, {{200, 60, 12}, {0, 0, 1}, {150, 40, 12}, {0, 0, 1}, {100, 30, 14}}};
+    case Sfx::kBoxHit:
+        return {1, {{260, 220, 3}, {0, 0, 1}, {220, 180, 3}}};
+    case Sfx::kBoxOpen:
+        return {2, {{300, 300, 2}, {170, 170, 2}, {700, 1100, 6}, {1100, 1500, 6}}};
+    case Sfx::kDeviceHit:
+        return {1, {{1800, 1800, 1}, {900, 900, 1}, {1800, 1800, 1}, {900, 900, 1}}};
+    case Sfx::kDeviceDown:
+        return {2, {{1200, 1200, 3}, {0, 0, 1}, {900, 250, 12}, {300, 50, 20}}};
+    case Sfx::kLetter:
+        return {2, {{1319, 1319, 3}, {1976, 1976, 5}}};
+    case Sfx::kWord:
+        return {3, {{988, 988, 6}, {1245, 1245, 6}, {1480, 1480, 6}, {1976, 1976, 6}, {0, 0, 2}, {1976, 2637, 20}}};
+    case Sfx::kCrush:
+        return {2, {{100, 50, 5}, {0, 0, 1}, {80, 40, 12}}};
+    case Sfx::kRumble:
+        return {1, {{60, 45, 12}, {0, 0, 1}, {55, 40, 12}, {0, 0, 1}, {50, 35, 20}}};
+    default:
+        return {0, {}};
+    }
+}
+
 } // namespace
 
 const char *sfxName(Sfx sfx) {
@@ -253,9 +371,95 @@ audio::Sound makeBuiltinSound(Sfx sfx, int rate) {
     return sound;
 }
 
+std::vector<audio::SpeakerStep> builtinSpeakerSteps(Sfx sfx) {
+    return beep(sfx).steps;
+}
+
+int speakerPriority(Sfx sfx) {
+    return beep(sfx).priority;
+}
+
+std::array<std::vector<audio::SpeakerStep>, size_t(Sfx::kCount)> readSpeakerFile(const std::filesystem::path &gameDir,
+                                                                                 std::vector<std::string> *problems) {
+    std::array<std::vector<audio::SpeakerStep>, size_t(Sfx::kCount)> own;
+    const auto say = [&](std::string problem) {
+        if (problems)
+            problems->push_back(std::string(kSpeakerFile) + ": " + std::move(problem));
+    };
+    const auto file = fs::findFile(gameDir, kSpeakerFile);
+    std::string text;
+    if (!file)
+        return own;
+    if (!readText(*file, text, 1u << 20)) {
+        say("it can't be read, so the engine's own speaker sounds are played");
+        return own;
+    }
+    const std::vector<std::string> names(std::begin(kNames), std::end(kNames));
+    std::array<int, size_t(Sfx::kCount)> givenOn{};
+    int line = 0;
+    size_t at = 0;
+    while (at <= text.size()) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos)
+            end = text.size();
+        std::string_view raw(text.data() + at, end - at);
+        at = end + 1;
+        ++line;
+        if (!raw.empty() && raw.back() == '\r')
+            raw.remove_suffix(1);
+        const std::string trimmed = text::trim(raw);
+        if (trimmed.empty() || trimmed[0] == '#')
+            continue;
+        const std::string where = text::format("line %d: ", line);
+        std::string key;
+        std::string value;
+        if (!keyValue(trimmed, key, value)) {
+            say(where + "it isn't <sound>=<steps>, so it's passed over");
+            continue;
+        }
+        key = text::toLower(key);
+        const auto named = std::find(names.begin(), names.end(), key);
+        if (named == names.end()) {
+            const std::string near = nearestName(key, names);
+            say(where + key + " isn't one of the engine's sounds, so it's never played" +
+                (near.empty() ? std::string() : " (" + near + "?)"));
+            continue;
+        }
+        const size_t i = size_t(named - names.begin());
+        if (givenOn[i]) {
+            say(where + key + text::format(" is given already, on line %d, so this is passed over", givenOn[i]));
+            continue;
+        }
+        std::vector<audio::SpeakerStep> steps;
+        if (const Error e = audio::parseSpeakerSteps(value, steps)) {
+            say(where + key + " can't be played (" + e.message + "), so the engine's own is");
+            continue;
+        }
+        givenOn[i] = line;
+        own[i] = std::move(steps);
+    }
+    return own;
+}
+
+std::vector<std::string> speakerFileProblems(const std::filesystem::path &gameDir) {
+    std::vector<std::string> problems;
+    readSpeakerFile(gameDir, &problems);
+    return problems;
+}
+
+audio::Sound makeSpeakerSound(const std::vector<audio::SpeakerStep> &steps, int rate) {
+    audio::SpeakerVoicing voicing;
+    voicing.tickRate = kSpeakerTicks;
+    // As loud as the engine's sound card sounds, which are square waves of the same height.
+    voicing.amplitude = 5000;
+    // Takes the edge off the speaker's hard square wave, and some of what it aliases into at low rates.
+    voicing.lowPassHz = 6000;
+    return audio::renderSpeaker(steps, rate, voicing);
+}
+
 SoundPlayer::SoundPlayer(audio::Mixer *mixer, const std::filesystem::path &gameDir,
                          audio::MidiPlayer::MakeSynth instruments)
-    : _mixer(mixer), _dir(gameDir), _instruments(std::move(instruments)) {
+    : _mixer(mixer), _dir(gameDir), _instruments(std::move(instruments)), _voice(mixer) {
     if (!_mixer)
         return;
     for (size_t i = 0; i < size_t(Sfx::kCount); ++i) {
@@ -288,9 +492,37 @@ void SoundPlayer::play(Sfx sfx) {
     ++_played[i];
     if (!_mixer || _soundVolume <= 0)
         return;
+    if (_speaker) {
+        if (_voice.play(_beeps[i], speakerPriority(sfx)))
+            _speaking = sfx;
+        return;
+    }
     // One of each at a time, as a speaker plays one: a sound again starts it over.
     _mixer->stop(_handles[i]);
     _handles[i] = _mixer->play(_sounds[i], audio::SoundType::kEffects);
+}
+
+void SoundPlayer::setSpeaker(bool on, bool reread) {
+    if (on == _speaker && !(on && reread))
+        return;
+    _speaker = on;
+    _voice.stop();
+    if (!on)
+        return;
+    for (const audio::SoundHandle handle : _handles)
+        if (_mixer)
+            _mixer->stop(handle);
+    const auto own = readSpeakerFile(_dir);
+    for (size_t i = 0; i < size_t(Sfx::kCount); ++i) {
+        _ownBeeps[i] = !own[i].empty();
+        if (_mixer)
+            _beeps[i] = std::make_shared<audio::Sound>(
+                makeSpeakerSound(_ownBeeps[i] ? own[i] : builtinSpeakerSteps(Sfx(i)), _mixer->outputRate()));
+    }
+}
+
+std::optional<Sfx> SoundPlayer::speaking() const {
+    return _speaker && _voice.sounding() ? std::optional<Sfx>(_speaking) : std::nullopt;
 }
 
 void SoundPlayer::music(const std::string &file) {

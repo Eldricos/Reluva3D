@@ -157,6 +157,7 @@ struct Preferences {
     Effects effects = Effects::kOn; // how much of a level's weather and darkness is drawn
     std::string language;           // the engine's words', by code (gameLanguages); empty for English
     bool shake = true;              // a Screen Shake moves the view
+    std::optional<bool> speaker; // Sound Effects: the PC speaker's or the sound card's; none for the game's own choice
 
     /** Equal when every field is. */
     bool operator==(const Preferences &) const = default;
@@ -285,6 +286,8 @@ private:
     int languageAt() const; // the language chosen's place in _languages
     Menu slotsMenu(int kind) const;
     bool changeOption(int id, int by);
+    // Whether the speaker's sounds are played: the player's choice, where the game offers one, else the game's.
+    bool speaker() const;
     void applyPreferences();
     void showMessage(const std::string &text);
     void showText(const std::string &title, const std::string &text);

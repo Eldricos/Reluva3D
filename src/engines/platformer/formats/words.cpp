@@ -73,6 +73,7 @@ constexpr WordSpec kWords[] = {
     {"options.item", "{name}: {value}", 4},
     {"options.sound", "Sound", 25},
     {"options.music", "Music", 25},
+    {"options.sound_effects", "Sound Effects", 25},
     {"options.score_box", "Score Box", 25},
     {"options.speed", "Game Speed", 25},
     {"options.endless", "Lives Never Run Out", 25},
@@ -85,6 +86,8 @@ constexpr WordSpec kWords[] = {
     {"options.on", "On", 16},
     {"options.off", "Off", 16},
     {"options.reduced", "Reduced", 16},
+    {"options.sound_card", "Sound Card", 16},
+    {"options.pc_speaker", "PC Speaker", 16},
     {"options.percent", "{percent}%", 12},
 
     {"message.more", "({page} of {pages}: a key reads on)", 40},

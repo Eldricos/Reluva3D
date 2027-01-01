@@ -6,10 +6,12 @@
 #include "audio/midi_player.h"
 #include "audio/mixer.h"
 #include "audio/sound.h"
+#include "audio/speaker.h"
 
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -94,6 +96,37 @@ std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir)
  */
 audio::Sound makeBuiltinSound(Sfx sfx, int rate);
 
+/** The file beside game.ini with a game's own PC-speaker sounds, a line each (sound.md). */
+constexpr const char *kSpeakerFile = "speaker.txt";
+/** The ticks a second of the speaker sounds' steps. */
+constexpr int kSpeakerTicks = 140;
+
+/**
+ * The engine's PC-speaker sound for `sfx`, as steps of kSpeakerTicks a
+ * second: one square wave, stepped and swept in pitch, on or off.
+ */
+std::vector<audio::SpeakerStep> builtinSpeakerSteps(Sfx sfx);
+
+/**
+ * How much a sound matters on the speaker, 0 to 3: it cuts the one
+ * sounding only if that one's is no higher.
+ */
+int speakerPriority(Sfx sfx);
+
+/**
+ * A game's own speaker sounds, read from its kSpeakerFile: by Sfx, empty
+ * where it has none. What it passes over is added to `problems`, a
+ * sentence each, for Check.
+ */
+std::array<std::vector<audio::SpeakerStep>, size_t(Sfx::kCount)>
+readSpeakerFile(const std::filesystem::path &gameDir, std::vector<std::string> *problems = nullptr);
+
+/** What of a game's kSpeakerFile the engine passes over, for Check (readSpeakerFile). */
+std::vector<std::string> speakerFileProblems(const std::filesystem::path &gameDir);
+
+/** A speaker sound as the game plays it: at kSpeakerTicks, as loud as the engine's others, softened a little. */
+audio::Sound makeSpeakerSound(const std::vector<audio::SpeakerStep> &steps, int rate);
+
 /**
  * The game's sound and music, through the mixer: each sound the game's own
  * (ownSoundFile) or else the engine's; and music from music/, told by its
@@ -115,8 +148,24 @@ public:
                 audio::MidiPlayer::MakeSynth instruments = {});
     ~SoundPlayer();
 
-    /** Plays a sound, unless sounds are switched off. */
+    /**
+     * Plays a sound, unless sounds are switched off: with the speaker's,
+     * on its one voice, unless what's sounding has a higher speakerPriority.
+     */
     void play(Sfx sfx);
+    /**
+     * The speaker's sounds (the game's own from kSpeakerFile, else the
+     * engine's), or else the sound card's (the game's own files, else the
+     * engine's). The speaker's are made, and the file read, as they're
+     * turned on, and with `reread` again even while they're on.
+     */
+    void setSpeaker(bool on, bool reread = false);
+    /** Whether the speaker's sounds are played. */
+    bool speaker() const { return _speaker; }
+    /** Whether the game's kSpeakerFile gives `sfx`, as last read by setSpeaker. */
+    bool ownSpeakerSound(Sfx sfx) const { return _ownBeeps[size_t(sfx)]; }
+    /** The sound on the speaker's voice; none when it's silent, or there's no mixer. */
+    std::optional<Sfx> speaking() const;
     /**
      * Plays a file of the game's music/ folder, looping, in place of any
      * playing; the same one goes on as it is. Empty, or with music switched
@@ -151,6 +200,11 @@ private:
     std::array<std::shared_ptr<const audio::Sound>, size_t(Sfx::kCount)> _sounds;
     std::array<int, size_t(Sfx::kCount)> _played{};
     std::array<audio::SoundHandle, size_t(Sfx::kCount)> _handles{};
+    bool _speaker = false;
+    std::array<std::shared_ptr<const audio::Sound>, size_t(Sfx::kCount)> _beeps;
+    std::array<bool, size_t(Sfx::kCount)> _ownBeeps{};
+    audio::SpeakerVoice _voice;
+    Sfx _speaking = Sfx::kCount;
     std::shared_ptr<audio::MidiPlayer> _music;
     // The recorded tunes last played, by file, decoded: the title's and map's come round again and again.
     std::vector<std::pair<std::string, std::shared_ptr<const audio::Sound>>> _tunes;

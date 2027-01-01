@@ -551,6 +551,12 @@ bool parseExtraObjects(std::string_view names, int &out);
 /** The objects' bits as parseExtraObjects reads them back. */
 std::string extraObjectNames(int objects);
 
+/** game.ini's `sound_effects`, by Project::speaker and Project::soundChoice: card, speaker, card-only, speaker-only. */
+///@{
+bool parseSoundEffects(std::string_view value, bool &speaker, bool &choice);
+std::string soundEffectsName(bool speaker, bool choice);
+///@}
+
 /** A game made with the engine: its game.ini (docs/engines/platformer/formats/game-ini.md). */
 struct Project {
     std::string title = "Untitled Game";
@@ -570,6 +576,8 @@ struct Project {
     int secretBonus = 1000;        // points at a level's end for each secret area found in it
     int itemsBonus = 0;            // points at a level's end for every item in it collected; 0: none
     int demoWait = 20;             // seconds on the title screen before a demo plays; 0: none
+    bool speaker = false;          // the PC speaker's sound effects at first, not the sound card's
+    bool soundChoice = true;       // whether Options offers the other of the two
     bool enemySprings = true;      // springs throw the enemies that fall, as they do the player
     bool enemyWater = true;        // water slows the enemies that fall, and buoys them
     int abilities = kAllAbilities; // Ability bits a new game starts with; the rest are found in levels

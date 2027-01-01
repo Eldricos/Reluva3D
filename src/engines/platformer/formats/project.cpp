@@ -1475,6 +1475,8 @@ Error parseProject(std::string_view text, Project &out) {
                     good = parseNumber(value, p.itemsBonus, 0, 1000000);
                 else if (key == "demo_wait")
                     good = parseNumber(value, p.demoWait, 0, 3600);
+                else if (key == "sound_effects")
+                    good = parseSoundEffects(value, p.speaker, p.soundChoice);
                 else if (key == "enemy_springs")
                     p.enemySprings = value != "0";
                 else if (key == "enemy_water")
@@ -1524,6 +1526,21 @@ Error parseProject(std::string_view text, Project &out) {
     return Error::success();
 }
 
+bool parseSoundEffects(std::string_view value, bool &speaker, bool &choice) {
+    for (const bool s : {false, true})
+        for (const bool c : {true, false})
+            if (value == soundEffectsName(s, c)) {
+                speaker = s;
+                choice = c;
+                return true;
+            }
+    return false;
+}
+
+std::string soundEffectsName(bool speaker, bool choice) {
+    return std::string(speaker ? "speaker" : "card") + (choice ? "" : "-only");
+}
+
 std::string writeProject(const Project &p) {
     std::string out = "# A game made with Reluva's platformer engine (docs/engines/platformer/formats/game-ini.md).\n"
                       "[game]\nengine=platformer\n";
@@ -1544,6 +1561,9 @@ std::string writeProject(const Project &p) {
     out += text::format("time_bonus=%d\nsecret_bonus=%d\nitems_bonus=%d\n", p.timeBonus, p.secretBonus, p.itemsBonus);
     if (p.demoWait != Project().demoWait)
         out += text::format("demo_wait=%d\n", p.demoWait);
+    // Written only for a game that isn't the sound card's with the speaker's to choose, so one that is has no word of it.
+    if (p.speaker || !p.soundChoice)
+        out += "sound_effects=" + soundEffectsName(p.speaker, p.soundChoice) + "\n";
     if (!p.enemySprings)
         out += "enemy_springs=0\n";
     if (!p.enemyWater)

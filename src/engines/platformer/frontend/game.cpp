@@ -58,6 +58,7 @@ enum MenuId {
     kOnePlayer,
     kTwoPlayers,
     kLanguage,
+    kSoundEffects,
     kSlot = 100,    // + the slot's number
     kEpisode = 200, // + the episode's place in game.ini's
     kLevel = 1000,  // + the level's place in the debug keys' Go to Level
@@ -458,6 +459,8 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
                     out.effects = Effects(e);
             if (key == "language")
                 out.language = value == kEnglish ? std::string() : value;
+            if (key == "sound_effects" && (value == "card" || value == "speaker"))
+                out.speaker = value == "speaker";
         }
     }
     int *const outs[2] = {&out.soundVolume, &out.musicVolume};
@@ -480,7 +483,9 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
         // English, the language at first, isn't written: a player who never chose one has no language in the file.
         (prefs.language.empty() ? std::string() : "language=" + prefs.language + "\n") +
         // Off alone, so that a file of a game without shakes is as it was.
-        (prefs.shake ? std::string() : "screen_shake=0\n");
+        (prefs.shake ? std::string() : "screen_shake=0\n") +
+        // Only once chosen otherwise than the game has it, for the same reason.
+        (prefs.speaker ? std::string("sound_effects=") + (*prefs.speaker ? "speaker" : "card") + "\n" : std::string());
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
@@ -839,14 +844,18 @@ Game::Menu Game::optionsMenu(int selected) const {
     m.kind = kOptionsMenu;
     m.title = w.say("menu.options");
     m.items = {item("options.sound", volume(_prefs.soundVolume), kSound),
-               item("options.music", volume(_prefs.musicVolume), kMusic),
-               item("options.score_box", onOff(_prefs.scoreBox), kScoreBox),
-               item("options.speed", percent(_prefs.speed), kSpeed),
-               item("options.endless", onOff(_prefs.endlessLives), kEndless),
-               item("options.key_symbols", onOff(_prefs.keySymbols), kKeySymbols),
-               item("options.fades", onOff(_prefs.fades), kFades),
-               item("options.timer", onOff(_prefs.levelTimer), kTimer),
-               item("options.effects", w.say(kEffectsLabels[int(_prefs.effects)]), kEffects)};
+               item("options.music", volume(_prefs.musicVolume), kMusic)};
+    // Only where the game lets the player choose.
+    if (_game.soundChoice)
+        m.items.push_back(item("options.sound_effects", w.say(speaker() ? "options.pc_speaker" : "options.sound_card"),
+                               kSoundEffects));
+    m.items.insert(m.items.end(), {item("options.score_box", onOff(_prefs.scoreBox), kScoreBox),
+                                   item("options.speed", percent(_prefs.speed), kSpeed),
+                                   item("options.endless", onOff(_prefs.endlessLives), kEndless),
+                                   item("options.key_symbols", onOff(_prefs.keySymbols), kKeySymbols),
+                                   item("options.fades", onOff(_prefs.fades), kFades),
+                                   item("options.timer", onOff(_prefs.levelTimer), kTimer),
+                                   item("options.effects", w.say(kEffectsLabels[int(_prefs.effects)]), kEffects)});
     // Only in a game whose levels can shake.
     if (_game.objects & kExtraShake)
         m.items.push_back(item("options.shake", onOff(_prefs.shake), kShake));
@@ -888,6 +897,13 @@ bool Game::changeOption(int id, int by) {
     case kShake:
         flag(_prefs.shake);
         break;
+    case kSoundEffects: {
+        bool on = speaker();
+        flag(on);
+        // The game's own choice is left unwritten, as the player never chose it.
+        _prefs.speaker = on == _game.speaker ? std::nullopt : std::optional<bool>(on);
+        break;
+    }
     case kEffects:
         _prefs.effects = Effects(stepped(int(_prefs.effects), kEffectsSteps, by));
         break;
@@ -911,7 +927,12 @@ bool Game::changeOption(int id, int by) {
     return true;
 }
 
+bool Game::speaker() const {
+    return _game.soundChoice ? _prefs.speaker.value_or(_game.speaker) : _game.speaker;
+}
+
 void Game::applyPreferences() {
+    _sounds.setSpeaker(speaker());
     _sounds.setSoundVolume(_prefs.soundVolume);
     _sounds.setMusicVolume(_prefs.musicVolume);
 }
@@ -1004,6 +1025,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kTimer:
     case kEffects:
     case kShake:
+    case kSoundEffects:
     case kLanguage:
         if (changeOption(item.id, 0))
             _menus.back() = optionsMenu(menu.selected);

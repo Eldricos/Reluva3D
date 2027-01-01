@@ -414,6 +414,13 @@ off it, as the genre's later games did; a slick wall (tile 111,
 `kind=slick`) can't be clung to, so a level can still have walls only a
 jump clears.
 
+And how it sounds: the Title page's Sound Effects, PC Speaker, makes a
+game beep at first as the speaker of a PC without a sound card did, one
+sound at a time, the ones that matter not cut by the rest; PC Speaker
+Only leaves the player no other. Sound Card, the default, plays the
+game's own sound files and the engine's, and the player can still
+choose the speaker in Options ([sound.md](sound.md#the-pc-speaker)).
+
 A game can have any of them, or none, and keep the rest as they were:
 health with the one blaster, or weapons with one hit, or bombs and
 cards in a game of one hit and one gun. What a level has
@@ -524,12 +531,15 @@ Game.... Before then:
   or recordings (`.ogg`, `.flac`, `.mp3`, `.wav`) in `music/`, chosen in
   the Level panel's Music and the Game panel's Title Music and Map Music;
   sounds are WAV, Ogg Vorbis, FLAC, MP3 or VOC files in `sounds/`, each
-  named for the sound it replaces ([sound.md](sound.md)).
+  named for the sound it replaces ([sound.md](sound.md)). The PC
+  speaker's are lines of `speaker.txt`, beside game.ini: a sound's name,
+  `=`, and its tones and sweeps, such as `jump = 300-1200x8`
+  ([sound.md](sound.md#a-games-own-speaker-sounds)).
 - Check names the files the game can't use for their names
   ([lvl.md](../formats/lvl.md#overview)), and the sprite frames, sounds
   and music the engine passes over: a frame it never draws, a sound
-  misnamed or of a kind it doesn't play, music it can't read
-  ([objects.md](objects.md#checking-a-game)).
+  misnamed or of a kind it doesn't play, music it can't read, a line of
+  `speaker.txt` it passes over ([objects.md](objects.md#checking-a-game)).
 - The editor's Art panel shows each sprite frame, an animation moving,
   and plays each sound and tune ([editor.md](editor.md#the-art-panel)).
 

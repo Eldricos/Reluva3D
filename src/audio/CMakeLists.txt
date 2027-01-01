@@ -27,6 +27,7 @@ add_library(reluva_audio STATIC
     mp3.cpp
     prologic.cpp
     sample_synth.cpp
+    speaker.cpp
     soundfont.cpp
     stream.cpp
     synth.cpp

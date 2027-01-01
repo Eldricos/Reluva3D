@@ -340,6 +340,16 @@ void testProject() {
     CHECK(parseProject("[player]\njump=0\n[game]\nengine=platformer\n", back));
     CHECK(parseProject("[game]\nengine=platformer\n[player]\ncoyote=61\n", back));
     CHECK(parseProject("[game]\nengine=platformer\n[player]\njump_buffer=-1\n", back));
+    // sound_effects: written only when it isn't the sound card's with the speaker's to choose.
+    CHECK(writeProject(Project{}).find("sound_effects") == std::string::npos);
+    for (const char *value : {"speaker", "card-only", "speaker-only"}) {
+        Project sounds;
+        CHECK(parseSoundEffects(value, sounds.speaker, sounds.soundChoice));
+        CHECK(writeProject(sounds).find(std::string("\nsound_effects=") + value + "\n") != std::string::npos);
+        CHECK(!parseProject(writeProject(sounds), back) && back == sounds);
+    }
+    CHECK(!parseProject("[game]\nengine=platformer\nsound_effects=card\n", back) && back == Project{});
+    CHECK(parseProject("[game]\nengine=platformer\nsound_effects=beeper\n", back));
 }
 
 // The tiles' numbers in [player], each difficulty's section, and the level's end's bonuses: written only where not
@@ -503,6 +513,18 @@ void testPreferences(const std::filesystem::path &tmp) {
     CHECK(old == Preferences());
     CHECK(read("[preferences]\ngame_speed=85\n").speed == 85);
     CHECK(!Preferences().levelTimer && read("[preferences]\nlevel_timer=1\n").levelTimer);
+    // Sound Effects, written only once chosen: a file without it is as it was.
+    std::string text;
+    savePreferences(tmp, Preferences());
+    CHECK(readText(tmp / "settings.ini", text) && text.find("sound_effects") == std::string::npos);
+    CHECK(read("[preferences]\nsound_effects=speaker\n").speaker == true);
+    CHECK(read("[preferences]\nsound_effects=card\n").speaker == false);
+    CHECK(!read("[preferences]\nsound_effects=loud\n").speaker);
+    prefs.speaker = false;
+    savePreferences(tmp, prefs);
+    loadPreferences(tmp, back);
+    CHECK(back == prefs && readText(tmp / "settings.ini", text) &&
+          text.find("sound_effects=card\n") != std::string::npos);
 }
 
 // times.txt: each difficulty's best for each level, kept only when beaten, read back the same; what can't be read is

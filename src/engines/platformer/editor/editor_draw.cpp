@@ -1522,6 +1522,18 @@ void Editor::drawGameProps(int x, int y, int w) {
             edit(Part::kGame);
             _project.cheats = !_project.cheats;
         });
+        // game.ini's sound_effects: what's played at first, and whether Options offers the other.
+        const char *const sounds[] = {"Sound Card", "PC Speaker", "Sound Card Only", "PC Speaker Only"};
+        const auto soundEffects = [this](int by) {
+            const int at = (_project.speaker ? 1 : 0) + (_project.soundChoice ? 0 : 2);
+            const int next = ((at + by) % 4 + 4) % 4;
+            edit(Part::kGame);
+            _project.speaker = next % 2 == 1;
+            _project.soundChoice = next < 2;
+        };
+        y = row(
+            x, y, w, "Sound Effects", sounds[(p.speaker ? 1 : 0) + (p.soundChoice ? 0 : 2)],
+            [soundEffects] { soundEffects(1); }, [soundEffects] { soundEffects(-1); });
     } else if (page == 7) {
         ViewTuning &v = p.view;
         // As game.ini's [view] has them, with its ranges.
@@ -2332,15 +2344,23 @@ void Editor::drawArt(int x, int y, int w, int h) {
                 [this, first = g.frames.front()] { _artFrame = first; });
         });
     } else if (_artPage == 1) {
+        // Heard as the game plays them at first: the speaker's, or the sound card's.
+        _sounds.setSpeaker(_project.speaker);
+        const auto isOwn = [this](Sfx sfx) {
+            return _sounds.speaker() ? _sounds.ownSpeakerSound(sfx) : hasOwnSound(_dir, sfx);
+        };
         int own = 0;
         for (int i = 0; i < int(Sfx::kCount); ++i)
-            own += hasOwnSound(_dir, Sfx(i)) ? 1 : 0;
-        canvas::text(_screen, x, y, text::format("%d of %d the game's own; click plays", own, int(Sfx::kCount)),
+            own += isOwn(Sfx(i)) ? 1 : 0;
+        canvas::text(_screen, x, y,
+                     text::format(_sounds.speaker() ? "%d of %d the game's own (PC Speaker); click plays"
+                                                    : "%d of %d the game's own; click plays",
+                                  own, int(Sfx::kCount)),
                      kLabelColour);
         y += kRowH + 2;
         list(int(Sfx::kCount), [&](int i, int ry) {
             const Sfx sfx = Sfx(i);
-            row(x, ry, w, sfxName(sfx), hasOwnSound(_dir, sfx) ? "The game's" : "The engine's", [this, sfx] {
+            row(x, ry, w, sfxName(sfx), isOwn(sfx) ? "The game's" : "The engine's", [this, sfx] {
                 _sounds.play(sfx);
                 message(std::string("Played ") + sfxName(sfx));
             });
