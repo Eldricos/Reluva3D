@@ -5,7 +5,9 @@
 
 #include "engines/gamepp/formats/model.h"
 
+#include "audio/decode.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "engines/gamepp/detection.h"
@@ -22,6 +24,7 @@ namespace {
 
 constexpr const char *kMovies = "Resource/Movies";
 constexpr const char *kMusic = "Resource/Music";
+constexpr const char *kSubtitles = "Resource/forcecommand/Focom Translation/subtext.txt";
 
 std::vector<std::string> filesIn(const std::filesystem::path &gameFolder, const char *folder, const char *extension) {
     std::vector<std::string> out;
@@ -64,6 +67,53 @@ Error GameFiles::readMovie(const std::string &name, std::vector<uint8_t> &data) 
 
 Error GameFiles::readMusic(const std::string &name, std::vector<uint8_t> &data) const {
     return readFrom(_folder, kMusic, name, data);
+}
+
+std::shared_ptr<const audio::Sound> GameFiles::sound(const RpkArchive &archive, const std::string &name) const {
+    std::vector<uint8_t> data;
+    auto out = std::make_shared<audio::Sound>();
+    Error err = archive.read(name, data);
+    if (!err)
+        err = audio::decodeSound(data, *out);
+    if (!err)
+        return out;
+    log::warning("%s: %s", name.c_str(), err.message.c_str());
+    return nullptr;
+}
+
+std::string subtitleName(const std::string &file) {
+    std::string out = file.substr(0, file.rfind('.'));
+    for (char &c : out)
+        if (c >= 'a' && c <= 'z')
+            c = char(c - 'a' + 'A');
+    return out;
+}
+
+std::map<std::string, std::string> GameFiles::subtitles() const {
+    std::map<std::string, std::string> out;
+    std::vector<uint8_t> data;
+    const auto file = fs::findFile(_folder, kSubtitles);
+    if (!file || !readFile(*file, data))
+        return out;
+    // A line each: the name, a tab, what's said.
+    std::string name;
+    std::string said;
+    bool inName = true;
+    for (const uint8_t b : data) {
+        const char c = char(b);
+        if (c == '\n') {
+            if (!inName)
+                out[name] = said;
+            name.clear();
+            said.clear();
+            inName = true;
+        } else if (c == '\t' && inName) {
+            inName = false;
+        } else if (c != '\r') {
+            (inName ? name : said) += c;
+        }
+    }
+    return out;
 }
 
 std::vector<std::string> GameFiles::withExtension(std::string_view extension) const {

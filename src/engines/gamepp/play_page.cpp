@@ -3,6 +3,8 @@
 
 #include "engines/gamepp/play_page.h"
 
+#include "audio/mixer.h"
+#include "common/log.h"
 #include "engines/gamepp/scene/draw.h"
 #include "engines/gamepp/scene/paint.h"
 
@@ -130,6 +132,14 @@ Error PlayPage::run() {
     _system.setMouseCursorVisible(false); // the game draws its own
     _system.setTextInput(true);
 
+    audio::Mixer mixer(_system.audioRate());
+    mixer.setMasterVolume(_masterVolume);
+    const Error silent = audio::startMixerOutput(_system, mixer);
+    if (silent)
+        log::warning("No sound: %s", silent.message.c_str());
+    else
+        _game.setMixer(&mixer);
+
     Error failed;
     uint64_t before = _system.getMillis();
     for (bool going = true; going && !_game.ended();) {
@@ -150,6 +160,9 @@ Error PlayPage::run() {
         }
         _system.delayMillis(kFrameMillis);
     }
+    _game.setMixer(nullptr);
+    if (!silent)
+        _system.stopAudio();
     _system.setTextInput(false);
     _system.setMouseCursorVisible(true);
     return failed;

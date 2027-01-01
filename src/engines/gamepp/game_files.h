@@ -6,11 +6,13 @@
 #include "engines/gamepp/formats/rpk.h"
 #include "engines/gamepp/formats/script_listing.h"
 
+#include "audio/sound.h"
 #include "image/image.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -47,6 +49,10 @@ public:
     Error readMovie(const std::string &name, std::vector<uint8_t> &data) const;
     Error readMusic(const std::string &name, std::vector<uint8_t> &data) const;
     ///@}
+    /** A sound of one of the archives; nullptr, with a warning, if it can't be read. */
+    std::shared_ptr<const audio::Sound> sound(const RpkArchive &archive, const std::string &name) const;
+    /** What's said in the speech, by subtitleName, in Windows-1252; empty without the file. */
+    std::map<std::string, std::string> subtitles() const;
     /** The project's enumerations, which its scripts' lines give by number. */
     std::map<uint32_t, ScriptWords::Enumeration> enumerations() const;
 
@@ -61,6 +67,8 @@ private:
 /** Decodes a .bmp, packed ones too, or a .tga. */
 Error decodePicture(const std::vector<uint8_t> &data, image::Image &out);
 
+/** What the subtitles call a file of speech: its name in capitals, without its extension. */
+std::string subtitleName(const std::string &file);
 /** A file's name without its folders. */
 std::string fileName(const std::string &path);
 /** The folders it's in, without the last '/'. */

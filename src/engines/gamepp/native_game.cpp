@@ -52,6 +52,7 @@ Error NativeGame::start(const std::filesystem::path &saveFolder) {
     _landscape = std::make_unique<LandscapeCommands>(*_machine, *_scene, *_landscapes);
     _units = std::make_unique<UnitCommands>(*_machine, *_landscapes);
     _radar = std::make_unique<RadarCommands>(*_machine, *_scene, *_landscapes, _units->units());
+    _sounds = std::make_unique<SoundCommands>(*_machine, _files, *_settings);
     _machine->boot(*first);
     return Error::success();
 }

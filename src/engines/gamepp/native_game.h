@@ -9,6 +9,7 @@
 #include "engines/gamepp/commands/radar.h"
 #include "engines/gamepp/commands/session.h"
 #include "engines/gamepp/commands/settings.h"
+#include "engines/gamepp/commands/sounds.h"
 #include "engines/gamepp/commands/units.h"
 #include "engines/gamepp/game_files.h"
 #include "engines/gamepp/scene/scene.h"
@@ -41,6 +42,8 @@ public:
 
     /** Starts the first object. @param saveFolder Where players and options are kept. */
     Error start(const std::filesystem::path &saveFolder);
+    /** Plays its sound on a mixer, which has to outlast this, or on nothing; once started. */
+    void setMixer(audio::Mixer *mixer) { _sounds->setMixer(mixer); }
     /** Runs the steps of so much time, and what a picture then needs. */
     void run(uint32_t milliseconds);
     /** One step, a 32nd of a second. */
@@ -57,6 +60,7 @@ public:
     void type(uint8_t character);
 
     ScriptMachine &machine() { return *_machine; }
+    const SoundEnvironment &sounds() const { return _sounds->environment(); }
     const Scene &scene() const { return *_scene; }
     bool ended() const { return _machine->ended(); }
 
@@ -75,6 +79,7 @@ private:
     std::unique_ptr<LandscapeCommands> _landscape;
     std::unique_ptr<UnitCommands> _units;
     std::unique_ptr<RadarCommands> _radar;
+    std::unique_ptr<SoundCommands> _sounds;
     uint32_t _owed = 0; ///< Time not yet run, in 32nds of a millisecond.
     std::array<uint32_t, 2> _point{};
     std::array<uint32_t, 2> _buttons{};

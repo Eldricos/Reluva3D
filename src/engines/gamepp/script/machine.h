@@ -178,6 +178,8 @@ public:
     bool ended() const { return _ended; }
     /** Of the clock that's running: the game's, or the one for pauses. */
     uint64_t steps() const { return _steps[size_t(_paused)]; }
+    /** Of both clocks together, which always goes on. */
+    uint64_t allSteps() const { return _steps[0] + _steps[1]; }
     /** How far a picture being drawn is from the last frame to the next. */
     float part() const { return _part; }
     std::mt19937 &generator() { return _generator; }

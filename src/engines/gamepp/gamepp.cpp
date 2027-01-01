@@ -5,6 +5,7 @@
 // (what the launcher knows of it and of the game) and its Engine, which
 // runs the menus but not the missions yet (docs/engines/gamepp/PLAN.md).
 
+#include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/gamepp/detection.h"
 #include "engines/gamepp/import.h"
@@ -21,7 +22,8 @@ namespace {
 /** Plays the game. */
 class GameppEngine : public Engine {
 public:
-    GameppEngine(System &system, const GameTarget &target) : _page(system, target.path, target.savePath) {}
+    GameppEngine(System &system, const GameTarget &target)
+        : _page(system, target.path, target.savePath, settings::volume(target.settings, settings::kMasterVolume)) {}
 
     Error run() override { return _page.run(); }
 

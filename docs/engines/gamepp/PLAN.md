@@ -58,9 +58,9 @@ It's passed, so A goes on:
 
 | Condition | How it stands |
 |---|---|
-| The front end | Every screen that can be reached from it runs from the scripts and looks as the original's, without sound ([systems/scene.md](systems/scene.md#sources-and-checks)) |
+| The front end | Every screen that can be reached from it runs from the scripts and looks as the original's, without its music ([systems/scene.md](systems/scene.md#sources-and-checks)) |
 | Every script read | All 162,970 lines, with nothing unexplained; what's left are numbers of the files' own that don't change what a line does ([formats/code-bin.md](formats/code-bin.md#open-questions)) |
-| The first mission's commands | 679 commands and operators, 397 done; the other 282 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
+| The first mission's commands | 679 commands and operators, 569 done; the other 110 listed with their addresses ([systems/mission-commands.md](systems/mission-commands.md)) |
 
 ## Phases
 

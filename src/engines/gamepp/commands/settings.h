@@ -6,6 +6,7 @@
 #include "engines/gamepp/formats/text.h"
 #include "engines/gamepp/script/machine.h"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -57,6 +58,10 @@ public:
     int32_t cursor() const { return _cursor; }
     /** A setting by its number; 0 for one that hasn't been set. */
     float setting(uint32_t number) const;
+    /** What the volumes are of, by the scripts' numbers. */
+    enum Volume : uint32_t { kAllVolume = 0, kEffectsVolume = 1, kSpeechVolume = 2, kMusicVolume = 3 };
+    /** One of them with that of all sound in it, 0 to 1. */
+    float volume(Volume of) const { return _volumes[of] * _volumes[kAllVolume]; }
 
 private:
     void addText();
@@ -78,7 +83,7 @@ private:
     };
     std::vector<Player> _players;
     std::map<uint32_t, uint32_t> _settings; // by number, as bits
-    std::map<uint32_t, float> _volumes;     // by what of
+    std::array<float, 4> _volumes{1, 1, 1, 1};
     float _frameMultiplier = 1;
     float _mouseSpeed = 0.5f;
     float _keySpeed = 0.5f;

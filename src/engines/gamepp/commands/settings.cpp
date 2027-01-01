@@ -268,10 +268,13 @@ void SettingsCommands::addSystem() {
     kept(0x1e, 0x23, _frameMultiplier, 0.1f, 16);
     kept(0x34, 0x36, _mouseSpeed, 0, 1);
     kept(0x38, 0x3a, _keySpeed, 0, 1);
-    _machine.setCommand(kSystem, 0x28,
-                        [this](ScriptCall &c) { _volumes[c.words.empty() ? 0 : c.words[0]] = c.number(1); });
+    _machine.setCommand(kSystem, 0x28, [this](ScriptCall &c) {
+        if (c.words[0] < _volumes.size())
+            _volumes[c.words[0]] = std::clamp(c.number(1), 0.0f, 1.0f);
+    });
     _machine.setCommand(kSystem, 0x2d, [this](ScriptCall &c) {
-        *c.at(1) = std::bit_cast<uint32_t>(_volumes[c.words.empty() ? 0 : c.words[0]]);
+        if (c.words[0] < _volumes.size())
+            *c.at(1) = std::bit_cast<uint32_t>(_volumes[c.words[0]]);
     });
     // By a property of the project's (0x531d70) that the US edition leaves
     // out: it then says no to each country its scripts ask about.
