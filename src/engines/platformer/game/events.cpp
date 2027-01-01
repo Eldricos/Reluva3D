@@ -210,20 +210,26 @@ void World::crushPlayers(const Actor &a, const Box &now, int step, int index) {
 
 void World::crushEnemies(const Actor &a, const Box &now, int step) {
     const Box was = a.box();
-    // Crates as enemies: pushed while there's room, broken where there's none.
-    for (Actor &e : _actors) {
-        if (!e.alive || (!isEnemyType(e.type) && e.type != ActorType::kCrate) || e.state == kAttached ||
-            e.x + e.halfWidth <= now.left || e.x - e.halfWidth >= now.right)
+    // Crates as enemies: pushed while there's room, broken where there's none, a head under one being no room; lifted,
+    // with what stands on them.
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        Actor &e = _actors[i];
+        const bool crate = e.type == ActorType::kCrate;
+        if (!e.alive || (!isEnemyType(e.type) && !crate) || e.state == kAttached || e.x + e.halfWidth <= now.left ||
+            e.x - e.halfWidth >= now.right)
             continue;
         if (step > 0 && e.y > was.bottom && e.y - e.height < now.bottom) {
             const int want = now.bottom + e.height;
             int platform = -1;
-            if (floorBetween(e.x, e.halfWidth, e.y, want, &platform, int(&e - _actors.data())) >= 0) {
+            if (floorBetween(e.x, e.halfWidth, e.y, want, &platform, int(i)) >= 0 ||
+                (crate && headUnder(e, want) >= 0)) {
                 crushed(e);
                 continue;
             }
             e.y = want;
             e.ground = false;
+        } else if (step < 0 && crate && e.y <= was.top && e.y > now.top) {
+            liftCrate(e, int(i), now.top - e.y);
         } else if (step < 0 && e.y <= was.top && e.y > now.top) {
             int y = e.y;
             if (moveUp(e.x, y, e.halfWidth, e.height, now.top - e.y)) {

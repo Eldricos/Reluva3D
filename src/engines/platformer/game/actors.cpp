@@ -1355,6 +1355,7 @@ void World::tickShot(Actor &a) {
                           ? &_project->weapons[size_t(a.kind)]
                           : nullptr;
     for (int i = 0; i < steps; ++i) {
+        const int fromY = a.y - a.height / 2;
         a.x += a.vx / steps;
         a.y += a.vy / steps;
         const int cx = a.x;
@@ -1363,6 +1364,10 @@ void World::tickShot(Actor &a) {
         const int ty = cy >> 8;
         const TileInfo &info = tileAt(tx, ty);
         bool hit = (info.solid & face) != 0;
+        // A ladder's top is a floor from above alone: a shot down from a player climbing in it goes on down.
+        if (hit && face == side::kTop && info.kind == TileKind::kLadder && fromY >= ty * kTileUnits &&
+            !(_tiles->at(_level.tile(kFrontPlane, tx, ty)).solid & side::kTop))
+            hit = false;
         if (!hit && info.slope != Slope::kNone && (info.solid & side::kTop)) {
             const int px = std::clamp((cx >> 4) - tx * kTileSize, 0, kTileSize - 1);
             hit = cy >= ty * kTileUnits + slopeHeight(info.slope, px) * kUnit;

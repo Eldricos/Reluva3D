@@ -151,9 +151,12 @@ void World::tickPlayer(const Controls &given) {
     }
     if (p.state != was)
         p.stateTicks = 0;
-    // A jump kept for later is only for one just off an edge, or for landing.
+    // A jump kept for later is only for one just off an edge, or for landing; a kick's steering, for the flight it
+    // began.
     if (p.state != PlayerState::kAir)
         p.coyote = 0;
+    if (p.state != PlayerState::kAir && p.state != PlayerState::kPogo)
+        p.kick = 0;
     if (p.state != PlayerState::kAir && p.state != PlayerState::kGround)
         p.jumpBuffer = 0;
 

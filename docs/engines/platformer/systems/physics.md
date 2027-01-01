@@ -165,7 +165,8 @@ off at once, at a walk, into the air. Down onto ground, a platform or a
 crate, they stand; another ladder's top below is climbed on through.
 Off its bottom into the air, they fall. Jump leaps off, with half a held
 jump's time, as off a pole. Shooting on one is in any way, up, down or
-across, as on a pole, and stops the climb while the shot shows. The
+across, as on a pole, and stops the climb while the shot shows; shot
+down from in its top tile, a shot goes on down it. The
 view settles on a player on one as on one standing.
 
 A ladder tile with no ladder tile above it is its top, and a floor from
@@ -198,11 +199,12 @@ Crushers, crates and platforms, which move, aren't clung to, nor is a
 wall in water. A ledge's edge in reach is caught before the wall is
 clung to. Clinging, they slide down at `cling_slide` (8 units a tick,
 half a pixel; 0 holds them still), onto the floor below, and fall on
-from the wall's end. Let go of, or away pressed, they fall; down lets
-go and keeps them off walls for 20 ticks. Jump kicks them off, away
+from the wall's end. Let go of, or away pressed, they fall, as they do
+slid down into water; down lets go and keeps them off walls for 20
+ticks. Jump kicks them off, away
 from the wall, at `wall_kick` (32, 2 pixels a tick) across and a jump
-up with half a held jump's time; for 12 ticks the kick, not the
-player's steering, takes them, so that held towards the wall they're
+up with half a held jump's time; for 12 ticks, or till they land, the
+kick, not the player's steering, takes them, so that held towards the wall they're
 carried off it, and can cling to one across from it. There's no
 shooting while clinging, as there's none hanging from a ledge. Each of
 two players clings alone.
@@ -216,8 +218,8 @@ swing goes into it. On it, the hands are at their place along it, the
 body hanging from them; left and right swing it, and up and down climb
 it at `ladder`, not into a wall; down past its end lets go. Jump lets
 go with its swing's speed where they held it, across and up or down, to
-96 units a tick at most, and half a jump up; for 20 ticks that speed,
-not the player's steering, takes them, and for 15 no rope, pole, ladder
+96 units a tick at most, and half a jump up; for 20 ticks, or till they
+land, that speed, not the player's steering, takes them, and for 15 no rope, pole, ladder
 or ledge is caught. There's no shooting on a rope.
 
 **God Mode and No-Clip** ([front-end.md](front-end.md#debug-keys)):
@@ -452,11 +454,12 @@ back are `World::tick` and `World::keepTogether` (`kApartX`, `kApartY`,
   `platformer.unit.climbing` climbs a ladder tick by tick at `ladder`,
   stands on its top, takes hold from it with down and climbs down to the
   floor, jumps and steps off it, climbs along one two tiles wide and
-  shoots down from it, and has a walker walk over its top; climbs a vine
+  shoots down from it, from its top tile too, and has a walker walk over
+  its top; climbs a vine
   to its ceiling and lets go past its end; clings to a wall, slides at
   `cling_slide`, kicks off at `wall_kick` and is carried away held
-  towards it, lets go, and clings to neither a slick wall nor any in a
-  game without `wall_cling`; swings on a rope; has two players on one
+  towards it, lets go, lets go slid into water, and clings to neither a
+  slick wall nor any in a game without `wall_cling`; swings on a rope; has two players on one
   ladder; lets No-Clip fly off a ladder; and plays each on the same from
   a game saved mid-climb, mid-slide and mid-swing;
   `platformer.unit.sample` finds the cloud island's beetle thrown up by

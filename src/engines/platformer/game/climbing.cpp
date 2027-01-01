@@ -216,8 +216,9 @@ void World::tickCling(const Controls &in, int want) {
         sound(Sfx::kJump);
         return;
     }
-    // Let go of, or down pressed, they fall, not clinging again for a moment.
-    if (want != wall || (in.down && !in.up)) {
+    // Let go of, or down pressed, they fall, not clinging again for a moment; slid into water, as no wall is clung to
+    // there.
+    if (want != wall || (in.down && !in.up) || p.water) {
         p.vy = 0;
         p.noGrab = in.down ? 20 : 0;
         p.state = PlayerState::kAir;
@@ -440,7 +441,8 @@ bool World::pushCrate(int dir) {
 
 bool World::moveCrate(Actor &a, int index, int dx) {
     // Walls and what's solid stop it, a step as much as a wall; so do the players and enemies in its way, which it
-    // doesn't push. What stands on it goes with it: a crate on it as a crate is pushed, the rest as on a platform.
+    // doesn't push, but not No-Clip's player. What stands on it goes with it: a crate on it as a crate is pushed, the
+    // rest as on a platform.
     if (dx == 0)
         return true;
     int x = a.x;
@@ -454,7 +456,7 @@ bool World::moveCrate(Actor &a, int index, int dx) {
             x = b.right + a.halfWidth;
     };
     for (int i = 0; i < _count; ++i)
-        if (const Player &p = _players[size_t(i)]; standing(i) && p.platform != index)
+        if (const Player &p = _players[size_t(i)]; standing(i) && p.platform != index && !_powers.noClip)
             stop(p.box());
     for (const Actor &e : _actors)
         if (e.alive && isEnemyType(e.type) && e.state != kAttached)
@@ -512,18 +514,8 @@ void World::tickCrate(Actor &a, int index) {
     if (platform >= 0 && floor < a.y && moveUp(a.x, y, a.halfWidth, a.height, floor - a.y))
         floor = floorBetween(a.x, a.halfWidth, a.y, a.y + a.vy);
     // A player's or an enemy's head under it is a floor too: it rests on them, and falls on once they're from under it.
-    const auto head = [&](const Box &b) {
-        if (b.right <= a.x - a.halfWidth || b.left >= a.x + a.halfWidth || b.top < a.y || b.top > a.y + a.vy)
-            return;
-        if (floor < 0 || b.top < floor)
-            floor = b.top;
-    };
-    for (int i = 0; i < _count; ++i)
-        if (standing(i) && _players[size_t(i)].state != PlayerState::kWarp)
-            head(_players[size_t(i)].box());
-    for (const Actor &e : _actors)
-        if (e.alive && isEnemyType(e.type) && e.state != kAttached)
-            head(e.box());
+    if (const int head = headUnder(a, a.y + a.vy); head >= 0 && (floor < 0 || head < floor))
+        floor = head;
     if (floor >= 0) {
         a.y = floor;
         a.vy = 0;
@@ -533,6 +525,56 @@ void World::tickCrate(Actor &a, int index) {
     }
     if (a.y - a.height > _level.height * kTileUnits)
         a.alive = false;
+}
+
+int World::headUnder(const Actor &a, int to) const {
+    // No-Clip's player, whom nothing holds, holds nothing up.
+    int best = -1;
+    const auto head = [&](const Box &b) {
+        if (b.right > a.x - a.halfWidth && b.left < a.x + a.halfWidth && b.top >= a.y && b.top <= to &&
+            (best < 0 || b.top < best))
+            best = b.top;
+    };
+    for (int i = 0; i < _count; ++i)
+        if (standing(i) && _players[size_t(i)].state != PlayerState::kWarp && !_powers.noClip)
+            head(_players[size_t(i)].box());
+    for (const Actor &e : _actors)
+        if (e.alive && isEnemyType(e.type) && e.state != kAttached)
+            head(e.box());
+    return best;
+}
+
+void World::liftCrate(Actor &a, int index, int dy) {
+    // What stands on it first, so that a crate on it doesn't stop it: each lifted with it, and against a ceiling a
+    // crate or an enemy is broken, a player crushed, as on a crusher; a bomb or an item is left under it.
+    const Box was = a.box();
+    for (size_t i = 0; i < _actors.size(); ++i) {
+        Actor &e = _actors[i];
+        const bool rides = isEnemyType(e.type) || e.type == ActorType::kCrate || e.type == ActorType::kBomb ||
+                           (e.type == ActorType::kItem && e.state == kItemFalling);
+        if (!e.alive || !rides || !e.ground || e.state == kAttached || int(i) == index || e.y != was.top ||
+            e.x + e.halfWidth <= was.left || e.x - e.halfWidth >= was.right)
+            continue;
+        if (e.type == ActorType::kCrate) {
+            liftCrate(e, int(i), dy);
+            continue;
+        }
+        if (moveUp(e.x, e.y, e.halfWidth, e.height, dy) && isEnemyType(e.type))
+            crushed(e);
+    }
+    if (moveUp(a.x, a.y, a.halfWidth, a.height, dy)) {
+        crushed(a);
+        return;
+    }
+    for (int i = 0; i < _count; ++i) {
+        Player &p = _players[size_t(i)];
+        if (p.out || p.state != PlayerState::kGround || p.platform != index)
+            continue;
+        if (int y = p.y; moveUp(p.x, y, kPlayerHalfWidth, kPlayerHeight, dy))
+            squash(i);
+        else
+            p.y = y;
+    }
 }
 
 } // namespace reluva::platformer

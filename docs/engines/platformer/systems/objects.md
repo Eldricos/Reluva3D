@@ -476,9 +476,12 @@ under it. Water doesn't buoy it, nor does a spring throw it: it's heavy.
 A conveyor and a platform carry it, with what stands on it. Resting on
 a floor plate, it holds the plate down as a stunned enemy does. A
 crusher coming down on it pushes it down while there's room and breaks
-it where there's none, and lifts it rising, breaking it against a
-ceiling; broken, it's gone, with a flash and a sound, and what stood on
-it falls. A bridge switched back on waits for a crate to be clear, as
+it where there's none, a player's or an enemy's head under it being no
+room, so that it's never pushed into them. Rising, a crusher lifts it,
+and it lifts what stands on it, another crate, an enemy, a player, a
+bomb or an item; against a ceiling a crate or an enemy breaks, a player
+is crushed, and a bomb or an item is left under it. Broken, it's gone,
+with a flash and a sound, and what stood on it falls. A bridge switched back on waits for a crate to be clear, as
 for a player. Bombs and shots don't harm it. A level saved while one is
 pushed or falling keeps where it is and how fast it falls.
 
@@ -492,14 +495,16 @@ game.ini's `rope_pump` each tick, so held the way it swings, it swings
 higher, at most 70 degrees either way. Up and down climb it at `ladder`;
 down past its end lets go. Jump lets go with the speed its swing had
 where they held it, across and up or down, and a small jump: for 20
-ticks that speed, not the player's steering, takes them. Let go of, it
+ticks, or till they land, that speed, not the player's steering, takes
+them. Let go of, it
 slows by a 64th each tick and comes to rest. It passes through walls
 itself, but those on it don't: swung into a wall, crusher or crate, it
 stops and goes back a quarter as fast. Two can hold one rope, each
 where they took it. Its angle and speed are saved with the level.
 
 **God Mode and No-Clip**: a crate is solid to God Mode's player as to
-any; No-Clip flies through crates, and lets go of a rope or wall.
+any; No-Clip flies through crates, holds none up falling onto them nor
+stops one a conveyor or platform carries, and lets go of a rope or wall.
 
 ### Enemies
 
@@ -968,8 +973,9 @@ around, and what would keep it from being finished. In a level:
   it goes nowhere, and one off that nothing works;
 - crates and ropes ([above](#crates-and-ropes)): one in a game whose
   `objects` hasn't it, which isn't in the level; a crate in a solid
-  tile, and one with walls or Item Boxes at both sides, which can't be
-  pushed; a rope hanging into a wall, where nobody can hold it; a start,
+  tile, and one with walls or Item Boxes at both sides where it comes
+  to rest, falling from where it's placed onto a tile's top, a ladder's,
+  a box or a crate, which can't be pushed; a rope hanging into a wall, where nobody can hold it; a start,
   checkpoint or teleporter arrived at with a crate where the player
   stands;
 - an exit whose Arrive At names nothing on the map it goes to (its Leads
@@ -1330,11 +1336,17 @@ them saves as it did.
   it, stopped by a wall and by a crate beyond it, a stack pushed by its
   lowest, carried by a conveyor, falling into a pit and saved as it
   falls, stood on and not dropped through, holding a floor plate down,
-  broken by a crusher, turning a walker, stopping a shot; both players
+  broken by a crusher, and by one coming down on it on a player's head
+  without ever being in the player, lifted by a rising crusher with a
+  crate stacked on it and with a player on it crushed against a ceiling,
+  neither held up nor stopped by No-Clip's player, turning a walker,
+  stopping a shot; both players
   pushing it at twice the speed; a rope taken hold of in a jump, swung
   higher held its way, let go of with its speed, coming to rest alone,
-  stopped by a wall with the player never in it, and saved mid-swing;
-  Check's problems; the art; a game without them as one without; and
+  stopped by a wall with the player never in it, saved mid-swing, and
+  let go of just over the floor with the next jump steered at once;
+  Check's problems, a crate walled in only where it's placed, in the
+  air, not one; the art; a game without them as one without; and
   the editor's Objects page.
   `platformer.unit.abilities` checks the names
   read and written, game.ini's and a saved game's `abilities`, drowning

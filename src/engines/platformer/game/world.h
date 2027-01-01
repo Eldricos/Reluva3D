@@ -765,6 +765,8 @@ private:
     bool moveCrate(Actor &a, int index, int dx);
     void tickRopeActor(Actor &a, int index);
     bool ropeClear(const Actor &rope, int angle, int index) const;
+    int headUnder(const Actor &a, int to) const;
+    void liftCrate(Actor &a, int index, int dy);
     void startScroll(Actor &a);
     void holdInView();
     void workEvent(Actor &a);

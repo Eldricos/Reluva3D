@@ -173,6 +173,17 @@ void testLadder() {
     shoot.run(1);
     shoot.run(1, keys({&Controls::down, &Controls::shoot}));
     CHECK(shoot.p().shootDir == 1);
+    // Shot down from in its top tile, the shot goes on down it: the top is a floor from above alone.
+    Play top(level);
+    top.run(1);
+    top.run(200, keys({&Controls::up}));
+    top.run(6, keys({&Controls::down}));
+    top.run(1);
+    CHECK(top.p().state == PlayerState::kLadder && ((top.p().y - 1) >> 8) == 6);
+    top.run(1, keys({&Controls::down, &Controls::shoot}));
+    top.run(3);
+    CHECK(std::any_of(top.world.actors().begin(), top.world.actors().end(),
+                      [](const Actor &a) { return a.alive && a.type == ActorType::kShot && a.y > 7 * kTileUnits; }));
 }
 
 // An enemy walks over a ladder's top as a floor, and through the rest of it.
@@ -283,6 +294,23 @@ void testCling() {
     };
     CHECK(!clings(climbGame(), 10));
     CHECK(!clings(clingGame(), 20));
+
+    // Slid down into water, they let go: no wall is clung to in it.
+    Level pool = level;
+    for (int x = 4; x < 10; ++x)
+        for (int y2 = 9; y2 < 12; ++y2)
+            pool.setTile(kFrontPlane, x, y2, y2 == 9 ? tile::kWater : tile::kWaterDeep);
+    pool.objects[0] = object("start", 9, 3);
+    Play swim(pool, clingGame());
+    swim.run(1);
+    bool clinging = false;
+    bool wet = false;
+    for (int i = 0; i < 300; ++i) {
+        swim.run(1, keys({&Controls::right}));
+        clinging = clinging || swim.p().state == PlayerState::kCling;
+        wet = wet || (swim.p().water && swim.p().state == PlayerState::kCling);
+    }
+    CHECK(clinging && !wet);
 }
 
 // With a crate at column 8: walked into, it's pushed at `push`, the player after it; a wall stops it, and a crate
@@ -393,6 +421,68 @@ void testCrateSolid() {
     }
     CHECK(turnedAt == 21 * kTileUnits + turns.of(2)->halfWidth);
 
+    // Resting on a player's head, a crusher coming down on it breaks it: the head is no room. It's never pushed into
+    // the player, who is crushed after.
+    Level head = flatLevel();
+    head.objects[0] = object("start", 20, 11);
+    head.objects.push_back(object("crate", 20, 9));
+    head.objects.push_back({"crusher", 20, 2, 1, 2, {{"wait_top", "0"}}});
+    Play onHead(head);
+    bool into = false;
+    for (int i = 0; i < 200 && onHead.p().state != PlayerState::kDead; ++i) {
+        onHead.run(1);
+        into = into || (onHead.of(1)->alive && onHead.of(1)->box().overlaps(onHead.p().box()));
+    }
+    CHECK(!into && !onHead.of(1)->alive && onHead.p().state == PlayerState::kDead);
+
+    // On a crusher rising, a crate lifts what stands on it: a player under a low ceiling is crushed, never in it.
+    Level lift = flatLevel();
+    lift.setTile(kFrontPlane, 20, 6, tile::kStone);
+    lift.objects.push_back(object("crate", 20, 7));
+    lift.objects.push_back({"crusher", 20, 8, 1, 2, {{"wait_top", "30"}, {"wait_bottom", "120"}}});
+    Play lifted(lift);
+    while (lifted.of(2)->y < kFloor)
+        lifted.run(1);
+    lifted.world.player().x = 20 * kTileUnits + kTileUnits / 2;
+    lifted.world.player().y = lifted.of(1)->y - lifted.of(1)->height - kUnit;
+    lifted.world.player().state = PlayerState::kAir;
+    into = false;
+    for (int i = 0; i < 400 && lifted.p().state != PlayerState::kDead; ++i) {
+        lifted.run(1);
+        into = into || (lifted.of(1)->alive && lifted.of(1)->box().overlaps(lifted.p().box()));
+    }
+    CHECK(!into && lifted.p().state == PlayerState::kDead && lifted.of(1)->alive);
+    // Two stacked on it are both lifted, where there's room.
+    Level stack = flatLevel();
+    stack.objects.push_back(object("crate", 20, 7));
+    stack.objects.push_back(object("crate", 20, 6));
+    stack.objects.push_back({"crusher", 20, 8, 1, 2, {{"wait_top", "30"}, {"wait_bottom", "30"}}});
+    Play both(stack);
+    while (both.of(3)->y < kFloor)
+        both.run(1);
+    while (both.of(3)->y > 10 * kTileUnits)
+        both.run(1);
+    both.run(5);
+    CHECK(both.of(1)->alive && both.of(2)->alive && both.of(1)->y == 8 * kTileUnits && both.of(2)->y == 7 * kTileUnits);
+
+    // No-Clip's player, whom nothing holds, holds up no crate falling, nor stops one a conveyor carries.
+    Level fall = flatLevel();
+    fall.objects.push_back(object("crate", 20, 4));
+    fall.objects.push_back(object("crate", 24, 11));
+    for (int x = 24; x < 40; ++x)
+        fall.setTile(kFrontPlane, x, 12, tile::kConveyorRight);
+    Play flying(fall);
+    flying.world.setPowers({false, true});
+    flying.world.player().x = 20 * kTileUnits + kTileUnits / 2;
+    flying.world.player().y = 9 * kTileUnits;
+    flying.run(120);
+    CHECK(flying.of(1)->ground && flying.of(1)->y == kFloor && flying.p().y == 9 * kTileUnits);
+    flying.world.player().x = flying.of(2)->x + 2 * kTileUnits;
+    flying.world.player().y = kFloor;
+    const int carriedFrom = flying.of(2)->x;
+    flying.run(60);
+    CHECK(flying.of(2)->x == carriedFrom + 60 * flying.project.tuning.conveyor);
+
     // A shot stops at it.
     Level shot = flatLevel();
     shot.objects.push_back(object("crate", 6, 11));
@@ -480,6 +570,28 @@ void testRope() {
         nearest = std::max(nearest, stopped.p().x + kPlayerHalfWidth);
     }
     CHECK(nearest > 14 * kTileUnits);
+
+    // Let go of just over the floor, they land before the swing's speed has had its ticks: the rest don't steer the
+    // next jump.
+    Level low = flatLevel();
+    for (int x = 0; x < low.width; ++x)
+        low.setTile(kFrontPlane, x, 7, tile::kStone);
+    low.objects.push_back(object("rope", 12, 8, {{"length", "3"}}));
+    low.objects[0] = object("start", 12, 11);
+    Play landed(low);
+    landed.run(1);
+    for (int i = 0; i < 40 && landed.p().state != PlayerState::kRope; ++i)
+        landed.run(1, keys({&Controls::up, &Controls::jump}));
+    landed.run(30, keys({&Controls::down}));
+    CHECK(landed.p().state == PlayerState::kRope);
+    landed.run(1);
+    landed.run(1, keys({&Controls::jump}));
+    for (int i = 0; i < 30 && landed.p().state != PlayerState::kGround; ++i)
+        landed.run(1);
+    CHECK(landed.p().state == PlayerState::kGround && landed.p().kick == 0);
+    landed.run(1, keys({&Controls::jump, &Controls::left}));
+    landed.run(1, keys({&Controls::jump, &Controls::left}));
+    CHECK(landed.p().state == PlayerState::kAir && landed.p().dir == -1 && landed.p().vx < 0);
 }
 
 // No-Clip on a ladder, a wall or a rope flies from there; God Mode's player is crushed by nothing while clinging.
@@ -518,6 +630,18 @@ void testCheck() {
     CHECK(has("The Crate at 8,11 has walls at both sides, so it can't be pushed"));
     CHECK(has("The Crate at 9,11 is in a solid tile, so it can't move"));
     CHECK(has("The Rope at 20,4 hangs into a wall at 20,8"));
+    // Walled in only where it's placed, in the air, it falls to where it can be pushed: no problem.
+    Level falls = flatLevel();
+    for (int y = 3; y < 7; ++y) {
+        falls.setTile(kFrontPlane, 29, y, tile::kStone);
+        falls.setTile(kFrontPlane, 31, y, tile::kStone);
+    }
+    falls.objects.push_back(object("crate", 30, 5));
+    CHECK(roomProblems(falls, builtinTiles()).empty());
+    // Where it comes to rest between walls, it's stuck.
+    falls.setTile(kFrontPlane, 29, 11, tile::kStone);
+    falls.setTile(kFrontPlane, 31, 11, tile::kStone);
+    CHECK(roomProblems(falls, builtinTiles()).size() == 1);
     std::vector<std::string> game;
     for (const Problem &p : checkGame(Project{}, {{"one.lvl", level}}, [](const std::string &) { return true; }))
         game.push_back(p.text);

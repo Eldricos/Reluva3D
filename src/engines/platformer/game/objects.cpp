@@ -1740,15 +1740,27 @@ std::vector<Problem> roomProblems(const Level &level, const TileSet &tiles) {
     for (size_t i = 0; i < level.objects.size(); ++i) {
         const LevelObject &object = level.objects[i];
         const std::string at = " at " + std::to_string(object.x) + "," + std::to_string(object.y);
-        // A crate in a wall is stuck there; one with walls or boxes at both sides on the ground can't be pushed.
+        // A crate in a wall is stuck there; one with walls or boxes at both sides where it comes to rest can't be
+        // pushed. It falls first, onto a tile's top, a ladder's, a box or another crate; out of the level, it's gone.
         if (object.type == "crate" && !map && level.inside(object.x, object.y)) {
+            const auto floor = [&](int ty) {
+                const TileInfo &info = tiles.at(level.tile(kFrontPlane, object.x, ty));
+                const bool ladderTop =
+                    info.kind == TileKind::kLadder &&
+                    (ty == 0 || tiles.at(level.tile(kFrontPlane, object.x, ty - 1)).kind != TileKind::kLadder);
+                return (info.solid & side::kTop) || ladderTop || boxes.count({object.x, ty}) > 0 ||
+                       crates.count({object.x, ty}) > 0;
+            };
+            int rest = object.y;
+            while (rest + 1 < level.height && !floor(rest + 1))
+                ++rest;
             const auto wall = [&](int tx) {
-                return tx < 0 || tx >= level.width || blocks(tx, object.y) || boxes.count({tx, object.y}) > 0;
+                return tx < 0 || tx >= level.width || blocks(tx, rest) || boxes.count({tx, rest}) > 0;
             };
             if (blocks(object.x, object.y))
                 problems.push_back(
                     {{}, "The Crate" + at + " is in a solid tile, so it can't move", int(i), object.x, object.y});
-            else if (wall(object.x - 1) && wall(object.x + 1))
+            else if (rest + 1 < level.height && wall(object.x - 1) && wall(object.x + 1))
                 problems.push_back({{},
                                     "The Crate" + at + " has walls at both sides, so it can't be pushed",
                                     int(i),
