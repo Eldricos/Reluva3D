@@ -5,6 +5,7 @@
 #include "engines/newworlds/formats/bytes.h"
 
 #include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/economy.h"
 
 #include <algorithm>
 #include <cctype>
@@ -435,8 +436,27 @@ std::vector<ScriptMessage> scriptMessages() {
                     continue;
                 const std::string who = a.args[0].substr(0, a.args[0].find(':'));
                 const char *section = sectionName(who);
-                out.push_back({section ? section : who, a.args[1]});
+                out.push_back({section ? section : who, a.args[1], h.event.kind});
             }
+    return out;
+}
+
+std::vector<std::string> fillInNames(std::string_view event) {
+    std::vector<std::string> out;
+    if (event == "built") {
+        // What the economy (economy.cpp's "built") and the yard's vehicles
+        // (MissionSim, bees left out) fire it with.
+        for (const BuildingType &b : buildingTypes())
+            out.push_back(displayName(b.id));
+        for (const VehicleType &v : vehicleTypes())
+            if (const CombatType *ct = combatType(v.type); ct && !v.bee())
+                out.push_back(displayName(ct->name));
+    } else if (event == "hub-destroyed" || event == "side-failed") {
+        // A colony hub's side (AiSides), by its race.
+        for (const CombatType &t : combatTypes())
+            if (std::string_view(t.name) == "colony-hub")
+                out.push_back(displayName(raceName(t.race)));
+    }
     return out;
 }
 

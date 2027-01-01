@@ -73,6 +73,19 @@ std::string setIniValue(std::string_view gameIni, std::string_view key, std::str
 // empty if it can.
 std::string frontEndProblem(const std::filesystem::path &exe);
 
+/** The room a mission's title has in the front end's list, in pixels. */
+struct ListRoom {
+    int width = 0; ///< with no scroll bar
+    int rows = 0;  ///< the lines the list shows at once
+    int bar = 16;  ///< taken off the width when more missions than rows are listed
+};
+/**
+ * The list's room as drawList draws a title: from the box's x + 3 to its
+ * inner right edge. The narrower of the single-player and multiplayer
+ * dialogs' lists; 0 wide where STNW.exe, its bytes `exe`, has neither.
+ */
+ListRoom missionListRoom(const std::vector<uint8_t> &exe);
+
 class FrontEnd {
 public:
     // files hold STNW.exe (the art) and kapla.rse (the mission list);

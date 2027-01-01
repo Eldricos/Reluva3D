@@ -38,6 +38,9 @@ constexpr int kCommsTextW = 232;
 constexpr int kCommsTextH = 46;
 constexpr int kCommandTextW = 244;
 constexpr int kCommandRowH = 42;
+// The mission's title on COMMAND, one line from the panel's x + 55 to its
+// right edge, 320 on (mission_hud.cpp's kCommandW).
+constexpr int kCommandTitleW = 320 - 55;
 
 // Lines of `lh` pixels each room draws (none for a font with no line
 // height): a message's below its sender's line and a line's gap.

@@ -157,7 +157,14 @@ void setScriptWords(std::map<std::string, std::string, std::less<>> words);
 struct ScriptMessage {
     std::string sender; ///< as shown: "Intelligence", "Incoming transmission from Narok"
     std::string text;   ///< with its {a}, {b}, {1} and {site:...}, filled in when it is said
+    std::string event;  ///< the event its handler answers: "built", "hub-destroyed" ...
 };
+/**
+ * Every name `{1}` is filled in with for a say answering `event`, as it's
+ * said: a building's or a vehicle's for "built", a race with a colony hub
+ * for "hub-destroyed" and "side-failed"; none for other events.
+ */
+std::vector<std::string> fillInNames(std::string_view event);
 /// Every say of the scripts, in the scripts' order.
 std::vector<ScriptMessage> scriptMessages();
 // The English of what the scripts' messages show, a line each, once: each

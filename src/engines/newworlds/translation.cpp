@@ -14,12 +14,14 @@
 #include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/mission_script.h"
 #include "engines/newworlds/game_files.h"
+#include "engines/newworlds/ui/front_end.h"
 #include "engines/newworlds/ui/game_folder.h"
 #include "engines/newworlds/ui/mission_ui.h"
 #include "graphics/text_letters.h"
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -41,6 +43,7 @@ constexpr std::array kLevelLists = {"level.dat", "kapla.rse"};
 // and the briefing pages', panels' and messages' (game_ui.cpp). fepnttle,
 // the panels' titles', draws only Reluva's own English.
 constexpr std::array kFonts = {"fnt/fe8pt", "fnt/fe5pt"};
+constexpr const char *kExe = "stnw.exe";
 
 std::string asText(const std::vector<uint8_t> &bytes) {
     return {bytes.begin(), bytes.end()};
@@ -133,8 +136,10 @@ public:
     }
 
     std::vector<std::string> list() const override { return _names; }
+    // STNW.exe too, for its dialogs' sizes, though it holds no text.
     bool has(std::string_view name) const override {
-        return std::find(_names.begin(), _names.end(), normalizeArchiveName(name)) != _names.end();
+        const std::string file = normalizeArchiveName(name);
+        return std::find(_names.begin(), _names.end(), file) != _names.end() || (file == kExe && _files->find(kExe));
     }
     Error read(std::string_view name, std::vector<uint8_t> &out) const override {
         const std::string file = normalizeArchiveName(name);
@@ -145,7 +150,7 @@ public:
             out.assign(text.begin(), text.end());
             return Error::success();
         }
-        if (std::find(kLevelLists.begin(), kLevelLists.end(), file) != kLevelLists.end()) {
+        if (file == kExe || std::find(kLevelLists.begin(), kLevelLists.end(), file) != kLevelLists.end()) {
             const auto path = _files->find(file);
             std::ifstream in(path ? *path : stdfs::path(), std::ios::binary);
             if (!in)
@@ -194,15 +199,16 @@ void addLetters(std::string_view text, std::set<uint32_t> &out) {
 }
 
 // A message's fill-ins as wide as they're said (MissionRun::expand): a
-// position as three digits, a site as <000:000>. A unit's name, {1}, is
-// known only as it is said, and is measured as written.
-std::string asSaid(std::string_view text) {
+// position as three digits, a site as <000:000>, {1} as `name`.
+std::string asSaid(std::string_view text, std::string_view name) {
     std::string out;
     for (size_t i = 0; i < text.size(); ++i) {
         const size_t close = text[i] == '{' ? text.find('}', i) : std::string_view::npos;
         const std::string_view key = close == std::string_view::npos ? "" : text.substr(i + 1, close - i - 1);
         if (key == "a" || key == "b")
             out += "000";
+        else if (key == "1")
+            out += name;
         else if (key.starts_with("site:"))
             out += "<000:000>";
         else {
@@ -413,10 +419,74 @@ public:
                     tell(sender, std::to_string(w) + " pixels wide as a message's sender, which has " +
                                      std::to_string(kCommsTextW));
             const TranslationKey said{std::string(kOwnTextFile), m.text, ""};
-            if (const std::string *words = find(said))
-                if (const int n = lines(asSaid(*words), kCommsTextW); n > commsLines(lh))
-                    tell(said, std::to_string(n) + " lines in a message on COMMUNICATIONS, which holds " +
-                                   std::to_string(commsLines(lh)));
+            const std::string *words = find(said);
+            if (!words)
+                continue;
+            // With {1} as each name its event gives it, the one taking the
+            // most lines; as written where its event gives none.
+            std::vector<std::string> names = fillInNames(m.event);
+            if (names.empty() || words->find("{1}") == std::string::npos)
+                names = {"{1}"};
+            int most = 0;
+            std::string longest;
+            for (const std::string &name : names)
+                if (const int n = lines(asSaid(*words, name), kCommsTextW); n > most) {
+                    most = n;
+                    longest = name;
+                }
+            if (most > commsLines(lh))
+                tell(said, std::to_string(most) + " lines in a message on COMMUNICATIONS, which holds " +
+                               std::to_string(commsLines(lh)) + (longest == "{1}" ? "" : ", with {1} as " + longest));
+        }
+
+        // A mission's title: in capitals on COMMAND, for a mission with a
+        // script; in fe8pt in each of the front end's lists it's in
+        // (FrontEnd::chooseRace, open), as STNW.exe's dialogs size them,
+        // less the scroll bar where that list has more than it shows, every
+        // mission taken as reached.
+        GameFont list;
+        const ListRoom room = files.read(kExe, bytes) ? ListRoom{} : missionListRoom(bytes);
+        if (room.width > 0 && !readFont(files, "fnt/fe8pt", list))
+            addPackLetters(list, letters);
+        else
+            list.lineHeight = 0;
+        std::set<std::string> scripted;
+        for (const MissionScript &script : missionScripts())
+            scripted.insert(script.mission);
+        for (const char *name : kLevelLists) {
+            std::vector<Level> levels;
+            std::vector<std::string> skipped;
+            if (files.read(name, bytes) || parseLevelList(asText(bytes), levels, &skipped))
+                continue;
+            static constexpr std::array<std::string_view, 5> kListed = {"C", "JF", "JK", "JR", "JD"};
+            auto first = [](const Level &l) {
+                return l.shortName.empty() ? '\0' : char(std::toupper(static_cast<unsigned char>(l.shortName[0])));
+            };
+            std::array<int, kListed.size()> counts{};
+            for (const Level &level : levels)
+                for (size_t i = 0; i < kListed.size(); ++i)
+                    if (first(level) && kListed[i].find(first(level)) != std::string_view::npos)
+                        ++counts[i];
+            for (const Level &level : levels) {
+                int width = 0;
+                for (size_t i = 0; i < kListed.size(); ++i)
+                    if (first(level) && kListed[i].find(first(level)) != std::string_view::npos) {
+                        const int w = room.width - (counts[i] > room.rows ? room.bar : 0);
+                        width = width == 0 ? w : std::min(width, w);
+                    }
+                const TranslationKey key{name, level.shortName, ""};
+                const std::string *words = find(key);
+                if (!words)
+                    continue;
+                if (list.lineHeight > 0 && width > 0)
+                    if (const int w = list.textWidth(*words); w > width)
+                        tell(key, std::to_string(w) + " pixels wide in the front end's list of missions, which has " +
+                                      std::to_string(width));
+                if (scripted.contains(level.shortName))
+                    if (const int w = font.textWidth(upperCase(*words)); w > kCommandTitleW)
+                        tell(key, std::to_string(w) + " pixels wide as the mission's title on COMMAND, which has " +
+                                      std::to_string(kCommandTitleW));
+            }
         }
         return out;
     }

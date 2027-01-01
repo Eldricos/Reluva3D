@@ -47,8 +47,15 @@ Error ExeImage::load(const std::filesystem::path &path) {
     std::ifstream in(path, std::ios::binary);
     if (!in)
         return Error::fail("Cannot open " + path.string());
-    std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    const std::string where = path.filename().string() + ": ";
+    const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return load(file, path.filename().string());
+}
+
+Error ExeImage::load(const std::vector<uint8_t> &file, const std::string &name) {
+    _sections.clear();
+    _image.clear();
+    _resources = 0;
+    const std::string where = name + ": ";
     if (file.size() < 0x40 || file[0] != 'M' || file[1] != 'Z')
         return Error::fail(where + "not an executable");
     const uint32_t pe = rd32(file, 0x3c);

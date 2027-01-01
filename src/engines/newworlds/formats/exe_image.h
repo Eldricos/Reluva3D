@@ -26,6 +26,8 @@ public:
     };
 
     Error load(const std::filesystem::path &path);
+    /** As load, from the file's bytes; `name` for its errors. */
+    Error load(const std::vector<uint8_t> &file, const std::string &name);
 
     uint32_t imageBase() const { return _base; }
     const std::vector<Section> &sections() const { return _sections; }

@@ -350,6 +350,30 @@ std::string setIniValue(std::string_view text, std::string_view key, std::string
 
 // --- The screens ---------------------------------------------------------------
 
+ListRoom missionListRoom(const std::vector<uint8_t> &exe) {
+    ListRoom out;
+    ExeImage image;
+    if (image.load(exe, "STNW.exe"))
+        return out;
+    for (const uint16_t id : {kSingleDialog, kMultiDialog}) {
+        DialogTemplate tpl;
+        if (parseDialog(image.resource(5, id), tpl))
+            continue;
+        const BaseUnits b = baseUnits(tpl);
+        for (const DialogTemplate::Item &it : tpl.items) {
+            if (it.id != kList)
+                continue;
+            const int width = mulDiv(it.cx, b.x, 4) - 4;
+            const int rows = std::max(1, (mulDiv(it.cy, b.y, 8) - 2) / kListItem);
+            if (out.width == 0 || width < out.width)
+                out.width = width;
+            if (out.rows == 0 || rows < out.rows)
+                out.rows = rows;
+        }
+    }
+    return out;
+}
+
 std::string frontEndProblem(const std::filesystem::path &exe) {
     ExeImage image;
     if (Error err = image.load(exe))

@@ -369,6 +369,32 @@ void testOverlong(const stdfs::path &dir) {
     CHECK(!withPosition.empty());
     CHECK(told({{{own, withPosition, ""}, words(45) + " AAA {a}"}}).size() == 1);
     CHECK(told({{{own, withPosition, ""}, words(45) + " AAA {b"}}).empty());
+
+    // {1} as the names its event gives it: 21 words on the second line
+    // leave 24 pixels, which "{1}" fits but "Construction yard advanced"
+    // doesn't.
+    CHECK(fillInNames("hub-destroyed") == (std::vector<std::string>{"Federation", "Klingon", "Romulan", "Rival"}));
+    const std::vector<std::string> built = fillInNames("built");
+    CHECK(std::find(built.begin(), built.end(), "Construction yard advanced") != built.end() &&
+          std::find(built.begin(), built.end(), "Advanced photon artillery") != built.end());
+    CHECK(fillInNames("power-low").empty());
+    std::string withName;
+    for (const ScriptMessage &m : scriptMessages())
+        if (m.event == "built" && m.text.find("{1}") != std::string::npos)
+            withName = m.text;
+    CHECK(!withName.empty());
+    const std::map<TranslationKey, std::string> named = told({{{own, withName, ""}, words(44) + " {1}"}});
+    CHECK(named.size() == 1 && named.begin()->second.starts_with("3 lines in a message on COMMUNICATIONS, which "
+                                                                 "holds 2, with {1} as "));
+    CHECK(told({{{own, withName, ""}, words(44) + " AAA"}}).empty());
+
+    // A scripted mission's title in capitals on COMMAND: 265 pixels from
+    // x + 55. (No STNW.exe here, so no list to hold it to.)
+    CHECK(findMissionScript("F1", 'F'));
+    CHECK(told({{{"level.dat", "F1", ""}, std::string(132, 'a')}}).empty());
+    const std::map<TranslationKey, std::string> title = told({{{"level.dat", "F1", ""}, std::string(133, 'a')}});
+    CHECK(title.size() == 1 &&
+          title.begin()->second == "266 pixels wide as the mission's title on COMMAND, which has 265");
 }
 
 } // namespace

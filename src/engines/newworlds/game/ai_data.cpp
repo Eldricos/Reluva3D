@@ -6379,6 +6379,8 @@ bool raisedBody(int type) {
     return combatType(type) && std::find(std::begin(kTypes), std::end(kTypes), type) != std::end(kTypes);
 }
 
+std::span<const CombatType> combatTypes() { return kTypes; }
+
 const CombatType *combatType(int id) {
     if (id < 0 || id > kTopTypeId)
         return nullptr;

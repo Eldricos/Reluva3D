@@ -6,6 +6,7 @@
 #include "engines/newworlds/game/savestate.h"
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -74,6 +75,8 @@ struct CombatType {
     int mask;
 };
 const CombatType *combatType(int id);
+/** Every combat type, in the table's order. */
+std::span<const CombatType> combatTypes();
 // Whether the type's body stands raised over the ground, its origin at
 // 0.9 x (its model's depth below its origin + its radius) up, not its depth
 // x its scale: the vehicles whose model component takes 0.9 for these
