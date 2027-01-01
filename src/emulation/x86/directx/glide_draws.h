@@ -82,6 +82,7 @@ private:
     std::array<Mirror, 3> _mirrors; // front, back, depth
     std::array<std::vector<Placed>, glide::kMaxTmus> _placed;
     std::array<const Placed *, 2> _drawing{}; // the draw's stages' textures
+    bool _atMostDiffuse = false;              // the draw's stages' colour: the vertices' or less
     std::array<uint32_t, glide::kMaxTmus> _nextFree{};
     std::array<std::vector<uint32_t>, glide::kMaxTmus> _tmuPalette;
     uint64_t _drawn = 0;

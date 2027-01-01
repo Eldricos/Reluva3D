@@ -189,8 +189,11 @@ one, from what the two APIs' documents say each setting does
   that entry's w (Glide's `guFogTableIndexToW`).
 - **Left to Direct3D's pixel code**, where the Voodoo has no way to do
   it: logic ops, stipples, stencils, a colour mask of some channels,
-  separate specular colour, fog by the vertex, other texture
-  environments, and more textures than the board has units. What it
+  fog by the vertex, other texture environments, more textures than the
+  board has units, and separate specular colour where it's blended, its
+  depth isn't written, or, fogged, it could saturate. Otherwise that
+  colour is a second pass, added as Direct3D's specular highlights are
+  ([directx.md](directx.md#a-voodoo-as-the-second-device)). What it
   draws goes on the same buffers, between the pipeline's.
 
 *Tested* (`common.unit.opengl`, the MiniGL's cases): a shaded triangle

@@ -984,13 +984,26 @@ and draws one:
   [the MiniGL uses](opengl.md#drawn-by-the-voodoos-pipeline), over copies
   of the 5:6:5 target and its 16-bit Z buffer, with Direct3D's states in
   Glide's: the Z test and writes, alpha test and blending, dithering,
-  table fog, filtering, clamping, and one or two texture stages of select,
-  modulate, decal and add. Direct3D's pixel centres are on whole numbers,
+  W-fog from the board's table, filtering, clamping, and one or two
+  texture stages of select, modulate, decal and add. Direct3D's pixel centres are on whole numbers,
   Glide's at halves, so each corner moves by half a pixel; Z goes to 0 to
   65535, W as it is. A stage without a texture reads it as opaque white,
-  as Direct3D's own pixel code does *(from the code)*. A draw it can't
-  draw (stencil, specular highlights, other operations, a texture it
-  doesn't take) goes to
+  as Direct3D's own pixel code does *(from the code)*.
+- **Specular highlights** are a second pass over the same triangles, of
+  the vertices' specular colour added to what the first wrote (blending
+  one and one, the depth test equal and its writes off, undithered, as
+  the first pass's pixels are already 5:6:5), so only where the first
+  pass writes depth and doesn't blend. Each channel saturates, as
+  Direct3D clamps the sum. Fogged, the highlight is fogged to black,
+  the fog factor's share of itself, where Direct3D fogs the clamped sum:
+  the same only where no sum is over 1, so such a draw goes to
+  Direct3D's code unless the stages' colour is at most the vertices'
+  (select and modulate) and no corner's diffuse and specular sum over 1,
+  as both are linear across a triangle. Where a pixel at the same depth
+  was there before the draw and the draw's own was refused, that pixel
+  gets the highlight *(from the code)*.
+- **Declined:** a draw it can't draw (stencil, fog by depth, highlights
+  it can't add, other operations, a texture it doesn't take) goes to
   Direct3D's code, after the pipeline's pixels are put back, as anything
   else that reads or writes the surfaces does: a lock, a blit, a clear.
   Its scenes aren't kept for the engine's GPU
@@ -1001,8 +1014,7 @@ and draws one:
   opaque (4444 otherwise).
 - **Played:** LEGO Island, its *3D Device* on the Voodoo
   ([running.md](../../engines/legoisland/systems/running.md)), to the
-  island: about five of its six draws the pipeline's, the rest its
-  specular highlights.
+  island: all its draws the pipeline's, its specular highlights too.
 - **Where it isn't:** the software devices on it draw as on the primary;
   how 3dfx's driver mapped Direct3D's states isn't traced, so the mapping
   is the plain one.
@@ -1016,7 +1028,13 @@ and draws one:
   program does: the pixels it reads back by `Lock` are the pipeline's
   drawing the same triangles, exactly, into a back buffer whose scenes
   are kept for the GPU too, and a draw the board can't do is Direct3D's
-  over them.
+  over them. Its *specular* case draws highlighted triangles on the
+  board and on the primary device, whose Direct3D code is the reference:
+  unfogged, each channel within a step of 5:6:5, as the board rounds the
+  first pass before adding; W-fogged through a perspective projection,
+  within two, the board's fog its table's; fogged by depth, or fogged
+  with sums over 1, left to Direct3D's code. Its triangles are off the
+  pixels' centres, as the board's corners are to a sixteenth of a pixel.
 
 - **The card's video filter:** `common.unit.direct3d_caps`'s *video
   filter* writes a 16-bit primary through `Lock` as a program does, a

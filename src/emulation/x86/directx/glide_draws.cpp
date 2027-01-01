@@ -333,6 +333,8 @@ bool GlideDraws::stagesFit(const dx::Draw &d, const std::array<GlideTexture, 2> 
             first = Op::kModulate;
         return true;
     };
+    _atMostDiffuse =
+        (color[0] == Op::kPass || color[0] == Op::kModulate) && (color[1] == Op::kPass || color[1] == Op::kModulate);
     CombineSettings tmu0Rgb;
     CombineSettings tmu0Alpha;
     if (!chain(color[0], color[1], tmu0Rgb) || !chain(alpha[0], alpha[1], tmu0Alpha))
@@ -383,12 +385,32 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideTexture, 2> &text
     const uint32_t rgb = target->d.format.r | target->d.format.g | target->d.format.b;
     const int source = c.blend ? blendOf(c.srcBlend, true) : kBlendOne;
     const int destination = c.blend ? blendOf(c.destBlend, false) : kBlendZero;
-    const bool declined = c.stencil || c.logicOp >= 0 || c.stipple || c.specular || c.colorKey || c.beyond7 ||
-                          (c.keep != 0 && c.keep != rgb) || source < 0 || destination < 0 ||
-                          (c.fog && c.fogTableMode == 0) || !depth || target->d.format.bytes() != 2 ||
+    // Specular, added after the stages, needs a second pass, over the
+    // pixels the first wrote in depth, and only unblended.
+    const auto anyCorner = [&](const auto &test) {
+        return std::any_of(triangles.begin(), triangles.end(), [&](const std::array<dx::ClipVertex, 3> &t) {
+            return std::any_of(t.begin(), t.end(), test);
+        });
+    };
+    const bool specular = c.specular && anyCorner([](const dx::ClipVertex &v) {
+                              return v.specular.r > 0 || v.specular.g > 0 || v.specular.b > 0;
+                          });
+    const bool declined = c.stencil || c.logicOp >= 0 || c.stipple || (specular && (c.blend || !c.zWrite)) ||
+                          c.colorKey || c.beyond7 || (c.keep != 0 && c.keep != rgb) || source < 0 || destination < 0 ||
+                          (c.fog && (c.fogTableMode == 0 || c.fogByZ)) || !depth || target->d.format.bytes() != 2 ||
                           depth->d.format.bytes() != 2 || target->d.width != depth->d.width ||
                           target->d.height != depth->d.height;
     if (declined || !open(target->d.width, target->d.height) || !stagesFit(d, textures)) {
+        ++_declined;
+        return false;
+    }
+    // Fogged, the board's specular is the sum of two fogged passes, where
+    // Direct3D fogs the sum clamped: the same where no pixel's sum is over
+    // 1. So it is where the stages' colour is at most the vertices' and no
+    // corner's sum is over 1, as the colours are linear between them.
+    if (specular && c.fog && (!_atMostDiffuse || anyCorner([](const dx::ClipVertex &v) {
+            return v.diffuse.r + v.specular.r > 1 || v.diffuse.g + v.specular.g > 1 || v.diffuse.b + v.specular.b > 1;
+        }))) {
         ++_declined;
         return false;
     }
@@ -424,8 +446,9 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideTexture, 2> &text
     st.dither = c.dither ? kDither4x4 : kDitherDisable;
     st.fogMode = kFogDisable;
     if (c.fog) {
-        // The table, by each entry's w: OpenGL's fog of the eye's distance,
-        // which in a perspective view is w.
+        // The table, by each entry's w: OpenGL's fog of the eye's distance
+        // and Direct3D's W-fog, which in a perspective view is w. Direct3D's
+        // fog by depth, the board's table can't give (declined above).
         st.fogMode = kFogWithTable;
         st.fogColor = packColor(c.fogColor);
         for (int i = 0; i < 64; ++i) {
@@ -443,15 +466,17 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideTexture, 2> &text
 
     // On the screen, with Direct3D's pixel centres on whole numbers and
     // Glide's at halves.
+    bool ofSpecular = false; // the second pass's corners: the specular colour
     const auto vertex = [&](const dx::ClipVertex &v) {
         glide::Vertex g;
         g.x = v.x + 0.5f;
         g.y = v.y + 0.5f;
         g.ooz = std::clamp(v.z, 0.0f, 1.0f) * 65535.0f;
         g.oow = v.w;
-        g.r = std::clamp(v.diffuse.r, 0.0f, 1.0f) * 255.0f;
-        g.g = std::clamp(v.diffuse.g, 0.0f, 1.0f) * 255.0f;
-        g.b = std::clamp(v.diffuse.b, 0.0f, 1.0f) * 255.0f;
+        const dx::Color &colour = ofSpecular ? v.specular : v.diffuse;
+        g.r = std::clamp(colour.r, 0.0f, 1.0f) * 255.0f;
+        g.g = std::clamp(colour.g, 0.0f, 1.0f) * 255.0f;
+        g.b = std::clamp(colour.b, 0.0f, 1.0f) * 255.0f;
         g.a = std::clamp(v.diffuse.a, 0.0f, 1.0f) * 255.0f;
         for (int i = 0; i < d.stages; ++i) {
             const Placed *p = _drawing[size_t(i)];
@@ -466,6 +491,28 @@ bool GlideDraws::draw(const dx::Draw &d, const std::array<GlideTexture, 2> &text
     };
     for (const auto &t : triangles)
         _pipeline.triangle(vertex(t[0]), vertex(t[1]), vertex(t[2]));
+    if (specular) {
+        // Added to what the first pass drew where its depth is, each
+        // channel saturating, as Direct3D clamps the sum; fogged to black,
+        // so that it's the fog factor's share of itself, as in the sum.
+        for (int i = 0; i < kMaxTmus; ++i)
+            st.tmus[size_t(i)].hasSource = false;
+        st.color = {{kFuncLocal, kFactorZero, false}, kLocalIterated, kOtherIterated};
+        st.alpha = st.color;
+        st.blendRgbSrc = kBlendOne;
+        st.blendRgbDst = kBlendOne;
+        st.depthFunc = kCmpEqual;
+        st.depthMask = false;
+        st.alphaTest = kCmpAlways;
+        st.fogColor = 0;
+        // Undithered: the first pass's pixels are already 5:6:5, and the
+        // dither's offsets would take them down a step where nothing is
+        // added.
+        st.dither = kDitherDisable;
+        ofSpecular = true;
+        for (const auto &t : triangles)
+            _pipeline.triangle(vertex(t[0]), vertex(t[1]), vertex(t[2]));
+    }
     _mirrors[size_t(buffer)].drawn = true;
     if (c.zWrite)
         _mirrors[kMirrorDepth].drawn = true;

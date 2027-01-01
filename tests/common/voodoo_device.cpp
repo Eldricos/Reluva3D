@@ -8,6 +8,8 @@
 //   reluva-tests common.unit.voodoo_device
 
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/glide_draws.h"
+#include "emulation/x86/directx/internal.h"
 #include "emulation/x86/media_libraries.h"
 #include "graphics/glide/pipeline.h"
 #include "tests/common/com_program.h"
@@ -18,6 +20,7 @@
 #include <functional>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -315,11 +318,142 @@ void testDrawn(bool kept) {
           z[size_t(10 * kWidth + 30)] != 0xffff);
 }
 
+// How a draw is fogged: not at all; by depth, Direct3D's table fog of
+// vertices it's given on the screen; by W, of vertices it projects.
+enum class Fog { kNone, kByDepth, kByW };
+
+// A corner on the screen, at the eye's distance, with its colours.
+struct Lit {
+    float x;
+    float y;
+    float eye;
+    uint32_t diffuse;
+    uint32_t specular;
+};
+
+// Shaded triangles with specular highlights, undithered, on the Voodoo's
+// device or the primary's (Direct3D's own code): the target's pixels, and
+// the draws the board's pipeline drew. `saturating`: highlights whose sum
+// with the diffuse colour is over 1 in places; else each channel cut to
+// what the diffuse leaves.
+std::pair<std::vector<uint16_t>, uint64_t> drawnSpecular(bool voodoo, Fog fog, bool saturating) {
+    Program p;
+    x86::DirectX &dx = p.media.directX();
+    dx.offerVoodoo(voodoo2());
+    p.create(voodoo ? p.listed()[1][0] : "");
+    CHECK(p.call(p.dd, "SetCooperativeLevel", {0, 0x8}) == 0); // NORMAL
+    const uint32_t target = surface(p, 0x2040);                // OFFSCREENPLAIN, 3DDEVICE
+    const uint32_t depth = surface(p, 0x20000);                // ZBUFFER
+    CHECK(p.call(target, "AddAttachedSurface", {depth}) == 0);
+    CHECK(p.call(p.dd, "QueryInterface", {p.guid(kIidDirect3D7), p.out}) == 0);
+    const uint32_t d3d = p.cpu.read32(p.out);
+    CHECK(p.call(d3d, "CreateDevice", {p.guid(kHal), target, p.out}) == 0);
+    const uint32_t device = p.cpu.read32(p.out);
+    const auto state = [&](uint32_t which, uint32_t value) {
+        CHECK(p.call(device, "SetRenderState", {which, value}) == 0);
+    };
+    state(22, 1);  // CULLMODE: none
+    state(7, 1);   // ZENABLE
+    state(23, 2);  // ZFUNC: LESS
+    state(29, 1);  // SPECULARENABLE
+    state(137, 0); // LIGHTING: the vertices' own colours
+    if (fog != Fog::kNone) {
+        state(28, 1);                                    // FOGENABLE
+        state(34, 0x00ff8000u);                          // FOGCOLOR
+        state(35, 3);                                    // FOGTABLEMODE: LINEAR
+        state(36, bits(fog == Fog::kByW ? 1.0f : 0.0f)); // FOGTABLESTART
+        state(37, bits(fog == Fog::kByW ? 6.0f : 2.0f)); // FOGTABLEEND
+    }
+    // A perspective projection, w the eye's distance, near 1 and far 10.
+    constexpr float kNear = 1;
+    constexpr float kQ = 10.0f / (10.0f - kNear);
+    const float projection[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, kQ, 1, 0, 0, -kQ * kNear, 0};
+    const uint32_t matrix = p.memory(64);
+    for (uint32_t i = 0; i < 16; ++i)
+        p.cpu.write32(matrix + 4 * i, bits(projection[i]));
+    CHECK(p.call(device, "SetTransform", {3, matrix}) == 0); // PROJECTION
+    const uint32_t rect = p.memory(16);
+    p.cpu.write32(rect + 8, kWidth);
+    p.cpu.write32(rect + 12, kHeight);
+    CHECK(p.call(device, "Clear", {1, rect, 3, 0xff203040u, bits(1.0f), 0}) == 0);
+    // A dark red lit white towards one corner, and a nearer green one
+    // across it, lit blue; off the pixels' centres, where the board's
+    // corners, to a sixteenth of a pixel, and Direct3D's could differ.
+    const Lit corners[2][3] = {{{4.3f, 4.2f, 4, 0xff602020u, 0xff000000u},
+                                {60.3f, 8.2f, 4, 0xff602020u, 0xffffffffu},
+                                {20.3f, 44.2f, 4, 0xff602020u, 0xff404040u}},
+                               {{40.3f, 2.2f, 2, 0xff20a020u, 0xff000060u},
+                                {62.3f, 40.2f, 2, 0xff20a020u, 0xff0000ffu},
+                                {10.3f, 30.2f, 2, 0xff20a020u, 0xff000000u}}};
+    const uint32_t verts = p.memory(3 * 24);
+    for (const auto &t : corners) {
+        for (uint32_t i = 0; i < 3; ++i) {
+            Lit v = t[i];
+            if (!saturating) {
+                uint32_t cut = 0xff000000u;
+                for (const int shift : {0, 8, 16})
+                    cut |= std::min(v.specular >> shift & 0xff, 0xff - (v.diffuse >> shift & 0xff)) << shift;
+                v.specular = cut;
+            }
+            if (fog == Fog::kByW) {
+                // XYZ, DIFFUSE, SPECULAR in the eye's space, where the
+                // projection puts them on those places.
+                const uint32_t words[] = {bits((v.x / (kWidth / 2.0f) - 1) * v.eye),
+                                          bits((1 - v.y / (kHeight / 2.0f)) * v.eye), bits(v.eye), v.diffuse,
+                                          v.specular};
+                for (uint32_t k = 0; k < 5; ++k)
+                    p.cpu.write32(verts + 20 * i + 4 * k, words[k]);
+            } else {
+                // XYZRHW, DIFFUSE, SPECULAR, at the depth the projection gives.
+                const uint32_t words[] = {bits(v.x),  bits(v.y), bits(kQ * (v.eye - kNear) / v.eye),
+                                          bits(1.0f), v.diffuse, v.specular};
+                for (uint32_t k = 0; k < 6; ++k)
+                    p.cpu.write32(verts + 24 * i + 4 * k, words[k]);
+            }
+        }
+        CHECK(p.call(device, "DrawPrimitive", {4, fog == Fog::kByW ? 0xc2u : 0xc4u, verts, 3, 0}) == 0);
+    }
+    const std::vector<uint16_t> got = pixels(p, target);
+    return {got, dx.state().voodooDraws ? dx.state().voodooDraws->drawn() : 0};
+}
+
+// Specular added after the texture stages, as a second pass of the
+// board's over the first's pixels: each channel within a step of
+// Direct3D's own, which rounds the sum once, where the board rounds the
+// first pass too; fogged by W, the fog factor's share of it, within two,
+// as the board's fog is its table's, interpolated between entries of w.
+// Left to Direct3D's code, the same pixels: fog by depth, and fogged
+// highlights that saturate, which Direct3D clamps before fogging.
+void testSpecular() {
+    for (const auto &[fog, saturating] : {std::pair{Fog::kNone, true}, std::pair{Fog::kByDepth, false},
+                                          std::pair{Fog::kByW, false}, std::pair{Fog::kByW, true}}) {
+        const auto [board, drawn] = drawnSpecular(true, fog, saturating);
+        const auto [own, none] = drawnSpecular(false, fog, saturating);
+        const bool declined = fog == Fog::kByDepth || (fog != Fog::kNone && saturating);
+        CHECK(drawn == (declined ? 0 : 2) && none == 0);
+        const int within = fog == Fog::kByW ? 2 : 1;
+        int wrong = 0;
+        int lit = 0;
+        for (size_t i = 0; i < board.size(); ++i) {
+            const auto near = [&](int shift, int mask) {
+                return std::abs(int(board[i] >> shift & mask) - int(own[i] >> shift & mask)) <= within;
+            };
+            if (!(near(11, 31) && near(5, 63) && near(0, 31)) && wrong++ < 4)
+                std::printf("  fog %d%s (%zu, %zu): %04x, not %04x\n", int(fog), saturating ? ", saturating" : "",
+                            i % kWidth, i / kWidth, board[i], own[i]);
+            lit += (board[i] & 0x1f) > 16;
+        }
+        CHECK(wrong == 0);
+        CHECK(lit > 20); // the blue highlight, there to be added
+    }
+}
+
 const test::Suite kSuite("common.unit.voodoo_device",
                          {
                              {"listed", [](const std::filesystem::path &) { testListed(); }},
                              {"created", [](const std::filesystem::path &) { testCreated(); }},
                              {"drawn", [](const std::filesystem::path &) { testDrawn(false); }},
+                             {"specular", [](const std::filesystem::path &) { testSpecular(); }},
                              {"drawn where scenes are kept", [](const std::filesystem::path &) { testDrawn(true); }},
                          });
 
