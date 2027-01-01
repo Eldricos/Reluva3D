@@ -364,6 +364,45 @@ void testFlags(const std::filesystem::path &dir) {
     CHECK((o.flags[0] & kind.mask) == 2u << kind.shift && (o.flags[0] & side.mask) == 1u << side.shift);
 }
 
+void testFindMarked(const std::filesystem::path &dir) {
+    constexpr uint32_t kFindMarked = 0xc;
+    MadeUpScript s = withGo({});
+    s.flags = {{"Kind", {"None", "Tank", "Plane"}}};
+    s.names.push_back({"Marks", kStructure, kTemplateFlags}); // 4
+    s.names.push_back({"Kind", kTemplateFlag, 0});            // 5
+    s.names.push_back({"Found", kVariable, kObjectID});       // 6
+    s.variables.push_back({"Found", kObjectID, 0});
+    s.structures = {{"Marks", kTemplateFlags}};
+    s.references = {1};
+    const auto find = [](uint32_t way) {
+        return MadeUpLine{kObjectID, join({{kFindMarked}, {0}, variable(6), structure(4), {way}})};
+    };
+    s.messages = {{{},
+                   {"Mark",
+                    {{kSet, join({structure(4), operation(kTemplateFlags, 0x114), part(kTemplateFlag, 5, 3),
+                                  operation(kTemplateFlags, 0xa)})},
+                     {kSet, join({structure(4), operation(kTemplateFlags, 0x104)})}}}},
+                  {{}, {"First", {find(0)}}},
+                  {{}, {"Next", {find(2)}}}};
+    ScriptWorld w(dir, {{"One", property("id", "0 0 1"), s}});
+    ScriptMachine &m = *w.machine;
+    const ScriptTemplate *is = w.templates.find("One");
+    CHECK(is && is->flag("Kind"));
+    ScriptObject &o = m.boot(*is);
+    CHECK(m.call(o, "Mark"));
+    const std::array<uint32_t, 2> kinds = {o.flags[0], o.flags[1]};
+    const uint32_t *marks = &o.data[o.is->slot(kStructure, kTemplateFlags, "Marks")->offset];
+    CHECK(isMarked(o, marks));
+    // Only the two marked as tanks are found, the one that asks among them.
+    ScriptObject &other = m.boot(*is);
+    ScriptObject &last = m.boot(*is);
+    CHECK(!isMarked(other, marks));
+    last.flags = o.flags;
+    CHECK(o.flags[0] == kinds[0] && m.call(o, "First") && w.value(o, "Found", kObjectID) == o.id);
+    CHECK(m.call(o, "Next") && w.value(o, "Found", kObjectID) == last.id);
+    CHECK(m.call(o, "Next") && w.value(o, "Found", kObjectID) == 0 && m.unsupported().empty());
+}
+
 void testPositions(const std::filesystem::path &dir) {
     MadeUpScript s = withGo({});
     s.names.push_back({"Where", kStructure, kPosition}); // 4
@@ -493,6 +532,7 @@ static const reluva::test::Suite kSuite("gamepp.unit.machine", {{"branches", tes
                                                                 {"numbers", testNumbers},
                                                                 {"contexts", testContexts},
                                                                 {"flags", testFlags},
+                                                                {"find marked", testFindMarked},
                                                                 {"positions", testPositions},
                                                                 {"text", testText},
                                                                 {"angles", testAngles},

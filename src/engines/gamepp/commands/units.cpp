@@ -59,7 +59,7 @@ void UnitCommands::clean() {
 
 bool UnitCommands::isMarked(uint32_t id, const uint32_t *flags) {
     const ScriptObject *o = _machine.object(id);
-    return o && (o->flags[0] & flags[0]) == flags[2] && (o->flags[1] & flags[1]) == flags[3];
+    return o && gamepp::isMarked(*o, flags);
 }
 
 UnitCommands::Matches UnitCommands::marked(const uint32_t *flags) {

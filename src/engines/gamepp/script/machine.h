@@ -123,6 +123,8 @@ public:
 };
 /** Puts an option in a TemplateFlag: two words of which flags count, then two of what they are. */
 void addFlag(uint32_t *flags, const ScriptCall::Flag &option);
+/** Whether an object has all the options of a TemplateFlag. */
+bool isMarked(const ScriptObject &object, const uint32_t *flags);
 using ScriptCommand = std::function<void(ScriptCall &)>;
 /** An operator's, which gives the value. Its words are what's before it, a part, itself, and what's after. */
 using ScriptOperator = std::function<const uint32_t *(ScriptCall &)>;
@@ -228,7 +230,7 @@ private:
     void runMessage(ScriptFrame &frame, std::span<const uint32_t> words);
     void runThreads(ScriptFrame &frame, std::span<const uint32_t> words);
     void bootFrom(ScriptFrame &frame, std::span<const uint32_t> words);
-    void findObject(ScriptCall &call);
+    void findObject(ScriptCall &call, bool marked);
     void copyFrom(ScriptCall &call, ScriptObject &from);
     void addOwnCommands();
     void start(ScriptObject &object, const ScriptRoutine &state);

@@ -54,6 +54,7 @@ enum : uint32_t {
 // And of ObjectID; TemplateID has the first.
 constexpr uint32_t kCopy = 0x5;
 constexpr uint32_t kFind = 0xa;
+constexpr uint32_t kFindMarked = 0xc;
 // And of ObjectID's, those of contexts, clocks and sleep.
 enum : uint32_t {
     kCreateContext = 0x28,
@@ -838,13 +839,20 @@ const uint32_t *ScriptMachine::evaluate(const ScriptFrame &frame, std::span<cons
     return words.size() > kPartWords ? operate(frame, words) : part(frame, words);
 }
 
-// ObjectID's Find: the object a variable is for, in one of four ways (0x642e20).
-void ScriptMachine::findObject(ScriptCall &c) {
+bool isMarked(const ScriptObject &object, const uint32_t *flags) {
+    return (object.flags[0] & flags[0]) == flags[2] && (object.flags[1] & flags[1]) == flags[3];
+}
+
+// ObjectID's Find: the object a variable is for, in one of four ways
+// (0x642e20); or of those that are marked some way (0x643300).
+void ScriptMachine::findObject(ScriptCall &c, bool marked) {
     enum : uint32_t { kFirst = 0, kNextAfter = 2, kAtIndex = 4, kCount = 6 };
     constexpr size_t kFor = 1;
-    constexpr size_t kWay = kFor + kPartWords;
+    constexpr size_t kFlags = kFor + kPartWords;
+    const size_t kWay = kFlags + (marked ? kPartWords : 0);
     if (c.words.size() <= kWay)
         return;
+    const uint32_t *flags = marked ? c.at(kFlags) : nullptr;
     const ScriptTemplate *is = templateOf(c.frame, c.words.subspan(kFor));
     if (!is)
         return;
@@ -855,7 +863,7 @@ void ScriptMachine::findObject(ScriptCall &c) {
     uint32_t count = 0;
     uint32_t found = 0;
     for (const ScriptObject *o : objects()) {
-        if (!o->is->isA(*is) || (way == kNextAfter && o->id <= *out))
+        if (!o->is->isA(*is) || (way == kNextAfter && o->id <= *out) || (flags && !isMarked(*o, flags)))
             continue;
         ++count;
         if (!found && (way != kAtIndex || count > *number))
@@ -885,7 +893,8 @@ void ScriptMachine::copyFrom(ScriptCall &c, ScriptObject &from) {
 }
 
 void ScriptMachine::addOwnCommands() {
-    setCommand(kObjectID, kFind, [this](ScriptCall &c) { findObject(c); });
+    setCommand(kObjectID, kFind, [this](ScriptCall &c) { findObject(c, false); });
+    setCommand(kObjectID, kFindMarked, [this](ScriptCall &c) { findObject(c, true); });
     setCommand(kObjectID, kCopy, [this](ScriptCall &c) {
         if (ScriptObject *from = object(c.bits(0)))
             copyFrom(c, *from);

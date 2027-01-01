@@ -106,7 +106,10 @@ handlers of each:
   options need, after its parent's; one that would reach a word's end
   goes in the next (0x6ce800). A line gives an option by its number from
   1, and none is the first too (0x6574e0). A TemplateFlag (`0x1ab`) is two
-  words of which bits count, then two of what they are.
+  words of which bits count, then two of what they are. A script finds the
+  objects of a template, the first, the next, or by number, or counts them,
+  all of them (0x642e20) or those with such flags (0x643300): its side's,
+  for one.
 - A smooth approach goes no more than half of what's left (0x6033b0).
 - A command or an operator without a function does nothing (0x596250,
   0x6c6d30).
