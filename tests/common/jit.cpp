@@ -793,6 +793,33 @@ static void testCountByModule() {
     CHECK(process.instructionsByModule().empty() && !cpu.countingAreas());
 }
 
+// A native standing in for instructions counts them, in the area of the
+// code it stands in for; whether the limit falls due among them it asks,
+// and the limit comes after them.
+static void testCountInstead() {
+    for (const uint64_t limit : {uint64_t(0), uint64_t(13), uint64_t(11)}) {
+        x86::Cpu cpu(16u << 20);
+        cpu.setStack(0x100000);
+        cpu.countAreas();
+        cpu.setArea(0x3000, 1, 7);
+        cpu.setInstructionLimit(limit);
+        bool due = false;
+        const uint32_t native = cpu.addNative("ten instructions", [&](x86::Cpu &c) {
+            due = c.dueWithin(10);
+            c.countInstead(0x3000, 10);
+            return 0u;
+        });
+        // mov eax, native; call eax; ret
+        std::vector<uint8_t> code = {0xb8, 0, 0, 0, 0, 0xff, 0xd0, 0xc3};
+        std::memcpy(&code[1], &native, 4);
+        const uint64_t before = cpu.executed();
+        bool ok = false;
+        runX86(cpu, code, &ok);
+        CHECK(due == (limit == 11) && ok == !due && cpu.areaCount(7) == 10);
+        CHECK(cpu.executed() - before == 13);
+    }
+}
+
 static const test::Suite kSuite(
     "common.unit.jit",
     {
@@ -812,4 +839,5 @@ static const test::Suite kSuite(
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},
         {"instructions counted by module", [](const std::filesystem::path &) { testCountByModule(); }},
+        {"natives counting instructions instead", [](const std::filesystem::path &) { testCountInstead(); }},
     });

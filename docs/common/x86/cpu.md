@@ -103,7 +103,10 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
     whole. Modules' images are whole pages, and code runs off the end of
     one into the next in no program, so for modules this doesn't arise;
   - natives (the stand-ins) are the host's code, not instructions, and
-    count nowhere; code the program made in its heap counts in area 0;
+    count nowhere, but for a native standing in for the program's own
+    code, which counts the instructions that code would have run
+    (`countInstead`) in its area, so the instruction clock keeps time as
+    it did; code the program made in its heap counts in area 0;
   - native code made before counting began is made again, with the
     counts, the next time no native code is running; until then, what a
     native's call back into the program runs of the old code counts in
@@ -115,7 +118,14 @@ for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
 - **Native functions.** The engine's functions, and stand-ins for the
   system's, live at reserved addresses at the top of memory; a call there
   runs a C++ function, which reads its arguments off the stack and sets
-  the result. They may call back into emulated code.
+  the result. They may call back into emulated code. One that stands in
+  for a routine of the program's own, over a jump put at its start,
+  counts the instructions the routine would have run (`countInstead`);
+  an event those would have met, a thread's slice or the instruction
+  limit, then comes as the next instruction starts, a little later than
+  it would have. Where that matters, as on an instruction clock whose
+  other threads see the time, the native asks first (`dueWithin`) and
+  lets the routine run instead.
 - **The wall clock's time split by what it went on** (`Cpu::split`, an
   `x86::TimeSplit` of `time_split.h`), for finding where a hosted game's
   time goes: `call()` is the program's code and a native function a

@@ -285,6 +285,20 @@ public:
     uint32_t nativeBase() const { return _nativeBase - kNativeStride; }
     /** From a native function: its n'th argument (from 0) on the stack. */
     uint32_t arg(int n) const { return read32(reg[ESP] + 4 + 4 * uint32_t(n)); }
+    /** Whether a thread's slice or the limit falls due within the next `count` instructions. */
+    bool dueWithin(uint64_t count) const { return _executed + count > eventsAt(); }
+    /**
+     * From a native function standing in for `count` of the program's
+     * instructions at `at`: counts them as run (in at's area), so the
+     * instruction clock and the counts by area are as if they had. An
+     * event due among them (dueWithin()) comes after them, as the next
+     * instruction starts: a native that must have it where it would come
+     * asks first, and lets the instructions run.
+     */
+    void countInstead(uint32_t at, uint64_t count) {
+        _executed += count;
+        countArea(at, count);
+    }
     /** Pushes onto and pops from the FPU stack (float results). */
     ///@{
     void fpuPush(double v);
