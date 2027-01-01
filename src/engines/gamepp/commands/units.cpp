@@ -289,15 +289,14 @@ UnitMotion::Ground UnitCommands::groundOf(const uint32_t *move) {
 void UnitCommands::addMoving() {
     _machine.setCommand(kMotion, 0x28,
                         [this](ScriptCall &c) { _motion.step(c.at(0), c.at(kPart), groundOf(c.at(kPart))); });
-    _machine.setCommand(kMotion, 0x2d, [this](ScriptCall &c) {
-        _motion.frame(c.at(0), c.at(kPart), c.frame.object->id, groundOf(c.at(kPart)));
-    });
+    _machine.setCommand(kMotion, 0x2d,
+                        [this](ScriptCall &c) { _motion.frame(c.at(0), c.at(kPart), groundOf(c.at(kPart))); });
     _machine.setCommand(kMovement, 0xa, [this](ScriptCall &c) {
         const PassabilityMap *ways = _landscapes.ways(pathOf(c.bits(kPart)));
         uint32_t *move = c.at(2 * kPart);
         std::copy_n(c.at(4 * kPart), 3, move + unit::kGoal);
         if (ways)
-            _motion.find(vectorOf(c.at(3 * kPart)), move, c.frame.object->id, *ways);
+            _motion.find(vectorOf(c.at(3 * kPart)), move, *ways);
     });
     // The one kind of formation the program has places for (0x849ce0).
     _machine.setCommand(kMovement, 0xf, [this](ScriptCall &c) {

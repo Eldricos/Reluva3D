@@ -84,8 +84,10 @@ the nearer of its two limits, which turn with the hull (`0x3c8`/`0xf`,
 ## In Reluva
 
 `Routes` finds the ways, and `UnitMotion` does the rest, on the script's
-own words. A unit's route is kept beside them, by its object; the word the
-program has its number and length in has only the number here.
+own words. A unit's route is kept beside them, by the object the UnitMove says
+it's of: the terrain's script asks for the routes of ordered units
+(`0x1c8`/`0xa`), not their own. The word the program has a route's number
+and length in has only the number here.
 
 What the scripts ask of the machine for it, and the sines and angles, are
 in [scripts.md](scripts.md).

@@ -56,7 +56,7 @@ const Routes &UnitMotion::routesOf(const PassabilityMap &map) {
 }
 
 // By 0x592cb0 and, from the cells on, 0x593480.
-void UnitMotion::find(const Vec3 &here, uint32_t *move, uint32_t id, const PassabilityMap &map) {
+void UnitMotion::find(const Vec3 &here, uint32_t *move, const PassabilityMap &map) {
     constexpr float kNear = 400; // distances, squared
     constexpr float kThere = 16;
     const Routes &routes = routesOf(map);
@@ -67,7 +67,7 @@ void UnitMotion::find(const Vec3 &here, uint32_t *move, uint32_t id, const Passa
         put(move + unit::kTarget, goal);
         put(move + unit::kBeyond, goal);
     };
-    std::vector<uint16_t> &way = _ways[id];
+    std::vector<uint16_t> &way = _ways[move[unit::kUnit]];
     uint32_t &at = move[unit::kRouteAt];
     const uint16_t from = routes.regionOf(cell(here));
     bool changed = way.empty();
@@ -214,12 +214,12 @@ void UnitMotion::see(const uint32_t *place, uint32_t *move) {
 }
 
 // By 0x576a80.
-bool UnitMotion::frame(uint32_t *place, uint32_t *move, uint32_t id, const Ground &ground) {
+bool UnitMotion::frame(uint32_t *place, uint32_t *move, const Ground &ground) {
     std::fill_n(move + unit::kChanged, unit::kModelShown - unit::kChanged + 1, 0u);
     see(place, move);
     const auto finds = !move[unit::kFlies] && move[unit::kStatus] != Avoiding::kHeld && !move[unit::kStays];
     if (finds && ground.ways)
-        find(vector(place), move, id, *ground.ways);
+        find(vector(place), move, *ground.ways);
     else
         std::copy_n(move + unit::kGoal, 3, move + unit::kTarget);
     if (move[unit::kPitches] && ground.heights)

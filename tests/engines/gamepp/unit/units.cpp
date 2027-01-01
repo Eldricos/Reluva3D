@@ -140,7 +140,8 @@ struct Walker {
     std::array<uint32_t, 32> place{};
     std::array<uint32_t, 160> move{};
 
-    explicit Walker(const Vec3 &at) {
+    explicit Walker(const Vec3 &at, uint32_t id = 1) {
+        move[unit::kUnit] = id;
         for (size_t i = 0; i < at.size(); ++i)
             set(place[i], at[i]);
         for (size_t i = 0; i < kWeights.size(); ++i)
@@ -159,7 +160,7 @@ struct Walker {
     }
     /** A frame: what moves it, and the scripts' part, which is to face where it's next to be. */
     void frame(UnitMotion &motion, const UnitMotion::Ground &ground) {
-        motion.frame(place.data(), move.data(), 1, ground);
+        motion.frame(place.data(), move.data(), ground);
         const float dx = std::bit_cast<float>(move[unit::kTarget]) - at(0);
         const float dz = std::bit_cast<float>(move[unit::kTarget + 2]) - at(2);
         const bool there = maths::hypot(dx, dz) < 3;
@@ -196,6 +197,15 @@ void testWalking(const std::filesystem::path &) {
     for (int i = 0; i < 100; ++i)
         w.frame(motion, ground);
     CHECK(w.at(0) > 110 && w.at(0) < 120);
+    // Each has a way of its own, however many go at once.
+    Walker back({185, 0, 25}, 2);
+    w.go({25, 0, 25});
+    back.go({25, 0, 105});
+    for (int i = 0; i < 400; ++i) {
+        w.frame(motion, ground);
+        back.frame(motion, ground);
+    }
+    CHECK(maths::hypot(w.at(0) - 25, w.at(2) - 25) < 5 && maths::hypot(back.at(0) - 25, back.at(2) - 105) < 5);
 }
 
 void testBlocked(const std::filesystem::path &) {
